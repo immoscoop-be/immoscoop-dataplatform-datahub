@@ -1,5 +1,6 @@
 import type { ServiceCallerVerifier } from '@datahub/auth';
 import { canWith } from '@datahub/contracts';
+import { MESSAGE_MARKS, type MessageMark } from '@datahub/contracts/messages';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Collections, Viewer } from './collections.js';
 import {
@@ -20,6 +21,8 @@ import {
   type WrittenOn,
 } from './messages.js';
 import { forbidden, may } from './viewer.js';
+
+const isMark = (value: string): value is MessageMark => (MESSAGE_MARKS as readonly string[]).includes(value);
 
 export interface MessageRouteOptions {
   collections: Collections;
@@ -190,14 +193,16 @@ export async function messageRoutes(app: FastifyInstance, options: MessageRouteO
     }
   }
 
-  // The Message Centre (FR-CV-06): the conversations of a view, filtered on kind, kind of object and words.
-  app.get<{ Querystring: { view?: string; kind?: string; on?: string; search?: string } }>('/messages', async (request, reply) => {
-    const { view = 'forYou', kind, on, search = '' } = request.query;
+  // The Message Centre (FR-CV-06): the conversations of a view, or of one mark of the User (FR-CV-19), filtered on kind,
+  // kind of object and words.
+  app.get<{ Querystring: { view?: string; mark?: string; kind?: string; on?: string; search?: string } }>('/messages', async (request, reply) => {
+    const { view = 'forYou', mark, kind, on, search = '' } = request.query;
     if (!(VIEWS as readonly string[]).includes(view)) return reply.code(400).send({ error: 'invalid_request', message: `The view is one of ${VIEWS.join(', ')}.` });
+    if (mark !== undefined && !isMark(mark)) return reply.code(400).send({ error: 'invalid_request', message: `The mark is one of ${MESSAGE_MARKS.join(', ')}.` });
     if (kind !== undefined && !(FILTER_KINDS as readonly string[]).includes(kind)) return reply.code(400).send({ error: 'invalid_request', message: `The kind is one of ${FILTER_KINDS.join(', ')}.` });
     if (on !== undefined && !(FILTER_ON as readonly string[]).includes(on)) return reply.code(400).send({ error: 'invalid_request', message: `The object is one of ${FILTER_ON.join(', ')}.` });
     if (search.length > 200) return reply.code(400).send({ error: 'invalid_request', message: 'A search has at most 200 characters.' });
-    return messages.list(await sightOf(request), { view: view as View, kind: kind as FilterKind | undefined, on: on as FilterOn | undefined, search: search.trim() || undefined });
+    return messages.list(await sightOf(request), { view: view as View, mark, kind: kind as FilterKind | undefined, on: on as FilterOn | undefined, search: search.trim() || undefined });
   });
 
   // The number on Messages in the rail (FR-CV-06).
@@ -280,6 +285,58 @@ export async function messageRoutes(app: FastifyInstance, options: MessageRouteO
     if (typeof outcome === 'string') return reply.code(CLOSE_REFUSALS[outcome][0]).send(CLOSE_REFUSALS[outcome][1]);
     return { message: outcome };
   });
+
+  // Deleting a Message for everyone (FR-CV-18): a first Message with its conversation, a reply alone; by its writer, the
+  // Owner Unit of its object or the Data Team (DEC-CV-15, DEC-CV-16). What Data Hub wrote and a decided Request stay.
+  app.delete<{ Params: { id: string } }>('/messages/:id', async (request, reply) => {
+    const outcome = await messages.remove(request.params.id, await sightOf(request));
+    if (outcome === 'not_found') return reply.code(404).send(NO_MESSAGE);
+    if (outcome === 'stays') return reply.code(409).send({ error: 'stays', message: 'What Data Hub wrote, a closing, a decision and a decided Request stay.' });
+    if (outcome === 'not_allowed') return reply.code(403).send({ error: 'forbidden', message: 'Only its writer, the Owner Unit of its object and the Data Team delete a Message.' });
+    return outcome;
+  });
+
+  // A description from dbt reported as wrong (FR-CV-17, MSG-RES-10): a Request to the Data Team on the Resource, from
+  // whoever may write Messages on it; while one waits on the same description, it is joined instead.
+  const reports = (who: Viewer) => WRITTEN_ON.resource.some((kind) => writes(who, kind));
+  app.post<{ Params: { id: string }; Body: unknown }>('/resources/:id/description-reports', async (request, reply) => {
+    const id = objectId('resource', request.params.id);
+    if (!id) return reply.code(404).send({ error: 'not_found', message: 'No such Resource, or not one you see.' });
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const field = body.field === undefined || body.field === null ? null : typeof body.field === 'string' && body.field.length > 0 && body.field.length <= 1024 ? body.field : undefined;
+    if (field === undefined) return reply.code(400).send({ error: 'invalid_request', message: 'The field is the name of a field of the Resource, or null for the description of the table.' });
+    const text = parseText(body);
+    if (text === null) return reply.code(400).send({ error: 'invalid_request', message: `What is wrong has 1 to ${TEXT} characters.` });
+    const should = typeof body.should === 'string' ? body.should.trim() : body.should === undefined || body.should === null ? '' : null;
+    if (should === null || should.length > TEXT) return reply.code(400).send({ error: 'invalid_request', message: `What it should say is text of at most ${TEXT} characters.` });
+    if (!reports(viewer(request))) return reply.code(403).send(forbidden('messages.write', 'You may not write Messages on a Resource.'));
+    const outcome = await messages.report(await sightOf(request), id, { field, text, should });
+    if (outcome.outcome === 'not_found') return reply.code(404).send({ error: 'not_found', message: 'No such Resource or field, or not one you see.' });
+    if (outcome.outcome === 'no_description') return reply.code(409).send({ error: 'no_description', message: 'dbt has no description here to report.' });
+    return reply.code(outcome.outcome === 'sent' ? 201 : 200).send({ outcome: outcome.outcome, message: outcome.conversation });
+  });
+
+  // "Join it" on a waiting Request about a description from dbt (FR-CV-17): its decision and its correction reach the
+  // viewer too.
+  app.post<{ Params: { id: string } }>('/messages/:id/join', async (request, reply) => {
+    if (!reports(viewer(request))) return reply.code(403).send(forbidden('messages.write', 'You may not write Messages on a Resource.'));
+    const outcome = await messages.join(request.params.id, await sightOf(request));
+    if (outcome.outcome === 'not_found') return reply.code(404).send(NO_MESSAGE);
+    if (outcome.outcome === 'not_a_report') return reply.code(409).send({ error: 'not_a_report', message: 'Only a Request about a description from dbt is joined.' });
+    if (outcome.outcome === 'not_waiting') return reply.code(409).send({ error: 'not_waiting', message: 'This Request was decided already.' });
+    if (outcome.outcome === 'no_description') return reply.code(409).send({ error: 'no_description', message: 'dbt has no description here to report.' });
+    return { outcome: outcome.outcome, message: outcome.conversation };
+  });
+
+  // A mark of the User on a conversation they see, set or taken off: theirs alone, nobody is told (FR-CV-19, DEC-UX-365).
+  for (const method of ['put', 'delete'] as const) {
+    app[method]<{ Params: { id: string; mark: string } }>('/messages/:id/marks/:mark', async (request, reply) => {
+      const { id, mark } = request.params;
+      if (!isMark(mark)) return reply.code(404).send({ error: 'not_found', message: `No such mark: a mark is one of ${MESSAGE_MARKS.join(', ')}.` });
+      const marks = await messages.mark(id, await sightOf(request), mark, method === 'put');
+      return marks === 'not_found' ? reply.code(404).send(NO_MESSAGE) : { marks };
+    });
+  }
 
   // The User read a conversation: unread again once someone else moves it.
   app.post<{ Params: { id: string } }>('/messages/:id/read', async (request, reply) =>

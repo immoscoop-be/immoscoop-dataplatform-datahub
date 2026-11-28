@@ -69,6 +69,24 @@ const REQUEST = {
   lastAt: '2026-10-28T12:00:00Z',
 };
 
+/** A colleague reported the description from dbt of lead_source as wrong; it waits for the Data Team (MSG-RES-10, FR-CV-17). */
+const REPORTED = {
+  id: 'm4',
+  type: 'MSG-RES-10',
+  kind: 'request',
+  subject: { kind: 'resource', id: 'r2', name: 'Weekly lead volume', collection: { id: 'c1', name: 'Credit leads' }, exists: true },
+  writer: { id: '8', name: 'Karel Leys', as: null },
+  params: { writer: 'Karel Leys', subject: 'Weekly lead volume', on: 'field', field: 'lead_source', quoted: 'Where the lead came from', text: 'It is where the lead came in, not where the person came from.' },
+  state: 'waiting',
+  createdAt: '2026-11-25T09:00:00Z',
+  lastAt: '2026-11-25T09:00:00Z',
+  replies: [],
+  replyCount: 0,
+  unread: false,
+  mine: false,
+  mayJoin: true,
+};
+
 interface Saved {
   method: string;
   path: string;
@@ -418,6 +436,19 @@ function preflightOf(sql: string, parameters: { name: string }[] = []) {
     return { ...base, runnable: false, bytes: null, range: null, partitions: null, problems: [{ kind: 'undefinedParameter', name: 'leadChannel', start: at, end: at + 12, suggestedKind: 'choice' }] };
   }
   if (sql.includes('-- every year')) return { ...base, runnable: true, bytes: 4_800_000_000, range: 'request' };
+  // For a Data Admin, who approves any run themselves (DEC-PL-12).
+  if (sql.includes('-- five years')) return { ...base, runnable: true, bytes: 4_800_000_000, range: 'approve', thresholds: { ...base.thresholds, above: 'approve' } };
+  // A table only BigQuery knows, by its name in its own case (DEC-SR-50); and one BigQuery does not have.
+  if (sql.includes('intm_touch__touchDate')) {
+    const fullName = 'immoscoop-dataplatform-398214.colleciones_dbt.intm_touch__touchDate';
+    const columns = [{ name: 'touch_date', dataType: 'DATE', description: '' }, { name: 'lead_id', dataType: 'STRING', description: 'Id of the lead, in BigQuery.' }];
+    return { ...base, runnable: true, bytes: 40_000_000, range: 'free', tables: [{ key: fullName.toLowerCase(), fullName, name: 'intm_touch__touchDate', layer: null, columns, partition: { field: 'touch_date', unit: 'day' } }] };
+  }
+  if (sql.includes('nowhere.nothing')) {
+    const name = 'immoscoop-dataplatform-398214.nowhere.nothing';
+    const start = sql.indexOf(name) - 1;
+    return { ...base, runnable: false, bytes: null, range: null, partitions: null, problems: [{ kind: 'unknown', name, start, end: start + name.length + 2 }] };
+  }
   // A power user's query reads a table Data Hub knows that is no Resource (FR-SR-56).
   if (sql.includes('stg_oltp__leads')) {
     const key = 'immoscoop-dataplatform-398214.dbt_prod_staging.stg_oltp__leads';
@@ -446,6 +477,7 @@ const MAX_USER = {
   lastLoginAt: new Date(Date.now() - HOUR).toISOString(),
   uses: { web: true, claude: true, excel: false },
   active: true,
+  deactivated: null as { at: string; by: string | null } | null,
 };
 const AN_USER = {
   googleId: '2',
@@ -460,6 +492,7 @@ const AN_USER = {
   lastLoginAt: new Date(Date.now() - 2 * HOUR).toISOString(),
   uses: { web: true, claude: true, excel: true },
   active: true,
+  deactivated: null as { at: string; by: string | null } | null,
 };
 const ELIF_USER = {
   googleId: '3',
@@ -471,6 +504,7 @@ const ELIF_USER = {
   lastLoginAt: new Date(Date.now() - 20 * HOUR).toISOString(),
   uses: { web: true, claude: false, excel: false },
   active: true,
+  deactivated: null as { at: string; by: string | null } | null,
 };
 const BRAM_USER = {
   googleId: '4',
@@ -482,6 +516,7 @@ const BRAM_USER = {
   lastLoginAt: '2026-09-14T08:00:00Z',
   uses: { web: false, claude: false, excel: false },
   active: false,
+  deactivated: null as { at: string; by: string | null } | null,
 };
 const USERS = [MAX_USER, AN_USER, ELIF_USER, BRAM_USER];
 
@@ -1091,6 +1126,23 @@ function serve({
       const ctes = names.map((name) => `${name} as (\n    select\n        *\n    from\n        \`p.d.${name}\`\n)`);
       return json({ sql: `with\n\n${ctes.join(',\n\n')}\n\n${asked.sql}`, ctes });
     }
+    // What BigQuery knows of a table only it knows, asked by its full name in its own case (DEC-UX-368).
+    if (path.startsWith('/outside-table?key=') && path.includes('intm_touch__touchdate')) {
+      const fullName = 'immoscoop-dataplatform-398214.colleciones_dbt.intm_touch__touchDate';
+      return json({
+        table: {
+          key: fullName.toLowerCase(), fullName, name: 'intm_touch__touchDate', layer: null, resourceType: null, projectName: null, materialized: null,
+          description: '',
+          bigquery: { type: 'TABLE', bytes: 412_000_000, rows: 2_300_000, partitions: 38, modifiedAt: '2026-11-28T13:04:34.000Z' },
+          partition: { field: 'touch_date', unit: 'day', required: false },
+          clusterBy: ['lead_id'],
+          columns: [
+            { name: 'touch_date', type: 'DATE', description: '', from: null, partition: true, cluster: null },
+            { name: 'lead_id', type: 'STRING', description: 'Id of the lead, in BigQuery.', from: 'bigquery', partition: false, cluster: 1 },
+          ],
+        },
+      });
+    }
     // What dbt and BigQuery know of a table outside Data Hub (FR-SR-62).
     if (path.startsWith('/outside-table?key=')) {
       const key = 'immoscoop-dataplatform-398214.dbt_prod_staging.stg_oltp__leads';
@@ -1126,7 +1178,7 @@ function serve({
       return json({ query: made }, 201);
     }
     // The Projects of Query (TR-SR-33).
-    const listItem = (one: FakeProject) => ({ id: one.id, name: one.name, description: one.description, updatedAt: '2026-11-19T09:00:00Z', queries: one.queries.length, members: one.members.map(({ id, name }) => ({ id, name })) });
+    const listItem = (one: FakeProject) => ({ id: one.id, name: one.name, description: one.description, updatedAt: '2026-11-19T09:00:00Z', queries: one.queries.length, members: one.members.map(({ id, name }) => ({ id, name })), archivedAt: one.archivedAt ?? null });
     if (path === '/projects' && method === 'GET') return json({ projects: projects.map(listItem) });
     if (path === '/projects' && method === 'POST') {
       const body = JSON.parse(init.body as string) as { name: string; description?: string; queries?: string[] };
@@ -1146,6 +1198,11 @@ function serve({
     if (project && !rest && method === 'DELETE') {
       projects.splice(projects.indexOf(project), 1);
       return new Response(null, { status: 204 });
+    }
+    // Archived for the User alone, or put back in their panel (DEC-UX-354, DEC-UX-355).
+    if (project && rest === '/archive' && (method === 'PUT' || method === 'DELETE')) {
+      project.archivedAt = method === 'PUT' ? (project.archivedAt ?? '2026-11-20T10:00:00Z') : null;
+      return json({ archivedAt: project.archivedAt });
     }
     const [, inQueries, queryId] = /^\/(queries)\/([^/]+)$/.exec(rest ?? '') ?? [];
     if (project && inQueries && method === 'PUT') {
@@ -1282,11 +1339,20 @@ function serve({
     if (path === '/users' && method === 'GET') {
       return mayAdmin('users') ? json({ users: people }) : json({ error: 'forbidden', permission: 'admin.open' }, 403);
     }
-    const [, userId, moving] = /^\/users\/([^/]+)(\/permission-group)?$/.exec(path) ?? [];
+    const [, userId, moving] = /^\/users\/([^/]+)(\/permission-group|\/active)?$/.exec(path) ?? [];
     if (userId && !moving && method === 'GET') {
       const user = people.find((one) => one.googleId === userId);
       const history = userId === '2' ? [{ at: '2026-10-14T09:00:00Z', from: 'pg-businessAnalyst', to: 'pg-lensUser', by: 'Ruth Aerts' }, { at: '2026-09-02T08:00:00Z', from: null, to: 'pg-businessAnalyst', by: null }] : [];
       return user ? json({ user, history }) : json({ error: 'not_found' }, 404);
+    }
+    // identity, as Admin sets a User active or inactive (FR-PL-17).
+    if (userId && moving === '/active' && method === 'PUT') {
+      const user = people.find((one) => one.googleId === userId);
+      if (!user) return json({ error: 'not_found' }, 404);
+      if (userId === ME.sub) return json({ error: 'own_user' }, 403);
+      const { active } = JSON.parse(init.body as string) as { active: boolean };
+      user.deactivated = active ? null : { at: '2026-11-26T09:00:00Z', by: ME.name };
+      return json({ user });
     }
     if (userId && moving && method === 'PUT') {
       const user = people.find((one) => one.googleId === userId);
@@ -1375,8 +1441,13 @@ function serve({
         const subject = message.subject as { kind: string };
         on[subject.kind] = (on[subject.kind] ?? 0) + 1;
       }
-      const listed = new URLSearchParams(path.split('?')[1]).get('view') === 'unread' ? talk.filter((message) => message.unread) : talk;
-      return json({ messages: listed, counts: { forYou: talk.length, unread: talk.filter((message) => message.unread).length, written: 0, kinds, on } });
+      const asked = new URLSearchParams(path.split('?')[1]);
+      // The marks of the User (FR-CV-19): how many hold each, whatever is chosen, and the list of one.
+      const marksOf = (message: Record<string, unknown>) => (message.marks as string[] | undefined) ?? [];
+      const marks = Object.fromEntries(['followUp', 'important', 'starred'].map((mark) => [mark, talk.filter((message) => marksOf(message).includes(mark)).length]));
+      const mark = asked.get('mark');
+      const listed = mark ? talk.filter((message) => marksOf(message).includes(mark)) : asked.get('view') === 'unread' ? talk.filter((message) => message.unread) : talk;
+      return json({ messages: listed, counts: { forYou: talk.length, unread: talk.filter((message) => message.unread).length, written: 0, kinds, on, marks } });
     }
     const onObject = /^\/messages\/on\/(\w+)\/([^/]+)$/.exec(path);
     if (onObject) {
@@ -1389,9 +1460,38 @@ function serve({
       talk.unshift(made);
       return json({ message: made }, 201);
     }
+    // A description from dbt reported as wrong: a Request to the Data Team on the Resource (FR-CV-17).
+    if (path === '/resources/r2/description-reports' && method === 'POST') {
+      const body = JSON.parse(init.body as string) as { field: string | null; text: string; should: string };
+      const quoted = body.field === null ? WEEKLY_DETAIL.description : (WEEKLY_DETAIL.fields.find((field) => field.name === body.field)?.description ?? '');
+      const made = {
+        ...REPORTED,
+        id: `m-${talk.length + 1}`,
+        writer: { id: '1', name: 'Max Verstraete', as: null },
+        params: { writer: 'Max Verstraete', on: body.field === null ? 'table' : 'field', ...(body.field === null ? {} : { field: body.field }), quoted, text: body.text, ...(body.should ? { should: body.should } : {}) },
+        createdAt: '2026-11-25T10:00:00Z',
+        lastAt: '2026-11-25T10:00:00Z',
+        mine: true,
+        mayJoin: false,
+      };
+      talk.unshift(made);
+      return json({ outcome: 'sent', message: made }, 201);
+    }
     const message = talk.find((candidate) => path.startsWith(`/messages/${candidate.id as string}`));
+    // Deleted for everyone (FR-CV-18): the conversation leaves the list.
+    if (message && path === `/messages/${message.id as string}` && method === 'DELETE') {
+      talk.splice(talk.indexOf(message), 1);
+      return json({ deleted: 'conversation', conversation: message.id });
+    }
     if (message && path === `/messages/${message.id as string}`) {
       return json({ message });
+    }
+    const marking = message ? new RegExp(`^/messages/${message.id as string}/marks/(\\w+)$`).exec(path) : null;
+    if (message && marking && (method === 'PUT' || method === 'DELETE')) {
+      const mark = marking[1] as string;
+      const kept = ((message.marks as string[] | undefined) ?? []).filter((one) => one !== mark);
+      message.marks = ['followUp', 'important', 'starred'].filter((one) => (method === 'PUT' ? [...kept, mark] : kept).includes(one));
+      return json({ marks: message.marks });
     }
     if (message && path === `/messages/${message.id as string}/read`) {
       message.unread = false;
@@ -1412,6 +1512,11 @@ function serve({
     }
     if (message && path === `/messages/${message.id as string}/reopen` && method === 'POST') {
       message.state = 'open';
+      return json({ message });
+    }
+    if (message && path === `/messages/${message.id as string}/join` && method === 'POST') {
+      message.params = { ...(message.params as Record<string, string>), joins: JSON.stringify([{ id: '1', name: 'Max Verstraete', at: '2026-11-25T11:00:00Z' }]) };
+      message.mayJoin = false;
       return json({ message });
     }
     if (message && path === `/messages/${message.id as string}/decision` && method === 'POST') {
@@ -1500,6 +1605,13 @@ describe('the web app, signed out', () => {
     render(App, { config: CONFIG });
     expect((await screen.findByRole('alert')).textContent).toContain('Enkel actieve accounts van het bedrijf');
     expect(location.search).toBe('');
+  });
+
+  it('tells a User set inactive in Admin why they cannot sign in (FR-PL-17)', async () => {
+    serve({ signedIn: false });
+    open('/collections?error=deactivated');
+    render(App, { config: CONFIG });
+    expect((await screen.findByRole('alert')).textContent?.trim()).toBe('Je account staat op inactief in Data Hub. Vraag het Data Team om het weer actief te zetten.');
   });
 });
 
@@ -1778,7 +1890,7 @@ describe('the web app, for the Data Team', () => {
     expect(screen.getByRole('link', { name: /Saved searches/ }).getAttribute('aria-current')).toBe('page');
   });
 
-  it('adds a waiting Resource to a Collection from its own page: the Collection first, then its model type, grain and fields (FR-CO-31, DEC-UX-131)', async () => {
+  it('adds a waiting Resource to a Collection from its own page: the Collection first, then its model type, Grain and fields (FR-CO-31, DEC-UX-131)', async () => {
     const calls = serve({ as: 'admin' });
     open('/resources/r1');
     render(App, { config: CONFIG });
@@ -1795,7 +1907,7 @@ describe('the web app, for the Data Team', () => {
     // The next steps are those of the page of a Collection, with this Resource chosen.
     const type = within(await screen.findByRole('dialog', { name: 'Wat is één rij van Saved searches?' }));
     await fireEvent.click(await type.findByRole('radio', { name: /^dimension/ }));
-    await fireEvent.click(type.getByRole('button', { name: /Volgende: grain en opslag/ }));
+    await fireEvent.click(type.getByRole('button', { name: /Volgende: Grain en opslag/ }));
     const grain = within(await screen.findByRole('dialog', { name: 'Grain en opslag van Saved searches' }));
     await fireEvent.input(grain.getByRole('textbox', { name: 'Wat één rij is, in woorden' }), { target: { value: 'saved search' } });
     await fireEvent.click(grain.getByRole('button', { name: /Volgende: velden en relaties/ }));
@@ -2324,7 +2436,7 @@ const GRAIN_RUN: RunView = {
 };
 
 describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)', () => {
-  /** eda with the EDA of Weekly lead volume, which a run of The grain holds changes. */
+  /** eda with the EDA of Weekly lead volume, which a run of The Grain holds changes. */
   function serveEda(options: { started?: boolean } = {}) {
     let view = edaWith();
     let started = options.started ?? true;
@@ -2371,11 +2483,11 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     expect(guide.getByRole('button', { name: /^Datumbereik/ }).textContent).toContain('Nog niet toegevoegd');
     expect(guide.getByRole('button', { name: /^Verkapte lege waarden/ }).textContent).toContain('Nog niet toegevoegd');
     expect(guide.getByRole('button', { name: /^Waarden zonder match/ }).textContent).toContain('Komt eraan: Data Hub voert hem nog niet uit');
-    expect(guide.getByRole('button', { name: /^De grain klopt/ }).textContent).toContain('Nog niet toegevoegd');
+    expect(guide.getByRole('button', { name: /^De Grain klopt/ }).textContent).toContain('Nog niet toegevoegd');
     // The step to do now is the best next step, as the page proposes it, unfolded: The grain holds, while it is open,
     // whatever else misses more (DEC-ED-37).
-    expect(guide.getByRole('button', { name: /^De grain klopt/ }).getAttribute('aria-expanded')).toBe('true');
-    expect(guide.getByRole('button', { name: /^Lege waarden per sleutelveld/ }).getAttribute('aria-expanded')).toBe('false');
+    expect(guide.getByRole('button', { name: /^De Grain klopt/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(guide.getByRole('button', { name: /^Lege waarden per Key Field/ }).getAttribute('aria-expanded')).toBe('false');
     expect(guide.getByText(/Nog 10 te gaan, waarvan 3 eraan komen: ze tellen toch mee/)).toBeTruthy();
     // It stays open on every other page; its Resource leads back to its EDA, where, opened there, it stays open.
     await fireEvent.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Query' }));
@@ -2403,7 +2515,7 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2/probes/grainHolds'));
     // On the detail it is open as the User left it, its step open on the page, without a way there.
     const here = within(await box());
-    const grain = here.getByRole('button', { name: /^De grain klopt/ });
+    const grain = here.getByRole('button', { name: /^De Grain klopt/ });
     expect(grain.getAttribute('aria-expanded')).toBe('true');
     expect(here.getByText('Open op de pagina')).toBeTruthy();
     expect(within(document.getElementById('flow-step-grainHolds') as HTMLElement).queryByRole('button', { name: /Open de EDA-Probe/ })).toBeNull();
@@ -2412,8 +2524,8 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     await fireEvent.click(await main.findByRole('button', { name: /^Uitvoeren$/ }));
     await vi.waitFor(() => expect(calls).toContainEqual(expect.objectContaining({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/runs' })));
     await vi.waitFor(() => expect(here.getByText('1 van 10 nodige EDA-Probes af')).toBeTruthy());
-    expect(here.getByRole('button', { name: /^De grain klopt/ }).textContent).toContain('Zoals verwacht');
-    expect(here.getByRole('button', { name: /^Lege waarden per sleutelveld/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(here.getByRole('button', { name: /^De Grain klopt/ }).textContent).toContain('Zoals verwacht');
+    expect(here.getByRole('button', { name: /^Lege waarden per Key Field/ }).getAttribute('aria-expanded')).toBe('true');
     // Close takes it away; Guide me brings it back.
     await fireEvent.click(here.getByRole('button', { name: 'Sluiten' }));
     expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
@@ -2428,10 +2540,10 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     const gaps = within(await screen.findByRole('region', { name: 'Hiaten' }));
     await fireEvent.click(gaps.getByRole('button', { name: /Probe toevoegen/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Een EDA-Probe toevoegen' }));
-    await fireEvent.click(sheet.getByRole('link', { name: /Lege waarden per sleutelveld/ }));
+    await fireEvent.click(sheet.getByRole('link', { name: /Lege waarden per Key Field/ }));
     await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2/probes/nullsPerKeyField'));
     expect(screen.queryByRole('dialog', { name: 'Een EDA-Probe toevoegen' })).toBeNull();
-    expect(await within(screen.getByRole('main')).findByRole('heading', { level: 2, name: 'Lege waarden per sleutelveld' })).toBeTruthy();
+    expect(await within(screen.getByRole('main')).findByRole('heading', { level: 2, name: /^Lege waarden per Key Field/ })).toBeTruthy();
   });
 
   it('is there only while the EDA is in progress', async () => {
@@ -2579,6 +2691,43 @@ describe('Users, in Admin', () => {
     expect(sheet.queryByRole('button', { name: 'Bewaren' })).toBeNull();
     await fireEvent.click(sheet.getAllByRole('button', { name: 'Sluiten' }).at(-1)!);
     expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+  });
+
+  it('sets a User inactive and active again at once, saying that only signing in changes (FR-PL-17)', async () => {
+    const calls = serve({ as: 'admin' });
+    open('/admin/users');
+    render(App, { config: UAT });
+    await screen.findByRole('table', { name: 'Users' });
+    await fireEvent.click(row('An Claes'));
+    const sheet = within(await screen.findByRole('dialog', { name: 'An Claes' }));
+    expect(sheet.getByText(/^Dit heeft enkel invloed op het aanmelden: een inactieve User kan zich niet meer aanmelden/)).toBeTruthy();
+    expect(sheet.getByText(/Hun Collections, Resources, queries, Lenses, berichten, Groups en Permission group blijven zoals ze zijn\.$/)).toBeTruthy();
+    expect(sheet.getByRole('radio', { name: 'Actief' }).getAttribute('aria-checked')).toBe('true');
+
+    await fireEvent.click(sheet.getByRole('radio', { name: 'Inactief' }));
+    expect(calls).toContainEqual({ method: 'PUT', path: '/users/2/active', body: { active: false } });
+    expect(await sheet.findByText(/^Inactief sinds .+, gezet door Max Verstraete\.$/)).toBeTruthy();
+    // It takes effect at once: the sheet stays open, and the row says so.
+    expect(screen.getByRole('dialog', { name: 'An Claes' })).toBeTruthy();
+    expect(row('An Claes').textContent).toContain('inactief');
+    expect(row('An Claes').classList.contains('gone')).toBe(true);
+
+    await fireEvent.click(sheet.getByRole('radio', { name: 'Actief' }));
+    expect(calls).toContainEqual({ method: 'PUT', path: '/users/2/active', body: { active: true } });
+    await vi.waitFor(() => expect(row('An Claes').textContent).not.toContain('inactief'));
+    expect(sheet.queryByText(/^Inactief sinds/)).toBeNull();
+  });
+
+  it('lets nobody set themselves inactive (FR-PL-17)', async () => {
+    const calls = serve({ as: 'admin' });
+    open('/admin/users');
+    render(App, { config: UAT });
+    await screen.findByRole('table', { name: 'Users' });
+    await fireEvent.click(row('Max Verstraete'));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Max Verstraete' }));
+    expect(sheet.getByText('Je kan jezelf niet op inactief zetten. Een andere User van het Data Team kan het wel.')).toBeTruthy();
+    expect(sheet.queryByRole('radio', { name: 'Inactief' })).toBeNull();
+    expect(calls.some((call) => call.path.endsWith('/active'))).toBe(false);
   });
 
   it('says so when the last User of Admin would leave it (FR-PL-08)', async () => {
@@ -3004,7 +3153,7 @@ describe('the page of a Resource', () => {
     await fireEvent.click(main.getByRole('button', { name: /Bewerken/ }));
     // Intended use and pitfalls are Markdown too, each in the Markdown editor (FR-RC-23).
     expect(main.getByRole('toolbar', { name: /Beoogd gebruik/ })).toBeTruthy();
-    expect(main.getByRole('toolbar', { name: /Valkuilen/ })).toBeTruthy();
+    expect(main.getByRole('toolbar', { name: /Pitfalls/ })).toBeTruthy();
     await fireEvent.input(main.getByRole('textbox', { name: 'Beoogd gebruik' }), { target: { value: 'Weekly **trends**.' } });
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { intendedUse: 'Weekly **trends**.', pitfalls: '' } }));
@@ -3090,7 +3239,7 @@ describe('the page of a Resource', () => {
     await quickDo('het beoogde gebruik bijwerken');
     await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.id).toBe('intended-use'));
     await fireEvent.click(main.getByRole('button', { name: 'Annuleren' }));
-    await quickDo('een sleutelveld toevoegen');
+    await quickDo('een Key Field toevoegen');
     await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.getAttribute('data-pick')).toBe('keyFields'));
   });
 
@@ -3270,8 +3419,8 @@ describe('the page of a Resource', () => {
     await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' });
     await fireEvent.click(main.getByRole('tab', { name: 'Kolommen' }));
     const rowOf = (name: string) => main.getByRole('cell', { name }).closest('tr') as HTMLElement;
-    expect([...rowOf('week_start').querySelectorAll('.pill')].map((pill) => pill.textContent?.trim())).toEqual(['Sleutelveld', 'Partitie']);
-    expect(rowOf('lead_source').textContent).not.toContain('Sleutelveld');
+    expect([...rowOf('week_start').querySelectorAll('.pill')].map((pill) => pill.textContent?.trim())).toEqual(['Key Field', 'Partitie']);
+    expect(rowOf('lead_source').textContent).not.toContain('Key Field');
   });
 
   it('lets its Owner publish it, its first Confirmation, once the declaration is ticked (FR-SR-49, DEC-UX-63)', async () => {
@@ -3285,9 +3434,9 @@ describe('the page of a Resource', () => {
     expect(sheet.getByText(/het hele bedrijf, want de Collection is publiek/)).toBeTruthy();
     expect(sheet.getByText(/jij mag hem publiceren/)).toBeTruthy();
     // Every step required to publish done; what is advised or for the EDA holds nothing up (DEC-MR-15).
-    expect(sheet.getByText(/Nodig om te publiceren, alles gedaan:/).closest('p')?.textContent).toContain('Business Description; Sleutelvelden; Velden; Beoogd gebruik; Valkuilen; Reliable since; Known Gaps.');
+    expect(sheet.getByText(/Nodig om te publiceren, alles gedaan:/).closest('p')?.textContent).toContain('Business Description; Key Fields; Velden; Beoogd gebruik; Pitfalls; Reliable since.');
     expect(sheet.getByText(/Aangeraden:/).closest('p')?.textContent).toContain('1 ander veld zonder Business Description');
-    expect(sheet.getByText(/Voor de EDA, later:/).closest('p')?.textContent).toContain('geen modeltype vastgelegd; geen grain vastgelegd.');
+    expect(sheet.getByText(/Voor de EDA, later:/).closest('p')?.textContent).toContain('geen modeltype vastgelegd; geen Grain vastgelegd.');
     // The card, read back: what the declaration accepts (DEC-MR-17).
     expect(sheet.getByText('Wat je bevestigt · de kaart, voorgelezen')).toBeTruthy();
     // Reliable since on a line of its own, with why not earlier, before the Known Gaps (FR-RC-31).
@@ -3325,7 +3474,7 @@ describe('the page of a Resource', () => {
     expect(await sheet.findByRole('alert')).toHaveProperty('textContent', 'Niet gepubliceerd: een stap die nodig is om te publiceren staat open. De lijst hierboven toont welke.');
     const reads = calls.filter((call) => call.method === 'GET' && call.path === '/resources/r2');
     expect(reads.length).toBeGreaterThan(1);
-    expect(sheet.getByText('Velden:').closest('p')?.textContent).toContain('Sleutelvelden zonder Business Description: week_start;');
+    expect(sheet.getByText('Velden:').closest('p')?.textContent).toContain('Key Fields zonder Business Description: week_start;');
     expect((sheet.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true);
     expect(main.queryByText('Gepubliceerd', { selector: '.chip' })).toBeNull();
   });
@@ -3338,14 +3487,15 @@ describe('the page of a Resource', () => {
     await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' });
     // Maturity names the steps required to publish, the open ones with the way to them.
     await fireEvent.click(main.getByRole('tab', { name: 'Maturiteit' }));
-    expect(main.getByText('Daarvoor zijn de stappen gedaan die nodig zijn om te publiceren: nu 5 van 7.')).toBeTruthy();
+    expect(main.getByText('Daarvoor zijn de stappen gedaan die nodig zijn om te publiceren: nu 5 van 6.')).toBeTruthy();
     expect(main.getByText(/Of laat Claude je er stap voor stap door leiden/)).toBeTruthy();
     // Publish warns first: what is open, the way to each, and "Guide me"; the publication does not open.
     await fireEvent.click(main.getAllByRole('button', { name: /Publiceren/ })[0]!);
     const warning = within(await main.findByRole('dialog', { name: 'Nog niet klaar om te publiceren' }));
-    expect(warning.getByText('2 van de 7 stappen die nodig zijn om te publiceren zijn nog open:')).toBeTruthy();
-    expect(warning.getByRole('button', { name: /^Valkuilen/ }).textContent).toContain('geen geschreven, en niemand zei dat er geen zijn');
-    expect(warning.getByRole('button', { name: /^Known Gaps/ })).toBeTruthy();
+    expect(warning.getByText('1 van de 6 stappen die nodig zijn om te publiceren is nog open:')).toBeTruthy();
+    expect(warning.getByRole('button', { name: /^Pitfalls/ }).textContent).toContain('geen geschreven, en niemand zei dat er geen zijn');
+    // The Known Gaps are advised: they hold nothing up (DEC-MR-22).
+    expect(warning.queryByRole('button', { name: /^Known Gaps/ })).toBeNull();
     expect(warning.getByRole('button', { name: 'Begeleid me' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Weekly lead volume' })).toBeNull();
     // "I'll do it myself" closes it.
@@ -3353,7 +3503,7 @@ describe('the page of a Resource', () => {
     expect(main.queryByRole('dialog', { name: 'Nog niet klaar om te publiceren' })).toBeNull();
     // A step leads to its place, opened for editing, its field in focus (DEC-UX-303).
     await fireEvent.click(main.getAllByRole('button', { name: /Publiceren/ })[0]!);
-    await fireEvent.click(within(await main.findByRole('dialog', { name: 'Nog niet klaar om te publiceren' })).getByRole('button', { name: /^Valkuilen/ }));
+    await fireEvent.click(within(await main.findByRole('dialog', { name: 'Nog niet klaar om te publiceren' })).getByRole('button', { name: /^Pitfalls/ }));
     await vi.waitFor(() => expect(document.activeElement?.id).toBe('pitfalls'));
     expect(main.queryByRole('dialog', { name: 'Nog niet klaar om te publiceren' })).toBeNull();
     // Its pitfalls: write them, or say there are none.
@@ -3374,22 +3524,22 @@ describe('the page of a Resource', () => {
     await fireEvent.click(main.getAllByRole('button', { name: /Publiceren/ })[0]!);
     await fireEvent.click(await main.findByRole('button', { name: 'Begeleid me' }));
     const box = within(await screen.findByRole('complementary', { name: 'Beschrijven en publiceren · Weekly lead volume' }));
-    expect(box.getByText('5 van de 7 stappen die nodig zijn om te publiceren klaar')).toBeTruthy();
+    expect(box.getByText('5 van de 6 stappen die nodig zijn om te publiceren klaar')).toBeTruthy();
     // It starts at the first step still open, with what, why and how; a done step carries its tick and is folded.
-    expect(box.getByRole('button', { name: /^Valkuilen/ }).getAttribute('aria-expanded')).toBe('true');
-    expect(box.getByText(/Jij kent de valkuilen/)).toBeTruthy();
+    expect(box.getByRole('button', { name: /^Pitfalls/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(box.getByText(/Jij kent de Pitfalls/)).toBeTruthy();
     expect(box.getByRole('button', { name: /^Business Description/ }).getAttribute('aria-expanded')).toBe('false');
     expect(box.getByRole('button', { name: /^Business Description/ }).textContent).toContain('klaar');
     expect(box.getByRole('button', { name: /^Teruglezen en publiceren/ }).textContent).toContain('Na de stappen hierboven');
     // A step opens by a click, and its button leads to its place, opened for editing (DEC-UX-303).
     await fireEvent.click(box.getByRole('button', { name: /^Beoogd gebruik/ }));
     expect(box.getByRole('button', { name: /^Beoogd gebruik/ }).getAttribute('aria-expanded')).toBe('true');
-    await fireEvent.click(box.getByRole('button', { name: /^Valkuilen/ }));
-    await fireEvent.click(box.getByRole('button', { name: /Schrijf de valkuilen/ }));
+    await fireEvent.click(box.getByRole('button', { name: /^Pitfalls/ }));
+    await fireEvent.click(box.getByRole('button', { name: /Schrijf de Pitfalls/ }));
     await vi.waitFor(() => expect(document.activeElement?.id).toBe('pitfalls'));
     // Minimize folds it to a strip with its progress; Maximize opens it again (DEC-UX-301).
     await fireEvent.click(box.getByRole('button', { name: 'Minimaliseren' }));
-    const strip = within(await screen.findByRole('complementary', { name: /Beschrijven en publiceren · Weekly lead volume · 5 van de 7/ }));
+    const strip = within(await screen.findByRole('complementary', { name: /Beschrijven en publiceren · Weekly lead volume · 5 van de 6/ }));
     expect(strip.getByText('5')).toBeTruthy();
     await fireEvent.click(strip.getByRole('button', { name: 'Maximaliseren' }));
     // It stays open on every page of Data Hub (DEC-UX-300).
@@ -3491,21 +3641,21 @@ describe('the page of a Resource', () => {
     expect(main.queryByRole('tab', { name: 'Gevarenzone' })).toBeNull();
   });
 
-  it('lets a Data Admin change its model type, grain and relations with Edit relations, in three steps (DEC-UX-107, DEC-CO-27)', async () => {
+  it('lets a Data Admin change its model type, Grain and relations with Edit relations, in three steps (DEC-UX-107, DEC-CO-27)', async () => {
     const calls = serve({ as: 'admin' });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
     await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' });
     await fireEvent.click(main.getByRole('tab', { name: 'Kolommen' }));
-    await fireEvent.click(main.getByRole('button', { name: /Relaties bewerken/ }));
+    await fireEvent.click(main.getByRole('button', { name: /Grain en relaties bewerken/ }));
     // It opens at its model type, the steps on top without choosing a Resource.
     const type = within(await screen.findByRole('dialog', { name: 'Wat is één rij van Weekly lead volume?' }));
     expect(type.getByRole('navigation', { name: 'Stappen' }).textContent).toMatch(/^\s*1\s*Modeltype\s*2\s*Grain en opslag\s*3\s*Velden en relaties\s*$/);
     expect(type.getByText('Kies een modeltype')).toBeTruthy();
     await fireEvent.click(type.getByRole('radio', { name: /^event/ }));
     expect(type.getByText(/vraagt wanneer het gebeurde/)).toBeTruthy();
-    await fireEvent.click(type.getByRole('button', { name: /Volgende: grain en opslag/ }));
+    await fireEvent.click(type.getByRole('button', { name: /Volgende: Grain en opslag/ }));
     const grain = within(await screen.findByRole('dialog', { name: 'Grain en opslag van Weekly lead volume' }));
     await fireEvent.click(grain.getByRole('button', { name: /Volgende: velden en relaties/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Velden en relaties van Weekly lead volume' }));
@@ -3536,7 +3686,7 @@ describe('the page of a Resource', () => {
     const main = within(await screen.findByRole('main'));
     await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' });
     await fireEvent.click(main.getByRole('tab', { name: 'Kolommen' }));
-    await fireEvent.click(main.getByRole('button', { name: /Relaties bewerken/ }));
+    await fireEvent.click(main.getByRole('button', { name: /Grain en relaties bewerken/ }));
     // It opens at the fields, without the steps of the model type and the grain, which only a Data Admin changes.
     const sheet = within(await screen.findByRole('dialog', { name: 'Velden en relaties van Weekly lead volume' }));
     expect(sheet.queryByRole('navigation', { name: 'Stappen' })).toBeNull();
@@ -3776,7 +3926,7 @@ describe('the web app, for the Data Team, with Collections', () => {
     await fireEvent.click(sheet.getByRole('radio', { name: /Saved searches/ }));
     await fireEvent.click(sheet.getByRole('button', { name: /Volgende: modeltype/ }));
     await fireEvent.click(await screen.findByRole('radio', { name: /^other/ }));
-    await fireEvent.click(screen.getByRole('button', { name: /Volgende: grain en opslag/ }));
+    await fireEvent.click(screen.getByRole('button', { name: /Volgende: Grain en opslag/ }));
     await fireEvent.input(await screen.findByRole('textbox', { name: 'Wat één rij is, in woorden' }), { target: { value: 'saved search' } });
     await fireEvent.click(screen.getByRole('button', { name: /Volgende: velden en relaties/ }));
     const second = within(await screen.findByRole('dialog', { name: 'Velden en relaties van Saved searches' }));
@@ -3815,7 +3965,7 @@ describe('the web app, for the Data Team, with Collections', () => {
     expect(cards.map((card) => card.getAttribute('value'))).toEqual(['event', 'state', 'fact', 'dimension', 'aggregate', 'other']);
     expect(cards.filter((card) => (card as HTMLInputElement).checked)).toEqual([]);
     expect(type.getByRole('radio', { name: /^dimension/ }).closest('label')?.textContent).toContain('Wat het beschrijft · vereist');
-    const toGrain = type.getByRole('button', { name: /Volgende: grain en opslag/ }) as HTMLButtonElement;
+    const toGrain = type.getByRole('button', { name: /Volgende: Grain en opslag/ }) as HTMLButtonElement;
     expect(toGrain.disabled).toBe(true);
     expect(type.getByText('Kies een modeltype')).toBeTruthy();
     await fireEvent.click(type.getByRole('radio', { name: /^dimension/ }));
@@ -3843,7 +3993,7 @@ describe('the web app, for the Data Team, with Collections', () => {
     expect(mapping.value).toBe('is');
     expect((second.getByRole('combobox', { name: 'Entity-identiteit van search_id' }) as HTMLInputElement).value).toBe('search.searchId');
     expect(second.getByText('Voorgesteld op basis van de naam')).toBeTruthy();
-    expect(second.getByText('Eén rij per search: de grain is dit veld')).toBeTruthy();
+    expect(second.getByText('Eén rij per search: de Grain is dit veld')).toBeTruthy();
     // A field mapped by hand, with an Entity the Domain Model does not have yet (DEC-CO-21).
     await fireEvent.change(second.getByRole('combobox', { name: 'Mapping van filters' }), { target: { value: 'occurredWithin' } });
     const identity = second.getByRole('combobox', { name: 'Entity-identiteit van filters' });
@@ -3930,7 +4080,8 @@ const RENAMED = {
 
 describe('the model type of a Resource and the fields it asks for (FR-CO-44, FR-CO-45, FR-RC-28, FR-RC-29)', () => {
   /** The value of a fact of what one row is, by its label. */
-  const fact = (label: string) => (screen.getByText(label, { selector: 'dt' }).nextElementSibling?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  // A label that is a term of the dictionary carries its ⓘ after its text (DEC-UX-340).
+  const fact = (label: string) => ([...document.querySelectorAll('dt')].find((dt) => dt.textContent?.trim().startsWith(label))?.nextElementSibling?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
   it('shows what one row is at the end of its Description, by role, and lets a Data Admin change its model type, which drops its fields (DEC-UX-263, DEC-RC-22)', async () => {
     const calls = serve({ as: 'admin', weekly: AGGREGATE });
@@ -3951,7 +4102,7 @@ describe('the model type of a Resource and the fields it asks for (FR-CO-44, FR-
     expect((type.getByRole('radio', { name: /^aggregate/ }) as HTMLInputElement).checked).toBe(true);
     expect(type.getByRole('radio', { name: /^aggregate/ }).closest('label')?.textContent).toContain('Nu');
     // "Next" waits for another model type.
-    const next = type.getByRole('button', { name: /Volgende: grain en opslag/ }) as HTMLButtonElement;
+    const next = type.getByRole('button', { name: /Volgende: Grain en opslag/ }) as HTMLButtonElement;
     expect(next.disabled).toBe(true);
     expect(type.getByText('Kies een ander modeltype')).toBeTruthy();
     await fireEvent.click(type.getByRole('radio', { name: /^event/ }));
@@ -3970,6 +4121,24 @@ describe('the model type of a Resource and the fields it asks for (FR-CO-44, FR-
         body: expect.objectContaining({ modelType: 'event', typeFields: [{ field: 'week_start', role: 'happenedAt', origin: 'dbt' }] }),
       }),
     );
+  });
+
+  it('lets a Data Admin change its Grain from what one row is, the model type kept, without choosing another (FR-RC-35, DEC-UX-341)', async () => {
+    const calls = serve({ as: 'admin', weekly: AGGREGATE });
+    open('/resources/r2');
+    render(App, { config: CONFIG });
+    await fireEvent.click(await screen.findByRole('tab', { name: 'Beschrijving' }));
+    // Next to Change model type, with the ⓘ of Grain after it, outside the button.
+    const button = screen.getByRole('button', { name: 'Grain en relaties bewerken' });
+    expect(button.textContent).not.toContain('ⓘ');
+    expect(button.parentElement?.textContent).toContain('ⓘ');
+    await fireEvent.click(button);
+    // It opens on the Grain and storage; Next leads on, and the model type is one click back.
+    const grain = within(await screen.findByRole('dialog', { name: 'Grain en opslag van Weekly lead volume' }));
+    await fireEvent.click(grain.getByRole('button', { name: /Volgende: velden en relaties/ }));
+    const fields = within(await screen.findByRole('dialog', { name: 'Velden en relaties van Weekly lead volume' }));
+    await fireEvent.click(fields.getByRole('button', { name: 'Bewaren' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/resources/r2/details', body: expect.objectContaining({ modelType: 'aggregate' }) }));
   });
 
   it('warns everyone that a field of its model type is gone, and shows the role gone in its Description (FR-RC-29, DEC-UX-264)', async () => {
@@ -4039,7 +4208,7 @@ describe('the model type of a Resource and the fields it asks for (FR-CO-44, FR-
     const type = within(await screen.findByRole('dialog', { name: 'Wat is één rij van Weekly lead volume?' }));
     expect((type.getByRole('radio', { name: /^aggregate/ }) as HTMLInputElement).checked).toBe(true);
     expect(type.queryByText(/^Zijn modeltype is nu/)).toBeNull();
-    expect((type.getByRole('button', { name: /Volgende: grain en opslag/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect((type.getByRole('button', { name: /Volgende: Grain en opslag/ }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('lists the Resources to complete for the Data Team in the panel, each with what it misses, and opens one (FR-CO-45, DEC-UX-265)', async () => {
@@ -4055,7 +4224,9 @@ describe('the model type of a Resource and the fields it asks for (FR-CO-44, FR-
     render(App, { config: CONFIG });
     const panel = within(await screen.findByRole('complementary', { name: 'Collections' }));
     expect(await panel.findByText('Te vervolledigen')).toBeTruthy();
-    expect(panel.getByText(/modeltypes te vervolledigen · enkel Data Team/).textContent).toContain('3');
+    // How many, before its name; only Data Admins see it (DEC-UX-335).
+    expect(panel.getByText('modeltypes te vervolledigen · enkel Data Admins')).toBeTruthy();
+    expect(panel.getByText('Te vervolledigen').previousElementSibling?.textContent).toBe('3');
     const weekly = panel.getByRole('link', { name: /Weekly lead volume/ });
     expect(weekly.textContent).toContain('lead_count niet gemarkeerd');
     expect(panel.getByRole('link', { name: /Lead sources/ }).textContent).toContain('nog geen modeltype');
@@ -4184,7 +4355,7 @@ describe('Query', () => {
     expect(back.textContent).toContain('-- mine');
   });
 
-  it('takes the open query out of its Project with the Project button: no Project is active then, and the query stays as the User left it (DEC-UX-317, DEC-UX-318)', async () => {
+  it('takes the open query out of its Project with the Project button: the details of the Project open, still active, and what was typed is kept (DEC-UX-370, DEC-UX-318)', async () => {
     const partners = { ...QUERY, id: 'q2', name: 'Partner share per week' };
     const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1', 'q2'] };
     const calls = serve({ queries: [{ ...QUERY }, partners], projects: [credit] });
@@ -4200,15 +4371,28 @@ describe('Query', () => {
     expect(menu.getByRole('menuitem', { name: /Ander project/ }).textContent).toContain('nu in Credit leads Q4');
     await fireEvent.click(menu.getByRole('menuitem', { name: /Uit project halen/ }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/projects/p1/queries/q1' }));
-    // No Project is active now: the row is gone, and the query stays open as it was.
-    await vi.waitFor(() => expect(main.queryByRole('navigation', { name: 'De queries van Credit leads Q4' })).toBeNull());
-    const still = main.getByRole('textbox', { name: /Leads per source name/ });
-    expect(still).toBe(editor);
-    expect(still.textContent).toContain('-- mine');
-    expect(location.pathname).toBe('/query/q1');
-    // In none now: Add to project.
-    await fireEvent.click(main.getByRole('button', { name: /^Project/ }));
-    expect(within(main.getByRole('menu', { name: 'Project' })).getByRole('menuitem', { name: /Aan project toevoegen/ })).toBeTruthy();
+    // What was typed just before is kept first, with its Pre-flight.
+    expect(calls.some((call) => call.path === '/queries/q1/preflight' && JSON.stringify(call.body).includes('-- mine'))).toBe(true);
+    // The details of the Project open, which stays active, its row on top without the query.
+    await vi.waitFor(() => expect(location.pathname).toBe('/query/projects/p1'));
+    expect(await main.findByRole('heading', { level: 1, name: /Credit leads Q4/ }, { timeout: 3000 })).toBeTruthy();
+    const row = within(await main.findByRole('navigation', { name: 'De queries van Credit leads Q4' }));
+    await vi.waitFor(() => expect(row.queryByRole('link', { name: /Leads per source name/ })).toBeNull());
+    expect(row.getByRole('link', { name: /Partner share per week/ })).toBeTruthy();
+  });
+
+  it('opens the details of the Project when the × takes the open query out of it (DEC-UX-370)', async () => {
+    const partners = { ...QUERY, id: 'q2', name: 'Partner share per week' };
+    const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1', 'q2'] };
+    const calls = serve({ queries: [{ ...QUERY }, partners], projects: [credit] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const row = within(await main.findByRole('navigation', { name: 'De queries van Credit leads Q4' }, { timeout: 3000 }));
+    await fireEvent.click(await row.findByRole('button', { name: 'Leads per source name uit Credit leads Q4 halen' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/projects/p1/queries/q1' }));
+    await vi.waitFor(() => expect(location.pathname).toBe('/query/projects/p1'));
+    expect(await main.findByRole('navigation', { name: 'De queries van Credit leads Q4' })).toBeTruthy();
   });
 
   it('lists what was done first, and Ctrl+1 to Ctrl+9 highlight a row without doing it (DEC-UX-242)', async () => {
@@ -4279,6 +4463,24 @@ describe('Query', () => {
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/projects/p1/order', body: { queries: ['q3', 'q1', 'q2'] } }));
     await fireEvent.keyDown(document.body, { key: '1', code: 'Digit1', ctrlKey: true });
     await vi.waitFor(() => expect(location.pathname).toBe('/query/q3'));
+  });
+
+  it('lists every query of a row of more than six under All, each with its key, below the row at its right (DEC-UX-283)', async () => {
+    const names = ['Leads per source name', 'Partner share per week', 'Listings per postal code', 'Visits per channel', 'Leads per region', 'Price per square metre', 'Credit leads per week'];
+    const queries = names.map((name, at) => ({ ...QUERY, id: `q${at + 1}`, name }));
+    serve({ queries, projects: [{ id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: queries.map((query) => query.id) }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const row = within(await screen.findByRole('navigation', { name: 'De queries van Credit leads Q4' }, { timeout: 3000 }));
+    await row.findByRole('link', { name: /Credit leads per week/ }, { timeout: 3000 });
+    await fireEvent.click(row.getByRole('button', { name: /Alle 7/ }));
+    const menu = row.getByRole('menu', { name: 'Elke query van deze rij, met zijn toets' });
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.querySelector('.title')?.textContent)).toEqual(names);
+    // Its own name for the right edge: `end` is the flex box of All, which made the list one row with the queries out of view.
+    expect(menu.classList.contains('end')).toBe(false);
+    expect(menu.classList.contains('right')).toBe(true);
+    await fireEvent.click(within(menu).getByRole('menuitem', { name: /Price per square metre/ }));
+    await vi.waitFor(() => expect(location.pathname).toBe('/query/q6'));
   });
 
   it('opens the quick window with Ctrl+K and Ctrl+Shift+P, with the commands of the query first, and does one (DEC-UX-237, OP-UX-87)', async () => {
@@ -4524,6 +4726,28 @@ describe('Query', () => {
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/me/settings/panel.open', body: { value: true } }));
   });
 
+  it('reads the open Project again with Refresh, its page and its row, such as a query Claude added to it meanwhile (DEC-UX-163, DEC-UX-254)', async () => {
+    const partners = { ...QUERY, id: 'q2', name: 'Partner share per week' };
+    const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1'] };
+    serve({ queries: [{ ...QUERY }, partners], projects: [credit] });
+    open('/query/projects/p1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const list = within(await main.findByRole('table', { name: /queries/i }, { timeout: 3000 }));
+    await list.findByText('Leads per source name');
+    const row = within(await main.findByRole('navigation', { name: 'De queries van Credit leads Q4' }, { timeout: 3000 }));
+    expect(list.queryByText('Partner share per week')).toBeNull();
+    // Claude adds a query to it meanwhile; the quick window reads it again, on the page and in the row.
+    credit.queries.push('q2');
+    await quickDo('de queries vernieuwen');
+    expect(await list.findByText('Partner share per week')).toBeTruthy();
+    expect(await row.findByRole('link', { name: /Partner share per week/ })).toBeTruthy();
+    // ↻ in the panel does the same.
+    credit.queries.reverse();
+    await fireEvent.click(within(screen.getByRole('complementary', { name: 'Query' })).getByRole('button', { name: 'De lijst van queries vernieuwen' }));
+    await vi.waitFor(() => expect(list.getAllByRole('row').map((one) => one.textContent).join(' ').indexOf('Partner share per week')).toBeLessThan(list.getAllByRole('row').map((one) => one.textContent).join(' ').indexOf('Leads per source name')));
+  });
+
   it('offers to refresh the queries only on the screens of Query (DEC-UX-254)', async () => {
     serve();
     open('/collections');
@@ -4666,6 +4890,20 @@ describe('Query', () => {
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/queries/q1/runs', body: { sql: formatBigQuery(`${QUERY.sql}-- all weeks\n`), parameters: [], approve: true } }));
   });
 
+  it('lets a Data Admin approve a run above 1 GB themselves, with a warning and no Request (DEC-PL-12)', async () => {
+    const calls = serve({ queries: [{ ...QUERY, sql: `${QUERY.sql}-- five years\n` }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const run = await main.findByRole('button', { name: /Goedkeuren en uitvoeren\s*4,8 GB/ }, { timeout: 3000 });
+    expect(main.getAllByText('Leest meer dan 1 GB: kijk na of dat moet').length).toBeGreaterThan(0);
+    expect(main.getByText('Hoogstens 4,8 GB, meer dan 1 GB: je keurt hem zelf goed, zonder grens. Kijk eerst na of hij zoveel moet lezen.')).toBeTruthy();
+    expect(main.queryByRole('button', { name: /Naar het Data Team sturen/ })).toBeNull();
+    await vi.waitFor(() => expect((run as HTMLButtonElement).disabled).toBe(false));
+    await fireEvent.click(run);
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/queries/q1/runs', body: { sql: formatBigQuery(`${QUERY.sql}-- five years\n`), parameters: [], approve: true } }));
+  });
+
   it('shows a Broken query with what it misses and since when, Run off, and a red dot in the panel (FR-SR-53, DEC-UX-160)', async () => {
     const missing = { kind: 'column', name: 'lead_source', since: '2026-10-28T05:17:00Z' };
     serve({ queries: [{ ...QUERY, lastRunAt: new Date().toISOString(), broken: missing }] });
@@ -4783,7 +5021,7 @@ describe('Query', () => {
     await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Snelvenster' }), { key: 'Enter' });
     const window = within(await screen.findByRole('dialog', { name: 'stg_oltp__leads' }));
     await window.findByText('One row per lead as the OLTP database keeps it.');
-    expect(calls).toContainEqual({ method: 'GET', path: '/outside-table?key=immoscoop-dataplatform-398214.dbt_prod_staging.stg_oltp__leads' });
+    expect(calls).toContainEqual({ method: 'GET', path: '/outside-table?key=immoscoop-dataplatform-398214.dbt_prod_staging.stg_oltp__leads&name=immoscoop-dataplatform-398214.dbt_prod_staging.stg_oltp__leads' });
     const facts = (window.getByText('Uit BigQuery, nu').closest('div') as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
     expect(facts).toContain('Tabel · incremental in dbt');
     expect(facts).toContain('created_date, per dag · BigQuery vraagt er een filter op');
@@ -4801,6 +5039,47 @@ describe('Query', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'stg_oltp__leads' })).toBeNull());
     await fireEvent.click(main.getByRole('button', { name: 'stg_oltp__leads' }));
     expect(await screen.findByRole('dialog', { name: 'stg_oltp__leads' })).toBeTruthy();
+  });
+
+  it('reads a table only BigQuery knows: a database on its chip, only what BigQuery knows in its window, and a table BigQuery does not have as an error (FR-SR-75, DEC-UX-368)', async () => {
+    const table = '`immoscoop-dataplatform-398214.colleciones_dbt.intm_touch__touchDate`';
+    const calls = serve({ as: 'admin', queries: [{ ...QUERY, resources: [], sql: `select * from ${table}\nwhere touch_date = '2026-11-28'` }] });
+    open('/query/q1');
+    const { unmount } = render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    // The same quiet chip, only its name; that dbt does not know it, or not yet, on a hover.
+    const chip = (await main.findByText('intm_touch__touchDate', { selector: '.chip .mono' }, { timeout: 3000 })).closest('.chip') as HTMLElement;
+    expect(chip.textContent?.trim()).toBe('intm_touch__touchDate');
+    expect(chip.title).toMatch(/^Niet in dbt · een tabel die BigQuery heeft, maar die geen dbt-project dat Data Hub volgt kent, of nog niet/);
+    expect(await main.findByRole('button', { name: /Uitvoeren\s*40 MB/ })).toBeTruthy();
+    const line = main.getByText(/Leest een tabel buiten Data Hub:/).closest('p') as HTMLElement;
+    expect(line.textContent).toContain('intm_touch__touchDate');
+
+    // Its window: nothing from dbt, its dataset, its columns from BigQuery, asked by its full name in its own case.
+    await fireEvent.click(chip);
+    const window = within(await screen.findByRole('dialog', { name: 'intm_touch__touchDate' }));
+    await window.findByText('Types en beschrijvingen uit BigQuery: dbt kent deze tabel niet, of nog niet.');
+    expect(calls).toContainEqual({ method: 'GET', path: `/outside-table?key=${encodeURIComponent('immoscoop-dataplatform-398214.colleciones_dbt.intm_touch__touchdate')}&name=${encodeURIComponent('immoscoop-dataplatform-398214.colleciones_dbt.intm_touch__touchDate')}` });
+    expect(window.getByText(/Geen Resource · niet in dbt/)).toBeTruthy();
+    expect(window.getByText(/Een tabel die BigQuery heeft, maar die geen dbt-project dat Data Hub volgt kent, of nog niet/)).toBeTruthy();
+    expect(window.queryByText('dbt heeft er geen beschrijving van.')).toBeNull();
+    const facts = (window.getByText('Uit BigQuery, nu').closest('div') as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(facts).toContain('Datasetcolleciones_dbt');
+    // A description from BigQuery carries no tag here: all of it comes from BigQuery.
+    expect(window.getByText('Id of the lead, in BigQuery.').closest('.text')?.textContent).toBe('Id of the lead, in BigQuery.');
+    unmount();
+
+    // A table BigQuery does not have, or one in another project: an error under the SQL.
+    serve({ as: 'admin', queries: [{ ...QUERY, resources: [], sql: 'select * from `immoscoop-dataplatform-398214.nowhere.nothing`' }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    expect(
+      await within(await screen.findByRole('main')).findByText(
+        'immoscoop-dataplatform-398214.nowhere.nothing is geen tabel in BigQuery: ze bestaat niet, of ze staat in een ander project dan dat van Data Hub.',
+        undefined,
+        { timeout: 3000 },
+      ),
+    ).toBeTruthy();
   });
 
   it('checks what is typed once it pauses two seconds, a query that opens at once (DEC-UX-154)', async () => {
@@ -4876,6 +5155,8 @@ describe('Query', () => {
     await main.findByText('kon niet nagekeken worden: Uitvoeren kijkt opnieuw na', undefined, { timeout: 3500 });
     const run = main.getByRole('button', { name: /^Uitvoeren/ }) as HTMLButtonElement;
     expect(run.disabled).toBe(false);
+    // Nothing to explain over Run: no pop-out, which showed as an empty box on rest.
+    expect(run.parentElement?.querySelector('[role="tooltip"]')).toBeNull();
     await fireEvent.click(run);
     await vi.waitFor(() => expect(calls.some((call) => call.method === 'POST' && call.path === '/queries/q1/runs')).toBe(true));
   });
@@ -5145,7 +5426,7 @@ describe('Query', () => {
     const item = await panel.findByRole('link', { name: /Credit leads Q4/ });
     expect(item.textContent).toContain('met Karel Leys');
     expect(item.classList.contains('current')).toBe(true);
-    // The × takes it out of the Project, without asking (OP-UX-106); the open query is still in it, so the row stays.
+    // The × takes it out of the Project, without asking (OP-UX-106); the open query is still in it, so the User stays there with the row (DEC-UX-370).
     await fireEvent.click(row.getByRole('button', { name: 'Partner share per week uit Credit leads Q4 halen' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/projects/p1/queries/q2' }));
     expect(row.queryByRole('link', { name: /Partner share per week/ })).toBeNull();
@@ -5272,6 +5553,82 @@ describe('Query', () => {
     expect((sheet.getByRole('radio', { name: /Credit leads Q4/ }) as HTMLInputElement).checked).toBe(true);
     await fireEvent.click(sheet.getByRole('button', { name: 'Toevoegen' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/projects/p1/queries/q1', body: undefined }));
+  });
+
+  it('keeps an archived Project out of the panel, says how many under All projects, and archives one on hover (DEC-UX-354)', async () => {
+    const partner = { id: 'p2', name: 'Partner review', description: '', members: [{ id: ME_ID, name: ME.name }], queries: [] };
+    const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1'] };
+    const wim = { id: 'p3', name: 'Wim-Advert', description: '', members: [{ id: ME_ID, name: ME.name }], queries: [], archivedAt: '2026-11-20T10:00:00Z' };
+    const calls = serve({ queries: [{ ...QUERY }], projects: [partner, credit, wim] });
+    open('/query/new');
+    render(App, { config: CONFIG });
+    const panel = within(await screen.findByRole('complementary', { name: 'Query' }));
+    expect(await panel.findByRole('link', { name: /Partner review/ })).toBeTruthy();
+    expect(panel.queryByRole('link', { name: /Wim-Advert/ })).toBeNull();
+    const all = panel.getByRole('link', { name: /Alle projecten/ });
+    expect(all.getAttribute('href')).toBe('/query/projects');
+    expect(all.textContent).toContain('1 gearchiveerd');
+    // Archive on hover: out of the panel at once, and counted under All projects.
+    await fireEvent.click(panel.getByRole('button', { name: 'Partner review archiveren: uit je paneel' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/projects/p2/archive' }));
+    await vi.waitFor(() => expect(panel.queryByRole('link', { name: /Partner review/ })).toBeNull());
+    expect(panel.getByRole('link', { name: /Alle projecten/ }).textContent).toContain('2 gearchiveerd');
+  });
+
+  it('lists every Project in All projects, opening on All, and puts one back in the panel (DEC-UX-354, DEC-UX-359)', async () => {
+    const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1'] };
+    const wim = { id: 'p3', name: 'Wim-Advert', description: 'Banners per zone', members: [{ id: ME_ID, name: ME.name }], queries: [], archivedAt: '2026-11-20T10:00:00Z' };
+    const calls = serve({ queries: [{ ...QUERY }], projects: [credit, wim] });
+    open('/query/projects');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 1, name: 'Alle projecten' })).toBeTruthy();
+    // It opens on All: every Project, the archived one with Back in your panel.
+    const row = await main.findByRole('link', { name: /Wim-Advert/ });
+    expect(main.getByRole('link', { name: /Credit leads Q4/ })).toBeTruthy();
+    expect(main.getByRole('radio', { name: /^Alle 2/ }).getAttribute('aria-checked')).toBe('true');
+    expect(row.textContent).toContain('Door jou gearchiveerd op');
+    // Archived narrows it to the ones out of the panel.
+    await fireEvent.click(main.getByRole('radio', { name: /^Gearchiveerd 1/ }));
+    expect(main.queryByRole('link', { name: /Credit leads Q4/ })).toBeNull();
+    await fireEvent.click(within(main.getByRole('link', { name: /Wim-Advert/ })).getByRole('button', { name: /Terug in je paneel/ }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/projects/p3/archive' }));
+    // Back in the panel, and none archived any more.
+    const panel = within(await screen.findByRole('complementary', { name: 'Query' }));
+    expect(await panel.findByRole('link', { name: /Wim-Advert/ })).toBeTruthy();
+  });
+
+  it('keeps an archived Project out of the panel, also while it is open, and leaves it archived (DEC-UX-356, DEC-UX-358)', async () => {
+    const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: [] };
+    const wim = { id: 'p3', name: 'Wim-Advert', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1'], archivedAt: '2026-11-20T10:00:00Z' };
+    const calls = serve({ queries: [{ ...QUERY }], projects: [credit, wim] });
+    open('/query/projects/p3');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByText(/^Je archiveerde het op/)).toBeTruthy();
+    const panel = within(await screen.findByRole('complementary', { name: 'Query' }));
+    await panel.findByRole('link', { name: /Credit leads Q4/ });
+    expect(panel.queryByRole('link', { name: /Wim-Advert/ })).toBeNull();
+    expect(panel.getByRole('link', { name: /Alle projecten/ }).textContent).toContain('1 gearchiveerd');
+    expect(calls.some((call) => call.path === '/projects/p3/archive')).toBe(false);
+  });
+
+  it('takes a Project out of the panel at once when it is archived from its own page, while it is open (DEC-UX-358)', async () => {
+    const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1'] };
+    const partner = { id: 'p2', name: 'Partner review', description: '', members: [{ id: ME_ID, name: ME.name }], queries: [] };
+    const calls = serve({ queries: [{ ...QUERY }], projects: [credit, partner] });
+    open('/query/projects/p1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const panel = within(await screen.findByRole('complementary', { name: 'Query' }));
+    await panel.findByRole('link', { name: /Credit leads Q4/ });
+    await fireEvent.click(await main.findByRole('button', { name: 'Credit leads Q4 archiveren' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/projects/p1/archive' }));
+    // Out of the panel at once, though it is the active one and still open; its page says so.
+    await vi.waitFor(() => expect(panel.queryByRole('link', { name: /Credit leads Q4/ })).toBeNull());
+    expect(panel.getByRole('link', { name: /Partner review/ })).toBeTruthy();
+    expect(await main.findByText(/^Je archiveerde het op/)).toBeTruthy();
+    expect(location.pathname).toBe('/query/projects/p1');
   });
 
   it('puts the active Project first in the panel, standing out, with no Close project (DEC-UX-317)', async () => {
@@ -6011,6 +6368,83 @@ describe('Messages', () => {
     expect(await main.findByRole('button', { name: /Sluiten/ })).toBeTruthy();
   });
 
+  it('marks a Message for the User, lists a mark in the panel only while a Message holds it, and opens it as a view (FR-CV-19, DEC-UX-360 to DEC-UX-366)', async () => {
+    const calls = serve({ groups: ['g1'], conversations: [QUESTION, { ...DESCRIBED, marks: ['starred'] }] });
+    open('/messages/m1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const panel = within(screen.getByRole('navigation', { name: 'Berichten' }));
+    // Only the marks that hold a Message, just under the search, with how many.
+    expect(await panel.findByRole('button', { name: /^Met ster\s*1/ })).toBeTruthy();
+    expect(panel.queryByRole('button', { name: /^Opvolgen/ })).toBeNull();
+    expect(panel.queryByRole('button', { name: /^Belangrijk/ })).toBeNull();
+
+    // In the head of the Message opened, one button: a dropdown of the marks, which stays open for another.
+    const detail = within(await screen.findByRole('region', { name: 'Credit leads' }));
+    await fireEvent.click(await detail.findByRole('button', { name: 'Jouw markeringen' }));
+    const menu = within(detail.getByRole('menu', { name: 'Jouw markeringen' }));
+    expect(menu.getAllByRole('menuitemcheckbox').map((item) => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
+      ['Opvolgen', 'false'],
+      ['Belangrijk', 'false'],
+      ['Met ster', 'false'],
+    ]);
+    // Marks are personal, and no line says so (DEC-UX-365).
+    expect(detail.queryByText(/alleen jij/i)).toBeNull();
+    await fireEvent.click(menu.getByRole('menuitemcheckbox', { name: 'Opvolgen' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/messages/m1/marks/followUp' }));
+    await vi.waitFor(() => expect(menu.getByRole('menuitemcheckbox', { name: 'Opvolgen' }).getAttribute('aria-checked')).toBe('true'));
+    await fireEvent.click(menu.getByRole('menuitemcheckbox', { name: 'Belangrijk' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/messages/m1/marks/important' }));
+    // The button shows every mark set, never a number (DEC-UX-362); the panel counts them.
+    expect(await detail.findByRole('button', { name: 'Jouw markeringen: Opvolgen, Belangrijk' })).toBeTruthy();
+    expect(await panel.findByRole('button', { name: /^Opvolgen\s*1/ })).toBeTruthy();
+    expect(panel.getByRole('button', { name: /^Belangrijk\s*1/ })).toBeTruthy();
+
+    // A mark opened as a view: its Messages, read or not, without the chips.
+    await fireEvent.click(panel.getByRole('button', { name: /^Opvolgen\s*1/ }));
+    expect(await main.findByRole('heading', { level: 1, name: 'Opvolgen' })).toBeTruthy();
+    await vi.waitFor(() => expect(calls.some((call) => call.path === '/messages?view=unread&mark=followUp')).toBe(true));
+    expect(main.getByText('De berichten die je markeerde om op te volgen: haal de vlag weg zodra het gedaan is.')).toBeTruthy();
+    const list = within(main.getByRole('region', { name: 'Berichten' }));
+    await list.findByText('Will KBC follow-up be published this month?');
+    expect(main.queryByRole('radiogroup')).toBeNull();
+    // Taken off on its line, it stays there, faded, and the mark keeps its row at 0 until another view (DEC-UX-366).
+    await fireEvent.click(list.getByRole('button', { name: 'Jouw markeringen: Opvolgen, Belangrijk' }));
+    await fireEvent.click(within(list.getByRole('menu', { name: 'Jouw markeringen' })).getByRole('menuitemcheckbox', { name: 'Opvolgen' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/messages/m1/marks/followUp' }));
+    expect(await panel.findByRole('button', { name: /^Opvolgen\s*0/ })).toBeTruthy();
+    expect(list.getByText('Will KBC follow-up be published this month?').closest('.line')?.classList.contains('kept')).toBe(true);
+    expect(list.getByText('Niets is nog gemarkeerd als Opvolgen. Het verdwijnt uit je markeringen zodra je elders kijkt.')).toBeTruthy();
+    await fireEvent.click(panel.getByRole('button', { name: /Voor jou/ }));
+    expect(await main.findByRole('heading', { level: 1, name: 'Voor jou' })).toBeTruthy();
+    await vi.waitFor(() => expect(panel.queryByRole('button', { name: /^Opvolgen/ })).toBeNull());
+
+    // The quick window marks the Message opened, and opens a mark that holds one.
+    await quickDo('markeren: met ster');
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/messages/m1/marks/starred' }));
+    expect(await panel.findByRole('button', { name: /^Met ster\s*2/ })).toBeTruthy();
+    await quickDo('belangrijk tonen');
+    expect(await main.findByRole('heading', { level: 1, name: 'Belangrijk' })).toBeTruthy();
+  });
+
+  it('has the marks in the head of a Message opened in context and on each conversation of the slide-in (DEC-UX-365)', async () => {
+    const calls = serve({ groups: ['g1'], conversations: [{ ...QUESTION, marks: ['followUp'] }] });
+    open('/collections/c1/messages/m1');
+    render(App, { config: CONFIG });
+    const window = within(await screen.findByRole('dialog', { name: 'Credit leads' }));
+    await fireEvent.click(await window.findByRole('button', { name: 'Jouw markeringen: Opvolgen' }));
+    await fireEvent.click(within(window.getByRole('menu', { name: 'Jouw markeringen' })).getByRole('menuitemcheckbox', { name: 'Met ster' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/messages/m1/marks/starred' }));
+    expect(await window.findByRole('button', { name: 'Jouw markeringen: Opvolgen, Met ster' })).toBeTruthy();
+
+    // The slide-in on the Collection: the same button on the conversation.
+    await fireEvent.click(window.getByRole('link', { name: /bericht.* op deze/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: /Credit leads/ }));
+    await fireEvent.click(await sheet.findByRole('button', { name: 'Jouw markeringen: Opvolgen, Met ster' }));
+    await fireEvent.click(within(sheet.getByRole('menu', { name: 'Jouw markeringen' })).getByRole('menuitemcheckbox', { name: 'Opvolgen' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/messages/m1/marks/followUp' }));
+  });
+
   it('does the Messages from the quick window: another view, Mark all as read, Close and Reopen (DEC-UX-255)', async () => {
     const other = { ...QUESTION, id: 'm3', params: { ...QUESTION.params, text: 'Is the partner feed late again?' } };
     const calls = serve({ groups: ['g1'], conversations: [{ ...QUESTION, mayClose: true }, other, DESCRIBED] });
@@ -6040,6 +6474,34 @@ describe('Messages', () => {
     await main.findByRole('button', { name: /Heropenen/ });
     await quickDo('deze message heropenen');
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/messages/m1/reopen' }));
+  });
+
+  it('lets whoever may delete it delete a Question for everyone, after a confirm in place that says what goes (FR-CV-18, DEC-UX-339)', async () => {
+    const calls = serve({ groups: ['g1'], conversations: [{ ...QUESTION, mayDelete: true }] });
+    open('/messages/m1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('button', { name: /^Verwijderen$/ }));
+    // It asks first, in place, and says what goes; Cancel keeps it.
+    const asks = within(main.getByRole('group', { name: 'Verwijderen' }));
+    expect(asks.getByText('Deze Question verwijderen?')).toBeTruthy();
+    await fireEvent.click(asks.getByRole('button', { name: 'Annuleren' }));
+    expect(main.queryByRole('group', { name: 'Verwijderen' })).toBeNull();
+    await fireEvent.click(main.getByRole('button', { name: /^Verwijderen$/ }));
+    await fireEvent.click(within(main.getByRole('group', { name: 'Verwijderen' })).getByRole('button', { name: 'Verwijderen' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/messages/m1' }));
+    // Gone: the Message Centre no longer opens it.
+    await vi.waitFor(() => expect(location.pathname).toBe('/messages'));
+    expect(main.queryByText('Will KBC follow-up be published this month?')).toBeNull();
+  });
+
+  it('offers no Delete to whoever may not delete a Message (FR-CV-18)', async () => {
+    serve({ groups: ['g1'], conversations: [{ ...QUESTION, mayDelete: false }] });
+    open('/messages/m1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByText('Will KBC follow-up be published this month?')).toBeTruthy();
+    expect(main.queryByRole('button', { name: /^Verwijderen$/ })).toBeNull();
   });
 
   it('offers no Close to whoever may not close a Question (FR-CV-16)', async () => {
@@ -6105,6 +6567,80 @@ describe('Messages', () => {
     await fireEvent.click(main.getByRole('button', { name: /Aanvaarden/ }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/messages/m3/decision', body: { outcome: 'accepted', text: 'Once, for the review.' } }));
     expect(await main.findByText('Aanvaard', { selector: '.reply .state' })).toBeTruthy();
+  });
+
+  it('reports a description from dbt as wrong from next to it, and shows every reader it is reported (FR-CV-17, DEC-UX-338)', async () => {
+    const calls = serve({ groups: ['g1'] });
+    open('/resources/r2');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' }, { timeout: 3000 });
+    // Next to the description from dbt on the Summary: it opens the form in the Messages, the description quoted.
+    await fireEvent.click((await main.findAllByRole('button', { name: /Klopt niet\?/ }))[0]!);
+    const sheet = within(await screen.findByRole('dialog', { name: 'Weekly lead volume' }));
+    const form = within(sheet.getByRole('region', { name: 'Wat niet klopt' }));
+    expect(form.getByText('One row per week and lead source.')).toBeTruthy();
+    expect(form.getByText('Het Data Team krijgt de Request; Data, Owner van deze Resource, hoort het ook.')).toBeTruthy();
+    const send = form.getByRole('button', { name: /Naar het Data Team sturen/ });
+    expect((send as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.input(form.getByRole('textbox', { name: /Wat niet klopt/ }), { target: { value: 'It is one row per week, lead source and region.' } });
+    await fireEvent.click(send);
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/description-reports', body: { field: null, text: 'It is one row per week, lead source and region.', should: '' } }),
+    );
+    // Sent, a new Message is back on top, and the Request waits in the list, with a chip of its own.
+    expect(await sheet.findByRole('textbox', { name: 'Nieuw bericht' })).toBeTruthy();
+    expect(await sheet.findByText('De beschrijving uit dbt lijkt niet te kloppen · aan het Data Team')).toBeTruthy();
+    expect(sheet.getByRole('radio', { name: /Requests 1/ })).toBeTruthy();
+    await fireEvent.click(sheet.getByRole('button', { name: /Sluiten/ }));
+    // Every reader sees under the description that it is reported, with the Request.
+    const line = await main.findByRole('note');
+    expect(line.textContent).toContain('Gemeld als fout op');
+    expect(line.textContent).toContain('het Data Team bekijkt het.');
+    expect(within(line).getByRole('link', { name: 'De Request bekijken' }).getAttribute('href')).toBe('/resources/r2/messages/m-1');
+  });
+
+  it('reports the description of a field from Columns, what it should say filled in from its Business Description (FR-CV-17)', async () => {
+    const calls = serve({ groups: ['g1'] });
+    open('/resources/r2');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('tab', { name: 'Kolommen' }, { timeout: 3000 }));
+    const flags = await main.findAllByRole('button', { name: 'Laat het Data Team weten dat deze beschrijving uit dbt niet lijkt te kloppen' });
+    expect(flags).toHaveLength(2);
+    await fireEvent.click(flags[1]!);
+    const form = within(within(await screen.findByRole('dialog', { name: 'Weekly lead volume' })).getByRole('region', { name: 'Wat niet klopt' }));
+    expect(form.getByText('lead_source')).toBeTruthy();
+    expect(form.getByText('Where the lead came from')).toBeTruthy();
+    expect((form.getByRole('textbox', { name: /Wat er zou moeten staan/ }) as HTMLTextAreaElement).value).toBe('The website, the app or a partner.');
+    await fireEvent.input(form.getByRole('textbox', { name: /Wat niet klopt/ }), { target: { value: 'Not where the person came from.' } });
+    await fireEvent.click(form.getByRole('button', { name: /Naar het Data Team sturen/ }));
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/description-reports', body: { field: 'lead_source', text: 'Not where the person came from.', should: 'The website, the app or a partner.' } }),
+    );
+  });
+
+  it('lets a colleague join a reported description, and the Data Team decide on it where it shows (FR-CV-17)', async () => {
+    let calls = serve({ groups: ['g1'], conversations: [{ ...REPORTED }] });
+    open('/resources/r2/messages');
+    const { unmount } = render(App, { config: CONFIG });
+    let sheet = within(await screen.findByRole('dialog', { name: 'Weekly lead volume' }));
+    expect(await sheet.findByText('De beschrijving van lead_source uit dbt lijkt niet te kloppen · aan het Data Team')).toBeTruthy();
+    expect(sheet.getByText('Where the lead came from')).toBeTruthy();
+    await fireEvent.click(sheet.getByRole('button', { name: /Aansluiten/ }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/messages/m4/join' }));
+    expect(await sheet.findByText('Max Verstraete sloot zich aan')).toBeTruthy();
+    // Who does not decide on Requests sees no decision.
+    expect(sheet.queryByRole('textbox', { name: 'Je beslissing' })).toBeNull();
+    unmount();
+
+    calls = serve({ as: 'admin', conversations: [{ ...REPORTED }] });
+    open('/resources/r2/messages');
+    render(App, { config: CONFIG });
+    sheet = within(await screen.findByRole('dialog', { name: 'Weekly lead volume' }));
+    await fireEvent.input(await sheet.findByRole('textbox', { name: 'Je beslissing' }), { target: { value: 'We correct it in dbt.' } });
+    await fireEvent.click(sheet.getByRole('button', { name: /Aanvaarden/ }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/messages/m4/decision', body: { outcome: 'accepted', text: 'We correct it in dbt.' } }));
   });
 
   it('opens the Messages on a Resource in a slide-in, to write a Question, Remark or Signal (FR-CV-07)', async () => {
@@ -6344,17 +6880,17 @@ describe('the Learning Centre', () => {
 describe('the markers of the Learning Centre', () => {
   const details = { ...WEEKLY_DETAIL.details, grain: ['week_start', 'lead_source'], modelType: 'aggregate' };
 
-  it('explain the grain of a Resource with its written cards, and open one in a floating window over the page (FR-LR-12, FR-LR-35, FR-LR-36)', async () => {
+  it('explain the Grain of a Resource with its written cards, and open one in a floating window over the page (FR-LR-12, FR-LR-35, FR-LR-36)', async () => {
     const calls = serve({ weekly: { details }, learned: [{ card: '1.2.2', seenAt: '2026-10-26T09:00:00Z', lastAt: '2026-10-26T09:00:00Z', step: 'see', understoodAt: null }] });
     open('/resources/r2');
     render(App, { config: CONFIG });
     await fireEvent.click(await screen.findByRole('tab', { name: 'Beschrijving' }));
-    // What one row is, at the end of the Description: the first field of its grain carries the marker (DEC-UX-263).
-    const grain = await screen.findByRole('button', { name: /^week_start/ });
+    // What one row is, at the end of the Description: its label Grain, a term of the dictionary, carries the marker (DEC-UX-340).
+    const grain = await screen.findByRole('button', { name: /^Grain/ });
     expect(grain.textContent).toContain('ⓘ');
     expect(grain.getAttribute('aria-haspopup')).toBe('dialog');
     await fireEvent.keyDown(grain, { key: 'Enter' });
-    const pop = within(screen.getByRole('dialog', { name: 'Uitgelegd in 3 Learning Cards' }));
+    const pop = within(screen.getByRole('dialog', { name: 'Grain: wat het betekent' }));
     expect(pop.getAllByRole('button').map((item) => item.textContent?.slice(0, 5))).toEqual(['2.3.5', '1.2.2', '1.2.1']);
     expect(await pop.findByText(/^Gezien/)).toBeTruthy();
     expect(pop.getAllByText('Nog niet gezien')).toHaveLength(2);
@@ -6458,6 +6994,8 @@ interface FakeProject {
   description: string;
   members: { id: string; name: string }[];
   queries: string[];
+  /** When the User archived it, out of their panel (DEC-UX-354). */
+  archivedAt?: string | null;
 }
 
 /** The page of a Project, as query answers it (TR-SR-33). */
@@ -6467,6 +7005,7 @@ function projectView(project: FakeProject, queries: Record<string, unknown>[]) {
     name: project.name,
     description: project.description,
     madeBy: project.members[0],
+    archivedAt: project.archivedAt ?? null,
     createdAt: '2026-11-19T09:00:00Z',
     updatedAt: '2026-11-19T09:00:00Z',
     members: project.members.map((member) => ({ ...member, addedBy: null, addedAt: '2026-11-19T09:00:00Z', queriesMade: 0 })),

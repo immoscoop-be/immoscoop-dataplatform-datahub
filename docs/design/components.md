@@ -179,7 +179,7 @@ Grouped by the object or task they serve. Each is built from the layers above; i
 | Parameters | A Parameter per tile, folded to chips; made in a floating window | **Fold**, **Lay over** | fold box, floating window, chip | Query, Lens | [DEC-UX-71](principles.md#dec-ux-71) |
 | Pre-flight | What a run reads, partitions, and the range: up to 100 MB, warned, Data Team | – | gauge, callout | Query, Preview, Make it a lens | [DEC-SR-29](../requirements/functional/04-stacks-and-resources.md#dec-sr-29) |
 | Run button | Run, with what it reads in the button; red above the approval threshold | **Explain on rest** for how to read less | button, pop-out | Query, Lens | [DEC-UX-28](principles.md#dec-ux-28) |
-| Data grid | The result as a grid: row number, typed columns, resizable, a page of 100 | **Page through**, sort the page, **Copy** a cell | table, pager, menu | Query, Preview, Lens | [DEC-UX-72](principles.md#dec-ux-72) |
+| Data grid | The result as a grid: row number, typed columns, resizable, rows dragged taller to wrap, a page of 100 | **Page through**, sort the page, **Copy** a cell | table, pager, menu | Query, Preview, Lens | [DEC-UX-72](principles.md#dec-ux-72), [DEC-UX-352](principles.md#dec-ux-352) |
 | Pager | Rows from to, previous and next | **Page through** | button | results | [FR-SR-51](../requirements/functional/04-stacks-and-resources.md#fr-sr-51) |
 | Size check | What one run of a new Lens reads, in three ranges, and the outcome | – | gauge, callout | Make it a lens | [FR-LE-08](../requirements/functional/09-lenses.md#fr-le-08) |
 | Lens tile | A Lens with its question, Level and how it ran | – | tile, maturity | start of Collections | [FR-CO-37](../requirements/functional/03-collections.md#fr-co-37) |
@@ -190,7 +190,9 @@ Grouped by the object or task they serve. Each is built from the layers above; i
 
 | Component | What it is | Behaviour | Built from | Used on | Rules |
 | --- | --- | --- | --- | --- | --- |
-| Message item | A Message in a list: its object, kind, state, who, when, first lines | Opens it | chip, avatar, kind icon | Message Centre | [DEC-UX-29](principles.md#dec-ux-29) |
+| Message item | A Message in a list: its object, kind, state, who, when, first lines, and the marks of the User set on it | Opens it; the marks button shows on hover when none is set | chip, avatar, kind icon, marks button | Message Centre | [DEC-UX-29](principles.md#dec-ux-29), [DEC-UX-360](principles.md#dec-ux-360) |
+| Marks button | Every mark of the User set on a Message, filled, in the order of the dropdown, with a caret, never a number in their place; with none, an outlined flag | Opens the dropdown of the marks: each with its icon, its name and a check when set; a click sets or takes it off at once and the dropdown stays open; only the User sees them | icon button, menu, icons | Message item, the head of a Message wherever it shows | [DEC-UX-360](principles.md#dec-ux-360), [DEC-UX-361](principles.md#dec-ux-361), [DEC-UX-362](principles.md#dec-ux-362) |
+| Mark in the panel | A mark of the User with how many Messages it holds, above For you, with a thin line under the marks and above Kind and On | Shows only while a Message holds it; opens its view | panel item | Message Centre | [DEC-UX-360](principles.md#dec-ux-360), [DEC-UX-361](principles.md#dec-ux-361) |
 | Message | A Message with its replies | – | avatar, chip | Message Centre, slide-in, floating window | [Messages](principles.md#messages) |
 | Composer | A field to write, the kind to choose, who gets a notification | – | field, segmented | slide-in, Message | [FR-CV-07](../requirements/functional/14-conversations.md#fr-cv-07) |
 | Request decision | What a Request asks to decide, with Refuse and Accept for the Data Team | – | facts, composer | Request | [DEC-CV-06](../requirements/functional/14-conversations.md#dec-cv-06) |
@@ -212,19 +214,19 @@ Grouped by the object or task they serve. Each is built from the layers above; i
 
 ### Applications
 
-*Proposals of 2026-11-23, with the screens of [Applications](principles.md#applications); to review ([OP-UX-120](principles.md#op-ux-120) to [OP-UX-131](principles.md#op-ux-131)).*
+*Proposals of 2026-11-23, with the screens of [Applications](principles.md#applications); to review ([OP-UX-139](principles.md#op-ux-139) to [OP-UX-150](principles.md#op-ux-150)).*
 
 | Component | What it is | Behaviour | Built from | Used on | Rules |
 | --- | --- | --- | --- | --- | --- |
-| Tree of Docks | The panel of Docks: a card per Dock, unfolding to its Feeds, then its Applications | As the Tree of Collections | tree, kind icon, state | every screen of Docks | [OP-UX-120](principles.md#op-ux-120) |
-| Delivery strip | The deliveries of a Feed over 14 days, one cell per day: delivered, late, held, cut off, none | The day and what happened on hover | tokens | Feed | [OP-UX-124](principles.md#op-ux-124) |
-| Edition switch | The Editions of a Feed, the one shown, which are live and when one ends | Switches the page to another Edition | segmented control, state | Feed, new Edition | [OP-UX-124](principles.md#op-ux-124) |
-| Binding Rule | A Binding Rule as a sentence, as code, and what it means for one user | – | tile, mono text | registration, Application, Request for consent | [OP-UX-126](principles.md#op-ux-126) |
-| Answers of the Owners | Per Owner Unit of a Resource under a Feed: waiting, yes with when and by whom, no with why | Opens the Request | avatar, state, chip | Feed, Application, Request for consent | [OP-UX-127](principles.md#op-ux-127) |
-| Fill from the platform | A field to paste or drop the JSON of a Footprint; what it filled is marked "From the platform" | Refuses a JSON it cannot read, with why | field, origin tag | registration | [OP-UX-126](principles.md#op-ux-126) |
-| Key shown once | A new key of an Application, to copy, with the warning that it is not shown again | Copy; gone when the page is left | field, button, callout | Application | [OP-UX-127](principles.md#op-ux-127) |
-| Withdraw in place | Phase out by a date, or Cut off now with a reason, asked in the row of the Application | Confirms in place, as revoking a key | radio, date field, text field, button | Resource tab Applications | [OP-UX-129](principles.md#op-ux-129) |
-| Errors per cause | The answers of the front door that were no data, per day and per cause: Cut off by an Owner, Not allowed, Data Hub unavailable | The day on hover | small bars, tokens | Application, Admin | [OP-UX-127](principles.md#op-ux-127) |
+| Tree of Docks | The panel of Docks: a card per Dock, unfolding to its Feeds, then its Applications | As the Tree of Collections | tree, kind icon, state | every screen of Docks | [OP-UX-139](principles.md#op-ux-139) |
+| Delivery strip | The deliveries of a Feed over 14 days, one cell per day: delivered, late, held, cut off, none | The day and what happened on hover | tokens | Feed | [OP-UX-143](principles.md#op-ux-143) |
+| Edition switch | The Editions of a Feed, the one shown, which are live and when one ends | Switches the page to another Edition | segmented control, state | Feed, new Edition | [OP-UX-143](principles.md#op-ux-143) |
+| Binding Rule | A Binding Rule as a sentence, as code, and what it means for one user | – | tile, mono text | registration, Application, Request for consent | [OP-UX-145](principles.md#op-ux-145) |
+| Answers of the Owners | Per Owner Unit of a Resource under a Feed: waiting, yes with when and by whom, no with why | Opens the Request | avatar, state, chip | Feed, Application, Request for consent | [OP-UX-146](principles.md#op-ux-146) |
+| Fill from the platform | A field to paste or drop the JSON of a Footprint; what it filled is marked "From the platform" | Refuses a JSON it cannot read, with why | field, origin tag | registration | [OP-UX-145](principles.md#op-ux-145) |
+| Key shown once | A new key of an Application, to copy, with the warning that it is not shown again | Copy; gone when the page is left | field, button, callout | Application | [OP-UX-146](principles.md#op-ux-146) |
+| Withdraw in place | Phase out by a date, or Cut off now with a reason, asked in the row of the Application | Confirms in place, as revoking a key | radio, date field, text field, button | Resource tab Applications | [OP-UX-148](principles.md#op-ux-148) |
+| Errors per cause | The answers of the front door that were no data, per day and per cause: Cut off by an Owner, Not allowed, Data Hub unavailable | The day on hover | small bars, tokens | Application, Admin | [OP-UX-146](principles.md#op-ux-146) |
 
 ### Learning
 

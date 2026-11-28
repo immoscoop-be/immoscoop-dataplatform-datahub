@@ -257,6 +257,52 @@ describe('Resources through Claude', () => {
     });
   });
 
+  it('reports a description from dbt as wrong only as the User agreed, and says when one is reported (FR-CV-17, DEC-CV-17)', async () => {
+    const token = await issuer.sign();
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ reports: [{ field: 'week_start', state: 'waiting' }] })];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    answers[`POST ${CATALOGUE}/resources/${RESOURCE_ID}/description-reports`] = (body) => [
+      201,
+      {
+        outcome: 'sent',
+        message: { id: 'm9', type: 'MSG-RES-10', kind: 'request', subject: { kind: 'resource', id: RESOURCE_ID }, writer: { name: 'Jan' }, params: { writer: 'Jan', subject: 'Weekly lead volume', on: 'field', field: 'week_start', quoted: 'Monday of the week', ...(body as Record<string, string>) }, state: 'waiting', createdAt: '2026-11-25T10:00:00Z' },
+      },
+    ];
+    // Claude reads that a description is reported, and says so when it uses it.
+    expect((await tool('get_resource', { id: RESOURCE_ID }, token)).content[0]?.text).toContain('The description from dbt of the field week_start is reported as wrong; the Data Team is looking at it.');
+    // What it showed no longer stands: it asks again, and sends nothing.
+    const changed = await tool('report_description', { resource: RESOURCE_ID, field: 'week_start', text: 'It is the Sunday.', before: 'Sunday of the week' }, token);
+    expect(changed.isError).toBe(true);
+    expect(changed.content[0]?.text).toContain('Changed in dbt since you showed it');
+    expect(asked.some((one) => one.method === 'POST')).toBe(false);
+    const sent = await tool('report_description', { resource: RESOURCE_ID, field: 'week_start', text: 'It is the Sunday.', before: 'Monday of the week' }, token);
+    expect(sent.isError).toBeFalsy();
+    expect(asked.find((one) => one.method === 'POST')?.body).toEqual({ field: 'week_start', text: 'It is the Sunday.', should: '' });
+    expect(sent.content[0]?.text).toContain('Sent to the Data Team');
+  });
+
+  it('reads the Messages of a mark of the User, and sets or takes off a mark only as they ask (FR-CL-40, DEC-UX-367)', async () => {
+    const token = await issuer.sign();
+    const question = { id: 'm1', type: 'MSG-CNV-01', kind: 'question', subject: { kind: 'resource', id: RESOURCE_ID }, writer: { name: 'Jan' }, params: { text: 'Per province?', writer: 'Jan' }, state: 'open', createdAt: '2026-11-28T10:00:00Z', marks: ['followUp'] };
+    answers[`GET ${CATALOGUE}/messages`] = () => [200, { messages: [question], counts: {} }];
+    answers[`PUT ${CATALOGUE}/messages/m1/marks/starred`] = () => [200, { marks: ['followUp', 'starred'] }];
+    answers[`DELETE ${CATALOGUE}/messages/m1/marks/followUp`] = () => [200, { marks: ['starred'] }];
+    // What the User still has to follow up: every Message that holds the mark, read or not, with their marks on it.
+    const read = await tool('get_messages', { mark: 'followUp' }, token);
+    expect(asked.at(-1)?.url).toBe(`${CATALOGUE}/messages?view=everything&mark=followUp`);
+    expect(read.structuredContent).toMatchObject({ messages: [{ id: 'm1', marks: ['followUp'], text: 'Per province?' }], page: `${WEB}/messages` });
+    expect((await tool('get_messages', { mark: 'someday' }, token)).isError).toBe(true);
+
+    // A mark is theirs alone: set or taken off at once, as they ask, with nothing to show first.
+    const marked = await tool('mark_message', { message: 'm1', mark: 'starred', on: true }, token);
+    expect(asked.at(-1)).toMatchObject({ method: 'PUT', url: `${CATALOGUE}/messages/m1/marks/starred` });
+    expect(marked.structuredContent).toMatchObject({ marks: ['followUp', 'starred'] });
+    expect(marked.content[0]?.text).toContain('Marked, for the User alone.');
+    const taken = await tool('mark_message', { message: 'm1', mark: 'followUp', on: false }, token);
+    expect(asked.at(-1)).toMatchObject({ method: 'DELETE', url: `${CATALOGUE}/messages/m1/marks/followUp` });
+    expect(taken.structuredContent).toMatchObject({ marks: ['starred'] });
+  });
+
   it('reads a Resource with its Level, its size and whether the User may publish it (FR-CL-05, FR-CL-07)', async () => {
     answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail()];
     answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
@@ -391,7 +437,7 @@ describe('Resources through Claude', () => {
     const guided = await tool('guide_owner_journey', { id: RESOURCE_ID }, owner);
     expect(guided.structuredContent).toMatchObject({
       ready: false,
-      open: ['businessDescription', 'keyFields', 'fields', 'pitfalls', 'since', 'gaps'],
+      open: ['businessDescription', 'keyFields', 'fields', 'pitfalls', 'since'],
       you: { mayPublish: true, mayDescribe: true },
       next: { number: 2, step: 'businessDescription', mark: 'required to publish', writes: 'update_resource_card' },
     });
@@ -408,15 +454,17 @@ describe('Resources through Claude', () => {
     // The window keeps the overview at hand, the definitions of the terms of the step behind the ⓘ after its title, and
     // links to its spot (FR-CL-33, FR-LR-44, DEC-CL-19).
     const shown = guided.structuredContent as { window: { overview: { steps: { number: number; state: string; mark: string; says: string }[]; done: number; open: number }; terms: { name: string; definition: string }[]; link: { url: string; label: string } } };
-    expect(shown.window.overview.open).toBe(6);
+    expect(shown.window.overview.open).toBe(5);
     expect(shown.window.overview.steps.find((step) => step.number === 1)).toMatchObject({ state: 'done', says: 'Done' });
+    // The Known Gaps are optional now (DEC-MR-22).
+    expect(shown.window.overview.steps.find((step) => step.number === 8)).toMatchObject({ mark: 'Optional' });
     expect(shown.window.overview.steps.find((step) => step.number === 2)).toMatchObject({ state: 'now', mark: 'Required' });
     expect(shown.window.overview.steps.find((step) => step.number === 10)).toMatchObject({ state: 'optional', mark: 'Optional' });
     expect(shown.window.terms).toEqual([{ name: 'Business Description', definition: expect.stringContaining('the description from dbt, which says how the data is made') }]);
     expect(shown.window).not.toHaveProperty('purpose');
     expect(shown.window.link).toEqual({ url: `${WEB}/resources/${RESOURCE_ID}/description`, label: 'Open the Description in Data Hub' });
     expect(guided.content[0]?.text).toContain('Step 2 of 12 is next: Business Description, required to publish.');
-    expect(guided.content[0]?.text).toContain('Still open before it can be published: Business Description, Key Fields, Fields, Pitfalls, Reliable since, Known Gaps.');
+    expect(guided.content[0]?.text).toContain('Still open before it can be published: Business Description, Key Fields, Fields, Pitfalls, Reliable since.');
 
     // The publication shows what is open, and sends Claude back to the journey: no declaration to tick yet (DEC-MR-15).
     const publish = await tool('publish_resource', { id: RESOURCE_ID }, owner);
@@ -515,7 +563,7 @@ describe('Resources through Claude', () => {
     const data = guided.structuredContent as { next: { number: number; step: string; writes: string; ask: string }; open: string[]; window: { held: { label: string; text?: string; chips?: string[]; none?: string }[]; link: { label: string; url: string }; total: number } };
     expect(data.next).toMatchObject({ number: 7, step: 'since', writes: 'update_resource_card' });
     expect(data.next.ask).toContain('Never choose one for the Owner');
-    expect(data.open).toEqual(['since', 'gaps']);
+    expect(data.open).toEqual(['since']);
     expect(data.window.total).toBe(12);
     expect(data.window.held).toEqual([
       { label: 'Reliable since', text: undefined, none: expect.stringContaining('neither from its first row nor from a later day') },
@@ -836,14 +884,15 @@ describe('Projects through Claude (FR-SR-63 to FR-SR-68, DEC-SR-49)', () => {
 });
 
 describe('the Permissions of the User in Claude (TR-PL-09)', () => {
-  const READS = ['explain', 'get_lens', 'get_messages', 'get_related_resources', 'get_resource', 'get_resource_lineage', 'get_resource_log', 'guide_owner_journey', 'how_to_use', 'list_resources', 'search', 'show_learning_card', 'show_resource', 'suggest_lenses', 'who_am_i'];
+  // What every User has; mark_message among them, as a mark of the User changes nothing for anyone else (DEC-UX-367).
+  const READS = ['explain', 'get_lens', 'get_messages', 'get_related_resources', 'get_resource', 'get_resource_lineage', 'get_resource_log', 'guide_owner_journey', 'how_to_use', 'list_resources', 'mark_message', 'search', 'show_learning_card', 'show_resource', 'suggest_lenses', 'who_am_i'];
   // Every User who sees a Lens may run it, through Claude too (FR-CL-36).
   const LENS_RUNS = ['run_lens', 'run_lens_approved'];
   const QUERY_TOOLS = ['check_query', 'create_query', 'get_query', 'get_result_page', 'list_queries', 'run_query', 'run_query_approved', 'send_query_request', 'show_query', 'update_query'];
   // A Project holds queries, so its tools come with queries.make (DEC-SR-49).
   const PROJECT_TOOLS = ['add_query_to_project', 'create_project', 'get_project', 'list_projects', 'remove_query_from_project', 'update_project'];
   const PREVIEW_TOOLS = ['preview_resource', 'run_preview_approved', 'send_preview_request'];
-  const WRITES = ['add_known_gap', 'change_known_gap', 'deprecate_resource', 'describe_fields', 'mark_changes_seen', 'record_journey_step', 'remove_known_gap', 'reply_to_message', 'undeprecate_resource', 'update_resource_card', 'write_message'];
+  const WRITES = ['add_known_gap', 'change_known_gap', 'delete_message', 'deprecate_resource', 'describe_fields', 'mark_changes_seen', 'record_journey_step', 'remove_known_gap', 'reply_to_message', 'report_description', 'undeprecate_resource', 'update_resource_card', 'write_message'];
   // The fields suggested by Claude, decided by the User in a card: only for who may describe them (FR-CL-38).
   const FIELDS = ['save_fields', 'suggest_fields'];
   // The EDA, for who may explore Resources (DEC-ED-25, DEC-ED-29).
@@ -857,7 +906,7 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
   it('offers a Lens user no query tools and no Preview, and lets Claude write only their Questions and Signals', async () => {
     const tools = await toolsOf(await issuer.sign({ as: 'lensUser' }));
     // They run the Lenses they see, in a card only, whose rows the MCP App reads itself (FR-CL-28, FR-CL-36).
-    expect(names(tools)).toEqual([...READS, ...LENS_RUNS, 'read_result_rows', 'reply_to_message', 'write_message'].sort());
+    expect(names(tools)).toEqual([...READS, ...LENS_RUNS, 'delete_message', 'read_result_rows', 'reply_to_message', 'report_description', 'write_message'].sort());
     for (const name of [...QUERY_TOOLS, ...PROJECT_TOOLS, ...PREVIEW_TOOLS, 'read_preview_choices', 'publish_resource', 'get_resource_queries']) expect(names(tools)).not.toContain(name);
     expect(tools.find((item) => item.name === 'write_message')?.inputSchema.properties.kind?.enum).toEqual(['question', 'signal']);
     // The instructions tell Claude from the start that they make no queries and see results in a card only.
@@ -871,7 +920,7 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
     // Claude writes only Messages for them: no descriptions or deprecations, though they may describe and deprecate in Data Hub.
     const messagesOnly = permissionsOf('businessAnalyst', (permissions) => (permissions['claude.use'].values = { writes: ['messages'], note: '' }));
     const tools = names(await toolsOf(await issuer.sign({ permissions: messagesOnly })));
-    expect(tools).toEqual(expect.arrayContaining(['write_message', 'reply_to_message', 'publish_resource', 'create_query', 'preview_resource']));
+    expect(tools).toEqual(expect.arrayContaining(['write_message', 'reply_to_message', 'delete_message', 'publish_resource', 'create_query', 'preview_resource']));
     for (const name of ['update_resource_card', 'describe_fields', ...FIELDS, 'add_known_gap', 'change_known_gap', 'remove_known_gap', 'mark_changes_seen', 'deprecate_resource', 'undeprecate_resource', 'record_journey_step']) expect(tools).not.toContain(name);
 
     // Only the attributes they may describe: pitfalls, so no Business Descriptions of fields and no changes marked seen.
@@ -921,10 +970,14 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
     expect(refused.content[0]?.text).toContain('does not allow it (queries.make)');
   });
 
-  it('lets a power user make a query on SQL alone and says what it reads outside Data Hub, as the web app does (FR-SR-56)', async () => {
+  it('lets a power user make a query on SQL alone and says what it reads outside Data Hub, as the web app does (FR-SR-56, DEC-SR-50)', async () => {
     let made: unknown;
     answers[`POST ${QUERY}/queries`] = (body) => ((made = body), [201, { query: { id: QUERY_ID, name: 'Raw leads', resources: [] } }]);
-    const tables = [{ key: 'immoscoop-dataplatform.dbt_prod_staging.stg_oltp__leads', fullName: 'immoscoop-dataplatform.dbt_prod_staging.stg_oltp__leads', name: 'stg_oltp__leads', layer: 'staging' }];
+    const tables = [
+      { key: 'immoscoop-dataplatform.dbt_prod_staging.stg_oltp__leads', fullName: 'immoscoop-dataplatform.dbt_prod_staging.stg_oltp__leads', name: 'stg_oltp__leads', layer: 'staging' },
+      // A table only BigQuery knows, built by a job other than the Source Job: no layer (DEC-SR-50).
+      { key: 'immoscoop-dataplatform.colleciones_dbt.intm_touch__touchdate', fullName: 'immoscoop-dataplatform.colleciones_dbt.intm_touch__touchDate', name: 'intm_touch__touchDate', layer: null },
+    ];
     answers[`POST ${QUERY}/queries/${QUERY_ID}/preflight`] = () => [200, { preflight: { runnable: true, bytes: 1_000_000, range: 'free', partitions: null, problems: [], warnings: [], tables }, broken: null }];
     // Without the Permission, a query needs a Resource.
     expect((await tool('create_query', { name: 'Raw leads', resources: [] }, await issuer.sign())).isError).toBe(true);
@@ -934,9 +987,13 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
     expect((await tool('create_query', { name: 'Raw leads', resources: [] }, admin)).isError).toBeFalsy();
     expect(made).toMatchObject({ name: 'Raw leads', resources: [] });
     const checked = await tool('check_query', { id: QUERY_ID, sql: 'select lead_id from `dbt_prod_staging.stg_oltp__leads`' }, admin);
-    expect(checked.content[0]?.text).toContain('It reads stg_oltp__leads (staging) outside Data Hub: no Resource, so no Level, Owner or Publication, and this query cannot become a Lens.');
+    expect(checked.content[0]?.text).toContain(
+      'It reads stg_oltp__leads (staging), intm_touch__touchDate (not in dbt, or not yet: only BigQuery knows it) outside Data Hub: no Resource, so no Level, Owner or Publication, and this query cannot become a Lens.',
+    );
     const me = (await tool('who_am_i', {}, admin)).structuredContent as { mayDo: string[] };
-    expect(me.mayDo).toContain('Query tables outside Data Hub: every table Data Hub knows from the dbt projects it follows, also without Resources; such a query never becomes a Lens');
+    expect(me.mayDo).toContain(
+      'Query tables outside Data Hub: every table Data Hub knows from the dbt projects it follows, and any other table BigQuery has in the project of Data Hub, also without Resources; such a query never becomes a Lens',
+    );
   });
 });
 

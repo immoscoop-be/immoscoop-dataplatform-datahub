@@ -11,6 +11,8 @@
     businessDescription: string;
     /** A column of a table outside Data Hub: it has no Owner, so no Business Description (FR-SR-62). */
     outside?: boolean;
+    /** Where its description comes from: BigQuery for a table only BigQuery knows (DEC-UX-368); dbt otherwise. */
+    from?: 'bigquery';
   }
 
   /**
@@ -111,11 +113,11 @@
   import { autocompletion, type Completion, type CompletionContext, completionKeymap, snippetCompletion } from '@codemirror/autocomplete';
   import { defaultKeymap, history, historyKeymap, indentWithTab, insertNewlineKeepIndent } from '@codemirror/commands';
   import { SQLDialect } from '@codemirror/lang-sql';
-  import { codeFolding, foldedRanges, foldEffect, foldGutter, foldKeymap, foldNodeProp, foldService, HighlightStyle, LanguageSupport, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+  import { codeFolding, foldedRanges, foldEffect, foldGutter, foldKeymap, foldNodeProp, foldService, HighlightStyle, indentUnit, LanguageSupport, syntaxHighlighting, syntaxTree } from '@codemirror/language';
   import { EditorState, type Range, StateEffect, StateField } from '@codemirror/state';
   import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers, type ViewUpdate, ViewPlugin } from '@codemirror/view';
   import { tags } from '@lezer/highlight';
-  import { formatBigQuery } from './sqlFormat.js';
+  import { formatBigQuery, INDENT } from './sqlFormat.js';
   import { onMount } from 'svelte';
   import { ICONS } from '../foundations/icons.js';
   import { t } from '../foundations/texts.svelte.js';
@@ -369,7 +371,7 @@
       box.append(paragraph);
     };
     if (suggestion.businessDescription) describe(t('origin.owner'), suggestion.businessDescription, false);
-    describe(t('origin.dbt'), suggestion.description || '–', true);
+    describe(t(suggestion.from === 'bigquery' ? 'origin.bigquery' : 'origin.dbt'), suggestion.description || '–', true);
     return box;
   }
 
@@ -517,6 +519,8 @@
               },
             ],
           }),
+          // Tab and Shift+Tab move a line by one level of Format, 4 spaces, never 2 (DEC-UX-353)
+          indentUnit.of(INDENT),
           keymap.of([
             { key: 'Shift-Alt-f', run: () => formatSql() },
             {
@@ -602,7 +606,8 @@
   .editor :global(.cm-cursor) { border-left-color: var(--text-primary); }
   .editor :global(.cm-selectionBackground), .editor :global(.cm-focused .cm-selectionBackground) { background: var(--tint-active); }
   .editor :global(.cm-activeLine) { background: none; }
-  .editor :global(.cm-gutters) { background: none; border-right: 1px solid var(--tint-active); color: var(--text-muted); }
+  /* The line numbers stay put while a long line scrolls sideways, so they cover it with the colour of the editor's box (--surface-sub). */
+  .editor :global(.cm-gutters) { background: var(--surface-sub); border-right: 1px solid var(--tint-active); color: var(--text-muted); }
   .editor :global(.cm-lineNumbers .cm-gutterElement) { min-width: 26px; padding: 0 8px 0 0; text-align: right; }
   .editor :global(.cm-foldGutter .cm-gutterElement) { width: 22px; display: flex; align-items: center; justify-content: center; }
   .editor :global(.cm-fold-arrow) { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-muted); }

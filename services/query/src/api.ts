@@ -10,10 +10,10 @@ import { type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryReso
 import type { NamedResource, QueryKind } from './database.js';
 import { edaRoutes } from './eda-api.js';
 import { lensRoutes } from './lens-api.js';
-import { outsideTable } from './outside.js';
+import { bigQueryTable, outsideTable } from './outside.js';
 import type { Lenses } from './lenses.js';
 import { bind, type Parameter, parseParameters } from './parameters.js';
-import { type Preflight, preflight, type ResourceOfQuery, sound, type Thresholds } from './preflight.js';
+import { billedAtMost, type Preflight, preflight, type ResourceOfQuery, sound, type Thresholds } from './preflight.js';
 import { projectRoutes } from './project-api.js';
 import type { Projects } from './projects.js';
 import { type Choice, choicesOf, chosenParameters, previewSql, type StorageReader, valuesSql, type Window, WINDOWS, windowFilter } from './preview.js';
@@ -53,8 +53,6 @@ export interface ApiOptions {
 export const PAGE_SIZE = 100;
 /** How many runs of its history a page holds at most (DEC-UX-74). */
 const HISTORY_LIMIT = 50;
-/** Above an accepted Request, BigQuery bills at most this much more than the Pre-flight said (DEC-SR-36). */
-const ACCEPTED_MARGIN = 1.1;
 const NO_QUERY = { error: 'not_found', message: 'There is no such query, or it is not yours.' };
 const NO_RESOURCE = { error: 'not_found', message: 'There is no such Resource, or you may not see it.' };
 /** The numbers on top of the tab History count the last 30 days (FR-SR-44). */
@@ -493,9 +491,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   /**
    * What Data Hub knows of a table outside it, for a power user who double-clicks its name in the SQL (FR-SR-62,
    * DEC-UX-247): from dbt as registry answers it for this User, and from BigQuery now, its metadata only, which BigQuery
-   * does not bill. Only a table registry knows that is no Resource; without BigQuery, what dbt knew.
+   * does not bill. A table registry knows that is no Resource, without BigQuery what dbt knew; or a table only BigQuery
+   * knows in the project of Data Hub, by its full name in its own case when given as `name` (DEC-SR-50, DEC-UX-368).
    */
-  app.get<{ Querystring: { key?: string } }>('/outside-table', async (request, reply) => {
+  app.get<{ Querystring: { key?: string; name?: string } }>('/outside-table', async (request, reply) => {
     if (!(registry && can(permissionsOf(request), 'queries.outside'))) {
       return reply.code(403).send({ error: 'forbidden', message: 'Only who may query tables outside Data Hub reads what Data Hub knows of one.', permission: 'queries.outside' });
     }
@@ -503,9 +502,23 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (key.length > 1024 || !/^[^\s.,`]+\.[^\s.,`]+\.[^\s.,`]+$/.test(key)) {
       return reply.code(400).send({ error: 'invalid_request', message: 'Name the table by its Key, project.dataset.table.' });
     }
+    const named = (request.query.name ?? '').trim().replace(/`/g, '');
     try {
-      const table = (await registry.knownTables([key], authorization(request))).find((known) => known.key === key && !known.resource);
-      if (!table) return reply.code(404).send({ error: 'not_found', message: 'Data Hub knows no such table outside its Resources.' });
+      const answered = await registry.knownTables([key], authorization(request));
+      const table = answered.find((known) => known.key === key && !known.resource);
+      if (!table) {
+        // A Resource stays one; a table registry does not know, BigQuery may have in the project of Data Hub.
+        const fullName = named.toLowerCase() === key ? named : key;
+        if (answered.some((known) => known.key === key) || key.split('.')[0] !== project.toLowerCase()) {
+          return reply.code(404).send({ error: 'not_found', message: 'Data Hub knows no such table outside its Resources.' });
+        }
+        const live = await bigquery.describe(fullName).catch((error: unknown) => {
+          if (error instanceof BigQueryRefused) return null;
+          throw error;
+        });
+        if (!live) return reply.code(404).send({ error: 'not_found', message: 'BigQuery has no such table in the project of Data Hub.' });
+        return { table: outsideTable(bigQueryTable(fullName, live), live) };
+      }
       const live = await bigquery.describe(table.fullName).catch((error: unknown) => {
         request.log.warn({ err: error, table: table.fullName }, 'BigQuery did not describe a table outside Data Hub; what dbt knew stands instead');
         return null;
@@ -651,8 +664,9 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const run = await queries.startRun({ query, user: who, sql: body.sql, parameters: body.parameters, estimatedBytes: estimated, approved: checked.range !== 'free' });
     try {
       const finished = await bigquery.run(ownCase(bound.sql, resources, checked.tables), {
-        // Never more than the second threshold without an accepted Request (DEC-SR-29); with one, a little above the Pre-flight.
-        maximumBytesBilled: accepted ? Math.max(ranges.request, Math.ceil(estimated * ACCEPTED_MARGIN)) : ranges.request,
+        // Never more than the second threshold without an accepted Request (DEC-SR-29); with one, or for a User who
+        // approves any run themselves (DEC-PL-12), a little above the Pre-flight.
+        maximumBytesBilled: billedAtMost(estimated, ranges, accepted || (ranges.above === 'approve' && estimated > ranges.request)),
         labels: { 'datahub-user': label(who.id), 'datahub-query': run.queryRef },
         requestId: randomUUID(),
         pageSize: excel ? excel.rows : PAGE_SIZE,

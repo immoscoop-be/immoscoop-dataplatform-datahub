@@ -268,7 +268,7 @@ Before an Application reads a Feed, the Owner Unit of every Resource under it sa
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-04](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-04), [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09) · **Screens:** [application-consent](../../design/screens/application-consent.html)
 
-The Request for consent opens in the Message Centre ([OP-UX-128](../../design/principles.md#op-ux-128)) and shows, in this order: the Application and what it does, internal or external; who reads, the user pool or no users; the Binding Rule written out, and for one user; the Feed and its Edition, and the fields of the Owner's Resources that leave, those of other Owners greyed; the aggregates and their Minimum Volume; how often, prepared or live; the statement of [FR-AP-06](#fr-ap-06); and the answers of the other Owners.
+The Request for consent opens in the Message Centre ([OP-UX-147](../../design/principles.md#op-ux-147)) and shows, in this order: the Application and what it does, internal or external; who reads, the user pool or no users; the Binding Rule written out, and for one user; the Feed and its Edition, and the fields of the Owner's Resources that leave, those of other Owners greyed; the aggregates and their Minimum Volume; how often, prepared or live; the statement of [FR-AP-06](#fr-ap-06); and the answers of the other Owners.
 
 **Makes easy:** an informed yes, from what the Owner can read in one screen. **Makes hard:** a yes to "an app wants your data" without knowing which rows, for whom, how often.
 
@@ -411,7 +411,7 @@ The front door answers a question to a prepared Feed from its copy alone: when B
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09), [REQ-DH-APP-12](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-12) · **Screens:** [dock](../../design/screens/dock.html), [feed](../../design/screens/feed.html), [application](../../design/screens/application.html), [docks-start](../../design/screens/docks-start.html)
 
-Wherever a Feed or an Application is listed, its state shows in a word and a colour: Up to date, Late, Held, Cut off, Waiting for consent, Phasing out, or Draft ([OP-UX-122](../../design/principles.md#op-ux-122)). Late, Held and Phasing out are in the colour of a warning, Cut off in the urgent red.
+Wherever a Feed or an Application is listed, its state shows in a word and a colour: Up to date, Late, Held, Cut off, Waiting for consent, Phasing out, or Draft ([OP-UX-141](../../design/principles.md#op-ux-141)). Late, Held and Phasing out are in the colour of a warning, Cut off in the urgent red.
 
 **Makes easy:** seeing what needs attention in any list. **Makes hard:** a Feed that is cut off looking the same as one that is fine.
 
@@ -499,7 +499,7 @@ Admin has a tool Applications for the Data Team: every Application of the enviro
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-02](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-02) · **Screens:** [docks-start](../../design/screens/docks-start.html)
 
-Docks open on a start screen: an intro that says how an application gets data, with "Register an Application"; for an Owner, the Requests for consent waiting for their answer; the Docks of the User's Owner Units with what needs attention; and what happened lately ([OP-UX-121](../../design/principles.md#op-ux-121)).
+Docks open on a start screen: an intro that says how an application gets data, with "Register an Application"; for an Owner, the Requests for consent waiting for their answer; the Docks of the User's Owner Units with what needs attention; and what happened lately ([OP-UX-140](../../design/principles.md#op-ux-140)).
 
 **Makes easy:** an Owner finding their pending answers first. **Makes hard:** a Request for consent waiting for weeks in a list nobody opens.
 

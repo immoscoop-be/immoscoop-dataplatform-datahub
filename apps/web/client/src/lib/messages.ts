@@ -1,5 +1,7 @@
 import { MESSAGE_CATALOGUE } from '@datahub/contracts/message-catalogue';
-import { type Language, type MessageKind, type MessageType, type MessageValues, messageValues, renderMessage, type SubjectKind } from '@datahub/contracts/messages';
+import { type Language, MESSAGE_MARKS, type MessageKind, type MessageMark, type MessageType, type MessageValues, messageValues, renderMessage, type SubjectKind } from '@datahub/contracts/messages';
+
+export { MESSAGE_MARKS, type MessageMark };
 import { createCall } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
@@ -26,7 +28,56 @@ export const STATE_TEXTS: Readonly<Record<string, string>> = {
   closed: 'messages.state.closed',
   // A Request on a Lens that was deleted (FR-LE-18).
   withdrawn: 'messages.state.withdrawn',
+  // A description reported as wrong that dbt changed: Data Hub closed it (FR-CV-17, MSG-RES-11).
+  corrected: 'messages.state.corrected',
 };
+
+/** A Request about a description from dbt that seems wrong (FR-CV-17), by its Message ID. */
+export const REPORT = 'MSG-RES-10';
+
+/** A colleague who joined a Request about a description from dbt, with their words if they wrote any (FR-CV-17). */
+export interface Joiner {
+  id: string;
+  name: string;
+  text?: string;
+  should?: string;
+  at: string;
+}
+
+/** Who joined a Request about a description from dbt, in the order they joined. */
+export function joinersOf(params: Readonly<Record<string, string>>): Joiner[] {
+  try {
+    const joins = JSON.parse(params.joins ?? '[]') as unknown;
+    return Array.isArray(joins) ? joins.filter((joiner): joiner is Joiner => typeof (joiner as Joiner | null)?.id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** A description from dbt reported as wrong while the Data Team decides, or once it accepted (FR-CV-17). */
+export interface Reported {
+  id: string;
+  state: 'waiting' | 'accepted';
+  /** When it was reported. */
+  at: string;
+  /** The Request, opened in context (FR-CV-09). */
+  href: string;
+}
+
+/** "Seems wrong?" next to a description from dbt, and what every reader sees while it is reported (FR-CV-17, DEC-UX-338). */
+export interface Reporting {
+  /** Opens the form on the Resource, for the description of the table (null) or of a field; absent for who may not write Messages. */
+  report?: (field: string | null) => void;
+  /** The waiting or accepted Request about each description, by its field; '' for that of the table. */
+  reported: ReadonlyMap<string, Reported>;
+}
+
+/** What a User reports about a description from dbt: that of the table, or of a field, with their words (FR-CV-17). */
+export interface DescriptionReport {
+  field: string | null;
+  text: string;
+  should: string;
+}
 /** The kinds it filters on: what a person writes, and what Data Hub tells. */
 export type FilterKind = 'question' | 'remark' | 'signal' | 'request' | 'dataHub';
 export const FILTER_KINDS: readonly FilterKind[] = ['question', 'remark', 'signal', 'request', 'dataHub'];
@@ -85,6 +136,12 @@ export interface Message {
   mayClose: boolean;
   /** Whether the User may reply in it (`messages.reply`, DEC-PL-04); left out by an older catalogue. */
   mayReply?: boolean;
+  /** Whether the User may delete it with its replies: its writer, the Owner Unit and the Data Team (FR-CV-18). */
+  mayDelete?: boolean;
+  /** Whether the User may join it: a Request about a description from dbt that waits, not theirs yet (FR-CV-17). */
+  mayJoin?: boolean;
+  /** The marks the User put on it, theirs alone, in their order (FR-CV-19); left out by an older catalogue. */
+  marks?: MessageMark[];
 }
 
 export interface Reply {
@@ -95,6 +152,8 @@ export interface Reply {
   params: Record<string, string>;
   createdAt: string;
   mine: boolean;
+  /** Whether the User may delete this reply alone (FR-CV-18). */
+  mayDelete?: boolean;
 }
 
 /** A Message with its replies, the decision on a Request among them. */
@@ -108,10 +167,21 @@ export interface Counts {
   written: number;
   kinds: Record<FilterKind, number>;
   on: Record<FilterOn, number>;
+  /** How many Messages hold each mark of the User, whatever is chosen besides (DEC-UX-360); left out by an older catalogue. */
+  marks?: Record<MessageMark, number>;
 }
+
+/** The name of each mark and what its view holds, as sentences (DEC-UX-363). */
+export const MARK_TEXTS: Readonly<Record<MessageMark, { name: string; about: string }>> = {
+  followUp: { name: 'messages.mark.followUp', about: 'messages.mark.followUp.about' },
+  important: { name: 'messages.mark.important', about: 'messages.mark.important.about' },
+  starred: { name: 'messages.mark.starred', about: 'messages.mark.starred.about' },
+};
 
 export interface Filter {
   view: View;
+  /** A mark of the User opened as a view, in place of the view (DEC-UX-360). */
+  mark?: MessageMark;
   kind?: FilterKind;
   on?: FilterOn;
   search?: string;
@@ -125,8 +195,8 @@ export function createMessages(config: Config, session: Pick<Session, 'accessTok
 
   return {
     /** The conversations of a view of the Message Centre, newest first, with its counts. */
-    async list({ view, kind, on, search }: Filter): Promise<{ messages: Message[]; counts: Counts }> {
-      const query = new URLSearchParams({ view, ...(kind ? { kind } : {}), ...(on ? { on } : {}), ...(search ? { search } : {}) });
+    async list({ view, mark, kind, on, search }: Filter): Promise<{ messages: Message[]; counts: Counts }> {
+      const query = new URLSearchParams({ view, ...(mark ? { mark } : {}), ...(kind ? { kind } : {}), ...(on ? { on } : {}), ...(search ? { search } : {}) });
       return (await (await call(`/messages?${query}`)).json()) as { messages: Message[]; counts: Counts };
     },
     /** How many conversations for the User moved since they read them, for the rail. */
@@ -150,13 +220,33 @@ export function createMessages(config: Config, session: Pick<Session, 'accessTok
     async read(id: string): Promise<void> {
       await call(`${one(id)}/read`, { method: 'POST' });
     },
+    /** Sets or takes off a mark of the User on a Message, theirs alone (FR-CV-19); gives their marks on it. */
+    async mark(id: string, mark: MessageMark, on: boolean): Promise<MessageMark[]> {
+      return ((await (await call(`${one(id)}/marks/${mark}`, { method: on ? 'PUT' : 'DELETE' })).json()) as { marks: MessageMark[] }).marks;
+    },
     /** Closes an open Question or Signal, with an optional line why (FR-CV-16, MSG-CNV-07). */
     async close(id: string, text: string): Promise<Conversation> {
       return conversation(await call(`${one(id)}/close`, { method: 'POST', body: { text } }));
     },
+    /** Deletes a Message for everyone: a first Message with its conversation, a reply alone (FR-CV-18). */
+    async remove(id: string): Promise<{ deleted: 'conversation' | 'reply'; conversation: string }> {
+      return (await (await call(one(id), { method: 'DELETE' })).json()) as { deleted: 'conversation' | 'reply'; conversation: string };
+    },
     /** Opens a closed Question or Signal again (FR-CV-16). */
     async reopen(id: string): Promise<Conversation> {
       return conversation(await call(`${one(id)}/reopen`, { method: 'POST' }));
+    },
+    /**
+     * Reports a description from dbt as wrong (FR-CV-17): a Request to the Data Team on the Resource, or joins the one that
+     * waits on the same description.
+     */
+    async report(resourceId: string, report: DescriptionReport): Promise<{ outcome: 'sent' | 'joined' | 'already'; message: Conversation }> {
+      const answer = (await (await call(`/resources/${encodeURIComponent(resourceId)}/description-reports`, { method: 'POST', body: report })).json()) as { outcome: 'sent' | 'joined' | 'already'; message: Conversation };
+      return answer;
+    },
+    /** "Join it" on a waiting Request about a description from dbt (FR-CV-17). */
+    async join(id: string): Promise<Conversation> {
+      return conversation(await call(`${one(id)}/join`, { method: 'POST' }));
     },
     /** The decision of the Data Team on a Request to run a query (FR-CV-08); one on a Lens is decided on the Lens. */
     async decide(id: string, outcome: 'accepted' | 'refused', text: string): Promise<Conversation> {

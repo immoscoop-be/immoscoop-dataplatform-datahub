@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <!--
-  Screen: Docks, the start screen (OP-UX-121)
-  Opens when a User clicks Docks, the main item after Query that the screens of Applications propose (OP-UX-120). The
+  Screen: Docks, the start screen (OP-UX-140)
+  Opens when a User clicks Docks, the main item after Query that the screens of Applications propose (OP-UX-139). The
   panel is the index of the Docks the User sees, every Dock folded; the start screen shows what the panel cannot, as
   every start screen does (DEC-UX-03):
   - The intro, "What are Docks?": in two sentences, an application gets data only through a Feed in a Dock, and only once
     every Owner of the Resources under it said yes (DEC-AP-02, DEC-AP-04). "Register an Application" is the obvious step,
-    "Make a Feed from a query" the other, and a link to the Learning Card that is still to make (OP-UX-131). It can be
+    "Make a Feed from a query" the other, and a link to the Learning Card that is still to make (OP-UX-150). It can be
     dismissed per User and per section, and has a version, as every intro; dismissed, a calm title bar keeps
     "Show intro" and "Register an Application".
   - Waiting for your answer, for an Owner only: the Requests for consent on the Resources of their Owner Units
-    (OP-UX-128), each with what it asks in one look, who answered already and "Answer", which opens it in the Message
+    (OP-UX-147), each with what it asks in one look, who answered already and "Answer", which opens it in the Message
     Centre. Here the Request of "Search result pages" to Listings team, the last Owner it waits for.
   - Yours: the Docks of the User's Owner Units, each with only what needs attention (a Feed late or held, an Application
     waiting for consent, an Edition ending), the rest in one calm line. Here the Dock "Agents' portal" of Agency success,
@@ -22,7 +22,7 @@
   The switches at the bottom: the intro ?intro=shown or ?intro=hidden; ?role=owner or ?role=colleague.
   Requirements: FR-AP-01, FR-AP-07, FR-AP-32, FR-AP-38, FR-AP-40
   Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-10, DEC-AP-13, DEC-AP-14, DEC-AP-18, DEC-UX-03, DEC-UX-93.
-  Open points: OP-UX-120, OP-UX-121, OP-UX-128, OP-UX-131, OP-AP-03, OP-AP-12.
+  Open points: OP-UX-139, OP-UX-140, OP-UX-147, OP-UX-150, OP-AP-03, OP-AP-12.
   Related screens: dock.html (a Dock), feed.html (a Feed, ?feed=held), application-register.html (Register an Application), application-consent.html (Answer), collections-start.html (the pattern).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -173,7 +173,7 @@
   <div style="display:flex;justify-content:center;align-items:center;gap:16px;margin-top:18px;flex-wrap:wrap"><a class="btn-primary" href="application-register.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-plus-circle" style="font-size:15px"></i>Register an Application</a><a class="btn-quiet outline" href="query.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-terminal-window"></i>Make a Feed from a query</a><a class="text-link" href="learning-card.html"><span>What a Feed is</span><i class="ph-fill ph-arrow-right"></i></a></div>
  </section>
 
- <!-- Waiting for your answer: for an Owner only, the Requests for consent on the Resources of their Owner Units (OP-UX-128). -->
+ <!-- Waiting for your answer: for an Owner only, the Requests for consent on the Resources of their Owner Units (OP-UX-147). -->
  <div data-for="owner">
   <div class="section-head"><h2>Waiting for your answer <span class="count">1</span></h2><span class="meta">Requests for consent on the Resources of Listings team</span></div>
   <article class="card ds-request">

@@ -19,14 +19,27 @@
   import { dragging, type Mover } from './lib/dragging.svelte.js';
   import type { Config } from './lib/config.js';
   import { createIdentity, type GroupSummary, SignedOut, type Me } from './lib/identity.js';
-  import { type Conversation, type Counts, createMessages, type Filter, type Message, SUBJECT_TITLES, WRITTEN_ON, type WrittenKind, type WrittenOn } from './lib/messages.js';
+  import {
+    type Conversation,
+    type Counts,
+    createMessages,
+    type Filter,
+    type Message,
+    MESSAGE_MARKS,
+    type MessageMark,
+    REPORT,
+    SUBJECT_TITLES,
+    WRITTEN_ON,
+    type WrittenKind,
+    type WrittenOn,
+  } from './lib/messages.js';
   import { initialsOf } from './lib/initials.js';
   import { type OpenedFrom, provideLearning } from './lib/learning-context.js';
   import { type Card, cardsIn, createLearning, drawExample, LEVELS, type LevelId, type Progress, type Step, suggestedLevels, topicOf, writtenCards } from './lib/learning.js';
   import { createQuery, type DeletedLens, type Lens, LensDeleted, type LensItem, type Run } from './lib/query.js';
   import { createRegistry } from './lib/registry.js';
   import { digitOf, type FlagMark, keyed, markOf, modLabel, onMac, placeOf, type QueryStatus, withMod } from './lib/flags.js';
-  import { createProjects, isDeleted, moved as reordered, type Project, type ProjectItem, projectPath } from './lib/projects.js';
+  import { ALL_PROJECTS, createProjects, isDeleted, moved as reordered, type Project, type ProjectItem, projectPath } from './lib/projects.js';
   import { type QuickRow, used } from './lib/quick.js';
   import { provideScreenCommands } from './lib/commands.svelte.js';
   import { collectionPath, edaPath, GROUPS, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, probePath, queryPath, resourcePath, route } from './lib/routes.js';
@@ -71,6 +84,7 @@
   import { day } from '@datahub/ui/foundations/when.js';
   import QueryFlags from './screens/QueryFlags.svelte';
   import ProjectSheet from './screens/ProjectSheet.svelte';
+  import AllProjects from './screens/AllProjects.svelte';
   import ProjectPage from './screens/ProjectPage.svelte';
   import QueryPanel from './screens/QueryPanel.svelte';
   import QuickWindow from './screens/QuickWindow.svelte';
@@ -404,6 +418,17 @@
     if (openQuery) readRuns(openQuery);
     queriesVersion += 1;
   }
+  /** Grows when the User asks to read the queries again: the page of a Project open then reads itself again too. */
+  let refreshed = $state(0);
+  /**
+   * The User reads the queries again, with ↻ in the panel or the quick window (DEC-UX-163, DEC-UX-254): the panel, and
+   * the Projects too, their row and the page of one, as Claude may have made or moved queries in them meanwhile.
+   */
+  function refreshAll(): void {
+    void refreshQueries();
+    refreshProjects();
+    refreshed += 1;
+  }
   // Query opens on the last query of the User, or on a new one when they have none; previews, Lenses and hidden queries do not count (DEC-UX-137).
   $effect(() => {
     if (status.kind !== 'signedIn' || page.kind !== 'start' || page.section.id !== 'query' || !mayQuery(permissions)) return;
@@ -714,9 +739,10 @@
     const key = `${subject.kind}:${subject.id}`;
     if (onObject?.key !== key) onObject = { key };
     messages.on(subject.kind, subject.id).then(
-      // What a person writes on it: Questions, Remarks and Signals (FR-CV-07).
+      // What a person writes on it: Questions, Remarks and Signals (FR-CV-07), and a description from dbt reported as wrong (FR-CV-17).
       (found) =>
-        onObject?.key === key && (onObject = { key, messages: found.messages.filter((message) => ['question', 'remark', 'signal'].includes(message.kind)), kinds: found.kinds }),
+        onObject?.key === key &&
+        (onObject = { key, messages: found.messages.filter((message) => ['question', 'remark', 'signal'].includes(message.kind) || message.type === REPORT), kinds: found.kinds }),
       (error: unknown) => {
         if (!(error instanceof Missing)) console.error('The Messages on this page could not be read', error);
         if (onObject?.key === key) onObject = { key, messages: [] };
@@ -792,6 +818,40 @@
     if (talkedAbout) readOnObject(talkedAbout);
     readUnread();
   }
+  /**
+   * A mark of the User set or taken off (FR-CV-19): on the Message wherever it shows, and in the counts of the panel. The
+   * list is not read again, so that a line taken off in the view of its mark stays there, faded, until another view is
+   * chosen (DEC-UX-366).
+   */
+  function markMessage(id: string, mark: MessageMark, on: boolean): void {
+    const known = centre?.messages.find((item) => item.id === id)?.marks ?? (openedMessage?.message?.id === id ? openedMessage.message.marks : undefined);
+    messages.mark(id, mark, on).then(
+      (marks) => {
+        if (openedMessage?.message?.id === id) openedMessage = { id: openedMessage.id, message: { ...openedMessage.message, marks } };
+        if (onObject?.messages) onObject = { ...onObject, messages: onObject.messages.map((item) => (item.id === id ? { ...item, marks } : item)) };
+        if (!centre) return;
+        const counted = centre.counts.marks;
+        // Its marks before were not known here: the counts are read again rather than guessed.
+        if (!counted || !known) {
+          messages.list(messageFilter).then(
+            (found) => centre && (centre = { ...centre, counts: found.counts }),
+            (error: unknown) => console.error('The counts of the marks could not be read', error),
+          );
+        }
+        const recounted = counted && known ? Object.fromEntries(MESSAGE_MARKS.map((one) => [one, counted[one] + Number(marks.includes(one)) - Number(known.includes(one))])) : counted;
+        centre = { messages: centre.messages.map((item) => (item.id === id ? { ...item, marks } : item)), counts: { ...centre.counts, ...(recounted ? { marks: recounted as Record<MessageMark, number> } : {}) } };
+      },
+      (error: unknown) => console.error('The mark could not be saved', error),
+    );
+  }
+  /** A conversation deleted for everyone (FR-CV-18): it leaves the Message Centre, the window and the counts. */
+  function deletedMessage(id: string): void {
+    if (openedMessage?.id === id) openedMessage = undefined;
+    if (centre) centre = { ...centre, messages: centre.messages.filter((item) => item.id !== id) };
+    if (talkedAbout) readOnObject(talkedAbout);
+    readUnread();
+    router.go(router.path.replace(/\/messages\/[^/]+$/, page.kind === 'messages' ? '/messages' : ''));
+  }
   /** The decision of the Data Team on a Request on a Lens, in query, which changes the Lens with it (FR-LE-09). */
   async function decideLens(lensId: string, outcome: 'accepted' | 'refused', text: string): Promise<void> {
     const lens = await queries.decideLens(lensId, outcome, text);
@@ -801,8 +861,11 @@
   /** "Messages" in the head of the page, with their number once they are read. */
   /** The kind a Message is to be written in, when the quick window asked for one, such as Add a Remark (DEC-UX-257). */
   let writeKind = $state<WrittenKind | null>(null);
+  /** A description from dbt reported as wrong: "Seems wrong?" opens the Messages on its form (FR-CV-17). */
+  let reportOn = $state<{ resource: string; field: string | null; quoted: string; should: string } | null>(null);
   const messagesButton = $derived.by(() => {
     if (!talkedAbout) return undefined;
+    const about = talkedAbout;
     const href = messagesOnPath(talkedAbout);
     const kinds = (onObject?.kinds ?? writes).filter((kind): kind is WrittenKind => (WRITTEN_ON[talkedAbout.kind] as readonly string[]).includes(kind));
     return {
@@ -813,6 +876,13 @@
         writeKind = kind;
         router.go(href);
       },
+      report:
+        talkedAbout.kind === 'resource'
+          ? (report: { field: string | null; quoted: string; should: string }) => {
+              reportOn = { resource: about.id, ...report };
+              router.go(href);
+            }
+          : undefined,
     };
   });
 
@@ -854,6 +924,8 @@
                     ? (queryName?.id === page.id ? queryName.name : 'Query')
                     : page.kind === 'project'
                       ? (projectList?.find((one) => one.id === page.id)?.name ?? 'Query')
+                    : page.kind === 'projects'
+                      ? t('projects.title')
                     : page.kind === 'newLens'
                       ? t('lens.make.title')
                       : page.kind === 'lens'
@@ -894,6 +966,7 @@
       page.kind === 'newQuery' ||
       page.kind === 'query' ||
       page.kind === 'project' ||
+      page.kind === 'projects' ||
       page.kind === 'newLens' ||
       page.kind === 'lens' ||
       page.kind === 'editLens' ||
@@ -972,6 +1045,15 @@
   function refreshProjects(): void {
     projectsVersion += 1;
   }
+  /** Archives a Project out of the panel of the User, from its hover there (DEC-UX-354, DEC-UX-355). */
+  async function archiveProject(project: ProjectItem): Promise<void> {
+    try {
+      await projectsClient.archive(project.id);
+    } catch (error) {
+      console.error('The project could not be archived', error);
+    }
+    refreshProjects();
+  }
   $effect(() => {
     if (status.kind !== 'signedIn' || !mayQuery(permissions)) return;
     void projectsVersion;
@@ -1026,9 +1108,13 @@
     refreshProjects();
     refreshQueries();
   }
-  /** Takes the open query out of its Project, at once (DEC-UX-291): no Project is active then (DEC-UX-317). */
+  /**
+   * Takes a query out of its Project, at once (DEC-UX-291). The Project stays active: the User stays where they are, or,
+   * when it was the open query, the details of the Project open (DEC-UX-370).
+   */
   async function takeOutOfProject(query: string, project: string): Promise<void> {
     placed = { ...placed, [query]: null };
+    if (page.kind === 'query' && page.id === query) router.go(projectPath(project));
     if (workProject?.id === project) workProject = { ...workProject, queries: workProject.queries.filter((one) => one.id !== query) };
     try {
       await projectsClient.removeQuery(project, query);
@@ -1156,7 +1242,7 @@
     }
     // On the screens of Query, the queries read again, as ↻ in the head of its panel does (DEC-UX-254, DEC-UX-163).
     if (section?.id === 'query') {
-      rows.push({ key: 'refresh-queries', group: 'commands', icon: 'arrows-clockwise', title: t('quick.query.refresh'), meta: t('quick.query.refresh.meta'), kind: command, words: t('quick.query.refresh.words'), does: 'do', run: () => void refreshQueries() });
+      rows.push({ key: 'refresh-queries', group: 'commands', icon: 'arrows-clockwise', title: t('quick.query.refresh'), meta: t('quick.query.refresh.meta'), kind: command, words: t('quick.query.refresh.words'), does: 'do', run: refreshAll });
     }
     // On a query of the row, the next and the previous one, round the row (DEC-UX-241).
     const open = (item: (typeof rowItems)[number]) => router.go(item.locked && working ? projectPath(working) : queryPath(item.id));
@@ -1177,9 +1263,14 @@
     if (section?.id === 'query' && can(permissions, 'queries.make')) {
       rows.push({ key: 'project:new', group: 'commands', icon: 'plus', title: t('row.newProject'), kind: command, words: t('quick.project.words'), does: 'do', run: () => (projectSheet = { mode: 'new', query: null }) });
     }
-    // Each Project is a place to go to, after the queries of the row (DEC-UX-288).
+    // All projects, the archived ones too, on every screen of Query (DEC-UX-354).
+    if (section?.id === 'query' && (projectList?.length ?? 0) > 0) {
+      rows.push({ key: 'projects:all', group: 'commands', icon: 'archive', title: t('quick.projects.all'), meta: t('quick.projects.all.meta'), kind: command, words: t('quick.projects.all.words'), does: 'go', run: () => router.go(ALL_PROJECTS) });
+    }
+    // Each Project is a place to go to, after the queries of the row (DEC-UX-288); an archived one says so.
     for (const one of projectList ?? []) {
-      rows.push({ key: `projectPage:${one.id}`, group: 'projects', icon: 'folders-fill', title: one.name, meta: t('row.queries', { count: one.queries }), words: one.description, kind: 'Project', does: 'open', run: () => router.go(projectPath(one.id)) });
+      const meta = one.archivedAt ? `${t('row.queries', { count: one.queries })} · ${t('query.projects.archivedMark')}` : t('row.queries', { count: one.queries });
+      rows.push({ key: `projectPage:${one.id}`, group: 'projects', icon: 'folders-fill', title: one.name, meta, words: one.description, kind: 'Project', does: 'open', run: () => router.go(projectPath(one.id)) });
     }
     for (const collection of collections ?? []) {
       rows.push({ key: `collection:${collection.id}`, group: 'collections', icon: 'stack', title: collection.name, meta: t('quick.collection.meta', { count: collection.resources.filter((item) => !item.withdrawn).length }), kind: 'Collection', does: 'open', run: () => router.go(collectionPath(collection.id)) });
@@ -1247,7 +1338,7 @@
       : suggestedLevels({ dataAdmin: false, owner: false }),
   );
   /** A page of Query, which a User who may neither make queries nor Preview does not have (FR-PL-14). */
-  const queryPage = $derived(page.kind === 'newQuery' || page.kind === 'query' || page.kind === 'project' || page.kind === 'newLens' || (page.kind === 'start' && page.section.id === 'query'));
+  const queryPage = $derived(page.kind === 'newQuery' || page.kind === 'query' || page.kind === 'project' || page.kind === 'projects' || page.kind === 'newLens' || (page.kind === 'start' && page.section.id === 'query'));
   /** The kinds of Message the User may write (`messages.write`, DEC-PL-04). */
   const writes = $derived.by(() => {
     const kinds = permissions['messages.write'].values.kinds;
@@ -1328,7 +1419,9 @@
         decides={can(permissions, 'requests.decide')}
         {decideLens}
         onchanged={changedMessage}
+        ondeleted={deletedMessage}
         onreadall={readAll}
+        onmark={markMessage}
       />
     {:else if queryPage && !mayQuery(permissions)}
       <NotFound />
@@ -1438,6 +1531,7 @@
         {@const projectId = page.id}
         <ProjectPage
           id={projectId}
+          version={refreshed}
           projects={projectsClient}
           {identity}
           me={{ id: signedIn.me.sub, name: signedIn.me.name }}
@@ -1450,6 +1544,16 @@
           go={(path) => router.go(path)}
         />
       {/key}
+    {:else if page.kind === 'projects'}
+      <!-- All projects: every Project the User is in, the archived ones too (DEC-UX-354). -->
+      <AllProjects
+        list={projectList}
+        projects={projectsClient}
+        me={signedIn.me.sub}
+        onchanged={refreshProjects}
+        onnewproject={can(permissions, 'queries.make') ? () => (projectSheet = { mode: 'new', query: null }) : undefined}
+        go={(path) => router.go(path)}
+      />
     {:else if page.kind === 'newLens'}
       {#key page.query}
         <LensNew
@@ -1727,9 +1831,13 @@
           }}
           onclose={() => {
             writeKind = null;
+            reportOn = null;
             router.go(objectPath(about));
           }}
           start={writeKind}
+          report={page.kind === 'resource' && reportOn?.resource === about.id ? reportOn : null}
+          onreported={() => (reportOn = null)}
+          decides={can(permissions, 'requests.decide')}
         />
       {/if}
     {/if}
@@ -1783,7 +1891,9 @@
         decides={can(permissions, 'requests.decide')}
         {decideLens}
         onchanged={changedMessage}
+        ondeleted={deletedMessage}
         onclose={() => router.go(router.path.replace(/\/messages\/[^/]+$/, ''))}
+        onmark={markMessage}
       />
     {/if}
   </AppShell>
@@ -1877,6 +1987,7 @@
       currentProject={page.kind === 'project' ? page.id : undefined}
       loadProject={(id) => projectsClient.get(id)}
       onnewproject={can(permissions, 'queries.make') ? () => (projectSheet = { mode: 'new', query: null }) : undefined}
+      onarchive={archiveProject}
     />
   {:else if section?.id === 'eda' && status.kind === 'signedIn' && mayExplore}
     <EdaPanel list={edas} {collections} current={page.kind === 'eda' ? page.id : undefined} />
@@ -1886,8 +1997,8 @@
 {/snippet}
 
 {#snippet newQuery()}
-  <!-- Reads the queries again, such as those Claude made meanwhile (DEC-UX-163). -->
-  <IconButton icon="arrows-clockwise" label={t('query.refresh')} onclick={() => refreshQueries()} />
+  <!-- Reads the queries again, such as those Claude made meanwhile, and the Projects with them (DEC-UX-163). -->
+  <IconButton icon="arrows-clockwise" label={t('query.refresh')} onclick={refreshAll} />
   <IconButton icon="plus-circle-fill" label={t('query.new')} href={NEW_QUERY} />
 {/snippet}
 
