@@ -207,7 +207,8 @@
     if (!inIt) return placeable ? [{ key: 'add', icon: 'folder-simple-plus', label: t('query.project.add'), hint: t('query.project.add.meta'), run: () => onproject('add', it, null) }] : [];
     return [
       ...(placeable ? [{ key: 'move', icon: 'arrows-left-right' as const, label: t('query.project.move'), hint: t('query.project.move.meta', { name: inIt.name }), run: () => onproject('move', it, inIt) }] : []),
-      { key: 'remove', icon: 'minus-circle', label: t('query.project.remove'), hint: t('query.project.remove.meta', { name: inIt.name }), run: () => onproject('remove', it, inIt) },
+      // The details of the Project open next (DEC-UX-370): what was typed is kept first, as the Pre-flight keeps it.
+      { key: 'remove', icon: 'minus-circle', label: t('query.project.remove'), hint: t('query.project.remove.meta', { name: inIt.name }), run: () => (keepNow(), onproject('remove', it, inIt)) },
     ];
   });
 
@@ -572,13 +573,17 @@
   /** The Pre-flight of what is written now, as read again after a run (TypeScript keeps no track of a run changing it). */
   const nowChecked = (): Preflight | null => current;
 
+  /** The Pre-flight waiting for typing to pause is asked now: query keeps what is written with it. */
+  function keepNow(): void {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pending.ask();
+  }
+
   async function start(): Promise<void> {
     if (current) return runWith(sql, parameters, current.range !== 'free');
     // The Pre-flight waiting for typing to pause is asked now, to fill the bar; the run does not wait for it.
-    if (pending) {
-      clearTimeout(pending.timer);
-      pending.ask();
-    }
+    keepNow();
     await runWith(sql, parameters, false);
     // The run refused for an approval: its Pre-flight is shown now, with Approve and run.
     const after = nowChecked();

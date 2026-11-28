@@ -1108,9 +1108,13 @@
     refreshProjects();
     refreshQueries();
   }
-  /** Takes the open query out of its Project, at once (DEC-UX-291): no Project is active then (DEC-UX-317). */
+  /**
+   * Takes a query out of its Project, at once (DEC-UX-291). The Project stays active: the User stays where they are, or,
+   * when it was the open query, the details of the Project open (DEC-UX-370).
+   */
   async function takeOutOfProject(query: string, project: string): Promise<void> {
     placed = { ...placed, [query]: null };
+    if (page.kind === 'query' && page.id === query) router.go(projectPath(project));
     if (workProject?.id === project) workProject = { ...workProject, queries: workProject.queries.filter((one) => one.id !== query) };
     try {
       await projectsClient.removeQuery(project, query);
