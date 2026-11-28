@@ -71,6 +71,10 @@
     "./model-types": {
       "types": "./dist/modelTypes.d.ts",
       "default": "./dist/modelTypes.js"
+    },
+    "./search-terms": {
+      "types": "./dist/searchTerms.d.ts",
+      "default": "./dist/searchTerms.js"
     }
   },
   "files": [

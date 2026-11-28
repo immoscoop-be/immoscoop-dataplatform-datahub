@@ -1,3 +1,4 @@
+import { withEnglishTerms } from '@datahub/contracts/search-terms';
 import { askedWords, HEADLINE, type Marked, marked, sharedCount, shares } from '@datahub/db';
 import { type Kysely, type Selectable, sql } from 'kysely';
 import type { LensField, LensLogId, LensParameterRow, LensRange, LensState, Missing, NamedResource, QueryDatabase } from './database.js';
@@ -378,10 +379,12 @@ export function createLenses(db: Kysely<QueryDatabase>): Lenses {
     async words(question, ids) {
       if (ids.length === 0) return new Map();
       const options = HEADLINE;
-      // A word of the question by its stem, and the last one, still being typed, as the start of a word (DEC-UX-267).
+      // A word of the question by its stem, and the last one, still being typed, as the start of a word (DEC-UX-267);
+      // a Dutch word of the business also by its English term, the common Dutch words left out (FR-CO-46).
+      const asked = withEnglishTerms(question);
       const lensText = sql`concat_ws(' ', lens.name, lens.question, lens.shows, array_to_string(lens.tag_list, ' '))`;
       const { rows } = await sql<{ id: string; shared: string; name: string; question: string; shows: string; tags: string[]; last: string | null }>`
-        with query as ${askedWords('lens_words', question)}, lens as (
+        with query as ${askedWords('lens_words', asked)}, lens as (
           select l.*, array(select jsonb_array_elements_text(l.tags)) as tag_list from lenses l where l.id = any(${ids as string[]}::uuid[])
         )
         select lens.id, query.last,

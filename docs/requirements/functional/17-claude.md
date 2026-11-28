@@ -608,7 +608,7 @@ Claude sees the marks of the User, Follow up, Important and Starred, on every Me
 <a id="fr-cl-41"></a>
 ### FR-CL-41 · Claude makes and runs a query in one call, after a Lens check it cannot skip
 
-**Status:** Implemented · **Source:** Max, 2026-11-28 ([DEC-CL-24](#dec-cl-24), [OP-UX-139](../../design/principles.md#op-ux-139)) · **Screens:** [mcp-query](../../design/screens/mcp-query.html)
+**Status:** Implemented · **Source:** Max, 2026-11-28 ([DEC-CL-24](#dec-cl-24), [DEC-UX-371](../../design/principles.md#dec-ux-371)) · **Screens:** [mcp-query](../../design/screens/mcp-query.html)
 
 Once no Lens answers the question, Claude makes a query of the User and runs it in one call, `create_and_run_query`, where it took three: make it, check it, run it. Before a query is made on Resources, in this call and in `create_query`, Data Hub looks for the Lenses on exactly these Resources, and on these and more that share words with the question; when there is one, it comes back instead, and no query is made, until Claude says the User wants their own. When the Lenses cannot be read, no query is made. The run goes through the Pre-flight as every run: up to the free range it runs and shows its result, above it only the User approves it, or sends a Request to the Data Team, in the window; a query that cannot run is fixed with `check_query` and run with `run_query`. The query is in the panel of Query of the User. A User whose results do not reach Claude has no such call ([FR-CL-28](#fr-cl-28)).
 
@@ -617,16 +617,16 @@ Once no Lens answers the question, Claude makes a query of the User and runs it 
 <a id="fr-cl-42"></a>
 ### FR-CL-42 · Claude finds a Resource with less to read
 
-**Status:** Specified · **Source:** Max, 2026-11-28 ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85))
+**Status:** Implemented · **Source:** Max, 2026-11-28 ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85))
 
-Finding the Resource for a question takes Claude two calls, and what they return is what it needs, not everything Data Hub knows. `search` gives the Resources and Lenses that best share words with the question, at most eight Resources and five Lenses, each with its Level, its Collection and the first sentence of its description, as `list_resources` does for one Collection; a Resource that shares only a common word does not come back. `get_resource` gives the Summary of the Resource, which holds everything that decides how to query it and read its result ([FR-CL-25](#fr-cl-25)), and its fields, one line each: name, type, partition or cluster column, and the Business Description, else the description from dbt. What serves the work of an Owner, the Owner Journey, the descriptions from dbt that changed, the mappings of the Domain Model and the whole Resource Card as data, comes from the tools of that work ([FR-CL-30](#fr-cl-30)), not with every read.
+Finding the Resource for a question takes Claude two calls, and what they return is what it needs, not everything Data Hub knows. `search` gives the Resources and Lenses that best share words with the question, at most eight Resources and five Lenses, each with its Level, its Collection and the first sentence of its description, as `list_resources` does for one Collection; a Resource that shares only a common word does not come back. `get_resource` gives the Summary of the Resource, which holds everything that decides how to query it and read its result ([FR-CL-25](#fr-cl-25)), and its fields, one line each: name, type, partition or cluster column, and the Business Description, else the description from dbt. The whole Resource Card as data, which the work of an Owner needs, comes only when Claude reads the Resource for that work, before it changes it; the Owner Journey comes from its own tool ([FR-CL-30](#fr-cl-30)), and the mappings of the Domain Model and the old texts of the descriptions from dbt that changed come with neither.
 
 **Makes easy:** Claude reaching the right Resource and its rules in two short reads, and leaving room in the conversation for the question itself. **Makes hard:** Claude reading the same Business Description three times, and a search answer of every Resource Data Hub holds.
 
 <a id="fr-cl-43"></a>
 ### FR-CL-43 · Claude writes the texts about the data in English
 
-**Status:** Specified · **Source:** Max, 2026-11-28 ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85))
+**Status:** Implemented · **Source:** Max, 2026-11-28 ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85))
 
 What Claude writes about the data, the Business Description, intended use, pitfalls, Known Gaps, why a Resource is reliable since a day, the descriptions of fields and the texts of a Lens, it writes in English, whatever language the Owner speaks to it in; it shows it first and writes it once the User agrees, as every change ([FR-CL-10](#fr-cl-10)). When such a text is in Dutch, Claude offers its Owner an English version, and writes it only once they agree; the meaning stays theirs, word for word where it can. Messages Claude writes for the User stay in their language.
 

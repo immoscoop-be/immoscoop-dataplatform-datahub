@@ -309,7 +309,67 @@ describe('Resources through Claude', () => {
     answers[`GET ${QUERY}/resources/${RESOURCE_ID}/storage`] = () => [200, { storage: { bytes: 6_200_000_000, partitions: 312 } }];
     const result = await tool('get_resource', { id: RESOURCE_ID }, await issuer.sign({ groups: ['g-credit'] }));
     expect(result.content[0]?.text).toMatch(/^Weekly lead volume is at 4 · Explored\./);
-    expect(result.structuredContent).toMatchObject({ levelName: '4 · Explored', storage: { size: '6.2 GB' }, mayPublish: true, collection: { owner: 'Credit team' } });
+    expect(result.structuredContent).toMatchObject({ levelName: '4 · Explored', size: '6.2 GB', mayPublish: true, collection: { owner: 'Credit team' } });
+  });
+
+  it('searches lean: the best few Resources, without those that share far fewer words, each with the first sentence of its description (FR-CL-42)', async () => {
+    const hit = (n: number, shared: number) => ({
+      id: `r-${n}`,
+      displayName: `Resource ${n}`,
+      description: `What resource ${n} holds. Built from the leads of every source, each night.`,
+      collectionName: 'Credit leads',
+      level: 2,
+      shared,
+    });
+    answers[`GET ${CATALOGUE}/search`] = () => [200, { collections: [], resources: [...Array.from({ length: 10 }, (_, n) => hit(n, 4)), hit(10, 1)] }];
+    answers[`GET ${QUERY}/lenses/search`] = () => [200, { lenses: [] }];
+    const found = (await tool('search', { question: 'kredietleads per bron' }, await issuer.sign({ groups: ['g-credit'] }))).structuredContent as { resources: Record<string, unknown>[] };
+    expect(found.resources).toHaveLength(8);
+    expect(found.resources[0]).toEqual({ id: 'r-0', displayName: 'Resource 0', description: 'What resource 0 holds.', collection: 'Credit leads', level: '2 · Described', page: expect.any(String) });
+    expect(found.resources.map((item) => item.id)).not.toContain('r-10');
+  });
+
+  it('reads a Resource lean to query it, and with describe the card as data for the work of an Owner (FR-CL-42)', async () => {
+    const gap = { id: '7', text: 'No partner leads before March.', scope: null, addedBy: 'An', addedAt: '2026-11-01T10:00:00Z' };
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [
+      200,
+      detail({
+        fields: [
+          { name: 'week_start', dataType: 'DATE', description: 'Start of the ISO week.', businessDescription: 'The Monday of the week.' },
+          { name: 'lead_source', dataType: 'STRING', description: 'Source system code.', businessDescription: '' },
+        ],
+        details: {
+          partition: { field: 'week_start', unit: 'day' },
+          clusterBy: ['lead_source'],
+          grain: ['week_start', 'lead_source'],
+          grainSentence: '',
+          modelType: 'aggregate',
+          typeFields: [],
+          mappings: [{ field: 'lead_source', identity: 'leadSource.leadSourceId' }],
+        },
+        card: { businessDescription: 'Credit leads per week.', knownGaps: [gap], keyFields: [] },
+        journey: { steps: [{ id: 'start' }] },
+        descriptionChanges: [{ field: 'lead_source', before: 'An old description from dbt.', at: '2026-11-18T16:52:32.730Z' }],
+      }),
+    ];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const token = await issuer.sign({ groups: ['g-credit'] });
+
+    // To query it: the Summary, and each field on one line, its Business Description else the one from dbt.
+    const lean = (await tool('get_resource', { id: RESOURCE_ID }, token)).structuredContent as Record<string, unknown>;
+    expect(lean.fields).toEqual([
+      { name: 'week_start', type: 'DATE', role: 'partition', description: 'The Monday of the week.' },
+      { name: 'lead_source', type: 'STRING', role: 'cluster 1', description: 'Source system code.' },
+    ]);
+    expect(typeof lean.summary).toBe('string');
+    for (const left of ['card', 'journey', 'descriptionChanges', 'details']) expect(lean).not.toHaveProperty(left);
+
+    // To change it: the card as data, the Known Gaps with their IDs, without the Owner Journey, the mappings or old texts.
+    const card = (await tool('get_resource', { id: RESOURCE_ID, describe: true }, token)).structuredContent as Record<string, unknown>;
+    expect(card).toMatchObject({ card: { businessDescription: 'Credit leads per week.', knownGaps: [{ id: '7' }] }, descriptionChanges: [{ field: 'lead_source', at: '2026-11-18T16:52:32.730Z' }] });
+    expect(card).not.toHaveProperty('journey');
+    expect(card.details).not.toHaveProperty('mappings');
+    expect(JSON.stringify(card)).not.toContain('An old description from dbt.');
   });
 
   it('gives Claude the Summary first, in its order and with its weights, the Q&A of the Owner among them (FR-CL-25, DEC-RC-18)', async () => {

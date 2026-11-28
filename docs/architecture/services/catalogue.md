@@ -61,7 +61,7 @@ First sketch; the exact contracts follow in the technical requirements of the do
 | `POST /internal/notifications/deliver` | From Cloud Scheduler every five minutes, with the Google ID token of `datahub-scheduler`: sends the notifications that did not go out at once, and tries again what failed ([TR-LN-01](../../requirements/technical/07-log-and-notifications.md#tr-ln-01)) |
 | `GET /search`, `GET /collections/{id}/resources` | Find and browse |
 | `GET /collections`, `POST /collections` | The Collections the User sees, each with the Resources in it they see and its last change; create one (everyone) |
-| `GET /search?question=…` | The Collections and Resources the User sees that share words with a question, the shared words marked, for the start screen of Collections ([TR-CO-06](../../requirements/technical/03-collections.md#tr-co-06)) |
+| `GET /search?question=…` | The Collections and Resources the User sees that share words with a question, the shared words marked, for the start screen of Collections ([TR-CO-06](../../requirements/technical/03-collections.md#tr-co-06)), a Dutch question also by the English terms of its words ([TR-CO-10](../../requirements/technical/03-collections.md#tr-co-10)) |
 | `GET /collections/{id}`, `PATCH /collections/{id}`, `DELETE /collections/{id}` | Read one; change or dissolve it (its Owner Unit and the Data Team) |
 | `GET /collections/{id}/log` | The Log of a Collection |
 | `GET /owner-units/{id}/collections` | The Collections of a Group as Owner Unit that the User sees, for the page of the Group ([TR-UM-05](../../requirements/technical/02-user-management.md#tr-um-05)) |
