@@ -48,6 +48,7 @@ In library terms: just as a library arranges its shelves into collections, each 
 - <a id="dec-co-25"></a>**DEC-CO-25** · The icon of a Collection is required, as it is the only thing that sets a Collection apart ([DEC-CO-23](#dec-co-23)). This replaces [FR-CO-05](#fr-co-05). *Decided on 2026-10-28, by Max ([OP-CO-20](#op-co-20)).*
 - <a id="dec-co-26"></a>**DEC-CO-26** · A Collection keeps what it holds in folders, inside the Collection: each folder, Resource and Lens sits at its top or in one folder of it, and folders nest without a limit. Folders keep things in order and change nothing else: who sees a Resource or a Lens, who owns it and what it is built on stay as they are. Its Owner Unit and the Data Team manage the folders; everyone who sees the Collection sees them. Only an empty folder is deleted, and new Resources and Lenses come in at the top. *Decided on 2026-10-31, by Max.*
 - <a id="dec-co-27"></a>**DEC-CO-27** · The Resources added before their model type asked for its fields ([FR-CO-44](#fr-co-44)) are listed for the Data Team as "to complete", each with the fields Data Hub can suggest. "Edit relations" on the Columns tab reopens the steps Model type, Grain and storage, and Fields and relations for that Resource ([DEC-UX-107](../../design/principles.md#dec-ux-107)). An EDA-Setup starts only on a Resource whose model type has every field it asks for ([DEC-ED-07](15-eda.md#dec-ed-07)). *Decided on 2026-11-16, by Max.*
+- <a id="dec-co-28"></a>**DEC-CO-28** · The Dutch search terms of the business, each with its English term, are a list in the code of Data Hub, in `@datahub/contracts`, which the Data Team extends with a pull request; it starts from the Domain Model and the words colleagues use in their Questions. A page in Admin to edit it can follow when the list changes often ([FR-CO-46](#fr-co-46)). *Decided on 2026-11-28, by Max: "OP-CO-21 as proposed" ([OP-CO-21](#op-co-21)).*
 
 ## What a Collection has
 
@@ -523,6 +524,15 @@ The Data Team sees which Resources miss a field their model type asks for, or ha
 
 In the form to edit a Collection, a member of the Data Team can choose any Google group of the own Workspace domain as its Owner Unit, not only a group they are in themselves ([FR-CO-15](#fr-co-15)). This is how the Data Team hands a Collection to another Owner Unit, for example when its group is dissolved in Workspace ([EC-CO-01](#ec-co-01)). Choosing the group again also brings its name and address up to date ([OP-CO-08](../technical/03-collections.md#op-co-08)). The choice needs the groups of the whole domain, not only those of the User.
 
+<a id="fr-co-46"></a>
+### FR-CO-46 · A Dutch question finds the English texts about the data
+
+**Status:** Implemented · **Source:** Max, 2026-11-28 ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85), [DEC-CO-28](#dec-co-28)) · **Screens:** [collections-start](../../design/screens/collections-start.html)
+
+The texts about the data are in English ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85)), while colleagues often ask in Dutch. The search of Data Hub, on its start screen and for Claude, therefore knows the Dutch words of the business with their English term: a question with "kredietleads per bron" also searches "credit leads" and "source", so that it finds *Credit leads, attributed* as an English question does. Common Dutch words, such as "hoeveel", "per" and "de", count for nothing, as common English words already do. Names stay as they are: a name of a field or a Resource is searched as it is written. The term pairs are a list the Data Team keeps in the code ([DEC-CO-28](#dec-co-28)).
+
+**Makes easy:** a colleague finding the right Resource in their own words, in Dutch or English. **Makes hard:** a Resource hidden from a Dutch question because its description is English, and an unrelated result found on a word as common as "hoeveel".
+
 ## Edge cases
 
 <a id="ec-co-01"></a>
@@ -566,6 +576,7 @@ What someone may see and do beyond Collections ([Permissions and Excel keys](12-
 - [x] <a id="op-co-17"></a>**OP-CO-17** · Decide who chooses the weight of the icon of a Collection, now that the light weight is favoured and the others are possible ([DEC-CO-19](#dec-co-19)): whoever chooses the icon, next to it, or Data Hub, light everywhere. Proposal: light by default, with the weight to choose next to the icon. *Raised on 2026-10-25, while recording the decision.* *Decided on 2026-10-28, by Max: for now Data Hub uses only the light weight, so there is nothing to choose ([DEC-CO-19](#dec-co-19)).*
 - [x] <a id="op-co-19"></a>**OP-CO-19** · Decide what happens when the author of a Lens owns no Collection yet ([DEC-CO-20](#dec-co-20)). Proposal: "Make it a lens" offers to make a Collection in the same step, private by default, for their own Owner Unit; anyone may create one ([FR-CO-12](#fr-co-12)). *Raised on 2026-10-26, in the review of Max.* *Decided on 2026-10-28, by Max: "Make it a lens" offers to make one in the same step ([DEC-CO-24](#dec-co-24)).*
 - [x] <a id="op-co-20"></a>**OP-CO-20** · Decide whether the icon of a Collection becomes required, now that it is the only thing that sets a Collection apart ([DEC-CO-23](#dec-co-23), [FR-CO-05](#fr-co-05)). Proposal: yes. *Raised on 2026-10-28, in the review of Max.* *Decided on 2026-10-28, by Max: required ([DEC-CO-25](#dec-co-25)).*
+- [x] <a id="op-co-21"></a>**OP-CO-21** · Decide where the Dutch search terms of the business are kept, each with its English term ([FR-CO-46](#fr-co-46)), such as kredietlead → credit lead, leadbron → lead source, pand → property, kantoor → office, makelaar → agency. Proposal: a list in the code of Data Hub (`@datahub/contracts`), which the Data Team extends with a pull request, seeded from the Domain Model and the words colleagues use in their Questions; a page in Admin to edit it can follow when the list changes often. *Raised on 2026-11-28, with [DEC-DH-85](../../overview/data-hub.md#dec-dh-85).* *Decided on 2026-11-28, by Max: as proposed ([DEC-CO-28](#dec-co-28)).*
 
 ## Builds on
 

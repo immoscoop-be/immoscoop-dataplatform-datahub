@@ -1153,6 +1153,13 @@ describe.skipIf(!url)('the routes of Collections', () => {
       // Also where the stem of what is typed is longer than the stem of the word: "agenci" finds "agencies".
       expect((await ruth('GET', '/search?question=agenci')).json().collections).toMatchObject([{ id: collection.id }]);
       expect((await ruth('GET', '/search?question=xyz')).json()).toEqual({ collections: [], resources: [] });
+
+      // A Dutch question finds the English texts by the English term of a Dutch word of the business, and its common
+      // Dutch words count for nothing: "per" no longer finds every text that says it (FR-CO-46, DEC-CO-28).
+      const dutch = (await ruth('GET', `/search?question=${encodeURIComponent('hoeveel makelaars per')}`)).json();
+      expect(dutch.collections).toMatchObject([{ id: collection.id, shared: 1 }]);
+      expect(dutch.resources).toMatchObject([{ id: review.id, shared: 1 }]);
+      expect((await ruth('GET', `/search?question=${encodeURIComponent('hoeveel per')}`)).json()).toEqual({ collections: [], resources: [] });
     });
 
     it('checks what registry sends', () => {

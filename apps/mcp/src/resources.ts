@@ -54,6 +54,10 @@ interface Detail extends Item {
 }
 
 const id = z.string().min(1).describe('The ID of the Resource, from list_resources or search.');
+/** How many of each a search gives Claude: the best few, not every match (FR-CL-42). */
+const SEARCH_RESOURCES = 8;
+const SEARCH_LENSES = 5;
+const SEARCH_COLLECTIONS = 5;
 const WINDOWS = [1, 4, 12] as const;
 const window = z
   .union([z.literal(1), z.literal(4), z.literal(12)])
@@ -129,7 +133,7 @@ export function resourceTools(context: Context): void {
     {
       title: 'Search Data Hub',
       description:
-        'The Collections, Resources and Lenses the User sees that share words with a question, those that share most first, at most 20 of each. For everything the User sees, use list_resources.',
+        'The Resources and Lenses the User sees that best share words with a question, in Dutch or English: at most 8 Resources and 5 Lenses, each with its Level and the first sentence of its description, and the Collections that match. Read the one you need with get_resource. For everything the User sees, use list_resources.',
       inputSchema: { question: z.string().min(1).max(500).describe('The question or the words to search for.') },
       annotations: READ,
     },
@@ -137,23 +141,30 @@ export function resourceTools(context: Context): void {
       attempt(async () => {
         const asked = enc(question);
         const [found, lenses] = await Promise.all([
-          hub.get<{ collections: { id: string; name: unknown; description: unknown; resources: number }[]; resources: { id: string; displayName: unknown; description: unknown; collectionName: string; level: number }[] }>(
+          hub.get<{ collections: { id: string; name: unknown; description: unknown; resources: number; shared?: number }[]; resources: { id: string; displayName: unknown; description: unknown; collectionName: string; level: number; shared?: number }[] }>(
             'catalogue',
             `/search?question=${asked}`,
           ),
           hub.get<{ lenses: { id: string; name: string; question: string; shows: string; level: number | null; state: string }[] }>('query', `/lenses/search?question=${asked}`).catch(() => ({ lenses: [] })),
         ]);
+        // The best few, without those that share far fewer words than the best one: a word in common is no match (FR-CL-42).
+        const best = Math.max(0, ...found.resources.map((item) => item.shared ?? 0));
+        const near = (shared: number | undefined) => best < 2 || (shared ?? 0) * 2 >= best;
+        const sentence = (text: unknown) => firstSentence(plain(text));
         return answer({
-          resources: found.resources.map((item) => ({
-            id: item.id,
-            displayName: plain(item.displayName),
-            description: plain(item.description),
-            collection: item.collectionName,
-            level: levelName(item.level),
-            page: hub.page(pages.resource(item.id)),
-          })),
-          collections: found.collections.map((item) => ({ id: item.id, name: plain(item.name), description: plain(item.description), resources: item.resources, page: hub.page(pages.collection(item.id)) })),
-          lenses: lenses.lenses.map((item) => ({ id: item.id, name: item.name, question: item.question, shows: item.shows, state: item.state, page: hub.page(pages.lens(item.id)) })),
+          resources: found.resources
+            .filter((item) => near(item.shared))
+            .slice(0, SEARCH_RESOURCES)
+            .map((item) => ({
+              id: item.id,
+              displayName: plain(item.displayName),
+              description: sentence(item.description),
+              collection: item.collectionName,
+              level: levelName(item.level),
+              page: hub.page(pages.resource(item.id)),
+            })),
+          collections: found.collections.slice(0, SEARCH_COLLECTIONS).map((item) => ({ id: item.id, name: plain(item.name), description: sentence(item.description), resources: item.resources, page: hub.page(pages.collection(item.id)) })),
+          lenses: lenses.lenses.slice(0, SEARCH_LENSES).map((item) => ({ id: item.id, name: item.name, question: item.question, shows: item.shows, state: item.state, page: hub.page(pages.lens(item.id)) })),
         });
       }),
   );
@@ -189,6 +200,61 @@ export function resourceTools(context: Context): void {
       mayPublish: permits.publish && collection !== null && user.groups.includes(collection.ownerUnit.id),
       page: hub.page(pages.resource(resource.id)),
       journey: resource.journey as Journey,
+    };
+  }
+
+  /**
+   * A Resource as querying needs it, next to its Summary (FR-CL-42): who it is, its Level and state, and its fields one line
+   * each, the Business Description of a field, else its description from dbt.
+   */
+  function leanOf(resource: Awaited<ReturnType<typeof readResource>>) {
+    const raw = resource as unknown as Record<string, unknown>;
+    const details = (raw.details ?? null) as { partition?: { field: string } | null; clusterBy?: string[] } | null;
+    const partition = details?.partition?.field ?? null;
+    const clusterBy = details?.clusterBy ?? [];
+    const leftOut = (raw.leftOut ?? []) as { name: string }[];
+    return {
+      id: resource.id,
+      key: resource.key,
+      fullName: raw.fullName as string | undefined,
+      displayName: resource.displayName,
+      levelName: resource.levelName,
+      published: resource.published,
+      deprecated: resource.deprecated,
+      deprecation: resource.deprecation,
+      collection: resource.collection ? { id: resource.collection.id, name: resource.collection.name, owner: resource.collection.owner } : null,
+      fields: resource.fields.map((field) => {
+        const cluster = clusterBy.indexOf(field.name);
+        return {
+          name: field.name,
+          type: field.dataType,
+          ...(field.name === partition ? { role: 'partition' } : cluster >= 0 ? { role: `cluster ${cluster + 1}` } : {}),
+          description: field.businessDescription || field.description,
+        };
+      }),
+      ...(leftOut.length ? { leftOut: leftOut.filter((field) => !field.name.includes('.')).map((field) => field.name) } : {}),
+      size: resource.storage?.size ?? null,
+      // Whether the User may change or publish it, so that Claude knows what to offer (FR-CL-07).
+      mayChange: resource.mayChange,
+      mayPublish: resource.mayPublish,
+      page: resource.page,
+    };
+  }
+
+  /**
+   * A Resource as the work of an Owner needs it (FR-CL-42): the card as data, with the texts as they are now to pass as
+   * before, without what has a tool of its own (the Owner Journey) or serves only the web app (the icon, the mappings).
+   */
+  function cardOf(resource: Awaited<ReturnType<typeof readResource>>) {
+    const raw = resource as unknown as Record<string, unknown>;
+    const rest = Object.fromEntries(Object.entries(raw).filter(([key]) => !['journey', 'typeState', 'exposures', 'nodeId'].includes(key)));
+    const details = (raw.details ?? null) as Record<string, unknown> | null;
+    const changed = (raw.descriptionChanges ?? []) as { field: string | null; at: string }[];
+    return {
+      ...rest,
+      collection: resource.collection ? { id: resource.collection.id, name: resource.collection.name, owner: resource.collection.owner, visibility: resource.collection.visibility } : null,
+      details: details ? Object.fromEntries(Object.entries(details).filter(([key]) => key !== 'mappings')) : null,
+      descriptionChanges: changed.map(({ field, at }) => ({ field, at })),
     };
   }
 
@@ -238,18 +304,23 @@ export function resourceTools(context: Context): void {
     {
       title: 'Read a Resource',
       description:
-        'The Summary of a Resource, the general instruction on it, first: everything Data Hub knows about it in the order to read it, each part with its weight (Read first, Before you query, When interpreting results, Context), among them the Q&A of its Owner and the Data Team. Then the Resource Card as data: the description of every field (the Business Description and the one from dbt, each marked), its grain, partition and cluster columns, size, Known Gaps and Key Fields. Read it before you query the Resource, and follow its weights.',
-      inputSchema: { id },
+        'The Summary of a Resource, the general instruction on it, first: everything Data Hub knows about it in the order to read it, each part with its weight (Read first, Before you query, When interpreting results, Context), among them the Q&A of its Owner and the Data Team. Then its fields, one line each: name, type, partition or cluster column, and its description. Read it before you query the Resource, and follow its weights. With describe true, for the work of an Owner, also the Resource Card as data: the texts as they are now, to pass as before, the Known Gaps with their IDs, and the description from dbt next to the Business Description of every field.',
+      inputSchema: {
+        id,
+        describe: z.boolean().optional().describe('True when you will change what Data Hub keeps about it: adds the Resource Card as data.'),
+      },
       annotations: READ,
     },
-    ({ id: resourceId }) =>
+    ({ id: resourceId, describe }) =>
       attempt(async () => {
         const resource = await readResource(resourceId);
         const summary = await summaryOf(resource);
-        // The Summary first, as Markdown, so that Claude reads it as written; the card as data after it (FR-CL-25, DEC-CL-16).
+        // The Summary first, as Markdown, so that Claude reads it as written (FR-CL-25, DEC-CL-16); then what querying needs,
+        // or with describe the card as data for the work of an Owner (FR-CL-42).
+        const data = describe ? cardOf(resource) : leanOf(resource);
         return {
-          content: [{ type: 'text', text: `${stateNote(resource)}\n\n${summary.text}` }, { type: 'text', text: JSON.stringify(resource) }],
-          structuredContent: { summary: summary.text, ...resource },
+          content: [{ type: 'text', text: `${stateNote(resource)}\n\n${summary.text}` }, { type: 'text', text: JSON.stringify(data) }],
+          structuredContent: { summary: summary.text, ...data },
         };
       }),
   );
@@ -377,7 +448,7 @@ export function resourceTools(context: Context): void {
       'update_resource_card',
       {
         title: 'Describe a Resource',
-        description: `Writes what Data Hub keeps about a Resource the User may describe: ${permits.card.map((key) => CARD_NAMES[key]).join(', ')}. Show the User what you will write first, and call this only once they agree. Pass in before the values you showed as they were.${permits.card.includes('reliableSince') ? ` ${RELIABLE}` : ''}`,
+        description: `Writes what Data Hub keeps about a Resource the User may describe: ${permits.card.map((key) => CARD_NAMES[key]).join(', ')}. Write it in English, whatever language the User speaks (FR-CL-43). Read the Resource with get_resource and describe true for the values as they are. Show the User what you will write first, and call this only once they agree. Pass in before the values you showed as they were.${permits.card.includes('reliableSince') ? ` ${RELIABLE}` : ''}`,
         inputSchema: {
           id,
           ...writable,
@@ -433,7 +504,7 @@ export function resourceTools(context: Context): void {
       'add_known_gap',
       {
         title: 'Add a Known Gap',
-        description: `Adds one Known Gap to a Resource the User may describe: what is missing from its data, or holds only in part, and why, with the scope where it holds. ${TEST} Show the User the text and the scope first, and call this only once they agree.`,
+        description: `Adds one Known Gap to a Resource the User may describe: what is missing from its data, or holds only in part, and why, with the scope where it holds, written in English (FR-CL-43). ${TEST} Show the User the text and the scope first, and call this only once they agree.`,
         inputSchema: { id, text: z.string().min(1).max(1000).describe('What is missing, or holds only in part, and why, in plain text.'), scope },
         annotations: WRITE,
       },
@@ -449,7 +520,7 @@ export function resourceTools(context: Context): void {
       {
         title: 'Change a Known Gap',
         description:
-          'Changes the text or the scope of one Known Gap of a Resource the User may describe; who added it stays. Leave out the text to keep it, the scope to keep it, or pass null to take the scope away. Show the User the change first, and call this only once they agree. Pass in before the gap as you showed it.',
+          'Changes the text or the scope of one Known Gap of a Resource the User may describe, by its ID from get_resource with describe true, its text in English (FR-CL-43); who added it stays. Leave out the text to keep it, the scope to keep it, or pass null to take the scope away. Show the User the change first, and call this only once they agree. Pass in before the gap as you showed it.',
         inputSchema: {
           id,
           gap: gapId,
@@ -476,7 +547,7 @@ export function resourceTools(context: Context): void {
       'remove_known_gap',
       {
         title: 'Remove a Known Gap',
-        description: 'Removes one Known Gap of a Resource the User may describe. Ask the User first, and pass in before its text as you showed it.',
+        description: 'Removes one Known Gap of a Resource the User may describe, by its ID from get_resource with describe true. Ask the User first, and pass in before its text as you showed it.',
         inputSchema: { id, gap: gapId, before: z.string().optional().describe('The text of the gap as you showed it to the User.') },
         annotations: WRITE,
       },
@@ -499,7 +570,7 @@ export function resourceTools(context: Context): void {
       {
         title: 'Describe the fields of a Resource',
         description:
-          'Writes the Business Description of fields of a Resource the User may describe, next to their description from dbt; an empty text removes one. Show the User what you will write first, and call this only once they agree. Pass in before the texts you showed as they were.',
+          'Writes the Business Description of fields of a Resource the User may describe, next to their description from dbt, in English (FR-CL-43); an empty text removes one. Read the Resource with get_resource and describe true for the descriptions as they are. Show the User what you will write first, and call this only once they agree. Pass in before the texts you showed as they were.',
         inputSchema: {
           id,
           fields: z.array(z.object({ name: z.string(), businessDescription: z.string().max(2000) })).min(1).max(1000),
