@@ -104,7 +104,7 @@ These are the behaviours the prototypes repeat across screens. Each belongs to o
 | Not published | A Resource only its Owner Unit and the Data Team see: a lighter name, no icon | – | – | panel | [DEC-UX-12](principles.md#dec-ux-12) |
 | Broken mark | A Lens, Report or query reads what no longer exists: a red dot on its kind icon; a red chip "Broken" on a tile and in a status row | What is missing on hover | kind icon, chip | every list, tiles, object pages | [DEC-UX-81](principles.md#dec-ux-81) |
 | Deprecated mark | A Resource that is deprecated: a chip "Deprecated" next to its Level, a tag in the panel | The reason on hover | chip | wherever its Level shows | [DEC-UX-101](principles.md#dec-ux-101) |
-| State of a Feed or Application | Up to date, Late, Held, Cut off, Waiting for consent, Phasing out or Draft, in a word and a colour: warning for Late, Held and Phasing out, urgent red for Cut off (proposal, 2026-11-23) | Since when, and why, on hover | chip, tokens | Docks, Feeds, Applications, Resource tab Applications, Admin | [Applications](principles.md#applications) |
+| State of a Feed or Application | Up to date, Late, Held, Cut off, Waiting for consent, Phasing out or Draft, in a word and a colour: warning for Late, Held and Phasing out, urgent red for Cut off (proposal, 2026-11-23) | Since when, and why, on hover | chip, tokens | Collections, Feeds, Applications, Resource tab Applications, Admin | [Applications](principles.md#applications) |
 
 ## 4 · Containers and layers
 
@@ -214,11 +214,10 @@ Grouped by the object or task they serve. Each is built from the layers above; i
 
 ### Applications
 
-*Proposals of 2026-11-23, with the screens of [Applications](principles.md#applications); to review ([OP-UX-139](principles.md#op-ux-139) to [OP-UX-150](principles.md#op-ux-150)).*
+*Proposals of 2026-11-23, with the screens of [Applications](principles.md#applications); to review ([OP-UX-142](principles.md#op-ux-142) to [OP-UX-151](principles.md#op-ux-151)). Without Docks since 2026-11-28.*
 
 | Component | What it is | Behaviour | Built from | Used on | Rules |
 | --- | --- | --- | --- | --- | --- |
-| Tree of Docks | The panel of Docks: a card per Dock, unfolding to its Feeds, then its Applications | As the Tree of Collections | tree, kind icon, state | every screen of Docks | [OP-UX-139](principles.md#op-ux-139) |
 | Delivery strip | The deliveries of a Feed over 14 days, one cell per day: delivered, late, held, cut off, none | The day and what happened on hover | tokens | Feed | [OP-UX-143](principles.md#op-ux-143) |
 | Edition switch | The Editions of a Feed, the one shown, which are live and when one ends | Switches the page to another Edition | segmented control, state | Feed, new Edition | [OP-UX-143](principles.md#op-ux-143) |
 | Binding Rule | A Binding Rule as a sentence, as code, and what it means for one user | – | tile, mono text | registration, Application, Request for consent | [OP-UX-145](principles.md#op-ux-145) |

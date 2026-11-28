@@ -31,7 +31,7 @@
 | Lens | Its page, a table ([DEC-LE-08](09-lenses.md#dec-le-08)) | Version 2 | Its result as data, default Parameters ([DEC-CH-03](#dec-ch-03)) | Not in v1 ([DEC-CH-05](#dec-ch-05)) | No: a Feed is made from the query |
 | Report | When [Reports](10-reports.md) are specified | Version 2 | No | Not in v1 ([DEC-CH-05](#dec-ch-05)) | No |
 | Learning Card | Its page and the floating window ([DEC-LR-08](16-learning.md#dec-lr-08)) | Version 2 | No | No | No |
-| Feed | Its page, in its Dock ([DEC-AP-02](18-applications.md#dec-ap-02)) | Version 2 | No | No | Its Editions, prepared or live ([DEC-AP-08](18-applications.md#dec-ap-08)) |
+| Feed | Its page, in its Collection ([DEC-AP-19](18-applications.md#dec-ap-19)) | Version 2 | No | No | Its Editions, prepared or live ([DEC-AP-08](18-applications.md#dec-ap-08)) |
 
 ## Already touched on elsewhere
 

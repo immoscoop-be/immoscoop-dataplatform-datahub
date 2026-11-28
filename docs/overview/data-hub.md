@@ -46,7 +46,6 @@ Whoever explains Data Hub can best start from a library. Most terms on this page
 | The dossier | A Report: Lenses bundled around one question |
 | Margin notes | The conversation between colleagues, attached to the object it is about |
 | Collection management and weeding | Registering and deregistering Resources, and adding them to or removing them from Collections |
-| The loading dock | A Dock: where Applications collect what an Owner Unit prepared for them |
 | A periodical sent to a subscriber | A Feed delivered to an Application, after every successful run |
 | An edition of a book | An Edition of a Feed: a new one is added, the old one is never rewritten |
 

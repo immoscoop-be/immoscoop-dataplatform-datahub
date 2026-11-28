@@ -8,16 +8,16 @@
 | Source of truth | This file |
 | Origin | The [interview on delivery to applications of 2026-11-23](../../workshops/2026-11-23-delivery-to-applications.md), in which Max reconsidered that Data Hub never exposes its data to other systems |
 
-**In one sentence:** an application that needs data of Immoscoop gets it through Data Hub as a registered Application, reading a Feed made from a Query, once every Owner of the Resources under it has said yes, and only the slice its user may see, from a copy that never depends on BigQuery.
+**In one sentence:** an application that needs data of Immoscoop gets it through Data Hub as an Application the Data Team registers, reading a Feed made from a Query into a Collection, once every Owner of the Resources under it has said yes, and only the slice its user may see, from a copy that never depends on BigQuery.
 
 *Functional domain 18 of Data Hub. Overview of all domains: [Functional domains](README.md). It narrows [DEC-DH-43](../../overview/data-hub.md#dec-dh-43) and [DEC-DH-44](../../overview/data-hub.md#dec-dh-44) through [DEC-DH-85](../../overview/data-hub.md#dec-dh-85); exports to people and tools stay as [Channels](13-channels.md) describes them.*
 
 ## Decisions
 
-*Decided on 2026-11-23, by Max, in the [interview](../../workshops/2026-11-23-delivery-to-applications.md) and his review of the plan that followed. The names Application, Feed, Edition and Dock were chosen by Claude at his request ([OP-AP-01](#op-ap-01)).*
+*Decided on 2026-11-23, by Max, in the [interview](../../workshops/2026-11-23-delivery-to-applications.md) and his review of the plan that followed. The names Application, Feed, Edition and Dock were chosen by Claude at his request ([OP-AP-01](#op-ap-01)); the Dock was dropped on 2026-11-28 ([DEC-AP-19](#dec-ap-19)).*
 
 - <a id="dec-ap-01"></a>**DEC-AP-01** · A permanent flow of data to an application goes through Data Hub: the application is registered as an Application, with its Footprint, before it gets anything. Chatting with data while an app is being built stays as it is: a User and their Claude, on that User's rights. Data Hub wants to know what kind of application comes knocking, and how it will use the data. ([REQ-DH-APP-02](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-02))
-- <a id="dec-ap-02"></a>**DEC-AP-02** · From a Query, a User makes a Lens, for people, or a Feed, for applications. A Feed sits in a Dock: the container of an Owner Unit that says "this data can be asked for, and these Applications may ask for it". A Feed is owned by the Owner Unit of its Dock, which need own no Resource. ([REQ-DH-APP-08](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-08), [REQ-DH-APP-10](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-10), [REQ-DH-APP-R1](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r1))
+- <a id="dec-ap-02"></a>**DEC-AP-02** · From a Query, a User makes a Lens, for people, or a Feed, for applications. A Feed sits in a Dock: the container of an Owner Unit that says "this data can be asked for, and these Applications may ask for it". A Feed is owned by the Owner Unit of its Dock, which need own no Resource. ([REQ-DH-APP-08](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-08), [REQ-DH-APP-10](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-10), [REQ-DH-APP-R1](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r1)) *Note of 2026-11-28: there are no Docks; a Feed sits in a Collection, and Applications are registered in Admin ([DEC-AP-19](#dec-ap-19), [DEC-AP-20](#dec-ap-20)).*
 - <a id="dec-ap-03"></a>**DEC-AP-03** · The Footprint says what the Application is, whether it is internal or external, whether it authenticates its users and on which user pool, how it uses the data, whether it reads prepared or live, how often it needs new data, and, per Feed, the Binding Rule that matches a user of that pool to rows, such as `leads.company_id = agencies.company_id`. It is filled in a form in Data Hub, or from a JSON schema that the platform of IT provides. ([REQ-DH-APP-04](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-04), [REQ-DH-APP-13](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-13))
 - <a id="dec-ap-04"></a>**DEC-AP-04** · Every Owner of every Resource under a Feed says yes before an Application reads that Feed: Data Hub falls back on the Owners of the Resources. Data Hub informs each well enough to decide: the Footprint, the Binding Rule written out, the fields of their Resources that leave, aggregates and their Minimum Volume, and how often. ([REQ-DH-APP-03](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-03), [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09))
 - <a id="dec-ap-05"></a>**DEC-AP-05** · Every Owner can withdraw at any time, in two degrees: phase out by a date, or cut off at once. ([REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09))
@@ -30,20 +30,21 @@
 - <a id="dec-ap-12"></a>**DEC-AP-12** · An aggregated value is delivered only when enough observations stand behind it: its Minimum Volume. It holds for every Application, with or without users. ([REQ-DH-APP-11](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-11), [REQ-DH-APP-R2](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r2))
 - <a id="dec-ap-13"></a>**DEC-AP-13** · An Owner sets rules on their data that are evaluated after a run, before a delivery, such as "below so much I do not want it": the Monitor of the Resource, with its Rules and Actions ([Checks and monitoring](08-checks-and-monitoring.md)). Quarantine stops every delivery that reads the Resource. ([REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09), [REQ-DH-APP-13](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-13))
 - <a id="dec-ap-14"></a>**DEC-AP-14** · An Edition of a Feed never changes. Its Owner Unit changes a Feed by adding a new Edition; the old one stays alive for the Applications that read it, for a while. ([REQ-DH-APP-R3](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r3))
-- <a id="dec-ap-15"></a>**DEC-AP-15** · An Owner Unit cannot be deleted while it holds a Dock with a Feed that an Application reads, as it cannot while it owns a Collection ([FR-UM-16](02-user-management.md#fr-um-16)). ([REQ-DH-APP-R4](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r4))
+- <a id="dec-ap-15"></a>**DEC-AP-15** · An Owner Unit cannot be deleted while it holds a Dock with a Feed that an Application reads, as it cannot while it owns a Collection ([FR-UM-16](02-user-management.md#fr-um-16)). ([REQ-DH-APP-R4](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r4)) *Note of 2026-11-28: as a Feed sits in a Collection, [FR-UM-16](02-user-management.md#fr-um-16) already covers it ([DEC-AP-19](#dec-ap-19)).*
 - <a id="dec-ap-16"></a>**DEC-AP-16** · There is no public Application for now: even the structured data of the SEO pages goes through the backend of the transactional system, which registers as an Application without users. ([REQ-DH-APP-15](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-15))
 - <a id="dec-ap-17"></a>**DEC-AP-17** · The first case is the structured data of the SEO pages: price statistics per street and municipality, consistent across every kind of page. The agents' portal, with users of the pool of agencies sliced per agency, comes next. ([REQ-DH-APP-10](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-10), [REQ-DH-APP-R6](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r6))
 - <a id="dec-ap-18"></a>**DEC-AP-18** · The designs come first, then the requirements written from them, gone over with Max one by one, and only then the build. The domain is not part of version 1. ([REQ-DH-APP-R6](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r6))
+- <a id="dec-ap-19"></a>**DEC-AP-19** · There are no Docks. A Feed sits in a Collection, as a Lens does: its maker puts it into a Collection that one of their Owner Units owns, and that Owner Unit owns the Feed. A Collection thus holds Resources, Lenses and Feeds. *Decided on 2026-11-28, by Max, when the model showed that a Dock mostly grouped what consent already governs ([REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7)).*
+- <a id="dec-ap-20"></a>**DEC-AP-20** · Registering and managing Applications is the work of the Data Admin: Applications live in Admin, where the Data Team registers them, from the JSON of the platform of IT or by hand, changes their Footprint and makes, renews or revokes their keys. *Decided on 2026-11-28, by Max: "being quite fair I think this is really data admin work" ([REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7)).*
 
 ## Terms
 
 | Term | Meaning |
 | --- | --- |
-| [Application](../../definitions.md#application) | An app registered in Data Hub, with its Footprint and its key |
+| [Application](../../definitions.md#application) | An app the Data Team registered in Data Hub, with its Footprint and its key |
 | [Footprint](../../definitions.md#footprint) | What an Application declares about itself when it registers |
-| [Feed](../../definitions.md#feed) | What an Application may read: made from a Query, in a Dock |
+| [Feed](../../definitions.md#feed) | What an Application may read: made from a Query, in a Collection |
 | [Edition](../../definitions.md#edition) | A frozen version of a Feed |
-| [Dock](../../definitions.md#dock) | The container of an Owner Unit with its Feeds and the Applications that may read them |
 | [Binding Rule](../../definitions.md#binding-rule) | How a user of a user pool is matched to the rows of a Feed |
 | [Minimum Volume](../../definitions.md#minimum-volume) | The fewest observations behind an aggregated value before it is delivered |
 | user pool | A pool of AWS Cognito, kept by IT, that identifies the users of an application: website users, agencies, private sellers |
@@ -52,10 +53,10 @@
 ## Flow
 
 1. **Build.** A colleague has an app built, with Claude on the platform of IT, and tries data with their own Claude as they always could.
-2. **Make a Feed.** In Query, its Owner Unit makes a Feed from a query, as a Lens is made: its fields, the keys to search on, the fields that count observations and the Minimum Volume, how often, prepared or live. It goes into a Dock. Its first Edition is a draft until an Application reads it.
-3. **Register the Application.** Its Footprint, typed in a form or filled from the JSON schema of the platform of IT; per Feed, the Binding Rule to its user pool.
-4. **Consent.** Every Owner of every Resource under the Feed gets a request in their Messages, with what they need to decide. Each says yes or no, with why.
-5. **Key.** Once every Owner said yes, Data Hub issues the Application its key, shown once.
+2. **Make a Feed.** In Query, its Owner Unit makes a Feed from a query, as a Lens is made: its fields, the keys to search on, the fields that count observations and the Minimum Volume, how often, prepared or live. It goes into a Collection that Owner Unit owns. Its first Edition is a draft until an Application reads it.
+3. **Register the Application.** A Data Admin registers it in Admin: its Footprint, filled from the JSON schema of the platform of IT or typed; per Feed, the Binding Rule to its user pool.
+4. **Consent.** Every Owner of every Resource under the Feed, and the Owner Unit of the Feed, gets a Request in their Messages, with what they need to decide. Each says yes or no, with why.
+5. **Key.** Once every Owner said yes, a Data Admin makes the key of the Application, shown once, for IT to keep.
 6. **Deliver.** After every run that succeeded on its Resources, Data Hub prepares the Edition: it runs the query on the rights of the Owner Unit of the Feed, withholds values below the Minimum Volume, checks the Rules of the Owners, and writes the copy into its Firestore, sliced by the Binding Rule; then it switches the front door over to it. A live Feed runs its query at every question.
 7. **Watch.** Every Owner sees where their Resources go, and the Log of a Feed tells every delivery, consent and withdrawal.
 8. **Change.** The Owner Unit adds a new Edition; the Applications move to it; the old one ends.
@@ -68,9 +69,9 @@
 <a id="fr-ap-01"></a>
 ### FR-AP-01 · An application registers before it gets data
 
-**Status:** Proposed · **Source:** [REQ-DH-APP-02](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-02) · **Screens:** [application-register](../../design/screens/application-register.html), [docks-start](../../design/screens/docks-start.html)
+**Status:** Proposed · **Source:** [REQ-DH-APP-02](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-02), [REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7) · **Screens:** [application-register](../../design/screens/application-register.html), [admin-applications](../../design/screens/admin-applications.html)
 
-An application gets data of Data Hub permanently only as an Application: registered with its Footprint, in a Dock, by a User of an Owner Unit ([DEC-AP-01](#dec-ap-01)). There is no other way in for an application: no key without a registration, no Feed without a Dock. A User and their Claude keep working with data on their own rights, as before; that is not an Application.
+An application gets data of Data Hub permanently only as an Application: registered with its Footprint by the Data Team, in Admin ([DEC-AP-01](#dec-ap-01), [DEC-AP-20](#dec-ap-20)). There is no other way in for an application: no key without a registration. A User and their Claude keep working with data on their own rights, as before; that is not an Application.
 
 **Makes easy:** trying data while an app is being built, and then registering the one app that keeps it. **Makes hard:** a permanent flow that nobody knows of, such as an app reading BigQuery with a key of its own.
 
@@ -134,20 +135,20 @@ Registering an Application asks one required statement, on behalf of the applica
 <a id="fr-ap-07"></a>
 ### FR-AP-07 · A Dock, of an Owner Unit
 
-**Status:** Proposed · **Source:** [REQ-DH-APP-10](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-10), [REQ-DH-APP-R1](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r1) · **Screens:** [dock](../../design/screens/dock.html), [docks-start](../../design/screens/docks-start.html)
+**Status:** Withdrawn · **Source:** [REQ-DH-APP-10](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-10), [REQ-DH-APP-R1](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r1)
 
 A Dock belongs to one Owner Unit, which makes it, names it and describes it. It holds the Feeds of that Owner Unit and the Applications registered on it: "this data can be asked for, and these Applications may ask for it" ([DEC-AP-02](#dec-ap-02)). Its page lists both, with their state. Every User sees the Docks; only its Owner Unit and the Data Team change one.
 
 **Makes easy:** finding, in one place, what an Owner Unit offers to applications and who reads it. **Makes hard:** Feeds scattered over Collections, with no one who answers for what goes out.
 
-*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+*Withdrawn on 2026-11-28: there are no Docks. A Feed sits in a Collection ([FR-AP-41](#fr-ap-41)), and Applications are registered in Admin by the Data Team ([FR-AP-42](#fr-ap-42), [DEC-AP-19](#dec-ap-19), [DEC-AP-20](#dec-ap-20)).*
 
 <a id="fr-ap-08"></a>
 ### FR-AP-08 · Make a Feed from a query
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-08](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-08), [REQ-DH-APP-R1](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r1) · **Screens:** [feed-new](../../design/screens/feed-new.html)
 
-In Query, a query offers "Make it a Feed" beside "Make it a Lens". It opens, in five steps, what the Feed is and its Dock, its fields, its Minimum Volume, its delivery, and who must say yes ([DEC-AP-02](#dec-ap-02)). The User chooses a Dock of one of their Owner Units, which becomes the Owner Unit of the Feed. Saving makes Edition 1 of the Feed, a Draft until an Application reads it.
+In Query, a query offers "Make it a Feed" beside "Make it a Lens". It opens, in five steps, what the Feed is and its Collection, its fields, its Minimum Volume, its delivery, and who must say yes ([DEC-AP-02](#dec-ap-02)). It goes into a Collection that one of the User's Owner Units owns, as a Lens does, and that Owner Unit owns the Feed ([DEC-AP-19](#dec-ap-19)). Saving makes Edition 1 of the Feed, a Draft until an Application reads it.
 
 **Makes easy:** turning a query that answers an application's question into something that application may read. **Makes hard:** an application reading a Lens meant for people, whose query its author may change any day.
 
@@ -202,7 +203,7 @@ A live Feed whose question reads more than 100 MB is refused for live, with why 
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09) · **Screens:** [feed-new](../../design/screens/feed-new.html), [feed](../../design/screens/feed.html)
 
-From the Resources its query reads, a Feed lists every Owner Unit that must say yes, with its Resource and the fields of it that leave ([DEC-AP-04](#dec-ap-04)). It is shown while the Feed is made, so that its maker knows whom they will ask once an Application wants it; nobody is asked before.
+From the Resources its query reads, a Feed lists every Owner Unit that must say yes, with its Resource and the fields of it that leave, and its own Owner Unit beside them ([DEC-AP-04](#dec-ap-04), [OP-AP-13](#op-ap-13)). It is shown while the Feed is made, so that its maker knows whom they will ask once an Application wants it; nobody is asked before.
 
 **Makes easy:** knowing, before building an app on a Feed, whose yes it needs. **Makes hard:** a surprise refusal after the app was built.
 
@@ -213,7 +214,7 @@ From the Resources its query reads, a Feed lists every Owner Unit that must say 
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-12](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-12) · **Screens:** [feed](../../design/screens/feed.html)
 
-The page of a Feed shows its Dock and Owner Unit, its Level, the lowest of its Resources, as a Lens takes it ([DEC-DH-72](../../overview/open-themes.md#dec-dh-72)), and its Editions. Its tabs: Overview, with its state, the deliveries of the last 14 days, the Applications that read it and on which Edition, and the answer of every Owner; Fields, per Edition, with search keys, count fields and Minimum Volume; Query, its SQL, read-only; and Log.
+The page of a Feed shows its Collection and Owner Unit, its Level, the lowest of its Resources, as a Lens takes it ([DEC-DH-72](../../overview/open-themes.md#dec-dh-72)), and its Editions. Its tabs: Overview, with its state, the deliveries of the last 14 days, the Applications that read it and on which Edition, and the answer of every Owner; Fields, per Edition, with search keys, count fields and Minimum Volume; Query, its SQL, read-only; and Log.
 
 **Makes easy:** seeing at a glance whether a Feed is delivered, to whom, and with whose consent. **Makes hard:** a Feed that silently stopped delivering.
 
@@ -257,7 +258,7 @@ The Owner Unit of a Feed changes it by making a new Edition, from the query of t
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-03](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-03), [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09) · **Screens:** [application-consent](../../design/screens/application-consent.html), [application](../../design/screens/application.html)
 
-Before an Application reads a Feed, the Owner Unit of every Resource under it says yes ([DEC-AP-04](#dec-ap-04)). Registering the Application sends each a Request for consent; the Owner Unit of the Feed and the Data Team cannot answer in their place. An Application reads a Feed only once every answer for it is yes.
+Before an Application reads a Feed, the Owner Unit of every Resource under it says yes ([DEC-AP-04](#dec-ap-04)), and so does the Owner Unit of the Feed, as it is the Data Team that registers the Application ([OP-AP-13](#op-ap-13)). Registering the Application sends each a Request for consent; the Data Team cannot answer in their place. An Application reads a Feed only once every answer for it is yes.
 
 **Makes easy:** the Owners of the data deciding where it goes, each for their own. **Makes hard:** data leaving Data Hub because the colleague who wanted it could build the Feed.
 
@@ -301,7 +302,7 @@ A change to the Footprint that touches what an Owner said yes to (another user p
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-R5](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r5) · **Screens:** [application](../../design/screens/application.html), [admin-applications](../../design/screens/admin-applications.html)
 
-An Application gets its key once every Owner said yes to at least one of its Feeds ([DEC-AP-06](#dec-ap-06)). The User makes it on the page of the Application; it is shown once, to copy into the secret store of the platform of IT, and never again ([OP-AP-04](#op-ap-04)).
+An Application gets its key once every Owner said yes to at least one of its Feeds ([DEC-AP-06](#dec-ap-06)). A Data Admin makes it on the page of the Application; it is shown once, to copy into the secret store of the platform of IT, and never again ([OP-AP-04](#op-ap-04)).
 
 **Makes easy:** a key that exists only for an Application that may read something. **Makes hard:** a key handed out before the Owners decided, or one kept in a chat or a document.
 
@@ -312,7 +313,7 @@ An Application gets its key once every Owner said yes to at least one of its Fee
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-R5](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r5) · **Screens:** [application](../../design/screens/application.html), [admin-applications](../../design/screens/admin-applications.html)
 
-The Owner Unit of the Dock and the Data Team revoke the key of an Application at once, or renew it, which stops the old key when the new one is first used or after a week. A revoked key answers "Not allowed" ([FR-AP-30](#fr-ap-30)).
+The Data Team revokes the key of an Application at once, or renews it, which stops the old key when the new one is first used or after a week. A revoked key answers "Not allowed" ([FR-AP-30](#fr-ap-30)).
 
 **Makes easy:** stopping a leaked key in one click. **Makes hard:** an application that keeps reading with a key nobody can stop.
 
@@ -354,7 +355,7 @@ An Application reads only the Feeds of its Footprint, on the Editions it named, 
 <a id="fr-ap-27"></a>
 ### FR-AP-27 · A prepared Feed is delivered after a successful run
 
-**Status:** Proposed · **Source:** [REQ-DH-APP-12](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-12) · **Screens:** [feed](../../design/screens/feed.html), [dock](../../design/screens/dock.html)
+**Status:** Proposed · **Source:** [REQ-DH-APP-12](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-12) · **Screens:** [feed](../../design/screens/feed.html)
 
 Data Hub delivers a prepared Feed after a run of the Source Job that builds its Resources succeeded, as often as its Footprint asks ([DEC-AP-10](#dec-ap-10)): it runs the query on the rights of its Owner Unit, applies the Minimum Volume and the Rules of the Owners, writes the copy in its Firestore, sliced by the Binding Rule ([DEC-AP-09](#dec-ap-09)), and only then switches the front door over to it. A delivery is complete or not made at all.
 
@@ -409,9 +410,9 @@ The front door answers a question to a prepared Feed from its copy alone: when B
 <a id="fr-ap-32"></a>
 ### FR-AP-32 · The state of a Feed and an Application, everywhere
 
-**Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09), [REQ-DH-APP-12](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-12) · **Screens:** [dock](../../design/screens/dock.html), [feed](../../design/screens/feed.html), [application](../../design/screens/application.html), [docks-start](../../design/screens/docks-start.html)
+**Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09), [REQ-DH-APP-12](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-12) · **Screens:** [feed](../../design/screens/feed.html), [application](../../design/screens/application.html), [admin-applications](../../design/screens/admin-applications.html)
 
-Wherever a Feed or an Application is listed, its state shows in a word and a colour: Up to date, Late, Held, Cut off, Waiting for consent, Phasing out, or Draft ([OP-UX-141](../../design/principles.md#op-ux-141)). Late, Held and Phasing out are in the colour of a warning, Cut off in the urgent red.
+Wherever a Feed or an Application is listed, its state shows in a word and a colour: Up to date, Late, Held, Cut off, Waiting for consent, Phasing out, or Draft ([OP-UX-143](../../design/principles.md#op-ux-143)). Late, Held and Phasing out are in the colour of a warning, Cut off in the urgent red.
 
 **Makes easy:** seeing what needs attention in any list. **Makes hard:** a Feed that is cut off looking the same as one that is fine.
 
@@ -422,7 +423,7 @@ Wherever a Feed or an Application is listed, its state shows in a word and a col
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-14](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-14) · **Screens:** [resource-applications](../../design/screens/resource-applications.html)
 
-The page of a Resource has a tab Applications when a Feed reads it: every Feed that reads it, with its Dock, Edition and the fields of the Resource it reads, and every Application on that Feed, with the answer of the Resource's Owner Unit, when and by whom, and its state ([DEC-AP-04](#dec-ap-04)). Every User who sees the Resource sees the tab.
+The page of a Resource has a tab Applications when a Feed reads it: every Feed that reads it, with its Collection, Edition and the fields of the Resource it reads, and every Application on that Feed, with the answer of the Resource's Owner Unit, when and by whom, and its state ([DEC-AP-04](#dec-ap-04)). Every User who sees the Resource sees the tab.
 
 **Makes easy:** an Owner knowing at any time where their data goes. **Makes hard:** data that went out once and was forgotten.
 
@@ -433,7 +434,7 @@ The page of a Resource has a tab Applications when a Feed reads it: every Feed t
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09) · **Screens:** [resource-applications](../../design/screens/resource-applications.html)
 
-The Owner Unit of a Resource withdraws its yes for an Application by phasing out: by a date, 14 days ahead by default and never in the past ([DEC-AP-05](#dec-ap-05)). The Application and the Owner Unit of its Dock are told at once, and every day of the last week; on that date, every Feed that reads the Resource stops answering that Application with "Cut off by an Owner". The withdrawal stays listed, with when and by whom.
+The Owner Unit of a Resource, or of a Feed, withdraws its yes for an Application by phasing out: by a date, 14 days ahead by default and never in the past ([DEC-AP-05](#dec-ap-05)). The Application, through its owner at IT, and the Data Team are told at once, and every day of the last week; on that date, every Feed that reads the Resource stops answering that Application with "Cut off by an Owner". The withdrawal stays listed, with when and by whom.
 
 **Makes easy:** stopping an application's use of a Resource without breaking it overnight. **Makes hard:** a withdrawal that nobody on the side of the application heard of.
 
@@ -444,7 +445,7 @@ The Owner Unit of a Resource withdraws its yes for an Application by phasing out
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09) · **Screens:** [resource-applications](../../design/screens/resource-applications.html), [application](../../design/screens/application.html)
 
-The Owner Unit of a Resource cuts an Application off at once, with a reason, required ([DEC-AP-05](#dec-ap-05)): every Feed that reads the Resource answers that Application "Cut off by an Owner" from that moment. The Application, the Owner Unit of its Dock and the Data Team are told, with the reason. Cutting off is undone only by a new yes.
+The Owner Unit of a Resource cuts an Application off at once, with a reason, required ([DEC-AP-05](#dec-ap-05)): every Feed that reads the Resource answers that Application "Cut off by an Owner" from that moment. The Application, through its owner at IT, the Owner Unit of the Feed and the Data Team are told, with the reason. Cutting off is undone only by a new yes.
 
 **Makes easy:** an Owner stopping a leak at once. **Makes hard:** cutting off without saying why, or by accident.
 
@@ -453,13 +454,13 @@ The Owner Unit of a Resource cuts an Application off at once, with a reason, req
 <a id="fr-ap-36"></a>
 ### FR-AP-36 · An Owner Unit with a Feed in use stays
 
-**Status:** Proposed · **Source:** [REQ-DH-APP-R4](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r4)
+**Status:** Withdrawn · **Source:** [REQ-DH-APP-R4](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r4)
 
 An Owner Unit that holds a Dock with a Feed that an Application reads cannot be deleted until the Dock moves to another Owner Unit, as one that owns a Collection cannot ([FR-UM-16](02-user-management.md#fr-um-16), [DEC-AP-15](#dec-ap-15)).
 
 **Makes easy:** a link to an application that never loses its owner. **Makes hard:** an application reading a Feed that nobody answers for.
 
-*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+*Withdrawn on 2026-11-28: a Feed sits in a Collection, so an Owner Unit that holds one already cannot be deleted ([FR-UM-16](02-user-management.md#fr-um-16), [DEC-AP-19](#dec-ap-19)).*
 
 <a id="fr-ap-37"></a>
 ### FR-AP-37 · The Log of a Feed and an Application
@@ -475,9 +476,9 @@ A Feed and an Application each keep a Log: every Edition, delivery that failed o
 <a id="fr-ap-38"></a>
 ### FR-AP-38 · Who hears what
 
-**Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09) · **Screens:** [docks-start](../../design/screens/docks-start.html), [application-consent](../../design/screens/application-consent.html)
+**Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09) · **Screens:** [application-consent](../../design/screens/application-consent.html), [application](../../design/screens/application.html)
 
-The Owner Unit of a Resource gets a Request for consent, and a Message when an Application it said yes to changes its Footprint or a new Edition is made. The Owner Unit of a Feed gets a Message when it is Late, Held or Cut off, and with every answer to a Request. An Application is told, through its owner at IT, of a phase-out, a cut-off and an ending Edition ([Log and notifications](07-log-and-notifications.md)).
+The Owner Unit of a Resource gets a Request for consent, and a Message when an Application it said yes to changes its Footprint or a new Edition is made. The Owner Unit of a Feed gets a Message when it is Late, Held or Cut off; the Data Team gets one with every answer to a Request. An Application is told, through its owner at IT, of a phase-out, a cut-off and an ending Edition ([Log and notifications](07-log-and-notifications.md)).
 
 **Makes easy:** each person hearing what they can act on. **Makes hard:** an Owner flooded with deliveries, or a builder who learns of a cut-off from a customer.
 
@@ -488,7 +489,7 @@ The Owner Unit of a Resource gets a Request for consent, and a Message when an A
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-R5](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r5) · **Screens:** [admin-applications](../../design/screens/admin-applications.html)
 
-Admin has a tool Applications for the Data Team: every Application of the environment, with its Dock, internal or external, user pool, state, last question, errors of the last day and its key. The Data Team revokes a key at once, confirmed in the row ([FR-AP-23](#fr-ap-23)).
+Admin has a tool Applications for the Data Team, where Applications live ([DEC-AP-20](#dec-ap-20)): every Application of the environment, internal or external, user pool, state, last question, errors of the last day and its key. The Data Team revokes a key at once, confirmed in the row ([FR-AP-23](#fr-ap-23)).
 
 **Makes easy:** the Data Team overseeing every flow that leaves Data Hub. **Makes hard:** an application nobody at the Data Team knows reads data.
 
@@ -497,11 +498,33 @@ Admin has a tool Applications for the Data Team: every Application of the enviro
 <a id="fr-ap-40"></a>
 ### FR-AP-40 · The start screen of Docks
 
-**Status:** Proposed · **Source:** [REQ-DH-APP-02](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-02) · **Screens:** [docks-start](../../design/screens/docks-start.html)
+**Status:** Withdrawn · **Source:** [REQ-DH-APP-02](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-02)
 
 Docks open on a start screen: an intro that says how an application gets data, with "Register an Application"; for an Owner, the Requests for consent waiting for their answer; the Docks of the User's Owner Units with what needs attention; and what happened lately ([OP-UX-140](../../design/principles.md#op-ux-140)).
 
 **Makes easy:** an Owner finding their pending answers first. **Makes hard:** a Request for consent waiting for weeks in a list nobody opens.
+
+*Withdrawn on 2026-11-28: there are no Docks, so no section and no start screen of its own ([DEC-AP-19](#dec-ap-19)).*
+
+<a id="fr-ap-41"></a>
+### FR-AP-41 · A Feed sits in a Collection
+
+**Status:** Proposed · **Source:** [REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7) · **Screens:** [feed-new](../../design/screens/feed-new.html), [feed](../../design/screens/feed.html), [feed-edition-new](../../design/screens/feed-edition-new.html)
+
+A Feed goes into a Collection that an Owner Unit of its maker owns, as a Lens does, and that Owner Unit owns it ([DEC-AP-19](#dec-ap-19)). It is listed in its Collection, in the panel after its Lenses and in the table of its page, with its kind icon, Level and state ([OP-UX-151](../../design/principles.md#op-ux-151)). Everyone who sees the Collection sees the Feed, its fields and its query: what leaves Immoscoop is never hidden.
+
+**Makes easy:** finding what goes out next to the data it comes from, owned by the team that answers for that domain. **Makes hard:** a Feed that nobody finds, or that nobody owns.
+
+*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+
+<a id="fr-ap-42"></a>
+### FR-AP-42 · Applications are registered by the Data Team
+
+**Status:** Proposed · **Source:** [REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7) · **Screens:** [admin-applications](../../design/screens/admin-applications.html), [application-register](../../design/screens/application-register.html), [application](../../design/screens/application.html)
+
+Registering an Application, changing its Footprint, and making, renewing or revoking its key are done by a Data Admin, in Admin ([DEC-AP-20](#dec-ap-20)). A colleague who wants an application to read data asks the Data Team, with the JSON of its Footprint from the platform of IT. The Owner Units whose Resources or Feeds an Application reads open its page, read-only.
+
+**Makes easy:** one team that knows every flow leaving Data Hub, and registers each the same way. **Makes hard:** an application registered on the side by whoever built it.
 
 *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 
@@ -539,7 +562,7 @@ A Request names the Edition it is for. When a new Edition goes live while a Requ
 
 **Status:** Proposed · **Screens:** [application](../../design/screens/application.html)
 
-An Application reads no Feed whose Owners did not all say yes. It keeps its other Feeds, if any. The Owner Unit of its Dock sees the reason, and may change the Footprint, such as leaving out a field or a Resource, which asks again.
+An Application reads no Feed whose Owners did not all say yes. It keeps its other Feeds, if any. The Data Team and the Owner Unit of the Feed see the reason; the Data Team may change the Footprint, such as leaving out a field or a Resource, which asks again.
 
 *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 
@@ -570,7 +593,7 @@ A value whose count is the minimum one day and below it the next is delivered on
 
 ## Open points
 
-- [ ] <a id="op-ap-01"></a>**OP-AP-01** · Confirm the names Application, Footprint, Feed, Edition, Dock, Binding Rule and Minimum Volume, chosen by Claude at the request of Max. *Raised on 2026-11-23, when the names were chosen.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+- [ ] <a id="op-ap-01"></a>**OP-AP-01** · Confirm the names Application, Footprint, Feed, Edition, Binding Rule and Minimum Volume, chosen by Claude at the request of Max. *Note of 2026-11-28: the Dock, a name of this list, is dropped ([DEC-AP-19](#dec-ap-19)).* *Raised on 2026-11-23, when the names were chosen.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-02"></a>**OP-AP-02** · Decide how the Minimum Volume is set and kept. Proposal: a Feed names, for every aggregated field, the field that counts its observations; Data Hub withholds a value whose count is below the minimum, leaves it empty and says why ("too few observations"), so that an Application can fall back on a level above, such as the municipality for a street. The Owner Unit of the Feed sets the minimum, never below a floor of Data Hub of 5; every Owner who consents sees it and may ask for more. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-03"></a>**OP-AP-03** · Decide how Editions live. Proposal: an Edition is a draft until an Application reads it, and frozen from then on; an Application names the Edition it reads; the old Edition keeps being delivered until no Application reads it, at the latest 90 days after the next one is live; at most two Editions are live at once; a new Edition that reads a Resource of another Owner needs that Owner's yes first, the others carry over. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-04"></a>**OP-AP-04** · Decide, with IT, how an Application proves itself and how Data Hub checks the token of its user. Proposal: Data Hub issues every Application a key, as it does an Excel key, shown once and kept in the secret store of the platform of IT; Data Hub checks a Cognito token against the published keys of the user pool named in the Footprint. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
@@ -582,6 +605,7 @@ A value whose count is the minimum one day and below it the next is delivered on
 - [ ] <a id="op-ap-10"></a>**OP-AP-10** · Decide whether a Resource that holds personal data may go to an external Application at all, and how its Owner sees that on the request. *Raised on 2026-11-23, in the design: the Resource Card holds a level of confidentiality, and privacy has no requirements yet ([non-functional](../non-functional/README.md)).* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-11"></a>**OP-AP-11** · Decide what an Owner sees of how much an Application reads: the questions per day per Feed, or no more than that it reads. Usage reporting on Data Hub is not part of v1 ([DEC-DH-75](../../overview/data-hub.md#dec-dh-75)). *Raised on 2026-11-23, in the design.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-12"></a>**OP-AP-12** · Decide whether a Rule of a Monitor gets a new Action, **Hold the deliveries**, next to Quarantine ([DEC-CM-09](08-checks-and-monitoring.md#dec-cm-09)): it keeps serving every Application the last good delivery of the Feeds that read the Resource, until the Owner releases it, where Quarantine cuts them off. Proposal: yes; it is what "late" means to an Application, chosen by the Owner. *Raised on 2026-11-23, in the design.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+- [ ] <a id="op-ap-13"></a>**OP-AP-13** · Decide whether the Owner Unit of a Feed says yes too, beside the Owners of the Resources under it. Proposal: yes. Since the Data Team registers the Application, the Owner Unit that made the Feed did not choose who reads it; its yes makes it a party, so that a new Edition or the end of one reaches Applications it agreed to serve, and it may withdraw as the others can. *Raised on 2026-11-28, when the Docks were dropped ([DEC-AP-19](#dec-ap-19), [DEC-AP-20](#dec-ap-20)).* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 
 ## Builds on
 

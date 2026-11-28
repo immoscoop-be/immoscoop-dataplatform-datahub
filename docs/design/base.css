@@ -2863,7 +2863,7 @@ html[data-bg] :is(.flowbox, .flowstrip) { -webkit-backdrop-filter: var(--blur-fr
 .pw-claude { display: block; margin: 0; line-height: 1.5; }
 
 <<<<<<< HEAD
-/* Applications (2026-11-23, proposal, OP-UX-141): the state of a Feed or an Application, in a word and a colour, wherever it is listed. */
+/* Applications (2026-11-23, proposal, OP-UX-143): the state of a Feed or an Application, in a word and a colour, wherever it is listed. */
 .app-state { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); white-space: nowrap; color: var(--text-secondary); padding: 2px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); }
 .app-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
 .app-state.ok::before { background: var(--text-muted); }

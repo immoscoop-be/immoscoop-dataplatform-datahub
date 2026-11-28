@@ -12,7 +12,7 @@
 
 *Max opened the session by reconsidering a standing decision: that Data Hub never exposes its data to other systems ([DEC-DH-43](../overview/data-hub.md#dec-dh-43), [DEC-DH-44](../overview/data-hub.md#dec-dh-44), [FR-CH-01](../requirements/functional/13-channels.md#fr-ch-01), [FR-CH-02](../requirements/functional/13-channels.md#fr-ch-02)). Given the strength of the MCP, and that business can be in the lead over which data goes where, he asked to be interviewed about the idea, one question at a time. Each answer is translated faithfully, followed by what it became. Where a later answer or the review changed an earlier one, that is said under it; nothing is silently fixed.*
 
-*Four names did not come from Max: he asked Claude to choose them, and may still change them ([OP-AP-01](../requirements/functional/18-applications.md#op-ap-01)). What Max called "app lens" (his working name) became **Feed**; the "connector", "collection" or "app" that holds them became **Dock**; a version of a Feed became an **Edition**; an app registered in Data Hub became an **Application** ([definitions](../definitions.md)).*
+*Four names did not come from Max: he asked Claude to choose them, and may still change them ([OP-AP-01](../requirements/functional/18-applications.md#op-ap-01)). What Max called "app lens" (his working name) became **Feed**; the "connector", "collection" or "app" that holds them became **Dock**, dropped again on 2026-11-28 ([REQ-DH-APP-R7](#req-dh-app-r7)); a version of a Feed became an **Edition**; an app registered in Data Hub became an **Application** ([definitions](../definitions.md)).*
 
 ## 0. Key decisions (summary)
 
@@ -27,7 +27,7 @@
 9. **It runs on the rights of whoever made the link,** kept by an Owner Unit; Data Hub has no row-level privileges.
 10. **The first case is the structured data of the SEO pages.**
 
-**Recorded as:** the decisions [DEC-AP-01](../requirements/functional/18-applications.md#dec-ap-01) to [DEC-AP-18](../requirements/functional/18-applications.md#dec-ap-18) and [DEC-DH-85](../overview/data-hub.md#dec-dh-85); the requirements written from the designs the same night, [FR-AP-01](../requirements/functional/18-applications.md#fr-ap-01) to [FR-AP-40](../requirements/functional/18-applications.md#fr-ap-40), [EC-AP-01](../requirements/functional/18-applications.md#ec-ap-01) to [EC-AP-06](../requirements/functional/18-applications.md#ec-ap-06), [NFR-AVL-01](../requirements/non-functional/availability.md#nfr-avl-01), [NFR-AVL-02](../requirements/non-functional/availability.md#nfr-avl-02) and [NFR-SEC-05](../requirements/non-functional/security.md#nfr-sec-05), all Proposed, to be gone over with Max.
+**Recorded as:** the decisions [DEC-AP-01](../requirements/functional/18-applications.md#dec-ap-01) to [DEC-AP-18](../requirements/functional/18-applications.md#dec-ap-18) and [DEC-DH-85](../overview/data-hub.md#dec-dh-85); the requirements written from the designs the same night, [FR-AP-01](../requirements/functional/18-applications.md#fr-ap-01) to [FR-AP-42](../requirements/functional/18-applications.md#fr-ap-42), [EC-AP-01](../requirements/functional/18-applications.md#ec-ap-01) to [EC-AP-06](../requirements/functional/18-applications.md#ec-ap-06), [NFR-AVL-01](../requirements/non-functional/availability.md#nfr-avl-01), [NFR-AVL-02](../requirements/non-functional/availability.md#nfr-avl-02) and [NFR-SEC-05](../requirements/non-functional/security.md#nfr-sec-05), all Proposed, to be gone over with Max.
 
 ## 1. The interview
 
@@ -227,3 +227,10 @@ How an application is recognised: a way must be found for applications to authen
 SEO is a good first case. As soon as the plan is approved, the first step is the designs; based on them the requirements are created and discussed, and then building starts. Later the same evening: design every screen needed, and write out all requirements as well; afterwards Max goes over each of them.
 
 **Recorded as:** [DEC-AP-17](../requirements/functional/18-applications.md#dec-ap-17), [DEC-AP-18](../requirements/functional/18-applications.md#dec-ap-18).
+
+<a id="req-dh-app-r7"></a>
+### REQ-DH-APP-R7 · No Docks: Feeds in Collections, Applications in Admin
+
+On 2026-11-28, going over the model behind the screens, Max asked whether a Dock is an application, and then why Docks are introduced at all. Claude answered that a Dock came from his own request for a container ("this is the data you can ask for, and these applications may ask for it"), but that it mostly groups what consent per Application and Feed already governs, and proposed to put Feeds into Collections, as Lenses. Max: "yes, drop the Dock and put Feeds in Collections. Where do we place applications? Being quite fair I think this is really data admin work."
+
+**Recorded as:** [DEC-AP-19](../requirements/functional/18-applications.md#dec-ap-19), [DEC-AP-20](../requirements/functional/18-applications.md#dec-ap-20); whether the Owner Unit of a Feed says yes too, now that the Data Team registers the Application, in [OP-AP-13](../requirements/functional/18-applications.md#op-ap-13).
