@@ -7,9 +7,10 @@
   pages read (DEC-AP-17), made by a member of the Website team.
   The layout of making a Lens: the left one step at a time, with Back and Next; the right the five steps by title, each
   with how far it is, and under them the size check, with Save. A click on a step opens it, in any order.
-  1, What it is: its name, what it is for, and its Dock, one of the Docks of the User's Owner Units, which owns the Feed;
-  it reads on the rights of that Owner Unit, not on those of its maker (DEC-AP-07). Its Resources and its Level, the
-  lowest of theirs.
+  1, What it is: its name, what it is for, and the Collection it goes into, one that an Owner Unit of the User owns,
+  chosen as for a Lens (lens-new.html); that Owner Unit owns the Feed, and everyone who sees the Collection sees it
+  (DEC-AP-19). It reads on the rights of that Owner Unit, not on those of its maker (DEC-AP-07). Its Resources and its
+  Level, the lowest of theirs.
   2, Fields: each field of its result, with its type and its description, taken as for a Lens; a box "Search key" for
   the fields an Application may search on, at most three, as the copy is searchable only on those (DEC-AP-09); and for
   each aggregated field, the field that counts its observations.
@@ -18,16 +19,17 @@
   4, Delivery: prepared, from a copy that never depends on BigQuery, or live, for internal Applications only (DEC-AP-08);
   how often: after every run of its Resources at most hourly, or daily (OP-AP-07). Live is refused, with why, when one
   question reads more than 100 MB (OP-AP-06); the size check then says so and offers prepared.
-  5, Who must say yes: every Owner Unit of a Resource the query reads, with the Resource and its fields that leave; each
-  is asked once an Application wants the Feed, not now (DEC-AP-04).
+  5, Who must say yes: the Owner Unit of the Feed, as the Data Team registers the Application and not its maker
+  (OP-AP-13), and every Owner Unit of a Resource the query reads, with the Resource and its fields that leave; each is
+  asked once an Application wants the Feed, not now (DEC-AP-04).
   The size check measures what one delivery reads (prepared) or one question (live), with the two thresholds of every
   query. Save makes Edition 1, a draft until an Application reads it, frozen from then on (DEC-AP-14, OP-AP-03).
   States: ?step=1 to ?step=5 opens a step; ?delivery=refused shows live chosen and refused for a query that reads
   640 MB a question (with ?step=4 to see the step itself); ?delivery=prepared is the default.
-  Requirements: FR-AP-08, FR-AP-09, FR-AP-10, FR-AP-11, FR-AP-12, FR-AP-13, FR-AP-15
-  Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-12, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-UX-229, DEC-UX-227, DEC-UX-25, DEC-SR-29.
-  Open points: OP-UX-142, OP-UX-139, OP-AP-02, OP-AP-03, OP-AP-06, OP-AP-07.
-  Related screens: lens-new.html (the same layout, for a Lens), query.html (where "Make it a Feed" would stand, beside "Make it a Lens"), feed.html (the Feed once saved), dock.html, application-register.html.
+  Requirements: FR-AP-08, FR-AP-09, FR-AP-10, FR-AP-11, FR-AP-12, FR-AP-13, FR-AP-15, FR-AP-41
+  Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-12, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-UX-229, DEC-UX-227, DEC-UX-25, DEC-SR-29.
+  Open points: OP-UX-142, OP-UX-151, OP-AP-02, OP-AP-03, OP-AP-06, OP-AP-07, OP-AP-13.
+  Related screens: lens-new.html (the same layout, for a Lens, and the same choice of a Collection), query.html (where "Make it a Feed" would stand, beside "Make it a Lens"), feed.html (the Feed once saved, in its Collection), application-register.html (where the Data Team registers an Application on it, in Admin).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -93,7 +95,6 @@
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
   <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
   <a class="nav-btn active" href="query.html" data-label="Query" aria-label="Query" aria-current="page"><i class="ph-fill ph-terminal-window"></i><span class="flare top"></span><span class="flare bottom"></span></a>
-  <a class="nav-btn" href="docks-start.html" data-label="Docks" aria-label="Docks, where Applications read data"><i class="ph-fill ph-plugs-connected"></i></a>
   <a class="nav-btn" href="#" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
   <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
@@ -128,7 +129,7 @@
  <h1 class="page-title" style="flex:1">Make it a Feed</h1>
  <a class="btn-quiet outline" href="query.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph ph-x"></i>Cancel</a>
 </div>
-<p class="meta" style="display:block;margin-top:6px;line-height:1.5;max-width:760px">From your query <b style="font-weight:500;color:var(--text-primary)">Price statistics per area</b>: its SQL and Resources come along. A Lens is for people; a Feed is for applications, which read it only once every Owner of its Resources said yes.</p>
+<p class="meta" style="display:block;margin-top:6px;line-height:1.5;max-width:760px">From your query <b style="font-weight:500;color:var(--text-primary)">Price statistics per area</b>: its SQL and Resources come along. A Lens is for people; a Feed is for applications, which read it only once its Owner Unit and every Owner of its Resources said yes.</p>
 <div class="make-lens">
  <section class="card nq-left" aria-labelledby="fn-feed">
   <!-- 1 · What it is -->
@@ -138,9 +139,9 @@
   <label class="field" style="margin-top:12px"><span>Name</span><input value="Price statistics per area" required></label>
   <label class="field"><span>What it is for</span><textarea rows="3">Price statistics per street and per municipality, per type of property and per month, for the structured data of the SEO pages: the same figures on every kind of page.</textarea></label>
   <p class="meta" style="display:block;line-height:1.5;margin:-6px 0 12px">Every Owner who is asked to say yes reads this first, and so does whoever registers an Application on it.</p>
-  <label class="field" style="margin-top:16px"><span>Goes into a Dock of yours</span>
-   <select><option selected>Website · Website team</option><option>Agents' portal · Agency success</option></select>
-   <span class="meta" style="display:block;line-height:1.5;margin-top:6px">The Owner Unit of the Dock owns the Feed, and the Feed reads its Resources on the rights of that Owner Unit, not on yours: it does not stop when someone leaves. <a class="text-link" style="display:inline"><span>New Dock</span></a></span>
+  <label class="field" style="margin-top:16px"><span>Goes into a Collection you own</span>
+   <select><option selected>Website · Website team</option><option>Agencies · Agency success</option></select>
+   <span class="meta" style="display:block;line-height:1.5;margin-top:6px">A Feed always goes into a Collection you own, even when its Resources are in other Collections; everyone who sees the Collection sees the Feed. Its Owner Unit owns the Feed, and the Feed reads its Resources on the rights of that Owner Unit, not on yours: it does not stop when someone leaves. <a class="text-link" style="display:inline"><span>New Collection</span></a></span>
   </label>
   <div class="status-row" style="margin-top:4px"><span class="meta" style="margin-right:2px">Reads</span><span class="status"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i>Sales prices<span class="muted">· Listings</span><span class="maturity" data-level="4"></span></span><span class="status"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i>Streets and municipalities<span class="muted">· Geography</span><span class="maturity" data-level="5"></span></span></div>
   <p class="meta" style="display:block;line-height:1.5;margin-top:10px">Level 4 · Explored, the lowest of its Resources. It shows wherever the Feed is listed, and to every Owner who is asked.</p>
@@ -258,8 +259,12 @@
   <div data-pane-group="step" data-pane="5" hidden>
   <div class="meta">Step 5 of 5</div>
   <h2 class="nq-title">Who must say yes</h2>
-  <p class="meta" style="display:block;line-height:1.5;margin:6px 0 12px">Read from its Resources: every Owner Unit of a Resource this query reads. Nobody is asked now. Once an Application asks to read this Feed, each gets a Request in Messages with what leaves, and the Feed delivers nothing to it until all of them said yes.</p>
+  <p class="meta" style="display:block;line-height:1.5;margin:6px 0 12px">Read from its Collection and its Resources: the Owner Unit of the Feed, and every Owner Unit of a Resource this query reads. Nobody is asked now. Once an Application asks to read this Feed, each gets a Request in Messages with what leaves, and the Feed delivers nothing to it until all of them said yes.</p>
   <div style="display:grid;gap:8px">
+   <section class="sub-tile fn-owner" aria-label="Website team">
+    <div class="fn-owner-head"><i class="ph-fill ph-users-three" style="color:var(--text-secondary)"></i><b>Website team</b><span class="pill">yours</span><span class="status"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i>This Feed<span class="muted">· Website</span></span></div>
+    <p class="meta" style="display:block;line-height:1.5;margin:0">It owns the Feed, through the Collection Website, and says yes for each Application too: the Data Team registers the Application, so the Owner of the Feed chooses who it serves, and may withdraw as the others can.</p>
+   </section>
    <section class="sub-tile fn-owner" aria-label="Listings team">
     <div class="fn-owner-head"><i class="ph-fill ph-users-three" style="color:var(--text-secondary)"></i><b>Listings team</b><span class="status"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i>Sales prices<span class="muted">· Listings</span><span class="maturity" data-level="4"></span></span></div>
     <div class="label" style="margin:0">The fields of Sales prices that leave</div>
@@ -280,7 +285,7 @@
     </ul>
    </section>
   </div>
-  <p class="meta" style="display:block;line-height:1.5;margin:12px 0 0">The Website team owns the Feed and reads these Resources on its rights; it owns none of them, so it is not asked. A Resource added in a later Edition asks its Owner again; the others carry over.</p>
+  <p class="meta" style="display:block;line-height:1.5;margin:12px 0 0">The Website team owns the Feed and reads these Resources on its rights; it owns none of them, so it is asked for the Feed alone. A Resource added in a later Edition asks its Owner again; the others carry over.</p>
   <div class="ml-nav"><button class="btn-quiet outline" type="button" data-step-go="4"><i class="ph ph-arrow-left"></i>Back</button><span style="flex:1"></span><span class="meta">Save from the size check, on the right.</span></div>
   </div>
  </section>
@@ -291,7 +296,7 @@
   <button class="ml-stepbtn" type="button" data-target="2" aria-selected="false"><span class="ml-n">2</span><span class="ml-t"><b>Fields</b><span class="meta">10 fields · 3 search keys · 4 counted</span></span></button>
   <button class="ml-stepbtn" type="button" data-target="3" aria-selected="false"><span class="ml-n">3</span><span class="ml-t"><b>Minimum Volume</b><span class="meta">5 · withholds 1,184 street rows</span></span></button>
   <button class="ml-stepbtn" type="button" data-target="4" aria-selected="false"><span class="ml-n">4</span><span class="ml-t"><b>Delivery</b><span class="meta"><span data-pane-group="delivery" data-pane="prepared">Prepared · daily</span><span class="ml-warn" data-pane-group="delivery" data-pane="refused" hidden>Live refused · 640 MB a question</span></span></span></button>
-  <button class="ml-stepbtn" type="button" data-target="5" aria-selected="false"><span class="ml-n">5</span><span class="ml-t"><b>Who must say yes</b><span class="meta">Listings team, Data Team</span></span></button>
+  <button class="ml-stepbtn" type="button" data-target="5" aria-selected="false"><span class="ml-n">5</span><span class="ml-t"><b>Who must say yes</b><span class="meta">3 Owner Units, yours too</span></span></button>
  </nav>
  <aside class="card nq-right" aria-labelledby="fn-size">
   <h2 id="fn-size" class="nq-title">Size check</h2>
@@ -325,10 +330,10 @@
  <button class="seg on" data-target="prepared" role="tab" aria-selected="true">Prepared</button>
  <button class="seg" data-target="refused" role="tab" aria-selected="false">Live, refused</button>
 </div>
+<script src="app.js"></script>
 <script>
 // A narrow window opens with the panel closed; the rail opens it over the page (prototype only)
 if (matchMedia('(max-width: 760px)').matches) document.querySelector('.app').classList.remove('panel-open');
 </script>
-<script src="app.js"></script>
 </body>
 </html>

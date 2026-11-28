@@ -1,16 +1,20 @@
 <!DOCTYPE html>
 <!--
-  Screen: Docks, the page of an Application, and its key (a proposal of 2026-11-23, OP-UX-146)
-  Where the Owner Unit of its Dock looks after an Application. Head: its name with what it does, internal or external,
-  its user pool or no users, its Dock, its owner at IT, and its state in a word and a colour: the state of the Feeds it
-  reads at their worst, so the Agents' portal is Held while one of its Feeds is held (DEC-AP-10, OP-AP-12).
+  Screen: Admin, the page of an Application, and its key (a proposal of 2026-11-23, OP-UX-146)
+  Where the Data Team looks after an Application, in Admin (DEC-AP-20): it opens from a row of the tool Applications,
+  whose item stays marked in the panel. The Owner Units whose Resources or Feeds it reads open it too, from their Feed
+  or the tab Applications of their Resource, read-only: without the panel of Admin, no Change, no key, no Revoke.
+  Head: its name with what it does, internal or external, its user pool or no users, its owner at IT, and its state in
+  a word and a colour: the state of the Feeds it reads at their worst, so the Agents' portal is Held while one of its
+  Feeds is held (DEC-AP-10, OP-AP-12).
   Footprint: as written at its registration, read-only, with "Change", which reopens the registration and asks the
   Owners again only when the change touches what they said yes to (DEC-AP-03, DEC-AP-04).
-  Feeds: each with its Edition, its state, its Binding Rule written out (none without users), and per Owner Unit of
-  every Resource under it the answer: waiting, yes with when and by whom, no with why, or cut off (DEC-AP-05).
-  Its key: none until every Owner said yes; then "Make the key", and Renew later, show it once, to copy into the secret
-  store of the platform of IT; Revoke asks to confirm in place, as an Excel key (OP-AP-04, DEC-DH-79). Renew keeps the
-  old key working for 24 hours, so that the Application switches without going down.
+  Feeds: each with its Edition, its state, its Binding Rule written out (none without users), and the answer of the
+  Owner Unit of the Feed and of every Resource under it (OP-AP-13): waiting, yes with when and by whom, no with why, or
+  cut off (DEC-AP-05).
+  Its key, for the Data Team: none until every Owner said yes; then "Make the key", and Renew later, show it once, to
+  copy into the secret store of the platform of IT; Revoke asks to confirm in place, as an Excel key (OP-AP-04,
+  DEC-DH-79). Renew keeps the old key working for 24 hours, so that the Application switches without going down.
   How it reads: the questions of the last 14 days per day, and under them the errors per cause, each in its own word and
   colour: Cut off by an Owner, Not allowed, Data Hub unavailable (DEC-AP-10). Late and Held are no errors: the question
   gets the last good delivery, with its date. Then its Log: every consent, key, hold, cut off and error of note.
@@ -19,13 +23,14 @@
   Listings team, no key, "Make the key" off with why; ?app=cutoff: the Agents' portal after Sales cut it off today, every
   question since gets "Cut off by an Owner". The key, with the portal: ?key=new, a key made just now, shown once with
   Copy; ?key=revoking, Revoke asking to confirm in place; ?key=revoked, the key revoked, with "Make the key" again.
-  Requirements: FR-AP-02, FR-AP-05, FR-AP-18, FR-AP-21, FR-AP-22, FR-AP-23, FR-AP-24, FR-AP-25, FR-AP-26, FR-AP-28, FR-AP-30, FR-AP-32, FR-AP-35, FR-AP-37, EC-AP-04, EC-AP-05
-  Decisions: DEC-AP-03, DEC-AP-04, DEC-AP-05, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-10, DEC-AP-11, DEC-AP-13, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-DH-79, DEC-DH-85.
-  Open points: OP-UX-146, OP-UX-139, OP-AP-04, OP-AP-11, OP-AP-12.
-  Related screens: application-register.html (Change), dock.html, feed.html, application-consent.html (the Request an Owner answers), resource-applications.html (where an Owner withdraws), admin-applications.html (the Data Team revokes a key), my-page.html and admin-keys.html (the Excel keys this follows).
+  Seen as: ?seen=datateam, the default, and ?seen=owner, an Owner Unit whose Resource or Feed it reads, read-only.
+  Requirements: FR-AP-02, FR-AP-05, FR-AP-18, FR-AP-21, FR-AP-22, FR-AP-23, FR-AP-24, FR-AP-25, FR-AP-26, FR-AP-28, FR-AP-30, FR-AP-32, FR-AP-35, FR-AP-37, FR-AP-38, FR-AP-42, EC-AP-04, EC-AP-05
+  Decisions: DEC-AP-03, DEC-AP-04, DEC-AP-05, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-10, DEC-AP-11, DEC-AP-13, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-20, DEC-DH-79, DEC-DH-85.
+  Open points: OP-UX-146, OP-AP-04, OP-AP-11, OP-AP-12, OP-AP-13.
+  Related screens: admin-applications.html (every Application, where a row opens this page; the Data Team revokes a key there too), application-register.html (Change), feed.html, application-consent.html (the Request an Owner answers), resource-applications.html (where an Owner withdraws), my-page.html and admin-keys.html (the Excel keys this follows).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
-<html lang="en" data-role="owner">
+<html lang="en" data-role="datateam">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -123,56 +128,34 @@
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
   <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
   <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
-  <a class="nav-btn active" href="docks-start.html" data-label="Docks" aria-label="Docks, where Applications read data" aria-current="page"><i class="ph-fill ph-plugs-connected"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <a class="nav-btn" href="#" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
   <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
-  <a class="nav-btn nav-admin" href="admin-webhooks.html" data-label="Admin" aria-label="Admin, for the Data Team" data-for="datateam"><i class="ph-fill ph-toolbox"></i></a>
+  <a class="nav-btn nav-admin active" href="admin-applications.html" data-label="Admin" aria-label="Admin, for the Data Team" aria-current="page" data-for="datateam"><i class="ph-fill ph-toolbox"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <div class="spacer"></div>
   <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
   <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
 </nav>
-<aside class="panel" aria-label="Docks">
+<aside class="panel" aria-label="Admin" data-for="datateam">
  <div class="panel-inner">
   <div style="display:flex;align-items:center;gap:4px">
-   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Docks</h1>
-   <button class="icon-btn" aria-label="New Dock"><i class="ph-fill ph-plus-circle"></i></button>
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Admin</h1>
    <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
   </div>
-  <label class="search card" style="margin:16px 0 4px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Feeds and Applications"></label>
-  <div class="tree-group card open">
-   <div class="tree-head"><a class="tree-link" href="dock.html"><span class="item-icon"><i class="ph ph-globe-hemisphere-west"></i></span><span class="tree-name"><span class="item-title">Website</span><span class="meta">2 Feeds · 2 Applications</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Website holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
-   <div class="tree-children">
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Price statistics per area">Price statistics per area</span></span><span class="maturity" data-level="4"></span></a>
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Listing counts per municipality">Listing counts per municipality</span></span><span class="maturity" data-level="3"></span></a>
-     <a class="tree-res" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="SEO pages">SEO pages</span></span></a>
-     <a class="tree-res" href="application.html?app=waiting" data-pane-group="app" data-pane="portal cutoff"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="Search result pages · waiting for consent">Search result pages</span></span></a>
-     <a class="tree-res current" aria-current="page" href="application.html?app=waiting" data-pane-group="app" data-pane="waiting" hidden><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="Search result pages · waiting for consent">Search result pages</span></span></a>
-   </div>
-  </div>
-  <div class="tree-group card open">
-   <div class="tree-head"><a class="tree-link" href="dock.html"><span class="item-icon"><i class="ph ph-handshake"></i></span><span class="tree-name"><span class="item-title">Agents' portal</span><span class="meta">2 Feeds · 1 Application</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Agents' portal holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
-   <div class="tree-children">
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Agency performance per month">Agency performance per month</span></span><span class="maturity" data-level="4"></span></a>
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Leads per agency per week">Leads per agency per week</span></span><span class="maturity" data-level="4"></span></a>
-     <a class="tree-res current" aria-current="page" href="application.html?app=portal" data-pane-group="app" data-pane="portal cutoff"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="Agents' portal">Agents' portal</span></span></a>
-     <a class="tree-res" href="application.html?app=portal" data-pane-group="app" data-pane="waiting" hidden><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="Agents' portal">Agents' portal</span></span></a>
-   </div>
-  </div>
-  <div class="tree-group card">
-   <div class="tree-head"><a class="tree-link" href="dock.html"><span class="item-icon"><i class="ph ph-lifebuoy"></i></span><span class="tree-name"><span class="item-title">Customer success tools</span><span class="meta">1 Feed · 1 Application</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Customer success tools holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
-   <div class="tree-children">
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Agency health score, live">Agency health score</span></span><span class="maturity" data-level="3"></span></a>
-     <a class="tree-res" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="CS cockpit">CS cockpit</span></span></a>
-   </div>
-  </div>
+  <p class="meta" style="display:block;line-height:1.5;margin:10px 4px 14px">For the Data Team: what feeds Data Hub prod, and who reaches it from outside.</p>
+  <a class="mc-filter" href="admin-webhooks.html"><i class="ph ph-webhooks-logo"></i><span>Webhooks</span><span class="count" title="Deliveries to look at: refused, or failed">2</span></a>
+  <a class="mc-filter" href="admin-keys.html"><i class="ph ph-key"></i><span>Excel keys</span><span class="count" title="Active keys">14</span></a>
+  <a class="mc-filter on" href="admin-applications.html" aria-current="true"><i class="ph ph-app-window"></i><span>Applications</span><span class="count" title="Applications">4</span></a>
+  <a class="mc-filter" href="admin-users.html"><i class="ph ph-users"></i><span>Users</span><span class="count" title="Users">47</span></a>
+  <a class="mc-filter" href="admin-permission-groups.html"><i class="ph ph-shield-check"></i><span>Permission groups</span><span class="count" title="Permission groups">4</span></a>
+  <a class="mc-filter" href="admin-withdrawn.html"><i class="ph ph-archive"></i><span>Withdrawn</span><span class="count" title="Resources dbt withdrew">6</span></a>
  </div>
 </aside>
 <main class="main">
 
 <!-- ================= The Agents' portal: complete (portal), or cut off by Sales (cutoff) ================= -->
 <div data-pane-group="app" data-pane="portal cutoff">
-<div class="breadcrumb"><a href="docks-start.html" style="color:inherit;text-decoration:none">Docks</a> / <a href="dock.html" style="color:inherit;text-decoration:none">Agents' portal</a></div>
+<div class="breadcrumb" data-for="datateam"><a href="admin-applications.html" style="color:inherit;text-decoration:none">Admin</a> / <a href="admin-applications.html" style="color:inherit;text-decoration:none">Applications</a></div>
 <div class="coll-head">
  <span class="item-icon large"><i class="ph ph-app-window"></i></span>
  <div style="flex:1;min-width:0">
@@ -183,17 +166,17 @@
 <div class="status-row">
  <span class="status"><i class="ph-fill ph-globe-simple"></i>External</span>
  <span class="status"><i class="ph-fill ph-users-three"></i>Users of the pool Agencies</span>
- <span class="status"><i class="ph-fill ph-plugs-connected"></i>Dock: Agents' portal</span>
  <span class="status"><i class="ph-fill ph-user"></i>At IT: Jonas Peeters</span>
  <span class="app-state held" data-pane-group="app" data-pane="portal" title="One of its Feeds is held: the last good delivery is served">Held</span>
  <span class="app-state cutoff" data-pane-group="app" data-pane="cutoff" hidden title="Sales cut it off today at 09:14">Cut off</span>
 </div>
+<div class="hint" data-for="owner" style="margin-top:12px"><i class="ph ph-eye"></i><p>You see it read-only, as an Owner Unit whose Resource or Feed it reads. The Data Team registered it, and changes it and its key, in Admin; your own answer stays yours to give or withdraw.</p></div>
 <div class="alert" data-pane-group="app" data-pane="portal"><i class="ph-fill ph-pause-circle"></i><p><b style="font-weight:500">Agency performance per month is held since 22 Nov 2026, 07:10.</b> A Rule of Sales on Leads per agency fired: "Leads per day below half of the 4-week average". The portal gets the delivery of 21 Nov, with its date, until Sales releases it. Its agents see figures a day older; no question gets an error.</p></div>
 <div class="alert urgent" data-pane-group="app" data-pane="cutoff" hidden><i class="ph-fill ph-prohibit" style="color:var(--signal-urgent)"></i><p><b style="font-weight:500">Sales cut off the Agents' portal today at 09:14.</b> Both its Feeds read Leads per agency, so every question since gets the error "Cut off by an Owner". Why, from Elif Kaya: "The agreement with the agencies on lead figures is being reviewed by Legal; no lead figures leave until it is signed." Only Sales lifts it, on Leads per agency.</p><a class="alert-btn" href="messages.html">Ask Sales</a></div>
 
 <!-- Footprint, as written, read-only; Change asks the Owners again when it touches what they said yes to -->
 <section class="card ap-sec ap-foot" aria-labelledby="ap-foot-p">
- <div class="ap-sec-head"><h2 id="ap-foot-p" class="nq-title">Footprint</h2><a class="btn-quiet outline" href="application-register.html?step=1" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-pencil-simple"></i>Change</a>
+ <div class="ap-sec-head"><h2 id="ap-foot-p" class="nq-title">Footprint</h2><a class="btn-quiet outline" data-for="datateam" href="application-register.html?step=1" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-pencil-simple"></i>Change</a>
   <p>What the Agents' portal declared when it registered, and what every Owner said yes to. A change to its users, a Binding Rule, how often or its Feeds asks the Owners concerned again; until they answer, it reads as before.</p></div>
  <dl class="facts">
   <dt>What it does</dt><dd>Shows each agent the figures of their own agency, in charts and tables. It keeps no copy and passes nothing on.</dd>
@@ -201,11 +184,11 @@
   <dt>Its users</dt><dd>The user pool Agencies, each agent with a token of AWS Cognito that names their agency as <span class="mono">company_id</span>.</dd>
   <dt>Delivery</dt><dd>Prepared, daily. It never reads BigQuery.</dd>
   <dt>What it knows</dt><dd>That the data is analytical, may come late or not at all, and that the transactional system stays the master. Signed by Jonas Peeters, 30 Oct 2026.</dd>
-  <dt>Registered</dt><dd>By Nora Willems, 2 Nov 2026, from the platform (<span class="mono">agents-portal</span>, footprint 1).</dd>
+  <dt>Registered</dt><dd>By Sam De Wit, Data Team, 2 Nov 2026, from the platform (<span class="mono">agents-portal</span>, footprint 1), at the request of Agency success.</dd>
  </dl>
 </section>
 
-<!-- Feeds: each with its Edition, its Binding Rule and the answer of every Owner Unit under it -->
+<!-- Feeds: each with its Edition, its Binding Rule and the answer of the Owner Unit of the Feed and of every Owner Unit under it -->
 <section class="card ap-sec" aria-labelledby="ap-feeds-p">
  <div class="ap-sec-head"><h2 id="ap-feeds-p" class="nq-title">Feeds</h2><span class="meta">2 Feeds · <span data-pane-group="app" data-pane="portal">every Owner said yes</span><span data-pane-group="app" data-pane="cutoff" hidden>cut off by Sales</span></span></div>
  <div class="ap-feeds">
@@ -220,7 +203,7 @@
     <tr><td><b style="font-weight:500">Sales</b><span class="meta">Leads per agency</span></td>
      <td style="text-align:right"><span data-pane-group="app" data-pane="portal"><span class="ap-yes"><i class="ph-fill ph-check-circle"></i>Yes</span><span class="meta">2 Nov 2026 · Elif Kaya</span></span><span data-pane-group="app" data-pane="cutoff" hidden><span class="ap-cut"><i class="ph-fill ph-prohibit"></i>Cut off</span><span class="meta">today 09:14 · Elif Kaya</span></span></td></tr>
     <tr><td><b style="font-weight:500">Listings team</b><span class="meta">Listing views per day</span></td><td style="text-align:right"><span class="ap-yes"><i class="ph-fill ph-check-circle"></i>Yes</span><span class="meta">3 Nov 2026 · Lotte Janssens</span></td></tr>
-    <tr><td><b style="font-weight:500">Agency success</b><span class="meta">Agencies</span></td><td style="text-align:right"><span class="ap-yes"><i class="ph-fill ph-check-circle"></i>Yes</span><span class="meta">2 Nov 2026 · Nora Willems</span></td></tr>
+    <tr><td><b style="font-weight:500">Agency success</b><span class="meta">this Feed, in Agencies · and Agencies</span></td><td style="text-align:right"><span class="ap-yes"><i class="ph-fill ph-check-circle"></i>Yes</span><span class="meta">2 Nov 2026 · Nora Willems</span></td></tr>
    </table>
   </section>
   <section class="sub-tile ap-feed" aria-label="Leads per agency per week">
@@ -231,6 +214,7 @@
     <span class="meta">For one user: an agent of agency 1042 sees only the rows where <span class="mono">company_id</span> is 1042.</span>
    </div>
    <table class="ap-answers" aria-label="The answer of every Owner">
+    <tr><td><b style="font-weight:500">Agency success</b><span class="meta">this Feed, in Agencies</span></td><td style="text-align:right"><span class="ap-yes"><i class="ph-fill ph-check-circle"></i>Yes</span><span class="meta">2 Nov 2026 · Nora Willems</span></td></tr>
     <tr><td><b style="font-weight:500">Sales</b><span class="meta">Leads per agency</span></td>
      <td style="text-align:right"><span data-pane-group="app" data-pane="portal"><span class="ap-yes"><i class="ph-fill ph-check-circle"></i>Yes</span><span class="meta">2 Nov 2026 · Elif Kaya</span></span><span data-pane-group="app" data-pane="cutoff" hidden><span class="ap-cut"><i class="ph-fill ph-prohibit"></i>Cut off</span><span class="meta">today 09:14 · Elif Kaya</span></span></td></tr>
    </table>
@@ -239,14 +223,14 @@
 </section>
 
 <div class="ap-grid">
- <!-- Its key: shown once; Renew and Revoke, as an Excel key (OP-AP-04) -->
- <section class="card ap-sec ap-key" aria-labelledby="ap-key-p">
+ <!-- Its key: shown once; Renew and Revoke, as an Excel key (OP-AP-04); for the Data Team only (DEC-AP-20) -->
+ <section class="card ap-sec ap-key" aria-labelledby="ap-key-p" data-for="datateam">
   <div class="ap-sec-head"><h2 id="ap-key-p" class="nq-title">Its key</h2></div>
   <div data-pane-group="key" data-pane="active revoking">
    <div class="ap-key-body"><div>
    <dl class="facts">
     <dt>State</dt><dd><span class="ap-yes"><i class="ph-fill ph-key"></i>Active</span></dd>
-    <dt>Made</dt><dd>3 Nov 2026, by Nora Willems</dd>
+    <dt>Made</dt><dd>3 Nov 2026, by Sam De Wit</dd>
     <dt>Last used</dt><dd>today, 21:12</dd>
     <dt>Expires</dt><dd>3 Nov 2027</dd>
     <dt>Ends in</dt><dd class="mono" style="font-size:12px">…7Q2f</dd>
@@ -261,7 +245,7 @@
   <div data-pane-group="key" data-pane="revoked" hidden>
    <dl class="facts">
     <dt>State</dt><dd><span class="ap-cut"><i class="ph-fill ph-prohibit"></i>Revoked</span> <span class="meta" style="display:inline">today, by you</span></dd>
-    <dt>Made</dt><dd>3 Nov 2026, by Nora Willems</dd>
+    <dt>Made</dt><dd>3 Nov 2026, by Sam De Wit</dd>
     <dt>Last used</dt><dd>today, 21:12</dd>
    </dl>
    <p class="meta" style="display:block;line-height:1.5;margin:10px 0 0">Every question with it now gets "Not allowed". Jonas Peeters got a Message. Its Owners still said yes, so a new key can be made at once.</p>
@@ -355,11 +339,11 @@
    <tr><td class="nowrap">22 Nov 2026</td><td>7 questions not allowed: a token of the user pool Website users.</td><td class="muted">Data Hub</td></tr>
    <tr><td class="nowrap">22 Nov 2026, 07:10</td><td>Agency performance per month held by the Rule "Leads per day below half of the 4-week average" of Sales on Leads per agency. The delivery of 21 Nov is served.</td><td class="muted">A Rule of Sales</td></tr>
    <tr><td class="nowrap">13 Nov 2026, 14:02</td><td>Data Hub unavailable for 3 minutes: 41 questions got that answer.</td><td class="muted">Data Hub</td></tr>
-   <tr><td class="nowrap">3 Nov 2026, 16:20</td><td>Key made, once every Owner said yes.</td><td>Nora Willems</td></tr>
+   <tr><td class="nowrap">3 Nov 2026, 16:20</td><td>Key made, once every Owner said yes.</td><td>Sam De Wit</td></tr>
    <tr><td class="nowrap">3 Nov 2026, 11:05</td><td>Listings team said yes, for Agency performance per month.</td><td>Lotte Janssens</td></tr>
    <tr><td class="nowrap">2 Nov 2026, 15:40</td><td>Sales said yes, for both Feeds.</td><td>Elif Kaya</td></tr>
-   <tr><td class="nowrap">2 Nov 2026, 10:12</td><td>Agency success said yes, for Agency performance per month.</td><td>Nora Willems</td></tr>
-   <tr><td class="nowrap">2 Nov 2026, 09:30</td><td>Registered from the platform. Consent asked of Sales, Listings team and Agency success.</td><td>Nora Willems</td></tr>
+   <tr><td class="nowrap">2 Nov 2026, 10:12</td><td>Agency success said yes, for both Feeds, its own, and for Agencies.</td><td>Nora Willems</td></tr>
+   <tr><td class="nowrap">2 Nov 2026, 09:30</td><td>Registered from the platform, at the request of Agency success. Consent asked of Agency success, Sales and Listings team.</td><td>Sam De Wit</td></tr>
   </tbody>
  </table>
  </div>
@@ -368,7 +352,7 @@
 
 <!-- ================= Search result pages: waiting for the Listings team, no key ================= -->
 <div data-pane-group="app" data-pane="waiting" hidden>
-<div class="breadcrumb"><a href="docks-start.html" style="color:inherit;text-decoration:none">Docks</a> / <a href="dock.html" style="color:inherit;text-decoration:none">Website</a></div>
+<div class="breadcrumb" data-for="datateam"><a href="admin-applications.html" style="color:inherit;text-decoration:none">Admin</a> / <a href="admin-applications.html" style="color:inherit;text-decoration:none">Applications</a></div>
 <div class="coll-head">
  <span class="item-icon large"><i class="ph ph-app-window"></i></span>
  <div style="flex:1;min-width:0">
@@ -379,13 +363,13 @@
 <div class="status-row">
  <span class="status"><i class="ph-fill ph-globe-simple"></i>External</span>
  <span class="status"><i class="ph-fill ph-user-minus"></i>No users</span>
- <span class="status"><i class="ph-fill ph-plugs-connected"></i>Dock: Website</span>
  <span class="status"><i class="ph-fill ph-user"></i>At IT: Jonas Peeters</span>
  <span class="app-state waiting" title="Listings team has not answered yet">Waiting for consent</span>
 </div>
+<div class="hint" data-for="owner" style="margin-top:12px"><i class="ph ph-eye"></i><p>You see it read-only, as an Owner Unit whose Resource or Feed it reads. The Data Team registered it, and changes it and its key, in Admin; you answer in its Request, in Messages.</p></div>
 
 <section class="card ap-sec ap-foot" aria-labelledby="ap-foot-w">
- <div class="ap-sec-head"><h2 id="ap-foot-w" class="nq-title">Footprint</h2><a class="btn-quiet outline" href="application-register.html?step=1" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-pencil-simple"></i>Change</a>
+ <div class="ap-sec-head"><h2 id="ap-foot-w" class="nq-title">Footprint</h2><a class="btn-quiet outline" data-for="datateam" href="application-register.html?step=1" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-pencil-simple"></i>Change</a>
   <p>What Search result pages declared when it registered. The Owners who are asked read it first.</p></div>
  <dl class="facts">
   <dt>What it does</dt><dd>Next to the listings a search finds, it shows the median price and the spread of the street or the municipality searched, as the SEO pages do.</dd>
@@ -393,17 +377,18 @@
   <dt>Its users</dt><dd>No users: it reads for itself, the whole Feed.</dd>
   <dt>Delivery</dt><dd>Prepared, daily. It never reads BigQuery.</dd>
   <dt>What it knows</dt><dd>That the data is analytical, may come late or not at all, and that the transactional system stays the master. Signed by Jonas Peeters, 19 Nov 2026.</dd>
-  <dt>Registered</dt><dd>By Tom Maes, 20 Nov 2026, from the platform (<span class="mono">search-result-pages</span>, footprint 1).</dd>
+  <dt>Registered</dt><dd>By Sam De Wit, Data Team, 20 Nov 2026, from the platform (<span class="mono">search-result-pages</span>, footprint 1), at the request of the Website team.</dd>
  </dl>
 </section>
 
 <section class="card ap-sec" aria-labelledby="ap-feeds-w">
- <div class="ap-sec-head"><h2 id="ap-feeds-w" class="nq-title">Feeds</h2><span class="meta">1 Feed · 1 of 2 Owners said yes</span></div>
+ <div class="ap-sec-head"><h2 id="ap-feeds-w" class="nq-title">Feeds</h2><span class="meta">1 Feed · 2 of 3 Owners said yes</span></div>
  <div class="ap-feeds">
   <section class="sub-tile ap-feed" aria-label="Price statistics per area">
    <div class="ap-feed-head"><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i><a href="feed.html">Price statistics per area</a><span class="meta">Edition 2 · prepared, daily</span><span style="flex:1"></span><span class="app-state waiting">Waiting for consent</span></div>
    <div class="binding-rule"><p>No Binding Rule: without users, it reads the whole Feed, which delivers only aggregates of at least 5 sales.</p></div>
    <table class="ap-answers" aria-label="The answer of every Owner">
+    <tr><td><b style="font-weight:500">Website team</b><span class="meta">this Feed, in Website</span></td><td style="text-align:right"><span class="ap-yes"><i class="ph-fill ph-check-circle"></i>Yes</span><span class="meta">20 Nov 2026 · Tom Maes</span></td></tr>
     <tr><td><b style="font-weight:500">Data Team</b><span class="meta">Streets and municipalities</span></td><td style="text-align:right"><span class="ap-yes"><i class="ph-fill ph-check-circle"></i>Yes</span><span class="meta">20 Nov 2026 · Sam De Wit</span></td></tr>
     <tr><td><b style="font-weight:500">Listings team</b><span class="meta">Sales prices</span></td><td style="text-align:right"><span class="ap-wait"><i class="ph ph-hourglass-medium"></i>Waiting</span><span class="meta">asked 20 Nov 2026 · <a class="text-link" href="application-consent.html" style="display:inline"><span>the Request</span></a></span></td></tr>
    </table>
@@ -412,7 +397,7 @@
 </section>
 
 <div class="ap-grid">
- <section class="card ap-sec ap-key" aria-labelledby="ap-key-w">
+ <section class="card ap-sec ap-key" aria-labelledby="ap-key-w" data-for="datateam">
   <div class="ap-sec-head"><h2 id="ap-key-w" class="nq-title">Its key</h2></div>
   <div class="empty-run" style="margin:0"><i class="ph ph-key"></i>No key yet.</div>
   <p class="meta" style="display:block;line-height:1.5;margin:10px 0 0">An Application gets its key once every Owner said yes. Still waiting for: Listings team, on Sales prices.</p>
@@ -431,8 +416,9 @@
  <table class="ap-log" aria-label="Log of Search result pages">
   <thead><tr><th style="width:150px">When</th><th>What</th><th style="width:170px">Who</th></tr></thead>
   <tbody>
+   <tr><td class="nowrap">20 Nov 2026, 15:20</td><td>Website team said yes, for Price statistics per area, its own.</td><td>Tom Maes</td></tr>
    <tr><td class="nowrap">20 Nov 2026, 14:30</td><td>Data Team said yes, for Price statistics per area.</td><td>Sam De Wit</td></tr>
-   <tr><td class="nowrap">20 Nov 2026, 11:02</td><td>Registered from the platform. Consent asked of Listings team and Data Team.</td><td>Tom Maes</td></tr>
+   <tr><td class="nowrap">20 Nov 2026, 11:02</td><td>Registered from the platform, at the request of the Website team. Consent asked of Website team, Listings team and Data Team.</td><td>Sam De Wit</td></tr>
   </tbody>
  </table>
  </div>
@@ -441,11 +427,15 @@
 <div style="height:110px"></div>
 </main>
 </div>
-<div class="proto-switch" data-group="key" data-pane-group="app" data-pane="portal cutoff" role="tablist" aria-label="Prototype: the key of the Agents' portal" style="bottom:72px">Key
+<div class="proto-switch" data-group="key" data-pane-group="app" data-pane="portal cutoff" data-for="datateam" role="tablist" aria-label="Prototype: the key of the Agents' portal" style="bottom:72px">Key
  <button class="seg on" data-target="active" role="tab" aria-selected="true">Active</button>
  <button class="seg" data-target="new" role="tab" aria-selected="false">Made, shown once</button>
  <button class="seg" data-target="revoking" role="tab" aria-selected="false">Revoking</button>
  <button class="seg" data-target="revoked" role="tab" aria-selected="false">Revoked</button>
+</div>
+<div class="proto-switch role-switch" data-group="seen" role="tablist" aria-label="Prototype: seen as" style="bottom:118px">Seen as
+ <button class="seg on" data-target="datateam" role="tab" aria-selected="true">The Data Team</button>
+ <button class="seg" data-target="owner" role="tab" aria-selected="false">An Owner, read-only</button>
 </div>
 <div class="proto-switch" data-group="app" role="tablist" aria-label="Prototype: which Application">Application
  <button class="seg on" data-target="portal" role="tab" aria-selected="true">Agents' portal</button>
@@ -453,13 +443,15 @@
  <button class="seg" data-target="cutoff" role="tab" aria-selected="false">Cut off by Sales</button>
 </div>
 <script>
-// A narrow window opens with the panel closed; the rail opens it over the page (prototype only)
-if (matchMedia('(max-width: 760px)').matches) document.querySelector('.app').classList.remove('panel-open');
 // The title follows the Application shown (prototype only)
 document.querySelectorAll('[data-group="app"] [data-target]').forEach(b => b.addEventListener('click', () => {
   document.title = 'Data Hub — ' + (b.dataset.target === 'waiting' ? 'Search result pages' : "Agents' portal");
 }));
 </script>
 <script src="app.js"></script>
+<script>
+// A narrow window opens with the panel closed; the rail opens it over the page (prototype only)
+if (matchMedia('(max-width: 760px)').matches) document.querySelector('.app').classList.remove('panel-open');
+</script>
 </body>
 </html>

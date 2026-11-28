@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <!--
   Screen: the Request for consent of an Owner, opened in the Message Centre (a proposal of 2026-11-23, OP-UX-147)
-  When an Application asks to read a Feed, every Owner of every Resource under it gets a Request in Messages, to their
-  Owner Unit, and decides (DEC-AP-04). Its Subject is the Application, so that the answers of every Owner stay together on
-  it; the Message Centre gets Applications under On. It opens on the right as any Request does (FR-CV-08): "An Application
+  When an Application asks to read a Feed, the Owner Unit of the Feed and every Owner of every Resource under it get a
+  Request in Messages, to their Owner Unit, and decide (DEC-AP-04, OP-AP-13). The Request is sent by the Data Team,
+  which registers the Application in Admin (DEC-AP-20). Its Subject is the Application, so that the answers of every
+  Owner stay together on it; the Message Centre gets Applications under On. It opens on the right as any Request does (FR-CV-08): "An Application
   asks to read your Resources", then what the Owner needs to decide, in this order and numbered: the Application and what
   it does, internal or external, from its Footprint; who reads, the user pool or no users; the Binding Rule written out,
   in words and in code, with what it means for one user, or that there is none; the Feeds and their Edition, with the
@@ -12,7 +13,7 @@
   (DEC-AP-11); and the answers of the other Owners. Under the Request, the Learning Cards still to make (OP-UX-150).
   Then the answer: Yes is the obvious button, with a word if you like; "No, because…" opens a form whose reason is
   required, as closing a Question does. The answer is the reply on the Request; it holds for every Feed of the Request,
-  on its Edition, and goes to the Owner Unit of the Feeds and into the Log of the Application. A no can still become a
+  on its Edition, and goes to the Data Team, to the Owner Unit of the Feeds and into the Log of the Application. A no can still become a
   yes; a yes is changed by withdrawing it on the tab Applications of the Resource. A new Edition that reads more of the
   Resource asks again (OP-AP-03).
   Each Request is shown as it stood when its Owner opened it: the Agents' portal's to Sales on 1 Nov 2026, before Elif
@@ -23,8 +24,8 @@
   no Binding Rule). ?answer=open (the default, not answered yet), ?answer=no (No chosen, the reason box filled),
   ?answer=yes (the answer given: yes) and ?answer=saidno (the answer given: no, with its reason).
   Requirements: FR-AP-05, FR-AP-06, FR-AP-10, FR-AP-18, FR-AP-19, FR-AP-20, FR-AP-25, FR-AP-38
-  Decisions: DEC-DH-85, DEC-AP-03, DEC-AP-04, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-10, DEC-AP-11, DEC-AP-12, DEC-CV-06, DEC-UX-29, DEC-UX-179.
-  Open points: OP-UX-147, OP-UX-150, OP-UX-139, OP-AP-02, OP-AP-03, OP-AP-09, OP-AP-10.
+  Decisions: DEC-DH-85, DEC-AP-03, DEC-AP-04, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-10, DEC-AP-11, DEC-AP-12, DEC-AP-20, DEC-CV-06, DEC-UX-29, DEC-UX-179.
+  Open points: OP-UX-147, OP-UX-150, OP-AP-02, OP-AP-03, OP-AP-09, OP-AP-10, OP-AP-13.
   Related screens: messages.html (the Message Centre and a Request), application.html (Open in context: every answer per Owner), application-register.html (Ask for consent sends it), resource-applications.html (where to withdraw later), feed.html.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -120,7 +121,6 @@
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
   <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
   <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
-  <a class="nav-btn" href="docks-start.html" data-label="Docks" aria-label="Docks, where Applications read data"><i class="ph-fill ph-plugs-connected"></i></a>
   <a class="nav-btn" href="#" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
   <a class="nav-btn active" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread" aria-current="page"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span><span class="flare top"></span><span class="flare bottom"></span></a>
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
@@ -168,12 +168,12 @@
   <a class="mc-item on unread" href="#" data-pane-group="req" data-pane="portal" aria-current="true">
     <span class="mc-dot" aria-label="Unread"></span>
     <span style="min-width:0">
-     <span class="mc-row"><span class="mc-subject" data-href="application.html"><i class="ph ph-app-window" aria-hidden="true"></i><span class="mc-kind">Application</span><b>Agents' portal</b><span class="meta">· Dock Agents' portal</span></span></span>
+     <span class="mc-row"><span class="mc-subject" data-href="application.html"><i class="ph ph-app-window" aria-hidden="true"></i><span class="mc-kind">Application</span><b>Agents' portal</b></span></span>
      <span class="mc-row" style="margin-top:6px"><span class="kind request">Request</span>
       <span class="mc-status" data-pane-group="answer" data-pane="open no"><i class="ph ph-hourglass-medium"></i>Waiting for you</span>
       <span class="mc-status" data-pane-group="answer" data-pane="yes" hidden><i class="ph ph-check-circle"></i>Yes</span>
       <span class="mc-status" data-pane-group="answer" data-pane="saidno" hidden><i class="ph ph-x-circle"></i>No</span>
-      <span class="item-title">Nora Willems</span><span class="meta" style="margin-left:auto">1 Nov</span></span>
+      <span class="item-title">Sam De Wit</span><span class="meta" style="margin-left:auto">1 Nov</span></span>
      <span class="mc-excerpt">An Application asks to read your Resources: Leads per agency, through two Feeds. Each agent sees only the rows of their own agency.</span>
     </span>
   </a>
@@ -191,20 +191,20 @@
   <a class="mc-item on unread" href="#" data-pane-group="req" data-pane="seo" hidden aria-current="true">
     <span class="mc-dot" aria-label="Unread"></span>
     <span style="min-width:0">
-     <span class="mc-row"><span class="mc-subject" data-href="application.html"><i class="ph ph-app-window" aria-hidden="true"></i><span class="mc-kind">Application</span><b>Search result pages</b><span class="meta">· Dock Website</span></span></span>
+     <span class="mc-row"><span class="mc-subject" data-href="application.html"><i class="ph ph-app-window" aria-hidden="true"></i><span class="mc-kind">Application</span><b>Search result pages</b></span></span>
      <span class="mc-row" style="margin-top:6px"><span class="kind request">Request</span>
       <span class="mc-status" data-pane-group="answer" data-pane="open no"><i class="ph ph-hourglass-medium"></i>Waiting for you</span>
       <span class="mc-status" data-pane-group="answer" data-pane="yes" hidden><i class="ph ph-check-circle"></i>Yes</span>
       <span class="mc-status" data-pane-group="answer" data-pane="saidno" hidden><i class="ph ph-x-circle"></i>No</span>
-      <span class="item-title">Tom Maes</span><span class="meta" style="margin-left:auto">20 Nov</span></span>
+      <span class="item-title">Sam De Wit</span><span class="meta" style="margin-left:auto">20 Nov</span></span>
      <span class="mc-excerpt">An Application asks to read your Resources: Sales prices, through Price statistics per area. It has no users: every visitor sees the same.</span>
     </span>
   </a>
   <a class="mc-item" href="#" data-pane-group="req" data-pane="seo" hidden>
     <span class="mc-dot" aria-label=""></span>
     <span style="min-width:0">
-     <span class="mc-row"><span class="mc-subject" data-href="application.html"><i class="ph ph-app-window" aria-hidden="true"></i><span class="mc-kind">Application</span><b>SEO pages</b><span class="meta">· Dock Website</span></span></span>
-     <span class="mc-row" style="margin-top:6px"><span class="kind request">Request</span><span class="mc-status"><i class="ph ph-check-circle"></i>Yes</span><span class="item-title">Tom Maes</span><span class="meta" style="margin-left:auto">9 Nov</span></span>
+     <span class="mc-row"><span class="mc-subject" data-href="application.html"><i class="ph ph-app-window" aria-hidden="true"></i><span class="mc-kind">Application</span><b>SEO pages</b></span></span>
+     <span class="mc-row" style="margin-top:6px"><span class="kind request">Request</span><span class="mc-status"><i class="ph ph-check-circle"></i>Yes</span><span class="item-title">Sam De Wit</span><span class="meta" style="margin-left:auto">9 Nov</span></span>
      <span class="mc-excerpt">Lotte Janssens said yes for the Listings team: Sales prices goes to the SEO pages through Price statistics per area, Edition 2.</span>
      <span class="mc-row" style="margin-top:4px"><span class="meta"><i class="ph ph-chat-circle"></i> 2</span></span>
     </span>
@@ -215,19 +215,19 @@
  <section class="card mc-detail" aria-label="The Request" data-pane-group="req" data-pane="portal">
   <div class="mc-detail-head">
    <i class="ph ph-app-window" style="font-size:22px;color:var(--text-secondary)" aria-hidden="true"></i>
-   <div style="flex:1;min-width:0"><div class="meta">Application · Dock Agents' portal · external</div><div style="font-size:var(--text-section);font-weight:500">Agents' portal</div></div>
+   <div style="flex:1;min-width:0"><div class="meta">Application · external</div><div style="font-size:var(--text-section);font-weight:500">Agents' portal</div></div>
    <a class="btn-quiet outline" href="application.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" title="Open the Application with this Request in a floating window, to answer it with the Application in view"><i class="ph ph-arrow-square-out"></i>Open in context</a>
   </div>
   <div class="thread">
-    <span class="mini-avatar" style="width:28px;height:28px;font-size:10px">NW</span>
+    <span class="mini-avatar" style="width:28px;height:28px;font-size:10px">SD</span>
     <div class="thread-body">
      <div class="thread-head"><span class="kind request">Request</span>
       <span class="mc-status" data-pane-group="answer" data-pane="open no"><i class="ph ph-hourglass-medium"></i>Waiting for your answer</span>
       <span class="mc-status" data-pane-group="answer" data-pane="yes" hidden><i class="ph ph-check-circle"></i>Yes, from Sales</span>
       <span class="mc-status" data-pane-group="answer" data-pane="saidno" hidden><i class="ph ph-x-circle"></i>No, from Sales</span>
-      <span class="item-title">Nora Willems</span><span class="meta">Agency success · 1 Nov 2026, 16:40</span></div>
-     <p class="ac-ask"><b>An Application asks to read your Resources.</b> The Agents' portal wants Leads per agency, of Sales, through two Feeds of the Dock Agents' portal. Read what leaves and who sees it, then say yes or no.</p>
-     <p>We are building the new Agents' portal with IT: each agency follows its own leads, views and response time, per month and per week. Leads per agency is the heart of it.</p>
+      <span class="item-title">Sam De Wit</span><span class="meta">Data Team · 1 Nov 2026, 16:40</span></div>
+     <p class="ac-ask"><b>An Application asks to read your Resources.</b> The Agents' portal wants Leads per agency, of Sales, through two Feeds of Agency success, in the Collection Agencies. Read what leaves and who sees it, then say yes or no.</p>
+     <p>Agency success is building the new Agents' portal with IT: each agency follows its own leads, views and response time, per month and per week. Leads per agency is the heart of it.</p>
     </div>
   </div>
   <div class="lc-understand">
@@ -243,8 +243,8 @@
     <h3><span class="ac-n">1</span>The Application</h3>
     <div class="ac-txt">
      <p>The portal where each agency follows its results on Immoscoop: its leads, the views of its listings, its contact rate and how fast it answers, per month and per week.</p>
-     <dl class="facts"><dt>Internal or external</dt><dd>External: agencies outside Immoscoop use it</dd><dt>Owner at IT</dt><dd>Jonas Peeters</dd><dt>In the Dock</dt><dd>Agents' portal, of Agency success</dd></dl>
-     <p class="meta" style="display:block;margin-top:6px">From its Footprint, as Nora Willems registered it on 1 Nov 2026.</p>
+     <dl class="facts"><dt>Internal or external</dt><dd>External: agencies outside Immoscoop use it</dd><dt>Owner at IT</dt><dd>Jonas Peeters</dd><dt>Registered by</dt><dd>Sam De Wit, Data Team, at the request of Agency success</dd></dl>
+     <p class="meta" style="display:block;margin-top:6px">From its Footprint, as the Data Team registered it on 1 Nov 2026.</p>
     </div>
    </section>
    <section class="ac-sec">
@@ -306,17 +306,17 @@
     <h3><span class="ac-n">8</span>What it knows</h3>
     <div class="ac-txt">
      <p class="ac-quote">"We know this data travelled through the analytical layer of Immoscoop: it is made by the data platform, may come late or not at all, and is not, or only late, representative of the transactional system, which stays the master."</p>
-     <p class="meta" style="display:block;margin-top:6px">Signed in its Footprint by Nora Willems, 1 Nov 2026.</p>
+     <p class="meta" style="display:block;margin-top:6px">Signed in its Footprint by Jonas Peeters, its owner at IT, 30 Oct 2026.</p>
     </div>
    </section>
    <section class="ac-sec">
     <h3><span class="ac-n">9</span>The other Owners</h3>
     <div class="ac-txt">
      <ul class="ac-owners">
-      <li><i class="ph ph-users-three" aria-hidden="true"></i><span class="who"><b>Agency success</b><span class="meta">for Agencies, in Agency performance per month</span></span><span class="ac-said"><i class="ph ph-check-circle" aria-hidden="true"></i>Yes · Nora Willems · 2 Nov, 09:12</span></li>
+      <li><i class="ph ph-users-three" aria-hidden="true"></i><span class="who"><b>Agency success</b><span class="meta">for both Feeds, its own, and for Agencies, in Agency performance per month</span></span><span class="ac-said"><i class="ph ph-check-circle" aria-hidden="true"></i>Yes · Nora Willems · 2 Nov, 09:12</span></li>
       <li><i class="ph ph-users-three" aria-hidden="true"></i><span class="who"><b>Listings team</b><span class="meta">for Listing views per day, in Agency performance per month</span></span><span class="ac-said"><i class="ph ph-hourglass-medium" aria-hidden="true"></i>Waiting</span></li>
      </ul>
-     <p class="meta" style="display:block;margin-top:4px">An Application reads a Feed once every Owner under it said yes: Leads per agency per week waits only for you, Agency performance per month for you and the Listings team.</p>
+     <p class="meta" style="display:block;margin-top:4px">An Application reads a Feed once its Owner and every Owner under it said yes: Leads per agency per week waits only for you, Agency performance per month for you and the Listings team.</p>
     </div>
    </section>
   </div>
@@ -339,39 +339,39 @@
   <form class="composer ac-answer" style="margin-top:6px" data-pane-group="answer" data-pane="open" onsubmit="return false" aria-label="Your answer">
    <span class="label" style="margin:0">Your answer, for Sales</span>
    <p class="ac-means">Yes lets the Agents' portal read Leads per agency through both Feeds, on Edition 1. A new Edition that reads more of it asks you again, and you can withdraw at any time, on the tab Applications of Leads per agency.</p>
-   <textarea placeholder="A word with your yes, if you like: Agency success and everyone who may see the Application can read it." data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"></textarea>
-   <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>Nora Willems and Agency success get a notification.</p>
+   <textarea placeholder="A word with your yes, if you like: the Data Team, Agency success and everyone who may see the Application can read it." data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"></textarea>
+   <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>Sam De Wit of the Data Team, and Agency success, get a notification.</p>
     <button class="btn-quiet outline" type="button" data-go="answer:no" title="A no needs a reason: you write it in the next step"><i class="ph ph-x"></i>No, because…</button>
     <button class="btn-primary" type="submit" data-go="answer:yes"><i class="ph-fill ph-check" style="font-size:15px"></i>Yes</button></div>
   </form>
   <form class="composer ac-answer" style="margin-top:6px" data-pane-group="answer" data-pane="no" hidden onsubmit="return false" aria-label="Say no">
    <span class="label" style="margin:0">No, for Sales: why?</span>
-   <p class="ac-means">Required. Agency success reads it, as does everyone who may see the Application, and it goes into the Log of the Application, so that they can change the Feeds and ask you again.</p>
+   <p class="ac-means">Required. The Data Team and Agency success read it, as does everyone who may see the Application, and it goes into the Log of the Application, so that they can change the Feeds and ask you again.</p>
    <textarea required aria-required="true" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">Not yet: response times before March 2026 are not reliable, see the Known Gaps of Leads per agency. We say yes once both Feeds start at March 2026.</textarea>
-   <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>Nora Willems and Agency success get a notification, with your reason.</p>
+   <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>Sam De Wit of the Data Team, and Agency success, get a notification, with your reason.</p>
     <button class="btn-quiet" type="button" data-go="answer:open">Cancel</button>
     <button class="btn-primary" type="submit" data-go="answer:saidno"><i class="ph ph-x" style="font-size:15px"></i>Say no</button></div>
   </form>
   <div class="size-state fine" data-pane-group="answer" data-pane="yes" hidden><i class="ph-fill ph-check-circle"></i><p><b>Sales said yes.</b> Leads per agency per week has every yes it needs: the Agents' portal can get its key and read it. Agency performance per month still waits for the Listings team. You can withdraw at any time, on the tab Applications of Leads per agency.</p></div>
-  <div class="size-state caution" data-pane-group="answer" data-pane="saidno" hidden><i class="ph-fill ph-x-circle"></i><p><b>Sales said no.</b> Neither Feed goes to the Agents' portal while you say no. Agency success reads why, and so does the Log of the Application; they can change the Feeds in a new Edition and ask you again. A no can still become a yes, here.</p><button class="btn-quiet outline" type="button" data-go="answer:yes" style="flex:none">Say yes after all</button></div>
+  <div class="size-state caution" data-pane-group="answer" data-pane="saidno" hidden><i class="ph-fill ph-x-circle"></i><p><b>Sales said no.</b> Neither Feed goes to the Agents' portal while you say no. The Data Team and Agency success read why, and so does the Log of the Application; they can change the Feeds in a new Edition and ask you again. A no can still become a yes, here.</p><button class="btn-quiet outline" type="button" data-go="answer:yes" style="flex:none">Say yes after all</button></div>
  </section>
 
  <!-- ============ Search result pages asks the Listings team ============ -->
  <section class="card mc-detail" aria-label="The Request" data-pane-group="req" data-pane="seo" hidden>
   <div class="mc-detail-head">
    <i class="ph ph-app-window" style="font-size:22px;color:var(--text-secondary)" aria-hidden="true"></i>
-   <div style="flex:1;min-width:0"><div class="meta">Application · Dock Website · external</div><div style="font-size:var(--text-section);font-weight:500">Search result pages</div></div>
+   <div style="flex:1;min-width:0"><div class="meta">Application · external</div><div style="font-size:var(--text-section);font-weight:500">Search result pages</div></div>
    <a class="btn-quiet outline" href="application.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" title="Open the Application with this Request in a floating window, to answer it with the Application in view"><i class="ph ph-arrow-square-out"></i>Open in context</a>
   </div>
   <div class="thread">
-    <span class="mini-avatar" style="width:28px;height:28px;font-size:10px">TM</span>
+    <span class="mini-avatar" style="width:28px;height:28px;font-size:10px">SD</span>
     <div class="thread-body">
      <div class="thread-head"><span class="kind request">Request</span>
       <span class="mc-status" data-pane-group="answer" data-pane="open no"><i class="ph ph-hourglass-medium"></i>Waiting for your answer</span>
       <span class="mc-status" data-pane-group="answer" data-pane="yes" hidden><i class="ph ph-check-circle"></i>Yes, from the Listings team</span>
       <span class="mc-status" data-pane-group="answer" data-pane="saidno" hidden><i class="ph ph-x-circle"></i>No, from the Listings team</span>
-      <span class="item-title">Tom Maes</span><span class="meta">Website team · 20 Nov 2026, 14:25</span></div>
-     <p class="ac-ask"><b>An Application asks to read your Resources.</b> Search result pages wants Sales prices, of the Listings team, through one Feed of the Dock Website. Read what leaves and who sees it, then say yes or no.</p>
+      <span class="item-title">Sam De Wit</span><span class="meta">Data Team · 20 Nov 2026, 14:25</span></div>
+     <p class="ac-ask"><b>An Application asks to read your Resources.</b> Search result pages wants Sales prices, of the Listings team, through one Feed of the Website team, in the Collection Website. Read what leaves and who sees it, then say yes or no.</p>
      <p>The search result pages should show the same price statistics as the SEO pages, above the listings of a street or municipality: the same Feed, on the same Edition.</p>
     </div>
   </div>
@@ -387,8 +387,8 @@
     <h3><span class="ac-n">1</span>The Application</h3>
     <div class="ac-txt">
      <p>The search result pages of the website: above the listings of a street or municipality, its price statistics, the same as on the SEO pages.</p>
-     <dl class="facts"><dt>Internal or external</dt><dd>External: the backend of the website, which shows them to every visitor</dd><dt>Owner at IT</dt><dd>Jonas Peeters</dd><dt>In the Dock</dt><dd>Website, of the Website team</dd></dl>
-     <p class="meta" style="display:block;margin-top:6px">From its Footprint, as Tom Maes registered it on 20 Nov 2026.</p>
+     <dl class="facts"><dt>Internal or external</dt><dd>External: the backend of the website, which shows them to every visitor</dd><dt>Owner at IT</dt><dd>Jonas Peeters</dd><dt>Registered by</dt><dd>Sam De Wit, Data Team, at the request of the Website team</dd></dl>
+     <p class="meta" style="display:block;margin-top:6px">From its Footprint, as the Data Team registered it on 20 Nov 2026.</p>
     </div>
    </section>
    <section class="ac-sec">
@@ -441,13 +441,14 @@
     <h3><span class="ac-n">8</span>What it knows</h3>
     <div class="ac-txt">
      <p class="ac-quote">"We know this data travelled through the analytical layer of Immoscoop: it is made by the data platform, may come late or not at all, and is not, or only late, representative of the transactional system, which stays the master."</p>
-     <p class="meta" style="display:block;margin-top:6px">Signed in its Footprint by Tom Maes, 20 Nov 2026.</p>
+     <p class="meta" style="display:block;margin-top:6px">Signed in its Footprint by Jonas Peeters, its owner at IT, 19 Nov 2026.</p>
     </div>
    </section>
    <section class="ac-sec">
     <h3><span class="ac-n">9</span>The other Owners</h3>
     <div class="ac-txt">
      <ul class="ac-owners">
+      <li><i class="ph ph-users-three" aria-hidden="true"></i><span class="who"><b>Website team</b><span class="meta">for Price statistics per area, its own Feed</span></span><span class="ac-said"><i class="ph ph-check-circle" aria-hidden="true"></i>Yes · Tom Maes · 20 Nov, 15:20</span></li>
       <li><i class="ph ph-users-three" aria-hidden="true"></i><span class="who"><b>Data Team</b><span class="meta">for Streets and municipalities</span></span><span class="ac-said"><i class="ph ph-check-circle" aria-hidden="true"></i>Yes · Sam De Wit · 20 Nov, 15:02</span></li>
      </ul>
      <p class="meta" style="display:block;margin-top:4px">You are the last to answer: with your yes, Search result pages can get its key.</p>
@@ -473,21 +474,21 @@
   <form class="composer ac-answer" style="margin-top:6px" data-pane-group="answer" data-pane="open" onsubmit="return false" aria-label="Your answer">
    <span class="label" style="margin:0">Your answer, for the Listings team</span>
    <p class="ac-means">Yes lets Search result pages read Sales prices through Price statistics per area, on Edition 2. A new Edition that reads more of it asks you again, and you can withdraw at any time, on the tab Applications of Sales prices.</p>
-   <textarea placeholder="A word with your yes, if you like: the Website team and everyone who may see the Application can read it." data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"></textarea>
-   <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>Tom Maes and the Website team get a notification.</p>
+   <textarea placeholder="A word with your yes, if you like: the Data Team, the Website team and everyone who may see the Application can read it." data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"></textarea>
+   <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>Sam De Wit of the Data Team, and the Website team, get a notification.</p>
     <button class="btn-quiet outline" type="button" data-go="answer:no" title="A no needs a reason: you write it in the next step"><i class="ph ph-x"></i>No, because…</button>
     <button class="btn-primary" type="submit" data-go="answer:yes"><i class="ph-fill ph-check" style="font-size:15px"></i>Yes</button></div>
   </form>
   <form class="composer ac-answer" style="margin-top:6px" data-pane-group="answer" data-pane="no" hidden onsubmit="return false" aria-label="Say no">
    <span class="label" style="margin:0">No, for the Listings team: why?</span>
-   <p class="ac-means">Required. The Website team reads it, as does everyone who may see the Application, and it goes into the Log of the Application, so that they can change the Feed and ask you again.</p>
+   <p class="ac-means">Required. The Data Team and the Website team read it, as does everyone who may see the Application, and it goes into the Log of the Application, so that they can change the Feed and ask you again.</p>
    <textarea required aria-required="true" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">Not with 5 sales: right above the listings of one street, a mean of 5 sales still points at the houses sold. We say yes at a Minimum Volume of 10 for streets; municipalities may stay at 5.</textarea>
-   <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>Tom Maes and the Website team get a notification, with your reason.</p>
+   <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>Sam De Wit of the Data Team, and the Website team, get a notification, with your reason.</p>
     <button class="btn-quiet" type="button" data-go="answer:open">Cancel</button>
     <button class="btn-primary" type="submit" data-go="answer:saidno"><i class="ph ph-x" style="font-size:15px"></i>Say no</button></div>
   </form>
-  <div class="size-state fine" data-pane-group="answer" data-pane="yes" hidden><i class="ph-fill ph-check-circle"></i><p><b>Every Owner said yes.</b> Search result pages can get its key now; Tom Maes is told. You can withdraw at any time, on <a class="text-link" href="resource-applications.html" style="display:inline"><span>the tab Applications of Sales prices</span></a>.</p></div>
-  <div class="size-state caution" data-pane-group="answer" data-pane="saidno" hidden><i class="ph-fill ph-x-circle"></i><p><b>The Listings team said no.</b> Search result pages gets no key while you say no. The Website team reads why, and so does the Log of the Application; a new Edition with a Minimum Volume of 10 for streets would ask you again. A no can still become a yes, here.</p><button class="btn-quiet outline" type="button" data-go="answer:yes" style="flex:none">Say yes after all</button></div>
+  <div class="size-state fine" data-pane-group="answer" data-pane="yes" hidden><i class="ph-fill ph-check-circle"></i><p><b>Every Owner said yes.</b> Search result pages can get its key now; the Data Team is told, and makes it. You can withdraw at any time, on <a class="text-link" href="resource-applications.html" style="display:inline"><span>the tab Applications of Sales prices</span></a>.</p></div>
+  <div class="size-state caution" data-pane-group="answer" data-pane="saidno" hidden><i class="ph-fill ph-x-circle"></i><p><b>The Listings team said no.</b> Search result pages gets no key while you say no. The Data Team and the Website team read why, and so does the Log of the Application; a new Edition with a Minimum Volume of 10 for streets would ask you again. A no can still become a yes, here.</p><button class="btn-quiet outline" type="button" data-go="answer:yes" style="flex:none">Say yes after all</button></div>
  </section>
 </div>
 <div style="height:120px"></div>
@@ -504,5 +505,9 @@
  <button class="seg" data-target="seo" role="tab" aria-selected="false">Search result pages, to the Listings team</button>
 </div>
 <script src="app.js"></script>
+<script>
+// A narrow window opens with the panel closed; the rail opens it over the page (prototype only)
+if (matchMedia('(max-width: 760px)').matches) document.querySelector('.app').classList.remove('panel-open');
+</script>
 </body>
 </html>

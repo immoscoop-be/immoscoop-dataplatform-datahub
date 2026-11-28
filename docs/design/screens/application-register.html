@@ -1,33 +1,35 @@
 <!DOCTYPE html>
 <!--
-  Screen: Docks, register an Application (a proposal of 2026-11-23, OP-UX-145)
+  Screen: Admin, register an Application (a proposal of 2026-11-23, OP-UX-145)
   An app that needs data of Immoscoop permanently gets it only as a registered Application, with its Footprint (DEC-AP-01,
-  DEC-AP-03). Opened from a Dock, with New › Application, or from the start screen of Docks; here from the Dock
-  "Agents' portal" of Agency success, registering the agents' portal, whose users are in the user pool Agencies.
+  DEC-AP-03). Registering is the work of the Data Team, in Admin (DEC-AP-20): opened with "Register an Application" on
+  the tool Applications of Admin, whose item stays marked in the panel. Here a Data Admin registers the agents' portal,
+  whose users are in the user pool Agencies, at the request of Agency success, with the JSON its owner at IT sent.
   On top, "Fill it from the platform": the JSON of the Footprint that the platform of IT gives for every app built on it,
   pasted or dropped, fills every step it holds, and each field it filled is marked "From the platform" (OP-AP-08). A JSON
   that names a user pool Data Hub does not know is refused as a whole, with why: Data Hub checks the token of every user
   against the pool the Footprint names (DEC-AP-06, OP-AP-04), and fills nothing.
   Then five steps, one at a time with Back and Next, the steps with how far each is on the right, as making a Lens
-  (DEC-UX-229): 1, What it is: name, what it does and how it uses the data, its owner at IT, internal or external, its
-  Dock. 2, Users: no users, or a user pool Data Hub knows: Website users, Agencies, Private sellers. 3, Feeds: the Feeds
-  it reads from the Docks the User sees, each on an Edition, and per Feed the Binding Rule, a field of the Feed equal to a
-  claim of the pool, written out as a sentence, as code and for one user; only with users (DEC-AP-07). A live Feed is
-  for internal Applications only, so an external one cannot choose it (DEC-AP-08). 4, Delivery: prepared or live, as its
-  Feeds allow, and how often (OP-AP-07). 5, What it knows: one box, required, that the data is analytical, may come late
-  or not at all, and that the transactional system stays the master (DEC-AP-11, DEC-AP-10).
-  On the right, under the steps, "Ask for consent": who will be asked, every Owner Unit of every Resource under its Feeds,
-  with the Resource and the Feeds (DEC-AP-04); it sends each a Request in Messages and opens the page of the Application,
-  waiting for its Owners (drawn in application.html?app=waiting). The key comes only once all of them said yes.
+  (DEC-UX-229): 1, What it is: name, what it does and how it uses the data, its owner at IT, internal or external.
+  2, Users: no users, or a user pool Data Hub knows: Website users, Agencies, Private sellers. 3, Feeds: the Feeds it
+  reads, by the Collection they sit in (DEC-AP-19), each on an Edition, and per Feed the Binding Rule, a field of the
+  Feed equal to a claim of the pool, written out as a sentence, as code and for one user; only with users (DEC-AP-07).
+  A live Feed is for internal Applications only, so an external one cannot choose it (DEC-AP-08). 4, Delivery: prepared
+  or live, as its Feeds allow, and how often (OP-AP-07). 5, What it knows: one box, required, that the data is
+  analytical, may come late or not at all, and that the transactional system stays the master (DEC-AP-11, DEC-AP-10).
+  On the right, under the steps, "Ask for consent": who will be asked, the Owner Unit of each Feed and every Owner Unit of
+  every Resource under its Feeds, with the Feeds and the Resources (DEC-AP-04, OP-AP-13); it sends each a Request in
+  Messages and opens the page of the Application, waiting for its Owners (drawn in application.html?app=waiting). The
+  key comes only once all of them said yes.
   States: ?from=json, the default, pasted and filled; ?from=empty, nothing pasted, typed in by hand; ?from=unknown, a JSON
   that names the pool partner-agents, refused with why. ?step=1 to ?step=5 opens a step, with any of them.
-  Requirements: FR-AP-01, FR-AP-02, FR-AP-03, FR-AP-04, FR-AP-05, FR-AP-06
-  Decisions: DEC-AP-01, DEC-AP-03, DEC-AP-04, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-10, DEC-AP-11, DEC-AP-16, DEC-AP-17, DEC-AP-18, DEC-UX-229.
-  Open points: OP-UX-145, OP-UX-139, OP-AP-04, OP-AP-07, OP-AP-08, OP-AP-09.
-  Related screens: dock.html (New › Application), docks-start.html, application.html (the page it opens), application-consent.html (the Request each Owner gets), feed.html, lens-new.html (the same layout of steps).
+  Requirements: FR-AP-01, FR-AP-02, FR-AP-03, FR-AP-04, FR-AP-05, FR-AP-06, FR-AP-42
+  Decisions: DEC-AP-01, DEC-AP-03, DEC-AP-04, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-10, DEC-AP-11, DEC-AP-16, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-UX-229.
+  Open points: OP-UX-145, OP-AP-04, OP-AP-07, OP-AP-08, OP-AP-09, OP-AP-13.
+  Related screens: admin-applications.html (Register an Application, and Cancel), application.html (the page it opens), application-consent.html (the Request each Owner gets), feed.html, lens-new.html (the same layout of steps).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
-<html lang="en" data-role="owner">
+<html lang="en" data-role="datateam">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -53,7 +55,7 @@
 /* A field filled from the platform */
 .ar-plat { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 10px; color: var(--text-secondary); background: var(--tint-hover); padding: 1px 7px; border-radius: var(--radius-pill); white-space: nowrap; vertical-align: 1px; }
 .ar-plat i { font-size: 11px; }
-/* Choices as cards, two side by side; a list of pools; the Feeds per Dock */
+/* Choices as cards, two side by side; a list of pools; the Feeds per Collection */
 .ar-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ar-choice.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ar-choice .pick { border: 1px solid var(--tint-active); }
@@ -62,8 +64,8 @@
 .ar-choice .type-def { color: var(--text-secondary); }
 .ar-claims { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .ar-claims .code-chip { margin: 0; background: var(--tint-hover); }
-.ar-dock { margin-top: 12px; }
-.ar-dock-name { display: flex; align-items: center; gap: 8px; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 4px 2px; }
+.ar-coll { margin-top: 12px; }
+.ar-coll-name { display: flex; align-items: center; gap: 8px; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 4px 2px; }
 .ar-feed { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border-radius: var(--radius-md); font-size: var(--text-small); cursor: pointer; }
 .ar-feed:hover { background: var(--tint-hover); }
 .ar-feed input { margin: 0; accent-color: var(--text-primary); }
@@ -110,56 +112,36 @@
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
   <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
   <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
-  <a class="nav-btn active" href="docks-start.html" data-label="Docks" aria-label="Docks, where Applications read data" aria-current="page"><i class="ph-fill ph-plugs-connected"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <a class="nav-btn" href="#" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
   <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
-  <a class="nav-btn nav-admin" href="admin-webhooks.html" data-label="Admin" aria-label="Admin, for the Data Team" data-for="datateam"><i class="ph-fill ph-toolbox"></i></a>
+  <a class="nav-btn nav-admin active" href="admin-applications.html" data-label="Admin" aria-label="Admin, for the Data Team" aria-current="page" data-for="datateam"><i class="ph-fill ph-toolbox"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <div class="spacer"></div>
   <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
   <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
 </nav>
-<aside class="panel" aria-label="Docks">
+<aside class="panel" aria-label="Admin" data-for="datateam">
  <div class="panel-inner">
   <div style="display:flex;align-items:center;gap:4px">
-   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Docks</h1>
-   <button class="icon-btn" aria-label="New Dock"><i class="ph-fill ph-plus-circle"></i></button>
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Admin</h1>
    <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
   </div>
-  <label class="search card" style="margin:16px 0 4px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Feeds and Applications"></label>
-  <div class="tree-group card">
-   <div class="tree-head"><a class="tree-link" href="dock.html"><span class="item-icon"><i class="ph ph-globe-hemisphere-west"></i></span><span class="tree-name"><span class="item-title">Website</span><span class="meta">2 Feeds · 2 Applications</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Website holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
-   <div class="tree-children">
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Price statistics per area">Price statistics per area</span></span><span class="maturity" data-level="4"></span></a>
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Listing counts per municipality">Listing counts per municipality</span></span><span class="maturity" data-level="3"></span></a>
-     <a class="tree-res" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="SEO pages">SEO pages</span></span></a>
-     <a class="tree-res" href="application.html?app=waiting"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="Search result pages · waiting for consent">Search result pages</span></span></a>
-   </div>
-  </div>
-  <div class="tree-group card open">
-   <div class="tree-head"><a class="tree-link" href="dock.html"><span class="item-icon"><i class="ph ph-handshake"></i></span><span class="tree-name"><span class="item-title">Agents' portal</span><span class="meta">2 Feeds · 1 Application</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Agents' portal holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
-   <div class="tree-children">
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Agency performance per month">Agency performance per month</span></span><span class="maturity" data-level="4"></span></a>
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Leads per agency per week">Leads per agency per week</span></span><span class="maturity" data-level="4"></span></a>
-     <a class="tree-res" href="application.html?app=portal"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="Agents' portal">Agents' portal</span></span></a>
-   </div>
-  </div>
-  <div class="tree-group card">
-   <div class="tree-head"><a class="tree-link" href="dock.html"><span class="item-icon"><i class="ph ph-lifebuoy"></i></span><span class="tree-name"><span class="item-title">Customer success tools</span><span class="meta">1 Feed · 1 Application</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Customer success tools holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
-   <div class="tree-children">
-     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Agency health score, live">Agency health score</span></span><span class="maturity" data-level="3"></span></a>
-     <a class="tree-res" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="CS cockpit">CS cockpit</span></span></a>
-   </div>
-  </div>
+  <p class="meta" style="display:block;line-height:1.5;margin:10px 4px 14px">For the Data Team: what feeds Data Hub prod, and who reaches it from outside.</p>
+  <a class="mc-filter" href="admin-webhooks.html"><i class="ph ph-webhooks-logo"></i><span>Webhooks</span><span class="count" title="Deliveries to look at: refused, or failed">2</span></a>
+  <a class="mc-filter" href="admin-keys.html"><i class="ph ph-key"></i><span>Excel keys</span><span class="count" title="Active keys">14</span></a>
+  <a class="mc-filter on" href="admin-applications.html" aria-current="true"><i class="ph ph-app-window"></i><span>Applications</span><span class="count" title="Applications">4</span></a>
+  <a class="mc-filter" href="admin-users.html"><i class="ph ph-users"></i><span>Users</span><span class="count" title="Users">47</span></a>
+  <a class="mc-filter" href="admin-permission-groups.html"><i class="ph ph-shield-check"></i><span>Permission groups</span><span class="count" title="Permission groups">4</span></a>
+  <a class="mc-filter" href="admin-withdrawn.html"><i class="ph ph-archive"></i><span>Withdrawn</span><span class="count" title="Resources dbt withdrew">6</span></a>
  </div>
 </aside>
 <main class="main">
-<div class="breadcrumb"><a href="docks-start.html" style="color:inherit;text-decoration:none">Docks</a> / <a href="dock.html" style="color:inherit;text-decoration:none">Agents' portal</a></div>
+<div class="breadcrumb"><a href="admin-applications.html" style="color:inherit;text-decoration:none">Admin</a> / <a href="admin-applications.html" style="color:inherit;text-decoration:none">Applications</a></div>
 <div class="ar-head" style="display:flex;align-items:center;gap:12px;margin-top:8px">
  <h1 class="page-title" style="flex:1">Register an Application</h1>
- <a class="btn-quiet outline" href="dock.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph ph-x"></i>Cancel</a>
+ <a class="btn-quiet outline" href="admin-applications.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph ph-x"></i>Cancel</a>
 </div>
-<p class="meta" style="display:block;margin-top:6px;line-height:1.5;max-width:780px">An app gets data of Immoscoop only as an Application: it says what it is and how it uses the data, and every Owner of the Resources under its Feeds says yes before it gets its key.</p>
+<p class="meta" style="display:block;margin-top:6px;line-height:1.5;max-width:780px">An app gets data of Immoscoop only as an Application, registered here by the Data Team: it says what it is and how it uses the data, and the Owner of each of its Feeds and every Owner of the Resources under them say yes before it gets its key.</p>
 
 <!-- Fill it from the platform: the JSON of the Footprint, pasted or dropped (OP-AP-08) -->
 <section class="card ar-fill" aria-labelledby="ar-fill-title">
@@ -179,9 +161,9 @@
   "audience": "external",
   "users": { "pool": "agencies" },
   "feeds": [
-    { "dock": "agents-portal", "feed": "agency-performance-per-month", "edition": 1,
+    { "collection": "agencies", "feed": "agency-performance-per-month", "edition": 1,
       "binding": "leads.company_id = agencies.company_id" },
-    { "dock": "agents-portal", "feed": "leads-per-agency-per-week", "edition": 1,
+    { "collection": "agencies", "feed": "leads-per-agency-per-week", "edition": 1,
       "binding": "leads.company_id = agencies.company_id" }
   ],
   "delivery": { "mode": "prepared", "every": "day" },
@@ -241,10 +223,6 @@
     <span class="meta" style="display:block;line-height:1.5;margin-top:6px">Data Hub goes by this, not by where the app calls from.</span>
    </div>
   </div>
-  <label class="field" style="margin-top:16px"><span>Its Dock</span>
-   <select><option selected>Agents' portal · Agency success</option><option>Website · Website team</option></select>
-   <span class="meta" style="display:block;line-height:1.5;margin-top:6px">A Dock of one of your Owner Units, where it is listed with the Feeds of that Dock. Its Owner Unit looks after it, and makes and renews its key.</span>
-  </label>
   <div class="ml-nav"><span style="flex:1"></span><button class="btn-quiet outline" type="button" data-step-go="2">Next: Users<i class="ph ph-arrow-right"></i></button></div>
   </div>
 
@@ -280,20 +258,20 @@
   <div data-pane-group="step" data-pane="3" hidden>
   <div class="meta">Step 3 of 5</div>
   <h2 class="nq-title">Feeds</h2>
-  <p class="meta" style="display:block;line-height:1.5;margin:6px 0 4px">The Feeds it reads, from the Docks you see, each on the Edition it is built for: an Edition never changes under it.</p>
+  <p class="meta" style="display:block;line-height:1.5;margin:6px 0 4px">The Feeds it reads, by the Collection they sit in, each on the Edition it is built for: an Edition never changes under it.</p>
   <div data-pane-group="from" data-pane="json">
-   <div class="ar-dock">
-    <div class="ar-dock-name"><i class="ph ph-handshake"></i>Agents' portal</div>
+   <div class="ar-coll">
+    <div class="ar-coll-name"><i class="ph ph-handshake"></i>Agencies</div>
     <label class="ar-feed"><input type="checkbox" checked><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Agency performance per month<span class="ar-plat"><i class="ph ph-cloud-arrow-down"></i>From the platform</span></span><span class="app-state held" title="Held since 22 Nov 07:10 by a Rule of Sales; the delivery of 21 Nov is served">Held</span><span class="meta">Edition 1 · prepared, daily · Level 4</span></label>
     <label class="ar-feed"><input type="checkbox" checked><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Leads per agency per week<span class="ar-plat"><i class="ph ph-cloud-arrow-down"></i>From the platform</span></span><span class="app-state ok">Up to date</span><span class="meta">Edition 1 · prepared, daily · Level 4</span></label>
    </div>
-   <div class="ar-dock">
-    <div class="ar-dock-name"><i class="ph ph-globe-hemisphere-west"></i>Website</div>
+   <div class="ar-coll">
+    <div class="ar-coll-name"><i class="ph ph-globe-hemisphere-west"></i>Website</div>
     <label class="ar-feed"><input type="checkbox"><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Price statistics per area</span><span class="app-state ok">Up to date</span><span class="meta">Edition 2 · prepared, daily · Level 4</span></label>
     <label class="ar-feed"><input type="checkbox"><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Listing counts per municipality</span><span class="app-state ok">Up to date</span><span class="meta">Edition 1 · prepared, daily · Level 3</span></label>
    </div>
-   <div class="ar-dock">
-    <div class="ar-dock-name"><i class="ph ph-lifebuoy"></i>Customer success tools</div>
+   <div class="ar-coll">
+    <div class="ar-coll-name"><i class="ph ph-lifebuoy"></i>Customer success</div>
     <label class="ar-feed" title="A live Feed is for internal Applications only"><input type="checkbox" disabled><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Agency health score</span><span class="pill">live</span><span class="meta">Not for this Application: a live Feed is for internal Applications only.</span></label>
    </div>
    <div class="label" style="margin:18px 0 8px">The Binding Rule of each Feed: which rows a user of Agencies gets</div>
@@ -320,18 +298,18 @@
    <p class="meta" style="display:block;line-height:1.5;margin:10px 0 0">Every Owner who is asked reads the rule written out, in words and as code, before they say yes. The copy of a Feed is split by it, so a user can only search within their own slice.</p>
   </div>
   <div data-pane-group="from" data-pane="empty unknown" hidden>
-   <div class="ar-dock">
-    <div class="ar-dock-name"><i class="ph ph-handshake"></i>Agents' portal</div>
+   <div class="ar-coll">
+    <div class="ar-coll-name"><i class="ph ph-handshake"></i>Agencies</div>
     <label class="ar-feed"><input type="checkbox"><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Agency performance per month</span><span class="app-state held" title="Held since 22 Nov 07:10 by a Rule of Sales; the delivery of 21 Nov is served">Held</span><span class="meta">Edition 1 · prepared, daily · Level 4</span></label>
     <label class="ar-feed"><input type="checkbox"><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Leads per agency per week</span><span class="app-state ok">Up to date</span><span class="meta">Edition 1 · prepared, daily · Level 4</span></label>
    </div>
-   <div class="ar-dock">
-    <div class="ar-dock-name"><i class="ph ph-globe-hemisphere-west"></i>Website</div>
+   <div class="ar-coll">
+    <div class="ar-coll-name"><i class="ph ph-globe-hemisphere-west"></i>Website</div>
     <label class="ar-feed"><input type="checkbox"><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Price statistics per area</span><span class="app-state ok">Up to date</span><span class="meta">Edition 2 · prepared, daily · Level 4</span></label>
     <label class="ar-feed"><input type="checkbox"><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Listing counts per municipality</span><span class="app-state ok">Up to date</span><span class="meta">Edition 1 · prepared, daily · Level 3</span></label>
    </div>
-   <div class="ar-dock">
-    <div class="ar-dock-name"><i class="ph ph-lifebuoy"></i>Customer success tools</div>
+   <div class="ar-coll">
+    <div class="ar-coll-name"><i class="ph ph-lifebuoy"></i>Customer success</div>
     <label class="ar-feed"><input type="checkbox"><span><i class="ph ph-rss-simple kind-icon" aria-hidden="true"></i> Agency health score</span><span class="pill">live</span><span class="meta">Edition 1 · live, internal Applications only · Level 3</span></label>
    </div>
    <p class="meta" style="display:block;line-height:1.5;margin:12px 0 0">Choose a Feed to set its Edition, and, with users, its Binding Rule.</p>
@@ -399,17 +377,17 @@
  <aside class="card nq-right" aria-labelledby="ar-ask">
   <h2 id="ar-ask" class="nq-title">Ask for consent</h2>
   <div data-pane-group="from" data-pane="json">
-   <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">Every Owner of every Resource under its Feeds says yes first. They will be asked:</p>
+   <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">The Owner of each Feed and every Owner of a Resource under them say yes first. They will be asked:</p>
    <div class="ar-who">
+    <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Agency success</b><span class="meta">both Feeds, its own · Agencies, for Agency performance per month</span></div>
     <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Sales</b><span class="meta">Leads per agency · for both Feeds</span></div>
     <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Listings team</b><span class="meta">Listing views per day · for Agency performance per month</span></div>
-    <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Agency success <span class="pill">yours</span></b><span class="meta">Agencies · for Agency performance per month</span></div>
    </div>
    <a class="btn-primary" href="application.html?app=waiting" style="width:100%;justify-content:center;margin-top:12px;text-decoration:none;box-sizing:border-box"><i class="ph ph-paper-plane-tilt" style="font-size:15px"></i>Ask for consent</a>
    <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">Each gets a Request in Messages, with this Footprint, the Binding Rule written out and the fields of their Resources that leave. The Application gets its key once all three said yes; until then it reads nothing.</p>
   </div>
   <div data-pane-group="from" data-pane="empty unknown" hidden>
-   <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">Who will be asked is read from the Feeds it reads: every Owner Unit of a Resource under them.</p>
+   <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">Who will be asked is read from the Feeds it reads: the Owner Unit of each Feed, and of every Resource under them.</p>
    <div class="empty-run" style="margin:12px 0 0"><i class="ph ph-users-three"></i>No Feed chosen yet.</div>
    <button class="btn-primary" type="button" disabled style="width:100%;justify-content:center;margin-top:12px"><i class="ph ph-paper-plane-tilt" style="font-size:15px"></i>Ask for consent</button>
    <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0" data-pane-group="from" data-pane="empty">Still to do: its name, its users, its Feeds, and the box of What it knows.</p>
@@ -427,10 +405,10 @@
  <button class="seg" data-target="empty" role="tab" aria-selected="false">Empty</button>
  <button class="seg" data-target="unknown" role="tab" aria-selected="false">Unknown pool</button>
 </div>
+<script src="app.js"></script>
 <script>
 // A narrow window opens with the panel closed; the rail opens it over the page (prototype only)
 if (matchMedia('(max-width: 760px)').matches) document.querySelector('.app').classList.remove('panel-open');
 </script>
-<script src="app.js"></script>
 </body>
 </html>

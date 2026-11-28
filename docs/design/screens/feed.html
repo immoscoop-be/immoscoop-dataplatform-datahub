@@ -1,20 +1,24 @@
 <!DOCTYPE html>
 <!--
   Screen: the page of a Feed (OP-UX-143)
-  Opens from a Feed in the panel of Docks, or from the table of its Dock; its Dock unfolds in the panel and the Feed is
-  marked as open. A Feed is what an Application may read: made from a Query by its Owner Unit, in a Dock (DEC-AP-02),
-  read on the rights of that Owner Unit, never of a person (DEC-AP-07). Built as the page of a Lens and of a Resource:
+  Opens from a Feed in the panel of Collections, or from the table of its Collection; its Collection unfolds in the
+  panel and the Feed is marked as open, after the Lenses of the Collection (OP-UX-151). A Feed is what an Application may
+  read: made from a Query (DEC-AP-02) into a Collection that its maker's Owner Unit owns, which owns the Feed; everyone
+  who sees the Collection sees the Feed (DEC-AP-19). It reads on the rights of that Owner Unit, never of a person
+  (DEC-AP-07). The section is Collections, as for a Lens: the breadcrumb names the Collection. Built as the page of a
+  Lens and of a Resource:
   - Head: the icon of a Feed, its name, which its Owner Unit changes with a click on it, and what it is for; then a
-    status row with its Level, the lowest of its Resources (as a Lens has its own, DEC-DH-72), its Dock, its Owner Unit,
-    how it is delivered, and the Edition shown, with a switch between its Editions (DEC-AP-14). "New Edition", for its
+    status row with its Level, the lowest of its Resources (as a Lens has its own, DEC-DH-72), its Owner Unit, how it
+    is delivered, and the Edition shown, with a switch between its Editions (DEC-AP-14). "New Edition", for its
     Owner Unit only, opens feed-edition-new.html: an Edition never changes, so a change is a new one (OP-AP-03).
   - A line under the head when it is not Up to date: Late (the last run did not succeed; the last good delivery is
     served, with its date), Held (a Rule of an Owner fired, OP-AP-12) or Cut off (an Owner or Quarantine stopped it; the
     Applications get an error), each in its colour (DEC-AP-10, DEC-AP-13). Late and Held are no errors.
   - Overview: its state now and its last delivery, with how many values the Minimum Volume left empty (DEC-AP-12,
-    OP-AP-02); the deliveries of the last two weeks as a strip of days; the Applications that read it, on which Edition;
-    and, per Owner of each Resource under it, their answer for each Application (DEC-AP-04), with the way to withdraw
-    on their Resource (DEC-AP-05).
+    OP-AP-02); the deliveries of the last two weeks as a strip of days; the Applications that read it, on which Edition,
+    each opening its page in Admin, read-only for an Owner (DEC-AP-20); and the answer for each Application of the Owner
+    Unit of the Feed and of the Owner of each Resource under it (DEC-AP-04, OP-AP-13), with the way to withdraw on
+    their Resource (DEC-AP-05).
   - Fields: frozen per Edition, each with its type and description, the search keys marked (at most three), the field
     that counts the observations behind each aggregated field, and the Minimum Volume, never below 5.
   - Query: its SQL, read only, as Query shows SQL (DEC-UX-70): what it reads and on whose rights. Everyone who sees the
@@ -24,10 +28,10 @@
   the Feed "Agency performance per month" of the Agents' portal, held by a Rule of Sales on Leads per agency;
   ?role=owner (its Owner Unit) or ?role=colleague. In the page: ?tab=fields, ?tab=query, ?tab=log; ?edition=1 shows
   the Fields and Query of Edition 1, which ended on 9 Nov 2026.
-  Requirements: FR-AP-09, FR-AP-10, FR-AP-11, FR-AP-13, FR-AP-14, FR-AP-15, FR-AP-16, FR-AP-17, FR-AP-27, FR-AP-28, FR-AP-29, FR-AP-31, FR-AP-32, FR-AP-37, EC-AP-01, EC-AP-06
-  Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-05, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-10, DEC-AP-12, DEC-AP-13, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-DH-72, DEC-UX-26, DEC-UX-70, DEC-UX-162.
-  Open points: OP-UX-139, OP-UX-143, OP-AP-02, OP-AP-03, OP-AP-07, OP-AP-11, OP-AP-12.
-  Related screens: dock.html (its Dock), feed-edition-new.html (New Edition), application.html (an Application that reads it), resource-applications.html (where a Resource goes, withdrawing), lens.html and resource-overview.html (the patterns).
+  Requirements: FR-AP-09, FR-AP-10, FR-AP-11, FR-AP-13, FR-AP-14, FR-AP-15, FR-AP-16, FR-AP-17, FR-AP-27, FR-AP-28, FR-AP-29, FR-AP-31, FR-AP-32, FR-AP-37, FR-AP-41, EC-AP-01, EC-AP-06
+  Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-05, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-10, DEC-AP-12, DEC-AP-13, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-DH-72, DEC-UX-26, DEC-UX-70, DEC-UX-162.
+  Open points: OP-UX-143, OP-UX-151, OP-AP-02, OP-AP-03, OP-AP-07, OP-AP-11, OP-AP-12, OP-AP-13.
+  Related screens: collection-overview.html (the page of a Collection, where a Feed would be a row of its table; not redrawn yet), feed-edition-new.html (New Edition), application.html (an Application that reads it, read-only with ?seen=owner), resource-applications.html (where a Resource goes, withdrawing), lens.html and resource-overview.html (the patterns).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -41,7 +45,7 @@
 <link rel="stylesheet" href="../base.css">
 <title>Data Hub — Price statistics per area</title>
 <style>
-/* The state of a Feed in the panel of Docks, when it is not Up to date (the shared shell of Applications) */
+/* The state of a Feed in the panel of Collections, when it is not Up to date (the shared shell of Applications) */
 .panel .state-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-right: 6px; }
 .panel .state-dot.late, .panel .state-dot.held { background: var(--signal-warn); }
 .panel .state-dot.cutoff { background: var(--signal-urgent); }
@@ -143,9 +147,8 @@ a.status:hover { color: var(--text-primary); }
 <div class="app panel-open fe-app">
 <nav class="rail" aria-label="Main navigation">
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
-  <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
+  <a class="nav-btn active" href="collections-start.html" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
-  <a class="nav-btn active" href="docks-start.html" data-label="Docks" aria-label="Docks, where Applications read data" aria-current="page"><i class="ph-fill ph-plugs-connected"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <a class="nav-btn" href="#" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
   <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
@@ -154,37 +157,76 @@ a.status:hover { color: var(--text-primary); }
   <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
   <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
 </nav>
-<!-- The panel of Docks: the Dock of the Feed unfolds, and the Feed is marked as open (the script below follows the switch). -->
-<aside class="panel" aria-label="Docks">
+<!-- The panel of Collections: the Collection of the Feed unfolds, and the Feed is marked as open, after the Lenses of its Collection (OP-UX-151); the script below follows the switch. -->
+<aside class="panel" aria-label="Collections">
  <div class="panel-inner">
   <div style="display:flex;align-items:center;gap:4px">
-   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Docks</h1>
-   <button class="icon-btn" aria-label="New Dock"><i class="ph-fill ph-plus-circle"></i></button>
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Collections</h1>
+   <button class="icon-btn" aria-label="New Collection"><i class="ph-fill ph-plus-circle"></i></button>
    <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
   </div>
-  <label class="search card" style="margin:16px 0 4px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Feeds and Applications"></label>
-  <div class="tree-group card open" data-dock-tree="prices">
-   <div class="tree-head"><a class="tree-link" href="dock.html"><span class="item-icon"><i class="ph ph-globe-hemisphere-west"></i></span><span class="tree-name"><span class="item-title">Website</span><span class="meta">2 Feeds · 2 Applications</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Website holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+  <label class="search card" style="margin:16px 0 4px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Resources and Lenses"></label>
+  <div class="tree-group card open" data-coll-tree="prices">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-globe-hemisphere-west"></i></span><span class="tree-name"><span class="item-title">Website</span><span class="meta">2 Feeds · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Website holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
    <div class="tree-children">
      <a class="tree-res current" aria-current="page" href="feed.html" data-feed-item="prices"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Price statistics per area">Price statistics per area</span></span><span class="maturity" data-level="4" data-pane-group="state" data-pane="ok"></span><span class="state-dot late" role="img" aria-label="Late" title="Late since today, 06:40" data-pane-group="state" data-pane="late" hidden></span><span class="state-dot cutoff" role="img" aria-label="Cut off" title="Cut off since today, 06:41" data-pane-group="state" data-pane="cutoff" hidden></span></a>
      <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Listing counts per municipality">Listing counts per municipality</span></span><span class="maturity" data-level="3"></span></a>
-     <a class="tree-res" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="SEO pages">SEO pages</span></span></a>
-     <a class="tree-res" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="Search result pages · waiting for consent">Search result pages</span></span></a>
    </div>
   </div>
-  <div class="tree-group card" data-dock-tree="held">
-   <div class="tree-head"><a class="tree-link" href="dock.html?dock=portal"><span class="item-icon"><i class="ph ph-handshake"></i></span><span class="tree-name"><span class="item-title">Agents' portal</span><span class="meta">2 Feeds · 1 Application</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Agents' portal holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+  <div class="tree-group card" data-coll-tree="held">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-handshake"></i></span><span class="tree-name"><span class="item-title">Agencies</span><span class="meta">9 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Agencies holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
    <div class="tree-children">
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Agencies">Agencies</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Agency packs">Agency packs</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Agency regions">Agency regions</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-more" href="#">Show all 9</a>
      <a class="tree-res" href="feed.html?feed=held" data-feed-item="held"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Agency performance per month · Held since 22 Nov">Agency performance per month</span></span><span class="state-dot held" role="img" aria-label="Held" title="Held since 22 Nov, 07:10"></span></a>
      <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Leads per agency per week">Leads per agency per week</span></span><span class="maturity" data-level="4"></span></a>
-     <a class="tree-res" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="Agents' portal">Agents' portal</span></span></a>
    </div>
   </div>
   <div class="tree-group card">
-   <div class="tree-head"><a class="tree-link" href="dock.html"><span class="item-icon"><i class="ph ph-lifebuoy"></i></span><span class="tree-name"><span class="item-title">Customer success tools</span><span class="meta">1 Feed · 1 Application</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Customer success tools holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-lifebuoy"></i></span><span class="tree-name"><span class="item-title">Customer success</span><span class="meta">1 Feed</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Customer success holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
    <div class="tree-children">
      <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Agency health score, live">Agency health score</span></span><span class="maturity" data-level="3"></span></a>
-     <a class="tree-res" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span class="tree-res-name"><span class="clip" title="CS cockpit">CS cockpit</span></span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="collection-overview.html"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta">4 Resources · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res" href="resource-detail.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Weekly lead volume">Weekly lead volume</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit lead funnel">Credit lead funnel</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead sources">Lead sources</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead response time">Lead response time</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" href="lens.html"><i class="ph ph-aperture kind-icon" role="img" aria-label="Lens"></i><span class="tree-res-name"><span class="clip" title="Leads per source name">Leads per source name</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="lens.html"><i class="ph ph-aperture kind-icon" role="img" aria-label="Lens"></i><span class="tree-res-name"><span class="clip" title="Leads per source, week by week">Leads per source, week by week</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="lens.html"><i class="ph ph-aperture kind-icon" role="img" aria-label="Lens"></i><span class="tree-res-name"><span class="clip" title="From request to KBC">From request to KBC</span></span><span class="maturity" data-level="4"></span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-house-line"></i></span><span class="tree-name"><span class="item-title">Listing leads</span><span class="meta">15 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listing leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Leads per agency">Leads per agency</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Contact requests per listing and per broker">Contact requests per listing and per broker</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Visit requests">Visit requests</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-more" href="#">Show all 15</a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-buildings"></i></span><span class="tree-name"><span class="item-title">Listings</span><span class="meta">22 Resources · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listings holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Active listings per day">Active listings per day</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Listing views per day">Listing views per day</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="resource-applications.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Sales prices">Sales prices</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Price changes">Price changes</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-more" href="#">Show all 22</a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-map-trifold"></i></span><span class="tree-name"><span class="item-title">Geography</span><span class="meta">5 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Geography holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Streets and municipalities">Streets and municipalities</span></span><span class="maturity" data-level="5"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Provinces">Provinces</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-more" href="#">Show all 5</a>
    </div>
   </div>
   <p id="no-results" class="meta" style="padding:8px 4px" hidden>Nothing matches your search.</p>
@@ -194,7 +236,7 @@ a.status:hover { color: var(--text-primary); }
 
 <!-- ───────────── Head: Price statistics per area, of Website team ───────────── -->
 <div data-pane-group="feed" data-pane="prices">
- <div class="breadcrumb"><a href="docks-start.html">Docks</a> / <a href="dock.html">Website</a></div>
+ <div class="breadcrumb"><a href="collections-start.html">Collections</a> / Website</div>
  <div class="fe-top">
   <div style="flex:1;min-width:0">
    <h1 class="page-title" style="display:flex;align-items:center;gap:10px"><i class="ph ph-rss-simple" style="font-size:24px;color:var(--text-secondary)" aria-hidden="true"></i><span class="in-place" data-for="owner" title="Click to change its name">Price statistics per area</span><span data-for="colleague datateam">Price statistics per area</span></h1>
@@ -204,7 +246,6 @@ a.status:hover { color: var(--text-primary); }
  </div>
  <div class="status-row">
   <span class="status" title="The lowest Level of its Resources: Sales prices 4 · Explored, Streets and municipalities 5 · Monitored"><span class="maturity" data-level="4" data-no-tooltip></span>4 · Explored</span>
-  <a class="status" href="dock.html"><i class="ph-fill ph-plugs-connected"></i>Dock: Website</a>
   <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Website team</span>
   <span class="status"><i class="ph-fill ph-arrows-clockwise"></i>Prepared · daily, after dbt-prod</span>
   <span class="fe-editions" data-group="edition" role="tablist" aria-label="The Edition shown">Edition<button class="seg on" data-target="2" role="tab" aria-selected="true">2 · live</button><button class="seg" data-target="1" role="tab" aria-selected="false">1 · ended</button></span>
@@ -216,7 +257,7 @@ a.status:hover { color: var(--text-primary); }
 
 <!-- ───────────── Head: Agency performance per month, of Agency success (?feed=held) ───────────── -->
 <div data-pane-group="feed" data-pane="held" hidden>
- <div class="breadcrumb"><a href="docks-start.html">Docks</a> / <a href="dock.html?dock=portal">Agents' portal</a></div>
+ <div class="breadcrumb"><a href="collections-start.html">Collections</a> / Agencies</div>
  <div class="fe-top">
   <div style="flex:1;min-width:0">
    <h1 class="page-title" style="display:flex;align-items:center;gap:10px"><i class="ph ph-rss-simple" style="font-size:24px;color:var(--text-secondary)" aria-hidden="true"></i><span class="in-place" data-for="owner" title="Click to change its name">Agency performance per month</span><span data-for="colleague datateam">Agency performance per month</span></h1>
@@ -226,7 +267,6 @@ a.status:hover { color: var(--text-primary); }
  </div>
  <div class="status-row">
   <span class="status" title="The lowest Level of its Resources: Leads per agency, Listing views per day and Agencies, each 4 · Explored"><span class="maturity" data-level="4" data-no-tooltip></span>4 · Explored</span>
-  <a class="status" href="dock.html?dock=portal"><i class="ph-fill ph-plugs-connected"></i>Dock: Agents' portal</a>
   <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Agency success</span>
   <span class="status"><i class="ph-fill ph-arrows-clockwise"></i>Prepared · daily, after dbt-prod</span>
   <span class="fe-editions">Edition<span class="seg on" style="cursor:default">1 · live</span></span>
@@ -286,21 +326,22 @@ a.status:hover { color: var(--text-primary); }
     <div class="fe-scroll"><table class="fe-apps">
      <thead><tr><th>Application</th><th>Edition</th><th>Users</th><th>Reads</th><th>State</th></tr></thead>
      <tbody>
-      <tr><td><a class="name-cell" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>SEO pages</span></a><span class="fe-sub">External, the backend of the website</span></td><td>Edition 2</td><td class="muted">No users</td><td class="muted">since 10 Nov</td><td><span data-pane-group="state" data-pane="ok"><span class="app-state ok">Up to date</span></span><span data-pane-group="state" data-pane="late" hidden><span class="app-state late">Late</span><span class="fe-sub">gets the delivery of 22 Nov</span></span><span data-pane-group="state" data-pane="cutoff" hidden><span class="app-state cutoff">Cut off</span><span class="fe-sub">gets an error</span></span></td></tr>
-      <tr><td><a class="name-cell" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>Search result pages</span></a><span class="fe-sub">External, the backend of the website</span></td><td>asks Edition 2</td><td class="muted">No users</td><td class="muted">not yet: no key</td><td><span class="app-state waiting">Waiting for consent</span></td></tr>
+      <tr><td><a class="name-cell" href="application.html?seen=owner"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>SEO pages</span></a><span class="fe-sub">External, the backend of the website</span></td><td>Edition 2</td><td class="muted">No users</td><td class="muted">since 10 Nov</td><td><span data-pane-group="state" data-pane="ok"><span class="app-state ok">Up to date</span></span><span data-pane-group="state" data-pane="late" hidden><span class="app-state late">Late</span><span class="fe-sub">gets the delivery of 22 Nov</span></span><span data-pane-group="state" data-pane="cutoff" hidden><span class="app-state cutoff">Cut off</span><span class="fe-sub">gets an error</span></span></td></tr>
+      <tr><td><a class="name-cell" href="application.html?app=waiting&amp;seen=owner"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>Search result pages</span></a><span class="fe-sub">External, the backend of the website</span></td><td>asks Edition 2</td><td class="muted">No users</td><td class="muted">not yet: no key</td><td><span class="app-state waiting">Waiting for consent</span></td></tr>
      </tbody>
     </table></div>
    </section>
    <section class="about-tile" style="grid-column:1 / -1">
     <div class="label">Who said yes</div>
     <div class="fe-scroll"><table class="fe-who">
-     <thead><tr><th>Owner, for its Resource</th><th>SEO pages</th><th>Search result pages</th></tr></thead>
+     <thead><tr><th>Owner, for the Feed or its Resource</th><th>SEO pages</th><th>Search result pages</th></tr></thead>
      <tbody>
+      <tr><td><b>Website team</b><span class="fe-sub">this Feed · Website</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">9 Nov · Tom Maes</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">20 Nov · Tom Maes</span></td></tr>
       <tr><td><b>Listings team</b><span class="fe-sub">Sales prices · Listings · 4 · Explored</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">9 Nov · Lotte Janssens</span></td><td><span class="fe-ans wait"><i class="ph ph-hourglass-medium" aria-hidden="true"></i>Waiting</span><span class="fe-sub">asked 20 Nov</span></td></tr>
       <tr><td><b>Data Team</b><span class="fe-sub">Streets and municipalities · Geography · 5 · Monitored</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">9 Nov · Sam De Wit</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">20 Nov · Sam De Wit</span></td></tr>
      </tbody>
     </table></div>
-    <p class="meta" style="display:block;line-height:1.5;margin-top:8px">Every Owner of every Resource under the Feed says yes, for each Application, before it reads. Each may withdraw at any time, on the tab Applications of their Resource, such as <a class="text-link" href="resource-applications.html" style="display:inline;font-size:inherit"><span>Sales prices</span></a>.</p>
+    <p class="meta" style="display:block;line-height:1.5;margin-top:8px">The Owner of the Feed and every Owner of a Resource under it say yes, for each Application, before it reads: the Data Team registers the Application, so the Feed's own Owner is asked too. Each may withdraw at any time, on the tab Applications of their Resource, such as <a class="text-link" href="resource-applications.html" style="display:inline;font-size:inherit"><span>Sales prices</span></a>.</p>
    </section>
   </div>
 
@@ -327,7 +368,7 @@ a.status:hover { color: var(--text-primary); }
     <div class="fe-scroll"><table class="fe-apps">
      <thead><tr><th>Application</th><th>Edition</th><th>Users</th><th>Reads</th><th>State</th></tr></thead>
      <tbody>
-      <tr><td><a class="name-cell" href="application.html"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>Agents' portal</span></a><span class="fe-sub">External, the portal of the agencies</span></td><td>Edition 1</td><td>Agencies<span class="fe-sub">user pool, sliced per agency</span></td><td class="muted">since 4 Nov</td><td><span class="app-state held">Held</span><span class="fe-sub">gets the delivery of 21 Nov</span></td></tr>
+      <tr><td><a class="name-cell" href="application.html?seen=owner"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>Agents' portal</span></a><span class="fe-sub">External, the portal of the agencies</span></td><td>Edition 1</td><td>Agencies<span class="fe-sub">user pool, sliced per agency</span></td><td class="muted">since 4 Nov</td><td><span class="app-state held">Held</span><span class="fe-sub">gets the delivery of 21 Nov</span></td></tr>
      </tbody>
     </table></div>
     <div class="binding-rule"><p>The Binding Rule of the Agents' portal: an agent sees only the rows of their own agency, where company_id of the Feed equals the company_id of their agency in the user pool Agencies.</p><code>leads.company_id = agencies.company_id</code><p class="meta" style="display:block">For one user: an agent of agency 1042 sees only the rows where company_id is 1042.</p></div>
@@ -335,14 +376,15 @@ a.status:hover { color: var(--text-primary); }
    <section class="about-tile" style="grid-column:1 / -1">
     <div class="label">Who said yes</div>
     <div class="fe-scroll"><table class="fe-who">
-     <thead><tr><th>Owner, for its Resource</th><th>Agents' portal</th></tr></thead>
+     <thead><tr><th>Owner, for the Feed or its Resource</th><th>Agents' portal</th></tr></thead>
      <tbody>
+      <tr><td><b>Agency success</b><span class="fe-sub">this Feed · Agencies</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">2 Nov · Nora Willems</span></td></tr>
       <tr><td><b>Sales</b><span class="fe-sub">Leads per agency · Listing leads · 4 · Explored</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">2 Nov · Elif Kaya</span></td></tr>
       <tr><td><b>Listings team</b><span class="fe-sub">Listing views per day · Listings · 4 · Explored</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">3 Nov · Lotte Janssens</span></td></tr>
       <tr><td><b>Agency success</b><span class="fe-sub">Agencies · Agencies · 4 · Explored</span></td><td><span class="fe-ans yes"><i class="ph-fill ph-check-circle" aria-hidden="true"></i>Yes</span><span class="fe-sub">2 Nov · Nora Willems</span></td></tr>
      </tbody>
     </table></div>
-    <p class="meta" style="display:block;line-height:1.5;margin-top:8px">Every Owner of every Resource under the Feed says yes, for each Application, before it reads. Each may withdraw at any time, on the tab Applications of their Resource.</p>
+    <p class="meta" style="display:block;line-height:1.5;margin-top:8px">The Owner of the Feed and every Owner of a Resource under it say yes, for each Application, before it reads. Each may withdraw at any time, on the tab Applications of their Resource.</p>
    </section>
   </div>
  </div>
@@ -615,15 +657,17 @@ a.status:hover { color: var(--text-primary); }
    <div class="fe-log-row" data-pane-group="state" data-pane="cutoff" hidden><span class="fe-log-when">today, 06:41</span><span class="fe-log-kind urgent"><i class="ph-fill ph-prohibit" aria-hidden="true"></i>Cut off</span><p>A Rule of Listings team put Sales prices in Quarantine: "Sales per day above twice the 4-week average". Every Application gets an error, "Cut off by an Owner".</p></div>
    <div class="fe-log-row" data-pane-group="state" data-pane="ok"><span class="fe-log-when">today, 06:52</span><span class="fe-log-kind"><i class="ph ph-rss-simple" aria-hidden="true"></i>Delivered</span><p>Edition 2, after the run of dbt-prod of 06:31: 38,950 street rows, prices left empty in 1,184 of them for too few sales.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">22 Nov, 06:49</span><span class="fe-log-kind"><i class="ph ph-rss-simple" aria-hidden="true"></i>Delivered</span><p>Edition 2, after the run of dbt-prod of 06:30.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">20 Nov, 15:20</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Website team to Search result pages, for this Feed: Tom Maes.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">20 Nov, 14:12</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Data Team to Search result pages, for Streets and municipalities: Sam De Wit.</p></div>
-   <div class="fe-log-row"><span class="fe-log-when">20 Nov, 10:30</span><span class="fe-log-kind"><i class="ph ph-seal-question" aria-hidden="true"></i>Asked</span><p>Search result pages asks to read Edition 2, registered by Tom Maes. Listings team and Data Team asked.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">20 Nov, 10:30</span><span class="fe-log-kind"><i class="ph ph-seal-question" aria-hidden="true"></i>Asked</span><p>Search result pages asks to read Edition 2, registered by Sam De Wit, Data Team. Website team, Listings team and Data Team asked.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">19 Nov, 06:47</span><span class="fe-log-kind"><i class="ph ph-rss-simple" aria-hidden="true"></i>Delivered</span><p>Edition 2, after a run of dbt-prod that succeeded again.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">18 Nov, 06:40</span><span class="fe-log-kind warn"><i class="ph-fill ph-clock-countdown" aria-hidden="true"></i>Late</span><p>The run of dbt-prod failed: nothing new was delivered. The delivery of 17 Nov stayed served, with its date.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">10 Nov, 09:14</span><span class="fe-log-kind"><i class="ph ph-key" aria-hidden="true"></i>Key</span><p>SEO pages got its key, and reads Edition 2.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">9 Nov, 16:05</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Listings team to SEO pages, for Sales prices: Lotte Janssens. Every Owner had said yes.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">9 Nov, 11:20</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Data Team to SEO pages, for Streets and municipalities: Sam De Wit.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">9 Nov, 09:40</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Website team to SEO pages, for this Feed: Tom Maes.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">9 Nov, 06:50</span><span class="fe-log-kind"><i class="ph ph-stack-simple" aria-hidden="true"></i>Edition</span><p>Edition 2 is live: it adds the streets and the quartiles. Edition 1 ended, as no Application read it any more.</p></div>
-   <div class="fe-log-row"><span class="fe-log-when">27 Oct</span><span class="fe-log-kind"><i class="ph ph-stack-simple" aria-hidden="true"></i>Edition</span><p>Edition 1 made by Tom Maes, from his query Price statistics per area, in the Dock Website.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">27 Oct</span><span class="fe-log-kind"><i class="ph ph-stack-simple" aria-hidden="true"></i>Edition</span><p>Edition 1 made by Tom Maes, from his query Price statistics per area, in the Collection Website.</p></div>
   </div>
   <div data-pane-group="feed" data-pane="held" hidden>
    <div class="fe-log-row"><span class="fe-log-when">today, 07:02</span><span class="fe-log-kind warn"><i class="ph-fill ph-pause-circle" aria-hidden="true"></i>Held</span><p>Not delivered: the Hold of Sales on Leads per agency still stands. The delivery of 21 Nov stays served.</p></div>
@@ -631,9 +675,9 @@ a.status:hover { color: var(--text-primary); }
    <div class="fe-log-row"><span class="fe-log-when">21 Nov, 06:55</span><span class="fe-log-kind"><i class="ph ph-rss-simple" aria-hidden="true"></i>Delivered</span><p>Edition 1: 21,840 rows; the median response time left empty in 2,306 of them for too few answered leads.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">4 Nov, 10:02</span><span class="fe-log-kind"><i class="ph ph-key" aria-hidden="true"></i>Key</span><p>The Agents' portal got its key, and reads Edition 1 for the users of the pool Agencies.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">3 Nov, 15:40</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Listings team to the Agents' portal, for Listing views per day: Lotte Janssens. Every Owner had said yes.</p></div>
-   <div class="fe-log-row"><span class="fe-log-when">2 Nov</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Sales, for Leads per agency: Elif Kaya; and Agency success, for Agencies: Nora Willems.</p></div>
-   <div class="fe-log-row"><span class="fe-log-when">30 Oct</span><span class="fe-log-kind"><i class="ph ph-seal-question" aria-hidden="true"></i>Asked</span><p>The Agents' portal asks to read Edition 1, with the Binding Rule <span class="mono">leads.company_id = agencies.company_id</span>. Sales, Listings team and Agency success asked.</p></div>
-   <div class="fe-log-row"><span class="fe-log-when">29 Oct</span><span class="fe-log-kind"><i class="ph ph-stack-simple" aria-hidden="true"></i>Edition</span><p>Edition 1 made by Nora Willems, from her query Agency performance per month, in the Dock Agents' portal.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">2 Nov</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Sales, for Leads per agency: Elif Kaya; and Agency success, for this Feed and for Agencies: Nora Willems.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">30 Oct</span><span class="fe-log-kind"><i class="ph ph-seal-question" aria-hidden="true"></i>Asked</span><p>The Agents' portal asks to read Edition 1, with the Binding Rule <span class="mono">leads.company_id = agencies.company_id</span>, registered by Sam De Wit, Data Team. Agency success, Sales and Listings team asked.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">29 Oct</span><span class="fe-log-kind"><i class="ph ph-stack-simple" aria-hidden="true"></i>Edition</span><p>Edition 1 made by Nora Willems, from her query Agency performance per month, in the Collection Agencies.</p></div>
   </div>
  </div>
 </div>
@@ -661,13 +705,13 @@ a.status:hover { color: var(--text-primary); }
   if (matchMedia('(max-width: 760px)').matches) document.querySelector('.app').classList.remove('panel-open');
   // The SQL of the other Editions is coloured as Query colours it (app.js colours the first editor of a page).
   document.querySelectorAll('.sql-editor[data-colour]').forEach((editor) => colourSql(editor));
-  // The Dock of the Feed shown unfolds in the panel, and the Feed is marked as open; the title of the tab follows.
+  // The Collection of the Feed shown unfolds in the panel, and the Feed is marked as open; the title of the tab follows.
   const NAMES = { prices: 'Price statistics per area', held: 'Agency performance per month' };
   const feedNow = () => document.querySelector('[data-group="feed"] .seg.on')?.dataset.target || 'prices';
   const showFeed = () => {
     const now = feedNow();
-    document.querySelectorAll('[data-dock-tree]').forEach((tree) => {
-      const on = tree.dataset.dockTree === now;
+    document.querySelectorAll('[data-coll-tree]').forEach((tree) => {
+      const on = tree.dataset.collTree === now;
       tree.classList.toggle('open', on);
       tree.querySelector('.tree-toggle').setAttribute('aria-expanded', String(on));
     });

@@ -2,7 +2,7 @@
 <!--
   Screen: Resource detail, the tab Applications: where a Resource goes (a proposal of 2026-11-23, OP-UX-148)
   On the Resource itself, after Monitor, shown when a Feed reads it: every Owner sees where their data goes, and so
-  does every colleague who sees the Resource (DEC-DH-85). Per Feed that reads it, its Dock and Owner Unit, its Edition,
+  does every colleague who sees the Resource (DEC-DH-85). Per Feed that reads it, its Collection and Owner Unit (DEC-AP-19), its Edition,
   how it is delivered and its state, and the fields of this Resource it reads with what they leave as; per Application on
   that Feed, the answer of this Resource's Owner Unit, when and by whom, and the state of what it gets. An Edition being
   made that reads nothing new of the Resource says that the yes carries over (OP-AP-03).
@@ -12,16 +12,17 @@
   Resource to that Application, its questions answered "Cut off by an Owner" (DEC-AP-10). Phase out is the calmer way
   and comes first; Cut off is the red button and asks for a reason. A withdrawal stays listed, struck through, with when
   and by whom. An Application still waiting for the Owner Unit has "Answer", which opens the Request for consent.
-  The example: Sales prices of the Listings team, read by the Feed Price statistics per area of the Dock Website, for
-  SEO pages (yes) and Search result pages (waiting for your answer).
+  The example: Sales prices of the Listings team, read by the Feed Price statistics per area in the Collection Website,
+  for SEO pages (yes) and Search result pages (waiting for your answer). An Application opens its page, in Admin,
+  read-only for an Owner (DEC-AP-20). In the panel, a Feed is an item of its Collection, after its Lenses (OP-UX-151).
   The switches at the bottom: ?seen=owner (the default) and ?seen=colleague, who sees where it goes without Withdraw;
   ?withdraw=list (the default), ?withdraw=open (asked in place, nothing chosen yet), ?withdraw=phaseout (Phase out
   chosen), ?withdraw=cutoff (Cut off now chosen, with its reason), ?withdraw=done (phased out by 7 Dec, struck through),
   ?withdraw=cutdone (cut off, struck through).
   Requirements: FR-AP-33, FR-AP-34, FR-AP-35
-  Decisions: DEC-DH-85, DEC-AP-04, DEC-AP-05, DEC-AP-07, DEC-AP-10, DEC-AP-12, DEC-AP-14, DEC-UX-205.
-  Open points: OP-UX-148, OP-UX-139, OP-AP-02, OP-AP-03, OP-AP-11.
-  Related screens: resource-overview.html and resource-monitor.html (the head and tabs), application-consent.html (Answer), feed.html, application.html, dock.html, admin-keys.html (asking in place).
+  Decisions: DEC-DH-85, DEC-AP-04, DEC-AP-05, DEC-AP-07, DEC-AP-10, DEC-AP-12, DEC-AP-14, DEC-AP-19, DEC-AP-20, DEC-UX-205.
+  Open points: OP-UX-148, OP-UX-151, OP-AP-02, OP-AP-03, OP-AP-11.
+  Related screens: resource-overview.html and resource-monitor.html (the head and tabs), application-consent.html (Answer), feed.html, application.html (read-only, ?seen=owner), admin-keys.html (asking in place).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -35,6 +36,10 @@
 <link rel="stylesheet" href="../base.css">
 <title>Data Hub — Sales prices · Applications</title>
 <style>
+  /* The state of a Feed in the panel of Collections, when it is not Up to date (the shared shell of Applications) */
+  .panel .state-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-right: 6px; }
+  .panel .state-dot.late, .panel .state-dot.held { background: var(--signal-warn); }
+  .panel .state-dot.cutoff { background: var(--signal-urgent); }
   /* A Feed that reads the Resource: a tile in the tab, its Applications in a table under it. */
   .ra-feed { margin-top: 16px; padding: 16px 18px; border-radius: var(--radius-md); background: var(--surface-sub); }
   .ra-feed-head { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
@@ -113,7 +118,6 @@
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
   <a class="nav-btn active" href="collections-start.html" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
-  <a class="nav-btn" href="docks-start.html" data-label="Docks" aria-label="Docks, where Applications read data"><i class="ph-fill ph-plugs-connected"></i></a>
   <a class="nav-btn" href="#" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
   <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
@@ -146,6 +150,14 @@
      <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Agency packs">Agency packs</span></span><span class="maturity" data-level="3"></span></a>
      <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Agency regions">Agency regions</span></span><span class="maturity" data-level="3"></span></a>
      <a class="tree-more" href="#">Show all 9</a>
+     <a class="tree-res" href="feed.html?feed=held"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Agency performance per month · Held since 22 Nov">Agency performance per month</span></span><span class="state-dot held" role="img" aria-label="Held" title="Held since 22 Nov, 07:10"></span></a>
+     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Leads per agency per week">Leads per agency per week</span></span><span class="maturity" data-level="4"></span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-lifebuoy"></i></span><span class="tree-name"><span class="item-title">Customer success</span><span class="meta">1 Feed</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Customer success holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Agency health score, live">Agency health score</span></span><span class="maturity" data-level="3"></span></a>
    </div>
   </div>
   <div class="tree-group card">
@@ -177,6 +189,13 @@
      <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="New listings per week">New listings per week</span></span><span class="maturity" data-level="4"></span></a>
      <a class="tree-res unpublished" data-for="owner" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Withdrawn listings · not published">Withdrawn listings<span class="hidden-label">, not published</span></span></span><span class="maturity" data-level="2"></span></a>
      <a class="tree-more" href="#">Show all <span data-for="owner">23</span><span data-for="colleague datateam">22</span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-globe-hemisphere-west"></i></span><span class="tree-name"><span class="item-title">Website</span><span class="meta">2 Feeds · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Website holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Price statistics per area">Price statistics per area</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="feed.html"><i class="ph ph-rss-simple kind-icon" role="img" aria-label="Feed"></i><span class="tree-res-name"><span class="clip" title="Listing counts per municipality">Listing counts per municipality</span></span><span class="maturity" data-level="3"></span></a>
    </div>
   </div>
   <div class="tree-group card">
@@ -224,7 +243,7 @@
     <i class="ph ph-rss-simple" role="img" aria-label="Feed"></i>
     <div style="flex:1;min-width:220px">
      <a class="ra-feed-name" href="feed.html">Price statistics per area</a>
-     <span class="meta">Dock Website · of the Website team · Edition 2, live since 9 Nov 2026 · prepared, daily after the run of dbt-prod · delivered today 06:52</span>
+     <span class="meta">Collection Website · of the Website team · Edition 2, live since 9 Nov 2026 · prepared, daily after the run of dbt-prod · delivered today 06:52</span>
     </div>
     <span class="app-state ok">Up to date</span>
    </div>
@@ -240,7 +259,7 @@
     <thead><tr><th>Application</th><th>Who reads</th><th>Answer of the Listings team</th><th>State</th><th></th></tr></thead>
     <tbody>
      <tr data-pane-group="withdraw" data-pane="list">
-      <td><a class="name-cell" href="application.html"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>SEO pages</span></a><span class="meta">external · Dock Website</span></td>
+      <td><a class="name-cell" href="application.html?seen=owner"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>SEO pages</span></a><span class="meta">external</span></td>
       <td>No users<span class="meta">the backend of the website</span></td>
       <td><span class="ra-answer"><i class="ph ph-check-circle" aria-hidden="true"></i>Yes</span><span class="meta">9 Nov 2026 · Lotte Janssens</span></td>
       <td><span class="app-state ok">Up to date</span></td>
@@ -280,23 +299,23 @@
       </div>
      </td></tr>
      <tr data-pane-group="withdraw" data-pane="done" hidden class="ra-gone">
-      <td><span class="name-cell"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>SEO pages</span></span><span class="meta">external · Dock Website</span></td>
+      <td><span class="name-cell"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>SEO pages</span></span><span class="meta">external</span></td>
       <td>No users<span class="meta">the backend of the website</span></td>
       <td><span class="ra-answer"><i class="ph ph-arrow-u-up-left" aria-hidden="true"></i>Withdrawn</span><span class="meta">today 21:40 · by you · phase out by 7 Dec 2026</span><span class="meta">yes before: 9 Nov 2026 · Lotte Janssens</span></td>
       <td><span class="app-state phasing">Phasing out</span><span class="meta">until 7 Dec 2026</span></td>
       <td></td>
      </tr>
      <tr data-pane-group="withdraw" data-pane="cutdone" hidden class="ra-gone">
-      <td><span class="name-cell"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>SEO pages</span></span><span class="meta">external · Dock Website</span></td>
+      <td><span class="name-cell"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>SEO pages</span></span><span class="meta">external</span></td>
       <td>No users<span class="meta">the backend of the website</span></td>
       <td><span class="ra-answer"><i class="ph ph-prohibit" aria-hidden="true"></i>Cut off</span><span class="meta">today 21:40 · by you: Sales prices of October hold 212 sales of a test agency…</span><span class="meta">only a new yes of the Listings team undoes it</span><span class="meta">yes before: 9 Nov 2026 · Lotte Janssens</span></td>
       <td><span class="app-state cutoff">Cut off</span><span class="meta">since today 21:40</span></td>
       <td></td>
      </tr>
      <tr>
-      <td><a class="name-cell" href="application.html"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>Search result pages</span></a><span class="meta">external · Dock Website</span></td>
+      <td><a class="name-cell" href="application.html?app=waiting&amp;seen=owner"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>Search result pages</span></a><span class="meta">external</span></td>
       <td>No users<span class="meta">the backend of the website</span></td>
-      <td><span class="ra-answer"><i class="ph ph-hourglass-medium" aria-hidden="true"></i><span data-for="owner">Waiting for your answer</span><span data-for="colleague datateam">Waiting for the Listings team</span></span><span class="meta">asked 20 Nov 2026 · Tom Maes</span></td>
+      <td><span class="ra-answer"><i class="ph ph-hourglass-medium" aria-hidden="true"></i><span data-for="owner">Waiting for your answer</span><span data-for="colleague datateam">Waiting for the Listings team</span></span><span class="meta">asked 20 Nov 2026 · Sam De Wit, Data Team</span></td>
       <td><span class="app-state waiting">Waiting for consent</span></td>
       <td style="text-align:right"><a class="btn-quiet outline" data-for="owner" href="application-consent.html?req=seo" style="text-decoration:none">Answer</a></td>
      </tr>
@@ -305,7 +324,7 @@
    </div>
   </section>
 
-  <p class="meta" style="display:block;margin-top:14px;line-height:1.5"><i class="ph ph-info"></i> An Application reads Sales prices only through a Feed, and only once the Listings team said yes; a new Edition that reads more of it asks again. A Feed reads it on the rights of the Owner Unit of its Dock, never on those of a person. Late and Held are no errors: the last good delivery is served.</p>
+  <p class="meta" style="display:block;margin-top:14px;line-height:1.5"><i class="ph ph-info"></i> An Application reads Sales prices only through a Feed, and only once the Listings team said yes; a new Edition that reads more of it asks again. A Feed reads it on the rights of the Owner Unit of its Collection, never on those of a person. Late and Held are no errors: the last good delivery is served.</p>
  </div>
 </main>
 </div>
@@ -323,5 +342,9 @@
  <button class="seg" data-target="colleague" role="tab" aria-selected="false">A colleague</button>
 </div>
 <script src="app.js"></script>
+<script>
+// A narrow window opens with the panel closed; the rail opens it over the page (prototype only)
+if (matchMedia('(max-width: 760px)').matches) document.querySelector('.app').classList.remove('panel-open');
+</script>
 </body>
 </html>
