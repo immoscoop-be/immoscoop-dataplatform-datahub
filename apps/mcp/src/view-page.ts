@@ -975,6 +975,8 @@ function render() {
   else if (view.view === 'fields') renderFields(view);
   else if (view.view === 'eda') renderEda(view);
   else if (view.view === 'sent') root.innerHTML = '<div>Sent to the Data Team. Their answer comes in your Message Centre.</div>';
+  // The Lens check stopped a new query: no query was made, the Lens that may answer comes first (DEC-CL-24).
+  else if (view.view === 'lensFirst') root.innerHTML = '<div><p>No query was made: a Lens may answer this question.</p>' + view.lenses.map((lens) => '<p>' + link(lens.page, lens.name) + '</p>').join('') + '</div>';
   setFold();
 }
 
