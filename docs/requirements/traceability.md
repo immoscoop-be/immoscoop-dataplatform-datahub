@@ -9,7 +9,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 
 | File | Requirements | Edge cases | Decisions | Open points |
 | --- | --- | --- | --- | --- |
-| [Data Hub design principles](../design/principles.md) | – | – | 363 | 138 (25 open, 113 done) |
+| [Data Hub design principles](../design/principles.md) | – | – | 363 | 139 (26 open, 113 done) |
 | [Backlog](../overview/backlog.md) | – | – | – | 7 (5 open, 2 done) |
 | [Data Hub](../overview/data-hub.md) | – | – | 77 | – |
 | [Open themes](../overview/open-themes.md) | – | – | 6 | 47 (7 open, 40 done) |
@@ -29,14 +29,14 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
 | [EDA](functional/15-eda.md) | 20 (20 implemented) | – | 37 | 13 (7 open, 6 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
-| [Claude](functional/17-claude.md) | 40 (1 proposed, 39 implemented) | 5 (5 implemented) | 23 | 12 (7 open, 5 done) |
+| [Claude](functional/17-claude.md) | 41 (1 proposed, 40 implemented) | 5 (5 implemented) | 24 | 12 (7 open, 5 done) |
 | [Localisation](non-functional/localisation.md) | 12 (8 specified, 3 implemented, 1 withdrawn) | – | – | – |
 | [Security](non-functional/security.md) | 4 (4 implemented) | – | – | – |
 | [Platform: technical requirements](technical/00-platform.md) | 34 (3 specified, 30 implemented, 1 withdrawn) | – | 33 | 20 (6 open, 14 done) |
 | [Artifact registry: technical requirements](technical/01-artifact-registry.md) | 16 (16 implemented) | – | – | – |
 | [User management: technical requirements](technical/02-user-management.md) | 7 (7 implemented) | – | – | 1 (1 open) |
 | [Collections: technical requirements](technical/03-collections.md) | 9 (9 implemented) | – | – | 2 (2 done) |
-| [Resources: technical requirements](technical/04-stacks-and-resources.md) | 39 (39 implemented) | – | – | – |
+| [Resources: technical requirements](technical/04-stacks-and-resources.md) | 40 (40 implemented) | – | – | – |
 | [Log and notifications: technical requirements](technical/07-log-and-notifications.md) | 5 (5 implemented) | – | – | – |
 | [Lenses: technical requirements](technical/09-lenses.md) | 10 (10 implemented) | – | – | – |
 | [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md) | 10 (10 implemented) | – | – | – |
@@ -549,6 +549,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [FR-CL-38](functional/17-claude.md#fr-cl-38) | Claude suggests the Key Fields and the descriptions of the fields, the User decides in a card | Implemented | – | [mcp-fields](../design/screens/mcp-fields.html) | – | [988014fd](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/988014fdebc272d631569490d49827aa7ad8b4f3) refs, 2026-11-18<br>[f079e719](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/f079e719f9ee4b539aa54de2f22dbe1d98f7be2c) implements, 2026-11-18<br>[e716171c](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/e716171c67750a2d704680b24acebb33d43b58f0) refs, 2026-11-18 |
 | [FR-CL-39](functional/17-claude.md#fr-cl-39) | Claude sets up and manages a Project of the User | Implemented | – | – | – | [39bb8ca5](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/39bb8ca57f59c12f409ae73903329159b3f355b9) implements, 2026-11-19 |
 | [FR-CL-40](functional/17-claude.md#fr-cl-40) | Claude and the marks of the User on Messages | Implemented | – | – | [TR-CV-04](technical/14-conversations.md#tr-cv-04) | [bee04b40](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/bee04b40ea569b0014f56d4e4d979a6919e4ee00) implements, 2026-11-28<br>[36a48dc5](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/36a48dc5ace5bf454e0360fc7f5a295b2a90055a) refs, 2026-11-28 |
+| [FR-CL-41](functional/17-claude.md#fr-cl-41) | Claude makes and runs a query in one call, after a Lens check it cannot skip | Implemented | – | [mcp-query](../design/screens/mcp-query.html) | [TR-SR-40](technical/04-stacks-and-resources.md#tr-sr-40) | [4f3f9be1](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/4f3f9be105d3d26d21354187b35a719277bad10c) implements, 2026-11-28 |
 
 ## Edge cases
 
@@ -768,6 +769,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-SR-37](technical/04-stacks-and-resources.md#tr-sr-37) | Parameters fold into the Key Fields | Implemented | [DEC-RC-34](functional/05-resource-card.md#dec-rc-34), [FR-SR-38](functional/04-stacks-and-resources.md#fr-sr-38) | [b15f5013](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/b15f501313d3209fb996ffb811a8ba1ab8393994) implements, 2026-11-20 |
 | [TR-SR-38](technical/04-stacks-and-resources.md#tr-sr-38) | Archiving a Project is kept per User | Implemented | [FR-SR-74](functional/04-stacks-and-resources.md#fr-sr-74), [DEC-UX-355](../design/principles.md#dec-ux-355) | [ef0f61c5](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/ef0f61c5862568e1c7ed80117c8d26a4bd0282d3) implements, 2026-11-26 |
 | [TR-SR-39](technical/04-stacks-and-resources.md#tr-sr-39) | A power user's query reads a table only BigQuery knows | Implemented | [FR-SR-75](functional/04-stacks-and-resources.md#fr-sr-75), [DEC-SR-50](functional/04-stacks-and-resources.md#dec-sr-50), [DEC-UX-368](../design/principles.md#dec-ux-368), [DEC-UX-369](../design/principles.md#dec-ux-369) | [cb024717](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cb0247171945a38fc82aba0a71ce41b7b28f3feb) implements, 2026-11-28 |
+| [TR-SR-40](technical/04-stacks-and-resources.md#tr-sr-40) | The MCP server makes and runs a query in one call, after the Lens check | Implemented | [FR-CL-41](functional/17-claude.md#fr-cl-41), [DEC-CL-24](functional/17-claude.md#dec-cl-24), [DEC-CL-10](functional/17-claude.md#dec-cl-10) | [4f3f9be1](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/4f3f9be105d3d26d21354187b35a719277bad10c) implements, 2026-11-28 |
 
 ### [Log and notifications: technical requirements](technical/07-log-and-notifications.md)
 
