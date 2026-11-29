@@ -209,7 +209,7 @@ describe('mcp', () => {
     const appOnly = tools.filter((item) => item._meta?.ui?.visibility?.join() === 'app').map((item) => item.name);
     expect(appOnly.sort()).toEqual(['confirm_publication', 'run_lens_approved', 'run_preview_approved', 'run_query_approved', 'save_fields', 'send_preview_request', 'send_query_request']);
     const shows = tools.filter((item) => item._meta?.ui?.resourceUri === VIEW_URI && !item._meta.ui.visibility).map((item) => item.name);
-    expect(shows.sort()).toEqual(['guide_owner_journey', 'preview_resource', 'publish_resource', 'run_lens', 'run_query', 'show_learning_card', 'show_query', 'show_resource', 'suggest_fields']);
+    expect(shows.sort()).toEqual(['create_and_run_query', 'guide_owner_journey', 'preview_resource', 'publish_resource', 'run_lens', 'run_query', 'show_learning_card', 'show_query', 'show_resource', 'suggest_fields']);
   });
 
   it('serves the MCP App as one self-contained page (FR-CL-01)', async () => {
@@ -309,7 +309,67 @@ describe('Resources through Claude', () => {
     answers[`GET ${QUERY}/resources/${RESOURCE_ID}/storage`] = () => [200, { storage: { bytes: 6_200_000_000, partitions: 312 } }];
     const result = await tool('get_resource', { id: RESOURCE_ID }, await issuer.sign({ groups: ['g-credit'] }));
     expect(result.content[0]?.text).toMatch(/^Weekly lead volume is at 4 · Explored\./);
-    expect(result.structuredContent).toMatchObject({ levelName: '4 · Explored', storage: { size: '6.2 GB' }, mayPublish: true, collection: { owner: 'Credit team' } });
+    expect(result.structuredContent).toMatchObject({ levelName: '4 · Explored', size: '6.2 GB', mayPublish: true, collection: { owner: 'Credit team' } });
+  });
+
+  it('searches lean: the best few Resources, without those that share far fewer words, each with the first sentence of its description (FR-CL-42)', async () => {
+    const hit = (n: number, shared: number) => ({
+      id: `r-${n}`,
+      displayName: `Resource ${n}`,
+      description: `What resource ${n} holds. Built from the leads of every source, each night.`,
+      collectionName: 'Credit leads',
+      level: 2,
+      shared,
+    });
+    answers[`GET ${CATALOGUE}/search`] = () => [200, { collections: [], resources: [...Array.from({ length: 10 }, (_, n) => hit(n, 4)), hit(10, 1)] }];
+    answers[`GET ${QUERY}/lenses/search`] = () => [200, { lenses: [] }];
+    const found = (await tool('search', { question: 'kredietleads per bron' }, await issuer.sign({ groups: ['g-credit'] }))).structuredContent as { resources: Record<string, unknown>[] };
+    expect(found.resources).toHaveLength(8);
+    expect(found.resources[0]).toEqual({ id: 'r-0', displayName: 'Resource 0', description: 'What resource 0 holds.', collection: 'Credit leads', level: '2 · Described', page: expect.any(String) });
+    expect(found.resources.map((item) => item.id)).not.toContain('r-10');
+  });
+
+  it('reads a Resource lean to query it, and with describe the card as data for the work of an Owner (FR-CL-42)', async () => {
+    const gap = { id: '7', text: 'No partner leads before March.', scope: null, addedBy: 'An', addedAt: '2026-11-01T10:00:00Z' };
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [
+      200,
+      detail({
+        fields: [
+          { name: 'week_start', dataType: 'DATE', description: 'Start of the ISO week.', businessDescription: 'The Monday of the week.' },
+          { name: 'lead_source', dataType: 'STRING', description: 'Source system code.', businessDescription: '' },
+        ],
+        details: {
+          partition: { field: 'week_start', unit: 'day' },
+          clusterBy: ['lead_source'],
+          grain: ['week_start', 'lead_source'],
+          grainSentence: '',
+          modelType: 'aggregate',
+          typeFields: [],
+          mappings: [{ field: 'lead_source', identity: 'leadSource.leadSourceId' }],
+        },
+        card: { businessDescription: 'Credit leads per week.', knownGaps: [gap], keyFields: [] },
+        journey: { steps: [{ id: 'start' }] },
+        descriptionChanges: [{ field: 'lead_source', before: 'An old description from dbt.', at: '2026-11-18T16:52:32.730Z' }],
+      }),
+    ];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const token = await issuer.sign({ groups: ['g-credit'] });
+
+    // To query it: the Summary, and each field on one line, its Business Description else the one from dbt.
+    const lean = (await tool('get_resource', { id: RESOURCE_ID }, token)).structuredContent as Record<string, unknown>;
+    expect(lean.fields).toEqual([
+      { name: 'week_start', type: 'DATE', role: 'partition', description: 'The Monday of the week.' },
+      { name: 'lead_source', type: 'STRING', role: 'cluster 1', description: 'Source system code.' },
+    ]);
+    expect(typeof lean.summary).toBe('string');
+    for (const left of ['card', 'journey', 'descriptionChanges', 'details']) expect(lean).not.toHaveProperty(left);
+
+    // To change it: the card as data, the Known Gaps with their IDs, without the Owner Journey, the mappings or old texts.
+    const card = (await tool('get_resource', { id: RESOURCE_ID, describe: true }, token)).structuredContent as Record<string, unknown>;
+    expect(card).toMatchObject({ card: { businessDescription: 'Credit leads per week.', knownGaps: [{ id: '7' }] }, descriptionChanges: [{ field: 'lead_source', at: '2026-11-18T16:52:32.730Z' }] });
+    expect(card).not.toHaveProperty('journey');
+    expect(card.details).not.toHaveProperty('mappings');
+    expect(JSON.stringify(card)).not.toContain('An old description from dbt.');
   });
 
   it('gives Claude the Summary first, in its order and with its weights, the Q&A of the Owner among them (FR-CL-25, DEC-RC-18)', async () => {
@@ -730,6 +790,52 @@ describe('queries through Claude', () => {
     expect(approved.structuredContent).toMatchObject({ outcome: 'ran', run: { ref: 'q-2' } });
   });
 
+  it('makes and runs a query in one call, but only after the Lens check, which it never skips (FR-CL-41, DEC-CL-24)', async () => {
+    const token = await issuer.sign();
+    const asks = { name: 'Partner share per week', question: 'What share came from partners?', resources: [RESOURCE_ID], sql: 'select 1' };
+    const made = { ...query, id: QUERY_ID };
+    let suggested: { exact: unknown[]; more: unknown[] } = { exact: [{ id: 'l-1', name: 'Partner share per week', shared: 3 }], more: [] };
+    answers[`GET ${QUERY}/lenses/suggestions`] = () => [200, suggested];
+    answers[`POST ${QUERY}/queries`] = () => [201, { query: made }];
+    answers[`GET ${QUERY}/queries/${QUERY_ID}`] = () => [200, { query: made }];
+    answers[`POST ${QUERY}/queries/${QUERY_ID}/runs`] = () => [201, { run: { ref: 'q-1', processedBytes: 12_000_000 }, page: { number: 1, size: 100, totalRows: 1, columns: [{ name: 'share', type: 'FLOAT64' }], rows: [['0.31']] } }];
+
+    // A Lens on exactly these Resources: it comes back instead, and no query is made.
+    const lens = await tool('create_and_run_query', asks, token);
+    expect(lens.structuredContent).toMatchObject({ view: 'lensFirst', outcome: 'lensFirst', exact: [{ id: 'l-1', page: `${WEB}/lenses/l-1` }], lenses: [{ name: 'Partner share per week', page: `${WEB}/lenses/l-1` }] });
+    expect(lens.content[0]?.text).toContain('No query was made');
+    expect(asked.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual(['GET /lenses/suggestions']);
+    expect(asked[0]?.url).toBe(`${QUERY}/lenses/suggestions?resources=${RESOURCE_ID}&question=What%20share%20came%20from%20partners%3F`);
+    // create_query keeps the same check.
+    expect((await tool('create_query', asks, token)).structuredContent).toMatchObject({ outcome: 'lensFirst' });
+    expect(asked.some((call) => call.method === 'POST')).toBe(false);
+
+    // The User wants their own: made and run in one call, through the Pre-flight of the run.
+    asked = [];
+    const own = await tool('create_and_run_query', { ...asks, ownQuery: true }, token);
+    expect(own.structuredContent).toMatchObject({ view: 'query', outcome: 'ran', run: { ref: 'q-1' }, reads: '12 MB', resources: [{ levelName: '4 · Explored' }] });
+    expect(asked.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual(['POST /queries', `GET /queries/${QUERY_ID}`, `POST /queries/${QUERY_ID}/runs`]);
+    expect(asked[0]?.body).toEqual({ name: asks.name, question: asks.question, resources: asks.resources, sql: 'select 1' });
+    expect(asked[2]?.body).toMatchObject({ sql: 'select 1', parameters: [], approve: false });
+
+    // A Lens on these and more that shares no word with the question does not stop it; without Lenses it runs at once.
+    asked = [];
+    suggested = { exact: [], more: [{ id: 'l-2', name: 'Leads per region', shared: 0 }] };
+    expect((await tool('create_and_run_query', asks, token)).structuredContent).toMatchObject({ outcome: 'ran' });
+    expect(asked[0]?.url).toContain('/lenses/suggestions');
+
+    // When the Lenses cannot be read, no query is made.
+    asked = [];
+    delete answers[`GET ${QUERY}/lenses/suggestions`];
+    expect((await tool('create_and_run_query', asks, token)).isError).toBe(true);
+    expect(asked.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  it('offers no make-and-run where results do not reach Claude, as nothing would run there (FR-CL-28)', async () => {
+    expect(names(await toolsOf(await showing('none')))).not.toContain('create_and_run_query');
+    expect(names(await toolsOf(await showing('card')))).toContain('create_and_run_query');
+  });
+
   it('lists the queries of everyone only for a User who may see every query (DEC-CL-12, TR-PL-09)', async () => {
     answers[`GET ${QUERY}/queries`] = () => [200, { queries: [] }];
     const refused = await tool('list_queries', { everyone: true }, await issuer.sign());
@@ -888,7 +994,7 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
   const READS = ['explain', 'get_lens', 'get_messages', 'get_related_resources', 'get_resource', 'get_resource_lineage', 'get_resource_log', 'guide_owner_journey', 'how_to_use', 'list_resources', 'mark_message', 'search', 'show_learning_card', 'show_resource', 'suggest_lenses', 'who_am_i'];
   // Every User who sees a Lens may run it, through Claude too (FR-CL-36).
   const LENS_RUNS = ['run_lens', 'run_lens_approved'];
-  const QUERY_TOOLS = ['check_query', 'create_query', 'get_query', 'get_result_page', 'list_queries', 'run_query', 'run_query_approved', 'send_query_request', 'show_query', 'update_query'];
+  const QUERY_TOOLS = ['check_query', 'create_and_run_query', 'create_query', 'get_query', 'get_result_page', 'list_queries', 'run_query', 'run_query_approved', 'send_query_request', 'show_query', 'update_query'];
   // A Project holds queries, so its tools come with queries.make (DEC-SR-49).
   const PROJECT_TOOLS = ['add_query_to_project', 'create_project', 'get_project', 'list_projects', 'remove_query_from_project', 'update_project'];
   const PREVIEW_TOOLS = ['preview_resource', 'run_preview_approved', 'send_preview_request'];
@@ -964,6 +1070,7 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
   });
 
   it('names the Permission when a service refuses by one', async () => {
+    answers[`GET ${QUERY}/lenses/suggestions`] = () => [200, { exact: [], more: [] }];
     answers[`POST ${QUERY}/queries`] = () => [403, { error: 'forbidden', message: 'Only who may make queries writes and runs one.', permission: 'queries.make' }];
     const refused = await tool('create_query', { name: 'Mine', resources: [RESOURCE_ID] }, await issuer.sign());
     expect(refused.isError).toBe(true);

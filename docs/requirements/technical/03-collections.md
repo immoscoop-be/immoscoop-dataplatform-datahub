@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Realises | [Collections](../functional/03-collections.md) |
-| Status | Implemented: Collections, their Log, their Resources ([Resources](04-stacks-and-resources.md)), the groups of the domain for the Data Team, the search of the start screen, folders and the intro |
+| Status | Implemented: Collections, their Log, their Resources ([Resources](04-stacks-and-resources.md)), the groups of the domain for the Data Team, the search of the start screen, also in Dutch, folders and the intro |
 | Source of truth | This file |
 
 How Collections are kept and guarded, in the service [catalogue](../../architecture/services/catalogue.md), with the Groups of the User from [identity](../../architecture/services/identity.md).
@@ -91,7 +91,7 @@ catalogue keeps them on the Resource and in `resource_mappings`, one row per map
 
 **Status:** Implemented · **Realises:** [FR-CO-37](../functional/03-collections.md#fr-co-37), [DEC-UX-127](../../design/principles.md#dec-ux-127), [FR-SR-48](../functional/04-stacks-and-resources.md#fr-sr-48)
 
-`GET /search?question=…` of catalogue gives the Collections and the Resources the User sees that share words with a question: the Collections as `GET /collections` gives them, and in them the Resources the User sees, without the withdrawn ones. The words are those of the full-text search of Postgres in the configuration `search_words`, English with `unaccent` before the stemmer, made in migration `0010-search-words`, as query finds Lenses ([TR-LE-07](09-lenses.md#tr-le-07)): common words left out, every word by its stem, accents not counted; the last word, still being typed, also as the start of a word, unaccented and unstemmed, so that "cre" finds Credits ([DEC-UX-267](../../design/principles.md#dec-ux-267)). They are matched against the name and description of a Collection, and the name, description and Business Description of a Resource. Each comes with how many words it shares and its texts in pieces with the shared words marked; a Resource with its Business Description, or else its description from dbt, its Collection and its Level. Those that share most words come first, at most 20 of each. `GET /lenses/search?question=…` of query gives the Lenses the User sees in the same way, at most 20. The web app asks both at once and shows Lenses, then Resources, then Collections. The configuration and its helpers are shared in `@datahub/db`: `askedWords`, `shares` and `sharedCount`, and `marked`, which also marks the words that start with the last word.
+`GET /search?question=…` of catalogue gives the Collections and the Resources the User sees that share words with a question: the Collections as `GET /collections` gives them, and in them the Resources the User sees, without the withdrawn ones. The words are those of the full-text search of Postgres in the configuration `search_words`, English with `unaccent` before the stemmer, made in migration `0010-search-words`, as query finds Lenses ([TR-LE-07](09-lenses.md#tr-le-07)): common words left out, every word by its stem, accents not counted; the last word, still being typed, also as the start of a word, unaccented and unstemmed, so that "cre" finds Credits ([DEC-UX-267](../../design/principles.md#dec-ux-267)). They are matched against the name and description of a Collection, and the name, description and Business Description of a Resource. Each comes with how many words it shares and its texts in pieces with the shared words marked; a Resource with its Business Description, or else its description from dbt, its Collection and its Level. Those that share most words come first, at most 20 of each. `GET /lenses/search?question=…` of query gives the Lenses the User sees in the same way, at most 20. Both search the English terms of the Dutch words of a question too ([TR-CO-10](#tr-co-10)). The web app asks both at once and shows Lenses, then Resources, then Collections. The configuration and its helpers are shared in `@datahub/db`: `askedWords`, `shares` and `sharedCount`, and `marked`, which also marks the words that start with the last word.
 
 <a id="tr-co-07"></a>
 ### TR-CO-07 · Folders live in the schema of catalogue, and only the Owner Unit and the Data Team change them
@@ -134,6 +134,13 @@ The model types and the roles their fields hold are defined once, in `@datahub/c
 - **A field that is gone.** When an Artifact Set removes or renames a field that holds a role of the model type of a Resource in a Collection, catalogue writes [MSG-RES-09](../functional/message-catalogue.md#msg-res-09) for the Data Team, one per Resource and Artifact Set, with the roles and the fields that held them; the Level stays.
 
 registry suggests no model type ([DEC-RC-25](../functional/05-resource-card.md#dec-rc-25), [TR-AR-10](01-artifact-registry.md#tr-ar-10)).
+
+<a id="tr-co-10"></a>
+### TR-CO-10 · A Dutch question also searches the English terms of the business
+
+**Status:** Implemented · **Realises:** [FR-CO-46](../functional/03-collections.md#fr-co-46), [DEC-CO-28](../functional/03-collections.md#dec-co-28)
+
+`@datahub/contracts/search-terms` holds the Dutch search terms of the business, each with its English term or terms (`DUTCH_TERMS`, such as `kredietlead` → `credit lead`, `bron` → `source`, `makelaar` → `agency`), and the common Dutch words that count for nothing (`DUTCH_COMMON`, such as `hoeveel`, `per`, `de`). `withEnglishTerms(question)` turns a question into the words to search: the common Dutch words left out, the English terms of the Dutch words put before the words of the question, which stay as they were written, so that the last word is still the one being typed ([DEC-UX-267](../../design/principles.md#dec-ux-267)). A word is matched in lowercase without accents. A question of common Dutch words only searches nothing. The search of catalogue (`GET /search`, [TR-CO-06](#tr-co-06)) and of query (`GET /lenses/search` and `GET /lenses/suggestions`, [TR-LE-07](09-lenses.md#tr-le-07)) apply it before `askedWords`, so the configurations `search_words` and `lens_words` stay English. The Data Team extends the list with a pull request; a test holds that every term is lowercase and that a Dutch question finds what its English question finds.
 
 ## Open points
 

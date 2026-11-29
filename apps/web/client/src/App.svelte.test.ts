@@ -4355,7 +4355,7 @@ describe('Query', () => {
     expect(back.textContent).toContain('-- mine');
   });
 
-  it('takes the open query out of its Project with the Project button: no Project is active then, and the query stays as the User left it (DEC-UX-317, DEC-UX-318)', async () => {
+  it('takes the open query out of its Project with the Project button: the details of the Project open, still active, and what was typed is kept (DEC-UX-370, DEC-UX-318)', async () => {
     const partners = { ...QUERY, id: 'q2', name: 'Partner share per week' };
     const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1', 'q2'] };
     const calls = serve({ queries: [{ ...QUERY }, partners], projects: [credit] });
@@ -4371,15 +4371,28 @@ describe('Query', () => {
     expect(menu.getByRole('menuitem', { name: /Ander project/ }).textContent).toContain('nu in Credit leads Q4');
     await fireEvent.click(menu.getByRole('menuitem', { name: /Uit project halen/ }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/projects/p1/queries/q1' }));
-    // No Project is active now: the row is gone, and the query stays open as it was.
-    await vi.waitFor(() => expect(main.queryByRole('navigation', { name: 'De queries van Credit leads Q4' })).toBeNull());
-    const still = main.getByRole('textbox', { name: /Leads per source name/ });
-    expect(still).toBe(editor);
-    expect(still.textContent).toContain('-- mine');
-    expect(location.pathname).toBe('/query/q1');
-    // In none now: Add to project.
-    await fireEvent.click(main.getByRole('button', { name: /^Project/ }));
-    expect(within(main.getByRole('menu', { name: 'Project' })).getByRole('menuitem', { name: /Aan project toevoegen/ })).toBeTruthy();
+    // What was typed just before is kept first, with its Pre-flight.
+    expect(calls.some((call) => call.path === '/queries/q1/preflight' && JSON.stringify(call.body).includes('-- mine'))).toBe(true);
+    // The details of the Project open, which stays active, its row on top without the query.
+    await vi.waitFor(() => expect(location.pathname).toBe('/query/projects/p1'));
+    expect(await main.findByRole('heading', { level: 1, name: /Credit leads Q4/ }, { timeout: 3000 })).toBeTruthy();
+    const row = within(await main.findByRole('navigation', { name: 'De queries van Credit leads Q4' }));
+    await vi.waitFor(() => expect(row.queryByRole('link', { name: /Leads per source name/ })).toBeNull());
+    expect(row.getByRole('link', { name: /Partner share per week/ })).toBeTruthy();
+  });
+
+  it('opens the details of the Project when the × takes the open query out of it (DEC-UX-370)', async () => {
+    const partners = { ...QUERY, id: 'q2', name: 'Partner share per week' };
+    const credit = { id: 'p1', name: 'Credit leads Q4', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q1', 'q2'] };
+    const calls = serve({ queries: [{ ...QUERY }, partners], projects: [credit] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const row = within(await main.findByRole('navigation', { name: 'De queries van Credit leads Q4' }, { timeout: 3000 }));
+    await fireEvent.click(await row.findByRole('button', { name: 'Leads per source name uit Credit leads Q4 halen' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/projects/p1/queries/q1' }));
+    await vi.waitFor(() => expect(location.pathname).toBe('/query/projects/p1'));
+    expect(await main.findByRole('navigation', { name: 'De queries van Credit leads Q4' })).toBeTruthy();
   });
 
   it('lists what was done first, and Ctrl+1 to Ctrl+9 highlight a row without doing it (DEC-UX-242)', async () => {
@@ -5413,7 +5426,7 @@ describe('Query', () => {
     const item = await panel.findByRole('link', { name: /Credit leads Q4/ });
     expect(item.textContent).toContain('met Karel Leys');
     expect(item.classList.contains('current')).toBe(true);
-    // The × takes it out of the Project, without asking (OP-UX-106); the open query is still in it, so the row stays.
+    // The × takes it out of the Project, without asking (OP-UX-106); the open query is still in it, so the User stays there with the row (DEC-UX-370).
     await fireEvent.click(row.getByRole('button', { name: 'Partner share per week uit Credit leads Q4 halen' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/projects/p1/queries/q2' }));
     expect(row.queryByRole('link', { name: /Partner share per week/ })).toBeNull();
