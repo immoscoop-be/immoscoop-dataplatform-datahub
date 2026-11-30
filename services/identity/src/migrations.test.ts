@@ -259,7 +259,7 @@ describe.skipIf(!url)('identity migration 0014-admin-without-limit', () => {
     // Admin as it was before: a Request to the Data Team above its ranges.
     await sql`update ${groups} set permissions = jsonb_set(permissions, '{runs.ranges,values,above}', '"request"'::jsonb)`.execute(admin.db);
 
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0015'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0014-admin-without-limit', 'Success']]);
     const held = await sql<{ name: string; above: string }>`
       select name, permissions #>> '{runs.ranges,values,above}' as above from ${groups} order by name`.execute(admin.db);
@@ -267,6 +267,33 @@ describe.skipIf(!url)('identity migration 0014-admin-without-limit', () => {
       { name: 'Admin', above: 'approve' },
       { name: 'Business analyst', above: 'request' },
       { name: 'Lens user', above: 'request' },
+    ]);
+  });
+});
+
+describe.skipIf(!url)('identity migration 0015-admin-free-up-to-a-gigabyte', () => {
+  const schema = `identity_test_${randomBytes(4).toString('hex')}`;
+  const admin = createDatabase<unknown>({ connectionString: url }, schema);
+
+  afterAll(async () => {
+    await sql`drop schema if exists ${sql.id(schema)} cascade`.execute(admin.db);
+    await admin.close();
+  });
+
+  it('lets Admin run freely up to 1 GB, and leaves every other group at 100 MB (DEC-PL-13)', async () => {
+    await migrate({ db: admin.db, schema, migrations: before('0015'), serviceUser: 'postgres' });
+    const groups = sql.id(schema, 'permission_groups');
+    // Every group as it was before: free up to 100 MB.
+    await sql`update ${groups} set permissions = jsonb_set(permissions, '{runs.ranges,values,freeMb}', '100'::jsonb)`.execute(admin.db);
+
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0015-admin-free-up-to-a-gigabyte', 'Success']]);
+    const held = await sql<{ name: string; free: string; above: string }>`
+      select name, permissions #>> '{runs.ranges,values,freeMb}' as free, permissions #>> '{runs.ranges,values,above}' as above from ${groups} order by name`.execute(admin.db);
+    expect(held.rows).toEqual([
+      { name: 'Admin', free: '1000', above: 'approve' },
+      { name: 'Business analyst', free: '100', above: 'request' },
+      { name: 'Lens user', free: '100', above: 'request' },
     ]);
   });
 });

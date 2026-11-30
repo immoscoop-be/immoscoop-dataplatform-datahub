@@ -374,7 +374,7 @@ export interface OutsideTable {
   name: string;
   /** Null for a table only BigQuery knows: dbt does not know it, or not yet. */
   layer: string | null;
-  /** Its columns from dbt, or from BigQuery for a table only BigQuery knows: a double-click on one explains it (FR-SR-62); older answers may lack them. */
+  /** Its columns from dbt, or from BigQuery for a table only BigQuery knows: Info on one explains it (FR-SR-62, DEC-UX-372); older answers may lack them. */
   columns?: { name: string; dataType: string | null; description: string }[];
   partition?: { field: string; unit: string | null } | null;
 }
