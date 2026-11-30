@@ -1259,6 +1259,10 @@ function serve({
     }
     if (query && path.endsWith('/runs')) {
       const body = JSON.parse(init.body as string) as { sql: string; approve: boolean };
+      // Checked before it runs, BigQuery finds an error in it: it does not run (DEC-UX-373).
+      if (body.sql.includes('-- error')) {
+        return json({ error: 'cannot_run', message: 'It cannot run.', preflight: { ...preflightOf(body.sql), runnable: false, bytes: null, range: null, problems: [{ kind: 'invalid', message: 'Unrecognized name: lead_sourc at [3:5]' }] } }, 409);
+      }
       const checked = preflightOf(body.sql);
       if (checked.range === 'approve' && !body.approve) {
         return json({ error: 'approval_needed', message: 'Approve it.', preflight: checked }, 409);
@@ -5013,7 +5017,7 @@ describe('Query', () => {
     const main = within(await screen.findByRole('main'));
     const editor = await main.findByRole('textbox', { name: /Leads per source name/ }, { timeout: 3000 });
     // Its name has the dotted line of a word a double-click explains, and says what it opens.
-    await vi.waitFor(() => expect([...editor.querySelectorAll('.cm-explain')].some((word) => word.getAttribute('title') === 'Dubbelklik voor wat dbt en BigQuery ervan weten')).toBe(true), { timeout: 3000 });
+    await vi.waitFor(() => expect([...editor.querySelectorAll('.cm-explain')].some((word) => word.getAttribute('title') === 'Selecteer het, dan Info, voor wat dbt en BigQuery ervan weten')).toBe(true), { timeout: 3000 });
     editor.focus();
     await fireEvent.keyDown(editor, { key: 'End', code: 'End', ctrlKey: true });
     const row = await quickRow('Info tonen');
@@ -5137,12 +5141,37 @@ describe('Query', () => {
     await fireEvent.click(main.getByRole('button', { name: /^Uitvoeren/ }));
     const approve = await vi.waitFor(() => main.getByRole('button', { name: /Goedkeuren en uitvoeren/ }) as HTMLButtonElement);
     await vi.waitFor(() => expect(document.activeElement).toBe(approve));
+    // The result says it waits for the approval (DEC-UX-373).
+    expect(main.getByRole('status').textContent).toMatch(/Nog niet uitgevoerd: ze leest .*, meer dan .*\./);
     const runs = () => calls.filter((call) => call.method === 'POST' && call.path === '/queries/q1/runs');
     expect(runs()).toHaveLength(1);
     expect(runs()[0]?.body).toMatchObject({ approve: false });
     await fireEvent.click(approve);
     await vi.waitFor(() => expect(runs()).toHaveLength(2));
     expect(runs()[1]?.body).toMatchObject({ approve: true });
+  });
+
+  it('shows why a Run did not run in place of the result of before, which stays a click away (DEC-UX-373)', async () => {
+    serve({ queries: [{ ...QUERY, lastRun: RUN, runs: 1 }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByRole('button', { name: /Uitvoeren\s*80 MB/ }, { timeout: 3000 });
+    await main.findByText('Resultaat van uitvoering 1');
+    await typeInEditor(main.getByRole('textbox', { name: /Leads per source name/ }), ' -- error');
+    await fireEvent.click(main.getByRole('button', { name: /^Uitvoeren/ }));
+    // Not the result of run 1, but why: the error of BigQuery on its line, and where to go.
+    const why = await main.findByRole('alert');
+    expect(why.textContent).toContain('Niet uitgevoerd: de SQL heeft een fout op regel 3.');
+    expect(why.textContent).toContain('Unrecognized name: lead_sourc at [3:5]');
+    expect(within(why).getByRole('button', { name: /Naar regel 3/ })).toBeTruthy();
+    expect(main.getByText('Niet uitgevoerd')).toBeTruthy();
+    expect(main.queryByText('Resultaat van uitvoering 1')).toBeNull();
+    expect(main.queryByRole('button', { name: 'Kopieer het resultaat' })).toBeNull();
+    // The result of run 1 is a click away, previewed from its history.
+    expect(main.getByText(/Het resultaat van uitvoering 1, .*, staat nog in de Geschiedenis\./)).toBeTruthy();
+    await fireEvent.click(main.getByRole('button', { name: 'Toon het' }));
+    await main.findByText(/^Uitvoering 1 bekijken,/);
   });
 
   it('says when the Pre-flight could not be read, and still runs (DEC-UX-280, EC-SR-05)', async () => {

@@ -451,13 +451,15 @@ A User whose Permission group has `queries.outside` ([DEC-PL-09](12-permissions-
 *Note of 2026-11-28: a table of no dbt project Data Hub follows is read too, when BigQuery has it in the project of Data Hub ([FR-SR-75](#fr-sr-75), [DEC-SR-50](#dec-sr-50)).*
 
 <a id="fr-sr-57"></a>
-### FR-SR-57 · A double-click in the SQL explains what a word names
+### FR-SR-57 · Info on a selected word explains what it names
 
-**Status:** Implemented · **Source:** Max, 2026-11-13 ([DEC-UX-221](../../design/principles.md#dec-ux-221)) · **Screens:** [query](../../design/screens/query.html)
+**Status:** Implemented · **Source:** Max, 2026-11-13 ([DEC-UX-221](../../design/principles.md#dec-ux-221)), 2026-11-30 ([DEC-UX-372](../../design/principles.md#dec-ux-372)) · **Screens:** [query](../../design/screens/query.html)
 
-In the editor of Query, a double-click on a word of the SQL selects it, as in any editor, and opens what it names: on a Parameter of the query, its window, where it is changed; on an `@name` that is no Parameter, the window that defines it; on the name of a Resource the User sees, its Summary ([FR-RC-19](05-resource-card.md#fr-rc-19)), with a way to its page; on a field of the Resources of the query, its type, whether it is a partition or cluster column, and its descriptions, the Business Description next to the one from dbt ([FR-RC-18](05-resource-card.md#fr-rc-18)), once for each Resource of the query that holds it. The query stays as it is, and any other word is only selected. Each word a double-click explains has a dotted line under it.
+In the editor of Query, a double-click on a word of the SQL only selects it, as in any editor. When the selection is a word Data Hub explains, a small button "Info" at the end of its line opens what it names, and only a click on it does: on a Parameter of the query, its window, where it is changed; on an `@name` that is no Parameter, the window that defines it; on the name of a Resource the User sees, its Summary ([FR-RC-19](05-resource-card.md#fr-rc-19)), with a way to its page; on a field of the Resources of the query, its type, whether it is a partition or cluster column, and its descriptions, the Business Description next to the one from dbt ([FR-RC-18](05-resource-card.md#fr-rc-18)), once for each Resource of the query that holds it. The query stays as it is, and any other word has no Info. Each word Info explains has a dotted line under it.
 
-**Makes easy:** reading what a Resource is, how to query it and what a field means, at the moment of writing SQL on it, without leaving the query. **Makes hard:** writing SQL on a field or a Resource without knowing what it means, and losing the query to look it up.
+**Makes easy:** reading what a Resource is, how to query it and what a field means, at the moment of writing SQL on it, without leaving the query, and selecting a name to copy or change it without anything opening. **Makes hard:** writing SQL on a field or a Resource without knowing what it means, and losing the query to look it up.
+
+*Note of 2026-11-30: a double-click opened what a word names until Max found it got in the way of selecting a name; Info on the selection replaced it ([DEC-UX-372](../../design/principles.md#dec-ux-372)).*
 
 *Note of 2026-11-13, on building it: the editor finds these words in the syntax of the SQL, and the window of a Resource reads its Summary as its page does ([TR-SR-28](../technical/04-stacks-and-resources.md#tr-sr-28)).*
 
@@ -518,7 +520,7 @@ Cmd+Shift+P or Cmd+K, Ctrl on Windows and Linux, opens the quick window anywhere
 
 **Status:** Implemented · **Source:** Max, 2026-11-14 ([DEC-UX-247](../../design/principles.md#dec-ux-247), [OP-UX-89](../../design/principles.md#op-ux-89)) · **Screens:** [query](../../design/screens/query.html)
 
-In the SQL of a query, a User with `queries.outside` ([FR-SR-56](#fr-sr-56)) double-clicks the name of a table outside Data Hub that the query reads, or asks Show info with the cursor on it, and sees what Data Hub knows of it, without leaving the query: its description, layer and project from dbt; from BigQuery at that moment, whether it is a table, a view, a materialized view or an external table, how it is partitioned and whether BigQuery requires a filter on its partition column, its cluster columns, its size, rows, partitions and last change, and its full name to copy; and its columns, partition and cluster columns first, nested fields under their parent, each with its type from BigQuery and its description from dbt, or from BigQuery where dbt has none. A double-click on a field of such a table shows its type and description at the word. When BigQuery does not answer, the User sees what dbt knew at its last run, said as such. Only a table Data Hub knows, and only for such a User; Data Hub reads its metadata, never its rows, and BigQuery bills nothing for it. Such a table has no page in Data Hub, no Owner and no Level ([DEC-UX-220](../../design/principles.md#dec-ux-220)).
+In the SQL of a query, a User with `queries.outside` ([FR-SR-56](#fr-sr-56)) selects the name of a table outside Data Hub that the query reads and clicks its Info ([DEC-UX-372](../../design/principles.md#dec-ux-372)), or asks Show info with the cursor on it, and sees what Data Hub knows of it, without leaving the query: its description, layer and project from dbt; from BigQuery at that moment, whether it is a table, a view, a materialized view or an external table, how it is partitioned and whether BigQuery requires a filter on its partition column, its cluster columns, its size, rows, partitions and last change, and its full name to copy; and its columns, partition and cluster columns first, nested fields under their parent, each with its type from BigQuery and its description from dbt, or from BigQuery where dbt has none. A double-click on a field of such a table shows its type and description at the word. When BigQuery does not answer, the User sees what dbt knew at its last run, said as such. Only a table Data Hub knows, and only for such a User; Data Hub reads its metadata, never its rows, and BigQuery bills nothing for it. Such a table has no page in Data Hub, no Owner and no Level ([DEC-UX-220](../../design/principles.md#dec-ux-220)).
 
 **Makes easy:** a power user knowing how to read a staging or source table, its partition column first, what its columns hold and whether it is a view over something larger, at the moment of writing SQL on it. **Makes hard:** a full scan of a table whose partitioning nobody looked up, guessing at what a raw column means, and learning through Data Hub about tables of projects it does not follow.
 
@@ -912,6 +914,15 @@ A Broken query cannot run: Run is off, and a callout on top of it names what no 
 **Status:** Implemented · **Source:** Max, 2026-10-28 · [design](../../design/principles.md#detail-page-of-a-resource) · **Screens:** [resource-lineage](../../design/screens/resource-lineage.html)
 
 The tab Lineage shows the Resource in the middle, always, with its direct upstream and downstream models, across the dbt projects Data Hub follows ([FR-AR-08](01-artifact-registry.md#fr-ar-08)). A click on one adds its own next models beside it, a column further out. Data Hub never shows the whole lineage at once.
+
+<a id="fr-sr-76"></a>
+### FR-SR-76 · A Run that did not run says why, in place of the result
+
+**Status:** Implemented · **Source:** Max, 2026-11-30 ([DEC-UX-373](../../design/principles.md#dec-ux-373)) · **Screens:** [query](../../design/screens/query.html)
+
+When a User runs a query and it does not run, because the check before the run finds an error in its SQL, or a read above what runs at once, the result of the query says why instead of showing the result of the run before: the error of BigQuery with its line and a way to that line, or that it waits for the User's approval, or for the Data Team. The result of the last run stays a click away, in its history. The reason stays until the next Run. A Run that did not run is no run: its history keeps nothing of it.
+
+**Makes easy:** seeing at once that the last Run gave nothing and why, and getting to the line that is wrong. **Makes hard:** reading the result of an older run as the answer to the SQL just changed, and copying it on.
 ## Log Catalogue
 
 The first draft of the Log Catalogue started on this page. Because it spans all domains, it now lives in its own file: [Log catalogue](log-catalogue.md).

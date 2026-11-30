@@ -1295,7 +1295,7 @@ if (pbox) {
     else if (e.target.closest('[data-add-filter]')) { noFilter = false; syncRun(); }
   });
   // Info on a selected Parameter opens it, as a click on its tile does; on an @name that is not one, the window that
-  // defines it (OP-UX-141, Proposal). A double-click only selects it, as in any editor
+  // defines it (DEC-UX-372). A double-click only selects it, as in any editor
   document.addEventListener('proto:info-param', e => {
     const at = e.detail;
     if (at.classList.contains('undefined')) open(null, at.dataset.param); else open(at.dataset.param);
@@ -1427,7 +1427,7 @@ if (document.querySelector('.sql-editor')) colourSql(document.querySelector('.sq
       pop.style.top = (below ? rect.bottom + 10 : rect.top - 10 - pop.offsetHeight) + 'px';
       pop.style.setProperty('--arrow-x', Math.max(14, rect.left + rect.width / 2 - left) + 'px');
     };
-    // A double-click only selects, as in any editor (OP-UX-141, Proposal, in place of DEC-UX-221). When the selection is one
+    // A double-click only selects, as in any editor (DEC-UX-372, in place of the double-click of DEC-UX-221). When the selection is one
     // word Data Hub explains, a small button "Info" comes at the end of its line, or at the right edge of the SQL when the
     // line runs further; only a click on it opens what the word names. It goes with the selection, typing and Escape
     const info = Object.assign(document.createElement('button'), { type: 'button', className: 'sel-info', hidden: true });
@@ -1519,7 +1519,7 @@ if (document.querySelector('.sql-editor')) colourSql(document.querySelector('.sq
   }
 }
 
-// What the result shows when the last Run did not run (OP-UX-142, Proposal): why, in place of the result of before. The
+// What the result shows when the last Run did not run (DEC-UX-373): why, in place of the result of before. The
 // result of the last run is a click away: Show it previews run 14 from History, Close goes back to why
 {
   const card = document.querySelector('.result-card[data-rstate]');

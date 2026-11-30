@@ -2937,16 +2937,16 @@ td .dbt-reported { margin-top: 4px; }
 /* The ⓘ of a term right after a button or a link, outside it, as a marker of its own (DEC-UX-340) */
 .lc-ref.lc-after { margin-left: -6px; padding: 0 2px; color: var(--text-secondary); }
 
-/* Info on a selected word of the SQL (OP-UX-141, Proposal): a double-click only selects; when the selection is a word Data
+/* Info on a selected word of the SQL (DEC-UX-372): a double-click only selects; when the selection is a word Data
    Hub explains, a small button at the end of its line opens what it names, and only a click on it does */
 .sel-info { position: fixed; z-index: 26; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px 0 7px;
   border-radius: var(--radius-pill); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-secondary);
-  font: var(--weight-medium) var(--text-meta) var(--font-family); cursor: pointer; box-shadow: 0 2px 8px rgba(20,30,50,.10); }
+  font: var(--weight-medium) var(--text-meta) var(--font-family); cursor: pointer; }
 .sel-info i { font-size: 13px; }
 .sel-info:hover, .sel-info:focus-visible, .sel-info.on { color: var(--text-primary); background: var(--surface-float-hover); border-color: var(--text-muted); }
 .sel-info .mono { font-size: 11px; color: var(--text-muted); }
 
-/* What became of the last Run when it did not run (OP-UX-142, Proposal): why, in place of the result of before */
+/* What became of the last Run when it did not run (DEC-UX-373): why, in place of the result of before */
 .run-outcome { display: flex; flex-direction: column; gap: 8px; margin: 4px 2px; }
 .run-outcome .size-state { margin-top: 0; padding: 14px 16px; }
 .run-outcome .size-state > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

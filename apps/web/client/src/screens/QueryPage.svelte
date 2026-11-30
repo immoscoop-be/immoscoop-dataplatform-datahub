@@ -102,7 +102,7 @@
     hiddenChange?: { id: string; hidden: boolean };
     /** It was hidden or shown again here. */
     onhidden?: (id: string, hidden: boolean) => void;
-    /** The Summary of a Resource, for a double-click on its name in the SQL (DEC-UX-221). */
+    /** The Summary of a Resource, for Info on its name in the SQL (DEC-UX-372). */
     summaryOf?: (id: string) => Promise<SummaryData>;
     /** For a power user, with `queries.outside`: the tables Data Hub knows, to find and add (FR-SR-58). */
     findTables?: (words: string, filter: { layer?: string; project?: string }) => Promise<KnownTable[]>;
@@ -245,6 +245,10 @@
   let page = $state<Page | null>(null);
   let expired = $state(false);
   let failure = $state<string | null>(null);
+  /** Why the last Run did not run, when its check stopped it: shown in place of the result of before (DEC-UX-373). */
+  let stopped = $state<{ preflight: Preflight; sql: string } | null>(null);
+  /** The last run with a result, a click away while the last Run did not run or failed (DEC-UX-373). */
+  let earlier = $state<Run | null>(null);
   let running = $state(false);
   let paging = $state(false);
   let boxOpen = $state(true);
@@ -260,12 +264,12 @@
   /** A run of its history, shown read only, with its result while BigQuery keeps it (OP-UX-27, DEC-UX-99). */
   let preview = $state<{ run: Run; page: Page | null; expired: boolean } | null>(null);
   let parameterWindow = $state<{ key: number; parameter: Parameter | null; defines: MissingParameter | null } | null>(null);
-  /** What a double-click in the SQL opened (DEC-UX-221): the Summary of a Resource, or the descriptions of a field. */
+  /** What Info on a word of the SQL opened (DEC-UX-372): the Summary of a Resource, or the descriptions of a field. */
   let summaryWindow = $state<TableSuggestion | null>(null);
-  /** A table outside Data Hub double-clicked in the SQL, by a power user (FR-SR-62). */
+  /** A table outside Data Hub explained with Info in the SQL, by a power user (FR-SR-62). */
   let outsideWindow = $state<TableSuggestion | null>(null);
   let fieldExplained = $state<{ fields: Suggestion[]; at: At } | null>(null);
-  /** The word under the cursor that a double-click explains: "Show info" in the quick window opens it (DEC-UX-238). */
+  /** The word under the cursor that Info explains: "Show info" in the quick window opens it (DEC-UX-238). */
   let atCursor = $state<AtCursor | null>(null);
   let windows = 0;
   let newSet = $state<{ mode: 'add' | 'remove' | 'same'; resource: string | null } | null>(null);
@@ -527,6 +531,9 @@
     running = true;
     tab = 'result';
     preview = null;
+    stopped = null;
+    // What there is to show a click away when this Run gives no result of its own.
+    const before = run?.state === 'done' ? run : earlier;
     const outcome = await client.run(id, text, values, approve).catch((error: unknown) => {
       console.error('The query could not run', error);
       return null;
@@ -534,19 +541,23 @@
     running = false;
     if (!outcome) {
       failure = t('query.runFailed');
+      earlier = before;
       return;
     }
     if (outcome.kind === 'refused') {
       preflight = outcome.preflight;
       checked = keyOf(text, values);
+      // It did not run: the result says why, not what the run before gave (DEC-UX-373).
+      stopped = { preflight: outcome.preflight, sql: text };
+      earlier = before;
       if (outcome.broken !== undefined) brokenNow(outcome.broken);
       return;
     }
     if (outcome.kind === 'ran') {
-      [run, page, expired, failure] = [outcome.run, outcome.page, false, null];
+      [run, page, expired, failure, earlier] = [outcome.run, outcome.page, false, null, null];
       brokenNow(null);
     } else {
-      [run, page, failure] = [outcome.run, null, outcome.message];
+      [run, page, failure, earlier] = [outcome.run, null, outcome.message, before];
       if (outcome.broken !== undefined) brokenNow(outcome.broken);
     }
     if (outcome.run) {
@@ -690,7 +701,7 @@
       ...more,
     });
     const rows: QuickRow[] = [];
-    // What the cursor is on comes first: a field, a Parameter or a Resource, explained as a double-click does (DEC-UX-238).
+    // What the cursor is on comes first: a field, a Parameter or a Resource, explained as its Info does (DEC-UX-238).
     if (atCursor && !preview) {
       const word = atCursor;
       const about = { parameter: 'quick.query.info.parameter', table: 'quick.query.info.table', field: 'quick.query.info.field' } as const;
@@ -924,7 +935,7 @@
 
   const openParameter = (parameter: Parameter | null, defines: MissingParameter | null = null) => (parameterWindow = { key: ++windows, parameter, defines });
 
-  /** A click on a Resource or a table outside Data Hub on top of the frame: what a double-click on its name opens (DEC-UX-259). */
+  /** A click on a Resource or a table outside Data Hub on top of the frame: what Info on its name opens (DEC-UX-259). */
   function openTable(table: TableSuggestion): void {
     fieldExplained = null;
     summaryWindow = table.outside ? null : table;
@@ -1017,6 +1028,42 @@
       }),
   );
 
+  /** The line and column of a problem, in the SQL that was run: BigQuery's "at [9:9]", or where Data Hub found it. */
+  function placeOf(problem: Problem, text: string): { line: number; column: number } | null {
+    if (problem.kind === 'invalid') {
+      const at = /\[(\d+):(\d+)\]\s*$/.exec(problem.message);
+      return at ? { line: Number(at[1]), column: Number(at[2]) } : null;
+    }
+    if ((problem.kind === 'outside' || problem.kind === 'unknown' || problem.kind === 'undefinedParameter') && problem.start !== null) {
+      const before = text.slice(0, problem.start);
+      return { line: before.split('\n').length, column: problem.start - before.lastIndexOf('\n') };
+    }
+    return null;
+  }
+
+  /** Why a Run did not run, as its result says it (DEC-UX-373): an error, or waiting for an approval or for the Data Team. */
+  function whyStopped(of: { preflight: Preflight; sql: string }): { urgent: boolean; icon: IconName; title: string; text: string; error: string | null; notes: string[]; at: { line: number; column: number } | null } {
+    const { preflight: checked, sql: text } = of;
+    if (!checked.runnable) {
+      const invalid = checked.problems.find((problem) => problem.kind === 'invalid');
+      const at = checked.problems.map((problem) => placeOf(problem, text)).find((place) => place !== null) ?? null;
+      return {
+        urgent: true,
+        icon: 'warning-fill',
+        title: at ? t('query.stopped.errorOn', { line: at.line }) : t('query.stopped.error'),
+        text: invalid ? t('query.stopped.bigquery') : '',
+        error: invalid?.message ?? null,
+        notes: checked.problems.filter((problem) => problem.kind !== 'invalid').map(said),
+        at,
+      };
+    }
+    const read = bytes(checked.bytes ?? 0);
+    if (checked.range === 'request') {
+      return { urgent: false, icon: 'hourglass-medium-fill', title: t('query.stopped.request', { bytes: read, limit: bytes(checked.thresholds.request) }), text: t('query.stopped.request.text'), error: null, notes: checked.warnings.map(said), at: null };
+    }
+    return { urgent: false, icon: 'play-fill', title: t('query.stopped.approve', { bytes: read, limit: bytes(checked.thresholds.approve) }), text: t('query.stopped.approve.text'), error: null, notes: checked.warnings.map(said), at: null };
+  }
+
   function said(problem: Problem | Warning): string {
     switch (problem.kind) {
       case 'empty':
@@ -1063,9 +1110,9 @@
       .map((item) => ({ id: item.id, name: item.displayName, fullName: item.key, other: true }));
     return [...own, ...others, ...outsideTables];
   });
-  /** The tables outside Data Hub the query reads: a double-click explains them, the editor never suggests them (FR-SR-62). */
+  /** The tables outside Data Hub the query reads: Info explains them, the editor never suggests them (FR-SR-62). */
   const outsideTables: TableSuggestion[] = $derived(known.map((table) => ({ id: table.key, name: table.name, fullName: table.fullName, outside: true })));
-  /** Their columns from dbt, or from BigQuery for a table only it knows (DEC-UX-368), which a double-click explains as it does a field of a Resource, without a Business Description. */
+  /** Their columns from dbt, or from BigQuery for a table only it knows (DEC-UX-368), which Info explains as it does a field of a Resource, without a Business Description. */
   const outsideFields: Suggestion[] = $derived(
     known.flatMap((table) =>
       (table.columns ?? []).map((column) => ({
@@ -1292,7 +1339,7 @@
         {#each query.resources as resource (resource.id)}
           <span class="chip" class:gone={!resource.visible}>
             {#if resource.visible && summaryOf}
-              <!-- A click opens its Summary over the query, as a double-click on its name does; "Open the Resource" is in it (DEC-UX-259). -->
+              <!-- A click opens its Summary over the query, as Info on its name does; "Open the Resource" is in it (DEC-UX-259). -->
               <button type="button" class="open" title={t('query.chip.summary')} onclick={() => openTable({ id: resource.id, name: resource.displayName, fullName: resource.fullName ?? resource.key })}>
                 <KindIcon kind="resource" />{resource.displayName}{#if collectionName(resource.collectionId)}<span class="meta">· {collectionName(resource.collectionId)}</span>{/if}
                 <MaturityIcon level={resource.level} small />
@@ -1313,7 +1360,7 @@
         {#each known as table (table.key)}
           <!-- A table outside Data Hub: quiet, dashed, without Level, Owner or Publication (DEC-UX-220). -->
           <!-- Only its name; its layer and that it is no Resource on a hover (DEC-UX-243). -->
-          <!-- A click opens its window, as a double-click on its name does (DEC-UX-259). -->
+          <!-- A click opens its window, as Info on its name does (DEC-UX-259). -->
           <!-- A table only BigQuery knows: the same chip, a database for the cube of a dbt model (DEC-UX-368). -->
           <button
             type="button"
@@ -1532,15 +1579,15 @@
     <div class="result-head">
       <Segmented
         options={[
-          { value: 'result', label: shownRun ? t('query.resultOf', { number: shownRun.number }) : t('query.result') },
+          { value: 'result', label: stopped && !preview ? t('query.stopped.tab') : shownRun ? t('query.resultOf', { number: shownRun.number }) : t('query.result') },
           { value: 'history', label: t('query.historyTab', { count: query.runs }) },
         ]}
         bind:value={tab}
         label={t('query.resultTabs')}
         surface="sub"
       />
-      {#if tab === 'result' && shownRun}<span class="meta">{ago(shownRun.startedAt, language)}{valuesOf(shownRun)}</span>{/if}
-      {#if tab === 'result' && shownRun && shownPage && shownRun.state !== 'failed' && !running}
+      {#if tab === 'result' && shownRun && !(stopped && !preview)}<span class="meta">{ago(shownRun.startedAt, language)}{valuesOf(shownRun)}</span>{/if}
+      {#if tab === 'result' && shownRun && shownPage && shownRun.state !== 'failed' && !running && !(stopped && !preview)}
         <!-- Copy the result, in its upper right corner: a menu button with its first 100 rows as JSON or CSV (DEC-UX-292, DEC-UX-294) -->
         <span class="copy-result">
           <MenuButton
@@ -1586,8 +1633,27 @@
       {/if}
     {:else if running}
       <p class="empty"><Icon name="play-fill" /><span>{t('query.running')}</span><Loading inline /></p>
+    {:else if stopped}
+      <!-- It did not run: why, in place of the result of before, which stays a click away (DEC-UX-373) -->
+      {@const why = whyStopped(stopped)}
+      <div class="outcome">
+        <div class={['reason', why.urgent ? 'urgent' : 'caution']} role={why.urgent ? 'alert' : 'status'}>
+          <Icon name={why.icon} />
+          <div>
+            <p><b>{why.title}</b>{#if why.text}{' '}{why.text}{/if}</p>
+            {#if why.error}<p class="bq-error">{why.error}</p>{/if}
+            {#each why.notes as note (note)}<p>{note}</p>{/each}
+            {#if why.at}
+              {@const at = why.at}
+              <p><Button variant="outline" onclick={() => editor?.goTo(at.line, at.column)}><Icon name="arrow-bend-up-left-fill" />{t('query.stopped.goTo', { line: at.line })}</Button></p>
+            {/if}
+          </div>
+        </div>
+        {#if earlier}{@render lastResult(earlier)}{/if}
+      </div>
     {:else if failure}
       <p class="empty failed" role="alert"><Icon name="warning-fill" /><span><b>{t('query.failed')}</b> {failure}</span></p>
+      {#if earlier}{@render lastResult(earlier)}{/if}
     {:else if expired && run}
       <p class="empty">
         <Icon name="info" /><span><b>{t('query.expired')}</b> {t('query.expired.text')}</span>
@@ -1700,6 +1766,13 @@
 {:else}
   <Loading />
 {/if}
+
+{#snippet lastResult(of: Run)}
+  <p class="last-result">
+    <Icon name="clock-counter-clockwise" /><span>{t('query.stopped.last', { number: of.number, when: when(of.startedAt) })}</span>
+    <button class="show-last" type="button" onclick={() => openPreview(of)}>{t('query.stopped.show')}</button>
+  </p>
+{/snippet}
 
 {#snippet grid(of: Run, rows: Page)}
   <DataGrid columns={rows.columns} rows={rows.rows} first={(rows.number - 1) * rows.size + 1} label={t('query.resultOf', { number: of.number })} fill />
@@ -1851,6 +1924,22 @@
   .empty > span { flex: 1; min-width: 200px; }
   .empty b { font-weight: var(--weight-medium); }
   .failed > :global(.icon) { color: var(--signal-urgent); }
+  /* Why a Run did not run, in place of the result of before (DEC-UX-373) */
+  .outcome { display: flex; flex-direction: column; gap: 8px; }
+  .reason { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius-md); font-size: var(--text-small); line-height: 1.5; }
+  .reason > :global(.icon) { font-size: 18px; flex: none; margin-top: 1px; }
+  .reason > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .reason p { margin: 0; }
+  .reason b { font-weight: var(--weight-medium); }
+  .reason.urgent { background: color-mix(in srgb, var(--signal-urgent) 11%, var(--surface-solid)); }
+  .reason.urgent > :global(.icon) { color: var(--signal-urgent); }
+  .reason.caution { background: color-mix(in srgb, var(--signal-warn) 13%, var(--surface-solid)); }
+  .reason.caution > :global(.icon) { color: var(--signal-warn); }
+  .bq-error { font: 12px/1.55 var(--font-mono); color: var(--text-primary); background: var(--surface-solid); border-radius: var(--radius-sm); padding: 8px 10px; overflow-wrap: anywhere; }
+  .last-result { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 4px; color: var(--text-muted); font-size: var(--text-small); }
+  .last-result > :global(.icon) { font-size: 15px; }
+  .show-last { border: 0; background: none; padding: 0; font: inherit; color: var(--text-secondary); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .show-last:hover { color: var(--text-primary); }
   .foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; padding: 8px 10px 0; font-size: var(--text-meta); color: var(--text-muted); }
   .dot { color: var(--tint-active); }
   .ref { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); }
