@@ -1800,7 +1800,8 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     stub(edaView([grain, volume]));
     answers[`POST ${EDA_PATH}/probes/volumeOverTime/runs`] = (body) =>
       (body as { approve: boolean }).approve ? [200, { state: 'ran', eda: edaView([grain, volume]) }] : [200, { state: 'approve', bytes: 240_000_000 }];
-    const token = await admin();
+    // A group that runs freely up to 100 MB, as Data Hub does; Admin itself runs freely up to 1 GB (DEC-PL-13).
+    const token = await issuer.sign({ permissions: permissionsOf('admin', (permissions) => (permissions['runs.ranges'].values = { freeMb: 100, approveGb: 1, above: 'approve' })) });
     const waiting = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'volumeOverTime', fields: ['week_start'] }, token);
     expect(waiting.structuredContent).toMatchObject({
       view: 'eda',
