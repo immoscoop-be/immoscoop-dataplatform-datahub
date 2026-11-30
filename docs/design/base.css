@@ -2936,3 +2936,28 @@ td .dbt-reported { margin-top: 4px; }
 .kf-proposed { margin-left: auto; }
 /* The ⓘ of a term right after a button or a link, outside it, as a marker of its own (DEC-UX-340) */
 .lc-ref.lc-after { margin-left: -6px; padding: 0 2px; color: var(--text-secondary); }
+
+/* Info on a selected word of the SQL (OP-UX-141, Proposal): a double-click only selects; when the selection is a word Data
+   Hub explains, a small button at the end of its line opens what it names, and only a click on it does */
+.sel-info { position: fixed; z-index: 26; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px 0 7px;
+  border-radius: var(--radius-pill); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-secondary);
+  font: var(--weight-medium) var(--text-meta) var(--font-family); cursor: pointer; box-shadow: 0 2px 8px rgba(20,30,50,.10); }
+.sel-info i { font-size: 13px; }
+.sel-info:hover, .sel-info:focus-visible, .sel-info.on { color: var(--text-primary); background: var(--surface-float-hover); border-color: var(--text-muted); }
+.sel-info .mono { font-size: 11px; color: var(--text-muted); }
+
+/* What became of the last Run when it did not run (OP-UX-142, Proposal): why, in place of the result of before */
+.run-outcome { display: flex; flex-direction: column; gap: 8px; margin: 4px 2px; }
+.run-outcome .size-state { margin-top: 0; padding: 14px 16px; }
+.run-outcome .size-state > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.run-outcome .bq-error { font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-primary); background: var(--surface-solid); border-radius: var(--radius-sm); padding: 8px 10px; overflow-wrap: anywhere; }
+.run-outcome .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.run-outcome-last { display: flex; align-items: center; gap: 6px; padding: 0 4px; color: var(--text-muted); font-size: var(--text-small); }
+.run-outcome-last i { font-size: 15px; }
+.result-card[data-rstate]:not([data-rstate="ok"]):not([data-rstate="failed"]):not(.previewing) .result-copy,
+.result-card[data-rstate="failed"]:not(.previewing) .result-copy,
+.result-card[data-rstate]:not([data-rstate="ok"]):not(.previewing) #result-grid,
+.result-card[data-rstate]:not([data-rstate="ok"]):not(.previewing) .result-foot { display: none !important; }
+.result-card.previewing .run-outcome { display: none !important; }
+.sql-err { text-decoration: underline wavy var(--signal-urgent); text-underline-offset: 3px; background: color-mix(in srgb, var(--signal-urgent) 10%, transparent); border-radius: 3px; }
+.sql-editor .ln.flash { background: color-mix(in srgb, var(--signal-urgent) 12%, transparent); }
