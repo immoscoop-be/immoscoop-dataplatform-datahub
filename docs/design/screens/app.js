@@ -1053,7 +1053,7 @@ const syncRun = () => {
   const scope = new Set([...document.querySelectorAll('#scope-chips [data-res]:not([hidden])')].map(c => c.dataset.res));
   // A table Data Hub knows that is no Resource is no error for a power user (DEC-UX-220)
   // nor, since DEC-SR-50, any other table BigQuery has in the project of Data Hub (data-known="bq"); one it does not have stays an error
-  live('.sql-key[data-table]').forEach(t => { const out = !scope.has(t.dataset.table) && !t.dataset.known && !t.dataset.missing; t.classList.toggle('outside', out || !!t.dataset.missing); t.title = t.dataset.missing ? 'Not a table in BigQuery' : out ? 'Not a resource of this query' : t.dataset.known === 'bq' ? 'Double-click for what BigQuery knows of it' : t.dataset.known ? 'Double-click for what dbt and BigQuery know of it' : 'Double-click for its Summary'; });
+  live('.sql-key[data-table]').forEach(t => { const out = !scope.has(t.dataset.table) && !t.dataset.known && !t.dataset.missing; t.classList.toggle('outside', out || !!t.dataset.missing); t.title = t.dataset.missing ? 'Not a table in BigQuery' : out ? 'Not a resource of this query' : t.dataset.known === 'bq' ? 'Select it for its info: what BigQuery knows of it' : t.dataset.known ? 'Select it for its info: what dbt and BigQuery know of it' : 'Select it for its info: its Summary'; });
   const missing = [...new Set(live('.sql-key[data-missing]').map(t => t.dataset.table))];
   const known = [...new Set(live('.sql-key[data-known]').map(t => t.dataset.table + '|' + t.dataset.known))].map(k => k.split('|'));
   const tables = [...new Set(live('.sql-key.outside:not([data-missing])').map(t => t.dataset.table))];
@@ -1065,8 +1065,8 @@ const syncRun = () => {
     + (t === removedRes ? '' : `<button class="text-link" type="button" data-add-res="${t}">Add it to this query</button>`) + '</span>').join('')
     + known.map(([t, layer]) => layer === 'bq'
       // A table only BigQuery knows (DEC-UX-368): the same quiet dashed chip, a database for the cube of a dbt model
-      ? `<span class="scope-chip known" data-known="bq" title="Not in dbt · a table BigQuery has that no dbt project Data Hub follows knows, or not yet; no Resource, so no Owner, Level or Publication. Double-click its name in the SQL for what BigQuery knows of it"><i class="ph ph-database kind-icon" role="img" aria-label="Table in BigQuery"></i><span class="mono">${t}</span></span>`
-      : `<span class="scope-chip known" title="${layer} · a table Data Hub knows from a dbt project it follows; no Resource, so no Owner, Level or Publication. Double-click its name in the SQL for what dbt and BigQuery know of it"><i class="ph ph-cube kind-icon" role="img" aria-label="Model"></i><span class="mono">${t}</span></span>`).join('');
+      ? `<span class="scope-chip known" data-known="bq" title="Not in dbt · a table BigQuery has that no dbt project Data Hub follows knows, or not yet; no Resource, so no Owner, Level or Publication. Select its name in the SQL, then Info, for what BigQuery knows of it"><i class="ph ph-database kind-icon" role="img" aria-label="Table in BigQuery"></i><span class="mono">${t}</span></span>`
+      : `<span class="scope-chip known" title="${layer} · a table Data Hub knows from a dbt project it follows; no Resource, so no Owner, Level or Publication. Select its name in the SQL, then Info, for what dbt and BigQuery know of it"><i class="ph ph-cube kind-icon" role="img" aria-label="Model"></i><span class="mono">${t}</span></span>`).join('');
   const knownLine = document.getElementById('q-known');
   if (knownLine) { knownLine.hidden = !known.length; knownLine.querySelector('.mono').textContent = known.map(([t]) => t).join(', '); }
   // ...and it cannot become a Lens: "Make it a lens" is greyed (DEC-LE-22)
@@ -1294,11 +1294,10 @@ if (pbox) {
     else if (e.target.closest('[data-define-first]')) open(null, missing(inSql())[0]);
     else if (e.target.closest('[data-add-filter]')) { noFilter = false; syncRun(); }
   });
-  // A double-click on a Parameter in the SQL opens it, as a click on its tile does; an @name that is not one, to be
-  // defined (DEC-UX-221). The word is selected as well, as in any editor
-  document.querySelector('.sql-editor')?.addEventListener('dblclick', e => {
-    const at = e.target.closest('.sql-param[data-param]');
-    if (!at) return;
+  // Info on a selected Parameter opens it, as a click on its tile does; on an @name that is not one, the window that
+  // defines it (DEC-UX-372). A double-click only selects it, as in any editor
+  document.addEventListener('proto:info-param', e => {
+    const at = e.detail;
     if (at.classList.contains('undefined')) open(null, at.dataset.param); else open(at.dataset.param);
   });
   document.querySelector('[data-group="dbl"] [data-target="param"]')?.addEventListener('click', () => open('dateFrom'));
@@ -1326,13 +1325,13 @@ function colourSql(root) {
         if (!cls) continue;
         const span = document.createElement('span');
         span.className = cls; span.textContent = m[0];
-        if (cls === 'sql-field') { span.dataset.field = m[3]; span.title = 'Double-click for its descriptions'; }
+        if (cls === 'sql-field') { span.dataset.field = m[3]; span.title = 'Select it for its info: its type and descriptions'; }
         frag.append(text.slice(last, m.index), span); last = m.index + m[0].length; changed = true;
       }
       if (changed) { frag.append(text.slice(last)); node.replaceWith(frag); }
     });
   });
-  root.querySelectorAll('.sql-param[data-param]:not(.undefined)').forEach(at => { at.title = 'Double-click to open it'; });
+  root.querySelectorAll('.sql-param[data-param]:not(.undefined)').forEach(at => { at.title = 'Select it for its info: its kind and value'; });
 }
 if (document.querySelector('.sql-editor')) colourSql(document.querySelector('.sql-editor'));
 
@@ -1428,15 +1427,62 @@ if (document.querySelector('.sql-editor')) colourSql(document.querySelector('.sq
       pop.style.top = (below ? rect.bottom + 10 : rect.top - 10 - pop.offsetHeight) + 'px';
       pop.style.setProperty('--arrow-x', Math.max(14, rect.left + rect.width / 2 - left) + 'px');
     };
-    box.addEventListener('dblclick', e => {
-      const key = e.target.closest('.sql-key[data-table]');
-      if (key) { if (key.dataset.known) showKnown(key.dataset.known === 'bq' ? 'bq' : 'known'); else if (RESOURCES[key.dataset.table] && !key.classList.contains('outside')) showResource(key.dataset.table); return; }
-      if (e.target.closest('.sql-param')) return;
-      const field = e.target.closest('.sql-field');
-      if (field && FIELDS[field.dataset.field]) { showField(field.dataset.field, field.getBoundingClientRect()); return; }
-      const sel = getSelection(), word = sel.toString().trim();
-      if (FIELDS[word] && sel.rangeCount) showField(word, sel.getRangeAt(0).getBoundingClientRect());
-    });
+    // A double-click only selects, as in any editor (DEC-UX-372, in place of the double-click of DEC-UX-221). When the selection is one
+    // word Data Hub explains, a small button "Info" comes at the end of its line, or at the right edge of the SQL when the
+    // line runs further; only a click on it opens what the word names. It goes with the selection, typing and Escape
+    const info = Object.assign(document.createElement('button'), { type: 'button', className: 'sel-info', hidden: true });
+    document.body.append(info);
+    let picked = null;
+    const targetOf = () => {
+      const sel = getSelection();
+      if (!sel.rangeCount || sel.isCollapsed) return null;
+      const range = sel.getRangeAt(0), word = sel.toString().trim();
+      if (!word || /\s/.test(word)) return null;
+      let node = range.commonAncestorContainer;
+      if (node.nodeType === 3) node = node.parentElement;
+      if (!box.contains(node) || node.closest('.ln.off')) return null;
+      const rect = () => range.getBoundingClientRect();
+      const key = node.closest('.sql-key[data-table]');
+      if (key) {
+        if (key.dataset.known) { const which = key.dataset.known === 'bq' ? 'bq' : 'known'; return { at: key, name: key.dataset.table, what: 'what is known of this table', open: () => showKnown(which) }; }
+        if (RESOURCES[key.dataset.table] && !key.classList.contains('outside')) return { at: key, name: key.dataset.table, what: 'its Summary', open: () => showResource(key.dataset.table) };
+        return null;
+      }
+      const param = node.closest('.sql-param[data-param]');
+      if (param) return { at: param, name: '@' + param.dataset.param, what: param.classList.contains('undefined') ? 'define it' : 'its kind and value', open: () => document.dispatchEvent(new CustomEvent('proto:info-param', { detail: param })) };
+      const field = node.closest('.sql-field');
+      const name = field?.dataset.field ?? word;
+      if (FIELDS[name]) return { at: field ?? node, name, what: 'its type and descriptions', open: () => showField(name, rect()) };
+      return null;
+    };
+    const place = () => {
+      picked = targetOf();
+      if (!picked) { info.hidden = true; info.classList.remove('on'); return; }
+      const line = picked.at.closest('.ln'), code = line.querySelector('.ln-code');
+      const r = document.createRange(); r.selectNodeContents(code);
+      const end = [...r.getClientRects()].reduce((max, c) => Math.max(max, c.right), 0);
+      info.innerHTML = `<i class="ph ph-info" aria-hidden="true"></i>Info`;
+      info.title = `Info on ${picked.name}: ${picked.what}`;
+      info.setAttribute('aria-label', info.title);
+      info.hidden = false;
+      const edge = box.getBoundingClientRect().right - 6, lineRect = line.getBoundingClientRect();
+      info.style.left = Math.min(end + 14, edge - info.offsetWidth) + 'px';
+      info.style.top = (lineRect.top + Math.min(lineRect.height, 21) / 2 - info.offsetHeight / 2) + 'px';
+    };
+    box.addEventListener('dblclick', () => setTimeout(place));
+    box.addEventListener('mouseup', () => setTimeout(place));
+    box.addEventListener('keyup', e => { if (e.shiftKey) place(); });
+    document.addEventListener('selectionchange', () => { if (!info.hidden && !targetOf()) { info.hidden = true; info.classList.remove('on'); } });
+    // The button keeps the selection: its mousedown does not move it
+    info.addEventListener('mousedown', e => e.preventDefault());
+    info.addEventListener('click', () => { if (!picked) return; info.classList.add('on'); picked.open(); });
+    document.addEventListener('keydown', e => { if (!info.hidden && (e.key === 'Escape' || e.key.length === 1) && !e.metaKey && !e.ctrlKey) { info.hidden = true; info.classList.remove('on'); } });
+    box.closest('.main, main')?.addEventListener('scroll', () => { info.hidden = true; }, true);
+    const pick = el => {
+      const range = document.createRange(); range.selectNodeContents(el);
+      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
+      place();
+    };
     // A click on a Resource on top of the frame opens what a double-click on its name opens; a table outside Data Hub
     // its window (DEC-UX-259). The × on it takes it out of this query (DEC-UX-287)
     document.getElementById('scope-chips')?.addEventListener('click', e => {
@@ -1450,35 +1496,72 @@ if (document.querySelector('.sql-editor')) colourSql(document.querySelector('.sq
     document.addEventListener('mousedown', e => { if (!pop.contains(e.target)) shut(); });
     document.addEventListener('keydown', e => { if (!pop.hidden && (e.key === 'Escape' || e.key.length === 1)) shut(); });
     box.closest('.main, main')?.addEventListener('scroll', shut, true);
-    // The switch "Double-click", for the prototype: each case at once
+    // The switch "Info", for the prototype: a field selected with its button, then what each kind opens
     const dbl = target => document.querySelector(`[data-group="dbl"] [data-target="${target}"]`);
-    dbl('none')?.addEventListener('click', () => { shut(); rs.hidden = true; kt.hidden = true; document.getElementById('pm').hidden = true; });
-    dbl('resource')?.addEventListener('click', () => { document.getElementById('pm').hidden = true; showResource('weekly_lead_volume'); });
-    dbl('field')?.addEventListener('click', () => {
-      rs.hidden = true; kt.hidden = true; document.getElementById('pm').hidden = true;
-      const word = [...box.querySelectorAll('.ln:not([hidden]):not(.off) .sql-field[data-field="lead_source"]')][0];
-      if (!word) return;
-      const range = document.createRange(); range.selectNodeContents(word);
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      setTimeout(() => showField('lead_source', word.getBoundingClientRect()));
-    });
-    dbl('param')?.addEventListener('click', () => { shut(); rs.hidden = true; kt.hidden = true; });
+    const clear = () => { shut(); rs.hidden = true; kt.hidden = true; document.getElementById('pm').hidden = true; getSelection().removeAllRanges(); info.hidden = true; info.classList.remove('on'); };
+    const firstField = name => [...box.querySelectorAll(`.ln:not([hidden]):not(.off) .sql-field[data-field="${name}"]`)][0];
+    // Selected, and Info clicked: what the word names opens, its button pressed
+    const choose = el => { if (!el) return; setTimeout(() => { pick(el); info.click(); }); };
+    dbl('none')?.addEventListener('click', clear);
+    dbl('selected')?.addEventListener('click', () => { clear(); const word = firstField('lead_source'); if (word) setTimeout(() => pick(word)); });
+    dbl('resource')?.addEventListener('click', () => { clear(); choose(box.querySelector('.ln:not([hidden]) .sql-key[data-table="weekly_lead_volume"]')); });
+    dbl('field')?.addEventListener('click', () => { clear(); choose(firstField('lead_source')); });
+    dbl('param')?.addEventListener('click', () => { clear(); choose(box.querySelector('.ln:not([hidden]):not(.off) .sql-param[data-param="dateFrom"]')); });
     // A table outside Data Hub is in the SQL of a power user's query: the switch SQL shows it first
     const knownSql = () => document.querySelector('[data-group="sqlstate"] [data-target="known"]')?.click();
     dbl('known')?.addEventListener('click', () => { document.getElementById('pm').hidden = true; knownSql(); showKnown('known'); });
     dbl('view')?.addEventListener('click', () => { document.getElementById('pm').hidden = true; knownSql(); showKnown('view'); });
     dbl('bq')?.addEventListener('click', () => { document.getElementById('pm').hidden = true; document.querySelector('[data-group="sqlstate"] [data-target="bq"]')?.click(); showKnown('bq'); });
-    dbl('knownfield')?.addEventListener('click', () => {
-      rs.hidden = true; kt.hidden = true; document.getElementById('pm').hidden = true; knownSql();
-      const word = box.querySelector('.ln[data-variant="known"] .sql-field[data-field="lead_id"]');
-      if (!word) return;
-      const range = document.createRange(); range.selectNodeContents(word);
-      const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);
-      setTimeout(() => showField('lead_id', word.getBoundingClientRect()));
-    });
+    dbl('knownfield')?.addEventListener('click', () => { clear(); knownSql(); choose(box.querySelector('.ln[data-variant="known"] .sql-field[data-field="lead_id"]')); });
     // ?dbl= in the address was clicked before these listeners were there
     const asked = new URLSearchParams(location.search).get('dbl');
     if (asked && asked !== 'none') dbl(asked)?.click();
+  }
+}
+
+// What the result shows when the last Run did not run (DEC-UX-373): why, in place of the result of before. The
+// result of the last run is a click away: Show it previews run 14 from History, Close goes back to why
+{
+  const card = document.querySelector('.result-card[data-rstate]');
+  if (card) {
+    const hist = document.getElementById('hist-tab');
+    // The SQL with the error of the switch on line 9, and the bar saying what stops it (DEC-UX-154); any other state puts
+    // back the SQL the switch "SQL" chose
+    const sqlBack = () => document.querySelector('[data-group="sqlstate"] .seg.on')?.click();
+    const withError = () => {
+      document.querySelectorAll('.ln[data-variant]').forEach(l => l.classList.toggle('off', l.dataset.variant !== 'error'));
+      document.getElementById('run-pf')?.classList.remove('shown');
+      document.getElementById('run-note')?.classList.add('shown');
+      const note = document.getElementById('run-note-text');
+      if (note) note.innerHTML = 'Line 9: <span class="mono">lead_sourc</span> is not a column of these Resources. Did you mean <span class="mono">lead_source</span>?';
+      document.querySelectorAll('[data-define-first], [data-add-filter]').forEach(x => { x.hidden = true; });
+      const run = document.getElementById('run-btn');
+      if (run) { run.disabled = true; run.classList.remove('high'); run.dataset.was ??= run.innerHTML; run.innerHTML = '<i class="ph-fill ph-play" style="font-size:14px"></i>Run'; }
+    };
+    const errorBack = () => { const run = document.getElementById('run-btn'); if (run?.dataset.was) { run.innerHTML = run.dataset.was; delete run.dataset.was; run.classList.add('high'); } sqlBack(); };
+    document.querySelectorAll('[data-group="rstate"] [data-target]').forEach(b => b.addEventListener('click', () => {
+      // The Parameters render after this: the bar is set again once they did
+      if (b.dataset.target === 'error') { withError(); setTimeout(withError, 300); } else if (card.dataset.rstate === 'error') errorBack();
+      card.dataset.rstate = b.dataset.target;
+      card.classList.remove('previewing');
+      document.querySelector('[data-group="hprev"] [data-target="off"]')?.click();
+      document.querySelector('[data-group="rtab"] [data-target="result"]')?.click();
+      if (hist) hist.textContent = b.dataset.target === 'failed' ? 'History · 15 runs' : 'History · 14 runs';
+    }));
+    document.querySelectorAll('[data-show-last]').forEach(b => b.addEventListener('click', () => {
+      card.classList.add('previewing');
+      document.querySelector('[data-group="hprev"] [data-target="p14"]')?.click();
+    }));
+    document.querySelectorAll('[data-close-last]').forEach(b => b.addEventListener('click', () => card.classList.remove('previewing')));
+    // Go to line 9: the line with the error, in view, its word selected
+    document.querySelectorAll('[data-goto-line]').forEach(b => b.addEventListener('click', () => {
+      const line = [...document.querySelectorAll('.sql-editor .ln:not([hidden]):not(.off)')].find(l => l.querySelector('.ln-no')?.textContent === b.dataset.gotoLine);
+      line?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      line?.classList.add('flash');
+      setTimeout(() => line?.classList.remove('flash'), 1600);
+    }));
+    const asked = new URLSearchParams(location.search).get('rstate');
+    if (asked) document.querySelector(`[data-group="rstate"] [data-target="${asked}"]`)?.click();
   }
 }
 

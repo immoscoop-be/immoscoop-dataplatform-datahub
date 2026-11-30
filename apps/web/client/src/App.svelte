@@ -720,7 +720,7 @@
         ? (page.message ?? null)
         : null,
   );
-  /** The Summary of a Resource, as its page builds it, for a double-click on its name in the SQL (DEC-UX-221): a piece that does not come leaves out its part. */
+  /** The Summary of a Resource, as its page builds it, for Info on its name in the SQL (DEC-UX-372): a piece that does not come leaves out its part. */
   async function summaryOf(id: string): Promise<SummaryData> {
     const [resource, log, related, storage, threads] = await Promise.all([
       catalogue.resource(id),

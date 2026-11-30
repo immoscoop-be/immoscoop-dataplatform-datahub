@@ -46,7 +46,7 @@ describe('the SQL editor', () => {
     expect(document.getSelection()?.toString()).toBe('row');
   });
 
-  it('tells which word the cursor is on that a double-click explains, and opens it as a double-click does (DEC-UX-238)', async () => {
+  it('tells which word the cursor is on that Info explains, and opens it as Info does (DEC-UX-238)', async () => {
     const oncursor = vi.fn();
     const onexplain = vi.fn();
     const { component } = render(SqlEditor, {
@@ -66,6 +66,34 @@ describe('the SQL editor', () => {
     // Off the word, it says so once.
     await fireEvent.keyDown(editor, { key: 'Home', code: 'Home', ctrlKey: true });
     await vi.waitFor(() => expect(oncursor).toHaveBeenLastCalledWith(null));
+  });
+
+  it('opens nothing on a double-click, and what a selected word names only with its Info (DEC-UX-372)', async () => {
+    const onexplain = vi.fn();
+    const onmark = vi.fn();
+    render(SqlEditor, {
+      value: 'lead_source',
+      suggestions: [{ name: 'lead_source', type: 'STRING', resource: 'Weekly', role: null, description: '', businessDescription: '' }],
+      label: 'SQL',
+      onexplain,
+      onmark,
+    });
+    const editor = content();
+    editor.focus();
+    // A double-click only selects, as in any editor.
+    await fireEvent.dblClick(editor);
+    expect(onexplain).not.toHaveBeenCalled();
+    // Selected, the field has its Info, named for what it opens; a click on it opens the field.
+    await fireEvent.keyDown(editor, { key: 'a', code: 'KeyA', ctrlKey: true });
+    const button = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLButtonElement>('.cm-info');
+      expect(found?.getAttribute('aria-label')).toBe('Info over lead_source: het type en de beschrijvingen');
+      return found as HTMLButtonElement;
+    });
+    expect(button.textContent).toBe('Info');
+    await fireEvent.click(button);
+    expect(onexplain).toHaveBeenCalledWith(expect.objectContaining({ kind: 'field', name: 'lead_source' }));
+    expect(button.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('starts a new line at the indent of the line above on Enter, never more or less (DEC-UX-234)', async () => {
@@ -133,7 +161,7 @@ describe('the SQL editor', () => {
     expect(editor.textContent).toContain('`p.dbt.lead_sources`');
   });
 
-  it('colours the SQL by kind of word, and puts a dotted line under what a double-click explains (DEC-UX-222, DEC-UX-223)', async () => {
+  it('colours the SQL by kind of word, and puts a dotted line under what Info explains (DEC-UX-222, DEC-UX-223, DEC-UX-372)', async () => {
     render(SqlEditor, {
       value: "select week_start, count(*) as n\nfrom `p.dbt.weekly`\nwhere week_start >= @dateFrom and lead_source = 'web' and n > 1 and channel = @leadChannel",
       suggestions: [{ name: 'week_start', type: 'DATE', resource: 'Weekly', role: { kind: 'partition' }, description: '', businessDescription: '' }],
@@ -149,10 +177,10 @@ describe('the SQL editor', () => {
     });
     // A Parameter, the Resource by its table and each use of its field; not a word it does not know, nor an error.
     expect(explained).toEqual([
-      ['week_start', 'Dubbelklik voor de beschrijvingen'],
-      ['`p.dbt.weekly`', 'Dubbelklik voor de samenvatting'],
-      ['week_start', 'Dubbelklik voor de beschrijvingen'],
-      ['@dateFrom', 'Dubbelklik om deze Parameter te openen'],
+      ['week_start', 'Selecteer het, dan Info, voor de beschrijvingen'],
+      ['`p.dbt.weekly`', 'Selecteer het, dan Info, voor de samenvatting'],
+      ['week_start', 'Selecteer het, dan Info, voor de beschrijvingen'],
+      ['@dateFrom', 'Selecteer het, dan Info, om deze Parameter te openen'],
     ]);
     const words = (kind: string) => [...document.querySelectorAll(`.${kind}`)].map((element) => element.textContent);
     expect(words('cm-kw')).toEqual(expect.arrayContaining(['select', 'count', 'as', 'from', 'where', 'and']));
@@ -174,8 +202,8 @@ describe('the SQL editor', () => {
       return found;
     });
     expect(explained).toEqual([
-      ['lead_id', 'Dubbelklik voor de beschrijvingen'],
-      ['`p.staging.stg_leads`', 'Dubbelklik voor wat dbt en BigQuery ervan weten'],
+      ['lead_id', 'Selecteer het, dan Info, voor de beschrijvingen'],
+      ['`p.staging.stg_leads`', 'Selecteer het, dan Info, voor wat dbt en BigQuery ervan weten'],
     ]);
   });
 
