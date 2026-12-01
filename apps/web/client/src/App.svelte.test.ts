@@ -4822,14 +4822,13 @@ describe('Query', () => {
     const chip = (await main.findByText('stg_oltp__leads', { selector: '.chip .mono' }, { timeout: 3000 })).closest('.chip') as HTMLElement;
     expect(chip.textContent?.trim()).toBe('stg_oltp__leads');
     expect(chip.title).toMatch(/^staging · een tabel die Data Hub kent uit een dbt-project dat het volgt/);
-    // It runs, but cannot become a Lens: greyed, with why, and a line under the question.
+    // It runs, but cannot become a Lens: greyed, with why; no line under the question says so (DEC-UX-374).
     expect(await main.findByRole('button', { name: /Uitvoeren\s*80 MB/ })).toBeTruthy();
     const button = main.getByRole('button', { name: 'Maak er een Lens van' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     const why = (document.getElementById(button.closest('[aria-describedby]')?.getAttribute('aria-describedby') ?? '')?.textContent ?? '').replace(/\s+/g, ' ').trim();
     expect(why).toBe('Een Lens wordt alleen gemaakt op gepubliceerde Resources. Hij leest een tabel buiten Data Hub: stg_oltp__leadsstaging Lees er een Resource in de plaats; dan werkt deze knop.');
-    const line = main.getByText(/Leest een tabel buiten Data Hub:/).closest('p') as HTMLElement;
-    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('Leest een tabel buiten Data Hub: stg_oltp__leads. Een Lens maak je enkel op gepubliceerde Resources, dus deze query kan er geen worden.');
+    expect(main.queryByText(/Leest een tabel buiten Data Hub:/)).toBeNull();
   });
 
   it('lets a power user start a query from SQL, without Resources, and nobody else (FR-SR-56, DEC-UX-220)', async () => {
@@ -5056,8 +5055,7 @@ describe('Query', () => {
     expect(chip.textContent?.trim()).toBe('intm_touch__touchDate');
     expect(chip.title).toMatch(/^Niet in dbt · een tabel die BigQuery heeft, maar die geen dbt-project dat Data Hub volgt kent, of nog niet/);
     expect(await main.findByRole('button', { name: /Uitvoeren\s*40 MB/ })).toBeTruthy();
-    const line = main.getByText(/Leest een tabel buiten Data Hub:/).closest('p') as HTMLElement;
-    expect(line.textContent).toContain('intm_touch__touchDate');
+    expect(main.queryByText(/Leest een tabel buiten Data Hub:/)).toBeNull();
 
     // Its window: nothing from dbt, its dataset, its columns from BigQuery, asked by its full name in its own case.
     await fireEvent.click(chip);
@@ -5448,8 +5446,8 @@ describe('Query', () => {
     // Its details tab names the Project, and how many are in it.
     expect(row.getByRole('link', { name: /^Credit leads Q4/ }).textContent).toContain('2');
     expect((await row.findByRole('link', { name: /Partner share per week/ })).getAttribute('href')).toBe('/query/q2');
-    // The breadcrumb of the query names its Project.
-    expect((await main.findByRole('link', { name: 'Credit leads Q4' })).getAttribute('href')).toBe('/query/projects/p1');
+    // No breadcrumb: the row names the Project (DEC-UX-374).
+    expect(main.queryByRole('link', { name: 'Credit leads Q4' })).toBeNull();
     // The panel lists the Project above the history, the active one standing out.
     const panel = within(screen.getByRole('complementary', { name: 'Query' }));
     const item = await panel.findByRole('link', { name: /Credit leads Q4/ });
@@ -6214,7 +6212,9 @@ describe('Lenses', () => {
     const update = await main.findByRole('button', { name: 'De Lens bijwerken' });
     expect(main.queryByRole('link', { name: 'Maak er een Lens van' })).toBeNull();
     expect(main.queryByRole('button', { name: /^(\d+ )?Lens(es)?$/ })).toBeNull();
-    expect(main.getByText(/overschrijft hem met deze query/)).toBeTruthy();
+    // Which Lens it is used as is on the hover of the button, not under the question (DEC-UX-374).
+    expect(update.getAttribute('title')).toMatch(/^Gebruikt als de Lens .+, sinds .+\. “De Lens bijwerken” overschrijft hem met deze query\.$/);
+    expect(main.queryByText(/Gebruikt als de Lens/)).toBeNull();
     await fireEvent.click(update);
     const sheet = within(await screen.findByRole('dialog'));
     expect(sheet.getByText('Wat hij vervangt')).toBeTruthy();
