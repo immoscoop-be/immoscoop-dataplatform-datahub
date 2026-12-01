@@ -1294,7 +1294,6 @@ export default {
   'query.unpublished': 'Not published yet: {names}. A Lens is made only on published Resources.',
   'query.unpublished.hint': 'A Lens is made only on published Resources: this query reads one that is not published yet.',
   'query.known.title': '{layer} · a table Data Hub knows from a dbt project it follows; no Resource, so no Owner, Level or Publication. Select its name in the SQL, then Info, for what dbt and BigQuery know of it.',
-  'query.known.line': '{count, plural, one {Reads a table outside Data Hub: {names}.} other {Reads tables outside Data Hub: {names}.}} A Lens is made only on published Resources, so this query cannot become one.',
   'query.known.bigquery': 'Not in dbt · a table BigQuery has that no dbt project Data Hub follows knows, or not yet; no Resource, so no Owner, Level or Publication. Select its name in the SQL, then Info, for what BigQuery knows of it.',
   'query.known.notInDbt': 'not in dbt',
   'query.known.hint': 'A Lens is made only on published Resources: this query reads a table outside Data Hub.',

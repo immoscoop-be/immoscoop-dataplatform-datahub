@@ -87,7 +87,7 @@
   (DEC-UX-284). A query keeps what was done in it while the User is in
   another one: its result, its tab, a run still going (OP-UX-85). Its tab marks a run going, a result not seen yet, a
   run that failed and Broken. Dragging a tab changes its place, and its number, for everyone in a Project (OP-UX-95).
-  The breadcrumb names the Project of the open query, as a link to its details. The switch "Row" puts the query in a
+  No breadcrumb and no line on a table outside Data Hub under the question (DEC-UX-374). The switch "Row" puts the query in a
   Project or in none; ?rowpop=all opens the list of the row, and ?project=add, move or new the sheet.
   The panel (DEC-UX-285): the Projects above the history, each with how many queries and who is in it, the active one
   first; the arrow unfolds its queries with their keys; a click opens its details (query-project.html), so it is active.
@@ -275,7 +275,6 @@
      queries, a tab each with its key, ⌘1 to ⌘0 (Ctrl+1 to Ctrl+0 on Windows); no row with none active; the open one stands
      out; drawn by the script at the foot of this page. -->
 <nav class="q-flags" id="q-flags" aria-label="The row on top"></nav>
-<div class="breadcrumb crumbs" id="q-crumb">Query</div>
 <div style="display:flex;align-items:center;gap:12px;margin-top:8px">
  <!-- On one line, ending in … when longer, the whole name on a hover (DEC-UX-251) -->
  <h1 class="page-title q-title-line" style="flex:1" id="q-title" title="Leads per source name">Leads per source name</h1>
@@ -295,7 +294,6 @@
  <button class="btn-primary" data-pane-group="lens" data-pane="linked" type="button" data-sheet-open="update-lens" title="Overwrite the Lens with this query: its SQL and Parameters"><i class="ph ph-arrows-clockwise" style="font-size:15px"></i>Update the Lens</button>
 </div>
 <p class="q-question" id="q-question">Which sources bring our leads, week by week?</p>
-<p class="q-origin" id="q-known" hidden><i class="ph ph-cube"></i><span>Reads a table outside Data Hub: <span class="mono">stg_oltp__leads</span>. A Lens is made only on published Resources, so this query cannot become one.</span></p>
 <p class="q-origin" data-pane-group="lens" data-pane="unpublished" hidden><i class="ph ph-globe-simple"></i><span>Not published yet: <a href="resource-detail.html">Lead sources</a>. A Lens is made only on published Resources.</span></p>
 <p class="q-origin" data-pane-group="lens" data-pane="linked"><i class="ph ph-aperture"></i><span>Used as the Lens <a href="lens.html">Leads per source name</a>, in Credit leads, since 23 Oct. "Update the Lens" overwrites it with this query.</span></p>
 <!-- Where it started from is in its History, not here (DEC-UX-250) -->

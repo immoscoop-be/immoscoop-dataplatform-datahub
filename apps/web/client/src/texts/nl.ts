@@ -1293,7 +1293,6 @@ export default {
   'query.unpublished': 'Nog niet gepubliceerd: {names}. Een Lens maak je enkel op gepubliceerde Resources.',
   'query.unpublished.hint': 'Een Lens maak je enkel op gepubliceerde Resources: deze query leest er een die nog niet gepubliceerd is.',
   'query.known.title': '{layer} · een tabel die Data Hub kent uit een dbt-project dat het volgt; geen Resource, dus geen Owner, Level of Publicatie. Selecteer de naam in de SQL, dan Info, voor wat dbt en BigQuery ervan weten.',
-  'query.known.line': '{count, plural, one {Leest een tabel buiten Data Hub: {names}.} other {Leest tabellen buiten Data Hub: {names}.}} Een Lens maak je enkel op gepubliceerde Resources, dus deze query kan er geen worden.',
   'query.known.bigquery': 'Niet in dbt · een tabel die BigQuery heeft, maar die geen dbt-project dat Data Hub volgt kent, of nog niet; geen Resource, dus geen Owner, Level of Publicatie. Selecteer de naam in de SQL, dan Info, voor wat BigQuery ervan weet.',
   'query.known.notInDbt': 'niet in dbt',
   'query.known.hint': 'Een Lens maak je enkel op gepubliceerde Resources: deze query leest een tabel buiten Data Hub.',
