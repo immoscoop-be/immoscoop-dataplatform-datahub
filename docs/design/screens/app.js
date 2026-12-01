@@ -1519,6 +1519,26 @@ if (document.querySelector('.sql-editor')) colourSql(document.querySelector('.sq
   }
 }
 
+// Find and replace in the SQL (DEC-UX-376, DEC-UX-378): the switch "Find" shows the bar shut, open, and with Replace;
+// every lead_source in the SQL is a match, the first the current one
+{
+  const bar = document.getElementById('sql-find');
+  if (bar) {
+    const fold = bar.querySelector('.sf-fold'), replace = bar.querySelector('.sf-replace');
+    const showReplace = on => { replace.hidden = !on; fold.setAttribute('aria-expanded', String(on)); fold.setAttribute('aria-label', on ? 'Hide Replace' : 'Show Replace'); };
+    fold.addEventListener('click', () => showReplace(replace.hidden));
+    const mark = on => {
+      const hits = [...document.querySelectorAll('.sql-editor .ln:not([hidden]):not(.off) .sql-field[data-field="lead_source"]')];
+      hits.forEach((hit, i) => { hit.classList.toggle('find-hit', on); hit.classList.toggle('on', on && i === 0); });
+    };
+    const set = state => { bar.hidden = state === 'off'; showReplace(state === 'replace'); mark(state !== 'off'); if (state !== 'off') bar.querySelector('input').focus(); };
+    document.querySelectorAll('[data-group="sqlfind"] [data-target]').forEach(b => b.addEventListener('click', () => set(b.dataset.target)));
+    bar.querySelector('[data-find-close]').addEventListener('click', () => document.querySelector('[data-group="sqlfind"] [data-target="off"]')?.click());
+    const asked = new URLSearchParams(location.search).get('sqlfind');
+    if (asked) setTimeout(() => document.querySelector(`[data-group="sqlfind"] [data-target="${asked}"]`)?.click(), 300);
+  }
+}
+
 // What the result shows when the last Run did not run (DEC-UX-373): why, in place of the result of before. The
 // result of the last run is a click away: Show it previews run 14 from History, Close goes back to why
 {

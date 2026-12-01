@@ -925,6 +925,16 @@ The tab Lineage shows the Resource in the middle, always, with its direct upstre
 When a User runs a query and it does not run, because the check before the run finds an error in its SQL, or a read above what runs at once, the result of the query says why instead of showing the result of the run before: the error of BigQuery with its line and a way to that line, or that it waits for the User's approval, or for the Data Team. The result of the last run stays a click away, in its history. The reason stays until the next Run. A Run that did not run is no run: its history keeps nothing of it.
 
 **Makes easy:** seeing at once that the last Run gave nothing and why, and getting to the line that is wrong. **Makes hard:** reading the result of an older run as the answer to the SQL just changed, and copying it on.
+
+<a id="fr-sr-77"></a>
+### FR-SR-77 · Find and replace in the SQL of a query
+
+**Status:** Implemented · **Source:** Max, 2026-12-01 ([DEC-UX-376](../../design/principles.md#dec-ux-376), [DEC-UX-378](../../design/principles.md#dec-ux-378)) · **Screens:** [query](../../design/screens/query.html)
+
+With the cursor in the SQL of a query, the shortcut the User knows from the browser finds in the whole query, also in the lines out of view or folded away: it goes from match to match, says how many there are and which one it is on, and replaces one match or all of them, each undone in one step. Elsewhere on the page the shortcut finds in the page, as the browser does. On a query the User only reads, it finds and does not replace.
+
+**Makes easy:** renaming a column or a CTE throughout a long query, and finding everywhere a field is used. **Makes hard:** missing a use on a folded or scrolled-away line, which the find of the browser does not see, and changing a query one may only read.
+
 ## Log Catalogue
 
 The first draft of the Log Catalogue started on this page. Because it spans all domains, it now lives in its own file: [Log catalogue](log-catalogue.md).

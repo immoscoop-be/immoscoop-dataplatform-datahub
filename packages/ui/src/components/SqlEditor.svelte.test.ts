@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import SqlEditor, { TEMPLATES, writtenAs } from './SqlEditor.svelte';
 
@@ -205,6 +205,88 @@ describe('the SQL editor', () => {
       ['lead_id', 'Selecteer het, dan Info, voor de beschrijvingen'],
       ['`p.staging.stg_leads`', 'Selecteer het, dan Info, voor wat dbt en BigQuery ervan weten'],
     ]);
+  });
+
+  it('opens its own find on Ctrl+F in the SQL, in place of the find of the browser, and goes through every match (DEC-UX-376, DEC-UX-378)', async () => {
+    render(SqlEditor, { value: 'select\n    lead_source,\n    count(*)\nfrom leads\ngroup by lead_source', suggestions: [], label: 'SQL' });
+    const editor = content();
+    editor.focus();
+    // The browser gets no Ctrl+F: the editor takes it.
+    expect(await fireEvent.keyDown(editor, { key: 'f', code: 'KeyF', ctrlKey: true })).toBe(false);
+    const bar = await screen.findByRole('search', { name: 'Zoeken in de SQL' });
+    const find = screen.getByRole('textbox', { name: 'Zoeken' });
+    expect(document.activeElement).toBe(find);
+    const count = () => bar.querySelector('.cm-find-count')?.textContent;
+    await fireEvent.input(find, { target: { value: 'lead_source' } });
+    expect(count()).toBe('2 resultaten');
+    await vi.waitFor(() => expect(document.querySelectorAll('.cm-searchMatch').length).toBe(2));
+    // Enter and Shift+Enter go to the next and the previous match, the current one marked more strongly.
+    await fireEvent.keyDown(find, { key: 'Enter', code: 'Enter' });
+    expect(count()).toBe('1 van 2');
+    await fireEvent.keyDown(find, { key: 'Enter', code: 'Enter' });
+    expect(count()).toBe('2 van 2');
+    await vi.waitFor(() => expect(document.querySelector('.cm-searchMatch-selected')?.textContent).toBe('lead_source'));
+    await fireEvent.keyDown(find, { key: 'Enter', code: 'Enter', shiftKey: true });
+    expect(count()).toBe('1 van 2');
+    // Match case, whole word and a regular expression.
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Hoofdlettergevoelig' }));
+    await fireEvent.input(find, { target: { value: 'LEAD_SOURCE' } });
+    expect(count()).toBe('Geen resultaten');
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Hoofdlettergevoelig' }));
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Reguliere expressie' }));
+    await fireEvent.input(find, { target: { value: 'lead_(' } });
+    expect(count()).toBe('Geen geldige expressie');
+    // Escape closes it and puts the cursor back in the SQL.
+    await fireEvent.keyDown(find, { key: 'Escape', code: 'Escape' });
+    expect(screen.queryByRole('search')).toBeNull();
+    expect(document.activeElement).toBe(editor);
+  });
+
+  it('replaces with Ctrl+Alt+F, one match or all, each one step of Undo (DEC-UX-376, DEC-UX-378)', async () => {
+    render(SqlEditor, { value: 'select lead_source, lead_source as source\nfrom leads', suggestions: [], label: 'SQL' });
+    const editor = content();
+    editor.focus();
+    await fireEvent.keyDown(editor, { key: 'f', code: 'KeyF', ctrlKey: true, altKey: true });
+    const bar = await screen.findByRole('search', { name: 'Zoeken in de SQL' });
+    expect(within(bar).getByRole('button', { name: 'Vervangen verbergen' }).getAttribute('aria-expanded')).toBe('true');
+    await fireEvent.input(within(bar).getByRole('textbox', { name: 'Zoeken' }), { target: { value: 'lead_source' } });
+    await fireEvent.input(within(bar).getByRole('textbox', { name: 'Vervangen door' }), { target: { value: 'leadSource' } });
+    // Replace goes to the first match, then replaces it and goes to the next.
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Vervangen' }));
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Vervangen' }));
+    expect(editor.textContent).toBe('select leadSource, lead_source as sourcefrom leads');
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Alles vervangen' }));
+    expect(editor.textContent).toBe('select leadSource, leadSource as sourcefrom leads');
+    editor.focus();
+    await fireEvent.keyDown(editor, { key: 'z', code: 'KeyZ', ctrlKey: true });
+    expect(editor.textContent).toBe('select leadSource, lead_source as sourcefrom leads');
+    await fireEvent.keyDown(editor, { key: 'z', code: 'KeyZ', ctrlKey: true });
+    expect(editor.textContent).toBe('select lead_source, lead_source as sourcefrom leads');
+  });
+
+  it('finds in a folded CTE too, which it unfolds to show the match (DEC-UX-376)', async () => {
+    const { component } = render(SqlEditor, { value: 'with leads as (\n    select\n        lead_source\n    from t\n)\nselect * from leads', suggestions: [], label: 'SQL' });
+    const editor = content();
+    component.foldAll();
+    await vi.waitFor(() => expect(document.querySelector('.cm-fold-lines')).toBeTruthy());
+    editor.focus();
+    await fireEvent.keyDown(editor, { key: 'f', code: 'KeyF', ctrlKey: true });
+    const find = await screen.findByRole('textbox', { name: 'Zoeken' });
+    await fireEvent.input(find, { target: { value: 'lead_source' } });
+    await fireEvent.keyDown(find, { key: 'Enter', code: 'Enter' });
+    expect(screen.getByRole('search').querySelector('.cm-find-count')?.textContent).toBe('1 van 1');
+    await vi.waitFor(() => expect(document.querySelector('.cm-fold-lines')).toBeNull());
+  });
+
+  it('has no Replace on a query the User only reads (DEC-UX-378)', async () => {
+    render(SqlEditor, { value: 'select lead_source\nfrom leads', suggestions: [], label: 'SQL', readonly: true });
+    const editor = content();
+    editor.focus();
+    await fireEvent.keyDown(editor, { key: 'f', code: 'KeyF', ctrlKey: true, altKey: true });
+    const bar = await screen.findByRole('search', { name: 'Zoeken in de SQL' });
+    expect(within(bar).getByRole('textbox', { name: 'Zoeken' })).toBeTruthy();
+    expect(within(bar).queryByRole('textbox', { name: 'Vervangen door' })).toBeNull();
+    expect(within(bar).queryByRole('button', { name: /Vervangen/ })).toBeNull();
   });
 
   it('knows a table as written in the SQL, in full or by its dataset, in any case', () => {
