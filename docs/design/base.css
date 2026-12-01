@@ -642,8 +642,7 @@ button.ln-fold i { transition: transform 200ms ease; }
 /* Alternate rows lightly shaded, so a row is easy to follow across */
 .rgrid tbody tr:nth-child(even) td { background: var(--surface-sub); }
 .rgrid tbody tr:nth-child(even) td.rn { background: var(--tint-hover); }
-.rgrid tbody tr:hover td { background: var(--tint-hover); }
-.rgrid tbody tr:hover td.rn { background: var(--tint-active); }
+.rgrid tbody tr:hover td { background-image: linear-gradient(var(--row-hover), var(--row-hover)); }  /* over the row's own colour (DEC-UX-375) */
 .rgrid tbody tr td.sel { outline: 2px solid var(--text-secondary); outline-offset: -2px; background: var(--surface-solid); }
 .rgrid .null { color: var(--text-muted); font-style: italic; }
 .result-foot .rg-pager { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }

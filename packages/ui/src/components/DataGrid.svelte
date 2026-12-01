@@ -300,8 +300,9 @@
   th.rn { z-index: 3; padding: 7px 10px; font-weight: var(--weight-regular); }
   tbody tr:nth-child(even) td { background: var(--surface-sub); }
   tbody tr:nth-child(even) td.rn { background: var(--tint-hover); }
-  tbody tr:hover td { background: var(--tint-hover); }
-  tbody tr:hover td.rn { background: var(--tint-active); }
+  /* A hovered row takes a film of the text colour over its own colour: darker in light, lighter in dark, and an even row
+     stays a step darker than an odd one (DEC-UX-375). */
+  tbody tr:hover td { background-image: linear-gradient(var(--row-hover), var(--row-hover)); }
   tbody td.sel { outline: 2px solid var(--text-secondary); outline-offset: -2px; background: var(--surface-solid); }
   .null { color: var(--text-muted); font-style: italic; }
   /* A row dragged taller: its values wrap over its height, each scrolling within when longer (DEC-UX-352). */

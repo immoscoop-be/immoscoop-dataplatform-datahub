@@ -146,6 +146,7 @@
   --surface-sub: #F7F5F2;        /* tile inside a solid surface */
   --tint-hover: #EFECE8;
   --tint-active: #E3DFD9;
+  --row-hover: rgba(52,48,44,.10);  /* a hovered row of a grid: the text colour at 10% over its own colour, so an even row stays darker (DEC-UX-375) */
   --text-primary: #34302C;       /* dark grey, never black */
   --text-secondary: #5E5852;
   --text-muted: #8C857E;
@@ -185,6 +186,7 @@
   --surface-sub: #3A3632;
   --tint-hover: #3B3732;
   --tint-active: #4A453F;
+  --row-hover: rgba(237,233,228,.10);  /* the text colour at 10%: lightens a hovered row (DEC-UX-375) */
   --text-primary: #EDE9E4;
   --text-secondary: #BDB6AE;
   --text-muted: #8F877F;
