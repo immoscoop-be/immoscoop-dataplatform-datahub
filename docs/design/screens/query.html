@@ -62,6 +62,12 @@
   Resources of the query hold shows once for each. The button goes with the selection, with typing and with Escape. The
   switch "Info" shows the selection with its button, then what each kind opens. Each word Data Hub explains keeps its
   dotted line, and a hover says to select it for its info; a wavy line stays the mark of an error (DEC-UX-222).
+  Find and replace in the SQL (DEC-UX-376, OP-UX-143, Proposal): with the cursor in the SQL, Cmd+F (Ctrl+F) opens a bar at the
+  top of the SQL in place of the find of the browser, with the selected word in it; it searches the whole query, also
+  the lines out of view, marks every match and the current one, says "2 of 5", with match case, whole word and a
+  regular expression; Enter and Shift+Enter go to the next and previous match, Escape closes it and puts the cursor
+  back. The caret shows Replace (Cmd+Alt+F opens it at once): Replace and Replace all, one step of Undo each. On a
+  query read only, there is no Replace. The switch "Find" shows it; ?sqlfind=replace opens it.
   What the result shows when a Run did not run (DEC-UX-373): not the result of before, but why. "Did not run"
   with the error of BigQuery and its line; "Not run yet" above 100 MB, which waits for Approve and run; "Not run" above
   1 GB, which waits for the Data Team; a run that failed in BigQuery says so with its error. The tab says "Not run" and
@@ -322,6 +328,29 @@
    <span class="label" style="margin:0">BigQuery SQL</span>
    <span class="sql-summary meta">36 lines · 3 CTEs</span>
    <span style="flex:1"></span>
+  </div>
+  <!-- Find and replace in the SQL (DEC-UX-376, OP-UX-143, Proposal): Cmd+F with the cursor in the SQL opens it at the top of
+       the SQL, in place of the find of the browser; it searches the whole query, also the lines out of view -->
+  <div class="sql-find" id="sql-find" role="search" aria-label="Find in the SQL" hidden>
+   <div class="sf-row">
+    <button class="icon-btn sf-fold" type="button" aria-expanded="false" aria-label="Show Replace" title="Replace (Cmd+Alt+F)"><i class="ph ph-caret-right"></i></button>
+    <label class="sf-field"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input type="text" value="lead_source" aria-label="Find" placeholder="Find"><span class="sf-count meta">1 of 5</span></label>
+    <span class="sf-opts" role="group" aria-label="Search options">
+     <button class="sf-opt" type="button" aria-pressed="false" title="Match case">Aa</button>
+     <button class="sf-opt" type="button" aria-pressed="true" title="Whole word">ab</button>
+     <button class="sf-opt" type="button" aria-pressed="false" title="Regular expression">.*</button>
+    </span>
+    <button class="icon-btn" type="button" aria-label="Previous match" title="Previous match (Shift+Enter)"><i class="ph ph-arrow-up"></i></button>
+    <button class="icon-btn" type="button" aria-label="Next match" title="Next match (Enter)"><i class="ph ph-arrow-down"></i></button>
+    <span style="flex:1"></span>
+    <button class="icon-btn" type="button" data-find-close aria-label="Close" title="Close (Escape)"><i class="ph ph-x"></i></button>
+   </div>
+   <div class="sf-row sf-replace" hidden>
+    <span class="sf-gap"></span>
+    <label class="sf-field"><i class="ph ph-arrows-left-right" aria-hidden="true"></i><input type="text" value="leadSource" aria-label="Replace with" placeholder="Replace with"></label>
+    <button class="btn-quiet outline sf-btn" type="button">Replace</button>
+    <button class="btn-quiet outline sf-btn" type="button">Replace all</button>
+   </div>
   </div>
   <div class="sql-editor" aria-label="SQL">
     <div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-comment">-- Leads per week and source, from @dateFrom to @dateTo</span></span></div>
@@ -850,6 +879,11 @@
  <button class="seg" data-target="view" role="tab" aria-selected="false">A view outside</button>
  <button class="seg" data-target="bq" role="tab" aria-selected="false">Only in BigQuery</button>
  <button class="seg" data-target="knownfield" role="tab" aria-selected="false">Its field</button>
+</div>
+<div class="proto-switch" data-group="sqlfind" role="tablist" aria-label="Prototype: find and replace in the SQL" style="bottom:244px;top:auto;right:24px">Find
+ <button class="seg on" data-target="off" role="tab" aria-selected="true">Shut</button>
+ <button class="seg" data-target="find" role="tab" aria-selected="false">Find (Cmd+F)</button>
+ <button class="seg" data-target="replace" role="tab" aria-selected="false">Find and replace</button>
 </div>
 <div class="proto-switch" data-group="rstate" role="tablist" aria-label="Prototype: what the last Run gave" style="bottom:200px;top:auto;right:24px">Result
  <button class="seg on" data-target="ok" role="tab" aria-selected="true">A result</button>
