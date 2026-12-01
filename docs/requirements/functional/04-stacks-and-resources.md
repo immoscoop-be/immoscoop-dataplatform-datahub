@@ -539,7 +539,7 @@ A User makes a Project, a set of queries with a name and a sentence on what it i
 
 *Note of 2026-11-19, later: a Project holds any number of queries ([DEC-SR-49](#dec-sr-49)), and Claude sets one up and keeps its queries in it ([FR-CL-39](17-claude.md#fr-cl-39)).*
 
-*Note of 2026-12-01: who is in a Project shows in Share, no longer as a list on its page ([DEC-UX-377](../../design/principles.md#dec-ux-377)).*
+*Note of 2026-12-01: the page of a Project is its head and then its queries: who is in it shows in Share, no longer as a list on the page, and it has no breadcrumb, line of facts or heading over its queries ([DEC-UX-377](../../design/principles.md#dec-ux-377)).*
 
 *Note of 2026-11-20: a query goes into a Project, changes Project or leaves one with the Project button on the query ([FR-SR-73](#fr-sr-73)); the page of a Project is the first tab of its row, and has no Work in it ([FR-SR-72](#fr-sr-72)).*
 

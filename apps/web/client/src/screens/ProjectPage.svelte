@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
   import InPlaceHead from '@datahub/ui/components/InPlaceHead.svelte';
   import Callout from '@datahub/ui/containers/Callout.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
@@ -11,7 +10,6 @@
   import { ago, day } from '@datahub/ui/foundations/when.js';
   import Avatar from '@datahub/ui/primitives/Avatar.svelte';
   import Button from '@datahub/ui/primitives/Button.svelte';
-  import Chip from '@datahub/ui/primitives/Chip.svelte';
   import Field from '@datahub/ui/primitives/Field.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { NotFound as Missing } from '../lib/api.js';
@@ -19,7 +17,7 @@
   import { modLabel, onMac } from '../lib/flags.js';
   import type { Person } from '../lib/identity.js';
   import { initialsOf } from '../lib/initials.js';
-  import { keyAt, lastRunOf, putBack, readsOf } from '../lib/projectPage.js';
+  import { keyAt, putBack, readsOf } from '../lib/projectPage.js';
   import { isDeleted, moved, type Project, type ProjectPage, type ProjectQuery, type Projects } from '../lib/projects.js';
   import type { QuickRow } from '../lib/quick.js';
   import { queryPath } from '../lib/routes.js';
@@ -32,7 +30,6 @@
    * - its head: its name and what it is for, changed in place by anyone in it (DEC-UX-162); Share, with the faces of who
    *   is in it (DEC-UX-286); and New query, which makes an empty query in it and opens it (DEC-UX-290, OP-UX-105). Its
    *   page open makes it the active Project, its row on top with this page as the details tab (DEC-UX-317);
-   * - a line of facts: how many queries, how many people, who made it and when, and its last run, by whom;
    * - its queries in the one order of the row on top (OP-UX-95): the first ten with their key (DEC-UX-283), each with
    *   what it reads, who made it and its last run, marked as on its tab. A row is dragged by its handle, or moved with
    *   Alt and the arrow keys, for everyone in it. "Remove from project", always in view, takes a query out at once,
@@ -43,7 +40,8 @@
    *   the User and nobody else's (DEC-UX-354, DEC-UX-355), or Back in your panel once archived, which its page then says
    *   on top (DEC-UX-356); and the bin, which opens its Danger zone in a sheet: Leave it, and Delete it with an optional
    *   reason (DEC-UX-176, OP-UX-100). Leave next to one's name in Share opens the same sheet.
-   * Who is in it shows in Share, not on the page (DEC-UX-377): its faces on the button, and its count among the facts.
+   * No breadcrumb, no line of facts and no heading over its queries (DEC-UX-377): its queries follow its head; who is
+   * in it shows in Share, with their faces on its button.
    * A User whose Permission group does not let them make queries reads it all, and changes neither its queries nor
    * their order. A Project just made says how to add a query; a deleted one says by whom, when and why. The quick
    * window holds every command of the page (DEC-UX-288).
@@ -138,7 +136,6 @@
   const project = $derived(page && !isDeleted(page) ? page : undefined);
   const deleted = $derived(page && isDeleted(page) ? page : undefined);
   const mine = $derived(people.get(me.id));
-  const last = $derived(project ? lastRunOf(project.queries) : null);
   const locked = $derived(project?.queries.filter((query) => query.locked).length ?? 0);
   const others = $derived(project?.members.filter((member) => member.id !== me.id) ?? []);
   const madeByMe = $derived(project?.queries.filter((query) => query.owner.id === me.id).length ?? 0);
@@ -316,7 +313,6 @@
   <NotFound />
 {:else if deleted}
   <!-- Deleted: its address says so, by whom, when and why; its queries stay with whoever made them (OP-UX-100). -->
-  <Breadcrumb steps={[{ label: 'Query', href: '/query' }, { label: deleted.name }]} />
   <div class="head">
     <span class="icon large gone"><Icon name="folders-fill" /></span>
     <div class="what">
@@ -332,7 +328,6 @@
   </Callout>
 {:else if project}
   {@const shown = project}
-  <Breadcrumb steps={[{ label: 'Query', href: '/query' }, { label: shown.name }]} />
   <div class="head">
     <span class="icon large"><Icon name="folders-fill" /></span>
     <div class="what" bind:this={head}>
@@ -363,12 +358,6 @@
       {#snippet action()}<Button variant="outline" disabled={archiving} onclick={() => archive(false)}><Icon name="arrow-bend-up-left-fill" />{t('project.unarchive')}</Button>{/snippet}
     </Callout>
   {/if}
-  <div class="status-row">
-    <Chip><Icon name="table" />{shown.queries.length === 0 ? t('project.fact.none') : t('project.fact.queries', { count: shown.queries.length })}</Chip>
-    <Chip><Icon name="users" />{shown.members.length === 1 ? t('project.fact.alone') : t('project.fact.people', { count: shown.members.length })}</Chip>
-    <Chip>{shown.madeBy.id === me.id ? t('project.fact.madeByYou', { day: day(shown.createdAt, language) }) : t('project.fact.madeBy', { name: shown.madeBy.name, day: day(shown.createdAt, language) })}</Chip>
-    {#if last}<Chip>{t('project.fact.lastRun', { when: ago(last.startedAt, language), name: last.userName })}</Chip>{/if}
-  </div>
 
   {#if !canMake}
     <!-- In it all the same, told why (DEC-UX-286, OP-UX-98). -->
@@ -380,10 +369,6 @@
   {/if}
   {#if failed || problem}<p class="problem" role="alert">{problem || t('project.failed')}</p>{/if}
 
-  <div class="section-head">
-    <h2>{t('project.queries')}</h2>
-    {#if shown.queries.length > 0 && arranges}<span class="meta">{t('project.queries.hint')}</span>{/if}
-  </div>
   {#if shown.queries.length === 0}
     <div class="empty card">
       <span class="empty-icon"><Icon name="folders-fill" /></span>
@@ -569,13 +554,9 @@
   .faces { display: inline-flex; align-items: center; margin-right: 2px; }
   .faces :global(.avatar) { margin-left: -6px; outline: 2px solid var(--surface-solid); }
   .faces :global(.avatar:first-child) { margin-left: 0; }
-  .status-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-  .section-head { display: flex; align-items: baseline; gap: 12px; margin: 26px 0 12px; }
-  .section-head h2 { font-size: var(--text-section); font-weight: var(--weight-medium); margin: 0; }
-  .section-head .meta { flex: 1; }
-  .section-head :global(.button) { margin-left: auto; }
   .meta { font-size: var(--text-meta); color: var(--text-muted); }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .queries, .empty { margin-top: 22px; }
   .queries :global(td) { padding-top: 9px; padding-bottom: 9px; }
   tr.dragging { opacity: var(--opacity-out-of-focus); }
   tr.before :global(td) { box-shadow: inset 0 2px 0 var(--text-primary); }

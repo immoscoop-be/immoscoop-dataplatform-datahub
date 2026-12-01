@@ -81,12 +81,15 @@ function show(options: { pages?: (Page | Error)[]; canMake?: boolean } = {}) {
 }
 
 describe('the page of a Project (FR-SR-63, DEC-UX-285)', () => {
-  it('shows its head, its facts and its queries in their order with their keys; who is in it only in Share (DEC-UX-377)', async () => {
+  it('shows its head and then its queries in their order with their keys; who is in it only in Share (DEC-UX-377)', async () => {
     show();
     expect(await screen.findByRole('heading', { name: 'Credit leads Q4' })).toBeTruthy();
     expect(screen.getByText('The queries behind the quarterly review.')).toBeTruthy();
-    expect(screen.getByText('4 queries')).toBeTruthy();
-    expect(screen.getByText('3 people in it')).toBeTruthy();
+    // No breadcrumb, no line of facts and no heading over its queries: its queries follow its head (DEC-UX-377).
+    expect(screen.queryByRole('navigation', { name: /breadcrumb/i })).toBeNull();
+    expect(screen.queryByText('4 queries')).toBeNull();
+    expect(screen.queryByText('3 people in it')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Its queries' })).toBeNull();
     const table = screen.getByRole('table', { name: 'Its queries' });
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows.map((row) => row.querySelector('.kbd')?.textContent?.replace(/^(⌘|Ctrl\+)/, ''))).toEqual(['1', '2', '3', '4']);
@@ -212,7 +215,7 @@ describe('the page of a Project (FR-SR-63, DEC-UX-285)', () => {
     show({ pages: [made] });
     expect(await screen.findByText('Nothing in it yet.', { exact: false })).toBeTruthy();
     expect(screen.getByText(/Open a query and add it with its Project button/)).toBeTruthy();
-    expect(screen.getByText('Only you')).toBeTruthy();
+    expect(screen.queryByText('Only you')).toBeNull();
   });
 
   it('answers a Project the User is not in as not found', async () => {
