@@ -196,7 +196,7 @@
   let query = $state<Query | null | undefined>();
   /** Whether the User writes and runs it: theirs, or of a Project they are in (DEC-SR-47). */
   const editable = $derived(query ? (query.editable ?? query.mine) : false);
-  /** The Project it is in, named in its breadcrumb (OP-UX-94). */
+  /** The Project it is in, as its Project button and the row on top know it (OP-UX-94). */
   const projectShown = $derived(projectNow !== undefined ? projectNow : (query?.project ?? null));
   /** What its Project button offers, by the state of the query and who writes it (DEC-UX-318). */
   const projectChoices = $derived.by((): MenuChoice[] => {
@@ -1193,10 +1193,7 @@
   <div class="page">
   <header class="head">
     <div class="titles">
-      <!-- A query of a Project names it, as a link to its details (DEC-UX-317). -->
-      <div class="meta crumb">
-        Query{#if projectShown}{@const inIt = projectShown}<span aria-hidden="true">/</span><a class="crumb-project" href={projectPath(inIt.id)}><Icon name="folders-fill" />{inIt.name}</a>{/if}
-      </div>
+      <!-- No breadcrumb: the row on top names its Project (DEC-UX-374). -->
       {#if renaming}
         <form class="rename" onsubmit={rename}>
           <Field label={t('query.name')}><input {...NO_PASSWORD_MANAGER} bind:this={renameField} type="text" bind:value={renaming.name} maxlength="120" required /></Field>
@@ -1217,33 +1214,13 @@
         {#if query.question}<p class="question">{query.question}</p>{/if}
       {/if}
       <!-- Where it started from is in its History, not here (DEC-UX-250). -->
-      {#if query.lens}
-        {@const lens = query.lens}
-        <!-- A query used as a Lens says so, with a link to it (DEC-LE-03). -->
-        <p class="meta origin">
-          <Icon name="aperture" /><span
-            >{#each tParts(lens.state === 'waiting' ? 'query.usedAs.waiting' : 'query.usedAs', { date: formatDay(lens.createdAt.slice(0, 10), currentLanguage()) }, { name: lens.name }) as part, index (index)}{#if 'name' in part}<a
-                  href={lensPath(lens.id)}>{part.name}</a
-                >{:else}{part.text}{/if}{/each}{#if query.mine && lens.state !== 'waiting'}{' '}{t('query.usedAs.update')}{/if}</span
-          >
-        </p>
-      {/if}
+      <!-- A query used as a Lens says so on the hover of "Update the Lens", not under its question (DEC-UX-374). -->
       {#if query.mine && query.kind === 'query' && !query.lens && unpublished.length > 0}
         <!-- A Lens is made only on published Resources: which ones are not yet, with a link to each (DEC-UX-218). -->
         <p class="meta origin unpublished">
           <Icon name="globe-simple" /><span
             >{#each tParts('query.unpublished', {}, { names: '' }) as part, index (index)}{#if 'name' in part}{#each unpublished as resource, at (resource.id)}{#if at > 0}, {/if}<a
                     href={resourcePath(resource.id)}>{resource.displayName}</a
-                  >{/each}{:else}{part.text}{/if}{/each}</span
-          >
-        </p>
-      {/if}
-      {#if query.mine && query.kind === 'query' && !query.lens && known.length > 0}
-        <!-- A query that reads a table outside Data Hub cannot become a Lens, and says so (DEC-UX-220). -->
-        <p class="meta origin known">
-          <Icon name="cube" /><span
-            >{#each tParts('query.known.line', { count: known.length }, { names: '' }) as part, index (index)}{#if 'name' in part}{#each known as table, at (table.key)}{#if at > 0}, {/if}<span
-                    class="mono">{table.name}</span
                   >{/each}{:else}{part.text}{/if}{/each}</span
           >
         </p>
@@ -1276,7 +1253,13 @@
         {#if noLens && query.lens.state !== 'waiting'}
           {@render whyNot(t('lens.update.button'), 'arrows-clockwise')}
         {:else}
-          <Button disabled={query.lens.state === 'waiting'} title={t(query.lens.state === 'waiting' ? 'lens.update.waiting' : 'lens.update.hint')} onclick={() => (updating = true)}
+          {@const lens = query.lens}
+          {@const waiting = lens.state === 'waiting'}
+          <!-- Its hover says which Lens it is used as, since when, and what the button does (DEC-UX-374). -->
+          <Button
+            disabled={waiting}
+            title={`${t(waiting ? 'query.usedAs.waiting' : 'query.usedAs', { name: lens.name, date: formatDay(lens.createdAt.slice(0, 10), currentLanguage()) })} ${t(waiting ? 'lens.update.waiting' : 'query.usedAs.update')}`}
+            onclick={() => (updating = true)}
             ><Icon name="arrows-clockwise" />{t('lens.update.button')}</Button
           >
         {/if}
@@ -1944,8 +1927,6 @@
   .dot { color: var(--tint-active); }
   .ref { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); }
   .pager { margin-left: auto; }
-  .crumb { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .crumb-project { display: inline-flex; align-items: center; gap: 4px; color: inherit; }
   .presence { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; }
   .presence.changed { color: var(--text-secondary); }
 </style>
