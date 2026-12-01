@@ -13,7 +13,6 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Chip from '@datahub/ui/primitives/Chip.svelte';
   import Field from '@datahub/ui/primitives/Field.svelte';
-  import IconButton from '@datahub/ui/primitives/IconButton.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { NotFound as Missing } from '../lib/api.js';
   import { command, useScreenCommands } from '../lib/commands.svelte.js';
@@ -21,7 +20,7 @@
   import type { Person } from '../lib/identity.js';
   import { initialsOf } from '../lib/initials.js';
   import { keyAt, lastRunOf, putBack, readsOf } from '../lib/projectPage.js';
-  import { isDeleted, moved, type Project, type ProjectMember, type ProjectPage, type ProjectQuery, type Projects } from '../lib/projects.js';
+  import { isDeleted, moved, type Project, type ProjectPage, type ProjectQuery, type Projects } from '../lib/projects.js';
   import type { QuickRow } from '../lib/quick.js';
   import { queryPath } from '../lib/routes.js';
   import NotFound from './NotFound.svelte';
@@ -40,12 +39,11 @@
    *   without asking, with Undo under the list; it stays with whoever made it (DEC-UX-291, OP-UX-106). A query that
    *   reads a Resource the User may not see shows locked: its name, who made it, its last run and what they may not
    *   see, never its SQL (OP-UX-97);
-   * - who is in it, each with who added them and how many of its queries they made, marked "cannot run queries" when
-   *   their Permission group does not let them (OP-UX-98); Leave for oneself and × for the others;
    * - in its head, after Share and New query, two buttons with only an icon (DEC-UX-357): Archive, out of the panel of
    *   the User and nobody else's (DEC-UX-354, DEC-UX-355), or Back in your panel once archived, which its page then says
    *   on top (DEC-UX-356); and the bin, which opens its Danger zone in a sheet: Leave it, and Delete it with an optional
-   *   reason (DEC-UX-176, OP-UX-100). Leave next to one's name opens the same sheet.
+   *   reason (DEC-UX-176, OP-UX-100). Leave next to one's name in Share opens the same sheet.
+   * Who is in it shows in Share, not on the page (DEC-UX-377): its faces on the button, and its count among the facts.
    * A User whose Permission group does not let them make queries reads it all, and changes neither its queries nor
    * their order. A Project just made says how to add a query; a deleted one says by whom, when and why. The quick
    * window holds every command of the page (DEC-UX-288).
@@ -221,18 +219,6 @@
     await changed();
   }
 
-  async function takeOut(member: ProjectMember): Promise<void> {
-    if (!project) return;
-    problem = '';
-    try {
-      await projects.removeMember(project.id, member.id);
-    } catch (error) {
-      console.error(`${member.name} could not be taken out of the Project`, error);
-      problem = t('project.failed');
-    }
-    await changed();
-  }
-
   /** Leaves it: the others keep it; the last one out deletes it (OP-UX-100). */
   async function leave(): Promise<void> {
     if (!project || busy) return;
@@ -298,12 +284,6 @@
       problem = t('project.failed');
     }
     making = false;
-  }
-
-  /** What stands under the name of someone in it. */
-  function sinceOf(member: ProjectMember): string {
-    if (member.addedBy === null) return t('project.member.made', { day: day(member.addedAt, language) });
-    return member.addedBy === me.name ? t('project.member.sinceByYou', { day: day(member.addedAt, language) }) : t('project.member.since', { day: day(member.addedAt, language), name: member.addedBy });
   }
 
   /** Who is told when it is deleted: the others, by name, or how many. */
@@ -514,31 +494,6 @@
     </div>
   {/if}
 
-  <div class="section-head">
-    <h2>{t('project.members')}</h2>
-    <Button variant="outline" onclick={() => (sharing = true)}><Icon name="user-plus" />{t('project.share')}</Button>
-  </div>
-  <div class="members card">
-    {#each shown.members as member (member.id)}
-      {@const person = people.get(member.id)}
-      {@const self = member.id === me.id}
-      <div class="member">
-        <Avatar initials={initialsOf(member.name)} size="mini" />
-        <span class="who">
-          <span class="title">{member.name}{#if self}{' '}{t('project.member.you')}{/if}{#if person?.canQuery === false}{' '}<span class="pill warn"><Icon name="warning-fill" />{t('project.cannotRun')}</span>{/if}</span>
-          <span class="meta">{sinceOf(member)}{#if member.queriesMade > 0}{' · '}{t('project.member.queries', { count: member.queriesMade })}{/if}</span>
-          {#if person?.canQuery === false}<span class="meta note warn">{t('project.cannotRun.text', { group: person.permissionGroup ?? '' })}</span>{/if}
-        </span>
-        {#if self}
-          <button type="button" class="text-link" onclick={() => openDanger()}>{t('project.member.leave')}</button>
-        {:else}
-          <IconButton icon="x" label={t('project.member.out', { name: member.name, project: shown.name })} onclick={() => takeOut(member)} />
-        {/if}
-      </div>
-    {/each}
-    {#if shown.members.length === 1}<p class="meta alone">{t('project.alone')}</p>{/if}
-  </div>
-
   {#if sharing}
     <ProjectShare
       project={shown}
@@ -660,15 +615,6 @@
   .empty { padding: 26px 16px; border-radius: var(--radius-lg); text-align: center; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; }
   .empty p { margin: 0 0 10px; }
   .empty-icon { display: block; font-size: 26px; color: var(--text-muted); margin-bottom: 6px; }
-  .members { padding: 6px; border-radius: var(--radius-lg); }
-  .member { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: var(--radius-md); }
-  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .who .title { font-size: var(--text-small); font-weight: var(--weight-medium); }
-  .note { display: block; margin-top: 2px; line-height: 1.45; }
-  .warn { color: var(--signal-warn); }
-  .pill { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; font-size: 10px; font-weight: var(--weight-regular); padding: 2px 7px; border-radius: var(--radius-pill); white-space: nowrap; vertical-align: middle; }
-  .pill.warn { color: var(--signal-warn); background: color-mix(in srgb, var(--signal-warn) 14%, transparent); }
-  .alone { display: block; margin: 0; padding: 4px 6px 6px; line-height: 1.5; }
   .danger { margin-bottom: 12px; border-radius: var(--radius-lg); outline: 1px solid var(--tint-active); outline-offset: -1px; padding: 18px 20px; }
   .danger-head { display: flex; gap: 12px; align-items: flex-start; }
   .danger-head > :global(.icon) { font-size: 22px; color: var(--text-secondary); margin-top: 2px; flex: none; }

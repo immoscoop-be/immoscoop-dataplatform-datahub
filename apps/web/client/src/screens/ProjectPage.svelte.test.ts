@@ -81,7 +81,7 @@ function show(options: { pages?: (Page | Error)[]; canMake?: boolean } = {}) {
 }
 
 describe('the page of a Project (FR-SR-63, DEC-UX-285)', () => {
-  it('shows its head, its facts, its queries in their order with their keys, and who is in it', async () => {
+  it('shows its head, its facts and its queries in their order with their keys; who is in it only in Share (DEC-UX-377)', async () => {
     show();
     expect(await screen.findByRole('heading', { name: 'Credit leads Q4' })).toBeTruthy();
     expect(screen.getByText('The queries behind the quarterly review.')).toBeTruthy();
@@ -98,9 +98,10 @@ describe('the page of a Project (FR-SR-63, DEC-UX-285)', () => {
     expect(rows[2]?.textContent).toContain('Reads Broker contacts, which you may not see');
     // An empty query reads no Resource yet (FR-SR-68).
     expect(rows[3]?.textContent).toContain('No Resource yet');
-    // Lotte's Permission group does not let her run queries: she is in it all the same, marked so (OP-UX-98).
-    await waitFor(() => expect(screen.getAllByText('cannot run queries').length).toBeGreaterThan(0));
-    expect(screen.getByText(/Their Permission group, Reader, does not let them make or run queries/)).toBeTruthy();
+    // Who is in it is in Share, with its faces on the button, not on the page (DEC-UX-377).
+    expect(screen.queryByRole('heading', { name: 'In it' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Take .* out of Credit leads Q4/ })).toBeNull();
+    expect(screen.queryByText('cannot run queries')).toBeNull();
   });
 
   it('has no Work in it: its page open is what makes it the active Project (DEC-UX-317)', async () => {
@@ -138,12 +139,14 @@ describe('the page of a Project (FR-SR-63, DEC-UX-285)', () => {
     expect(projects.order).toHaveBeenCalledWith('p-1', ['q-2', 'q-1', 'q-3', 'q-4']);
   });
 
-  it('takes a colleague out, and leaves it for oneself (FR-SR-66)', async () => {
+  it('takes a colleague out in Share, and leaves it for oneself (FR-SR-66, DEC-UX-377)', async () => {
     const { projects, go, onchanged } = show();
-    await fireEvent.click(await screen.findByRole('button', { name: 'Take Karel Leys out of Credit leads Q4: the queries they made stay in it' }));
+    await fireEvent.click((await screen.findAllByRole('button', { name: /Share/ }))[0] as HTMLElement);
+    const share = await screen.findByRole('dialog', { name: 'Share' });
+    await fireEvent.click(within(share).getByRole('button', { name: 'Take Karel Leys out of Credit leads Q4: the queries they made stay in it' }));
     expect(projects.removeMember).toHaveBeenCalledWith('p-1', 'u-karel');
-    // Leave next to one's name opens the Danger zone, in a sheet (DEC-UX-357).
-    await fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
+    // Leave next to one's name in Share opens the Danger zone, in a sheet (DEC-UX-357).
+    await fireEvent.click(within(share).getByRole('button', { name: 'Leave' }));
     const sheet = await screen.findByRole('dialog', { name: 'Danger zone' });
     await fireEvent.click(within(sheet).getByRole('button', { name: 'Leave Credit leads Q4' }));
     await waitFor(() => expect(projects.removeMember).toHaveBeenCalledWith('p-1', 'u-max'));
@@ -210,7 +213,6 @@ describe('the page of a Project (FR-SR-63, DEC-UX-285)', () => {
     expect(await screen.findByText('Nothing in it yet.', { exact: false })).toBeTruthy();
     expect(screen.getByText(/Open a query and add it with its Project button/)).toBeTruthy();
     expect(screen.getByText('Only you')).toBeTruthy();
-    expect(screen.getByText(/Only you see it\. Share it/)).toBeTruthy();
   });
 
   it('answers a Project the User is not in as not found', async () => {

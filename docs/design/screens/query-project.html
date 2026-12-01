@@ -12,9 +12,9 @@
     it and its last run, marked as in the row (running, a result not seen yet, failed, Broken); a row is dragged to
     change its place and its key, for everyone in it (OP-UX-95); "Remove from project", at the end of each row, takes a
     query out of it without asking, with Undo under the list, and it stays with whoever made it (DEC-UX-291, OP-UX-106);
-  - who is in it, with who added them: a colleague whose Permission group does not let them make or run queries is
-    in it all the same, marked "cannot run queries" (DEC-UX-286, OP-UX-98); a query that reads a Resource someone may
-    not see shows locked to them, its name and what they may not see, never its SQL or rows (OP-UX-97);
+  - who is in it is in Share, not on the page (DEC-UX-377): the faces on Share and the count among the facts; a query
+    that reads a Resource someone may not see shows locked to them, its name and what they may not see, never its SQL
+    or rows (OP-UX-97);
   - in its head, after Share and New query, two quiet icon buttons (OP-UX-128): Archive, which takes it out of your
     panel and nobody else's (OP-UX-129, OP-UX-130), and the bin, which opens the Danger zone in a sheet: Leave it, and
     Delete it, which anyone in it may do; its queries stay, each with whoever made it, and the others are told (OP-UX-100).
@@ -29,7 +29,7 @@
   ?proj=deleted); seen by you or by Lotte Dewulf, who cannot run queries (?seen=lotte); ?share=open opens the share
   sheet, ?danger=open the sheet of the Danger zone. The quick window holds every command of the page (DEC-UX-288).
   Requirements: FR-SR-63, FR-SR-65, FR-SR-66, FR-SR-68, FR-SR-69, FR-SR-72, FR-SR-74
-  Decisions: DEC-UX-282, DEC-UX-283, DEC-UX-285, DEC-UX-286, DEC-UX-288, DEC-UX-290, DEC-UX-291, DEC-UX-317, DEC-UX-319.
+  Decisions: DEC-UX-282, DEC-UX-283, DEC-UX-285, DEC-UX-286, DEC-UX-288, DEC-UX-290, DEC-UX-291, DEC-UX-317, DEC-UX-319, DEC-UX-377.
   Open points: OP-UX-128 to OP-UX-131 (the Danger zone in a sheet, and archiving a Project).
   Related screens: query.html (the row on top, the panel, Add to a project); query-projects.html (All projects).
   Rules: ../principles.md#projects  ·  Placeholder content only.
@@ -267,18 +267,6 @@
 <!-- Removed without asking, as adding it again undoes it; Undo for a while (OP-UX-106) -->
 <div class="notice proj-undo" id="proj-undo" role="status" hidden><i class="ph-fill ph-minus-circle"></i><p><b id="undo-what">Leads per source name</b> is no longer in Credit leads Q4. It stays with <span id="undo-who">you</span>, who made it, in the history.</p><button class="text-link" type="button" id="undo-btn"><span>Undo</span></button></div>
 <div class="card proj-empty" data-pane-group="proj" data-pane="new" hidden><i class="ph ph-folders"></i>Nothing in it yet.<br>Open a query and add it with its Project button, or start an empty one here.<br><a class="btn-quiet outline" href="query.html?empty=1" style="display:inline-flex;align-items:center;gap:6px;margin-top:10px;text-decoration:none"><i class="ph ph-plus"></i>New query</a></div>
-
-<div class="section-head"><h2>In it</h2><button class="btn-quiet outline" type="button" data-sheet-open="share-sheet" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-user-plus"></i>Share</button></div>
-<div class="card" style="padding:6px;border-radius:var(--radius-lg)" data-pane-group="proj" data-pane="shared archived">
-<div class="me-row"><span class="mini-avatar" aria-hidden="true" style="width:30px;height:30px;font-size:10px;display:inline-flex;align-items:center;justify-content:center">MP</span><span style="flex:1;min-width:0"><span class="item-title">Maxime Passenier<span data-pane-group="seen" data-pane="me"> (you)</span></span><span class="meta" style="display:block">made it, 12 Nov 2026 · made 6 of its queries</span></span><button class="text-link" type="button" data-pane-group="seen" data-pane="me" data-sheet-open="danger-sheet"><span>Leave</span></button><button class="icon-btn" type="button" data-pane-group="seen" data-pane="lotte" hidden aria-label="Take Maxime Passenier out of Credit leads Q4"><i class="ph ph-x"></i></button></div>
-<div class="me-row"><span class="mini-avatar" aria-hidden="true" style="width:30px;height:30px;font-size:10px;display:inline-flex;align-items:center;justify-content:center">KL</span><span style="flex:1;min-width:0"><span class="item-title">Karel Leys</span><span class="meta" style="display:block">since 12 Nov, added by you · made 4 of its queries</span></span><button class="icon-btn" type="button" aria-label="Take Karel Leys out of Credit leads Q4" title="Take Karel Leys out of it: the queries they made stay in it"><i class="ph ph-x"></i></button></div>
-<div class="me-row"><span class="mini-avatar" aria-hidden="true" style="width:30px;height:30px;font-size:10px;display:inline-flex;align-items:center;justify-content:center">AC</span><span style="flex:1;min-width:0"><span class="item-title">An Claes</span><span class="meta" style="display:block">since 13 Nov, added by Karel Leys · made 4 of its queries</span></span><button class="icon-btn" type="button" aria-label="Take An Claes out of Credit leads Q4" title="Take An Claes out of it: the queries they made stay in it"><i class="ph ph-x"></i></button></div>
-<div class="me-row"><span class="mini-avatar" aria-hidden="true" style="width:30px;height:30px;font-size:10px;display:inline-flex;align-items:center;justify-content:center">LD</span><span style="flex:1;min-width:0"><span class="item-title">Lotte Dewulf<span data-pane-group="seen" data-pane="lotte" hidden> (you)</span></span> <span class="pill warn"><i class="ph-fill ph-warning"></i>cannot run queries</span><span class="meta" style="display:block">since today, added by An Claes</span><span class="meta proj-member-note warn">Her Permission group, Reader, does not let her make or run queries: she opens the queries and reads their SQL, but does not run or change them. She does not see Response time per broker, which reads a Resource of Brokers, a private Collection.</span></span><button class="icon-btn" type="button" data-pane-group="seen" data-pane="me" aria-label="Take Lotte Dewulf out of Credit leads Q4" title="Take Lotte Dewulf out of it: the queries she made stay in it"><i class="ph ph-x"></i></button><button class="text-link" type="button" data-pane-group="seen" data-pane="lotte" hidden data-sheet-open="danger-sheet"><span>Leave</span></button></div>
-</div>
-<div class="card" style="padding:6px;border-radius:var(--radius-lg)" data-pane-group="proj" data-pane="new" hidden>
-<div class="me-row"><span class="mini-avatar" aria-hidden="true" style="width:30px;height:30px;font-size:10px;display:inline-flex;align-items:center;justify-content:center">MP</span><span style="flex:1;min-width:0"><span class="item-title">Maxime Passenier<span data-pane-group="seen" data-pane="me"> (you)</span></span><span class="meta" style="display:block">made it, just now</span></span><button class="text-link" type="button" data-pane-group="seen" data-pane="me" data-sheet-open="danger-sheet"><span>Leave</span></button><button class="icon-btn" type="button" data-pane-group="seen" data-pane="lotte" hidden aria-label="Take Maxime Passenier out of Credit leads Q4"><i class="ph ph-x"></i></button></div>
- <p class="meta" style="display:block;padding:4px 6px 6px;line-height:1.5">Only you see it. Share it to work on it together: everyone in it may open, change and run its queries.</p>
-</div>
 
 </div>
 
