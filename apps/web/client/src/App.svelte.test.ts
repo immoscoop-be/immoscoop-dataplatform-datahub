@@ -6212,7 +6212,9 @@ describe('Lenses', () => {
     const update = await main.findByRole('button', { name: 'De Lens bijwerken' });
     expect(main.queryByRole('link', { name: 'Maak er een Lens van' })).toBeNull();
     expect(main.queryByRole('button', { name: /^(\d+ )?Lens(es)?$/ })).toBeNull();
-    expect(main.getByText(/overschrijft hem met deze query/)).toBeTruthy();
+    // Which Lens it is used as is on the hover of the button, not under the question (DEC-UX-374).
+    expect(update.getAttribute('title')).toMatch(/^Gebruikt als de Lens .+, sinds .+\. “De Lens bijwerken” overschrijft hem met deze query\.$/);
+    expect(main.queryByText(/Gebruikt als de Lens/)).toBeNull();
     await fireEvent.click(update);
     const sheet = within(await screen.findByRole('dialog'));
     expect(sheet.getByText('Wat hij vervangt')).toBeTruthy();

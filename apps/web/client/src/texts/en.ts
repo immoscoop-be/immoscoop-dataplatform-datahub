@@ -1745,7 +1745,6 @@ export default {
   'lens.update.title': 'Update the Lens',
   'lens.update.button': 'Update the Lens',
   'lens.update.anyway': 'Update anyway',
-  'lens.update.hint': 'Overwrite the Lens with this query: its SQL and Parameters',
   'lens.update.waiting': 'The Lens waits for the Data Team: nobody changes it until they decide',
   'lens.update.meta': 'Lens · {collection} · this query is used as it',
   'lens.update.replaces': 'What it replaces',

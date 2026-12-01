@@ -1744,7 +1744,6 @@ export default {
   'lens.update.title': 'De Lens bijwerken',
   'lens.update.button': 'De Lens bijwerken',
   'lens.update.anyway': 'Toch bijwerken',
-  'lens.update.hint': 'Overschrijf de Lens met deze query: zijn SQL en Parameters',
   'lens.update.waiting': 'De Lens wacht op het Data Team: niemand wijzigt hem tot zij beslissen',
   'lens.update.meta': 'Lens · {collection} · deze query wordt als hem gebruikt',
   'lens.update.replaces': 'Wat hij vervangt',

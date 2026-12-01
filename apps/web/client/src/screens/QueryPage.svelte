@@ -1214,17 +1214,7 @@
         {#if query.question}<p class="question">{query.question}</p>{/if}
       {/if}
       <!-- Where it started from is in its History, not here (DEC-UX-250). -->
-      {#if query.lens}
-        {@const lens = query.lens}
-        <!-- A query used as a Lens says so, with a link to it (DEC-LE-03). -->
-        <p class="meta origin">
-          <Icon name="aperture" /><span
-            >{#each tParts(lens.state === 'waiting' ? 'query.usedAs.waiting' : 'query.usedAs', { date: formatDay(lens.createdAt.slice(0, 10), currentLanguage()) }, { name: lens.name }) as part, index (index)}{#if 'name' in part}<a
-                  href={lensPath(lens.id)}>{part.name}</a
-                >{:else}{part.text}{/if}{/each}{#if query.mine && lens.state !== 'waiting'}{' '}{t('query.usedAs.update')}{/if}</span
-          >
-        </p>
-      {/if}
+      <!-- A query used as a Lens says so on the hover of "Update the Lens", not under its question (DEC-UX-374). -->
       {#if query.mine && query.kind === 'query' && !query.lens && unpublished.length > 0}
         <!-- A Lens is made only on published Resources: which ones are not yet, with a link to each (DEC-UX-218). -->
         <p class="meta origin unpublished">
@@ -1263,7 +1253,13 @@
         {#if noLens && query.lens.state !== 'waiting'}
           {@render whyNot(t('lens.update.button'), 'arrows-clockwise')}
         {:else}
-          <Button disabled={query.lens.state === 'waiting'} title={t(query.lens.state === 'waiting' ? 'lens.update.waiting' : 'lens.update.hint')} onclick={() => (updating = true)}
+          {@const lens = query.lens}
+          {@const waiting = lens.state === 'waiting'}
+          <!-- Its hover says which Lens it is used as, since when, and what the button does (DEC-UX-374). -->
+          <Button
+            disabled={waiting}
+            title={`${t(waiting ? 'query.usedAs.waiting' : 'query.usedAs', { name: lens.name, date: formatDay(lens.createdAt.slice(0, 10), currentLanguage()) })} ${t(waiting ? 'lens.update.waiting' : 'query.usedAs.update')}`}
+            onclick={() => (updating = true)}
             ><Icon name="arrows-clockwise" />{t('lens.update.button')}</Button
           >
         {/if}

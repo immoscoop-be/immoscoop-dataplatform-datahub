@@ -291,11 +291,10 @@
   <span class="run-pop why-pop" id="why-lens" role="tooltip"><span class="why-title">A Lens is made only on published Resources.</span>Not published yet:
    <span class="why-list"><span class="why-item"><i class="ph ph-table kind-icon" aria-hidden="true"></i>Lead sources<span class="meta">2 · Described</span><span class="maturity" data-level="2"></span></span></span>
    Its Owner publishes it from its page; then this button works.</span></span>
- <button class="btn-primary" data-pane-group="lens" data-pane="linked" type="button" data-sheet-open="update-lens" title="Overwrite the Lens with this query: its SQL and Parameters"><i class="ph ph-arrows-clockwise" style="font-size:15px"></i>Update the Lens</button>
+ <button class="btn-primary" data-pane-group="lens" data-pane="linked" type="button" data-sheet-open="update-lens" title="Used as the Lens Leads per source name, since 23 Oct. &ldquo;Update the Lens&rdquo; overwrites it with this query."><i class="ph ph-arrows-clockwise" style="font-size:15px"></i>Update the Lens</button>
 </div>
 <p class="q-question" id="q-question">Which sources bring our leads, week by week?</p>
 <p class="q-origin" data-pane-group="lens" data-pane="unpublished" hidden><i class="ph ph-globe-simple"></i><span>Not published yet: <a href="resource-detail.html">Lead sources</a>. A Lens is made only on published Resources.</span></p>
-<p class="q-origin" data-pane-group="lens" data-pane="linked"><i class="ph ph-aperture"></i><span>Used as the Lens <a href="lens.html">Leads per source name</a>, in Credit leads, since 23 Oct. "Update the Lens" overwrites it with this query.</span></p>
 <!-- Where it started from is in its History, not here (DEC-UX-250) -->
 <div class="alert urgent" data-pane-group="qstate" data-pane="broken" hidden><i class="ph-fill ph-link-break"></i><p><b>This query can't run.</b> The column <span class="mono">lead_channel</span> of Weekly lead volume no longer exists, since the dbt run of 28 Oct 2026. Change the SQL so that it no longer reads it and run it, and the query works again; it also works again by itself when the column comes back.</p></div>
 <!-- The query and its result split the height of the page, each scrolling on its own, the divider between them dragged; ?layout=side puts them next to each other (DEC-UX-143, DEC-UX-144). -->
