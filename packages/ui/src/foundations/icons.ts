@@ -201,6 +201,9 @@ import plusCircle from '@phosphor-icons/core/assets/regular/plus-circle.svg?raw'
 import questionFill from '@phosphor-icons/core/assets/fill/question-fill.svg?raw';
 import signpost from '@phosphor-icons/core/assets/regular/signpost.svg?raw';
 import tag from '@phosphor-icons/core/assets/regular/tag.svg?raw';
+// Previous and next match of find in the SQL (DEC-UX-376).
+import arrowUp from '@phosphor-icons/core/assets/regular/arrow-up.svg?raw';
+import arrowDown from '@phosphor-icons/core/assets/regular/arrow-down.svg?raw';
 
 export const ICONS = {
   'signpost-fill': signpostFill,
@@ -398,6 +401,8 @@ export const ICONS = {
   'question-fill': questionFill,
   signpost,
   tag,
+  'arrow-up': arrowUp,
+  'arrow-down': arrowDown,
 } as const;
 
 export type IconName = keyof typeof ICONS;
