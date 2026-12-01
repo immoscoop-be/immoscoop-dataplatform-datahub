@@ -1825,6 +1825,16 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(approved.content[0]?.text).toContain('ran, approved by the User, and its result is shown to the User');
   });
 
+  it('draws one mark on the gauge of a Data Admin, whose two thresholds are one (DEC-PL-13)', async () => {
+    stub(edaView([grain, volume]));
+    answers[`POST ${EDA_PATH}/probes/volumeOverTime/runs`] = () => [200, { state: 'approve', bytes: 2_400_000_000 }];
+    const waiting = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'volumeOverTime', fields: ['week_start'] }, await admin());
+    expect(waiting.structuredContent).toMatchObject({ approve: { thresholds: { approve: 1_000_000_000, request: 1_000_000_000 } } });
+    const html = draw(waiting.structuredContent);
+    expect(html.match(/class="ed-mark"/g)).toHaveLength(1);
+    expect(html).toContain('<span class="ed-legend"><span>0</span><span style="left:100%">1 GB</span></span>');
+  });
+
   it('says why a run does not run, and what eda refuses, without trying another way', async () => {
     stub(edaView([grain]));
     const reason = 'It reads 2.4 GB, more than one run of yours may read (1 GB), so it does not run.';

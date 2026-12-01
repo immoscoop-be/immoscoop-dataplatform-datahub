@@ -935,8 +935,10 @@ function edApprove(v) {
   const fill = Math.min(100, Math.round((a.bytes / top) * 100));
   const mark = Math.min(100, Math.round((a.thresholds.approve / top) * 100));
   const free = a.free || '100 MB';
-  const gauge = '<span class="ed-gauge" aria-hidden="true"><span class="ed-track"><span class="ed-gfill" style="width:' + fill + '%"></span><span class="ed-mark" style="left:' + mark + '%"></span><span class="ed-mark" style="left:100%"></span></span>' +
-    '<span class="ed-legend"><span>0</span><span style="left:' + mark + '%">' + esc(free) + '</span><span style="left:100%">' + esc(a.large || '1 GB') + '</span></span></span>';
+  // Where both thresholds are one, as for a Data Admin (DEC-PL-13), only the end has a mark and a label.
+  const between = mark < 100;
+  const gauge = '<span class="ed-gauge" aria-hidden="true"><span class="ed-track"><span class="ed-gfill" style="width:' + fill + '%"></span>' + (between ? '<span class="ed-mark" style="left:' + mark + '%"></span>' : '') + '<span class="ed-mark" style="left:100%"></span></span>' +
+    '<span class="ed-legend"><span>0</span>' + (between ? '<span style="left:' + mark + '%">' + esc(free) + '</span>' : '') + '<span style="left:100%">' + esc(a.large || '1 GB') + '</span></span></span>';
   const names = a.setOn.length ? a.setOn.map(edField).join(', ') : 'the table';
   return '<div class="ed-sec"><h3>' + esc(a.name) + '<small>on ' + esc(a.setOn.length ? a.setOn.join(', ') : 'the table') + '</small></h3><div class="tile"><div class="ed-go">' + gauge +
     '<button class="primary high" data-act="approve-eda">' + ic('play') + 'Approve and run · ' + esc(a.reads) + '</button></div>' +
