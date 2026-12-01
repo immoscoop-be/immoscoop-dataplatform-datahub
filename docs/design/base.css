@@ -2962,7 +2962,7 @@ td .dbt-reported { margin-top: 4px; }
 .sql-err { text-decoration: underline wavy var(--signal-urgent); text-underline-offset: 3px; background: color-mix(in srgb, var(--signal-urgent) 10%, transparent); border-radius: 3px; }
 .sql-editor .ln.flash { background: color-mix(in srgb, var(--signal-urgent) 12%, transparent); }
 
-/* Find and replace in the SQL (DEC-UX-376, OP-UX-143, Proposal): a bar at the top of the SQL, in place of the find of the browser */
+/* Find and replace in the SQL (DEC-UX-376, DEC-UX-378): a bar at the top of the SQL, in place of the find of the browser */
 .sql-find { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid); border: 1px solid var(--tint-active); }
 .sf-row { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
 .sf-gap { width: 28px; flex: none; }
@@ -2978,5 +2978,5 @@ td .dbt-reported { margin-top: 4px; }
 .sf-btn { padding: 5px 12px; }
 .sf-fold i { transition: transform var(--motion-fold, .15s) ease; }
 .sf-fold[aria-expanded="true"] i { transform: rotate(90deg); }
-.find-hit { background: color-mix(in srgb, var(--signal-warn) 22%, transparent); border-radius: 2px; }
+.find-hit { background: color-mix(in srgb, var(--signal-warn) 22%, transparent); border-radius: var(--radius-mark); }
 .find-hit.on { background: color-mix(in srgb, var(--signal-warn) 48%, transparent); outline: 1px solid var(--signal-warn); }

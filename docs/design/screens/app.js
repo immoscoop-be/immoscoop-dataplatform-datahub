@@ -1519,7 +1519,7 @@ if (document.querySelector('.sql-editor')) colourSql(document.querySelector('.sq
   }
 }
 
-// Find and replace in the SQL (DEC-UX-376, OP-UX-143, Proposal): the switch "Find" shows the bar shut, open, and with Replace;
+// Find and replace in the SQL (DEC-UX-376, DEC-UX-378): the switch "Find" shows the bar shut, open, and with Replace;
 // every lead_source in the SQL is a match, the first the current one
 {
   const bar = document.getElementById('sql-find');

@@ -9,14 +9,14 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 
 | File | Requirements | Edge cases | Decisions | Open points |
 | --- | --- | --- | --- | --- |
-| [Data Hub design principles](../design/principles.md) | – | – | 368 | 143 (27 open, 116 done) |
+| [Data Hub design principles](../design/principles.md) | – | – | 369 | 143 (26 open, 117 done) |
 | [Backlog](../overview/backlog.md) | – | – | – | 7 (5 open, 2 done) |
 | [Data Hub](../overview/data-hub.md) | – | – | 78 | – |
 | [Open themes](../overview/open-themes.md) | – | – | 6 | 47 (7 open, 40 done) |
 | [Artifact registry](functional/01-artifact-registry.md) | 20 (1 proposed, 19 implemented) | 6 (1 specified, 5 implemented) | 13 | 12 (3 open, 9 done) |
 | [User management](functional/02-user-management.md) | 21 (14 implemented, 7 withdrawn) | 5 (1 implemented, 4 withdrawn) | 12 | 8 (1 open, 7 done) |
 | [Collections](functional/03-collections.md) | 46 (1 proposed, 41 implemented, 4 withdrawn) | 2 (2 specified) | 28 | 19 (1 open, 18 done) |
-| [Resources](functional/04-stacks-and-resources.md) | 76 (5 specified, 63 implemented, 8 withdrawn) | 5 (1 specified, 1 implemented, 3 withdrawn) | 50 | 25 (4 open, 21 done) |
+| [Resources](functional/04-stacks-and-resources.md) | 77 (5 specified, 64 implemented, 8 withdrawn) | 5 (1 specified, 1 implemented, 3 withdrawn) | 50 | 25 (4 open, 21 done) |
 | [Resource card](functional/05-resource-card.md) | 35 (4 proposed, 2 specified, 27 implemented, 2 withdrawn) | 1 (1 implemented) | 35 | 31 (3 open, 28 done) |
 | [Maturity and release](functional/06-maturity-and-release.md) | 22 (3 specified, 13 implemented, 6 withdrawn) | – | 22 | 9 (2 open, 7 done) |
 | [Log and notifications](functional/07-log-and-notifications.md) | 7 (3 proposed, 4 implemented) | 1 (1 implemented) | 8 | 8 (8 done) |
@@ -36,7 +36,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Artifact registry: technical requirements](technical/01-artifact-registry.md) | 16 (16 implemented) | – | – | – |
 | [User management: technical requirements](technical/02-user-management.md) | 7 (7 implemented) | – | – | 1 (1 open) |
 | [Collections: technical requirements](technical/03-collections.md) | 10 (10 implemented) | – | – | 2 (2 done) |
-| [Resources: technical requirements](technical/04-stacks-and-resources.md) | 42 (42 implemented) | – | – | – |
+| [Resources: technical requirements](technical/04-stacks-and-resources.md) | 43 (43 implemented) | – | – | – |
 | [Log and notifications: technical requirements](technical/07-log-and-notifications.md) | 5 (5 implemented) | – | – | – |
 | [Lenses: technical requirements](technical/09-lenses.md) | 10 (10 implemented) | – | – | – |
 | [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md) | 10 (10 implemented) | – | – | – |
@@ -228,6 +228,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [FR-SR-53](functional/04-stacks-and-resources.md#fr-sr-53) | A query that reads what no longer exists is Broken | Implemented | – | [query](../design/screens/query.html) | [TR-SR-23](technical/04-stacks-and-resources.md#tr-sr-23) | – |
 | [FR-SR-54](functional/04-stacks-and-resources.md#fr-sr-54) | The lineage of a Resource is walked one step at a time | Implemented | – | [resource-lineage](../design/screens/resource-lineage.html) | [TR-AR-11](technical/01-artifact-registry.md#tr-ar-11), [TR-SR-11](technical/04-stacks-and-resources.md#tr-sr-11) | – |
 | [FR-SR-76](functional/04-stacks-and-resources.md#fr-sr-76) | A Run that did not run says why, in place of the result | Implemented | – | [query](../design/screens/query.html) | [TR-SR-42](technical/04-stacks-and-resources.md#tr-sr-42) | [cbf409dd](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cbf409dd3a553ba142febb1114ef1541d1ad800d) implements, 2026-11-30 |
+| [FR-SR-77](functional/04-stacks-and-resources.md#fr-sr-77) | Find and replace in the SQL of a query | Implemented | – | [query](../design/screens/query.html) | [TR-SR-43](technical/04-stacks-and-resources.md#tr-sr-43) | – |
 
 ### [Resource card](functional/05-resource-card.md)
 
@@ -777,6 +778,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-SR-40](technical/04-stacks-and-resources.md#tr-sr-40) | The MCP server makes and runs a query in one call, after the Lens check | Implemented | [FR-CL-41](functional/17-claude.md#fr-cl-41), [DEC-CL-24](functional/17-claude.md#dec-cl-24), [DEC-CL-10](functional/17-claude.md#dec-cl-10) | [4f3f9be1](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/4f3f9be105d3d26d21354187b35a719277bad10c) implements, 2026-11-28 |
 | [TR-SR-41](technical/04-stacks-and-resources.md#tr-sr-41) | The MCP server reads lean to query, and the card as data for the work of an Owner | Implemented | [FR-CL-42](functional/17-claude.md#fr-cl-42), [FR-CL-43](functional/17-claude.md#fr-cl-43) | [606b929d](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/606b929d2be49150811ab92d3f92ebe4ff1250b2) implements, 2026-11-28 |
 | [TR-SR-42](technical/04-stacks-and-resources.md#tr-sr-42) | Info on a selected word, and why a Run did not run, in the web app | Implemented | [FR-SR-57](functional/04-stacks-and-resources.md#fr-sr-57), [FR-SR-76](functional/04-stacks-and-resources.md#fr-sr-76), [DEC-UX-372](../design/principles.md#dec-ux-372), [DEC-UX-373](../design/principles.md#dec-ux-373) | [cbf409dd](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cbf409dd3a553ba142febb1114ef1541d1ad800d) implements, 2026-11-30 |
+| [TR-SR-43](technical/04-stacks-and-resources.md#tr-sr-43) | Find and replace in the SQL editor | Implemented | [FR-SR-77](functional/04-stacks-and-resources.md#fr-sr-77), [DEC-UX-376](../design/principles.md#dec-ux-376), [DEC-UX-378](../design/principles.md#dec-ux-378) | – |
 
 ### [Log and notifications: technical requirements](technical/07-log-and-notifications.md)
 
