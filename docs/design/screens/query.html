@@ -45,7 +45,7 @@
   The switch "Query" shows it Broken (DEC-UX-160, FR-SR-53, DEC-UX-81): a table or column it reads no longer exists, so
   Run is off, a callout on top names what is missing, and the query has the red dot in the panel; its SQL can still be
   changed, and a change that runs makes it work again, as does the return of what it reads.
-  Requirements: FR-SR-76, FR-SR-75, FR-SR-74, FR-SR-73, FR-SR-72, FR-SR-71, FR-SR-70, FR-SR-69, FR-SR-68, FR-SR-67, FR-SR-63, FR-SR-62, FR-SR-61, FR-SR-59, FR-SR-58, FR-SR-57, FR-SR-56, FR-SR-53, FR-SR-36, FR-SR-37, FR-SR-40, FR-SR-41, FR-SR-42, FR-SR-43, FR-SR-45, FR-SR-47, FR-SR-48, FR-SR-51, FR-LN-05, FR-LN-06, FR-LE-07, FR-LE-08, FR-LE-16, FR-RC-18
+  Requirements: FR-SR-77, FR-SR-76, FR-SR-75, FR-SR-74, FR-SR-73, FR-SR-72, FR-SR-71, FR-SR-70, FR-SR-69, FR-SR-68, FR-SR-67, FR-SR-63, FR-SR-62, FR-SR-61, FR-SR-59, FR-SR-58, FR-SR-57, FR-SR-56, FR-SR-53, FR-SR-36, FR-SR-37, FR-SR-40, FR-SR-41, FR-SR-42, FR-SR-43, FR-SR-45, FR-SR-47, FR-SR-48, FR-SR-51, FR-LN-05, FR-LN-06, FR-LE-07, FR-LE-08, FR-LE-16, FR-RC-18
   Decisions: DEC-UX-319, DEC-UX-318, DEC-UX-317, DEC-UX-316, DEC-UX-290, DEC-UX-289, DEC-UX-288, DEC-UX-287, DEC-UX-286, DEC-UX-285, DEC-UX-284, DEC-UX-283, DEC-UX-282, DEC-UX-238, DEC-UX-237, DEC-UX-235, DEC-UX-234, DEC-UX-225, DEC-UX-224, DEC-UX-223, DEC-UX-222, DEC-UX-221, DEC-UX-220, DEC-UX-219, DEC-UX-218, DEC-UX-163, DEC-UX-17, DEC-UX-20, DEC-UX-70, DEC-UX-71, DEC-UX-72, DEC-UX-73, DEC-UX-74, DEC-UX-76, DEC-UX-77, DEC-UX-88, DEC-UX-97, DEC-UX-99, DEC-UX-115, DEC-SR-29, DEC-SR-35, DEC-LN-01.
   Not in v1: the label "Claude" on a query in the panel (FR-SR-26, DEC-CH-02); leave it out.
   "Make it a lens" turns the query into a Lens (FR-LE-07, DEC-UX-25). The query stays, used as the Lens: then "Update the lens"
@@ -62,6 +62,12 @@
   Resources of the query hold shows once for each. The button goes with the selection, with typing and with Escape. The
   switch "Info" shows the selection with its button, then what each kind opens. Each word Data Hub explains keeps its
   dotted line, and a hover says to select it for its info; a wavy line stays the mark of an error (DEC-UX-222).
+  Find and replace in the SQL (DEC-UX-376, DEC-UX-378): with the cursor in the SQL, Cmd+F (Ctrl+F) opens a bar at the
+  top of the SQL in place of the find of the browser, with the selected word in it; it searches the whole query, also
+  the lines out of view, marks every match and the current one, says "2 of 5", with match case, whole word and a
+  regular expression; Enter and Shift+Enter go to the next and previous match, Escape closes it and puts the cursor
+  back. The caret shows Replace (Cmd+Alt+F opens it at once): Replace and Replace all, one step of Undo each. On a
+  query read only, there is no Replace. The switch "Find" shows it; ?sqlfind=replace opens it.
   What the result shows when a Run did not run (DEC-UX-373): not the result of before, but why. "Did not run"
   with the error of BigQuery and its line; "Not run yet" above 100 MB, which waits for Approve and run; "Not run" above
   1 GB, which waits for the Data Team; a run that failed in BigQuery says so with its error. The tab says "Not run" and
@@ -322,6 +328,29 @@
    <span class="label" style="margin:0">BigQuery SQL</span>
    <span class="sql-summary meta">36 lines · 3 CTEs</span>
    <span style="flex:1"></span>
+  </div>
+  <!-- Find and replace in the SQL (DEC-UX-376, DEC-UX-378): Cmd+F with the cursor in the SQL opens it at the top of
+       the SQL, in place of the find of the browser; it searches the whole query, also the lines out of view -->
+  <div class="sql-find" id="sql-find" role="search" aria-label="Find in the SQL" hidden>
+   <div class="sf-row">
+    <button class="icon-btn sf-fold" type="button" aria-expanded="false" aria-label="Show Replace" title="Replace (Cmd+Alt+F)"><i class="ph ph-caret-right"></i></button>
+    <label class="sf-field"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input type="text" value="lead_source" aria-label="Find" placeholder="Find"><span class="sf-count meta">1 of 5</span></label>
+    <span class="sf-opts" role="group" aria-label="Search options">
+     <button class="sf-opt" type="button" aria-pressed="false" title="Match case">Aa</button>
+     <button class="sf-opt" type="button" aria-pressed="true" title="Whole word">ab</button>
+     <button class="sf-opt" type="button" aria-pressed="false" title="Regular expression">.*</button>
+    </span>
+    <button class="icon-btn" type="button" aria-label="Previous match" title="Previous match (Shift+Enter)"><i class="ph ph-arrow-up"></i></button>
+    <button class="icon-btn" type="button" aria-label="Next match" title="Next match (Enter)"><i class="ph ph-arrow-down"></i></button>
+    <span style="flex:1"></span>
+    <button class="icon-btn" type="button" data-find-close aria-label="Close" title="Close (Escape)"><i class="ph ph-x"></i></button>
+   </div>
+   <div class="sf-row sf-replace" hidden>
+    <span class="sf-gap"></span>
+    <label class="sf-field"><i class="ph ph-arrows-left-right" aria-hidden="true"></i><input type="text" value="leadSource" aria-label="Replace with" placeholder="Replace with"></label>
+    <button class="btn-quiet outline sf-btn" type="button">Replace</button>
+    <button class="btn-quiet outline sf-btn" type="button">Replace all</button>
+   </div>
   </div>
   <div class="sql-editor" aria-label="SQL">
     <div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-comment">-- Leads per week and source, from @dateFrom to @dateTo</span></span></div>
@@ -850,6 +879,11 @@
  <button class="seg" data-target="view" role="tab" aria-selected="false">A view outside</button>
  <button class="seg" data-target="bq" role="tab" aria-selected="false">Only in BigQuery</button>
  <button class="seg" data-target="knownfield" role="tab" aria-selected="false">Its field</button>
+</div>
+<div class="proto-switch" data-group="sqlfind" role="tablist" aria-label="Prototype: find and replace in the SQL" style="bottom:244px;top:auto;right:24px">Find
+ <button class="seg on" data-target="off" role="tab" aria-selected="true">Shut</button>
+ <button class="seg" data-target="find" role="tab" aria-selected="false">Find (Cmd+F)</button>
+ <button class="seg" data-target="replace" role="tab" aria-selected="false">Find and replace</button>
 </div>
 <div class="proto-switch" data-group="rstate" role="tablist" aria-label="Prototype: what the last Run gave" style="bottom:200px;top:auto;right:24px">Result
  <button class="seg on" data-target="ok" role="tab" aria-selected="true">A result</button>

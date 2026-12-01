@@ -118,6 +118,7 @@
   import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers, type ViewUpdate, ViewPlugin } from '@codemirror/view';
   import { tags } from '@lezer/highlight';
   import { formatBigQuery, INDENT } from './sqlFormat.js';
+  import { findAndReplace, findKeymap } from './sqlFind.js';
   import { onMount } from 'svelte';
   import { ICONS } from '../foundations/icons.js';
   import { t } from '../foundations/texts.svelte.js';
@@ -130,7 +131,8 @@
    * and cluster columns first and marked, and beside the list the type and descriptions of the one that
    * is selected (FR-SR-42, DEC-UX-115); after `@`, the Parameters. It formats on request, Shift+Alt+F, in the house
    * layout of the Data Team (DEC-UX-228). What stands out as an error is given by the Pre-flight; a click on
-   * an `@name` that is not a Parameter defines it (DEC-UX-71).
+   * an `@name` that is not a Parameter defines it (DEC-UX-71). Cmd+F (Ctrl+F) in it opens its own find and replace, in
+   * place of the find of the browser (DEC-UX-376, DEC-UX-378).
    */
   let {
     value = $bindable(),
@@ -627,6 +629,7 @@
           ctes,
           foldGutter({ markerDOM: arrow }),
           history(),
+          findAndReplace(readonly),
           language,
           syntaxHighlighting(style),
           autocompletion({
@@ -660,6 +663,8 @@
             indentWithTab, ...completionKeymap,
             // Escape takes away the Info of a selected word (DEC-UX-372), after the suggestions have closed theirs
             { key: 'Escape', run: (editorView) => editorView.plugin(infoButton)?.dismiss() ?? false },
+            // Cmd+F opens the find and replace of the editor, in place of the find of the browser (DEC-UX-376)
+            ...findKeymap(readonly),
             // Enter starts the new line at the indent of the line above, never more or less (DEC-UX-234)
             { key: 'Enter', run: insertNewlineKeepIndent },
             ...foldKeymap, ...historyKeymap, ...defaultKeymap]),
@@ -753,6 +758,41 @@
   .editor :global(.cm-info.cm-info-shown) { visibility: visible; pointer-events: auto; }
   .editor :global(.cm-info svg) { width: 13px; height: 13px; fill: currentColor; }
   .editor :global(.cm-info:hover), .editor :global(.cm-info:focus-visible), .editor :global(.cm-info[aria-pressed='true']) { color: var(--text-primary); background: var(--surface-float-hover); border-color: var(--text-muted); }
+  /* Find and replace at the top of the SQL, in place of the find of the browser (DEC-UX-376, DEC-UX-378) */
+  .editor :global(.cm-panels) { background: none; color: inherit; }
+  .editor :global(.cm-panels-top) { border: 0; }
+  .editor :global(.cm-find) { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid);
+    border: 1px solid var(--tint-active); font-family: var(--font-family); }
+  .editor :global(.cm-find-row) { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .editor :global(.cm-find-row[hidden]) { display: none; }
+  .editor :global(.cm-find-gap) { width: 28px; flex: none; }
+  .editor :global(.cm-find-field) { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 300px; min-width: 140px; box-sizing: border-box; padding: 4px 10px;
+    border-radius: var(--radius-sm); background: var(--surface-sub); border: 1px solid var(--tint-hover); cursor: text; }
+  .editor :global(.cm-find-field:focus-within) { border-color: var(--text-muted); }
+  .editor :global(.cm-find-field svg) { width: 14px; height: 14px; fill: var(--text-muted); flex: none; }
+  .editor :global(.cm-find-input) { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: 12.5px var(--font-mono); color: var(--text-primary); outline: none; }
+  .editor :global(.cm-find-input[aria-invalid]) { color: var(--signal-urgent); }
+  .editor :global(.cm-find-count) { white-space: nowrap; font-size: var(--text-meta); color: var(--text-muted); }
+  .editor :global(.cm-find-options) { display: inline-flex; gap: 2px; }
+  .editor :global(.cm-find-option) { min-width: 26px; height: 26px; padding: 0 5px; border: 0; border-radius: var(--radius-sm); background: none;
+    font: var(--weight-medium) 11px var(--font-mono); color: var(--text-muted); cursor: pointer; }
+  .editor :global(.cm-find-option:hover) { background: var(--tint-hover); color: var(--text-primary); }
+  .editor :global(.cm-find-option[aria-pressed='true']) { background: var(--tint-active); color: var(--text-primary); }
+  .editor :global(.cm-find-icon) { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; padding: 0; border: 0;
+    border-radius: var(--radius-sm); background: none; color: var(--text-secondary); cursor: pointer; }
+  .editor :global(.cm-find-icon:hover) { background: var(--surface-float-hover); color: var(--text-primary); }
+  .editor :global(.cm-find-icon svg) { width: 16px; height: 16px; fill: currentColor; }
+  .editor :global(.cm-find-fold svg) { transition: transform var(--motion-fold) ease; }
+  .editor :global(.cm-find-fold[aria-expanded='true'] svg) { transform: rotate(90deg); }
+  .editor :global(.cm-find-spacer) { flex: 1; }
+  .editor :global(.cm-find-button) { padding: 5px 12px; border: 0; border-radius: var(--radius-pill); background: var(--card); color: var(--text-primary);
+    font: var(--weight-medium) var(--text-small) var(--font-family); white-space: nowrap; cursor: pointer; }
+  .editor :global(.cm-find-button:hover) { background: var(--tint-active); }
+  .editor :global(.cm-find :focus-visible) { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .editor :global(.cm-find-input:focus-visible) { outline: none; }
+  /* Every match lightly in the warning colour, the current one more strongly */
+  .editor :global(.cm-searchMatch) { background: color-mix(in srgb, var(--signal-warn) 22%, transparent); border-radius: var(--radius-mark); }
+  .editor :global(.cm-searchMatch-selected) { background: color-mix(in srgb, var(--signal-warn) 48%, transparent); outline: 1px solid var(--signal-warn); }
   .editor :global(.cm-outside), .editor :global(.cm-undefined) { color: var(--signal-warn); text-decoration: underline wavy var(--signal-warn); text-underline-offset: 3px; background: color-mix(in srgb, var(--signal-warn) 12%, transparent); border-radius: var(--radius-sm); }
   .editor :global(.cm-undefined) { cursor: pointer; }
   .editor :global(.cm-tooltip) { border: 0; background: none; }
