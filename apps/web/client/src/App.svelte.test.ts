@@ -20,7 +20,14 @@ const CONFIG: Config = {
 };
 
 /** The why of a Known Gap, in its form (FR-RC-24). */
-const WHY = 'Wat ontbreekt of maar deels aanwezig is, en waarom · gewone tekst';
+// The text of a Known Gap asks for the why: what is missing and why, or only why once it is narrowed down (DEC-UX-389).
+const WHY = /^(Wat ontbreekt, en waarom|Waarom, en wat je erover weet)$/;
+
+/** Types a day in the date field of Data Hub (DEC-UX-393) and takes it with Enter. */
+async function typeDay(field: HTMLElement, day: string): Promise<void> {
+  await fireEvent.input(field, { target: { value: day } });
+  await fireEvent.keyDown(field, { key: 'Enter' });
+}
 
 const ME = { sub: '1', email: 'max@thenextimmoscoop.be', name: 'Max Verstraete', groups: [] as string[] };
 const ME_ID = ME.sub;
@@ -1824,18 +1831,23 @@ describe('the web app, signed in', () => {
     // A key is made on the page of its Lens, not here.
     expect(screen.queryByRole('button', { name: 'New Excel key' })).toBeNull();
 
-    // Stop asks first, in the place of the row.
+    // Stop asks first, in an alert box (DEC-UX-400); Cancel leaves the key as it is.
     await fireEvent.click(within(ofLens).getByRole('button', { name: 'Stop Q4 review.xlsx' }));
-    expect(table.getByText('Stop “Q4 review.xlsx”?')).toBeTruthy();
+    let alert = within(screen.getByRole('alertdialog', { name: 'Stop “Q4 review.xlsx”?' }));
+    await fireEvent.click(alert.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
-    await fireEvent.click(table.getAllByRole('button', { name: 'Stop' }).find((button) => button.closest('tr')?.classList.contains('confirm'))!);
+    await fireEvent.click(within(ofLens).getByRole('button', { name: 'Stop Q4 review.xlsx' }));
+    alert = within(screen.getByRole('alertdialog', { name: 'Stop “Q4 review.xlsx”?' }));
+    await fireEvent.click(alert.getByRole('button', { name: 'Stop' }));
     expect(calls).toContainEqual({ method: 'DELETE', path: '/me/excel-keys/k-lens' });
     await vi.waitFor(() => expect(table.getByText('Q4 review.xlsx').closest('tr')!.classList.contains('stopped')).toBe(true));
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
 
-    // Stop all, for a lost laptop: asks on top of the list, naming how many still work.
+    // Stop all, for a lost laptop: asks in an alert box, naming how many still work.
     await fireEvent.click(screen.getByRole('button', { name: 'Stop all' }));
-    expect(table.getByText('Stop your one key?')).toBeTruthy();
-    await fireEvent.click(table.getByRole('button', { name: 'Stop it' }));
+    alert = within(screen.getByRole('alertdialog', { name: 'Stop your one key?' }));
+    await fireEvent.click(alert.getByRole('button', { name: 'Stop it' }));
     expect(calls).toContainEqual({ method: 'POST', path: '/me/excel-keys/stop-all' });
     await vi.waitFor(() => expect(table.getByText('Old laptop').closest('tr')!.classList.contains('stopped')).toBe(true));
     expect(screen.queryByRole('button', { name: 'Stop all' })).toBeNull();
@@ -3267,7 +3279,7 @@ describe('the page of a Resource', () => {
     const main = within(await screen.findByRole('main'));
     await fireEvent.click(await main.findByRole('tab', { name: /^Known Gaps/ }));
     expect(main.getByText('Geen Known Gaps vastgelegd.')).toBeTruthy();
-    // The line at the bottom opens the form; its why is plain text, and it holds everywhere until narrowed down.
+    // The line at the bottom opens the form; it asks what is missing and why, and holds everywhere until narrowed down.
     await fireEvent.click(main.getByRole('button', { name: /^Voeg een Known Gap toe/ }));
     const adding = within(main.getByRole('form', { name: 'Een nieuwe Known Gap' }));
     expect((adding.getByRole('button', { name: 'Voeg toe' }) as HTMLButtonElement).disabled).toBe(true);
@@ -3298,7 +3310,7 @@ describe('the page of a Resource', () => {
     const main = within(await screen.findByRole('main'));
     const form = within(await main.findByRole('form', { name: 'Een nieuwe Known Gap' }));
     expect((form.getByRole('textbox', { name: WHY }) as HTMLTextAreaElement).value).toBe('lead_channel is niet ingevuld waar lead_source app is vóór 6 jan 2025.');
-    expect((form.getByLabelText('Tot') as HTMLInputElement).value).toBe('2025-01-05');
+    expect((form.getByLabelText('Tot') as HTMLInputElement).value).toBe('5 jan 2025');
     expect(form.getByRole('button', { name: 'Verwijder lead_channel' })).toBeTruthy();
     expect(form.getByRole('button', { name: 'Verwijder app' })).toBeTruthy();
     // Nothing is saved until the User adds it there.
@@ -3325,7 +3337,7 @@ describe('the page of a Resource', () => {
     expect(form.queryByRole('combobox', { name: 'Op het veld' })).toBeNull();
     expect(form.getByRole('status').textContent).toBe('Een periode heeft een begin, een einde of beide.');
     expect((form.getByRole('button', { name: 'Voeg toe' }) as HTMLButtonElement).disabled).toBe(true);
-    await fireEvent.input(form.getByLabelText('Tot'), { target: { value: '2024-02-29' } });
+    await typeDay(form.getByLabelText('Tot'), '29/2/2024');
     // Fields, chosen from the Resource.
     await fireEvent.click(form.getByRole('button', { name: 'Velden' }));
     await fireEvent.change(form.getByRole('combobox', { name: 'Voeg een veld toe' }), { target: { value: 'lead_source' } });
@@ -3353,7 +3365,7 @@ describe('the page of a Resource', () => {
     // Changing it keeps its scope, and can take a kind away.
     await fireEvent.click(main.getByRole('button', { name: 'Wijzig deze Known Gap' }));
     const changing = within(main.getByRole('form', { name: 'Wijzig deze Known Gap' }));
-    expect((changing.getByLabelText('Tot') as HTMLInputElement).value).toBe('2024-02-29');
+    expect((changing.getByLabelText('Tot') as HTMLInputElement).value).toBe('29 feb 2024');
     await fireEvent.click(changing.getByRole('button', { name: 'Verwijder de rijen' }));
     await fireEvent.click(changing.getByRole('button', { name: 'Bewaren' }));
     const narrower = { period: scope.period, fields: scope.fields };
@@ -3386,7 +3398,7 @@ describe('the page of a Resource', () => {
     expect((form.getByRole('button', { name: 'Bewaren' }) as HTMLButtonElement).disabled).toBe(true);
     // A later day: its day, a date field, as no table type gives one (DEC-RC-32), and why not earlier, required.
     await fireEvent.click(form.getByRole('radio', { name: /Vanaf een latere dag/ }));
-    await fireEvent.input(form.getByLabelText('Dag'), { target: { value: '2025-01-01' } });
+    await typeDay(form.getByLabelText('Dag'), '1 jan 2025');
     await fireEvent.change(form.getByRole('combobox', { name: 'Op het datumveld' }), { target: { value: 'week_start' } });
     expect((form.getByRole('button', { name: 'Bewaren' }) as HTMLButtonElement).disabled).toBe(true);
     await fireEvent.input(form.getByRole('textbox', { name: 'Waarom niet eerder · verplicht' }), { target: { value: '2024 was loaded once from the old CRM export.' } });
@@ -3418,7 +3430,7 @@ describe('the page of a Resource', () => {
     await fireEvent.click(form.getByRole('button', { name: 'Periode' }));
     await fireEvent.click(form.getByRole('radio', { name: 'Eén dag' }));
     expect(form.getByRole('status').textContent).toBe('Kies de dag.');
-    await fireEvent.input(form.getByLabelText('De dag'), { target: { value: '2026-10-21' } });
+    await typeDay(form.getByLabelText('De dag'), '2026-10-21');
     await fireEvent.change(form.getByRole('combobox', { name: 'Op het datumveld · optioneel' }), { target: { value: 'week_start' } });
     await fireEvent.click(form.getByRole('button', { name: 'Voeg toe' }));
     await vi.waitFor(() =>
@@ -6080,10 +6092,10 @@ describe('Lenses', () => {
     expect(await sheet.findByText('Q4 review.xlsx')).toBeTruthy();
     expect(sheet.queryByText('dhx_once-and-never-again-0123456')).toBeNull();
     expect(sheet.getByRole('link', { name: 'Al mijn Excel keys' }).getAttribute('href')).toBe('/me/keys');
-    // Stop asks in its place.
+    // Stop asks in an alert box over the sheet (DEC-UX-400).
     await fireEvent.click(sheet.getByRole('button', { name: 'Stoppen Q4 review.xlsx' }));
-    expect(sheet.getByText('“Q4 review.xlsx” stoppen?')).toBeTruthy();
-    await fireEvent.click(sheet.getAllByRole('button', { name: 'Stoppen' }).at(-1)!);
+    const alert = within(screen.getByRole('alertdialog', { name: '“Q4 review.xlsx” stoppen?' }));
+    await fireEvent.click(alert.getByRole('button', { name: 'Stoppen' }));
     expect(calls.some((call) => call.method === 'DELETE' && call.path.startsWith('/me/excel-keys/'))).toBe(true);
   });
 

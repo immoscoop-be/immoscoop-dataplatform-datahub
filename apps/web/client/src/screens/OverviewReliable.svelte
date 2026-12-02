@@ -5,6 +5,7 @@
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
+  import DateField from '@datahub/ui/primitives/DateField.svelte';
   import type { Card, CardChanges, Field } from '../lib/catalogue.js';
   import type { FirstRow } from '../lib/query.js';
   import LearningRef from './LearningRef.svelte';
@@ -198,7 +199,7 @@
       >
       {#if choice && dates.length > 0}
         <div class="later">
-          {#if choice === 'day'}<label class="field"><span>{t('reliable.day')}</span><input {...NO_PASSWORD_MANAGER} type="date" bind:value={draftDay} /></label>{/if}
+          {#if choice === 'day'}<div class="field"><span>{t('reliable.day')}</span><DateField label={t('reliable.day')} bind:value={draftDay} /></div>{/if}
           <label class="field"
             ><span>{t('reliable.dateField')}</span>
             <select bind:value={draftField}>
@@ -268,9 +269,9 @@
   .note { margin: -6px 0 0 26px; }
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .field > span { font-size: var(--text-meta); color: var(--text-muted); }
-  textarea, input[type='date'], select { box-sizing: border-box; width: 100%; font: var(--text-small) var(--font-family); line-height: 1.5; color: var(--text-primary); background: var(--surface-solid); border: 1px solid var(--tint-active); border-radius: var(--radius-field); padding: 7px 10px; }
+  textarea, select { box-sizing: border-box; width: 100%; font: var(--text-small) var(--font-family); line-height: 1.5; color: var(--text-primary); background: var(--surface-solid); border: 1px solid var(--tint-active); border-radius: var(--radius-field); padding: 7px 10px; }
   textarea { resize: vertical; }
-  textarea:focus, input[type='date']:focus, select:focus { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  textarea:focus, select:focus { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
   .foot { display: flex; align-items: center; gap: 8px; }
   .foot .meta { flex: 1; }
   .failed { margin: 0; font-size: var(--text-small); color: var(--signal-urgent); }
