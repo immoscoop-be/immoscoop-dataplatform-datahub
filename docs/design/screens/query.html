@@ -95,6 +95,9 @@
   run that failed and Broken. Dragging a tab changes its place, and its number, for everyone in a Project (OP-UX-95).
   No breadcrumb and no line on a table outside Data Hub under the question (DEC-UX-374). The switch "Row" puts the query in a
   Project or in none; ?rowpop=all opens the list of the row, and ?project=add, move or new the sheet.
+  The whole query folds away (DEC-UX-383, OP-UX-145 to OP-UX-147): the « at the top right of the query, or Fold the query
+  in the quick window, folds it to a slim bar that says only "Query", upright next to the result (?layout=side&pane=folded)
+  or across above it (?pane=folded); a click on the bar unfolds it.
   The panel (DEC-UX-285): the Projects above the history, each with how many queries and who is in it, the active one
   first; the arrow unfolds its queries with their keys; a click opens its details (query-project.html), so it is active.
   The search looks through Projects and queries together.
@@ -305,6 +308,9 @@
 <div class="alert urgent" data-pane-group="qstate" data-pane="broken" hidden><i class="ph-fill ph-link-break"></i><p><b>This query can't run.</b> The column <span class="mono">lead_channel</span> of Weekly lead volume no longer exists, since the dbt run of 28 Oct 2026. Change the SQL so that it no longer reads it and run it, and the query works again; it also works again by itself when the column comes back.</p></div>
 <!-- The query and its result split the height of the page, each scrolling on its own, the divider between them dragged; ?layout=side puts them next to each other (DEC-UX-143, DEC-UX-144). -->
 <div class="q-work" id="q-work">
+<!-- The query folded (DEC-UX-383, OP-UX-145 to OP-UX-147): a slim bar that says only "Query", the result next to it at the
+     full width, or under it at the full height; a click anywhere on it unfolds the query as it was -->
+<button class="q-folded card" type="button" id="q-unfold" aria-label="Unfold the query" title="Unfold the query" hidden><i class="ph ph-caret-double-right"></i><span>Query</span></button>
 <section class="query-card card" aria-label="The query">
  <div class="q-scope" id="q-scope">
   <span class="label" style="margin:0">Reads only</span>
@@ -320,6 +326,8 @@
   <button class="scope-add round" type="button" data-add-res aria-label="Add a Resource" title="Add a Resource"><i class="ph ph-plus"></i></button>
   <button class="scope-add round" type="button" data-find-table data-for="datateam" aria-label="Find a table" title="Find a table: the tables Data Hub knows from the dbt projects it follows, for a power user"><i class="ph ph-magnifying-glass"></i></button>
   <button class="btn-quiet outline" type="button" data-pane-group="lens" data-pane="free unpublished" hidden data-sheet-open="lenses-sheet" id="lenses-btn" title="Lenses on these Resources: see which Lenses already use them (DEC-UX-260)"><i class="ph ph-aperture"></i><span id="lenses-n">3 Lenses</span></button>
+  <!-- Fold the query (DEC-UX-383, OP-UX-145): at its top right, as the panel has its own; the query folds to a slim bar and the result takes the room -->
+  <button class="icon-btn q-fold" type="button" id="q-fold" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-left"></i></button>
  </div>
  <div class="q-body">
  <div class="q-box sql-fold open" id="sql-box">
@@ -549,6 +557,27 @@
     // Next to the result, the Parameters start folded, so the editor keeps the room (DEC-UX-147).
     document.getElementById('param-box').classList.remove('open');
   }
+  // Fold the query to a slim bar and back (DEC-UX-383): kept in the browser per layout, as where the divider stands
+  // (OP-UX-147); ?pane=folded opens it folded. The arrows point where the query goes: left next to the result, up above it.
+  (() => {
+    const work = document.getElementById('q-work');
+    const side = work.classList.contains('side');
+    const fold = document.getElementById('q-fold');
+    const bar = document.getElementById('q-unfold');
+    fold.querySelector('i').className = side ? 'ph ph-caret-double-left' : 'ph ph-caret-double-up';
+    bar.querySelector('i').className = side ? 'ph ph-caret-double-right' : 'ph ph-caret-double-down';
+    window.foldQuery = (on) => {
+      work.classList.toggle('folded', on);
+      bar.hidden = !on;
+      (on ? bar : fold).focus();
+    };
+    window.queryFolded = () => work.classList.contains('folded');
+    fold.addEventListener('click', () => window.foldQuery(true));
+    bar.addEventListener('click', () => window.foldQuery(false));
+    // Go to line 9 of a run that did not run unfolds the query first
+    document.querySelectorAll('[data-goto-line]').forEach((button) => button.addEventListener('click', () => window.foldQuery(false)));
+    if (new URLSearchParams(location.search).get('pane') === 'folded') { work.classList.add('folded'); bar.hidden = false; }
+  })();
 </script>
 </main>
 </div>
@@ -1133,6 +1162,10 @@
         hidden
           ? { icon: 'ph ph-eye', title: 'Show this query again', meta: 'in your panel', run: () => window.toggleHidden(), words: 'unhide show' }
           : { icon: 'ph ph-eye-slash', title: 'Hide this query', meta: 'from your panel; Hidden shows it again', run: () => window.toggleHidden(), words: 'hide remove' },
+        // Fold the query to a slim bar, so that the result takes the room, or unfold it (DEC-UX-383)
+        window.queryFolded?.()
+          ? { icon: side ? 'ph ph-caret-double-right' : 'ph ph-caret-double-down', title: 'Unfold the query', meta: 'back as it was', run: () => window.foldQuery(false), words: 'unfold expand show query editor sql pane open' }
+          : { icon: side ? 'ph ph-caret-double-left' : 'ph ph-caret-double-up', title: 'Fold the query', meta: 'to a slim bar: the result takes the room', run: () => window.foldQuery(true), words: 'fold collapse hide query editor sql pane maximise maximize result full wide' },
         side
           ? { icon: 'ph ph-rows', title: 'Put the query above the result', meta: 'the view, kept for you', run: () => { location.search = ''; }, words: 'view layout portrait orientation above stacked' }
           : { icon: 'ph ph-columns', title: 'Put the query next to the result', meta: 'the view, kept for you', run: () => { location.search = '?layout=side'; }, words: 'view layout landscape orientation side by side' },
