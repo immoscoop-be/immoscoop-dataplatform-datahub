@@ -49,12 +49,42 @@ describe('Format, in the house layout of the Data Team (DEC-UX-228)', () => {
     );
   });
 
+  it('writes a window on one line, however long, unless a comment in it needs its lines (DEC-UX-382)', () => {
+    const sql = [
+      "select id, lag(until) over (partition by true order by until) as prev, 'over (' as s,",
+      'sum(x) over (partition by a, b order by c desc rows between unbounded preceding and current row) as running, row_number() over w as n',
+      'from t window w as (partition by a order by b), w2 as (w order by c)',
+      'qualify row_number() over (partition by id order by at desc) = 1',
+    ].join('\n');
+    expect(formatBigQuery(sql)).toBe(
+      [
+        'select',
+        '    id,',
+        '    lag(until) over (partition by true order by until) as prev,',
+        "    'over (' as s,",
+        '    sum(x) over (partition by a, b order by c desc rows between unbounded preceding and current row) as running,',
+        '    row_number() over w as n',
+        'from',
+        '    t',
+        'window',
+        '    w as (partition by a order by b),',
+        '    w2 as (w order by c)',
+        'qualify',
+        '    row_number() over (partition by id order by at desc) = 1',
+      ].join('\n'),
+    );
+    const commented = formatBigQuery('select lag(x) over (partition by y -- keep\norder by z) as p from t');
+    expect(commented).toContain('    lag(x) over (\n        partition by\n            y -- keep\n');
+  });
+
   it('leaves SQL it wrote as it is, so that a query that opens formatted does not change again (DEC-UX-233)', () => {
     const samples = [
       "WITH leads AS (SELECT eventId, DATE(collectorDatetime) AS day FROM `p.d.leads` WHERE collectorDatetime >= TIMESTAMP(@dateFrom)) SELECT day, COUNT(*) AS leads FROM leads GROUP BY day ORDER BY day",
       "with a as (select 'DAY' as x -- DAY stays\nfrom `p.DAY.t`), b as (select * from a) select * from b",
       'select week_start, lead_source\nfrom `immoscoop-dataplatform-398214.dbt_prod_leads.weekly_lead_volume`\nwhere week_start >= date_sub(current_date(), interval 28 day)\n',
       "select * from `p.d.t` where true and lead_channel in unnest(@leadChannel) qualify row_number() over (partition by id order by at desc) = 1",
+      'select round(100 * count(*) / sum(count(*)) over (partition by date_trunc(day, month) order by x), 1) as share from t group by day window w as (partition by a)',
+      'select lag(x) over (partition by y -- keep\norder by z) as p from t',
     ];
     for (const sql of samples) {
       const once = formatBigQuery(sql);
