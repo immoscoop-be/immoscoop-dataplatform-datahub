@@ -25,14 +25,15 @@
   Not run yet: a field that has not run shows a text in the middle of its white card, that its result comes once it
   runs. An EDA-Probe that has not run at all says so on the line of the run, with what it will read and Run (a proposal);
   one with a field added says that field waits for Run again.
-  Remove (a proposal) asks in an urgent alert across the row, under its title, saying that its result goes with it and what was recorded from it
-  drops, an open issue too, as the Owner who takes a field out accepts that its signal goes (DEC-ED-40). The row of The Grain holds has no Remove: the Grain is the Resource's own.
+  Remove asks in the alert box (a proposal, OP-UX-145): a small window in the middle, over the page lightly dimmed,
+  saying that its result goes with it and listing what was recorded from it, which drops, an open issue too, as the
+  Owner who takes a field out accepts that its signal goes (DEC-ED-40). The row of The Grain holds has no Remove: the Grain is the Resource's own.
   Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?run=none, added and not run yet;
   ?fold=known or ?fold=problem opens the fold on the first card that waits; ?theme=dark. The readings, Remove and Add a
   field can be clicked.
   Requirements: none yet: a requirement follows once its open point is decided.
   Decisions: DEC-UX-385, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
-  Open points: OP-ED-14.
+  Open points: OP-ED-14, OP-UX-145.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -212,12 +213,24 @@
   .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
   .rc-row-x:hover { background: var(--tint-hover); color: var(--text-primary); }
   .rc-row-x:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
-  /* Remove asks in the alert of base.css, urgent, across the row under its title. */
-  .rc-row .alert { margin: 0 0 12px; }
-  .rc-row .alert code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
-  .rc-row .alert button { flex: none; }
-  .rc-row .alert button.rc-danger { background: var(--signal-urgent); color: var(--surface-solid); }
-  .rc-row-x[aria-pressed="true"] { background: var(--tint-active); color: var(--text-primary); }
+  /* The alert box (a proposal, OP-UX-145): a small window in the middle of the screen, over the page lightly dimmed,
+     for a question that must be answered before going on. The glass and the backdrop of the quick window; it moves to
+     base.css once decided. Escape, Cancel or a click beside it closes it; the focus starts on Cancel. */
+  .alert-box-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--quick-backdrop); }
+  .alert-box { position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 48px)); box-sizing: border-box;
+    padding: 22px 22px 18px; border-radius: var(--radius-xl); background: var(--glass-solid); backdrop-filter: var(--blur-glass); -webkit-backdrop-filter: var(--blur-glass);
+    outline: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); }
+  .alert-box[hidden], .alert-box-backdrop[hidden] { display: none; }
+  .alert-box-icon { width: 40px; height: 40px; border-radius: var(--radius-pill); display: grid; place-items: center; font-size: 20px; margin-bottom: 12px;
+    background: color-mix(in srgb, var(--signal-urgent) 12%, transparent); color: var(--signal-urgent); }
+  .alert-box h2 { margin: 0 0 6px; font-size: 17px; font-weight: 500; line-height: 1.35; }
+  .alert-box h2 code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; }
+  .alert-box p { margin: 0 0 10px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .alert-box-what { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.45; }
+  .alert-box-what > div { display: flex; gap: 6px; align-items: baseline; }
+  .alert-box-what .rc-badge { flex: none; }
+  .alert-box-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .alert-box-foot .rc-danger { background: var(--signal-urgent); }
   .rc-pick { font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
   /* A field not run yet: a text in the middle of the white card, nothing else. */
   .rc-notrun { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; }
@@ -273,6 +286,8 @@
     <button class="rc-addrow" id="addrow"><i class="ph ph-plus"></i><span></span></button>
   </div>
 </main>
+<div class="alert-box-backdrop" id="alertback" hidden></div>
+<div class="alert-box" id="alertbox" role="alertdialog" aria-modal="true" aria-labelledby="alertbox-title" hidden></div>
 
 <script>
   const params = new URLSearchParams(location.search);
@@ -430,7 +445,6 @@
   const READINGS = [['expected', 'ph ph-check', 'Expected'], ['known', 'ph ph-bookmark-simple', 'Known'], ['problem', 'ph ph-flag', 'A problem']];
   const cardsEl = document.getElementById('cards');
   const saved = (c) => Object.values(c.items || {}).filter(Boolean);
-  const savedKinds = (c) => Object.entries(c.items || {}).filter(([, it]) => it).map(([k]) => k);
 
   function askOf(c) {
     if (c.state === 'nothing') return `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`;
@@ -521,19 +535,13 @@
       const chosen = c.fold || c.reading;
       const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${chosen === k ? 'on' : ''}" aria-pressed="${chosen === k}" data-read="${i}:${k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
       const form = FORMS[probe] ? FORMS[probe](c) : null;
-      // Removing a field drops what was recorded from it, an issue too: the Owner accepts that its signal goes (DEC-ED-40).
-      const issue = Object.values(c.items || {}).some((it) => it && it.issue);
-      const recorded = savedKinds(c).length ? ` What was recorded from it, ${savedKinds(c).map((k) => k === 'gap' ? 'its Known Gap' : 'its pitfall').join(' and ')}${issue ? ', an open issue' : ''}, drops with it${issue ? ': keep the field if the issue still matters' : ''}.` : '';
       // The Grain is the Resource's own: its row cannot be removed here.
-      const x = probe === 'grain' ? '' : `<button class="rc-row-x" data-ask-remove="${i}" aria-pressed="${!!c.removing}" aria-label="Remove ${keyOf(c)} from this EDA-Probe" title="Remove this field"><i class="ph ph-x"></i></button>`;
-      const alert = c.removing
-        ? `<div class="alert urgent" role="alertdialog" aria-label="Remove ${keyOf(c)}"><i class="ph-fill ph-trash"></i><p><b>Remove <code>${keyOf(c)}</code> from this EDA-Probe?</b>${c.state === 'notrun' ? '' : ' Its result goes with it.'}${recorded}</p><button data-keep="${i}">Cancel</button><button class="rc-danger" data-remove="${i}">Remove</button></div>`
-        : '';
+      const x = probe === 'grain' ? '' : `<button class="rc-row-x" data-ask-remove="${i}" aria-haspopup="dialog" aria-label="Remove ${keyOf(c)} from this EDA-Probe" title="Remove this field"><i class="ph ph-x"></i></button>`;
       const taken = DATA.cards.filter((o) => o !== c).map(keyOf);
       const name = c.added
         ? `<select class="rc-pick" data-pick="${i}" aria-label="The field">${ADDABLE.filter(([f]) => !taken.includes(f)).map(([f]) => `<option ${f === c.title[0] ? 'selected' : ''}>${f}</option>`).join('')}</select>`
         : c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>');
-      const head = `<div class="rc-row-head">${name}<small>${c.what}</small>${x}</div>${alert}`;
+      const head = `<div class="rc-row-head">${name}<small>${c.what}</small>${x}</div>`;
       if (c.state === 'notrun') {
         const empty = `<section class="rc-card rc-notrun" aria-label="${keyOf(c)}, not run yet"><p>Not run yet: its result comes here once it runs.</p></section>`;
         return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${empty}</div></div>`;
@@ -567,9 +575,7 @@
       Object.assign(c, { reading: c.fold, state: 'read', by: 'An Claes on 2 Dec' });
       return render();
     }
-    if (t('[data-ask-remove]')) { const c = DATA.cards[Number(t('[data-ask-remove]').dataset.askRemove)]; c.removing = !c.removing; return render(); }
-    if (t('[data-keep]')) { DATA.cards[Number(t('[data-keep]').dataset.keep)].removing = false; return render(); }
-    if (t('[data-remove]')) { DATA.cards.splice(Number(t('[data-remove]').dataset.remove), 1); return render(); }
+    if (t('[data-ask-remove]')) return askRemove(Number(t('[data-ask-remove]').dataset.askRemove));
     if (t('[data-done]')) { const [c] = at(t('[data-done]').dataset.done + ':x'); c.fold = null; return render(); }
   });
   cardsEl.addEventListener('change', (e) => {
@@ -578,6 +584,32 @@
     c.editing = { ...c.editing, [k]: e.target.checked };
     render();
   });
+  // Remove asks in the alert box: what goes with the field, and what was recorded from it, an issue too (DEC-ED-40).
+  const box = document.getElementById('alertbox');
+  const back = document.getElementById('alertback');
+  const closeBox = () => { box.hidden = true; back.hidden = true; };
+  function askRemove(i) {
+    const c = DATA.cards[i];
+    const items = Object.entries(c.items || {}).filter(([, it]) => it);
+    const issue = items.some(([, it]) => it.issue);
+    box.innerHTML = `<div class="alert-box-icon"><i class="ph-fill ph-trash"></i></div>
+      <h2 id="alertbox-title">Remove <code>${keyOf(c)}</code> from ${NAMES[probe]}?</h2>
+      <p>${c.state === 'notrun' ? 'It has not run yet: nothing else goes with it.' : items.length ? 'Its result goes with it, and so does what was recorded from it, on the Resource Card too:' : 'Its result goes with it.'}</p>
+      ${items.length ? `<div class="alert-box-what">${items.map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}</span></div>`).join('')}</div>` : ''}
+      ${issue ? '<p>The issue ends with it. Keep the field if the issue still matters.</p>' : ''}
+      <div class="alert-box-foot"><button class="btn-quiet" data-box="cancel">Cancel</button><button class="btn-primary rc-danger" data-box="remove">Remove</button></div>`;
+    box.dataset.row = i;
+    box.hidden = false; back.hidden = false;
+    box.querySelector('[data-box="cancel"]').focus();
+  }
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-box]');
+    if (!b) return;
+    if (b.dataset.box === 'remove') { DATA.cards.splice(Number(box.dataset.row), 1); render(); }
+    closeBox();
+  });
+  back.addEventListener('click', closeBox);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) closeBox(); });
   addrow.addEventListener('click', () => {
     const free = ADDABLE.find(([f]) => !DATA.cards.map(keyOf).includes(f));
     if (!free) return;
