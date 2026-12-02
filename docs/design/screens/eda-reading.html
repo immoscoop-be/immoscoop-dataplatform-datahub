@@ -1,19 +1,21 @@
 <!DOCTYPE html>
 <!--
-  Screen: the reading of a result, drawn on 2026-12-02 as a proposal for Max (OP-ED-14), from his idea on the detail of
-  Date range: every decision is a box, a result per field. A box that needs the input of who works on the EDA has a
-  dashed edge; its state is a tab, always in its bottom right corner: what needs to happen, or a check once it is
-  handled. Clicking the tab opens a window in which the state is handled: the three readings, each saying what it leads
-  to; the follow-up that fits the EDA-Probe, filled in from the result, a Known Gap or a pitfall, saved on the Resource
-  Card and linked to this EDA-Probe and field; A problem reported as an issue, a Known Gap marked as an issue together
-  with a Signal to the Data Team, resolved by a Data Admin only and then checked by a run again; and, once handled, what
-  was done, by whom, when and with what effect (DEC-ED-38). A result Data Hub reads as expected asks nothing: its tab
-  says so, quietly, and opens nothing.
-  It replaces the action bar of the first proposal: the result stays light, the handling moves into the window.
-  Switches: ?probe=daterange (the default), two dates, one behind; ?probe=disguised, a box per field in every state;
-  ?role=admin, the window as a Data Admin sees an open issue; ?theme=dark. Every tab can be clicked.
+  Screen: the card of a result, drawn on 2026-12-02 for Max (OP-ED-14), step 1 of the reading of a result: one layout for
+  the result of every EDA-Probe, a card per field, white on the grey panel of the result, as built today. Every card has
+  the same parts, from top to bottom:
+  - its title, the field: for The Grain holds the field or fields of the Grain; with what the field is;
+  - a line;
+  - its body: on the left the chart, on the right its numbers, in a table without a head, the names on the left and the
+    numbers on the right, aligned right;
+  - a line, and its conclusion in a sentence;
+  - its foot: on the left what is asked of who works on the EDA, or what they did; on the right the three readings,
+    Expected, Known and A problem, the one given shown as chosen.
+  A card that waits for a reading is open: a dashed edge and a warm background. A card that is read, or that Data Hub
+  reads as expected so that nothing is asked, is white and solid; the latter has no buttons.
+  What follows a reading (a Known Gap, a pitfall, an issue) is the next step of OP-ED-14, not drawn here.
+  Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?theme=dark.
   Requirements: none yet: a requirement follows once its open point is decided.
-  Decisions: DEC-ED-21, DEC-ED-34, DEC-ED-35, DEC-ED-38, DEC-UX-324, DEC-UX-326, DEC-UX-332.
+  Decisions: DEC-ED-21, DEC-ED-38, DEC-UX-324, DEC-UX-326, DEC-UX-332.
   Open points: OP-ED-14.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -21,7 +23,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EDA — the reading of a result, a tab on its box</title>
+<title>EDA — the card of a result</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
@@ -30,313 +32,201 @@
 <style>
   body { background: var(--surface-sub); color: var(--text-primary); font-family: var(--font-family); margin: 0; }
   main { max-width: 1240px; margin: 0 auto; padding: 22px 24px 60px; }
-  .crumbs { font-size: var(--text-meta); color: var(--text-muted); }
-  h1 { font-size: 20px; font-weight: 500; margin: 4px 0 14px; }
-  .switch { display: flex; gap: 6px; margin: 0 0 14px; font-size: var(--text-meta); }
-  .switch a { padding: 4px 10px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); text-decoration: none; }
-  .switch a.on { background: var(--text-primary); color: var(--surface-solid); }
-  .detail { display: grid; grid-template-columns: minmax(280px, 4fr) minmax(0, 6fr); gap: 18px; align-items: start; }
-  .left { background: var(--surface-solid); border-radius: var(--radius-md); padding: 16px; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
-  .left h3 { font-size: var(--text-small); font-weight: 500; color: var(--text-primary); margin: 0 0 4px; }
-  .left p { margin: 0 0 12px; }
-  .right { background: var(--surface-solid); border-radius: var(--radius-md); padding: 16px 16px 24px; }
-  .conclusion { font-size: 15px; line-height: 1.5; margin: 6px 0 4px; }
-  .head-meta { display: flex; align-items: center; gap: 8px; font-size: var(--text-meta); color: var(--text-muted); }
-  .head-meta .meta-right { margin-left: auto; }
-  .tone { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); font-weight: 500; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
-  .waiting { margin: 12px 0 4px; font-size: var(--text-small); color: var(--text-secondary); }
-  .waiting b { color: var(--signal-warn); font-weight: 500; }
+  .rc-crumbs { font-size: var(--text-meta); color: var(--text-muted); }
+  h1 { font-size: 20px; font-weight: 500; margin: 4px 0 12px; }
+  .rc-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; font-size: var(--text-meta); }
+  .rc-switch a { padding: 4px 10px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); text-decoration: none; }
+  .rc-switch a.on { background: var(--text-primary); color: var(--surface-solid); }
+  .rc-detail { display: grid; grid-template-columns: minmax(260px, 3.4fr) minmax(0, 6.6fr); gap: 18px; align-items: start; }
+  .rc-left { background: var(--surface-sub); border-radius: var(--radius-md); padding: 16px; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .rc-left h3 { font-size: var(--text-small); font-weight: 500; color: var(--text-primary); margin: 0 0 4px; }
+  .rc-left p { margin: 0 0 12px; }
 
-  /* A decision: a box per result of a field; dashed while it needs input; its state is a tab in its bottom right corner. */
-  .boxes { display: flex; flex-direction: column; gap: 26px; margin-top: 14px; }
-  .box { position: relative; border-radius: var(--radius-md); background: var(--surface-sub); padding: 14px 16px 26px; box-shadow: inset 0 0 0 1px var(--tint-active); }
-  .box.needs { background: color-mix(in srgb, var(--signal-warn) 5%, var(--surface-solid)); box-shadow: none; outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
-  .box-head { display: flex; align-items: baseline; gap: 8px; }
-  .box-head code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
-  .box-head small { font-size: var(--text-meta); color: var(--text-muted); }
-  .box-head .tone { margin-left: auto; }
-  .box p { margin: 6px 0 0; font-size: var(--text-small); line-height: 1.5; }
-  .box p .warn { color: var(--signal-warn); font-weight: 500; }
+  /* The grey panel of the result, as built today. */
+  .rc-panel { background: var(--surface-sub); border-radius: var(--radius-md); padding: 14px 16px 18px; box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .rc-panel-top { display: flex; align-items: center; gap: 8px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-panel-top .right { margin-left: auto; }
+  .rc-conclusion { font-size: 15px; line-height: 1.5; margin: 8px 0 4px; }
+  .rc-waiting { margin: 0 0 12px; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-waiting b { color: var(--signal-warn); font-weight: 500; }
+  .rc-tone { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); font-weight: 500; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
+  .rc-cards { display: flex; flex-direction: column; gap: 12px; }
 
-  .tab { all: unset; box-sizing: border-box; position: absolute; right: 16px; bottom: 0; transform: translateY(50%); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 10px; border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 500; cursor: pointer; white-space: nowrap; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 0 0 1px var(--tint-active); background: var(--surface-solid); }
-  .tab i { font-size: 15px; }
-  .tab:hover { box-shadow: 0 2px 6px rgba(0,0,0,.12), 0 0 0 1.5px var(--text-secondary); }
-  .tab:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
-  .tab .caret { font-size: 11px; color: var(--text-muted); margin-left: 2px; }
-  .tab.todo { background: var(--signal-warn); color: #fff; box-shadow: 0 1px 3px color-mix(in srgb, var(--signal-warn) 45%, transparent); }
-  .tab.todo .caret { color: rgba(255,255,255,.8); }
-  .tab.ok i { color: var(--col-teal-ink); }
-  .tab.urgent { background: var(--signal-urgent); color: var(--text-on-urgent); box-shadow: 0 1px 3px color-mix(in srgb, var(--signal-urgent) 45%, transparent); }
-  .tab.urgent .caret { color: rgba(255,255,255,.8); }
-  .tab.quiet { cursor: default; color: var(--text-muted); font-weight: 400; box-shadow: 0 0 0 1px var(--tint-active); }
-  .tab.quiet:hover { box-shadow: 0 0 0 1px var(--tint-active); }
+  /* The card of a result: title, line, body (chart left, numbers right), line, conclusion, foot. */
+  .rc-card { border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); container-type: inline-size; }
+  .rc-card.open { background: color-mix(in srgb, var(--signal-warn) 6%, var(--surface-solid)); box-shadow: none; outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
+  .rc-card-title { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px 10px; }
+  .rc-card-title code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; }
+  .rc-card-title .plus { color: var(--text-muted); font-size: var(--text-small); }
+  .rc-card-title small { font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-rule { height: 1px; margin: 0 16px; background: var(--tint-active); }
+  .rc-card.open .rc-rule { background: color-mix(in srgb, var(--signal-warn) 30%, transparent); }
+  .rc-card-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: center; padding: 14px 16px; }
+  @container (max-width: 620px) { .rc-card-body { grid-template-columns: 1fr; gap: 14px; } }
+  .rc-chart { min-width: 0; max-width: 560px; }
+  .rc-nums { border-collapse: collapse; width: 100%; font-size: var(--text-small); }
+  .rc-nums th { text-align: left; font-weight: 400; color: var(--text-secondary); padding: 4px 0; }
+  .rc-nums td { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; padding: 4px 0 4px 12px; white-space: nowrap; }
+  .rc-nums td.warn { color: var(--signal-warn); }
+  .rc-nums th, .rc-nums td { border: 0; }
+  .rc-nums tr + tr th, .rc-nums tr + tr td { border-top: 1px solid var(--tint-hover); }
+  .rc-nums th small { display: block; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-card-conclusion { margin: 0; padding: 10px 16px 12px; font-size: var(--text-small); line-height: 1.55; }
+  .rc-card-conclusion .warn { color: var(--signal-warn); font-weight: 500; }
+  .rc-card-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px 12px; border-top: 1px solid var(--tint-active); }
+  .rc-card.open .rc-card-foot { border-top-color: color-mix(in srgb, var(--signal-warn) 30%, transparent); }
+  .rc-ask { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: var(--text-small); }
+  .rc-ask i { font-size: 17px; flex: none; }
+  .rc-ask b { font-weight: 500; }
+  .rc-ask span { color: var(--text-secondary); }
+  .rc-card.open .rc-ask i, .rc-card.open .rc-ask b { color: var(--signal-warn); }
+  .rc-ask .done { color: var(--col-teal-ink); }
+  .rc-ask .muted { color: var(--text-muted); }
+  .rc-readings { display: flex; gap: 6px; flex: none; }
+  .rc-reading { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 500; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .rc-reading:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
+  .rc-reading:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-reading.on { background: var(--text-primary); color: var(--surface-solid); box-shadow: none; }
+  .rc-card:not(.open) .rc-reading:not(.on) { color: var(--text-muted); box-shadow: 0 0 0 1px var(--tint-hover); }
 
-  /* Date range, one block per date. */
-  .line { position: relative; height: 34px; margin: 12px 4px 0; }
-  .line .span { position: absolute; top: 13px; height: 8px; border-radius: var(--radius-pill); background: var(--col-teal); }
-  .line .gap { position: absolute; top: 13px; height: 8px; border-radius: var(--radius-pill); background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 40%, transparent) 3px 6px); }
-  .line .today { position: absolute; top: 4px; height: 26px; border-left: 1.5px solid var(--text-primary); }
-  .line { margin-top: 22px; }
-  .line .lbl { position: absolute; top: 26px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
-  .line .lbl.top { top: -12px; transform: translateX(-100%); color: var(--text-primary); }
-  .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
-  .facts span { font-size: var(--text-meta); color: var(--text-muted); display: block; }
-  .facts b { font-size: 15px; font-weight: 500; }
-  .facts b.warn { color: var(--signal-warn); }
-
-  /* Disguised nulls, a box per field. */
-  .rowgrid { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 18px; align-items: center; margin-top: 10px; }
-  .bar { display: flex; height: 8px; border-radius: var(--radius-pill); overflow: hidden; background: var(--col-teal); }
-  .bar i { display: block; height: 100%; margin-left: auto; background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 45%, transparent) 3px 6px); }
-  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-  .chip { font-size: var(--text-meta); padding: 1px 7px; border-radius: var(--radius-pill); outline: 1px dashed var(--signal-warn); outline-offset: -1px; color: var(--text-secondary); }
-  .num b { display: block; font-size: 14px; font-weight: 500; } .num b.warn { color: var(--signal-warn); }
-  .num small { font-size: var(--text-meta); color: var(--text-muted); }
-
-  /* The window in which a state is handled. */
-  .veil { position: fixed; inset: 0; background: rgba(30, 26, 22, .32); display: none; align-items: flex-start; justify-content: center; padding: 8vh 16px; z-index: 10; }
-  .veil.open { display: flex; }
-  .win { width: min(620px, 100%); max-height: 84vh; overflow: auto; background: var(--surface-solid); border-radius: var(--radius-lg); box-shadow: 0 18px 48px rgba(0,0,0,.25); }
-  .win-head { position: relative; padding: 18px 20px 14px; border-bottom: 1px solid var(--tint-active); }
-  .win-head .crumb { font-size: var(--text-meta); color: var(--text-muted); }
-  .win-head h2 { font-size: 16px; font-weight: 500; margin: 2px 0 6px; }
-  .win-head h2 code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; }
-  .win-head p { margin: 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
-  .win-head .x { all: unset; cursor: pointer; position: absolute; right: 14px; top: 14px; width: 30px; height: 30px; border-radius: var(--radius-pill); display: grid; place-items: center; color: var(--text-muted); }
-  .win-head .x:hover { background: var(--tint-hover); }
-  .win-body { padding: 16px 20px 20px; font-size: var(--text-small); line-height: 1.55; }
-  .win-body h3 { font-size: var(--text-small); font-weight: 500; margin: 0 0 8px; }
-  .win-body .win-intro { margin: 0 0 12px; padding: 0; color: var(--text-secondary); }
-  .choices { display: flex; flex-direction: column; gap: 8px; }
-  .choice { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 24px 1fr auto; gap: 2px 10px; align-items: center; padding: 12px 14px; border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--tint-active); }
-  .choice:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
-  .choice:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
-  .choice i.lead { font-size: 18px; grid-row: span 2; }
-  .choice b { font-weight: 500; }
-  .choice span { grid-column: 2; font-size: var(--text-meta); color: var(--text-secondary); }
-  .choice .go { grid-row: 1 / span 2; grid-column: 3; color: var(--text-muted); }
-  .choice.ok i.lead { color: var(--col-teal-ink); } .choice.known i.lead { color: var(--text-secondary); } .choice.issue i.lead { color: var(--signal-urgent); }
-  .hint { margin-top: 12px; font-size: var(--text-meta); color: var(--text-muted); }
-  .hint a { color: var(--text-secondary); }
-  .form { display: grid; grid-template-columns: 110px 1fr; gap: 10px 12px; align-items: start; }
-  .form label { color: var(--text-muted); font-size: var(--text-meta); padding-top: 7px; }
-  .ta { min-height: 52px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-sub); box-shadow: inset 0 0 0 1px var(--tint-active); }
-  .scope { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 3px; }
-  .scope span { padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); font-size: var(--text-meta); }
-  .kinds { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
-  .kinds span { padding: 4px 10px; border-radius: var(--radius-pill); font-size: var(--text-meta); box-shadow: 0 0 0 1px var(--tint-active); cursor: pointer; }
-  .kinds span.on { box-shadow: 0 0 0 1.5px var(--text-primary); font-weight: 500; }
-  .note { grid-column: 2; font-size: var(--text-meta); color: var(--text-muted); }
-  .win-foot { display: flex; gap: 8px; align-items: center; padding: 12px 20px 18px; }
-  .win-foot .back { margin-right: auto; }
-  .made { display: grid; grid-template-columns: 22px 1fr; gap: 2px 10px; padding: 12px; border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--tint-active); }
-  .made i { font-size: 16px; color: var(--text-secondary); padding-top: 2px; }
-  .made q { font-weight: 500; }
-  .made .from { grid-column: 2; font-size: var(--text-meta); color: var(--text-muted); }
-  .badge { display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: 500; padding: 1px 7px; border-radius: var(--radius-pill); margin-right: 4px; background: var(--tint-active); color: var(--text-secondary); }
-  .badge.issue { background: var(--signal-urgent); color: var(--text-on-urgent); }
-  .badge.fixed { background: color-mix(in srgb, var(--col-teal) 22%, transparent); color: var(--col-teal-ink); }
-  .effect { display: flex; gap: 6px; margin-top: 10px; font-size: var(--text-meta); color: var(--text-secondary); }
-  .who { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
-  .states { margin-top: 30px; font-size: var(--text-small); color: var(--text-secondary); }
-  .states table { border-collapse: collapse; width: 100%; margin-top: 8px; }
-  .states th, .states td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--tint-active); vertical-align: middle; }
-  .states th { font-weight: 500; font-size: var(--text-meta); color: var(--text-primary); }
-  .states td .tab { position: static; transform: none; }
+  /* Charts. */
+  .rc-timeline { position: relative; height: 54px; }
+  .rc-timeline .span { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: var(--col-teal); }
+  .rc-timeline .gap { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 40%, transparent) 3px 6px); }
+  .rc-timeline .today { position: absolute; top: 12px; height: 28px; border-left: 1.5px solid var(--text-primary); }
+  .rc-timeline .lbl { position: absolute; top: 36px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+  .rc-timeline .lbl.top { top: -2px; transform: translateX(-100%); color: var(--text-primary); }
+  .rc-timeline .lbl.end { transform: translateX(-100%); }
+  .rc-bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; }
+  .rc-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; font-size: 10px; color: var(--text-muted); }
+  .rc-bars i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--col-teal); }
+  .rc-bars i.warn { background: var(--signal-warn); }
+  .rc-stack { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--col-teal); }
+  .rc-stack i { display: block; margin-left: auto; background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 45%, transparent) 3px 6px); }
+  .rc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .rc-chip { font-size: var(--text-meta); padding: 1px 7px; border-radius: var(--radius-pill); outline: 1px dashed var(--signal-warn); outline-offset: -1px; color: var(--text-secondary); }
+  .rc-legend { display: flex; gap: 12px; margin-top: 8px; font-size: 10px; color: var(--text-muted); }
+  .rc-legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--col-teal); }
+  .rc-legend span.w::before { background: var(--signal-warn); }
+  svg.rc-spark { width: 100%; height: 110px; display: block; }
+  svg.rc-spark .line { fill: none; stroke: var(--col-teal-ink); stroke-width: 1.6; }
+  svg.rc-spark .hole { fill: color-mix(in srgb, var(--signal-warn) 25%, transparent); }
+  svg.rc-spark .axis { fill: var(--text-muted); font-size: 10px; }
+  svg.rc-spark .mark { stroke: var(--text-primary); stroke-width: 1.2; stroke-dasharray: 3 3; }
+  .rc-notes { margin-top: 24px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
+  .rc-notes b { color: var(--text-primary); font-weight: 500; }
 </style>
 </head>
 <body>
 <main>
-  <div class="crumbs">EDA / Credits / Weekly lead volume · Steps</div>
+  <div class="rc-crumbs">EDA / Credits / Weekly lead volume · Steps</div>
   <h1 id="title">Date range</h1>
-  <div class="switch"><a href="?probe=daterange" data-probe="daterange">Date range</a><a href="?probe=disguised" data-probe="disguised">Disguised nulls</a><a href="?probe=disguised&amp;role=admin" data-probe="admin">as a Data Admin</a></div>
+  <div class="rc-switch" id="switch"></div>
 
-  <div class="detail">
-    <div class="left">
-      <h3>What it does</h3><p id="does">It finds the first and the last value of a date, how many periods lie between, and sets the last against today: is the table still loaded?</p>
-      <h3>Why it matters</h3><p id="why">A table that stopped three weeks ago looks just like one loaded this morning. Every report on it shows a calm last month, and nobody sees the load stopped.</p>
-      <h3>Your reading</h3><p>Every box with a dashed edge waits for you: its tab in the bottom right says what is asked. Click it to handle it.</p>
-    </div>
-    <div class="right">
-      <div class="head-meta"><span class="tone"><i class="ph-fill ph-warning"></i> Look at this</span><span class="meta-right">Ran today, 13:17 · read 3.8 MB</span></div>
-      <p class="conclusion" id="conclusion"><b>week_start</b> is 3 weeks behind; <b>loaded_at</b> is up to date.</p>
-      <p class="waiting" id="count"><b>1 result waits for your reading.</b></p>
-      <div class="boxes" id="boxes"></div>
-
-      <div class="states">
-        <b>The tab, per state</b> (always in the bottom right corner; the box is dashed while the tab asks for input)
-        <table id="legend"></table>
-      </div>
+  <div class="rc-detail">
+    <div class="rc-left"><h3>What it does</h3><p id="does"></p><h3>Parameters</h3><p id="setOn"></p></div>
+    <div class="rc-panel">
+      <div class="rc-panel-top"><span class="rc-tone" id="tone"></span><span class="right">Ran today, 13:17 · read 3.8 MB</span></div>
+      <p class="rc-conclusion" id="conclusion"></p>
+      <p class="rc-waiting" id="waiting"></p>
+      <div class="rc-cards" id="cards"></div>
     </div>
   </div>
-</main>
 
-<div class="veil" id="veil" role="presentation"><div class="win" role="dialog" aria-modal="true" aria-labelledby="win-title" id="win"></div></div>
+  <div class="rc-notes">
+    <b>The card, from top to bottom:</b> the field as its title (for The Grain holds, the field or fields of the Grain), a
+    line, the chart on the left and its numbers on the right in a table without a head, numbers aligned right; a line and
+    the conclusion; the foot, with what is asked on the left and the three readings on the right. <b>Open</b> while it
+    waits for a reading: a dashed edge and a warm background. <b>Read</b>, or nothing to read: white and solid.
+  </div>
+</main>
 
 <script>
   const params = new URLSearchParams(location.search);
   if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
-  const probe = params.get('probe') === 'disguised' ? 'disguised' : 'daterange';
-  const admin = params.get('role') === 'admin';
-  document.querySelectorAll('.switch a').forEach((a) => a.classList.toggle('on', admin ? a.dataset.probe === 'admin' : a.dataset.probe === probe && !admin));
+  const PROBES = ['daterange', 'grain', 'volume', 'distribution', 'disguised'];
+  const NAMES = { daterange: 'Date range', grain: 'The Grain holds', volume: 'Volume over time, with empty periods', distribution: 'Distribution of numbers', disguised: 'Disguised nulls' };
+  const probe = PROBES.includes(params.get('probe')) ? params.get('probe') : 'daterange';
+  document.getElementById('switch').innerHTML = PROBES.map((p) => `<a href="?probe=${p}" class="${p === probe ? 'on' : ''}">${NAMES[p]}</a>`).join('');
+  document.getElementById('title').textContent = NAMES[probe];
 
-  // The states a box can be in: whether it needs input (dashed), its tab, and what its window holds.
-  const TABS = {
-    todo:      { needs: true,  cls: 'todo',   icon: 'ph-fill ph-hand-pointing', text: 'Your reading' },
-    nothing:   { needs: false, cls: 'quiet',  icon: 'ph ph-check',              text: 'Nothing to read' },
-    expected:  { needs: false, cls: 'ok',     icon: 'ph-fill ph-check-circle',  text: 'Expected' },
-    known:     { needs: false, cls: 'ok',     icon: 'ph-fill ph-check-circle',  text: 'Known · Known Gap' },
-    pitfall:   { needs: false, cls: 'ok',     icon: 'ph-fill ph-check-circle',  text: 'Known · pitfall' },
-    unrecorded:{ needs: true,  cls: 'todo',   icon: 'ph ph-bookmark-simple',    text: 'Known · still to record' },
-    issue:     { needs: false, cls: 'urgent', icon: 'ph-fill ph-flag',          text: 'Issue · with the Data Team' },
-    resolved:  { needs: true,  cls: 'todo',   icon: 'ph ph-arrows-clockwise',   text: 'Resolved · run again' },
-    checked:   { needs: false, cls: 'ok',     icon: 'ph-fill ph-check-circle',  text: 'Resolved and checked' },
+  // A card: its title, chart, numbers, conclusion, and its state: open, read (with the reading) or nothing to read.
+  const timeline = (from, to, gap, labels) => `<div class="rc-timeline"><span class="span" style="left:${from}%;width:${to - from}%"></span>${gap ? `<span class="gap" style="left:${gap[0]}%;width:${gap[1] - gap[0]}%"></span>` : ''}<span class="today" style="left:97%"></span>${labels.map(([t, x, c]) => `<span class="lbl ${c || ''}" style="left:${x}%">${t}</span>`).join('')}</div>`;
+  const bars = (vals, labels, warnFrom) => { const max = Math.max(...vals); return `<div class="rc-bars">${vals.map((v, i) => `<div><i class="${i >= warnFrom ? 'warn' : ''}" style="height:${Math.max(2, (v / max) * 86)}%"></i>${labels[i]}</div>`).join('')}</div>`; };
+  const spark = (hole) => {
+    const pts = []; for (let i = 0; i <= 60; i++) { if (hole && i >= 38 && i <= 39) continue; const y = 60 - 22 * Math.sin(i / 6) - (i % 7 === 3 ? 8 : 0) - i * 0.3; pts.push(`${(i / 60) * 100},${y}`); }
+    const split = hole ? [pts.slice(0, 38).join(' '), pts.slice(38).join(' ')] : [pts.join(' ')];
+    return `<svg class="rc-spark" viewBox="0 0 100 90" preserveAspectRatio="none">${hole ? '<rect class="hole" x="62.5" y="0" width="3.3" height="80"/>' : ''}${split.map((s) => `<polyline class="line" vector-effect="non-scaling-stroke" points="${s}"/>`).join('')}</svg><div class="rc-legend"><span>leads per week</span>${hole ? '<span class="w">a week without rows</span>' : ''}</div>`;
   };
+  const histogram = (vals) => { const max = Math.max(...vals); return `<div class="rc-bars">${vals.map((v, i) => `<div><i style="height:${Math.max(2, (v / max) * 86)}%"></i>${i * 20}</div>`).join('')}</div><div class="rc-legend"><span>rows per value, in bins of 20</span></div>`; };
+  const stack = (share, chips) => `<div class="rc-stack">${share ? `<i style="width:${Math.max(share, 1.5)}%"></i>` : ''}</div>${chips.length ? `<div class="rc-chips">${chips.map((c) => `<span class="rc-chip">${c}</span>`).join('')}</div>` : ''}<div class="rc-legend"><span>says something</span><span class="w">says nothing</span></div>`;
 
-  const DATERANGE = [
-    { field: 'week_start', sub: 'period · a week', tone: ['ph-fill ph-warning', 'Look at this'], state: 'todo', follow: 'gap',
-      sentence: 'From 6 Jan 2021 to the week of <b>10 Nov 2025</b>: <span class="warn">3 weeks behind</span>; the current week is 1 Dec.',
-      gapText: 'week_start stops at the week of 10 Nov 2025: the load stopped for three weeks.', scope: ['from 17 Nov 2025, on week_start', 'every row'],
-      issueText: 'Weekly lead volume is 3 weeks behind: the last week_start is 10 Nov 2025, the current week is 1 Dec.',
-      line: { from: 2, to: 86, gap: [86, 97], today: 97, labels: [['6 Jan 2021', 0], ['last: 10 Nov 2025', 70], ['today, 2 Dec', 97, 'top']] },
-      facts: [['First', '6 Jan 2021', ''], ['Last', '10 Nov 2025', 'warn'], ['Behind', '3 weeks', 'warn'], ['Before Reliable Since', 'none', '']] },
-    { field: 'loaded_at', sub: 'a day', tone: ['ph-fill ph-check-circle', 'Expected'], state: 'nothing',
-      sentence: 'From 15 Apr 2024 to today, 2 Dec: 962 days, up to date.',
-      line: { from: 40, to: 97, today: 97, labels: [['15 Apr 2024', 37], ['today, 2 Dec', 97, 'top']] },
-      facts: [['First', '15 Apr 2024', ''], ['Last', '2 Dec', ''], ['Behind', 'none', ''], ['Before Reliable Since', 'none', '']] },
-  ];
-  const DISGUISED = [
-    { field: 'lead_channel', sub: 'grouped by', tone: ['ph-fill ph-question', 'For you to judge'], state: 'todo', follow: 'gap', share: 16, chips: ['no value 1,947', 'unknown 412', 'n/a 211'], num: '2,608 rows say nothing',
-      gapText: 'lead_channel is not filled where lead_source is app before 6 Jan 2025.', scope: ['until 5 Jan 2025, on week_start', 'field lead_channel', 'lead_source is app'],
-      issueText: '16% of rows of lead_channel say nothing (2,608 of 16,224), nearly all before 6 Jan 2025 where lead_source is app.' },
-    { field: 'lead_source', sub: 'grouped by', tone: ['ph-fill ph-warning', 'Look at this'], state: admin ? 'issue' : 'issue', follow: 'gap', share: 4, chips: ['unknown 610'], num: '610 rows say nothing',
-      issueText: '610 rows of lead_source say "unknown", though its role needs a value on every row.' },
-    { field: 'lead_origin', sub: '', tone: ['ph-fill ph-question', 'For you to judge'], state: 'known', follow: 'gap', share: 2, chips: ['n/a 290'], num: '290 rows say nothing',
-      gapText: 'lead_origin is n/a for partner leads: partners do not send it.' },
-    { field: 'lead_count', sub: 'counts and sums', tone: ['ph-fill ph-question', 'For you to judge'], state: 'resolved', follow: 'gap', share: 1, chips: ['999…9 41'], num: '41 rows say nothing',
-      issueText: '41 rows of lead_count hold 9999: a placeholder of the old import.' },
-    { field: 'week_start', sub: 'period', tone: ['ph-fill ph-check-circle', 'Expected'], state: 'nothing', share: 0, chips: [], num: 'every row says something' },
-  ];
+  const DATA = {
+    daterange: { does: 'It finds the first and the last value of a date, how many periods lie between, and sets the last against today: is the table still loaded?', setOn: 'week_start (needed), loaded_at', tone: 'Look at this', conclusion: '<b>week_start</b> is 3 weeks behind; <b>loaded_at</b> is up to date.', cards: [
+      { title: ['week_start'], what: 'period · a week', state: 'open', ask: 'The last week is 3 weeks behind today. What is it?',
+        chart: timeline(2, 86, [86, 97], [['6 Jan 2021', 0], ['last: 10 Nov 2025', 86, 'end'], ['today, 2 Dec', 97, 'top']]),
+        nums: [['First', '6 Jan 2021'], ['Last', '10 Nov 2025', 'warn'], ['Behind', '3 weeks', 'warn'], ['Periods between', '254'], ['Before Reliable Since', 'none']],
+        conclusion: 'From 6 Jan 2021 to the week of 10 Nov 2025: <span class="warn">3 weeks behind</span>; the current week is 1 Dec.' },
+      { title: ['loaded_at'], what: 'a day', state: 'nothing', ask: 'Nothing to read: it is up to date.',
+        chart: timeline(40, 97, null, [['15 Apr 2024', 40], ['today, 2 Dec', 97, 'top']]),
+        nums: [['First', '15 Apr 2024'], ['Last', '2 Dec'], ['Behind', 'none'], ['Days between', '962'], ['Before Reliable Since', 'none']],
+        conclusion: 'From 15 Apr 2024 to today, 2 Dec: 962 days, up to date.' } ] },
+    grain: { does: 'It checks that one row is one thing: each value of the Grain on one row only.', setOn: 'its Grain: week_start, lead_source', tone: 'Look at this', conclusion: '<b>34 Grain values</b> stand on more than one row, 70 of 16,260 rows.', cards: [
+      { title: ['week_start', 'lead_source'], what: 'the Grain', state: 'open', ask: '34 Grain values stand on more than one row. What is it?',
+        chart: bars([16156, 32, 2, 0], ['1 row', '2 rows', '3 rows', '4 or more'], 1),
+        nums: [['Rows', '16,260'], ['Grain values', '16,190'], ['On more than one row', '34', 'warn'], ['Rows they cover', '70', 'warn'], ['An empty Grain field', '0']],
+        conclusion: '34 Grain values stand on more than one row, together 70 of 16,260 rows: counts and sums over them double up.' } ] },
+    volume: { does: 'It counts what comes in per period, from the first period to this one, and finds the periods without a single row.', setOn: 'week_start (needed); counts the sum of lead_count', tone: 'Look at this', conclusion: 'One week without rows, by <b>week_start</b>: the week of 15 Sep 2025.', cards: [
+      { title: ['week_start'], what: 'period · a week', state: 'read', reading: 'known', ask: '<b class="done">Known</b> <span>· read by An Claes on 25 Nov</span>',
+        chart: spark(true),
+        nums: [['Weeks', '257'], ['Without rows', '1', 'warn'], ['Per week, on average', '1,214'], ['Lowest week', '612'], ['Highest week', '2,031']],
+        conclusion: 'From 6 Jan 2021: one week without rows, from 15 Sep 2025; on average 1,214 leads per week. The current week is not complete yet.' } ] },
+    distribution: { does: 'It shows how the values of a number spread: where most lie, where the middle is, and how long the tail runs.', setOn: 'lead_count, unique_applicants', tone: 'For you to judge', conclusion: '2 numbers, each with a shape of its own.', cards: [
+      { title: ['lead_count'], what: 'counts and sums', state: 'open', ask: 'Most weeks are small, a few very large. Is that right?',
+        chart: histogram([620, 410, 220, 110, 60, 28, 14, 6, 3, 1]),
+        nums: [['Median', '21'], ['Mean', '55.4'], ['Middle half', '8 – 53'], ['Lowest – highest', '1 – 1,241'], ['In the tail, 240 or more', '4.6%']],
+        conclusion: 'Half the rows hold up to 21; the mean is 55.4, 164% higher, as a few rows bring very much: 4.6% hold 240 or more.' },
+      { title: ['unique_applicants'], what: 'a unique count', state: 'read', reading: 'expected', ask: '<b class="done">Expected</b> <span>· read by An Claes on 25 Nov</span>',
+        chart: histogram([300, 620, 480, 260, 120, 50, 20, 8, 2, 1]),
+        nums: [['Median', '38'], ['Mean', '41.2'], ['Middle half', '22 – 57'], ['Lowest – highest', '0 – 214'], ['In the tail, 120 or more', '0.9%']],
+        conclusion: 'Half the rows hold up to 38; the mean is close by, 41.2: the average describes it well.' } ] },
+    disguised: { does: 'It counts, per field, the rows that say nothing: no value, or a value that fills the cell but stands for nothing, such as n/a or 1900-01-01.', setOn: 'every Key Field: week_start, lead_source, lead_count, lead_channel', tone: 'For you to judge', conclusion: 'In <b>lead_channel</b> 16% of rows say nothing, no value the most.', cards: [
+      { title: ['lead_channel'], what: 'grouped by', state: 'open', ask: '16% of rows say nothing. Is that right for lead_channel?',
+        chart: stack(16, ['no value 1,947', 'unknown 412', 'n/a 211', 'empty text 38']),
+        nums: [['Rows', '16,260'], ['Say nothing', '2,608', 'warn'], ['Share', '16%', 'warn'], ['No value', '1,947'], ['A value that says nothing', '661']],
+        conclusion: '16% of rows say nothing: no value 1,947, unknown 412, n/a 211, the empty text 38.' },
+      { title: ['lead_source'], what: 'grouped by', state: 'read', reading: 'problem', ask: '<b style="color:var(--signal-urgent)">A problem</b> <span>· reported by An Claes on 25 Nov</span>',
+        chart: stack(4, ['unknown 610']),
+        nums: [['Rows', '16,260'], ['Say nothing', '610', 'warn'], ['Share', '3.8%', 'warn'], ['No value', '0'], ['A value that says nothing', '610']],
+        conclusion: '3.8% of rows say nothing, all of them "unknown", though its role needs a value on every row.' },
+      { title: ['week_start'], what: 'period', state: 'nothing', ask: 'Nothing to read: every row says something.',
+        chart: stack(0, []),
+        nums: [['Rows', '16,260'], ['Say nothing', '0'], ['Share', '0%']],
+        conclusion: 'Every row says something.' } ] },
+  }[probe];
 
-  const rows = probe === 'disguised' ? DISGUISED : DATERANGE;
-  if (probe === 'disguised') {
-    document.getElementById('title').textContent = 'Disguised nulls';
-    document.getElementById('does').textContent = 'It counts, per field, the rows that say nothing: no value at all, or a value that fills the cell but stands for nothing, such as n/a, unknown or 1900-01-01.';
-    document.getElementById('conclusion').innerHTML = 'In <b>lead_channel</b> 16% of rows say nothing, <b>no value</b> the most; 4 more fields below.';
-    document.getElementById('why').textContent = 'An empty value you see as missing; "unknown" counts as a value. It becomes a lead source of its own in every report, and a date in 1900 skews every average of an age or a duration.';
-  }
+  document.getElementById('does').textContent = DATA.does;
+  document.getElementById('setOn').textContent = 'Set on ' + DATA.setOn + '.';
+  document.getElementById('tone').textContent = DATA.tone;
+  document.getElementById('conclusion').innerHTML = DATA.conclusion;
+  const open = DATA.cards.filter((c) => c.state === 'open').length;
+  document.getElementById('waiting').innerHTML = open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.';
 
-  const boxes = document.getElementById('boxes');
-  function tabHtml(state) {
-    const t = TABS[state];
-    const caret = state === 'nothing' ? '' : '<i class="ph ph-caret-up caret"></i>';
-    return `<button class="tab ${t.cls}" data-state="${state}" ${state === 'nothing' ? 'disabled aria-disabled="true"' : ''}><i class="${t.icon}"></i>${t.text}${caret}</button>`;
-  }
-  function render() {
-    boxes.innerHTML = rows.map((r, i) => {
-      const needs = TABS[r.state].needs;
-      let body = '';
-      if (probe === 'daterange') {
-        const l = r.line;
-        body = `<p>${r.sentence}</p>
-          <div class="line"><span class="span" style="left:${l.from}%;width:${l.to - l.from}%"></span>${l.gap ? `<span class="gap" style="left:${l.gap[0]}%;width:${l.gap[1] - l.gap[0]}%"></span>` : ''}<span class="today" style="left:${l.today}%"></span>${l.labels.map(([t, x, at]) => `<span class="lbl ${at || ''}" style="left:${x}%">${t}</span>`).join('')}</div>
-          <div class="facts">${r.facts.map(([k, v, c]) => `<div><span>${k}</span><b class="${c}">${v}</b></div>`).join('')}</div>`;
-      } else {
-        body = `<div class="rowgrid"><div><div class="bar">${r.share ? `<i style="width:${Math.max(r.share, 2)}%"></i>` : ''}</div><div class="chips">${r.chips.map((c) => `<span class="chip">${c}</span>`).join('')}</div></div><div class="num"><b class="${r.share ? 'warn' : ''}">${r.share}%</b><small>${r.num}</small></div></div>`;
-      }
-      return `<section class="box ${needs ? 'needs' : ''}" data-i="${i}">
-        <div class="box-head"><code>${r.field}</code><small>${r.sub}</small><span class="tone"><i class="${r.tone[0]}"></i>${r.tone[1]}</span></div>
-        ${body}
-        ${tabHtml(r.state)}
-      </section>`;
-    }).join('');
-    const open = rows.filter((r) => TABS[r.state].needs).length;
-    const issues = rows.filter((r) => r.state === 'issue').length;
-    const parts = [];
-    if (open) parts.push(`<b>${open} result${open > 1 ? 's wait' : ' waits'} for you.</b>`);
-    if (issues) parts.push(`${issues} issue with the Data Team.`);
-    if (!parts.length) parts.push('Every result is handled.');
-    document.getElementById('count').innerHTML = parts.join(' ');
-    boxes.querySelectorAll('.tab:not([disabled])').forEach((b) => b.addEventListener('click', () => openWin(Number(b.closest('.box').dataset.i))));
-  }
-
-  // The legend of the tabs.
-  document.getElementById('legend').innerHTML = '<tr><th>Tab</th><th>Box</th><th>Means</th></tr>' + [
-    ['todo', 'Your reading is asked: Expected, Known or A problem.'],
-    ['unrecorded', 'Read as Known, but not on the Resource Card yet.'],
-    ['resolved', 'A Data Admin resolved the issue: a run again checks it.'],
-    ['issue', 'Reported: waits for the Data Team; users are warned.'],
-    ['expected', 'Handled: who read it, and when.'],
-    ['known', 'Handled: recorded on the Resource Card, linked to this result.'],
-    ['checked', 'Handled: the issue is resolved, and a run showed it.'],
-    ['nothing', 'Data Hub reads it as expected: nothing is asked.'],
-  ].map(([s, m]) => `<tr><td>${tabHtml(s)}</td><td>${TABS[s].needs ? 'dashed' : 'solid'}</td><td>${m}</td></tr>`).join('');
-
-  // The window: what it holds follows the state of the box.
-  const veil = document.getElementById('veil');
-  const win = document.getElementById('win');
-  let current = null;
-  function head(r) {
-    const what = probe === 'daterange' ? 'Date range' : 'Disguised nulls';
-    return `<div class="win-head"><div class="crumb">${what} · Weekly lead volume</div><h2 id="win-title"><code>${r.field}</code></h2><p>${probe === 'daterange' ? r.sentence : `${r.share}% of rows say nothing: ${r.chips.join(', ')}.`}</p><button class="x" aria-label="Close" data-close><i class="ph ph-x"></i></button></div>`;
-  }
-  const followName = (r) => (r.follow === 'pitfall' ? 'a pitfall' : 'a Known Gap');
-  function view(r, step) {
-    if (step === 'choose') return `${head(r)}<div class="win-body"><h3>What is it?</h3><p class="win-intro">Only you know whether this is right. Each choice says what it leads to.</p>
-      <div class="choices">
-        <button class="choice ok" data-go="expected"><i class="lead ph ph-check-circle"></i><b>Expected</b><span>This is how it should be. Nothing more to do.</span><i class="go ph ph-caret-right"></i></button>
-        <button class="choice known" data-go="record"><i class="lead ph ph-bookmark-simple"></i><b>Known</b><span>Not ideal, but this is how it is: record it as ${followName(r)} on the Resource Card, so everyone knows.</span><i class="go ph ph-caret-right"></i></button>
-        <button class="choice issue" data-go="report"><i class="lead ph ph-flag"></i><b>A problem</b><span>This must be fixed: report it as an issue. The Data Team gets it; users are warned until it is resolved.</span><i class="go ph ph-caret-right"></i></button>
-      </div><p class="hint">${probe === 'disguised' ? '<a href="eda-dig.html">Dig into these rows first</a> · ' : ''}The EDA-Setup does not wait for your reading, but this result stays open until you give it.</p></div>`;
-    if (step === 'record') return `${head(r)}<div class="win-body"><h3>Known: record it as ${followName(r)}</h3><div class="form">
-        <label>What is missing</label><div class="ta">${r.gapText}</div>
-        <label>Where it holds</label><div class="scope">${(r.scope || []).map((s) => `<span>${s}</span>`).join('')}</div>
-        <span class="note">Proposed from this result. Saved on the Resource Card of Weekly lead volume, linked to ${probe === 'daterange' ? 'Date range' : 'Disguised nulls'} · ${r.field}, and shown to everyone who uses it.</span></div></div>
-      <div class="win-foot"><button class="btn-quiet back" data-go="choose"><i class="ph ph-caret-left"></i> Back</button><button class="btn-primary" data-set="known">Save on the Resource Card</button></div>`;
-    if (step === 'report') return `${head(r)}<div class="win-body"><h3>A problem: report it as an issue</h3><div class="form">
-        <label>What is wrong</label><div class="ta">${r.issueText}</div>
-        <label>Where it holds</label><div class="scope">${(r.scope || ['field ' + r.field]).map((s) => `<span>${s}</span>`).join('')}</div>
-        <span class="note">Two things happen: the Data Team gets a <b>Signal</b> on Weekly lead volume, and an <b>issue</b> stands among its Known Gaps, so everyone who uses it is warned until a Data Admin resolves it.</span></div></div>
-      <div class="win-foot"><button class="btn-quiet back" data-go="choose"><i class="ph ph-caret-left"></i> Back</button><button class="btn-primary" data-set="issue">Report the issue</button></div>`;
-    if (step === 'expected') return `${head(r)}<div class="win-body"><h3>Expected</h3><p class="win-intro">This is how it should be. It is kept with your name and today's date, and can be changed later.</p></div>
-      <div class="win-foot"><button class="btn-quiet back" data-go="choose"><i class="ph ph-caret-left"></i> Back</button><button class="btn-primary" data-set="expected">Save my reading</button></div>`;
-    if (step === 'done-expected') return `${head(r)}<div class="win-body"><h3><i class="ph-fill ph-check-circle" style="color:var(--col-teal-ink)"></i> Expected</h3><p class="win-intro">This is how it should be. Nothing more to do.</p><div class="who">Read by An Claes on 2 Dec.</div></div>
-      <div class="win-foot"><button class="btn-quiet back" data-go="choose">Change my reading</button><button class="btn-primary" data-close>Close</button></div>`;
-    if (step === 'done-known') return `${head(r)}<div class="win-body"><h3><i class="ph-fill ph-check-circle" style="color:var(--col-teal-ink)"></i> Known, recorded as ${followName(r)}</h3>
-      <div class="made"><i class="ph ph-bookmark-simple"></i><div><span class="badge">${r.follow === 'pitfall' ? 'Pitfall' : 'Known Gap'}</span><q>${r.gapText}</q></div><span class="from">${(r.scope || []).join(' · ') || 'field ' + r.field}</span></div>
-      <div class="effect"><i class="ph ph-users"></i>Everyone who uses Weekly lead volume sees it on its Resource Card, and Claude names it when it uses the table.</div><div class="who">Recorded by An Claes on 25 Nov.</div></div>
-      <div class="win-foot"><button class="btn-quiet back" data-go="choose">Change my reading</button><button class="btn-quiet outline">On the Resource Card</button><button class="btn-primary" data-close>Close</button></div>`;
-    if (step === 'unrecorded') return view(r, 'record');
-    if (step === 'done-issue' && !admin) return `${head(r)}<div class="win-body"><h3><i class="ph-fill ph-flag" style="color:var(--signal-urgent)"></i> Issue open, with the Data Team</h3>
-      <div class="made"><i class="ph ph-flag"></i><div><span class="badge issue">Issue</span><q>${r.issueText}</q></div><span class="from">Signal to the Data Team · 2 replies · last by Dirk Vos, 27 Nov: "Looking at the import."</span></div>
-      <div class="effect"><i class="ph ph-warning"></i>Everyone who uses Weekly lead volume sees the issue on its Resource Card, and Claude warns about it. Only a Data Admin resolves it.</div><div class="who">Reported by An Claes on 25 Nov · 7 days open.</div></div>
-      <div class="win-foot"><button class="btn-quiet outline back">The Signal</button><button class="btn-primary" data-close>Close</button></div>`;
-    if (step === 'done-issue' && admin) return `${head(r)}<div class="win-body"><h3><i class="ph-fill ph-flag" style="color:var(--signal-urgent)"></i> Resolve the issue</h3><p class="win-intro">Reported by An Claes on 25 Nov: <q>${r.issueText}</q></p><div class="form">
-        <label>What was fixed</label><div class="ta">The import of lead_source maps "unknown" to the source it came from, from 1 Dec; the rows before were reloaded.</div>
-        <label>What stays</label><div class="kinds"><span class="on">Nothing: all of it is fixed</span><span>A Known Gap for what cannot be fixed</span></div>
-        <span class="note">Resolving closes the Signal with this text, takes the issue off the Resource Card, and asks An Claes to run Disguised nulls again to check.</span></div></div>
-      <div class="win-foot"><button class="btn-quiet back" data-close>Cancel</button><button class="btn-primary" data-set="resolved">Resolve</button></div>`;
-    if (step === 'done-resolved') return `${head(r)}<div class="win-body"><h3><i class="ph ph-arrows-clockwise"></i> Resolved: run it again to check</h3>
-      <div class="made"><i class="ph ph-flag-checkered"></i><div><span class="badge fixed">Resolved</span>The old import is cleaned: 9999 is no longer written as a count, from 28 Nov; the rows before were corrected.</div><span class="from">Resolved by Dirk Vos on 28 Nov · what stays: nothing</span></div>
-      <p class="win-intro" style="margin-top:10px">This result is from 22 Nov, before the fix. A run again shows whether it holds.</p></div>
-      <div class="win-foot"><button class="btn-quiet back">The Signal</button><button class="btn-primary" data-set="checked"><i class="ph-fill ph-play"></i> Run again</button></div>`;
-    if (step === 'done-checked') return `${head(r)}<div class="win-body"><h3><i class="ph-fill ph-check-circle" style="color:var(--col-teal-ink)"></i> Resolved and checked</h3><p class="win-intro">The run of 2 Dec shows <b>0 rows</b> holding 9999, down from 41. The issue is off the Resource Card.</p><div class="who">Issue of 25 Nov · resolved 28 Nov by Dirk Vos · checked 2 Dec by An Claes.</div></div>
-      <div class="win-foot"><button class="btn-primary" data-close style="margin-left:auto">Close</button></div>`;
-    return '';
-  }
-  const STEP_OF = { todo: 'choose', expected: 'done-expected', known: 'done-known', pitfall: 'done-known', unrecorded: 'record', issue: 'done-issue', resolved: 'done-resolved', checked: 'done-checked' };
-  function openWin(i) { current = i; show(STEP_OF[rows[i].state]); veil.classList.add('open'); win.querySelector('button')?.focus(); }
-  function show(step) { win.innerHTML = view(rows[current], step); }
-  function close() { veil.classList.remove('open'); current = null; }
-  win.addEventListener('click', (e) => {
-    const go = e.target.closest('[data-go]'); const set = e.target.closest('[data-set]');
-    if (e.target.closest('[data-close]')) return close();
-    if (go) return show(go.dataset.go);
-    if (set) { rows[current].state = set.dataset.set === 'known' && rows[current].follow === 'pitfall' ? 'pitfall' : set.dataset.set; render(); show(STEP_OF[rows[current].state]); }
-  });
-  veil.addEventListener('click', (e) => { if (e.target === veil) close(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-  render();
+  const READINGS = [['expected', 'ph ph-check', 'Expected'], ['known', 'ph ph-bookmark-simple', 'Known'], ['problem', 'ph ph-flag', 'A problem']];
+  document.getElementById('cards').innerHTML = DATA.cards.map((c) => {
+    const ask = c.state === 'open' ? `<i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${c.ask}</span>`
+      : c.state === 'nothing' ? `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`
+      : `<i class="ph-fill ph-check-circle done"></i>${c.ask}`;
+    const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${c.reading === k ? 'on' : ''}" aria-pressed="${c.reading === k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
+    return `<section class="rc-card ${c.state === 'open' ? 'open' : ''}" aria-label="${c.title.join(' + ')}">
+      <div class="rc-card-title">${c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>')}<small>${c.what}</small></div>
+      <div class="rc-rule"></div>
+      <div class="rc-card-body"><div class="rc-chart">${c.chart}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table></div>
+      <div class="rc-rule"></div>
+      <p class="rc-card-conclusion">${c.conclusion}</p>
+      <div class="rc-card-foot"><div class="rc-ask">${ask}</div>${buttons}</div>
+    </section>`;
+  }).join('');
 </script>
 </body>
 </html>
