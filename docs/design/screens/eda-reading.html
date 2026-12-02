@@ -1,29 +1,37 @@
 <!DOCTYPE html>
 <!--
-  Screen: the card of a result, drawn on 2026-12-02 for Max (OP-ED-14), step 1 of the reading of a result: one layout for
-  the result of every EDA-Probe, a card per field, white on the grey panel of the result, as built today. Every card has
-  the same parts, from top to bottom:
-  - its title, the field: for The Grain holds the field or fields of the Grain; with what the field is;
-  - a line the width of the card, as the line above its foot;
-  - its body: on the left the chart, on the right its numbers, in a table without a head, the names on the left and the
-    numbers on the right, aligned right;
-  - a line, and its conclusion in a sentence;
-  - its foot: on the left what is asked of who works on the EDA, or what they did; on the right the three readings,
-    Expected, Known and A problem, the one given shown as chosen; on a narrow card they go under it, each under the other.
-  A card that waits for a reading is open: a dashed edge and a warm background. A card that is read, or that Data Hub
-  reads as expected so that nothing is asked, is white and solid; the latter has no buttons.
-  Step 2, what follows a reading, folds open in the card under its foot. Expected closes the card. Known opens two
-  lines, a Known Gap and a pitfall, one under the other, each the width of the card: ticking one opens the form of the
-  Resource Card itself, the GapForm for a Known Gap and the form of a pitfall, filled in from the result, each with its
-  own Save; what is saved is the same item as on the Resource Card, so a change on either side shows on both. Either or
-  both can be written or rewritten; saved on the Resource Card, linked to this EDA-Probe and field. A problem opens the same,
-  marked as an issue: a Known Gap or pitfall that stays on the Resource Card and goes with the Resource everywhere it is
-  used, until a run again shows it fixed and the Owner or the Data Team reads it as Expected; the Data Team gets a
-  Signal. Reading a result as Expected drops what was recorded from it, as does taking its field out of the EDA-Probe. Once saved, the card shows what was recorded.
-  Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?fold=known or ?fold=problem opens
-  the fold on the first card that waits; ?theme=dark. The three readings can be clicked.
+  Screen: the detail of an EDA-Probe, drawn on 2026-12-02 for Max (OP-ED-14): one column, the same for every EDA-Probe,
+  with the card of its result. From top to bottom:
+  - its name, with the concept it rests on between brackets, pointing to its Learning Card (DEC-ED-42);
+  - the introduction box, in four columns: the drawing of its card, Why, What, and What you get, what it delivers;
+  - the line of the run (a proposal): Data Hub's reading and the conclusion over all fields, what waits for a reading,
+    and on the right when it ran, by whom and what it read, with Run again;
+  - a row per field, or one row where there is no field to choose, as for The Grain holds: grey, the field and what it
+    is as the title of the row, Remove in its top right corner; on the left, on the grey, the settings of that field
+    where the EDA-Probe has them (the width of a bin and the tail for Distribution of numbers, what is counted for Volume
+    over time, the list of values that say nothing for Disguised nulls); on the right its result, a white card;
+  - Add a field, or Add a date, under the rows: a new row whose field is chosen in its title, its settings at their
+    defaults, not run yet.
+  The card of a result: its body, the chart on the left and its numbers on the right in a table without a head, the
+  names on the left and the numbers aligned right; a line and its conclusion in a sentence; its foot, on the left what is
+  asked of who works on the EDA or what they did, on the right the three readings, Expected, Known and A problem, the one
+  given shown as chosen; on a narrow card they go under it, each under the other. The card looks the same in every
+  state: a row that waits for a reading has a dashed edge and a warm colour around the whole row.
+  What follows a reading folds open in the card under its foot. Expected closes it. Known opens two lines, a Known Gap
+  and a pitfall, one under the other, each the width of the card: ticking one opens the form of the Resource Card itself,
+  the GapForm for a Known Gap and the form of a pitfall, filled in from the result, each with its own Save; what is saved
+  is the same item as on the Resource Card, so a change on either side shows on both. A problem opens the same, marked as
+  an issue. Once saved, the card shows what was recorded.
+  Not run yet: a field that has not run shows a text in the middle of its white card, that its result comes once it
+  runs. An EDA-Probe that has not run at all says so on the line of the run, with what it will read and Run (a proposal);
+  one with a field added says that field waits for Run again.
+  Remove (a proposal) asks in the title of the row, saying that its result goes with it and what was recorded from it
+  drops (DEC-ED-40). The row of The Grain holds has no Remove: the Grain is the Resource's own.
+  Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?run=none, added and not run yet;
+  ?fold=known or ?fold=problem opens the fold on the first card that waits; ?theme=dark. The readings, Remove and Add a
+  field can be clicked.
   Requirements: none yet: a requirement follows once its open point is decided.
-  Decisions: DEC-UX-382, DEC-ED-21, DEC-ED-38, DEC-UX-324, DEC-UX-326, DEC-UX-332.
+  Decisions: DEC-UX-385, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
   Open points: OP-ED-14.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -31,7 +39,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EDA — the card of a result</title>
+<title>EDA — the detail of an EDA-Probe</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
@@ -45,31 +53,16 @@
   .rc-switch { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; font-size: var(--text-meta); }
   .rc-switch a { padding: 4px 10px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); text-decoration: none; }
   .rc-switch a.on { background: var(--text-primary); color: var(--surface-solid); }
-  .rc-detail { display: grid; grid-template-columns: minmax(260px, 3.4fr) minmax(0, 6.6fr); gap: 18px; align-items: start; }
-  .rc-left { background: var(--surface-sub); border-radius: var(--radius-md); padding: 16px; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--tint-active); }
-  .rc-left h3 { font-size: var(--text-small); font-weight: 500; color: var(--text-primary); margin: 0 0 4px; }
-  .rc-left p { margin: 0 0 12px; }
 
-  /* The grey panel of the result, as built today. */
-  .rc-panel { background: var(--surface-sub); border-radius: var(--radius-md); padding: 14px 16px 18px; box-shadow: inset 0 0 0 1px var(--tint-active); }
-  .rc-panel-top { display: flex; align-items: center; gap: 8px; font-size: var(--text-meta); color: var(--text-muted); }
-  .rc-panel-top .right { margin-left: auto; }
   .rc-conclusion { font-size: 15px; line-height: 1.5; margin: 8px 0 4px; }
   .rc-waiting { margin: 0 0 12px; font-size: var(--text-small); color: var(--text-secondary); }
   .rc-waiting b { color: var(--signal-warn); font-weight: 500; }
   .rc-tone { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); font-weight: 500; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
-  .rc-cards { display: flex; flex-direction: column; gap: 12px; }
+  .rc-cards { display: flex; flex-direction: column; gap: 10px; }
 
   /* The card of a result: title, line, body (chart left, numbers right), line, conclusion, foot. */
   .rc-card { border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); container-type: inline-size; }
-  .rc-card.open { background: color-mix(in srgb, var(--signal-warn) 6%, var(--surface-solid)); box-shadow: none; outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
-  .rc-card-title { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px 10px; }
-  .rc-card-title code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; }
-  .rc-card-title .plus { color: var(--text-muted); font-size: var(--text-small); }
-  .rc-card-title small { font-size: var(--text-meta); color: var(--text-muted); }
   .rc-rule { height: 1px; margin: 0 16px; background: var(--tint-active); }
-  .rc-rule.full { margin: 0; }
-  .rc-card.open .rc-rule { background: color-mix(in srgb, var(--signal-warn) 30%, transparent); }
   .rc-card-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: center; padding: 14px 16px; }
   @container (max-width: 620px) { .rc-card-body { grid-template-columns: 1fr; gap: 14px; } }
   .rc-chart { min-width: 0; max-width: 560px; }
@@ -83,12 +76,11 @@
   .rc-card-conclusion { margin: 0; padding: 10px 16px 12px; font-size: var(--text-small); line-height: 1.55; }
   .rc-card-conclusion .warn { color: var(--signal-warn); font-weight: 500; }
   .rc-card-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px 12px; border-top: 1px solid var(--tint-active); }
-  .rc-card.open .rc-card-foot { border-top-color: color-mix(in srgb, var(--signal-warn) 30%, transparent); }
   .rc-ask { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: var(--text-small); }
   .rc-ask i { font-size: 17px; flex: none; }
   .rc-ask b { font-weight: 500; white-space: nowrap; }
   .rc-ask span { color: var(--text-secondary); }
-  .rc-card.open .rc-ask i, .rc-card.open .rc-ask b { color: var(--signal-warn); }
+  .rc-row.open .rc-ask i, .rc-row.open .rc-ask b { color: var(--signal-warn); }
   .rc-ask .done { color: var(--col-teal-ink); }
   .rc-ask .muted { color: var(--text-muted); }
   .rc-readings { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
@@ -101,7 +93,7 @@
   .rc-reading:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
   .rc-reading:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
   .rc-reading.on { background: var(--text-primary); color: var(--surface-solid); box-shadow: none; }
-  .rc-card:not(.open) .rc-reading:not(.on) { color: var(--text-muted); box-shadow: 0 0 0 1px var(--tint-hover); }
+  .rc-row:not(.open) .rc-reading:not(.on) { color: var(--text-muted); box-shadow: 0 0 0 1px var(--tint-hover); }
 
   /* Charts. */
   .rc-timeline { position: relative; height: 54px; }
@@ -130,7 +122,6 @@
 
   /* Step 2: the fold under the foot, for Known and A problem; and what was recorded, once saved. */
   .rc-fold { padding: 4px 16px 16px; border-top: 1px solid var(--tint-active); }
-  .rc-card.open .rc-fold { border-top-color: color-mix(in srgb, var(--signal-warn) 30%, transparent); }
   .rc-fold h4 { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); font-weight: 500; margin: 12px 0 4px; }
   .rc-fold .lead { margin: 0 0 10px; font-size: var(--text-meta); color: var(--text-secondary); line-height: 1.5; }
   .rc-what { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -192,6 +183,60 @@
   .gf-add { color: var(--text-secondary); font-size: var(--text-meta); }
   .gf-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
   .gf-foot .meta { margin-right: auto; }
+
+  /* The page of an EDA-Probe: head, introduction box, the line of the run, the rows, Add. */
+  .rc-page { background: var(--surface-solid); border-radius: var(--radius-lg); padding: 18px 22px 24px; }
+  .rc-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; }
+  .rc-kicker { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-title { font-size: 20px; font-weight: 500; margin: 2px 0 14px; }
+  .rc-concept { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
+  .rc-concept a { color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; }
+  .rc-concept sup { font-size: 11px; color: var(--text-muted); margin-left: 1px; }
+  .rc-intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  @media (max-width: 1100px) { .rc-intro { grid-template-columns: 200px 1fr 1fr; } .rc-intro > :last-child { grid-column: 2 / -1; } }
+  .rc-intro h3 { font-size: var(--text-small); font-weight: 500; margin: 0 0 4px; }
+  .rc-intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .rc-intro-draw { border-radius: var(--radius-sm); background: var(--surface-sub); padding: 10px; }
+  .rc-intro-draw svg { width: 100%; height: auto; display: block; }
+  .rc-runline { display: flex; align-items: flex-start; gap: 16px; margin: 18px 0 12px; }
+  .rc-runline-left { flex: 1; min-width: 0; }
+  .rc-runline-left .rc-conclusion { margin: 6px 0 2px; }
+  .rc-runline-left .rc-waiting { margin: 0; }
+  .rc-runline-right { display: flex; align-items: center; gap: 12px; flex: none; }
+  /* A row per field: its head, the field and what it is, with Remove in the top right corner; then its form and its card. */
+  .rc-row { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
+  .rc-row-head { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 0 8px 4px; }
+  .rc-row-head code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; }
+  .rc-row-head .plus { color: var(--text-muted); font-size: var(--text-small); }
+  .rc-row-head small { font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
+  .rc-row-x:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-row-x:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .rc-row-confirm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-row-confirm .rc-danger { background: var(--signal-urgent); }
+  .rc-row-confirm code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; font-weight: 400; }
+  .rc-pick { font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  /* A field not run yet: a text in the middle of the white card, nothing else. */
+  .rc-notrun { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; }
+  .rc-notrun p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+  .rc-switch .sep { width: 12px; }
+  .rc-row-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .rc-row.with-form .rc-row-body { grid-template-columns: 260px minmax(0, 1fr); }
+  /* A row that waits for a reading: the dashed edge and the warm colour go around the whole row; the card inside looks the same in every state. */
+  .rc-row.open { background: color-mix(in srgb, var(--signal-warn) 7%, var(--surface-sub)); outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .rc-form { padding: 2px 4px; font-size: var(--text-small); }
+  .rc-form label { display: block; margin-bottom: 10px; }
+  .rc-form label > span { display: block; font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 4px; }
+  .rc-form input[type=number], .rc-form select { font: inherit; font-size: var(--text-small); width: 100%; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  .rc-form .check { display: flex; gap: 8px; align-items: center; font-size: var(--text-small); }
+  .rc-form .hint { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; margin: 0; }
+  .rc-form .lists { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rc-form .lists span { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .rc-addrow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 14px; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); color: var(--text-secondary); font-size: var(--text-small); font-weight: 500; }
+  .rc-addrow:hover { background: var(--tint-hover); }
+  .rc-addrow:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-addrow[hidden] { display: none; }
   .rc-notes { margin-top: 24px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
   .rc-notes b { color: var(--text-primary); font-weight: 500; }
 </style>
@@ -199,24 +244,30 @@
 <body>
 <main>
   <div class="rc-crumbs">EDA / Credits / Weekly lead volume · Steps</div>
-  <h1 id="title">Date range</h1>
   <div class="rc-switch" id="switch"></div>
 
-  <div class="rc-detail">
-    <div class="rc-left"><h3>What it does</h3><p id="does"></p><h3>Parameters</h3><p id="setOn"></p></div>
-    <div class="rc-panel">
-      <div class="rc-panel-top"><span class="rc-tone" id="tone"></span><span class="right">Ran today, 13:17 · read 3.8 MB</span></div>
-      <p class="rc-conclusion" id="conclusion"></p>
-      <p class="rc-waiting" id="waiting"></p>
-      <div class="rc-cards" id="cards"></div>
-    </div>
-  </div>
+  <div class="rc-page">
+    <a class="rc-back" href="#"><i class="ph ph-arrow-left"></i>All EDA-Steps</a>
+    <div class="rc-kicker" id="kicker"></div>
+    <h1 class="rc-title"><span id="title"></span> <span class="rc-concept" id="concept"></span></h1>
 
-  <div class="rc-notes">
-    <b>The card, from top to bottom:</b> the field as its title (for The Grain holds, the field or fields of the Grain), a
-    line, the chart on the left and its numbers on the right in a table without a head, numbers aligned right; a line and
-    the conclusion; the foot, with what is asked on the left and the three readings on the right. <b>Open</b> while it
-    waits for a reading: a dashed edge and a warm background. <b>Read</b>, or nothing to read: white and solid.
+    <!-- The introduction box: the illustration, then why, what and what it delivers. -->
+    <section class="rc-intro" aria-label="About this EDA-Probe">
+      <div class="rc-intro-draw" id="drawing"></div>
+      <div><h3>Why</h3><p id="why"></p></div>
+      <div><h3>What</h3><p id="what"></p></div>
+      <div><h3>What you get</h3><p id="deliver"></p></div>
+    </section>
+
+    <!-- The line of the run: Data Hub's reading and the conclusion; the last run and Run again (a proposal). -->
+    <div class="rc-runline">
+      <div class="rc-runline-left"><span class="rc-tone" id="tone"></span><p class="rc-conclusion" id="conclusion"></p><p class="rc-waiting" id="waiting"></p></div>
+      <div class="rc-runline-right" id="runright"></div>
+    </div>
+
+    <!-- A row per field: on the grey, its form where it has one; its result in a white card. -->
+    <div class="rc-cards" id="cards"></div>
+    <button class="rc-addrow" id="addrow"><i class="ph ph-plus"></i><span></span></button>
   </div>
 </main>
 
@@ -226,7 +277,9 @@
   const PROBES = ['daterange', 'grain', 'volume', 'distribution', 'disguised'];
   const NAMES = { daterange: 'Date range', grain: 'The Grain holds', volume: 'Volume over time, with empty periods', distribution: 'Distribution of numbers', disguised: 'Disguised nulls' };
   const probe = PROBES.includes(params.get('probe')) ? params.get('probe') : 'daterange';
-  document.getElementById('switch').innerHTML = PROBES.map((p) => `<a href="?probe=${p}" class="${p === probe ? 'on' : ''}">${NAMES[p]}</a>`).join('');
+  const notRun = params.get('run') === 'none';
+  document.getElementById('switch').innerHTML = PROBES.map((p) => `<a href="?probe=${p}${notRun ? '&run=none' : ''}" class="${p === probe ? 'on' : ''}">${NAMES[p]}</a>`).join('')
+    + `<span class="sep"></span><a href="?probe=${probe}" class="${notRun ? '' : 'on'}">Ran</a><a href="?probe=${probe}&run=none" class="${notRun ? 'on' : ''}">Added, not run yet</a>`;
   document.getElementById('title').textContent = NAMES[probe];
 
   // A card: its title, chart, numbers, conclusion, and its state: open, read (with the reading) or nothing to read.
@@ -284,10 +337,54 @@
         conclusion: 'Every row says something.' } ] },
   }[probe];
 
-  document.getElementById('does').textContent = DATA.does;
-  document.getElementById('setOn').textContent = 'Set on ' + DATA.setOn + '.';
-  document.getElementById('tone').textContent = DATA.tone;
-  document.getElementById('conclusion').innerHTML = DATA.conclusion;
+  // The introduction box, the concept behind the name (DEC-ED-42), and what the row of a field offers to set.
+  const INTRO = {
+    daterange: { kicker: 'Basis · the rows · needed for 4 · Explored', concept: null, add: 'Add a date',
+      why: 'A table that stopped three weeks ago looks just like one loaded this morning. Every report on it shows a calm last month, and nobody sees the load stopped.',
+      what: 'It finds the first and the last value of a date, how many periods lie between, and sets the last against today.',
+      deliver: 'Per date: from when to when the table runs, and whether its last period is today, or how far it is behind.' },
+    grain: { kicker: 'Basis · the table as a whole · needed for 4 · Explored', concept: ['Grain', '2.3.5', true], add: null,
+      why: 'If a row is not one thing, every count and sum over the table doubles up where it repeats, and nobody sees it in a total.',
+      what: 'It counts the values of the Grain, and how many of them stand on more than one row.',
+      deliver: 'Whether one row is one thing: how many Grain values repeat, on how many rows, with examples.' },
+    volume: { kicker: 'Basis · the rows · needed for 4 · Explored', concept: ['Time series', 'R1', false], add: 'Add a date',
+      why: 'A period without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm period, and every trend over it is wrong.',
+      what: 'It counts what comes in per period, from the first period to this one, and finds the periods without a single row.',
+      deliver: 'Per date: which periods are covered, with how many records, and which periods have none.' },
+    distribution: { kicker: 'Weight · one column · needed for 4 · Explored', concept: ['Distribution', 'R7', false], add: 'Add a field',
+      why: 'An average alone hides the shape. When a few rows bring very much, the average lies far above what most rows bring, and a report tells a story that fits almost no row.',
+      what: 'It shows how the values of a number spread: how many rows hold small values and how many large, where the middle lies, how long the tail runs.',
+      deliver: 'Per number: where most values lie, the median against the mean, and how long its tail is.' },
+    disguised: { kicker: 'Gaps · one column · needed for 4 · Explored', concept: ['Empty, zero and unknown', '3.2.5', false], add: 'Add a field',
+      why: 'An empty value you see as missing; "unknown" counts as a value. It becomes a lead source of its own in every report, and a date in 1900 skews every average.',
+      what: 'It counts, per field, the rows that say nothing: no value at all, or a value that fills the cell but stands for nothing.',
+      deliver: 'Per field: how many rows say nothing, and which values they hide behind.' },
+  }[probe];
+  const ADDABLE = {
+    daterange: [['created_at', 'a day'], ['updated_at', 'a day']],
+    volume: [['created_at', 'period · a day']],
+    distribution: [['lead_value', 'a number'], ['days_to_first_contact', 'a number']],
+    disguised: [['lead_type', 'grouped by'], ['postcode', 'grouped by'], ['created_at', 'a day']],
+  }[probe] || [];
+  const FORMS = {
+    volume: (c) => `<label><span>Counts</span><select><option>the sum of lead_count</option><option>rows</option></select></label><div class="check"><input type="checkbox" id="we-${c.title[0]}"><label for="we-${c.title[0]}" style="margin:0">Weekends may be empty</label></div>`,
+    distribution: (c) => `<label><span>Width of a bin</span><input type="number" value="20"></label><label><span>The tail from</span><input type="number" value="${c.title[0] === 'unique_applicants' ? 120 : 240}"></label><p class="hint">Chosen by Data Hub, round, so that about twenty bins fit; change it where the shape hides.</p>`,
+    disguised: (c) => {
+      const kind = c.title[0] === 'lead_count' ? 'number' : /week_start|_at$/.test(c.title[0]) ? 'date' : 'text';
+      const list = { number: ['-1', '999…9'], date: ['1900-01-01', '1970-01-01', '0001-01-01', '9999-12-31'], text: ['empty text', 'n/a', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd'] }[kind];
+      return `<span class="hint" style="display:block;margin-bottom:6px">Looks for, in a ${kind}</span><div class="lists">${list.map((v) => `<span>${v}</span>`).join('')}</div><p class="hint" style="margin-top:8px">The same list for every ${kind} of this EDA; change it here or on any of them.</p>`;
+    },
+  };
+  document.getElementById('kicker').textContent = INTRO.kicker;
+  document.getElementById('why').textContent = INTRO.why;
+  document.getElementById('what').textContent = INTRO.what;
+  document.getElementById('deliver').textContent = INTRO.deliver;
+  document.getElementById('concept').innerHTML = INTRO.concept
+    ? (INTRO.concept[2] ? `(<a href="learning-card.html" title="Learning Card ${INTRO.concept[1]}">${INTRO.concept[0]}</a><sup>ⓘ</sup>)` : `(<span title="Learning Card ${INTRO.concept[1]}, coming">${INTRO.concept[0]}</span>)`)
+    : '';
+  const addrow = document.getElementById('addrow');
+  if (INTRO.add) addrow.querySelector('span').textContent = INTRO.add; else addrow.hidden = true;
+  document.getElementById('drawing').innerHTML = `<svg viewBox="0 0 240 150" role="img" aria-label="The drawing of ${NAMES[probe]}"><g font-family="ui-monospace, monospace" font-size="9" fill="currentColor" opacity=".6"><text x="22" y="12">id</text><text x="78" y="12">date</text><text x="134" y="12">number</text><text x="190" y="12">text</text></g><rect x="8" y="18" width="224" height="124" rx="4" fill="none" stroke="currentColor" stroke-opacity=".3"/>${[0, 1, 2, 3, 4, 5].map((r) => [0, 1, 2, 3].map((k) => `<rect x="${18 + k * 56}" y="${30 + r * 18}" width="${k === 2 ? [30, 22, 12, 40, 16, 24][r] : 34}" height="6" rx="3" fill="${k === 2 && probe === 'distribution' ? (r === 3 ? 'var(--signal-warn)' : 'var(--col-teal)') : 'currentColor'}" opacity="${k === 2 && probe === 'distribution' ? 1 : 0.18}"/>`).join('')).join('')}</svg>`;
 
   // What Known and A problem propose per field, as the Resource Card keeps it: a Known Gap with its scope (the
   // GapForm of the Resource Card), and a pitfall (its own form, the same on the Resource Card); and which fits first.
@@ -324,9 +421,13 @@
     c.by = c.reading ? 'An Claes on 25 Nov' : null;
   });
 
+  // ?run=none: the EDA-Probe is added, with its fields and their settings, and has not run yet.
+  if (notRun) DATA.cards.forEach((c) => Object.assign(c, { state: 'notrun', reading: null, by: null, items: { gap: null, pitfall: null } }));
+
   const READINGS = [['expected', 'ph ph-check', 'Expected'], ['known', 'ph ph-bookmark-simple', 'Known'], ['problem', 'ph ph-flag', 'A problem']];
   const cardsEl = document.getElementById('cards');
   const saved = (c) => Object.values(c.items || {}).filter(Boolean);
+  const savedKinds = (c) => Object.entries(c.items || {}).filter(([, it]) => it).map(([k]) => k);
 
   function askOf(c) {
     if (c.state === 'nothing') return `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`;
@@ -387,7 +488,7 @@
       <h4>${problem ? '<i class="ph-fill ph-flag" style="color:var(--signal-urgent)"></i> A problem: record it as an issue' : '<i class="ph ph-bookmark-simple"></i> Known: record what is known'}</h4>
       <p class="lead">${problem
         ? 'Tick what it is: a Known Gap, a pitfall or both, each marked as an <b>issue</b>. It stays on the Resource Card and goes with Weekly lead volume everywhere it is used, until a run again shows it fixed and the Owner or the Data Team reads it as Expected; the Data Team gets a Signal.'
-        : 'Tick what it is: a Known Gap, a pitfall or both. Each opens the same form as on the Resource Card, filled in from this result; what you save is the same item there, so a change on either side shows on both.'} Linked to ${document.getElementById('title').textContent} · ${keyOf(c)}.</p>
+        : 'Tick what it is: a Known Gap, a pitfall or both. Each opens the same form as on the Resource Card, filled in from this result; what you save is the same item there, so a change on either side shows on both.'} Linked to ${NAMES[probe]} · ${keyOf(c)}.</p>
       ${section(c, i, 'gap')}${section(c, i, 'pitfall')}
       <div class="rc-fold-foot"><span class="note">${saved(c).length ? `${saved(c).length} saved on the Resource Card.` : 'Nothing saved yet.'}</span><button class="btn-quiet" data-done="${i}">${saved(c).length ? 'Done' : 'Cancel'}</button></div>
     </div>`;
@@ -399,19 +500,45 @@
   function render() {
     const open = DATA.cards.filter((c) => c.state === 'open').length;
     const issues = DATA.cards.filter((c) => c.reading === 'problem').length;
-    document.getElementById('waiting').innerHTML = (open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.') + (issues ? ` ${issues} issue with the Data Team.` : '');
+    const notrun = DATA.cards.filter((c) => c.state === 'notrun').length;
+    const never = notrun === DATA.cards.length;
+    const fields = DATA.cards.map((c) => `<b>${keyOf(c)}</b>`);
+    const list = fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields[fields.length - 1]}` : fields[0];
+    document.getElementById('tone').textContent = never ? 'Not run yet' : DATA.tone;
+    document.getElementById('conclusion').innerHTML = !DATA.cards.length ? `${INTRO.add} to run it on.` : never ? `Run it to see what it finds${probe === 'grain' ? ' for the Grain' : ''}: ${list}.` : DATA.conclusion;
+    document.getElementById('waiting').innerHTML = never
+      ? 'It reads about 3.8 MB, so it runs without approval.'
+      : (open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.') + (issues ? ` ${issues} issue with the Data Team.` : '')
+        + (notrun ? ` ${notrun} field${notrun > 1 ? 's' : ''} not run yet: Run again runs ${notrun > 1 ? 'them' : 'it'}.` : '');
+    document.getElementById('runright').innerHTML = never
+      ? `<span class="meta">Added today by An Claes</span><button class="btn-primary" ${DATA.cards.length ? '' : 'disabled'}><i class="ph-fill ph-play"></i> Run</button>`
+      : `<span class="meta">Ran today, 13:17 by An Claes · read 3.8 MB</span><button class="btn-primary"><i class="ph-fill ph-play"></i> Run again</button>`;
+    addrow.hidden = !INTRO.add || !ADDABLE.some(([f]) => !DATA.cards.map(keyOf).includes(f));
     cardsEl.innerHTML = DATA.cards.map((c, i) => {
       const chosen = c.fold || c.reading;
       const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${chosen === k ? 'on' : ''}" aria-pressed="${chosen === k}" data-read="${i}:${k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
-      return `<section class="rc-card ${c.state === 'open' ? 'open' : ''}" aria-label="${keyOf(c)}">
-        <div class="rc-card-title">${c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>')}<small>${c.what}</small></div>
-        <div class="rc-rule full"></div>
+      const form = FORMS[probe] ? FORMS[probe](c) : null;
+      const recorded = savedKinds(c).length ? ` What was recorded from it, ${savedKinds(c).map((k) => k === 'gap' ? 'its Known Gap' : 'its pitfall').join(' and ')}, drops with it.` : '';
+      // The Grain is the Resource's own: its row cannot be removed here.
+      const x = probe === 'grain' ? '' : c.removing
+        ? `<div class="rc-row-confirm">Remove <code>${keyOf(c)}</code> from this EDA-Probe?${c.state === 'notrun' ? '' : ' Its result goes with it.'}${recorded}<button class="btn-quiet" data-keep="${i}">Cancel</button><button class="btn-primary rc-danger" data-remove="${i}">Remove</button></div>`
+        : `<button class="rc-row-x" data-ask-remove="${i}" aria-label="Remove ${keyOf(c)} from this EDA-Probe" title="Remove this field"><i class="ph ph-x"></i></button>`;
+      const taken = DATA.cards.filter((o) => o !== c).map(keyOf);
+      const name = c.added
+        ? `<select class="rc-pick" data-pick="${i}" aria-label="The field">${ADDABLE.filter(([f]) => !taken.includes(f)).map(([f]) => `<option ${f === c.title[0] ? 'selected' : ''}>${f}</option>`).join('')}</select>`
+        : c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>');
+      const head = `<div class="rc-row-head">${name}<small>${c.what}</small>${x}</div>`;
+      if (c.state === 'notrun') {
+        const empty = `<section class="rc-card rc-notrun" aria-label="${keyOf(c)}, not run yet"><p>Not run yet: its result comes here once it runs.</p></section>`;
+        return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${empty}</div></div>`;
+      }
+      return `<div class="rc-row ${form ? 'with-form' : ''} ${c.state === 'open' ? 'open' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}<section class="rc-card" aria-label="${keyOf(c)}">
         <div class="rc-card-body"><div class="rc-chart">${c.chart}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table></div>
         <div class="rc-rule"></div>
         <p class="rc-card-conclusion">${c.conclusion}</p>
         <div class="rc-card-foot"><div class="rc-ask">${askOf(c)}</div>${buttons}</div>
         ${c.fold ? foldOf(c, i) : madeOf(c)}
-      </section>`;
+      </section></div></div>`;
     }).join('');
   }
   const at = (v) => { const [i, k] = v.split(':'); return [DATA.cards[Number(i)], k, Number(i)]; };
@@ -434,12 +561,27 @@
       Object.assign(c, { reading: c.fold, state: 'read', by: 'An Claes on 2 Dec' });
       return render();
     }
+    if (t('[data-ask-remove]')) { DATA.cards[Number(t('[data-ask-remove]').dataset.askRemove)].removing = true; return render(); }
+    if (t('[data-keep]')) { DATA.cards[Number(t('[data-keep]').dataset.keep)].removing = false; return render(); }
+    if (t('[data-remove]')) { DATA.cards.splice(Number(t('[data-remove]').dataset.remove), 1); return render(); }
     if (t('[data-done]')) { const [c] = at(t('[data-done]').dataset.done + ':x'); c.fold = null; return render(); }
   });
   cardsEl.addEventListener('change', (e) => {
     if (!e.target.matches('[data-tick]')) return;
     const [c, k] = at(e.target.dataset.tick);
     c.editing = { ...c.editing, [k]: e.target.checked };
+    render();
+  });
+  addrow.addEventListener('click', () => {
+    const free = ADDABLE.find(([f]) => !DATA.cards.map(keyOf).includes(f));
+    if (!free) return;
+    DATA.cards.push({ title: [free[0]], what: free[1], state: 'notrun', added: true, items: { gap: null, pitfall: null } });
+    render();
+  });
+  cardsEl.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-pick]')) return;
+    const c = DATA.cards[Number(e.target.dataset.pick)];
+    c.title = [e.target.value]; c.what = (ADDABLE.find(([f]) => f === e.target.value) || [, c.what])[1];
     render();
   });
   // ?fold=known or ?fold=problem opens the fold on the first card that waits.
