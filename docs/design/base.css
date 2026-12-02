@@ -2548,6 +2548,24 @@ svg.mp, svg.mp-g { display: block; width: 100%; height: auto; overflow: visible;
   display: flex; flex-direction: column; border-radius: var(--radius-xl); background: var(--glass-solid); backdrop-filter: var(--blur-glass); -webkit-backdrop-filter: var(--blur-glass);
   outline: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); overflow: hidden; }
 .quick[hidden], .quick-backdrop[hidden] { display: none; }
+
+/* The alert box (DEC-UX-386): a small window in the middle of the screen, over the page lightly dimmed, for a question
+   that must be answered before going on. The glass and the backdrop of the quick window. Escape, Cancel or a click
+   beside it closes it; the focus starts on Cancel. Its action is red where it removes (.is-urgent). */
+.alert-box-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--quick-backdrop); }
+.alert-box { position: fixed; z-index: 41; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 48px)); box-sizing: border-box;
+  padding: 22px 22px 18px; border-radius: var(--radius-xl); background: var(--glass-solid); backdrop-filter: var(--blur-glass); -webkit-backdrop-filter: var(--blur-glass);
+  outline: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); }
+.alert-box[hidden], .alert-box-backdrop[hidden] { display: none; }
+.alert-box-icon { width: 40px; height: 40px; border-radius: var(--radius-pill); display: grid; place-items: center; font-size: 20px; margin-bottom: 12px;
+  background: color-mix(in srgb, var(--signal-urgent) 12%, transparent); color: var(--signal-urgent); }
+.alert-box h2 { margin: 0 0 6px; font-size: 17px; font-weight: 500; line-height: 1.35; }
+.alert-box h2 code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; }
+.alert-box p { margin: 0 0 10px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+.alert-box-what { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.45; }
+.alert-box-what > div { display: flex; gap: 6px; align-items: baseline; }
+.alert-box-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.alert-box-foot .is-urgent { background: var(--signal-urgent); }
 .quick-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--tint-active); }
 .quick-head > i { font-size: 18px; color: var(--text-muted); }
 .quick-head input { all: unset; flex: 1; font: 17px var(--font-family); color: var(--text-primary); }
