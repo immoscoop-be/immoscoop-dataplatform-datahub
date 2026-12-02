@@ -18,7 +18,8 @@
   own Save; what is saved is the same item as on the Resource Card, so a change on either side shows on both. Either or
   both can be written or rewritten; saved on the Resource Card, linked to this EDA-Probe and field. A problem opens the same,
   marked as an issue: a Known Gap or pitfall that stays on the Resource Card and goes with the Resource everywhere it is
-  used, until the Data Team removes it; the Data Team gets a Signal. Once saved, the card shows what was recorded.
+  used, until a run again shows it fixed and the Owner or the Data Team reads it as Expected; the Data Team gets a
+  Signal. Reading a result as Expected drops what was recorded from it, as does taking its field out of the EDA-Probe. Once saved, the card shows what was recorded.
   Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?fold=known or ?fold=problem opens
   the fold on the first card that waits; ?theme=dark. The three readings can be clicked.
   Requirements: none yet: a requirement follows once its open point is decided.
@@ -332,7 +333,7 @@
     if (c.state === 'open') return `<i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${c.ask}</span>`;
     if (c.reading === 'expected') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Expected</b><span>· read by ${c.by}</span>`;
     if (c.reading === 'known') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Known</b><span>· recorded by ${c.by}</span>`;
-    return `<i class="ph-fill ph-flag issue"></i><b class="issue">A problem</b><span>· recorded as an issue by ${c.by}, until the Data Team removes it</span>`;
+    return `<i class="ph-fill ph-flag issue"></i><b class="issue">A problem</b><span>· recorded as an issue by ${c.by}, until a run again shows it fixed and it is read as Expected</span>`;
   }
 
   // The Known Gap, as the GapForm of the Resource Card draws it: its why, then what narrows it down, each a block.
@@ -385,7 +386,7 @@
     return `<div class="rc-fold">
       <h4>${problem ? '<i class="ph-fill ph-flag" style="color:var(--signal-urgent)"></i> A problem: record it as an issue' : '<i class="ph ph-bookmark-simple"></i> Known: record what is known'}</h4>
       <p class="lead">${problem
-        ? 'Tick what it is: a Known Gap, a pitfall or both, each marked as an <b>issue</b>. It stays on the Resource Card and goes with Weekly lead volume everywhere it is used, until the Data Team removes it; the Data Team gets a Signal.'
+        ? 'Tick what it is: a Known Gap, a pitfall or both, each marked as an <b>issue</b>. It stays on the Resource Card and goes with Weekly lead volume everywhere it is used, until a run again shows it fixed and the Owner or the Data Team reads it as Expected; the Data Team gets a Signal.'
         : 'Tick what it is: a Known Gap, a pitfall or both. Each opens the same form as on the Resource Card, filled in from this result; what you save is the same item there, so a change on either side shows on both.'} Linked to ${document.getElementById('title').textContent} · ${keyOf(c)}.</p>
       ${section(c, i, 'gap')}${section(c, i, 'pitfall')}
       <div class="rc-fold-foot"><span class="note">${saved(c).length ? `${saved(c).length} saved on the Resource Card.` : 'Nothing saved yet.'}</span><button class="btn-quiet" data-done="${i}">${saved(c).length ? 'Done' : 'Cancel'}</button></div>
