@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AlertBox from '@datahub/ui/containers/AlertBox.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
   import { formatBytes } from '@datahub/ui/foundations/bytes.js';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
@@ -109,6 +110,7 @@
 
   // A key stopped here shows once, struck through, also before the list is read again.
   const listed = $derived([...(keys ?? []).filter((key) => !stopped.some((one) => one.id === key.id)), ...stopped]);
+  const stoppingKey = $derived(listed.find((key) => key.id === stopping));
 </script>
 
 <Sheet title={t('excel.title')} {onclose}>
@@ -169,14 +171,6 @@
     {:else}
       <ul class="keys" aria-label={t('excel.yours')}>
         {#each listed as key (key.id)}
-          {#if stopping === key.id}
-            <li class="key confirm">
-              <span class="sign"><Icon name="warning-fill" /></span>
-              <span class="grow"><b>{t('keys.stop.title', { name: key.name })}</b> {t('keys.stop.text')}</span>
-              <Button variant="outline" onclick={() => (stopping = undefined)}>{t('excel.cancel')}</Button>
-              <Button variant="danger" disabled={busy} onclick={() => stop(key)}>{t('keys.stop')}</Button>
-            </li>
-          {:else}
             <li class="key" class:stopped={key.revokedAt !== null}>
               <Icon name="key" />
               <span class="name">
@@ -192,7 +186,6 @@
               </span>
               {#if !key.revokedAt}<Button variant="outline" label={`${t('keys.stop')} ${key.name}`} onclick={() => (stopping = key.id)}>{t('keys.stop')}</Button>{/if}
             </li>
-          {/if}
         {/each}
       </ul>
     {/if}
@@ -212,6 +205,13 @@
     {/if}
   {/snippet}
 </Sheet>
+
+<!-- Stop asks in the alert box, over the sheet: one action that cannot be undone (DEC-UX-400). -->
+{#if stoppingKey}
+  <AlertBox title={t('keys.stop.title', { name: stoppingKey.name })} icon="key" action={t('keys.stop')} {busy} onaction={() => stoppingKey && stop(stoppingKey)} oncancel={() => (stopping = undefined)}>
+    <p>{t('keys.stop.text')}</p>
+  </AlertBox>
+{/if}
 
 <style>
   .intro { display: block; line-height: 1.5; margin: 4px 0 12px; }
@@ -241,8 +241,6 @@
   .name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .title { font-size: var(--text-small); font-weight: var(--weight-medium); }
   .stopped .title { text-decoration: line-through; color: var(--text-muted); }
-  .confirm { font-size: var(--text-small); line-height: 1.5; }
-  .confirm .sign { display: inline-flex; color: var(--signal-urgent); font-size: 18px; }
   .grow { flex: 1; }
   .soon { color: var(--signal-warn); }
   .problem { display: block; margin-top: 8px; color: var(--signal-urgent); }

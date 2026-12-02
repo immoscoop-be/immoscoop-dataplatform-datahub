@@ -91,6 +91,7 @@ These are the behaviours the prototypes repeat across screens. Each belongs to o
 | Tooltip label | the name of a rail icon, after a short delay | Shows on rest | the rail | [Navigation](principles.md#navigation) |
 | Copy button | an icon button next to what it copies | **Copy** | object header, results, Excel key | [FR-LN-06](../requirements/functional/07-log-and-notifications.md#fr-ln-06) |
 | Gauge | a bar with the two thresholds and what a run reads | – | Pre-flight, size check | [DEC-SR-29](../requirements/functional/04-stacks-and-resources.md#dec-sr-29) |
+| Date field | a day written as Data Hub writes it, 1 Apr 2024; empty, what that means, such as from the start; a period's days between shaded | A calendar on a click, from Monday, with the empty side and Today; a day typed day first, 1/4/2024 or 1 apr 2024 | the period of a Known Gap, a Parameter of a Lens, Reliable since | [DEC-UX-393](principles.md#dec-ux-393), [DEC-UX-399](principles.md#dec-ux-399) |
 
 ## 3 · Data Hub marks
 
@@ -117,6 +118,7 @@ These are the behaviours the prototypes repeat across screens. Each belongs to o
 | Fold box | A box with a head that folds its body away; folded it shows a summary | **Fold** | card, button | panel, Query, Lens, Messages | [DEC-UX-76](principles.md#dec-ux-76) |
 | Tabs | Real tabs flowing into their content | Switch a pane | – | object pages | [Tabs](principles.md#tabs) |
 | Sheet | A task over its page, from the right; the page dimmed behind it | **Lay over** | card | publish, add Resources, update a Lens, a new query | [Sheets](principles.md#sheets) |
+| Alert box | A short question with one action that cannot be undone, in the middle of the screen over the page lightly dimmed: an icon in a round, the question as title, what follows, what goes with it in a grey box, Cancel and the action, red where it removes | **Lay over**; the focus on Cancel; Escape, Cancel or a click beside it closes it | card, button | Remove on the row of an EDA-Probe, Stop on an Excel key | [DEC-UX-386](principles.md#dec-ux-386), [DEC-UX-400](principles.md#dec-ux-400) |
 | Floating window | A window over a usable page; moves by its head, folds to it | **Lay over**, moves, folds | card | Message in context, Learning Card, a Parameter | [Floating window](principles.md#floating-window) |
 | Pop-out | A text bubble with its arrow on what it explains | **Explain on rest** | card | marker ⓘ, Run button | [DEC-UX-57](principles.md#dec-ux-57) |
 | Menu | A list of choices from a control, a line on top that says what they act on where it helps | **Lay over** | card | Parameter values, column of a grid, the copy of a result | – |

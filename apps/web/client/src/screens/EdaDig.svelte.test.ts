@@ -207,8 +207,8 @@ describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
     const onadd = vi.fn(async () => true);
     render(OverviewGaps, { gaps: [], fields: WEEKLY.fields.map((field) => ({ name: field.name, dataType: field.dataType })) as never, canEdit: true, adding: true, proposal, onadd, onchange: vi.fn(), onremove: vi.fn() });
     const form = within(screen.getByRole('form', { name: 'A new Known Gap' }));
-    expect((form.getByRole('textbox', { name: /^What is missing/ }) as HTMLTextAreaElement).value).toBe(proposal?.text);
-    expect((form.getByLabelText('To') as HTMLInputElement).value).toBe('2025-01-05');
+    expect((form.getByRole('textbox', { name: 'Why, and what you know about it' }) as HTMLTextAreaElement).value).toBe(proposal?.text);
+    expect((form.getByLabelText('To') as HTMLInputElement).value).toBe('5 Jan 2025');
     await fireEvent.click(form.getByRole('button', { name: 'Add' }));
     expect(onadd).toHaveBeenCalledWith(proposal?.text, proposal?.scope);
   });
