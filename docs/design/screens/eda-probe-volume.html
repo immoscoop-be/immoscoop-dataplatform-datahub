@@ -472,10 +472,10 @@
   // GapForm of the Resource Card), and a pitfall (its own form, the same on the Resource Card); and which fits first.
   const PROPOSE = {
     week_start: { fits: 'gap',
-      gap: { text: 'The week of 1 Apr 2024 has no rows: tracking stopped that week.', period: { from: '2024-04-01', to: '2024-04-07', field: 'week_start' }, fields: [], rows: null },
+      gap: { text: '', period: { from: '2024-04-01', to: '2024-04-07', field: 'week_start' }, fields: [], rows: null },
       pitfall: { text: 'The current week of week_start is not complete yet: compare whole weeks only.', fields: ['week_start'] } },
     loaded_at: { fits: 'gap',
-      gap: { text: 'Nothing was loaded in the week of 8 Sep 2025: the load failed and was caught up on 15 Sep.', period: { from: '2025-09-08', to: '2025-09-14', field: 'loaded_at' }, fields: [], rows: null },
+      gap: { text: '', period: { from: '2025-09-08', to: '2025-09-14', field: 'loaded_at' }, fields: [], rows: null },
       pitfall: { text: 'loaded_at is when a row was loaded, not when the lead came in: count leads by week_start.', fields: ['loaded_at'] } },
   };
   const EMPTY = { fits: 'gap', gap: { text: '', period: null, fields: [], rows: null }, pitfall: { text: '', fields: [] } };
@@ -487,12 +487,16 @@
     g.rows ? `${g.rows.field} is ${g.rows.values.join(' or ')}` : '',
   ].filter(Boolean).join(' · ');
 
-  // What was recorded already, for the cards that are read: the same items as on the Resource Card.
+  // What was recorded already, for the cards that are read: the same items as on the Resource Card, its text the why.
+  const RECORDED = {
+    loaded_at: 'The nightly load failed that week, as the source was down; the Data Team caught it up on 15 Sep.',
+    lead_source: 'The CRM import writes "unknown" when a lead comes without a source, since its migration in 2024.',
+  };
   DATA.cards.forEach((c) => {
     const pr = PROPOSE[keyOf(c)] || EMPTY;
     c.items = { gap: null, pitfall: null };
-    if (c.reading === 'known') c.items.gap = { ...pr.gap };
-    if (c.reading === 'problem') c.items.gap = { ...pr.gap, issue: true };
+    if (c.reading === 'known') c.items.gap = { ...pr.gap, text: RECORDED[keyOf(c)] || '' };
+    if (c.reading === 'problem') c.items.gap = { ...pr.gap, text: RECORDED[keyOf(c)] || '', issue: true };
     c.by = c.reading ? 'An Claes on 25 Nov' : null;
   });
 
@@ -536,8 +540,13 @@
         ${locked.rows ? `<p class="scope-locked">${scopeLine({ rows: g.rows })}</p>` : `<div class="scope-row"><label class="field"><span>Field</span><select><option>${g.rows.field}</option></select></label><label class="field"><span>Is</span><select><option>one of</option><option>empty</option></select></label><div class="field"><span>Values</span><div class="value-chips">${g.rows.values.map((v) => `<span class="code">${v}<button type="button" aria-label="Remove ${v}">×</button></span>`).join('')}<input type="text" aria-label="Add a value" placeholder="Add a value"></div></div></div>`}</div>` : '';
     const offered = KINDS.filter(([k]) => applies.includes(k) && !locked[k]);
     const add = offered.length ? `<div class="scope-add"><span class="meta">Narrow it down · optional, combine what applies</span>${offered.map(([k, icon, name]) => `<button class="btn-quiet outline sm" type="button" ${has[k] ? 'disabled' : ''}><i class="ph ${icon}"></i>${name}</button>`).join('')}</div>` : '';
-    const text = locked.text ? `<div class="field"><span>What is missing, or holds only in part, and why ${lockOf(locked.text)}</span><p class="text-locked">${g.text}</p></div>`
-      : `<label class="field"><span>What is missing, or holds only in part, and why · plain text</span><textarea rows="2">${g.text}</textarea></label>`;
+    // The text asks for the why: the what is in its scope, filled in by Data Hub (DEC-UX-392). Without a scope, the
+    // text says the what as well.
+    const scoped = has.period || has.fields || has.rows;
+    const ask = scoped ? 'Why, and what you know about it' : 'What is missing, and why';
+    const hint = scoped ? 'Why is it so? What happened, will it come back, what to do about it.' : 'What is missing or holds only in part, and why.';
+    const text = locked.text ? `<div class="field"><span>${ask} ${lockOf(locked.text)}</span><p class="text-locked">${g.text}</p></div>`
+      : `<label class="field"><span>${ask} · plain text</span><textarea rows="2" placeholder="${hint}">${g.text}</textarea></label>`;
     const foot = opts.bare ? '' : `<div class="gap-form-foot"><span class="meta">Goes into the history, with your name.</span><button class="btn-quiet" type="button">Cancel</button><button class="btn-primary sm" type="button">Save</button></div>`;
     return `<div class="gap-form ${opts.bare ? 'bare' : ''}">${text}${add}${period}${fields}${rows}${foot}</div>`;
   }
@@ -589,16 +598,26 @@
     const has = Object.entries(c.items).filter(([, it]) => it).map(([k]) => k);
     Object.assign(sheet.dataset, { row: i, reading, ticks: (has.length ? has : [pr.fits]).join(',') });
     drawSheet();
+    canSave();
     sheet.hidden = false; sheetBack.hidden = false;
     (sheet.querySelector('textarea') || sheet.querySelector('input'))?.focus();
   }
   const closeSheet = () => { sheet.hidden = true; sheetBack.hidden = true; render(); };
+  const canSave = () => {
+    const empty = [...sheet.querySelectorAll('.rd-sec textarea')].some((t) => !t.value.trim());
+    const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
+    const save = sheet.querySelector('[data-sheet="save"]');
+    save.disabled = !any || empty;
+    sheet.querySelector('.sheet-foot p').textContent = empty ? 'Write why it is so, then Save.' : `Goes into the history, with your name; on the Resource Card, linked to ${NAMES[probe]} · ${keyOf(DATA.cards[Number(sheet.dataset.row)])}.`;
+  };
+  sheet.addEventListener('input', canSave);
   sheet.addEventListener('change', (e) => {
     if (!e.target.matches('[data-tick]')) return;
     const ticks = new Set(sheet.dataset.ticks.split(',').filter(Boolean));
     if (e.target.checked) ticks.add(e.target.dataset.tick); else ticks.delete(e.target.dataset.tick);
     sheet.dataset.ticks = [...ticks].join(',');
     drawSheet();
+    canSave();
   });
   sheet.addEventListener('click', (e) => {
     const b = e.target.closest('[data-sheet]');

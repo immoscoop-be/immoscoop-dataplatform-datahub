@@ -21,7 +21,7 @@
   reading and open the sheet from the right; chosen already, they only open it. The sheet says what it is about and the
   result in a sentence, then a Known Gap and a pitfall, flat, each a box to tick that opens the form of the Resource Card
   itself, the GapForm or the form of a pitfall, filled in from the result, without its own frame and buttons; one Save
-  and Cancel at its foot. The GapForm is one component, the Resource Card's, configured per use (DEC-UX-390): which kinds
+  and Cancel at its foot. The text of a Known Gap asks for the why, its scope holding the what (DEC-UX-392). The GapForm is one component, the Resource Card's, configured per use (DEC-UX-390): which kinds
   apply, which parts are locked, and bare or not; by default everything applies and nothing is locked. What is saved is the same item as on the Resource Card, so a change on either side shows on both; A
   problem… marks it as an issue. Until something is saved, the reading is chosen and the result still waits; once saved,
   the card shows what was recorded.
@@ -36,7 +36,7 @@
   those kinds and ?lock=fields (or period, rows, text) locks a part, to show the parameters of the GapForm; ?theme=dark. The readings, Remove and Add a
   field can be clicked.
   Requirements: none yet: a requirement follows once its open point is decided.
-  Decisions: DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-389, DEC-UX-390, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
+  Decisions: DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-389, DEC-UX-390, DEC-UX-392, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
   Open points: OP-ED-14.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -375,16 +375,16 @@
   const PROPOSE = {
     week_start: { fits: probe === 'grain' || probe === 'distribution' ? 'pitfall' : 'gap',
       gap: probe === 'daterange'
-        ? { text: 'week_start stops at the week of 10 Nov 2025: the load stopped for three weeks.', period: { from: '2025-11-17', to: '', field: 'week_start' }, fields: [], rows: null }
-        : { text: 'The week of 15 Sep 2025 has no rows: the load of that week failed.', period: { from: '2025-09-15', to: '2025-09-21', field: 'week_start' }, fields: [], rows: null },
+        ? { text: '', period: { from: '2025-11-17', to: '', field: 'week_start' }, fields: [], rows: null }
+        : { text: '', period: { from: '2025-09-15', to: '2025-09-21', field: 'week_start' }, fields: [], rows: null },
       pitfall: { text: 'The last weeks of week_start may still be filling: compare whole weeks only.', fields: ['week_start'] } },
-    'week_start + lead_source': { fits: 'pitfall', gap: { text: '34 weeks hold a lead source twice: rows loaded twice by the import of 2023.', period: null, fields: ['week_start', 'lead_source'], rows: null },
+    'week_start + lead_source': { fits: 'pitfall', gap: { text: '', period: null, fields: ['week_start', 'lead_source'], rows: null },
       pitfall: { text: 'A few weeks hold a lead source on two rows: a sum per week and source counts them twice. Take the latest row.', fields: ['week_start', 'lead_source'] } },
     lead_count: { fits: 'pitfall', gap: { text: '', period: null, fields: ['lead_count'], rows: null },
       pitfall: { text: 'A few weeks bring very many leads: an average of lead_count is far above a usual week. Use the median.', fields: ['lead_count'] } },
-    lead_channel: { fits: 'gap', gap: { text: 'lead_channel is not filled where lead_source is app before 6 Jan 2025.', period: { from: '', to: '2025-01-05', field: 'week_start' }, fields: ['lead_channel'], rows: { field: 'lead_source', values: ['app'] } },
+    lead_channel: { fits: 'gap', gap: { text: '', period: { from: '', to: '2025-01-05', field: 'week_start' }, fields: ['lead_channel'], rows: { field: 'lead_source', values: ['app'] } },
       pitfall: { text: 'lead_channel says nothing on 16% of rows: a share per channel leaves them out unless they are counted as unknown.', fields: ['lead_channel'] } },
-    lead_source: { fits: 'gap', gap: { text: '610 rows of lead_source say "unknown", though its role needs a value on every row.', period: null, fields: ['lead_source'], rows: { field: 'lead_source', values: ['unknown'] } },
+    lead_source: { fits: 'gap', gap: { text: '', period: null, fields: ['lead_source'], rows: { field: 'lead_source', values: ['unknown'] } },
       pitfall: { text: '', fields: ['lead_source'] } },
   };
   const EMPTY = { fits: 'gap', gap: { text: '', period: null, fields: [], rows: null }, pitfall: { text: '', fields: [] } };
@@ -396,12 +396,16 @@
     g.rows ? `${g.rows.field} is ${g.rows.values.join(' or ')}` : '',
   ].filter(Boolean).join(' · ');
 
-  // What was recorded already, for the cards that are read: the same items as on the Resource Card.
+  // What was recorded already, for the cards that are read: the same items as on the Resource Card, its text the why.
+  const RECORDED = {
+    week_start: 'The load of that week failed; the Data Team could not load it again, the source no longer had it.',
+    lead_source: 'The CRM import writes "unknown" when a lead comes without a source, since its migration in 2024.',
+  };
   DATA.cards.forEach((c) => {
     const pr = PROPOSE[keyOf(c)] || EMPTY;
     c.items = { gap: null, pitfall: null };
-    if (c.reading === 'known' && keyOf(c) === 'week_start') c.items.gap = { ...pr.gap };
-    if (c.reading === 'problem') c.items.gap = { ...pr.gap, issue: true };
+    if (c.reading === 'known' && keyOf(c) === 'week_start') c.items.gap = { ...pr.gap, text: RECORDED.week_start };
+    if (c.reading === 'problem') c.items.gap = { ...pr.gap, text: RECORDED[keyOf(c)] || '', issue: true };
     c.by = c.reading ? 'An Claes on 25 Nov' : null;
   });
 
@@ -445,8 +449,13 @@
         ${locked.rows ? `<p class="scope-locked">${scopeLine({ rows: g.rows })}</p>` : `<div class="scope-row"><label class="field"><span>Field</span><select><option>${g.rows.field}</option></select></label><label class="field"><span>Is</span><select><option>one of</option><option>empty</option></select></label><div class="field"><span>Values</span><div class="value-chips">${g.rows.values.map((v) => `<span class="code">${v}<button type="button" aria-label="Remove ${v}">×</button></span>`).join('')}<input type="text" aria-label="Add a value" placeholder="Add a value"></div></div></div>`}</div>` : '';
     const offered = KINDS.filter(([k]) => applies.includes(k) && !locked[k]);
     const add = offered.length ? `<div class="scope-add"><span class="meta">Narrow it down · optional, combine what applies</span>${offered.map(([k, icon, name]) => `<button class="btn-quiet outline sm" type="button" ${has[k] ? 'disabled' : ''}><i class="ph ${icon}"></i>${name}</button>`).join('')}</div>` : '';
-    const text = locked.text ? `<div class="field"><span>What is missing, or holds only in part, and why ${lockOf(locked.text)}</span><p class="text-locked">${g.text}</p></div>`
-      : `<label class="field"><span>What is missing, or holds only in part, and why · plain text</span><textarea rows="2">${g.text}</textarea></label>`;
+    // The text asks for the why: the what is in its scope, filled in by Data Hub (DEC-UX-392). Without a scope, the
+    // text says the what as well.
+    const scoped = has.period || has.fields || has.rows;
+    const ask = scoped ? 'Why, and what you know about it' : 'What is missing, and why';
+    const hint = scoped ? 'Why is it so? What happened, will it come back, what to do about it.' : 'What is missing or holds only in part, and why.';
+    const text = locked.text ? `<div class="field"><span>${ask} ${lockOf(locked.text)}</span><p class="text-locked">${g.text}</p></div>`
+      : `<label class="field"><span>${ask} · plain text</span><textarea rows="2" placeholder="${hint}">${g.text}</textarea></label>`;
     const foot = opts.bare ? '' : `<div class="gap-form-foot"><span class="meta">Goes into the history, with your name.</span><button class="btn-quiet" type="button">Cancel</button><button class="btn-primary sm" type="button">Save</button></div>`;
     return `<div class="gap-form ${opts.bare ? 'bare' : ''}">${text}${add}${period}${fields}${rows}${foot}</div>`;
   }
@@ -498,16 +507,26 @@
     const has = Object.entries(c.items).filter(([, it]) => it).map(([k]) => k);
     Object.assign(sheet.dataset, { row: i, reading, ticks: (has.length ? has : [pr.fits]).join(',') });
     drawSheet();
+    canSave();
     sheet.hidden = false; sheetBack.hidden = false;
     (sheet.querySelector('textarea') || sheet.querySelector('input'))?.focus();
   }
   const closeSheet = () => { sheet.hidden = true; sheetBack.hidden = true; render(); };
+  const canSave = () => {
+    const empty = [...sheet.querySelectorAll('.rd-sec textarea')].some((t) => !t.value.trim());
+    const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
+    const save = sheet.querySelector('[data-sheet="save"]');
+    save.disabled = !any || empty;
+    sheet.querySelector('.sheet-foot p').textContent = empty ? 'Write why it is so, then Save.' : `Goes into the history, with your name; on the Resource Card, linked to ${NAMES[probe]} · ${keyOf(DATA.cards[Number(sheet.dataset.row)])}.`;
+  };
+  sheet.addEventListener('input', canSave);
   sheet.addEventListener('change', (e) => {
     if (!e.target.matches('[data-tick]')) return;
     const ticks = new Set(sheet.dataset.ticks.split(',').filter(Boolean));
     if (e.target.checked) ticks.add(e.target.dataset.tick); else ticks.delete(e.target.dataset.tick);
     sheet.dataset.ticks = [...ticks].join(',');
     drawSheet();
+    canSave();
   });
   sheet.addEventListener('click', (e) => {
     const b = e.target.closest('[data-sheet]');
