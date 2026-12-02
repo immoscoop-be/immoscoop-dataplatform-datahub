@@ -10,6 +10,7 @@ import {
   probesFor,
   type EdaResource,
   type EdaView,
+  type OpenInQueryAsk,
   type ProbeKey,
   type ProbeView,
   type ProbeResult,
@@ -17,10 +18,12 @@ import {
   type RunAnswer,
   type RunView,
 } from '@datahub/contracts/eda';
+import type { GapScope } from '@datahub/contracts/gaps';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { EdaClient } from '../lib/eda.js';
+import type { KnownGap, Pitfall, ResourceDetail } from '../lib/catalogue.js';
+import type { EdaClient, EdaRecorder } from '../lib/eda.js';
 import type { EdaTab } from '../lib/routes.js';
 import { TEXTS } from '../texts/index.js';
 import EdaPage from './EdaPage.svelte';
@@ -242,18 +245,79 @@ function fakeEda(view: EdaView | null, answers: RunAnswer[] = []) {
       };
       return structuredClone(now);
     }),
+    // Taking a field out of an EDA-Probe: its result goes with it (DEC-ED-40).
+    removeField: vi.fn(async (_id: string, probe: ProbeKey, field: string) => {
+      if (!now) throw new Error('no EDA');
+      now = {
+        ...now,
+        probes: now.probes.map((one) =>
+          one.key === probe
+            ? {
+                ...one,
+                fields: one.fields.filter((name) => name !== field),
+                lastRun: one.lastRun ? { ...one.lastRun, fields: one.lastRun.fields.filter((name) => name !== field), results: one.lastRun.results.filter((result) => result.subject !== field) } : null,
+              }
+            : one,
+        ),
+      };
+      return structuredClone(now);
+    }),
   };
   return client;
 }
 
-function show(view: EdaView | null, options: { tab?: EdaTab; probe?: ProbeKey | null; answers?: RunAnswer[] } = {}) {
+/** The Resource Card and Messages as the detail of an EDA-Probe meets them: what was recorded, kept as catalogue keeps it. */
+function fakeRecorder(gaps: KnownGap[] = [], pitfalls: Pitfall[] = []) {
+  const card = { knownGaps: gaps, pitfalls, dateField: 'week_start' };
+  return {
+    card: vi.fn(async () => JSON.parse(JSON.stringify({ id: 'r2', fields: WEEKLY.fields.map((field, position) => ({ name: field.name, position, dataType: field.dataType, description: '', businessDescription: '' })), card })) as ResourceDetail),
+    addGap: vi.fn(async (_id: string, text: string, scope: GapScope | null, from?: { eda: KnownGap['eda']; issue: boolean }) => {
+      const gap = { id: `gap-${card.knownGaps.length + 1}`, text, scope: scope ? (JSON.parse(JSON.stringify(scope)) as GapScope) : null, addedBy: 'An Claes', addedAt: '2026-12-02T10:00:00Z', eda: from?.eda ?? null, issue: from?.issue ?? false };
+      card.knownGaps.push(gap);
+      return gap;
+    }),
+    changeGap: vi.fn(async (_id: string, gapId: string, text: string, scope: GapScope | null) => {
+      const gap = card.knownGaps.find((one) => one.id === gapId) as KnownGap;
+      Object.assign(gap, { text, scope: scope ? (JSON.parse(JSON.stringify(scope)) as GapScope) : null });
+      return gap;
+    }),
+    removeGap: vi.fn(async () => {}),
+    addPitfall: vi.fn(async (_id: string, text: string, from?: { eda: Pitfall['eda']; issue: boolean }) => {
+      const pitfall = { id: `pitfall-${card.pitfalls.length + 1}`, text, addedBy: 'An Claes', addedAt: '2026-12-02T10:00:00Z', eda: from?.eda ?? null, issue: from?.issue ?? false };
+      card.pitfalls.push(pitfall);
+      return pitfall;
+    }),
+    changePitfall: vi.fn(async (_id: string, pitfallId: string, text: string) => ({ ...(card.pitfalls.find((one) => one.id === pitfallId) as Pitfall), text })),
+    removePitfall: vi.fn(async () => {}),
+    signal: vi.fn(async () => {}),
+  };
+}
+
+function show(
+  view: EdaView | null,
+  options: { tab?: EdaTab; probe?: ProbeKey | null; answers?: RunAnswer[]; recorder?: ReturnType<typeof fakeRecorder>; onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void> } = {},
+) {
   const client = fakeEda(view, options.answers);
   const onchanged = vi.fn();
-  render(EdaPage, { id: 'r2', tab: options.tab ?? 'steps', probe: options.probe ?? null, client: client as unknown as EdaClient, onchanged });
+  render(EdaPage, {
+    id: 'r2',
+    tab: options.tab ?? 'steps',
+    probe: options.probe ?? null,
+    client: client as unknown as EdaClient,
+    onchanged,
+    ...(options.recorder ? { recorder: options.recorder as unknown as EdaRecorder } : {}),
+    ...(options.onquery ? { canQuery: true, onquery: options.onquery } : {}),
+  });
   return { client, onchanged };
 }
 
 const step = (name: string) => within(screen.getByRole('region', { name }));
+/** The row of a field, or of the table as a whole, on the detail of an EDA-Probe (DEC-UX-385). */
+const row = (name: string) => document.querySelector(`section.row[aria-label="${name}"]`) as HTMLElement;
+const rowNames = () => [...document.querySelectorAll('section.row')].map((one) => one.getAttribute('aria-label'));
+/** The line of the run (DEC-UX-397). */
+const line = () => document.querySelector('.runline') as HTMLElement;
+
 
 describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
   it('shows its status and Level, and the tabs Overview, Steps and Profile, Profile greyed until it is Explored', async () => {
@@ -553,27 +617,33 @@ describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
   });
 });
 
-describe('the detail of an EDA-Probe (FR-ED-06, DEC-UX-324)', () => {
-  it('says what it does, with its drawing and Replay, its parameters and Run, and where its result will come', async () => {
+describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DEC-UX-397)', () => {
+  it('shows the introduction box, the line of the run before a first run, and a row per field, each not run yet', async () => {
     show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'nullsPerKeyField' });
     expect(await screen.findByRole('heading', { level: 2, name: 'Nulls per Key Field' })).toBeTruthy();
     expect(screen.getByText('Gaps · one column · needed for 4 · Explored')).toBeTruthy();
     expect(screen.getByRole('link', { name: /All EDA-Steps/ }).getAttribute('href')).toBe('/eda/r2');
-    expect(screen.getByRole('img', { name: 'Nulls per Key Field, drawn on a small table' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Replay/ })).toBeTruthy();
-    expect(screen.getByText('It counts, per field, the rows where nothing is filled in, and what share of all rows that is.')).toBeTruthy();
-    const chips = [...document.querySelectorAll('.chip .mono')].map((chip) => chip.textContent);
-    expect(chips).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel']);
-    expect(screen.getByText('The result comes here')).toBeTruthy();
-    expect(screen.getByText('Adds it to the EDA and runs it now.')).toBeTruthy();
-    // It folds to a strip, and back.
-    await fireEvent.click(screen.getByRole('button', { name: 'Fold away what it does' }));
-    expect(screen.queryByRole('button', { name: /Replay/ })).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: /What it does/ }));
-    expect(screen.getByRole('button', { name: /Replay/ })).toBeTruthy();
+    // The introduction box, in four columns: the drawing, Why, What and What you get.
+    const intro = within(screen.getByRole('region', { name: 'About this EDA-Probe' }));
+    expect(intro.getByRole('img', { name: 'Nulls per Key Field, drawn on a small table' })).toBeTruthy();
+    expect(intro.getByRole('button', { name: /Replay/ })).toBeTruthy();
+    expect(intro.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Why', 'What', 'What you get']);
+    expect(intro.getByText('It counts, per field, the rows where nothing is filled in, and what share of all rows that is.')).toBeTruthy();
+    expect(intro.getByText('Per field: how much of it is filled and how much is empty, and what that means for it.')).toBeTruthy();
+    // The line of the run before a first run: Not run yet, what it will read, and Run.
+    expect(within(line()).getByText('Not run yet')).toBeTruthy();
+    expect(line().querySelector('.conclusion')?.textContent?.trim()).toBe('Run it to see what it finds: week_start, lead_source, lead_count, lead_channel.');
+    expect(within(line()).getByRole('button', { name: /^Run$/ })).toBeTruthy();
+    // A row per field, its title the field and what it is, each card only a text in its middle.
+    expect(rowNames()).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel']);
+    expect(row('lead_source').querySelector('.row-head')?.textContent).toContain('grouped by · mapped to an Entity');
+    expect(screen.getAllByText('Not run yet: its result comes here once it runs.')).toHaveLength(4);
+    expect(screen.queryByRole('article')).toBeNull();
+    // A needed field of Nulls per Key Field can still be taken out: the Owner decides.
+    expect(within(row('week_start')).getByRole('button', { name: 'Remove week_start from this EDA-Probe' })).toBeTruthy();
   });
 
-  it('runs, asks to approve what reads more than runs freely, runs again with the approval and shows its result', async () => {
+  it('runs, asks to approve what reads more than runs freely, runs again with the approval and shows a card per field', async () => {
     // It ran just now, whatever day the test runs on.
     const after = viewOf({ grainHolds: GRAIN_HOLDS, nullsPerKeyField: { ...NULLS, ranAt: new Date().toISOString() } });
     const { client, onchanged } = show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'nullsPerKeyField', answers: [{ state: 'approve', bytes: 840_000_000 }, { state: 'ran', eda: after }] });
@@ -583,20 +653,38 @@ describe('the detail of an EDA-Probe (FR-ED-06, DEC-UX-324)', () => {
     expect(screen.getByText(/more than runs at once: approve it, and it runs/)).toBeTruthy();
     await fireEvent.click(approve);
     expect(client.run).toHaveBeenLastCalledWith('r2', 'nullsPerKeyField', { fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'], approve: true });
-    const result = within(await screen.findByRole('region', { name: 'Result' }));
+    await screen.findAllByRole('article');
     expect(onchanged).toHaveBeenCalled();
-    expect(result.getAllByText('Look at this').length).toBeGreaterThan(0);
-    expect(result.getByText(/Ran today, \d\d:\d\d by An Claes · read/)).toBeTruthy();
-    // A row per field in the order of its Resource Card, its reading where there is something to read (DEC-UX-326).
-    const rows = result.getAllByRole('listitem');
-    expect(rows.map((row) => row.querySelector('.field .mono')?.textContent)).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel']);
-    expect(rows[0]?.textContent).toContain('Nothing to read');
-    expect(rows[1]?.textContent).toContain('0.8%');
-    expect(rows[1]?.textContent).toContain('130 of 16,224 empty');
-    expect(rows[1]?.textContent).toContain('its role, grouped by, needs it on every row');
-    expect(rows[3]?.textContent).toContain('For you to judge');
-    expect(within(rows[3] as HTMLElement).getByRole('group', { name: 'Your reading of lead_channel' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Run again/ })).toBeTruthy();
+    // The line of the run: Data Hub's reading, the conclusion over all fields, what waits, when it ran.
+    expect(within(line()).getByText('Look at this')).toBeTruthy();
+    expect(line().querySelector('.conclusion')?.textContent).toBe('lead_source is empty on 130 rows, though its role, grouped by, needs it on every row. lead_channel is empty on 12% of rows. week_start, lead_count are always filled.');
+    expect(within(line()).getByText('2 results wait for your reading.')).toBeTruthy();
+    expect(within(line()).getByText(/Ran today, \d\d:\d\d by An Claes · read/)).toBeTruthy();
+    expect(within(line()).getByRole('button', { name: /Run again/ })).toBeTruthy();
+    // A card per field, in its row: its chart and numbers, its conclusion, and its foot.
+    expect(screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'))).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel']);
+    const source = within(screen.getByRole('article', { name: 'lead_source' }));
+    expect(source.getByRole('img', { name: '0.8% empty' })).toBeTruthy();
+    expect(source.getAllByRole('row').map((one) => one.textContent)).toEqual(['Rows16,224', 'Empty130', 'Share empty0.8%']);
+    expect(source.getByText(/its role, grouped by, needs it on every row/)).toBeTruthy();
+    expect(within(row('lead_channel')).getByText('For you to judge')).toBeTruthy();
+    expect(source.getByRole('group', { name: 'Your reading of lead_source' })).toBeTruthy();
+    expect(within(screen.getByRole('article', { name: 'week_start' })).getByText('Nothing to read.')).toBeTruthy();
+    expect(within(screen.getByRole('article', { name: 'week_start' })).queryByRole('group')).toBeNull();
+  });
+
+  it('draws a row that waits for a reading with the dashed edge around it, and a row that is read without it', async () => {
+    const view = structuredClone(viewOf({ nullsPerKeyField: NULLS }));
+    const nulls = view.probes.find((probe) => probe.key === 'nullsPerKeyField') as ProbeView;
+    (nulls.lastRun as RunView).results = (nulls.lastRun as RunView).results.map((result) => (result.subject === 'lead_channel' ? { ...result, yours: { reading: 'expected', by: AN, at: '2026-11-25T10:00:00Z' } } : result));
+    show(view, { probe: 'nullsPerKeyField' });
+    await screen.findAllByRole('article');
+    expect(row('lead_source').classList.contains('open')).toBe(true);
+    expect(row('lead_channel').classList.contains('open')).toBe(false);
+    expect(row('week_start').classList.contains('open')).toBe(false);
+    expect(row('lead_source').querySelector('.foot')?.textContent).toContain('Your readingIs this as it should be?');
+    expect(row('lead_channel').querySelector('.foot')?.textContent).toContain('Expected· read by An Claes on 25 Nov');
+    expect(within(line()).getByText('1 result waits for your reading.')).toBeTruthy();
   });
 
   it('says why an EDA-Probe does not run', async () => {
@@ -612,59 +700,93 @@ describe('the detail of an EDA-Probe (FR-ED-06, DEC-UX-324)', () => {
     expect(screen.getByRole('status').textContent).toContain('the Data Team records its Grain first');
   });
 
-  it('draws The Grain holds: the Grain values on more than one row on the wrong side, the numbers and examples (FR-ED-07)', async () => {
+  it('draws The Grain holds in one row for the table, without Remove: the Grain values on more than one row, the numbers and examples (FR-ED-07)', async () => {
     show(viewOf({ grainHolds: GRAIN_TWICE }), { probe: 'grainHolds' });
-    const result = within(await screen.findByRole('region', { name: 'Result' }));
-    expect(result.getByText('34 Grain values are on more than one row')).toBeTruthy();
-    expect(result.getByText(/covering 70 of 16,260 rows/)).toBeTruthy();
-    expect(result.getByRole('img', { name: 'How many Grain values of week_start, lead_source are on one row, two rows, three rows or more' })).toBeTruthy();
-    expect(result.getByText('wrong: on more than one row')).toBeTruthy();
-    expect(result.getByText('Examples, the first 2 of 34')).toBeTruthy();
-    expect(result.getAllByRole('row')).toHaveLength(3);
-    expect(result.getByRole('group', { name: 'Your reading of the table as a whole' })).toBeTruthy();
+    const card = within(await screen.findByRole('article', { name: 'week_start, lead_source' }));
+    expect(rowNames()).toEqual(['week_start, lead_source']);
+    expect(row('week_start, lead_source').querySelector('.row-head')?.textContent?.replace(/\s+/g, ' ')).toContain('week_start+lead_source the Grain');
+    // The Grain is the Resource's own: no Remove, and no Add a field.
+    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add a field/ })).toBeNull();
+    expect(card.getByText('34 Grain values are on more than one row')).toBeTruthy();
+    expect(card.getByText(/covering 70 of 16,260 rows/)).toBeTruthy();
+    expect(card.getByRole('img', { name: 'How many Grain values of week_start, lead_source are on one row, two rows, three rows or more' })).toBeTruthy();
+    expect(card.getByText('wrong: on more than one row')).toBeTruthy();
+    expect(card.getByText('Examples, the first 2 of 34')).toBeTruthy();
+    expect(card.getAllByRole('row').map((one) => one.textContent)).toEqual([
+      'week_startlead_sourceRows',
+      '2026-08-03partner3',
+      '2026-08-03website3',
+      'Rows16,260',
+      'Grain values16,224',
+      'On more than one row34',
+      'Rows they cover70',
+      'An empty Grain field0',
+    ]);
+    expect(card.getByRole('group', { name: 'Your reading of the table as a whole' })).toBeTruthy();
   });
 
-  it('draws Volume over time per date: the volume per block chosen on the chart, the empty period, and how calm per unit (FR-ED-09)', async () => {
+  it('draws Volume over time per date: the volume per block chosen on the chart, its numbers per week, How calm on a click, and the needed date without Remove (FR-ED-09, DEC-UX-387)', async () => {
     show(viewOf({ volumeOverTime: VOLUME }), { probe: 'volumeOverTime' });
-    const block = within(await screen.findByRole('article', { name: 'week_start' }));
-    expect(block.getByText(/The period from 1 Apr 2024 has no rows at all/)).toBeTruthy();
-    expect(block.getByRole('img', { name: 'The volume per 7 days by week_start' })).toBeTruthy();
-    expect(block.getByText('The sum of lead_count, per 7 days')).toBeTruthy();
-    expect(block.getAllByText('1 Apr 2024 · no rows').length).toBeGreaterThan(0);
-    const per = block.getByRole('radiogroup', { name: 'The blocks of days the volume of week_start is drawn in' });
+    const card = within(await screen.findByRole('article', { name: 'week_start' }));
+    expect(card.getByText(/The period from 1 Apr 2024 has no rows at all/)).toBeTruthy();
+    expect(card.getByRole('img', { name: 'The volume per 7 days by week_start' })).toBeTruthy();
+    expect(card.getByText('The sum of lead_count, per 7 days')).toBeTruthy();
+    expect(card.getAllByText('1 Apr 2024 · no rows').length).toBeGreaterThan(0);
+    const per = card.getByRole('radiogroup', { name: 'The blocks of days the volume of week_start is drawn in' });
     expect(within(per).getAllByRole('radio').map((radio) => radio.textContent?.trim())).toEqual(['7 days', '28 days']);
     await fireEvent.click(within(per).getByRole('radio', { name: '28 days' }));
-    expect(block.getByRole('img', { name: 'The volume per 28 days by week_start' })).toBeTruthy();
-    const calm = block.getByRole('img', { name: 'How far each unit swings around its own average' });
-    expect(calm.querySelectorAll('title')[0]?.textContent).toBe('Per 7 days: average 2,061 ± 228 (11%), median 2,059 (P25 1,894, P75 2,236), lowest 980 (15 Jun 2026), highest 2,559 (6 Apr 2026)');
-    // At most three round steps each side, so that its labels never run into each other; its average under its 0.
-    expect([...calm.querySelectorAll('text.tick')].map((tick) => tick.textContent)).toEqual(['-100%', '-50%', '0%', '+50%', '+100%']);
-    expect(calm.querySelector('text.average')?.textContent).toBe('its average');
+    expect(card.getByRole('img', { name: 'The volume per 28 days by week_start' })).toBeTruthy();
+    // Its numbers stay per week, whatever the chart is drawn per.
+    expect(card.getAllByRole('row').map((one) => one.textContent)).toEqual([
+      'Weeks5',
+      'Without rows1',
+      'Per week, medianthe sum of lead_count2,059',
+      'Lowest week15 Jun 2026980',
+      'Highest week6 Apr 20262,559',
+      'Rows per week, median52',
+      'Calm per week± 11%',
+    ]);
+    // How calm, per unit, closed in one line; it opens on a click.
+    const calm = card.getByRole('button', { name: 'How calm, per unit' });
+    expect(calm.getAttribute('aria-expanded')).toBe('false');
+    expect(card.getByText('± 11% per 7 days to ± 10% per 28 days')).toBeTruthy();
+    expect(card.queryByRole('img', { name: 'How far each unit swings around its own average' })).toBeNull();
+    await fireEvent.click(calm);
+    const chart = card.getByRole('img', { name: 'How far each unit swings around its own average' });
+    expect(chart.querySelectorAll('title')[0]?.textContent).toBe('Per 7 days: average 2,061 ± 228 (11%), median 2,059 (P25 1,894, P75 2,236), lowest 980 (15 Jun 2026), highest 2,559 (6 Apr 2026)');
+    expect([...chart.querySelectorAll('text.tick')].map((tick) => tick.textContent)).toEqual(['-100%', '-50%', '0%', '+50%', '+100%']);
     // On hover a block of the volume says its first day and its numbers, at a guide line.
-    const volume = block.getByRole('img', { name: 'The volume per 28 days by week_start' });
+    const volume = card.getByRole('img', { name: 'The volume per 28 days by week_start' });
     expect(volume.querySelector('.pointed')).toBeNull();
     await fireEvent.mouseEnter(volume.querySelectorAll('rect.hover')[0] as Element);
     expect(volume.querySelector('.pointed .said')?.textContent).toBe('18 Mar 2024: 6,040 lead_count, 156 rows');
-    expect(volume.querySelectorAll('.pointed circle')).toHaveLength(2);
     await fireEvent.mouseLeave(volume.querySelectorAll('rect.hover')[0] as Element);
     expect(volume.querySelector('.pointed')).toBeNull();
-    // Counted per week, its period; the sum of what adds up can be left out.
-    expect(screen.getByText(/Per week, its period/)).toBeTruthy();
+    // On the grey: counted per week, its period; the sum of what adds up can be left out.
+    expect(within(row('week_start')).getByText(/Per week, its period/)).toBeTruthy();
     expect((screen.getByRole('checkbox', { name: /The sum of lead_count/ }) as HTMLInputElement).checked).toBe(true);
+    // The needed date: its role names it, in place of Remove.
+    expect(within(row('week_start')).getByText('needed: its role names it')).toBeTruthy();
+    expect(within(row('week_start')).queryByRole('button', { name: /^Remove / })).toBeNull();
+    expect(screen.getByRole('button', { name: /Add a date/ })).toBeTruthy();
   });
 
-  it('draws Distribution of numbers per field: the bins, the middle half, the median and the mean apart, and the tail (FR-ED-10)', async () => {
+  it('draws Distribution of numbers per field, its bins on the grey of its row, which go with the next run (FR-ED-10)', async () => {
     const { client } = show(viewOf({ distributionOfNumbers: DISTRIBUTION }), { probe: 'distributionOfNumbers', answers: [{ state: 'ran', eda: viewOf({ distributionOfNumbers: DISTRIBUTION }) }] });
-    const block = within(await screen.findByRole('article', { name: 'lead_count' }));
-    expect(block.getByText('Half of the rows have up to 25')).toBeTruthy();
-    expect(block.getByText(/the mean is 38, 52% higher/)).toBeTruthy();
-    expect(block.getByText('median 25')).toBeTruthy();
-    expect(block.getByText('mean 38')).toBeTruthy();
-    expect(block.getByText('the tail pulls the mean up')).toBeTruthy();
-    expect(block.getByText('120+')).toBeTruthy();
-    expect([...block.getByRole('img', { name: /How the values of lead_count are spread/ }).querySelectorAll('rect.bin')]).toHaveLength(12);
+    const card = within(await screen.findByRole('article', { name: 'lead_count' }));
+    expect(card.getByText('Half of the rows have up to 25')).toBeTruthy();
+    expect(card.getByText(/the mean is 38, 52% higher/)).toBeTruthy();
+    expect(card.getByText('median 25')).toBeTruthy();
+    expect(card.getByText('mean 38')).toBeTruthy();
+    expect(card.getByText('the tail pulls the mean up')).toBeTruthy();
+    expect(card.getByText('120+')).toBeTruthy();
+    expect([...card.getByRole('img', { name: /How the values of lead_count are spread/ }).querySelectorAll('rect.bin')]).toHaveLength(12);
+    expect(card.getAllByRole('row').map((one) => one.textContent)).toEqual(['Rows16,224', 'Lowest1', 'P2517', 'Median25', 'P7538', 'Highest412', 'Mean38']);
     // A bin changed by the User goes with the next run, per field (DEC-ED-24).
-    await fireEvent.input(screen.getByRole('spinbutton', { name: 'The width of the bins of lead_count' }), { target: { value: '5' } });
+    const width = within(row('lead_count')).getByRole('spinbutton', { name: 'The width of the bins of lead_count' }) as HTMLInputElement;
+    expect(width.value).toBe('10');
+    await fireEvent.input(width, { target: { value: '5' } });
     await fireEvent.click(screen.getByRole('button', { name: /Run again/ }));
     expect(client.run).toHaveBeenLastCalledWith('r2', 'distributionOfNumbers', { fields: ['lead_count'], params: { width: { lead_count: 5 } } });
   });
@@ -676,31 +798,33 @@ describe('the detail of an EDA-Probe (FR-ED-06, DEC-UX-324)', () => {
     expect(screen.getByRole('img', { name: 'Distribution of categories, drawn on a small table' })).toBeTruthy();
     expect(screen.getByText('each value counted, the most first')).toBeTruthy();
     expect(screen.getByText(/^It counts, per text field, how much each value brings/)).toBeTruthy();
-    expect([...document.querySelectorAll('.chip .mono')].map((chip) => chip.textContent)).toEqual(['lead_source', 'lead_channel']);
-    // Weighed by the number that adds up, as for an aggregate it starts; a unique count is not offered.
-    const weigh = screen.getByRole('combobox', { name: 'Weighed by' }) as HTMLSelectElement;
+    expect(screen.getByText(/Variants of one category/)).toBeTruthy();
+    expect(rowNames()).toEqual(['lead_source', 'lead_channel']);
+    expect(line().querySelector('.conclusion')?.textContent?.trim()).toBe('Run it to see what it finds: lead_source, lead_channel.');
+    // Weighed by the number that adds up, as for an aggregate it starts; a unique count is not offered. One setting,
+    // on the grey of each row.
+    const weigh = within(row('lead_source')).getByRole('combobox', { name: 'Weighed by' }) as HTMLSelectElement;
     expect([...weigh.options].map((option) => option.textContent)).toEqual(['The sum of lead_count', 'Rows']);
     expect(weigh.value).toBe('lead_count');
-    expect(screen.getByText(/A unique count, such as/).textContent).toContain('unique_applicants, never adds up, so it is not offered.');
-    expect(screen.getByText('The top 10 of each field, the rest together, and the empty values apart.')).toBeTruthy();
-    expect(screen.getByText(/Variants of one category/)).toBeTruthy();
-    expect(screen.getByText('lead_source, lead_channel, lead_count').parentElement?.textContent).toContain('over its whole history');
+    expect(within(row('lead_source')).getByText(/A unique count, such as/).textContent).toContain('unique_applicants, never adds up, so it is not offered.');
+    expect(within(row('lead_source')).getByText('The top 10 of each field, the rest together, and the empty values apart.')).toBeTruthy();
     // Rows instead goes with the run, as eda takes it: null.
     await fireEvent.change(weigh, { target: { value: '' } });
+    expect((within(row('lead_channel')).getByRole('combobox', { name: 'Weighed by' }) as HTMLSelectElement).value).toBe('');
     await fireEvent.click(screen.getByRole('button', { name: /^Run$/ }));
     expect(client.run).toHaveBeenLastCalledWith('r2', 'distributionOfCategories', { fields: ['lead_source', 'lead_channel'], params: { weighedBy: null } });
   });
 
   it('draws Distribution of categories per field: the heaviest values with their share, the others, the empty ones apart (FR-ED-17)', async () => {
     show(viewOf({ distributionOfCategories: CATEGORIES }), { probe: 'distributionOfCategories' });
-    const result = within(await screen.findByRole('region', { name: 'Result' }));
-    // Always for you to judge (DEC-ED-33).
-    expect(result.getAllByText('For you to judge')).toHaveLength(3);
-    expect(document.querySelector('.conclusion')?.textContent).toBe('In lead_source, 4 of 54 values bring 79% of lead_count. In lead_channel, web and mobile bring 69% of lead_count.');
-    expect(screen.getAllByRole('article').map((block) => block.getAttribute('aria-label'))).toEqual(['lead_source', 'lead_channel']);
+    await screen.findAllByRole('article');
+    // Always for you to judge (DEC-ED-33): on the line of the run and on each row.
+    expect(screen.getAllByText('For you to judge')).toHaveLength(3);
+    expect(line().querySelector('.conclusion')?.textContent).toBe('In lead_source, 4 of 54 values bring 79% of lead_count. In lead_channel, web and mobile bring 69% of lead_count.');
+    expect(screen.getAllByRole('article').map((card) => card.getAttribute('aria-label'))).toEqual(['lead_source', 'lead_channel']);
     const source = within(screen.getByRole('article', { name: 'lead_source' }));
-    expect(source.getByText('grouped by · mapped to an Entity')).toBeTruthy();
-    expect(source.getByText(/^4 of 54 values bring 79% of/).closest('p')?.textContent).toBe('4 of 54 values bring 79% of lead_count. 31 values bring less than 0.1% each. 0.1% of lead_count has no value.');
+    expect(row('lead_source').querySelector('.row-head')?.textContent).toContain('grouped by · mapped to an Entity');
+    expect(screen.getByRole('article', { name: 'lead_source' }).querySelector('.conclusion')?.textContent).toBe('4 of 54 values bring 79% of lead_count. 31 values bring less than 0.1% each. 0.1% of lead_count has no value.');
     const bars = source.getByRole('list', { name: 'The values of lead_source, the heaviest first, with their share' });
     const items = within(bars).getAllByRole('listitem');
     const said = (item: HTMLElement | undefined) => item?.textContent?.replace(/\s+/g, ' ').trim();
@@ -710,28 +834,22 @@ describe('the detail of an EDA-Probe (FR-ED-06, DEC-UX-324)', () => {
     expect(said(items[10])).toBe('44 others 5.4%');
     expect(said(items[11])).toBe('empty 0.1%');
     expect(source.getByText('Share of 632,700, the sum of').textContent).toContain('lead_count');
-    const numbers = [...(source.getByText('Values').closest('dl') as HTMLElement).querySelectorAll('div')].map((pair) => [pair.querySelector('dt')?.textContent, pair.querySelector('dd')?.textContent]);
-    expect(numbers).toEqual([
-      ['Values', '54'],
-      ['The top 4', '79%'],
-      ['Below 0.1% each', '31'],
-      ['Empty', '0.1%'],
-    ]);
+    expect(source.getAllByRole('row').map((one) => one.textContent)).toEqual(['Values54', 'The top 479%', 'Below 0.1% each31', 'Empty0.1%']);
     expect(source.getByRole('group', { name: 'Your reading of lead_source' })).toBeTruthy();
-    const channel = within(screen.getByRole('article', { name: 'lead_channel' }));
-    expect(channel.getByText('no role')).toBeTruthy();
+    expect(row('lead_channel').querySelector('.row-head')?.textContent).toContain('no role');
     // The values go in as names, as they are.
-    expect(screen.getByRole('article', { name: 'lead_channel' }).querySelector('.sentence')?.textContent).toBe('web and mobile bring 69% of lead_count. 1 value brings less than 0.1% each. 12% of lead_count has no value.');
-    expect([...(screen.getByRole('article', { name: 'lead_channel' }).querySelectorAll('.sentence .mono') ?? [])].map((name) => name.textContent)).toEqual(['web', 'mobile', 'lead_count', 'lead_count']);
-    expect(said(within(channel.getByRole('list')).getAllByRole('listitem').at(-1))).toBe('empty 12%');
+    const channel = screen.getByRole('article', { name: 'lead_channel' });
+    expect(channel.querySelector('.conclusion')?.textContent).toBe('web and mobile bring 69% of lead_count. 1 value brings less than 0.1% each. 12% of lead_count has no value.');
+    expect([...channel.querySelectorAll('.conclusion .mono')].map((name) => name.textContent)).toEqual(['web', 'mobile', 'lead_count', 'lead_count']);
+    expect(said(within(within(channel).getByRole('list')).getAllByRole('listitem').at(-1))).toBe('empty 12%');
     cleanup();
 
     setLanguage('nl');
     try {
       show(viewOf({ distributionOfCategories: CATEGORIES }), { probe: 'distributionOfCategories' });
-      const block = within(await screen.findByRole('article', { name: 'lead_source' }));
-      expect(block.getByText('Aandeel van 632.700, de som van').textContent).toContain('lead_count');
-      expect(block.getByText(/^4 van 54 waarden brengen 79% van/)).toBeTruthy();
+      const card = within(await screen.findByRole('article', { name: 'lead_source' }));
+      expect(card.getByText('Aandeel van 632.700, de som van').textContent).toContain('lead_count');
+      expect(card.getByText(/^4 van 54 waarden brengen 79% van/)).toBeTruthy();
     } finally {
       setLanguage('en');
     }
@@ -739,97 +857,273 @@ describe('the detail of an EDA-Probe (FR-ED-06, DEC-UX-324)', () => {
 
   it('draws Date range per date: from its first value to today, up to date with nothing to read (FR-ED-18, DEC-ED-34)', async () => {
     show(viewOf({ dateRange: UP_TO_DATE }), { probe: 'dateRange' });
-    const result = within(await screen.findByRole('region', { name: 'Result' }));
+    const card = within(await screen.findByRole('article', { name: 'week_start' }));
     expect(screen.getByText('Basis · the rows · needed for 4 · Explored')).toBeTruthy();
     expect(screen.getByText('the first, the last, and today')).toBeTruthy();
-    expect(screen.getByText(/^When the last is this week or the one before/)).toBeTruthy();
     expect(screen.getByText(/Weeks without rows in between: Volume over time\.$/)).toBeTruthy();
-    expect(result.getAllByText('As expected').length).toBeGreaterThan(0);
-    expect(document.querySelector('.conclusion')?.textContent).toBe(
-      'From week 1 of 2021 to this week, week 47 of 2026: 307 weeks, up to date. The first 208 weeks lie before its Reliable Since, 1 Jan 2025.',
-    );
-    const block = within(result.getByRole('article', { name: 'week_start' }));
-    expect(block.getByText('period · a week from Monday')).toBeTruthy();
-    const line = block.getByRole('img', { name: 'week_start from its first value to today' });
-    expect(within(line).getByText('Reliable Since 1 Jan 2025')).toBeTruthy();
-    expect(within(line).getByText('week 1 of 2021, 4 Jan')).toBeTruthy();
-    expect(within(line).getByText('last: week 47, 16 Nov · this week')).toBeTruthy();
-    expect(within(line).getByText('2025')).toBeTruthy();
+    expect(within(line()).getByText('As expected')).toBeTruthy();
+    expect(line().querySelector('.conclusion')?.textContent).toBe('From week 1 of 2021 to this week, week 47 of 2026: 307 weeks, up to date. The first 208 weeks lie before its Reliable Since, 1 Jan 2025.');
+    expect(row('week_start').querySelector('.row-head')?.textContent).toContain('period · a week from Monday');
+    const range = card.getByRole('img', { name: 'week_start from its first value to today' });
+    expect(within(range).getByText('Reliable Since 1 Jan 2025')).toBeTruthy();
+    expect(within(range).getByText('week 1 of 2021, 4 Jan')).toBeTruthy();
+    expect(within(range).getByText('last: week 47, 16 Nov · this week')).toBeTruthy();
     // Each number with what it means under it.
-    const numbers = [...block.getAllByRole('definition')].map((one) => [one.firstChild?.textContent?.trim(), one.querySelector('small')?.textContent]);
+    const numbers = card.getAllByRole('row').map((one) => [one.querySelector('th')?.textContent, one.querySelector('td')?.firstChild?.textContent?.trim(), one.querySelector('td small')?.textContent]);
     expect(numbers).toEqual([
-      ['week 1 of 2021', '4 Jan 2021'],
-      ['week 47 of 2026', expect.stringMatching(/^16 Nov( 2026)?, this week$/)],
-      ['307', 'with rows or without'],
-      ['none', 'the last is this week'],
-      ['208 weeks', '1 Jan 2025, on its Resource Card'],
+      ['First', 'week 1 of 2021', '4 Jan 2021'],
+      ['Last', 'week 47 of 2026', expect.stringMatching(/^16 Nov( 2026)?, this week$/)],
+      ['Behind', 'none', 'the last is this week'],
+      ['Weeks between', '307', 'with rows or without'],
+      ['Before Reliable Since', '208 weeks', '1 Jan 2025, on its Resource Card'],
     ]);
-    expect([...block.getAllByRole('term')].map((one) => one.textContent)).toEqual(['First', 'Last', 'Weeks between', 'Behind', 'Before Reliable Since']);
-    // Up to date has nothing to read (DEC-UX-326).
-    expect(block.queryByRole('group', { name: /Your reading/ })).toBeNull();
+    // Up to date has nothing to read (DEC-UX-326), and the needed date has no Remove.
+    expect(card.queryByRole('group', { name: /Your reading/ })).toBeNull();
+    expect(card.getByText('Nothing to read.')).toBeTruthy();
+    expect(within(row('week_start')).getByText('needed: its role names it')).toBeTruthy();
   });
 
   it('reads a date behind as look at this, the part behind hatched and named, and asks for a reading (FR-ED-18, DEC-ED-34)', async () => {
     show(viewOf({ dateRange: BEHIND }), { probe: 'dateRange' });
-    const result = within(await screen.findByRole('region', { name: 'Result' }));
-    expect(result.getAllByText('Look at this').length).toBeGreaterThan(0);
-    expect(document.querySelector('.conclusion')?.textContent).toBe(
+    const card = within(await screen.findByRole('article', { name: 'week_start' }));
+    expect(within(line()).getByText('Look at this')).toBeTruthy();
+    expect(line().querySelector('.conclusion')?.textContent).toBe(
       'The last week is week 44, 26 Oct: 3 weeks behind this one. From week 1 of 2021, 303 weeks; is it still loaded? The first 208 weeks lie before its Reliable Since, 1 Jan 2025.',
     );
-    const block = within(result.getByRole('article', { name: 'week_start' }));
-    const line = block.getByRole('img', { name: 'week_start from its first value to today' });
-    expect(within(line).getByText('3 weeks behind')).toBeTruthy();
-    expect(within(line).getByText('last: week 44, 26 Oct')).toBeTruthy();
-    expect(line.querySelector('rect[fill^="url(#eda-range-hatch"]')).toBeTruthy();
-    expect(block.getByText('3 weeks').classList.contains('warn')).toBe(true);
-    expect(block.getByRole('group', { name: 'Your reading of week_start' })).toBeTruthy();
+    const range = card.getByRole('img', { name: 'week_start from its first value to today' });
+    expect(within(range).getByText('3 weeks behind')).toBeTruthy();
+    expect(within(range).getByText('last: week 44, 26 Oct')).toBeTruthy();
+    expect(range.querySelector('rect[fill^="url(#eda-range-hatch"]')).toBeTruthy();
+    expect(card.getByText('3 weeks').classList.contains('warn')).toBe(true);
+    expect(card.getByRole('group', { name: 'Your reading of week_start' })).toBeTruthy();
+    expect(row('week_start').classList.contains('open')).toBe(true);
   });
 
-  it('keeps the reading of who works on the EDA, with who gave it (FR-ED-11)', async () => {
+  it('keeps a reading of who works on the EDA, with who gave it, also without the sheet (FR-ED-11)', async () => {
     const { client, onchanged } = show(viewOf({ nullsPerKeyField: NULLS }), { probe: 'nullsPerKeyField' });
     const reading = within(await screen.findByRole('group', { name: 'Your reading of lead_source' }));
-    await fireEvent.click(reading.getByRole('button', { name: /Known/ }));
-    expect(client.read).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', 'known');
-    await waitFor(() => expect(reading.getByRole('button', { name: /Known/ }).getAttribute('aria-pressed')).toBe('true'));
-    expect(reading.getByText('Read by An Claes on 21 Nov')).toBeTruthy();
+    await fireEvent.click(reading.getByRole('button', { name: 'Expected' }));
+    expect(client.read).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', 'expected');
+    await waitFor(() => expect(reading.getByRole('button', { name: 'Expected' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(row('lead_source').querySelector('.foot')?.textContent).toContain('Expected· read by An Claes on 21 Nov');
+    expect(row('lead_source').classList.contains('open')).toBe(false);
     expect(onchanged).toHaveBeenCalled();
+    // Expected chosen already asks nothing more.
+    await fireEvent.click(reading.getByRole('button', { name: 'Expected' }));
+    expect(client.read).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens the sheet with Known…, the reading set, a Known Gap ticked and filled in from the result, and records it with its EdaLink (DEC-UX-388, DEC-ED-38)', async () => {
+    const recorder = fakeRecorder();
+    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', recorder });
+    await screen.findAllByRole('article');
+    await waitFor(() => expect(recorder.card).toHaveBeenCalledWith('r2'));
+    const reading = within(screen.getByRole('group', { name: 'Your reading of lead_channel' }));
+    expect(reading.getAllByRole('button').map((button) => button.textContent)).toEqual(['Expected', 'Known…', 'A problem…']);
+    await fireEvent.click(reading.getByRole('button', { name: 'Known…' }));
+    expect(client.read).toHaveBeenCalledWith('r2', 'disguisedNulls', 'lead_channel', 'known');
+    const sheet = within(await screen.findByRole('dialog', { name: 'Record what is known' }));
+    expect(sheet.getByText(/^Known · /).textContent).toBe('Known · lead_channel · Disguised nulls');
+    expect(sheet.getByText(/16% of rows say nothing, null the most/)).toBeTruthy();
+    // The one that fits Disguised nulls is ticked: a Known Gap, its field filled in from the result; no Issue.
+    const gap = sheet.getByRole('checkbox', { name: /Known Gap/ }) as HTMLInputElement;
+    expect(gap.checked).toBe(true);
+    expect(gap.closest('label')?.textContent).toContain('fits this EDA-Probe');
+    expect((sheet.getByRole('checkbox', { name: /Pitfall/ }) as HTMLInputElement).checked).toBe(false);
+    expect(sheet.queryByText('Issue')).toBeNull();
+    const form = within(sheet.getByRole('form', { name: 'The Known Gap' }));
+    expect(form.getByRole('region', { name: 'Fields' }).textContent).toContain('lead_channel');
+    // Save waits for the why.
+    const save = sheet.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(sheet.getByText('Write why it is so, then Save.')).toBeTruthy();
+    await fireEvent.input(form.getByRole('textbox', { name: 'Why, and what you know about it' }), { target: { value: 'The app sends no channel for partner leads.' } });
+    expect(save.disabled).toBe(false);
+    await fireEvent.click(save);
+    await waitFor(() => expect(recorder.addGap).toHaveBeenCalledWith('r2', 'The app sends no channel for partner leads.', { fields: ['lead_channel'] }, { eda: { probe: 'disguisedNulls', field: 'lead_channel' }, issue: false }));
+    expect(recorder.addPitfall).not.toHaveBeenCalled();
+    expect(recorder.signal).not.toHaveBeenCalled();
+    // Saved, the sheet closes and the card shows what was recorded, linked to the Resource Card.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const made = within(await screen.findByRole('list', { name: 'Recorded from this result' }));
+    expect(made.getByText('Known Gap')).toBeTruthy();
+    expect(made.getByText(/The app sends no channel for partner leads\./)).toBeTruthy();
+    expect(made.getByRole('link', { name: 'On the Resource Card' }).getAttribute('href')).toBe('/resources/r2/gaps');
+    expect(row('lead_channel').classList.contains('open')).toBe(false);
+    expect(row('lead_channel').querySelector('.foot')?.textContent).toContain('Known· recorded by An Claes on 21 Nov');
+  });
+
+  it('records A problem… as an issue, and sends a Signal to the Data Team with its why (DEC-UX-396, DEC-ED-38)', async () => {
+    const recorder = fakeRecorder();
+    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', recorder });
+    await screen.findAllByRole('article');
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_source' })).getByRole('button', { name: 'A problem…' }));
+    expect(client.read).toHaveBeenCalledWith('r2', 'disguisedNulls', 'lead_source', 'problem');
+    const sheet = within(await screen.findByRole('dialog', { name: 'Record the problem, as an issue' }));
+    // Each marked Issue; it asks nothing more than Known… does.
+    expect(sheet.getAllByText('Issue')).toHaveLength(2);
+    expect(sheet.getByText(/The Data Team gets a Signal\./)).toBeTruthy();
+    await fireEvent.click(sheet.getByRole('checkbox', { name: /Pitfall/ }));
+    await fireEvent.input(sheet.getByRole('textbox', { name: 'Why, and what you know about it' }), { target: { value: 'The CRM import writes unknown.' } });
+    await fireEvent.input(sheet.getByRole('textbox', { name: /How it is easily misread/ }), { target: { value: 'Count unknown as no source.' } });
+    await fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    const from = { eda: { probe: 'disguisedNulls', field: 'lead_source' }, issue: true };
+    await waitFor(() => expect(recorder.signal).toHaveBeenCalledWith('r2', 'A problem found in the EDA, Disguised nulls · lead_source: The CRM import writes unknown. Count unknown as no source.'));
+    expect(recorder.addGap).toHaveBeenCalledWith('r2', 'The CRM import writes unknown.', { fields: ['lead_source'] }, from);
+    expect(recorder.addPitfall).toHaveBeenCalledWith('r2', 'Count unknown as no source.', from);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const made = within(await screen.findByRole('list', { name: 'Recorded from this result' }));
+    expect(made.getAllByText('Issue')).toHaveLength(2);
+    expect(made.getAllByRole('link', { name: 'On the Resource Card' }).map((link) => link.getAttribute('href'))).toEqual(['/resources/r2/gaps', '/resources/r2/behaviour']);
+    expect(within(line()).getByText('1 issue with the Data Team.')).toBeTruthy();
+  });
+
+  it('leaves the reading chosen and the row waiting when the sheet closes without Save, and only opens it the next time (DEC-UX-397)', async () => {
+    const recorder = fakeRecorder();
+    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', recorder });
+    await screen.findAllByRole('article');
+    await waitFor(() => expect(recorder.card).toHaveBeenCalled());
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'Known…' }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Record what is known' }));
+    await fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(row('lead_channel').classList.contains('open')).toBe(true);
+    expect(row('lead_channel').querySelector('.foot')?.textContent).toContain('Known· nothing recorded yet: Known… opens it again.');
+    expect(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'Known…' }).getAttribute('aria-pressed')).toBe('true');
+    // Chosen already, Known… only opens the sheet.
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'Known…' }));
+    expect(await screen.findByRole('dialog', { name: 'Record what is known' })).toBeTruthy();
+    expect(client.read).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the sheet on what was recorded, and switching to A problem leaves eda to mark it an issue', async () => {
+    const recorder = fakeRecorder([{ id: 'gap-1', text: 'Partner leads came without a source.', scope: { fields: ['lead_source'] }, addedBy: 'An Claes', addedAt: '2026-11-25T10:00:00Z', eda: { probe: 'nullsPerKeyField', field: 'lead_source' }, issue: false }]);
+    const view = structuredClone(viewOf({ nullsPerKeyField: NULLS }));
+    const nulls = view.probes.find((probe) => probe.key === 'nullsPerKeyField') as ProbeView;
+    (nulls.lastRun as RunView).results = (nulls.lastRun as RunView).results.map((result) => (result.subject === 'lead_source' ? { ...result, yours: { reading: 'known', by: AN, at: '2026-11-25T10:00:00Z' } } : result));
+    const { client } = show(view, { probe: 'nullsPerKeyField', recorder });
+    expect(await screen.findByText('Partner leads came without a source.')).toBeTruthy();
+    expect(row('lead_source').classList.contains('open')).toBe(false);
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_source' })).getByRole('button', { name: 'A problem…' }));
+    expect(client.read).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', 'problem');
+    const sheet = within(await screen.findByRole('dialog', { name: 'Record the problem, as an issue' }));
+    expect((sheet.getByRole('textbox', { name: 'Why, and what you know about it' }) as HTMLTextAreaElement).value).toBe('Partner leads came without a source.');
+    await fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(recorder.changeGap).toHaveBeenCalledWith('r2', 'gap-1', 'Partner leads came without a source.', { fields: ['lead_source'] }));
+    expect(recorder.addGap).not.toHaveBeenCalled();
+    // The reading became A problem with this click: the Data Team gets its Signal.
+    expect(recorder.signal).toHaveBeenCalledWith('r2', 'A problem found in the EDA, Nulls per Key Field · lead_source: Partner leads came without a source.');
+  });
+
+  it('removes a field through the alert box, naming what goes with it, issues marked, then calls eda (DEC-UX-386, DEC-ED-40)', async () => {
+    const recorder = fakeRecorder([{ id: 'gap-1', text: 'The CRM import writes unknown.', scope: { fields: ['lead_source'] }, addedBy: 'An Claes', addedAt: '2026-11-25T10:00:00Z', eda: { probe: 'disguisedNulls', field: 'lead_source' }, issue: true }]);
+    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', recorder });
+    expect(await screen.findByText('The CRM import writes unknown.')).toBeTruthy();
+    await fireEvent.click(within(row('lead_source')).getByRole('button', { name: 'Remove lead_source from this EDA-Probe' }));
+    const alert = within(screen.getByRole('alertdialog', { name: 'Remove lead_source from Disguised nulls?' }));
+    expect(alert.getByText('Its result goes with it, and so does what was recorded from it, on the Resource Card too:')).toBeTruthy();
+    expect(alert.getByText('Issue')).toBeTruthy();
+    expect(alert.getByText('Known Gap')).toBeTruthy();
+    expect(alert.getAllByText('The CRM import writes unknown.')).toHaveLength(1);
+    expect(alert.getByText('The issue ends with it. Keep the field if the issue still matters.')).toBeTruthy();
+    // Cancel keeps it.
+    await fireEvent.click(alert.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(client.removeField).not.toHaveBeenCalled();
+    await fireEvent.click(within(row('lead_source')).getByRole('button', { name: 'Remove lead_source from this EDA-Probe' }));
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(client.removeField).toHaveBeenCalledWith('r2', 'disguisedNulls', 'lead_source'));
+    await waitFor(() => expect(rowNames()).toEqual(['week_start', 'lead_count', 'lead_channel']));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('adds a field in a new row, chosen in its title, which waits for Run again, said on the line of the run (DEC-UX-397)', async () => {
+    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', answers: [{ state: 'ran', eda: viewOf({ disguisedNulls: DISGUISED }) }] });
+    await screen.findAllByRole('article');
+    await fireEvent.click(screen.getByRole('button', { name: /Add a field/ }));
+    expect(rowNames()).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel', 'unique_applicants']);
+    const pick = within(row('unique_applicants')).getByRole('combobox', { name: 'The field' }) as HTMLSelectElement;
+    expect([...pick.options].map((option) => option.value)).toEqual(['unique_applicants', 'loaded_at']);
+    expect(within(row('unique_applicants')).getByText('Not run yet: its result comes here once it runs.')).toBeTruthy();
+    expect(within(line()).getByText('1 field not run yet: Run again runs it.')).toBeTruthy();
+    // Its settings at their defaults: the list for its kind.
+    expect(within(row('unique_applicants')).getByText('Looks for, in a number')).toBeTruthy();
+    await fireEvent.change(pick, { target: { value: 'loaded_at' } });
+    expect(rowNames()).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel', 'loaded_at']);
+    // A row added here goes at once with its ×, as nothing goes with it.
+    await fireEvent.click(screen.getByRole('button', { name: /Add a field/ }));
+    await fireEvent.click(within(row('unique_applicants')).getByRole('button', { name: 'Remove unique_applicants from this EDA-Probe' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(rowNames()).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel', 'loaded_at']);
+    await fireEvent.click(screen.getByRole('button', { name: /Run again/ }));
+    expect(client.run).toHaveBeenLastCalledWith('r2', 'disguisedNulls', { fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel', 'loaded_at'] });
+  });
+
+  it('opens in Query a field from the title of its row, the whole EDA-Probe from the line of the run, and a period without rows from the chart (DEC-ED-45)', async () => {
+    const onquery = vi.fn(async () => {});
+    show(viewOf({ volumeOverTime: VOLUME }), { probe: 'volumeOverTime', onquery });
+    await screen.findByRole('article', { name: 'week_start' });
+    await fireEvent.click(within(row('week_start')).getByRole('button', { name: 'Open week_start in Query' }));
+    await waitFor(() => expect(onquery).toHaveBeenLastCalledWith('volumeOverTime', { field: 'week_start' }));
+    await fireEvent.click(within(line()).getByRole('button', { name: /Open in Query/ }));
+    await waitFor(() => expect(onquery).toHaveBeenLastCalledWith('volumeOverTime', { field: null }));
+    // A finding: the week without rows on the chart offers Open in Query, narrowed to the weeks around it.
+    await fireEvent.click(screen.getByRole('button', { name: 'The week of 1 Apr 2024 · no rows' }));
+    const pop = within(screen.getByRole('dialog', { name: 'The week of 1 Apr 2024 · no rows' }));
+    expect(pop.getByText('Open in Query the weeks around it, per day: where it stopped and came back.')).toBeTruthy();
+    await fireEvent.click(pop.getByRole('button', { name: /Open in Query/ }));
+    await waitFor(() =>
+      expect(onquery).toHaveBeenLastCalledWith('volumeOverTime', {
+        field: 'week_start',
+        finding: { label: 'the week of 1 Apr 2024', selection: { where: [{ kind: 'range', field: 'week_start', from: '2024-03-18', before: '2024-04-22' }] } },
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('offers no Open in Query to a User who may not make queries', async () => {
+    show(viewOf({ volumeOverTime: VOLUME }), { probe: 'volumeOverTime' });
+    await screen.findByRole('article', { name: 'week_start' });
+    expect(screen.queryByRole('button', { name: /Open in Query|in Query/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /no rows/ })).toBeNull();
   });
 });
 
-describe('the result of an EDA-Probe, on its own (OP-ED-12)', () => {
+describe('the card of a result, on its own (DEC-UX-382, OP-ED-12)', () => {
+  const resultOf = (run: RunView, subject: string) => run.results.find((result) => result.subject === subject) as ResultView;
+
   it('draws from a run alone, without the page, its form or its route, and asks no reading without a way to keep one', () => {
-    render(EdaResult, { probe: 'nullsPerKeyField', run: NULLS, resource: WEEKLY });
-    const result = within(screen.getByRole('region', { name: 'Result' }));
-    expect(result.getByText(/Ran .* by An Claes · read 300 kB/)).toBeTruthy();
-    expect(document.querySelector('.conclusion')?.textContent).toBe(
-      'lead_source is empty on 130 rows, though its role, grouped by, needs it on every row. lead_channel is empty on 12% of rows. week_start, lead_count are always filled.',
-    );
-    const rows = result.getAllByRole('listitem');
-    expect(rows.map((row) => row.querySelector('.field .mono')?.textContent)).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel']);
-    expect(rows[3]?.textContent).toContain('For you to judge');
-    expect(result.queryByRole('group', { name: /Your reading/ })).toBeNull();
-    expect(result.queryByText('Nothing to read')).toBeNull();
+    render(EdaResult, { probe: 'nullsPerKeyField', result: resultOf(NULLS, 'lead_channel'), run: NULLS, resource: WEEKLY });
+    const card = within(screen.getByRole('article', { name: 'lead_channel' }));
+    expect(document.querySelector('.conclusion')?.textContent).toBe('lead_channel is empty on 12% of rows.');
+    expect(card.getAllByRole('row').map((one) => one.textContent)).toEqual(['Rows16,224', 'Empty1,947', 'Share empty12%']);
+    expect(card.queryByRole('group', { name: /Your reading/ })).toBeNull();
+    expect(card.queryByText('Nothing to read.')).toBeNull();
     // The whole table: no line on the rows it ran on.
     expect(screen.queryByText(/On the rows where/)).toBeNull();
     cleanup();
 
     // Every EDA-Probe that runs draws the same way, here Volume over time with its blocks of days.
-    render(EdaResult, { probe: 'volumeOverTime', run: VOLUME, resource: WEEKLY });
+    render(EdaResult, { probe: 'volumeOverTime', result: resultOf(VOLUME, 'week_start'), run: VOLUME, resource: WEEKLY });
     expect(within(screen.getByRole('article', { name: 'week_start' })).getByRole('img', { name: 'The volume per 7 days by week_start' })).toBeTruthy();
   });
 
-  it('keeps a reading through whoever shows it', async () => {
-    const onread = vi.fn(async () => true);
-    render(EdaResult, { probe: 'nullsPerKeyField', run: NULLS, resource: WEEKLY, onread });
-    const reading = within(screen.getByRole('group', { name: 'Your reading of lead_channel' }));
-    await fireEvent.click(reading.getByRole('button', { name: /A problem/ }));
-    expect(onread).toHaveBeenCalledWith('lead_channel', 'problem');
-    expect(screen.getAllByText('Nothing to read')).toHaveLength(2);
+  it('gives a reading chosen in its foot to whoever shows it', async () => {
+    const onchoose = vi.fn();
+    render(EdaResult, { probe: 'nullsPerKeyField', result: resultOf(NULLS, 'lead_channel'), run: NULLS, resource: WEEKLY, onchoose });
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'A problem…' }));
+    expect(onchoose).toHaveBeenCalledWith('problem');
+    cleanup();
+    render(EdaResult, { probe: 'nullsPerKeyField', result: resultOf(NULLS, 'week_start'), run: NULLS, resource: WEEKLY, onchoose });
+    expect(screen.getByText('Nothing to read.')).toBeTruthy();
+    expect(screen.queryByRole('group')).toBeNull();
   });
 
   it('names the rows of a selection above the result, in words, the fields as names', () => {
     const line = () => screen.getByText(/^On the rows where/).closest('p') as HTMLElement;
-    render(EdaResult, { probe: 'disguisedNulls', run: { ...DISGUISED, selection: { where: [{ kind: 'saysNothing', field: 'lead_channel' }] } }, resource: WEEKLY });
+    const channel = resultOf(DISGUISED, 'lead_channel');
+    render(EdaResult, { probe: 'disguisedNulls', result: channel, run: { ...DISGUISED, selection: { where: [{ kind: 'saysNothing', field: 'lead_channel' }] } }, resource: WEEKLY });
     expect(line().textContent?.trim()).toBe('On the rows where lead_channel says nothing');
     expect([...line().querySelectorAll('.mono')].map((name) => name.textContent)).toEqual(['lead_channel']);
     cleanup();
@@ -837,6 +1131,7 @@ describe('the result of an EDA-Probe, on its own (OP-ED-12)', () => {
     // A selection given apart from the run says which rows; a value, a range of days and a number from a bound.
     render(EdaResult, {
       probe: 'disguisedNulls',
+      result: channel,
       run: DISGUISED,
       resource: WEEKLY,
       selection: {
@@ -851,13 +1146,13 @@ describe('the result of an EDA-Probe, on its own (OP-ED-12)', () => {
     cleanup();
 
     // No condition is the whole table.
-    render(EdaResult, { probe: 'disguisedNulls', run: DISGUISED, resource: WEEKLY, selection: { where: [] } });
+    render(EdaResult, { probe: 'disguisedNulls', result: channel, run: DISGUISED, resource: WEEKLY, selection: { where: [] } });
     expect(screen.queryByText(/On the rows where/)).toBeNull();
     cleanup();
 
     setLanguage('nl');
     try {
-      render(EdaResult, { probe: 'disguisedNulls', run: { ...DISGUISED, selection: { where: [{ kind: 'saysNothing', field: 'lead_channel' }, { kind: 'range', field: 'week_start', before: '2025-01-06' }] } }, resource: WEEKLY });
+      render(EdaResult, { probe: 'disguisedNulls', result: channel, run: { ...DISGUISED, selection: { where: [{ kind: 'saysNothing', field: 'lead_channel' }, { kind: 'range', field: 'week_start', before: '2025-01-06' }] } }, resource: WEEKLY });
       expect(screen.getByText(/^Op de rijen waar/).closest('p')?.textContent?.trim()).toBe('Op de rijen waar lead_channel niets zegt en week_start vóór 6 jan 2025 valt');
     } finally {
       setLanguage('en');
@@ -866,13 +1161,11 @@ describe('the result of an EDA-Probe, on its own (OP-ED-12)', () => {
 });
 
 describe('Disguised nulls (DEC-ED-35)', () => {
-  const lookFor = () => within(screen.getByText('Looks for').closest('div') as HTMLElement);
-  const chipsOf = (kind: string) => {
-    const label = lookFor().getByText(kind);
-    return [...(label.nextElementSibling as HTMLElement).querySelectorAll('.lk')].map((chip) => chip.textContent?.trim());
-  };
+  /** What it looks for in a field, on the grey of its row: the list of its kind. */
+  const lookFor = (field: string) => within(document.querySelector(`section.row[aria-label="${field}"] .settings`) as HTMLElement);
+  const chipsOf = (field: string) => [...(document.querySelector(`section.row[aria-label="${field}"] .settings`) as HTMLElement).querySelectorAll('.lk')].map((chip) => chip.textContent?.trim());
 
-  it('says what it does, is set on every Key Field, and shows what it looks for per kind of field', async () => {
+  it('says what it does, is set on every Key Field, and shows on the grey of each row what it looks for in its kind', async () => {
     show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'disguisedNulls' });
     expect(await screen.findByRole('heading', { level: 2, name: 'Disguised nulls' })).toBeTruthy();
     expect(screen.getByText('Gaps · one column · needed for 4 · Explored')).toBeTruthy();
@@ -882,54 +1175,55 @@ describe('Disguised nulls (DEC-ED-35)', () => {
     // A date field of the drawing shows a date that says nothing.
     expect(within(drawing).queryAllByText(/^(1900-01-01|9999-12-31|unknown)$/).length).toBeGreaterThan(0);
     expect(screen.getByText(/^It counts, per field, the rows that say nothing/)).toBeTruthy();
-    expect([...document.querySelectorAll('.chip .mono')].map((chip) => chip.textContent)).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel']);
-    // Every Key Field, as Nulls per Key Field: none says needed apart, none can be taken off.
-    expect(document.querySelectorAll('.chip .note')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
+    expect([...document.querySelectorAll('section.row')].map((row) => row.getAttribute('aria-label'))).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel']);
     expect(screen.getByText('All its Key Fields, as Nulls per Key Field; any other field can be added.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add a field' })).toBeTruthy();
-    // What it looks for, Data Hub's list per kind of field.
-    expect(chipsOf('In a text')).toEqual(['empty text', 'only spaces', 'n/a', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd']);
-    expect(chipsOf('In a date')).toEqual(['1900-01-01', '1970-01-01', '0001-01-01', '9999-12-31']);
-    expect(chipsOf('In a number')).toEqual(['-1', '999…9']);
-    expect(lookFor().getByRole('button', { name: /Add a value/ })).toBeTruthy();
-    expect(lookFor().getByRole('button', { name: /Add a date/ })).toBeTruthy();
-    expect(lookFor().getByRole('button', { name: /Add a number/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Add a field/ })).toBeTruthy();
+    // What it looks for, Data Hub's list for the kind of each field.
+    expect(lookFor('lead_source').getByText('Looks for, in a text')).toBeTruthy();
+    expect(chipsOf('lead_source')).toEqual(['empty text', 'only spaces', 'n/a', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd']);
+    expect(lookFor('week_start').getByText('Looks for, in a date')).toBeTruthy();
+    expect(chipsOf('week_start')).toEqual(['1900-01-01', '1970-01-01', '0001-01-01', '9999-12-31']);
+    expect(lookFor('lead_count').getByText('Looks for, in a number')).toBeTruthy();
+    expect(chipsOf('lead_count')).toEqual(['-1', '999…9']);
+    expect(lookFor('lead_source').getByRole('button', { name: /Add a value/ })).toBeTruthy();
+    expect(lookFor('week_start').getByRole('button', { name: /Add a date/ })).toBeTruthy();
+    expect(lookFor('lead_count').getByRole('button', { name: /Add a number/ })).toBeTruthy();
     // The empty text and only spaces always count: they cannot be taken out.
-    expect(lookFor().queryByRole('button', { name: 'Take out empty text' })).toBeNull();
-    expect(lookFor().getByText(/Capitals and spaces around a text do not matter\. 0 is never one/)).toBeTruthy();
-    expect(screen.getByText(/^Only the empty values, apart: Nulls per Key Field\. One value written two ways/)).toBeTruthy();
-    expect(screen.getByText(/^Run it, and a row per field appears here: the values it found that say nothing/)).toBeTruthy();
+    expect(lookFor('lead_source').queryByRole('button', { name: 'Take out empty text' })).toBeNull();
+    expect(lookFor('lead_source').getByText('The same list for every text of this EDA; change it here or on any of them.')).toBeTruthy();
+    expect(screen.getByText(/Only the empty values, apart: Nulls per Key Field\. One value written two ways/)).toBeTruthy();
   });
 
-  it('runs with Data Hub\'s lists as they are, and sends the lists with the next run once they change (DEC-ED-35)', async () => {
+  it('runs with Data Hub\'s lists as they are, and sends the lists with the next run once they change, the same for every field of a kind (DEC-ED-35)', async () => {
     const ran = viewOf({ grainHolds: GRAIN_HOLDS, disguisedNulls: DISGUISED });
     const { client } = show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'disguisedNulls', answers: [{ state: 'ran', eda: ran }, { state: 'ran', eda: ran }] });
     await fireEvent.click(await screen.findByRole('button', { name: /^Run$/ }));
     expect(client.run).toHaveBeenLastCalledWith('r2', 'disguisedNulls', { fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'] });
-    await screen.findByRole('region', { name: 'Result' });
+    await screen.findAllByRole('article');
     // Take out a value that is real here, add one this table uses; one already there, whatever its capitals, is not added twice.
-    await fireEvent.click(lookFor().getByRole('button', { name: 'Take out n/a' }));
-    await fireEvent.click(lookFor().getByRole('button', { name: /Add a value/ }));
-    const text = lookFor().getByRole('textbox', { name: 'A value that says nothing' });
+    await fireEvent.click(lookFor('lead_source').getByRole('button', { name: 'Take out n/a' }));
+    await fireEvent.click(lookFor('lead_source').getByRole('button', { name: /Add a value/ }));
+    const text = lookFor('lead_source').getByRole('textbox', { name: 'A value that says nothing' });
     await fireEvent.input(text, { target: { value: ' leeg ' } });
     await fireEvent.keyDown(text, { key: 'Enter' });
     await fireEvent.input(text, { target: { value: 'UNKNOWN' } });
     await fireEvent.keyDown(text, { key: 'Enter' });
     await fireEvent.keyDown(text, { key: 'Escape' });
-    expect(chipsOf('In a text')).toEqual(['empty text', 'only spaces', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd', 'leeg']);
-    await fireEvent.click(lookFor().getByRole('button', { name: 'Take out 1970-01-01' }));
+    expect(chipsOf('lead_source')).toEqual(['empty text', 'only spaces', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd', 'leeg']);
+    // The same list on every text of this EDA.
+    expect(chipsOf('lead_channel')).toEqual(chipsOf('lead_source'));
+    await fireEvent.click(lookFor('week_start').getByRole('button', { name: 'Take out 1970-01-01' }));
     // 0 never says nothing; -99 is added on leaving the field.
-    await fireEvent.click(lookFor().getByRole('button', { name: /Add a number/ }));
-    const typed = lookFor().getByRole('spinbutton', { name: 'A number that says nothing' });
+    await fireEvent.click(lookFor('lead_count').getByRole('button', { name: /Add a number/ }));
+    const typed = lookFor('lead_count').getByRole('spinbutton', { name: 'A number that says nothing' });
     await fireEvent.input(typed, { target: { value: '0' } });
     await fireEvent.keyDown(typed, { key: 'Enter' });
-    expect(lookFor().getByRole('status').textContent).toBe('0 never says nothing: a zero is a value.');
+    expect(lookFor('lead_count').getByRole('status').textContent).toBe('0 never says nothing: a zero is a value.');
     await fireEvent.input(typed, { target: { value: '-99' } });
     await fireEvent.blur(typed);
-    await fireEvent.click(lookFor().getByRole('button', { name: 'Take out 999…9' }));
-    expect(chipsOf('In a number')).toEqual(['-1', '-99', '999…9']);
-    expect(lookFor().getByRole('button', { name: 'Look for nines only again' })).toBeTruthy();
+    await fireEvent.click(lookFor('lead_count').getByRole('button', { name: 'Take out 999…9' }));
+    expect(chipsOf('lead_count')).toEqual(['-1', '-99', '999…9']);
+    expect(lookFor('lead_count').getByRole('button', { name: 'Look for nines only again' })).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: /Run again/ }));
     expect(client.run).toHaveBeenLastCalledWith('r2', 'disguisedNulls', {
       fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'],
@@ -941,65 +1235,59 @@ describe('Disguised nulls (DEC-ED-35)', () => {
     const lists = { text: ['n/a'], date: [], number: [-1], ninesOnly: false };
     const view = viewOf({ disguisedNulls: { ...DISGUISED, params: { lists } } });
     const { client } = show(view, { probe: 'disguisedNulls', answers: [{ state: 'ran', eda: view }] });
-    await screen.findByRole('region', { name: 'Result' });
-    expect(chipsOf('In a text')).toEqual(['empty text', 'only spaces', 'n/a']);
-    expect(chipsOf('In a date')).toEqual([]);
+    await screen.findAllByRole('article');
+    expect(chipsOf('lead_source')).toEqual(['empty text', 'only spaces', 'n/a']);
+    expect(chipsOf('week_start')).toEqual([]);
     await fireEvent.click(screen.getByRole('button', { name: /Run again/ }));
     expect(client.run).toHaveBeenLastCalledWith('r2', 'disguisedNulls', { fields: DISGUISED.fields, params: { lists } });
   });
 
-  it('shows a row per field: what says nothing with its rows, how many rows say nothing, and its reading', async () => {
+  it('shows a card per field: what says nothing with its rows, how many rows say nothing, and its reading', async () => {
     const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls' });
-    const result = within(await screen.findByRole('region', { name: 'Result' }));
-    expect(result.getAllByText('Look at this').length).toBeGreaterThan(0);
-    expect(document.querySelector('.conclusion')?.textContent).toBe(
+    await screen.findAllByRole('article');
+    expect(within(line()).getByText('Look at this')).toBeTruthy();
+    expect(line().querySelector('.conclusion')?.textContent).toBe(
       'lead_source says nothing on 182 rows, though its role, grouped by, needs a real value on every row. In lead_channel, 16% of rows say nothing, null the most. week_start, lead_count always say something.',
     );
-    const rows = result.getAllByRole('listitem');
-    expect(rows.map((row) => row.querySelector('.field .mono')?.textContent)).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel']);
-    const values = (row: Element | undefined) => [...(row?.querySelectorAll('.value') ?? [])].map((value) => [value.firstElementChild?.textContent, value.querySelector('small')?.textContent]);
+    const card = (field: string) => screen.getByRole('article', { name: field });
+    const values = (field: string) => [...card(field).querySelectorAll('.value')].map((value) => [value.firstElementChild?.textContent, value.querySelector('small')?.textContent]);
     // The values found with their rows, null first, the empty text in words.
-    expect(values(rows[3])).toEqual([
+    expect(values('lead_channel')).toEqual([
       ['null', '1,947'],
       ['unknown', '412'],
       ['n/a', '211'],
       ['empty text', '38'],
     ]);
-    expect(rows[3]?.querySelector('.value .word')?.textContent).toBe('null');
-    expect(rows[3]?.textContent).toContain('16%');
-    expect(rows[3]?.textContent).toContain('2,608 rows say nothing');
-    expect(rows[3]?.textContent).toContain('For you to judge');
-    expect(rows[3]?.textContent).toContain('no role needs it');
-    expect(within(rows[3] as HTMLElement).getByRole('img', { name: '16% says nothing' })).toBeTruthy();
+    expect(card('lead_channel').querySelector('.value .word')?.textContent).toBe('null');
+    expect(within(card('lead_channel')).getAllByRole('row').map((one) => one.textContent)).toEqual(['Rows16,224', 'Says nothing2,608', 'Share16%', 'No value1,947', 'A value that says nothing661']);
+    expect(within(card('lead_channel')).getByRole('img', { name: '16% says nothing' })).toBeTruthy();
+    expect(within(row('lead_channel')).getByText('For you to judge')).toBeTruthy();
     // A field with a role reads look at this, as Nulls per Key Field does (DEC-ED-22).
-    expect(values(rows[1])).toEqual([
+    expect(values('lead_source')).toEqual([
       ['null', '130'],
       ['unknown', '52'],
     ]);
-    expect(rows[1]?.textContent).toContain('1.1%');
-    expect(rows[1]?.textContent).toContain('Look at this');
-    expect(rows[1]?.textContent).toContain('its role, grouped by, needs a real value');
+    expect(card('lead_source').textContent).toContain('1.1%');
+    expect(within(row('lead_source')).getByText('Look at this')).toBeTruthy();
+    expect(card('lead_source').querySelector('.conclusion')?.textContent).toContain('its role, grouped by, needs a real value');
     // Every row says something: as expected, and nothing to read.
-    expect(values(rows[0])).toEqual([]);
-    expect(rows[0]?.textContent).toContain('none found');
-    expect(rows[0]?.textContent).toContain('0 rows say nothing');
-    expect(rows[0]?.textContent).toContain('every row says something');
-    expect(rows[0]?.textContent).toContain('Nothing to read');
-    expect(within(rows[0] as HTMLElement).queryByRole('group')).toBeNull();
-    const reading = within(within(rows[3] as HTMLElement).getByRole('group', { name: 'Your reading of lead_channel' }));
-    await fireEvent.click(reading.getByRole('button', { name: /Known/ }));
+    expect(values('week_start')).toEqual([]);
+    expect(card('week_start').textContent).toContain('none found');
+    expect(card('week_start').querySelector('.conclusion')?.textContent).toBe('week_start always says something.');
+    expect(card('week_start').textContent).toContain('Nothing to read.');
+    expect(within(card('week_start')).queryByRole('group')).toBeNull();
+    const reading = within(within(card('lead_channel')).getByRole('group', { name: 'Your reading of lead_channel' }));
+    await fireEvent.click(reading.getByRole('button', { name: 'Known…' }));
     expect(client.read).toHaveBeenCalledWith('r2', 'disguisedNulls', 'lead_channel', 'known');
     cleanup();
 
     setLanguage('nl');
     try {
       show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls' });
-      const dutch = within(await screen.findByRole('region', { name: 'Resultaat' }));
-      const channel = dutch.getAllByRole('listitem')[3] as HTMLElement;
-      expect(values(channel)[0]).toEqual(['geen waarde', '1.947']);
-      expect(values(channel)[3]).toEqual(['lege tekst', '38']);
-      expect(channel.textContent).toContain('2.608 rijen zeggen niets');
-      expect(document.querySelector('.conclusion')?.textContent).toContain('In lead_channel zegt 16% van de rijen niets, geen waarde het meest.');
+      const channel = await screen.findByRole('article', { name: 'lead_channel' });
+      expect([...channel.querySelectorAll('.value')].map((value) => [value.firstElementChild?.textContent, value.querySelector('small')?.textContent])[0]).toEqual(['geen waarde', '1.947']);
+      expect(channel.textContent).toContain('2.608');
+      expect(line().querySelector('.conclusion')?.textContent).toContain('In lead_channel zegt 16% van de rijen niets, geen waarde het meest.');
     } finally {
       setLanguage('en');
     }

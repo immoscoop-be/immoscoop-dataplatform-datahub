@@ -122,4 +122,34 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
     const silent = fakeFetch({});
     await expect(createCatalogue(BASE, silent.request, async () => 'x').drop(WEEKLY_ANSWER.id, { probe: 'grainHolds', field: null }, by)).rejects.toThrow(CatalogueUnavailable);
   });
+
+  it('says why it drops when a field is taken out of the EDA-Probe; read as Expected, it says nothing of why (DEC-ED-40)', async () => {
+    const path = `/internal/resources/${WEEKLY_ANSWER.id}/eda-drops`;
+    const { request, asked } = fakeFetch({ [`POST ${path}`]: { status: 200, body: { dropped: { gaps: 0, pitfalls: 1 } } } });
+    const catalogue = createCatalogue(BASE, request, async () => 'eda-id-token');
+    const by = { id: '103', name: 'Dirk Vos' };
+    expect(await catalogue.drop(WEEKLY_ANSWER.id, { probe: 'nullsPerKeyField', field: 'lead_channel', reason: 'removed' }, by)).toEqual({ gaps: 0, pitfalls: 1 });
+    expect(JSON.parse(asked[0]?.body ?? '')).toEqual({ probe: 'nullsPerKeyField', field: 'lead_channel', reason: 'removed', by });
+    await catalogue.drop(WEEKLY_ANSWER.id, { probe: 'nullsPerKeyField', field: 'lead_channel', reason: 'expected' }, by);
+    expect(JSON.parse(asked[1]?.body ?? '')).toEqual({ probe: 'nullsPerKeyField', field: 'lead_channel', by });
+  });
+
+  it('asks catalogue as eda itself to mark what was recorded from a result as an issue, or no longer, with who read it (DEC-UX-397)', async () => {
+    const path = `/internal/resources/${WEEKLY_ANSWER.id}/eda-issues`;
+    const { request, asked } = fakeFetch({ [`POST ${path}`]: { status: 200, body: { changed: { gaps: 1, pitfalls: 1 } } } });
+    const catalogue = createCatalogue(BASE, request, async () => 'eda-id-token');
+    const by = { id: '103', name: 'Dirk Vos' };
+    expect(await catalogue.issue(WEEKLY_ANSWER.id, { probe: 'nullsPerKeyField', field: 'lead_channel', issue: true }, by)).toEqual({ gaps: 1, pitfalls: 1 });
+    expect(asked[0]).toMatchObject({ url: path, method: 'POST', headers: { authorization: 'Bearer eda-id-token' } });
+    expect(JSON.parse(asked[0]?.body ?? '')).toEqual({ probe: 'nullsPerKeyField', field: 'lead_channel', issue: true, by });
+    await catalogue.issue(WEEKLY_ANSWER.id, { probe: 'grainHolds', field: null, issue: false }, by);
+    expect(JSON.parse(asked[1]?.body ?? '')).toEqual({ probe: 'grainHolds', field: null, issue: false, by });
+    // Without an identity of its own, refused, or not answering: catalogue did not take it.
+    const mark = { probe: 'grainHolds', field: null, issue: true } as const;
+    await expect(createCatalogue(BASE, request).issue(WEEKLY_ANSWER.id, mark, by)).rejects.toThrow(CatalogueUnavailable);
+    const refused = fakeFetch({ [`POST ${path}`]: { status: 401 } });
+    await expect(createCatalogue(BASE, refused.request, async () => 'x').issue(WEEKLY_ANSWER.id, mark, by)).rejects.toThrow(CatalogueUnavailable);
+    const silent = fakeFetch({});
+    await expect(createCatalogue(BASE, silent.request, async () => 'x').issue(WEEKLY_ANSWER.id, mark, by)).rejects.toThrow(CatalogueUnavailable);
+  });
 });

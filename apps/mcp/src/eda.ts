@@ -450,9 +450,14 @@ export function edaTools({ server, hub, user, permits }: Context): void {
         if (!one?.lastRun) return refusal(`${PROBES[key].name} has no result to read.`);
         const shown = runOf(eda, one, await collectionOf(eda.resource.collection?.id, eda.resource.collection?.name));
         const of = subject === '' ? 'the table as a whole' : code(subject);
-        // Read as Expected, what was recorded from it on the Resource Card drops, an issue too (DEC-ED-40).
-        const dropped = reading === 'expected' ? ' Read as Expected, any Known Gap or pitfall recorded from this result drops from the Resource Card, an issue too.' : '';
-        return said(`The User's reading of ${of} in ${PROBES[key].name} is kept in Data Hub: ${YOURS[reading]}.${dropped} It is theirs; never change it for them.`, shown);
+        // Read as Expected, what was recorded from it on the Resource Card drops, an issue too (DEC-ED-40); read as A
+        // problem it is an issue, read as Known no longer (DEC-UX-397).
+        const recorded = {
+          expected: ' Read as Expected, any Known Gap or pitfall recorded from this result drops from the Resource Card, an issue too.',
+          problem: ' Read as A problem, any Known Gap or pitfall recorded from this result is marked as an issue.',
+          known: ' Read as Known, any Known Gap or pitfall recorded from this result is no longer an issue.',
+        }[reading];
+        return said(`The User's reading of ${of} in ${PROBES[key].name} is kept in Data Hub: ${YOURS[reading]}.${recorded} It is theirs; never change it for them.`, shown);
       }),
   );
 }

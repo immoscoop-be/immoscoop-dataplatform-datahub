@@ -7,10 +7,23 @@
    * The volume of a date over its whole history, drawn per block of 7, 14, 21 or 28 days from a Monday as chosen on the
    * chart (FR-ED-09, DEC-ED-23): the sum of the field that adds up on top when there is one, the rows under it; a block
    * with a period without rows hatched, the current one, not complete yet, dotted; on hover a guide line and a dot on
-   * each line at the block, with its first day and its numbers written beside it. An illustration drawn for the EDA
-   * (DEC-UX-325), never larger than drawn (DEC-UX-332).
+   * each line at the block, with its first day and its numbers written beside it. A block with a period without rows is
+   * a finding: a click on it, or Enter, gives its first period without rows to whoever offers to open it in Query
+   * (DEC-ED-45). An illustration drawn for the EDA (DEC-UX-325), never larger than drawn (DEC-UX-332).
    */
-  let { result, days, field }: { result: VolumeResult; days: BlockDays; /** The date it counts by. */ field: string } = $props();
+  let {
+    result,
+    days,
+    field,
+    onfinding,
+  }: {
+    result: VolumeResult;
+    days: BlockDays;
+    /** The date it counts by. */
+    field: string;
+    /** A period without rows chosen on the chart: its first day, and where it was chosen on the screen. */
+    onfinding?: (start: string, at: { x: number; y: number }) => void;
+  } = $props();
 
   const language = $derived(currentLanguage());
   const blocks = $derived(volumeBlocks(result, days));
@@ -67,6 +80,16 @@
     const block = at === null ? undefined : blocks[at];
     return at !== null && block ? { block, index: at } : null;
   });
+  /** The first period without rows in a block. */
+  const emptyIn = (block: (typeof blocks)[number]) => {
+    const from = Date.parse(`${block.start}T00:00:00Z`);
+    return result.empty.map((start) => start.slice(0, 10)).find((start) => Date.parse(`${start}T00:00:00Z`) >= from && Date.parse(`${start}T00:00:00Z`) < from + days * 86_400_000) ?? block.start;
+  };
+  function find(block: (typeof blocks)[number], event: MouseEvent | KeyboardEvent): void {
+    const target = event.currentTarget as SVGRectElement;
+    const box = target.getBoundingClientRect();
+    onfinding?.(emptyIn(block), { x: box.right, y: box.top });
+  }
   const blockSaid = (block: (typeof blocks)[number]) =>
     t(measured ? 'eda.volume.chart.block.sum' : 'eda.volume.chart.block', { day: periodDay(block.start, language), rows: block.rows, sum: number(block.sum ?? 0, language), measure: result.measure ?? '' });
 </script>
@@ -125,6 +148,25 @@
       <title>{blockSaid(block)}</title>
     </rect>
   {/each}
+  {#if onfinding}
+    {#each empties as { block, index } (block.start)}
+      <rect
+        class="finding"
+        x={xOf(index) - 6}
+        y="10"
+        width="12"
+        height="186"
+        rx="2"
+        role="button"
+        tabindex="0"
+        aria-label={t('eda.finding.title', { unit: result.unit, day: periodDay(emptyIn(block), language) })}
+        onclick={(event) => find(block, event)}
+        onkeydown={(event) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), find(block, event))}
+        onmouseenter={() => (at = index)}
+        onmouseleave={() => at === index && (at = null)}
+      />
+    {/each}
+  {/if}
 </svg>
 
 <style>
@@ -148,6 +190,9 @@
   .current-dot.sum { stroke: var(--col-teal); }
   .current-dot.rows { stroke: var(--col-slate); }
   .hover { fill: transparent; }
+  /* A period without rows is a finding: a click offers it in Query (DEC-ED-45). */
+  .finding { fill: transparent; cursor: pointer; }
+  .finding:hover, .finding:focus-visible { stroke: var(--signal-warn); stroke-width: 1.5; outline: none; }
   .hover:hover { fill: color-mix(in srgb, var(--text-muted) 10%, transparent); }
   .pointed { pointer-events: none; }
   .guide { stroke: var(--text-secondary); stroke-width: .8; stroke-dasharray: 2 2; }

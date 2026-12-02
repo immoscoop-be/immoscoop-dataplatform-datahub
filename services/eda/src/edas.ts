@@ -51,7 +51,9 @@ export interface Reading {
 
 /**
  * What an EDA holds: its EDA-Probes, the last run of each on the whole table, and the readings of who works on it. A
- * run on a selection of rows is never the last run of its EDA-Probe (OP-ED-12).
+ * run on a selection of rows is never the last run of its EDA-Probe (OP-ED-12). A last run holds only the fields its
+ * EDA-Probe is still set on, with their results: a field taken out of it no longer counts or shows, though its run
+ * stays kept (DEC-ED-40).
  */
 export interface EdaState {
   probes: AddedProbe[];
@@ -75,6 +77,13 @@ export interface Edas {
   keepRun(edaId: string, run: Omit<Run, 'id' | 'ranAt'>): Promise<Run>;
   /** Keeps the reading of a result by who works on the EDA, in place of an earlier one (FR-ED-11). */
   read(edaId: string, reading: Omit<Reading, 'at'>): Promise<Reading>;
+  /**
+   * Takes a field out of an EDA-Probe added to an EDA (DEC-ED-40): it is no longer set on it, its parameters lose what
+   * they held for it alone, and the reading of its result goes; its runs stay kept. 'not_added' when the EDA-Probe is
+   * not added, 'not_set' when it is not set on that field; else the EDA-Probe as it is after, which stays added with no
+   * field left.
+   */
+  removeField(edaId: string, probe: ProbeKey, field: string, paramsWithout: (params: Record<string, unknown>) => Record<string, unknown>): Promise<AddedProbe | 'not_added' | 'not_set'>;
   /** Makes an EDA in progress Explored, now; the EDA as it is after (FR-ED-12). */
   explore(edaId: string): Promise<Eda>;
   /** catalogue heard that it is Explored (TR-ED-05). */
@@ -86,6 +95,27 @@ export interface Edas {
 const UNIQUE_VIOLATION = '23505';
 
 type EdaRow = Selectable<EdaDatabase['edas']>;
+const probeOf = (row: Selectable<EdaDatabase['edaProbes']>): AddedProbe => ({
+  probe: row.probe,
+  fields: row.fields,
+  params: row.params,
+  addedBy: { id: row.addedById, name: row.addedByName },
+  addedAt: row.addedAt,
+});
+
+/**
+ * A last run as far as its EDA-Probe is still set on its fields (DEC-ED-40): the fields taken out of it left out, with
+ * their results; a result for the table as a whole stays. Null when no field it ran on is left.
+ */
+function keptOf(run: Run, probes: readonly AddedProbe[]): Run | null {
+  const added = probes.find((probe) => probe.probe === run.probe);
+  if (!added) return run;
+  const fields = run.fields.filter((field) => added.fields.includes(field));
+  if (fields.length === run.fields.length) return run;
+  if (fields.length === 0) return null;
+  return { ...run, fields, results: run.results.filter((result) => result.subject === '' || fields.includes(result.subject)) };
+}
+
 const edaOf = (row: EdaRow): Eda => ({
   id: row.id,
   resourceId: row.resourceId,
@@ -121,9 +151,7 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
     },
 
     async state(edaId) {
-      const probes = (await db.selectFrom('edaProbes').selectAll().where('edaId', '=', edaId).execute()).map(
-        (row): AddedProbe => ({ probe: row.probe, fields: row.fields, params: row.params, addedBy: { id: row.addedById, name: row.addedByName }, addedAt: row.addedAt }),
-      );
+      const probes = (await db.selectFrom('edaProbes').selectAll().where('edaId', '=', edaId).execute()).map(probeOf);
       // The last run of each EDA-Probe on the whole table (OP-ED-12).
       const runs = await db
         .selectFrom('edaRuns')
@@ -148,7 +176,7 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
             .orderBy('position')
             .execute()
         : [];
-      const lastRuns = runs.map(
+      const ran = runs.map(
         (row): Run => ({
           id: row.id,
           probe: row.probe,
@@ -162,6 +190,8 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
           results: results.filter((result) => result.runId === row.id).map(({ subject, data, reading }) => ({ subject, data, reading })),
         }),
       );
+      // Only the fields each EDA-Probe is still set on (DEC-ED-40).
+      const lastRuns = ran.map((run) => keptOf(run, probes)).filter((run): run is Run => run !== null);
       const readings = (await db.selectFrom('edaReadings').selectAll().where('edaId', '=', edaId).execute()).map(
         (row): Reading => ({ probe: row.probe, subject: row.subject, reading: row.reading, by: { id: row.byId, name: row.byName }, at: row.at }),
       );
@@ -212,6 +242,26 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
         .returningAll()
         .executeTakeFirstOrThrow();
       return { probe: row.probe, subject: row.subject, reading: row.reading, by: { id: row.byId, name: row.byName }, at: row.at };
+    },
+
+    async removeField(edaId, probe, field, paramsWithout) {
+      return db.transaction().execute(async (trx) => {
+        const row = await trx.selectFrom('edaProbes').selectAll().where('edaId', '=', edaId).where('probe', '=', probe).forUpdate().executeTakeFirst();
+        if (!row) return 'not_added' as const;
+        if (!row.fields.includes(field)) return 'not_set' as const;
+        const fields = row.fields.filter((one) => one !== field);
+        const params = paramsWithout(row.params);
+        const changed = await trx
+          .updateTable('edaProbes')
+          .set({ fields: JSON.stringify(fields), params: JSON.stringify(params) })
+          .where('edaId', '=', edaId)
+          .where('probe', '=', probe)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+        // Its reading goes with it: a result of that field, run again later, waits for a reading of its own.
+        await trx.deleteFrom('edaReadings').where('edaId', '=', edaId).where('probe', '=', probe).where('subject', '=', field).execute();
+        return probeOf(changed);
+      });
     },
 
     async explore(edaId) {

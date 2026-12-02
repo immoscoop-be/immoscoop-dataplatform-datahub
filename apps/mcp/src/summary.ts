@@ -1,7 +1,7 @@
 import { type GapScope, hasScope, scopeText } from '@datahub/contracts/gaps';
 import type { FieldOfType, ModelType, TypeField } from '@datahub/contracts/model-types';
 import { dateFieldOf, reliableText } from '@datahub/contracts/reliable';
-import { type Recorded, recordedText } from './eda-words.js';
+import { listItem, type Recorded, recordedText } from './eda-words.js';
 import { reliableOf } from './journey.js';
 import { curate, SUMMARY, type SummaryPart, WEIGHT_MEANS, type Weight, WEIGHTS } from '@datahub/contracts/summary';
 
@@ -206,8 +206,11 @@ export function summaryParts(given: SummaryFacts): SummaryBlock[] {
   }));
 }
 
-/** A line as Claude reads it: an item and a reply under it as a list in Markdown. */
-const asText = (line: SummaryLine) => (line.kind === 'item' ? `- ${line.text}` : line.kind === 'reply' ? `  - ${line.text}` : line.text);
+/**
+ * A line as Claude reads it: an item and a reply under it as a list in Markdown, an item of several lines nested under
+ * its first, such as a pitfall written before as a list of its own (DEC-RC-36).
+ */
+const asText = (line: SummaryLine) => (line.kind === 'item' ? listItem(line.text) : line.kind === 'reply' ? listItem(line.text, 1) : line.text);
 
 /**
  * The Summary of a Resource as Claude reads it (FR-CL-25): its parts in the order of the Summary, each with its weight,
