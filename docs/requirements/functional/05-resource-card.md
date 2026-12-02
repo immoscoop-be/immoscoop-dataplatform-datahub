@@ -405,7 +405,7 @@ Who may set the Grain and the model type of a Resource, a Data Admin today ([DEC
 <a id="fr-rc-36"></a>
 ### FR-RC-36 · Pitfalls are items, each with who added it
 
-**Status:** Specified · **Source:** Max, 2026-12-02 ([DEC-RC-36](#dec-rc-36), [DEC-ED-38](15-eda.md#dec-ed-38)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Implemented · **Source:** Max, 2026-12-02 ([DEC-RC-36](#dec-rc-36), [DEC-ED-38](15-eda.md#dec-ed-38)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
 
 The Owner Unit and the Data Team add, change and remove the pitfalls of a Resource one at a time, as its Known Gaps ([FR-RC-21](#fr-rc-21)). A pitfall is a text in inline Markdown, without a period, fields or rows ([DEC-ED-41](15-eda.md#dec-ed-41)), with who added it and when. Known Behaviour shows them as a list across its width, each item with its text rendered and who added it; the Summary and Claude read them as a list. A Known Gap or a pitfall recorded from a result of the EDA keeps the EDA-Probe and the field it came from and says so on the line of who added it, "From the EDA: " with the EDA-Probe and the field, a link to it; one recorded as A problem carries the chip Issue before its text ([DEC-UX-384](../../design/principles.md#dec-ux-384)). It drops from the Resource Card when its result is read as Expected afterwards; what was recorded without the EDA never does ([DEC-ED-40](15-eda.md#dec-ed-40)). Publication asks for at least one pitfall, or who said there are none, as before ([DEC-MR-16](06-maturity-and-release.md#dec-mr-16)).
 

@@ -21,6 +21,7 @@ import { type Permissions, type StartingGroup, startingPermissions } from '@data
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { heldOf } from './journey.js';
 import { VIEW_URI } from './context.js';
 import { VIEW_PAGE } from './view-page.js';
 
@@ -135,7 +136,14 @@ const detail = (overrides: Record<string, unknown> = {}) => ({
     description: 'One row per week and lead source.',
     collectionId: 'c-1',
     fields: [{ name: 'week_start', dataType: 'DATE', description: 'Monday of the week', businessDescription: '' }],
-    card: { businessDescription: 'Credit leads per week.', intendedUse: '', pitfalls: 'The current week is incomplete.', knownGaps: [], reliableSince: null, keyFields: [] },
+    card: {
+      businessDescription: 'Credit leads per week.',
+      intendedUse: '',
+      pitfalls: [{ id: '3', text: 'The current week is incomplete.', addedBy: 'An', addedAt: '2026-11-01T10:00:00Z', eda: null, issue: false }],
+      knownGaps: [],
+      reliableSince: null,
+      keyFields: [],
+    },
     deprecation: null,
     ...overrides,
   },
@@ -375,7 +383,14 @@ describe('Resources through Claude', () => {
   it('gives Claude the Summary first, in its order and with its weights, the Q&A of the Owner among them (FR-CL-25, DEC-RC-18)', async () => {
     answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [
       200,
-      detail({ card: { businessDescription: '### Leads\nCredit leads per **week**.', intendedUse: 'Weekly trends.', pitfalls: 'The current week is incomplete.', knownGaps: [{ id: '1', text: 'No partner leads before March.', scope: { period: { from: null, to: '2025-02-28' }, rows: { field: 'lead_source', is: 'oneOf', values: ['partner'] } }, addedBy: 'An', addedAt: '2026-11-01T10:00:00Z' }], reliableSince: { from: 'day', day: '2025-01-01', why: '2024 was loaded once from the old CRM export.', setBy: 'An', setAt: '2026-11-15T10:00:00Z' }, dateField: 'week_start', keyFields: [] } }),
+      detail({ card: { businessDescription: '### Leads\nCredit leads per **week**.', intendedUse: 'Weekly trends.', pitfalls: [
+        { id: '3', text: 'The current week is **incomplete**.', addedBy: 'An', addedAt: '2026-11-01T10:00:00Z', eda: null, issue: false },
+        { id: '4', text: 'Partner leads count twice.', addedBy: 'An', addedAt: '2026-12-02T10:00:00Z', eda: { probe: 'distributionOfCategories', field: 'lead_source' }, issue: true },
+        { id: '5', text: 'One row per week and source.', addedBy: 'An', addedAt: '2026-12-02T10:00:00Z', eda: { probe: 'grainHolds', field: null }, issue: false },
+      ], knownGaps: [
+        { id: '1', text: 'No partner leads before March.', scope: { period: { from: null, to: '2025-02-28' }, rows: { field: 'lead_source', is: 'oneOf', values: ['partner'] } }, addedBy: 'An', addedAt: '2026-11-01T10:00:00Z', eda: null, issue: false },
+        { id: '2', text: 'No source for fair leads.', scope: { fields: ['lead_source'] }, addedBy: 'An', addedAt: '2026-12-02T10:00:00Z', eda: { probe: 'nullsPerKeyField', field: 'lead_source' }, issue: true },
+      ], reliableSince: { from: 'day', day: '2025-01-01', why: '2024 was loaded once from the old CRM export.', setBy: 'An', setAt: '2026-11-15T10:00:00Z' }, dateField: 'week_start', keyFields: [] } }),
     ];
     answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
     const said = (kind: string, name: string, as: string | null, text: string, state: string | null, replies: object[] = []) => ({
@@ -404,7 +419,11 @@ describe('Resources through Claude', () => {
     expect(text).toContain('Credit leads per **week**.');
     // A Known Gap with where it holds, as data (FR-RC-25); Reliable since first in its part, on its Date Field, no longer under Watch out (DEC-UX-296).
     expect(text).toContain(
-      '## 5. Reliable since, Known Gaps (when interpreting results)\nReliable since: from 2025-01-01 on week_start; not earlier because: 2024 was loaded once from the old CRM export. Do not read earlier data as reliable.\n- No partner leads before March. [period: until 2025-02-28; rows: lead_source = partner]',
+      '## 5. Reliable since, Known Gaps (when interpreting results)\nReliable since: from 2025-01-01 on week_start; not earlier because: 2024 was loaded once from the old CRM export. Do not read earlier data as reliable.\n- No partner leads before March. [period: until 2025-02-28; rows: lead_source = partner]\n- Issue: No source for fair leads. [fields: lead_source] (From the EDA: Nulls per Key Field · lead_source)',
+    );
+    // The pitfalls one item each, in inline Markdown; one from the EDA says so, an issue too (DEC-RC-36, FR-RC-36).
+    expect(text).toContain(
+      '## 4. Watch out (when interpreting results)\nPitfalls, from the Owner, each in inline Markdown:\n- The current week is **incomplete**.\n- Issue: Partner leads count twice. (From the EDA: Distribution of categories · lead_source)\n- One row per week and source. (From the EDA: The grain holds)',
     );
     expect(text).not.toMatch(/Watch out[^#]*Reliable since/);
     expect(text).toContain('  - An, Owner, 2026-11-03: Every request counts.');
@@ -434,6 +453,7 @@ describe('Resources through Claude', () => {
     ]);
     expect(data.parts[0]?.lines).toContainEqual({ kind: 'markdown', text: '### Leads\nCredit leads per **week**.' });
     expect(data.parts[0]?.lines).toContainEqual({ kind: 'label', text: 'Business Description, from the Owner, in Markdown:', shown: 'From the Owner' });
+    expect(data.parts[3]?.lines).toContainEqual({ kind: 'item', text: 'Issue: Partner leads count twice. (From the EDA: Distribution of categories · lead_source)' });
     expect(data.parts[5]?.lines).toEqual([
       { kind: 'item', text: 'Question, answered, Mia, 2026-11-02: Twice in a week?' },
       { kind: 'reply', text: 'An, Owner, 2026-11-03: Every request counts.' },
@@ -481,7 +501,7 @@ describe('Resources through Claude', () => {
       keyFields: [],
       fields: [{ name: 'week_start', businessDescription: '' }],
       intendedUse: 'Weekly trends.',
-      pitfalls: '',
+      pitfalls: 0,
       knownGaps: 0,
       reliableSince: null,
       modelType: null,
@@ -555,14 +575,93 @@ describe('Resources through Claude', () => {
   it('does not overwrite a description a colleague changed since Claude showed it (EC-CL-03)', async () => {
     answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail()];
     answers[`PATCH ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail()];
-    const result = await tool('update_resource_card', { id: RESOURCE_ID, pitfalls: 'Mind the current week.', before: { pitfalls: '' } }, await issuer.sign());
+    const result = await tool('update_resource_card', { id: RESOURCE_ID, businessDescription: 'Credit leads per week, by source.', before: { businessDescription: 'Leads.' } }, await issuer.sign());
     expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain('pitfalls is now "The current week is incomplete."');
+    expect(result.content[0]?.text).toContain('businessDescription is now "Credit leads per week."');
     expect(asked.some((call) => call.method === 'PATCH')).toBe(false);
 
-    const written = await tool('update_resource_card', { id: RESOURCE_ID, pitfalls: 'Mind the current week.', before: { pitfalls: 'The current week is incomplete.' } }, await issuer.sign());
+    const written = await tool('update_resource_card', { id: RESOURCE_ID, businessDescription: 'Credit leads per week, by source.', before: { businessDescription: 'Credit leads per week.' } }, await issuer.sign());
     expect(written.isError).toBeUndefined();
-    expect(asked.find((call) => call.method === 'PATCH')?.body).toEqual({ pitfalls: 'Mind the current week.' });
+    expect(asked.find((call) => call.method === 'PATCH')?.body).toEqual({ businessDescription: 'Credit leads per week, by source.' });
+    // The pitfalls as one text, shown before, are no part of what it compares any more (DEC-RC-36).
+    asked.length = 0;
+    const old = await tool('update_resource_card', { id: RESOURCE_ID, businessDescription: 'Credit leads per week, by source.', before: { businessDescription: 'Credit leads per week.', pitfalls: 'The current week is incomplete.' } }, await issuer.sign());
+    expect(old.isError).toBeUndefined();
+  });
+
+  it('writes a pitfall one at a time, never through the card, and leaves an issue to the EDA (DEC-RC-36, FR-RC-36, DEC-ED-40)', async () => {
+    const owner = await issuer.sign();
+    // The card tool no longer takes the pitfalls as one text.
+    const card = (await toolsOf(owner)).find((item) => item.name === 'update_resource_card');
+    expect(Object.keys(card?.inputSchema.properties ?? {})).not.toContain('pitfalls');
+    expect((await tool('update_resource_card', { id: RESOURCE_ID, pitfalls: 'All at once.' }, owner)).content[0]?.text).toBe('Name at least one thing to change.');
+    expect(asked.some((call) => call.method === 'PATCH')).toBe(false);
+
+    const added = { id: '9', text: 'A week runs **Monday to Sunday**.', addedBy: 'An', addedAt: '2026-12-02T10:00:00Z', eda: null, issue: false };
+    answers[`POST ${CATALOGUE}/resources/${RESOURCE_ID}/pitfalls`] = () => [201, { pitfall: added }];
+    const written = await tool('add_pitfall', { id: RESOURCE_ID, text: 'A week runs **Monday to Sunday**.' }, owner);
+    expect(written.isError).toBeUndefined();
+    expect(asked.find((call) => call.method === 'POST')?.body).toEqual({ text: 'A week runs **Monday to Sunday**.' });
+    // Its link opens Known behaviour of the Resource in Data Hub (DEC-CL-19).
+    expect(written.structuredContent).toMatchObject({ added, page: expect.stringMatching(new RegExp(`/resources/${RESOURCE_ID}/behaviour$`)) });
+    expect((await tool('add_pitfall', { id: RESOURCE_ID, text: 'x'.repeat(2001) }, owner)).isError).toBe(true);
+
+    // Changed by its ID, never over what a colleague changed since Claude showed it (EC-CL-03).
+    const issue = { id: '4', text: 'Partner leads count twice.', addedBy: 'An', addedAt: '2026-12-02T10:00:00Z', eda: { probe: 'distributionOfCategories', field: 'lead_source' }, issue: true };
+    const journey = journeyOf({
+      level: 2,
+      inCollection: true,
+      published: false,
+      businessDescription: 'Credit leads per week.',
+      keyFields: [],
+      fields: [{ name: 'week_start', businessDescription: '' }],
+      intendedUse: '',
+      pitfalls: 2,
+      knownGaps: 0,
+      reliableSince: null,
+      modelType: null,
+      grain: [],
+      mappings: 0,
+      openMessages: 0,
+      records: [],
+    });
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ level: 2, published: false, journey, card: { ...detail().resource.card, pitfalls: [...(detail().resource.card.pitfalls as object[]), issue] } })];
+    answers[`PATCH ${CATALOGUE}/resources/${RESOURCE_ID}/pitfalls/3`] = () => [200, { pitfall: { id: '3', text: 'The current week is not complete before Monday.' } }];
+    asked.length = 0;
+    const stale = await tool('change_pitfall', { id: RESOURCE_ID, pitfall: '3', text: 'The current week is not complete before Monday.', before: 'An older text.' }, owner);
+    expect(stale.isError).toBe(true);
+    expect(stale.content[0]?.text).toContain('it now reads "The current week is incomplete."');
+    expect(asked.some((call) => call.method === 'PATCH')).toBe(false);
+    const changed = await tool('change_pitfall', { id: RESOURCE_ID, pitfall: '3', text: 'The current week is not complete before Monday.', before: 'The current week is incomplete.' }, owner);
+    expect(changed.isError).toBeUndefined();
+    expect(asked.find((call) => call.method === 'PATCH')?.body).toEqual({ text: 'The current week is not complete before Monday.' });
+
+    // An issue is not removed: Claude says why, without asking Data Hub; Data Hub refuses it too.
+    asked.length = 0;
+    const kept = await tool('remove_pitfall', { id: RESOURCE_ID, pitfall: '4', before: issue.text }, owner);
+    expect(kept.isError).toBe(true);
+    expect(kept.content[0]?.text).toContain('It ends once its EDA-Probe runs again after a fix and its result is read as Expected.');
+    expect(asked.some((call) => call.method === 'DELETE')).toBe(false);
+    answers[`DELETE ${CATALOGUE}/resources/${RESOURCE_ID}/pitfalls/4`] = () => [409, { error: 'issue', message: 'An issue ends once its EDA-Probe is read as Expected after a new run.' }];
+    expect((await tool('remove_pitfall', { id: RESOURCE_ID, pitfall: '4' }, owner)).content[0]?.text).toContain('An issue ends once its EDA-Probe is read as Expected after a new run.');
+    answers[`DELETE ${CATALOGUE}/resources/${RESOURCE_ID}/pitfalls/3`] = () => [204, null];
+    expect((await tool('remove_pitfall', { id: RESOURCE_ID, pitfall: '3', before: 'The current week is incomplete.' }, owner)).isError).toBeUndefined();
+    expect(asked.some((call) => call.method === 'DELETE' && call.url.endsWith('/pitfalls/3'))).toBe(true);
+
+    // The window of the step Pitfalls, and the publication, read them as a list, the issue and the EDA said (FR-RC-36).
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    answers[`GET ${QUERY}/resources/${RESOURCE_ID}/storage`] = () => [200, { storage: null }];
+    const publish = await tool('publish_resource', { id: RESOURCE_ID }, await issuer.sign({ groups: ['g-credit'] }));
+    expect(publish.structuredContent).toMatchObject({
+      readBack: { pitfalls: ['The current week is incomplete.', 'Issue: Partner leads count twice. (From the EDA: Distribution of categories · lead_source)'], knownGaps: [] },
+    });
+    // The step Pitfalls is done with its items; its window lists them, as the Summary does.
+    const step = journey.steps.find((one) => one.id === 'pitfalls')!;
+    expect(step.status).toBe('done');
+    const resource = { id: RESOURCE_ID, displayName: 'Weekly lead volume', level: 2, levelName: '2 · Described', published: false, journey, collection: null, mayPublish: true, page: '', card: { pitfalls: [...(detail().resource.card.pitfalls as object[]), issue] } };
+    expect(heldOf(step, resource, journey)).toEqual([
+      { label: 'On the card now', items: ['The current week is incomplete.', 'Issue: Partner leads count twice. (From the EDA: Distribution of categories · lead_source)'], none: 'Nothing yet, and nobody said there are none.' },
+    ]);
   });
 
   it('writes Reliable since as from its first row or a later day with why, and its Date Field, never over a colleague (FR-RC-31, FR-RC-32)', async () => {
@@ -602,7 +701,7 @@ describe('Resources through Claude', () => {
       keyFields: ['week_start'],
       fields: [{ name: 'week_start', businessDescription: 'The Monday of the week.' }],
       intendedUse: 'Weekly trends.',
-      pitfalls: 'The current week is incomplete.',
+      pitfalls: 1,
       knownGaps: 0,
       reliableSince: null,
       modelType: 'aggregate',
@@ -725,7 +824,7 @@ describe('Resources through Claude', () => {
 
     // Changing only the scope keeps the text, and who added it stays with Data Hub.
     const gap = { id: '1', text: 'No partner leads before March.', scope: { period: { from: null, to: '2025-02-28' } }, addedBy: 'An', addedAt: '2026-11-01T10:00:00Z' };
-    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ card: { businessDescription: '', intendedUse: '', pitfalls: '', knownGaps: [gap], reliableSince: null, keyFields: [] } })];
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ card: { businessDescription: '', intendedUse: '', pitfalls: [], knownGaps: [gap], reliableSince: null, keyFields: [] } })];
     answers[`PATCH ${CATALOGUE}/resources/${RESOURCE_ID}/gaps/1`] = () => [200, { gap: { ...gap, scope: { fields: ['lead_source'] } } }];
     asked.length = 0;
     const changed = await tool('change_known_gap', { id: RESOURCE_ID, gap: '1', scope: { fields: ['lead_source'] }, before: { text: gap.text, scope: gap.scope } }, owner);
@@ -740,6 +839,13 @@ describe('Resources through Claude', () => {
     answers[`DELETE ${CATALOGUE}/resources/${RESOURCE_ID}/gaps/1`] = () => [204, null];
     expect((await tool('remove_known_gap', { id: RESOURCE_ID, gap: '1', before: gap.text }, owner)).isError).toBeUndefined();
     expect(asked.some((call) => call.method === 'DELETE' && call.url.endsWith('/gaps/1'))).toBe(true);
+    // An issue, recorded from the EDA, is not removed by hand (DEC-ED-40).
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ card: { ...detail().resource.card, knownGaps: [{ ...gap, eda: { probe: 'nullsPerKeyField', field: 'lead_source' }, issue: true }] } })];
+    asked.length = 0;
+    const issue = await tool('remove_known_gap', { id: RESOURCE_ID, gap: '1', before: gap.text }, owner);
+    expect(issue.isError).toBe(true);
+    expect(issue.content[0]?.text).toContain('It is an issue');
+    expect(asked.some((call) => call.method === 'DELETE')).toBe(false);
   });
 
   it('runs a Preview up to 100 MB, and above leaves it to the User in the MCP App (FR-CL-09, DEC-CL-07)', async () => {
@@ -998,7 +1104,7 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
   // A Project holds queries, so its tools come with queries.make (DEC-SR-49).
   const PROJECT_TOOLS = ['add_query_to_project', 'create_project', 'get_project', 'list_projects', 'remove_query_from_project', 'update_project'];
   const PREVIEW_TOOLS = ['preview_resource', 'run_preview_approved', 'send_preview_request'];
-  const WRITES = ['add_known_gap', 'change_known_gap', 'delete_message', 'deprecate_resource', 'describe_fields', 'mark_changes_seen', 'record_journey_step', 'remove_known_gap', 'reply_to_message', 'report_description', 'undeprecate_resource', 'update_resource_card', 'write_message'];
+  const WRITES = ['add_known_gap', 'add_pitfall', 'change_known_gap', 'change_pitfall', 'delete_message', 'deprecate_resource', 'describe_fields', 'mark_changes_seen', 'record_journey_step', 'remove_known_gap', 'remove_pitfall', 'reply_to_message', 'report_description', 'undeprecate_resource', 'update_resource_card', 'write_message'];
   // The fields suggested by Claude, decided by the User in a card: only for who may describe them (FR-CL-38).
   const FIELDS = ['save_fields', 'suggest_fields'];
   // The EDA, for who may explore Resources (DEC-ED-25, DEC-ED-29).
@@ -1027,12 +1133,14 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
     const messagesOnly = permissionsOf('businessAnalyst', (permissions) => (permissions['claude.use'].values = { writes: ['messages'], note: '' }));
     const tools = names(await toolsOf(await issuer.sign({ permissions: messagesOnly })));
     expect(tools).toEqual(expect.arrayContaining(['write_message', 'reply_to_message', 'delete_message', 'publish_resource', 'create_query', 'preview_resource']));
-    for (const name of ['update_resource_card', 'describe_fields', ...FIELDS, 'add_known_gap', 'change_known_gap', 'remove_known_gap', 'mark_changes_seen', 'deprecate_resource', 'undeprecate_resource', 'record_journey_step']) expect(tools).not.toContain(name);
+    for (const name of ['update_resource_card', 'describe_fields', ...FIELDS, 'add_known_gap', 'change_known_gap', 'remove_known_gap', 'add_pitfall', 'change_pitfall', 'remove_pitfall', 'mark_changes_seen', 'deprecate_resource', 'undeprecate_resource', 'record_journey_step']) expect(tools).not.toContain(name);
 
-    // Only the attributes they may describe: pitfalls, so no Business Descriptions of fields and no changes marked seen.
+    // Only the attributes they may describe: pitfalls, written one at a time, so no card to update, no Business
+    // Descriptions of fields and no changes marked seen (DEC-RC-36).
     const pitfalls = permissionsOf('businessAnalyst', (permissions) => (permissions['resources.describe'].values = { reach: 'theirs', attributes: ['pitfalls'] }));
     const described = await toolsOf(await issuer.sign({ permissions: pitfalls }));
-    expect(Object.keys(described.find((item) => item.name === 'update_resource_card')?.inputSchema.properties ?? {}).sort()).toEqual(['before', 'id', 'pitfalls']);
+    expect(names(described)).toEqual(expect.arrayContaining(['add_pitfall', 'change_pitfall', 'remove_pitfall', 'record_journey_step']));
+    expect(names(described)).not.toContain('update_resource_card');
     expect(names(described)).not.toContain('describe_fields');
     for (const name of FIELDS) expect(names(described)).not.toContain(name);
     expect(names(described)).not.toContain('mark_changes_seen');
@@ -1858,7 +1966,10 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const token = await admin();
     const given = await tool('give_eda_reading', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_source', reading: 'known' }, token);
     expect(asked.find((one) => one.method === 'PUT')).toMatchObject({ url: READINGS_PATH, authorization: `Bearer ${token}`, body: { subject: 'lead_source', reading: 'known' } });
-    expect(given.content[0]?.text).toContain("The User's reading of `lead_source` in Nulls per Key Field is kept in Data Hub: Known.");
+    expect(given.content[0]?.text).toContain("The User's reading of `lead_source` in Nulls per Key Field is kept in Data Hub: Known. It is theirs");
+    // Read as Expected, Claude hears that what was recorded from it drops from the Resource Card (DEC-ED-40).
+    const expected = await tool('give_eda_reading', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_source', reading: 'expected' }, token);
+    expect(expected.content[0]?.text).toContain('Read as Expected, any Known Gap or pitfall recorded from this result drops from the Resource Card, an issue too.');
     const rows = (given.structuredContent?.run as { rows: { subject: string; yours: unknown }[] }).rows;
     expect(rows.find((row) => row.subject === 'lead_source')?.yours).toEqual({ reading: 'known', readingName: 'Known', by: 'An Claes', at: '2026-11-21T10:00:00.000Z' });
     const html = draw(given.structuredContent);

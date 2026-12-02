@@ -4,6 +4,7 @@ import type {
   DateRangeResult,
   DisguisedResult,
   DistributionResult,
+  EdaLink,
   EdaStatus,
   EdaStep,
   GrainResult,
@@ -16,7 +17,7 @@ import type {
   VolumeResult,
 } from '@datahub/contracts/eda';
 import type { TypeRole } from '@datahub/contracts/model-types';
-import { asksReading, DISGUISED_NINES, headOf } from '@datahub/contracts/eda';
+import { asksReading, DISGUISED_NINES, headOf, PROBES } from '@datahub/contracts/eda';
 
 /**
  * The EDA of a Resource in words (FR-ED-15, FR-ED-16): the result of each EDA-Probe Data Hub runs in a sentence, and its
@@ -586,4 +587,27 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
     default:
       return { ...data };
   }
+}
+
+/**
+ * A Known Gap or a pitfall as the card gives it: its text, and, when it was recorded from a result of the EDA, where it
+ * came from and whether it is an issue (DEC-ED-38, DEC-ED-40).
+ */
+export interface Recorded {
+  text: string;
+  eda?: EdaLink | null;
+  issue?: boolean;
+}
+
+/** Where in the EDA it came from, as Data Hub names it: the EDA-Probe, and the field when it is not the table (DEC-UX-384). */
+export function fromEdaText(link: EdaLink): string {
+  return `${PROBES[link.probe]?.name ?? link.probe}${link.field ? ` · ${link.field}` : ''}`;
+}
+
+/**
+ * A Known Gap or a pitfall as Claude reads it (FR-RC-36): "Issue" before the text of an issue, then its text and what
+ * narrows it down, and where in the EDA it came from, when it did.
+ */
+export function recordedText(item: Recorded, narrowed = ''): string {
+  return `${item.issue ? 'Issue: ' : ''}${item.text}${narrowed}${item.eda ? ` (From the EDA: ${fromEdaText(item.eda)})` : ''}`;
 }

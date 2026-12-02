@@ -59,7 +59,8 @@ export const JOURNEY_STEPS: readonly JourneyStep[] = [
   { id: 'keyFields', number: 3, mark: 'required', cards: ['K5.15'], parts: ['querying'], writes: 'update_resource_card', answers: [], name: 'Key Fields' },
   { id: 'fields', number: 4, mark: 'required', cards: ['K5.14'], parts: ['columns'], writes: 'describe_fields', answers: ['goneThrough'], name: 'Fields' },
   { id: 'intendedUse', number: 5, mark: 'required', cards: ['3.3.3'], parts: ['behaviour'], writes: 'update_resource_card', answers: [], name: 'Intended use' },
-  { id: 'pitfalls', number: 6, mark: 'required', cards: ['K5.16'], parts: ['behaviour'], writes: 'update_resource_card', answers: ['nothing'], name: 'Pitfalls' },
+  // The pitfalls are items, one at a time, as the Known Gaps (DEC-RC-36).
+  { id: 'pitfalls', number: 6, mark: 'required', cards: ['K5.16'], parts: ['behaviour'], writes: 'add_pitfall', answers: ['nothing'], name: 'Pitfalls' },
   // Reliable Since before the Known Gaps: a Known Gap is a hole after that day (DEC-MR-18, DEC-MR-19).
   { id: 'since', number: 7, mark: 'required', cards: ['K5.17'], parts: ['gaps'], writes: 'update_resource_card', answers: [], name: 'Reliable since' },
   // Advised, not required: a Resource without a Known Gap has none known; the Owner adds the ones they know, and Claude
@@ -98,7 +99,8 @@ export interface JourneyFacts {
   /** Every field, with its Business Description; empty when it has none. */
   fields: readonly { name: string; businessDescription: string }[];
   intendedUse: string;
-  pitfalls: string;
+  /** How many pitfalls it has, each an item (DEC-RC-36). */
+  pitfalls: number;
   knownGaps: number;
   /** From its first row, or from a later day; null while not set, which is never either (FR-RC-31). */
   reliableSince: ReliableSince | null;
@@ -178,7 +180,8 @@ export function journeyOf(facts: JourneyFacts): Journey {
       case 'intendedUse':
         return filled(facts.intendedUse) ? [] : ['intendedUse'];
       case 'pitfalls':
-        return filled(facts.pitfalls) || said('pitfalls', 'nothing') ? [] : ['pitfalls'];
+        // At least one pitfall, or the Owner Unit said there are none (DEC-MR-16).
+        return facts.pitfalls > 0 || said('pitfalls', 'nothing') ? [] : ['pitfalls'];
       case 'since':
         return facts.reliableSince ? [] : ['reliableSince'];
       case 'gaps':

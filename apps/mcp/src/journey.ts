@@ -8,6 +8,7 @@ import { answer, attempt, refusal } from './answers.js';
 import { type Context, READ, SHOWS, WRITE } from './context.js';
 import { pages } from './datahub.js';
 import { cards } from './learning.js';
+import { type Recorded, recordedText } from './eda-words.js';
 
 /** A Resource as the journey reads it: its detail, with the journey the catalogue gives (OP-CL-12). */
 export interface JourneyResource {
@@ -138,15 +139,21 @@ export function heldOf(step: JourneyStepState, resource: JourneyResource, journe
     }
     case 'intendedUse':
       return [{ label: 'On the card now', text: text('intendedUse') || undefined, none: 'Nothing yet.' }];
-    case 'pitfalls':
-      return [{ label: 'On the card now', text: text('pitfalls') || undefined, none: saidNone ?? 'Nothing yet, and nobody said there are none.' }];
+    case 'pitfalls': {
+      // One item each, an issue and where in the EDA it came from said with it (DEC-RC-36, FR-RC-36).
+      const pitfalls = list('pitfalls')
+        .map((pitfall) => pitfall as Recorded)
+        .filter((pitfall) => pitfall.text)
+        .map((pitfall) => recordedText(pitfall));
+      return [{ label: 'On the card now', items: pitfalls, none: saidNone ?? 'Nothing yet, and nobody said there are none.' }];
+    }
     case 'since':
       return sinceHeld(resource);
     case 'gaps': {
       const gaps = list('knownGaps')
-        .map((gap) => gap as { text?: string; scope?: GapScope | null })
+        .map((gap) => gap as Recorded & { scope?: GapScope | null })
         .filter((gap) => gap.text)
-        .map((gap) => ({ text: gap.text as string, scope: gap.scope ?? null }));
+        .map((gap) => ({ text: recordedText(gap), scope: gap.scope ?? null }));
       return [{ label: 'Known Gaps', gaps, none: saidNone ?? 'None known: none written.' }];
     }
     case 'admin':
@@ -201,9 +208,9 @@ export const GUIDE: Readonly<Record<JourneyStepId, { say: string; present: strin
     ask: 'Whether it still holds, and what to add.',
   },
   pitfalls: {
-    say: 'Where it trips people up when they read it without knowing. A pitfall is in how the data is read: it stays true even when every row is right.',
-    present: 'The pitfalls on the card, and any you see in the data.',
-    ask: 'What else goes wrong with it. When a text the User proposes would go away if the data were repaired, it is a Known Gap: say so, and offer to keep it for the next step. "None" is an answer: once the User says so, record "nothing" with record_journey_step.',
+    say: 'Where it trips people up when they read it without knowing. A pitfall is in how the data is read: it stays true even when every row is right. Each pitfall is an item of its own, one way it is misread and what to do instead, in inline Markdown.',
+    present: 'The pitfalls on the card, each with whether it is an issue and where in the EDA it came from, and any you see in the data.',
+    ask: 'What else goes wrong with it. Write each pitfall on its own with add_pitfall; a text written before as one list stays one item until the User splits it, with change_pitfall and add_pitfall. When a text the User proposes would go away if the data were repaired, it is a Known Gap: say so, and offer to keep it for the next step. "None" is an answer: once the User says so, record "nothing" with record_journey_step.',
   },
   since: {
     say: 'Reliable since: the day from which the whole table can be relied on. Rows before it stay, but nobody should read them as reliable: a trend or a comparison starts there. It may simply be its first row. It is read on one date field, its Date Field, which its table type gives. A hole after that day, or in part of the rows, is a Known Gap: that is the next step.',
@@ -398,7 +405,7 @@ async function cardsOf(numbers: readonly string[], hub: Context['hub'], environm
 export function journeyTools({ server, hub, permits }: Context, read: (id: string) => Promise<JourneyResource>, environment?: string): void {
   const enc = encodeURIComponent;
   const id = z.string().min(1).describe('The ID of the Resource, from list_resources or search.');
-  const mayDescribe = permits.card.length > 0 || permits.fields || permits.gaps;
+  const mayDescribe = permits.card.length > 0 || permits.fields || permits.gaps || permits.pitfalls;
 
   server.registerTool(
     'guide_owner_journey',

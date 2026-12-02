@@ -122,7 +122,7 @@ const SAVED_SEARCHES = {
   ],
   leftOut: [],
   details: { partition: null, clusterBy: [], partitionFilter: 'none', grain: [], grainSentence: '', modelType: null, origins: {}, release: null, mappings: [] },
-  card: { businessDescription: '', intendedUse: '', pitfalls: '', knownGaps: [], reliableSince: null, dateField: null, keyFields: [] },
+  card: { businessDescription: '', intendedUse: '', pitfalls: [], knownGaps: [], reliableSince: null, dateField: null, keyFields: [] },
   published: false,
   deprecated: false,
   publication: null,
@@ -290,7 +290,7 @@ const READY: JourneyFacts = {
     { name: 'lead_source', businessDescription: '' },
   ],
   intendedUse: 'Weekly trends.',
-  pitfalls: 'The current week is incomplete.',
+  pitfalls: 1,
   knownGaps: 1,
   reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.' },
   modelType: null,
@@ -891,6 +891,22 @@ function serve({
       const changes = method === 'PATCH' ? (JSON.parse(init.body as string) as Record<string, unknown>) : {};
       resource = { ...resource, card: { ...(resource.card as object), ...changes } };
       return json({ resource });
+    }
+    const pitfallOn = /^\/resources\/r2\/pitfalls(?:\/([^/]+))?$/.exec(path);
+    if (pitfallOn) {
+      // Its pitfalls, one by one, with who added them; an issue is not removed by hand (FR-RC-36, DEC-ED-40).
+      const card = resource.card as { pitfalls: { id: string; text: string; addedBy: string | null; addedAt: string | null; eda: unknown; issue: boolean }[] };
+      const body = init.body ? (JSON.parse(init.body as string) as { text: string; eda?: unknown; issue?: boolean }) : undefined;
+      const added = { id: `pitfall-${card.pitfalls.length + 1}`, text: body?.text ?? '', addedBy: 'Max Verstraete', addedAt: '2026-11-04T09:00:00Z', eda: body?.eda ?? null, issue: body?.issue ?? false };
+      if (method === 'DELETE' && card.pitfalls.find((one) => one.id === pitfallOn[1])?.issue) return json({ error: 'issue' }, 409);
+      const pitfalls =
+        method === 'POST'
+          ? [...card.pitfalls, added]
+          : method === 'PATCH'
+            ? card.pitfalls.map((one) => (one.id === pitfallOn[1] ? { ...one, text: body?.text ?? '' } : one))
+            : card.pitfalls.filter((one) => one.id !== pitfallOn[1]);
+      resource = { ...resource, card: { ...card, pitfalls } };
+      return method === 'DELETE' ? new Response(null, { status: 204 }) : json({ pitfall: pitfalls.find((one) => one.id === (pitfallOn[1] ?? added.id)) }, method === 'POST' ? 201 : 200);
     }
     const gapOn = /^\/resources\/r2\/gaps(?:\/([^/]+))?$/.exec(path);
     if (gapOn) {
@@ -3223,12 +3239,12 @@ describe('the page of a Resource', () => {
     expect((await main.findByText('we send')).tagName).toBe('STRONG');
     await fireEvent.click(main.getByRole('tab', { name: 'Known Behaviour' }));
     await fireEvent.click(main.getByRole('button', { name: /Bewerken/ }));
-    // Intended use and pitfalls are Markdown too, each in the Markdown editor (FR-RC-23).
+    // Intended use is Markdown too, in the Markdown editor (FR-RC-23); the pitfalls are items of their own (FR-RC-36).
     expect(main.getByRole('toolbar', { name: /Beoogd gebruik/ })).toBeTruthy();
-    expect(main.getByRole('toolbar', { name: /Pitfalls/ })).toBeTruthy();
+    expect(main.queryByRole('toolbar', { name: /Pitfalls/ })).toBeNull();
     await fireEvent.input(main.getByRole('textbox', { name: 'Beoogd gebruik' }), { target: { value: 'Weekly **trends**.' } });
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { intendedUse: 'Weekly **trends**.', pitfalls: '' } }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { intendedUse: 'Weekly **trends**.' } }));
     expect((await main.findByText('trends')).tagName).toBe('STRONG');
 
     await fireEvent.click(main.getByRole('tab', { name: 'Kolommen' }));
@@ -3313,6 +3329,41 @@ describe('the page of a Resource', () => {
     await fireEvent.click(main.getByRole('button', { name: 'Annuleren' }));
     await quickDo('een Key Field toevoegen');
     await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.getAttribute('data-pick')).toBe('keyFields'));
+  });
+
+  it('lets its Owner Unit add, change and remove a pitfall one at a time, in Markdown, with who added it, and links one from the EDA; an issue stays (FR-RC-36, DEC-UX-384)', async () => {
+    const fromEda = { id: 'p-eda', text: 'The description of **lead_count** says qualified leads.', addedBy: 'An Claes', addedAt: '2026-11-25T10:00:00Z', eda: { probe: 'distributionOfNumbers', field: 'lead_count' }, issue: true };
+    const calls = serve({ groups: ['g1'], weekly: { card: { ...WEEKLY_DETAIL.card, pitfalls: [fromEda] } } });
+    open('/resources/r2');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('tab', { name: 'Known Behaviour' }));
+    const list = within(await main.findByRole('region', { name: 'Pitfalls' }));
+    // One from the EDA: the chip Issue before its text, and its EDA-Probe on the line of who added it, a link.
+    const issue = (await list.findByText('lead_count', { selector: 'strong' })).closest('li') as HTMLElement;
+    expect(within(issue).getByText('Issue')).toBeTruthy();
+    expect(within(issue).getByRole('link', { name: 'Verdeling van getallen · lead_count' }).getAttribute('href')).toBe('/eda/r2/probes/distributionOfNumbers');
+    expect(issue.textContent).toContain('Uit de EDA:');
+    // An issue is not removed by hand: it ends once its EDA-Probe is read as Expected after a new run (DEC-ED-40).
+    expect(within(issue).queryByRole('button', { name: 'Verwijder deze Pitfall' })).toBeNull();
+    // A new one, from the line at the bottom, in Markdown.
+    await fireEvent.click(list.getByRole('button', { name: /^Voeg een Pitfall toe/ }));
+    const adding = within(list.getByRole('form', { name: 'Een nieuwe Pitfall' }));
+    await fireEvent.input(adding.getByRole('textbox'), { target: { value: 'Compare **whole** weeks only.' } });
+    await fireEvent.click(adding.getByRole('button', { name: 'Voeg toe' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/pitfalls', body: { text: 'Compare **whole** weeks only.' } }));
+    const added = (await list.findByText('whole', { selector: 'strong' })).closest('li') as HTMLElement;
+    expect(added.textContent).toContain('Toegevoegd door Max Verstraete · 4 nov 2026');
+    // Changed and removed on its own line.
+    await fireEvent.click(within(added).getByRole('button', { name: 'Wijzig deze Pitfall' }));
+    const changing = within(list.getByRole('form', { name: 'Wijzig deze Pitfall' }));
+    await fireEvent.input(changing.getByRole('textbox'), { target: { value: 'Compare whole weeks only, never the current one.' } });
+    await fireEvent.click(changing.getByRole('button', { name: 'Bewaren' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2/pitfalls/pitfall-2', body: { text: 'Compare whole weeks only, never the current one.' } }));
+    const changed = (await list.findByText('Compare whole weeks only, never the current one.')).closest('li') as HTMLElement;
+    await fireEvent.click(within(changed).getByRole('button', { name: 'Verwijder deze Pitfall' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/resources/r2/pitfalls/pitfall-2' }));
+    await vi.waitFor(() => expect(list.queryByText('Compare whole weeks only, never the current one.')).toBeNull());
   });
 
   it('lets its Owner Unit add, change and remove a Known Gap one at a time, with who added it (FR-RC-21)', async () => {
@@ -3496,7 +3547,7 @@ describe('the page of a Resource', () => {
   });
 
   it('lets its Owner publish it, its first Confirmation, once the declaration is ticked (FR-SR-49, DEC-UX-63)', async () => {
-    const calls = serve({ groups: ['g1'], journey: READY, weekly: { card: { ...WEEKLY_DETAIL.card, keyFields: ['week_start'], intendedUse: 'Weekly trends.', pitfalls: 'The current week is incomplete.', reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.', setBy: 'An Claes', setAt: '2026-11-15T10:00:00Z' } } } });
+    const calls = serve({ groups: ['g1'], journey: READY, weekly: { card: { ...WEEKLY_DETAIL.card, keyFields: ['week_start'], intendedUse: 'Weekly trends.', pitfalls: [{ id: 'p1', text: 'The current week is incomplete.', addedBy: 'An Claes', addedAt: '2026-11-15T10:00:00Z', eda: null, issue: false }], reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.', setBy: 'An Claes', setAt: '2026-11-15T10:00:00Z' } } } });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
@@ -3552,7 +3603,7 @@ describe('the page of a Resource', () => {
   });
 
   it('warns before it can be published while a step is open, and leads to each; Nothing to add records who said so (DEC-MR-16, DEC-MR-20, FR-MR-21)', async () => {
-    const calls = serve({ groups: ['g1'], journey: { ...READY, pitfalls: '', knownGaps: 0 } });
+    const calls = serve({ groups: ['g1'], journey: { ...READY, pitfalls: 0, knownGaps: 0 } });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
@@ -3588,7 +3639,7 @@ describe('the page of a Resource', () => {
   });
 
   it('guides through the steps in the Flow Box, beside every page, until it is closed (FR-MR-20, DEC-UX-299 to DEC-UX-308)', async () => {
-    serve({ groups: ['g1'], journey: { ...READY, pitfalls: '', knownGaps: 0 } });
+    serve({ groups: ['g1'], journey: { ...READY, pitfalls: 0, knownGaps: 0 } });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
