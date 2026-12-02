@@ -6,24 +6,23 @@
   the setup and the quality of the EDA.
   Tabs, as on a Resource: Overview, filled in later; Steps, this page; Profile, greyed until the EDA-Setup is complete,
   with the runs in it later. Profile says what will come.
-  Steps: on the left, 70%, a row per EDA-Step with the EDA-Probes set up, each a card, and one empty tile, the same size,
+  Steps: over the whole width (DEC-UX-402), a thin line on top saying how far the EDA-Setup is, with a link to
+  Overview; then a row per EDA-Step with the EDA-Probes set up, each a card, and one empty tile, the same size,
   dotted and grey, "Add probe" with what an EDA-Probe is, while the EDA-Step has EDA-Probes left to add. It opens the
   list to add an EDA-Probe (DEC-UX-328): a sheet with a search, at the EDA-Step of its tile, every EDA-Step below it;
   each EDA-Probe its question, Needed, Suggested or On request, and Added with its reading, Open, or Coming; a click
-  opens its detail. On the right, 30%, the Resource
-  and the state of its EDA-Setup: how many needed EDA-Probes are complete, what the EDA covers in its four places, the
-  best next step; the EDA-Probes on the table as a whole; and per field what it is covered by, per EDA-Step, Key Fields
-  marked with a key and their needs dashed, in the order of the Resource Card. The cards follow the detail of their
-  EDA-Probe, still to design.
+  opens its detail. What the right column held, the state of the EDA-Setup, what the EDA covers, the best next step,
+  the table as a whole and per field, is on the tab Overview (eda-overview.html, DEC-UX-391).
   The guide (DEC-UX-327): the Flow Box with the flow "Set up its EDA", one step per needed EDA-Probe in the order of
-  the EDA-Steps, those Data Hub does not run yet as Coming. On the tab Steps it is folded to its strip, as the page shows
-  the same; on the detail of an EDA-Probe and everywhere else in Data Hub it is open (eda-probe.html). Close takes it
+  the EDA-Steps, those Data Hub does not run yet as Coming. On the tab Steps it is folded to its strip, its count in
+  view, and opens on a click to keep the overview at hand while working (DEC-UX-391); on the detail of an EDA-Probe and
+  everywhere else in Data Hub it is open (eda-probe.html). Close takes it
   away; Guide me, beside the title, brings it back.
   Switches: ?state=new (the default), just started, no EDA-Probe yet; ?state=progress, four needed EDA-Probes complete;
-  ?tab=steps (the default), overview or profile; ?guide=min (the default), open or closed; ?list=open, Add probe on Gaps.
+  ?tab=steps (the default) or profile, Overview being eda-overview.html; ?guide=min (the default), open or closed; ?list=open, Add probe on Gaps.
   Requirements: FR-ED-01, FR-ED-02, FR-ED-03, FR-ED-04, FR-ED-05, FR-ED-12, FR-ED-13, FR-ED-14, FR-MR-22
   Decisions: DEC-ED-05, DEC-ED-07, DEC-ED-12, DEC-ED-15, DEC-ED-16, DEC-ED-17, DEC-ED-19, DEC-ED-20, DEC-UX-266, DEC-UX-268,
-  DEC-UX-320, DEC-UX-321, DEC-UX-322, DEC-UX-323, DEC-UX-327, DEC-UX-328, DEC-ED-27.
+  DEC-UX-320, DEC-UX-321, DEC-UX-322, DEC-UX-323, DEC-UX-327, DEC-UX-328, DEC-ED-27, DEC-UX-391, DEC-UX-402.
   Open points: OP-UX-91.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -48,7 +47,12 @@
   .eda-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
   .tone[data-tone="warmup-chip"] { color: var(--text-secondary); background: none; outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
   .tab.soon { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
-  .eda-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr); gap: 22px; align-items: start; }
+  .eda-layout { display: block; }
+  /* A thin line on top of Steps: how far the EDA-Setup is, the whole picture on Overview (DEC-UX-402). */
+  .steps-line { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); color: var(--text-secondary); }
+  .steps-line b { color: var(--text-primary); font-weight: 500; }
+  .steps-line .prog { width: 180px; flex: none; }
+  .steps-line a { margin-left: auto; color: var(--text-secondary); font-size: var(--text-meta); white-space: nowrap; }
   .step + .step { margin-top: 24px; }
   .step-head { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; margin-bottom: 10px; }
   .step-head h3 { font-size: 16px; font-weight: 500; margin: 0; }
@@ -206,13 +210,14 @@
  <span class="status" data-pane-group="state" data-pane="progress" hidden><i class="ph-fill ph-check-circle"></i>Each EDA-Probe ran when it was added</span>
 </div>
 <div class="tabs" data-group="tab" role="tablist">
- <button class="tab" data-target="overview" role="tab" aria-selected="false">Overview</button>
+ <a class="tab" href="eda-overview.html" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
  <button class="tab on" data-target="steps" role="tab" aria-selected="true">Steps</button>
  <button class="tab soon" data-target="profile" role="tab" aria-selected="false" title="Opens once the EDA-Setup is complete">Profile</button>
 </div>
 <div class="tab-content card">
  <div data-pane-group="tab" data-pane="steps">
   <div data-pane-group="state" data-pane="new"><div class="eda-layout">
+  <div class="steps-line"><span class="prog" role="img" aria-label="0 of 10 needed EDA-Probes complete"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span><span><b>0 of 10</b> needed EDA-Probes complete</span><a href="eda-overview.html">The whole picture on Overview →</a></div>
   <div class="eda-steps">
 <section class="step">
  <header class="step-head"><h3>Basis</h3><span class="step-need step-part"><i class="ph ph-circle-half"></i>0 of 3 needed</span><p>The rows: is every row one thing, how many are there, and how do they come in over time?</p></header>
@@ -275,28 +280,9 @@
  </div>
 </section>
   </div>
-  <aside class="side">
- <section class="sub-tile side-state">
-  <div class="side-top"><h3>EDA-Setup</h3><span class="tone" data-tone="warmup-chip"><i class="ph ph-hourglass-medium"></i>In progress</span></div>
-  <p class="big"><b>0 of 10</b> needed EDA-Probes complete</p>
-  <div class="prog" role="img" aria-label="0 of 10 needed EDA-Probes complete"><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div>
-  <p class="meta side-meta">Add them all and Weekly lead volume is 4 · Explored. Its EDA has no EDA-Probe yet.</p>
-  <ul class="cov"><li class="cov-none"><i class="ph ph-rows"></i><span>The rows</span><b>0 of 3 needed</b></li><li class="cov-none"><i class="ph ph-columns"></i><span>The Key Fields</span><b>0 of 4 complete</b></li><li class="cov-muted"><i class="ph ph-arrows-left-right"></i><span>Two columns together</span><b>None needed</b></li><li class="cov-none"><i class="ph ph-link"></i><span>Other Resources</span><b>0 of 1 needed</b></li></ul>
-  <div class="next"><span class="meta">Best next step</span><b>The Grain holds</b><p>Start with what one row is: is there one row per week and lead source? Every other result leans on it.</p><button class="btn-primary" type="button" title="The probe detail is designed next"><i class="ph ph-plus"></i> Add this EDA-Probe</button></div>
- </section>
- <section class="sub-tile">
-  <h3>The table as a whole</h3>
-  <ul class="tw"><li class="tw-need"><i class="ph ph-circle-dashed"></i><span>The Grain holds</span><small>Needed</small></li><li class="tw-need"><i class="ph ph-circle-dashed"></i><span>Date range</span><small>Needed</small></li><li class="tw-need"><i class="ph ph-circle-dashed"></i><span>Volume over time, with empty periods</span><small>Needed</small></li><li class="tw-req"><i class="ph ph-circle"></i><span>Settling between EDA-Reruns</span><small>On request</small></li><li class="tw-sugg"><i class="ph ph-circle"></i><span>The aggregate adds up to its source</span><small>Suggested</small></li></ul>
- </section>
- <section class="sub-tile">
-  <div class="side-top"><h3>Per field</h3><span class="fhead"><span title="Gaps">G</span><span title="Weight">W</span><span title="Correctness">C</span><span title="Relations">R</span></span></div>
-  <p class="meta side-meta">In the order of its Resource Card. A key marks a Key Field: what it needs, the EDA-Setup waits for.</p>
-  <ul class="fl"><li class="fr key"><i class="ph-fill ph-key fkey" title="Key Field"></i><i class="ph ph-fingerprint fkind" title="DATE"></i><span class="fname"><span class="mono">week_start</span><small>its period</small></span><span class="fcells"><span class="fc fc-need" title="Gaps: needed, not set yet"></span><span class="fc fc-na" title="Weight: not offered for a date"></span><span class="fc fc-need" title="Correctness: needed, not set yet"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr key"><i class="ph-fill ph-key fkey" title="Key Field"></i><i class="ph ph-fingerprint fkind" title="STRING"></i><span class="fname"><span class="mono">lead_source</span><small>grouped by · <i class="ph ph-link"></i> Lead sources</small></span><span class="fcells"><span class="fc fc-need" title="Gaps: needed, not set yet"></span><span class="fc fc-need" title="Weight: needed, not set yet"></span><span class="fc fc-need" title="Correctness: needed, not set yet"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr key"><i class="ph-fill ph-key fkey" title="Key Field"></i><i class="ph ph-hash fkind" title="INT64"></i><span class="fname"><span class="mono">lead_count</span><small>adds up</small></span><span class="fcells"><span class="fc fc-need" title="Gaps: needed, not set yet"></span><span class="fc fc-need" title="Weight: needed, not set yet"></span><span class="fc fc-need" title="Correctness: needed, not set yet"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr key"><i class="ph-fill ph-key fkey" title="Key Field"></i><i class="ph ph-tag fkind" title="STRING"></i><span class="fname"><span class="mono">lead_channel</span><small>added yesterday</small></span><span class="fcells"><span class="fc fc-need" title="Gaps: needed, not set yet"></span><span class="fc fc-need" title="Weight: needed, not set yet"></span><span class="fc fc-need" title="Correctness: needed, not set yet"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr"><span class="fkey"></span><i class="ph ph-tag fkind" title="STRING"></i><span class="fname"><span class="mono">lead_origin</span></span><span class="fcells"><span class="fc fc-free" title="Gaps: not needed"></span><span class="fc fc-free" title="Weight: not needed"></span><span class="fc fc-free" title="Correctness: not needed"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr"><span class="fkey"></span><i class="ph ph-hash fkind" title="INT64"></i><span class="fname"><span class="mono">unique_applicants</span><small>unique count</small></span><span class="fcells"><span class="fc fc-free" title="Gaps: not needed"></span><span class="fc fc-free" title="Weight: not needed"></span><span class="fc fc-free" title="Correctness: not needed"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr"><span class="fkey"></span><i class="ph ph-calendar-blank fkind" title="TIMESTAMP"></i><span class="fname"><span class="mono">loaded_at</span></span><span class="fcells"><span class="fc fc-free" title="Gaps: not needed"></span><span class="fc fc-free" title="Weight: not needed"></span><span class="fc fc-free" title="Correctness: not needed"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li></ul>
-  <div class="flegend"><span><span class="fc fc-done"></span>Covered</span><span><span class="fc fc-need"></span>Needed</span><span><span class="fc fc-free"></span>Not needed</span><span><span class="fc fc-na"></span>Not offered</span></div>
- </section>
-</aside>
  </div></div>
   <div data-pane-group="state" data-pane="progress" hidden><div class="eda-layout">
+  <div class="steps-line"><span class="prog" role="img" aria-label="3 of 10 needed EDA-Probes complete"><span class="on"></span><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span><span><b>3 of 10</b> needed EDA-Probes complete; Nulls per Key Field still misses lead_channel.</span><a href="eda-overview.html">The whole picture on Overview →</a></div>
   <div class="eda-steps">
 <section class="step">
  <header class="step-head"><h3>Basis</h3><span class="step-need step-part"><i class="ph ph-circle-half"></i>2 of 3 needed</span><p>The rows: is every row one thing, how many are there, and how do they come in over time?</p></header>
@@ -444,26 +430,6 @@
  </div>
 </section>
   </div>
-  <aside class="side">
- <section class="sub-tile side-state">
-  <div class="side-top"><h3>EDA-Setup</h3><span class="tone" data-tone="warmup-chip"><i class="ph ph-hourglass-medium"></i>In progress</span></div>
-  <p class="big"><b>3 of 10</b> needed EDA-Probes complete</p>
-  <div class="prog" role="img" aria-label="3 of 10 needed EDA-Probes complete"><span class="on"></span><span class="on"></span><span class="on"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div>
-  <p class="meta side-meta">Complete them all and Weekly lead volume is 4 · Explored. Nulls per Key Field still misses lead_channel.</p>
-  <ul class="cov"><li class="cov-part"><i class="ph ph-rows"></i><span>The rows</span><b>2 of 3 needed</b></li><li class="cov-part"><i class="ph ph-columns"></i><span>The Key Fields</span><b>4 started, 0 complete</b></li><li class="cov-muted"><i class="ph ph-arrows-left-right"></i><span>Two columns together</span><b>None needed</b></li><li class="cov-none"><i class="ph ph-link"></i><span>Other Resources</span><b>0 of 1 needed</b></li></ul>
-  <div class="next"><span class="meta">Best next step</span><b>Impossible values</b><p>It covers Correctness for all four Key Fields at once, such as a week in the future or a negative lead_count.</p><button class="btn-primary" type="button" title="The probe detail is designed next"><i class="ph ph-plus"></i> Add this EDA-Probe</button></div>
- </section>
- <section class="sub-tile">
-  <h3>The table as a whole</h3>
-  <ul class="tw"><li class="tw-done"><i class="ph-fill ph-check-circle"></i><span>The Grain holds</span><small>Added</small></li><li class="tw-done"><i class="ph-fill ph-check-circle"></i><span>Date range</span><small>Added</small></li><li class="tw-need"><i class="ph ph-circle-dashed"></i><span>Volume over time, with empty periods</span><small>Needed</small></li><li class="tw-req"><i class="ph ph-circle"></i><span>Settling between EDA-Reruns</span><small>On request</small></li><li class="tw-sugg"><i class="ph ph-circle"></i><span>The aggregate adds up to its source</span><small>Suggested</small></li></ul>
- </section>
- <section class="sub-tile">
-  <div class="side-top"><h3>Per field</h3><span class="fhead"><span title="Gaps">G</span><span title="Weight">W</span><span title="Correctness">C</span><span title="Relations">R</span></span></div>
-  <p class="meta side-meta">In the order of its Resource Card. A key marks a Key Field: what it needs, the EDA-Setup waits for.</p>
-  <ul class="fl"><li class="fr key"><i class="ph-fill ph-key fkey" title="Key Field"></i><i class="ph ph-fingerprint fkind" title="DATE"></i><span class="fname"><span class="mono">week_start</span><small>its period</small></span><span class="fcells"><span class="fc fc-done" title="Gaps: Nulls per Key Field"></span><span class="fc fc-na" title="Weight: not offered for a date"></span><span class="fc fc-need" title="Correctness: needed, not set yet"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr key"><i class="ph-fill ph-key fkey" title="Key Field"></i><i class="ph ph-fingerprint fkind" title="STRING"></i><span class="fname"><span class="mono">lead_source</span><small>grouped by · <i class="ph ph-link"></i> Lead sources</small></span><span class="fcells"><span class="fc fc-done" title="Gaps: Nulls per Key Field"></span><span class="fc fc-done" title="Weight: Distribution of categories"></span><span class="fc fc-need" title="Correctness: needed, not set yet"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr key"><i class="ph-fill ph-key fkey" title="Key Field"></i><i class="ph ph-hash fkind" title="INT64"></i><span class="fname"><span class="mono">lead_count</span><small>adds up</small></span><span class="fcells"><span class="fc fc-done" title="Gaps: Nulls per Key Field"></span><span class="fc fc-need" title="Weight: needed, not set yet"></span><span class="fc fc-need" title="Correctness: needed, not set yet"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr key"><i class="ph-fill ph-key fkey" title="Key Field"></i><i class="ph ph-tag fkind" title="STRING"></i><span class="fname"><span class="mono">lead_channel</span><small>added yesterday</small></span><span class="fcells"><span class="fc fc-need" title="Gaps: needed, not set yet"></span><span class="fc fc-done" title="Weight: Distribution of categories"></span><span class="fc fc-need" title="Correctness: needed, not set yet"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr"><span class="fkey"></span><i class="ph ph-tag fkind" title="STRING"></i><span class="fname"><span class="mono">lead_origin</span></span><span class="fcells"><span class="fc fc-free" title="Gaps: not needed"></span><span class="fc fc-free" title="Weight: not needed"></span><span class="fc fc-free" title="Correctness: not needed"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr"><span class="fkey"></span><i class="ph ph-hash fkind" title="INT64"></i><span class="fname"><span class="mono">unique_applicants</span><small>unique count</small></span><span class="fcells"><span class="fc fc-free" title="Gaps: not needed"></span><span class="fc fc-free" title="Weight: not needed"></span><span class="fc fc-free" title="Correctness: not needed"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li><li class="fr"><span class="fkey"></span><i class="ph ph-calendar-blank fkind" title="TIMESTAMP"></i><span class="fname"><span class="mono">loaded_at</span></span><span class="fcells"><span class="fc fc-free" title="Gaps: not needed"></span><span class="fc fc-free" title="Weight: not needed"></span><span class="fc fc-free" title="Correctness: not needed"></span><span class="fc fc-free" title="Relations: not needed"></span></span></li></ul>
-  <div class="flegend"><span><span class="fc fc-done"></span>Covered</span><span><span class="fc fc-need"></span>Needed</span><span><span class="fc fc-free"></span>Not needed</span><span><span class="fc fc-na"></span>Not offered</span></div>
- </section>
-</aside>
  </div></div>
  </div>
  <div data-pane-group="tab" data-pane="overview" hidden><div class="soon-pane"><i class="ph ph-layout"></i><h3>Overview</h3><p>Drawn as a proposal in <a href="eda-overview.html">eda-overview</a>: where the EDA stands, what is for you, the table as a whole and per field (OP-UX-148).</p></div></div>
