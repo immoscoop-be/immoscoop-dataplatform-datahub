@@ -12,8 +12,13 @@
     Expected, Known and A problem, the one given shown as chosen; on a narrow card they go under it, each under the other.
   A card that waits for a reading is open: a dashed edge and a warm background. A card that is read, or that Data Hub
   reads as expected so that nothing is asked, is white and solid; the latter has no buttons.
-  What follows a reading (a Known Gap, a pitfall, an issue) is the next step of OP-ED-14, not drawn here.
-  Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?theme=dark.
+  Step 2, what follows a reading, folds open in the card under its foot. Expected closes the card. Known opens a Known
+  Gap and a pitfall side by side, the one that fits the EDA-Probe ticked and both filled in from the result, to write or
+  rewrite either or both; saved on the Resource Card, linked to this EDA-Probe and field. A problem opens the same,
+  marked as an issue: a Known Gap or pitfall that stays on the Resource Card and goes with the Resource everywhere it is
+  used, until the Data Team removes it; the Data Team gets a Signal. Once saved, the card shows what was recorded.
+  Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?fold=known or ?fold=problem opens
+  the fold on the first card that waits; ?theme=dark. The three readings can be clicked.
   Requirements: none yet: a requirement follows once its open point is decided.
   Decisions: DEC-UX-382, DEC-ED-21, DEC-ED-38, DEC-UX-324, DEC-UX-326, DEC-UX-332.
   Open points: OP-ED-14.
@@ -78,7 +83,7 @@
   .rc-card.open .rc-card-foot { border-top-color: color-mix(in srgb, var(--signal-warn) 30%, transparent); }
   .rc-ask { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: var(--text-small); }
   .rc-ask i { font-size: 17px; flex: none; }
-  .rc-ask b { font-weight: 500; }
+  .rc-ask b { font-weight: 500; white-space: nowrap; }
   .rc-ask span { color: var(--text-secondary); }
   .rc-card.open .rc-ask i, .rc-card.open .rc-ask b { color: var(--signal-warn); }
   .rc-ask .done { color: var(--col-teal-ink); }
@@ -119,6 +124,35 @@
   svg.rc-spark .hole { fill: color-mix(in srgb, var(--signal-warn) 25%, transparent); }
   svg.rc-spark .axis { fill: var(--text-muted); font-size: 10px; }
   svg.rc-spark .mark { stroke: var(--text-primary); stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+  /* Step 2: the fold under the foot, for Known and A problem; and what was recorded, once saved. */
+  .rc-fold { padding: 4px 16px 16px; border-top: 1px solid var(--tint-active); }
+  .rc-card.open .rc-fold { border-top-color: color-mix(in srgb, var(--signal-warn) 30%, transparent); }
+  .rc-fold h4 { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); font-weight: 500; margin: 12px 0 4px; }
+  .rc-fold .lead { margin: 0 0 10px; font-size: var(--text-meta); color: var(--text-secondary); line-height: 1.5; }
+  .rc-what { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @container (max-width: 620px) { .rc-what { grid-template-columns: 1fr; } }
+  .rc-item { border-radius: var(--radius-sm); padding: 10px 12px; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .rc-item.off { background: transparent; box-shadow: 0 0 0 1px var(--tint-hover); }
+  .rc-item.off .rc-item-body { display: none; }
+  .rc-item-head { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); font-weight: 500; cursor: pointer; }
+  .rc-item-head input { margin: 0; accent-color: var(--text-primary); }
+  .rc-item-head small { font-weight: 400; color: var(--text-muted); font-size: var(--text-meta); }
+  .rc-item-body { margin-top: 8px; }
+  .rc-ta { min-height: 54px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-sub); box-shadow: inset 0 0 0 1px var(--tint-active); font-size: var(--text-small); line-height: 1.5; outline: none; }
+  .rc-ta:focus { box-shadow: inset 0 0 0 1.5px var(--text-secondary); }
+  .rc-scope { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .rc-scope span { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); font-size: var(--text-meta); }
+  .rc-badge { display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: 500; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-secondary); }
+  .rc-badge.issue { background: var(--signal-urgent); color: var(--text-on-urgent); }
+  .rc-fold-foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .rc-fold-foot .note { flex: 1; min-width: 220px; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+  .rc-made { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rc-made div { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-small); line-height: 1.5; }
+  .rc-made div .rc-badge { flex: none; }
+  .rc-made small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rc-made a { margin-left: auto; flex: none; font-size: var(--text-meta); color: var(--text-secondary); }
+  .rc-ask .issue { color: var(--signal-urgent); }
   .rc-notes { margin-top: 24px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
   .rc-notes b { color: var(--text-primary); font-weight: 500; }
 </style>
@@ -215,24 +249,115 @@
   document.getElementById('setOn').textContent = 'Set on ' + DATA.setOn + '.';
   document.getElementById('tone').textContent = DATA.tone;
   document.getElementById('conclusion').innerHTML = DATA.conclusion;
-  const open = DATA.cards.filter((c) => c.state === 'open').length;
-  document.getElementById('waiting').innerHTML = open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.';
+
+  // What Known and A problem propose per field: a Known Gap, a pitfall, and which of the two fits the EDA-Probe first.
+  const PROPOSE = {
+    week_start: { fits: probe === 'volume' || probe === 'daterange' || probe === 'disguised' ? 'gap' : 'pitfall',
+      gap: probe === 'daterange' ? { text: 'week_start stops at the week of 10 Nov 2025: the load stopped for three weeks.', scope: ['from 17 Nov 2025, on week_start', 'every row'] }
+        : { text: 'The week of 15 Sep 2025 has no rows: the load of that week failed.', scope: ['15 – 21 Sep 2025, on week_start', 'every row'] },
+      pitfall: { text: 'The last weeks of week_start may still be filling: compare whole weeks only.' } },
+    'week_start + lead_source': { fits: 'pitfall', gap: { text: '34 weeks hold a lead source twice: rows loaded twice by the import of 2023.', scope: ['week_start, lead_source', '34 Grain values'] },
+      pitfall: { text: 'A few weeks hold a lead source on two rows: a sum per week and source counts them twice. Take the latest row.' } },
+    loaded_at: { fits: 'gap', gap: { text: '', scope: [] }, pitfall: { text: '' } },
+    lead_count: { fits: 'pitfall', gap: { text: '', scope: ['field lead_count'] }, pitfall: { text: 'A few weeks bring very many leads: an average of lead_count is far above a usual week. Use the median.' } },
+    unique_applicants: { fits: 'pitfall', gap: { text: '', scope: [] }, pitfall: { text: '' } },
+    lead_channel: { fits: 'gap', gap: { text: 'lead_channel is not filled where lead_source is app before 6 Jan 2025.', scope: ['until 5 Jan 2025, on week_start', 'field lead_channel', 'lead_source is app'] },
+      pitfall: { text: 'lead_channel says nothing on 16% of rows: a share per channel leaves them out unless they are counted as unknown.' } },
+    lead_source: { fits: 'gap', gap: { text: '610 rows of lead_source say "unknown", though its role needs a value on every row.', scope: ['field lead_source'] }, pitfall: { text: '' } },
+  };
+  // What was recorded already, for the cards that are read.
+  DATA.cards.forEach((c) => {
+    const key = c.title.join(' + ');
+    if (c.reading === 'known' && key === 'week_start') c.items = [{ kind: 'gap', text: PROPOSE.week_start.gap.text, scope: PROPOSE.week_start.gap.scope }];
+    if (c.reading === 'problem') c.items = [{ kind: 'gap', issue: true, text: PROPOSE[key].gap.text, scope: PROPOSE[key].gap.scope }];
+    if (c.reading === 'expected') c.items = [];
+    c.by = c.reading ? 'An Claes on 25 Nov' : null;
+  });
 
   const READINGS = [['expected', 'ph ph-check', 'Expected'], ['known', 'ph ph-bookmark-simple', 'Known'], ['problem', 'ph ph-flag', 'A problem']];
-  document.getElementById('cards').innerHTML = DATA.cards.map((c) => {
-    const ask = c.state === 'open' ? `<i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${c.ask}</span>`
-      : c.state === 'nothing' ? `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`
-      : `<i class="ph-fill ph-check-circle done"></i>${c.ask}`;
-    const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${c.reading === k ? 'on' : ''}" aria-pressed="${c.reading === k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
-    return `<section class="rc-card ${c.state === 'open' ? 'open' : ''}" aria-label="${c.title.join(' + ')}">
-      <div class="rc-card-title">${c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>')}<small>${c.what}</small></div>
-      <div class="rc-rule full"></div>
-      <div class="rc-card-body"><div class="rc-chart">${c.chart}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table></div>
-      <div class="rc-rule"></div>
-      <p class="rc-card-conclusion">${c.conclusion}</p>
-      <div class="rc-card-foot"><div class="rc-ask">${ask}</div>${buttons}</div>
-    </section>`;
-  }).join('');
+  const KIND = { gap: ['Known Gap', 'what is missing'], pitfall: ['Pitfall', 'how it is easily misread'] };
+  const cardsEl = document.getElementById('cards');
+
+  function askOf(c) {
+    if (c.state === 'nothing') return `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`;
+    if (c.state === 'open') return `<i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${c.ask}</span>`;
+    if (c.reading === 'expected') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Expected</b><span>· read by ${c.by}</span>`;
+    if (c.reading === 'known') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Known</b><span>· recorded by ${c.by}</span>`;
+    return `<i class="ph-fill ph-flag issue"></i><b class="issue">A problem</b><span>· recorded as an issue by ${c.by}, until the Data Team removes it</span>`;
+  }
+  function foldOf(c, i) {
+    const key = c.title.join(' + ');
+    const pr = PROPOSE[key] || { fits: 'gap', gap: { text: '', scope: [] }, pitfall: { text: '' } };
+    const problem = c.fold === 'problem';
+    const have = (kind) => (c.items || []).find((it) => it.kind === kind);
+    const block = (kind) => {
+      const had = have(kind);
+      const on = had ? true : (c.items || []).length ? false : pr.fits === kind;
+      const text = had ? had.text : pr[kind].text;
+      const scope = kind === 'gap' ? (had ? had.scope : pr.gap.scope) || [] : [];
+      return `<div class="rc-item ${on ? '' : 'off'}" data-kind="${kind}">
+        <label class="rc-item-head"><input type="checkbox" ${on ? 'checked' : ''} data-toggle>${problem ? '<span class="rc-badge issue">Issue</span>' : ''}${KIND[kind][0]} <small>${KIND[kind][1]}</small></label>
+        <div class="rc-item-body"><div class="rc-ta" contenteditable="true" role="textbox" aria-multiline="true">${text}</div>${scope.length ? `<div class="rc-scope">${scope.map((x) => `<span>${x}</span>`).join('')}</div>` : ''}</div>
+      </div>`;
+    };
+    return `<div class="rc-fold">
+      <h4>${problem ? '<i class="ph-fill ph-flag" style="color:var(--signal-urgent)"></i> A problem: record it as an issue' : '<i class="ph ph-bookmark-simple"></i> Known: record what is known'}</h4>
+      <p class="lead">${problem
+        ? `A Known Gap, a pitfall or both, marked as an <b>issue</b>: it stays on the Resource Card and goes with Weekly lead volume everywhere it is used, until the Data Team removes it. The Data Team gets a Signal.`
+        : `A Known Gap, a pitfall or both, on the Resource Card of Weekly lead volume. Proposed from this result; rewrite them as you like.`} Linked to ${document.getElementById('title').textContent} · ${key}.</p>
+      <div class="rc-what">${block('gap')}${block('pitfall')}</div>
+      <div class="rc-fold-foot"><span class="note">Saved for everyone who uses Weekly lead volume${problem ? ', and Claude warns about it' : ', and Claude names it'}.</span><button class="btn-quiet" data-cancel="${i}">Cancel</button><button class="btn-primary" data-save="${i}">${problem ? 'Record the issue' : 'Save on the Resource Card'}</button></div>
+    </div>`;
+  }
+  function madeOf(c) {
+    if (c.fold || !(c.items || []).length) return '';
+    return `<div class="rc-made">${c.items.map((it) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${KIND[it.kind][0]}</span><span>${it.text}</span><a href="#">On the Resource Card</a></div>`).join('')}</div>`;
+  }
+  function render() {
+    const open = DATA.cards.filter((c) => c.state === 'open').length;
+    const issues = DATA.cards.filter((c) => c.reading === 'problem').length;
+    document.getElementById('waiting').innerHTML = (open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.') + (issues ? ` ${issues} issue with the Data Team.` : '');
+    cardsEl.innerHTML = DATA.cards.map((c, i) => {
+      const chosen = c.fold || c.reading;
+      const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${chosen === k ? 'on' : ''}" aria-pressed="${chosen === k}" aria-expanded="${k !== 'expected' ? c.fold === k : 'false'}" data-read="${i}:${k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
+      return `<section class="rc-card ${c.state === 'open' ? 'open' : ''}" aria-label="${c.title.join(' + ')}">
+        <div class="rc-card-title">${c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>')}<small>${c.what}</small></div>
+        <div class="rc-rule full"></div>
+        <div class="rc-card-body"><div class="rc-chart">${c.chart}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table></div>
+        <div class="rc-rule"></div>
+        <p class="rc-card-conclusion">${c.conclusion}</p>
+        <div class="rc-card-foot"><div class="rc-ask">${askOf(c)}</div>${buttons}</div>
+        ${c.fold ? foldOf(c, i) : madeOf(c)}
+      </section>`;
+    }).join('');
+  }
+  cardsEl.addEventListener('click', (e) => {
+    const read = e.target.closest('[data-read]');
+    const save = e.target.closest('[data-save]');
+    const cancel = e.target.closest('[data-cancel]');
+    if (read) {
+      const [i, k] = read.dataset.read.split(':'); const c = DATA.cards[Number(i)];
+      if (k === 'expected') { c.fold = null; c.reading = 'expected'; c.state = 'read'; c.items = []; c.by = 'An Claes on 2 Dec'; }
+      else c.fold = c.fold === k ? null : k;
+      return render();
+    }
+    if (cancel) { DATA.cards[Number(cancel.dataset.cancel)].fold = null; return render(); }
+    if (save) {
+      const i = Number(save.dataset.save); const c = DATA.cards[i]; const sec = cardsEl.children[i];
+      c.items = [...sec.querySelectorAll('.rc-item')].filter((b) => b.querySelector('[data-toggle]').checked).map((b) => ({
+        kind: b.dataset.kind, issue: c.fold === 'problem', text: b.querySelector('.rc-ta').textContent.trim(),
+        scope: [...b.querySelectorAll('.rc-scope span')].map((x) => x.textContent) }));
+      c.reading = c.fold; c.fold = null; c.state = 'read'; c.by = 'An Claes on 2 Dec';
+      return render();
+    }
+  });
+  cardsEl.addEventListener('change', (e) => {
+    if (e.target.matches('[data-toggle]')) e.target.closest('.rc-item').classList.toggle('off', !e.target.checked);
+  });
+  // ?fold=known or ?fold=problem opens the fold on the first card that waits.
+  const fold = params.get('fold');
+  if (fold === 'known' || fold === 'problem') { const c = DATA.cards.find((x) => x.state === 'open'); if (c) c.fold = fold; }
+  render();
 </script>
 </body>
 </html>
