@@ -4,6 +4,7 @@ import { createDatabase, migrate } from '@datahub/db';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { migrations } from './migrations/index.js';
+import * as pitfallsAsItems from './migrations/0032-pitfalls-as-items.js';
 
 // A Postgres to run against: CI starts one; locally, set DATAHUB_TEST_DATABASE_URL.
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -270,7 +271,7 @@ describe.skipIf(!url)('catalogue migrations', () => {
   });
 
   it('keeps the marks of a User on a conversation, only the three marks, and drops them with it (FR-CV-19)', async () => {
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0032'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0031-message-marks', 'Success']]);
     const message = (await sql<{ id: string }>`insert into messages (type, subject_kind, subject_id, writer_id, params, state) values ('MSG-CNV-01', 'collection', 'c-1', 'u-an', '{}'::jsonb, 'open') returning id`.execute(admin.db)).rows[0]!.id;
     const mark = (user: string, name: string) => sql`insert into message_marks (message_id, user_id, mark) values (${message}, ${user}, ${name})`.execute(admin.db);
@@ -281,5 +282,75 @@ describe.skipIf(!url)('catalogue migrations', () => {
     await expect(mark('u-an', 'someday')).rejects.toThrow(/check/);
     await sql`delete from messages where id = ${message}`.execute(admin.db);
     expect((await sql<{ count: string }>`select count(*) as count from message_marks`.execute(admin.db)).rows[0]!.count).toBe('0');
+  });
+
+  it('makes each text of pitfalls of before one item, as written, by whoever last wrote it as the Log says; an empty text none (DEC-RC-36)', async () => {
+    const journey = (await sql<{ id: string }>`select id from resources where key = 'p.d.journey'`.execute(admin.db)).rows[0]!.id;
+    const resource = async (key: string, pitfalls: string) =>
+      (
+        await sql<{ id: string }>`insert into resources (key, display_name, name, requested_name, resource_type, project_id, node_id, level, pitfalls)
+          values (${key}, ${key}, ${key}, ${key}, 'model', 'dbt-prod', ${`model.p.${key}`}, 2, ${pitfalls}) returning id`.execute(admin.db)
+      ).rows[0]!.id;
+    // As the published Resources held them in prod: a list of bullets, each a bold title and an explanation.
+    const written = [
+      '- **The current week is not complete.** Its leads still come in until Monday.',
+      '- **A lead counts once per agency.** Leads sent to two agencies count twice in the total.',
+    ].join('\n');
+    await sql`update resources set pitfalls = ${`  ${written}\n`} where id = ${journey}`.execute(admin.db);
+    const unlogged = await resource('p.d.unlogged', 'Do not average the position.');
+    const blank = await resource('p.d.blank', '   ');
+    const empty = await resource('p.d.empty', '');
+    const log = (id: string, field: string, actorId: string | null, actor: string, at: string) =>
+      sql`insert into resource_log (resource_id, log_id, params, actor_id, at) values (${id}, 'RES-005', ${JSON.stringify({ field, actor })}::jsonb, ${actorId}, ${at})`.execute(admin.db);
+    // Jan wrote the pitfalls first, An last; a later change of the intended use is not theirs.
+    await log(journey, 'pitfalls', 'u-jan', 'Jan Peeters', '2026-11-10T09:00:00Z');
+    await log(journey, 'pitfalls', 'u-an', 'An Claes', '2026-11-14T15:30:00Z');
+    await log(journey, 'intendedUse', 'u-bo', 'Bo Smet', '2026-11-20T08:00:00Z');
+    await log(blank, 'pitfalls', 'u-an', 'An Claes', '2026-11-14T15:30:00Z');
+    // A Known Gap of before, which stays as it is: not from the EDA, no issue.
+    await sql`insert into known_gaps (resource_id, text, added_by, added_by_name, added_at) values (${journey}, 'No partner leads before March.', 'u-an', 'An Claes', now())`.execute(admin.db);
+
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0032-pitfalls-as-items', 'Success']]);
+
+    const items = await sql<{ resourceId: string; text: string; addedBy: string | null; addedByName: string | null; addedAt: Date | null; eda: unknown; issue: boolean }>`
+      select resource_id, text, added_by, added_by_name, added_at, eda, issue from pitfalls order by added_at nulls last`.execute(admin.db);
+    expect(items.rows).toEqual([
+      { resourceId: journey, text: written, addedBy: 'u-an', addedByName: 'An Claes', addedAt: new Date('2026-11-14T15:30:00Z'), eda: null, issue: false },
+      { resourceId: unlogged, text: 'Do not average the position.', addedBy: null, addedByName: null, addedAt: null, eda: null, issue: false },
+    ]);
+    expect(items.rows.map((row) => row.resourceId)).not.toContain(blank);
+    expect(items.rows.map((row) => row.resourceId)).not.toContain(empty);
+    const columns = await sql<{ name: string }>`select column_name as name from information_schema.columns where table_schema = ${schema} and table_name = 'resources' and column_name = 'pitfalls'`.execute(admin.db);
+    expect(columns.rows).toEqual([]);
+    expect((await sql<{ eda: unknown; issue: boolean }>`select eda, issue from known_gaps`.execute(admin.db)).rows).toEqual([{ eda: null, issue: false }]);
+
+    // A pitfall is never empty nor longer than 2000 characters; an issue is only from the EDA; where it came from is an object.
+    const add = (text: string, eda: object | null = null, issue = false) =>
+      sql`insert into pitfalls (resource_id, text, eda, issue) values (${journey}, ${text}, ${eda === null ? null : JSON.stringify(eda)}::jsonb, ${issue})`.execute(admin.db);
+    await expect(add('')).rejects.toThrow(/check/);
+    await expect(add('x'.repeat(2001))).rejects.toThrow(/check/);
+    await expect(add('Counted twice.', null, true)).rejects.toThrow(/pitfalls_issue_from_eda/);
+    await expect(add('Counted twice.', ['distributionOfCategories'])).rejects.toThrow(/pitfalls_eda_object/);
+    await add('Partner leads count twice.', { probe: 'distributionOfCategories', field: 'lead_source' }, true);
+    await expect(sql`update known_gaps set issue = true`.execute(admin.db)).rejects.toThrow(/known_gaps_issue_from_eda/);
+    await sql`update known_gaps set eda = ${JSON.stringify({ probe: 'nullsPerKeyField', field: null })}::jsonb, issue = true`.execute(admin.db);
+
+    // Down: the items back as one text, joined by a blank line in their order; where they came from goes.
+    await pitfallsAsItems.down(admin.db);
+    const texts = await sql<{ id: string; pitfalls: string }>`select id, pitfalls from resources where id in (${journey}, ${unlogged}, ${blank})`.execute(admin.db);
+    expect(Object.fromEntries(texts.rows.map((row) => [row.id, row.pitfalls]))).toEqual({
+      [journey]: `${written}\n\nPartner leads count twice.`,
+      [unlogged]: 'Do not average the position.',
+      [blank]: '',
+    });
+    const gapColumns = await sql<{ name: string }>`select column_name as name from information_schema.columns where table_schema = ${schema} and table_name = 'known_gaps'`.execute(admin.db);
+    expect(gapColumns.rows.map((row) => row.name)).not.toContain('eda');
+    expect(gapColumns.rows.map((row) => row.name)).not.toContain('issue');
+    const tables = await sql<{ name: string }>`select table_name as name from information_schema.tables where table_schema = ${schema} and table_name = 'pitfalls'`.execute(admin.db);
+    expect(tables.rows).toEqual([]);
+    // And up again: each text one item once more.
+    await pitfallsAsItems.up(admin.db);
+    expect((await sql<{ text: string }>`select text from pitfalls where resource_id = ${journey}`.execute(admin.db)).rows).toEqual([{ text: `${written}\n\nPartner leads count twice.` }]);
   });
 });

@@ -1,4 +1,4 @@
-import type { EdaField, EdaResource } from '@datahub/contracts/eda';
+import type { EdaDrop, EdaField, EdaResource, Who } from '@datahub/contracts/eda';
 import type { ModelType, TypeRole } from '@datahub/contracts/model-types';
 import type { IdTokenSource } from '@datahub/google';
 
@@ -42,6 +42,11 @@ export interface Catalogue {
   seen(authorization: string): Promise<SeenResource[]>;
   /** Tells catalogue, as eda itself, that the EDA of a Resource is Explored (TR-ED-05). */
   explored(resourceId: string): Promise<void>;
+  /**
+   * Asks catalogue, as eda itself, to drop what was recorded on the Resource Card from a result that the User read as
+   * Expected (DEC-ED-40): every Known Gap and pitfall of that EDA-Probe and field, issues too. How many of each went.
+   */
+  drop(resourceId: string, drop: EdaDrop, by: Who): Promise<{ gaps: number; pitfalls: number }>;
 }
 
 /** catalogue did not tell what the User may see, or did not take what eda told it; eda answers 503 rather than guess. */
@@ -113,8 +118,9 @@ export function sourceOf(resource: CatalogueResource): EdaSource {
 }
 
 /**
- * catalogue, asked with the Access Token of the User, so that it answers for them; told that an EDA is Explored as
- * eda itself, with a Google ID token for catalogue's address (TR-ED-05).
+ * catalogue, asked with the Access Token of the User, so that it answers for them; told that an EDA is Explored, and
+ * asked to drop what was recorded from a result read as Expected, as eda itself, with a Google ID token for catalogue's
+ * address (TR-ED-05, DEC-ED-40).
  */
 export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, idToken?: IdTokenSource): Catalogue {
   /** A GET as the User: null for what they may not see (404, or 400 for an ID that is none). */
@@ -155,19 +161,30 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
     },
 
     async explored(resourceId) {
-      if (!idToken) throw new CatalogueUnavailable('eda has no identity of its own to call catalogue with');
-      let response: Response;
-      try {
-        response = await request(new URL(`/internal/resources/${encodeURIComponent(resourceId)}/eda`, baseUrl), {
-          method: 'POST',
-          headers: { authorization: `Bearer ${await idToken(baseUrl)}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ explored: true }),
-          signal: AbortSignal.timeout(10_000),
-        });
-      } catch (error) {
-        throw new CatalogueUnavailable('catalogue did not answer', { cause: error });
-      }
+      const response = await asEda(`/internal/resources/${encodeURIComponent(resourceId)}/eda`, { explored: true });
       if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for an EDA that is Explored`);
     },
+
+    async drop(resourceId, drop, by) {
+      const response = await asEda(`/internal/resources/${encodeURIComponent(resourceId)}/eda-drops`, { probe: drop.probe, field: drop.field, by: { id: by.id, name: by.name } });
+      if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for what to drop from a result read as Expected`);
+      const { dropped } = (await response.json()) as { dropped: { gaps: number; pitfalls: number } };
+      return dropped;
+    },
   };
+
+  /** A POST as eda itself, with its Google ID token for catalogue's address (TR-ED-05). */
+  async function asEda(path: string, body: unknown): Promise<Response> {
+    if (!idToken) throw new CatalogueUnavailable('eda has no identity of its own to call catalogue with');
+    try {
+      return await request(new URL(path, baseUrl), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await idToken(baseUrl)}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      throw new CatalogueUnavailable('catalogue did not answer', { cause: error });
+    }
+  }
 }

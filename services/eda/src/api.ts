@@ -431,7 +431,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
   });
 
-  // The reading of a result by who works on the EDA, which can be changed (FR-ED-11); the EDA as it is after.
+  // The reading of a result by who works on the EDA, which can be changed (FR-ED-11); the EDA as it is after. Read as
+  // Expected, catalogue drops what was recorded from it (DEC-ED-40).
   app.put<{ Params: { id: string; probe: string }; Body: unknown }>('/resources/:id/eda/probes/:probe/readings', async (request, reply) => {
     const probe = request.params.probe;
     if (!isProbe(probe)) return reply.code(404).send(NO_PROBE);
@@ -446,7 +447,19 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (!last?.results.some((result) => result.subject === asked.subject)) {
         return reply.code(404).send({ error: 'not_found', message: `This EDA-Probe has no result for ${asked.subject === '' ? 'the table as a whole' : asked.subject} to read.` });
       }
-      await edas.read(eda.id, { probe, subject: asked.subject, reading: asked.reading, by: whoOf(request) });
+      const by = whoOf(request);
+      await edas.read(eda.id, { probe, subject: asked.subject, reading: asked.reading, by });
+      // Read as Expected, what was recorded from it drops from the Resource Card, issues too (DEC-ED-40). The reading
+      // stays kept when catalogue does not take it: the next Expected asks again.
+      if (asked.reading === 'expected') {
+        const field = asked.subject === '' ? null : asked.subject;
+        try {
+          const dropped = await catalogue.drop(source.resource.id, { probe, field }, by);
+          if (dropped.gaps + dropped.pitfalls > 0) request.log.info({ resource: source.resource.id, probe, field, ...dropped }, 'What was recorded from a result read as Expected was dropped');
+        } catch (error) {
+          request.log.error({ err: error, resource: source.resource.id, probe, field }, 'catalogue did not drop what was recorded from a result read as Expected; the next Expected asks again');
+        }
+      }
       return await settle(request, source, eda);
     } catch (error) {
       return unavailable(error, reply, request);

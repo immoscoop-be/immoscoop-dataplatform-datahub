@@ -2,12 +2,14 @@
   import type { GapScope } from '@datahub/contracts/gaps';
   import { hasScope } from '@datahub/contracts/gaps';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
-  import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
+  import { t } from '@datahub/ui/foundations/texts.svelte.js';
   import IconButton from '@datahub/ui/primitives/IconButton.svelte';
   import type { Field, KnownGap } from '../lib/catalogue.js';
   import type { GapProposal } from '../lib/gaps.js';
   import GapForm from './GapForm.svelte';
   import GapScopeView from './GapScope.svelte';
+  import IssueChip from './IssueChip.svelte';
+  import RecordedMeta from './RecordedMeta.svelte';
 
   /**
    * The Known Gaps of a Resource, a part of its Overview (FR-RC-21, DEC-UX-170): a list, one gap per line, each with
@@ -16,9 +18,11 @@
    * own line, without editing the others; every change goes into its Log. The why is plain text. A gap proposed
    * elsewhere, such as by Dig into (FR-ED-20), opens in the form of a new gap, filled in, for the User to save or not.
    * The Known Gaps are advised, not required to publish: without one, a Resource has none known, and there is no
-   * "Nothing to add" (DEC-MR-22, DEC-UX-333).
+   * "Nothing to add" (DEC-MR-22, DEC-UX-333). One recorded from a result of the EDA links to its EDA-Probe on the line
+   * of who added it; an issue carries the chip Issue and is not removed by hand (DEC-UX-384, DEC-ED-40).
    */
   let {
+    resource,
     gaps,
     fields,
     dateField = null,
@@ -29,6 +33,8 @@
     adding = $bindable(false),
     proposal = $bindable(null),
   }: {
+    /** The Resource, for the link to the EDA. */
+    resource: string;
     gaps: readonly KnownGap[];
     /** The fields of the Resource, to narrow a gap down by. */
     fields: readonly Field[];
@@ -50,8 +56,6 @@
   let failed = $state(false);
 
   const known = $derived(new Set(fields.map((field) => field.name)));
-  const LOCALES = { nl: 'nl-BE', en: 'en-GB' } as const;
-  const day = (at: string) => new Intl.DateTimeFormat(LOCALES[currentLanguage()], { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(at));
 
   async function attempt(work: () => Promise<boolean>): Promise<boolean> {
     busy = true;
@@ -99,9 +103,9 @@
         {:else}
           <Icon name="circle-dashed-fill" />
           <div class="body">
-            <p>{gap.text}</p>
+            <p>{#if gap.issue}<IssueChip />{/if}{gap.text}</p>
             {#if hasScope(gap.scope)}<GapScopeView scope={gap.scope} {known} />{/if}
-            {#if gap.addedBy && gap.addedAt}<span class="meta">{t('gaps.addedBy', { name: gap.addedBy, date: day(gap.addedAt) })}</span>{/if}
+            <RecordedMeta {resource} addedBy={gap.addedBy} addedAt={gap.addedAt} eda={gap.eda} />
           </div>
           {#if canEdit}
             <span class="tools">
@@ -113,7 +117,7 @@
                   changing = gap.id;
                 }}
               />
-              <IconButton icon="trash" label={t('gaps.remove')} disabled={busy} onclick={() => attempt(() => onremove(gap))} />
+              {#if !gap.issue}<IconButton icon="trash" label={t('gaps.remove')} disabled={busy} onclick={() => attempt(() => onremove(gap))} />{/if}
             </span>
           {/if}
         {/if}
@@ -151,7 +155,6 @@
   .gap > :global(.icon) { color: var(--text-muted); margin-top: 3px; flex: none; }
   .body { flex: 1; min-width: 0; }
   .body p { margin: 0 0 4px; font-size: var(--text-small); line-height: 1.55; color: var(--text-primary); white-space: pre-line; }
-  .meta { font-size: var(--text-meta); color: var(--text-muted); }
   .tools { display: flex; gap: 2px; flex: none; opacity: 0; }
   .gap:hover .tools, .gap:focus-within .tools { opacity: 1; }
   .adding { margin-top: 6px; }

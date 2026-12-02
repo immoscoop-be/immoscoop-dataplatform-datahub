@@ -82,6 +82,8 @@ query, the only service that reads data, gets `POST /resources/{id}/eda/runs` wi
 
 When every needed EDA-Probe of an EDA is complete, eda sets it to `explored` and calls `POST /internal/resources/{id}/eda` of catalogue with `{ explored: true }`, with its Google ID token for catalogue's address, which catalogue checks against `DATAHUB_EDA_SERVICE_ACCOUNT`. catalogue keeps on the Resource that it is explored (a migration), so that a Resource at 3 · Confirmed becomes 4 · Explored and stays so whenever it recomputes the Level, and writes it in its Log (`RES-002`). `{ explored: false }`, when an EDA goes, takes it back to 3 · Confirmed with `MAT-021` and the Message of a Level that drops, cause `eda` ([MSG-RES-05](../functional/message-catalogue.md#msg-res-05)); in the first build no EDA goes.
 
+*Note of 2026-12-02: eda asks catalogue in the same way, after a reading of Expected, to drop what was recorded on the Resource Card from that result, `POST /internal/resources/{id}/eda-drops` ([TR-SR-45](04-stacks-and-resources.md#tr-sr-45)).*
+
 <a id="tr-ed-06"></a>
 ### TR-ED-06 · The Permission eda.use, on for Admin only
 

@@ -108,6 +108,46 @@ export const LOG_CATALOGUE = {
       nl: 'Known Gap verwijderd door {actor}: {gap}',
     },
   },
+  'RES-014': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall'],
+    text: {
+      en: 'Pitfall added by {actor}: {pitfall}',
+      nl: 'Pitfall toegevoegd door {actor}: {pitfall}',
+    },
+  },
+  'RES-015': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall'],
+    text: {
+      en: 'Pitfall changed by {actor}: {pitfall}',
+      nl: 'Pitfall gewijzigd door {actor}: {pitfall}',
+    },
+  },
+  'RES-016': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall'],
+    text: {
+      en: 'Pitfall removed by {actor}: {pitfall}',
+      nl: 'Pitfall verwijderd door {actor}: {pitfall}',
+    },
+  },
+  'RES-017': {
+    about: 'resource',
+    parameters: ['actor', 'gap', 'probe', 'field'],
+    text: {
+      en: 'Known Gap dropped, its result of the EDA read as Expected by {actor}: {gap}',
+      nl: 'Known Gap weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {gap}',
+    },
+  },
+  'RES-018': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall', 'probe', 'field'],
+    text: {
+      en: 'Pitfall dropped, its result of the EDA read as Expected by {actor}: {pitfall}',
+      nl: 'Pitfall weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {pitfall}',
+    },
+  },
   'COL-001': {
     about: 'collection',
     parameters: ['actor', 'name', 'ownerUnit', 'visibility'],

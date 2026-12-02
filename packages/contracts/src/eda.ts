@@ -810,3 +810,26 @@ export function neededOf(resource: EdaResource, runs: readonly RunCover[]): { to
   const needed = probesFor(resource.modelType).filter((probe) => isNeeded(probe, resource));
   return { total: needed.length, complete: needed.filter((probe) => isComplete(probe, resource, runs)).length };
 }
+
+// ----------------------------------------------------------------------------------------------------------------
+// What the Resource Card keeps from the EDA (DEC-ED-38 to DEC-ED-41, DEC-RC-36)
+
+/**
+ * Where a Known Gap or a pitfall recorded from a result of the EDA came from (DEC-ED-38): the EDA-Probe and the field
+ * of the result, or null for the table as a whole. It drops from the Resource Card when that result is read as
+ * Expected afterwards, or its field leaves the EDA-Probe (DEC-ED-40).
+ */
+export interface EdaLink {
+  probe: ProbeKey;
+  field: string | null;
+}
+
+/** What eda asks catalogue to drop when a result is read as Expected (DEC-ED-40): what was recorded from it. */
+export interface EdaDrop {
+  probe: ProbeKey;
+  /** The field of the result; null for the table as a whole. */
+  field: string | null;
+}
+
+/** At most this many characters in the text of a pitfall (DEC-RC-36). */
+export const PITFALL_MAX = 2000;

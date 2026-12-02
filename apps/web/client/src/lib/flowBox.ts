@@ -63,7 +63,7 @@ function holds(resource: ResourceDetail, id: FlowStepId): string {
       return t('flow.done.fields');
     case 'pitfalls': {
       const said = none('pitfalls');
-      return card.pitfalls || !said ? t('flow.done.written') : t('flow.done.none', { by: said.by });
+      return card.pitfalls.length > 0 || !said ? t('flow.done.written') : t('flow.done.none', { by: said.by });
     }
     case 'since': {
       const reliable = card.reliableSince;

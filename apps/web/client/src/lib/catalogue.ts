@@ -1,4 +1,5 @@
 import type { ReliableSince, ReliableSinceInput } from '@datahub/contracts/reliable';
+import type { EdaLink } from '@datahub/contracts/eda';
 import type { GapScope } from '@datahub/contracts/gaps';
 import type { Journey, JourneyAnswer, JourneyStepId } from '@datahub/contracts/journey';
 import type { MissingOfType, ModelType, TypeField, TypeRole } from '@datahub/contracts/model-types';
@@ -102,16 +103,37 @@ export interface KnownGap {
   scope: GapScope | null;
   addedBy: string | null;
   addedAt: string | null;
+  /** The EDA-Probe and field of the result it was recorded from, if it was (DEC-ED-38); it drops when that result is read as Expected. */
+  eda?: EdaLink | null;
+  /** Recorded as A problem: it stays until its result is read as Expected after a new run, and is not removed by hand (DEC-ED-40). */
+  issue?: boolean;
+}
+
+/** A pitfall, one item in inline Markdown, with who added it and when; neither for the text of before (DEC-RC-36, FR-RC-36). */
+export interface Pitfall {
+  id: string;
+  text: string;
+  addedBy: string | null;
+  addedAt: string | null;
+  eda?: EdaLink | null;
+  issue?: boolean;
+}
+
+/** Where a Known Gap or a pitfall comes from when it was recorded from the EDA, and whether it is an issue (DEC-ED-38). */
+export interface FromEda {
+  eda: EdaLink;
+  issue: boolean;
 }
 
 /** What changes about a Resource at once; its Known Gaps change one at a time (FR-RC-21). */
-export type CardChanges = Partial<Omit<Card, 'knownGaps' | 'reliableSince'> & { reliableSince: ReliableSinceInput | null }>;
+export type CardChanges = Partial<Omit<Card, 'knownGaps' | 'pitfalls' | 'reliableSince'> & { reliableSince: ReliableSinceInput | null }>;
 
 /** What the Owner and the Data Team keep about a Resource in Data Hub (FR-RC-15, TR-SR-10). */
 export interface Card {
   businessDescription: string;
   intendedUse: string;
-  pitfalls: string;
+  /** One item each, in the order they were added (FR-RC-36). */
+  pitfalls: Pitfall[];
   /** One item each, in the order they were added (FR-RC-21). */
   knownGaps: KnownGap[];
   /**
@@ -393,9 +415,9 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     async editResource(id: string, changes: CardChanges): Promise<ResourceDetail> {
       return ((await (await call(resource(id), { method: 'PATCH', body: changes })).json()) as { resource: ResourceDetail }).resource;
     },
-    /** Adds a Known Gap, with who added it and when (FR-RC-21). */
-    async addGap(id: string, text: string, scope: GapScope | null): Promise<KnownGap> {
-      return ((await (await call(`${resource(id)}/gaps`, { method: 'POST', body: { text, scope } })).json()) as { gap: KnownGap }).gap;
+    /** Adds a Known Gap, with who added it and when (FR-RC-21); from the EDA, with where it came from (DEC-ED-38). */
+    async addGap(id: string, text: string, scope: GapScope | null, from?: FromEda): Promise<KnownGap> {
+      return ((await (await call(`${resource(id)}/gaps`, { method: 'POST', body: { text, scope, ...(from ?? {}) } })).json()) as { gap: KnownGap }).gap;
     },
     /** Changes the text of one Known Gap; who added it stays. */
     async changeGap(id: string, gapId: string, text: string, scope: GapScope | null): Promise<KnownGap> {
@@ -404,6 +426,18 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     /** Removes one Known Gap. */
     async removeGap(id: string, gapId: string): Promise<void> {
       await call(`${resource(id)}/gaps/${encodeURIComponent(gapId)}`, { method: 'DELETE' });
+    },
+    /** Adds a pitfall, with who added it and when; from the EDA, with where it came from (FR-RC-36). */
+    async addPitfall(id: string, text: string, from?: FromEda): Promise<Pitfall> {
+      return ((await (await call(`${resource(id)}/pitfalls`, { method: 'POST', body: { text, ...(from ?? {}) } })).json()) as { pitfall: Pitfall }).pitfall;
+    },
+    /** Changes the text of one pitfall; who added it, and where it came from, stay. */
+    async changePitfall(id: string, pitfallId: string, text: string): Promise<Pitfall> {
+      return ((await (await call(`${resource(id)}/pitfalls/${encodeURIComponent(pitfallId)}`, { method: 'PATCH', body: { text } })).json()) as { pitfall: Pitfall }).pitfall;
+    },
+    /** Removes one pitfall; an issue is not removed by hand (DEC-ED-40). */
+    async removePitfall(id: string, pitfallId: string): Promise<void> {
+      await call(`${resource(id)}/pitfalls/${encodeURIComponent(pitfallId)}`, { method: 'DELETE' });
     },
     /** Writes the Business Descriptions of fields; an empty one removes it (FR-RC-16). */
     async describeFields(id: string, fields: readonly { name: string; businessDescription: string }[]): Promise<ResourceDetail> {

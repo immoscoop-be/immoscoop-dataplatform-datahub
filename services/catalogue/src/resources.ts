@@ -1,3 +1,4 @@
+import type { EdaDrop, EdaLink } from '@datahub/contracts/eda';
 import { fieldsOf, type GapScope, hasScope } from '@datahub/contracts/gaps';
 import { type Journey, type JourneyAnswer, journeyOf, type JourneyStepId, journeyStep } from '@datahub/contracts/journey';
 import type { ReliableSince } from '@datahub/contracts/reliable';
@@ -156,7 +157,8 @@ export interface Card {
   businessDescription: string;
   /** The Known Behaviour (DEC-DH-18): intended use and pitfalls, and the Known Gaps (DEC-RC-12). */
   intendedUse: string;
-  pitfalls: string;
+  /** One item each, in inline Markdown, in the order they were added (DEC-RC-36, FR-RC-36). */
+  pitfalls: Pitfall[];
   /** One item each, in the order they were added (FR-RC-21). */
   knownGaps: KnownGap[];
   /**
@@ -170,8 +172,18 @@ export interface Card {
   keyFields: string[];
 }
 
-export const CARD_KEYS = ['businessDescription', 'intendedUse', 'pitfalls', 'knownGaps', 'reliableSince', 'dateField', 'keyFields'] as const;
+/** What changes about a Resource at once; its pitfalls change one at a time, through their own routes (DEC-RC-36). */
+export const CARD_KEYS = ['businessDescription', 'intendedUse', 'knownGaps', 'reliableSince', 'dateField', 'keyFields'] as const;
 export type CardKey = (typeof CARD_KEYS)[number];
+
+/**
+ * Where a Known Gap or a pitfall recorded from a result of the EDA came from, and whether it was recorded as A problem:
+ * an issue, which ends only when that result is read as Expected (DEC-ED-38, DEC-ED-40).
+ */
+export interface FromEda {
+  eda: EdaLink;
+  issue: boolean;
+}
 
 /** A Known Gap of a Resource, with who added it and when; neither for a gap of before (FR-RC-21). */
 export interface KnownGap {
@@ -181,16 +193,37 @@ export interface KnownGap {
   scope: GapScope | null;
   addedBy: string | null;
   addedAt: Date | null;
+  /** The EDA-Probe and field of the result it was recorded from; null when it was not (DEC-ED-38). */
+  eda: EdaLink | null;
+  /** Recorded as A problem: it is not removed by hand, and ends when its result is read as Expected (DEC-ED-40). */
+  issue: boolean;
+}
+
+/**
+ * A pitfall of a Resource: its text in inline Markdown, without a period, fields or rows (DEC-ED-41), with who added it
+ * and when; neither for the text of before when the Log does not say (DEC-RC-36). From the EDA as a Known Gap may be.
+ */
+export interface Pitfall {
+  id: string;
+  text: string;
+  addedBy: string | null;
+  addedAt: Date | null;
+  eda: EdaLink | null;
+  issue: boolean;
 }
 
 /**
  * What changes about a Resource at once (FR-RC-15): its Known Gaps as their texts, the whole list, which Data Hub
- * turns into the gaps added and removed; one gap at a time goes through addGap, changeGap and removeGap.
+ * turns into the gaps added and removed; one gap at a time goes through addGap, changeGap and removeGap, and every
+ * pitfall through addPitfall, changePitfall and removePitfall.
  */
-export type CardChanges = Partial<Omit<Card, 'knownGaps' | 'reliableSince'> & { knownGaps: string[]; reliableSince: ReliableSince | null }>;
+export type CardChanges = Partial<Omit<Card, 'knownGaps' | 'pitfalls' | 'reliableSince'> & { knownGaps: string[]; reliableSince: ReliableSince | null }>;
 
 /** At most this many Known Gaps per Resource. */
 export const MAX_GAPS = 50;
+
+/** At most this many pitfalls per Resource, as many as Known Gaps (DEC-RC-36). */
+export const MAX_PITFALLS = MAX_GAPS;
 
 /** A field with its Business Description next to its description from dbt (FR-RC-16). */
 export interface Field extends Column {
@@ -259,10 +292,21 @@ export type EditOutcome =
   | { outcome: 'not_described' }
   | { outcome: 'invalid'; message: string }
   /** A field that changes is one the User may not describe (DEC-PL-03); nothing changed. */
-  | { outcome: 'forbidden'; field: CardKey };
+  | { outcome: 'forbidden'; field: CardKey }
+  /** The list of Known Gaps leaves out an issue, which is not removed by hand (DEC-ED-40); nothing changed. */
+  | { outcome: 'issue' };
 
-/** What adding, changing or removing a Known Gap came to: the gap, or why not. */
-export type GapOutcome = { outcome: 'done'; gap: KnownGap | null } | { outcome: 'not_found' } | { outcome: 'invalid'; message: string };
+/**
+ * What adding, changing or removing a Known Gap came to: the gap, or why not; an issue is not removed by hand, it ends
+ * when its result is read as Expected (DEC-ED-40).
+ */
+export type GapOutcome = { outcome: 'done'; gap: KnownGap | null } | { outcome: 'not_found' } | { outcome: 'invalid'; message: string } | { outcome: 'issue' };
+
+/** What adding, changing or removing a pitfall came to, as for a Known Gap (DEC-RC-36). */
+export type PitfallOutcome = { outcome: 'done'; pitfall: Pitfall | null } | { outcome: 'not_found' } | { outcome: 'invalid'; message: string } | { outcome: 'issue' };
+
+/** What eda asking to drop what was recorded from a result came to (DEC-ED-40): how many of each, or no such Resource. */
+export type DropOutcome = { outcome: 'dropped'; gaps: number; pitfalls: number } | { outcome: 'not_found' };
 
 /** A Resource to add, with what the Data Admin recorded for it, if anything. */
 export interface AddItem {
@@ -348,13 +392,30 @@ export interface Resources {
    * changes is not allowed, as the Permissions of the User say (DEC-PL-03); one sent as it is changes nothing.
    */
   edit(id: string, changes: CardChanges, viewer: Viewer, allowed?: (field: CardKey) => boolean): Promise<EditOutcome>;
-  /** Adds a Known Gap, with who added it and when (FR-RC-21). */
-  addGap(id: string, text: string, scope: GapScope | null, viewer: Viewer): Promise<GapOutcome>;
-  /** Changes the text of one Known Gap; who added it stays. */
-  /** Changes its text and, when given, its scope; without one, its scope stays (FR-RC-24). */
+  /**
+   * Adds a Known Gap, with who added it and when (FR-RC-21); recorded from a result of the EDA, with where it came from
+   * and whether it is an issue (DEC-ED-38).
+   */
+  addGap(id: string, text: string, scope: GapScope | null, viewer: Viewer, from?: FromEda | null): Promise<GapOutcome>;
+  /**
+   * Changes the text of one Known Gap and, when given, its scope; without one, its scope stays (FR-RC-24). Who added
+   * it, where it came from and whether it is an issue stay.
+   */
   changeGap(id: string, gapId: string, text: string, scope: GapScope | null | undefined, viewer: Viewer): Promise<GapOutcome>;
-  /** Removes one Known Gap. */
+  /** Removes one Known Gap; never an issue (DEC-ED-40). */
   removeGap(id: string, gapId: string, viewer: Viewer): Promise<GapOutcome>;
+  /** Adds a pitfall, with who added it and when; from the EDA, with where it came from and whether it is an issue (DEC-RC-36). */
+  addPitfall(id: string, text: string, viewer: Viewer, from?: FromEda | null): Promise<PitfallOutcome>;
+  /** Changes the text of one pitfall; who added it, where it came from and whether it is an issue stay. */
+  changePitfall(id: string, pitfallId: string, text: string, viewer: Viewer): Promise<PitfallOutcome>;
+  /** Removes one pitfall; never an issue (DEC-ED-40). */
+  removePitfall(id: string, pitfallId: string, viewer: Viewer): Promise<PitfallOutcome>;
+  /**
+   * Drops every Known Gap and pitfall recorded from one result of the EDA, issues too, as eda asks once that result is
+   * read as Expected (DEC-ED-40): those whose EDA-Probe and field are the ones given, a field of null only those of the
+   * table as a whole. Each goes into the Log, by whoever read it.
+   */
+  dropFromEda(id: string, drop: EdaDrop, by: { id: string; name: string }): Promise<DropOutcome>;
   /** Writes, changes or removes the Business Descriptions of fields; an empty text removes one (FR-RC-16). */
   describeFields(id: string, descriptions: readonly { field: string; text: string }[], viewer: Viewer): Promise<EditOutcome>;
   /**
@@ -431,13 +492,13 @@ function reliableOf(row: Row, day: string | null): ReliableSince | null {
   return row.reliableSinceFrom === null ? null : { from: row.reliableSinceFrom, day: row.reliableSinceFrom === 'day' ? day : null, why: row.reliableSinceWhy };
 }
 
-/** What Data Hub keeps about a Resource, from its row and its Known Gaps, with its reliable day read as text. */
-function cardOf(row: Row, reliableDay: string | null, knownGaps: KnownGap[]): Card {
+/** What Data Hub keeps about a Resource, from its row, its pitfalls and its Known Gaps, with its reliable day read as text. */
+function cardOf(row: Row, reliableDay: string | null, knownGaps: KnownGap[], pitfalls: Pitfall[]): Card {
   const reliable = reliableOf(row, reliableDay);
   return {
     businessDescription: row.businessDescription,
     intendedUse: row.intendedUse,
-    pitfalls: row.pitfalls,
+    pitfalls,
     knownGaps,
     reliableSince: reliable && { ...reliable, setBy: row.reliableSinceByName, setAt: row.reliableSinceAt },
     dateField: row.dateField,
@@ -445,14 +506,40 @@ function cardOf(row: Row, reliableDay: string | null, knownGaps: KnownGap[]): Ca
   };
 }
 
+/** What a Known Gap gives, as it is read. */
+const GAP_COLUMNS = ['id', 'text', 'scope', 'addedByName', 'addedAt', 'eda', 'issue'] as const;
+
 /** The Known Gaps of a Resource, in the order they were added (FR-RC-21). */
 async function gapsOf(from: Database, resourceId: string): Promise<KnownGap[]> {
-  const rows = await from.selectFrom('knownGaps').select(['id', 'text', 'scope', 'addedByName', 'addedAt']).where('resourceId', '=', resourceId).orderBy('id').execute();
+  const rows = await from.selectFrom('knownGaps').select(GAP_COLUMNS).where('resourceId', '=', resourceId).orderBy('id').execute();
   return rows.map(gapOf);
 }
 
-function gapOf(row: { id: string; text: string; scope: GapScope | null; addedByName: string | null; addedAt: Date | null }): KnownGap {
-  return { id: String(row.id), text: row.text, scope: row.scope, addedBy: row.addedByName, addedAt: row.addedAt };
+function gapOf(row: { id: string; text: string; scope: GapScope | null; addedByName: string | null; addedAt: Date | null; eda: EdaLink | null; issue: boolean }): KnownGap {
+  return { id: String(row.id), text: row.text, scope: row.scope, addedBy: row.addedByName, addedAt: row.addedAt, eda: row.eda, issue: row.issue };
+}
+
+/** What a pitfall gives, as it is read. */
+const PITFALL_COLUMNS = ['id', 'text', 'addedByName', 'addedAt', 'eda', 'issue'] as const;
+
+/** The pitfalls of a Resource, in the order they were added (DEC-RC-36). */
+async function pitfallsOf(from: Database, resourceId: string): Promise<Pitfall[]> {
+  const rows = await from.selectFrom('pitfalls').select(PITFALL_COLUMNS).where('resourceId', '=', resourceId).orderBy('id').execute();
+  return rows.map(pitfallOf);
+}
+
+function pitfallOf(row: { id: string; text: string; addedByName: string | null; addedAt: Date | null; eda: EdaLink | null; issue: boolean }): Pitfall {
+  return { id: String(row.id), text: row.text, addedBy: row.addedByName, addedAt: row.addedAt, eda: row.eda, issue: row.issue };
+}
+
+/**
+ * Checks where a Known Gap or a pitfall from the EDA came from against the Resource (DEC-ED-38): its field is one of
+ * the fields of the Resource, or null for the table as a whole. Returns the problem as a sentence when there is one.
+ */
+async function edaProblem(from: Database, resourceId: string, eda: EdaLink): Promise<string | null> {
+  if (eda.field === null) return null;
+  const found = await from.selectFrom('resourceFields').select('name').where('resourceId', '=', resourceId).where('name', '=', eda.field).executeTakeFirst();
+  return found ? null : `${eda.field} is no field of this Resource.`;
 }
 
 /** The Questions and Signals that open a conversation (FR-CV-01): those not closed are open. */
@@ -463,7 +550,7 @@ const ASKING = ['MSG-CNV-01', 'MSG-CNV-03'];
  * Questions and Signals on it, and what the Owner Unit said where the card cannot tell it (DEC-MR-16).
  */
 async function journeyFrom(from: Database, row: Row): Promise<Journey> {
-  const [fields, gaps, mappings, open, records, day] = await Promise.all([
+  const [fields, gaps, pitfalls, mappings, open, records, day] = await Promise.all([
     from
       .selectFrom('resourceFields')
       .leftJoin('fieldDescriptions', (join) => join.onRef('fieldDescriptions.resourceId', '=', 'resourceFields.resourceId').onRef('fieldDescriptions.field', '=', 'resourceFields.name'))
@@ -471,6 +558,7 @@ async function journeyFrom(from: Database, row: Row): Promise<Journey> {
       .where('resourceFields.resourceId', '=', row.id)
       .execute(),
     from.selectFrom('knownGaps').select((eb) => eb.fn.countAll<string>().as('count')).where('resourceId', '=', row.id).executeTakeFirstOrThrow(),
+    from.selectFrom('pitfalls').select((eb) => eb.fn.countAll<string>().as('count')).where('resourceId', '=', row.id).executeTakeFirstOrThrow(),
     from.selectFrom('resourceMappings').select((eb) => eb.fn.countAll<string>().as('count')).where('resourceId', '=', row.id).executeTakeFirstOrThrow(),
     from
       .selectFrom('messages')
@@ -492,7 +580,7 @@ async function journeyFrom(from: Database, row: Row): Promise<Journey> {
     keyFields: row.keyFields,
     fields: fields.map((field) => ({ name: field.name, businessDescription: field.text ?? '' })),
     intendedUse: row.intendedUse,
-    pitfalls: row.pitfalls,
+    pitfalls: Number(pitfalls.count),
     knownGaps: Number(gaps.count),
     reliableSince: reliableOf(row, day.day),
     modelType: row.modelType,
@@ -520,7 +608,7 @@ async function scopeProblem(from: Database, resourceId: string, scope: GapScope,
   return field && kindOf(field.dataType) !== 'date' ? `${on} holds no date: a period is read on a field of type DATE, DATETIME or TIMESTAMP.` : null;
 }
 
-/** The words of a Known Gap as its Log Entry keeps them: the first 200 characters. */
+/** The words of a Known Gap or a pitfall as its Log Entry keeps them: the first 200 characters. */
 const gapWords = (text: string) => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
 
 /** A Business Description is written from 2 · Described on (DEC-MR-10). */
@@ -1098,7 +1186,7 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
         leftOut,
         details,
         typeState: typeStateOf(row.modelType, typeFields, fields, row.grainSentence),
-        card: cardOf(row, row.reliableDay, await gapsOf(db, id)),
+        card: cardOf(row, row.reliableDay, await gapsOf(db, id), await pitfallsOf(db, id)),
         publication:
           row.publishedAt && confirmation
             ? { publishedAt: row.publishedAt, publishedBy: row.publishedBy ?? '', confirmedAt: confirmation.confirmedAt, confirmedBy: confirmation.ownerName }
@@ -1264,8 +1352,9 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
           return { outcome: 'not_found' };
         }
         const gaps = await gapsOf(trx, id);
-        // As it is compared: the gaps by their texts, Reliable Since without who set it and when.
-        const current = { ...cardOf(row, row.reliableDay, gaps), knownGaps: gaps.map((gap) => gap.text), reliableSince: reliableOf(row, row.reliableDay) };
+        // As it is compared: the gaps by their texts, Reliable Since without who set it and when; the pitfalls change
+        // one at a time, never here (DEC-RC-36).
+        const current = { ...cardOf(row, row.reliableDay, gaps, []), knownGaps: gaps.map((gap) => gap.text), reliableSince: reliableOf(row, row.reliableDay) };
         const changed = CARD_KEYS.filter((key) => changes[key] !== undefined && JSON.stringify(changes[key]) !== JSON.stringify(current[key]));
         const refused = changed.find((key) => !allowed(key));
         if (refused !== undefined) {
@@ -1289,6 +1378,22 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
         }
         if (changes.knownGaps && changes.knownGaps.length > MAX_GAPS) {
           return { outcome: 'invalid', message: `A Resource has at most ${MAX_GAPS} Known Gaps.` };
+        }
+        // The whole list, as its texts: a gap whose text stays keeps who added it; the others go, and the new come. An
+        // issue does not go this way (DEC-ED-40).
+        const wanted = [...(changes.knownGaps ?? [])];
+        const kept = new Set<string>();
+        if (changes.knownGaps && changed.includes('knownGaps')) {
+          for (const gap of gaps) {
+            const place = wanted.indexOf(gap.text);
+            if (place >= 0) {
+              wanted.splice(place, 1);
+              kept.add(gap.id);
+            }
+          }
+          if (gaps.some((gap) => gap.issue && !kept.has(gap.id))) {
+            return { outcome: 'issue' };
+          }
         }
         const onRow = changed.filter((key) => key !== 'knownGaps');
         const plain = onRow.filter((key) => key !== 'reliableSince');
@@ -1315,16 +1420,6 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
           await write(trx, id, 'RES-005', { field: key, actor: viewer.name }, viewer.id);
         }
         if (changes.knownGaps && changed.includes('knownGaps')) {
-          // The whole list, as its texts: a gap whose text stays keeps who added it; the others go, and the new come.
-          const wanted = [...changes.knownGaps];
-          const kept = new Set<string>();
-          for (const gap of gaps) {
-            const place = wanted.indexOf(gap.text);
-            if (place >= 0) {
-              wanted.splice(place, 1);
-              kept.add(gap.id);
-            }
-          }
           for (const gap of gaps.filter((one) => !kept.has(one.id))) {
             await trx.deleteFrom('knownGaps').where('id', '=', gap.id).execute();
             await write(trx, id, 'RES-013', { actor: viewer.name, gap: gapWords(gap.text) }, viewer.id);
@@ -1338,7 +1433,7 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
       });
     },
 
-    async addGap(id, text, scope, viewer) {
+    async addGap(id, text, scope, viewer, from = null) {
       if (!UUID.test(id)) {
         return { outcome: 'not_found' };
       }
@@ -1352,14 +1447,14 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
           return { outcome: 'invalid', message: `A Resource has at most ${MAX_GAPS} Known Gaps.` };
         }
         const narrowed = hasScope(scope) ? scope : null;
-        const problem = narrowed ? await scopeProblem(trx, id, narrowed, null) : null;
+        const problem = (narrowed ? await scopeProblem(trx, id, narrowed, null) : null) ?? (from ? await edaProblem(trx, id, from.eda) : null);
         if (problem) {
           return { outcome: 'invalid', message: problem };
         }
         const added = await trx
           .insertInto('knownGaps')
-          .values({ resourceId: id, text, scope: narrowed, addedBy: viewer.id, addedByName: viewer.name, addedAt: new Date() })
-          .returning(['id', 'text', 'scope', 'addedByName', 'addedAt'])
+          .values({ resourceId: id, text, scope: narrowed, addedBy: viewer.id, addedByName: viewer.name, addedAt: new Date(), eda: from?.eda ?? null, issue: from?.issue ?? false })
+          .returning(GAP_COLUMNS)
           .executeTakeFirstOrThrow();
         await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
         await write(trx, id, 'RES-011', { actor: viewer.name, gap: gapWords(text) }, viewer.id);
@@ -1381,12 +1476,7 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
         if (problem) {
           return { outcome: 'invalid', message: problem };
         }
-        const changed = await trx
-          .updateTable('knownGaps')
-          .set({ text, scope: narrowed })
-          .where('id', '=', gapId)
-          .returning(['id', 'text', 'scope', 'addedByName', 'addedAt'])
-          .executeTakeFirstOrThrow();
+        const changed = await trx.updateTable('knownGaps').set({ text, scope: narrowed }).where('id', '=', gapId).returning(GAP_COLUMNS).executeTakeFirstOrThrow();
         if (gap.text !== text || JSON.stringify(gap.scope) !== JSON.stringify(narrowed)) {
           await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
           await write(trx, id, 'RES-012', { actor: viewer.name, gap: gapWords(text) }, viewer.id);
@@ -1400,13 +1490,111 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
         return { outcome: 'not_found' };
       }
       return db.transaction().execute(async (trx): Promise<GapOutcome> => {
-        const gone = await trx.deleteFrom('knownGaps').where('id', '=', gapId).where('resourceId', '=', id).returning('text').executeTakeFirst();
-        if (!gone) {
+        const gap = await trx.selectFrom('knownGaps').select(['text', 'issue']).where('id', '=', gapId).where('resourceId', '=', id).forUpdate().executeTakeFirst();
+        if (!gap) {
           return { outcome: 'not_found' };
         }
+        // An issue ends only when its result is read as Expected after a new run (DEC-ED-40).
+        if (gap.issue) {
+          return { outcome: 'issue' };
+        }
+        await trx.deleteFrom('knownGaps').where('id', '=', gapId).execute();
         await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
-        await write(trx, id, 'RES-013', { actor: viewer.name, gap: gapWords(gone.text) }, viewer.id);
+        await write(trx, id, 'RES-013', { actor: viewer.name, gap: gapWords(gap.text) }, viewer.id);
         return { outcome: 'done', gap: null };
+      });
+    },
+
+    async addPitfall(id, text, viewer, from = null) {
+      if (!UUID.test(id)) {
+        return { outcome: 'not_found' };
+      }
+      return db.transaction().execute(async (trx): Promise<PitfallOutcome> => {
+        const row = await trx.selectFrom('resources').select('id').where('id', '=', id).forUpdate().executeTakeFirst();
+        if (!row) {
+          return { outcome: 'not_found' };
+        }
+        const { count } = await trx.selectFrom('pitfalls').select((eb) => eb.fn.countAll<string>().as('count')).where('resourceId', '=', id).executeTakeFirstOrThrow();
+        if (Number(count) >= MAX_PITFALLS) {
+          return { outcome: 'invalid', message: `A Resource has at most ${MAX_PITFALLS} pitfalls.` };
+        }
+        const problem = from ? await edaProblem(trx, id, from.eda) : null;
+        if (problem) {
+          return { outcome: 'invalid', message: problem };
+        }
+        const added = await trx
+          .insertInto('pitfalls')
+          .values({ resourceId: id, text, addedBy: viewer.id, addedByName: viewer.name, addedAt: new Date(), eda: from?.eda ?? null, issue: from?.issue ?? false })
+          .returning(PITFALL_COLUMNS)
+          .executeTakeFirstOrThrow();
+        await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
+        await write(trx, id, 'RES-014', { actor: viewer.name, pitfall: gapWords(text) }, viewer.id);
+        return { outcome: 'done', pitfall: pitfallOf(added) };
+      });
+    },
+
+    async changePitfall(id, pitfallId, text, viewer) {
+      if (!UUID.test(id) || !/^\d{1,18}$/.test(pitfallId)) {
+        return { outcome: 'not_found' };
+      }
+      return db.transaction().execute(async (trx): Promise<PitfallOutcome> => {
+        const pitfall = await trx.selectFrom('pitfalls').select('text').where('id', '=', pitfallId).where('resourceId', '=', id).forUpdate().executeTakeFirst();
+        if (!pitfall) {
+          return { outcome: 'not_found' };
+        }
+        const changed = await trx.updateTable('pitfalls').set({ text }).where('id', '=', pitfallId).returning(PITFALL_COLUMNS).executeTakeFirstOrThrow();
+        if (pitfall.text !== text) {
+          await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
+          await write(trx, id, 'RES-015', { actor: viewer.name, pitfall: gapWords(text) }, viewer.id);
+        }
+        return { outcome: 'done', pitfall: pitfallOf(changed) };
+      });
+    },
+
+    async removePitfall(id, pitfallId, viewer) {
+      if (!UUID.test(id) || !/^\d{1,18}$/.test(pitfallId)) {
+        return { outcome: 'not_found' };
+      }
+      return db.transaction().execute(async (trx): Promise<PitfallOutcome> => {
+        const pitfall = await trx.selectFrom('pitfalls').select(['text', 'issue']).where('id', '=', pitfallId).where('resourceId', '=', id).forUpdate().executeTakeFirst();
+        if (!pitfall) {
+          return { outcome: 'not_found' };
+        }
+        // An issue ends only when its result is read as Expected after a new run (DEC-ED-40).
+        if (pitfall.issue) {
+          return { outcome: 'issue' };
+        }
+        await trx.deleteFrom('pitfalls').where('id', '=', pitfallId).execute();
+        await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
+        await write(trx, id, 'RES-016', { actor: viewer.name, pitfall: gapWords(pitfall.text) }, viewer.id);
+        return { outcome: 'done', pitfall: null };
+      });
+    },
+
+    async dropFromEda(id, drop, by) {
+      if (!UUID.test(id)) {
+        return { outcome: 'not_found' };
+      }
+      return db.transaction().execute(async (trx): Promise<DropOutcome> => {
+        const row = await trx.selectFrom('resources').select('id').where('id', '=', id).forUpdate().executeTakeFirst();
+        if (!row) {
+          return { outcome: 'not_found' };
+        }
+        // Recorded from this result: its EDA-Probe, and its field, or none for the table as a whole (DEC-ED-40).
+        const fromResult = sql<boolean>`eda ->> 'probe' = ${drop.probe} and ${drop.field === null ? sql`eda ->> 'field' is null` : sql`eda ->> 'field' = ${drop.field}`}`;
+        const gaps = await trx.deleteFrom('knownGaps').where('resourceId', '=', id).where('eda', 'is not', null).where(fromResult).returning(['id', 'text']).execute();
+        const pitfalls = await trx.deleteFrom('pitfalls').where('resourceId', '=', id).where('eda', 'is not', null).where(fromResult).returning(['id', 'text']).execute();
+        const where = { probe: drop.probe, field: drop.field ?? '' };
+        for (const gap of gaps.sort((a, b) => Number(a.id) - Number(b.id))) {
+          await write(trx, id, 'RES-017', { actor: by.name, gap: gapWords(gap.text), ...where }, by.id);
+        }
+        for (const pitfall of pitfalls.sort((a, b) => Number(a.id) - Number(b.id))) {
+          await write(trx, id, 'RES-018', { actor: by.name, pitfall: gapWords(pitfall.text), ...where }, by.id);
+        }
+        if (gaps.length + pitfalls.length > 0) {
+          await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
+        }
+        return { outcome: 'dropped', gaps: gaps.length, pitfalls: pitfalls.length };
       });
     },
 

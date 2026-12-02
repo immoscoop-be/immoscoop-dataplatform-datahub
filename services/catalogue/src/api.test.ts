@@ -6,7 +6,7 @@ import { createDatabase, migrate, type Database } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { parse, parseAdd, parseCard, parseFieldDescriptions, parseRequest, parseUpdate } from './api.js';
+import { parse, parseAdd, parseCard, parseDrop, parseFieldDescriptions, parseGap, parsePitfall, parseRequest, parseUpdate } from './api.js';
 import { buildApp } from './app.js';
 import { createCollections } from './collections.js';
 import type { CatalogueDatabase } from './database.js';
@@ -122,7 +122,7 @@ describe('what changes about a Resource, in a request (FR-RC-15, FR-RC-16)', () 
       keyFields: ['week_start'],
     });
     expect(parseCard({ reliableSince: { from: 'firstRow' }, dateField: null })).toEqual({ reliableSince: { from: 'firstRow', day: null, why: '' }, dateField: null });
-    expect(parseCard({ reliableSince: null, pitfalls: '' })).toEqual({ reliableSince: null, pitfalls: '' });
+    expect(parseCard({ reliableSince: null, intendedUse: '' })).toEqual({ reliableSince: null, intendedUse: '' });
   });
 
   it('refuses what does not fit', () => {
@@ -136,6 +136,67 @@ describe('what changes about a Resource, in a request (FR-RC-15, FR-RC-16)', () 
     expect(parseCard({ dateField: 3 })).toMatch(/Date Field/);
     expect(parseCard({ keyFields: ['a', 'a'] })).toMatch(/different fields/);
     expect(parseCard({ knownGaps: 'none' })).toMatch(/Known Gaps/);
+    // The pitfalls change one at a time, through their own routes (DEC-RC-36).
+    expect(parseCard({ pitfalls: 'Weeks overlap.' })).toBe('A Resource has no pitfalls to change.');
+  });
+
+  it('takes a pitfall as its text alone, trimmed, from the EDA with where it came from and whether it is an issue (DEC-RC-36, DEC-ED-38)', () => {
+    expect(parsePitfall({ text: ' Weeks **overlap**. ' })).toEqual({ text: 'Weeks **overlap**.' });
+    const eda = { probe: 'distributionOfCategories', field: 'lead_source' };
+    expect(parsePitfall({ text: 'Partner leads count twice.', eda, issue: true })).toEqual({ text: 'Partner leads count twice.', from: { eda, issue: true } });
+    expect(parsePitfall({ text: 'The grain is week by source.', eda: { probe: 'grainHolds', field: null } })).toEqual({
+      text: 'The grain is week by source.',
+      from: { eda: { probe: 'grainHolds', field: null }, issue: false },
+    });
+    expect(parsePitfall({ text: 'Weeks overlap.', eda: null })).toEqual({ text: 'Weeks overlap.' });
+    // A change takes its text alone: where it came from, and whether it is an issue, stay.
+    expect(parsePitfall({ text: 'Weeks overlap.' }, false)).toEqual({ text: 'Weeks overlap.' });
+    expect(parsePitfall({ text: 'Weeks overlap.', issue: false }, false)).toMatch(/stay as they were recorded/);
+    expect(parsePitfall({ text: 'Weeks overlap.', eda }, false)).toMatch(/stay as they were recorded/);
+  });
+
+  it('refuses a pitfall that does not fit: no text, too long, a scope, an issue without the EDA, an EDA-Probe that is none (DEC-ED-41)', () => {
+    expect(parsePitfall({ text: '  ' })).toBe('A pitfall is a text of 1 to 2000 characters.');
+    expect(parsePitfall({ text: 'x'.repeat(2001) })).toBe('A pitfall is a text of 1 to 2000 characters.');
+    expect(parsePitfall({ text: 'x'.repeat(2000) })).toEqual({ text: 'x'.repeat(2000) });
+    expect(parsePitfall({ text: 'Rows.', scope: { fields: ['lead_source'] } })).toMatch(/rows are a Known Gap/);
+    expect(parsePitfall({ text: 'Weeks overlap.', author: 'An' })).toBe('A pitfall has no author.');
+    expect(parsePitfall([])).toMatch(/JSON object/);
+    expect(parsePitfall({ text: 'Weeks overlap.', issue: true })).toMatch(/send issue with eda/);
+    expect(parsePitfall({ text: 'Weeks overlap.', issue: false })).toMatch(/send issue with eda/);
+    expect(parsePitfall({ text: 'Weeks overlap.', eda: null, issue: true })).toMatch(/send issue with eda/);
+    expect(parsePitfall({ text: 'Weeks overlap.', eda: { probe: 'guesswork', field: null } })).toMatch(/eda is \{ probe, field \}/);
+    expect(parsePitfall({ text: 'Weeks overlap.', eda: { probe: 'grainHolds' } })).toMatch(/eda is \{ probe, field \}/);
+    expect(parsePitfall({ text: 'Weeks overlap.', eda: { probe: 'grainHolds', field: null, run: '7' } })).toMatch(/eda is \{ probe, field \}/);
+    expect(parsePitfall({ text: 'Weeks overlap.', eda: { probe: 'grainHolds', field: '' } })).toMatch(/eda is \{ probe, field \}/);
+    expect(parsePitfall({ text: 'Weeks overlap.', eda: { probe: 'grainHolds', field: null }, issue: 'yes' })).toBe('issue is true or false.');
+  });
+
+  it('takes a Known Gap from the EDA with where it came from and whether it is an issue, and keeps both on a change (DEC-ED-38)', () => {
+    const eda = { probe: 'nullsPerKeyField', field: 'lead_channel' };
+    expect(parseGap({ text: 'No channel before March.', scope: { fields: ['lead_channel'] }, eda, issue: true })).toEqual({
+      text: 'No channel before March.',
+      scope: { fields: ['lead_channel'] },
+      from: { eda, issue: true },
+    });
+    expect(parseGap({ text: 'No channel before March.' })).toEqual({ text: 'No channel before March.' });
+    expect(parseGap({ text: 'No channel.', issue: true })).toMatch(/send issue with eda/);
+    expect(parseGap({ text: 'No channel.', eda: { probe: 'nullsPerKeyField', field: 3 } })).toMatch(/eda is/);
+    expect(parseGap({ text: 'No channel.', eda }, false)).toMatch(/stay as they were recorded/);
+    expect(parseGap({ text: 'No channel.', issue: false }, false)).toMatch(/stay as they were recorded/);
+    expect(parseGap({ text: 'No channel.', scope: null }, false)).toEqual({ text: 'No channel.', scope: null });
+  });
+
+  it('takes what eda asks to drop: an EDA-Probe, a field or null, and who read it as Expected (DEC-ED-40)', () => {
+    const by = { id: '103', name: 'Dirk Vos' };
+    expect(parseDrop({ probe: 'nullsPerKeyField', field: 'lead_channel', by })).toEqual({ probe: 'nullsPerKeyField', field: 'lead_channel', by });
+    expect(parseDrop({ probe: 'grainHolds', field: null, by })).toEqual({ probe: 'grainHolds', field: null, by });
+    expect(parseDrop({ probe: 'grainHolds', by })).toMatch(/eda is/);
+    expect(parseDrop({ probe: 'guesswork', field: null, by })).toMatch(/eda is/);
+    expect(parseDrop({ probe: 'grainHolds', field: null })).toMatch(/by is the User/);
+    expect(parseDrop({ probe: 'grainHolds', field: null, by: { id: '', name: 'Dirk' } })).toMatch(/by is the User/);
+    expect(parseDrop({ probe: 'grainHolds', field: null, by, issue: true })).toBe('Send probe, field and by alone.');
+    expect(parseDrop(null)).toMatch(/JSON object/);
   });
 
   it('takes the Business Descriptions of fields, each once; an empty one removes it', () => {
@@ -312,7 +373,8 @@ describe.skipIf(!url)('the routes of Collections', () => {
 
   /** Every step required to publish, done by who may describe it, so that its Owner may publish it (DEC-MR-15, DEC-MR-16). */
   async function makeReady(as: Awaited<ReturnType<typeof user>>, id: string | undefined, keyField: string) {
-    expect((await as('PATCH', `/resources/${id}`, { businessDescription: 'What it is.', keyFields: [keyField], intendedUse: 'What it is for.', pitfalls: 'Where it trips people up.', reliableSince: { from: 'firstRow' } })).statusCode).toBe(200);
+    expect((await as('PATCH', `/resources/${id}`, { businessDescription: 'What it is.', keyFields: [keyField], intendedUse: 'What it is for.', reliableSince: { from: 'firstRow' } })).statusCode).toBe(200);
+    expect((await as('POST', `/resources/${id}/pitfalls`, { text: 'Where it trips people up.' })).statusCode).toBe(201);
     expect((await as('PUT', `/resources/${id}/fields`, { fields: [{ name: keyField, businessDescription: 'What the field is.' }] })).statusCode).toBe(200);
     // No Known Gap needed: they are advised, and "nothing" is no answer to them any more (DEC-MR-22).
     expect((await as('POST', `/resources/${id}/journey/gaps`, { answer: 'nothing' })).statusCode).toBe(400);
@@ -832,16 +894,17 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(edited.json().resource.card).toEqual({
         businessDescription: 'The cards we send each week.',
         intendedUse: 'Trends.',
-        pitfalls: '',
-        knownGaps: [{ id: expect.any(String), text: 'No cards before March.', scope: null, addedBy: 'An', addedAt: expect.any(String) }],
+        pitfalls: [],
+        knownGaps: [{ id: expect.any(String), text: 'No cards before March.', scope: null, addedBy: 'An', addedAt: expect.any(String), eda: null, issue: false }],
         reliableSince: { from: 'day', day: '2025-01-01', why: 'The cards of 2024 were loaded once, incomplete.', setBy: 'An', setAt: expect.any(String) },
         dateField: null,
         keyFields: ['cards_id'],
       });
       // Only what changed goes into the Log.
-      expect((await dirk('PATCH', `/resources/${cards}`, { intendedUse: 'Trends.', pitfalls: 'Weeks overlap.' })).statusCode).toBe(200);
+      expect((await dirk('PATCH', `/resources/${cards}`, { intendedUse: 'Trends.' })).statusCode).toBe(200);
+      expect((await dirk('POST', `/resources/${cards}/pitfalls`, { text: 'Weeks overlap.' })).statusCode).toBe(201);
       expect((await an('GET', `/resources/${cards}/log`)).json().entries.slice(0, 6).map((entry: { text: string }) => entry.text)).toEqual([
-        'Pitfalls updated by Dirk',
+        'Pitfall added by Dirk: Weeks overlap.',
         'Known Gap added by An: No cards before March.',
         'Key fields updated by An',
         'Reliable since updated by An',
@@ -861,7 +924,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
       // The Known Gaps one at a time, each with who added it; who added one stays when it changes (FR-RC-21).
       const newGap = await dirk('POST', `/resources/${cards}/gaps`, { text: '  visitorId is missing for MySQL leads. ' });
       expect(newGap.statusCode).toBe(201);
-      expect(newGap.json().gap).toEqual({ id: expect.any(String), text: 'visitorId is missing for MySQL leads.', scope: null, addedBy: 'Dirk', addedAt: expect.any(String) });
+      expect(newGap.json().gap).toEqual({ id: expect.any(String), text: 'visitorId is missing for MySQL leads.', scope: null, addedBy: 'Dirk', addedAt: expect.any(String), eda: null, issue: false });
       const gapId = newGap.json().gap.id as string;
       expect((await an('PATCH', `/resources/${cards}/gaps/${gapId}`, { text: 'visitorId is missing for leads from MySQL.' })).json().gap).toMatchObject({ text: 'visitorId is missing for leads from MySQL.', addedBy: 'Dirk' });
       expect((await an('POST', `/resources/${cards}/gaps`, { text: '  ' })).statusCode).toBe(400);
@@ -886,8 +949,8 @@ describe.skipIf(!url)('the routes of Collections', () => {
       // The whole list at once, as Claude sends it: a gap that stays keeps who added it.
       await an('PATCH', `/resources/${cards}`, { knownGaps: ['No cards before March.', 'No decks.'] });
       expect((await an('GET', `/resources/${cards}`)).json().resource.card.knownGaps).toEqual([
-        { id: expect.any(String), text: 'No cards before March.', scope: null, addedBy: 'An', addedAt: expect.any(String) },
-        { id: expect.any(String), text: 'No decks.', scope: null, addedBy: 'An', addedAt: expect.any(String) },
+        { id: expect.any(String), text: 'No cards before March.', scope: null, addedBy: 'An', addedAt: expect.any(String), eda: null, issue: false },
+        { id: expect.any(String), text: 'No decks.', scope: null, addedBy: 'An', addedAt: expect.any(String), eda: null, issue: false },
       ]);
 
       // A gap narrowed down by a period, fields and rows, combined; checked against the fields of the Resource (FR-RC-24).
@@ -1119,6 +1182,143 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect((await fromEda(id, { explored: false })).json()).toEqual({ explored: false, level: 3 });
       expect((await dirk('GET', `/resources/${id}`)).json().resource).toMatchObject({ level: 3, explored: false });
       expect((await dirk('GET', `/resources/${id}/log`)).json().entries[0]).toMatchObject({ logId: 'MAT-021', params: { level: '3', reason: 'eda' } });
+    });
+
+    it('keeps the pitfalls one at a time, with who added each, and the Owner Journey counts them (DEC-RC-36, FR-RC-36, DEC-MR-16)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const bert = await user('Bert', [SALES]);
+      const dirk = await user('Dirk', [], 'admin');
+      const tables = update('1', ['lead_weeks']);
+      const columns = [
+        { name: 'week_start', position: 1, dataType: 'DATE', description: '' },
+        { name: 'lead_source', position: 2, dataType: 'STRING', description: '' },
+        { name: 'lead_count', position: 3, dataType: 'INT64', description: '' },
+      ];
+      await fromRegistry({ ...tables, projectId: '8383', tables: [{ ...tables.tables[0]!, description: 'Leads per week.', columns }] });
+      const { id } = (await dirk('GET', '/resources?collection=none')).json().resources.find((resource: { name: string }) => resource.name === 'lead_weeks');
+      const collection = (await an('POST', '/collections', { name: 'Lead weeks', description: 'Leads per week.', icon: 'cards', ownerUnit: DIGIKOM.id })).json();
+      expect((await dirk('POST', `/collections/${collection.id}/resources`, { resources: [id] })).statusCode).toBe(200);
+      const pitfalls = `/resources/${id}/pitfalls`;
+      const step = async () => (await an('GET', `/resources/${id}/journey`)).json().journey.steps.find((one: { id: string }) => one.id === 'pitfalls');
+      expect((await step()).missing).toEqual(['pitfalls']);
+
+      // One at a time, its text in inline Markdown, trimmed, with who added it and when.
+      const added = await an('POST', pitfalls, { text: ' A week runs **Monday to Sunday**, not as the calendar month. ' });
+      expect(added.statusCode).toBe(201);
+      expect(added.json().pitfall).toEqual({ id: expect.any(String), text: 'A week runs **Monday to Sunday**, not as the calendar month.', addedBy: 'An', addedAt: expect.any(String), eda: null, issue: false });
+      const first = added.json().pitfall.id as string;
+      expect((await step()).missing).toEqual([]);
+      // Who added it stays when someone else changes its text.
+      expect((await dirk('PATCH', `${pitfalls}/${first}`, { text: 'A week runs Monday to Sunday.' })).json().pitfall).toMatchObject({ text: 'A week runs Monday to Sunday.', addedBy: 'An' });
+      const second = (await dirk('POST', pitfalls, { text: 'The current week is not complete yet.' })).json().pitfall.id as string;
+      expect((await an('GET', `/resources/${id}`)).json().resource.card.pitfalls.map((pitfall: { text: string; addedBy: string }) => `${pitfall.text} (${pitfall.addedBy})`)).toEqual([
+        'A week runs Monday to Sunday. (An)',
+        'The current week is not complete yet. (Dirk)',
+      ]);
+      expect((await an('DELETE', `${pitfalls}/${second}`)).statusCode).toBe(204);
+      expect((await an('DELETE', `${pitfalls}/${second}`)).statusCode).toBe(404);
+      expect((await an('GET', `/resources/${id}/log`)).json().entries.slice(0, 4).map((entry: { text: string }) => entry.text)).toEqual([
+        'Pitfall removed by An: The current week is not complete yet.',
+        'Pitfall added by Dirk: The current week is not complete yet.',
+        'Pitfall changed by Dirk: A week runs Monday to Sunday.',
+        'Pitfall added by An: A week runs **Monday to Sunday**, not as the calendar month.',
+      ]);
+      // What does not fit, who does not see it, and the old way of one text.
+      expect((await an('POST', pitfalls, { text: '  ' })).statusCode).toBe(400);
+      expect((await an('POST', pitfalls, { text: 'x'.repeat(2001) })).statusCode).toBe(400);
+      expect((await an('POST', pitfalls, { text: 'Rows.', scope: { fields: ['lead_source'] } })).json().message).toMatch(/rows are a Known Gap/);
+      expect((await bert('POST', pitfalls, { text: 'Mine.' })).statusCode).toBe(404);
+      expect((await an('PATCH', `${pitfalls}/999999`, { text: 'Nothing.' })).statusCode).toBe(404);
+      expect((await an('DELETE', `${pitfalls}/abc`)).statusCode).toBe(404);
+      expect((await an('PATCH', `/resources/${id}`, { pitfalls: 'All at once.' })).json()).toMatchObject({ error: 'invalid_request', message: 'A Resource has no pitfalls to change.' });
+
+      // At most as many as Known Gaps.
+      const many = Array.from({ length: 49 }, (_, index) => ({ resourceId: id as string, text: `Pitfall ${index}.` }));
+      await database.db.insertInto('pitfalls').values(many).execute();
+      expect((await an('POST', pitfalls, { text: 'One too many.' })).json().message).toBe('A Resource has at most 50 pitfalls.');
+      await database.db.deleteFrom('pitfalls').where('resourceId', '=', id).where('text', 'like', 'Pitfall %').execute();
+      expect((await an('POST', pitfalls, { text: 'One more.' })).statusCode).toBe(201);
+    });
+
+    it('keeps what was recorded from a result of the EDA, an issue not removed by hand, until eda drops it as read Expected (DEC-ED-38, DEC-ED-40)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const dirk = await user('Dirk', [], 'admin');
+      // The Resource of the test before, in its Collection.
+      const { id } = await database.db.selectFrom('resources').select('id').where('name', '=', 'lead_weeks').executeTakeFirstOrThrow();
+      const pitfalls = `/resources/${id}/pitfalls`;
+      const gaps = `/resources/${id}/gaps`;
+
+      // Where it came from: an EDA-Probe and a field of the Resource, or null for the table; an issue only from the EDA.
+      const categories = { probe: 'distributionOfCategories', field: 'lead_source' };
+      const issue = (await an('POST', pitfalls, { text: 'Partner leads count twice.', eda: categories, issue: true })).json().pitfall;
+      expect(issue).toMatchObject({ text: 'Partner leads count twice.', eda: categories, issue: true, addedBy: 'An' });
+      const table = (await an('POST', pitfalls, { text: 'One row per week and source.', eda: { probe: 'grainHolds', field: null } })).json().pitfall;
+      expect(table).toMatchObject({ eda: { probe: 'grainHolds', field: null }, issue: false });
+      expect((await an('POST', pitfalls, { text: 'X.', eda: { probe: 'distributionOfCategories', field: 'nope' } })).json().message).toBe('nope is no field of this Resource.');
+      expect((await an('POST', pitfalls, { text: 'X.', eda: { probe: 'guesswork', field: null } })).statusCode).toBe(400);
+      expect((await an('POST', pitfalls, { text: 'X.', issue: true })).statusCode).toBe(400);
+      // Its text changes; where it came from and whether it is an issue stay.
+      expect((await an('PATCH', `${pitfalls}/${issue.id}`, { text: 'Partner leads are counted twice.' })).json().pitfall).toMatchObject({ text: 'Partner leads are counted twice.', eda: categories, issue: true });
+      expect((await an('PATCH', `${pitfalls}/${issue.id}`, { text: 'Partner leads.', issue: false })).statusCode).toBe(400);
+      // An issue is not removed by hand, not even by the Data Team; one from the EDA that is no issue is.
+      const refused = await an('DELETE', `${pitfalls}/${issue.id}`);
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toEqual({ error: 'issue', message: 'An issue ends once its EDA-Probe is read as Expected after a new run.' });
+      expect((await dirk('DELETE', `${pitfalls}/${issue.id}`)).statusCode).toBe(409);
+      expect((await an('DELETE', `${pitfalls}/${table.id}`)).statusCode).toBe(204);
+      const again = (await an('POST', pitfalls, { text: 'One row per week and source.', eda: { probe: 'grainHolds', field: null } })).json().pitfall;
+
+      // Known Gaps the same way, with their scope.
+      const nulls = { probe: 'nullsPerKeyField', field: 'lead_source' };
+      const gapIssue = (await an('POST', gaps, { text: 'No source for partner leads.', scope: { fields: ['lead_source'] }, eda: nulls, issue: true })).json().gap;
+      expect(gapIssue).toMatchObject({ scope: { fields: ['lead_source'] }, eda: nulls, issue: true, addedBy: 'An' });
+      const otherField = (await an('POST', gaps, { text: 'No week before 2025.', eda: { probe: 'nullsPerKeyField', field: 'week_start' } })).json().gap;
+      expect(otherField).toMatchObject({ eda: { probe: 'nullsPerKeyField', field: 'week_start' }, issue: false });
+      const grainOnField = (await an('POST', gaps, { text: 'Weeks repeat for one source.', eda: { probe: 'grainHolds', field: 'week_start' } })).json().gap;
+      expect((await an('POST', gaps, { text: 'X.', issue: true })).statusCode).toBe(400);
+      expect((await an('POST', gaps, { text: 'X.', eda: { probe: 'nullsPerKeyField', field: 'nope' } })).json().message).toBe('nope is no field of this Resource.');
+      expect((await an('PATCH', `${gaps}/${gapIssue.id}`, { text: 'No source for partner leads, at all.' })).json().gap).toMatchObject({ eda: nulls, issue: true });
+      expect((await an('PATCH', `${gaps}/${gapIssue.id}`, { text: 'X.', eda: null })).statusCode).toBe(400);
+      expect((await an('DELETE', `${gaps}/${gapIssue.id}`)).json()).toMatchObject({ error: 'issue' });
+      // Nor does the whole list of texts leave an issue out.
+      const before = (await an('GET', `/resources/${id}`)).json().resource.card.knownGaps;
+      expect((await an('PATCH', `/resources/${id}`, { knownGaps: ['No week before 2025.', 'Weeks repeat for one source.'] })).json()).toMatchObject({ error: 'issue' });
+      expect((await an('GET', `/resources/${id}`)).json().resource.card.knownGaps).toEqual(before);
+
+      // Only eda drops them, with its Google ID token: not a User, not another service; refused before the body is read.
+      const by = { id: 'u-Dirk', name: 'Dirk' };
+      const drop = (payload: unknown, token = 'eda-token', resource = id) =>
+        app.inject({ method: 'POST', url: `/internal/resources/${resource}/eda-drops`, headers: { authorization: `Bearer ${token}` }, payload: payload as object });
+      expect((await drop({ ...nulls, by }, 'registry-id-token')).statusCode).toBe(401);
+      expect((await dirk('POST', `/internal/resources/${id}/eda-drops`, { ...nulls, by })).statusCode).toBe(401);
+      expect((await drop({ probe: 'nullsPerKeyField', by })).statusCode).toBe(400);
+      expect((await drop({ ...nulls, by: { name: 'Dirk' } })).statusCode).toBe(400);
+      expect((await drop({ ...nulls, by }, 'eda-token', '00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
+
+      // The EDA-Probe and the field of the result, issues too; another field of the same EDA-Probe stays.
+      const dropped = await drop({ ...nulls, by });
+      expect(dropped.statusCode).toBe(200);
+      expect(dropped.json()).toEqual({ dropped: { gaps: 1, pitfalls: 0 } });
+      expect((await drop({ ...categories, by })).json()).toEqual({ dropped: { gaps: 0, pitfalls: 1 } });
+      // null for the table matches the table alone, not a field of the same EDA-Probe.
+      expect((await drop({ probe: 'grainHolds', field: null, by })).json()).toEqual({ dropped: { gaps: 0, pitfalls: 1 } });
+      // Said again, there is nothing left to drop.
+      expect((await drop({ ...nulls, by })).json()).toEqual({ dropped: { gaps: 0, pitfalls: 0 } });
+      const card = (await an('GET', `/resources/${id}`)).json().resource.card;
+      expect(card.knownGaps.map((gap: { id: string }) => gap.id)).toEqual([otherField.id, grainOnField.id]);
+      expect(card.pitfalls.map((pitfall: { id: string }) => pitfall.id)).not.toContain(again.id);
+      expect(card.pitfalls.every((pitfall: { eda: unknown }) => pitfall.eda === null)).toBe(true);
+      // Each in the Log, by who read the result as Expected.
+      const log = (await an('GET', `/resources/${id}/log`)).json().entries.slice(0, 3);
+      expect(log.map((entry: { text: string }) => entry.text)).toEqual([
+        'Pitfall dropped, its result of the EDA read as Expected by Dirk: One row per week and source.',
+        'Pitfall dropped, its result of the EDA read as Expected by Dirk: Partner leads are counted twice.',
+        'Known Gap dropped, its result of the EDA read as Expected by Dirk: No source for partner leads, at all.',
+      ]);
+      expect(log[2]).toMatchObject({ logId: 'RES-017', params: { actor: 'Dirk', probe: 'nullsPerKeyField', field: 'lead_source' } });
+      expect(log[0]).toMatchObject({ logId: 'RES-018', params: { probe: 'grainHolds', field: '' } });
+      const actors = await database.db.selectFrom('resourceLog').select('actorId').where('resourceId', '=', id).where('logId', 'in', ['RES-017', 'RES-018']).execute();
+      expect(actors.map((row) => row.actorId)).toEqual(['u-Dirk', 'u-Dirk', 'u-Dirk']);
     });
 
     it('finds the Collections and Resources the User sees by the words of a question (FR-CO-37, DEC-UX-127)', async () => {
@@ -1939,22 +2139,24 @@ describe.skipIf(!url)('the routes of Collections', () => {
     });
 
     it('lets a User describe a Resource attribute by attribute, on theirs or on every one (resources.describe, DEC-PL-03)', async () => {
-      const pia = await user('Pia', [PLANNING], 'businessAnalyst', { 'resources.describe': { on: true, values: { reach: 'theirs', attributes: ['pitfalls'] } } });
+      const pia = await user('Pia', [PLANNING], 'businessAnalyst', { 'resources.describe': { on: true, values: { reach: 'theirs', attributes: ['pitfalls', 'keyFields'] } } });
       expect((await pia('GET', `/resources/${ids.pl_plans}`)).json().resource).toMatchObject({
         canEdit: true,
-        canDescribe: { description: false, behaviour: false, pitfalls: true, availableSince: false, gaps: false, keyFields: false, entityMapping: false },
+        canDescribe: { description: false, behaviour: false, pitfalls: true, availableSince: false, gaps: false, keyFields: true, entityMapping: false },
         canPublish: true,
         canDeprecate: true,
         canAssign: false,
       });
-      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { pitfalls: 'Weeks overlap.' })).json().resource.card.pitfalls).toBe('Weeks overlap.');
+      const pitfall = await pia('POST', `/resources/${ids.pl_plans}/pitfalls`, { text: 'Weeks overlap.' });
+      expect(pitfall.json().pitfall).toMatchObject({ text: 'Weeks overlap.', addedBy: 'Pia' });
+      expect((await pia('PATCH', `/resources/${ids.pl_plans}/pitfalls/${pitfall.json().pitfall.id}`, { text: 'Weeks overlap, in March.' })).statusCode).toBe(200);
       const refused = await pia('PATCH', `/resources/${ids.pl_plans}`, { businessDescription: 'Plans per week.' });
       expect(refused.statusCode).toBe(403);
       expect(refused.json()).toMatchObject({ error: 'forbidden', permission: 'resources.describe', attribute: 'description' });
       // Another attribute sent as it is changes nothing and needs nothing; changed, it stops the whole change.
-      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { intendedUse: '', pitfalls: 'Weeks overlap, in March.' })).statusCode).toBe(200);
-      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { intendedUse: 'Planning.', pitfalls: 'Gone.' })).json()).toMatchObject({ attribute: 'behaviour' });
-      expect((await pia('GET', `/resources/${ids.pl_plans}`)).json().resource.card).toMatchObject({ intendedUse: '', pitfalls: 'Weeks overlap, in March.' });
+      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { intendedUse: '', keyFields: ['pl_plans_id'] })).statusCode).toBe(200);
+      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { intendedUse: 'Planning.', keyFields: [] })).json()).toMatchObject({ attribute: 'behaviour' });
+      expect((await pia('GET', `/resources/${ids.pl_plans}`)).json().resource.card).toMatchObject({ intendedUse: '', keyFields: ['pl_plans_id'], pitfalls: [{ text: 'Weeks overlap, in March.', addedBy: 'Pia' }] });
       // The Business Descriptions of the fields and marking changes seen are the description; the Known Gaps their own.
       expect((await pia('PUT', `/resources/${ids.pl_plans}/fields`, { fields: [{ name: 'pl_plans_id', businessDescription: 'One plan.' }] })).json()).toMatchObject({ attribute: 'description' });
       expect((await pia('POST', `/resources/${ids.pl_plans}/changes/seen`)).json()).toMatchObject({ attribute: 'description' });
@@ -1972,12 +2174,13 @@ describe.skipIf(!url)('the routes of Collections', () => {
         entityMapping: false,
       });
       expect((await paul('PATCH', `/resources/${ids.pl_plans}`, { businessDescription: 'Plans per week.' })).statusCode).toBe(200);
-      expect((await paul('PATCH', `/resources/${ids.pl_deals}`, { pitfalls: 'Mine.' })).json()).toMatchObject({ permission: 'resources.describe' });
+      expect((await paul('POST', `/resources/${ids.pl_deals}/pitfalls`, { text: 'Mine.' })).json()).toMatchObject({ permission: 'resources.describe' });
       expect((await paul('GET', `/resources/${ids.pl_deals}`)).json().resource).toMatchObject({ canEdit: false, canPublish: false, canDeprecate: false });
       // With every Resource in reach, also those of other Owner Units.
       const ines = await user('Ines', [], 'businessAnalyst', { 'resources.describe': { on: true, values: { reach: 'every', attributes: ['gaps'] } } });
       expect((await ines('POST', `/resources/${ids.pl_deals}/gaps`, { text: 'No deals in August.' })).statusCode).toBe(201);
-      expect((await ines('PATCH', `/resources/${ids.pl_deals}`, { pitfalls: 'Hers.' })).json()).toMatchObject({ attribute: 'pitfalls' });
+      expect((await ines('POST', `/resources/${ids.pl_deals}/pitfalls`, { text: 'Hers.' })).json()).toMatchObject({ attribute: 'pitfalls' });
+      expect((await ines('PATCH', `/resources/${ids.pl_deals}`, { pitfalls: 'Hers.' })).statusCode).toBe(400);
     });
 
     it('splits Edit relations: the grain is the work of a Data Admin, the mappings the Entity mapping (resources.assign, DEC-PL-03)', async () => {

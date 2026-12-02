@@ -577,7 +577,9 @@ function renderPublish(v) {
   // What you confirm: the whole card, read back as a colleague will see it (DEC-MR-17)
   const card = r.card || {};
   const part = (label, text) => (text ? '<span class="label">' + esc(label) + '</span><p style="margin:2px 0 8px">' + esc(text) + '</p>' : '');
-  const gaps = (card.knownGaps || []).map((gap) => gap.text).join(' ');
+  // The pitfalls and the Known Gaps one item each, as the server reads them back: an issue and where in the EDA it came from said (FR-RC-36).
+  const back = v.readBack || { pitfalls: [], knownGaps: [] };
+  const items = (label, list, none) => (list.length ? '<span class="label">' + esc(label) + '</span><ul style="margin:2px 0 8px">' + list.map((item) => '<li>' + inline(item) + '</li>').join('') + '</ul>' : none ? part(label, none) : '');
   // Reliable since on a line of its own, with its Date Field and why not earlier, before the Known Gaps (FR-RC-31)
   const reliable = (since, field) => {
     if (!since) return '';
@@ -587,8 +589,8 @@ function renderPublish(v) {
   };
   const read = '<div><div class="label">What you confirm · the card, read back</div><p class="meta">Publishing is also the first Confirmation: for ' + esc(owner) + ', you confirm what this Resource is and what it stands for, in every text on it; not the figures in it.</p><div class="tile">' +
     part('Business Description', card.businessDescription) + '<span class="label">Description</span><span class="origin">From dbt</span><p style="margin:2px 0 8px">' + esc(r.description) + '</p>' +
-    part('Intended use', card.intendedUse) + part('Pitfalls', card.pitfalls) +
-    reliable(card.reliableSince, r.dateField && r.dateField.field) + part('Known Gaps', gaps || 'None known.') +
+    part('Intended use', card.intendedUse) + items('Pitfalls', back.pitfalls) +
+    reliable(card.reliableSince, r.dateField && r.dateField.field) + items('Known Gaps', back.knownGaps, 'None known.') +
     part('Key Fields', (card.keyFields || []).join(', ') || 'none') + '</div></div>';
   const declaration = 'For ' + owner + ', I have read this card and confirm that this Resource is correct: what it is and what it stands for, in every text on it.';
   root.innerHTML = head('Publish · Resource', r.displayName, null, level(r.levelName), r.collection) +

@@ -1,6 +1,7 @@
 import { type GapScope, hasScope, scopeText } from '@datahub/contracts/gaps';
 import type { FieldOfType, ModelType, TypeField } from '@datahub/contracts/model-types';
 import { dateFieldOf, reliableText } from '@datahub/contracts/reliable';
+import { type Recorded, recordedText } from './eda-words.js';
 import { reliableOf } from './journey.js';
 import { curate, SUMMARY, type SummaryPart, WEIGHT_MEANS, type Weight, WEIGHTS } from '@datahub/contracts/summary';
 
@@ -17,9 +18,10 @@ export interface SummaryFacts {
   card: {
     businessDescription: string;
     intendedUse: string;
-    pitfalls: string;
+    /** One item each, in inline Markdown (DEC-RC-36). */
+    pitfalls: Recorded[];
     /** Each with where it holds, when narrowed down (FR-RC-24). */
-    knownGaps: { text: string; scope?: GapScope | null }[];
+    knownGaps: (Recorded & { scope?: GapScope | null })[];
     /** From its first row, or from a later day with why not earlier; null while not set (FR-RC-31). */
     reliableSince: { from: 'firstRow' | 'day'; day: string | null; why: string } | null;
     /** The Date Field chosen; null takes the one its table type gives (FR-RC-32). */
@@ -134,6 +136,7 @@ export function summaryParts(given: SummaryFacts): SummaryBlock[] {
     changes: given.changes ?? [],
   };
   const { card, details, storage } = facts;
+  const pitfalls = Array.isArray(card.pitfalls) ? card.pitfalls : [];
   const { qa, colleagues } = curate(facts.threads);
   const plain = (text: string): SummaryLine => ({ text });
   const item = (text: string): SummaryLine => ({ kind: 'item', text });
@@ -172,12 +175,11 @@ export function summaryParts(given: SummaryFacts): SummaryBlock[] {
       // A Resource that carries the identity in two fields is named once (FR-RC-09).
       .map((entry) => item(`${entry.identity} on ${entry.field}: ${[...new Set(entry.resources.map((resource) => resource.displayName))].join(', ')}`)),
     fields: facts.fields.length ? [plain(`${facts.fields.length} fields, each in \`fields\` with its type, its Business Description and its description from dbt.`)] : [],
-    watchOut: [
-      ...(card.pitfalls ? [{ kind: 'label', text: 'Pitfalls, from the Owner, in Markdown:' } as SummaryLine, { kind: 'markdown', text: card.pitfalls } as SummaryLine] : []),
-    ],
+    // The pitfalls one item each, in inline Markdown (DEC-RC-36, FR-RC-36).
+    watchOut: pitfalls.length ? [{ kind: 'label', text: 'Pitfalls, from the Owner, each in inline Markdown:' } as SummaryLine, ...pitfalls.map((pitfall) => item(recordedText(pitfall)))] : [],
     knownGaps: [
       ...(reliable ? [plain(`Reliable since: ${reliableText(reliable, dateField).replace(/\.$/, '')}.${reliable.from === 'day' ? ' Do not read earlier data as reliable.' : ''}`)] : []),
-      ...card.knownGaps.map((known) => item(`${known.text}${hasScope(known.scope) ? ` ${scopeText(known.scope)}` : ''}`)),
+      ...card.knownGaps.map((known) => item(recordedText(known, hasScope(known.scope) ? ` ${scopeText(known.scope)}` : ''))),
     ],
     qa: qa.flatMap(threadLines),
     standing: [
