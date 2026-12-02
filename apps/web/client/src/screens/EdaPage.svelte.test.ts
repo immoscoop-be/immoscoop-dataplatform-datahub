@@ -21,9 +21,9 @@ import {
 import type { GapScope } from '@datahub/contracts/gaps';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { KnownGap, Pitfall, ResourceDetail } from '../lib/catalogue.js';
-import type { EdaClient, EdaRecorder } from '../lib/eda.js';
+import type { EdaClient, EdaRecorder, EdaTable } from '../lib/eda.js';
 import type { EdaTab } from '../lib/routes.js';
 import { TEXTS } from '../texts/index.js';
 import EdaPage from './EdaPage.svelte';
@@ -295,20 +295,32 @@ function fakeRecorder(gaps: KnownGap[] = [], pitfalls: Pitfall[] = []) {
 
 function show(
   view: EdaView | null,
-  options: { tab?: EdaTab; probe?: ProbeKey | null; answers?: RunAnswer[]; recorder?: ReturnType<typeof fakeRecorder>; onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void> } = {},
+  options: {
+    tab?: EdaTab;
+    probe?: ProbeKey | null;
+    answers?: RunAnswer[];
+    recorder?: ReturnType<typeof fakeRecorder>;
+    onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
+    table?: (id: string) => Promise<EdaTable>;
+    onguide?: () => void;
+  } = {},
 ) {
   const client = fakeEda(view, options.answers);
   const onchanged = vi.fn();
-  render(EdaPage, {
+  const go = vi.fn();
+  const { rerender } = render(EdaPage, {
     id: 'r2',
     tab: options.tab ?? 'steps',
     probe: options.probe ?? null,
     client: client as unknown as EdaClient,
     onchanged,
+    go,
     ...(options.recorder ? { recorder: options.recorder as unknown as EdaRecorder } : {}),
     ...(options.onquery ? { canQuery: true, onquery: options.onquery } : {}),
+    ...(options.table ? { table: options.table } : {}),
+    ...(options.onguide ? { onguide: options.onguide } : {}),
   });
-  return { client, onchanged };
+  return { client, onchanged, go, rerender };
 }
 
 const step = (name: string) => within(screen.getByRole('region', { name }));
@@ -513,6 +525,185 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
   });
 });
 
+describe('the start of a new EDA (FR-ED-24, DEC-UX-404, DEC-UX-405)', () => {
+  // Led past in a browser session, the start stays away for that EDA: each test starts a new session.
+  afterEach(() => sessionStorage.clear());
+
+  /** What BigQuery keeps about Weekly lead volume, its partition as recorded, and what its fields are. */
+  const TABLE: EdaTable = {
+    storage: { rows: 16224, bytes: 3_800_000, partitions: 275 },
+    partition: { field: 'week_start', unit: 'day' },
+    descriptions: {
+      week_start: 'The Monday of the week the leads came in.',
+      lead_source: 'Where the lead came from: the website, the app or a partner.',
+      lead_count: 'How many leads came in that week from that source.',
+      lead_channel: '',
+    },
+  };
+  const table = () => Promise.resolve(structuredClone(TABLE));
+  const next = async () => fireEvent.click(await screen.findByRole('button', { name: /^Next: the table/ }));
+
+  it('opens a new EDA on its start in place of its tabs: what an EDA is and why, a cell per EDA-Step with how many it needs here, and the guide ticked', async () => {
+    show(viewOf(), { table, onguide: vi.fn() });
+    expect(await screen.findByRole('heading', { level: 2, name: 'What an EDA is, and why' })).toBeTruthy();
+    // The head of the page stays: its title, status and Level, and Open the Resource; no tabs, and no Guide me.
+    expect(screen.getByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+    expect(screen.getByText('3 · Confirmed')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Open the Resource/ }).getAttribute('href')).toBe('/resources/r2/maturity');
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Guide me' })).toBeNull();
+    expect(screen.getByText('Before you start · 1 of 2')).toBeTruthy();
+    const [what, why] = [...document.querySelectorAll('p.lead')] as HTMLElement[];
+    expect(what?.textContent).toMatch(/^An EDA, an exploratory data analysis, is a first good look at a table before anyone builds on it\./);
+    expect([...(what?.querySelectorAll('b') ?? [])].map((bold) => bold.textContent)).toEqual(['EDA', 'EDA-Probe']);
+    expect(why?.textContent).toMatch(/^Why: a table can look fine and still mislead\./);
+    expect(why?.textContent).toContain('for everyone who uses Weekly lead volume. Once every needed EDA-Probe is complete, it is 4 · Explored.');
+    expect([...(why?.querySelectorAll('b') ?? [])].map((bold) => bold.textContent)).toEqual(['Expected', 'Known', 'A problem', '4 · Explored']);
+    // The five EDA-Steps in their order, each with what it asks and how many of its EDA-Probes this table needs.
+    const cells = within(screen.getByRole('list', { name: 'The five EDA-Steps' })).getAllByRole('listitem');
+    expect(cells.map((cell) => cell.querySelector('b')?.textContent)).toEqual(['Basis', 'Gaps', 'Weight', 'Correctness', 'Relations between fields']);
+    expect(cells.map((cell) => cell.querySelector('small')?.textContent)).toEqual(['3 needed here', '3 needed here', '3 needed here', '1 needed here', 'None needed here']);
+    expect(cells[0]?.textContent).toContain('The rows: is every row one thing, how many are there, and how do they come in over time?');
+    // The guide, ticked by default, with how it stays beside every screen.
+    const box = screen.getByRole('checkbox', { name: /Set up the guide/ }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(box.closest('label')?.textContent).toContain('so you can cross over between screens');
+    expect(screen.getByText('Nothing runs yet: each EDA-Probe runs when you start it, through Query, as you.')).toBeTruthy();
+    cleanup();
+
+    setLanguage('nl');
+    try {
+      show(viewOf(), { table });
+      expect(await screen.findByRole('heading', { level: 2, name: 'Wat een EDA is, en waarom' })).toBeTruthy();
+      expect(within(screen.getByRole('list', { name: 'De vijf EDA-Steps' })).getAllByRole('listitem')[4]?.textContent).toContain('Geen nodig hier');
+      expect((screen.getByRole('checkbox', { name: /Zet de gids klaar/ }) as HTMLInputElement).checked).toBe(true);
+    } finally {
+      setLanguage('en');
+    }
+  });
+
+  it('shows the table in short with Next: its model type, rows and size before any run, fields, Grain and partition, its Key Fields, and the first EDA-Probe to start on', async () => {
+    const onguide = vi.fn();
+    show(viewOf(), { table, onguide });
+    await next();
+    // Ticked, Next sets up the guide, as Guide me does.
+    expect(onguide).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Weekly lead volume, in short' })).toBeTruthy();
+    expect(screen.getByText('Before you start · 2 of 2')).toBeTruthy();
+    const type = document.querySelector('p.lead') as HTMLElement;
+    expect(type.textContent).toBe('Its model type is aggregate. One row per group, with its counts or sums already made: add up its sums, never its unique counts. The EDA-Probes it needs follow from it.');
+    expect(type.querySelector('b')?.textContent).toBe('aggregate');
+    const facts = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll('.fact')].map((fact) => fact.textContent?.replace(/\s+/g, ' ').trim());
+      expect(found).toHaveLength(4);
+      return found;
+    });
+    expect(facts).toEqual([
+      'Rows 16,224 3.8 MB in all, as BigQuery keeps it today.',
+      'Fields 6 4 of them Key Fields, which the EDA looks at most.',
+      'One row is week_start, lead_source The Grain: every pair once.',
+      'Partition week_start, per day 275 partitions: a query that filters on it reads only the partitions it needs.',
+    ]);
+    // Its Key Fields, each with its type, role and Business Description, else nothing yet; then the other fields.
+    const keys = [...document.querySelectorAll('ul.keys li')].map((item) => item.textContent?.replace(/\s+/g, ' ').trim());
+    expect(keys).toEqual([
+      'week_startperiod · a date The Monday of the week the leads came in.',
+      'lead_sourcegrouped by · a text Where the lead came from: the website, the app or a partner.',
+      'lead_countcounts and sums · a number How many leads came in that week from that source.',
+      'lead_channela text No description yet.',
+    ]);
+    expect(screen.getByText(/^And 2 more:/).textContent?.replace(/\s+/g, ' ')).toBe('And 2 more: unique_applicants, loaded_at. All its fields');
+    expect(screen.getByRole('link', { name: 'All its fields' }).getAttribute('href')).toBe('/resources/r2/columns');
+    // The first EDA-Probe: The Grain holds, while it is open, with its drawing, why it comes first and what it reads.
+    const first = document.querySelector('.first') as HTMLElement;
+    expect(within(first).getByText('Your first EDA-Probe · Basis')).toBeTruthy();
+    expect(within(first).getByRole('img', { name: 'The Grain holds' })).toBeTruthy();
+    expect(first.querySelector('p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Start with what one row is: is there one row per week_start, lead_source? Every other result leans on it. It reads at most 3.8 MB.');
+    expect(within(first).getByRole('button', { name: /Start with The Grain holds/ })).toBeTruthy();
+    expect(within(first).getByRole('button', { name: 'Or see all EDA-Steps first' })).toBeTruthy();
+    // Back to what an EDA is; unticked, Next leaves the guide away.
+    await fireEvent.click(screen.getByRole('button', { name: /Back/ }));
+    const box = (await screen.findByRole('checkbox', { name: /Set up the guide/ })) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    await fireEvent.click(box);
+    await next();
+    expect(onguide).toHaveBeenCalledOnce();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Weekly lead volume, in short' })).toBeTruthy();
+  });
+
+  it('leaves out a fact it cannot tell, and says nothing of a partition the table does not have', async () => {
+    show(viewOf(), { table: () => Promise.reject(new Error('catalogue is down')) });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await next();
+    await vi.waitFor(() => expect(document.querySelectorAll('.fact .meta')).toHaveLength(2));
+    expect([...document.querySelectorAll('.fact .meta')].map((label) => label.textContent)).toEqual(['Fields', 'One row is']);
+    expect(document.querySelector('.first p')?.textContent).not.toContain('It reads at most');
+    expect([...document.querySelectorAll('ul.keys .what')].map((what) => what.textContent)).toEqual(['No description yet.', 'No description yet.', 'No description yet.', 'No description yet.']);
+    cleanup();
+
+    show(viewOf(), { table: () => Promise.resolve({ storage: null, partition: null, descriptions: {} }) });
+    await next();
+    await vi.waitFor(() => expect([...document.querySelectorAll('.fact .meta')].map((label) => label.textContent)).toEqual(['Fields', 'One row is', 'Partition']));
+    expect(document.querySelectorAll('.fact')[2]?.textContent?.replace(/\s+/g, ' ')).toContain('Partition None Every query reads the whole table.');
+  });
+
+  it('starts on the first EDA-Probe: its detail opens and runs it at once, and once it ran the EDA shows its tabs', async () => {
+    const after = viewOf({ grainHolds: GRAIN_HOLDS });
+    const { client, go, rerender } = show(viewOf(), { table, answers: [{ state: 'ran', eda: after }] });
+    await next();
+    await fireEvent.click(await screen.findByRole('button', { name: /Start with The Grain holds/ }));
+    expect(go).toHaveBeenCalledWith('/eda/r2/probes/grainHolds');
+    expect(client.run).not.toHaveBeenCalled();
+    await rerender({ probe: 'grainHolds' });
+    await vi.waitFor(() => expect(client.run).toHaveBeenCalledWith('r2', 'grainHolds', { fields: ['week_start', 'lead_source'] }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'The Grain holds' })).toBeTruthy();
+    expect(await screen.findByRole('article', { name: 'week_start, lead_source' })).toBeTruthy();
+    expect(client.run).toHaveBeenCalledOnce();
+    // Back on the EDA itself, it has an EDA-Probe added: its tabs, as before.
+    await rerender({ probe: null });
+    expect(await screen.findByRole('region', { name: 'Basis' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2, name: 'What an EDA is, and why' })).toBeNull();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Overview', 'Steps', 'Profile']);
+    // Opened again later, the detail does not run again by itself.
+    await rerender({ probe: 'grainHolds' });
+    await screen.findByRole('heading', { level: 2, name: 'The Grain holds' });
+    expect(client.run).toHaveBeenCalledOnce();
+  });
+
+  it('leads past the start to Steps with "Or see all EDA-Steps first", for this EDA in this browser session', async () => {
+    show(viewOf(), { table, onguide: vi.fn() });
+    await next();
+    await fireEvent.click(await screen.findByRole('button', { name: 'Or see all EDA-Steps first' }));
+    expect(await screen.findByRole('region', { name: 'Basis' })).toBeTruthy();
+    expect(screen.getAllByRole('tab')[1]?.getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByRole('heading', { level: 2, name: /in short/ })).toBeNull();
+    // Past the start, Guide me is offered again.
+    expect(screen.getByRole('button', { name: 'Guide me' })).toBeTruthy();
+    cleanup();
+
+    show(viewOf(), { table });
+    expect(await screen.findByRole('region', { name: 'Basis' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2, name: 'What an EDA is, and why' })).toBeNull();
+  });
+
+  it('shows the tabs as before for an EDA with an EDA-Probe added, and on Overview, Profile and the detail of an EDA-Probe', async () => {
+    show(viewOf({ grainHolds: GRAIN_HOLDS }), { table });
+    expect(await screen.findByRole('region', { name: 'Basis' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2, name: 'What an EDA is, and why' })).toBeNull();
+    cleanup();
+
+    show(viewOf(), { tab: 'overview', table });
+    expect(await screen.findByRole('region', { name: 'EDA-Setup' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 2, name: 'What an EDA is, and why' })).toBeNull();
+    cleanup();
+
+    const { client } = show(viewOf(), { probe: 'nullsPerKeyField', table });
+    expect(await screen.findByRole('heading', { level: 2, name: 'Nulls per Key Field' })).toBeTruthy();
+    // Opened from anywhere but Start, it waits for Run.
+    expect(client.run).not.toHaveBeenCalled();
+  });
+});
+
 describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
   async function openList(view: EdaView, at: string) {
     show(view);
@@ -600,7 +791,7 @@ describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
   });
 
   it('closes by Close, and in Dutch asks its questions in Dutch, the names as they are', async () => {
-    const sheet = await openList(viewOf(), 'Weight');
+    const sheet = await openList(viewOf({ grainHolds: GRAIN_HOLDS }), 'Weight');
     await fireEvent.click(sheet.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement);
     expect(screen.queryByRole('dialog', { name: 'Add an EDA-Probe' })).toBeNull();
     setLanguage('nl');

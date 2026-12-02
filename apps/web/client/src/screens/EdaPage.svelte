@@ -10,13 +10,15 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Chip from '@datahub/ui/primitives/Chip.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import { type EdaClient, type EdaRecorder, PROBE_TEXTS } from '../lib/eda.js';
+  import { untrack } from 'svelte';
+  import { type EdaClient, type EdaRecorder, type EdaTable, isNew, passStart, PROBE_TEXTS, startPassed } from '../lib/eda.js';
   import { projectPath } from '../lib/projects.js';
-  import { type DigAt, edaPath, type EdaTab, resourcePath } from '../lib/routes.js';
+  import { type DigAt, edaPath, type EdaTab, probePath, resourcePath } from '../lib/routes.js';
   import { shortOf } from '../lib/typeFields.js';
   import EdaDig from './EdaDig.svelte';
   import EdaOverview from './EdaOverview.svelte';
   import EdaProbeDetail from './EdaProbeDetail.svelte';
+  import EdaStart from './EdaStart.svelte';
   import EdaStatus from './EdaStatus.svelte';
   import EdaSteps from './EdaSteps.svelte';
   import NotFound from './NotFound.svelte';
@@ -28,6 +30,8 @@
    * with where the EDA stands and what waits for the User (DEC-UX-391, DEC-UX-403), Steps, over the whole width
    * (DEC-UX-402), and Profile, greyed until the EDA-Setup is complete, saying what will come there. On Steps, the detail of an EDA-Probe opens in place of the rows, in rows of its own (DEC-UX-385), and so does Dig into (FR-ED-20).
    * While it is in progress, Guide me beside its title brings back its guide in the Flow Box once it is closed (FR-ED-14).
+   * A new EDA, without an EDA-Probe added, opens on its start in place of its tabs (DEC-UX-404, DEC-UX-405), until the
+   * User leads past it in this browser session; Guide me waits until then, as the box of the start sets up the guide.
    */
   let {
     id,
@@ -44,6 +48,7 @@
     onquery,
     queries = null,
     recorder,
+    table,
   }: {
     /** The Resource whose EDA it is. */
     id: string;
@@ -60,7 +65,7 @@
     /** Whether its guide is open in the Flow Box, minimized or not. */
     guided?: boolean;
     /** Opens its guide in the Flow Box, for a User who may explore Resources (FR-ED-14). */
-    onguide?: () => void;
+    onguide?: (from?: 'start') => void;
     /** Goes to an address of the app: Dig into, from a menu. */
     go?: (path: string) => void;
     /** Whether the User may make a query (`queries.make`), for Query these rows of Dig into. */
@@ -71,6 +76,8 @@
     queries?: { id: string; count: number } | null;
     /** The Resource Card and Messages, for what follows a reading on the detail of an EDA-Probe (DEC-ED-38, DEC-UX-388). */
     recorder?: EdaRecorder;
+    /** What the start of a new EDA says of its table besides the EDA: its storage, partition and descriptions (DEC-UX-405). */
+    table?: (id: string) => Promise<EdaTable>;
   } = $props();
 
   /** The EDA: undefined while it comes, null when the Resource has none or may not be seen. */
@@ -102,6 +109,31 @@
   }
 
   const language = $derived(currentLanguage());
+
+  // The start of a new EDA (DEC-UX-405): at the address of the EDA, while no EDA-Probe is added and the User did not
+  // lead past it in this browser session. Start goes to the detail of the first EDA-Probe, which runs it on arrival.
+  let passed = $state(untrack(() => startPassed(id)));
+  const starting = $derived(view != null && isNew(view) && !passed && tab === 'steps' && !probe && !dig);
+  /** The EDA-Probe whose detail runs on arrival, from Start, until the page goes elsewhere. */
+  let arriving = $state<ProbeKey | null>(null);
+  $effect(() => {
+    const at = probe;
+    untrack(() => {
+      if (arriving !== null && at !== arriving) arriving = null;
+    });
+  });
+  /** Next on the start: with its box ticked, the guide of the EDA opens in the Flow Box, as Guide me opens it. */
+  function setUp(guide: boolean): void {
+    if (guide && !guided) onguide?.('start');
+  }
+  function pass(): void {
+    passStart(id);
+    passed = true;
+  }
+  function start(first: ProbeKey): void {
+    arriving = first;
+    go(probePath(id, first));
+  }
   const ran = $derived(view?.probes.some((one) => one.lastRun !== null) ?? false);
   const tabs = $derived([
     { id: 'overview', label: t('eda.tab.overview'), href: edaPath(id, 'overview') },
@@ -139,8 +171,8 @@
         {t('eda.page.started', { date: day(eda.startedAt, language), name: eda.startedBy.name })}{#if resource.modelType}{' '}{shortOf(resource.modelType)}{/if}
       </p>
     </div>
-    {#if onguide && !guided && eda.status === 'inProgress'}
-      <Button variant="outline" onclick={onguide}><Icon name="signpost-fill" />{t('eda.page.guide')}</Button>
+    {#if onguide && !guided && eda.status === 'inProgress' && !starting}
+      <Button variant="outline" onclick={() => onguide?.()}><Icon name="signpost-fill" />{t('eda.page.guide')}</Button>
     {/if}
     {#if queries}
       <!-- Its queries: the Project of the EDA in Query, from the first query on (DEC-ED-45). -->
@@ -160,34 +192,38 @@
       <Chip><Icon name={ran ? 'check-circle-fill' : 'play-circle'} />{t(ran ? 'eda.page.ran' : 'eda.page.noRun')}</Chip>
     {/if}
   </div>
-  <Tabs {tabs} current={tab} label={t('eda.tabs')}>
-    {#if tab === 'steps'}
-      {#if dig}
-        {#key JSON.stringify(dig.selection)}
-          <EdaDig view={eda} {dig} {client} {go} {canQuery} />
-        {/key}
-      {:else if probe}
-        {#key probe}
-          <EdaProbeDetail view={eda} {probe} {client} onview={changed} {go} onquery={onquery && canQuery ? (ask) => onquery(probe as ProbeKey, ask) : undefined} {recorder} />
-        {/key}
-      {:else}
-        <EdaSteps view={eda} />
-      {/if}
-    {:else if tab === 'overview'}
-      <EdaOverview view={eda} />
-    {:else}
-      <div class="soon">
-        <Icon name="chart-line" />
-        {#if eda.status === 'explored'}
-          <h3>{t('eda.profile.title.explored')}</h3>
-          <p>{t('eda.profile.text.explored', { name: resource.displayName })}</p>
+  {#if starting}
+    <EdaStart view={eda} {table} onnext={setUp} onstart={start} onpass={pass} />
+  {:else}
+    <Tabs {tabs} current={tab} label={t('eda.tabs')}>
+      {#if tab === 'steps'}
+        {#if dig}
+          {#key JSON.stringify(dig.selection)}
+            <EdaDig view={eda} {dig} {client} {go} {canQuery} />
+          {/key}
+        {:else if probe}
+          {#key probe}
+            <EdaProbeDetail view={eda} {probe} {client} onview={changed} {go} onquery={onquery && canQuery ? (ask) => onquery(probe as ProbeKey, ask) : undefined} {recorder} runNow={arriving === probe} onarrived={() => (arriving = null)} />
+          {/key}
         {:else}
-          <h3>{t('eda.profile.title')}</h3>
-          <p>{t('eda.profile.text', { name: resource.displayName })}</p>
+          <EdaSteps view={eda} />
         {/if}
-      </div>
-    {/if}
-  </Tabs>
+      {:else if tab === 'overview'}
+        <EdaOverview view={eda} />
+      {:else}
+        <div class="soon">
+          <Icon name="chart-line" />
+          {#if eda.status === 'explored'}
+            <h3>{t('eda.profile.title.explored')}</h3>
+            <p>{t('eda.profile.text.explored', { name: resource.displayName })}</p>
+          {:else}
+            <h3>{t('eda.profile.title')}</h3>
+            <p>{t('eda.profile.text', { name: resource.displayName })}</p>
+          {/if}
+        </div>
+      {/if}
+    </Tabs>
+  {/if}
 {/if}
 
 <style>

@@ -62,6 +62,7 @@
    * whose field is chosen in its title, its settings at their defaults, which waits for Run again. Expected is read at
    * once; Known… and A problem… select the reading and open the sheet of a reading (DEC-UX-388). A run reads through
    * query as the User: above what runs freely the User approves it, and above what they may approve it does not run.
+   * Opened by Start on the start of a new EDA, it runs at once with its defaults, as Run would (DEC-UX-405).
    */
   let {
     view,
@@ -71,6 +72,8 @@
     go,
     onquery,
     recorder,
+    runNow = false,
+    onarrived,
   }: {
     view: EdaView;
     probe: ProbeKey;
@@ -86,6 +89,10 @@
     onquery?: (ask: OpenInQueryAsk) => Promise<void>;
     /** The Resource Card and Messages, for what follows a reading; without it, Known… and A problem… only keep the reading. */
     recorder?: EdaRecorder;
+    /** Runs it once as it opens, with its defaults, as Run would: Start on the start of a new EDA (DEC-UX-405). */
+    runNow?: boolean;
+    /** Told once it took the run on arrival, so that it is not asked again. */
+    onarrived?: () => void;
   } = $props();
 
   /** While Open in Query makes the query, and why it could not. */
@@ -353,6 +360,17 @@
 
   const BLOCK_TEXTS: Readonly<Record<string, string>> = { noGrain: 'eda.block.noGrain', noRoleDate: 'eda.block.noRoleDate', nothing: 'eda.block.nothing' };
   const blocked = $derived(shown?.applies.block ?? null);
+
+  // Opened to run: it runs once, as it opens, where Run could (DEC-UX-405).
+  const runOnArrival = untrack(() => runNow);
+  $effect(() =>
+    untrack(() => {
+      if (!runOnArrival) return;
+      onarrived?.();
+      if (shown?.runs && about && !blocked && setOn.length > 0) void run();
+    }),
+  );
+
   const PLACE_TEXTS = { rows: 'eda.placeWord.rows', column: 'eda.placeWord.column', columns: 'eda.placeWord.columns', resource: 'eda.placeWord.resource' } as const;
   const LEVEL_TEXTS = { must: 'eda.level.must', should: 'eda.level.should', could: 'eda.level.could' } as const;
 
