@@ -25,7 +25,7 @@
   Not run yet: a field that has not run shows a text in the middle of its white card, that its result comes once it
   runs. An EDA-Probe that has not run at all says so on the line of the run, with what it will read and Run (a proposal);
   one with a field added says that field waits for Run again.
-  Remove (a proposal) asks in the title of the row, saying that its result goes with it and what was recorded from it
+  Remove (a proposal) asks in an urgent alert across the row, under its title, saying that its result goes with it and what was recorded from it
   drops, an open issue too, as the Owner who takes a field out accepts that its signal goes (DEC-ED-40). The row of The Grain holds has no Remove: the Grain is the Resource's own.
   Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?run=none, added and not run yet;
   ?fold=known or ?fold=problem opens the fold on the first card that waits; ?theme=dark. The readings, Remove and Add a
@@ -212,11 +212,12 @@
   .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
   .rc-row-x:hover { background: var(--tint-hover); color: var(--text-primary); }
   .rc-row-x:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
-  .rc-row-confirm { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-left: 16px; font-size: var(--text-small); color: var(--text-secondary); }
-  .rc-row-confirm > span { min-width: 0; text-align: right; line-height: 1.45; }
-  .rc-row-confirm button { flex: none; }
-  .rc-row-confirm .rc-danger { background: var(--signal-urgent); }
-  .rc-row-confirm code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; font-weight: 400; }
+  /* Remove asks in the alert of base.css, urgent, across the row under its title. */
+  .rc-row .alert { margin: 0 0 12px; }
+  .rc-row .alert code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
+  .rc-row .alert button { flex: none; }
+  .rc-row .alert button.rc-danger { background: var(--signal-urgent); color: var(--surface-solid); }
+  .rc-row-x[aria-pressed="true"] { background: var(--tint-active); color: var(--text-primary); }
   .rc-pick { font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
   /* A field not run yet: a text in the middle of the white card, nothing else. */
   .rc-notrun { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; }
@@ -524,14 +525,15 @@
       const issue = Object.values(c.items || {}).some((it) => it && it.issue);
       const recorded = savedKinds(c).length ? ` What was recorded from it, ${savedKinds(c).map((k) => k === 'gap' ? 'its Known Gap' : 'its pitfall').join(' and ')}${issue ? ', an open issue' : ''}, drops with it${issue ? ': keep the field if the issue still matters' : ''}.` : '';
       // The Grain is the Resource's own: its row cannot be removed here.
-      const x = probe === 'grain' ? '' : c.removing
-        ? `<div class="rc-row-confirm"><span>Remove <code>${keyOf(c)}</code> from this EDA-Probe?${c.state === 'notrun' ? '' : ' Its result goes with it.'}${recorded}</span><button class="btn-quiet" data-keep="${i}">Cancel</button><button class="btn-primary rc-danger" data-remove="${i}">Remove</button></div>`
-        : `<button class="rc-row-x" data-ask-remove="${i}" aria-label="Remove ${keyOf(c)} from this EDA-Probe" title="Remove this field"><i class="ph ph-x"></i></button>`;
+      const x = probe === 'grain' ? '' : `<button class="rc-row-x" data-ask-remove="${i}" aria-pressed="${!!c.removing}" aria-label="Remove ${keyOf(c)} from this EDA-Probe" title="Remove this field"><i class="ph ph-x"></i></button>`;
+      const alert = c.removing
+        ? `<div class="alert urgent" role="alertdialog" aria-label="Remove ${keyOf(c)}"><i class="ph-fill ph-trash"></i><p><b>Remove <code>${keyOf(c)}</code> from this EDA-Probe?</b>${c.state === 'notrun' ? '' : ' Its result goes with it.'}${recorded}</p><button data-keep="${i}">Cancel</button><button class="rc-danger" data-remove="${i}">Remove</button></div>`
+        : '';
       const taken = DATA.cards.filter((o) => o !== c).map(keyOf);
       const name = c.added
         ? `<select class="rc-pick" data-pick="${i}" aria-label="The field">${ADDABLE.filter(([f]) => !taken.includes(f)).map(([f]) => `<option ${f === c.title[0] ? 'selected' : ''}>${f}</option>`).join('')}</select>`
         : c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>');
-      const head = `<div class="rc-row-head">${name}<small>${c.what}</small>${x}</div>`;
+      const head = `<div class="rc-row-head">${name}<small>${c.what}</small>${x}</div>${alert}`;
       if (c.state === 'notrun') {
         const empty = `<section class="rc-card rc-notrun" aria-label="${keyOf(c)}, not run yet"><p>Not run yet: its result comes here once it runs.</p></section>`;
         return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${empty}</div></div>`;
@@ -565,7 +567,7 @@
       Object.assign(c, { reading: c.fold, state: 'read', by: 'An Claes on 2 Dec' });
       return render();
     }
-    if (t('[data-ask-remove]')) { DATA.cards[Number(t('[data-ask-remove]').dataset.askRemove)].removing = true; return render(); }
+    if (t('[data-ask-remove]')) { const c = DATA.cards[Number(t('[data-ask-remove]').dataset.askRemove)]; c.removing = !c.removing; return render(); }
     if (t('[data-keep]')) { DATA.cards[Number(t('[data-keep]').dataset.keep)].removing = false; return render(); }
     if (t('[data-remove]')) { DATA.cards.splice(Number(t('[data-remove]').dataset.remove), 1); return render(); }
     if (t('[data-done]')) { const [c] = at(t('[data-done]').dataset.done + ':x'); c.fold = null; return render(); }
