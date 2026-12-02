@@ -25,7 +25,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Reports](functional/10-reports.md) | – | – | – | – |
 | [Beta and promotion](functional/11-beta-and-promotion.md) | – | – | – | 1 (1 done) |
 | [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 17 (1 proposed, 16 implemented) | 4 (4 implemented) | 13 | 2 (1 open, 1 done) |
-| [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 7 | 4 (2 open, 2 done) |
+| [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 8 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
 | [EDA](functional/15-eda.md) | 20 (20 implemented) | – | 37 | 13 (7 open, 6 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
@@ -807,7 +807,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-LE-08](technical/09-lenses.md#tr-le-08) | Excel gets the result of a Lens as CSV, with an Excel key | Implemented | [DEC-CH-06](functional/13-channels.md#dec-ch-06), [FR-CH-01](functional/13-channels.md#fr-ch-01), [DEC-UX-159](../design/principles.md#dec-ux-159), [TR-PF-07](technical/00-platform.md#tr-pf-07) | – |
 | [TR-LE-09](technical/09-lenses.md#tr-le-09) | Deleting a Lens keeps its record | Implemented | [FR-LE-18](functional/09-lenses.md#fr-le-18), [DEC-LE-21](functional/09-lenses.md#dec-le-21) | – |
 | [TR-LE-10](technical/09-lenses.md#tr-le-10) | The fields of a Lens keep their descriptions | Implemented | [FR-LE-19](functional/09-lenses.md#fr-le-19), [DEC-UX-227](../design/principles.md#dec-ux-227), [DEC-UX-230](../design/principles.md#dec-ux-230), [DEC-UX-231](../design/principles.md#dec-ux-231) | – |
-| [TR-LE-11](technical/09-lenses.md#tr-le-11) | Excel reads a Lens as an OData feed at the address of its key | Implemented | [FR-CH-07](functional/13-channels.md#fr-ch-07), [DEC-CH-07](functional/13-channels.md#dec-ch-07), [DEC-UX-381](../design/principles.md#dec-ux-381) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) implements, 2026-12-02 |
+| [TR-LE-11](technical/09-lenses.md#tr-le-11) | Excel reads a Lens as an OData feed at the address of its key | Implemented | [FR-CH-07](functional/13-channels.md#fr-ch-07), [DEC-CH-07](functional/13-channels.md#dec-ch-07), [DEC-CH-08](functional/13-channels.md#dec-ch-08), [DEC-UX-381](../design/principles.md#dec-ux-381) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) implements, 2026-12-02 |
 
 ### [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md)
 

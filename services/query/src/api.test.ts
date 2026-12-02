@@ -953,7 +953,10 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     const body = rows.json();
     expect(body['@odata.context']).toBe('https://query.test/odata/k/9b2e41d7c35a/$metadata#Rows');
     expect(body.value).toHaveLength(2);
-    expect(body.value[0]).toMatchObject({ Row: 1, week_start: '2026-10-19' });
+    expect(body.value[0]).toMatchObject({ dataHub_meta_Row: 1, week_start: '2026-10-19' });
+    // When Data Hub ran the Lens for this refresh, the same on every row (DEC-CH-08).
+    expect(Date.parse(body.value[0].dataHub_meta_loadDateTime)).toBeGreaterThan(Date.now() - 60_000);
+    expect(body.value[1].dataHub_meta_loadDateTime).toBe(body.value[0].dataHub_meta_loadDateTime);
     // What Excel asks right after, such as the count, runs nothing again: one run, with its defaults.
     expect((await odata('9b2e41d7c35a/Rows/$count', key)).body).toBe('210');
     expect(fake.runs.length).toBe(before + 1);
