@@ -27,8 +27,9 @@ import { kindOf } from '@datahub/contracts/model-types';
 import type { IconName } from '@datahub/ui/foundations/icons.js';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { createCall, NotFound, Refused } from './api.js';
-import type { Catalogue, KnownGap, Pitfall, ResourceDetail } from './catalogue.js';
+import type { Catalogue, Details, KnownGap, Pitfall, ResourceDetail } from './catalogue.js';
 import type { Config } from './config.js';
+import type { Storage } from './query.js';
 import type { Session } from './session.js';
 
 /**
@@ -746,3 +747,76 @@ export function calmRange(units: readonly VolumeUnit[]): { from: { days: number;
   if (!first || !last) return null;
   return { from: { days: first.days, swing: first.sd / first.average }, to: { days: last.days, swing: last.sd / last.average } };
 }
+
+// ----------------------------------------------------------------------------------------------------------------
+// The start of a new EDA (DEC-UX-404, DEC-UX-405)
+
+/** Why the best next step helps, in a sentence with the fields of this Resource, on Overview and on the start. */
+export const NEXT_TEXTS: Readonly<Partial<Record<ProbeKey, string>>> = {
+  grainHolds: 'eda.next.grainHolds',
+  nullsPerKeyField: 'eda.next.nullsPerKeyField',
+  volumeOverTime: 'eda.next.volumeOverTime',
+  distributionOfNumbers: 'eda.next.distributionOfNumbers',
+  distributionOfCategories: 'eda.next.distributionOfCategories',
+  dateRange: 'eda.next.dateRange',
+  disguisedNulls: 'eda.next.disguisedNulls',
+};
+
+/**
+ * What the start of a new EDA says of its table that the EDA does not hold (DEC-UX-405): what BigQuery keeps about it
+ * before any run, its rows, its size and its partitions, as the page of the Resource shows them; its partition, as it
+ * was recorded; and what each field is, its Business Description, else its description from dbt. A part that could
+ * not be read is left out: `storage` null, `partition` and `descriptions` absent.
+ */
+export interface EdaTable {
+  storage: Pick<Storage, 'rows' | 'bytes' | 'partitions'> | null;
+  /** Its partition field and unit, null when it has none. */
+  partition?: Details['partition'];
+  descriptions?: Readonly<Record<string, string>>;
+}
+
+/** The table of the start from the Resource as catalogue gives it and its storage as query gives it, each when it came. */
+export function tableFrom(detail: Pick<ResourceDetail, 'fields' | 'details'> | null, storage: Storage | null): EdaTable {
+  return {
+    storage: storage ? { rows: storage.rows, bytes: storage.bytes, partitions: storage.partitions } : null,
+    ...(detail
+      ? {
+          partition: detail.details.partition,
+          descriptions: Object.fromEntries(detail.fields.map((field) => [field.name, field.businessDescription.trim() || field.description.trim()])),
+        }
+      : {}),
+  };
+}
+
+/** Whether an EDA is new: no EDA-Probe added yet, so that it opens on its start (DEC-UX-405). */
+export const isNew = (view: Pick<EdaView, 'probes'>): boolean => !view.probes.some((probe) => probe.added);
+
+/**
+ * The EDAs whose start the User led past with "Or see all EDA-Steps first", in this browser session (DEC-UX-405):
+ * in the session storage of the browser, else in memory where the browser keeps none.
+ */
+const passed = new Set<string>();
+const passedKey = (id: string) => `datahub.eda.start.passed.${id}`;
+
+export function startPassed(id: string): boolean {
+  if (passed.has(id)) return true;
+  try {
+    return sessionStorage.getItem(passedKey(id)) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function passStart(id: string): void {
+  try {
+    sessionStorage.setItem(passedKey(id), '1');
+  } catch {
+    passed.add(id);
+  }
+}
+
+/**
+ * The Learning Card on the EDA, which its start links to (DEC-UX-405): the topic of the plan The EDA gate. As every
+ * link to a card, it shows once the card is written (DEC-LR-28).
+ */
+export const EDA_CARD = 'K3.3';

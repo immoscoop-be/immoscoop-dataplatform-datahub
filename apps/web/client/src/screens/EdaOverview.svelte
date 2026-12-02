@@ -14,6 +14,7 @@
     lastRunOf,
     MARK_ICONS,
     markOf,
+    NEXT_TEXTS,
     PROBE_ABOUT,
     PROBE_SHORT,
     PROBE_TEXTS,
@@ -80,17 +81,6 @@
       { icon: 'link', label: t('eda.place.resources'), value: counted(resources), state: placeOf(resources.needed, resources.complete) },
     ];
   });
-
-  /** Why the best next step helps, in a sentence with the fields of this Resource. */
-  const NEXT_TEXTS: Partial<Record<ProbeKey, string>> = {
-    grainHolds: 'eda.next.grainHolds',
-    nullsPerKeyField: 'eda.next.nullsPerKeyField',
-    volumeOverTime: 'eda.next.volumeOverTime',
-    distributionOfNumbers: 'eda.next.distributionOfNumbers',
-    distributionOfCategories: 'eda.next.distributionOfCategories',
-    dateRange: 'eda.next.dateRange',
-    disguisedNulls: 'eda.next.disguisedNulls',
-  };
 
   const STANDING_TEXTS: Record<ProbeStanding, string> = {
     added: 'eda.standing.added',
@@ -237,7 +227,7 @@
           <Icon name={probe.added ? (probe.complete || !probe.needed ? 'check-circle-fill' : 'circle-half') : 'circle'} />
           {#if probe.runs}<a class="name" href={probePath(id, probe.key)}>{t(PROBE_TEXTS[probe.key])}</a>{:else}<span class="name">{t(PROBE_TEXTS[probe.key])}</span>{/if}
           <p class="said">
-            {#if probe.lastRun}<EdaSaid parts={cardSentence(probe, view, language)} />{:else if about}{t(about.does)}{/if}
+            {#if probe.lastRun}<EdaSaid parts={cardSentence(probe, view, language)} />{:else if about}<Sentence key={about.does} names={{ grain }} />{/if}
           </p>
           <span class="chips">
             {#if probe.lastRun}
