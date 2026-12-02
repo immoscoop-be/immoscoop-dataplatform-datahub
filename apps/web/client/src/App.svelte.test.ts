@@ -4528,6 +4528,28 @@ describe('Query', () => {
     expect(screen.queryByRole('dialog', { name: 'Snelvenster' })).toBeNull();
   });
 
+  it('opens the page of a link with ?quick-search=, then the quick window with its words typed in, and does nothing by itself (DEC-UX-379)', async () => {
+    const calls = serve({ queries: [{ ...QUERY }] });
+    open('/query/q1?quick-search=verberg');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByRole('heading', { level: 1, name: 'Leads per source name' }, { timeout: 3000 });
+    const quick = within(await screen.findByRole('dialog', { name: 'Snelvenster' }));
+    const search = quick.getByRole('combobox') as HTMLInputElement;
+    expect(search.value).toBe('verberg');
+    expect(quick.getAllByRole('option').map((option) => option.querySelector('.title')?.textContent)).toContain('Deze query verbergen');
+    // The address loses it: reloading or going back does not open it again.
+    expect(location.pathname + location.search).toBe('/query/q1');
+    // Nothing was done: Enter does the row.
+    expect(calls.some((call) => call.method === 'PUT' && call.path === '/queries/q1/hidden')).toBe(false);
+    // Closed and opened again with the keys, it is empty.
+    await fireEvent.keyDown(search, { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Snelvenster' })).toBeNull());
+    await fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
+    const again = within(await screen.findByRole('dialog', { name: 'Snelvenster' }));
+    expect((again.getByRole('combobox') as HTMLInputElement).value).toBe('');
+  });
+
   it('shows the info of the word at the cursor from the quick window, as a double-click does (DEC-UX-238)', async () => {
     serve({ queries: [{ ...QUERY, sql: 'select\n    week_start\nfrom\n    `immoscoop-dataplatform-398214.dbt_prod_leads.weekly_lead_volume`\n-- by\n    , week_start' }] });
     open('/query/q1');
