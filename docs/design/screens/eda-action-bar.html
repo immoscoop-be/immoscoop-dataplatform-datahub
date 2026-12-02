@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<!--
+  Screen: the action bar of a result, drawn on 2026-12-02 as a proposal for Max (OP-ED-14, OP-ED-15), on Weekly lead
+  volume: Disguised nulls, the field lead_channel. It stands under every result of an EDA-Probe that asks for a reading,
+  per field, and is the one thing the EDA expects from who works on it: reading the result, and the follow-up that
+  reading asks for. It is a CTA while it is open, and a record of what was done, when and with what effect once it is
+  handled (DEC-ED-38).
+  Its states: to read (amber, the three readings, each saying what it leads to); Expected (done, teal); Known, with the
+  follow-up that fits the EDA-Probe filled in from the result, a Known Gap or a pitfall, saved on the Resource Card and
+  linked to this EDA-Probe and field; Known while that is not saved yet (amber: not handled); A problem, which reports an
+  issue, a Known Gap marked as an issue together with a Signal to the Data Team (urgent: waiting for the Data Team);
+  the issue as the Data Admin resolves it; resolved, waiting for a run again to check (amber); and resolved and checked
+  (teal). A result Data Hub reads as expected asks nothing: one quiet line, no bar.
+  Switches: ?theme=dark.
+  Requirements: none yet: a requirement follows once its open point is decided.
+  Decisions: DEC-ED-21, DEC-ED-36, DEC-ED-38, DEC-UX-324, DEC-UX-326.
+  Open points: OP-ED-14, OP-ED-15.
+  Rules: ../principles.md  ·  Placeholder content only.
+-->
+<html lang="en" data-role="owner">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EDA — the action bar of a result</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<style>
+  body { background: var(--surface-sub); color: var(--text-primary); font-family: var(--font-family); margin: 0; }
+  main { max-width: 1060px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 4px; }
+  h2 { font-size: 15px; font-weight: 500; margin: 34px 0 6px; }
+  .lead { font-size: var(--text-body); color: var(--text-secondary); line-height: 1.6; max-width: 80ch; margin: 0; }
+  .lead b { font-weight: 500; color: var(--text-primary); }
+
+  /* The result row, as built on the detail of Disguised nulls. */
+  .result { background: var(--surface-solid); border-radius: var(--radius-md); padding: 4px 16px 0; }
+  .row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(160px, 1.6fr) 120px 170px; gap: 14px; align-items: center; padding: 14px 0 12px; }
+  .field { display: flex; flex-direction: column; gap: 2px; }
+  .field code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 13px; }
+  .field small { font-size: var(--text-meta); color: var(--text-muted); }
+  .bar { display: flex; height: 8px; border-radius: var(--radius-pill); overflow: hidden; background: var(--col-teal); }
+  .bar i { display: block; height: 100%; background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 45%, transparent) 3px 6px); margin-left: auto; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .chip { font-size: var(--text-meta); padding: 1px 7px; border-radius: var(--radius-pill); outline: 1px dashed var(--signal-warn); outline-offset: -1px; color: var(--text-secondary); }
+  .num b { display: block; font-size: 15px; font-weight: 500; color: var(--signal-warn); }
+  .num small, .dh small { font-size: var(--text-meta); color: var(--text-muted); }
+  .tone { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); font-weight: 500; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); }
+  .dh { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+
+  /* The action bar: under the row, the width of the result. */
+  .act { --act: var(--signal-warn); position: relative; margin: 0 -16px; padding: 14px 16px 14px 20px; border-top: 1px solid var(--tint-active); background: color-mix(in srgb, var(--act) 9%, var(--surface-solid)); }
+  .act::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--act); }
+  .result > .act:last-child { border-radius: 0 0 var(--radius-md) var(--radius-md); }
+  .act.done { --act: var(--col-teal); }
+  .act.urgent { --act: var(--signal-urgent); }
+  .act-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .act-head > i { font-size: 18px; color: var(--act); }
+  .act.done .act-head > i { color: var(--col-teal-ink); }
+  .act-head h3 { font-size: 14px; font-weight: 500; margin: 0; }
+  .act-head .when { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); }
+  .act p { margin: 6px 0 0 26px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.55; max-width: 92ch; }
+  .act p b { color: var(--text-primary); font-weight: 500; }
+  .act a { color: var(--text-secondary); text-underline-offset: 3px; }
+  .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 12px 0 0 26px; }
+  .choice { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .choice:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
+  .choice:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .choice i { font-size: 17px; grid-row: span 2; padding-top: 1px; }
+  .choice b { font-size: var(--text-small); font-weight: 500; }
+  .choice span { font-size: var(--text-meta); color: var(--text-secondary); line-height: 1.45; }
+  .choice.ok i { color: var(--col-teal-ink); } .choice.known i { color: var(--text-secondary); } .choice.issue i { color: var(--signal-urgent); }
+  .also { margin: 10px 0 0 26px; display: flex; gap: 14px; font-size: var(--text-meta); color: var(--text-muted); }
+  .also a { color: var(--text-secondary); }
+
+  /* What was done: the item it made, linked both ways, and its effect. */
+  .made { display: grid; grid-template-columns: 22px 1fr auto; gap: 2px 10px; align-items: start; margin: 10px 0 0 26px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .made i { font-size: 16px; color: var(--text-secondary); padding-top: 1px; }
+  .made .what { font-size: var(--text-small); line-height: 1.5; }
+  .made .what q { font-weight: 500; }
+  .made .from { font-size: var(--text-meta); color: var(--text-muted); grid-column: 2; }
+  .made .links { grid-row: 1 / span 2; grid-column: 3; display: flex; gap: 6px; align-self: center; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); font-weight: 500; padding: 1px 7px; border-radius: var(--radius-pill); vertical-align: 1px; margin-right: 4px; }
+  .badge.issue { color: var(--text-on-urgent); background: var(--signal-urgent); }
+  .badge.gap { background: var(--tint-active); color: var(--text-secondary); }
+  .badge.pit { background: var(--tint-active); color: var(--text-secondary); }
+  .badge.fixed { background: color-mix(in srgb, var(--col-teal) 22%, transparent); color: var(--col-teal-ink); }
+  .effect { display: flex; gap: 6px; align-items: baseline; margin: 8px 0 0 26px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .effect i { color: var(--text-muted); }
+  .foot { display: flex; gap: 8px; align-items: center; margin: 12px 0 0 26px; flex-wrap: wrap; }
+  .foot .meta { margin-right: auto; }
+
+  /* A form in the bar: the follow-up filled in from the result. */
+  .form { margin: 12px 0 0 26px; padding: 12px; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); display: grid; grid-template-columns: 110px 1fr; gap: 10px 12px; align-items: start; font-size: var(--text-small); }
+  .form label { color: var(--text-muted); font-size: var(--text-meta); padding-top: 7px; }
+  .form .ta { min-height: 52px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-sub); line-height: 1.5; box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .form .scope { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 3px; }
+  .form .scope span { padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); font-size: var(--text-meta); }
+  .form .kinds { display: flex; gap: 6px; padding-top: 2px; }
+  .form .kinds span { padding: 4px 10px; border-radius: var(--radius-pill); font-size: var(--text-meta); box-shadow: 0 0 0 1px var(--tint-active); }
+  .form .kinds span.on { box-shadow: 0 0 0 1.5px var(--text-primary); font-weight: 500; }
+  .form .note { grid-column: 2; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+  .form .buttons { grid-column: 2; display: flex; gap: 8px; }
+
+  /* The states, each with its label. */
+  .state { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 18px; margin-top: 14px; align-items: start; }
+  .state > header { padding-top: 12px; }
+  .state > header b { display: block; font-size: var(--text-small); font-weight: 500; }
+  .state > header span { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+  .state .result { padding-top: 0; }
+  .state .result > .act { border-top: 0; border-radius: var(--radius-md); }
+  .quiet { margin: 0 -16px; padding: 10px 16px 10px 20px; border-top: 1px solid var(--tint-active); font-size: var(--text-small); color: var(--text-muted); display: flex; gap: 8px; align-items: center; }
+  .state .result > .quiet { border-top: 0; }
+
+  .rules { margin-top: 34px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
+  .rules table { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  .rules th, .rules td { text-align: left; padding: 7px 10px; border-top: 1px solid var(--tint-active); vertical-align: top; }
+  .rules th { font-weight: 500; color: var(--text-primary); font-size: var(--text-meta); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The action bar of a result</h1>
+  <p class="lead">Under every result that asks for a reading, per field. It is <b>the one thing the EDA expects from who works on it</b>: read the result, and do the follow-up that reading asks for. While it is open it is the call to action of the result; once it is handled it records <b>what was done, by whom, when, and with what effect</b>. A proposal on Weekly lead volume, Disguised nulls, <code>lead_channel</code>.</p>
+
+  <h2>In place, under the row of its field</h2>
+  <div class="result">
+    <div class="row">
+      <div class="field"><code>lead_channel</code><small>grouped by</small></div>
+      <div><div class="bar"><i style="width:16%"></i></div><div class="chips"><span class="chip">no value 1,947</span><span class="chip">unknown 412</span><span class="chip">n/a 211</span><span class="chip">empty text 38</span></div></div>
+      <div class="num"><b>16%</b><small>2,608 rows say nothing</small></div>
+      <div class="dh"><span class="tone"><i class="ph-fill ph-question"></i>For you to judge</span><small>no role needs it</small></div>
+    </div>
+    <div class="act">
+      <div class="act-head"><i class="ph-fill ph-hand-pointing"></i><h3>Your reading is asked</h3><span class="when">open since the run of 22 Nov</span></div>
+      <p>Data Hub cannot tell whether <b>16% of rows that say nothing</b> is right for <code>lead_channel</code>. Only you know. Choose what it is: each choice says what it leads to.</p>
+      <div class="choices">
+        <button class="choice ok"><i class="ph ph-check-circle"></i><b>Expected</b><span>This is how it should be. Nothing more to do.</span></button>
+        <button class="choice known"><i class="ph ph-bookmark-simple"></i><b>Known</b><span>Not ideal, but this is how it is. Record it as a Known Gap on the Resource Card, so everyone knows.</span></button>
+        <button class="choice issue"><i class="ph ph-flag"></i><b>A problem</b><span>This must be fixed. Report it as an issue: the Data Team gets it, and users are warned until it is resolved.</span></button>
+      </div>
+      <div class="also"><a href="eda-dig.html">Dig into these 2,608 rows first</a><span>·</span><span>The EDA-Setup does not wait for your reading, but this result stays open until you give it.</span></div>
+    </div>
+  </div>
+
+  <h2>Every state of the bar</h2>
+
+  <div class="state">
+    <header><b>Nothing to read</b><span>Data Hub reads it as expected: no reading is asked, no bar.</span></header>
+    <div class="result"><div class="quiet"><i class="ph ph-check"></i>Every row says something. Nothing to read.</div></div>
+  </div>
+
+  <div class="state">
+    <header><b>1 · To read</b><span>Amber: it waits for you. Counted on the EDA page as a result to read.</span></header>
+    <div class="result"><div class="act">
+      <div class="act-head"><i class="ph-fill ph-hand-pointing"></i><h3>Your reading is asked</h3><span class="when">open since the run of 22 Nov</span></div>
+      <div class="choices">
+        <button class="choice ok"><i class="ph ph-check-circle"></i><b>Expected</b><span>Nothing more to do.</span></button>
+        <button class="choice known"><i class="ph ph-bookmark-simple"></i><b>Known</b><span>Record it as a Known Gap.</span></button>
+        <button class="choice issue"><i class="ph ph-flag"></i><b>A problem</b><span>Report it as an issue.</span></button>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>2 · Expected</b><span>Teal: handled. Who and when; the reading can be changed.</span></header>
+    <div class="result"><div class="act done">
+      <div class="act-head"><i class="ph-fill ph-check-circle"></i><h3>Expected</h3><span class="when">read by An Claes on 25 Nov</span></div>
+      <p>This is how it should be. Nothing more to do. <a href="#">Change your reading</a></p>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>3a · Known, recording it</b><span>The follow-up that fits the EDA-Probe, filled in from the result. Here a Known Gap; for a distribution, a pitfall.</span></header>
+    <div class="result"><div class="act">
+      <div class="act-head"><i class="ph ph-bookmark-simple"></i><h3>Known: record it as a Known Gap</h3></div>
+      <div class="form">
+        <label>What is missing</label><div class="ta">lead_channel is not filled where lead_source is app before 6 Jan 2025.</div>
+        <label>Where it holds</label><div class="scope"><span>until 5 Jan 2025, on week_start</span><span>field lead_channel</span><span>lead_source is app</span></div>
+        <span class="note">Proposed from this result and its Dig into. It is saved on the Resource Card of Weekly lead volume, linked to Disguised nulls · <code>lead_channel</code>, and shown to everyone who uses it.</span>
+        <div class="buttons"><button class="btn-primary">Save on the Resource Card</button><button class="btn-quiet">Cancel</button></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>3b · Known, not recorded</b><span>Amber: Known only counts once it is on the Resource Card.</span></header>
+    <div class="result"><div class="act">
+      <div class="act-head"><i class="ph ph-bookmark-simple"></i><h3>Known, still to record</h3><span class="when">read by An Claes on 25 Nov</span></div>
+      <p>You read this as Known, but it is not on the Resource Card yet: nobody who uses Weekly lead volume knows about it. <b>Record it</b> to handle this result.</p>
+      <div class="foot"><button class="btn-primary"><i class="ph ph-bookmark-simple"></i> Record it as a Known Gap</button><button class="btn-quiet">Change your reading</button></div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>3c · Known, recorded</b><span>Teal: handled. What was made, linked both ways, and its effect.</span></header>
+    <div class="result"><div class="act done">
+      <div class="act-head"><i class="ph-fill ph-check-circle"></i><h3>Known, recorded as a Known Gap</h3><span class="when">by An Claes on 25 Nov</span></div>
+      <div class="made"><i class="ph ph-bookmark-simple"></i><div class="what"><span class="badge gap">Known Gap</span><q>lead_channel is not filled where lead_source is app before 6 Jan 2025.</q></div><span class="from">until 5 Jan 2025, on week_start · lead_channel · lead_source is app</span><span class="links"><button class="btn-quiet outline">On the Resource Card</button></span></div>
+      <div class="effect"><i class="ph ph-users"></i>Everyone who uses Weekly lead volume sees it on its Resource Card, and Claude names it when it uses the table.</div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>3d · Known, as a pitfall</b><span>For The Grain holds and the distributions: the data is easy to misread, not missing. A Resource can have many.</span></header>
+    <div class="result"><div class="act done">
+      <div class="act-head"><i class="ph-fill ph-check-circle"></i><h3>Known, recorded as a pitfall</h3><span class="when">by An Claes on 25 Nov</span></div>
+      <div class="made"><i class="ph ph-warning-diamond"></i><div class="what"><span class="badge pit">Pitfall</span><q>A few sources bring most of the leads: an average over lead_source hides that 4 of 54 bring 79%.</q></div><span class="from">from Distribution of categories · lead_source · run of 22 Nov</span><span class="links"><button class="btn-quiet outline">On the Resource Card</button></span></div>
+      <div class="effect"><i class="ph ph-users"></i>One of 3 pitfalls of Weekly lead volume; shown under Known behaviour, and named by Claude.</div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>4a · A problem, reporting it</b><span>Saying "a problem" is not enough: it is reported as an issue, filled in from the result.</span></header>
+    <div class="result"><div class="act urgent">
+      <div class="act-head"><i class="ph-fill ph-flag"></i><h3>A problem: report it as an issue</h3></div>
+      <div class="form">
+        <label>What is wrong</label><div class="ta">16% of rows of lead_channel say nothing (2,608 of 16,224): no value 1,947, unknown 412, n/a 211. Nearly all before 6 Jan 2025, where lead_source is app.</div>
+        <label>Where it holds</label><div class="scope"><span>until 5 Jan 2025, on week_start</span><span>field lead_channel</span><span>lead_source is app</span></div>
+        <span class="note">This does two things: the Data Team gets a <b>Signal</b> on Weekly lead volume, and an <b>issue</b> stands among its Known Gaps, so everyone who uses it is warned until a Data Admin resolves it. Both are linked to Disguised nulls · <code>lead_channel</code>.</span>
+        <div class="buttons"><button class="btn-primary">Report the issue</button><button class="btn-quiet">Cancel</button></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>4b · Issue open</b><span>Urgent: it waits for the Data Team. Only a Data Admin resolves it.</span></header>
+    <div class="result"><div class="act urgent">
+      <div class="act-head"><i class="ph-fill ph-flag"></i><h3>Issue open, with the Data Team</h3><span class="when">reported by An Claes on 25 Nov · 3 days</span></div>
+      <div class="made"><i class="ph ph-flag"></i><div class="what"><span class="badge issue">Issue</span><q>16% of rows of lead_channel say nothing, nearly all before 6 Jan 2025 where lead_source is app.</q></div><span class="from">Signal to the Data Team · 2 replies · last by Dirk Vos, 27 Nov: "Looking at the app connector."</span><span class="links"><button class="btn-quiet outline">The Signal</button></span></div>
+      <div class="effect"><i class="ph ph-warning"></i>Everyone who uses Weekly lead volume sees the issue on its Resource Card, and Claude warns about it.</div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>4c · Resolving it</b><span>As a Data Admin sees the same bar: what was fixed, from when, and what stays a Known Gap.</span></header>
+    <div class="result"><div class="act urgent">
+      <div class="act-head"><i class="ph-fill ph-flag"></i><h3>Resolve the issue</h3><span class="when">for the Data Team · reported on 25 Nov</span></div>
+      <div class="form">
+        <label>What was fixed</label><div class="ta">The app connector fills lead_channel again from 1 Dec 2025; the weeks before were reloaded from 6 Jan 2025.</div>
+        <label>What stays</label><div class="kinds"><span>Nothing: all of it is fixed</span><span class="on">A Known Gap for what cannot be fixed</span></div>
+        <label>Known Gap</label><div class="ta">lead_channel is not filled for app leads before 6 Jan 2025: the source never sent it.</div>
+        <span class="note">Resolving closes the Signal with this text, takes the issue off the Resource Card, and asks An Claes to run Disguised nulls again to check.</span>
+        <div class="buttons"><button class="btn-primary">Resolve</button><button class="btn-quiet">Cancel</button></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>4d · Resolved, to check</b><span>Amber again: the fix is only done once a run shows it.</span></header>
+    <div class="result"><div class="act">
+      <div class="act-head"><i class="ph ph-arrows-clockwise"></i><h3>Resolved: run it again to check</h3><span class="when">resolved by Dirk Vos on 1 Dec</span></div>
+      <div class="made"><i class="ph ph-flag-checkered"></i><div class="what"><span class="badge fixed">Resolved</span>The app connector fills lead_channel again from 1 Dec 2025; the weeks before were reloaded from 6 Jan 2025.</div><span class="from">What stays: a Known Gap, "lead_channel is not filled for app leads before 6 Jan 2025."</span><span class="links"><button class="btn-quiet outline">The Signal</button></span></div>
+      <div class="foot"><span class="meta">This result is from 22 Nov, before the fix.</span><button class="btn-primary"><i class="ph-fill ph-play"></i> Run again</button></div>
+    </div></div>
+  </div>
+
+  <div class="state">
+    <header><b>4e · Resolved and checked</b><span>Teal: handled, with the run that shows it.</span></header>
+    <div class="result"><div class="act done">
+      <div class="act-head"><i class="ph-fill ph-check-circle"></i><h3>Resolved and checked</h3><span class="when">issue of 25 Nov · resolved 1 Dec · checked 2 Dec</span></div>
+      <p>The run of 2 Dec shows <b>0.4%</b> of rows saying nothing, down from 16%; what is left lies before 6 Jan 2025 and stands as a Known Gap.</p>
+      <div class="effect"><i class="ph ph-users"></i>The issue is off the Resource Card; the Known Gap stays, linked to this result.</div>
+    </div></div>
+  </div>
+
+  <div class="rules">
+    <b>Which follow-up fits which EDA-Probe</b>, for Known (a proposal, OP-ED-14):
+    <table>
+      <tr><th>EDA-Probe</th><th>Known becomes</th><th>Because</th></tr>
+      <tr><td>Nulls per Key Field, Disguised nulls</td><td>Known Gap</td><td>data is missing</td></tr>
+      <tr><td>Date range (behind), Volume over time (periods without rows)</td><td>Known Gap</td><td>data is missing for a period</td></tr>
+      <tr><td>The Grain holds (values on more than one row)</td><td>Pitfall</td><td>counts double up when misread</td></tr>
+      <tr><td>Distribution of numbers, Distribution of categories, Volume over time (a dip)</td><td>Pitfall</td><td>the data is easy to misread, not missing</td></tr>
+    </table>
+    <p>A problem is an issue for every EDA-Probe: a Known Gap marked as an issue and a Signal to the Data Team, resolved by a Data Admin only.</p>
+  </div>
+</main>
+<script>
+  const theme = new URLSearchParams(location.search).get('theme');
+  if (theme) document.documentElement.dataset.theme = theme;
+</script>
+</body>
+</html>
