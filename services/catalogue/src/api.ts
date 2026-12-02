@@ -1,7 +1,7 @@
 import type { ServiceCallerVerifier } from '@datahub/auth';
 import { canWith, type CollectionIcon, type CollectionVisibility, NO_PERMISSIONS, permissionValue, reach } from '@datahub/contracts';
 import { isCollectionIcon } from '@datahub/contracts/collection-icons';
-import { type EdaDrop, type EdaLink, PITFALL_MAX, PROBE_KEYS, type ProbeKey } from '@datahub/contracts/eda';
+import { type EdaDrop, type EdaIssue, type EdaLink, PITFALL_MAX, PROBE_KEYS, type ProbeKey } from '@datahub/contracts/eda';
 import { type GapScope, gapScopeSchema } from '@datahub/contracts/gaps';
 import { reliableSinceOf, reliableSinceSchema } from '@datahub/contracts/reliable';
 import { isJourneyStep, type JourneyStepId } from '@datahub/contracts/journey';
@@ -87,7 +87,7 @@ const ADD_LIMIT = 200;
 
 const NOT_FOUND = { error: 'not_found', message: 'No such Collection.' };
 /** An issue is not removed by hand: it ends when its result is read as Expected (DEC-ED-40). */
-const ISSUE = { error: 'issue', message: 'An issue ends once its EDA-Probe is read as Expected after a new run.' };
+const ISSUE = { error: 'issue', message: 'An issue is not removed by hand: it ends once its result is read as Known or Expected, or its field is taken out of the EDA-Probe.' };
 const NO_RESOURCE = { error: 'not_found', message: 'No such Resource.' };
 const NO_FOLDER = { error: 'not_found', message: 'No such folder, Resource or Lens in this Collection.' };
 const ASSIGN_ONLY = forbidden('resources.assign', 'Only a Data Admin adds Resources to Collections and moves them.');
@@ -452,19 +452,22 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   // eda says whether the EDA-Setup of a Resource is complete, with its Google ID token for catalogue's address
   // (TR-ED-05): explored, 3 · Confirmed becomes 4 · Explored; no longer, its EDA gone, it drops back (FR-ED-12, FR-MR-07).
   if (edaCallers) {
+    /** Only eda, with its Google ID token for catalogue's address, checked before the body is read (TR-ED-05). */
+    const onlyEda = (refused: string, message: string) => async (request: FastifyRequest, reply: FastifyReply) => {
+      const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1] ?? '';
+      try {
+        await edaCallers.verify(token);
+      } catch (error) {
+        request.log.warn({ err: error }, refused);
+        return reply.code(401).send({ error: 'unauthorized', message });
+      }
+    };
+
     app.post<{ Params: { id: string }; Body: unknown }>(
       '/internal/resources/:id/eda',
       {
         config: { public: true },
-        onRequest: async (request, reply) => {
-          const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1] ?? '';
-          try {
-            await edaCallers.verify(token);
-          } catch (error) {
-            request.log.warn({ err: error }, 'a call about the EDA of a Resource was refused');
-            return reply.code(401).send({ error: 'unauthorized', message: 'Only eda says whether a Resource is explored.' });
-          }
-        },
+        onRequest: onlyEda('a call about the EDA of a Resource was refused', 'Only eda says whether a Resource is explored.'),
       },
       async (request, reply) => {
         const body = request.body;
@@ -481,33 +484,55 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       },
     );
 
-    // eda asks, as itself, to drop what was recorded from a result that a User read as Expected (DEC-ED-40): every Known
-    // Gap and pitfall from that EDA-Probe and field, issues too, each in the Log by that User.
+    // eda asks, as itself, to drop what was recorded from a result that a User read as Expected, or whose field they took
+    // out of the EDA-Probe (DEC-ED-40): every Known Gap and pitfall from that EDA-Probe and field, issues too, each in
+    // the Log by that User.
     app.post<{ Params: { id: string }; Body: unknown }>(
       '/internal/resources/:id/eda-drops',
       {
         config: { public: true },
-        onRequest: async (request, reply) => {
-          const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1] ?? '';
-          try {
-            await edaCallers.verify(token);
-          } catch (error) {
-            request.log.warn({ err: error }, 'a call to drop what was recorded from the EDA was refused');
-            return reply.code(401).send({ error: 'unauthorized', message: 'Only eda drops what was recorded from a result of the EDA.' });
-          }
-        },
+        onRequest: onlyEda('a call to drop what was recorded from the EDA was refused', 'Only eda drops what was recorded from a result of the EDA.'),
       },
       async (request, reply) => {
         const drop = parseDrop(request.body);
         if (typeof drop === 'string') {
           return reply.code(400).send({ error: 'invalid_request', message: drop });
         }
-        const outcome = await resources.dropFromEda(request.params.id, { probe: drop.probe, field: drop.field }, drop.by);
+        const outcome = await resources.dropFromEda(request.params.id, { probe: drop.probe, field: drop.field, reason: drop.reason }, drop.by);
         if (outcome.outcome === 'not_found') {
           return reply.code(404).send(NO_RESOURCE);
         }
-        request.log.info({ resource: request.params.id, probe: drop.probe, field: drop.field, gaps: outcome.gaps, pitfalls: outcome.pitfalls }, 'what was recorded from a result of the EDA was dropped');
+        request.log.info(
+          { resource: request.params.id, probe: drop.probe, field: drop.field, reason: drop.reason, gaps: outcome.gaps, pitfalls: outcome.pitfalls },
+          'what was recorded from a result of the EDA was dropped',
+        );
         return { dropped: { gaps: outcome.gaps, pitfalls: outcome.pitfalls } };
+      },
+    );
+
+    // eda asks, as itself, to mark what was recorded from a result as an issue once a User read it as A problem, and no
+    // longer once they read it as Known (DEC-UX-397): every Known Gap and pitfall from that EDA-Probe and field, each
+    // that changes in the Log by that User.
+    app.post<{ Params: { id: string }; Body: unknown }>(
+      '/internal/resources/:id/eda-issues',
+      {
+        config: { public: true },
+        onRequest: onlyEda('a call to mark what was recorded from the EDA as an issue was refused', 'Only eda marks what was recorded from a result of the EDA as an issue.'),
+      },
+      async (request, reply) => {
+        const mark = parseIssue(request.body);
+        if (typeof mark === 'string') {
+          return reply.code(400).send({ error: 'invalid_request', message: mark });
+        }
+        const outcome = await resources.markEdaIssue(request.params.id, { probe: mark.probe, field: mark.field, issue: mark.issue }, mark.by);
+        if (outcome.outcome === 'not_found') {
+          return reply.code(404).send(NO_RESOURCE);
+        }
+        request.log.info(
+          { resource: request.params.id, probe: mark.probe, field: mark.field, issue: mark.issue, gaps: outcome.gaps, pitfalls: outcome.pitfalls },
+          'what was recorded from a result of the EDA was marked as an issue, or no longer',
+        );
+        return { changed: { gaps: outcome.gaps, pitfalls: outcome.pitfalls } };
       },
     );
   }
@@ -1324,24 +1349,61 @@ export function parsePitfall(body: unknown, added = true): { text: string; from?
   return typeof from === 'string' ? from : { text: text.trim(), ...(from ? { from } : {}) };
 }
 
+/** Checks the User eda names as `by`, by their fixed Google ID and name, for the Log; null when it is none. */
+function parseBy(by: unknown): { id: string; name: string } | null {
+  const who = (by ?? null) as { id?: unknown; name?: unknown } | null;
+  if (who === null || typeof who !== 'object' || !NAME(who.id, 200) || typeof who.name !== 'string' || who.name.length > 500) {
+    return null;
+  }
+  return { id: who.id, name: who.name };
+}
+
 /**
- * Checks what eda asks to drop (DEC-ED-40): the EDA-Probe and the field of a result, or null for the table as a whole,
- * and the User who read it as Expected, by their fixed Google ID and name, for the Log.
+ * Checks what eda asks to drop (DEC-ED-40): the EDA-Probe and the field of a result, or null for the table as a whole;
+ * why, `expected` when not given, or `removed` when its field was taken out of the EDA-Probe; and the User who did it,
+ * by their fixed Google ID and name, for the Log.
  */
-export function parseDrop(body: unknown): EdaDrop & { by: { id: string; name: string } } | string {
+export function parseDrop(body: unknown): (Required<EdaDrop> & { by: { id: string; name: string } }) | string {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
     return 'Send what to drop as a JSON object.';
   }
-  const { probe, field, by, ...rest } = body as Record<string, unknown>;
-  const link = Object.keys(rest).length > 0 ? 'Send probe, field and by alone.' : parseEdaLink({ probe, field });
+  const { probe, field, reason = 'expected', by, ...rest } = body as Record<string, unknown>;
+  const link = Object.keys(rest).length > 0 ? 'Send probe, field, reason and by alone.' : parseEdaLink({ probe, field });
   if (typeof link === 'string') {
     return link;
   }
-  const who = (by ?? null) as { id?: unknown; name?: unknown } | null;
-  if (who === null || typeof who !== 'object' || !NAME(who.id, 200) || typeof who.name !== 'string' || who.name.length > 500) {
-    return 'by is the User who read the result as Expected: { id, name }.';
+  if (reason !== 'expected' && reason !== 'removed') {
+    return 'reason is expected, the result read as Expected, or removed, its field taken out of the EDA-Probe.';
   }
-  return { ...link, by: { id: who.id, name: who.name } };
+  const who = parseBy(by);
+  if (!who) {
+    return 'by is the User who read the result as Expected, or took its field out: { id, name }.';
+  }
+  return { ...link, reason, by: who };
+}
+
+/**
+ * Checks what eda asks to mark as an issue, or no longer (DEC-UX-397): the EDA-Probe and the field of a result, or null
+ * for the table as a whole; whether it is an issue now; and the User who read it, by their fixed Google ID and name,
+ * for the Log.
+ */
+export function parseIssue(body: unknown): (EdaIssue & { by: { id: string; name: string } }) | string {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+    return 'Send what to mark as a JSON object.';
+  }
+  const { probe, field, issue, by, ...rest } = body as Record<string, unknown>;
+  const link = Object.keys(rest).length > 0 ? 'Send probe, field, issue and by alone.' : parseEdaLink({ probe, field });
+  if (typeof link === 'string') {
+    return link;
+  }
+  if (typeof issue !== 'boolean') {
+    return 'issue is true, the result read as A problem, or false, read as Known.';
+  }
+  const who = parseBy(by);
+  if (!who) {
+    return 'by is the User who read the result: { id, name }.';
+  }
+  return { ...link, issue, by: who };
 }
 
 /**

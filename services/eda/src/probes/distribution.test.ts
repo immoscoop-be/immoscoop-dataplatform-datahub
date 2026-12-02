@@ -38,6 +38,14 @@ describe('Distribution of numbers (FR-ED-10, DEC-ED-24, TR-ED-03)', () => {
     expect(params({ bins: 12 })).toBe('Distribution of numbers has no parameter bins.');
   });
 
+  it('takes a field out of its parameters, once it is taken out of the EDA-Probe: what is per field loses it, one number stays (DEC-ED-40)', () => {
+    const without = (params: Record<string, unknown>, field: string) => distributionOfNumbers.paramsWithout?.(params, field);
+    expect(without({ width: { lead_count: 5, unique_applicants: 2 }, tailFrom: 100 }, 'unique_applicants')).toEqual({ width: { lead_count: 5 }, tailFrom: 100 });
+    // A parameter given for that field alone goes.
+    expect(without({ width: 5, tailFrom: { unique_applicants: 40 } }, 'unique_applicants')).toEqual({ width: 5 });
+    expect(without({}, 'lead_count')).toEqual({});
+  });
+
   it('gives per field the numbers, the rows per bin and the tail, read as for you to judge', () => {
     const rows = [
       {

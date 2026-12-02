@@ -148,6 +148,54 @@ export const LOG_CATALOGUE = {
       nl: 'Pitfall weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {pitfall}',
     },
   },
+  'RES-019': {
+    about: 'resource',
+    parameters: ['actor', 'gap', 'probe', 'field'],
+    text: {
+      en: 'Known Gap dropped, its field taken out of the EDA-Probe by {actor}: {gap}',
+      nl: 'Known Gap weggevallen, zijn veld uit de EDA-Probe gehaald door {actor}: {gap}',
+    },
+  },
+  'RES-020': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall', 'probe', 'field'],
+    text: {
+      en: 'Pitfall dropped, its field taken out of the EDA-Probe by {actor}: {pitfall}',
+      nl: 'Pitfall weggevallen, zijn veld uit de EDA-Probe gehaald door {actor}: {pitfall}',
+    },
+  },
+  'RES-021': {
+    about: 'resource',
+    parameters: ['actor', 'gap', 'probe', 'field'],
+    text: {
+      en: 'Known Gap marked as an issue, its result of the EDA read as A problem by {actor}: {gap}',
+      nl: 'Known Gap als issue gemarkeerd, zijn resultaat van de EDA als Een probleem gelezen door {actor}: {gap}',
+    },
+  },
+  'RES-022': {
+    about: 'resource',
+    parameters: ['actor', 'gap', 'probe', 'field'],
+    text: {
+      en: 'Known Gap no longer an issue, its result of the EDA read as Known by {actor}: {gap}',
+      nl: 'Known Gap niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {gap}',
+    },
+  },
+  'RES-023': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall', 'probe', 'field'],
+    text: {
+      en: 'Pitfall marked as an issue, its result of the EDA read as A problem by {actor}: {pitfall}',
+      nl: 'Pitfall als issue gemarkeerd, zijn resultaat van de EDA als Een probleem gelezen door {actor}: {pitfall}',
+    },
+  },
+  'RES-024': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall', 'probe', 'field'],
+    text: {
+      en: 'Pitfall no longer an issue, its result of the EDA read as Known by {actor}: {pitfall}',
+      nl: 'Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall}',
+    },
+  },
   'COL-001': {
     about: 'collection',
     parameters: ['actor', 'name', 'ownerUnit', 'visibility'],

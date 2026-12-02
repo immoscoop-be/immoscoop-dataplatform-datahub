@@ -611,3 +611,15 @@ export function fromEdaText(link: EdaLink): string {
 export function recordedText(item: Recorded, narrowed = ''): string {
   return `${item.issue ? 'Issue: ' : ''}${item.text}${narrowed}${item.eda ? ` (From the EDA: ${fromEdaText(item.eda)})` : ''}`;
 }
+
+/**
+ * An item of a list in Markdown, as Claude reads the pitfalls and the Known Gaps one per line: "- " and its first line,
+ * every further line indented by two spaces under it, so that a text of several lines, such as one written before as a
+ * list of its own, stays one item with its list nested in it, rather than one item followed by loose ones. `depth`
+ * nests it under the item above, as a reply is.
+ */
+export function listItem(text: string, depth = 0): string {
+  const pad = '  '.repeat(depth);
+  const [first = '', ...rest] = text.split(/\r?\n/);
+  return [`${pad}- ${first}`, ...rest.map((line) => (line.trim() === '' ? '' : `${pad}  ${line}`))].join('\n');
+}

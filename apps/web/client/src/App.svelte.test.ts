@@ -2589,6 +2589,44 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null, finding: null, again: true } }));
   });
 
+  it('records what follows A problem… on the Resource Card, with its EdaLink, and sends the Data Team a Signal, as the User (DEC-ED-38, DEC-UX-388)', async () => {
+    const twice: RunView = { ...GRAIN_RUN, results: [{ subject: '', data: { rows: 16260, values: 16224, onMoreThanOne: 34, rowsCovered: 70, emptyGrain: 0, buckets: [16190, 32, 2, 0], examples: [] }, reading: 'look', yours: null }] };
+    let view = edaWith({ grainHolds: twice });
+    const calls = serve({
+      as: 'admin',
+      weekly: CONFIRMED,
+      edaService: (method, path, body) => {
+        if (path === '/resources/r2/eda') return answer(view);
+        if (path === '/resources/r2/eda/probes/grainHolds/readings' && method === 'PUT') {
+          const reading = (body as { reading: 'expected' | 'known' | 'problem' }).reading;
+          view = edaWith({ grainHolds: { ...twice, results: twice.results.map((result) => ({ ...result, yours: { reading, by: { id: '1', name: 'Max Verstraete' }, at: '2026-12-02T10:00:00Z' } })) } });
+          return answer(view);
+        }
+        if (path === '/edas') return answer({ edas: [], ready: [] });
+        return undefined;
+      },
+    });
+    open('/eda/r2/probes/grainHolds');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('button', { name: 'Een probleem…' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: 'eda /resources/r2/eda/probes/grainHolds/readings', body: { subject: '', reading: 'problem' } }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Leg het probleem vast, als issue' }));
+    // The Grain holds fits a Pitfall: it is ticked.
+    expect((sheet.getByRole('checkbox', { name: /Pitfall/ }) as HTMLInputElement).checked).toBe(true);
+    await fireEvent.input(sheet.getByRole('textbox', { name: /Hoe het makkelijk verkeerd gelezen wordt/ }), { target: { value: 'Neem per week en bron de laatste rij.' } });
+    await fireEvent.click(sheet.getByRole('button', { name: 'Bewaren' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/pitfalls', body: { text: 'Neem per week en bron de laatste rij.', eda: { probe: 'grainHolds', field: null }, issue: true } }));
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual({
+        method: 'POST',
+        path: '/messages',
+        body: { subjectKind: 'resource', subjectId: 'r2', kind: 'signal', text: 'Een probleem gevonden in de EDA, De Grain klopt · week_start + lead_source: Neem per week en bron de laatste rij.' },
+      }),
+    );
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Leg het probleem vast, als issue' })).toBeNull());
+  });
+
   it('leads to the detail of the EDA-Probe, says there that it is open on the page, and follows its run', async () => {
     const calls = serveEda();
     open('/eda/r2');

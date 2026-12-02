@@ -237,9 +237,10 @@
   .detail { display: grid; gap: 12px; padding: 4px 18px 18px 40px; }
   .detail[hidden] { display: none; }
   .here { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); color: var(--text-secondary); }
-  /* The labels take the room their longest needs, "Waarom" too, and keep apart from their texts. */
-  .wwh { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; margin: 0; font-size: var(--text-small); line-height: 1.5; }
-  .wwh dt { padding-top: 2px; font-size: var(--text-meta); color: var(--text-muted); }
+  /* Each label above its text, so the text keeps the whole width of the narrow Flow Box (Max, 2026-12-02). */
+  .wwh { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: var(--text-small); line-height: 1.5; }
+  .wwh dt { font-size: var(--text-meta); color: var(--text-muted); }
+  .wwh dd + dt { margin-top: 10px; }
   .wwh dd { margin: 0; color: var(--text-primary); }
   .card { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-sub); font-size: var(--text-small); cursor: pointer; }
   .card:hover { outline: 1px solid var(--tint-active); }

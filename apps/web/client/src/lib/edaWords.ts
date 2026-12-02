@@ -515,6 +515,67 @@ export function resultSaid(probe: ProbeKey, result: ResultView, view: Pick<EdaVi
   }
 }
 
+/**
+ * The conclusion of the card of a result (DEC-UX-382): the result of an EDA-Probe on one subject in a sentence, as its
+ * card says it under its body and the sheet of a reading repeats it (DEC-UX-388): the sentence of a field of its own,
+ * without its name where the title of its row says it.
+ */
+export function cardConclusion(probe: ProbeKey, result: ResultView, resource: Pick<EdaResource, 'fields'>, language: Language): Said[] {
+  const roleOf = (one: ResultView) => {
+    const role = (one.data as NullsResult | DisguisedResult).role;
+    return role ? roleWords(role) : null;
+  };
+  switch (probe) {
+    case 'grainHolds':
+      return grainConclusion(result.data as GrainResult, resource.fields.filter((field) => field.grain).map((field) => field.name));
+    case 'nullsPerKeyField':
+      return (result.data as NullsResult).empty === 0 ? [{ key: 'eda.nulls.alwaysFilled', values: { count: 1 }, names: { fields: result.subject } }] : nullsConclusion([result], language, roleOf);
+    case 'disguisedNulls':
+      return (result.data as DisguisedResult).saysNothing === 0 ? [{ key: 'eda.disguised.alwaysSays', values: { count: 1 }, names: { fields: result.subject } }] : disguisedConclusion([result], language, roleOf);
+    case 'volumeOverTime':
+      return volumeSentence(result.data as VolumeResult, language);
+    case 'distributionOfNumbers':
+      return distributionSentence(result.data as DistributionResult, language);
+    case 'distributionOfCategories':
+      return categoriesSentence(result.data as CategoriesResult, language);
+    case 'dateRange':
+      return dateRangeSentence(result.data as DateRangeResult, language, result.subject);
+    default:
+      return [];
+  }
+}
+
+/**
+ * The conclusion over all the fields of a run, as the line of the run says it (DEC-UX-397): the sentence of its one
+ * field, or what its fields found together.
+ */
+export function runConclusion(probe: ProbeKey, results: readonly ResultView[], resource: Pick<EdaResource, 'fields'>, language: Language): Said[] {
+  const roleOf = (one: ResultView) => {
+    const role = (one.data as NullsResult | DisguisedResult).role;
+    return role ? roleWords(role) : null;
+  };
+  const first = results[0];
+  if (!first) return [];
+  switch (probe) {
+    case 'grainHolds':
+      return grainConclusion(first.data as GrainResult, resource.fields.filter((field) => field.grain).map((field) => field.name));
+    case 'nullsPerKeyField':
+      return nullsConclusion(results, language, roleOf);
+    case 'volumeOverTime':
+      return volumeConclusion(results, language);
+    case 'distributionOfNumbers':
+      return distributionConclusion(results, language);
+    case 'distributionOfCategories':
+      return categoriesConclusion(results, language);
+    case 'dateRange':
+      return dateRangeConclusion(results, language);
+    case 'disguisedNulls':
+      return disguisedConclusion(results, language, roleOf);
+    default:
+      return [];
+  }
+}
+
 // The rows a run ran on (OP-ED-12)
 
 /** A bound of a range in words: a day as the app writes it, a number as the language writes it, exactly, never rounded. */

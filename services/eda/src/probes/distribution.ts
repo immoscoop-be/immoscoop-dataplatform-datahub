@@ -44,6 +44,23 @@ function distributionParams(params: Record<string, unknown>, _source: unknown, f
   return kept;
 }
 
+/**
+ * Its parameters without what they hold for one field (DEC-ED-40): a width or tail given per field loses that field, and
+ * goes when no field is left; one number for every field stays.
+ */
+export function distributionWithout(params: Record<string, unknown>, field: string): Record<string, unknown> {
+  const kept: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(params)) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+      kept[name] = value;
+      continue;
+    }
+    const others = Object.fromEntries(Object.entries(value).filter(([one]) => one !== field));
+    if (Object.keys(others).length > 0) kept[name] = others;
+  }
+  return kept;
+}
+
 /** A number written for BigQuery, as FLOAT64. */
 const float = (value: number | null) => (value === null ? 'cast(null as float64)' : `cast(${String(value)} as float64)`);
 
@@ -199,6 +216,7 @@ export function distributionLegend({ fields }: ProbeContext): string[] {
 export const distributionOfNumbers: RunnableProbe = {
   key: 'distributionOfNumbers',
   params: distributionParams,
+  paramsWithout: distributionWithout,
   sql: distributionSql,
   results: distributionResults,
   settings: distributionSettings,

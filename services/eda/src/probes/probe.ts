@@ -30,6 +30,11 @@ export interface RunnableProbe {
   key: ProbeKey;
   /** Its parameters from a request, as kept; a string says what does not fit. */
   params(given: Record<string, unknown>, source: EdaSource, fields: string[]): Record<string, unknown> | string;
+  /**
+   * Its parameters as kept, without what they hold for one field alone, once that field is taken out of it (DEC-ED-40).
+   * Left out for an EDA-Probe whose parameters hold nothing per field: they stay as they are.
+   */
+  paramsWithout?(params: Record<string, unknown>, field: string): Record<string, unknown>;
   /** One `SELECT` over the rows it runs on, through `whereOf`, that returns aggregates only, never rows of the table. */
   sql(context: ProbeContext): string;
   /** The answer of query as results, per subject, in the order of the Resource Card. */

@@ -6,7 +6,7 @@ import { createDatabase, migrate, type Database } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { parse, parseAdd, parseCard, parseDrop, parseFieldDescriptions, parseGap, parsePitfall, parseRequest, parseUpdate } from './api.js';
+import { parse, parseAdd, parseCard, parseDrop, parseFieldDescriptions, parseGap, parseIssue, parsePitfall, parseRequest, parseUpdate } from './api.js';
 import { buildApp } from './app.js';
 import { createCollections } from './collections.js';
 import type { CatalogueDatabase } from './database.js';
@@ -187,16 +187,32 @@ describe('what changes about a Resource, in a request (FR-RC-15, FR-RC-16)', () 
     expect(parseGap({ text: 'No channel.', scope: null }, false)).toEqual({ text: 'No channel.', scope: null });
   });
 
-  it('takes what eda asks to drop: an EDA-Probe, a field or null, and who read it as Expected (DEC-ED-40)', () => {
+  it('takes what eda asks to drop: an EDA-Probe, a field or null, why, and who read it as Expected or took its field out (DEC-ED-40)', () => {
     const by = { id: '103', name: 'Dirk Vos' };
-    expect(parseDrop({ probe: 'nullsPerKeyField', field: 'lead_channel', by })).toEqual({ probe: 'nullsPerKeyField', field: 'lead_channel', by });
-    expect(parseDrop({ probe: 'grainHolds', field: null, by })).toEqual({ probe: 'grainHolds', field: null, by });
+    // Without a reason, its result was read as Expected.
+    expect(parseDrop({ probe: 'nullsPerKeyField', field: 'lead_channel', by })).toEqual({ probe: 'nullsPerKeyField', field: 'lead_channel', reason: 'expected', by });
+    expect(parseDrop({ probe: 'grainHolds', field: null, by })).toEqual({ probe: 'grainHolds', field: null, reason: 'expected', by });
+    expect(parseDrop({ probe: 'nullsPerKeyField', field: 'lead_channel', reason: 'removed', by })).toEqual({ probe: 'nullsPerKeyField', field: 'lead_channel', reason: 'removed', by });
+    expect(parseDrop({ probe: 'nullsPerKeyField', field: 'lead_channel', reason: 'known', by })).toMatch(/reason is expected/);
     expect(parseDrop({ probe: 'grainHolds', by })).toMatch(/eda is/);
     expect(parseDrop({ probe: 'guesswork', field: null, by })).toMatch(/eda is/);
     expect(parseDrop({ probe: 'grainHolds', field: null })).toMatch(/by is the User/);
     expect(parseDrop({ probe: 'grainHolds', field: null, by: { id: '', name: 'Dirk' } })).toMatch(/by is the User/);
-    expect(parseDrop({ probe: 'grainHolds', field: null, by, issue: true })).toBe('Send probe, field and by alone.');
+    expect(parseDrop({ probe: 'grainHolds', field: null, by, issue: true })).toBe('Send probe, field, reason and by alone.');
     expect(parseDrop(null)).toMatch(/JSON object/);
+  });
+
+  it('takes what eda asks to mark as an issue, or no longer: an EDA-Probe, a field or null, whether, and who read it (DEC-UX-397)', () => {
+    const by = { id: '103', name: 'Dirk Vos' };
+    expect(parseIssue({ probe: 'nullsPerKeyField', field: 'lead_channel', issue: true, by })).toEqual({ probe: 'nullsPerKeyField', field: 'lead_channel', issue: true, by });
+    expect(parseIssue({ probe: 'grainHolds', field: null, issue: false, by })).toEqual({ probe: 'grainHolds', field: null, issue: false, by });
+    expect(parseIssue({ probe: 'grainHolds', field: null, by })).toMatch(/issue is true/);
+    expect(parseIssue({ probe: 'grainHolds', field: null, issue: 'yes', by })).toMatch(/issue is true/);
+    expect(parseIssue({ probe: 'grainHolds', issue: true, by })).toMatch(/eda is/);
+    expect(parseIssue({ probe: 'guesswork', field: null, issue: true, by })).toMatch(/eda is/);
+    expect(parseIssue({ probe: 'grainHolds', field: null, issue: true })).toMatch(/by is the User/);
+    expect(parseIssue({ probe: 'grainHolds', field: null, issue: true, by, reason: 'removed' })).toBe('Send probe, field, issue and by alone.');
+    expect(parseIssue([])).toMatch(/JSON object/);
   });
 
   it('takes the Business Descriptions of fields, each once; an empty one removes it', () => {
@@ -1263,7 +1279,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
       // An issue is not removed by hand, not even by the Data Team; one from the EDA that is no issue is.
       const refused = await an('DELETE', `${pitfalls}/${issue.id}`);
       expect(refused.statusCode).toBe(409);
-      expect(refused.json()).toEqual({ error: 'issue', message: 'An issue ends once its EDA-Probe is read as Expected after a new run.' });
+      expect(refused.json()).toEqual({ error: 'issue', message: 'An issue is not removed by hand: it ends once its result is read as Known or Expected, or its field is taken out of the EDA-Probe.' });
       expect((await dirk('DELETE', `${pitfalls}/${issue.id}`)).statusCode).toBe(409);
       expect((await an('DELETE', `${pitfalls}/${table.id}`)).statusCode).toBe(204);
       const again = (await an('POST', pitfalls, { text: 'One row per week and source.', eda: { probe: 'grainHolds', field: null } })).json().pitfall;
@@ -1319,6 +1335,89 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(log[0]).toMatchObject({ logId: 'RES-018', params: { probe: 'grainHolds', field: '' } });
       const actors = await database.db.selectFrom('resourceLog').select('actorId').where('resourceId', '=', id).where('logId', 'in', ['RES-017', 'RES-018']).execute();
       expect(actors.map((row) => row.actorId)).toEqual(['u-Dirk', 'u-Dirk', 'u-Dirk']);
+    });
+
+    it('marks what was recorded from a result as an issue, or no longer, as eda asks, and drops it when its field leaves the EDA-Probe (DEC-UX-397, DEC-ED-40)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const dirk = await user('Dirk', [], 'admin');
+      // The Resource of the tests before, in its Collection.
+      const { id } = await database.db.selectFrom('resources').select('id').where('name', '=', 'lead_weeks').executeTakeFirstOrThrow();
+      const pitfalls = `/resources/${id}/pitfalls`;
+      const gaps = `/resources/${id}/gaps`;
+      const channel = { probe: 'distributionOfCategories', field: 'lead_source' };
+      const known = (await an('POST', gaps, { text: 'No source for fair leads.', eda: channel })).json().gap;
+      const knownPitfall = (await an('POST', pitfalls, { text: 'Fair leads have no source.', eda: channel })).json().pitfall;
+      // Another field of the same EDA-Probe, the table as a whole, and one without the EDA stay as they are.
+      const otherField = (await an('POST', pitfalls, { text: 'Weeks start on Monday.', eda: { probe: 'distributionOfCategories', field: 'week_start' } })).json().pitfall;
+      const table = (await an('POST', pitfalls, { text: 'One row per week and source.', eda: { probe: 'distributionOfCategories', field: null } })).json().pitfall;
+      const plain = (await an('POST', pitfalls, { text: 'Not from the EDA.' })).json().pitfall;
+
+      // Only eda marks them, with its Google ID token: not a User, not another service; refused before the body is read.
+      const by = { id: 'u-Mia', name: 'Mia' };
+      const call = (path: string, payload: unknown, token = 'eda-token', resource = id) =>
+        app.inject({ method: 'POST', url: `/internal/resources/${resource}/${path}`, headers: { authorization: `Bearer ${token}` }, payload: payload as object });
+      expect((await call('eda-issues', { ...channel, issue: true, by }, 'registry-id-token')).statusCode).toBe(401);
+      expect((await call('eda-issues', { ...channel, issue: true, by }, '')).statusCode).toBe(401);
+      expect((await dirk('POST', `/internal/resources/${id}/eda-issues`, { ...channel, issue: true, by })).statusCode).toBe(401);
+      expect((await call('eda-issues', { ...channel, by })).statusCode).toBe(400);
+      expect((await call('eda-issues', { ...channel, issue: true, by: { name: 'Mia' } })).statusCode).toBe(400);
+      expect((await call('eda-issues', { ...channel, issue: true, by }, 'eda-token', '00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
+      expect((await call('eda-issues', { ...channel, issue: true, by }, 'eda-token', 'not-an-id')).statusCode).toBe(404);
+
+      // Read as A problem: the Known Gap and the pitfall of that EDA-Probe and field become issues, at once.
+      const marked = await call('eda-issues', { ...channel, issue: true, by });
+      expect(marked.statusCode).toBe(200);
+      expect(marked.json()).toEqual({ changed: { gaps: 1, pitfalls: 1 } });
+      const card = async () => (await an('GET', `/resources/${id}`)).json().resource.card as { knownGaps: { id: string; issue: boolean }[]; pitfalls: { id: string; issue: boolean }[] };
+      const issueOf = (list: { id: string; issue: boolean }[], item: { id: string }) => list.find((one) => one.id === item.id)?.issue;
+      let now = await card();
+      expect(issueOf(now.knownGaps, known)).toBe(true);
+      expect([knownPitfall, otherField, table, plain].map((item) => issueOf(now.pitfalls, item))).toEqual([true, false, false, false]);
+      // An issue is not removed by hand.
+      expect((await an('DELETE', `${pitfalls}/${knownPitfall.id}`)).statusCode).toBe(409);
+      // Said again, nothing changes.
+      expect((await call('eda-issues', { ...channel, issue: true, by })).json()).toEqual({ changed: { gaps: 0, pitfalls: 0 } });
+      // null for the table matches the table alone.
+      expect((await call('eda-issues', { probe: 'distributionOfCategories', field: null, issue: true, by })).json()).toEqual({ changed: { gaps: 0, pitfalls: 1 } });
+
+      // Read as Known after: no longer issues, and then removable by hand.
+      expect((await call('eda-issues', { ...channel, issue: false, by })).json()).toEqual({ changed: { gaps: 1, pitfalls: 1 } });
+      now = await card();
+      expect(issueOf(now.knownGaps, known)).toBe(false);
+      expect([knownPitfall, otherField, table].map((item) => issueOf(now.pitfalls, item))).toEqual([false, false, true]);
+      // Each change in the Log, by who read it, with the EDA-Probe and the field.
+      const log = (await an('GET', `/resources/${id}/log`)).json().entries.slice(0, 5);
+      expect(log.map((entry: { text: string }) => entry.text)).toEqual([
+        'Pitfall no longer an issue, its result of the EDA read as Known by Mia: Fair leads have no source.',
+        'Known Gap no longer an issue, its result of the EDA read as Known by Mia: No source for fair leads.',
+        'Pitfall marked as an issue, its result of the EDA read as A problem by Mia: One row per week and source.',
+        'Pitfall marked as an issue, its result of the EDA read as A problem by Mia: Fair leads have no source.',
+        'Known Gap marked as an issue, its result of the EDA read as A problem by Mia: No source for fair leads.',
+      ]);
+      expect(log.map((entry: { logId: string }) => entry.logId)).toEqual(['RES-024', 'RES-022', 'RES-023', 'RES-023', 'RES-021']);
+      expect(log[4]).toMatchObject({ params: { actor: 'Mia', probe: 'distributionOfCategories', field: 'lead_source' } });
+      expect(log[2]).toMatchObject({ params: { field: '' } });
+      const actors = await database.db.selectFrom('resourceLog').select('actorId').where('resourceId', '=', id).where('logId', 'in', ['RES-021', 'RES-022', 'RES-023', 'RES-024']).execute();
+      expect(new Set(actors.map((row) => row.actorId))).toEqual(new Set(['u-Mia']));
+
+      // Its field taken out of the EDA-Probe: what was recorded from it drops, an issue too, in the Log with why.
+      expect((await call('eda-drops', { probe: 'distributionOfCategories', field: null, reason: 'removed', by })).json()).toEqual({ dropped: { gaps: 0, pitfalls: 1 } });
+      expect((await call('eda-drops', { ...channel, reason: 'removed', by })).json()).toEqual({ dropped: { gaps: 1, pitfalls: 1 } });
+      expect((await call('eda-drops', { ...channel, reason: 'gone', by })).statusCode).toBe(400);
+      now = await card();
+      expect(now.knownGaps.map((gap) => gap.id)).not.toContain(known.id);
+      expect(now.pitfalls.map((pitfall) => pitfall.id)).toEqual(expect.arrayContaining([otherField.id, plain.id]));
+      expect(now.pitfalls.map((pitfall) => pitfall.id)).not.toContain(table.id);
+      const dropped = (await an('GET', `/resources/${id}/log`)).json().entries.slice(0, 3);
+      expect(dropped.map((entry: { text: string }) => entry.text)).toEqual([
+        'Pitfall dropped, its field taken out of the EDA-Probe by Mia: Fair leads have no source.',
+        'Known Gap dropped, its field taken out of the EDA-Probe by Mia: No source for fair leads.',
+        'Pitfall dropped, its field taken out of the EDA-Probe by Mia: One row per week and source.',
+      ]);
+      expect(dropped.map((entry: { logId: string }) => entry.logId)).toEqual(['RES-020', 'RES-019', 'RES-020']);
+
+      // What stays is taken away again, as the tests after expect.
+      for (const item of [otherField, plain]) expect((await an('DELETE', `${pitfalls}/${item.id}`)).statusCode).toBe(204);
     });
 
     it('finds the Collections and Resources the User sees by the words of a question (FR-CO-37, DEC-UX-127)', async () => {

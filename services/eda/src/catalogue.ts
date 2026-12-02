@@ -1,4 +1,4 @@
-import type { EdaDrop, EdaField, EdaResource, Who } from '@datahub/contracts/eda';
+import type { EdaDrop, EdaField, EdaIssue, EdaResource, Who } from '@datahub/contracts/eda';
 import type { ModelType, TypeRole } from '@datahub/contracts/model-types';
 import type { IdTokenSource } from '@datahub/google';
 
@@ -44,9 +44,15 @@ export interface Catalogue {
   explored(resourceId: string): Promise<void>;
   /**
    * Asks catalogue, as eda itself, to drop what was recorded on the Resource Card from a result that the User read as
-   * Expected (DEC-ED-40): every Known Gap and pitfall of that EDA-Probe and field, issues too. How many of each went.
+   * Expected, or whose field they took out of the EDA-Probe (DEC-ED-40): every Known Gap and pitfall of that EDA-Probe
+   * and field, issues too. How many of each went.
    */
   drop(resourceId: string, drop: EdaDrop, by: Who): Promise<{ gaps: number; pitfalls: number }>;
+  /**
+   * Asks catalogue, as eda itself, to mark what was recorded on the Resource Card from a result as an issue, once the
+   * User read it as A problem, or no longer, once they read it as Known (DEC-UX-397). How many of each changed.
+   */
+  issue(resourceId: string, mark: EdaIssue, by: Who): Promise<{ gaps: number; pitfalls: number }>;
 }
 
 /** catalogue did not tell what the User may see, or did not take what eda told it; eda answers 503 rather than guess. */
@@ -118,9 +124,9 @@ export function sourceOf(resource: CatalogueResource): EdaSource {
 }
 
 /**
- * catalogue, asked with the Access Token of the User, so that it answers for them; told that an EDA is Explored, and
- * asked to drop what was recorded from a result read as Expected, as eda itself, with a Google ID token for catalogue's
- * address (TR-ED-05, DEC-ED-40).
+ * catalogue, asked with the Access Token of the User, so that it answers for them; told that an EDA is Explored, asked
+ * to drop what was recorded from a result read as Expected or a field taken out, and to mark it as an issue or no
+ * longer, as eda itself, with a Google ID token for catalogue's address (TR-ED-05, DEC-ED-40, DEC-UX-397).
  */
 export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, idToken?: IdTokenSource): Catalogue {
   /** A GET as the User: null for what they may not see (404, or 400 for an ID that is none). */
@@ -166,10 +172,19 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
     },
 
     async drop(resourceId, drop, by) {
-      const response = await asEda(`/internal/resources/${encodeURIComponent(resourceId)}/eda-drops`, { probe: drop.probe, field: drop.field, by: { id: by.id, name: by.name } });
-      if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for what to drop from a result read as Expected`);
+      // Read as Expected goes without a reason, as catalogue takes it by default.
+      const reason = drop.reason === undefined || drop.reason === 'expected' ? {} : { reason: drop.reason };
+      const response = await asEda(`/internal/resources/${encodeURIComponent(resourceId)}/eda-drops`, { probe: drop.probe, field: drop.field, ...reason, by: { id: by.id, name: by.name } });
+      if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for what to drop from a result of the EDA`);
       const { dropped } = (await response.json()) as { dropped: { gaps: number; pitfalls: number } };
       return dropped;
+    },
+
+    async issue(resourceId, mark, by) {
+      const response = await asEda(`/internal/resources/${encodeURIComponent(resourceId)}/eda-issues`, { probe: mark.probe, field: mark.field, issue: mark.issue, by: { id: by.id, name: by.name } });
+      if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for what to mark as an issue from a result of the EDA`);
+      const { changed } = (await response.json()) as { changed: { gaps: number; pitfalls: number } };
+      return changed;
     },
   };
 

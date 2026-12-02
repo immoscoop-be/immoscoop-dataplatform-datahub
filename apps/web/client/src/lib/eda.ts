@@ -7,6 +7,7 @@ import {
   type DigAnswer,
   type DisguisedLists,
   type EdaField,
+  type Finding,
   type EdaListItem,
   type EdaStep,
   type EdaView,
@@ -19,10 +20,14 @@ import {
   type RunAnswer,
   type Selection,
   type VolumeResult,
+  type VolumeUnit,
 } from '@datahub/contracts/eda';
+import type { GapScope } from '@datahub/contracts/gaps';
 import { kindOf } from '@datahub/contracts/model-types';
 import type { IconName } from '@datahub/ui/foundations/icons.js';
+import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { createCall, NotFound, Refused } from './api.js';
+import type { Catalogue, KnownGap, Pitfall, ResourceDetail } from './catalogue.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
 
@@ -143,9 +148,20 @@ export function createEda(config: Config, session: Pick<Session, 'accessToken'>,
       return (await (await call(`${of(id)}/probes/${encodeURIComponent(probe)}/query`, { method: 'POST', body: ask })).json()) as OpenInQueryAnswer;
     },
 
-    /** The reading of who works on the EDA, of one subject of an EDA-Probe (FR-ED-11); answers the EDA as it is now. */
+    /**
+     * The reading of who works on the EDA, of one subject of an EDA-Probe (FR-ED-11); answers the EDA as it is now. Kept
+     * as Known or A problem, eda marks what was recorded from the result as an issue, or no longer; Expected drops it
+     * (DEC-ED-40, DEC-UX-397).
+     */
     async read(id: string, probe: ProbeKey, subject: string, reading: OwnerReading): Promise<EdaView> {
       return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/readings`, { method: 'PUT', body: { subject, reading } }), id);
+    },
+    /**
+     * Takes a field out of an EDA-Probe (DEC-ED-40, DEC-UX-386): its result goes, and what was recorded from it drops
+     * from the Resource Card, an issue too. Answers the EDA as it is now.
+     */
+    async removeField(id: string, probe: ProbeKey, field: string): Promise<EdaView> {
+      return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/fields/${encodeURIComponent(field)}`, { method: 'DELETE' }), id);
     },
   };
 }
@@ -192,22 +208,46 @@ export const PROBE_TEXTS: Readonly<Record<ProbeKey, string>> = {
 };
 
 /**
- * What an EDA-Probe Data Hub runs does, why it matters, what it is set on and what its result will show, as its detail
- * says it (DEC-UX-324) and as the guide of an EDA unfolds it (DEC-UX-327).
+ * What an EDA-Probe Data Hub runs does, why it matters, what it is set on, what its result will show and what it
+ * delivers, as its detail says it in its introduction box (DEC-UX-385) and as the guide of an EDA unfolds it
+ * (DEC-UX-327); and what it leaves to other EDA-Probes, where that helps tell them apart.
  */
-export const PROBE_ABOUT: Readonly<Partial<Record<ProbeKey, { does: string; why: string; setOn: string; empty: string }>>> = {
-  grainHolds: { does: 'eda.about.grainHolds.does', why: 'eda.about.grainHolds.why', setOn: 'eda.about.grainHolds.setOn', empty: 'eda.about.grainHolds.empty' },
-  nullsPerKeyField: { does: 'eda.about.nullsPerKeyField.does', why: 'eda.about.nullsPerKeyField.why', setOn: 'eda.about.nullsPerKeyField.setOn', empty: 'eda.about.nullsPerKeyField.empty' },
-  volumeOverTime: { does: 'eda.about.volumeOverTime.does', why: 'eda.about.volumeOverTime.why', setOn: 'eda.about.volumeOverTime.setOn', empty: 'eda.about.volumeOverTime.empty' },
-  distributionOfNumbers: { does: 'eda.about.distributionOfNumbers.does', why: 'eda.about.distributionOfNumbers.why', setOn: 'eda.about.distributionOfNumbers.setOn', empty: 'eda.about.distributionOfNumbers.empty' },
+export const PROBE_ABOUT: Readonly<Partial<Record<ProbeKey, { does: string; why: string; setOn: string; empty: string; gets: string; notHere?: string }>>> = {
+  grainHolds: { does: 'eda.about.grainHolds.does', why: 'eda.about.grainHolds.why', setOn: 'eda.about.grainHolds.setOn', empty: 'eda.about.grainHolds.empty', gets: 'eda.about.grainHolds.gets' },
+  nullsPerKeyField: {
+    does: 'eda.about.nullsPerKeyField.does',
+    why: 'eda.about.nullsPerKeyField.why',
+    setOn: 'eda.about.nullsPerKeyField.setOn',
+    empty: 'eda.about.nullsPerKeyField.empty',
+    gets: 'eda.about.nullsPerKeyField.gets',
+    notHere: 'eda.params.nulls.not',
+  },
+  volumeOverTime: { does: 'eda.about.volumeOverTime.does', why: 'eda.about.volumeOverTime.why', setOn: 'eda.about.volumeOverTime.setOn', empty: 'eda.about.volumeOverTime.empty', gets: 'eda.about.volumeOverTime.gets' },
+  distributionOfNumbers: {
+    does: 'eda.about.distributionOfNumbers.does',
+    why: 'eda.about.distributionOfNumbers.why',
+    setOn: 'eda.about.distributionOfNumbers.setOn',
+    empty: 'eda.about.distributionOfNumbers.empty',
+    gets: 'eda.about.distributionOfNumbers.gets',
+    notHere: 'eda.params.distribution.not',
+  },
   distributionOfCategories: {
     does: 'eda.about.distributionOfCategories.does',
     why: 'eda.about.distributionOfCategories.why',
     setOn: 'eda.about.distributionOfCategories.setOn',
     empty: 'eda.about.distributionOfCategories.empty',
+    gets: 'eda.about.distributionOfCategories.gets',
+    notHere: 'eda.params.categories.not',
   },
-  dateRange: { does: 'eda.about.dateRange.does', why: 'eda.about.dateRange.why', setOn: 'eda.about.dateRange.setOn', empty: 'eda.about.dateRange.empty' },
-  disguisedNulls: { does: 'eda.about.disguisedNulls.does', why: 'eda.about.disguisedNulls.why', setOn: 'eda.about.disguisedNulls.setOn', empty: 'eda.about.disguisedNulls.empty' },
+  dateRange: { does: 'eda.about.dateRange.does', why: 'eda.about.dateRange.why', setOn: 'eda.about.dateRange.setOn', empty: 'eda.about.dateRange.empty', gets: 'eda.about.dateRange.gets', notHere: 'eda.params.dateRange.not' },
+  disguisedNulls: {
+    does: 'eda.about.disguisedNulls.does',
+    why: 'eda.about.disguisedNulls.why',
+    setOn: 'eda.about.disguisedNulls.setOn',
+    empty: 'eda.about.disguisedNulls.empty',
+    gets: 'eda.about.disguisedNulls.gets',
+    notHere: 'eda.params.disguised.not',
+  },
 };
 
 /** The name and the line of each EDA-Step (DEC-ED-11). */
@@ -226,11 +266,14 @@ export const READING_LOOK: Readonly<Record<DataHubReading, { text: string; tone:
   judge: { text: 'eda.reading.judge', tone: 'informative', icon: 'question-fill' },
 };
 
-/** The reading of who works on the EDA (FR-ED-11): its words, what it means, and its icon. */
-export const OWNER_READINGS: readonly { reading: OwnerReading; text: string; means: string; icon: IconName }[] = [
-  { reading: 'expected', text: 'eda.yours.expected', means: 'eda.yours.expected.means', icon: 'check' },
-  { reading: 'known', text: 'eda.yours.known', means: 'eda.yours.known.means', icon: 'bookmark-simple' },
-  { reading: 'problem', text: 'eda.yours.problem', means: 'eda.yours.problem.means', icon: 'flag' },
+/**
+ * The reading of who works on the EDA (FR-ED-11): its words, its button, what it means, and its icon. Known… and
+ * A problem… end in an ellipsis: they open the sheet of a reading (DEC-UX-388).
+ */
+export const OWNER_READINGS: readonly { reading: OwnerReading; text: string; button: string; means: string; icon: IconName }[] = [
+  { reading: 'expected', text: 'eda.yours.expected', button: 'eda.yours.expected', means: 'eda.yours.expected.means', icon: 'check' },
+  { reading: 'known', text: 'eda.yours.known', button: 'eda.yours.known.open', means: 'eda.yours.known.means', icon: 'bookmark-simple' },
+  { reading: 'problem', text: 'eda.yours.problem', button: 'eda.yours.problem.open', means: 'eda.yours.problem.means', icon: 'flag' },
 ];
 
 /** The reading of a run as a whole: look at this before for you to judge, before as expected. */
@@ -572,4 +615,134 @@ export function volumeBlocks(result: Pick<VolumeResult, 'periods' | 'empty' | 'c
     blocks.set(index, block);
   }
   return [...blocks.entries()].sort(([a], [b]) => a - b).map(([, block]) => block);
+}
+
+// ----------------------------------------------------------------------------------------------------------------
+// The detail of an EDA-Probe in rows, and the sheet of a reading (DEC-UX-385, DEC-UX-388, DEC-UX-397)
+
+/** Which fields an EDA-Probe can be set on besides those it needs: any field, the dates, the numbers or the texts (DEC-ED-17). */
+const FITS: Readonly<Partial<Record<ProbeKey, 'any' | 'date' | 'number' | 'text'>>> = {
+  nullsPerKeyField: 'any',
+  disguisedNulls: 'any',
+  volumeOverTime: 'date',
+  dateRange: 'date',
+  distributionOfNumbers: 'number',
+  distributionOfCategories: 'text',
+};
+
+/** Whether a field fits an EDA-Probe, so that a row of it can be added (DEC-ED-17). */
+export function fitsProbe(probe: ProbeKey, field: Pick<EdaField, 'dataType'>): boolean {
+  const kind = FITS[probe];
+  return kind === 'any' || (kind !== undefined && kindOf(field.dataType) === kind);
+}
+
+/** The EDA-Probes set on dates, which add a date rather than a field (DEC-UX-385). */
+export const onDates = (probe: ProbeKey): boolean => probe === 'volumeOverTime' || probe === 'dateRange';
+
+/**
+ * What the detail of an EDA-Probe records from a reading (DEC-ED-38, DEC-UX-388): the Resource Card, read for what was
+ * recorded from a result, its Known Gaps and pitfalls added, changed or removed one by one as on the Resource Card, and
+ * the Signal of A problem to the Data Team on the Resource, for a User who may write one.
+ */
+export interface EdaRecorder {
+  card: (id: string) => Promise<ResourceDetail>;
+  addGap: Catalogue['addGap'];
+  changeGap: Catalogue['changeGap'];
+  removeGap: Catalogue['removeGap'];
+  addPitfall: Catalogue['addPitfall'];
+  changePitfall: Catalogue['changePitfall'];
+  removePitfall: Catalogue['removePitfall'];
+  /** Writes a Signal on the Resource, in the language of the User; absent when they may not write one. */
+  signal?: (id: string, text: string) => Promise<void>;
+}
+
+/** What was recorded from the result of an EDA-Probe on a subject: the Known Gaps and pitfalls that keep its EdaLink (DEC-ED-38). */
+export interface Recorded {
+  gaps: KnownGap[];
+  pitfalls: Pitfall[];
+}
+
+/** What the Resource Card holds from the result of an EDA-Probe on a subject, a field or '' for the table as a whole. */
+export function recordedFrom(card: Pick<ResourceDetail['card'], 'knownGaps' | 'pitfalls'>, probe: ProbeKey, subject: string): Recorded {
+  const from = (link: { probe: ProbeKey; field: string | null } | null | undefined) => link?.probe === probe && (link.field ?? '') === subject;
+  return { gaps: card.knownGaps.filter((gap) => from(gap.eda)), pitfalls: card.pitfalls.filter((pitfall) => from(pitfall.eda)) };
+}
+
+/** Whether anything was recorded. */
+export const anyRecorded = (recorded: Recorded | undefined): boolean => recorded !== undefined && recorded.gaps.length + recorded.pitfalls.length > 0;
+
+/**
+ * Whether a result waits for the reading of who works on the EDA (DEC-UX-385, DEC-UX-397): it asks for one and has none,
+ * or Known or A problem was chosen and nothing is recorded from it yet. While the Resource Card is not read, a reading
+ * given counts as read.
+ */
+export function waitsForReading(probe: ProbeKey, result: ResultView, recorded: Recorded | undefined): boolean {
+  if (!asksReading(probe, result)) return false;
+  const reading = result.yours?.reading;
+  if (!reading) return true;
+  return reading !== 'expected' && recorded !== undefined && !anyRecorded(recorded);
+}
+
+/** What fits an EDA-Probe after Known or A problem (DEC-ED-38): a Known Gap where data is missing, a pitfall where it is easily misread. */
+export function fitsRecord(probe: ProbeKey): 'gap' | 'pitfall' {
+  return probe === 'grainHolds' || probe === 'distributionOfNumbers' || probe === 'distributionOfCategories' ? 'pitfall' : 'gap';
+}
+
+const DAY_MS = 86_400_000;
+/** A day some days after another, as YYYY-MM-DD. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * The scope a result proposes for its Known Gap, which the Owner changes as they like (DEC-UX-389, DEC-UX-392): the
+ * field for Nulls per Key Field and Disguised nulls; the first period without rows for Volume over time and the
+ * periods after the last for Date range, on the date it looked at; none for the others.
+ */
+export function proposedScope(probe: ProbeKey, result: ResultView): GapScope | null {
+  const field = result.subject;
+  switch (probe) {
+    case 'nullsPerKeyField':
+    case 'disguisedNulls':
+      return field ? { fields: [field] } : null;
+    case 'volumeOverTime': {
+      const data = result.data as VolumeResult;
+      const first = data.empty[0];
+      if (!first) return null;
+      return { period: { from: first.slice(0, 10), to: data.unit === 'week' ? addDays(first, 6) : first.slice(0, 10), dateField: field } };
+    }
+    case 'dateRange': {
+      const data = result.data as { unit: 'day' | 'week'; last: string | null };
+      if (!data.last) return null;
+      const after = data.unit === 'week' ? addDays(isoWeek(data.last).monday, 7) : addDays(data.last, 1);
+      return { period: { from: after, to: null, dateField: field } };
+    }
+    default:
+      return null;
+  }
+}
+
+/**
+ * A period without rows of Volume over time as a finding, to open in Query (DEC-ED-45): named in words, such as "the
+ * week of 1 Apr 2024", and narrowed to its date from two periods before it to two after it, so that the query shows
+ * where it stopped and came back.
+ */
+export function emptyFinding(unit: VolumeResult['unit'], field: string, start: string, language: 'nl' | 'en'): Finding {
+  const period = unit === 'week' ? 7 : 1;
+  return {
+    label: t('eda.finding.label', { unit, day: periodDay(start, language) }),
+    selection: { where: [{ kind: 'range', field, from: addDays(start, -2 * period), before: addDays(start, 3 * period) }] },
+  };
+}
+
+/**
+ * How calm the volume of a date is, closed in one line (DEC-UX-387): its swing around its own average, as a share, per
+ * the fewest and the most days of a block, such as ± 11% per 7 days to ± 10% per 28 days.
+ */
+export function calmRange(units: readonly VolumeUnit[]): { from: { days: number; swing: number }; to: { days: number; swing: number } } | null {
+  const blocks = units.filter((unit) => unit.days >= 7 && unit.average > 0).sort((a, b) => a.days - b.days);
+  const first = blocks[0];
+  const last = blocks.at(-1);
+  if (!first || !last) return null;
+  return { from: { days: first.days, swing: first.sd / first.average }, to: { days: last.days, swing: last.sd / last.average } };
 }

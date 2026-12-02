@@ -58,10 +58,14 @@ interface Detail extends Item {
 const id = z.string().min(1).describe('The ID of the Resource, from list_resources or search.');
 /** How many of each a search gives Claude: the best few, not every match (FR-CL-42). */
 const SEARCH_RESOURCES = 8;
-/** An issue ends only when its result in the EDA is read as Expected after a new run, never by hand (DEC-ED-40). */
-const ISSUE_STAYS = 'An issue, a Known Gap or pitfall from the EDA marked Issue, is not removed: it ends once its EDA-Probe runs again and its result is read as Expected.';
+/**
+ * An issue ends when its result in the EDA is read as Expected after a new run, or its field is taken out of the
+ * EDA-Probe, never by hand (DEC-ED-40).
+ */
+const ISSUE_STAYS =
+  'An issue, a Known Gap or pitfall from the EDA marked Issue, is not removed: it ends once its EDA-Probe runs again and its result is read as Expected, or once its field is taken out of the EDA-Probe.';
 const ISSUE_REFUSED =
-  'It is an issue, recorded from a result of the EDA read as A problem: it is not removed by hand. It ends once its EDA-Probe runs again after a fix and its result is read as Expected. Say so to the User.';
+  'It is an issue, recorded from a result of the EDA read as A problem: it is not removed by hand. It ends once its EDA-Probe runs again after a fix and its result is read as Expected, or once its field is taken out of the EDA-Probe in Data Hub. Say so to the User.';
 const SEARCH_LENSES = 5;
 const SEARCH_COLLECTIONS = 5;
 const WINDOWS = [1, 4, 12] as const;

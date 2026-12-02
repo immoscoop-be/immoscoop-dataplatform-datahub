@@ -32,9 +32,10 @@ Every route needs the Access Token of a User whose Permission group holds `eda.u
 | `GET /edas` | The EDAs of the Resources the User sees, each with its Resource, status and how many needed EDA-Probes are complete, for the panel ([FR-ED-03](../functional/15-eda.md#fr-ed-03)) |
 | `POST /resources/{id}/eda` | Starts the EDA of a Resource the User sees at 3 · Confirmed or above: 409 when it has one, 422 below 3 ([FR-ED-02](../functional/15-eda.md#fr-ed-02)) |
 | `GET /resources/{id}/eda` | The EDA with everything the tab Steps and the ladder show: its status, the EDA-Probes of its model type with their level, whether Data Hub runs them, added and complete, their last result and readings, what it covers per field and in its four places, and the best next step ([FR-ED-04](../functional/15-eda.md#fr-ed-04)); 404 without an EDA |
-| `POST /resources/{id}/eda/probes/{probe}/runs` | Adds an EDA-Probe if it is not yet, with its fields and parameters, and runs it through query ([TR-ED-04](#tr-ed-04)); without fields or parameters, an EDA-Probe added runs again as it is set; answers the EDA as `GET`, or what the Pre-flight asks: to approve, or that it cannot run |
+| `POST /resources/{id}/eda/probes/{probe}/runs` | Adds an EDA-Probe if it is not yet, with its fields and parameters, and runs it through query ([TR-ED-04](#tr-ed-04)); without fields, an EDA-Probe added runs again on the fields it is set on, and on its parameters unless others are given, so that a field taken out does not come back by itself ([TR-ED-14](#tr-ed-14)); answers the EDA as `GET`, or what the Pre-flight asks: to approve, or that it cannot run |
 | `POST /resources/{id}/eda/probes/{probe}/query` | Opens the SQL of an EDA-Probe in Query, as the User's own query in the Project of the EDA, for a field, all its fields or a finding ([TR-ED-13](#tr-ed-13)) |
-| `PUT /resources/{id}/eda/probes/{probe}/readings` | The reading of a subject: `{ subject, reading }` ([FR-ED-11](../functional/15-eda.md#fr-ed-11)) |
+| `PUT /resources/{id}/eda/probes/{probe}/readings` | The reading of a subject: `{ subject, reading }` ([FR-ED-11](../functional/15-eda.md#fr-ed-11)); after it, catalogue drops what was recorded from that result (Expected) or marks it as an issue or no longer (A problem, Known) ([TR-SR-45](04-stacks-and-resources.md#tr-sr-45)) |
+| `DELETE /resources/{id}/eda/probes/{probe}/fields/{field}` | Takes a field out of an EDA-Probe added, and has catalogue drop what was recorded from its result ([TR-ED-14](#tr-ed-14)) |
 
 For a Resource, eda asks catalogue with the token of the User whether the User sees it, and its Level, model type, fields with their types, Key Fields, the roles of its model type, its Grain fields, and the partition column of its table.
 
@@ -164,3 +165,16 @@ Migration `0016-eda-queries` of query adds `projects.eda_of`, unique among the P
 ## Open points
 
 None yet.
+
+<a id="tr-ed-14"></a>
+### TR-ED-14 · eda takes a field out of an EDA-Probe, and what was recorded from it drops
+
+**Status:** Implemented · **Realises:** [DEC-ED-40](../functional/15-eda.md#dec-ed-40), [DEC-UX-386](../../design/principles.md#dec-ux-386), [DEC-UX-397](../../design/principles.md#dec-ux-397) · **Refs:** [DEC-ED-17](../functional/15-eda.md#dec-ed-17), [TR-SR-45](04-stacks-and-resources.md#tr-sr-45)
+
+`DELETE /resources/{id}/eda/probes/{probe}/fields/{field}` of eda takes a field out of an EDA-Probe added to the EDA of a Resource, as Remove on the row of a field does, once the User confirmed it in the alert box ([DEC-UX-386](../../design/principles.md#dec-ux-386)). It needs `eda.use`, as every route of eda. eda answers 404 for an EDA-Probe that is none, a Resource the User does not see, a Resource without an EDA, or a field the EDA-Probe is not set on (`not_found`, "<EDA-Probe> is not set on <field>."); 409 `not_added` for an EDA-Probe that is not added; and 409 `grain` for The Grain holds, which is set on the fields of the grain, the Resource's own, and has no Remove ([DEC-UX-397](../../design/principles.md#dec-ux-397)).
+
+eda first asks catalogue, as itself, to drop what was recorded from the result of that EDA-Probe and field, issues too, with the User as `by` and `reason: 'removed'` (`POST /internal/resources/{id}/eda-drops`, [TR-SR-45](04-stacks-and-resources.md#tr-sr-45)). When catalogue does not take it, eda answers 503 and changes nothing, so that the User can try again. Then, in one transaction, the row of the EDA-Probe in `eda_probes` is no longer set on that field; its parameters lose what they hold for that field alone, such as a width of a bin of Distribution of numbers given per field (`paramsWithout` of its runner); and the reading of its result goes from `eda_readings`, so that a result of that field run again later waits for a reading of its own. Its runs and their results stay in `eda_runs` and `eda_results`. An EDA-Probe left with no field stays added.
+
+A last run counts and shows only the fields its EDA-Probe is still set on, with their results; a result for the table as a whole stays, and a last run with no such field left is none. eda applies this when it reads the state of an EDA, so that the EDA it answers, as `GET` does, computes what it derives anew from it: whether each EDA-Probe is complete, the needed EDA-Probes, what it covers, the best next step, and the count kept for the panel; an EDA that is Explored stays Explored ([FR-ED-12](../functional/15-eda.md#fr-ed-12)). A reading of that field and Open in Query on it are refused as for a field the EDA-Probe did not run on ([TR-ED-13](#tr-ed-13)).
+
+A run without fields runs on the fields the EDA-Probe is set on, also when parameters are given, so that a field taken out does not come back by itself; named again in `fields`, it comes back with a result of its own. An EDA-Probe left with no field runs again only on a field chosen: without one, eda answers 400, "Choose at least one field."
