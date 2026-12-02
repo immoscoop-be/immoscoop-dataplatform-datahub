@@ -15,7 +15,7 @@
   import MessagesButton from './MessagesButton.svelte';
   import { cardsOf } from '../lib/learning.js';
   import { useLearning } from '../lib/learning-context.js';
-  import type { CardChanges, Catalogue, Collection, DescribeAttribute, KnownGap, LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
+  import type { CardChanges, Catalogue, Collection, DescribeAttribute, KnownGap, LogEntry, Pitfall, Related, ResourceDetail } from '../lib/catalogue.js';
   import { can, canWith, reach, removable, type Permissions } from '../lib/permissions.js';
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
@@ -388,6 +388,12 @@
     change: (known: KnownGap, text: string, scope: GapScope | null) => gap(() => catalogue.changeGap(resource.id, known.id, text, scope)),
     remove: (known: KnownGap) => gap(() => catalogue.removeGap(resource.id, known.id)),
   };
+  /** One pitfall at a time, as the Known Gaps; the Resource is read again after each (FR-RC-36). */
+  const pitfalls = {
+    add: (text: string) => gap(() => catalogue.addPitfall(resource.id, text)),
+    change: (pitfall: Pitfall, text: string) => gap(() => catalogue.changePitfall(resource.id, pitfall.id, text)),
+    remove: (pitfall: Pitfall) => gap(() => catalogue.removePitfall(resource.id, pitfall.id)),
+  };
   /** Nothing to add to its pitfalls, kept with who and when (DEC-MR-16); the Known Gaps have none (DEC-MR-22). The Resource is read again. */
   const nothing = (step: 'pitfalls') => gap(() => catalogue.recordStep(resource.id, step, 'nothing'));
 
@@ -642,6 +648,7 @@
       {canDeprecate}
       onsave={saveCard}
       {gaps}
+      {pitfalls}
       {nothing}
       oncolumns={() => (tab = 'columns')}
       onpublish={!resource.published && mayPublish && collection ? publish : undefined}

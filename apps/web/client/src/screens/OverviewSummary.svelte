@@ -4,6 +4,7 @@
   import { dateFieldOf } from '@datahub/contracts/reliable';
   import { curate, SUMMARY, type SummaryPart, type SummarySource, type Weight, WEIGHTS } from '@datahub/contracts/summary';
   import MarkdownText from '@datahub/ui/components/MarkdownText.svelte';
+  import IssueChip from './IssueChip.svelte';
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -106,7 +107,7 @@
     queryCheaply: () => Boolean(details.partition || details.clusterBy.length > 0 || size || card.keyFields.length > 0),
     joins: () => joins.length > 0,
     fields: () => resource.fields.length > 0,
-    watchOut: () => Boolean(card.pitfalls),
+    watchOut: () => card.pitfalls.length > 0,
     knownGaps: () => card.knownGaps.length > 0 || card.reliableSince !== null,
     qa: () => curated.qa.length > 0,
     standing: () => true,
@@ -202,7 +203,12 @@
         {:else if part === 'fields'}
           <p class="line">{t('summary.fields', { count: resource.fields.length, described })}</p>
         {:else if part === 'watchOut'}
-          {#if card.pitfalls}<div class="md"><MarkdownText source={card.pitfalls} /></div>{/if}
+          <!-- One item each, an issue marked, as Known Behaviour lists them (FR-RC-36). -->
+          <ul class="pitfalls">
+            {#each card.pitfalls as pitfall (pitfall.id)}
+              <li class="md">{#if pitfall.issue}<IssueChip />{/if}<MarkdownText source={pitfall.text} /></li>
+            {/each}
+          </ul>
         {:else if part === 'knownGaps'}
           <!-- Reliable since first, with its Date Field and why not earlier (DEC-UX-296). -->
           {#if reliableLine}<p class="line">{reliableLine}</p>{/if}
@@ -283,4 +289,6 @@
   .compact .number { font-size: 15px; min-width: 14px; }
   .compact .title { margin-bottom: 4px; }
   .compact .title h3 { font-size: var(--text-small); }
+  .pitfalls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .pitfalls :global(.md > :first-child) { display: inline; }
 </style>
