@@ -19,10 +19,11 @@ const ROWS = [
 const all = { select: null, top: null, skip: 0, orderby: [], count: false };
 
 describe('a Lens as an OData feed (DEC-CH-07, TR-LE-11)', () => {
-  it('describes its rows with their number as key and each column with its type, and says what Data Hub does not do', () => {
+  it('describes its rows with the fields of Data Hub first, their number as key, and each column with its type, and says what Data Hub does not do', () => {
     const properties = propertiesOf(COLUMNS);
     expect(properties.map((property) => [property.name, property.edm])).toEqual([
-      ['Row', 'Edm.Int32'],
+      ['dataHub_meta_Row', 'Edm.Int32'],
+      ['dataHub_meta_loadDateTime', 'Edm.DateTimeOffset'],
       ['lead_source', 'Edm.String'],
       ['leadCount', 'Edm.Int64'],
       ['share', 'Edm.Double'],
@@ -33,7 +34,8 @@ describe('a Lens as an OData feed (DEC-CH-07, TR-LE-11)', () => {
       ['tags', 'Edm.String'],
     ]);
     const metadata = metadataOf(properties);
-    expect(metadata).toContain('<Key><PropertyRef Name="Row"/></Key>');
+    expect(metadata).toContain('<Key><PropertyRef Name="dataHub_meta_Row"/></Key>');
+    expect(metadata).toContain('<Property Name="dataHub_meta_loadDateTime" Type="Edm.DateTimeOffset" Nullable="false" Precision="6"/>');
     expect(metadata).toContain('<Property Name="amount" Type="Edm.Decimal" Scale="variable"/>');
     expect(metadata).toContain('<EntitySet Name="Rows" EntityType="DataHub.Row">');
     // Excel filters itself: nothing is filterable here.
@@ -45,10 +47,13 @@ describe('a Lens as an OData feed (DEC-CH-07, TR-LE-11)', () => {
     });
   });
 
-  it('gives each column a name OData accepts, once, and the row number another name when a column has its own', () => {
-    expect(propertiesOf([{ name: 'Row', type: 'INT64' }, { name: '2 weeks', type: 'STRING' }, { name: 'a-b', type: 'STRING' }, { name: 'a_b', type: 'STRING' }]).map((property) => property.name)).toEqual([
-      'Row_2',
+  it('gives each column a name OData accepts, once, and keeps the names of the fields of Data Hub, a column with one taking a number (DEC-CH-08)', () => {
+    const named = [{ name: 'Row', type: 'INT64' }, { name: 'dataHub_meta_Row', type: 'STRING' }, { name: '2 weeks', type: 'STRING' }, { name: 'a-b', type: 'STRING' }, { name: 'a_b', type: 'STRING' }];
+    expect(propertiesOf(named).map((property) => property.name)).toEqual([
+      'dataHub_meta_Row',
+      'dataHub_meta_loadDateTime',
       'Row',
+      'dataHub_meta_Row_2',
       '_2_weeks',
       'a_b',
       'a_b_2',
@@ -69,18 +74,20 @@ describe('a Lens as an OData feed (DEC-CH-07, TR-LE-11)', () => {
     expect(valueOf('say "hi"', 'Edm.String')).toBe('"say \\"hi\\""');
   });
 
-  it('gives the rows numbered in the order of the result, ordered, skipped, cut and selected as Excel asks, with their count', () => {
+  it('gives the rows numbered in the order of the result, each with when Data Hub ran the Lens, ordered, skipped, cut and selected as Excel asks, with their count', () => {
     const properties = propertiesOf(COLUMNS);
-    const body = JSON.parse(rowsOf('https://q.test/odata/k/x/$metadata#Rows', properties, ROWS, all)) as { value: Record<string, unknown>[] };
-    expect(body.value[0]).toMatchObject({ Row: 1, lead_source: 'website', leadCount: 120, week_start: '2026-11-02', is_partner: false });
-    expect(body.value[2]).toMatchObject({ Row: 3, share: 'NaN', is_partner: null, tags: null });
-    const options = optionsOf({ $orderby: 'leadCount desc', $top: '2', $skip: '1', $select: 'Row,lead_source', $count: 'true' }, properties);
+    const loaded = '2026-12-02T12:30:05.123Z';
+    const body = JSON.parse(rowsOf('https://q.test/odata/k/x/$metadata#Rows', properties, ROWS, all, loaded)) as { value: Record<string, unknown>[] };
+    expect(body.value[0]).toMatchObject({ dataHub_meta_Row: 1, dataHub_meta_loadDateTime: loaded, lead_source: 'website', leadCount: 120, week_start: '2026-11-02', is_partner: false });
+    expect(Object.keys(body.value[0]!).slice(0, 2)).toEqual(['dataHub_meta_Row', 'dataHub_meta_loadDateTime']);
+    expect(body.value[2]).toMatchObject({ dataHub_meta_Row: 3, dataHub_meta_loadDateTime: loaded, share: 'NaN', is_partner: null, tags: null });
+    const options = optionsOf({ $orderby: 'leadCount desc', $top: '2', $skip: '1', $select: 'dataHub_meta_Row,lead_source', $count: 'true' }, properties);
     if ('status' in options) throw new Error(options.message);
-    const page = JSON.parse(rowsOf('ctx', properties, ROWS, options));
+    const page = JSON.parse(rowsOf('ctx', properties, ROWS, options, loaded));
     expect(page['@odata.count']).toBe(3);
     expect(page.value).toEqual([
-      { Row: 2, lead_source: 'partner' },
-      { Row: 3, lead_source: 'app' },
+      { dataHub_meta_Row: 2, lead_source: 'partner' },
+      { dataHub_meta_Row: 3, lead_source: 'app' },
     ]);
   });
 

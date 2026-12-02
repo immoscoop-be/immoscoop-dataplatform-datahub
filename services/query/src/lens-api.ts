@@ -691,7 +691,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     // Excel per Lens (DEC-CH-07, TR-LE-11): an Excel key for one Lens and one workbook, at an address of its own,
     // `/odata/k/{ref}`, where Excel reads the Lens as an OData feed, on Windows, on a Mac and on the web. The key is
     // exchanged with that address: only the key of that address opens it, and only its Lens.
-    const kept = new Map<string, { until: number; columns: ResultColumn[]; rows: (string | null)[][]; queryRef: string }>();
+    const kept = new Map<string, { until: number; columns: ResultColumn[]; rows: (string | null)[][]; queryRef: string; loadedAt: string }>();
     const odataError = (reply: FastifyReply, status: number, code: string, message: string) =>
       reply.code(status).header('odata-version', '4.0').header('content-type', 'application/json; charset=utf-8').send({ error: { code, message } });
 
@@ -754,7 +754,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     });
 
     /** The rows of the Lens for the key of this address: kept a minute, else a run, as on its page, at most 10,000. */
-    async function rowsOfKey(request: FastifyRequest<{ Params: { ref: string } }>, reply: FastifyReply, send: (result: { columns: ResultColumn[]; rows: (string | null)[][]; queryRef: string }) => unknown) {
+    async function rowsOfKey(request: FastifyRequest<{ Params: { ref: string } }>, reply: FastifyReply, send: (result: { columns: ResultColumn[]; rows: (string | null)[][]; queryRef: string; loadedAt: string }) => unknown) {
       const found = await lensOfKey(request, reply);
       if (!found) return reply;
       const fresh = kept.get(request.params.ref);
@@ -765,21 +765,23 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
         rows: EXCEL_ROWS,
         send: (_reply, result) => {
           if (kept.size >= KEPT) kept.delete(kept.keys().next().value!);
-          kept.set(request.params.ref, { until: Date.now() + KEPT_MS, columns: result.columns, rows: result.rows, queryRef: result.queryRef });
-          return send(result);
+          // When Data Hub ran the Lens for this refresh, on every row (DEC-CH-08); kept with the rows for what Excel asks after.
+          const loaded = { columns: result.columns, rows: result.rows, queryRef: result.queryRef, loadedAt: new Date().toISOString() };
+          kept.set(request.params.ref, { until: Date.now() + KEPT_MS, ...loaded });
+          return send(loaded);
         },
       });
     }
 
     app.get<{ Params: { ref: string } }>(`/odata/k/:ref/${ENTITY_SET}`, { config: { public: true } }, async (request, reply) =>
-      rowsOfKey(request, reply, ({ columns, rows, queryRef }) => {
+      rowsOfKey(request, reply, ({ columns, rows, queryRef, loadedAt }) => {
         const properties = propertiesOf(columns);
         const options = optionsOf(request.query as Record<string, unknown>, properties);
         if ('status' in options) return odataError(reply, options.status, options.status === 501 ? 'not_implemented' : 'invalid_request', options.message);
         return asOData(reply)
           .header('content-type', 'application/json;odata.metadata=minimal;charset=utf-8')
           .header('x-datahub-query-id', queryRef)
-          .send(rowsOf(`${root(request)}/$metadata#${ENTITY_SET}`, properties, rows, options));
+          .send(rowsOf(`${root(request)}/$metadata#${ENTITY_SET}`, properties, rows, options, loadedAt));
       }),
     );
 
