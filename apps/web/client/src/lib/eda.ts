@@ -1,4 +1,5 @@
 import {
+  asksReading,
   DISGUISED_DEFAULTS,
   EDA_STEPS,
   PROBES,
@@ -319,6 +320,100 @@ export function stillMissing(probe: Pick<ProbeView, 'applies' | 'lastRun'>): str
 
 /** The steps in their order, for whoever lists them. */
 export { EDA_STEPS };
+
+// ----------------------------------------------------------------------------------------------------------------
+// The tab Overview (DEC-UX-391, DEC-UX-401, DEC-UX-403)
+
+/** The short name of an EDA-Probe, in a cell of Per field, its full name on a hover (DEC-UX-401). */
+export const PROBE_SHORT: Readonly<Record<ProbeKey, string>> = {
+  grainHolds: 'eda.probe.grainHolds.short',
+  dateRange: 'eda.probe.dateRange.short',
+  volumeOverTime: 'eda.probe.volumeOverTime.short',
+  settling: 'eda.probe.settling.short',
+  howOftenThingsChange: 'eda.probe.howOftenThingsChange.short',
+  nullsPerKeyField: 'eda.probe.nullsPerKeyField.short',
+  disguisedNulls: 'eda.probe.disguisedNulls.short',
+  whereGapsCluster: 'eda.probe.whereGapsCluster.short',
+  valuesWithoutAMatch: 'eda.probe.valuesWithoutAMatch.short',
+  distributionOfNumbers: 'eda.probe.distributionOfNumbers.short',
+  distributionOfCategories: 'eda.probe.distributionOfCategories.short',
+  sharePerSegment: 'eda.probe.sharePerSegment.short',
+  outliers: 'eda.probe.outliers.short',
+  mode: 'eda.probe.mode.short',
+  spread: 'eda.probe.spread.short',
+  impossibleValues: 'eda.probe.impossibleValues.short',
+  storedAsText: 'eda.probe.storedAsText.short',
+  variants: 'eda.probe.variants.short',
+  relationshipsHold: 'eda.probe.relationshipsHold.short',
+  datesInOrder: 'eda.probe.datesInOrder.short',
+  addsUpToSource: 'eda.probe.addsUpToSource.short',
+  derivedValuesAgree: 'eda.probe.derivedValuesAgree.short',
+  differencesBetweenSegments: 'eda.probe.differencesBetweenSegments.short',
+  correlations: 'eda.probe.correlations.short',
+  chancePerSegment: 'eda.probe.chancePerSegment.short',
+};
+
+/**
+ * How an EDA-Probe stands on a field, as its chip on Overview shows it (DEC-UX-401): read as expected, waiting for a
+ * reading, read as Known, read as A problem (an issue), needed and not set on the field yet, or coming while Data Hub
+ * does not run it.
+ */
+export type ChipState = 'expected' | 'waiting' | 'known' | 'issue' | 'needed' | 'coming';
+
+/** How a chip says its state, on it in the table as a whole and on a hover in Per field. */
+export const CHIP_TEXTS: Readonly<Record<ChipState, string>> = {
+  expected: 'eda.overview.chip.expected',
+  waiting: 'eda.overview.chip.waiting',
+  known: 'eda.overview.chip.known',
+  issue: 'eda.overview.chip.issue',
+  needed: 'eda.overview.chip.needed',
+  coming: 'eda.overview.chip.coming',
+};
+
+/** How the result of an EDA-Probe on a subject stands: the User's reading first, else whether it waits for one. */
+export function resultState(probe: ProbeKey, result: ResultView): Extract<ChipState, 'expected' | 'waiting' | 'known' | 'issue'> {
+  const yours = result.yours?.reading;
+  if (yours === 'problem') return 'issue';
+  if (yours === 'known') return 'known';
+  if (yours === 'expected') return 'expected';
+  return asksReading(probe, result) ? 'waiting' : 'expected';
+}
+
+/**
+ * The EDA-Probes of an EDA-Step on a field, each with how it stands (DEC-UX-401): those whose last run is set on it,
+ * by the reading of its result there; then those needed on it that are not, needed or coming.
+ */
+export function fieldChips(view: Pick<EdaView, 'probes'>, field: string, step: EdaStep): { probe: ProbeKey; state: ChipState }[] {
+  const chips: { probe: ProbeKey; state: ChipState }[] = [];
+  for (const probe of probesOf(view, step)) {
+    const result = probe.lastRun?.fields.includes(field) ? probe.lastRun.results.find((one) => one.subject === field) : undefined;
+    if (result) chips.push({ probe: probe.key, state: resultState(probe.key, result) });
+    else if (probe.needed && probe.applies.needs.includes(field)) chips.push({ probe: probe.key, state: probe.runs ? 'needed' : 'coming' });
+  }
+  return chips;
+}
+
+/** A result of the last run of an EDA-Probe, with its EDA-Probe. */
+export interface ResultOf {
+  probe: ProbeKey;
+  result: ResultView;
+}
+
+/** The results of the last runs, in the order of the EDA-Probes, that stand as asked: waiting for a reading, or issues. */
+export function resultsIn(view: Pick<EdaView, 'probes'>, state: 'waiting' | 'issue'): ResultOf[] {
+  return view.probes.flatMap((probe) =>
+    probe.added && probe.lastRun ? probe.lastRun.results.filter((result) => resultState(probe.key, result) === state).map((result) => ({ probe: probe.key, result })) : [],
+  );
+}
+
+/** The last time an EDA-Probe of the EDA ran, and who ran it; null before any run. */
+export function lastRunOf(view: Pick<EdaView, 'probes'>): { at: string; by: string } | null {
+  let last: { at: string; by: string } | null = null;
+  for (const probe of view.probes) {
+    if (probe.lastRun && (!last || Date.parse(probe.lastRun.ranAt) > Date.parse(last.at))) last = { at: probe.lastRun.ranAt, by: probe.lastRun.ranBy.name };
+  }
+  return last;
+}
 
 // ----------------------------------------------------------------------------------------------------------------
 // The lists of Disguised nulls (DEC-ED-35)

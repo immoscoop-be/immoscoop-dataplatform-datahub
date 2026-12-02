@@ -14,6 +14,7 @@
   import { type DigAt, edaPath, type EdaTab, resourcePath } from '../lib/routes.js';
   import { shortOf } from '../lib/typeFields.js';
   import EdaDig from './EdaDig.svelte';
+  import EdaOverview from './EdaOverview.svelte';
   import EdaProbeDetail from './EdaProbeDetail.svelte';
   import EdaStatus from './EdaStatus.svelte';
   import EdaSteps from './EdaSteps.svelte';
@@ -23,8 +24,8 @@
    * The page of the EDA of a Resource (DEC-UX-321, FR-ED-04): a guiding page, whose picture is the progress of its
    * EDA-Setup and the quality of the EDA. Its status beside the title, In progress until the EDA-Setup is complete, then
    * Explored; its Level; the rows of its table, from the last run that counted them (DEC-ED-32); the tabs Overview,
-   * still to come, Steps, and Profile, greyed until the EDA-Setup is complete, each saying what will come there. On
-   * Steps, the detail of an EDA-Probe opens in place of the rows (DEC-UX-324), and so does Dig into (FR-ED-20).
+   * with where the EDA stands and what waits for the User (DEC-UX-391, DEC-UX-403), Steps, over the whole width
+   * (DEC-UX-402), and Profile, greyed until the EDA-Setup is complete, saying what will come there. On Steps, the detail of an EDA-Probe opens in place of the rows (DEC-UX-324), and so does Dig into (FR-ED-20).
    * While it is in progress, Guide me beside its title brings back its guide in the Flow Box once it is closed (FR-ED-14).
    */
   let {
@@ -159,11 +160,7 @@
         <EdaSteps view={eda} />
       {/if}
     {:else if tab === 'overview'}
-      <div class="soon">
-        <Icon name="layout" />
-        <h3>{t('eda.overview.title')}</h3>
-        <p>{t('eda.overview.text', { name: resource.displayName })}</p>
-      </div>
+      <EdaOverview view={eda} />
     {:else}
       <div class="soon">
         <Icon name="chart-line" />
