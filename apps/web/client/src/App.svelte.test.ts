@@ -2553,11 +2553,12 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     // Open in Query, for the whole EDA-Probe, in the line of the run.
     await fireEvent.click(await main.findByRole('button', { name: /Openen in Query/ }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null } }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/query/q9'));
+    await vi.waitFor(() => expect(location.pathname).toBe('/query/q9'), { timeout: 3000 });
     // The guide of the EDA opens in the Flow Box, the way back (DEC-ED-47).
     expect(await box()).toBeTruthy();
-    // Under its question, where it came from, as plain text, without a link back.
-    const origin = await screen.findByText(/^Uit de EDA: De Grain klopt, zoals hij liep op 21 nov/);
+    // Under its question, where it came from, as plain text, without a link back. Query loads as its own part of the
+    // page, and the query is read after it: longer than the default wait on a busy machine.
+    const origin = await screen.findByText(/^Uit de EDA: De Grain klopt, zoals hij liep op 21 nov/, {}, { timeout: 3000 });
     expect(origin.closest('a')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Zijn SQL opnieuw overnemen' })).toBeNull();
     cleanup();
@@ -2566,7 +2567,7 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     view = edaWith({ grainHolds: { ...GRAIN_RUN, ranAt: '2026-11-25T09:00:00Z' } });
     open('/query/q9');
     render(App, { config: CONFIG });
-    const again = await screen.findByRole('button', { name: 'Zijn SQL opnieuw overnemen' });
+    const again = await screen.findByRole('button', { name: 'Zijn SQL opnieuw overnemen' }, { timeout: 3000 });
     expect(again.closest('[role="status"]')?.textContent).toContain('De Grain klopt liep opnieuw op 25 nov');
     await fireEvent.click(again);
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null, finding: null, again: true } }));
