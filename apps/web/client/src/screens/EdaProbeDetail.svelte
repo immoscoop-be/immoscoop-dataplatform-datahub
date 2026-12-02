@@ -1,34 +1,67 @@
 <script lang="ts">
-  import { DISGUISED_DEFAULTS, PROBES, type CategoriesResult, type DisguisedLists, type DistributionResult, type EdaField, type EdaView, type OpenInQueryAsk, type OwnerReading, type ProbeKey } from '@datahub/contracts/eda';
+  import { DISGUISED_DEFAULTS, PROBES, type CategoriesResult, type DisguisedLists, type DistributionResult, type EdaView, type OpenInQueryAsk, type OwnerReading, type ProbeKey, type ResultView } from '@datahub/contracts/eda';
   import { kindOf } from '@datahub/contracts/model-types';
   import RunButton from '@datahub/ui/components/RunButton.svelte';
-  import MenuButton, { type MenuChoice } from '@datahub/ui/containers/MenuButton.svelte';
+  import AlertBox from '@datahub/ui/containers/AlertBox.svelte';
   import { formatBytes } from '@datahub/ui/foundations/bytes.js';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
-  import type { IconName } from '@datahub/ui/foundations/icons.js';
   import Sentence from '@datahub/ui/foundations/Sentence.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
-  import LearningRef from './LearningRef.svelte';
   import Button from '@datahub/ui/primitives/Button.svelte';
+  import IconButton from '@datahub/ui/primitives/IconButton.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import { disguisedListsOf, type EdaClient, MARK_ICONS, markOf, number, PROBE_ABOUT, PROBE_TERMS, PROBE_TEXTS, type RunAsk, sameLists, STEP_TEXTS } from '../lib/eda.js';
+  import { untrack } from 'svelte';
   import { Refused } from '../lib/api.js';
+  import type { Field, ResourceDetail } from '../lib/catalogue.js';
+  import {
+    disguisedListsOf,
+    type EdaClient,
+    type EdaRecorder,
+    fitsProbe,
+    fitsRecord,
+    number,
+    onDates,
+    overallReading,
+    PROBE_ABOUT,
+    PROBE_TERMS,
+    PROBE_TEXTS,
+    proposedScope,
+    type Recorded,
+    recordedFrom,
+    type RunAsk,
+    sameLists,
+    STEP_TEXTS,
+    waitsForReading,
+  } from '../lib/eda.js';
+  import { cardConclusion, runConclusion } from '../lib/edaWords.js';
   import { when } from '../lib/moment.js';
-  import { digPath, edaPath } from '../lib/routes.js';
+  import { digPath, edaPath, resourcePath } from '../lib/routes.js';
+  import { roleWords } from '../lib/typeFields.js';
   import EdaDisguisedLists from './EdaDisguisedLists.svelte';
   import EdaDrawing from './EdaDrawing.svelte';
+  import EdaReadingSheet from './EdaReadingSheet.svelte';
   import EdaResult from './EdaResult.svelte';
+  import EdaSaid from './EdaSaid.svelte';
+  import EdaTone from './EdaTone.svelte';
+  import IssueChip from './IssueChip.svelte';
+  import LearningRef from './LearningRef.svelte';
 
   /**
-   * The detail of an EDA-Probe (DEC-UX-324, FR-ED-06), in the tab Steps in place of its rows; the state of the
-   * EDA-Setup belongs to those rows and is not repeated. On the left, 40%: what it does, with its drawing, which comes in
-   * once and again on Replay; why it matters; its parameters, the fields it is set on among them; and Run, which adds it
-   * to the EDA and runs it now, then Run again. A run reads through query as the User: above what runs freely the User
-   * approves it, as for a query, and above what they may approve it does not run, with why. The left column folds to a
-   * strip. On the right, 60%: before a run, where its result will come; after, the result of its last run, drawn by a
-   * component of its own from the run alone (FR-ED-07 to FR-ED-11, OP-ED-12), whose rows with something to read lead to
-   * Dig into (FR-ED-20).
+   * The detail of an EDA-Probe (DEC-UX-385, DEC-UX-397, FR-ED-06), in the tab Steps in place of its rows; the state of
+   * the EDA-Setup belongs to those rows and is not repeated. One column, from top to bottom: its name, with the term it
+   * rests on; the introduction box, in four columns: its drawing, which comes in once and again on Replay, Why, What and
+   * What you get; the line of the run, with Data Hub's reading, the conclusion over all fields, what waits for a reading,
+   * when it ran, by whom and what it read, Open in Query for the whole EDA-Probe (DEC-ED-45) and Run again, or before a
+   * first run Not run yet, what it will read and Run; then a row per field, or one row for the table as a whole, as for
+   * The Grain holds. A row is grey: its field and what it is as its title, with Open in Query for that field and Remove,
+   * which asks in the alert box what goes with it (DEC-UX-386, DEC-UX-400); a needed date says that its role names it in
+   * place of Remove, and The Grain holds has none. On the grey the settings of that field where the EDA-Probe has them;
+   * on the right the card of its result (DEC-UX-382), or, not run yet, a text in its middle. A row that waits for a
+   * reading has the dashed edge and the warm colour around it. Under the rows Add a field, or Add a date, adds a row
+   * whose field is chosen in its title, its settings at their defaults, which waits for Run again. Expected is read at
+   * once; Known… and A problem… select the reading and open the sheet of a reading (DEC-UX-388). A run reads through
+   * query as the User: above what runs freely the User approves it, and above what they may approve it does not run.
    */
   let {
     view,
@@ -37,19 +70,22 @@
     onview,
     go,
     onquery,
+    recorder,
   }: {
     view: EdaView;
     probe: ProbeKey;
     client: EdaClient;
-    /** The EDA as eda answers it after a run or a reading. */
+    /** The EDA as eda answers it after a run, a reading or a field taken out. */
     onview: (view: EdaView) => void;
     /** Goes to an address of the app, for Dig into a value chosen from a menu. */
     go?: (path: string) => void;
     /**
      * Opens the EDA-Probe in Query as the User's own query, in the Project of the EDA (DEC-ED-43 to DEC-ED-45), for a
-     * User who may make queries; it goes there once the query is made.
+     * User who may make queries: a field, all its fields, or a finding; it goes there once the query is made.
      */
     onquery?: (ask: OpenInQueryAsk) => Promise<void>;
+    /** The Resource Card and Messages, for what follows a reading; without it, Known… and A problem… only keep the reading. */
+    recorder?: EdaRecorder;
   } = $props();
 
   /** While Open in Query makes the query, and why it could not. */
@@ -77,69 +113,70 @@
   const lastRun = $derived(shown?.lastRun ?? null);
   const fieldsByName = $derived(new Map(view.resource.fields.map((field) => [field.name, field] as const)));
   const grain = $derived(view.resource.fields.filter((field) => field.grain).map((field) => field.name));
-
-  // The left column: folded to a strip, and its drawing, which comes in once and again on Replay.
-  let folded = $state(false);
+  const about = $derived(PROBE_ABOUT[probe]);
+  /** The term of the dictionary its name holds, whose ⓘ its title carries (DEC-UX-340). */
+  const term = $derived(PROBE_TERMS[probe]);
+  const dates = $derived(onDates(probe));
+  /** Its drawing comes in once, and again on Replay. */
   let play = $state(1);
 
-  // The fields it is set on: as added, else as it applies to this Resource; more can be added, needed ones stay.
-  // svelte-ignore state_referenced_locally
-  let fields = $state<string[]>([...(shown?.added && shown.fields.length > 0 ? shown.fields : (shown?.applies.fields ?? []))]);
+  // The rows: the fields it is set on, as added, else as it applies to this Resource; a row added here waits for a run,
+  // its field chosen in its title (DEC-UX-397). The Grain holds has one row, its Grain, set by the Resource itself.
+  let fields = $state<string[]>(untrack(() => [...(shown?.added && shown.fields.length > 0 ? shown.fields : (shown?.applies.fields ?? []))]));
+  let added = $state<string[]>([]);
   const needs = $derived(shown?.applies.needs ?? []);
-  /** Which fields an EDA-Probe can be set on besides those it needs: any field, the dates, the numbers or the texts (DEC-ED-17). */
-  const FITS: Partial<Record<ProbeKey, 'any' | 'date' | 'number' | 'text'>> = {
-    nullsPerKeyField: 'any',
-    disguisedNulls: 'any',
-    volumeOverTime: 'date',
-    dateRange: 'date',
-    distributionOfNumbers: 'number',
-    distributionOfCategories: 'text',
-  };
-  const fits = (field: EdaField): boolean => {
-    const kind = FITS[probe];
-    return kind === 'any' || (kind !== undefined && kindOf(field.dataType) === kind);
-  };
-  /** The EDA-Probes set on dates, which add a date rather than a field. */
-  const onDates = $derived(probe === 'volumeOverTime' || probe === 'dateRange');
-  const addable = $derived(view.resource.fields.filter((field) => fits(field) && !fields.includes(field.name)));
-  const choices: MenuChoice[] = $derived(
-    addable.map((field) => ({ key: field.name, icon: MARK_ICONS[markOf(field)], label: field.name, run: () => (fields = view.resource.fields.map((one) => one.name).filter((one) => one === field.name || fields.includes(one))) })),
-  );
-  const chipIcon = (field: string): IconName => {
-    if (probe === 'grainHolds') return 'fingerprint';
-    const known = fieldsByName.get(field);
-    if (!onDates && known?.keyField) return 'key';
-    return known ? MARK_ICONS[markOf(known)] : 'tag';
-  };
+  const setOn = $derived(probe === 'grainHolds' ? grain : fields);
+  /** The fields that fit and have no row yet, in the order of the Resource Card. */
+  const addable = $derived(view.resource.fields.filter((field) => fitsProbe(probe, field) && !fields.includes(field.name)));
+  interface Row {
+    /** The field, or '' for the table as a whole. */
+    subject: string;
+    /** Its title: the field, or the fields of the Grain. */
+    title: string[];
+    /** Its result in the last run, if it ran on it. */
+    result: ResultView | null;
+  }
+  const rows = $derived.by((): Row[] => {
+    if (probe === 'grainHolds') return [{ subject: '', title: grain, result: lastRun?.results.find((result) => result.subject === '') ?? null }];
+    return fields.map((field) => ({ subject: field, title: [field], result: lastRun?.fields.includes(field) ? (lastRun.results.find((result) => result.subject === field) ?? null) : null }));
+  });
+  function addRow(): void {
+    const next = addable[0];
+    if (!next) return;
+    fields = [...fields, next.name];
+    added = [...added, next.name];
+  }
+  /** The field of a row added here, chosen in its title. */
+  function pick(before: string, after: string): void {
+    fields = fields.map((field) => (field === before ? after : field));
+    added = added.map((field) => (field === before ? after : field));
+  }
 
   // The bins of Distribution of numbers, which the User may change per field (DEC-ED-24): what was typed, else what
   // the EDA-Probe was set on, else what Data Hub chose in its last run. eda takes them as a number per field.
   let bins = $state<Record<string, { width?: string; tailFrom?: string }>>({});
   /** A parameter as the EDA-Probe was set on it: one number for every field, or one per field. */
-  const setTo = (name: 'width' | 'tailFrom', field: string): number | undefined => {
-    const value = shown?.params[name];
+  const setTo = (part: 'width' | 'tailFrom', field: string): number | undefined => {
+    const value = shown?.params[part];
     return typeof value === 'number' ? value : typeof value === 'object' && value !== null ? (value as Record<string, number>)[field] : undefined;
   };
   const binsOf = (field: string) => {
     const data = lastRun?.results.find((result) => result.subject === field)?.data as DistributionResult | undefined;
-    const known = (name: 'width' | 'tailFrom') => bins[field]?.[name] ?? String(setTo(name, field) ?? data?.[name] ?? '');
+    const known = (part: 'width' | 'tailFrom') => bins[field]?.[part] ?? String(setTo(part, field) ?? data?.[part] ?? '');
     return { width: known('width'), tailFrom: known('tailFrom'), start: data?.start ?? 0 };
   };
   function setBin(field: string, part: 'width' | 'tailFrom', value: string): void {
     bins = { ...bins, [field]: { ...bins[field], [part]: value } };
   }
 
-  // Volume over time: the field whose sum is the volume, for an aggregate or a fact, and whether weekends may be empty.
+  // Volume over time: the field whose sum is the volume, for an aggregate or a fact, and whether weekends may be empty;
+  // one setting for the EDA-Probe, shown on each date it applies to.
   const addingRole = $derived(view.resource.modelType === 'aggregate' ? 'addsUp' : view.resource.modelType === 'fact' ? 'measure' : null);
   const adding = $derived(view.resource.fields.filter((field) => addingRole !== null && field.role === addingRole));
   /** The field that adds up, as eda takes it: the one set, or the first Key Field that adds up, else the first. */
-  const measure = $derived(
-    typeof shown?.params.measure === 'string' ? shown.params.measure : ((adding.find((field) => field.keyField) ?? adding[0])?.name ?? null),
-  );
-  // svelte-ignore state_referenced_locally
-  let summed = $state(shown?.params.measure !== null);
-  // svelte-ignore state_referenced_locally
-  let weekends = $state(shown?.params.mayBeEmpty === 'weekends');
+  const measure = $derived(typeof shown?.params.measure === 'string' ? shown.params.measure : ((adding.find((field) => field.keyField) ?? adding[0])?.name ?? null));
+  let summed = $state(untrack(() => shown?.params.measure !== null));
+  let weekends = $state(untrack(() => shown?.params.mayBeEmpty === 'weekends'));
   /** The unit of a date: the week from a Monday for the period of an aggregate, a day otherwise (DEC-ED-23). */
   const weekly = (field: string | undefined) => (field ? fieldsByName.get(field)?.role === 'period' : false);
   const daily = $derived(fields.some((field) => !weekly(field)));
@@ -159,14 +196,12 @@
     if (ran !== undefined) return ran;
     return (adding.find((field) => field.keyField) ?? adding[0])?.name ?? null;
   });
-  // svelte-ignore state_referenced_locally
-  let weighedChoice = $state<string>(weighedNow ?? '');
+  let weighedChoice = $state<string>(untrack(() => weighedNow ?? ''));
   const weighed = $derived(weighedChoice === '' ? null : weighedChoice);
   const unique = $derived(view.resource.fields.find((field) => field.role === 'uniqueCount')?.name ?? null);
 
   // Disguised nulls: the values it looks for, kept per EDA as its parameters (DEC-ED-35): as it was set, else Data Hub's.
-  // svelte-ignore state_referenced_locally
-  let lists = $state<DisguisedLists>(disguisedListsOf(shown?.params));
+  let lists = $state<DisguisedLists>(untrack(() => disguisedListsOf(shown?.params)));
 
   /** The parameters of the run: what the User changed, as eda takes them. */
   const params = $derived.by((): Record<string, unknown> | undefined => {
@@ -177,12 +212,12 @@
     }
     if (probe === 'distributionOfCategories') return shown?.params.weighedBy !== undefined || weighed !== weighedNow ? { weighedBy: weighed } : undefined;
     if (probe !== 'distributionOfNumbers') return undefined;
-    const per = (name: 'width' | 'tailFrom') =>
+    const per = (part: 'width' | 'tailFrom') =>
       Object.fromEntries(
         fields.flatMap((field) => {
-          const typed = bins[field]?.[name] ?? (setTo(name, field) === undefined ? undefined : String(setTo(name, field)));
+          const typed = bins[field]?.[part] ?? (setTo(part, field) === undefined ? undefined : String(setTo(part, field)));
           const value = typed === undefined || typed.trim() === '' ? Number.NaN : Number(typed);
-          return Number.isFinite(value) && (name !== 'width' || value > 0) ? [[field, value] as const] : [];
+          return Number.isFinite(value) && (part !== 'width' || value > 0) ? [[field, value] as const] : [];
         }),
       );
     const width = per('width');
@@ -201,11 +236,12 @@
     running = true;
     refused = null;
     failed = false;
-    const ask: RunAsk = { fields: [...fields], ...(params ? { params } : {}), ...(approved ? { approve: true } : {}) };
+    const ask: RunAsk = { fields: [...setOn], ...(params ? { params } : {}), ...(approved ? { approve: true } : {}) };
     try {
       const answer = await client.run(id, probe, ask);
       if (answer.state === 'ran') {
         approve = null;
+        added = [];
         onview(answer.eda);
       } else if (answer.state === 'approve') {
         approve = answer.bytes;
@@ -221,28 +257,133 @@
     }
   }
 
-  async function read(subject: string, reading: OwnerReading): Promise<boolean> {
+  // The Resource Card: what was recorded from each result (DEC-ED-38), read when the detail opens and after a change.
+  let card = $state<ResourceDetail | null | undefined>(undefined);
+  function readCard(): void {
+    if (!recorder) return;
+    recorder.card(id).then(
+      (found) => (card = found),
+      (error: unknown) => {
+        console.error(`The Resource Card of ${id} could not be read`, error);
+        card = null;
+      },
+    );
+  }
+  $effect(() => untrack(readCard));
+  const recordedOf = (subject: string): Recorded | undefined => (card ? recordedFrom(card.card, probe, subject) : undefined);
+  /** The fields of the Resource as the form of a Known Gap takes them: from its Resource Card, else as the EDA knows them. */
+  const cardFields = $derived<readonly Field[]>(
+    card?.fields ?? view.resource.fields.map((field, position) => ({ name: field.name, position, dataType: field.dataType, description: '', businessDescription: '' })),
+  );
+
+  // A reading: Expected is kept at once; Known… and A problem… keep the reading if it is not chosen yet, then open the
+  // sheet; chosen already, they only open it (DEC-UX-388). eda marks what was recorded as an issue, or no longer.
+  let reading = $state<string | null>(null);
+  let readFailed = $state<string | null>(null);
+  let sheet = $state<{ subject: string; reading: 'known' | 'problem'; fresh: boolean } | null>(null);
+  async function choose(row: Row, chosen: OwnerReading): Promise<void> {
+    if (!row.result || reading !== null) return;
+    const before = row.result.yours?.reading ?? null;
+    let fresh = false;
+    if (before !== chosen) {
+      reading = row.subject;
+      readFailed = null;
+      try {
+        onview(await client.read(id, probe, row.subject, chosen));
+        fresh = true;
+        readCard();
+      } catch (error) {
+        console.error(`The reading of ${row.subject || 'the table'} could not be kept`, error);
+        readFailed = row.subject;
+        return;
+      } finally {
+        reading = null;
+      }
+    }
+    if (chosen !== 'expected' && recorder) sheet = { subject: row.subject, reading: chosen, fresh };
+  }
+
+  // Remove: a field kept with the EDA-Probe asks in the alert box what goes with it (DEC-UX-386, DEC-ED-40); a row
+  // added here and not run yet goes at once, as nothing goes with it.
+  let removing = $state<string | null>(null);
+  let removingBusy = $state(false);
+  let removeFailed = $state(false);
+  function askRemove(field: string): void {
+    if (!(shown?.added && shown.fields.includes(field))) {
+      fields = fields.filter((one) => one !== field);
+      added = added.filter((one) => one !== field);
+      return;
+    }
+    removeFailed = false;
+    removing = field;
+  }
+  /** What goes with the field taken out: what was recorded from it, issues marked (DEC-UX-386). */
+  const goneItems = $derived.by(() => {
+    const gone = removing ? recordedOf(removing) : undefined;
+    return [
+      ...(gone?.gaps ?? []).map((gap) => ({ id: gap.id, kind: 'gap' as const, text: gap.text, issue: gap.issue === true })),
+      ...(gone?.pitfalls ?? []).map((pitfall) => ({ id: pitfall.id, kind: 'pitfall' as const, text: pitfall.text, issue: pitfall.issue === true })),
+    ];
+  });
+  async function remove(): Promise<void> {
+    const field = removing;
+    if (!field || removingBusy) return;
+    removingBusy = true;
+    removeFailed = false;
     try {
-      onview(await client.read(id, probe, subject, reading));
-      return true;
+      onview(await client.removeField(id, probe, field));
+      fields = fields.filter((one) => one !== field);
+      removing = null;
+      readCard();
     } catch (error) {
-      console.error(`The reading of ${subject || 'the table'} could not be kept`, error);
-      return false;
+      console.error(`${field} could not be taken out of ${probe}`, error);
+      removeFailed = true;
+    } finally {
+      removingBusy = false;
     }
   }
 
+  // The line of the run (DEC-UX-397).
+  const ran = $derived(rows.filter((row): row is Row & { result: ResultView } => row.result !== null));
+  const tone = $derived(overallReading(ran.map((row) => row.result)));
+  const conclusion = $derived(runConclusion(probe, ran.map((row) => row.result), view.resource, language));
+  const waiting = $derived(ran.filter((row) => waitsForReading(probe, row.result, recordedOf(row.subject))).length);
+  const issues = $derived(ran.filter((row) => row.result.yours?.reading === 'problem').length);
+  const notRun = $derived(lastRun ? rows.length - ran.length : 0);
+
   const BLOCK_TEXTS: Readonly<Record<string, string>> = { noGrain: 'eda.block.noGrain', noRoleDate: 'eda.block.noRoleDate', nothing: 'eda.block.nothing' };
   const blocked = $derived(shown?.applies.block ?? null);
-
   const PLACE_TEXTS = { rows: 'eda.placeWord.rows', column: 'eda.placeWord.column', columns: 'eda.placeWord.columns', resource: 'eda.placeWord.resource' } as const;
   const LEVEL_TEXTS = { must: 'eda.level.must', should: 'eda.level.should', could: 'eda.level.could' } as const;
 
-  const about = $derived(PROBE_ABOUT[probe]);
-  /** The EDA-Probes on every Key Field, needed or not, whose fields say no "needed" of their own. */
-  /** The term of the dictionary its name holds, whose ⓘ its title carries (DEC-UX-340). */
-  const term = $derived(PROBE_TERMS[probe]);
-  const onKeyFields = $derived(probe === 'nullsPerKeyField' || probe === 'disguisedNulls');
+  /** What a field is, after its name in the title of its row: its role, the unit of a date, and whether it was added. */
+  function whatOf(row: Row): string {
+    if (probe === 'grainHolds') return t('eda.row.grain');
+    const field = fieldsByName.get(row.subject);
+    const parts = [field?.role ? roleWords(field.role) : t('eda.block.noRole')];
+    if (dates) parts.push(t(weekly(row.subject) ? 'eda.dateRange.unit.week' : 'eda.dateRange.unit.day'));
+    if (field?.mapped) parts.push(t('eda.field.mapped'));
+    if (dates && !needs.includes(row.subject)) parts.push(t('eda.block.added'));
+    return parts.join(' · ');
+  }
+  /** Whether the EDA-Probe has settings per field, on the grey of its row (DEC-UX-385). */
+  const settled = $derived(probe === 'volumeOverTime' || probe === 'distributionOfNumbers' || probe === 'distributionOfCategories' || probe === 'disguisedNulls');
+  const kindIn = (field: string) => {
+    const kind = kindOf(fieldsByName.get(field)?.dataType ?? null);
+    return kind === 'text' || kind === 'date' || kind === 'number' ? kind : 'other';
+  };
+  const unitOf = $derived(weekly(fields.find((field) => needs.includes(field)) ?? fields[0]) ? 'week' : 'day');
 </script>
+
+{#snippet goneWhat()}
+  {#each goneItems as item (item.id)}
+    <div class="gone">{#if item.issue}<IssueChip />{/if}<span class="badge">{t(item.kind === 'gap' ? 'eda.recorded.gap' : 'eda.recorded.pitfall')}</span><span>{item.text}</span></div>
+  {/each}
+{/snippet}
+{#snippet goneAfter()}
+  {#if goneItems.some((item) => item.issue)}<p>{t('eda.remove.issue')}</p>{/if}
+  {#if removeFailed}<p class="failed" role="alert">{t('eda.remove.failed')}</p>{/if}
+{/snippet}
 
 <a class="back" href={edaPath(id)}><Icon name="arrow-left" /><span>{t('eda.detail.back')}</span></a>
 <header class="head">
@@ -259,216 +400,289 @@
     <p>{t('eda.detail.coming.text')}</p>
   </section>
 {:else}
-  <div class="grid" class:folded class:ran={lastRun !== null}>
-    <section class="about" aria-label={t('eda.detail.about')}>
-      {#if folded}
-        <button type="button" class="unfold" onclick={() => ((folded = false), (play += 1))} title={t('eda.detail.unfold')}><Icon name="caret-double-right" /><span>{t('eda.detail.about')}</span></button>
-      {:else}
-        <button type="button" class="fold" aria-expanded="true" title={t('eda.detail.fold')} aria-label={t('eda.detail.fold')} onclick={() => (folded = true)}><Icon name="caret-double-left" /></button>
-        <figure class="drawing">
-          <EdaDrawing {probe} fields={view.resource.fields} setOn={fields} {play} label={t('eda.detail.drawing', { name })} />
-          <button type="button" class="replay" onclick={() => (play += 1)}><Icon name="arrow-counter-clockwise" />{t('eda.detail.replay')}</button>
-        </figure>
-        <h4>{t('eda.detail.does')}</h4>
-        <p><Sentence key={about.does} names={{ grain: grain.join(', ') }} /></p>
-        <h4>{t('eda.detail.why')}</h4>
-        <p>{t(about.why)}</p>
-        <div class="params">
-          <h4>{t('eda.params')}</h4>
-          <dl>
-            <div>
-              <dt>{t('eda.params.setOn')}</dt>
-              <dd>
-                {#each fields as field (field)}
-                  <span class="chip"><Icon name={chipIcon(field)} /><span class="mono">{field}</span>{#if probe !== 'grainHolds' && !onKeyFields && needs.includes(field)}<span class="note">{t('eda.params.needed')}</span>{/if}{#if !needs.includes(field) && probe !== 'grainHolds'}<button type="button" class="remove" aria-label={t('eda.params.remove', { field })} onclick={() => (fields = fields.filter((one) => one !== field))}><Icon name="x" /></button>{/if}</span>
-                {/each}
-                {#if fields.length === 0}<span class="none">{t('eda.params.setOn.none')}</span>{/if}
-                <small>{t(about.setOn)}</small>
-                {#if choices.length > 0}
-                  <span class="add"><MenuButton icon="plus" variant="outline" align="start" text={t(onDates ? 'eda.params.addDate' : 'eda.params.addField')} label={t(onDates ? 'eda.params.addDate' : 'eda.params.addField')} {choices} /></span>
-                {/if}
-              </dd>
-            </div>
-            {#if probe === 'grainHolds'}
-              <div><dt>{t('eda.params.own')}</dt><dd><Sentence key="eda.params.grain.own" names={{ grain: grain.join(', ') }} /></dd></div>
-            {:else if probe === 'nullsPerKeyField'}
-              <div><dt>{t('eda.params.own')}</dt><dd>{t('eda.params.nulls.own')}</dd></div>
-            {:else if probe === 'disguisedNulls'}
-              <div>
-                <dt>{t('eda.params.lookFor')}</dt>
-                <dd><EdaDisguisedLists {lists} onchange={(next) => (lists = next)} /></dd>
-              </div>
-            {:else if probe === 'volumeOverTime'}
-              <div><dt>{t('eda.params.counted')}</dt><dd>{t(daily ? 'eda.params.volume.day' : 'eda.params.volume.week')}</dd></div>
-              <div>
-                <dt>{t('eda.params.counts')}</dt>
-                <dd>
-                  <span class="check"><Icon name="check-square-fill" /><span>{t(daily ? 'eda.params.volume.rows.day' : 'eda.params.volume.rows.week')}</span></span>
-                  {#if measure}
-                    <label class="check"><input type="checkbox" bind:checked={summed} /><span><Sentence key="eda.params.volume.sum" names={{ field: measure }} /></span></label>
-                  {/if}
-                </dd>
-              </div>
-              <div>
-                <dt>{t('eda.params.mayBeEmpty')}</dt>
-                {#if daily}
-                  <dd><label class="check"><input type="checkbox" bind:checked={weekends} /><span>{t('eda.params.volume.weekends')}</span></label><small>{t('eda.params.volume.empty.day')}</small></dd>
-                {:else}
-                  <dd class="quiet">{t('eda.params.volume.empty.week')}</dd>
-                {/if}
-              </div>
-            {:else if probe === 'distributionOfNumbers'}
-              <div>
-                <dt>{t('eda.params.bins')}</dt>
-                <dd>
-                  {#each fields as field (field)}
-                    {@const now = binsOf(field)}
-                    <span class="bins">
-                      {#if fields.length > 1}<span class="mono">{field}</span>{/if}
-                      {t('eda.params.bins.width')}
-                      <input {...NO_PASSWORD_MANAGER} type="number" min="0" step="any" aria-label={t('eda.params.bins.widthOf', { field })} value={now.width} placeholder={t('eda.params.bins.auto')} oninput={(event) => setBin(field, 'width', event.currentTarget.value)} />
-                      {t('eda.params.bins.from', { start: number(now.start, language) })}
-                      <input {...NO_PASSWORD_MANAGER} type="number" step="any" aria-label={t('eda.params.bins.tailOf', { field })} value={now.tailFrom} placeholder={t('eda.params.bins.auto')} oninput={(event) => setBin(field, 'tailFrom', event.currentTarget.value)} />
-                      {t('eda.params.bins.tail')}
-                    </span>
-                  {/each}
-                  <small>{t('eda.params.bins.about')}</small>
-                </dd>
-              </div>
-            {:else if probe === 'distributionOfCategories'}
-              <div>
-                <dt>{t('eda.params.weighedBy')}</dt>
-                <dd>
-                  {#if weighers.length > 0}
-                    <select class="weigh" aria-label={t('eda.params.weighedBy')} bind:value={weighedChoice}>
-                      {#each weighers as field (field)}<option value={field}>{t('eda.params.categories.sum', { field })}</option>{/each}
-                      <option value="">{t('eda.params.categories.rows')}</option>
-                    </select>
-                    <small>
-                      {t('eda.params.categories.weighedBy')}{#if addingRole}{' '}{t('eda.params.categories.rowsAlike')}{/if}{#if unique}{' '}<Sentence key="eda.params.categories.unique" names={{ field: unique }} />{/if}
-                    </small>
-                  {:else}
-                    {t('eda.params.categories.rows')}<small>{t('eda.params.categories.noSum')}</small>
-                  {/if}
-                </dd>
-              </div>
-              <div><dt>{t('eda.params.shows')}</dt><dd>{t('eda.params.categories.shows')}</dd></div>
-            {:else if probe === 'dateRange'}
-              <div><dt>{t('eda.params.upToDate')}</dt><dd>{t(daily ? 'eda.params.dateRange.day' : 'eda.params.dateRange.week')}</dd></div>
-            {/if}
-            <div>
-              <dt>{t('eda.params.reads')}</dt>
-              <dd>
-                {#if fields.length > 0}<Sentence key="eda.params.reads.fields" names={{ fields: [...fields, ...(probe === 'distributionOfCategories' && weighed ? [weighed] : [])].join(', ') }} />{:else}{t('eda.params.reads.table')}{/if}
-                {#if lastRun}{' '}{t('eda.params.reads.last', { bytes: formatBytes(lastRun.bytes, language) })}{/if}
-              </dd>
-            </div>
-            {#if probe === 'nullsPerKeyField'}
-              <div><dt>{t('eda.params.notHere')}</dt><dd class="quiet">{t('eda.params.nulls.not')}</dd></div>
-            {:else if probe === 'disguisedNulls'}
-              <div><dt>{t('eda.params.notHere')}</dt><dd class="quiet">{t('eda.params.disguised.not')}</dd></div>
-            {:else if probe === 'distributionOfNumbers'}
-              <div><dt>{t('eda.params.notHere')}</dt><dd class="quiet">{t('eda.params.distribution.not')}</dd></div>
-            {:else if probe === 'distributionOfCategories'}
-              <div><dt>{t('eda.params.notHere')}</dt><dd class="quiet">{t('eda.params.categories.not')}</dd></div>
-            {:else if probe === 'dateRange'}
-              <div><dt>{t('eda.params.notHere')}</dt><dd class="quiet">{t('eda.params.dateRange.not', { unit: daily ? 'day' : 'week' })}</dd></div>
-            {/if}
-          </dl>
-        </div>
-        <div class="run">
-          {#if blocked}
-            <Button disabled><Icon name="play-fill" />{t('eda.run')}</Button>
-            <p class="note" role="status"><Icon name="warning-circle-fill" />{t(BLOCK_TEXTS[blocked] ?? 'eda.block.nothing')}</p>
-          {:else if approve !== null}
-            <RunButton bytes={approve} approve busy={running} onclick={() => run(true)} />
-            <span class="meta">{t('eda.run.approve', { bytes: formatBytes(approve, language) })}</span>
-          {:else}
-            <Button variant={lastRun ? 'quiet' : 'primary'} disabled={running || fields.length === 0} onclick={() => run()}><Icon name="play-fill" />{t(lastRun ? 'eda.run.again' : 'eda.run')}</Button>
-            {#if running}
-              <span class="meta">{t('eda.run.running')} <Loading inline /></span>
-            {:else if lastRun}
-              <span class="meta">{t('eda.run.last', { when: when(lastRun.ranAt, language), name: lastRun.ranBy.name })}</span>
-            {:else}
-              <span class="meta">{t('eda.run.adds')}</span>
-            {/if}
-          {/if}
-          {#if onquery && lastRun && !running}
-            <!-- Open in Query, for the whole EDA-Probe: one query over all its fields, the User's own (DEC-ED-45). -->
-            <Button variant="outline" disabled={querying} title={t('eda.query.title')} onclick={() => openInQuery({ field: null })}><Icon name="terminal-window" />{t('eda.query.open')}</Button>
-          {/if}
-          {#if queryProblem}<p class="note" role="alert"><Icon name="warning-fill" />{queryProblem}</p>{/if}
-          {#if refused}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.refused', { reason: refused })}</p>{/if}
-          {#if failed}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.failed')}</p>{/if}
-        </div>
-      {/if}
-    </section>
+  <!-- The introduction box: its drawing, Why, What and What you get (DEC-UX-385). -->
+  <section class="intro" aria-label={t('eda.intro.label')}>
+    <figure class="drawing">
+      <EdaDrawing {probe} fields={view.resource.fields} {setOn} {play} label={t('eda.detail.drawing', { name })} />
+      <button type="button" class="replay" onclick={() => (play += 1)}><Icon name="arrow-counter-clockwise" />{t('eda.detail.replay')}</button>
+    </figure>
+    <div><h3>{t('eda.intro.why')}</h3><p>{t(about.why)}</p></div>
+    <div>
+      <h3>{t('eda.intro.what')}</h3>
+      <p><Sentence key={about.does} names={{ grain: grain.join(', ') }} /></p>
+      <p class="quiet">{t(about.setOn)}</p>
+      {#if about.notHere}<p class="quiet">{t('eda.intro.notHere')} {t(about.notHere, { unit: unitOf })}</p>{/if}
+    </div>
+    <div><h3>{t('eda.intro.gets')}</h3><p>{t(about.gets)}</p></div>
+  </section>
 
-    <div class="right">
-      {#if !lastRun}
-        <section class="empty">
-          <Icon name="play-circle" />
-          <b>{t('eda.detail.resultHere')}</b>
-          <p><Sentence key={about.empty} values={{ name: view.resource.displayName }} names={{ grain: grain.join(', ') }} /></p>
-        </section>
+  <!-- The line of the run (DEC-UX-397). -->
+  <div class="runline">
+    <div class="said">
+      {#if !lastRun}<span class="not-run">{t('eda.line.notRun')}</span>{:else if tone}<EdaTone reading={tone} />{/if}
+      <p class="conclusion">
+        {#if lastRun && ran.length > 0}
+          <EdaSaid parts={conclusion} />
+        {:else if setOn.length > 0}
+          <Sentence key={probe === 'grainHolds' ? 'eda.line.willRead.grain' : 'eda.line.willRead'} names={{ fields: setOn.join(', ') }} />
+        {:else if !blocked}
+          {t('eda.line.noField', { what: dates ? 'date' : 'field' })}
+        {/if}
+      </p>
+      <p class="waiting">
+        {#if !lastRun}
+          {t('eda.line.approve')}
+        {:else}
+          {#if waiting > 0}<b>{t('eda.line.waiting', { count: waiting })}</b>{:else if ran.length > 0}{t('eda.line.allRead')}{/if}
+          {#if issues > 0}{' '}{t('eda.line.issues', { count: issues })}{/if}
+          {#if notRun > 0}{' '}{t('eda.line.notRunFields', { count: notRun })}{/if}
+        {/if}
+      </p>
+    </div>
+    <div class="run">
+      {#if blocked}
+        <Button disabled><Icon name="play-fill" />{t('eda.run')}</Button>
+      {:else if approve !== null}
+        <RunButton bytes={approve} approve busy={running} onclick={() => run(true)} />
       {:else}
-        <EdaResult {probe} run={lastRun} resource={view.resource} onread={read} digHref={(selection) => digPath(id, selection, probe)} {go} />
+        {#if running}
+          <span class="meta">{t('eda.run.running')} <Loading inline /></span>
+        {:else if lastRun}
+          <span class="meta">{t('eda.result.ran', { when: when(lastRun.ranAt, language), name: lastRun.ranBy.name, bytes: formatBytes(lastRun.bytes, language) })}</span>
+        {/if}
+        {#if onquery && lastRun && !running}
+          <!-- Open in Query, for the whole EDA-Probe: one query over all its fields, the User's own (DEC-ED-45). -->
+          <Button variant="outline" disabled={querying} title={t('eda.query.title')} onclick={() => openInQuery({ field: null })}><Icon name="terminal-window" />{t('eda.query.open')}</Button>
+        {/if}
+        <Button disabled={running || setOn.length === 0} onclick={() => run()}><Icon name="play-fill" />{t(lastRun ? 'eda.run.again' : 'eda.run')}</Button>
       {/if}
     </div>
   </div>
+  {#if blocked || approve !== null || queryProblem || refused || failed}
+    <div class="notes">
+      {#if blocked}<p class="note" role="status"><Icon name="warning-circle-fill" />{t(BLOCK_TEXTS[blocked] ?? 'eda.block.nothing')}</p>{/if}
+      {#if approve !== null}<p class="note quiet">{t('eda.run.approve', { bytes: formatBytes(approve, language) })}</p>{/if}
+      {#if queryProblem}<p class="note" role="alert"><Icon name="warning-fill" />{queryProblem}</p>{/if}
+      {#if refused}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.refused', { reason: refused })}</p>{/if}
+      {#if failed}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.failed')}</p>{/if}
+    </div>
+  {/if}
+
+  <!-- A row per field, or one for the table as a whole (DEC-UX-385). -->
+  <div class="rows">
+    {#each rows as row (row.subject)}
+      {@const field = fieldsByName.get(row.subject)}
+      {@const recorded = recordedOf(row.subject)}
+      {@const waits = row.result ? waitsForReading(probe, row.result, recorded) : false}
+      {@const fresh = added.includes(row.subject)}
+      <section class="row" class:open={waits} class:settled aria-label={row.title.join(', ')}>
+        <div class="row-head">
+          {#if fresh}
+            <select {...NO_PASSWORD_MANAGER} class="pick" aria-label={t('eda.row.pick')} value={row.subject} onchange={(event) => pick(row.subject, event.currentTarget.value)}>
+              {#each view.resource.fields.filter((one) => one.name === row.subject || addable.includes(one)) as one (one.name)}<option value={one.name}>{one.name}</option>{/each}
+            </select>
+          {:else}
+            {#if field?.keyField}<Icon name="key" label={t('resource.role.keyField')} />{/if}
+            <span class="title">{#each row.title as part, index (part)}{#if index > 0}<span class="plus">+</span>{/if}<code>{part}</code>{/each}</span>
+          {/if}
+          <small>{whatOf(row)}</small>
+          {#if row.result}<EdaTone reading={row.result.reading} />{/if}
+          <span class="tools">
+            {#if probe !== 'grainHolds' && dates && needs.includes(row.subject)}<span class="needed">{t('eda.row.needed')}</span>{/if}
+            {#if onquery && row.result && probe !== 'grainHolds'}
+              <IconButton icon="terminal-window" label={t('eda.row.query', { field: row.subject })} disabled={querying} onclick={() => openInQuery({ field: row.subject })} />
+            {/if}
+            {#if probe !== 'grainHolds' && !(dates && needs.includes(row.subject))}
+              <IconButton icon="x" label={t('eda.row.remove', { field: row.subject })} onclick={() => askRemove(row.subject)} />
+            {/if}
+          </span>
+        </div>
+        <div class="row-body">
+          {#if settled}
+            <div class="settings">
+              {#if probe === 'volumeOverTime'}
+                <span class="label">{t('eda.params.counted')}</span>
+                <p>{t(weekly(row.subject) ? 'eda.params.volume.week' : 'eda.params.volume.day')}</p>
+                <span class="label">{t('eda.params.counts')}</span>
+                <span class="check"><Icon name="check-square-fill" /><span>{t(weekly(row.subject) ? 'eda.params.volume.rows.week' : 'eda.params.volume.rows.day')}</span></span>
+                {#if measure}
+                  <label class="check"><input type="checkbox" bind:checked={summed} /><span><Sentence key="eda.params.volume.sum" names={{ field: measure }} /></span></label>
+                {/if}
+                {#if !weekly(row.subject)}
+                  <span class="label">{t('eda.params.mayBeEmpty')}</span>
+                  <label class="check"><input type="checkbox" bind:checked={weekends} /><span>{t('eda.params.volume.weekends')}</span></label>
+                  <small>{t('eda.params.volume.empty.day')}</small>
+                {/if}
+              {:else if probe === 'distributionOfNumbers'}
+                {@const now = binsOf(row.subject)}
+                <label class="field">
+                  <span class="label">{t('eda.params.bins.width')}</span>
+                  <input {...NO_PASSWORD_MANAGER} type="number" min="0" step="any" aria-label={t('eda.params.bins.widthOf', { field: row.subject })} value={now.width} placeholder={t('eda.params.bins.auto')} oninput={(event) => setBin(row.subject, 'width', event.currentTarget.value)} />
+                </label>
+                <label class="field">
+                  <span class="label">{t('eda.params.bins.tail')}</span>
+                  <input {...NO_PASSWORD_MANAGER} type="number" step="any" aria-label={t('eda.params.bins.tailOf', { field: row.subject })} value={now.tailFrom} placeholder={t('eda.params.bins.auto')} oninput={(event) => setBin(row.subject, 'tailFrom', event.currentTarget.value)} />
+                </label>
+                <small>{t('eda.params.bins.from', { start: number(now.start, language) })} {t('eda.params.bins.about')}</small>
+              {:else if probe === 'distributionOfCategories'}
+                <span class="label">{t('eda.params.weighedBy')}</span>
+                {#if weighers.length > 0}
+                  <select {...NO_PASSWORD_MANAGER} aria-label={t('eda.params.weighedBy')} bind:value={weighedChoice}>
+                    {#each weighers as one (one)}<option value={one}>{t('eda.params.categories.sum', { field: one })}</option>{/each}
+                    <option value="">{t('eda.params.categories.rows')}</option>
+                  </select>
+                  <small>
+                    {t('eda.params.categories.weighedBy')}{#if addingRole}{' '}{t('eda.params.categories.rowsAlike')}{/if}{#if unique}{' '}<Sentence key="eda.params.categories.unique" names={{ field: unique }} />{/if}
+                  </small>
+                {:else}
+                  <p>{t('eda.params.categories.rows')}</p>
+                  <small>{t('eda.params.categories.noSum')}</small>
+                {/if}
+                <small>{t('eda.params.categories.shows')}</small>
+              {:else if probe === 'disguisedNulls'}
+                <EdaDisguisedLists {lists} kind={kindIn(row.subject)} onchange={(next) => (lists = next)} />
+              {/if}
+            </div>
+          {/if}
+          {#if row.result && lastRun}
+            <EdaResult
+              {probe}
+              result={row.result}
+              run={lastRun}
+              resource={view.resource}
+              onchoose={(chosen) => choose(row, chosen)}
+              busy={reading === row.subject}
+              failed={readFailed === row.subject}
+              {recorded}
+              cardHref={(part) => resourcePath(id, part)}
+              digHref={(selection) => digPath(id, selection, probe)}
+              {go}
+              onfinding={onquery ? (finding) => openInQuery({ field: row.subject, finding }) : undefined}
+            />
+          {:else}
+            <!-- A field not run yet: a text in the middle of its card, nothing else (DEC-UX-385). -->
+            <section class="not-run-card" aria-label={t('eda.row.notRun.label', { field: row.title.join(', ') })}><p>{t('eda.row.notRun')}</p></section>
+          {/if}
+        </div>
+      </section>
+    {/each}
+  </div>
+  {#if probe !== 'grainHolds' && addable.length > 0}
+    <button type="button" class="add-row" onclick={addRow}><Icon name="plus" />{t(dates ? 'eda.params.addDate' : 'eda.params.addField')}</button>
+  {/if}
+
+  {#if sheet && recorder}
+    {@const open = rows.find((row) => row.subject === sheet?.subject)}
+    {#if open?.result}
+      <EdaReadingSheet
+        {id}
+        resourceName={view.resource.displayName}
+        {probe}
+        subject={open.subject}
+        name={open.title.join(' + ')}
+        reading={sheet.reading}
+        conclusion={cardConclusion(probe, open.result, view.resource, language)}
+        fields={cardFields}
+        dateField={card?.card.dateField ?? null}
+        recorded={recordedOf(open.subject) ?? { gaps: [], pitfalls: [] }}
+        scope={proposedScope(probe, open.result)}
+        fits={fitsRecord(probe)}
+        fresh={sheet.fresh}
+        {recorder}
+        onsaved={(close) => {
+          readCard();
+          if (close) sheet = null;
+        }}
+        onclose={() => (sheet = null)}
+      />
+    {/if}
+  {/if}
+
+  {#if removing}
+    <AlertBox title={t('eda.remove.title', { field: removing, probe: name })} action={t('eda.remove.action')} busy={removingBusy} onaction={remove} oncancel={() => (removing = null)} what={goneItems.length > 0 ? goneWhat : undefined} after={goneItems.some((item) => item.issue) || removeFailed ? goneAfter : undefined}>
+      <p>{t(!(lastRun?.fields.includes(removing) ?? false) ? 'eda.remove.notRun' : goneItems.length > 0 ? 'eda.remove.recorded' : 'eda.remove.result')}</p>
+    </AlertBox>
+  {/if}
 {/if}
 
 <style>
   .back { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 10px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; }
   .back:hover span { text-decoration: underline; text-underline-offset: 3px; }
-  .head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 12px; }
+  .head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 14px; }
   .head h2 { font-size: 20px; font-weight: var(--weight-medium); margin: 0; }
-  .grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 16px; align-items: start; }
-  .grid.folded { grid-template-columns: 44px minmax(0, 1fr); }
-  .about { position: relative; padding: 14px 16px 16px; border-radius: var(--radius-md); background: var(--surface-sub); min-width: 0; }
-  .folded .about { padding: 6px 0; display: flex; justify-content: center; }
-  .fold { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; border: 0; background: none; cursor: pointer;
-    border-radius: var(--radius-pill); color: var(--text-muted); }
-  .fold:hover, .unfold:hover, .replay:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .unfold { display: inline-flex; writing-mode: vertical-rl; gap: 8px; align-items: center; border: 0; background: none; cursor: pointer; font: var(--text-small) var(--font-family);
-    color: var(--text-secondary); padding: 10px 0; border-radius: var(--radius-md); }
-  .unfold :global(.icon) { writing-mode: horizontal-tb; }
+  /* The introduction box: the drawing of its card, then Why, What and What you get (DEC-UX-385). */
+  .intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .intro h3 { font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0 0 4px; }
+  .intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .intro p.quiet { margin-top: 8px; font-size: var(--text-meta); color: var(--text-muted); }
   /* Replay stands in a strip of its own above the drawing, clear of the names of its columns. */
-  .drawing { margin: 0 32px 0 0; padding: 26px 8px 8px; border-radius: var(--radius-md); background: var(--surface-solid); position: relative; max-width: 300px; }
+  .drawing { margin: 0; padding: 26px 8px 8px; border-radius: var(--radius-sm); background: var(--surface-sub); position: relative; }
   .replay { position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; border: 0; background: none; cursor: pointer;
     font: var(--text-meta) var(--font-family); color: var(--text-muted); padding: 2px 6px; border-radius: var(--radius-pill); }
-  h4 { font-size: var(--text-small); font-weight: var(--weight-medium); margin: 12px 0 4px; }
-  .about p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
-  .params { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--tint-active); }
-  dl { margin: 6px 0 0; display: grid; gap: 8px; }
-  .params dl > div { display: grid; grid-template-columns: 74px 1fr; gap: 10px; font-size: var(--text-small); }
-  .params dt { color: var(--text-muted); }
-  .params dd { margin: 0; color: var(--text-secondary); line-height: 1.5; min-width: 0; }
-  .params dd small { display: block; color: var(--text-muted); font-size: var(--text-meta); margin-top: 4px; }
-  .params dd.quiet { color: var(--text-muted); }
-  .chip { display: inline-flex; gap: 5px; align-items: center; margin: 0 6px 4px 0; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-solid);
-    font-size: 12px; color: var(--text-primary); }
-  .chip .note { margin-left: 2px; font-size: 10.5px; color: var(--text-muted); }
-  .remove { display: inline-grid; place-items: center; border: 0; background: none; cursor: pointer; padding: 0; color: var(--text-muted); }
-  .remove:hover { color: var(--text-primary); }
-  .none { color: var(--text-muted); }
-  .add { display: block; margin-top: 6px; }
-  .check { display: flex; gap: 6px; align-items: flex-start; padding: 2px 0; }
+  .replay:hover { color: var(--text-primary); background: var(--tint-hover); }
+  /* The line of the run (DEC-UX-397). */
+  .runline { display: flex; align-items: flex-start; gap: 16px; margin: 18px 0 12px; }
+  .runline .said { flex: 1; min-width: 0; }
+  .not-run { display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: var(--weight-medium); padding: 2px 9px; border-radius: var(--radius-pill); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; color: var(--text-secondary); }
+  .conclusion { font-size: 15px; line-height: 1.5; margin: 8px 0 2px; }
+  .waiting { margin: 0; font-size: var(--text-small); color: var(--text-secondary); }
+  .waiting b { color: var(--signal-warn); font-weight: var(--weight-medium); }
+  .run { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; flex: none; max-width: 60%; }
+  .notes { display: grid; gap: 6px; margin: -4px 0 12px; }
+  .note { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--text-small); line-height: 1.5; color: var(--signal-warn); }
+  .note.quiet { color: var(--text-secondary); }
+  .note :global(.icon) { margin-top: 3px; flex: none; }
+  /* A row per field: grey, its title the field and what it is, with its tools in the top right corner. */
+  .rows { display: flex; flex-direction: column; gap: 10px; }
+  .row { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
+  /* A row that waits for a reading: the dashed edge and the warm colour go around the whole row (DEC-UX-385). */
+  .row.open { background: color-mix(in srgb, var(--signal-warn) 7%, var(--surface-sub)); outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
+  .row-head { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 0 8px 4px; }
+  .row-head > :global(.icon) { color: var(--text-muted); }
+  .row-head code { font-family: var(--font-mono); font-size: 14px; font-weight: var(--weight-medium); }
+  .row-head .plus { margin: 0 6px; color: var(--text-muted); font-size: var(--text-small); }
+  .row-head small { font-size: var(--text-meta); color: var(--text-muted); white-space: nowrap; }
+  .tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+  .needed { font-size: var(--text-meta); color: var(--text-muted); padding-right: 6px; }
+  .pick { font: var(--weight-medium) 14px var(--font-mono); padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  .row-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .settled .row-body { grid-template-columns: 260px minmax(0, 1fr); }
+  /* The settings of a field, on the grey of its row. */
+  .settings { padding: 2px 4px; font-size: var(--text-small); color: var(--text-secondary); min-width: 0; }
+  .settings .label { display: block; margin: 10px 0 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .settings .label:first-child, .settings .field:first-child .label { margin-top: 0; }
+  .settings p { margin: 0; line-height: 1.5; font-size: var(--text-meta); color: var(--text-muted); }
+  .settings small { display: block; margin-top: 6px; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .settings .field { display: block; }
+  .settings input[type='number'], .settings select { box-sizing: border-box; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid);
+    box-shadow: inset 0 0 0 1px var(--tint-active); font: var(--text-small) var(--font-family); color: var(--text-primary); }
+  .check { display: flex; gap: 8px; align-items: flex-start; padding: 2px 0; }
   .check :global(.icon) { margin-top: 3px; color: var(--text-primary); }
   .check input { margin: 3px 0 0; accent-color: var(--text-primary); }
   label.check { cursor: pointer; }
-  .bins { display: block; }
-  .bins + .bins { margin-top: 4px; }
-  .bins input { width: 64px; padding: 1px 6px; margin: 0 2px; border-radius: var(--radius-sm); border: 1px solid var(--tint-active); background: var(--surface-solid);
-    font: var(--text-small) var(--font-family); color: var(--text-primary); }
-  .run { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
-  .note { display: flex; gap: 6px; align-items: flex-start; width: 100%; margin: 0; font-size: var(--text-small); line-height: 1.5; color: var(--signal-warn); }
-  .note :global(.icon) { margin-top: 3px; flex: none; }
-  .right { min-width: 0; }
+  .not-run-card { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; border-radius: var(--radius-md);
+    background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .not-run-card p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+  .add-row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 14px; border-radius: var(--radius-md); background: none; cursor: pointer;
+    border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); color: var(--text-secondary); font: var(--weight-medium) var(--text-small) var(--font-family); }
+  .add-row:hover { background: var(--tint-hover); }
+  .add-row:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .gone { display: flex; gap: 8px; align-items: baseline; }
+  .gone :global(.issue) { margin-right: 0; flex: none; }
+  .badge { flex: none; display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: var(--weight-medium); padding: 0 7px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-secondary); }
+  .failed { color: var(--signal-warn); }
   .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 420px; padding: 24px; text-align: center;
     border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); color: var(--text-secondary); }
   .empty > :global(.icon) { font-size: 30px; color: var(--text-muted); }
   .empty b { font-weight: var(--weight-medium); color: var(--text-primary); }
   .empty p { margin: 0; max-width: 40ch; font-size: var(--text-small); line-height: 1.5; }
-  .weigh { max-width: 100%; font: var(--text-small) var(--font-family); padding: 5px 8px; border-radius: var(--radius-sm); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-primary); }
+  @media (max-width: 1100px) {
+    .intro { grid-template-columns: 200px 1fr 1fr; }
+    .intro > :last-child { grid-column: 2 / -1; }
+  }
+  @media (max-width: 1000px) {
+    .settled .row-body { grid-template-columns: 1fr; }
+    .runline { flex-direction: column; }
+    .run { max-width: none; justify-content: flex-start; }
+  }
 </style>

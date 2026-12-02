@@ -10,7 +10,7 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Chip from '@datahub/ui/primitives/Chip.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import { type EdaClient, PROBE_TEXTS } from '../lib/eda.js';
+  import { type EdaClient, type EdaRecorder, PROBE_TEXTS } from '../lib/eda.js';
   import { projectPath } from '../lib/projects.js';
   import { type DigAt, edaPath, type EdaTab, resourcePath } from '../lib/routes.js';
   import { shortOf } from '../lib/typeFields.js';
@@ -26,7 +26,7 @@
    * EDA-Setup and the quality of the EDA. Its status beside the title, In progress until the EDA-Setup is complete, then
    * Explored; its Level; the rows of its table, from the last run that counted them (DEC-ED-32); the tabs Overview,
    * with where the EDA stands and what waits for the User (DEC-UX-391, DEC-UX-403), Steps, over the whole width
-   * (DEC-UX-402), and Profile, greyed until the EDA-Setup is complete, saying what will come there. On Steps, the detail of an EDA-Probe opens in place of the rows (DEC-UX-324), and so does Dig into (FR-ED-20).
+   * (DEC-UX-402), and Profile, greyed until the EDA-Setup is complete, saying what will come there. On Steps, the detail of an EDA-Probe opens in place of the rows, in rows of its own (DEC-UX-385), and so does Dig into (FR-ED-20).
    * While it is in progress, Guide me beside its title brings back its guide in the Flow Box once it is closed (FR-ED-14).
    */
   let {
@@ -43,6 +43,7 @@
     canQuery = false,
     onquery,
     queries = null,
+    recorder,
   }: {
     /** The Resource whose EDA it is. */
     id: string;
@@ -68,6 +69,8 @@
     onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
     /** The Project of the queries behind the EDA and how many it holds, once there is one (DEC-ED-43, DEC-ED-45). */
     queries?: { id: string; count: number } | null;
+    /** The Resource Card and Messages, for what follows a reading on the detail of an EDA-Probe (DEC-ED-38, DEC-UX-388). */
+    recorder?: EdaRecorder;
   } = $props();
 
   /** The EDA: undefined while it comes, null when the Resource has none or may not be seen. */
@@ -165,7 +168,7 @@
         {/key}
       {:else if probe}
         {#key probe}
-          <EdaProbeDetail view={eda} {probe} {client} onview={changed} {go} onquery={onquery && canQuery ? (ask) => onquery(probe as ProbeKey, ask) : undefined} />
+          <EdaProbeDetail view={eda} {probe} {client} onview={changed} {go} onquery={onquery && canQuery ? (ask) => onquery(probe as ProbeKey, ask) : undefined} {recorder} />
         {/key}
       {:else}
         <EdaSteps view={eda} />

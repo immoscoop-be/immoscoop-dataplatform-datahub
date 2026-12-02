@@ -249,12 +249,16 @@ describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
   });
 });
 
-describe('where Dig into starts: a row of a result with something to read (FR-ED-20)', () => {
+describe('where Dig into starts: the card of a result with something to read (FR-ED-20)', () => {
   function ran(probe: string, results: [string, ProbeResult, ResultView['reading']][], selection: Selection = { where: [] }): RunView {
     return { id: `run-${probe}`, ranAt: '2026-11-22T10:00:00Z', ranBy: AN, bytes: 1000, fields: results.map(([subject]) => subject), params: {}, selection, results: results.map(([subject, data, reading]) => ({ subject, data, reading, yours: null })) };
   }
   const digHref = (selection: Selection) => `/eda/r2/dig?${new URLSearchParams({ selection: JSON.stringify(selection) })}`;
-  const hrefs = () => [...document.querySelectorAll<HTMLAnchorElement>('.dig a')].map((link) => [link.getAttribute('aria-label'), selectionFrom(new URL(link.href).searchParams.get('selection'))]);
+  /** The card of each result of a run, as the detail of its EDA-Probe shows them, one per row. */
+  const cards = (probe: ProbeKey, run: RunView, more: { digHref?: typeof digHref; go?: (path: string) => void } = {}) => {
+    for (const result of run.results) render(EdaResult, { probe, result, run, resource: WEEKLY, ...more });
+  };
+  const hrefs = () => [...document.querySelectorAll<HTMLAnchorElement>('.finds a')].map((link) => [link.getAttribute('aria-label'), selectionFrom(new URL(link.href).searchParams.get('selection'))]);
 
   it('digs into a field with empty values of Nulls per Key Field, and only into those', () => {
     setLanguage('en');
@@ -262,7 +266,7 @@ describe('where Dig into starts: a row of a result with something to read (FR-ED
       ['week_start', { rows: 100, empty: 0, role: 'period' }, 'expected'],
       ['lead_channel', { rows: 100, empty: 12, role: null }, 'judge'],
     ]);
-    render(EdaResult, { probe: 'nullsPerKeyField', run, resource: WEEKLY, digHref });
+    cards('nullsPerKeyField', run, { digHref });
     expect(hrefs()).toEqual([['Dig into the rows where lead_channel is empty', { where: [{ kind: 'empty', field: 'lead_channel' }] }]]);
   });
 
@@ -273,7 +277,7 @@ describe('where Dig into starts: a row of a result with something to read (FR-ED
       ['lead_source', { rows: 100, saysNothing: 0, nulls: 0, found: [], role: 'groupedBy' }, 'expected'],
       ['lead_channel', { rows: 100, saysNothing: 16, nulls: 4, found: [{ value: 'n/a', rows: 12 }], role: null }, 'judge'],
     ], on);
-    render(EdaResult, { probe: 'disguisedNulls', run, resource: WEEKLY, digHref });
+    cards('disguisedNulls', run, { digHref });
     expect(hrefs()).toEqual([['Dig into the rows where lead_channel says nothing', { where: [...on.where, { kind: 'saysNothing', field: 'lead_channel' }] }]]);
   });
 
@@ -283,7 +287,7 @@ describe('where Dig into starts: a row of a result with something to read (FR-ED
     const run = ran('categories', [
       ['lead_source', { weighedBy: null, total: 100, values: 3, top: [{ value: 'website', weight: 60, share: 0.6 }, { value: 'app', weight: 30, share: 0.3 }], others: { values: 1, weight: 10, share: 0.1 }, empty: { weight: 0, share: 0 }, small: 0 }, 'judge'],
     ]);
-    render(EdaResult, { probe: 'distributionOfCategories', run, resource: WEEKLY, digHref, go });
+    cards('distributionOfCategories', run, { digHref, go });
     await fireEvent.click(screen.getByRole('button', { name: 'Dig into' }));
     const menu = within(screen.getByRole('menu', { name: 'Dig into a value of lead_source' }));
     // The values shown, not the others together or the empty ones.
@@ -295,7 +299,7 @@ describe('where Dig into starts: a row of a result with something to read (FR-ED
 
   it('offers no Dig into where the page gives none', () => {
     setLanguage('en');
-    render(EdaResult, { probe: 'nullsPerKeyField', run: ran('nulls', [['lead_channel', { rows: 100, empty: 12, role: null }, 'judge']]), resource: WEEKLY });
+    cards('nullsPerKeyField', ran('nulls', [['lead_channel', { rows: 100, empty: 12, role: null }, 'judge']]));
     expect(screen.queryByRole('link', { name: /Dig into/ })).toBeNull();
   });
 });
