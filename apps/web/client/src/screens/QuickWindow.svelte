@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -24,6 +25,7 @@
     onused,
     onwent,
     mac = false,
+    initial = '',
   }: {
     /** Where it opened, such as "Query · Leads per source name". */
     where: string | null;
@@ -42,6 +44,8 @@
     onwent?: (row: QuickRow) => void;
     /** Cmd on a Mac, Ctrl elsewhere, as the keys of the rows are written. */
     mac?: boolean;
+    /** The words it opens with, typed in, from a link with `?quick-search=` (DEC-UX-379). */
+    initial?: string;
   } = $props();
 
   const GROUPS: Record<Exclude<QuickGroup, 'screen'>, string> = {
@@ -58,7 +62,7 @@
   };
   const groupName = (group: QuickGroup) => (group === 'screen' ? screenGroup : t(GROUPS[group]));
 
-  let typed = $state('');
+  let typed = $state(untrack(() => initial));
   let input = $state<HTMLInputElement | undefined>();
   /** The queries found for the words typed last, once query answered. */
   let queries = $state<{ words: string; rows: QuickRow[] } | null>(null);
@@ -72,7 +76,11 @@
   const DOES = { do: 'quick.do', open: 'quick.open', go: 'quick.go' } as const;
 
   $effect(() => {
-    input?.focus();
+    if (!input) return;
+    input.focus();
+    // Words it opened with: the cursor after them, to type on (DEC-UX-379).
+    const end = untrack(() => typed.length);
+    input.setSelectionRange(end, end);
   });
   // Their own queries, once typing pauses.
   $effect(() => {

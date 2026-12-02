@@ -41,6 +41,7 @@
   import { digitOf, type FlagMark, keyed, markOf, modLabel, onMac, placeOf, type QueryStatus, withMod } from './lib/flags.js';
   import { ALL_PROJECTS, createProjects, isDeleted, moved as reordered, type Project, type ProjectItem, projectPath } from './lib/projects.js';
   import { type QuickRow, used } from './lib/quick.js';
+  import { quickSearchOf } from './lib/quickSearch.js';
   import { provideScreenCommands } from './lib/commands.svelte.js';
   import { collectionPath, edaPath, GROUPS, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, probePath, queryPath, resourcePath, route } from './lib/routes.js';
   import { Router } from './lib/router.svelte.js';
@@ -1172,6 +1173,20 @@
 
   /** The quick window, Cmd+Shift+P or Cmd+K anywhere in Data Hub (DEC-UX-237, OP-UX-87). */
   let quickOpen = $state(false);
+  /** The words a link asked it to search, typed in when it opens (DEC-UX-379). */
+  let quickWords = $state('');
+  // A link with ?quick-search= opens the page of its path, then the quick window with its words typed in; the address
+  // loses the parameter, so that reloading or going back does not open it again (DEC-UX-379). Nothing is done by itself.
+  $effect(() => {
+    if (status.kind !== 'signedIn') return;
+    const asked = quickSearchOf(router.path);
+    if (!asked) return;
+    untrack(() => {
+      router.go(asked.rest, { replace: true });
+      quickWords = asked.words;
+      quickOpen = true;
+    });
+  });
   /** What the User did from the quick window in this session, most recent first (DEC-UX-242). */
   let quickUsed = $state<string[]>([]);
   $effect(() => {
@@ -1183,6 +1198,7 @@
         event.preventDefault();
         event.stopPropagation();
         quickOpen = !quickOpen;
+        quickWords = '';
         return;
       }
       // While the quick window is open, Cmd+1 to Cmd+9 are its own: they highlight a row there (DEC-UX-242).
@@ -1899,7 +1915,7 @@
   </AppShell>
   {#if quickOpen}
     <!-- Cmd+Shift+P or Cmd+K, anywhere in Data Hub (DEC-UX-237). -->
-    <QuickWindow where={quickWhere} screenGroup={page.kind === 'query' ? t('quick.group.query') : (screenCommands.group ?? t('quick.group.query'))} rows={quickRows} {findQueries} onclose={() => (quickOpen = false)} recent={quickUsed} onused={(key) => (quickUsed = used(quickUsed, key))} onwent={searchWhereWent} {mac} />
+    <QuickWindow where={quickWhere} screenGroup={page.kind === 'query' ? t('quick.group.query') : (screenCommands.group ?? t('quick.group.query'))} rows={quickRows} {findQueries} initial={quickWords} onclose={() => ([quickOpen, quickWords] = [false, ''])} recent={quickUsed} onused={(key) => (quickUsed = used(quickUsed, key))} onwent={searchWhereWent} {mac} />
   {/if}
   <!-- What is dragged, and the line that says where it went (DEC-UX-157). -->
   <DragGhost item={dragging.item} />
