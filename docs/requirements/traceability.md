@@ -27,7 +27,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 17 (1 proposed, 16 implemented) | 4 (4 implemented) | 13 | 2 (1 open, 1 done) |
 | [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 8 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
-| [EDA](functional/15-eda.md) | 21 (21 implemented) | – | 47 | 16 (8 open, 8 done) |
+| [EDA](functional/15-eda.md) | 22 (1 specified, 21 implemented) | – | 47 | 16 (8 open, 8 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
 | [Claude](functional/17-claude.md) | 43 (1 proposed, 42 implemented) | 5 (5 implemented) | 24 | 12 (7 open, 5 done) |
 | [Localisation](non-functional/localisation.md) | 12 (8 specified, 3 implemented, 1 withdrawn) | – | – | – |
@@ -41,7 +41,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Lenses: technical requirements](technical/09-lenses.md) | 11 (11 implemented) | – | – | – |
 | [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md) | 10 (10 implemented) | – | – | – |
 | [Conversations: technical requirements](technical/14-conversations.md) | 5 (5 implemented) | – | – | – |
-| [EDA: technical requirements](technical/15-eda.md) | 12 (12 implemented) | – | – | – |
+| [EDA: technical requirements](technical/15-eda.md) | 13 (13 implemented) | – | – | – |
 | [Learning: technical requirements](technical/16-learning.md) | 10 (10 implemented) | – | – | – |
 
 ## Functional requirements
@@ -461,6 +461,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [FR-ED-19](functional/15-eda.md#fr-ed-19) | Disguised nulls | Implemented | – | [eda-probe-disguised](../design/screens/eda-probe-disguised.html) | – | [5c55657](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/5c556571852ab7acbbf07a1759959cac6ca8c1b5) implements, 2026-11-22<br>[d5f12b5](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/d5f12b549b2f2e206d2adbaa3791e6a5d91b711e) refs, 2026-11-22<br>[583f671](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/583f671645937b50d8af3590e7b024a57a52a1c9) refs, 2026-11-22 |
 | [FR-ED-20](functional/15-eda.md#fr-ed-20) | Dig into what a result found | Implemented | – | [eda-dig](../design/screens/eda-dig.html) | [TR-ED-12](technical/15-eda.md#tr-ed-12) | [8fba3b7](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/8fba3b733d50c226b4a3a529cf9616b69ec918bf) implements, 2026-11-22<br>[56003a6](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/56003a6cf1f6442e1d9ea2811dc4e41404cb31a8) refs, 2026-11-22 |
 | [FR-ED-21](functional/15-eda.md#fr-ed-21) | The tab Overview shows where the EDA stands and what waits for the User | Implemented | – | [eda-overview](../design/screens/eda-overview.html) | – | [615d6c9](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/615d6c9253f9fbb7d2413c5e6bf4b8834d586600) implements, 2026-12-02 |
+| [FR-ED-22](functional/15-eda.md#fr-ed-22) | An EDA-Probe opens in Query as the User's own query | Specified | – | [eda-probe-volume](../design/screens/eda-probe-volume.html), [query](../design/screens/query.html) | – | [cdf8059](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cdf8059146d0917c2fbe42e4da6a75cc18f5f54b) refs, 2026-12-02<br>[94be21f](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/94be21fc341ddfcb88cd89331acb65aa002fb76b) refs, 2026-12-02 |
 
 ### [Learning](functional/16-learning.md)
 
@@ -851,6 +852,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-ED-10](technical/15-eda.md#tr-ed-10) | The MCP server reads and runs the EDA | Implemented | [FR-ED-15](functional/15-eda.md#fr-ed-15), [FR-ED-16](functional/15-eda.md#fr-ed-16), [DEC-ED-29](functional/15-eda.md#dec-ed-29), [DEC-UX-329](../design/principles.md#dec-ux-329) | [86dc6b5](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/86dc6b57e4dd1d62b474286a7c6689f2d9aa8207) refs, 2026-11-21<br>[af0be89](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/af0be8904320ebaebd3386fb68a78b8768cfbf1e) implements, 2026-11-21<br>[92f8104](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/92f8104ae5f147f02d62e0d49e6fb33f49d14266) refs, 2026-11-21 |
 | [TR-ED-11](technical/15-eda.md#tr-ed-11) | Every EDA-Probe runs on a selection of rows | Implemented | [TR-ED-03](technical/15-eda.md#tr-ed-03) | [d5f12b5](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/d5f12b549b2f2e206d2adbaa3791e6a5d91b711e) implements, 2026-11-22<br>[0f124a3](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/0f124a307dbf9914f7c8b66edec68eb925855aec) implements, 2026-11-22 |
 | [TR-ED-12](technical/15-eda.md#tr-ed-12) | eda digs into a selection against the rest | Implemented | [FR-ED-20](functional/15-eda.md#fr-ed-20), [DEC-ED-36](functional/15-eda.md#dec-ed-36) | [8fba3b7](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/8fba3b733d50c226b4a3a529cf9616b69ec918bf) implements, 2026-11-22<br>[56003a6](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/56003a6cf1f6442e1d9ea2811dc4e41404cb31a8) refs, 2026-11-22 |
+| [TR-ED-13](technical/15-eda.md#tr-ed-13) | eda opens the SQL of an EDA-Probe in Query, and query keeps it in the Project of the EDA | Implemented | [DEC-ED-43](functional/15-eda.md#dec-ed-43), [DEC-ED-44](functional/15-eda.md#dec-ed-44), [DEC-ED-45](functional/15-eda.md#dec-ed-45), [DEC-ED-46](functional/15-eda.md#dec-ed-46), [DEC-ED-47](functional/15-eda.md#dec-ed-47) | [cdf8059](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cdf8059146d0917c2fbe42e4da6a75cc18f5f54b) implements, 2026-12-02 |
 
 ### [Learning: technical requirements](technical/16-learning.md)
 
