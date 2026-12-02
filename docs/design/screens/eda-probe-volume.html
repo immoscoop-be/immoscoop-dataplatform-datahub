@@ -162,6 +162,10 @@
   .rd-sheet .sheet-foot p { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
   .rc-fits { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); }
   .text-link { all: unset; cursor: pointer; font-size: var(--text-meta); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+  /* The date field of a period (DEC-UX-395): the field itself, and a quiet mark when it is the Date Field of the Resource. */
+  .field > .gap-field-pick { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--text-small); color: var(--text-primary); }
+  .gap-field-pick select { width: auto; min-width: 180px; font-family: var(--font-mono, ui-monospace, monospace); }
+  .gap-field-pick .meta[hidden] { display: none; }
   /* Explanation one step away (DEC-UX-394): a title with a hint shows it on a hover. */
   .has-hint { cursor: help; text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }
   /* The date field of Data Hub (DEC-UX-393; its look a proposal, OP-UX-149): the date written as Data Hub writes it,
@@ -567,7 +571,7 @@
     const head = (k, icon, name, hint) => `<div class="scope-edit-head"><i class="ph ${icon}" aria-hidden="true"></i><b class="has-hint" title="${hint}">${name}</b>${locked[k] ? lockOf(locked[k]) : `<button class="icon-btn" type="button" aria-label="Remove the ${name.toLowerCase()}"><i class="ph ph-x"></i></button>`}</div>`;
     const period = applies.includes('period') && has.period ? `<div class="scope-edit ${locked.period ? 'locked' : ''}">${head('period', 'ph-calendar-blank', 'Period', 'The time it holds for')}
         ${locked.period ? `<p class="scope-locked">${scopeLine({ period: g.period })}</p>` : `<div class="gap-when-row"><span class="gap-when" role="tablist" aria-label="One day or a period"><button type="button" class="seg">One day</button><button type="button" class="seg on">A period</button></span><span class="gap-when-in">${dateField(g, 'from')}<span class="meta">until</span>${dateField(g, 'to')}</span></div>
-        <div class="scope-row gap-field"><label class="field"><span>On the Date Field · optional</span><select><option>${g.period.field === 'week_start' ? 'The Date Field of the Resource · week_start' : g.period.field}</option><option>The Date Field of the Resource · week_start</option><option>loaded_at</option></select></label></div>`}</div>` : '';
+        <div class="gap-field"><label class="field"><span>On the date field · optional</span><span class="gap-field-pick"><select data-datefield aria-label="The date field">${['week_start', 'loaded_at'].map((f) => `<option ${f === g.period.field ? 'selected' : ''}>${f}</option>`).join('')}</select><span class="meta" data-df-note ${g.period.field === 'week_start' ? '' : 'hidden'}>the Date Field of the Resource</span></span></label></div>`}</div>` : '';
     const fields = applies.includes('fields') && has.fields ? `<div class="scope-edit ${locked.fields ? 'locked' : ''}">${head('fields', 'ph-columns', 'Fields', 'The fields that are empty or unreliable where it holds')}
         ${locked.fields ? `<p class="scope-locked">${g.fields.map((f) => `<span class="code">${f}</span>`).join('')}</p>` : `<div class="value-chips">${g.fields.map((f) => `<span class="code">${f}<button type="button" aria-label="Remove ${f}">×</button></span>`).join('')}<select aria-label="Add a field"><option>+ Add a field</option><option>lead_source</option><option>lead_count</option></select></div>`}</div>` : '';
     const rows = applies.includes('rows') && has.rows ? `<div class="scope-edit ${locked.rows ? 'locked' : ''}">${head('rows', 'ph-rows', 'Rows', 'The rows it holds for: where a field has these values, or is empty')}
@@ -638,6 +642,11 @@
   }
   // Closing drops a draft of dates that was not saved.
   const closeSheet = () => { const c = DATA.cards[Number(sheet.dataset.row)]; if (c && c.items) delete c.items.gapDraft; sheet.hidden = true; sheetBack.hidden = true; render(); };
+  // The mark of the Date Field of the Resource follows the field chosen.
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-datefield]')) return;
+    e.target.parentElement.querySelector('[data-df-note]').hidden = e.target.value !== 'week_start';
+  });
   const canSave = () => {
     const empty = [...sheet.querySelectorAll('.rd-sec textarea')].some((t) => !t.value.trim());
     const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
