@@ -817,18 +817,41 @@ export function neededOf(resource: EdaResource, runs: readonly RunCover[]): { to
 /**
  * Where a Known Gap or a pitfall recorded from a result of the EDA came from (DEC-ED-38): the EDA-Probe and the field
  * of the result, or null for the table as a whole. It drops from the Resource Card when that result is read as
- * Expected afterwards, or its field leaves the EDA-Probe (DEC-ED-40).
+ * Expected afterwards, or its field leaves the EDA-Probe (DEC-ED-40); read as A problem it is an issue, read as Known
+ * no longer one (DEC-UX-397).
  */
 export interface EdaLink {
   probe: ProbeKey;
   field: string | null;
 }
 
-/** What eda asks catalogue to drop when a result is read as Expected (DEC-ED-40): what was recorded from it. */
+/**
+ * Why what was recorded from a result drops (DEC-ED-40): the result was read as Expected, or its field was taken out of
+ * the EDA-Probe.
+ */
+export type EdaDropReason = 'expected' | 'removed';
+
+/**
+ * What eda asks catalogue to drop when a result is read as Expected, or its field is taken out of the EDA-Probe
+ * (DEC-ED-40): what was recorded from it, and why.
+ */
 export interface EdaDrop {
   probe: ProbeKey;
   /** The field of the result; null for the table as a whole. */
   field: string | null;
+  /** Why it drops; read as Expected when not given. */
+  reason?: EdaDropReason;
+}
+
+/**
+ * What eda asks catalogue to mark when a result is read as Known or A problem (DEC-UX-397): what was recorded from it
+ * is an issue after A problem, and no longer one after Known.
+ */
+export interface EdaIssue {
+  probe: ProbeKey;
+  /** The field of the result; null for the table as a whole. */
+  field: string | null;
+  issue: boolean;
 }
 
 /** At most this many characters in the text of a pitfall (DEC-RC-36). */

@@ -1,4 +1,4 @@
-import type { EdaDrop, EdaLink } from '@datahub/contracts/eda';
+import type { EdaDrop, EdaIssue, EdaLink } from '@datahub/contracts/eda';
 import { fieldsOf, type GapScope, hasScope } from '@datahub/contracts/gaps';
 import { type Journey, type JourneyAnswer, journeyOf, type JourneyStepId, journeyStep } from '@datahub/contracts/journey';
 import type { ReliableSince } from '@datahub/contracts/reliable';
@@ -308,6 +308,12 @@ export type PitfallOutcome = { outcome: 'done'; pitfall: Pitfall | null } | { ou
 /** What eda asking to drop what was recorded from a result came to (DEC-ED-40): how many of each, or no such Resource. */
 export type DropOutcome = { outcome: 'dropped'; gaps: number; pitfalls: number } | { outcome: 'not_found' };
 
+/**
+ * What eda asking to mark what was recorded from a result as an issue, or no longer, came to (DEC-UX-397): how many of
+ * each changed, or no such Resource.
+ */
+export type IssueOutcome = { outcome: 'marked'; gaps: number; pitfalls: number } | { outcome: 'not_found' };
+
 /** A Resource to add, with what the Data Admin recorded for it, if anything. */
 export interface AddItem {
   id: string;
@@ -412,10 +418,16 @@ export interface Resources {
   removePitfall(id: string, pitfallId: string, viewer: Viewer): Promise<PitfallOutcome>;
   /**
    * Drops every Known Gap and pitfall recorded from one result of the EDA, issues too, as eda asks once that result is
-   * read as Expected (DEC-ED-40): those whose EDA-Probe and field are the ones given, a field of null only those of the
-   * table as a whole. Each goes into the Log, by whoever read it.
+   * read as Expected, or its field is taken out of the EDA-Probe (DEC-ED-40): those whose EDA-Probe and field are the
+   * ones given, a field of null only those of the table as a whole. Each goes into the Log, by whoever did it, with why.
    */
   dropFromEda(id: string, drop: EdaDrop, by: { id: string; name: string }): Promise<DropOutcome>;
+  /**
+   * Marks every Known Gap and pitfall recorded from one result of the EDA as an issue, or no longer one, as eda asks
+   * once that result is read as A problem or as Known (DEC-UX-397): those whose EDA-Probe and field are the ones given,
+   * as for a drop. Each that changes goes into the Log, by whoever read it.
+   */
+  markEdaIssue(id: string, mark: EdaIssue, by: { id: string; name: string }): Promise<IssueOutcome>;
   /** Writes, changes or removes the Business Descriptions of fields; an empty text removes one (FR-RC-16). */
   describeFields(id: string, descriptions: readonly { field: string; text: string }[], viewer: Viewer): Promise<EditOutcome>;
   /**
@@ -530,6 +542,14 @@ async function pitfallsOf(from: Database, resourceId: string): Promise<Pitfall[]
 
 function pitfallOf(row: { id: string; text: string; addedByName: string | null; addedAt: Date | null; eda: EdaLink | null; issue: boolean }): Pitfall {
   return { id: String(row.id), text: row.text, addedBy: row.addedByName, addedAt: row.addedAt, eda: row.eda, issue: row.issue };
+}
+
+/**
+ * Whether a Known Gap or pitfall was recorded from one result of the EDA: its EDA-Probe, and its field, or none for the
+ * table as a whole, null matching null only (DEC-ED-40).
+ */
+function recordedFrom(result: EdaLink) {
+  return sql<boolean>`eda ->> 'probe' = ${result.probe} and ${result.field === null ? sql`eda ->> 'field' is null` : sql`eda ->> 'field' = ${result.field}`}`;
 }
 
 /**
@@ -1580,21 +1600,65 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
         if (!row) {
           return { outcome: 'not_found' };
         }
-        // Recorded from this result: its EDA-Probe, and its field, or none for the table as a whole (DEC-ED-40).
-        const fromResult = sql<boolean>`eda ->> 'probe' = ${drop.probe} and ${drop.field === null ? sql`eda ->> 'field' is null` : sql`eda ->> 'field' = ${drop.field}`}`;
+        const fromResult = recordedFrom(drop);
         const gaps = await trx.deleteFrom('knownGaps').where('resourceId', '=', id).where('eda', 'is not', null).where(fromResult).returning(['id', 'text']).execute();
         const pitfalls = await trx.deleteFrom('pitfalls').where('resourceId', '=', id).where('eda', 'is not', null).where(fromResult).returning(['id', 'text']).execute();
         const where = { probe: drop.probe, field: drop.field ?? '' };
+        // Its result read as Expected, or its field taken out of the EDA-Probe.
+        const removed = drop.reason === 'removed';
         for (const gap of gaps.sort((a, b) => Number(a.id) - Number(b.id))) {
-          await write(trx, id, 'RES-017', { actor: by.name, gap: gapWords(gap.text), ...where }, by.id);
+          await write(trx, id, removed ? 'RES-019' : 'RES-017', { actor: by.name, gap: gapWords(gap.text), ...where }, by.id);
         }
         for (const pitfall of pitfalls.sort((a, b) => Number(a.id) - Number(b.id))) {
-          await write(trx, id, 'RES-018', { actor: by.name, pitfall: gapWords(pitfall.text), ...where }, by.id);
+          await write(trx, id, removed ? 'RES-020' : 'RES-018', { actor: by.name, pitfall: gapWords(pitfall.text), ...where }, by.id);
         }
         if (gaps.length + pitfalls.length > 0) {
           await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
         }
         return { outcome: 'dropped', gaps: gaps.length, pitfalls: pitfalls.length };
+      });
+    },
+
+    async markEdaIssue(id, mark, by) {
+      if (!UUID.test(id)) {
+        return { outcome: 'not_found' };
+      }
+      return db.transaction().execute(async (trx): Promise<IssueOutcome> => {
+        const row = await trx.selectFrom('resources').select('id').where('id', '=', id).forUpdate().executeTakeFirst();
+        if (!row) {
+          return { outcome: 'not_found' };
+        }
+        // Only those that change: an issue marked again, or one that is none marked no longer, stays as it is.
+        const fromResult = recordedFrom(mark);
+        const gaps = await trx
+          .updateTable('knownGaps')
+          .set({ issue: mark.issue })
+          .where('resourceId', '=', id)
+          .where('eda', 'is not', null)
+          .where(fromResult)
+          .where('issue', '=', !mark.issue)
+          .returning(['id', 'text'])
+          .execute();
+        const pitfalls = await trx
+          .updateTable('pitfalls')
+          .set({ issue: mark.issue })
+          .where('resourceId', '=', id)
+          .where('eda', 'is not', null)
+          .where(fromResult)
+          .where('issue', '=', !mark.issue)
+          .returning(['id', 'text'])
+          .execute();
+        const where = { probe: mark.probe, field: mark.field ?? '' };
+        for (const gap of gaps.sort((a, b) => Number(a.id) - Number(b.id))) {
+          await write(trx, id, mark.issue ? 'RES-021' : 'RES-022', { actor: by.name, gap: gapWords(gap.text), ...where }, by.id);
+        }
+        for (const pitfall of pitfalls.sort((a, b) => Number(a.id) - Number(b.id))) {
+          await write(trx, id, mark.issue ? 'RES-023' : 'RES-024', { actor: by.name, pitfall: gapWords(pitfall.text), ...where }, by.id);
+        }
+        if (gaps.length + pitfalls.length > 0) {
+          await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
+        }
+        return { outcome: 'marked', gaps: gaps.length, pitfalls: pitfalls.length };
       });
     },
 

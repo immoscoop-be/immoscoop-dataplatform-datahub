@@ -56,6 +56,12 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `RES-016` | Pitfall removed by {actor}: {pitfall} | Pitfall verwijderd door {actor}: {pitfall} | actor, pitfall |
 | `RES-017` | Known Gap dropped, its result of the EDA read as Expected by {actor}: {gap} | Known Gap weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {gap} | actor, gap, probe, field |
 | `RES-018` | Pitfall dropped, its result of the EDA read as Expected by {actor}: {pitfall} | Pitfall weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
+| `RES-019` | Known Gap dropped, its field taken out of the EDA-Probe by {actor}: {gap} | Known Gap weggevallen, zijn veld uit de EDA-Probe gehaald door {actor}: {gap} | actor, gap, probe, field |
+| `RES-020` | Pitfall dropped, its field taken out of the EDA-Probe by {actor}: {pitfall} | Pitfall weggevallen, zijn veld uit de EDA-Probe gehaald door {actor}: {pitfall} | actor, pitfall, probe, field |
+| `RES-021` | Known Gap marked as an issue, its result of the EDA read as A problem by {actor}: {gap} | Known Gap als issue gemarkeerd, zijn resultaat van de EDA als Een probleem gelezen door {actor}: {gap} | actor, gap, probe, field |
+| `RES-022` | Known Gap no longer an issue, its result of the EDA read as Known by {actor}: {gap} | Known Gap niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {gap} | actor, gap, probe, field |
+| `RES-023` | Pitfall marked as an issue, its result of the EDA read as A problem by {actor}: {pitfall} | Pitfall als issue gemarkeerd, zijn resultaat van de EDA als Een probleem gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
+| `RES-024` | Pitfall no longer an issue, its result of the EDA read as Known by {actor}: {pitfall} | Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
 | `COL-001` | Collection created by {actor} | Collection aangemaakt door {actor} | actor, name, ownerUnit, visibility |
 | `COL-002` | {field, select, name {Name} description {Description} icon {Icon} other {{field}}} changed by {actor} | {field, select, name {Naam} description {Beschrijving} icon {Icoon} other {{field}}} gewijzigd door {actor} | field, old, new, actor |
 | `COL-003` | Owner Unit changed from {old} to {new} by {actor} | Owner Unit gewijzigd van {old} naar {new} door {actor} | old, new, actor |

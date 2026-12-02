@@ -460,6 +460,41 @@ describe('Resources through Claude', () => {
     ]);
   });
 
+  it('nests a pitfall or a Known Gap of several lines under its bullet, as Claude reads it and as the MCP App draws it (DEC-RC-36)', async () => {
+    // A text written before as a list of its own, which the migration kept as one item, as written.
+    const migrated = '- **Weeks** run Monday to Sunday.\n- **Partners** count twice.';
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [
+      200,
+      detail({
+        card: {
+          ...detail().resource.card,
+          pitfalls: [
+            { id: '3', text: migrated, addedBy: 'An', addedAt: null, eda: null, issue: false },
+            { id: '4', text: 'The current week is incomplete.', addedBy: 'An', addedAt: null, eda: null, issue: false },
+          ],
+          knownGaps: [{ id: '1', text: 'No partner leads.\nNot before March.', scope: null, addedBy: 'An', addedAt: null, eda: null, issue: false }],
+        },
+      }),
+    ];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const text = (await tool('get_resource', { id: RESOURCE_ID }, await issuer.sign({ groups: ['g-credit'] }))).content[0]?.text ?? '';
+    expect(text).toContain('Pitfalls, from the Owner, each in inline Markdown:\n- - **Weeks** run Monday to Sunday.\n  - **Partners** count twice.\n- The current week is incomplete.');
+    expect(text).toContain('\n- No partner leads.\n  Not before March.');
+    // No line of a text starts an item of its own.
+    expect(text).not.toMatch(/^- \*\*Partners/m);
+    expect(text).not.toMatch(/^Not before March/m);
+
+    // The MCP App draws it as one item, its own list nested under its bullet, in the Summary, the publication and a step.
+    const helpers = VIEW_PAGE.slice(VIEW_PAGE.indexOf('const esc = '), VIEW_PAGE.indexOf('/** The rows of a run'));
+    const { partLines, itemHtml } = new Function(`${helpers}\nreturn { partLines, itemHtml };`)() as { partLines: (lines: unknown[]) => string; itemHtml: (text: string) => string };
+    expect(partLines([{ kind: 'item', text: migrated }, { kind: 'item', text: 'One line.' }])).toBe(
+      '<ul><li><div class="md"><ul><li><strong>Weeks</strong> run Monday to Sunday.</li><li><strong>Partners</strong> count twice.</li></ul></div></li><li>One line.</li></ul>',
+    );
+    expect(itemHtml('One **line**.')).toBe('One <strong>line</strong>.');
+    expect(VIEW_PAGE).toContain("list.map((item) => '<li>' + itemHtml(item) + '</li>')");
+    expect(VIEW_PAGE).toContain("h.items.map((item) => '<li>' + itemHtml(item) + '</li>')");
+  });
+
   it('gives the cards of one Collection the drawing of its icon, as the MCP App loads nothing from outside (DEC-UX-164)', async () => {
     answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail()];
     answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, { ...collection, icon: 'coins' }];
@@ -640,10 +675,10 @@ describe('Resources through Claude', () => {
     asked.length = 0;
     const kept = await tool('remove_pitfall', { id: RESOURCE_ID, pitfall: '4', before: issue.text }, owner);
     expect(kept.isError).toBe(true);
-    expect(kept.content[0]?.text).toContain('It ends once its EDA-Probe runs again after a fix and its result is read as Expected.');
+    expect(kept.content[0]?.text).toContain('It ends once its EDA-Probe runs again after a fix and its result is read as Expected, or once its field is taken out of the EDA-Probe in Data Hub.');
     expect(asked.some((call) => call.method === 'DELETE')).toBe(false);
-    answers[`DELETE ${CATALOGUE}/resources/${RESOURCE_ID}/pitfalls/4`] = () => [409, { error: 'issue', message: 'An issue ends once its EDA-Probe is read as Expected after a new run.' }];
-    expect((await tool('remove_pitfall', { id: RESOURCE_ID, pitfall: '4' }, owner)).content[0]?.text).toContain('An issue ends once its EDA-Probe is read as Expected after a new run.');
+    answers[`DELETE ${CATALOGUE}/resources/${RESOURCE_ID}/pitfalls/4`] = () => [409, { error: 'issue', message: 'An issue is not removed by hand: it ends once its result is read as Known or Expected, or its field is taken out of the EDA-Probe.' }];
+    expect((await tool('remove_pitfall', { id: RESOURCE_ID, pitfall: '4' }, owner)).content[0]?.text).toContain('An issue is not removed by hand: it ends once its result is read as Known or Expected, or its field is taken out of the EDA-Probe.');
     answers[`DELETE ${CATALOGUE}/resources/${RESOURCE_ID}/pitfalls/3`] = () => [204, null];
     expect((await tool('remove_pitfall', { id: RESOURCE_ID, pitfall: '3', before: 'The current week is incomplete.' }, owner)).isError).toBeUndefined();
     expect(asked.some((call) => call.method === 'DELETE' && call.url.endsWith('/pitfalls/3'))).toBe(true);
@@ -1966,10 +2001,17 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const token = await admin();
     const given = await tool('give_eda_reading', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_source', reading: 'known' }, token);
     expect(asked.find((one) => one.method === 'PUT')).toMatchObject({ url: READINGS_PATH, authorization: `Bearer ${token}`, body: { subject: 'lead_source', reading: 'known' } });
-    expect(given.content[0]?.text).toContain("The User's reading of `lead_source` in Nulls per Key Field is kept in Data Hub: Known. It is theirs");
+    // Read as Known, Claude hears that what was recorded from it is no longer an issue (DEC-UX-397).
+    expect(given.content[0]?.text).toContain(
+      "The User's reading of `lead_source` in Nulls per Key Field is kept in Data Hub: Known. Read as Known, any Known Gap or pitfall recorded from this result is no longer an issue. It is theirs",
+    );
+    // Read as A problem, that it is marked as an issue (DEC-UX-397).
+    const problem = await tool('give_eda_reading', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_source', reading: 'problem' }, token);
+    expect(problem.content[0]?.text).toContain('Read as A problem, any Known Gap or pitfall recorded from this result is marked as an issue.');
     // Read as Expected, Claude hears that what was recorded from it drops from the Resource Card (DEC-ED-40).
     const expected = await tool('give_eda_reading', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_source', reading: 'expected' }, token);
     expect(expected.content[0]?.text).toContain('Read as Expected, any Known Gap or pitfall recorded from this result drops from the Resource Card, an issue too.');
+    expect(expected.content[0]?.text).not.toContain('an issue.');
     const rows = (given.structuredContent?.run as { rows: { subject: string; yours: unknown }[] }).rows;
     expect(rows.find((row) => row.subject === 'lead_source')?.yours).toEqual({ reading: 'known', readingName: 'Known', by: 'An Claes', at: '2026-11-21T10:00:00.000Z' });
     const html = draw(given.structuredContent);

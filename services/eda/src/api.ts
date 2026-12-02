@@ -114,8 +114,9 @@ const isProbe = (key: string): key is ProbeKey => (PROBE_KEYS as readonly string
 /**
  * The routes of eda (TR-ED-01): the EDAs of the Resources the User sees, starting one, the EDA with everything its tab
  * Steps shows, running an EDA-Probe through query, digging into a selection against the rest (TR-ED-12), opening an
- * EDA-Probe in Query (TR-ED-13) and the readings of its results. Every route needs the Access Token of a User whose
- * Permission group holds `eda.use` (TR-ED-06); a Resource is what catalogue answers with that token.
+ * EDA-Probe in Query (TR-ED-13), the readings of its results and taking a field out of an EDA-Probe (TR-ED-14). Every
+ * route needs the Access Token of a User whose Permission group holds `eda.use` (TR-ED-06); a Resource is what
+ * catalogue answers with that token.
  */
 export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Promise<void> {
   const { edas, catalogue, query, needed = NEEDED, now = () => new Date() } = options;
@@ -241,14 +242,14 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const selection = asked.selection ?? WHOLE_TABLE;
       const unfit = checkSelection(selection, source);
       if (unfit !== null) return reply.code(400).send({ error: 'invalid_request', message: unfit });
-      // Without fields or parameters, an EDA-Probe added before runs again as it is set: on its own fields and
-      // parameters, not those it would start from (FR-ED-06). A field says nothing by the lists of the Disguised nulls
-      // of this EDA, once added with them (DEC-ED-35).
-      const again = asked.fields === undefined && asked.params === undefined;
+      // Without fields, an EDA-Probe added before runs again on its own fields, not those it would start from, so that a
+      // field taken out of it does not come back by itself (FR-ED-06, DEC-ED-40); without parameters too, on its own
+      // parameters. A field says nothing by the lists of the Disguised nulls of this EDA, once added with them (DEC-ED-35).
+      const again = asked.fields === undefined;
       const added = again || selection.where.some((condition) => condition.kind === 'saysNothing') ? (await edas.state(eda.id)).probes : [];
       let given: { fields?: string[]; params?: Record<string, unknown> } = asked;
       const kept = again ? added.find((one) => one.probe === probe) : undefined;
-      if (kept) given = { fields: kept.fields, params: kept.params };
+      if (kept) given = { fields: kept.fields, params: asked.params ?? kept.params };
       const disguised = disguisedOf(added.find((one) => one.probe === 'disguisedNulls')?.params);
       const setting = settingOf(probe, source, given);
       if ('problem' in setting) {
@@ -432,7 +433,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   // The reading of a result by who works on the EDA, which can be changed (FR-ED-11); the EDA as it is after. Read as
-  // Expected, catalogue drops what was recorded from it (DEC-ED-40).
+  // Expected, catalogue drops what was recorded from it (DEC-ED-40); read as Known or A problem, catalogue marks it as
+  // an issue or no longer (DEC-UX-397).
   app.put<{ Params: { id: string; probe: string }; Body: unknown }>('/resources/:id/eda/probes/:probe/readings', async (request, reply) => {
     const probe = request.params.probe;
     if (!isProbe(probe)) return reply.code(404).send(NO_PROBE);
@@ -449,17 +451,63 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       }
       const by = whoOf(request);
       await edas.read(eda.id, { probe, subject: asked.subject, reading: asked.reading, by });
+      const field = asked.subject === '' ? null : asked.subject;
       // Read as Expected, what was recorded from it drops from the Resource Card, issues too (DEC-ED-40). The reading
       // stays kept when catalogue does not take it: the next Expected asks again.
       if (asked.reading === 'expected') {
-        const field = asked.subject === '' ? null : asked.subject;
         try {
           const dropped = await catalogue.drop(source.resource.id, { probe, field }, by);
           if (dropped.gaps + dropped.pitfalls > 0) request.log.info({ resource: source.resource.id, probe, field, ...dropped }, 'What was recorded from a result read as Expected was dropped');
         } catch (error) {
           request.log.error({ err: error, resource: source.resource.id, probe, field }, 'catalogue did not drop what was recorded from a result read as Expected; the next Expected asks again');
         }
+      } else {
+        // Read as A problem, what was recorded from it is an issue; read as Known, no longer, at once (DEC-UX-397). The
+        // reading stays kept when catalogue does not take it: the next Known or A problem asks again.
+        const issue = asked.reading === 'problem';
+        try {
+          const changed = await catalogue.issue(source.resource.id, { probe, field, issue }, by);
+          if (changed.gaps + changed.pitfalls > 0) request.log.info({ resource: source.resource.id, probe, field, issue, ...changed }, 'What was recorded from a result was marked as an issue, or no longer');
+        } catch (error) {
+          request.log.error({ err: error, resource: source.resource.id, probe, field, issue }, 'catalogue did not mark what was recorded from a result as an issue, or no longer; the next reading asks again');
+        }
       }
+      return await settle(request, source, eda);
+    } catch (error) {
+      return unavailable(error, reply, request);
+    }
+  });
+
+  // Takes a field out of an EDA-Probe added to the EDA (DEC-ED-40, DEC-UX-386): it is no longer set on it, its result
+  // no longer shows or counts, and its run stays kept; what was recorded from that result drops from the Resource Card,
+  // issues too, first, so that nothing changes when catalogue does not take it. The Grain holds keeps the fields of the
+  // grain, the Resource's own (DEC-UX-397). An EDA-Probe left with no field stays added. The EDA as it is after.
+  app.delete<{ Params: { id: string; probe: string; field: string } }>('/resources/:id/eda/probes/:probe/fields/:field', async (request, reply) => {
+    const probe = request.params.probe;
+    if (!isProbe(probe)) return reply.code(404).send(NO_PROBE);
+    const field = request.params.field;
+    const name = PROBES[probe].name;
+    try {
+      const source = await sourceOf(request);
+      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const eda = await edas.ofResource(source.resource.id);
+      if (!eda) return reply.code(404).send(NO_EDA);
+      if (PROBES[probe].target === 'grain') {
+        return reply.code(409).send({ error: 'grain', message: `${name} is set on the fields of the grain, the Resource's own: none of them is taken out.` });
+      }
+      const added = (await edas.state(eda.id)).probes.find((one) => one.probe === probe);
+      if (!added) return reply.code(409).send({ error: 'not_added', message: `${name} is not added to this EDA.` });
+      if (!added.fields.includes(field)) return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });
+
+      // What was recorded from its result drops first: when catalogue does not take it, the field stays and the User
+      // tries again (503).
+      const by = whoOf(request);
+      const dropped = await catalogue.drop(source.resource.id, { probe, field, reason: 'removed' }, by);
+      const runner = RUNNERS[probe];
+      const removed = await edas.removeField(eda.id, probe, field, (params) => runner?.paramsWithout?.(params, field) ?? params);
+      if (removed === 'not_added') return reply.code(409).send({ error: 'not_added', message: `${name} is not added to this EDA.` });
+      if (removed === 'not_set') return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });
+      request.log.info({ resource: source.resource.id, probe, field, ...dropped }, 'A field was taken out of an EDA-Probe, and what was recorded from its result dropped');
       return await settle(request, source, eda);
     } catch (error) {
       return unavailable(error, reply, request);

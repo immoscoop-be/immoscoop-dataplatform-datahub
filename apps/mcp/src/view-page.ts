@@ -446,13 +446,16 @@ function markdown(text) {
   if (list) out.push('<ul>' + list.join('') + '</ul>');
   return '<div class="md">' + out.join('') + '</div>';
 }
+// An item of a list, such as a pitfall or a Known Gap: one of several lines, such as one written before as a list of its
+// own, is drawn as Markdown under its bullet, nested, rather than run together on one line (DEC-RC-36).
+const itemHtml = (text) => (String(text ?? '').includes('\n') ? markdown(text) : inline(text));
 /** The lines of a part of the Summary: labels as chips, Markdown rendered, items and their replies as lists. */
 function partLines(lines) {
   const out = [];
   let items = null;
   const close = () => { if (items) { out.push('<ul>' + items.map((item) => '<li>' + item.text + (item.replies.length ? '<ul>' + item.replies.map((reply) => '<li>' + reply + '</li>').join('') + '</ul>' : '') + '</li>').join('') + '</ul>'); items = null; } };
   for (const line of lines ?? []) {
-    if (line.kind === 'item') { items = items ?? []; items.push({ text: inline(line.text), replies: [] }); continue; }
+    if (line.kind === 'item') { items = items ?? []; items.push({ text: itemHtml(line.text), replies: [] }); continue; }
     if (line.kind === 'reply' && items?.length) { items[items.length - 1].replies.push(inline(line.text)); continue; }
     close();
     if (line.kind === 'label') { if (line.shown) out.push('<span class="origin">' + esc(line.shown) + '</span>'); }
@@ -579,7 +582,7 @@ function renderPublish(v) {
   const part = (label, text) => (text ? '<span class="label">' + esc(label) + '</span><p style="margin:2px 0 8px">' + esc(text) + '</p>' : '');
   // The pitfalls and the Known Gaps one item each, as the server reads them back: an issue and where in the EDA it came from said (FR-RC-36).
   const back = v.readBack || { pitfalls: [], knownGaps: [] };
-  const items = (label, list, none) => (list.length ? '<span class="label">' + esc(label) + '</span><ul style="margin:2px 0 8px">' + list.map((item) => '<li>' + inline(item) + '</li>').join('') + '</ul>' : none ? part(label, none) : '');
+  const items = (label, list, none) => (list.length ? '<span class="label">' + esc(label) + '</span><ul style="margin:2px 0 8px">' + list.map((item) => '<li>' + itemHtml(item) + '</li>').join('') + '</ul>' : none ? part(label, none) : '');
   // Reliable since on a line of its own, with its Date Field and why not earlier, before the Known Gaps (FR-RC-31)
   const reliable = (since, field) => {
     if (!since) return '';
@@ -677,7 +680,7 @@ const scopeChips = (scope) => {
 const heldPart = (h) => '<div class="held"><div class="label">' + esc(h.label) + (h.origin ? '<span class="origin">' + esc(h.origin) + '</span>' : '') + '</div>' +
   (h.text ? markdown(h.text)
     : h.gaps && h.gaps.length ? h.gaps.map((gap) => '<div class="gap">' + markdown(gap.text) + scopeChips(gap.scope) + '</div>').join('')
-    : h.items && h.items.length ? '<ul>' + h.items.map((item) => '<li>' + inline(item) + '</li>').join('') + '</ul>'
+    : h.items && h.items.length ? '<ul>' + h.items.map((item) => '<li>' + itemHtml(item) + '</li>').join('') + '</ul>'
     : h.chips && h.chips.length ? '<div>' + h.chips.map((chip) => '<span class="chip">' + esc(chip) + '</span>').join('') + '</div>'
     : '<p class="none">' + esc(h.none || '') + '</p>') + '</div>';
 // A Learning Card of a step, folded to one line: its icon, number and title; unfolded, its core idea, what it brings,
