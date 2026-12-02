@@ -935,6 +935,15 @@ With the cursor in the SQL of a query, the shortcut the User knows from the brow
 
 **Makes easy:** renaming a column or a CTE throughout a long query, and finding everywhere a field is used. **Makes hard:** missing a use on a folded or scrolled-away line, which the find of the browser does not see, and changing a query one may only read.
 
+<a id="fr-sr-78"></a>
+### FR-SR-78 · A link opens the quick window searching
+
+**Status:** Implemented · **Source:** Max, 2026-12-02 ([DEC-UX-379](../../design/principles.md#dec-ux-379)) · **Screens:** [query](../../design/screens/query.html)
+
+A link to any page of Data Hub can ask the quick window to search: the page opens, then the quick window with the words of the link typed in and what it finds, also after signing in first. It does nothing by itself; the User does a row. Once open, the link's request is gone from the address, so that reloading or going back does not open it again.
+
+**Makes easy:** reaching anything in Data Hub from a link in a document, a Message or Slack, or from a search engine of the browser, in a few words. **Makes hard:** a link that does something in Data Hub without the User choosing it, and a window that keeps opening on every reload.
+
 ## Log Catalogue
 
 The first draft of the Log Catalogue started on this page. Because it spans all domains, it now lives in its own file: [Log catalogue](log-catalogue.md).

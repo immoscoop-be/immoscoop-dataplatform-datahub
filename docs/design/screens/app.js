@@ -2107,6 +2107,7 @@ document.addEventListener('click', e => {
 // is open, ⌘1 to ⌘9 no longer open a query of the row, whose key shows in its name line.
 // What the User may never do is not listed; what they cannot do right now is greyed, with why (DEC-UX-207).
 // Prototype: ?quick=open opens it, ?quick=open&q=lead with a search typed.
+// A link with ?quick-search=lead on any screen opens it searching, and the address loses it (DEC-UX-379).
 (() => {
   const role = () => document.documentElement.dataset.role || 'colleague';
   // The queries of the active Project, in its row (DEC-UX-317)
@@ -2274,6 +2275,11 @@ document.addEventListener('click', e => {
   document.addEventListener('click', e => { if (e.target.closest('[data-quick-open]')) open(); });
   const params = new URLSearchParams(location.search);
   if (params.get('quick') === 'open') { open(); if (params.get('q')) { input.value = params.get('q'); draw(); } }
+  if (params.has('quick-search')) {
+    open(); input.value = (params.get('quick-search') || '').slice(0, 200); draw(); input.setSelectionRange(input.value.length, input.value.length);
+    params.delete('quick-search');
+    history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash);
+  }
 })();
 
 // A period of the history of Query folds open and shut with a click on its name (DEC-UX-139).
