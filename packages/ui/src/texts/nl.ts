@@ -150,5 +150,11 @@ export default {
   'inPlace.cancel': 'Annuleren',
   'inPlace.more': 'Meer bewerken',
   'inPlace.failed': 'Het kon niet bewaard worden. Probeer het zo meteen opnieuw.',
+  'alert.cancel': 'Annuleren',
+  'date.open': 'Kies een dag',
+  'date.before': 'De maand ervoor',
+  'date.after': 'De maand erna',
+  'date.today': 'Vandaag',
+  'date.invalid': 'Geen dag: typ het als 1/4/2024 of 1 apr 2024',
   'environment.ribbon': 'Dit is Data Hub {environment}, om in te testen: niet prod',
 } as const;

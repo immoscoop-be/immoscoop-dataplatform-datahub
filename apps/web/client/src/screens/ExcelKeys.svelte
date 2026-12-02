@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AlertBox from '@datahub/ui/containers/AlertBox.svelte';
   import Table from '@datahub/ui/containers/Table.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -11,7 +12,7 @@
   /**
    * The tab Excel keys of My page (FR-PL-02, DEC-UX-380, DEC-UX-381, DEC-CH-07): every Excel key of the User, for every
    * Lens, with its Lens, its workbook, when it was made, last used and ends, one that ends within a month in the warning
-   * colour, and Stop, which asks in the place of its row. Stop all, in its head, asks in a line on top of the list and stops
+   * colour, and Stop, which asks in the alert box (DEC-UX-400). Stop all, in its head, asks in the alert box too and stops
    * them all, for a lost laptop. A key is made on the page of its Lens, with Open in Excel, not here; a key of before is
    * for every Lens. A stopped key stays, struck through.
    */
@@ -36,6 +37,7 @@
     load();
   });
 
+  const stoppingKey = $derived((keys ?? []).find((key) => key.id === stopping));
   const working = (key: ExcelKey) => !key.revokedAt && new Date(key.expiresAt).getTime() > Date.now();
   const active = $derived((keys ?? []).filter(working));
   const soon = (key: ExcelKey) => new Date(key.expiresAt).getTime() - Date.now() < MONTH;
@@ -92,31 +94,7 @@
         <th><span class="hidden">{t('keys.stop')}</span></th>
       </tr>
     {/snippet}
-    {#if stoppingAll}
-      <tr class="confirm">
-        <td colspan="6">
-          <span class="confirm-row">
-            <span class="sign"><Icon name="warning-fill" /></span>
-            <span class="grow"><b>{t('keys.stopAll.title', { count: active.length })}</b> {t('keys.stopAll.text')}</span>
-            <Button variant="outline" onclick={() => (stoppingAll = false)}>{t('keys.cancel')}</Button>
-            <Button variant="danger" disabled={busy} onclick={stopAll}>{t('keys.stopAll.button', { count: active.length })}</Button>
-          </span>
-        </td>
-      </tr>
-    {/if}
     {#each keys as key (key.id)}
-      {#if stopping === key.id}
-        <tr class="confirm">
-          <td colspan="6">
-            <span class="confirm-row">
-              <span class="sign"><Icon name="warning-fill" /></span>
-              <span class="grow"><b>{t('keys.stop.title', { name: key.name })}</b> {t('keys.stop.text')}</span>
-              <Button variant="outline" onclick={() => (stopping = undefined)}>{t('keys.cancel')}</Button>
-              <Button variant="danger" disabled={busy} onclick={() => stop(key)}>{t('keys.stop')}</Button>
-            </span>
-          </td>
-        </tr>
-      {:else}
         <tr class:stopped={key.revokedAt !== null}>
           <td>
             {#if key.lens}
@@ -137,12 +115,22 @@
           </td>
           <td class="end">{#if working(key)}<Button variant="outline" label={`${t('keys.stop')} ${key.name}`} onclick={() => (stopping = key.id)}>{t('keys.stop')}</Button>{/if}</td>
         </tr>
-      {/if}
     {/each}
     {#snippet after()}<p class="meta foot">{t('keys.foot')}</p>{/snippet}
   </Table>
 {:else}
   <Loading />
+{/if}
+
+<!-- Stop and Stop all ask in the alert box: one action that cannot be undone (DEC-UX-400). -->
+{#if stoppingKey}
+  <AlertBox title={t('keys.stop.title', { name: stoppingKey.name })} icon="key" action={t('keys.stop')} busy={busy} onaction={() => stoppingKey && stop(stoppingKey)} oncancel={() => (stopping = undefined)}>
+    <p>{t('keys.stop.text')}</p>
+  </AlertBox>
+{:else if stoppingAll}
+  <AlertBox title={t('keys.stopAll.title', { count: active.length })} icon="key" action={t('keys.stopAll.button', { count: active.length })} busy={busy} onaction={stopAll} oncancel={() => (stoppingAll = false)}>
+    <p>{t('keys.stopAll.text')}</p>
+  </AlertBox>
 {/if}
 
 <style>
@@ -160,9 +148,6 @@
   .end { text-align: right; width: 1%; }
   .stopped td { color: var(--text-muted); }
   .stopped .key-name, .stopped .lens-name { text-decoration: line-through; }
-  .confirm-row { display: flex; align-items: center; gap: 10px; font-size: var(--text-small); line-height: 1.5; }
-  .confirm-row .sign { display: inline-flex; color: var(--signal-urgent); font-size: 18px; }
-  .grow { flex: 1; }
   .foot { display: block; margin: 8px 10px 2px; line-height: 1.5; }
   .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>

@@ -152,5 +152,11 @@ export default {
   'inPlace.cancel': 'Cancel',
   'inPlace.more': 'Edit more',
   'inPlace.failed': 'It could not be saved. Try again in a moment.',
+  'alert.cancel': 'Cancel',
+  'date.open': 'Choose a day',
+  'date.before': 'The month before',
+  'date.after': 'The month after',
+  'date.today': 'Today',
+  'date.invalid': 'Not a day: type it as 1/4/2024 or 1 Apr 2024',
   'environment.ribbon': 'This is Data Hub {environment}, to test in: not prod',
 } as const satisfies Record<keyof typeof nl, string>;
