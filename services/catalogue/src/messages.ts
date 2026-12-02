@@ -329,15 +329,14 @@ export interface Messages {
   projectNotice(notice: ProjectNotice): Promise<{ id: string }>;
 }
 
-/** What identity tells about an Excel key (MSG-KEY-01, MSG-KEY-02): only its User sees the Message. */
-export interface KeyNotice {
-  type: 'MSG-KEY-01' | 'MSG-KEY-02';
-  keyId: string;
-  userId: string;
-  name: string;
-  expires?: string;
-  actor?: string;
-}
+/**
+ * What identity tells about the Excel keys of a User: one revoked by the Data Team (MSG-KEY-02), or, once a month, every
+ * key that ends soon, with its workbook, its Lens, or none for a key of before, and its last day (MSG-KEY-03, DEC-CH-07).
+ * Only that User sees the Message.
+ */
+export type KeyNotice =
+  | { type: 'MSG-KEY-01' | 'MSG-KEY-02'; keyId: string; userId: string; name: string; expires?: string; actor?: string }
+  | { type: 'MSG-KEY-03'; userId: string; userName: string; keys: { name: string; lens: string | null; ends: string }[] };
 
 /**
  * What identity tells about a User (MSG-USR-01, MSG-USR-02, MSG-USR-03). A move to another Permission group says who moved
@@ -1143,6 +1142,15 @@ export function createMessages(db: Kysely<CatalogueDatabase>): Messages {
     },
 
     async keyNotice(notice) {
+      // The keys that end soon are about the User, as a list: each key once, with its Lens or every Lens (MSG-KEY-03).
+      if (notice.type === 'MSG-KEY-03') {
+        const keys = notice.keys.map((key) => ({ name: key.name, scope: key.lens ? 'lens' : 'every', ...(key.lens ? { lens: key.lens } : {}), ends: key.ends }));
+        return db
+          .insertInto('messages')
+          .values({ type: notice.type, subjectKind: 'user', subjectId: notice.userId, writerId: null, params: { subject: notice.userName, user: notice.userId, count: String(keys.length), keys: JSON.stringify(keys) }, state: null })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+      }
       const params: Record<string, string> = { subject: notice.name, user: notice.userId };
       if (notice.expires) params.expires = notice.expires;
       if (notice.actor) params.actor = notice.actor;

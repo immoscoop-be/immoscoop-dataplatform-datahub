@@ -9,7 +9,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 
 | File | Requirements | Edge cases | Decisions | Open points |
 | --- | --- | --- | --- | --- |
-| [Data Hub design principles](../design/principles.md) | – | – | 372 | 143 (26 open, 117 done) |
+| [Data Hub design principles](../design/principles.md) | – | – | 374 | 144 (26 open, 118 done) |
 | [Backlog](../overview/backlog.md) | – | – | – | 7 (5 open, 2 done) |
 | [Data Hub](../overview/data-hub.md) | – | – | 78 | – |
 | [Open themes](../overview/open-themes.md) | – | – | 6 | 47 (7 open, 40 done) |
@@ -25,7 +25,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Reports](functional/10-reports.md) | – | – | – | – |
 | [Beta and promotion](functional/11-beta-and-promotion.md) | – | – | – | 1 (1 done) |
 | [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 17 (1 proposed, 16 implemented) | 4 (4 implemented) | 13 | 2 (1 open, 1 done) |
-| [Channels](functional/13-channels.md) | 6 (5 proposed, 1 implemented) | – | 6 | 4 (2 open, 2 done) |
+| [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 7 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
 | [EDA](functional/15-eda.md) | 20 (20 implemented) | – | 37 | 13 (7 open, 6 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
@@ -38,7 +38,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Collections: technical requirements](technical/03-collections.md) | 10 (10 implemented) | – | – | 2 (2 done) |
 | [Resources: technical requirements](technical/04-stacks-and-resources.md) | 44 (44 implemented) | – | – | – |
 | [Log and notifications: technical requirements](technical/07-log-and-notifications.md) | 5 (5 implemented) | – | – | – |
-| [Lenses: technical requirements](technical/09-lenses.md) | 10 (10 implemented) | – | – | – |
+| [Lenses: technical requirements](technical/09-lenses.md) | 11 (11 implemented) | – | – | – |
 | [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md) | 10 (10 implemented) | – | – | – |
 | [Conversations: technical requirements](technical/14-conversations.md) | 5 (5 implemented) | – | – | – |
 | [EDA: technical requirements](technical/15-eda.md) | 12 (12 implemented) | – | – | – |
@@ -382,9 +382,9 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 
 | ID | Title | Status | Confluence | Screens | Realised by | Commits |
 | --- | --- | --- | --- | --- | --- | --- |
-| [FR-PL-01](functional/12-permissions-and-library-cards.md#fr-pl-01) | A User makes an Excel key on My page, and sees it once | Implemented | – | [my-page](../design/screens/my-page.html) | [TR-PL-01](technical/12-permissions-and-library-cards.md#tr-pl-01) | – |
-| [FR-PL-02](functional/12-permissions-and-library-cards.md#fr-pl-02) | My page lists the Excel keys of its User, and revokes one | Implemented | – | [my-page](../design/screens/my-page.html) | [TR-PL-01](technical/12-permissions-and-library-cards.md#tr-pl-01) | – |
-| [FR-PL-03](functional/12-permissions-and-library-cards.md#fr-pl-03) | An Excel key lasts a year, and stops with its User | Implemented | – | [admin-keys](../design/screens/admin-keys.html), [my-page](../design/screens/my-page.html) | [TR-PL-01](technical/12-permissions-and-library-cards.md#tr-pl-01), [TR-PL-02](technical/12-permissions-and-library-cards.md#tr-pl-02) | – |
+| [FR-PL-01](functional/12-permissions-and-library-cards.md#fr-pl-01) | A User makes an Excel key on My page, and sees it once | Implemented | – | [my-page](../design/screens/my-page.html) | [TR-PL-01](technical/12-permissions-and-library-cards.md#tr-pl-01) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) refs, 2026-12-02 |
+| [FR-PL-02](functional/12-permissions-and-library-cards.md#fr-pl-02) | My page lists the Excel keys of its User, and revokes one | Implemented | – | [my-page](../design/screens/my-page.html) | [TR-PL-01](technical/12-permissions-and-library-cards.md#tr-pl-01) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) refs, 2026-12-02 |
+| [FR-PL-03](functional/12-permissions-and-library-cards.md#fr-pl-03) | An Excel key lasts a year, and stops with its User | Implemented | – | [admin-keys](../design/screens/admin-keys.html), [my-page](../design/screens/my-page.html) | [TR-PL-01](technical/12-permissions-and-library-cards.md#tr-pl-01), [TR-PL-02](technical/12-permissions-and-library-cards.md#tr-pl-02) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) refs, 2026-12-02 |
 | [FR-PL-04](functional/12-permissions-and-library-cards.md#fr-pl-04) | A User is in one Permission group, and a new User gets the default | Implemented | – | [admin-users](../design/screens/admin-users.html) | [TR-PL-04](technical/12-permissions-and-library-cards.md#tr-pl-04) | – |
 | [FR-PL-05](functional/12-permissions-and-library-cards.md#fr-pl-05) | A Permission group holds every Permission, each with its values | Implemented | – | [admin-permission-groups](../design/screens/admin-permission-groups.html) | [TR-PL-03](technical/12-permissions-and-library-cards.md#tr-pl-03), [TR-PL-04](technical/12-permissions-and-library-cards.md#tr-pl-04) | – |
 | [FR-PL-06](functional/12-permissions-and-library-cards.md#fr-pl-06) | Users lists every User, with their Permission group | Implemented | – | [admin-users](../design/screens/admin-users.html) | [TR-PL-07](technical/12-permissions-and-library-cards.md#tr-pl-07) | – |
@@ -410,6 +410,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [FR-CH-04](functional/13-channels.md#fr-ch-04) | Documentation built into the interface and the MCP | Proposed | – | – | – | – |
 | [FR-CH-05](functional/13-channels.md#fr-ch-05) | Every feature updates the documentation | Proposed | – | – | – | – |
 | [FR-CH-06](functional/13-channels.md#fr-ch-06) | Charts, the gallery of semgraph | Implemented | – | [charts](../design/screens/charts.html) | [TR-PF-34](technical/00-platform.md#tr-pf-34) | – |
+| [FR-CH-07](functional/13-channels.md#fr-ch-07) | A colleague gets a Lens in Excel from its page, with a key for each workbook | Implemented | – | [lens](../design/screens/lens.html), [my-page](../design/screens/my-page.html), [admin-keys](../design/screens/admin-keys.html) | [TR-LE-11](technical/09-lenses.md#tr-le-11) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) implements, 2026-12-02 |
 
 ### [Conversations](functional/14-conversations.md)
 
@@ -656,7 +657,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-PF-04](technical/00-platform.md#tr-pf-04) | Every service authorises itself | Implemented | [NFR-SEC-01](non-functional/security.md#nfr-sec-01), [FR-SR-16](functional/04-stacks-and-resources.md#fr-sr-16), [FR-SR-18](functional/04-stacks-and-resources.md#fr-sr-18) | – |
 | [TR-PF-05](technical/00-platform.md#tr-pf-05) | Calls between services | Implemented | [NFR-SEC-01](non-functional/security.md#nfr-sec-01), [FR-SR-11](functional/04-stacks-and-resources.md#fr-sr-11) | – |
 | [TR-PF-06](technical/00-platform.md#tr-pf-06) | Claude signs in through identity | Implemented | [DEC-UM-02](functional/02-user-management.md#dec-um-02), [DEC-PF-03](technical/00-platform.md#dec-pf-03) | – |
-| [TR-PF-07](technical/00-platform.md#tr-pf-07) | Excel uses the Excel key | Implemented | [DEC-DH-47](../overview/data-hub.md#dec-dh-47), [DEC-PF-02](technical/00-platform.md#dec-pf-02) | – |
+| [TR-PF-07](technical/00-platform.md#tr-pf-07) | Excel uses the Excel key | Implemented | [DEC-DH-47](../overview/data-hub.md#dec-dh-47), [DEC-PF-02](technical/00-platform.md#dec-pf-02) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) refs, 2026-12-02 |
 | [TR-PF-08](technical/00-platform.md#tr-pf-08) | One schema per service | Implemented | [DEC-PF-05](technical/00-platform.md#dec-pf-05), [DEC-DH-55](../overview/data-hub.md#dec-dh-55) | – |
 | [TR-PF-09](technical/00-platform.md#tr-pf-09) | Migrations per service | Implemented | [DEC-DH-59](../overview/data-hub.md#dec-dh-59) | – |
 | [TR-PF-10](technical/00-platform.md#tr-pf-10) | API contracts from zod schemas | Specified | [DEC-PF-07](technical/00-platform.md#dec-pf-07), [DEC-PF-03](technical/00-platform.md#dec-pf-03) | – |
@@ -806,12 +807,13 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-LE-08](technical/09-lenses.md#tr-le-08) | Excel gets the result of a Lens as CSV, with an Excel key | Implemented | [DEC-CH-06](functional/13-channels.md#dec-ch-06), [FR-CH-01](functional/13-channels.md#fr-ch-01), [DEC-UX-159](../design/principles.md#dec-ux-159), [TR-PF-07](technical/00-platform.md#tr-pf-07) | – |
 | [TR-LE-09](technical/09-lenses.md#tr-le-09) | Deleting a Lens keeps its record | Implemented | [FR-LE-18](functional/09-lenses.md#fr-le-18), [DEC-LE-21](functional/09-lenses.md#dec-le-21) | – |
 | [TR-LE-10](technical/09-lenses.md#tr-le-10) | The fields of a Lens keep their descriptions | Implemented | [FR-LE-19](functional/09-lenses.md#fr-le-19), [DEC-UX-227](../design/principles.md#dec-ux-227), [DEC-UX-230](../design/principles.md#dec-ux-230), [DEC-UX-231](../design/principles.md#dec-ux-231) | – |
+| [TR-LE-11](technical/09-lenses.md#tr-le-11) | Excel reads a Lens as an OData feed at the address of its key | Implemented | [FR-CH-07](functional/13-channels.md#fr-ch-07), [DEC-CH-07](functional/13-channels.md#dec-ch-07), [DEC-UX-381](../design/principles.md#dec-ux-381) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) implements, 2026-12-02 |
 
 ### [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md)
 
 | ID | Title | Status | Realises | Commits |
 | --- | --- | --- | --- | --- |
-| [TR-PL-01](technical/12-permissions-and-library-cards.md#tr-pl-01) | identity keeps Excel keys as hashes, each for a year | Implemented | [FR-PL-01](functional/12-permissions-and-library-cards.md#fr-pl-01), [FR-PL-02](functional/12-permissions-and-library-cards.md#fr-pl-02), [FR-PL-03](functional/12-permissions-and-library-cards.md#fr-pl-03), [DEC-DH-47](../overview/data-hub.md#dec-dh-47) | – |
+| [TR-PL-01](technical/12-permissions-and-library-cards.md#tr-pl-01) | identity keeps Excel keys as hashes, each for a year | Implemented | [FR-PL-01](functional/12-permissions-and-library-cards.md#fr-pl-01), [FR-PL-02](functional/12-permissions-and-library-cards.md#fr-pl-02), [FR-PL-03](functional/12-permissions-and-library-cards.md#fr-pl-03), [DEC-DH-47](../overview/data-hub.md#dec-dh-47) | [26f26a93](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/26f26a93633b6238e8efcefbe003dbd0b972d52c) refs, 2026-12-02 |
 | [TR-PL-02](technical/12-permissions-and-library-cards.md#tr-pl-02) | The User of a key hears that it expires, or that the Data Team revoked it | Implemented | [FR-PL-03](functional/12-permissions-and-library-cards.md#fr-pl-03) | – |
 | [TR-PL-03](technical/12-permissions-and-library-cards.md#tr-pl-03) | One catalogue of Permissions, in contracts | Implemented | [FR-PL-05](functional/12-permissions-and-library-cards.md#fr-pl-05), [DEC-PL-01](functional/12-permissions-and-library-cards.md#dec-pl-01) | – |
 | [TR-PL-04](technical/12-permissions-and-library-cards.md#tr-pl-04) | identity keeps the Permission groups and the group of every User | Implemented | [FR-PL-04](functional/12-permissions-and-library-cards.md#fr-pl-04), [FR-PL-05](functional/12-permissions-and-library-cards.md#fr-pl-05), [FR-PL-08](functional/12-permissions-and-library-cards.md#fr-pl-08), [FR-PL-10](functional/12-permissions-and-library-cards.md#fr-pl-10) | – |

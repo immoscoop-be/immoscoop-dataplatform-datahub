@@ -147,6 +147,10 @@ export interface ExcelKey {
   /** Who revoked it, by name, and by Google ID. */
   revokedBy: string | null;
   revokedById: string | null;
+  /** The Lens it opens, by its name when it was made; null for a key of before, for every Lens (DEC-CH-07). */
+  lens?: { id: string; name: string } | null;
+  /** The reference of its own address, `/odata/k/{ref}`; null for a key of before. */
+  ref?: string | null;
 }
 
 /** An Excel key with its User, as the Data Team lists every key (FR-PL-03). */
@@ -211,9 +215,13 @@ export function createIdentity(config: Config, session: Pick<Session, 'accessTok
     async excelKeys(): Promise<ExcelKey[]> {
       return ((await (await call('/me/excel-keys')).json()) as { keys: ExcelKey[] }).keys;
     },
-    /** Makes an Excel key: the key itself comes this once, and never again (FR-PL-01). */
-    async makeExcelKey(name: string): Promise<{ key: ExcelKey; secret: string }> {
-      return (await call('/me/excel-keys', { method: 'POST', body: { name } })).json() as Promise<{ key: ExcelKey; secret: string }>;
+    /** Makes an Excel key for a Lens and a workbook: the key itself comes this once, and never again (FR-PL-01, DEC-CH-07). */
+    async makeExcelKey(name: string, lens: { id: string; name: string }): Promise<{ key: ExcelKey; secret: string }> {
+      return (await call('/me/excel-keys', { method: 'POST', body: { name, lensId: lens.id, lensName: lens.name } })).json() as Promise<{ key: ExcelKey; secret: string }>;
+    },
+    /** Stops every Excel key of the User that still works, for a lost laptop (DEC-CH-07): how many. */
+    async stopAllExcelKeys(): Promise<number> {
+      return ((await (await call('/me/excel-keys/stop-all', { method: 'POST' })).json()) as { stopped: number }).stopped;
     },
     async revokeExcelKey(id: string): Promise<void> {
       await call(`/me/excel-keys/${encodeURIComponent(id)}`, { method: 'DELETE' });

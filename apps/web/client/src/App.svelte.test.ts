@@ -1323,10 +1323,26 @@ function serve({
       return json({ keys: excelKeys });
     }
     if (path === '/me/excel-keys' && method === 'POST') {
-      const body = JSON.parse(init.body as string) as { name: string };
-      const key = { id: `k-${excelKeys.length + 1}`, name: body.name, createdAt: '2026-10-31T08:00:00Z', lastUsedAt: null, expiresAt: '2027-10-31T08:00:00Z', revokedAt: null, revokedBy: null };
+      // For one Lens and one workbook, with the reference of its own address (DEC-CH-07).
+      const body = JSON.parse(init.body as string) as { name: string; lensId: string; lensName: string };
+      const key = {
+        id: `k-${excelKeys.length + 1}`,
+        name: body.name,
+        lens: { id: body.lensId, name: body.lensName },
+        ref: '9b2e41d7c35a',
+        createdAt: new Date().toISOString(),
+        lastUsedAt: null,
+        expiresAt: new Date(Date.now() + 365 * 86_400_000).toISOString(),
+        revokedAt: null,
+        revokedBy: null,
+      };
       excelKeys.unshift(key);
       return json({ key, secret: 'dhx_once-and-never-again-0123456' }, 201);
+    }
+    if (path === '/me/excel-keys/stop-all' && method === 'POST') {
+      const working = excelKeys.filter((key) => !key.revokedAt && new Date(String(key.expiresAt)).getTime() > Date.now());
+      working.forEach((key) => Object.assign(key, { revokedAt: new Date().toISOString(), revokedBy: 'Max Verstraete' }));
+      return json({ stopped: working.length });
     }
     const keyOn = /^\/me\/excel-keys\/([^/]+)$/.exec(path);
     if (keyOn && method === 'DELETE') {
@@ -1787,45 +1803,42 @@ describe('the web app, signed in', () => {
     expect(screen.getByRole('radio', { checked: true }).textContent).toContain('Tide');
   });
 
-  it('lists the Excel keys of the User on My page, makes one shown only once, and revokes one after asking (FR-PL-01, FR-PL-02)', async () => {
+  it('lists every Excel key of the User with its Lens on My page, stops one after asking, and all with Stop all (FR-PL-02, DEC-UX-381, DEC-CH-07)', async () => {
+    const soon = new Date(Date.now() + 10 * 86_400_000).toISOString();
     const calls = serve({
       settings: { language: 'en' },
-      excelKeys: [{ id: 'k-old', name: 'Old laptop', createdAt: '2025-11-20T08:00:00Z', lastUsedAt: null, expiresAt: '2026-11-20T08:00:00Z', revokedAt: null, revokedBy: null }],
+      excelKeys: [
+        { id: 'k-lens', name: 'Q4 review.xlsx', lens: { id: 'l1', name: 'Leads per source, week by week' }, ref: '9b2e41d7c35a', createdAt: '2026-10-20T08:00:00Z', lastUsedAt: null, expiresAt: '2027-10-20T08:00:00Z', revokedAt: null, revokedBy: null },
+        { id: 'k-old', name: 'Old laptop', lens: null, ref: null, createdAt: '2025-11-20T08:00:00Z', lastUsedAt: null, expiresAt: soon, revokedAt: null, revokedBy: null },
+      ],
     });
     open('/me/keys');
     render(App, { config: CONFIG });
     const table = within(await screen.findByRole('table', { name: 'Excel keys' }));
-    const old = (await table.findByText('Old laptop')).closest('tr')!;
-    expect(within(old).getByText('not yet')).toBeTruthy();
-    // It expires within a month: its date in the warning colour.
+    const ofLens = (await table.findByText('Q4 review.xlsx')).closest('tr')!;
+    expect(within(ofLens).getByRole('link', { name: 'Leads per source, week by week' }).getAttribute('href')).toBe('/lenses/l1');
+    const old = table.getByText('Old laptop').closest('tr')!;
+    expect(within(old).getByText('Every Lens, an older key')).toBeTruthy();
+    // It ends within a month: its date in the warning colour.
     expect(old.querySelector('.soon')).toBeTruthy();
+    // A key is made on the page of its Lens, not here.
+    expect(screen.queryByRole('button', { name: 'New Excel key' })).toBeNull();
 
-    await fireEvent.click(screen.getByRole('button', { name: 'New Excel key' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'New Excel key' }));
-    await fireEvent.click(sheet.getByRole('button', { name: 'Make the key' }));
-    expect(sheet.getByText('A name has 1 to 80 characters.')).toBeTruthy();
-    await fireEvent.input(sheet.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Excel on my laptop' } });
-    await fireEvent.click(sheet.getByRole('button', { name: 'Make the key' }));
-    expect(await sheet.findByText('dhx_once-and-never-again-0123456')).toBeTruthy();
-    expect(sheet.getByText('You see it only now.')).toBeTruthy();
-    expect(calls).toContainEqual({ method: 'POST', path: '/me/excel-keys', body: { name: 'Excel on my laptop' } });
-    await fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // Once closed, the key itself is gone for good: only its name is in the list.
-    expect(await table.findByText('Excel on my laptop')).toBeTruthy();
-    expect(screen.queryByText('dhx_once-and-never-again-0123456')).toBeNull();
-
-    // Revoke asks first, in the place of the row.
-    await fireEvent.click(within(table.getByText('Old laptop').closest('tr')!).getByRole('button', { name: 'Revoke' }));
-    expect(table.getByText('Revoke “Old laptop”?')).toBeTruthy();
+    // Stop asks first, in the place of the row.
+    await fireEvent.click(within(ofLens).getByRole('button', { name: 'Stop Q4 review.xlsx' }));
+    expect(table.getByText('Stop “Q4 review.xlsx”?')).toBeTruthy();
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
-    await fireEvent.click(table.getAllByRole('button', { name: 'Revoke' }).find((button) => button.closest('tr')?.classList.contains('confirm'))!);
-    expect(calls).toContainEqual({ method: 'DELETE', path: '/me/excel-keys/k-old' });
-    // It stays in the list, struck through.
-    await vi.waitFor(() => expect(table.getByText('Old laptop').closest('tr')!.classList.contains('revoked')).toBe(true));
-    const revoked = table.getByText('Old laptop').closest('tr')!;
-    expect(within(revoked).getByText(/^revoked /)).toBeTruthy();
-    expect(within(revoked).queryByRole('button', { name: 'Revoke' })).toBeNull();
+    await fireEvent.click(table.getAllByRole('button', { name: 'Stop' }).find((button) => button.closest('tr')?.classList.contains('confirm'))!);
+    expect(calls).toContainEqual({ method: 'DELETE', path: '/me/excel-keys/k-lens' });
+    await vi.waitFor(() => expect(table.getByText('Q4 review.xlsx').closest('tr')!.classList.contains('stopped')).toBe(true));
+
+    // Stop all, for a lost laptop: asks on top of the list, naming how many still work.
+    await fireEvent.click(screen.getByRole('button', { name: 'Stop all' }));
+    expect(table.getByText('Stop your one key?')).toBeTruthy();
+    await fireEvent.click(table.getByRole('button', { name: 'Stop it' }));
+    expect(calls).toContainEqual({ method: 'POST', path: '/me/excel-keys/stop-all' });
+    await vi.waitFor(() => expect(table.getByText('Old laptop').closest('tr')!.classList.contains('stopped')).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Stop all' })).toBeNull();
   });
 
   it('shows three dots where a page will show, while it is read (DEC-UX-165)', async () => {
@@ -6038,18 +6051,51 @@ describe('Lenses', () => {
     expect(its.getByText('Geschreven door wie hem maakte')).toBeTruthy();
   });
 
-  it('gives the address of a Lens for Excel, with the steps and a way to an Excel key (FR-PL-01, DEC-UX-159)', async () => {
-    serve({ groups: ['g1'], lenses: [{ ...LENS }] });
+  it('makes an Excel key for a Lens and a workbook in Open in Excel: its own address, the user name and the key once, with the steps through OData (FR-PL-01, DEC-UX-381, DEC-CH-07)', async () => {
+    const calls = serve({ groups: ['g1'], lenses: [{ ...LENS }] });
     open('/lenses/l1');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
     await fireEvent.click(await main.findByRole('button', { name: /Open in Excel/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Open in Excel' }));
-    expect(sheet.getByText('https://query.test/excel/lenses/l1')).toBeTruthy();
     expect(sheet.getByText(/hoogstens 10.000 rijen/)).toBeTruthy();
-    expect(sheet.getByRole('link', { name: 'Nog geen key? Maak er een op Mijn pagina.' }).getAttribute('href')).toBe('/me/keys');
+    expect(await sheet.findByText('Nog geen. Maak er een voor elk werkboek dat deze Lens moet ophalen.')).toBeTruthy();
+
+    await fireEvent.click(sheet.getByRole('button', { name: 'Nieuwe Excel key' }));
+    await fireEvent.click(sheet.getByRole('button', { name: 'Maak de key' }));
+    expect(sheet.getByText('Geef het werkboek een naam van 1 tot 80 tekens.')).toBeTruthy();
+    await fireEvent.input(sheet.getByRole('textbox', { name: /Voor welk werkboek/ }), { target: { value: 'Q4 review.xlsx' } });
+    await fireEvent.click(sheet.getByRole('button', { name: 'Maak de key' }));
+    expect(await sheet.findByText('dhx_once-and-never-again-0123456')).toBeTruthy();
+    expect(calls).toContainEqual({ method: 'POST', path: '/me/excel-keys', body: { name: 'Q4 review.xlsx', lensId: 'l1', lensName: 'Leads per source, week by week' } });
+    // The three things Excel asks for: the key's own address, the user name and the key, each to copy.
+    expect(sheet.getByText('https://query.test/odata/k/9b2e41d7c35a/Rows')).toBeTruthy();
+    expect(sheet.getByText('max@thenextimmoscoop.be')).toBeTruthy();
+    expect(sheet.getAllByRole('button', { name: /^Kopieer/ })).toHaveLength(3);
+    expect(sheet.getByText(/Van OData-feed/)).toBeTruthy();
+    expect(sheet.getByText(/Kies het volledige adres: het hoort bij deze key alleen/)).toBeTruthy();
+
+    // Done: the key is in the list, the key itself is gone for good.
     await fireEvent.click(sheet.getByRole('button', { name: 'Klaar' }));
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await sheet.findByText('Q4 review.xlsx')).toBeTruthy();
+    expect(sheet.queryByText('dhx_once-and-never-again-0123456')).toBeNull();
+    expect(sheet.getByRole('link', { name: 'Al mijn Excel keys' }).getAttribute('href')).toBe('/me/keys');
+    // Stop asks in its place.
+    await fireEvent.click(sheet.getByRole('button', { name: 'Stoppen Q4 review.xlsx' }));
+    expect(sheet.getByText('“Q4 review.xlsx” stoppen?')).toBeTruthy();
+    await fireEvent.click(sheet.getAllByRole('button', { name: 'Stoppen' }).at(-1)!);
+    expect(calls.some((call) => call.method === 'DELETE' && call.path.startsWith('/me/excel-keys/'))).toBe(true);
+  });
+
+  it('says that Excel cannot get a Lens that reads above what a run may read without approval, and makes no key for it (OP-CH-04, DEC-UX-381)', async () => {
+    serve({ groups: ['g1'], lenses: [{ ...LENS, reads: 840_000_000 }] });
+    open('/lenses/l1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('button', { name: /Open in Excel/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Open in Excel' }));
+    expect(sheet.getByText('Excel kan deze Lens niet ophalen.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'Nieuwe Excel key' })).toBeNull();
   });
 
   it('lists the Lenses of a Collection on its page and in the panel (FR-CO-28, FR-CO-36)', async () => {

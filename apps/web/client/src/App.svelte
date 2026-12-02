@@ -45,7 +45,7 @@
   import { provideScreenCommands } from './lib/commands.svelte.js';
   import { collectionPath, edaPath, GROUPS, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, probePath, queryPath, resourcePath, route } from './lib/routes.js';
   import { Router } from './lib/router.svelte.js';
-  import { can, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, reach, sees } from './lib/permissions.js';
+  import { can, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, permissionValue, rangesOf, reach, sees } from './lib/permissions.js';
   import { ADMIN_TOOLS, type AdminTool, SECTIONS, sectionFor, sectionLabel, toolsFor } from './lib/sections.js';
   import { createSession, SignInProblem } from './lib/session.js';
   import { Settings } from './lib/settings.svelte.js';
@@ -1603,7 +1603,15 @@
         <LensPage
           {lens}
           messages={messagesButton}
-          excelAddress={can(permissions, 'excel.keys') ? `${config.queryUrl}/excel/lenses/${encodeURIComponent(lens.id)}` : undefined}
+          excel={can(permissions, 'excel.keys')
+            ? {
+                email: signedIn.me.email,
+                identity,
+                feedOf: (ref: string) => `${config.queryUrl}/odata/k/${encodeURIComponent(ref)}/Rows`,
+                lifetimeDays: Number(permissionValue(permissions, 'excel.keys', 'lifetimeDays') ?? 365),
+                approve: rangesOf(permissions).approve,
+              }
+            : undefined}
           canQuery={can(permissions, 'queries.make')}
           client={queries}
           collection={collections?.find((collection) => collection.id === lens.collectionId)}

@@ -175,7 +175,7 @@ describe.skipIf(!url)('Users and Permission groups in Admin (FR-PL-06 to FR-PL-1
     const max = await as('max');
     const store = createStore(database.db);
     const { refreshToken } = await store.startSession({ googleId: 'an', clientId: 'web', lifetimeSeconds: 3600 });
-    const { secret } = await createExcelKeys(database.db).make('an', 'Weekly sheet');
+    const { secret, key } = await createExcelKeys(database.db).make('an', 'Weekly sheet', { id: '7f3c2a91-0b4e-4c1d-9a55-2e8f61d0c7ab', name: 'Leads per source name' });
 
     expect((await (await as('an', 'businessAnalyst'))('PUT', '/users/ruth/active', { active: false })).statusCode).toBe(403);
     expect((await max('PUT', '/users/an/active', { active: 'no' })).statusCode).toBe(400);
@@ -186,14 +186,14 @@ describe.skipIf(!url)('Users and Permission groups in Admin (FR-PL-06 to FR-PL-1
     expect(off.json().user.deactivated).toMatchObject({ by: 'max' });
     // Their sessions end at once, in the web app and in Claude; their Excel keys stop, kept as they are.
     expect(await store.checkRefreshToken(refreshToken, 'web')).toBe('ended');
-    expect((await createExcelKeys(database.db).use(secret))?.user.deactivated).toBe(true);
+    expect((await createExcelKeys(database.db).use(secret, key.ref ?? undefined))?.user.deactivated).toBe(true);
     expect(await store.deactivated('an')).toBe(true);
     // Nothing else of theirs changes: their Permission group stays.
     expect(off.json().user.permissionGroup.name).toBe('Business analyst');
 
     const on = await max('PUT', '/users/an/active', { active: true });
     expect(on.json().user.deactivated).toBeNull();
-    expect((await createExcelKeys(database.db).use(secret))?.user.deactivated).toBe(false);
+    expect((await createExcelKeys(database.db).use(secret, key.ref ?? undefined))?.user.deactivated).toBe(false);
 
     // Max is the only User of Admin who signs in: switching him off, or moving him out, would lock Data Hub out.
     expect((await (await as('ruth'))('PUT', '/users/max/active', { active: false })).json().error).toBe('last_admin');

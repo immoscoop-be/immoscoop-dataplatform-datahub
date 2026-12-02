@@ -7,8 +7,15 @@ import { decodeJwt } from 'jose';
  * kept for the lifetime of that token, so that services only ever handle Access Tokens.
  */
 export interface ExcelKeyExchanger {
-  /** The Access Token of the User of a key; undefined when the key is not known, revoked or expired. */
+  /** The Access Token of the User of a key of before, for every Lens (DEC-CH-06); undefined when the key is not known, revoked or expired, or is for one Lens. */
   accessToken(key: string): Promise<string | undefined>;
+  /**
+   * A key at its own address `ref` (DEC-CH-07): the Access Token of its User, and the Lens it opens; undefined when the
+   * key is not known, revoked or expired, or is not the key of that address.
+   */
+  exchange(key: string, ref: string): Promise<{ accessToken: string; lensId: string } | undefined>;
+  /** Tells identity that a Lens was deleted, so that its keys stop at once (DEC-CH-07). */
+  lensDeleted(lensId: string): Promise<void>;
 }
 
 export interface ExcelKeyExchangerOptions {
@@ -37,29 +44,46 @@ const KEPT = 1000;
 export function createExcelKeyExchanger(options: ExcelKeyExchangerOptions): ExcelKeyExchanger {
   const request = options.request ?? fetch;
   const now = options.now ?? Date.now;
-  // By the hash of a key, never the key itself.
-  const kept = new Map<string, { token: string; until: number }>();
+  // By the hash of a key and the address it was used at, never the key itself.
+  const kept = new Map<string, { token: string; lensId: string | null; until: number }>();
+
+  async function exchanged(key: string, ref?: string): Promise<{ token: string; lensId: string | null } | undefined> {
+    const id = createHash('sha256').update(`${ref ?? ''}:${key}`).digest('base64url');
+    const cached = kept.get(id);
+    if (cached && cached.until > now()) return cached;
+    kept.delete(id);
+    const response = await request(`${options.identityUrl}/internal/excel-keys/exchange`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${await options.idToken(options.identityUrl)}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ key, ...(ref ? { ref } : {}) }),
+    });
+    if (response.status === 401) return undefined;
+    if (!response.ok) throw new Error(`identity answered ${response.status} to the exchange of an Excel key`);
+    const { accessToken, lensId = null } = (await response.json()) as { accessToken: string; lensId?: string | null };
+    const exp = decodeJwt(accessToken).exp;
+    if (exp) {
+      if (kept.size >= KEPT) kept.delete(kept.keys().next().value!);
+      kept.set(id, { token: accessToken, lensId, until: exp * 1000 - MARGIN_MS });
+    }
+    return { token: accessToken, lensId };
+  }
 
   return {
     async accessToken(key) {
-      const id = createHash('sha256').update(key).digest('base64url');
-      const cached = kept.get(id);
-      if (cached && cached.until > now()) return cached.token;
-      kept.delete(id);
-      const response = await request(`${options.identityUrl}/internal/excel-keys/exchange`, {
+      const found = await exchanged(key);
+      return found && found.lensId === null ? found.token : undefined;
+    },
+    async exchange(key, ref) {
+      const found = await exchanged(key, ref);
+      return found && found.lensId ? { accessToken: found.token, lensId: found.lensId } : undefined;
+    },
+    async lensDeleted(lensId) {
+      const response = await request(`${options.identityUrl}/internal/excel-keys/lens-deleted`, {
         method: 'POST',
         headers: { authorization: `Bearer ${await options.idToken(options.identityUrl)}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ key }),
+        body: JSON.stringify({ lensId }),
       });
-      if (response.status === 401) return undefined;
-      if (!response.ok) throw new Error(`identity answered ${response.status} to the exchange of an Excel key`);
-      const { accessToken } = (await response.json()) as { accessToken: string };
-      const exp = decodeJwt(accessToken).exp;
-      if (exp) {
-        if (kept.size >= KEPT) kept.delete(kept.keys().next().value!);
-        kept.set(id, { token: accessToken, until: exp * 1000 - MARGIN_MS });
-      }
-      return accessToken;
+      if (!response.ok) throw new Error(`identity answered ${response.status} when told that a Lens was deleted`);
     },
   };
 }

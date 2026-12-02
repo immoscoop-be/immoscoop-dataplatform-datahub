@@ -9,7 +9,7 @@ import { missingIn, missingOf } from './broken.js';
 import { type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource } from './catalogue.js';
 import type { NamedResource, QueryKind } from './database.js';
 import { edaRoutes } from './eda-api.js';
-import { lensRoutes } from './lens-api.js';
+import { type ExcelRun, lensRoutes } from './lens-api.js';
 import { bigQueryTable, outsideTable } from './outside.js';
 import type { Lenses } from './lenses.js';
 import { bind, type Parameter, parseParameters } from './parameters.js';
@@ -633,9 +633,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
 
   /**
    * Runs a query of the User: checked again, then a job of BigQuery, the run kept in the Query Log. For Excel,
-   * its first rows as CSV, at most `excel.rows` (DEC-CH-06), instead of the first page.
+   * its first rows, at most `excel.rows`, instead of the first page: as CSV (DEC-CH-06), or as `excel.send` sends them, as
+   * OData (DEC-CH-07).
    */
-  async function execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean }, excel?: { rows: number }) {
+  async function execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean }, excel?: ExcelRun) {
     let checked: Preflight;
     let resources: ResourceOfQuery[];
     let accepted = false;
@@ -681,7 +682,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         rowCount: finished.totalRows,
         columns: finished.columns,
       });
-      if (excel) return sendCsv(reply, finished, excel.rows, done.queryRef);
+      if (excel) {
+        const rows = await firstRows(finished, excel.rows);
+        if (excel.send) return excel.send(reply, { columns: finished.columns, rows, total: finished.totalRows, queryRef: done.queryRef });
+        return sendCsv(reply, finished, rows, done.queryRef);
+      }
       return reply.code(201).send({ run: runView(done), page: pageView(finished, 1) });
     } catch (error) {
       const failed = await queries.failRun(run.id, error instanceof Error ? error.message : String(error));
@@ -695,18 +700,22 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
   }
 
-  /**
-   * The result for Excel as CSV with a header of its column names: its first rows, read on from the same job
-   * where BigQuery gave fewer, at most `limit` (DEC-CH-06). Its Query ID is in a header, so that the run can be
-   * traced back (FR-LN-06).
-   */
-  async function sendCsv(reply: FastifyReply, finished: Finished, limit: number, queryRef: string) {
+  /** The first rows of a result for Excel, read on from the same job where BigQuery gave fewer, at most `limit` (DEC-CH-06). */
+  async function firstRows(finished: Finished, limit: number): Promise<(string | null)[][]> {
     const rows = finished.rows.slice(0, limit);
     while (rows.length < Math.min(limit, finished.totalRows)) {
       const page = await bigquery.page(finished, rows.length, limit - rows.length);
       if (page.rows.length === 0) break;
       rows.push(...page.rows.slice(0, limit - rows.length));
     }
+    return rows;
+  }
+
+  /**
+   * The result for Excel as CSV with a header of its column names (DEC-CH-06). Its Query ID is in a header, so that the
+   * run can be traced back (FR-LN-06).
+   */
+  async function sendCsv(reply: FastifyReply, finished: Finished, rows: (string | null)[][], queryRef: string) {
     const cell = (value: string | null) => (value === null ? '' : /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
     const lines = [finished.columns.map((column) => cell(column.name)).join(','), ...rows.map((row) => row.map(cell).join(','))];
     return reply

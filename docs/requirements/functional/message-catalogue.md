@@ -30,7 +30,7 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 | User | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-04](#msg-cnv-04), [MSG-CNV-07](#msg-cnv-07) | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-LRN-01](#msg-lrn-01) | [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-LEN-01](#msg-len-01), [MSG-QRY-01](#msg-qry-01) |
 | Owner | [MSG-RES-07](#msg-res-07) | – | – |
 | Data Team | [MSG-CNV-05](#msg-cnv-05) | – | – |
-| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
+| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-KEY-03](#msg-key-03), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
 
 ## Overview
 
@@ -61,8 +61,9 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 | [MSG-LEN-04](#msg-len-04) | A Lens on your Resource became public | Lens | Data Hub → Owners of its Resources | Nothing | Proposed: 4.5.1 | Proposed |
 | [MSG-LEN-05](#msg-len-05) | A Lens is Broken | Lens | Data Hub → Owner | Something to do | Named: K5.7 | Implemented |
 | [MSG-LEN-06](#msg-len-06) | A Lens was deleted | Lens | Data Hub → who used the Lens lately | Nothing | Named: K5.8 | Implemented |
-| [MSG-KEY-01](#msg-key-01) | An Excel key expires within a month | Excel key | Data Hub → its author | Nothing | Named: K5.9 | Implemented |
+| [MSG-KEY-01](#msg-key-01) | An Excel key expires within a month | Excel key | Data Hub → its author | Nothing | Named: K5.9 | Withdrawn |
 | [MSG-KEY-02](#msg-key-02) | The Data Team revoked an Excel key | Excel key | Data Hub → its author | Nothing | Named: K5.9 | Implemented |
+| [MSG-KEY-03](#msg-key-03) | Excel keys end soon | User | Data Hub → its author | Nothing | Named: K5.9 | Implemented |
 | [MSG-USR-01](#msg-usr-01) | A User was moved to another Permission group | User | Data Hub → its author | Nothing | Named: K5.10 | Implemented |
 | [MSG-USR-02](#msg-usr-02) | A member of the Data Team got Admin back | User | Data Hub → Data Team | Nothing | Named: K5.10 | Implemented |
 | [MSG-USR-03](#msg-usr-03) | A new User signed in for the first time | User | Data Hub → Data Team | Nothing | Named: K5.10 | Implemented |
@@ -2802,10 +2803,10 @@ It no longer runs, also not in Excel, and is listed nowhere. Its runs and the me
 | Kind | Data Hub |
 | About | Excel key |
 | From → to | Data Hub → its author |
-| When | An Excel key that is not revoked expires within a month; Data Hub looks once a day. |
+| When | An Excel key that is not revoked expires within a month; Data Hub looks once a day. Replaced on 2026-12-02 by [MSG-KEY-03](#msg-key-03), one Message a month for every key that ends ([DEC-CH-07](13-channels.md#dec-ch-07)). |
 | How many | One per key. |
-| Status | Implemented |
-| Comes from | [FR-PL-03](12-permissions-and-library-cards.md#fr-pl-03), [DEC-DH-79](../../overview/data-hub.md#dec-dh-79) |
+| Status | Withdrawn |
+| Comes from | [FR-PL-03](12-permissions-and-library-cards.md#fr-pl-03), [DEC-DH-79](../../overview/data-hub.md#dec-dh-79), [DEC-CH-07](13-channels.md#dec-ch-07) |
 
 **What it asks:** Nothing. Its User can make a new key on My page and put it in Excel, before this one stops.
 
@@ -2892,7 +2893,7 @@ After that, Excel no longer gets data with it. Make a new key on My page and put
 | Status | Implemented |
 | Comes from | [FR-PL-03](12-permissions-and-library-cards.md#fr-pl-03), [DEC-DH-79](../../overview/data-hub.md#dec-dh-79) |
 
-**What it asks:** Nothing. Its User makes a new key on My page if they still need one.
+**What it asks:** Nothing. Its User makes a new key on the page of its Lens, with Open in Excel, if they still need one.
 
 **How it ends:** When it is read.
 
@@ -2906,7 +2907,7 @@ After that, Excel no longer gets data with it. Make a new key on My page and put
 
 > **Dirk Vos van het Data Team trok je Excel key Sales dashboard, shared drive in**
 >
-> Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan op My page een nieuwe, of vraag Dirk Vos waarom.
+> Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan een nieuwe op de pagina van zijn Lens, met Open in Excel, of vraag Dirk Vos waarom.
 
 **Dutch, plain:**
 
@@ -2918,7 +2919,7 @@ Dirk Vos van het Data Team trok je Excel key Sales dashboard, shared drive in. E
 
 > **Dirk Vos of the Data Team revoked your Excel key Sales dashboard, shared drive**
 >
-> From now on, Excel gets no data with it. If you still need it, make a new one on My page, or ask Dirk Vos why.
+> From now on, Excel gets no data with it. If you still need it, make a new one on the page of its Lens, with Open in Excel, or ask Dirk Vos why.
 
 **English, plain:**
 
@@ -2944,7 +2945,7 @@ Template, Dutch, laid out:
 ```markdown
 **{actor} van het Data Team trok je Excel key {subject} in**
 
-Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan op My page een nieuwe, of vraag {actor} waarom.
+Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan een nieuwe op de pagina van zijn Lens, met Open in Excel, of vraag {actor} waarom.
 ```
 
 Template, English, plain:
@@ -2958,7 +2959,131 @@ Template, English, laid out:
 ```markdown
 **{actor} of the Data Team revoked your Excel key {subject}**
 
-From now on, Excel gets no data with it. If you still need it, make a new one on My page, or ask {actor} why.
+From now on, Excel gets no data with it. If you still need it, make a new one on the page of its Lens, with Open in Excel, or ask {actor} why.
+```
+
+</details>
+
+<a id="msg-key-03"></a>
+
+### MSG-KEY-03 · Excel keys end soon
+
+| | |
+| --- | --- |
+| Kind | Data Hub |
+| About | User |
+| From → to | Data Hub → its author |
+| When | In the first days of a month, a User has Excel keys that are not stopped and end before the end of the next month; Data Hub looks once a day and lists each key once. |
+| How many | One per User and month in which a key of theirs ends; only that User sees it. |
+| Status | Implemented |
+| Comes from | [FR-PL-03](12-permissions-and-library-cards.md#fr-pl-03), [DEC-CH-07](13-channels.md#dec-ch-07), [OP-UX-144](../../design/principles.md#op-ux-144) |
+
+**What it asks:** Nothing. Its User makes a new key on the page of each Lens, with Open in Excel, and puts it in its workbook, before the old one ends.
+
+**How it ends:** When it is read; each key stops on its day whatever happens.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| My Excel keys · *Mijn Excel keys* | My page, at its Excel keys | every recipient |
+
+**Learning Card:** Named: **K5.9 A Lens in Excel**. The Message is about the keys with which Excel gets the result of a Lens: the Excel key, OData and refreshing ([DEC-CH-03](13-channels.md#dec-ch-03), [DEC-LR-35](16-learning.md#dec-lr-35)).
+
+**Dutch, laid out**, with the example:
+
+> **2 Excel keys van je eindigen binnenkort**
+>
+> - **Q4 review.xlsx**, voor Leads per source name: tot 31 oktober 2027
+> - **Old laptop**, voor elke Lens: tot 12 november 2027
+>
+> Daarna haalt dat werkboek geen gegevens meer op. Maak op de pagina van de Lens een nieuwe key, met Open in Excel, en zet die in het werkboek in de plaats van de oude.
+
+**Dutch, plain:**
+
+```text
+2 Excel keys van je eindigen binnenkort: Q4 review.xlsx (Leads per source name, tot 31 oktober 2027); Old laptop (elke Lens, tot 12 november 2027). Maak een nieuwe op de pagina van de Lens, met Open in Excel.
+```
+
+**English, laid out**, with the example:
+
+> **2 of your Excel keys end soon**
+>
+> - **Q4 review.xlsx**, for Leads per source name: until 31 October 2027
+> - **Old laptop**, for every Lens: until 12 November 2027
+>
+> After that, the workbook gets no more data. Make a new key on the page of the Lens, with Open in Excel, and put it in the workbook in the place of the old one.
+
+**English, plain:**
+
+```text
+2 of your Excel keys end soon: Q4 review.xlsx (Leads per source name, until 31 October 2027); Old laptop (every Lens, until 12 November 2027). Make a new one on the page of the Lens, with Open in Excel.
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `count` | count | How many of their keys end |
+| `keys` | list | Each key that ends: its workbook, its Lens and its last day |
+| `keys[].name` | name | The workbook the key is for |
+| `keys[].scope` | choice: `lens`, `every` | Whether it opens one Lens, or every Lens, as a key of before |
+| `keys[].lens` | object, optional | The Lens it opens |
+| `keys[].ends` | date | Its last day |
+
+Template, Dutch, plain:
+
+```text
+{count, plural, one {Je Excel key eindigt binnenkort} other {# Excel keys van je eindigen binnenkort}}: {keys}. Maak een nieuwe op de pagina van de Lens, met Open in Excel.
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**{count, plural, one {Je Excel key eindigt binnenkort} other {# Excel keys van je eindigen binnenkort}}**
+
+{keys}
+
+Daarna haalt dat werkboek geen gegevens meer op. Maak op de pagina van de Lens een nieuwe key, met Open in Excel, en zet die in het werkboek in de plaats van de oude.
+```
+
+Template, English, plain:
+
+```text
+{count, plural, one {Your Excel key ends soon} other {# of your Excel keys end soon}}: {keys}. Make a new one on the page of the Lens, with Open in Excel.
+```
+
+Template, English, laid out:
+
+```markdown
+**{count, plural, one {Your Excel key ends soon} other {# of your Excel keys end soon}}**
+
+{keys}
+
+After that, the workbook gets no more data. Make a new key on the page of the Lens, with Open in Excel, and put it in the workbook in the place of the old one.
+```
+
+One item of `keys`, Dutch, plain:
+
+```text
+{name} ({scope, select, lens {{lens}} other {elke Lens}}, tot {ends})
+```
+
+One item of `keys`, Dutch, laid out:
+
+```markdown
+- **{name}**, {scope, select, lens {voor {lens}} other {voor elke Lens}}: tot {ends}
+```
+
+One item of `keys`, English, plain:
+
+```text
+{name} ({scope, select, lens {{lens}} other {every Lens}}, until {ends})
+```
+
+One item of `keys`, English, laid out:
+
+```markdown
+- **{name}**, {scope, select, lens {for {lens}} other {for every Lens}}: until {ends}
 ```
 
 </details>
