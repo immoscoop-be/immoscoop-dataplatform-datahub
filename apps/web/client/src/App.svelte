@@ -14,7 +14,7 @@
   import { Backgrounds } from './lib/background.svelte.js';
   import { createCatalogue, type Collection, type LogEntry, type Resource, type ResourceDetail, type ToComplete } from './lib/catalogue.js';
   import { type ChartsOverview, createCharts } from './lib/charts.js';
-  import type { EdaView } from '@datahub/contracts/eda';
+  import type { EdaOrigin, EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
   import { createEda, type EdaList } from './lib/eda.js';
   import { dragging, type Mover } from './lib/dragging.svelte.js';
   import type { Config } from './lib/config.js';
@@ -642,6 +642,34 @@
     flowBox.show(id, 'eda', { foldsOnSteps: started !== undefined });
     if (!started) foldPanel();
   }
+
+  /**
+   * Opens an EDA-Probe in Query (DEC-ED-43 to DEC-ED-45): eda makes the User's own query in the Project of the EDA, or
+   * answers the one there is; the guide of the EDA opens in the Flow Box if it was not, the way back to the EDA (DEC-ED-47),
+   * and the page goes to the query.
+   */
+  async function openEdaQuery(resource: string, probe: ProbeKey, ask: OpenInQueryAsk): Promise<void> {
+    const answer = await edaClient.openInQuery(resource, probe, ask);
+    if (flowBox.open?.flow !== 'eda' || flowBox.open.resource !== resource) guideEda(resource);
+    refreshProjects();
+    await refreshQueries();
+    router.go(queryPath(answer.queryId));
+  }
+  /**
+   * What a query opened from the EDA asks of it, for a User who may explore Resources (DEC-ED-44): when its EDA-Probe
+   * last ran, to say that it ran again since; and its SQL as it is now, taken again into the query.
+   */
+  const edaOfQuery = $derived(
+    can(permissions, 'eda.use')
+      ? {
+          ranAt: async (origin: EdaOrigin) => (await edaClient.get(origin.resource))?.probes.find((one) => one.key === origin.probe)?.lastRun?.ranAt ?? null,
+          again: async (origin: EdaOrigin) => {
+            await edaClient.openInQuery(origin.resource, origin.probe, { field: origin.field, finding: origin.finding, again: true });
+            void refreshQueries();
+          },
+        }
+      : undefined,
+  );
 
   /** On the tab Steps of the EDA it guides, the guide shows folded until the User opens it there (DEC-UX-327). */
   const onGuidedSteps = $derived(flowBox.open?.flow === 'eda' && page.kind === 'eda' && page.id === flowBox.open.resource && page.tab === 'steps' && page.probe === null && !page.dig);
@@ -1451,6 +1479,7 @@
       </div>
     {:else if page.kind === 'eda'}
       {#key page.id}
+        {@const edaId = page.id}
         <EdaPage
           id={page.id}
           tab={page.tab}
@@ -1463,6 +1492,11 @@
           onguide={() => page.kind === 'eda' && guideEda(page.id)}
           go={(path) => router.go(path)}
           canQuery={can(permissions, 'queries.make')}
+          onquery={(probe, ask) => openEdaQuery(edaId, probe, ask)}
+          queries={(() => {
+            const project = projectList?.find((one) => one.edaOf === edaId);
+            return project ? { id: project.id, count: project.queries } : null;
+          })()}
         />
       {/key}
     {:else if page.kind === 'start' && page.section.id === 'learning'}
@@ -1826,6 +1860,7 @@
                   onstatus={statusOf}
                   oncommands={(of, rows) => (queryCommands = { ...queryCommands, [of]: rows })}
                   go={(path) => router.go(path)}
+                  eda={edaOfQuery}
                   {mac}
                 />
               </div>

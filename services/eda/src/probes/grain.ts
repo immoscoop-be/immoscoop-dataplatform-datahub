@@ -1,5 +1,5 @@
 import type { GrainResult } from '@datahub/contracts/eda';
-import { noParams, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
+import { listed, noParams, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
 import { AnswerMismatch, countOf, heading, jsonOf, onlyRow, quote, whereOf } from './sql.js';
 
 /**
@@ -57,4 +57,18 @@ export function grainResults(rows: readonly Record<string, unknown>[], { fields 
   return [{ subject: '', data, reading: data.onMoreThanOne === 0 && data.emptyGrain === 0 ? 'expected' : 'look' }];
 }
 
-export const grainHolds: RunnableProbe = { key: 'grainHolds', params: noParams, sql: grainSql, results: grainResults };
+/** What each column of its answer holds: one row, from the grain values it groups the rows by (DEC-ED-44). */
+export function grainLegend({ fields }: ProbeContext): string[] {
+  return [
+    ...fields.map((field, index) => `g${index}: ${field}, a field of the grain`),
+    'row_count: the rows it reads',
+    'empty_grain: the rows with an empty field of the grain',
+    `grain_values: the grain values, each a combination of ${listed(fields)}, none of them empty`,
+    'on_one, on_two, on_three: the grain values on one, two and three rows',
+    'on_four_or_more: the grain values on four rows or more',
+    'rows_covered: the rows of the grain values on more than one row',
+    'examples: the 5 grain values on the most rows, above one, as JSON',
+  ];
+}
+
+export const grainHolds: RunnableProbe = { key: 'grainHolds', params: noParams, sql: grainSql, results: grainResults, legend: grainLegend };

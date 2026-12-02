@@ -1,6 +1,19 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { can, rangesOf } from '@datahub/contracts';
-import { type ProbeRunAnswer, RUN_KINDS, type RunKind } from '@datahub/contracts/eda';
+import {
+  type EdaOrigin,
+  type EdaQueryRequest,
+  type Finding,
+  type OpenInQueryAnswer,
+  PROBE_KEYS,
+  type ProbeKey,
+  type ProbeRunAnswer,
+  type RowCondition,
+  RUN_KINDS,
+  type RunKind,
+  SELECTION_LIMITS,
+  type Selection,
+} from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { forbidden, permissionsOf } from './access.js';
 import { type BigQuery, BigQueryRefused, type Page } from './bigquery.js';
@@ -46,6 +59,101 @@ export function parseProbeRun(body: unknown): ProbeRun | string {
   if (typeof sql !== 'string' || sql.trim() === '' || sql.length > 100_000) return 'The SQL has 1 to 100,000 characters.';
   if (typeof approve !== 'boolean') return 'approve is true or false.';
   return { probe: probe as RunKind, sql, approve };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const CONDITION_KINDS = ['empty', 'saysNothing', 'equals', 'range'] as const;
+
+/** One condition of the selection of a finding, by its shape, rebuilt in one order of its keys; a string says what does not fit. */
+function conditionIn(value: unknown, place: number): RowCondition | string {
+  const which = `Condition ${place + 1} of the finding`;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return `${which} is a JSON object.`;
+  const { kind, field, ...rest } = value as Record<string, unknown>;
+  if (typeof kind !== 'string' || !(CONDITION_KINDS as readonly string[]).includes(kind)) return `${which} is empty, saysNothing, equals or range, as its kind.`;
+  if (typeof field !== 'string' || field === '' || field.length > 300) return `${which} names its field.`;
+  const allowed = kind === 'equals' ? ['value'] : kind === 'range' ? ['from', 'before'] : [];
+  const unknown = Object.keys(rest).find((key) => !allowed.includes(key));
+  if (unknown !== undefined) return `${which}, ${kind}, has no ${unknown}.`;
+  const fits = (one: unknown) => (typeof one === 'string' && one.length <= SELECTION_LIMITS.text) || (typeof one === 'number' && Number.isFinite(one));
+  if (kind === 'empty' || kind === 'saysNothing') return { kind, field };
+  if (kind === 'equals') {
+    const { value: equal } = rest;
+    if (!fits(equal) && typeof equal !== 'boolean') return `${which}, equals, has a value: a text, a number, true or false.`;
+    return { kind, field, value: equal as string | number | boolean };
+  }
+  const { from, before } = rest;
+  if ((from !== undefined && !fits(from)) || (before !== undefined && !fits(before)) || (from === undefined && before === undefined)) return `${which}, range, has from, before or both.`;
+  return { kind: 'range', field, ...(from === undefined ? {} : { from: from as string | number }), ...(before === undefined ? {} : { before: before as string | number }) };
+}
+
+/** The finding of a query opened from the EDA, by its shape: its label, and its selection of 1 to 10 conditions. */
+function findingIn(value: unknown): Finding | null | string {
+  if (value === null) return null;
+  if (typeof value !== 'object' || Array.isArray(value)) return 'origin.finding is { label, selection }, or null.';
+  const { label, selection, ...rest } = value as Record<string, unknown>;
+  const unknown = Object.keys(rest)[0];
+  if (unknown !== undefined) return `A finding has no ${unknown}.`;
+  if (typeof label !== 'string' || label.trim() === '' || label.trim().length > 200) return 'The label of a finding has 1 to 200 characters.';
+  if (typeof selection !== 'object' || selection === null || Array.isArray(selection)) return 'The selection of a finding is { where: [conditions] }.';
+  const { where, ...other } = selection as Record<string, unknown>;
+  if (Object.keys(other).length > 0 || !Array.isArray(where) || where.length === 0 || where.length > SELECTION_LIMITS.conditions) {
+    return `The selection of a finding is { where: [conditions] }, 1 to ${SELECTION_LIMITS.conditions} of them.`;
+  }
+  const conditions: RowCondition[] = [];
+  for (const [place, one] of where.entries()) {
+    const condition = conditionIn(one, place);
+    if (typeof condition === 'string') return condition;
+    conditions.push(condition);
+  }
+  return { label: label.trim(), selection: { where: conditions } };
+}
+
+/** Where a query opened from the EDA came from, by its shape; a string says what does not fit. */
+function originIn(value: unknown): EdaOrigin | string {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'origin is { resource, probe, field, finding, ranAt }.';
+  const { resource, probe, field, finding, ranAt, ...rest } = value as Record<string, unknown>;
+  const unknown = Object.keys(rest)[0];
+  if (unknown !== undefined) return `origin has no ${unknown}.`;
+  if (typeof resource !== 'string' || !UUID.test(resource)) return 'origin.resource is the ID of the Resource.';
+  if (typeof probe !== 'string' || !(PROBE_KEYS as readonly string[]).includes(probe)) return 'origin.probe is one of the EDA-Probes, by its key.';
+  if (field !== null && (typeof field !== 'string' || field === '' || field.length > 300)) return 'origin.field is the name of a field, or null for all the fields of the EDA-Probe.';
+  const found = findingIn(finding);
+  if (typeof found === 'string') return found;
+  if (typeof ranAt !== 'string' || ranAt.length > 40 || Number.isNaN(Date.parse(ranAt))) return 'origin.ranAt is when the run ran, such as 2026-12-02T09:30:00.000Z.';
+  return { resource: resource.toLowerCase(), probe: probe as ProbeKey, field, finding: found, ranAt: new Date(ranAt).toISOString() };
+}
+
+/**
+ * What eda asks query to keep, opened from the EDA (TR-ED-13): where it came from, its name of 1 to 120 characters, its
+ * question of at most 500, its SQL of 1 to 100,000, and whether again; a string says what does not fit.
+ */
+export function parseEdaQuery(body: unknown): Required<EdaQueryRequest> | string {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return 'Send a JSON object.';
+  const { origin, name, question, sql, again = false, ...rest } = body as Record<string, unknown>;
+  const unknown = Object.keys(rest)[0];
+  if (unknown !== undefined) return `A query from the EDA has no field ${unknown}.`;
+  const from = originIn(origin);
+  if (typeof from === 'string') return from;
+  if (typeof name !== 'string' || name.trim().length < 1 || name.trim().length > 120) return 'The name has 1 to 120 characters.';
+  if (typeof question !== 'string' || question.trim().length > 500) return 'The question has at most 500 characters.';
+  if (typeof sql !== 'string' || sql.trim() === '' || sql.length > 100_000) return 'The SQL has 1 to 100,000 characters.';
+  if (typeof again !== 'boolean') return 'again is true or false.';
+  return { origin: from, name: name.trim(), question: question.trim(), sql, again };
+}
+
+/**
+ * The one query of an EDA-Probe opened from the EDA (DEC-ED-43): per Resource, EDA-Probe, field (none for all its
+ * fields) and finding, the finding by a hash of its selection as parsed, its keys in one order.
+ */
+export function edaKeyOf(origin: Pick<EdaOrigin, 'resource' | 'probe' | 'field' | 'finding'>): string {
+  const finding = origin.finding ? createHash('sha256').update(JSON.stringify(origin.finding.selection satisfies Selection)).digest('hex') : '';
+  return `${origin.resource}:${origin.probe}:${origin.field ?? ''}:${finding}`;
+}
+
+/** A text cut to at most this many characters, with an ellipsis where it was cut, never in the middle of a character. */
+export function cut(text: string, most: number): string {
+  if (text.length <= most) return text;
+  return `${text.slice(0, most - 1).replace(/[\uD800-\uDBFF]$/, '')}…`;
 }
 
 /** A nested value, a list or a record, which a page of a result keeps as JSON text (see rowsOf in bigquery.ts). */
@@ -97,6 +205,9 @@ export function reasonOf(problem: Problem | undefined): string {
 }
 
 /**
+ * The routes eda calls with the Access Token of the User who explores: the query of an EDA-Probe opened in Query
+ * (TR-ED-13), and the run of an EDA-Probe or a dig into a selection.
+ *
  * The run of an EDA-Probe or a dig into a selection (TR-ED-04, TR-ED-12, FR-ED-06, DEC-ED-26): eda asks it with the
  * Access Token of the User who runs it, who holds `eda.use` and sees the Resource. Its SQL reads only the table of that
  * Resource, only reads, and runs within the ranges of the User: up to the first it runs, up to the second only
@@ -107,6 +218,40 @@ export function reasonOf(problem: Problem | undefined): string {
 export async function edaRoutes(app: FastifyInstance, context: EdaContext): Promise<void> {
   const { queries, bigquery, viewer, resourceOf, check, ownCase, unavailable, label } = context;
   const named = (resource: QueryResource): NamedResource => ({ id: resource.id, key: resource.key, displayName: resource.displayName });
+
+  // The query of an EDA-Probe, opened from the EDA by a User who explores and makes queries (DEC-ED-43 to DEC-ED-47,
+  // TR-ED-13): their own query of the kind `query`, reading that Resource, in the one Project of the EDA, which Data Hub
+  // makes the first time, and in which whoever opens one is put. Each EDA-Probe, field and finding is one query, made
+  // once and found by everyone after; with again, its SQL and when it ran are taken anew. It runs nothing.
+  app.post<{ Params: { id: string }; Body: unknown }>('/resources/:id/eda/query', async (request, reply) => {
+    const permissions = permissionsOf(request);
+    if (!can(permissions, 'eda.use')) return forbidden(reply, 'eda.use', 'Only who may explore Resources opens an EDA-Probe in Query.');
+    if (!can(permissions, 'queries.make')) return forbidden(reply, 'queries.make', 'Only who may make queries opens an EDA-Probe in Query.');
+    const body = parseEdaQuery(request.body);
+    if (typeof body === 'string') return reply.code(400).send({ error: 'invalid_request', message: body });
+    if (body.origin.resource !== request.params.id.toLowerCase()) {
+      return reply.code(400).send({ error: 'invalid_request', message: 'origin.resource is the Resource of the address.' });
+    }
+    const resource = await resourceOf(request, reply);
+    if (!resource) return reply;
+    try {
+      const { query, projectId, created } = await queries.fromEda({
+        owner: viewer(request),
+        resource: named(resource),
+        project: { name: cut(`EDA · ${resource.displayName}`, 80), description: cut(`The queries behind the EDA-Probes of ${resource.displayName}`, 500) },
+        name: body.name,
+        question: body.question,
+        sql: body.sql,
+        origin: body.origin,
+        key: edaKeyOf(body.origin),
+        again: body.again,
+      });
+      const answer: OpenInQueryAnswer = { queryId: query.id, projectId, created };
+      return reply.code(created ? 201 : 200).send(answer);
+    } catch (error) {
+      return unavailable(error, reply, request);
+    }
+  });
 
   app.post<{ Params: { id: string }; Body: unknown }>('/resources/:id/eda/runs', async (request, reply) => {
     const permissions = permissionsOf(request);

@@ -30,4 +30,9 @@ export function nullsResults(rows: readonly Record<string, unknown>[], { source,
   });
 }
 
-export const nullsPerKeyField: RunnableProbe = { key: 'nullsPerKeyField', params: noParams, sql: nullsSql, results: nullsResults };
+/** What each column of its answer holds: one row (DEC-ED-44). */
+export function nullsLegend({ fields }: ProbeContext): string[] {
+  return ['row_count: the rows it reads', ...fields.map((field, index) => `empty_${index}: the rows where ${field} is empty`)];
+}
+
+export const nullsPerKeyField: RunnableProbe = { key: 'nullsPerKeyField', params: noParams, sql: nullsSql, results: nullsResults, legend: nullsLegend };

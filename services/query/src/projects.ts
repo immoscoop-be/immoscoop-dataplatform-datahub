@@ -16,6 +16,8 @@ export interface Project {
   deletedById: string | null;
   deletedByName: string | null;
   deletedReason: string | null;
+  /** The Project of the EDA of this Resource, by its ID in catalogue, made by Data Hub (DEC-ED-43); null otherwise. */
+  edaOf: string | null;
 }
 
 /** Someone in a Project, and who added them (FR-SR-65). */
@@ -28,7 +30,7 @@ export interface Member {
 }
 
 /** A Project as the panel lists it: how many queries, and who is in it (DEC-UX-285). */
-export interface ProjectItem extends Pick<Project, 'id' | 'name' | 'description' | 'updatedAt'> {
+export interface ProjectItem extends Pick<Project, 'id' | 'name' | 'description' | 'updatedAt' | 'edaOf'> {
   queries: number;
   members: { id: string; name: string }[];
   /** When the User archived it, out of their panel; null while it is in it (DEC-UX-354). */
@@ -93,7 +95,7 @@ export function createProjects(db: Kysely<QueryDatabase>): Projects {
       const rows = await db
         .selectFrom('projects as p')
         .innerJoin('projectMembers as m', 'm.projectId', 'p.id')
-        .select(['p.id', 'p.name', 'p.description', 'p.updatedAt', 'm.archivedAt'])
+        .select(['p.id', 'p.name', 'p.description', 'p.updatedAt', 'p.edaOf', 'm.archivedAt'])
         .select((eb) => eb.selectFrom('projectQueries as pq').whereRef('pq.projectId', '=', 'p.id').select(sql<string>`count(*)`.as('n')).as('queries'))
         .where('m.userId', '=', userId)
         .where('p.deletedAt', 'is', null)
@@ -115,6 +117,7 @@ export function createProjects(db: Kysely<QueryDatabase>): Projects {
         name: row.name,
         description: row.description,
         updatedAt: row.updatedAt,
+        edaOf: row.edaOf,
         queries: Number(row.queries ?? 0),
         members: members.filter((member) => member.projectId === row.id).map((member) => ({ id: member.userId, name: member.userName })),
         archivedAt: row.archivedAt,

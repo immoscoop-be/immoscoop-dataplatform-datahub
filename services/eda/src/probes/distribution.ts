@@ -1,5 +1,5 @@
 import type { DistributionResult } from '@datahub/contracts/eda';
-import type { Outcome, ProbeContext, RunnableProbe } from './probe.js';
+import { indexed, listed, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
 import { AnswerMismatch, countOf, heading, jsonOf, numberOf, quote, ResultRefused, whereOf } from './sql.js';
 
 /**
@@ -165,9 +165,42 @@ export function distributionResults(rows: readonly Record<string, unknown>[], { 
   });
 }
 
+/** A width or tail the User gave, in words: one for every field, or one per field. */
+function givenInWords(value: Given | undefined, words: (number: number) => string): string | null {
+  if (value === undefined) return null;
+  if (typeof value === 'number') return words(value);
+  return listed(Object.entries(value).map(([field, number]) => `${words(number)} for ${field}`));
+}
+
+/** Its settings in words (DEC-ED-24, DEC-ED-44): the width of a bin and where the tail starts, given or chosen. */
+export function distributionSettings({ params }: ProbeContext): string {
+  const width = givenInWords(params.width as Given | undefined, (number) => `bins ${number} wide`);
+  const tail = givenInWords(params.tailFrom as Given | undefined, (number) => `the tail from ${number}`);
+  return [
+    width ?? `bins of a round width, about ${BINS} of them up to P95`,
+    tail ?? `the tail from ${width ? 'P95' : 'there'}, in one open bin`,
+  ].join('; ');
+}
+
+/** What each column of its answer holds: a row per field (DEC-ED-44). */
+export function distributionLegend({ fields }: ProbeContext): string[] {
+  return [
+    `field_index: the field, ${indexed(fields)}`,
+    'value_count: the rows with a value',
+    'low, high: the lowest and the highest value',
+    'p25, median, p75, p95: the quantiles, by approx_quantiles',
+    'mean: the mean',
+    'width, start: the width of a bin, and where the first bin starts',
+    'tail_from: where the tail starts, one open bin',
+    'bins: the rows per bin, as JSON; bin -1 is the tail',
+  ];
+}
+
 export const distributionOfNumbers: RunnableProbe = {
   key: 'distributionOfNumbers',
   params: distributionParams,
   sql: distributionSql,
   results: distributionResults,
+  settings: distributionSettings,
+  legend: distributionLegend,
 };

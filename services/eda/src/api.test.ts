@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createTestIssuer, type TestIssuer } from '@datahub/auth/testing';
 import {
   type DigAnswer,
+  type EdaQueryRequest,
   type EdaView,
   isComplete,
   isNeeded,
@@ -29,6 +30,7 @@ import { createEdas } from './edas.js';
 import { migrations } from './migrations/index.js';
 import { type Query, QueryRefused, QueryUnavailable } from './query.js';
 import { CREDIT, LEADS_ANSWER, WEEKLY_ANSWER } from './testing.js';
+import { dayIn } from './open.js';
 import type { NeededOf } from './view.js';
 
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -168,6 +170,12 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
   /** What eda asked query to run, with whose token; what query answers next, once, instead of a run. */
   const asked: { resourceId: string; run: ProbeRunRequest; authorization: string }[] = [];
   let next: ProbeRunAnswer | 'down' | 'hidden' | null = null;
+  /** What eda asked query to keep, opened in Query, with whose token; what query does next, once, instead (TR-ED-13). */
+  const opened: { resourceId: string; open: EdaQueryRequest; authorization: string }[] = [];
+  let openNext: 'down' | 'hidden' | 'forbidden' | null = null;
+  /** The queries query keeps, one per EDA-Probe, field and finding, in the one Project of the EDA. */
+  const kept = new Map<string, string>();
+  const EDA_PROJECT = '0e1d2c3b-4a59-4687-9a0b-1c2d3e4f5a6b';
   const query: Query = {
     async run(resourceId, run, authorization) {
       asked.push({ resourceId, run, authorization });
@@ -177,6 +185,20 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       if (instead === 'hidden') throw new QueryRefused(404, 'There is no such Resource, or you may not see it.');
       if (instead) return instead;
       return { state: 'ran', rows: ROWS[run.probe] ?? [], bytes: 1_200_000, runId: `q-20261121-${asked.length.toString(16).padStart(6, '0')}` };
+    },
+    async open(resourceId, open, authorization) {
+      opened.push({ resourceId, open, authorization });
+      const instead = openNext;
+      openNext = null;
+      if (instead === 'down') throw new QueryUnavailable('down');
+      if (instead === 'hidden') throw new QueryRefused(404, 'There is no such Resource, or you may not see it.');
+      if (instead === 'forbidden') throw new QueryRefused(403, 'Only who may make queries opens an EDA-Probe in Query.');
+      const key = JSON.stringify([open.origin.resource, open.origin.probe, open.origin.field, open.origin.finding?.selection ?? null]);
+      const found = kept.get(key);
+      if (found) return { queryId: found, projectId: EDA_PROJECT, created: false };
+      const made = `5a4b3c2d-1e0f-4a9b-8c7d-${kept.size.toString(16).padStart(12, '0')}`;
+      kept.set(key, made);
+      return { queryId: made, projectId: EDA_PROJECT, created: true };
     },
   };
 
@@ -215,6 +237,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
   const runOf = (id: string, probe: string) => `/resources/${id}/eda/probes/${probe}/runs`;
   const readingOf = (id: string, probe: string) => `/resources/${id}/eda/probes/${probe}/readings`;
   const digOf = (id: string) => `/resources/${id}/eda/dig`;
+  const openOf = (id: string, probe: string) => `/resources/${id}/eda/probes/${probe}/query`;
 
   it('refuses every route to who may not explore Resources, naming eda.use (TR-ED-06)', async () => {
     for (const [method, path, payload] of [
@@ -224,6 +247,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       ['POST', runOf(WEEKLY_ANSWER.id, 'grainHolds'), {}],
       ['PUT', readingOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', reading: 'known' }],
       ['POST', digOf(WEEKLY_ANSWER.id), { selection: { where: [{ kind: 'empty', field: 'lead_channel' }] } }],
+      ['POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'lead_source' }],
     ] as const) {
       const answer = await call(karel, method, path, payload);
       expect(answer.statusCode, `${method} ${path}`).toBe(403);
@@ -704,5 +728,116 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     expect(later.status).toBe('explored');
     expect(later.needed.complete).toBeLessThan(later.needed.total);
     expect((await call(dirk, 'GET', '/edas')).json<{ edas: { status: string }[] }>().edas.map((eda) => eda.status)).toEqual(['inProgress', 'inProgress', 'explored']);
+  });
+  describe('opening an EDA-Probe in Query (DEC-ED-43 to DEC-ED-47, TR-ED-13)', () => {
+    /** The last run of an EDA-Probe of Weekly lead volume, as the EDA holds it. */
+    const lastRunOf = async (probe: ProbeKey) =>
+      (await call(dirk, 'GET', edaOf(WEEKLY_ANSWER.id))).json<EdaView>().probes.find((one) => one.key === probe)?.lastRun as RunView;
+    const gap = { label: 'the week of 2 Nov 2026', selection: { where: [{ kind: 'range', field: 'week_start', from: '2026-11-02', before: '2026-11-09' }] } };
+
+    it("opens one field: the SQL it ran on it, readable, as the User's own query, made once (DEC-ED-44)", async () => {
+      const last = await lastRunOf('nullsPerKeyField');
+      const before = await database.db.selectFrom('edaRuns').select('id').execute();
+      const answer = await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'lead_source' });
+      expect(answer.statusCode).toBe(201);
+      expect(answer.json()).toEqual({ queryId: expect.any(String), projectId: EDA_PROJECT, created: true });
+      const sent = opened.at(-1);
+      expect(sent).toMatchObject({ resourceId: WEEKLY_ANSWER.id, authorization: dirk });
+      expect(sent?.open).toEqual({
+        origin: { resource: WEEKLY_ANSWER.id, probe: 'nullsPerKeyField', field: 'lead_source', finding: null, ranAt: last.ranAt },
+        name: 'Nulls per Key Field · lead_source',
+        question: 'How many rows leave lead_source empty?',
+        sql: `-- From the EDA: Nulls per Key Field · lead_source, as it ran on ${dayIn(new Date(last.ranAt))}
+-- Its columns:
+--   row_count: the rows it reads
+--   empty_0: the rows where lead_source is empty
+select
+  count(*) as row_count,
+  countif(\`lead_source\` is null) as empty_0
+from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
+where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
+        again: false,
+      });
+      // It runs nothing and changes nothing of the EDA.
+      expect(await database.db.selectFrom('edaRuns').select('id').execute()).toHaveLength(before.length);
+
+      // Again, by anyone: the same query, its SQL taken anew with again.
+      const twice = await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'lead_source', again: true });
+      expect(twice.statusCode).toBe(200);
+      expect(twice.json()).toEqual({ ...answer.json(), created: false });
+      expect(opened.at(-1)?.open).toMatchObject({ again: true, sql: sent?.open.sql });
+    });
+
+    it('opens all the fields of its last run, with its settings then', async () => {
+      const last = await lastRunOf('volumeOverTime');
+      const answer = await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'volumeOverTime'));
+      expect(answer.statusCode).toBe(201);
+      const sent = opened.at(-1)?.open;
+      expect(sent).toMatchObject({ origin: { probe: 'volumeOverTime', field: null, finding: null }, name: 'Volume over time, with empty periods' });
+      expect(sent?.question).toBe(`How many rows come in per period of ${last.fields.length === 1 ? last.fields[0] : `each of ${last.fields.join(', ')}`}, and which periods have none?`);
+      expect(sent?.sql.split('\n').slice(0, 2)).toEqual([
+        `-- From the EDA: Volume over time, with empty periods · all its fields, as it ran on ${dayIn(new Date(last.ranAt))}`,
+        '-- Its settings then: counted per week; rows and the sum of lead_count.',
+      ]);
+      expect(sent?.sql).toContain('sum(`lead_count`) as measure_sum');
+    });
+
+    it('opens a finding: narrowed to its rows, a query of its own (DEC-ED-45)', async () => {
+      const answer = await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { field: 'week_start', finding: gap });
+      expect(answer.statusCode).toBe(201);
+      const sent = opened.at(-1)?.open;
+      expect(sent?.origin).toMatchObject({ field: 'week_start', finding: gap });
+      expect(sent?.name).toBe('Volume over time, with empty periods · week_start · the week of 2 Nov 2026');
+      expect(sent?.question).toBe('How many rows come in per period of week_start, and which periods have none? The finding: the week of 2 Nov 2026.');
+      expect(sent?.sql.split('\n')[1]).toBe('-- The finding: the week of 2 Nov 2026. It reads only the rows where week_start is from 2026-11-02 to before 2026-11-09.');
+      expect(sent?.sql).toContain("  and (`week_start` >= date '2026-11-02' and `week_start` < date '2026-11-09')\n  and eda_dated.period is not null");
+      // The same field without the finding is another query.
+      expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { field: 'week_start' })).json()).toMatchObject({ created: true });
+    });
+
+    it('refuses what was not added, has not run, or did not run on that field, and what does not fit', async () => {
+      // Lead sources has an EDA, without any EDA-Probe added.
+      const notAdded = await call(dirk, 'POST', openOf(BARE.id, 'nullsPerKeyField'));
+      expect(notAdded.statusCode).toBe(409);
+      expect(notAdded.json()).toEqual({ error: 'not_added', message: 'Nulls per Key Field is not added to this EDA: add it and run it first.' });
+      const eda = await database.db.selectFrom('edas').select('id').where('resourceId', '=', BARE.id).executeTakeFirstOrThrow();
+      await database.db.insertInto('edaProbes').values({ edaId: eda.id, probe: 'disguisedNulls', fields: '["lead_channel"]', params: '{}', addedById: '103', addedByName: 'Dirk Vos' }).execute();
+      try {
+        const notRun = await call(dirk, 'POST', openOf(BARE.id, 'disguisedNulls'));
+        expect(notRun.statusCode).toBe(409);
+        expect(notRun.json()).toEqual({ error: 'not_run', message: 'Disguised nulls has not run yet: run it first.' });
+      } finally {
+        await database.db.deleteFrom('edaProbes').where('edaId', '=', eda.id).execute();
+      }
+      const last = await lastRunOf('volumeOverTime');
+      expect(last.fields).not.toContain('loaded_at');
+      const otherField = await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { field: 'loaded_at' });
+      expect(otherField.statusCode).toBe(409);
+      expect(otherField.json()).toMatchObject({ error: 'not_run', message: expect.stringContaining('did not run on loaded_at') });
+
+      for (const [path, payload] of [
+        [openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'nope' }],
+        [openOf(WEEKLY_ANSWER.id, 'grainHolds'), { field: 'week_start' }],
+        [openOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { finding: { label: 'a gap', selection: { where: [{ kind: 'range', field: 'lead_source', from: 1 }] } } }],
+        [openOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { finding: { label: 'everything', selection: { where: [] } } }],
+        [openOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { sql: 'select 1' }],
+      ] as const) {
+        expect((await call(dirk, 'POST', path, payload)).statusCode, JSON.stringify(payload)).toBe(400);
+      }
+      expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'everything'))).statusCode).toBe(404);
+      expect((await call(dirk, 'POST', openOf(DRAFT.id, 'nullsPerKeyField'))).json()).toEqual({ error: 'not_found', message: 'This Resource has no EDA yet.' });
+      expect((await call(mia, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'))).statusCode).toBe(404);
+    });
+
+    it('passes on what query refuses, and answers 503 when it does not answer', async () => {
+      openNext = 'forbidden';
+      const forbidden = await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'));
+      expect(forbidden.statusCode).toBe(403);
+      expect(forbidden.json()).toEqual({ error: 'forbidden', message: 'Only who may make queries opens an EDA-Probe in Query.' });
+      openNext = 'hidden';
+      expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'))).statusCode).toBe(404);
+      openNext = 'down';
+      expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'))).statusCode).toBe(503);
+    });
   });
 });

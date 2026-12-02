@@ -1185,7 +1185,7 @@ function serve({
       return json({ query: made }, 201);
     }
     // The Projects of Query (TR-SR-33).
-    const listItem = (one: FakeProject) => ({ id: one.id, name: one.name, description: one.description, updatedAt: '2026-11-19T09:00:00Z', queries: one.queries.length, members: one.members.map(({ id, name }) => ({ id, name })), archivedAt: one.archivedAt ?? null });
+    const listItem = (one: FakeProject) => ({ id: one.id, name: one.name, description: one.description, updatedAt: '2026-11-19T09:00:00Z', queries: one.queries.length, members: one.members.map(({ id, name }) => ({ id, name })), archivedAt: one.archivedAt ?? null, edaOf: one.edaOf ?? null });
     if (path === '/projects' && method === 'GET') return json({ projects: projects.map(listItem) });
     if (path === '/projects' && method === 'POST') {
       const body = JSON.parse(init.body as string) as { name: string; description?: string; queries?: string[] };
@@ -2528,6 +2528,49 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     await fireEvent.click(within(await box()).getByRole('button', { name: 'Minimaliseren' }));
     await fireEvent.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Query' }));
     expect(await screen.findByRole('complementary', { name: /^Zijn EDA opzetten · Weekly lead volume · 0 van 10/ })).toBeTruthy();
+  });
+
+  it('opens an EDA-Probe in Query as the User\'s own query, opens its guide there, says where it came from as plain text, and takes its SQL again after a new run (DEC-ED-43 to DEC-ED-47)', async () => {
+    const fromEda = { resource: 'r2', probe: 'grainHolds', field: null, finding: null, ranAt: GRAIN_RUN.ranAt };
+    let view = edaWith({ grainHolds: GRAIN_RUN });
+    const calls = serve({
+      as: 'admin',
+      weekly: CONFIRMED,
+      queries: [{ ...QUERY, id: 'q9', name: 'The Grain holds', fromEda }],
+      projects: [{ id: 'p9', name: 'EDA · Weekly lead volume', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q9'], edaOf: 'r2' }],
+      edaService: (method, path) => {
+        if (path === '/resources/r2/eda') return answer(view);
+        if (path === '/resources/r2/eda/probes/grainHolds/query' && method === 'POST') return answer({ queryId: 'q9', projectId: 'p9', created: false });
+        if (path === '/edas') return answer({ edas: [], ready: [] });
+        return undefined;
+      },
+    });
+    open('/eda/r2/probes/grainHolds');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    // Its queries: the Project of the EDA, in the head of its page.
+    expect((await main.findByRole('link', { name: /Zijn query · 1/ })).getAttribute('href')).toBe('/query/projects/p9');
+    // Open in Query, for the whole EDA-Probe, in the line of the run.
+    await fireEvent.click(await main.findByRole('button', { name: /Openen in Query/ }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null } }));
+    await vi.waitFor(() => expect(location.pathname).toBe('/query/q9'), { timeout: 3000 });
+    // The guide of the EDA opens in the Flow Box, the way back (DEC-ED-47).
+    expect(await box()).toBeTruthy();
+    // Under its question, where it came from, as plain text, without a link back. Query loads as its own part of the
+    // page, and the query is read after it: longer than the default wait on a busy machine.
+    const origin = await screen.findByText(/^Uit de EDA: De Grain klopt, zoals hij liep op 21 nov/, {}, { timeout: 3000 });
+    expect(origin.closest('a')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zijn SQL opnieuw overnemen' })).toBeNull();
+    cleanup();
+
+    // The EDA-Probe ran again since: the query says so, and takes its SQL again only when the User asks.
+    view = edaWith({ grainHolds: { ...GRAIN_RUN, ranAt: '2026-11-25T09:00:00Z' } });
+    open('/query/q9');
+    render(App, { config: CONFIG });
+    const again = await screen.findByRole('button', { name: 'Zijn SQL opnieuw overnemen' }, { timeout: 3000 });
+    expect(again.closest('[role="status"]')?.textContent).toContain('De Grain klopt liep opnieuw op 25 nov');
+    await fireEvent.click(again);
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null, finding: null, again: true } }));
   });
 
   it('leads to the detail of the EDA-Probe, says there that it is open on the page, and follows its run', async () => {
@@ -7105,6 +7148,8 @@ interface FakeProject {
   queries: string[];
   /** When the User archived it, out of their panel (DEC-UX-354). */
   archivedAt?: string | null;
+  /** The Resource whose EDA it holds the queries of, made by Data Hub (DEC-ED-43). */
+  edaOf?: string | null;
 }
 
 /** The page of a Project, as query answers it (TR-SR-33). */

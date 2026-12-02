@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import type { EdaOrigin } from '@datahub/contracts/eda';
 import { type Kysely, sql } from 'kysely';
 import type { Missing, NamedResource, QueryDatabase, QueryKind, ResultColumn, RunPurpose, RunState } from './database.js';
 import type { Parameter } from './parameters.js';
@@ -48,6 +49,10 @@ export interface Query {
   sqlChangedById?: string | null;
   sqlChangedByName?: string | null;
   sqlChangedAt?: Date | null;
+  /** Opened from the EDA: where it came from (DEC-ED-44, DEC-ED-47); null otherwise. */
+  fromEda: EdaOrigin | null;
+  /** Opened from the EDA: its Resource, EDA-Probe, field and finding, one query each (TR-ED-13). */
+  edaKey: string | null;
 }
 
 /** A query in the panel of Query: one item per query, with how many runs (DEC-UX-74). */
@@ -143,8 +148,32 @@ export interface NewQuery {
   forCollection?: string;
 }
 
+/** The query of an EDA-Probe as eda asks to keep it, opened from the EDA by its User (DEC-ED-43, DEC-ED-44, TR-ED-13). */
+export interface EdaQuery {
+  owner: Viewer;
+  /** The Resource of the EDA, which the query reads. */
+  resource: NamedResource;
+  /** The name and sentence of the Project of the EDA, should it be made now. */
+  project: { name: string; description: string };
+  name: string;
+  question: string;
+  sql: string;
+  origin: EdaOrigin;
+  /** One query per Resource, EDA-Probe, field and finding (`edaKeyOf`). */
+  key: string;
+  /** Take its SQL and when it ran anew into the query there is. */
+  again: boolean;
+}
+
 export interface Queries {
   create(fields: NewQuery): Promise<Query>;
+  /**
+   * The query of an EDA-Probe in the Project of its EDA, in one transaction (DEC-ED-43, DEC-ED-44, TR-ED-13): the
+   * Project, made the first time by Data Hub as its User; its User in it, as the system put them there; and the query
+   * of that EDA-Probe, field and finding, made the first time as theirs at the end of the Project, or found, whoever
+   * made it, its SQL taken anew with again. `created` says whether the query is new.
+   */
+  fromEda(fields: EdaQuery): Promise<{ query: Query; projectId: string; created: boolean }>;
   /** The queries of the User, or with all, everyone's (DEC-LN-01): the last run or made first. */
   list(viewer: Viewer, all: boolean, options?: ListOptions): Promise<QueryItem[]>;
   /** How many queries each day holds, in this time zone, newest day first (DEC-UX-139). */
@@ -260,6 +289,89 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
         })
         .returningAll()
         .executeTakeFirstOrThrow();
+    },
+
+    async fromEda({ owner, resource, project, name, question, sql: text, origin, key, again }) {
+      return db.transaction().execute(async (trx) => {
+        // The Project of the EDA: one live one per Resource; two first opens at once, one makes it, the other finds it.
+        const live = () => trx.selectFrom('projects').select('id').where('edaOf', '=', resource.id).where('deletedAt', 'is', null).executeTakeFirst();
+        let found = await live();
+        if (!found) {
+          await trx
+            .insertInto('projects')
+            .values({ name: project.name, description: project.description, madeById: owner.id, madeByName: owner.name, edaOf: resource.id })
+            .onConflict((conflict) => conflict.column('edaOf').where('edaOf', 'is not', null).where('deletedAt', 'is', null).doNothing())
+            .execute();
+          found = await live();
+        }
+        if (!found) throw new Error('The Project of the EDA was neither found nor made');
+        const projectId = found.id;
+        // Whoever opens a query from the EDA is in its Project, put there by Data Hub: nobody added them, nobody is told.
+        const joined = await trx
+          .insertInto('projectMembers')
+          .values({ projectId, userId: owner.id, userName: owner.name, addedById: null, addedByName: null })
+          .onConflict((conflict) => conflict.columns(['projectId', 'userId']).doNothing())
+          .returning('userId')
+          .executeTakeFirst();
+
+        const byKey = () => trx.selectFrom('queries').selectAll().where('edaKey', '=', key).executeTakeFirst();
+        let query = await byKey();
+        let created = false;
+        if (!query) {
+          // Two first opens at once: one of them makes it, the other finds it.
+          const made = await trx
+            .insertInto('queries')
+            .values({
+              ownerId: owner.id,
+              ownerName: owner.name,
+              through: owner.through ?? null,
+              name,
+              question,
+              resources: JSON.stringify([resource]),
+              sql: text,
+              fromEda: JSON.stringify(origin),
+              edaKey: key,
+            })
+            .onConflict((conflict) => conflict.column('edaKey').where('edaKey', 'is not', null).doNothing())
+            .returningAll()
+            .executeTakeFirst();
+          created = made !== undefined;
+          query = made ?? (await byKey());
+        }
+        if (!query) throw new Error('The query of the EDA-Probe was neither found nor made');
+
+        // At the end of the Project of the EDA when it is in none: new, or taken out of it. One someone moved to
+        // another Project stays there (OP-UX-93).
+        const placed = await trx.selectFrom('projectQueries').select('projectId').where('queryId', '=', query.id).executeTakeFirst();
+        if (!placed) {
+          const last = await trx.selectFrom('projectQueries').select(sql<number | null>`max(position)`.as('max')).where('projectId', '=', projectId).executeTakeFirstOrThrow();
+          await trx
+            .insertInto('projectQueries')
+            .values({ projectId, queryId: query.id, position: (last.max ?? -1) + 1, addedById: owner.id })
+            .onConflict((conflict) => conflict.column('queryId').doNothing())
+            .execute();
+        }
+
+        // Again: the SQL of the EDA-Probe as it is now, as the User would write it in, who changed it last and when it
+        // ran; only in a query they write, theirs or of a Project they are in (DEC-SR-47).
+        const writes =
+          !placed ||
+          placed.projectId === projectId ||
+          query.ownerId === owner.id ||
+          (await trx.selectFrom('projectMembers').select('userId').where('projectId', '=', placed.projectId).where('userId', '=', owner.id).executeTakeFirst()) !== undefined;
+        if (!created && again && writes) {
+          const now = new Date();
+          const changed = text !== query.sql ? { sqlChangedById: owner.id, sqlChangedByName: owner.name, sqlChangedAt: now } : {};
+          query = await trx
+            .updateTable('queries')
+            .set({ sql: text, fromEda: JSON.stringify(origin), ...changed, updatedAt: now })
+            .where('id', '=', query.id)
+            .returningAll()
+            .executeTakeFirstOrThrow();
+        }
+        if (joined || !placed) await trx.updateTable('projects').set({ updatedAt: new Date() }).where('id', '=', projectId).execute();
+        return { query, projectId, created };
+      });
     },
 
     async list(viewer, all, { from, to, show, search, limit = 200 } = {}) {
