@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { type EdaView, type ProbeKey, rowsOf } from '@datahub/contracts/eda';
+  import { type EdaView, type OpenInQueryAsk, type ProbeKey, rowsOf } from '@datahub/contracts/eda';
   import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
   import Tabs from '@datahub/ui/containers/Tabs.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
@@ -11,6 +11,7 @@
   import Chip from '@datahub/ui/primitives/Chip.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { type EdaClient, PROBE_TEXTS } from '../lib/eda.js';
+  import { projectPath } from '../lib/projects.js';
   import { type DigAt, edaPath, type EdaTab, resourcePath } from '../lib/routes.js';
   import { shortOf } from '../lib/typeFields.js';
   import EdaDig from './EdaDig.svelte';
@@ -40,6 +41,8 @@
     onguide,
     go = () => {},
     canQuery = false,
+    onquery,
+    queries = null,
   }: {
     /** The Resource whose EDA it is. */
     id: string;
@@ -61,6 +64,10 @@
     go?: (path: string) => void;
     /** Whether the User may make a query (`queries.make`), for Query these rows of Dig into. */
     canQuery?: boolean;
+    /** Opens an EDA-Probe in Query as the User's own query, for a User who may make queries (DEC-ED-45). */
+    onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
+    /** The Project of the queries behind the EDA and how many it holds, once there is one (DEC-ED-43, DEC-ED-45). */
+    queries?: { id: string; count: number } | null;
   } = $props();
 
   /** The EDA: undefined while it comes, null when the Resource has none or may not be seen. */
@@ -132,6 +139,10 @@
     {#if onguide && !guided && eda.status === 'inProgress'}
       <Button variant="outline" onclick={onguide}><Icon name="signpost-fill" />{t('eda.page.guide')}</Button>
     {/if}
+    {#if queries}
+      <!-- Its queries: the Project of the EDA in Query, from the first query on (DEC-ED-45). -->
+      <Button variant="outline" href={projectPath(queries.id)} title={t('eda.page.queries.title')}><Icon name="folders-fill" />{t('eda.page.queries', { count: queries.count })}</Button>
+    {/if}
     <Button variant="outline" href={resourcePath(id, 'maturity')}><Icon name="arrow-square-out" />{t('eda.page.openResource')}</Button>
   </div>
   <div class="facts">
@@ -154,7 +165,7 @@
         {/key}
       {:else if probe}
         {#key probe}
-          <EdaProbeDetail view={eda} {probe} {client} onview={changed} {go} />
+          <EdaProbeDetail view={eda} {probe} {client} onview={changed} {go} onquery={onquery && canQuery ? (ask) => onquery(probe as ProbeKey, ask) : undefined} />
         {/key}
       {:else}
         <EdaSteps view={eda} />

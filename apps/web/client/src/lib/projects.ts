@@ -21,6 +21,8 @@ export interface ProjectItem {
   members: { id: string; name: string }[];
   /** When the User archived it, out of their panel only (DEC-UX-354, DEC-UX-355); null while it is in it. */
   archivedAt: string | null;
+  /** The Resource whose EDA it holds the queries of, for the Project Data Hub made for an EDA (DEC-ED-43); null otherwise. */
+  edaOf?: string | null;
 }
 
 /** Someone in a Project, with who added them and how many of its queries they made (FR-SR-65). */

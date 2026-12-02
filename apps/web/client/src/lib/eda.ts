@@ -10,6 +10,8 @@ import {
   type EdaListItem,
   type EdaStep,
   type EdaView,
+  type OpenInQueryAnswer,
+  type OpenInQueryAsk,
   type OwnerReading,
   type ProbeKey,
   type ProbeView,
@@ -133,6 +135,14 @@ export function createEda(config: Config, session: Pick<Session, 'accessToken'>,
     async dig(id: string, selection: Selection, approve = false): Promise<DigAnswer> {
       return answerOf<DigAnswer>(() => call(`${of(id)}/dig`, { method: 'POST', body: { selection, ...(approve ? { approve: true } : {}) } }));
     },
+    /**
+     * Opens an EDA-Probe in Query (DEC-ED-43 to DEC-ED-45): a field or all its fields, a finding, or again, its SQL as it
+     * is now into the query there is. eda makes the User's query in the Project of the EDA, the first time.
+     */
+    async openInQuery(id: string, probe: ProbeKey, ask: OpenInQueryAsk = {}): Promise<OpenInQueryAnswer> {
+      return (await (await call(`${of(id)}/probes/${encodeURIComponent(probe)}/query`, { method: 'POST', body: ask })).json()) as OpenInQueryAnswer;
+    },
+
     /** The reading of who works on the EDA, of one subject of an EDA-Probe (FR-ED-11); answers the EDA as it is now. */
     async read(id: string, probe: ProbeKey, subject: string, reading: OwnerReading): Promise<EdaView> {
       return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/readings`, { method: 'PUT', body: { subject, reading } }), id);

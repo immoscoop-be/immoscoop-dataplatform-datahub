@@ -316,6 +316,15 @@ The tab Overview of an EDA holds what the right column of Steps held, with room.
 
 **Makes easy:** seeing in one place what the EDA found, what still waits for a reading and what is still needed, per field. **Makes hard:** leaving a result unread, or an issue out of sight.
 
+<a id="fr-ed-22"></a>
+### FR-ED-22 · An EDA-Probe opens in Query as the User's own query
+
+**Status:** Specified · **Source:** Max, 2026-12-02 ([DEC-ED-43](#dec-ed-43) to [DEC-ED-47](#dec-ed-47)) · **Screens:** [eda-probe-volume](../../design/screens/eda-probe-volume.html), [query](../../design/screens/query.html)
+
+A User who may make queries opens an EDA-Probe in Query: one field of it, all its fields, or a finding of its result, such as a period without rows, narrowed to the rows it is about. It opens as the User's own query in the one Project of Query of the EDA, "EDA · " and the name of the Resource, which Data Hub makes the first time and to which whoever opens a query from the EDA is added; each EDA-Probe, field and finding is one query there, opened again rather than made twice. The query holds the SQL the EDA-Probe ran, with its settings as they were, commented, reading the same Resource; under its question it says where it came from, as plain text, without a link back. When the EDA-Probe ran again since, it says so, with Take its SQL again, and never takes it by itself. Opening a query from the EDA goes to Query and opens the guide of the EDA in the Flow Box if it was not open. The page of the EDA links to its Project, Its queries with how many, once there is one. The SQL of an EDA-Probe is not shown on its page ([DEC-ED-46](#dec-ed-46)).
+
+**Makes easy:** looking further than an EDA-Probe shows, in SQL that is the User's own, without losing the way back. **Makes hard:** a query that silently drifts from the EDA-Probe it came from, or a second copy of the same query.
+
 ## Out of scope
 
 - Personal data, for now ([DEC-ED-08](#dec-ed-08)).
