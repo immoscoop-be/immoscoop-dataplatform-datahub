@@ -60,8 +60,11 @@ const MONTH = 30 * 86_400_000;
 const NOT_YOURS = { error: 'forbidden', message: 'Only who made a query, or who is in its Project, writes and runs it.' };
 const ALL_QUERIES = 'Only who sees every query lists the queries of everyone.';
 
-/** A query as the web app gets it: without the SQL Data Hub keeps for its own checks (DEC-SR-44). */
-const shown = ({ checkSql: _checkSql, checkParameters: _checkParameters, ...query }: Query) => query;
+/**
+ * A query as the web app gets it: without the SQL Data Hub keeps for its own checks (DEC-SR-44), nor the key of a query
+ * opened from the EDA; with where such a query came from, `fromEda`, said under its question (DEC-ED-47).
+ */
+const shown = ({ checkSql: _checkSql, checkParameters: _checkParameters, edaKey: _edaKey, ...query }: Query) => query;
 
 /**
  * A run as the web app shows it: its SQL and values, what it read, its result's columns and how many rows.

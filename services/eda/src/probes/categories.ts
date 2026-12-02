@@ -1,7 +1,7 @@
 import type { CategoriesResult, CategoryWeight } from '@datahub/contracts/eda';
 import { kindOf } from '@datahub/contracts/model-types';
 import type { EdaSource } from '../catalogue.js';
-import type { Outcome, ProbeContext, RunnableProbe } from './probe.js';
+import { indexed, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
 import { AnswerMismatch, countOf, heading, jsonOf, numberOf, quote, whereOf } from './sql.js';
 import { addingField, addingRole } from './volume.js';
 
@@ -116,9 +116,34 @@ export function categoriesResults(rows: readonly Record<string, unknown>[], { so
   });
 }
 
+/** What each value is weighed by, in words. */
+const weightOf = (weighedBy: string | null) => (weighedBy ? `the sum of ${weighedBy}` : 'its rows');
+
+/** Its settings in words (DEC-ED-33, DEC-ED-44): what each value is weighed by. */
+export function categoriesSettings({ source, params }: ProbeContext): string {
+  const weighedBy = weighedByOf(source, params);
+  return weighedBy ? `each value weighed by the sum of ${weighedBy}` : 'each value weighed by its rows';
+}
+
+/** What each column of its answer holds: a row per field with values (DEC-ED-44). */
+export function categoriesLegend({ source, fields, params }: ProbeContext): string[] {
+  const weighedBy = weighedByOf(source, params);
+  return [
+    `field_index: the field, ${indexed(fields)}`,
+    `total_weight: the weight of the whole field, ${weightOf(weighedBy)}`,
+    'value_count: how many values it holds',
+    'empty_weight: the weight of the rows without a value',
+    `others_count, others_weight: how many values come after the ${TOP} heaviest, and their weight`,
+    `small_count: how many values weigh less than ${SMALL * 100}% of the whole field`,
+    `top: the ${TOP} heaviest values with their weight, as JSON`,
+  ];
+}
+
 export const distributionOfCategories: RunnableProbe = {
   key: 'distributionOfCategories',
   params: categoriesParams,
   sql: categoriesSql,
   results: categoriesResults,
+  settings: categoriesSettings,
+  legend: categoriesLegend,
 };

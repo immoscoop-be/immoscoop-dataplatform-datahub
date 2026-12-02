@@ -2,9 +2,12 @@ import {
   type DigAnswer,
   type DigResult,
   type EdaListItem,
+  type EdaOrigin,
   type EdaView,
+  type OpenInQueryAnswer,
   type OwnerReading,
   PROBE_KEYS,
+  PROBES,
   type ProbeKey,
   type ProbeRunAnswer,
   type RunAnswer,
@@ -17,6 +20,7 @@ import { explores, forbidden, whoOf } from './access.js';
 import { type Catalogue, CatalogueUnavailable, type EdaSource, type SeenResource } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
 import type { Eda, Edas } from './edas.js';
+import { openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type Outcome, parseSelection, RUNNERS, settingOf } from './probes/index.js';
 import { ResultRefused, TIME_ZONE, UnsafeValue } from './probes/sql.js';
 import { type Query, QueryRefused, QueryUnavailable } from './query.js';
@@ -109,9 +113,9 @@ const isProbe = (key: string): key is ProbeKey => (PROBE_KEYS as readonly string
 
 /**
  * The routes of eda (TR-ED-01): the EDAs of the Resources the User sees, starting one, the EDA with everything its tab
- * Steps shows, running an EDA-Probe through query, digging into a selection against the rest (TR-ED-12) and the
- * readings of its results. Every route needs the Access Token of a User whose Permission group holds `eda.use`
- * (TR-ED-06); a Resource is what catalogue answers with that token.
+ * Steps shows, running an EDA-Probe through query, digging into a selection against the rest (TR-ED-12), opening an
+ * EDA-Probe in Query (TR-ED-13) and the readings of its results. Every route needs the Access Token of a User whose
+ * Permission group holds `eda.use` (TR-ED-06); a Resource is what catalogue answers with that token.
  */
 export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Promise<void> {
   const { edas, catalogue, query, needed = NEEDED, now = () => new Date() } = options;
@@ -349,6 +353,79 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       // Not kept in eda: the Query Log of query holds the run.
       request.log.info({ resource: source.resource.id, runId: answer.runId, bytes: answer.bytes }, 'A dig into a selection ran; it is not kept');
       return { state: 'ran', selection: asked.selection, result, ranAt: now().toISOString(), bytes: answer.bytes } satisfies DigAnswer;
+    } catch (error) {
+      return unavailable(error, reply, request);
+    }
+  });
+
+  // Opens the SQL of an EDA-Probe in Query, as the User's own query in the Project of the EDA (DEC-ED-43 to DEC-ED-47,
+  // TR-ED-13): for one field, or all the fields of its last run, or narrowed to a finding. The SQL is what a run of it
+  // with the settings of its last run writes, readable and commented; query keeps it, made once per EDA-Probe, field and
+  // finding, and takes it anew with again. It runs nothing and changes nothing of the EDA.
+  app.post<{ Params: { id: string; probe: string }; Body: unknown }>('/resources/:id/eda/probes/:probe/query', async (request, reply) => {
+    const probe = request.params.probe;
+    if (!isProbe(probe)) return reply.code(404).send(NO_PROBE);
+    const asked = parseOpen(request.body);
+    if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
+    const name = PROBES[probe].name;
+    try {
+      const source = await sourceOf(request);
+      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const eda = await edas.ofResource(source.resource.id);
+      if (!eda) return reply.code(404).send(NO_EDA);
+      if (asked.field !== null && !source.resource.fields.some((field) => field.name === asked.field)) {
+        return reply.code(400).send({ error: 'invalid_request', message: `${asked.field} is no field of this Resource.` });
+      }
+      // The grain holds reads the fields of the grain together: one of them alone is no grain (FR-ED-07).
+      if (asked.field !== null && PROBES[probe].target === 'grain') {
+        return reply.code(400).send({ error: 'invalid_request', message: `${name} reads the fields of the grain together: open it for all its fields.` });
+      }
+      // Its conditions name fields of this Resource, with values of their kind (TR-ED-11).
+      const unfit = asked.finding ? checkSelection(asked.finding.selection, source) : null;
+      if (unfit !== null) return reply.code(400).send({ error: 'invalid_request', message: unfit });
+
+      // What opens is what it ran: an EDA-Probe added and run, on that field (DEC-ED-44).
+      const state = await edas.state(eda.id);
+      const runner = RUNNERS[probe];
+      if (!runner || !state.probes.some((one) => one.probe === probe)) {
+        return reply.code(409).send({ error: 'not_added', message: `${name} is not added to this EDA: add it and run it first.` });
+      }
+      const last = state.lastRuns.find((run) => run.probe === probe);
+      if (!last) return reply.code(409).send({ error: 'not_run', message: `${name} has not run yet: run it first.` });
+      if (asked.field !== null && !last.fields.includes(asked.field)) {
+        return reply.code(409).send({ error: 'not_run', message: `${name} did not run on ${asked.field} last time: run it on that field first.` });
+      }
+
+      // As a run of it writes it: the fields and parameters of its last run, the field asked alone, on the rows of the
+      // finding, a field saying nothing by the lists of the Disguised nulls of this EDA (DEC-ED-35).
+      const fields = asked.field === null ? last.fields : [asked.field];
+      const disguised = disguisedOf(state.probes.find((one) => one.probe === 'disguisedNulls')?.params);
+      const selection = asked.finding?.selection ?? last.selection ?? WHOLE_TABLE;
+      const context = { source, fields, params: last.params, selection, disguised, today: todayAt(now()) };
+      let sql: string;
+      try {
+        sql = readableSql({ probe, runner, context, field: asked.field, finding: asked.finding, ranAt: last.ranAt });
+      } catch (error) {
+        // checkSelection lets no such value through; should one get past it, it is refused, never kept.
+        if (!(error instanceof UnsafeValue)) throw error;
+        request.log.error({ err: error, probe }, 'A condition of a finding could not be written as SQL');
+        return reply.code(400).send({ error: 'invalid_request', message: 'A condition of the finding does not fit this Resource.' });
+      }
+
+      const origin: EdaOrigin = { resource: source.resource.id, probe, field: asked.field, finding: asked.finding, ranAt: last.ranAt.toISOString() };
+      let answer: OpenInQueryAnswer;
+      try {
+        answer = await query.open(
+          source.resource.id,
+          { origin, name: openName(probe, asked.field, asked.finding), question: openQuestion(probe, fields, asked.finding), sql, again: asked.again },
+          authorization(request),
+        );
+      } catch (error) {
+        if (error instanceof QueryRefused) return reply.code(error.status).send({ error: error.status === 404 ? 'not_found' : 'forbidden', message: error.message });
+        throw error;
+      }
+      request.log.info({ resource: source.resource.id, probe, queryId: answer.queryId, created: answer.created }, 'An EDA-Probe was opened in Query');
+      return reply.code(answer.created ? 201 : 200).send(answer);
     } catch (error) {
       return unavailable(error, reply, request);
     }

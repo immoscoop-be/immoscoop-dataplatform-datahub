@@ -34,6 +34,26 @@ export interface RunnableProbe {
   sql(context: ProbeContext): string;
   /** The answer of query as results, per subject, in the order of the Resource Card. */
   results(rows: readonly Record<string, unknown>[], context: ProbeContext): Outcome[];
+  /**
+   * Its settings in words, for the query a User opens from the EDA (DEC-ED-44): such as the measure of Volume over time
+   * or the lists of values that say nothing. Left out, or null, for an EDA-Probe without settings.
+   */
+  settings?(context: ProbeContext): string | null;
+  /**
+   * What each column of its answer holds, a line per column or group of columns, `name: what it holds`, for the query
+   * a User opens from the EDA (DEC-ED-44).
+   */
+  legend?(context: ProbeContext): string[];
+}
+
+/** Names in a list, as a sentence says them: `a`, `a and b`, `a, b and c`. */
+export function listed(names: readonly string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** Which field each index of an answer stands for, such as `0 for lead_count, 1 for unique_applicants`. */
+export function indexed(fields: readonly string[]): string {
+  return fields.map((field, index) => `${index} for ${field}`).join(', ');
 }
 
 /** A probe without parameters of its own: only `{}` fits. */
