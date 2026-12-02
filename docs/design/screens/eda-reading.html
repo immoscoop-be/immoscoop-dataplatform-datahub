@@ -4,18 +4,18 @@
   the result of every EDA-Probe, a card per field, white on the grey panel of the result, as built today. Every card has
   the same parts, from top to bottom:
   - its title, the field: for The Grain holds the field or fields of the Grain; with what the field is;
-  - a line;
+  - a line the width of the card, as the line above its foot;
   - its body: on the left the chart, on the right its numbers, in a table without a head, the names on the left and the
     numbers on the right, aligned right;
   - a line, and its conclusion in a sentence;
   - its foot: on the left what is asked of who works on the EDA, or what they did; on the right the three readings,
-    Expected, Known and A problem, the one given shown as chosen.
+    Expected, Known and A problem, the one given shown as chosen; on a narrow card they go under it, each under the other.
   A card that waits for a reading is open: a dashed edge and a warm background. A card that is read, or that Data Hub
   reads as expected so that nothing is asked, is white and solid; the latter has no buttons.
   What follows a reading (a Known Gap, a pitfall, an issue) is the next step of OP-ED-14, not drawn here.
   Switches: ?probe=daterange (the default), grain, volume, distribution, disguised; ?theme=dark.
   Requirements: none yet: a requirement follows once its open point is decided.
-  Decisions: DEC-ED-21, DEC-ED-38, DEC-UX-324, DEC-UX-326, DEC-UX-332.
+  Decisions: DEC-UX-382, DEC-ED-21, DEC-ED-38, DEC-UX-324, DEC-UX-326, DEC-UX-332.
   Open points: OP-ED-14.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -60,6 +60,7 @@
   .rc-card-title .plus { color: var(--text-muted); font-size: var(--text-small); }
   .rc-card-title small { font-size: var(--text-meta); color: var(--text-muted); }
   .rc-rule { height: 1px; margin: 0 16px; background: var(--tint-active); }
+  .rc-rule.full { margin: 0; }
   .rc-card.open .rc-rule { background: color-mix(in srgb, var(--signal-warn) 30%, transparent); }
   .rc-card-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: center; padding: 14px 16px; }
   @container (max-width: 620px) { .rc-card-body { grid-template-columns: 1fr; gap: 14px; } }
@@ -82,7 +83,12 @@
   .rc-card.open .rc-ask i, .rc-card.open .rc-ask b { color: var(--signal-warn); }
   .rc-ask .done { color: var(--col-teal-ink); }
   .rc-ask .muted { color: var(--text-muted); }
-  .rc-readings { display: flex; gap: 6px; flex: none; }
+  .rc-readings { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+  @container (max-width: 560px) {
+    .rc-card-foot { flex-direction: column; align-items: stretch; }
+    .rc-readings { flex-direction: column; }
+    .rc-readings .rc-reading { justify-content: center; }
+  }
   .rc-reading { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 500; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
   .rc-reading:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
   .rc-reading:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
@@ -220,7 +226,7 @@
     const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${c.reading === k ? 'on' : ''}" aria-pressed="${c.reading === k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
     return `<section class="rc-card ${c.state === 'open' ? 'open' : ''}" aria-label="${c.title.join(' + ')}">
       <div class="rc-card-title">${c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>')}<small>${c.what}</small></div>
-      <div class="rc-rule"></div>
+      <div class="rc-rule full"></div>
       <div class="rc-card-body"><div class="rc-chart">${c.chart}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table></div>
       <div class="rc-rule"></div>
       <p class="rc-card-conclusion">${c.conclusion}</p>
