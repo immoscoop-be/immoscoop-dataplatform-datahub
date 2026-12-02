@@ -1322,6 +1322,24 @@ describe.skipIf(!url)('the routes of Collections', () => {
     }
   });
 
+  it('puts the Excel keys of a User that end soon in one Message, for that User alone (DEC-CH-07, MSG-KEY-03)', async () => {
+    const ella = await user('Ella', [DIGIKOM]);
+    const bert = await user('Bert', [SALES]);
+    const notice = (payload: object) => app.inject({ method: 'POST', url: '/internal/excel-keys/notices', headers: { authorization: 'Bearer identity-token' }, payload });
+    expect((await notice({ type: 'MSG-KEY-03', userId: 'u-Ella', userName: 'Ella', keys: [] })).statusCode).toBe(400);
+    expect((await notice({ type: 'MSG-KEY-03', userId: 'u-Ella', userName: 'Ella', keys: [{ name: 'Q4 review.xlsx', lens: 'Leads', ends: '31 Oct' }] })).statusCode).toBe(400);
+    const keys = [
+      { name: 'Q4 review.xlsx', lens: 'Leads per source name', ends: '2027-10-31' },
+      { name: 'Old laptop', lens: null, ends: '2027-11-12' },
+    ];
+    expect((await notice({ type: 'MSG-KEY-03', userId: 'u-Ella', userName: 'Ella', keys })).statusCode).toBe(201);
+    const forElla = (await ella('GET', '/messages?view=forYou')).json().messages.filter((message: { type: string }) => message.type === 'MSG-KEY-03');
+    expect(forElla).toHaveLength(1);
+    expect(forElla[0].subject).toMatchObject({ kind: 'user', name: 'Ella' });
+    expect(JSON.stringify(forElla[0])).toContain('Q4 review.xlsx');
+    expect((await bert('GET', '/messages?view=everything')).json().messages.some((message: { type: string }) => message.type === 'MSG-KEY-03')).toBe(false);
+  });
+
   describe('Messages', () => {
     // A group of its own, so that what earlier tests told DigiKom does not count here.
     const CREDIT: Group = { id: 'g-credit', email: 'credit@thenextimmoscoop.be', name: 'Credit' };

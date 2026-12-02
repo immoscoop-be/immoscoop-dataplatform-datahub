@@ -105,6 +105,20 @@ const CHANGE_LINE: MessageItem = {
   text: { nl: { plain: '{line}', rich: '- {line}' }, en: { plain: '{line}', rich: '- {line}' } },
 };
 
+/** An Excel key that ends soon: its workbook, the Lens it opens, or every Lens for a key of before, and its last day (DEC-CH-07). */
+const KEY_ENDING: MessageItem = {
+  fields: [
+    { name: 'name', type: 'name', about: 'The workbook the key is for' },
+    { name: 'scope', type: 'choice', about: 'Whether it opens one Lens, or every Lens, as a key of before', values: ['lens', 'every'] },
+    { name: 'lens', type: 'object', about: 'The Lens it opens', optional: true },
+    { name: 'ends', type: 'date', about: 'Its last day' },
+  ],
+  text: {
+    nl: { plain: '{name} ({scope, select, lens {{lens}} other {elke Lens}}, tot {ends})', rich: '- **{name}**, {scope, select, lens {voor {lens}} other {voor elke Lens}}: tot {ends}' },
+    en: { plain: '{name} ({scope, select, lens {{lens}} other {every Lens}}, until {ends})', rich: '- **{name}**, {scope, select, lens {for {lens}} other {for every Lens}}: until {ends}' },
+  },
+};
+
 /** What a Permission group allows has no card of its own yet: Permission groups are new (DEC-PL-01). */
 const PERMISSIONS_CARD: LearningCardFit = {
   fit: 'named',
@@ -1480,10 +1494,10 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
     subjects: ['excelKey'],
     from: 'dataHub',
     to: ['author'],
-    when: 'An Excel key that is not revoked expires within a month; Data Hub looks once a day.',
+    when: 'An Excel key that is not revoked expires within a month; Data Hub looks once a day. Replaced on 2026-12-02 by MSG-KEY-03, one Message a month for every key that ends (DEC-CH-07).',
     per: 'One per key.',
-    status: 'Implemented',
-    sources: ['FR-PL-03', 'DEC-DH-79'],
+    status: 'Withdrawn',
+    sources: ['FR-PL-03', 'DEC-DH-79', 'DEC-CH-07'],
     parameters: [{ name: 'expires', type: 'date', about: 'The day the key stops' }],
     text: {
       nl: {
@@ -1530,7 +1544,7 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
         rich: lines(
           '**{actor} van het Data Team trok je Excel key {subject} in**',
           '',
-          'Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan op My page een nieuwe, of vraag {actor} waarom.',
+          'Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan een nieuwe op de pagina van zijn Lens, met Open in Excel, of vraag {actor} waarom.',
         ),
       },
       en: {
@@ -1538,18 +1552,71 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
         rich: lines(
           '**{actor} of the Data Team revoked your Excel key {subject}**',
           '',
-          'From now on, Excel gets no data with it. If you still need it, make a new one on My page, or ask {actor} why.',
+          'From now on, Excel gets no data with it. If you still need it, make a new one on the page of its Lens, with Open in Excel, or ask {actor} why.',
         ),
       },
     },
     learningCard: { fit: 'named', card: { number: 'K5.9', title: 'A Lens in Excel' }, why: 'The Message is about the key with which Excel gets the result of a Lens: the Excel key, Power Query and refreshing (DEC-CH-03, DEC-LR-35).' },
     action: {
       asks: 'nothing',
-      what: 'Its User makes a new key on My page if they still need one.',
+      what: 'Its User makes a new key on the page of its Lens, with Open in Excel, if they still need one.',
       buttons: [{ label: { nl: 'My page openen', en: 'Open My page' }, opens: 'My page, at its Excel keys' }],
       done: 'When it is read.',
     },
     example: { subject: 'Sales dashboard, shared drive', actor: 'Dirk Vos' },
+  },
+  {
+    id: 'MSG-KEY-03',
+    title: 'Excel keys end soon',
+    kind: 'dataHub',
+    subjects: ['user'],
+    from: 'dataHub',
+    to: ['author'],
+    when: 'In the first days of a month, a User has Excel keys that are not stopped and end before the end of the next month; Data Hub looks once a day and lists each key once.',
+    per: 'One per User and month in which a key of theirs ends; only that User sees it.',
+    status: 'Implemented',
+    sources: ['FR-PL-03', 'DEC-CH-07', 'OP-UX-144'],
+    parameters: [
+      { name: 'count', type: 'count', about: 'How many of their keys end' },
+      { name: 'keys', type: 'list', about: 'Each key that ends: its workbook, its Lens and its last day', item: KEY_ENDING },
+    ],
+    text: {
+      nl: {
+        plain: '{count, plural, one {Je Excel key eindigt binnenkort} other {# Excel keys van je eindigen binnenkort}}: {keys}. Maak een nieuwe op de pagina van de Lens, met Open in Excel.',
+        rich: lines(
+          '**{count, plural, one {Je Excel key eindigt binnenkort} other {# Excel keys van je eindigen binnenkort}}**',
+          '',
+          '{keys}',
+          '',
+          'Daarna haalt dat werkboek geen gegevens meer op. Maak op de pagina van de Lens een nieuwe key, met Open in Excel, en zet die in het werkboek in de plaats van de oude.',
+        ),
+      },
+      en: {
+        plain: '{count, plural, one {Your Excel key ends soon} other {# of your Excel keys end soon}}: {keys}. Make a new one on the page of the Lens, with Open in Excel.',
+        rich: lines(
+          '**{count, plural, one {Your Excel key ends soon} other {# of your Excel keys end soon}}**',
+          '',
+          '{keys}',
+          '',
+          'After that, the workbook gets no more data. Make a new key on the page of the Lens, with Open in Excel, and put it in the workbook in the place of the old one.',
+        ),
+      },
+    },
+    learningCard: { fit: 'named', card: { number: 'K5.9', title: 'A Lens in Excel' }, why: 'The Message is about the keys with which Excel gets the result of a Lens: the Excel key, OData and refreshing (DEC-CH-03, DEC-LR-35).' },
+    action: {
+      asks: 'nothing',
+      what: 'Its User makes a new key on the page of each Lens, with Open in Excel, and puts it in its workbook, before the old one ends.',
+      buttons: [{ label: { nl: 'Mijn Excel keys', en: 'My Excel keys' }, opens: 'My page, at its Excel keys' }],
+      done: 'When it is read; each key stops on its day whatever happens.',
+    },
+    example: {
+      subject: 'An Claes',
+      count: 2,
+      keys: [
+        { name: 'Q4 review.xlsx', scope: 'lens', lens: 'Leads per source name', ends: '2027-10-31' },
+        { name: 'Old laptop', scope: 'every', ends: '2027-11-12' },
+      ],
+    },
   },
   // A User: what Data Hub tells about their Permission group (FR-PL-12, EC-PL-03), and the Data Team of a new User (FR-PL-16).
   {

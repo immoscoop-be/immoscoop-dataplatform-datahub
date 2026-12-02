@@ -47,12 +47,16 @@ On My page, a User makes an Excel key and gives it a name that says where it is 
 
 *Note of 2026-10-31: built as [TR-PL-01](../technical/12-permissions-and-library-cards.md#tr-pl-01); the page of a Lens has "Open in Excel" with its address ([DEC-UX-159](../../design/principles.md#dec-ux-159)).*
 
+*Note of 2026-12-02: a key is made on the page of a Lens, with Open in Excel, for that Lens and one workbook, with an address of its own; My page no longer makes keys ([DEC-CH-07](13-channels.md#dec-ch-07), [DEC-UX-381](../../design/principles.md#dec-ux-381), [FR-CH-07](13-channels.md#fr-ch-07)).*
+
 <a id="fr-pl-02"></a>
 ### FR-PL-02 · My page lists the Excel keys of its User, and revokes one
 
 **Status:** Implemented · **Source:** Max, 2026-10-28 ([DEC-DH-79](../../overview/data-hub.md#dec-dh-79)) · [design](../../design/principles.md#my-page) · **Screens:** [my-page](../../design/screens/my-page.html)
 
 My page lists every Excel key of its User: its name, when it was made, when it was last used and when it expires. Revoking one stops it at once, after a confirmation; the list keeps it, marked revoked. Renewing a key is revoking it and making a new one.
+
+*Note of 2026-12-02: My page lists every key with its Lens and workbook, stops one, or all at once with Stop all, for a lost laptop; for a User it is Stop, for the Data Team Revoke ([DEC-UX-381](../../design/principles.md#dec-ux-381)).*
 
 <a id="fr-pl-03"></a>
 ### FR-PL-03 · An Excel key lasts a year, and stops with its User
@@ -62,6 +66,8 @@ My page lists every Excel key of its User: its name, when it was made, when it w
 An Excel key expires a year after it was made; a month before, its User gets a notification. It stops at once when its User can no longer sign in with Google, for example after leaving. The Data Team can revoke any key, and its User gets a notification of that.
 
 *Note of 2026-10-31: built as [TR-PL-01](../technical/12-permissions-and-library-cards.md#tr-pl-01) and [TR-PL-02](../technical/12-permissions-and-library-cards.md#tr-pl-02), the notifications as [MSG-KEY-01](message-catalogue.md#msg-key-01) and [MSG-KEY-02](message-catalogue.md#msg-key-02). The Data Team revokes a key on the page Excel keys in Admin ([admin-keys](../../design/screens/admin-keys.html)).*
+
+*Note of 2026-12-02: one Message a month, in its first days, lists the keys of a User that end before the end of the next month, in place of one per key ([MSG-KEY-03](message-catalogue.md#msg-key-03)); a key also stops at once when its Lens is deleted ([DEC-CH-07](13-channels.md#dec-ch-07)).*
 
 <a id="fr-pl-04"></a>
 ### FR-PL-04 · A User is in one Permission group, and a new User gets the default

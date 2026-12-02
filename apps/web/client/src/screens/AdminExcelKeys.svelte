@@ -134,22 +134,23 @@
     {#snippet head()}
       <tr>
         <th>{t('admin.keys.column.user')}</th>
+        <th>{t('admin.keys.column.lens')}</th>
         <th>{t('admin.keys.column.key')}</th>
         <th>{t('keys.column.made')}</th>
         <th>{t('keys.column.used')}</th>
-        <th>{t('keys.column.expires')}</th>
-        <th><span class="hidden">{t('keys.revoke')}</span></th>
+        <th>{t('admin.keys.column.expires')}</th>
+        <th><span class="hidden">{t('admin.keys.revoke')}</span></th>
       </tr>
     {/snippet}
     {#each listed as key (key.id)}
       {#if revoking === key.id}
         <tr class="confirm">
-          <td colspan="6">
+          <td colspan="7">
             <span class="confirm-row">
               <span class="sign"><Icon name="warning-fill" /></span>
               <span class="grow"><b>{t('admin.keys.revoke.title', { name: key.name, user: key.user.name })}</b> {t('admin.keys.revoke.text', { user: key.user.name })}</span>
               <Button variant="outline" onclick={() => (revoking = undefined)}>{t('keys.cancel')}</Button>
-              <Button variant="danger" disabled={busy} onclick={() => revoke(key)}>{t('keys.revoke')}</Button>
+              <Button variant="danger" disabled={busy} onclick={() => revoke(key)}>{t('admin.keys.revoke')}</Button>
             </span>
           </td>
         </tr>
@@ -161,6 +162,8 @@
               <span>{key.user.name}<span class="meta email">{key.user.email}</span></span>
             </span>
           </td>
+          <!-- The Lens of the key, or every Lens for a key of before (DEC-CH-07). -->
+          <td>{#if key.lens}<span class="name"><Icon name="aperture" /><span>{key.lens.name}</span></span>{:else}<span class="muted">{t('admin.keys.everyLens')}</span>{/if}</td>
           <td><span class="name"><Icon name="key" /><span class="key-name">{key.name}</span></span></td>
           <td class="muted nowrap">{day(key.createdAt, currentLanguage())}</td>
           <td class="nowrap" class:muted={!key.lastUsedAt}>{key.lastUsedAt ? ago(key.lastUsedAt, currentLanguage()) : t('keys.notYet')}</td>
@@ -171,11 +174,11 @@
               <span class:soon={soon(key)} class:muted={!soon(key)}>{day(key.expiresAt, currentLanguage())}</span>
             {/if}
           </td>
-          <td class="end">{#if !key.revokedAt}<Button variant="outline" onclick={() => (revoking = key.id)}>{t('keys.revoke')}</Button>{/if}</td>
+          <td class="end">{#if !key.revokedAt}<Button variant="outline" onclick={() => (revoking = key.id)}>{t('admin.keys.revoke')}</Button>{/if}</td>
         </tr>
       {/if}
     {:else}
-      <tr><td colspan="6" class="muted none">{words ? t('admin.keys.noMatch') : t(NONE[shown])}</td></tr>
+      <tr><td colspan="7" class="muted none">{words ? t('admin.keys.noMatch') : t(NONE[shown])}</td></tr>
     {/each}
     {#snippet after()}<p class="meta foot">{t('admin.keys.foot')}</p>{/snippet}
   </Table>

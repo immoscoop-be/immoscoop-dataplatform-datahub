@@ -415,6 +415,9 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     },
   };
   let an: string;
+  /** The Lens of An's key for one Lens, and the Lenses whose keys identity was told to stop (DEC-CH-07). */
+  let keyLens: string | undefined;
+  const keysStopped: string[] = [];
   let karel: string;
   let dataTeam: string;
   let mia: string;
@@ -469,7 +472,12 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         },
         // identity, as it would exchange the Excel key of An and of Mia (TR-PF-07).
         excel: {
-          exchanger: { accessToken: async (key) => ({ dhx_an: an, dhx_mia: mia })[key]?.slice('Bearer '.length) },
+          exchanger: {
+            accessToken: async (key) => ({ dhx_an: an, dhx_mia: mia })[key]?.slice('Bearer '.length),
+            // An's key for one Lens, at its own address (DEC-CH-07).
+            exchange: async (key, ref) => (key === 'dhx_an_lens' && ref === '9b2e41d7c35a' && keyLens ? { accessToken: an.slice('Bearer '.length), lensId: keyLens } : undefined),
+            lensDeleted: async (lensId) => void keysStopped.push(lensId),
+          },
           verifier: issuer.verifier,
         },
       },
@@ -915,6 +923,48 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(history.summary.lenses).toBe(1);
   });
 
+  it('gives Excel a Lens as an OData feed at the address of a key for it alone, which Excel for Mac opens too (DEC-CH-07, TR-LE-11)', async () => {
+    const basic = (key: string) => `Basic ${Buffer.from(`an.claes@immoscoop.be:${key}`).toString('base64')}`;
+    const odata = (path: string, authorization?: string) => app.inject({ method: 'GET', url: `/odata/k/${path}`, headers: { host: 'query.test', 'x-forwarded-proto': 'https', ...(authorization ? { authorization } : {}) } });
+    keyLens = lensId;
+    const key = basic('dhx_an_lens');
+    // Without a key, Excel is asked for one; the key of another address, or a key of before, opens nothing here.
+    const asked = await odata('9b2e41d7c35a/Rows');
+    expect(asked.statusCode).toBe(401);
+    expect(asked.headers['www-authenticate']).toMatch(/^Basic realm="Data Hub"/);
+    expect((await odata('aaaaaaaaaaaa/Rows', key)).statusCode).toBe(401);
+    expect((await odata('9b2e41d7c35a/Rows', basic('dhx_an'))).statusCode).toBe(401);
+    // And a key for one Lens does not open the address of a Lens, as CSV.
+    expect((await app.inject({ method: 'GET', url: `/excel/lenses/${lensId}`, headers: { authorization: key } })).statusCode).toBe(401);
+
+    const service = await odata('9b2e41d7c35a', key);
+    expect(service.statusCode).toBe(200);
+    expect(service.headers['odata-version']).toBe('4.0');
+    expect(service.json()).toEqual({ '@odata.context': 'https://query.test/odata/k/9b2e41d7c35a/$metadata', value: [{ name: 'Rows', kind: 'EntitySet', url: 'Rows' }] });
+    const metadata = await odata('9b2e41d7c35a/$metadata', key);
+    expect(metadata.headers['content-type']).toMatch(/^application\/xml/);
+    expect(metadata.body).toContain('<Property Name="week_start" Type="Edm.Date"/>');
+    expect(metadata.body).toContain('<PropertyValue Property="Filterable" Bool="false"/>');
+
+    const before = fake.runs.length;
+    const rows = await odata('9b2e41d7c35a/Rows?$top=2', key);
+    expect(rows.statusCode).toBe(200);
+    expect(rows.headers['x-datahub-query-id']).toMatch(/^q-\d{8}-[0-9a-f]{6}$/);
+    const body = rows.json();
+    expect(body['@odata.context']).toBe('https://query.test/odata/k/9b2e41d7c35a/$metadata#Rows');
+    expect(body.value).toHaveLength(2);
+    expect(body.value[0]).toMatchObject({ Row: 1, week_start: '2026-10-19' });
+    // What Excel asks right after, such as the count, runs nothing again: one run, with its defaults.
+    expect((await odata('9b2e41d7c35a/Rows/$count', key)).body).toBe('210');
+    expect(fake.runs.length).toBe(before + 1);
+    expect(fake.runs.at(-1)?.options.parameters?.find((parameter) => parameter.name === 'leadChannel')?.parameterValue).toEqual({ value: 'Form' });
+    // Excel filters itself: asked to filter, Data Hub says so, rather than give rows Excel thinks it filtered.
+    const filtered = await odata('9b2e41d7c35a/Rows?$filter=leads%20gt%201', key);
+    expect(filtered.statusCode).toBe(501);
+    expect(filtered.json().error.message).toMatch(/Excel filters/);
+    keyLens = undefined;
+  });
+
   it('lets its Owner Unit change what a Lens tells, never its SQL (FR-LE-06, DEC-LE-16)', async () => {
     const changed = await call(an, 'PATCH', `/lenses/${lensId}`, { shows: 'Leads per source, a row a week.', labels: { leadChannel: 'Channel' } });
     expect(changed.statusCode).toBe(200);
@@ -1351,6 +1401,8 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(deleted.json()).toEqual({ lens: { id: lens, name: 'Weekly leads to delete', collectionId: CREDIT }, told: 2 });
     expect(deletedTold.at(-1)).toEqual({ lensId: lens, name: 'Weekly leads to delete', actor: { id: '104', name: 'Mia Peeters' }, reason: 'Replaced by the weekly report.', users: expect.arrayContaining(['102', '103']) });
     expect(deletedTold.at(-1)?.users).toHaveLength(2);
+    // Its Excel keys stop at once (DEC-CH-07).
+    expect(keysStopped).toContain(lens);
 
     // Its address says so to whoever saw it; it is listed nowhere, runs for nobody, and changes no more.
     expect((await call(karel, 'GET', `/lenses/${lens}`)).json()).toMatchObject({

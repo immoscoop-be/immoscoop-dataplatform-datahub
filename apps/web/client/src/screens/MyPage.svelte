@@ -52,7 +52,7 @@
     onlanguage: (language: Language) => void;
     onbackground: (choice: string) => void;
     /** identity, for the Excel keys of the User. */
-    identity: Pick<Identity, 'excelKeys' | 'makeExcelKey' | 'revokeExcelKey'>;
+    identity: Pick<Identity, 'excelKeys' | 'revokeExcelKey' | 'stopAllExcelKeys'>;
     /** catalogue, for the address Data Hub finds the User by in Slack (FR-LN-07). */
     slack: Pick<Catalogue, 'slack' | 'slackLookup' | 'slackCode' | 'slackConfirm' | 'slackReset'>;
   } = $props();
@@ -148,7 +148,7 @@
       </SubTile>
     </Grid>
   {:else if tab === 'keys'}
-    <ExcelKeys {identity} canMake={can(me.permissions, 'excel.keys')} />
+    <ExcelKeys {identity} />
   {:else}
     <p class="meta text line">{t('me.background.text', { theme })}</p>
     <BackgroundPicker {theme} choice={backgroundChoice} onchoose={onbackground} />

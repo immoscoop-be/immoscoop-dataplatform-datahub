@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!--
   Screen: Excel keys, a tool of Admin, the section of the Data Team (FR-PL-03, DEC-DH-79)
-  Every Excel key of this environment of Data Hub, the active ones first, newest last used on top: its User, the name
+  Every Excel key of this environment of Data Hub, the active ones first, newest last used on top: its User, its Lens
+  (or "Every Lens, an older key" for a key made before keys were per Lens, DEC-UX-380, DEC-UX-381), the name
   they gave it, when it was made, last used and expires. The Data Team revokes a key at once, for example after a lost
   laptop or a key seen where it should not be; it asks to confirm in the place of the row, as on My page, and its User
   gets a Message that says so. A revoked key stays, struck through, with when and by whom. The search finds a User or a
@@ -9,7 +10,7 @@
   Admin lists its tools in its panel: Webhooks, then Excel keys. With two tools it gets a start screen, still to be
   designed; until then it opens on Webhooks (OP-UX-52, OP-UX-53).
   The switch at the bottom shows the list, revoking and revoked: ?akeys=list, ?akeys=revoking, ?akeys=revoked.
-  Requirements: FR-PL-03
+  Requirements: FR-CH-07, FR-PL-03
   Decisions: DEC-DH-79, DEC-UX-130.
   Related screens: my-page.html (the keys of one User), admin-webhooks.html.
   Rules: ../principles.md  ·  Placeholder content only.
@@ -67,16 +68,16 @@
 </div>
 <div class="table-card">
  <table>
- <thead><tr><th>User</th><th>Key</th><th>Made</th><th>Last used</th><th>Expires</th><th></th></tr></thead>
+ <thead><tr><th>User</th><th>Lens</th><th>Key</th><th>Made</th><th>Last used</th><th>Expires</th><th></th></tr></thead>
  <tbody>
-  <tr><td><span class="name-cell"><span class="avatar small" aria-hidden="true">AC</span><span>An Claes<span class="meta" style="display:block">an.claes@immoscoop.be</span></span></span></td><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Monthly KBC report</span></span></td><td class="muted nowrap">2 Sep 2026</td><td class="nowrap">today, 08:12</td><td class="muted nowrap">2 Sep 2027</td><td style="text-align:right"><button class="btn-quiet outline">Revoke</button></td></tr>
-  <tr data-pane-group="akeys" data-pane="list"><td><span class="name-cell"><span class="avatar small" aria-hidden="true">KL</span><span>Karel Leys<span class="meta" style="display:block">karel.leys@immoscoop.be</span></span></span></td><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Sales dashboard, shared drive</span></span></td><td class="muted nowrap">14 Mar 2026</td><td class="muted nowrap">3 weeks ago</td><td class="nowrap"><span class="key-soon">14 Mar 2027</span></td><td style="text-align:right"><button class="btn-quiet outline" data-go="akeys:revoking">Revoke</button></td></tr>
-  <tr data-pane-group="akeys" data-pane="revoking" hidden class="key-confirm"><td colspan="6"><span class="key-confirm-row"><i class="ph-fill ph-warning"></i><span style="flex:1"><b>Revoke "Sales dashboard, shared drive" of Karel Leys?</b> Excel stops getting data with it at once, and Karel Leys gets a Message that you did. This cannot be undone: to use Excel there again, he makes a new key.</span><button class="btn-quiet outline" data-go="akeys:list">Cancel</button><button class="btn-primary danger" data-go="akeys:revoked">Revoke</button></span></td></tr>
-  <tr data-pane-group="akeys" data-pane="revoked" hidden class="key-revoked"><td><span class="name-cell"><span class="avatar small" aria-hidden="true">KL</span><span>Karel Leys<span class="meta" style="display:block">karel.leys@immoscoop.be</span></span></span></td><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Sales dashboard, shared drive</span></span></td><td class="muted nowrap">14 Mar 2026</td><td class="muted nowrap">3 weeks ago</td><td class="muted">revoked today by you</td><td></td></tr>
-  <tr><td><span class="name-cell"><span class="avatar small" aria-hidden="true">RA</span><span>Ruth Aerts<span class="meta" style="display:block">ruth.aerts@immoscoop.be</span></span></span></td><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Excel on my laptop</span></span></td><td class="muted nowrap">20 Oct 2026</td><td class="muted">not yet</td><td class="muted nowrap">20 Oct 2027</td><td style="text-align:right"><button class="btn-quiet outline">Revoke</button></td></tr>
+  <tr><td><span class="name-cell"><span class="avatar small" aria-hidden="true">AC</span><span>An Claes<span class="meta" style="display:block">an.claes@immoscoop.be</span></span></span></td><td><span class="name-cell"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>Leads per source name</span></span></td><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Monthly KBC report</span></span></td><td class="muted nowrap">2 Sep 2026</td><td class="nowrap">today, 08:12</td><td class="muted nowrap">2 Sep 2027</td><td style="text-align:right"><button class="btn-quiet outline">Revoke</button></td></tr>
+  <tr data-pane-group="akeys" data-pane="list"><td><span class="name-cell"><span class="avatar small" aria-hidden="true">KL</span><span>Karel Leys<span class="meta" style="display:block">karel.leys@immoscoop.be</span></span></span></td><td><span class="name-cell"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>Leads per source name</span></span></td><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Sales dashboard, shared drive</span></span></td><td class="muted nowrap">14 Mar 2026</td><td class="muted nowrap">3 weeks ago</td><td class="nowrap"><span class="key-soon">14 Mar 2027</span></td><td style="text-align:right"><button class="btn-quiet outline" data-go="akeys:revoking">Revoke</button></td></tr>
+  <tr data-pane-group="akeys" data-pane="revoking" hidden class="key-confirm"><td colspan="7"><span class="key-confirm-row"><i class="ph-fill ph-warning"></i><span style="flex:1"><b>Revoke "Sales dashboard, shared drive" of Karel Leys?</b> Excel stops getting data with it at once, and Karel Leys gets a Message that you did. This cannot be undone: to use Excel there again, he makes a new key.</span><button class="btn-quiet outline" data-go="akeys:list">Cancel</button><button class="btn-primary danger" data-go="akeys:revoked">Revoke</button></span></td></tr>
+  <tr data-pane-group="akeys" data-pane="revoked" hidden class="key-revoked"><td><span class="name-cell"><span class="avatar small" aria-hidden="true">KL</span><span>Karel Leys<span class="meta" style="display:block">karel.leys@immoscoop.be</span></span></span></td><td><span class="name-cell"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>Leads per source name</span></span></td><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Sales dashboard, shared drive</span></span></td><td class="muted nowrap">14 Mar 2026</td><td class="muted nowrap">3 weeks ago</td><td class="muted">revoked today by you</td><td></td></tr>
+  <tr><td><span class="name-cell"><span class="avatar small" aria-hidden="true">RA</span><span>Ruth Aerts<span class="meta" style="display:block">ruth.aerts@immoscoop.be</span></span></span></td><td class="muted">Every Lens, an older key</td><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Excel on my laptop</span></span></td><td class="muted nowrap">20 Oct 2026</td><td class="muted">not yet</td><td class="muted nowrap">20 Oct 2027</td><td style="text-align:right"><button class="btn-quiet outline">Revoke</button></td></tr>
  </tbody>
  </table>
- <p class="meta" style="display:block;padding:8px 10px 2px;line-height:1.5">A key lasts a year, and its User gets a Message a month before. It stops at once when its User can no longer sign in with Google. Revoked keys stay listed under Revoked.</p>
+ <p class="meta" style="display:block;padding:8px 10px 2px;line-height:1.5">A key lasts a year; on the first of each month its User gets one Message with their keys that end the month after. It stops at once when its Lens is deleted, or its User can no longer see it or sign in with Google. Revoked keys stay listed under Revoked.</p>
 </div>
 <div style="height:60px"></div>
 </main>

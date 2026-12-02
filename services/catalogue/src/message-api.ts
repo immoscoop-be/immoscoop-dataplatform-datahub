@@ -390,6 +390,21 @@ export async function messageRoutes(app: FastifyInstance, options: MessageRouteO
         const body = (request.body ?? {}) as Record<string, unknown>;
         const text = (value: unknown, max: number) => typeof value === 'string' && value.length > 0 && value.length <= max;
         const type = body.type;
+        // Once a month, the keys of a User that end soon, in one Message (MSG-KEY-03, DEC-CH-07).
+        if (type === 'MSG-KEY-03') {
+          const keys = Array.isArray(body.keys) ? (body.keys as Record<string, unknown>[]) : [];
+          const valid = keys.every((key) => key && text(key.name, 80) && (key.lens === null || text(key.lens, 200)) && typeof key.ends === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(key.ends));
+          if (!text(body.userId, 200) || typeof body.userName !== 'string' || body.userName.length > 200 || keys.length < 1 || keys.length > 200 || !valid) {
+            return reply.code(400).send({ error: 'invalid_request', message: 'A notice of keys that end names their User and lists each key: its workbook, its Lens or null, and its last day.' });
+          }
+          const made = await messages.keyNotice({
+            type,
+            userId: body.userId as string,
+            userName: body.userName,
+            keys: keys.map((key) => ({ name: key.name as string, lens: (key.lens as string | null) ?? null, ends: key.ends as string })),
+          });
+          return reply.code(201).send(made);
+        }
         if ((type !== 'MSG-KEY-01' && type !== 'MSG-KEY-02') || typeof body.keyId !== 'string' || !UUID.test(body.keyId) || !text(body.userId, 200) || !text(body.name, 80)) {
           return reply.code(400).send({ error: 'invalid_request', message: 'A notice names its type, the key, its User and its name.' });
         }
