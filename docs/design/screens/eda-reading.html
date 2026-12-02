@@ -37,6 +37,8 @@
   those kinds and ?lock=fields (or period, rows, text) locks a part, to show the parameters of the GapForm; ?theme=dark. The readings, Remove and Add a
   field can be clicked.
   Requirements: none yet: a requirement follows once its open point is decided.
+  Open in Query (DEC-ED-45): an icon in the title of a row, for that field, and Open in Query in the line of the run,
+  for the whole EDA-Probe; both open Query (query.html?from=eda).
   Decisions: DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-389, DEC-UX-390, DEC-UX-392, DEC-UX-393, DEC-UX-394, DEC-UX-395, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
   Open points: OP-ED-14.
   Rules: ../principles.md  ·  Placeholder content only.
@@ -192,7 +194,12 @@
   .rc-row-head code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; }
   .rc-row-head .plus { color: var(--text-muted); font-size: var(--text-small); }
   .rc-row-head small { font-size: var(--text-meta); color: var(--text-muted); white-space: nowrap; }
-  .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
+  /* The tools of a row, on the right of its title: Open in Query, then Remove (DEC-ED-45). */
+  .rc-row-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+  .rc-row-q { box-sizing: border-box; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; text-decoration: none; }
+  .rc-row-q:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-q-all { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
   .rc-row-x:hover { background: var(--tint-hover); color: var(--text-primary); }
   .rc-row-x:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
   /* The alert box is in base.css (DEC-UX-386); the chips in its list are those of this screen. */
@@ -639,7 +646,7 @@
         + (notrun ? ` ${notrun} field${notrun > 1 ? 's' : ''} not run yet: Run again runs ${notrun > 1 ? 'them' : 'it'}.` : '');
     document.getElementById('runright').innerHTML = never
       ? `<span class="meta">Added today by An Claes</span><button class="btn-primary" ${DATA.cards.length ? '' : 'disabled'}><i class="ph-fill ph-play"></i> Run</button>`
-      : `<span class="meta">Ran today, 13:17 by An Claes · read 3.8 MB</span><button class="btn-primary"><i class="ph-fill ph-play"></i> Run again</button>`;
+      : `<span class="meta">Ran today, 13:17 by An Claes · read 3.8 MB</span><a class="btn-quiet outline rc-q-all" href="query.html?from=eda&amp;q=all"><i class="ph ph-terminal-window"></i>Open in Query</a><button class="btn-primary"><i class="ph-fill ph-play"></i> Run again</button>`;
     addrow.hidden = !INTRO.add || !ADDABLE.some(([f]) => !DATA.cards.map(keyOf).includes(f));
     cardsEl.innerHTML = DATA.cards.map((c, i) => {
       const chosen = c.reading;
@@ -651,7 +658,9 @@
       const name = c.added
         ? `<select class="rc-pick" data-pick="${i}" aria-label="The field">${ADDABLE.filter(([f]) => !taken.includes(f)).map(([f]) => `<option ${f === c.title[0] ? 'selected' : ''}>${f}</option>`).join('')}</select>`
         : c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>');
-      const head = `<div class="rc-row-head">${name}<small>${c.what}</small>${x}</div>`;
+      // Open in Query, for this field (DEC-ED-45): beside Remove, once it has run.
+      const qb = c.state === 'notrun' ? '' : `<a class="rc-row-q" href="query.html?from=eda&amp;q=field" title="Open in Query" aria-label="Open ${keyOf(c)} in Query"><i class="ph ph-terminal-window"></i></a>`;
+      const head = `<div class="rc-row-head">${name}<small>${c.what}</small><span class="rc-row-tools">${c.needed ? x + qb : qb + x}</span></div>`;
       if (c.state === 'notrun') {
         const empty = `<section class="rc-card rc-notrun" aria-label="${keyOf(c)}, not run yet"><p>Not run yet: its result comes here once it runs.</p></section>`;
         return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${empty}</div></div>`;

@@ -1,6 +1,12 @@
 <!DOCTYPE html>
 <!--
   Screen: Query, a main section of its own (DEC-UX-17)
+  Opened from the EDA (DEC-ED-43, DEC-ED-44, DEC-ED-45): ?from=eda, with &q=gap (a finding, the default), field, all or
+  project, and &changed=1. The User's own query, in the Project "EDA · Weekly lead volume" that Data Hub made, a tab in
+  its row; the SQL that EDA-Probe ran, with its settings as they were, reading only the same Resource; under its
+  question "From the EDA: …, as it ran on 2 Dec", linked to the result; when the EDA-Probe changed since, a line says so
+  with "Take its SQL again"; the guide of the EDA opens in the Flow Box; in the panel the Project of the EDA comes first.
+  Decisions on it: DEC-ED-43, DEC-ED-44, DEC-ED-45, DEC-ED-46.
   SQL over every Resource the User may see, later Lenses too. Panel = the queries that ran: yours; for the Data Team also
   everyone's under "All" (DEC-UX-20); a click opens one. Resources come in through the suggestions, or from "Query" on a Resource.
   A query is bounded by its Resources (DEC-UX-73, DEC-UX-74): on top of its frame "Reads only" and its Resources, a click on one opening its Summary as a double-click on its name
@@ -124,6 +130,15 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
 <title>Data Hub — Query</title>
+<style>
+  /* Opened from the EDA (DEC-ED-44, DEC-ED-45): where it came from under the question, and the guide of the EDA. */
+  .eda-flow .fb-group { margin: 6px 4px -2px; font-size: var(--text-meta); font-weight: var(--weight-medium); color: var(--text-muted); list-style: none; }
+  .eda-flow .fb-group:first-child { margin-top: 0; }
+  .q-origin.from-eda i { color: var(--text-muted); }
+  .q-origin.from-eda .when { color: var(--text-muted); }
+  .alert.eda-changed { margin-top: 10px; }
+  .alert.eda-changed .btn-quiet { flex: none; }
+</style>
 </head>
 <body>
 <div class="app panel-open">
@@ -551,6 +566,46 @@
   }
 </script>
 </main>
+
+<!-- Opened from the EDA, Query opens the guide of the EDA in the Flow Box when it was not open, so that the way back
+     stays at hand (DEC-ED-45): the same Flow Box as on eda.html. -->
+<div class="contents" id="eda-guide" hidden><aside class="flowbox eda-flow" aria-label="Flow Box: set up the EDA of Weekly lead volume">
+ <div class="fb-inner">
+  <div class="fb-head">
+   <span class="fb-icon" aria-hidden="true"><i class="ph-fill ph-binoculars"></i></span>
+   <div class="fb-titles"><b class="fb-title">Set up its EDA</b><a class="fb-object" href="eda.html?state=progress"><i class="ph ph-table" aria-hidden="true"></i>Weekly lead volume</a></div>
+   <button class="icon-btn" type="button" data-guide-close aria-label="Minimize" title="Minimize"><i class="ph ph-arrows-in-simple"></i></button>
+   <button class="icon-btn" type="button" data-guide-close aria-label="Close" title="Close: Guide me on its EDA brings it back"><i class="ph ph-x"></i></button>
+  </div>
+  <div class="fb-progress"><div class="fb-bar" aria-hidden="true"><span class="done"></span><span class="done"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class="done"></span><span class=""></span><span class="now"></span></div><span class="meta">3 of 10 needed EDA-Probes complete</span></div>
+  <div class="fb-body-scroll"><ol class="fb-steps">
+   <li class="fb-group" aria-hidden="true">Basis</li><li class="fb-step done">
+      <button class="fb-row" type="button" aria-expanded="false"><i class="ph-fill ph-check-circle fb-tick" aria-hidden="true"></i><span class="fb-name"><b>The Grain holds</b><span class="fb-said"><span class="fb-reading" data-tone="expected">As expected</span><span>One row per week and lead source; none twice in 16,224 rows</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step done">
+      <button class="fb-row" type="button" aria-expanded="false"><i class="ph-fill ph-check-circle fb-tick" aria-hidden="true"></i><span class="fb-name"><b>Date range</b><span class="fb-said"><span class="fb-reading" data-tone="expected">As expected</span><span>From week 1 of 2021 to week 47 of 2026</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">3</span><span class="fb-name"><b>Volume over time, with empty periods</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-group" aria-hidden="true">Gaps</li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">4</span><span class="fb-name"><b>Nulls per Key Field</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Set on 3 of 4 Key Fields: lead_channel still missing</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">5</span><span class="fb-name"><b>Disguised nulls</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">6</span><span class="fb-name"><b>Values without a match</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-group" aria-hidden="true">Weight</li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">7</span><span class="fb-name"><b>Distribution of numbers</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step done">
+      <button class="fb-row" type="button" aria-expanded="false"><i class="ph-fill ph-check-circle fb-tick" aria-hidden="true"></i><span class="fb-name"><b>Distribution of categories</b><span class="fb-said"><span class="fb-reading" data-tone="judge">For you to judge</span><span>Website brings 48% of the leads</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">9</span><span class="fb-name"><b>Spread</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-group" aria-hidden="true">Correctness</li><li class="fb-step now open open">
+      <button class="fb-row" type="button" aria-expanded="true"><span class="fb-num" aria-hidden="true">10</span><span class="fb-name"><b>Impossible values</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      <div class="fb-detail">
+       <dl class="fb-wwh"><dt>What</dt><dd>It checks each Key Field against a rule: a count not negative, a week on a Monday.</dd><dt>Why</dt><dd>An impossible value is a mistake upstream, which every total takes along.</dd></dl>
+       <a class="btn-primary fb-go" href="eda-probe.html" style="text-decoration:none">Open the EDA-Probe<i class="ph ph-arrow-right" aria-hidden="true"></i></a></div></li>
+  </ol></div>
+  <div class="fb-foot"><span class="meta">7 to go. The best next step comes first, as on its page; the others can be done in any order.</span></div>
+ </div>
+</aside></div>
 </div>
 <section class="float-win pm-win" id="pm" role="dialog" aria-modal="false" aria-labelledby="pm-title" hidden>
  <div class="float-head" title="Drag to move">
@@ -922,6 +977,10 @@
 <script>
 // One scope of its own: app.js declares names of its own at the top level
 (() => {
+  // Opened from the EDA (DEC-ED-43): the query is in the Project of the EDA, made by Data Hub, its name set first.
+  const FROM = new URLSearchParams(location.search);
+  const EDA_Q = { gap: 'Volume over time · the week of 1 Apr 2024', field: 'Volume over time · week_start', all: 'Volume over time', project: 'Volume over time · the week of 1 Apr 2024' };
+  if (FROM.get('from') === 'eda') { const t = EDA_Q[FROM.get('q')] || EDA_Q.gap; document.getElementById('q-title').textContent = t; document.getElementById('q-title').title = t; }
   // The row on top (DEC-UX-316, DEC-UX-317, DEC-UX-319): no flagged queries; while a Project is active, which follows the
   // query that is open, a tab for its details without a key and then its queries in their order; the first ten carry ⌘1
   // to ⌘9 and ⌘0, any further one no key (DEC-UX-283), and the tabs scroll sideways behind "All 14". The × on a tab
@@ -931,6 +990,7 @@
   const PEOPLE = { MP: 'Maxime Passenier', KL: 'Karel Leys', AC: 'An Claes', JP: 'Jonas Peeters', LD: 'Lotte Dewulf', EY: 'Elif Yilmaz' };
   const q = (title, state = '', by = 'MP') => ({ title, state, by });
   const PROJECTS = {
+    eda: { name: 'EDA · Weekly lead volume', people: ['MP', 'AC'], queries: [q('Disguised nulls · lead_source', '', 'AC'), q('Volume over time · week_start'), q('Volume over time · the week of 1 Apr 2024', 'new'), ...(FROM.get('q') === 'all' ? [q('Volume over time')] : [])] },
     credit: { name: 'Credit leads Q4', people: ['MP', 'KL', 'AC', 'LD'], queries: [q('Leads per source name'), q('Partner share per week', 'running', 'KL'), q('Listings per postal code, last 28 days', 'new', 'AC'), q('Saved searches by price band', 'failed'), q('Leads that came back within a week', '', 'KL'), q('Credit leads per partner, this year'), q('Price per m² by province', 'broken', 'AC'), q('New listings per day'), q('Leads without a source', '', 'KL'), q('Partner contracts ending soon'), q('Searches per user, last week', '', 'AC'), q('Response time per broker', '', 'KL'), q('Leads per postal code'), q('Conversion per channel', '', 'AC')] },
     partner: { name: 'Partner review', people: ['MP'], queries: [q('Partner share per month'), q('Leads per partner, last 12 weeks'), q('Partners without leads'), q('Partner contracts ending soon')] },
     listings: { name: 'Listings audit', people: ['MP', 'JP', 'LD', 'EY', 'KL'], queries: [q('Listings without a price', '', 'JP'), q('Price changes per week', '', 'LD'), q('Listings per agency', '', 'EY'), q('Duplicate listings', '', 'JP'), q('Days on market by province'), q('Listings per postal code, last 28 days', '', 'LD')] },
@@ -1207,6 +1267,70 @@
       toast.hidden = false; clearTimeout(toast.timer); toast.timer = setTimeout(() => { toast.hidden = true; }, 2500);
     }));
     if (new URLSearchParams(location.search).get('copy') === 'open') { open(); }
+  })();
+</script>
+<script>
+  // Opened from the EDA (DEC-ED-44, DEC-ED-45): ?from=eda, with &q=gap (the default), field, all or project, and
+  // &changed=1. The User's own query, in the Project of the EDA, with the SQL that EDA-Probe ran, its settings as they
+  // were, reading the same Resource; where it came from under its question; the guide of the EDA opened in the Flow Box.
+  (() => {
+    const ask = new URLSearchParams(location.search);
+    if (ask.get('from') !== 'eda') return;
+    const $ = (id) => document.getElementById(id);
+    const which = ['gap', 'field', 'all', 'project'].includes(ask.get('q')) ? ask.get('q') : 'gap';
+    const SQL = {"gap": "<div class=\"ln\"><span class=\"ln-no\">1</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- From the EDA: Volume over time, with empty periods \u00b7 week_start, as it ran on 2 Dec 2026</span></span></div><div class=\"ln\"><span class=\"ln-no\">2</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- The finding: the week of 1 Apr 2024 has no rows. The weeks around it, per day and lead source.</span></span></div><div class=\"ln\"><span class=\"ln-no\">3</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Its settings then: counted per week; rows and the sum of lead_count.</span></span></div><div class=\"ln\"><span class=\"ln-no\">4</span><span class=\"ln-fold\"></span><span class=\"ln-code\">select</span></div><div class=\"ln\"><span class=\"ln-no\">5</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  date(loaded_at) as day,</span></div><div class=\"ln\"><span class=\"ln-no\">6</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  week_start,</span></div><div class=\"ln\"><span class=\"ln-no\">7</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  lead_source,</span></div><div class=\"ln\"><span class=\"ln-no\">8</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  count(*) as row_count,</span></div><div class=\"ln\"><span class=\"ln-no\">9</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  sum(lead_count) as lead_count</span></div><div class=\"ln\"><span class=\"ln-no\">10</span><span class=\"ln-fold\"></span><span class=\"ln-code\">from `immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume`</span></div><div class=\"ln\"><span class=\"ln-no\">11</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Two weeks before and after the week without rows</span></span></div><div class=\"ln\"><span class=\"ln-no\">12</span><span class=\"ln-fold\"></span><span class=\"ln-code\">where week_start between date '2024-03-18' and date '2024-04-15'</span></div><div class=\"ln\"><span class=\"ln-no\">13</span><span class=\"ln-fold\"></span><span class=\"ln-code\">group by day, week_start, lead_source</span></div><div class=\"ln\"><span class=\"ln-no\">14</span><span class=\"ln-fold\"></span><span class=\"ln-code\">order by day, lead_source</span></div>", "field": "<div class=\"ln\"><span class=\"ln-no\">1</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- From the EDA: Volume over time, with empty periods \u00b7 week_start, as it ran on 2 Dec 2026</span></span></div><div class=\"ln\"><span class=\"ln-no\">2</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Its settings then: counted per week; rows and the sum of lead_count; weeks without rows kept.</span></span></div><div class=\"ln\"><span class=\"ln-no\">3</span><span class=\"ln-fold\"></span><span class=\"ln-code\">with weeks as (</span></div><div class=\"ln\"><span class=\"ln-no\">4</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  select week from unnest(generate_date_array(date '2021-01-04', date_trunc(current_date(), week(monday)), interval 1 week)) as week</span></div><div class=\"ln\"><span class=\"ln-no\">5</span><span class=\"ln-fold\"></span><span class=\"ln-code\">)</span></div><div class=\"ln\"><span class=\"ln-no\">6</span><span class=\"ln-fold\"></span><span class=\"ln-code\">select</span></div><div class=\"ln\"><span class=\"ln-no\">7</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  weeks.week as week_start,</span></div><div class=\"ln\"><span class=\"ln-no\">8</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  count(t.week_start) as row_count,</span></div><div class=\"ln\"><span class=\"ln-no\">9</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  coalesce(sum(t.lead_count), 0) as lead_count</span></div><div class=\"ln\"><span class=\"ln-no\">10</span><span class=\"ln-fold\"></span><span class=\"ln-code\">from weeks</span></div><div class=\"ln\"><span class=\"ln-no\">11</span><span class=\"ln-fold\"></span><span class=\"ln-code\">left join `immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume` as t on t.week_start = weeks.week</span></div><div class=\"ln\"><span class=\"ln-no\">12</span><span class=\"ln-fold\"></span><span class=\"ln-code\">group by week_start</span></div><div class=\"ln\"><span class=\"ln-no\">13</span><span class=\"ln-fold\"></span><span class=\"ln-code\">order by week_start</span></div>", "all": "<div class=\"ln\"><span class=\"ln-no\">1</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- From the EDA: Volume over time, with empty periods, its two dates, as it ran on 2 Dec 2026</span></span></div><div class=\"ln\"><span class=\"ln-no\">2</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Its settings then: counted per week; rows and the sum of lead_count; weeks without rows kept.</span></span></div><div class=\"ln\"><span class=\"ln-no\">3</span><span class=\"ln-fold\"></span><span class=\"ln-code\">with weeks as (</span></div><div class=\"ln\"><span class=\"ln-no\">4</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  select week from unnest(generate_date_array(date '2021-01-04', date_trunc(current_date(), week(monday)), interval 1 week)) as week</span></div><div class=\"ln\"><span class=\"ln-no\">5</span><span class=\"ln-fold\"></span><span class=\"ln-code\">)</span></div><div class=\"ln\"><span class=\"ln-no\">6</span><span class=\"ln-fold\"></span><span class=\"ln-code\">select</span></div><div class=\"ln\"><span class=\"ln-no\">7</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  weeks.week as week_start,</span></div><div class=\"ln\"><span class=\"ln-no\">8</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  count(t.week_start) as row_count,</span></div><div class=\"ln\"><span class=\"ln-no\">9</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  coalesce(sum(t.lead_count), 0) as lead_count</span></div><div class=\"ln\"><span class=\"ln-no\">10</span><span class=\"ln-fold\"></span><span class=\"ln-code\">from weeks</span></div><div class=\"ln\"><span class=\"ln-no\">11</span><span class=\"ln-fold\"></span><span class=\"ln-code\">left join `immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume` as t on t.week_start = weeks.week</span></div><div class=\"ln\"><span class=\"ln-no\">12</span><span class=\"ln-fold\"></span><span class=\"ln-code\">group by week_start</span></div><div class=\"ln\"><span class=\"ln-no\">13</span><span class=\"ln-fold\"></span><span class=\"ln-code\">order by week_start</span></div>", "project": "<div class=\"ln\"><span class=\"ln-no\">1</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- From the EDA: Volume over time, with empty periods \u00b7 week_start, as it ran on 2 Dec 2026</span></span></div><div class=\"ln\"><span class=\"ln-no\">2</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- The finding: the week of 1 Apr 2024 has no rows. The weeks around it, per day and lead source.</span></span></div><div class=\"ln\"><span class=\"ln-no\">3</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Its settings then: counted per week; rows and the sum of lead_count.</span></span></div><div class=\"ln\"><span class=\"ln-no\">4</span><span class=\"ln-fold\"></span><span class=\"ln-code\">select</span></div><div class=\"ln\"><span class=\"ln-no\">5</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  date(loaded_at) as day,</span></div><div class=\"ln\"><span class=\"ln-no\">6</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  week_start,</span></div><div class=\"ln\"><span class=\"ln-no\">7</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  lead_source,</span></div><div class=\"ln\"><span class=\"ln-no\">8</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  count(*) as row_count,</span></div><div class=\"ln\"><span class=\"ln-no\">9</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  sum(lead_count) as lead_count</span></div><div class=\"ln\"><span class=\"ln-no\">10</span><span class=\"ln-fold\"></span><span class=\"ln-code\">from `immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume`</span></div><div class=\"ln\"><span class=\"ln-no\">11</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Two weeks before and after the week without rows</span></span></div><div class=\"ln\"><span class=\"ln-no\">12</span><span class=\"ln-fold\"></span><span class=\"ln-code\">where week_start between date '2024-03-18' and date '2024-04-15'</span></div><div class=\"ln\"><span class=\"ln-no\">13</span><span class=\"ln-fold\"></span><span class=\"ln-code\">group by day, week_start, lead_source</span></div><div class=\"ln\"><span class=\"ln-no\">14</span><span class=\"ln-fold\"></span><span class=\"ln-code\">order by day, lead_source</span></div>"}, QUESTION = {"gap": "The weeks around the week of 1 Apr 2024, which has no rows: per day and lead source, where did it stop and come back?", "field": "How many rows and leads come in per week, the weeks without rows kept?", "all": "How many rows and leads come in per week and per day of loading?", "project": "The weeks around the week of 1 Apr 2024, which has no rows: per day and lead source, where did it stop and come back?"}, ORIGIN = {"gap": "<a href=\"eda-probe-volume.html\">Volume over time \u00b7 week_start, the week of 1 Apr 2024</a>", "field": "<a href=\"eda-probe-volume.html\">Volume over time \u00b7 week_start</a>", "all": "<a href=\"eda-probe-volume.html\">Volume over time, with empty periods</a>", "project": "<a href=\"eda-probe-volume.html\">Volume over time \u00b7 week_start, the week of 1 Apr 2024</a>"};
+    $('q-question').textContent = QUESTION[which];
+    document.querySelectorAll('.q-origin, [data-pane-group="lens"]').forEach((el) => { el.hidden = true; });
+    const origin = document.createElement('p');
+    origin.className = 'q-origin from-eda';
+    origin.innerHTML = `<i class="ph-fill ph-binoculars"></i><span>From the EDA: ${ORIGIN[which]}, <span class="when">as it ran on 2 Dec</span></span>`;
+    $('q-question').after(origin);
+    // The EDA-Probe changed since: the query says so, and keeps its own SQL until the User takes it again.
+    if (ask.get('changed')) {
+      const note = document.createElement('div');
+      note.className = 'alert eda-changed';
+      note.setAttribute('role', 'status');
+      note.innerHTML = '<i class="ph-fill ph-arrows-clockwise"></i><p><b style="font-weight:500">Volume over time ran again on 9 Dec</b>, with weekends that may be empty. This query keeps its own SQL; take the new one to follow the EDA-Probe.</p><button class="btn-quiet outline" type="button">Take its SQL again</button>';
+      origin.after(note);
+    }
+    // It reads the same Resource, and only that one.
+    document.querySelectorAll('#scope-chips [data-res]').forEach((c) => { c.hidden = c.dataset.res !== 'weekly_lead_volume'; });
+    document.querySelector('.sql-editor').innerHTML = SQL[which];
+    document.querySelector('.sql-summary').textContent = `${(SQL[which].match(/class="ln"/g) || []).length} lines`;
+    // No Parameters: the SQL carries the settings of the EDA-Probe as they were; the box folds to say none.
+    $('ptiles').innerHTML = ''; $('pbox-summary').textContent = 'none';
+    $('param-box').classList.remove('open'); document.querySelector('.pbox-toggle').setAttribute('aria-expanded', 'false');
+    // Its Pre-flight: a few weeks of one Resource, below what runs without approval.
+    $('run-note').classList.remove('shown'); $('run-pf').classList.add('shown');
+    $('run-pf').querySelector('.gauge-fill').style.width = '4%';
+    $('run-pf').lastElementChild.innerHTML = '5 of 312 partitions of Weekly lead volume, through <span class="mono">week_start</span>';
+    $('run-btn').classList.remove('high');
+    $('run-btn').innerHTML = '<i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">0.4 MB</span>';
+    // Not run yet: its result comes once it runs.
+    document.querySelector('.result-card').classList.add('not-run');
+    $('not-run').hidden = false;
+    // In the panel the Project of the EDA comes first, active and open on its queries; the others close (DEC-UX-317).
+    const credit = document.querySelector('.proj-entry[data-proj="credit"]');
+    if (credit) {
+      credit.classList.remove('open');
+      credit.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'false');
+      credit.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
+      const eda = credit.cloneNode(true);
+      eda.dataset.proj = 'eda';
+      eda.classList.add('open');
+      eda.querySelector('.item-title').textContent = 'EDA · Weekly lead volume';
+      eda.querySelector('.proj-item .meta').textContent = '3 queries · with An Claes';
+      eda.querySelector('.proj-item').dataset.name = 'eda weekly lead volume disguised nulls volume over time';
+      eda.querySelector('.flag-m, .ph-flag')?.remove();
+      eda.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'true');
+      const titles = ['Disguised nulls · lead_source', 'Volume over time · week_start', document.getElementById('q-title').textContent];
+      eda.querySelector('.proj-queries').innerHTML = titles.map((t, i) => `<a href="query.html?from=eda" ${t === document.getElementById('q-title').textContent ? 'aria-current="page"' : ''}><span class="kbd">${i + 1}</span><span class="clip">${t}</span></a>`).join('');
+      credit.before(eda);
+    }
+    // The guide of the EDA opens in the Flow Box (DEC-ED-45).
+    const guide = $('eda-guide');
+    guide.hidden = false;
+    guide.querySelectorAll('[data-guide-close]').forEach((b) => b.addEventListener('click', () => { guide.hidden = true; }));
   })();
 </script>
 </body>
