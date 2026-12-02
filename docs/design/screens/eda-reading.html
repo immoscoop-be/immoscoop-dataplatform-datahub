@@ -359,7 +359,7 @@
     return `<div class="gf">
       <div class="gf-label">How it is easily misread, and what to do instead · plain text</div>
       <div class="gf-ta" contenteditable="true" role="textbox" aria-multiline="true">${p.text}</div>
-      <div class="gf-narrow"><span>The fields it concerns · optional</span>${(p.fields || []).map((f) => `<span class="gf-chip">${f} ×</span>`).join('')}<span class="gf-add">+ Add a field</span></div>
+      <div class="gf-narrow"><span>About how the data is read, never which rows: rows that are missing or wrong are a Known Gap.</span></div>
       <div class="gf-foot"><span class="meta">Goes into the history, with your name.</span><button class="btn-quiet" data-close-item="${i}:pitfall">Cancel</button><button class="btn-primary" data-save-item="${i}:pitfall">Save</button></div>
     </div>`;
   }
