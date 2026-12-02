@@ -90,6 +90,13 @@
   .eda-from { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
   .eda-from i { font-size: 12px; margin-right: 3px; vertical-align: -1px; }
   .issue-badge { display: inline-flex; align-items: center; padding: 0 7px; border-radius: var(--radius-pill); font-size: var(--text-meta); font-weight: 500; background: var(--signal-urgent); color: var(--text-on-urgent); vertical-align: 1px; }
+  /* The date field of Data Hub (DEC-UX-393; its look a proposal, OP-UX-149): the date written as Data Hub writes it,
+     1 Apr 2024, a calendar on a click, Monday first; an empty side says what it means, from the start or until now.
+     It moves to base.css once its look is decided. */
+  .date-field { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-width: 150px; padding: 7px 10px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); background: var(--surface-solid); font-size: var(--text-small); color: var(--text-primary); }
+  .date-field i { margin-left: auto; color: var(--text-muted); }
+  .date-field.empty span { color: var(--text-muted); font-style: italic; }
+  .date-field[aria-expanded="true"], .date-field:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
 </style>
 </head>
 <body>
@@ -414,8 +421,8 @@ The lead source is set by the form the visitor used: website, app, partner or ma
             period, a side left empty for from the start or until now. ?gapwhen=day shows one day. -->
        <div class="gap-when-row">
         <span class="gap-when" data-group="gapwhen" role="tablist" aria-label="One day or a period"><button type="button" class="seg" data-target="day" role="tab" aria-selected="false">One day</button><button type="button" class="seg on" data-target="period" role="tab" aria-selected="true">A period</button></span>
-        <span class="gap-when-in" data-pane-group="gapwhen" data-pane="day" hidden><input type="date" value="2025-09-14" aria-label="The day"></span>
-        <span class="gap-when-in" data-pane-group="gapwhen" data-pane="period"><input type="date" aria-label="From; empty for from the start" title="Empty: from the start"><span class="meta">until</span><input type="date" value="2025-02-28" aria-label="Until; empty for until now" title="Empty: until now"></span>
+        <span class="gap-when-in" data-pane-group="gapwhen" data-pane="day" hidden><button type="button" class="date-field" aria-haspopup="dialog" aria-label="The day: 14 Sep 2025"><span>14 Sep 2025</span><i class="ph ph-calendar-blank"></i></button></span>
+        <span class="gap-when-in" data-pane-group="gapwhen" data-pane="period"><button type="button" class="date-field empty" aria-haspopup="dialog" aria-label="From: from the start"><span>from the start</span><i class="ph ph-calendar-blank"></i></button><span class="meta">until</span><button type="button" class="date-field" aria-haspopup="dialog" aria-label="Until: 28 Feb 2025"><span>28 Feb 2025</span><i class="ph ph-calendar-blank"></i></button></span>
        </div>
        <!-- The date field of the period (DEC-RC-31): optional; without one it follows the Date Field of the Resource.
             ?gapfield=other shows another field chosen. -->

@@ -21,7 +21,8 @@
   reading and open the sheet from the right; chosen already, they only open it. The sheet says what it is about and the
   result in a sentence, then a Known Gap and a pitfall, flat, each a box to tick that opens the form of the Resource Card
   itself, the GapForm or the form of a pitfall, filled in from the result, without its own frame and buttons; one Save
-  and Cancel at its foot. The text of a Known Gap asks for the why, its scope holding the what (DEC-UX-392). The GapForm is one component, the Resource Card's, configured per use (DEC-UX-390): which kinds
+  and Cancel at its foot. Its dates are Data Hub's own date field, 1 Apr 2024 with a calendar on a click, an empty side
+  saying from the start or until now (DEC-UX-393). The text of a Known Gap asks for the why, its scope holding the what (DEC-UX-392). The GapForm is one component, the Resource Card's, configured per use (DEC-UX-390): which kinds
   apply, which parts are locked, and bare or not; by default everything applies and nothing is locked. What is saved is the same item as on the Resource Card, so a change on either side shows on both; A
   problem… marks it as an issue. Until something is saved, the reading is chosen and the result still waits; once saved,
   the card shows what was recorded.
@@ -36,7 +37,7 @@
   those kinds and ?lock=fields (or period, rows, text) locks a part, to show the parameters of the GapForm; ?theme=dark. The readings, Remove and Add a
   field can be clicked.
   Requirements: none yet: a requirement follows once its open point is decided.
-  Decisions: DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-389, DEC-UX-390, DEC-UX-392, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
+  Decisions: DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-389, DEC-UX-390, DEC-UX-392, DEC-UX-393, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
   Open points: OP-ED-14.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -155,6 +156,31 @@
   .rd-sheet .sheet-foot p { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
   .rc-fits { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); }
   .text-link { all: unset; cursor: pointer; font-size: var(--text-meta); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+  /* The date field of Data Hub (DEC-UX-393; its look a proposal, OP-UX-149): the date written as Data Hub writes it,
+     1 Apr 2024, a calendar on a click, Monday first; an empty side says what it means, from the start or until now.
+     It moves to base.css once its look is decided. */
+  .date-field { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-width: 150px; padding: 7px 10px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); background: var(--surface-solid); font-size: var(--text-small); color: var(--text-primary); }
+  .date-field i { margin-left: auto; color: var(--text-muted); }
+  .date-field.empty span { color: var(--text-muted); font-style: italic; }
+  .date-field[aria-expanded="true"], .date-field:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .cal { position: fixed; z-index: 60; width: 272px; padding: 12px; border-radius: var(--radius-lg); background: var(--surface-solid); box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font-size: var(--text-small); }
+  .cal[hidden] { display: none; }
+  .cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .cal-head b { flex: 1; text-align: center; font-weight: 500; }
+  .cal-head button { all: unset; cursor: pointer; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-secondary); }
+  .cal-head button:hover { background: var(--tint-hover); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .cal-grid .wd { font-size: var(--text-meta); color: var(--text-muted); padding: 4px 0; }
+  .cal-grid button { all: unset; cursor: pointer; height: 32px; border-radius: var(--radius-pill); font-variant-numeric: tabular-nums; }
+  .cal-grid button:hover { background: var(--tint-hover); }
+  .cal-grid button.out { color: var(--text-muted); opacity: .5; }
+  .cal-grid button.today { box-shadow: inset 0 0 0 1px var(--text-muted); }
+  .cal-grid button.on { background: var(--text-primary); color: var(--surface-solid); font-weight: 500; }
+  .cal-grid button.in { background: var(--tint-hover); border-radius: 0; }
+  .cal-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--tint-hover); }
+  .cal-foot button { all: unset; cursor: pointer; font-size: var(--text-meta); color: var(--text-secondary); padding: 4px 8px; border-radius: var(--radius-pill); }
+  .cal-foot button:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .cal-foot .end { margin-left: auto; }
   /* The GapForm is the Resource Card's own, .gap-form of base.css (DEC-UX-390). In the sheet it is bare: no frame and no
      buttons of its own, as the sheet has one Save (DEC-UX-388). A locked part shows its value, with why, and no ×. */
   .gap-form.bare { outline: 0; padding: 0 0 0 24px; margin-top: 10px; }
@@ -254,6 +280,7 @@
 <div class="alert-box" id="alertbox" role="alertdialog" aria-modal="true" aria-labelledby="alertbox-title" hidden></div>
 <div class="sheet-backdrop" id="readback" hidden></div>
 <aside class="sheet rd-sheet" id="readsheet" role="dialog" aria-modal="true" aria-labelledby="readsheet-title" hidden></aside>
+<div class="cal" id="cal" role="dialog" aria-label="Choose a day" hidden></div>
 
 <script>
   const params = new URLSearchParams(location.search);
@@ -416,7 +443,7 @@
   const READINGS = [['expected', 'ph ph-check', 'Expected'], ['known', 'ph ph-bookmark-simple', 'Known…'], ['problem', 'ph ph-flag', 'A problem…']];
   const LABEL = { known: 'Known', problem: 'A problem' };
   const cardsEl = document.getElementById('cards');
-  const saved = (c) => Object.values(c.items || {}).filter(Boolean);
+  const saved = (c) => ['gap', 'pitfall'].map((k) => (c.items || {})[k]).filter(Boolean);
 
   function askOf(c) {
     if (c.state === 'nothing') return `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`;
@@ -433,6 +460,12 @@
   // - locked: the parts the User may not change, each with why: shown as their value, without input or ×;
   // - bare: without its frame and buttons, in the sheet of a reading, which has one Save.
   // By default everything applies and nothing is locked: the Owner decides (DEC-UX-389).
+  // The date field of Data Hub (DEC-UX-393): the date as Data Hub writes it, or what an empty side means.
+  const EMPTY_SIDE = { from: 'from the start', to: 'until now' };
+  const dateField = (g, side) => {
+    const v = g.period[side];
+    return `<button type="button" class="date-field ${v ? '' : 'empty'}" data-date="${side}" aria-haspopup="dialog" aria-expanded="false" aria-label="${side === 'from' ? 'From' : 'Until'}: ${v ? day(v) : EMPTY_SIDE[side]}"><span>${v ? day(v) : EMPTY_SIDE[side]}</span><i class="ph ph-calendar-blank"></i></button>`;
+  };
   const KINDS = [['period', 'ph-calendar-blank', 'Period'], ['fields', 'ph-columns', 'Fields'], ['rows', 'ph-rows', 'Rows']];
   const lockOf = (why) => `<span class="locked-why"><i class="ph ph-lock-simple"></i>${why}</span>`;
   function gapForm(g, opts = {}) {
@@ -441,7 +474,7 @@
     const has = { period: !!g.period, fields: !!(g.fields && g.fields.length), rows: !!g.rows };
     const head = (k, icon, name, hint) => `<div class="scope-edit-head"><i class="ph ${icon}" aria-hidden="true"></i><b>${name}</b>${locked[k] ? lockOf(locked[k]) : `<span class="meta">${hint}</span><button class="icon-btn" type="button" aria-label="Remove the ${name.toLowerCase()}"><i class="ph ph-x"></i></button>`}</div>`;
     const period = applies.includes('period') && has.period ? `<div class="scope-edit ${locked.period ? 'locked' : ''}">${head('period', 'ph-calendar-blank', 'Period', 'The time it holds for')}
-        ${locked.period ? `<p class="scope-locked">${scopeLine({ period: g.period })}</p>` : `<div class="gap-when-row"><span class="gap-when" role="tablist" aria-label="One day or a period"><button type="button" class="seg">One day</button><button type="button" class="seg on">A period</button></span><span class="gap-when-in"><input type="date" value="${g.period.from}" aria-label="From; empty for from the start" title="Empty: from the start"><span class="meta">until</span><input type="date" value="${g.period.to}" aria-label="Until; empty for until now" title="Empty: until now"></span></div>
+        ${locked.period ? `<p class="scope-locked">${scopeLine({ period: g.period })}</p>` : `<div class="gap-when-row"><span class="gap-when" role="tablist" aria-label="One day or a period"><button type="button" class="seg">One day</button><button type="button" class="seg on">A period</button></span><span class="gap-when-in">${dateField(g, 'from')}<span class="meta">until</span>${dateField(g, 'to')}</span></div>
         <div class="scope-row gap-field"><label class="field"><span>On the Date Field · optional</span><select><option>${g.period.field === 'week_start' ? 'The Date Field of the Resource · week_start' : g.period.field}</option><option>The Date Field of the Resource · week_start</option><option>loaded_at</option></select></label></div>`}</div>` : '';
     const fields = applies.includes('fields') && has.fields ? `<div class="scope-edit ${locked.fields ? 'locked' : ''}">${head('fields', 'ph-columns', 'Fields', 'The fields that are empty or unreliable where it holds')}
         ${locked.fields ? `<p class="scope-locked">${g.fields.map((f) => `<span class="code">${f}</span>`).join('')}</p>` : `<div class="value-chips">${g.fields.map((f) => `<span class="code">${f}<button type="button" aria-label="Remove ${f}">×</button></span>`).join('')}<select aria-label="Add a field"><option>+ Add a field</option><option>lead_source</option><option>lead_count</option></select></div>`}</div>` : '';
@@ -482,7 +515,7 @@
     const badge = reading === 'problem' ? '<span class="rc-badge issue">Issue</span>' : '';
     return `<section class="rd-sec" data-kind="${kind}">
         <label class="rd-sec-head"><input type="checkbox" data-tick="${kind}" ${ticked ? 'checked' : ''}>${badge}<b>${name}</b><small>${hint}</small>${fits}</label>
-        ${ticked ? (kind === 'gap' ? gapForm(item || pr.gap, { bare: true, applies: ONLY, locked: LOCK }) : pitfallForm(item || pr.pitfall, { bare: true })) : ''}
+        ${ticked ? (kind === 'gap' ? gapForm(item || c.items.gapDraft || pr.gap, { bare: true, applies: ONLY, locked: LOCK }) : pitfallForm(item || pr.pitfall, { bare: true })) : ''}
       </section>`;
   }
   function drawSheet() {
@@ -511,7 +544,8 @@
     sheet.hidden = false; sheetBack.hidden = false;
     (sheet.querySelector('textarea') || sheet.querySelector('input'))?.focus();
   }
-  const closeSheet = () => { sheet.hidden = true; sheetBack.hidden = true; render(); };
+  // Closing drops a draft of dates that was not saved.
+  const closeSheet = () => { const c = DATA.cards[Number(sheet.dataset.row)]; if (c && c.items) delete c.items.gapDraft; sheet.hidden = true; sheetBack.hidden = true; render(); };
   const canSave = () => {
     const empty = [...sheet.querySelectorAll('.rd-sec textarea')].some((t) => !t.value.trim());
     const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
@@ -537,17 +571,77 @@
       const ticks = sheet.dataset.ticks.split(',').filter(Boolean);
       ['gap', 'pitfall'].forEach((k) => {
         const sec = sheet.querySelector(`[data-kind="${k}"] textarea, [data-kind="${k}"] .text-locked`);
-        c.items[k] = ticks.includes(k) ? { ...(c.items[k] || pr[k]), text: (sec.value ?? sec.textContent).trim(), issue: sheet.dataset.reading === 'problem' } : null;
+        c.items[k] = ticks.includes(k) ? { ...(c.items[k] || (k === 'gap' && c.items.gapDraft) || pr[k]), text: (sec.value ?? sec.textContent).trim(), issue: sheet.dataset.reading === 'problem' } : null;
       });
       Object.assign(c, { reading: sheet.dataset.reading, state: 'read', by: 'An Claes on 2 Dec' });
     }
+    delete c.items?.gapDraft;
     closeSheet();
   });
   sheetBack.addEventListener('click', closeSheet);
+  // The calendar of the date field: Monday first, the month in words, the chosen day and the period between marked;
+  // its foot empties the side, which then means from the start or until now, or takes today.
+  const cal = document.getElementById('cal');
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const iso = (d) => d.toISOString().slice(0, 10);
+  let calAt = null;
+  function drawCal() {
+    const { g, side, month } = calAt;
+    const first = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
+    const start = new Date(first); start.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));
+    const days = Array.from({ length: 42 }, (_, n) => { const d = new Date(start); d.setUTCDate(start.getUTCDate() + n); return d; });
+    const [from, to] = [g.period.from, g.period.to];
+    cal.innerHTML = `<div class="cal-head"><button type="button" data-cal="prev" aria-label="The month before"><i class="ph ph-caret-left"></i></button><b>${MONTHS[first.getUTCMonth()]} ${first.getUTCFullYear()}</b><button type="button" data-cal="next" aria-label="The month after"><i class="ph ph-caret-right"></i></button></div>
+      <div class="cal-grid">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => `<span class="wd">${w}</span>`).join('')}${days.map((d) => {
+        const v = iso(d);
+        const cls = [d.getUTCMonth() !== first.getUTCMonth() ? 'out' : '', v === '2026-12-02' ? 'today' : '', v === g.period[side] ? 'on' : '', from && to && v > from && v < to ? 'in' : ''].join(' ');
+        return `<button type="button" class="${cls}" data-cal-day="${v}">${d.getUTCDate()}</button>`;
+      }).join('')}</div>
+      <div class="cal-foot"><button type="button" data-cal="empty">${side === 'from' ? 'From the start' : 'Until now'}</button><button type="button" class="end" data-cal="today">Today</button></div>`;
+  }
+  function openCal(btn, g) {
+    const side = btn.dataset.date;
+    const v = g.period[side] || (side === 'from' ? g.period.to : g.period.from) || '2026-12-02';
+    calAt = { g, side, btn, month: new Date(v + 'T00:00:00Z') };
+    drawCal();
+    const r = btn.getBoundingClientRect();
+    cal.style.left = `${Math.min(r.left, innerWidth - 290)}px`;
+    cal.style.top = `${r.bottom + 6}px`;
+    cal.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  const closeCal = () => { if (calAt) calAt.btn.setAttribute('aria-expanded', 'false'); cal.hidden = true; calAt = null; };
+  cal.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !calAt) return;
+    const { g, side, btn } = calAt;
+    const set = (v) => {
+      g.period[side] = v;
+      btn.outerHTML = dateField(g, side);
+      closeCal();
+    };
+    if (b.dataset.calDay) return set(b.dataset.calDay);
+    if (b.dataset.cal === 'empty') return set('');
+    if (b.dataset.cal === 'today') return set('2026-12-02');
+    calAt.month.setUTCMonth(calAt.month.getUTCMonth() + (b.dataset.cal === 'prev' ? -1 : 1));
+    drawCal();
+  });
+  // A click beside the calendar closes it; its own buttons are redrawn, so the path of the click is what counts.
+  document.addEventListener('click', (e) => { if (calAt && !e.composedPath().some((n) => n === cal || (n.dataset && n.dataset.date))) closeCal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && calAt) { e.stopImmediatePropagation(); closeCal(); } }, true);
+  sheet.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-date]');
+    if (!btn) return;
+    const c = DATA.cards[Number(sheet.dataset.row)];
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    if (!c.items.gap) c.items.gapDraft = c.items.gapDraft || JSON.parse(JSON.stringify(pr.gap));
+    openCal(btn, c.items.gap || c.items.gapDraft);
+  });
+
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
   function madeOf(c) {
     if (!saved(c).length) return '';
-    return `<div class="rc-made">${Object.entries(c.items).filter(([, it]) => it).map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}${kind === 'gap' && scopeLine(it) ? ` <small>${scopeLine(it)}</small>` : ''}</span><a href="#">On the Resource Card</a></div>`).join('')}</div>`;
+    return `<div class="rc-made">${['gap', 'pitfall'].map((k) => [k, c.items[k]]).filter(([, it]) => it).map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}${kind === 'gap' && scopeLine(it) ? ` <small>${scopeLine(it)}</small>` : ''}</span><a href="#">On the Resource Card</a></div>`).join('')}</div>`;
   }
   function render() {
     const open = DATA.cards.filter((c) => c.state === 'open').length;
