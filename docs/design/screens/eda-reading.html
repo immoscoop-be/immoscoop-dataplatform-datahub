@@ -22,7 +22,7 @@
   result in a sentence, then a Known Gap and a pitfall, flat, each a box to tick that opens the form of the Resource Card
   itself, the GapForm or the form of a pitfall, filled in from the result, without its own frame and buttons; one Save
   and Cancel at its foot. Its dates are Data Hub's own date field, 1 Apr 2024 with a calendar on a click, an empty side
-  saying from the start or until now (DEC-UX-393). The text of a Known Gap asks for the why, its scope holding the what (DEC-UX-392). The GapForm is one component, the Resource Card's, configured per use (DEC-UX-390): which kinds
+  saying from the start or until now (DEC-UX-393). The form shows its titles alone, their explanation on a hover (DEC-UX-394). The text of a Known Gap asks for the why, its scope holding the what (DEC-UX-392). The GapForm is one component, the Resource Card's, configured per use (DEC-UX-390): which kinds
   apply, which parts are locked, and bare or not; by default everything applies and nothing is locked. What is saved is the same item as on the Resource Card, so a change on either side shows on both; A
   problem… marks it as an issue. Until something is saved, the reading is chosen and the result still waits; once saved,
   the card shows what was recorded.
@@ -37,7 +37,7 @@
   those kinds and ?lock=fields (or period, rows, text) locks a part, to show the parameters of the GapForm; ?theme=dark. The readings, Remove and Add a
   field can be clicked.
   Requirements: none yet: a requirement follows once its open point is decided.
-  Decisions: DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-389, DEC-UX-390, DEC-UX-392, DEC-UX-393, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
+  Decisions: DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-389, DEC-UX-390, DEC-UX-392, DEC-UX-393, DEC-UX-394, DEC-UX-382, DEC-UX-383, DEC-ED-21, DEC-ED-38, DEC-ED-40, DEC-ED-42, DEC-UX-326, DEC-UX-332.
   Open points: OP-ED-14.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -156,6 +156,8 @@
   .rd-sheet .sheet-foot p { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
   .rc-fits { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); }
   .text-link { all: unset; cursor: pointer; font-size: var(--text-meta); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+  /* Explanation one step away (DEC-UX-394): a title with a hint shows it on a hover. */
+  .has-hint { cursor: help; text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }
   /* The date field of Data Hub (DEC-UX-393; its look a proposal, OP-UX-149): the date written as Data Hub writes it,
      1 Apr 2024, a calendar on a click, Monday first; an empty side says what it means, from the start or until now.
      It moves to base.css once its look is decided. */
@@ -472,7 +474,7 @@
     const applies = opts.applies || ['period', 'fields', 'rows'];
     const locked = opts.locked || {};
     const has = { period: !!g.period, fields: !!(g.fields && g.fields.length), rows: !!g.rows };
-    const head = (k, icon, name, hint) => `<div class="scope-edit-head"><i class="ph ${icon}" aria-hidden="true"></i><b>${name}</b>${locked[k] ? lockOf(locked[k]) : `<span class="meta">${hint}</span><button class="icon-btn" type="button" aria-label="Remove the ${name.toLowerCase()}"><i class="ph ph-x"></i></button>`}</div>`;
+    const head = (k, icon, name, hint) => `<div class="scope-edit-head"><i class="ph ${icon}" aria-hidden="true"></i><b class="has-hint" title="${hint}">${name}</b>${locked[k] ? lockOf(locked[k]) : `<button class="icon-btn" type="button" aria-label="Remove the ${name.toLowerCase()}"><i class="ph ph-x"></i></button>`}</div>`;
     const period = applies.includes('period') && has.period ? `<div class="scope-edit ${locked.period ? 'locked' : ''}">${head('period', 'ph-calendar-blank', 'Period', 'The time it holds for')}
         ${locked.period ? `<p class="scope-locked">${scopeLine({ period: g.period })}</p>` : `<div class="gap-when-row"><span class="gap-when" role="tablist" aria-label="One day or a period"><button type="button" class="seg">One day</button><button type="button" class="seg on">A period</button></span><span class="gap-when-in">${dateField(g, 'from')}<span class="meta">until</span>${dateField(g, 'to')}</span></div>
         <div class="scope-row gap-field"><label class="field"><span>On the Date Field · optional</span><select><option>${g.period.field === 'week_start' ? 'The Date Field of the Resource · week_start' : g.period.field}</option><option>The Date Field of the Resource · week_start</option><option>loaded_at</option></select></label></div>`}</div>` : '';
@@ -481,21 +483,21 @@
     const rows = applies.includes('rows') && has.rows ? `<div class="scope-edit ${locked.rows ? 'locked' : ''}">${head('rows', 'ph-rows', 'Rows', 'The rows it holds for: where a field has these values, or is empty')}
         ${locked.rows ? `<p class="scope-locked">${scopeLine({ rows: g.rows })}</p>` : `<div class="scope-row"><label class="field"><span>Field</span><select><option>${g.rows.field}</option></select></label><label class="field"><span>Is</span><select><option>one of</option><option>empty</option></select></label><div class="field"><span>Values</span><div class="value-chips">${g.rows.values.map((v) => `<span class="code">${v}<button type="button" aria-label="Remove ${v}">×</button></span>`).join('')}<input type="text" aria-label="Add a value" placeholder="Add a value"></div></div></div>`}</div>` : '';
     const offered = KINDS.filter(([k]) => applies.includes(k) && !locked[k]);
-    const add = offered.length ? `<div class="scope-add"><span class="meta">Narrow it down · optional, combine what applies</span>${offered.map(([k, icon, name]) => `<button class="btn-quiet outline sm" type="button" ${has[k] ? 'disabled' : ''}><i class="ph ${icon}"></i>${name}</button>`).join('')}</div>` : '';
+    const add = offered.length ? `<div class="scope-add"><span class="meta">Narrow it down</span>${offered.map(([k, icon, name]) => `<button class="btn-quiet outline sm" type="button" ${has[k] ? 'disabled' : ''}><i class="ph ${icon}"></i>${name}</button>`).join('')}</div>` : '';
     // The text asks for the why: the what is in its scope, filled in by Data Hub (DEC-UX-392). Without a scope, the
     // text says the what as well.
     const scoped = has.period || has.fields || has.rows;
     const ask = scoped ? 'Why, and what you know about it' : 'What is missing, and why';
     const hint = scoped ? 'Why is it so? What happened, will it come back, what to do about it.' : 'What is missing or holds only in part, and why.';
     const text = locked.text ? `<div class="field"><span>${ask} ${lockOf(locked.text)}</span><p class="text-locked">${g.text}</p></div>`
-      : `<label class="field"><span>${ask} · plain text</span><textarea rows="2" placeholder="${hint}">${g.text}</textarea></label>`;
+      : `<label class="field"><span>${ask}</span><textarea rows="2" placeholder="${hint}">${g.text}</textarea></label>`;
     const foot = opts.bare ? '' : `<div class="gap-form-foot"><span class="meta">Goes into the history, with your name.</span><button class="btn-quiet" type="button">Cancel</button><button class="btn-primary sm" type="button">Save</button></div>`;
     return `<div class="gap-form ${opts.bare ? 'bare' : ''}">${text}${add}${period}${fields}${rows}${foot}</div>`;
   }
   // The form of a pitfall, the Resource Card's own: its text alone (DEC-ED-41).
   function pitfallForm(p, opts = {}) {
-    return `<div class="gap-form ${opts.bare ? 'bare' : ''}"><label class="field"><span>How it is easily misread, and what to do instead · plain text</span><textarea rows="2">${p.text}</textarea></label>
-      <span class="meta">About how the data is read, never which rows: rows that are missing or wrong are a Known Gap.</span></div>`;
+    return `<div class="gap-form ${opts.bare ? 'bare' : ''}"><label class="field"><span class="has-hint" title="About how the data is read, never which rows: rows that are missing or wrong are a Known Gap.">How it is easily misread, and what to do instead</span><textarea rows="2">${p.text}</textarea></label>
+</div>`;
   }
   // The prototype shows the parameters: ?only=period,rows offers only those kinds; ?lock=fields locks the fields, as an
   // EDA-Probe could, its field being the one it looked at.

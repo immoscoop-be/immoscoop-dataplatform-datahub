@@ -1889,7 +1889,7 @@ button.lin-node:hover { box-shadow: 0 0 0 1.5px var(--tint-active); }
 .scope-edit-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: var(--text-small); }
 .scope-edit-head b { font-weight: var(--weight-medium); }
 .scope-edit-head .meta { flex: 1; }
-.scope-edit-head .icon-btn { width: 26px; height: 26px; font-size: 13px; }
+.scope-edit-head .icon-btn { width: 26px; height: 26px; font-size: 13px; margin-left: auto; }
 .scope-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .value-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); background: var(--surface-solid); }
 .value-chips input { flex: 1; min-width: 80px; border: 0; background: none; padding: 2px 0; font: var(--text-small) var(--font-family); }
