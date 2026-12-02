@@ -198,6 +198,7 @@ The Confluence pages are in Dutch, and so were the session in which the [design]
 | gesprek | conversation |
 | gewicht van een lens | weight of a Lens |
 | gezondheidsoverzicht | Health Overview |
+| gids (van een EDA, in de Flow Box), Zet de gids klaar, Begeleid me | guide (of an EDA, in the Flow Box), Set up the guide, Guide me |
 | graaf erin, graaf verder, verfijn (een selectie van rijen) | Dig into, Dig further, Narrow it |
 | grafiekserver | Chart Server |
 | grafiektaal | chart language |

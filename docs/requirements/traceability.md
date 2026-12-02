@@ -27,7 +27,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 17 (1 proposed, 16 implemented) | 4 (4 implemented) | 13 | 2 (1 open, 1 done) |
 | [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 8 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
-| [EDA](functional/15-eda.md) | 23 (23 implemented) | – | 47 | 17 (9 open, 8 done) |
+| [EDA](functional/15-eda.md) | 24 (24 implemented) | – | 47 | 17 (9 open, 8 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
 | [Claude](functional/17-claude.md) | 43 (1 proposed, 42 implemented) | 5 (5 implemented) | 24 | 12 (7 open, 5 done) |
 | [Localisation](non-functional/localisation.md) | 12 (8 specified, 3 implemented, 1 withdrawn) | – | – | – |
@@ -464,6 +464,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [FR-ED-21](functional/15-eda.md#fr-ed-21) | The tab Overview shows where the EDA stands and what waits for the User | Implemented | – | [eda-overview](../design/screens/eda-overview.html) | – | [615d6c9](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/615d6c9253f9fbb7d2413c5e6bf4b8834d586600) implements, 2026-12-02 |
 | [FR-ED-22](functional/15-eda.md#fr-ed-22) | An EDA-Probe opens in Query as the User's own query | Implemented | – | [eda-probe-volume](../design/screens/eda-probe-volume.html), [query](../design/screens/query.html) | – | [eb05056](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/eb05056503571bb9a4343d907e2b6d84bfbf64f5) implements, 2026-12-02<br>[5196d8c](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/5196d8cf5007fed7c146a7fd1e320b49bf6a5b68) refs, 2026-12-02<br>[cdf8059](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cdf8059146d0917c2fbe42e4da6a75cc18f5f54b) refs, 2026-12-02<br>[94be21f](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/94be21fc341ddfcb88cd89331acb65aa002fb76b) refs, 2026-12-02 |
 | [FR-ED-23](functional/15-eda.md#fr-ed-23) | The detail of an EDA-Probe in rows, and the sheet of a reading | Implemented | – | [eda-reading](../design/screens/eda-reading.html), [eda-probe-volume](../design/screens/eda-probe-volume.html) | – | [eb05056](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/eb05056503571bb9a4343d907e2b6d84bfbf64f5) implements, 2026-12-02 |
+| [FR-ED-24](functional/15-eda.md#fr-ed-24) | A new EDA starts in two steps, before its first EDA-Probe | Implemented | – | [eda-start](../design/screens/eda-start.html) | – | [d08d927](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/d08d927c069e41e8f9c90cc983649637176e0413) implements, 2026-12-02 |
 
 ### [Learning](functional/16-learning.md)
 

@@ -15,7 +15,7 @@
   import { createCatalogue, type Collection, type LogEntry, type Resource, type ResourceDetail, type ToComplete } from './lib/catalogue.js';
   import { type ChartsOverview, createCharts } from './lib/charts.js';
   import type { EdaOrigin, EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
-  import { createEda, type EdaList, type EdaRecorder } from './lib/eda.js';
+  import { createEda, type EdaList, type EdaRecorder, type EdaTable, isNew, startPassed, tableFrom } from './lib/eda.js';
   import { dragging, type Mover } from './lib/dragging.svelte.js';
   import type { Config } from './lib/config.js';
   import { createIdentity, type GroupSummary, SignedOut, type Me } from './lib/identity.js';
@@ -633,14 +633,24 @@
   });
 
   /**
-   * Opens the guide of the EDA of a Resource in the Flow Box (FR-ED-14), in place of the one open (DEC-UX-308). Opened
-   * by starting the EDA, it is folded on the tab Steps of its EDA; opened by Guide me, it shows open, and in a narrow
-   * window the panel folds (DEC-UX-307).
+   * Opens the guide of the EDA of a Resource in the Flow Box (FR-ED-14), in place of the one open (DEC-UX-308): by Guide
+   * me, or by Next on the start of a new EDA with its box Set up the guide ticked (DEC-UX-405). It shows open, and in a
+   * narrow window the panel folds (DEC-UX-307); set up from the start, it folds to its strip on the tab Steps until it is
+   * opened there (DEC-UX-402), while Guide me shows it open there too.
    */
-  function guideEda(id: string, started?: EdaView): void {
-    if (started) showEda(started);
-    flowBox.show(id, 'eda', { foldsOnSteps: started !== undefined });
-    if (!started) foldPanel();
+  function guideEda(id: string, fromStart = false): void {
+    flowBox.show(id, 'eda', { foldsOnSteps: fromStart });
+    foldPanel();
+  }
+
+  /**
+   * What the start of a new EDA says of its table besides the EDA (DEC-UX-405): its Resource from catalogue, for its
+   * partition and descriptions, and its storage from query, as the page of the Resource shows it; a part that does not
+   * come is left out.
+   */
+  async function edaTableOf(id: string): Promise<EdaTable> {
+    const [detail, storage] = await Promise.all([catalogue.resource(id).catch(() => null), queries.storage(id).catch(() => null)]);
+    return tableFrom(detail, storage);
   }
 
   /**
@@ -671,8 +681,14 @@
       : undefined,
   );
 
-  /** On the tab Steps of the EDA it guides, the guide shows folded until the User opens it there (DEC-UX-327). */
-  const onGuidedSteps = $derived(flowBox.open?.flow === 'eda' && page.kind === 'eda' && page.id === flowBox.open.resource && page.tab === 'steps' && page.probe === null && !page.dig);
+  /**
+   * On the tab Steps of the EDA it guides, the guide shows folded until the User opens it there (DEC-UX-327); not on the
+   * start of a new EDA, which holds that address while it shows, the guide open beside it (DEC-UX-405).
+   */
+  const onStart = $derived(page.kind === 'eda' && flowEda?.id === page.id && isNew(flowEda.view) && !startPassed(page.id));
+  const onGuidedSteps = $derived(
+    flowBox.open?.flow === 'eda' && page.kind === 'eda' && page.id === flowBox.open.resource && page.tab === 'steps' && page.probe === null && !page.dig && !onStart,
+  );
   /** Whether the Flow Box shows as its strip. */
   const flowFolded = $derived(flowBox.folded(onGuidedSteps));
   /** Minimizes or maximizes the Flow Box; the guide of an EDA opened in a narrow window folds the panel (DEC-UX-307). */
@@ -1510,11 +1526,12 @@
           onchanged={readEdas}
           onview={showEda}
           guided={exploring === page.id}
-          onguide={() => page.kind === 'eda' && guideEda(page.id)}
+          onguide={(from) => page.kind === 'eda' && guideEda(page.id, from === 'start')}
           go={(path) => router.go(path)}
           canQuery={can(permissions, 'queries.make')}
           onquery={(probe, ask) => openEdaQuery(edaId, probe, ask)}
           recorder={edaRecorder}
+          table={edaTableOf}
           queries={(() => {
             const project = projectList?.find((one) => one.edaOf === edaId);
             return project ? { id: project.id, count: project.queries } : null;
@@ -1798,9 +1815,10 @@
             ? {
                 client: edaClient,
                 go: (path) => router.go(path),
+                // The EDA opens on its start, whose box sets up its guide (DEC-UX-405).
                 onstarted: (view) => {
                   readEdas();
-                  guideEda(view.resource.id, view);
+                  showEda(view);
                 },
               }
             : undefined}
