@@ -11,13 +11,16 @@
   and where each comes from, its history. A field with a description has a dotted line under its name on the head of its
   column, and shows the description on a hover (DEC-UX-230, FR-LE-19).
   No SQL on this page and no adding of Parameters: both belong to editing, by the Owner Unit (DEC-UX-27).
-  "Open in Excel" opens a sheet with the address of the Lens for Power Query and how to sign in with an Excel key
-  (DEC-UX-159, DEC-CH-06): Excel gets its result as data, with the Parameters at their defaults, at most 10,000 rows.
+  "Open in Excel" opens a sheet with everything Excel needs (DEC-UX-380, OP-UX-144, Proposal): your Excel keys for this
+  Lens, one for each workbook, with Stop; "New Excel key" asks for which workbook, then gives the key's own address, the
+  user name and the key, each to copy, the key shown once, and the three steps in Excel through OData Feed, on a Mac too.
+  Excel gets its result as a table, with the Parameters at their defaults, at most 10,000 rows (DEC-CH-07). A Lens that
+  reads above 100 MB with its defaults says Excel cannot get it. The switch "Excel" shows the states (?xl=made).
   The switches at the bottom show the result up to date, after a change, before the first run, while choosing a value, Broken (?state=broken, DEC-UX-81) and stopped, after a run with its defaults grew past 1 GB (?state=stopped, DEC-UX-125, DEC-LE-11), as the Owner Unit or a colleague.
   The page sits under Collections (DEC-UX-66): the panel is that of Collections, with Credit leads unfolded and this Lens
   marked as open; there is no section Lenses.
   Requirements: FR-LE-19, FR-CO-19, FR-SR-36, FR-SR-37, FR-SR-40, FR-SR-51, FR-LN-06, FR-LE-03, FR-LE-04, FR-LE-06, FR-LE-11, FR-LE-12, FR-LE-13, FR-LE-14, FR-LE-17, FR-CH-01, FR-CV-07
-  Decisions: DEC-UX-230, DEC-UX-162, DEC-UX-159, DEC-CH-03, DEC-CH-06, DEC-DH-79, DEC-UX-26, DEC-UX-27, DEC-UX-28, DEC-UX-66, DEC-UX-81, DEC-UX-83, DEC-UX-106, DEC-UX-121, DEC-UX-122, DEC-LE-08, DEC-LE-12, DEC-LE-16, DEC-LE-17, DEC-DH-10, DEC-CO-16.
+  Decisions: DEC-UX-230, DEC-UX-162, DEC-UX-159, DEC-UX-380, DEC-CH-03, DEC-CH-06, DEC-CH-07, DEC-DH-79, DEC-UX-26, DEC-UX-27, DEC-UX-28, DEC-UX-66, DEC-UX-81, DEC-UX-83, DEC-UX-106, DEC-UX-121, DEC-UX-122, DEC-LE-08, DEC-LE-12, DEC-LE-16, DEC-LE-17, DEC-DH-10, DEC-CO-16.
   Related screens: lens-new.html (Make it a lens), query-new.html (Use this lens), collection-overview.html (its Lenses).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -311,7 +314,9 @@
  </div>
 </main>
 </div>
-<!-- Open in Excel (DEC-UX-159): the address of the Lens for Power Query, and how to sign in with an Excel key. -->
+<!-- Open in Excel (DEC-UX-380, OP-UX-144, Proposal): everything Excel needs, on the Lens itself. Your Excel keys for this Lens,
+     one for each workbook; a new one gives its own address, the user name and the key, each to copy, the key shown once,
+     and the three steps in Excel through OData, on a Mac too. No link opens Excel: the steps say what to do. -->
 <div class="sheet-wrap" id="excel" hidden>
 <div class="sheet-backdrop" data-sheet-close></div>
 <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="excel-title">
@@ -321,25 +326,71 @@
   <button class="icon-btn" data-sheet-close aria-label="Close"><i class="ph ph-x"></i></button>
  </div>
  <div class="sheet-list">
-  <p class="meta" style="display:block;line-height:1.5;margin-top:4px">Excel gets the result of this Lens as data, with its Parameters at their defaults, worked out again at every refresh: at most 10,000 rows, never a chart.</p>
-  <div class="key-once" style="margin-top:12px">
-   <div class="label">Address of this Lens</div>
-   <div class="key-box"><span class="mono">https://datahub-query.immoscoop.be/excel/lenses/7f3c2a91-0b4e-4c1d-9a55-2e8f61d0c7ab</span><button class="btn-quiet outline"><i class="ph ph-copy"></i>Copy</button></div>
+  <p class="meta" style="display:block;line-height:1.5;margin-top:4px">Excel gets the result of this Lens as a table, with its Parameters at their defaults, worked out again at every refresh: at most 10,000 rows, never a chart. It acts in your name and gets only what you may see.</p>
+
+  <!-- Too large for Excel: with its defaults it reads above 100 MB, which Excel cannot approve (OP-CH-04) -->
+  <div class="notice warn xl-large" data-pane-group="xl" data-pane="large" hidden><i class="ph-fill ph-warning"></i><p><b>Excel cannot get this Lens.</b> With its defaults it reads 840 MB, more than the 100 MB a run may read without someone approving it, and Excel cannot ask. Ask its Owner Unit to make it read less, such as a shorter default period.</p></div>
+
+  <!-- Made: its own address, the user name and the key, each to copy; the key shown once -->
+  <div class="key-once xl-made" data-pane-group="xl" data-pane="made" hidden>
+   <div class="xl-made-head"><i class="ph-fill ph-check-circle"></i><span><b>Key made for "Q4 review.xlsx".</b> Copy these three into Excel.</span></div>
+   <div class="xl-copy">
+    <span class="xl-copy-n">1</span><div class="xl-copy-what"><div class="label">Address</div><div class="key-box"><span class="mono">https://datahub-query.immoscoop.be/odata/k/9b2e41d7c35a</span><button class="btn-quiet outline"><i class="ph ph-copy"></i>Copy</button></div></div>
+   </div>
+   <div class="xl-copy">
+    <span class="xl-copy-n">2</span><div class="xl-copy-what"><div class="label">User name</div><div class="key-box"><span class="mono">mia.peeters@immoscoop.be</span><button class="btn-quiet outline"><i class="ph ph-copy"></i>Copy</button></div></div>
+   </div>
+   <div class="xl-copy">
+    <span class="xl-copy-n">3</span><div class="xl-copy-what"><div class="label">Password, the key</div><div class="key-box"><span class="mono">dhx_7Kq2-mP9v-Xc4R-8tLw-Zn3e-Hb6Y</span><button class="btn-quiet outline"><i class="ph ph-copy"></i>Copy</button></div></div>
+   </div>
+   <p class="key-warn"><i class="ph-fill ph-eye-slash"></i><span><b>You see the key only now.</b> Data Hub keeps only a fingerprint of it. Lost it? Stop this key and make a new one.</span></p>
+   <div class="label" style="margin-top:14px">In Excel</div>
+   <ol class="steps-plain">
+    <li><b>Data › Get Data › From OData Feed</b> (on a Mac: Data › Get Data (Power Query) › OData), and paste the address.</li>
+    <li>Choose <b>Basic</b>, and paste the user name and the key as password. Asked for which address? Choose the full address: it belongs to this key alone.</li>
+    <li><b>Load</b> the table. Refresh whenever you like.</li>
+   </ol>
   </div>
-  <div class="label" style="margin-top:16px">In Excel</div>
-  <ol class="steps-plain">
-   <li>Data › Get data › From web, and paste the address.</li>
-   <li>Choose Basic as how to sign in: your e-mail as user name, and an Excel key as password. No key yet? Make one on <a href="my-page.html?metab=keys">My page</a>.</li>
-   <li>Load the table. Refresh whenever you like.</li>
-  </ol>
+
+  <!-- Making one: a name for the workbook it is for -->
+  <div class="xl-new" data-pane-group="xl" data-pane="new" hidden>
+   <label class="field" style="margin-top:12px"><span>For which workbook?</span><input value="Q4 review.xlsx" placeholder="Such as Q4 review.xlsx"></label>
+   <p class="meta" style="display:block;line-height:1.5">One key for each workbook that gets this Lens: lost or done, one stops without the others. It lasts a year, until 2 Dec 2027.</p>
+  </div>
+
+  <!-- Your keys for this Lens -->
+  <div data-pane-group="xl" data-pane="none list new made stopping stopped">
+   <div class="section-head" style="margin:16px 0 8px"><h3 style="margin:0;font-size:var(--text-section);font-weight:var(--weight-medium)">Your Excel keys for this Lens</h3><span class="meta" data-pane-group="xl" data-pane="list stopping">2</span><span class="meta" data-pane-group="xl" data-pane="made" hidden>3</span><span class="meta" data-pane-group="xl" data-pane="stopped" hidden>1</span><span class="meta" data-pane-group="xl" data-pane="none new" hidden>none yet</span></div>
+   <p class="meta" data-pane-group="xl" data-pane="none new" hidden style="display:block;line-height:1.5">None yet. Make one for each workbook that should get this Lens.</p>
+   <div class="xl-keys" data-pane-group="xl" data-pane="list made stopping stopped">
+    <div class="xl-key" data-pane-group="xl" data-pane="made" hidden><i class="ph ph-key"></i><span class="xl-key-name"><span class="item-title">Q4 review.xlsx</span><span class="meta">made today · not used yet · ends 2 Dec 2027</span></span><button class="btn-quiet outline xl-stop">Stop</button></div>
+    <div class="xl-key"><i class="ph ph-key"></i><span class="xl-key-name"><span class="item-title">Monthly KBC report.xlsx</span><span class="meta">made 2 Sep · used today, 08:12 · ends 2 Sep 2027</span></span><button class="btn-quiet outline xl-stop">Stop</button></div>
+    <div class="xl-key" data-pane-group="xl" data-pane="list made"><i class="ph ph-key"></i><span class="xl-key-name"><span class="item-title">Sales dashboard, shared drive</span><span class="meta">made 14 Mar · used 3 weeks ago · <span class="key-soon">ends 14 Mar 2027</span></span></span><button class="btn-quiet outline xl-stop" data-go="xl:stopping">Stop</button></div>
+    <div class="xl-key key-confirm" data-pane-group="xl" data-pane="stopping" hidden><span class="key-confirm-row"><i class="ph-fill ph-warning"></i><span style="flex:1"><b>Stop "Sales dashboard, shared drive"?</b> That workbook stops getting this Lens at once. This cannot be undone: make a new key to use it again.</span><button class="btn-quiet outline" data-go="xl:list">Cancel</button><button class="btn-primary danger" data-go="xl:stopped">Stop</button></span></div>
+    <div class="xl-key key-revoked" data-pane-group="xl" data-pane="stopped" hidden><i class="ph ph-key"></i><span class="xl-key-name"><span class="item-title">Sales dashboard, shared drive</span><span class="meta">stopped today</span></span></div>
+   </div>
+   <p class="meta" style="display:block;line-height:1.5;margin-top:10px">A key lasts a year. All your keys, for every Lens, are on <a href="my-page.html?metab=keys">My page</a>, where you can stop them all at once.</p>
+  </div>
  </div>
  <div class="sheet-foot">
-  <p class="meta">Excel acts in your name: it gets only what you may see.</p>
-  <button class="btn-primary" data-sheet-close>Done</button>
+  <button class="btn-quiet outline" data-sheet-close data-pane-group="xl" data-pane="none list stopping stopped large">Close</button>
+  <button class="btn-primary" data-go="xl:new" data-pane-group="xl" data-pane="none list stopping stopped"><i class="ph-fill ph-key" style="font-size:15px"></i>New Excel key</button>
+  <button class="btn-quiet outline" data-go="xl:list" data-pane-group="xl" data-pane="new" hidden>Cancel</button>
+  <button class="btn-primary" data-go="xl:made" data-pane-group="xl" data-pane="new" hidden><i class="ph-fill ph-key" style="font-size:15px"></i>Make the key</button>
+  <button class="btn-primary" data-go="xl:list" data-pane-group="xl" data-pane="made" hidden>Done</button>
  </div>
 </section>
 </div>
 
+<div class="proto-switch" data-group="xl" role="tablist" aria-label="Prototype: Open in Excel" style="bottom:64px">Excel
+ <button class="seg" data-target="none" role="tab" aria-selected="false">No key yet</button>
+ <button class="seg on" data-target="list" role="tab" aria-selected="true">Two keys</button>
+ <button class="seg" data-target="new" role="tab" aria-selected="false">Making one</button>
+ <button class="seg" data-target="made" role="tab" aria-selected="false">Made, to copy</button>
+ <button class="seg" data-target="stopping" role="tab" aria-selected="false">Stopping one</button>
+ <button class="seg" data-target="stopped" role="tab" aria-selected="false">Stopped</button>
+ <button class="seg" data-target="large" role="tab" aria-selected="false">Too large for Excel</button>
+</div>
 <div class="proto-switch" data-group="state" role="tablist" aria-label="Prototype: state of the result">Result
  <button class="seg on" data-target="fresh" role="tab" aria-selected="true">Up to date</button>
  <button class="seg" data-target="changed" role="tab" aria-selected="false">Parameters changed</button>
