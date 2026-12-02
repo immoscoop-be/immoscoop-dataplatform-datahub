@@ -2980,7 +2980,7 @@ td .dbt-reported { margin-top: 4px; }
 .find-hit { background: color-mix(in srgb, var(--signal-warn) 22%, transparent); border-radius: var(--radius-mark); }
 .find-hit.on { background: color-mix(in srgb, var(--signal-warn) 48%, transparent); outline: 1px solid var(--signal-warn); }
 
-/* Open in Excel on a Lens (DEC-UX-380, OP-UX-144, Proposal): your keys for this Lens, and a new one with its three things to copy */
+/* Open in Excel on a Lens (DEC-UX-380, DEC-UX-381): your keys for this Lens, and a new one with its three things to copy */
 .xl-made { margin-top: 12px; }
 .xl-made-head { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-small); line-height: 1.5; }
 .xl-made-head > i { color: var(--text-secondary); font-size: 18px; margin-top: 1px; }

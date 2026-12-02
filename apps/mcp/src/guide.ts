@@ -146,7 +146,7 @@ export function mayDo(permissions: Permissions, permits: Permits): string[] {
       : 'Not work with Data Hub in Claude: your Permission group does not allow it',
     permits.claude && RESULTS[permits.results],
     can(permissions, 'excel.keys') &&
-      `Make Excel keys to fetch the result of a Lens in Excel${typeof most === 'number' ? `, at most ${most}` : ''}${typeof days === 'number' ? `, each lasting ${days} days` : ''}`,
+      `Make Excel keys on the page of a Lens, one for each workbook, to fetch its result in Excel as an OData feed${typeof most === 'number' ? `, at most ${most}` : ''}${typeof days === 'number' ? `, each lasting ${days} days` : ''}`,
     can(permissions, 'admin.open') && `Open Admin: ${list(several(permissions, 'admin.open', 'tools').map(TOOL)) || 'none of its tools'}`,
   ];
   return lines.filter((line): line is string => typeof line === 'string' && line.length > 0);

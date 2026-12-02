@@ -82,6 +82,8 @@ Once a day, at 05:17 in Brussels, Cloud Scheduler calls `POST /internal/lenses/c
 
 Only a published Lens answers: a waiting, refused or stopped Lens answers 409 with why, and a Broken one as on its page ([TR-LE-06](#tr-le-06)). It runs with the defaults of its Parameters, as a run of the User in the Query Log ([TR-LE-03](#tr-le-03)), only within 100 MB: Excel cannot approve a run ([OP-CH-04](../functional/13-channels.md#op-ch-04)). Its result is CSV in UTF-8 with a BOM and CRLF, at most 10,000 rows, read from the same job page after page; the Query ID of the run is in the header `X-Datahub-Query-Id`.
 
+*Note of 2026-12-02: only a key of before, for every Lens, opens this address; a key for one Lens opens only its own, as OData ([TR-LE-11](#tr-le-11)).*
+
 <a id="tr-le-09"></a>
 ### TR-LE-09 · Deleting a Lens keeps its record
 
@@ -99,6 +101,13 @@ query then tells catalogue, as itself (`POST /internal/lenses/{id}/deleted`), wh
 The Pre-flight of query gives the columns of the result, each with its type as GoogleSQL names it, from the schema of the dry run (`columns`). `POST /lenses` takes `fields`: at most 300, each a `name`, a `description` of at most 1,000 characters and `from`, the field of one of its Resources the description was taken from (`resourceId`, `field`), or null when its author wrote it. query keeps them in `lenses.fields`, one per column of the result of its Pre-flight, in its order and with its type; a column without a sent description gets none, and a description from a Resource the query does not read is not kept. A new version of the Lens keeps the description of each field by name ([TR-LE-04](#tr-le-04)). `PATCH /lenses/{id}` takes `fields` the same way, for Edit more ([DEC-UX-231](../../design/principles.md#dec-ux-231)): one per column the Lens keeps, or, for a Lens made before its fields were kept, per column of a dry run of its SQL with its defaults. `GET /lenses/{id}` gives the fields to its page, which shows each description on the head of its column and under About; `GET /lenses/suggestions` gives each field with its type and description, so that Claude reads the result of a Lens as its author meant it ([TR-LE-07](#tr-le-07)).
 
 Which description a field gets is decided in the web app, from the fields of its Resources it already has, by name only: the Business Description first, else the one from dbt, from the first Resource of the query that holds the name. Nothing is worked out from the SQL.
+
+<a id="tr-le-11"></a>
+### TR-LE-11 · Excel reads a Lens as an OData feed at the address of its key
+
+**Status:** Implemented · **Realises:** [FR-CH-07](../functional/13-channels.md#fr-ch-07), [DEC-CH-07](../functional/13-channels.md#dec-ch-07), [DEC-UX-381](../../design/principles.md#dec-ux-381)
+
+query serves the result of a Lens as an OData v4 feed (`odata.ts`) at the address of each key, `/odata/k/{ref}`: the service document there, `$metadata`, the entity set `Rows` and `Rows/$count`, all reachable without an Access Token. Without Basic, or with a key that is not the key of that address, it answers 401 with `WWW-Authenticate: Basic`; the key is exchanged with `ref` ([TR-PF-07](00-platform.md#tr-pf-07)), and the request is the User's for the Lens of the key, which must be published, as on its page. `$metadata` describes one entity type, `Row`: the row number, `Row`, as its key, and each column of the result with its name made an OData identifier, once, and its type from BigQuery (`Edm.String`, `Int64`, `Double`, `Decimal` with variable scale, `Boolean`, `Date`, `DateTimeOffset`, `TimeOfDay`, `Binary`, else text), from the Pre-flight of the Lens with its defaults, which reads nothing. Its annotations of the Capabilities vocabulary say that nothing is filterable, expandable or searchable, so that Excel filters itself; `$select`, `$top`, `$skip`, `$orderby` and `$count` are done on the rows, `$filter`, `$expand`, `$search` and the like answer 501, and an unknown option 400, so that Excel never gets rows it thinks were filtered. `Rows` runs the Lens with its defaults as a run of the User, within what they run without approval, at most 10,000 rows, numbers written as BigQuery gives them, timestamps in UTC; the rows are kept a minute by the reference of the address, so that what Excel asks after, such as their count, runs nothing again. The Query ID is in `X-Datahub-Query-Id`. A deleted Lens, or one the User no longer sees, answers 404.
 
 ## Open points
 

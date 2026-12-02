@@ -140,6 +140,11 @@ export interface IdentityDatabase {
     revokedBy: string | null;
     revokedByName: string | null;
     warnedAt: Date | null;
+    /** The Lens it opens, and its name when the key was made; null for a key of before, for every Lens (DEC-CH-07). */
+    lensId: string | null;
+    lensName: string | null;
+    /** The reference of its own address, `/odata/k/{ref}`; null for a key of before. */
+    ref: string | null;
   };
   settings: {
     googleId: string;

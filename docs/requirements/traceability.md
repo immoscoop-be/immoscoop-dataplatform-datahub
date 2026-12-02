@@ -9,7 +9,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 
 | File | Requirements | Edge cases | Decisions | Open points |
 | --- | --- | --- | --- | --- |
-| [Data Hub design principles](../design/principles.md) | – | – | 373 | 144 (27 open, 117 done) |
+| [Data Hub design principles](../design/principles.md) | – | – | 374 | 144 (26 open, 118 done) |
 | [Backlog](../overview/backlog.md) | – | – | – | 7 (5 open, 2 done) |
 | [Data Hub](../overview/data-hub.md) | – | – | 78 | – |
 | [Open themes](../overview/open-themes.md) | – | – | 6 | 47 (7 open, 40 done) |
@@ -25,7 +25,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Reports](functional/10-reports.md) | – | – | – | – |
 | [Beta and promotion](functional/11-beta-and-promotion.md) | – | – | – | 1 (1 done) |
 | [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 17 (1 proposed, 16 implemented) | 4 (4 implemented) | 13 | 2 (1 open, 1 done) |
-| [Channels](functional/13-channels.md) | 6 (5 proposed, 1 implemented) | – | 7 | 4 (2 open, 2 done) |
+| [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 7 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
 | [EDA](functional/15-eda.md) | 20 (20 implemented) | – | 37 | 13 (7 open, 6 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
@@ -38,7 +38,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Collections: technical requirements](technical/03-collections.md) | 10 (10 implemented) | – | – | 2 (2 done) |
 | [Resources: technical requirements](technical/04-stacks-and-resources.md) | 44 (44 implemented) | – | – | – |
 | [Log and notifications: technical requirements](technical/07-log-and-notifications.md) | 5 (5 implemented) | – | – | – |
-| [Lenses: technical requirements](technical/09-lenses.md) | 10 (10 implemented) | – | – | – |
+| [Lenses: technical requirements](technical/09-lenses.md) | 11 (11 implemented) | – | – | – |
 | [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md) | 10 (10 implemented) | – | – | – |
 | [Conversations: technical requirements](technical/14-conversations.md) | 5 (5 implemented) | – | – | – |
 | [EDA: technical requirements](technical/15-eda.md) | 12 (12 implemented) | – | – | – |
@@ -410,6 +410,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [FR-CH-04](functional/13-channels.md#fr-ch-04) | Documentation built into the interface and the MCP | Proposed | – | – | – | – |
 | [FR-CH-05](functional/13-channels.md#fr-ch-05) | Every feature updates the documentation | Proposed | – | – | – | – |
 | [FR-CH-06](functional/13-channels.md#fr-ch-06) | Charts, the gallery of semgraph | Implemented | – | [charts](../design/screens/charts.html) | [TR-PF-34](technical/00-platform.md#tr-pf-34) | – |
+| [FR-CH-07](functional/13-channels.md#fr-ch-07) | A colleague gets a Lens in Excel from its page, with a key for each workbook | Implemented | – | [lens](../design/screens/lens.html), [my-page](../design/screens/my-page.html), [admin-keys](../design/screens/admin-keys.html) | [TR-LE-11](technical/09-lenses.md#tr-le-11) | – |
 
 ### [Conversations](functional/14-conversations.md)
 
@@ -806,6 +807,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-LE-08](technical/09-lenses.md#tr-le-08) | Excel gets the result of a Lens as CSV, with an Excel key | Implemented | [DEC-CH-06](functional/13-channels.md#dec-ch-06), [FR-CH-01](functional/13-channels.md#fr-ch-01), [DEC-UX-159](../design/principles.md#dec-ux-159), [TR-PF-07](technical/00-platform.md#tr-pf-07) | – |
 | [TR-LE-09](technical/09-lenses.md#tr-le-09) | Deleting a Lens keeps its record | Implemented | [FR-LE-18](functional/09-lenses.md#fr-le-18), [DEC-LE-21](functional/09-lenses.md#dec-le-21) | – |
 | [TR-LE-10](technical/09-lenses.md#tr-le-10) | The fields of a Lens keep their descriptions | Implemented | [FR-LE-19](functional/09-lenses.md#fr-le-19), [DEC-UX-227](../design/principles.md#dec-ux-227), [DEC-UX-230](../design/principles.md#dec-ux-230), [DEC-UX-231](../design/principles.md#dec-ux-231) | – |
+| [TR-LE-11](technical/09-lenses.md#tr-le-11) | Excel reads a Lens as an OData feed at the address of its key | Implemented | [FR-CH-07](functional/13-channels.md#fr-ch-07), [DEC-CH-07](functional/13-channels.md#dec-ch-07), [DEC-UX-381](../design/principles.md#dec-ux-381) | – |
 
 ### [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md)
 

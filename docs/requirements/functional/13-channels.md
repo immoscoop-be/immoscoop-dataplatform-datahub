@@ -105,6 +105,15 @@ Updating that documentation is part of every feature.
 
 The web app shows under Charts every chart semgraph draws, grouped by the question it answers, so that a User sees which chart answers theirs ([DEC-UX-89](../../design/principles.md#dec-ux-89), [DEC-DH-64](../../overview/data-hub.md#dec-dh-64)). A chart opened shows its icon, name and the question it answers; its examples, each drawn by semgraph in the theme of the page, with the warning or the caution semgraph gives, or why it refuses one; and the questions it is for, what to use instead, what it needs and where a User meets it. All of it comes from semgraph, in the language of the User; the web app draws no chart itself ([DEC-PF-23](../technical/00-platform.md#dec-pf-23)).
 
+<a id="fr-ch-07"></a>
+### FR-CH-07 · A colleague gets a Lens in Excel from its page, with a key for each workbook
+
+**Status:** Implemented · **Source:** Max, 2026-12-02 ([DEC-CH-07](#dec-ch-07), [DEC-UX-380](../../design/principles.md#dec-ux-380), [DEC-UX-381](../../design/principles.md#dec-ux-381)) · **Screens:** [lens](../../design/screens/lens.html), [my-page](../../design/screens/my-page.html), [admin-keys](../../design/screens/admin-keys.html)
+
+On the page of a Lens, Open in Excel gives a colleague everything Excel needs: a key for that Lens and one workbook, with an address of its own, the user name and the key, each to copy, the key shown once, and the steps in Excel, on Windows, on a Mac and on the web. Excel gets the Lens as a table whose columns keep their types, with its Parameters at their defaults, at most 10,000 rows, in the name of the colleague. A colleague makes as many keys as workbooks, stops one on the Lens or on My page, and all at once on My page. A Lens that reads more than a run may without approval says that Excel cannot get it.
+
+**Makes easy:** getting the result of a Lens into a workbook, also on a Mac, without leaving its page, and stopping one workbook without the others. **Makes hard:** a lost key that opens more than one Lens, a workbook that silently gets the rows of another key, and a refresh in Excel that spends without a person choosing it.
+
 ## Open points
 
 - [x] <a id="op-ch-01"></a>**OP-CH-01** · Decide where the documentation of [FR-CH-04](#fr-ch-04) lives and how it is served: as part of `docs/`, which describes what Data Hub must do, or as a guide of its own; and how the web app and the MCP server link to the right passage. *Raised while taking in the workshop of 2026-10-22.* *Decided on 2026-10-28, by Max: the Learning Cards in Data Hub are the documentation ([DEC-CH-04](#dec-ch-04)).*

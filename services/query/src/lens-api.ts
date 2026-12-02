@@ -10,9 +10,20 @@ import type { Lens, LensParameter, Lenses } from './lenses.js';
 import { bind, type Parameter, parseParameters } from './parameters.js';
 import { type Preflight, rangeOf, type ResourceOfQuery, type Thresholds } from './preflight.js';
 import type { Queries, Query, Viewer } from './queries.js';
+import { ENTITY_SET, metadataOf, optionsOf, propertiesOf, rowsOf, serviceDocumentOf } from './odata.js';
 import type { Upkeep } from './upkeep.js';
 
 /** What the routes of Lenses share with those of queries: who asks, the checks and a run. */
+/** How a run for Excel sends its rows: as CSV (DEC-CH-06), or as `send` does, as OData (DEC-CH-07). */
+export interface ExcelRun {
+  rows: number;
+  send?: (reply: FastifyReply, result: { columns: ResultColumn[]; rows: (string | null)[][]; total: number; queryRef: string }) => unknown;
+}
+
+/** The rows of a Lens an address of a key read last, kept a minute, so that what Excel asks after, such as their count, runs nothing. */
+const KEPT_MS = 60 * 1000;
+const KEPT = 200;
+
 export interface LensContext {
   lenses: Lenses;
   queries: Queries;
@@ -33,7 +44,7 @@ export interface LensContext {
   /** The SQL with each Resource by its full name in its own case, as BigQuery gets it (DEC-SR-44). */
   ownCase(sql: string, resources: ResourceOfQuery[]): string;
   unavailable(error: unknown, reply: FastifyReply, request: FastifyRequest): FastifyReply | undefined;
-  execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean }, excel?: { rows: number }): Promise<unknown>;
+  execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean }, excel?: ExcelRun): Promise<unknown>;
   excel?: { exchanger: ExcelKeyExchanger; verifier: TokenVerifier } | undefined;
 }
 
@@ -653,7 +664,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
         request.log.error({ err: error }, 'identity did not exchange an Excel key');
         return reply.code(503).header('retry-after', '30').send({ error: 'temporarily_unavailable', message: 'Data Hub could not check the key; try again later.' });
       }
-      if (!token) return askKey(reply, 'This Excel key is not known, revoked or expired. Make a new one on My page in Data Hub.');
+      if (!token) return askKey(reply, 'This Excel key is not known, stopped or expired, or it is for one Lens, at an address of its own. Make a new one on the page of the Lens in Data Hub, with Open in Excel.');
       // From here on the request is the User's, as if it came with their Access Token.
       request.user = await excel.verifier.verify(token);
       request.headers.authorization = `Bearer ${token}`;
@@ -676,6 +687,105 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       const query = await queries.lensFor(viewer(request), lens);
       return execute(request, reply, query, { sql: lens.sql, parameters, approve: false }, { rows: EXCEL_ROWS });
     });
+
+    // Excel per Lens (DEC-CH-07, TR-LE-11): an Excel key for one Lens and one workbook, at an address of its own,
+    // `/odata/k/{ref}`, where Excel reads the Lens as an OData feed, on Windows, on a Mac and on the web. The key is
+    // exchanged with that address: only the key of that address opens it, and only its Lens.
+    const kept = new Map<string, { until: number; columns: ResultColumn[]; rows: (string | null)[][]; queryRef: string }>();
+    const odataError = (reply: FastifyReply, status: number, code: string, message: string) =>
+      reply.code(status).header('odata-version', '4.0').header('content-type', 'application/json; charset=utf-8').send({ error: { code, message } });
+
+    /** The Lens of the key of this address, for its User, published and within what Excel may read; undefined when answered. */
+    async function lensOfKey(request: FastifyRequest<{ Params: { ref: string } }>, reply: FastifyReply) {
+      const key = excelKeyFrom(request.headers.authorization);
+      if (!key) return void askKey(reply, 'Sign in with Basic: your e-mail as user name, and the Excel key of this address as password.');
+      let found: { accessToken: string; lensId: string } | undefined;
+      try {
+        found = /^[0-9a-f]{12}$/.test(request.params.ref) ? await excel!.exchanger.exchange(key, request.params.ref) : undefined;
+      } catch (error) {
+        request.log.error({ err: error }, 'identity did not exchange an Excel key');
+        return void odataError(reply.header('retry-after', '30'), 503, 'temporarily_unavailable', 'Data Hub could not check the key; try again later.');
+      }
+      if (!found) return void askKey(reply, 'This Excel key is not known, stopped or expired, or it is not the key of this address. Make a new one on the page of the Lens in Data Hub, with Open in Excel.');
+      request.user = await excel!.verifier.verify(found.accessToken);
+      request.headers.authorization = `Bearer ${found.accessToken}`;
+      (request.params as { id?: string }).id = found.lensId;
+      const seen = await seenLens(request as unknown as FastifyRequest<{ Params: { id: string } }>, reply);
+      if (!seen) return undefined;
+      const { lens } = seen;
+      if (lens.state !== 'published') {
+        const why = { waiting: 'it waits for the Data Team', refused: 'the Data Team refused it', stopped: 'it stopped, and waits for the Data Team to accept it again' }[lens.state];
+        return void odataError(reply, 409, lens.state, `This Lens does not run now: ${why}.`);
+      }
+      const parameters = valuesFor(lens, undefined);
+      if (typeof parameters === 'string') return void odataError(reply, 400, 'invalid_request', parameters);
+      return { lens, parameters };
+    }
+
+    /** The columns of its result with the Parameters at their defaults, from its Pre-flight, which reads nothing. */
+    async function columnsOf(request: FastifyRequest, reply: FastifyReply, lens: Lens, parameters: Parameter[]) {
+      try {
+        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens), thresholds);
+        if (!(await upkeep(request, reply, lens, checked, true))) return undefined;
+        return checked.columns;
+      } catch (error) {
+        unavailable(error, reply, request);
+        return undefined;
+      }
+    }
+
+    const root = (request: FastifyRequest<{ Params: { ref: string } }>) => {
+      const proto = String(request.headers['x-forwarded-proto'] ?? '').split(',')[0]?.trim() || (request.hostname.startsWith('localhost') ? 'http' : 'https');
+      return `${proto}://${request.headers.host ?? request.hostname}/odata/k/${request.params.ref}`;
+    };
+    const asOData = (reply: FastifyReply) => reply.header('odata-version', '4.0').header('cache-control', 'no-store');
+
+    app.get<{ Params: { ref: string } }>('/odata/k/:ref', { config: { public: true } }, async (request, reply) => {
+      if (!(await lensOfKey(request, reply))) return reply;
+      return asOData(reply).header('content-type', 'application/json;odata.metadata=minimal;charset=utf-8').send(serviceDocumentOf(root(request)));
+    });
+
+    app.get<{ Params: { ref: string } }>('/odata/k/:ref/$metadata', { config: { public: true } }, async (request, reply) => {
+      const found = await lensOfKey(request, reply);
+      if (!found) return reply;
+      const columns = await columnsOf(request, reply, found.lens, found.parameters);
+      if (!columns) return reply;
+      return asOData(reply).header('content-type', 'application/xml; charset=utf-8').send(metadataOf(propertiesOf(columns)));
+    });
+
+    /** The rows of the Lens for the key of this address: kept a minute, else a run, as on its page, at most 10,000. */
+    async function rowsOfKey(request: FastifyRequest<{ Params: { ref: string } }>, reply: FastifyReply, send: (result: { columns: ResultColumn[]; rows: (string | null)[][]; queryRef: string }) => unknown) {
+      const found = await lensOfKey(request, reply);
+      if (!found) return reply;
+      const fresh = kept.get(request.params.ref);
+      if (fresh && fresh.until > Date.now()) return send(fresh);
+      if (!(await columnsOf(request, reply, found.lens, found.parameters))) return reply;
+      const query = await queries.lensFor(viewer(request), found.lens);
+      return execute(request, reply, query, { sql: found.lens.sql, parameters: found.parameters, approve: false }, {
+        rows: EXCEL_ROWS,
+        send: (_reply, result) => {
+          if (kept.size >= KEPT) kept.delete(kept.keys().next().value!);
+          kept.set(request.params.ref, { until: Date.now() + KEPT_MS, columns: result.columns, rows: result.rows, queryRef: result.queryRef });
+          return send(result);
+        },
+      });
+    }
+
+    app.get<{ Params: { ref: string } }>(`/odata/k/:ref/${ENTITY_SET}`, { config: { public: true } }, async (request, reply) =>
+      rowsOfKey(request, reply, ({ columns, rows, queryRef }) => {
+        const properties = propertiesOf(columns);
+        const options = optionsOf(request.query as Record<string, unknown>, properties);
+        if ('status' in options) return odataError(reply, options.status, options.status === 501 ? 'not_implemented' : 'invalid_request', options.message);
+        return asOData(reply)
+          .header('content-type', 'application/json;odata.metadata=minimal;charset=utf-8')
+          .header('x-datahub-query-id', queryRef)
+          .send(rowsOf(`${root(request)}/$metadata#${ENTITY_SET}`, properties, rows, options));
+      }),
+    );
+
+    app.get<{ Params: { ref: string } }>(`/odata/k/:ref/${ENTITY_SET}/$count`, { config: { public: true } }, async (request, reply) =>
+      rowsOfKey(request, reply, ({ rows }) => asOData(reply).header('content-type', 'text/plain; charset=utf-8').send(String(rows.length))),
+    );
   }
 
   /** The Lens, if the User sees it and may change it (`lenses.manage`); while it waits for the Data Team, nobody changes it (DEC-LE-05). */
@@ -727,6 +837,14 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       return unavailable(error, reply, request);
     }
     const deleted = await lenses.delete(seen.lens.id, who, reason.trim());
+    // Its Excel keys stop at once (DEC-CH-07); a deleted Lens opens for no key anyway, so a failure here is only logged.
+    if (excel) {
+      try {
+        await excel.exchanger.lensDeleted(deleted.id);
+      } catch (error) {
+        request.log.error({ err: error, lensId: deleted.id }, 'identity was not told that a Lens was deleted');
+      }
+    }
     return { lens: { id: deleted.id, name: deleted.name, collectionId: deleted.collectionId }, told: users.length };
   });
 

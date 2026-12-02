@@ -105,6 +105,8 @@ Power Query sends the Excel key with every request. The shared package `@datahub
 
 *Note of 2026-10-31, on building it: the address Power Query asks is that of query, which `@datahub/auth` (`createExcelKeyExchanger`) has exchange the key at identity, `POST /internal/excel-keys/exchange`, with query's Google ID token for identity's address. The key travels in the body, never in an address. The Access Token comes back with the Groups and roles of the User as Workspace gives them at that moment, and query keeps it, by the hash of the key, until a minute before it expires, at most 1,000 keys. A key that is not known, revoked or expired, or whose User can no longer sign in, is refused with 401 ([TR-PL-01](12-permissions-and-library-cards.md#tr-pl-01)).*
 
+*Note of 2026-12-02 ([DEC-CH-07](../functional/13-channels.md#dec-ch-07)): `exchange(key, ref)` exchanges a key for one Lens at the reference of its own address and answers its Lens with the Access Token, cached by the hash of the key and the address; `accessToken(key)` only a key of before. `lensDeleted(lensId)` tells identity that a Lens was deleted.*
+
 <a id="tr-pf-08"></a>
 ### TR-PF-08 · One schema per service
 
