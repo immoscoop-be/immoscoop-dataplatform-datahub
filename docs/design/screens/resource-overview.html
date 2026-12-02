@@ -90,18 +90,6 @@
   .eda-from { color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
   .eda-from i { font-size: 12px; margin-right: 3px; vertical-align: -1px; }
   .issue-badge { display: inline-flex; align-items: center; padding: 0 7px; border-radius: var(--radius-pill); font-size: var(--text-meta); font-weight: 500; background: var(--signal-urgent); color: var(--text-on-urgent); vertical-align: 1px; }
-  /* The date field of Data Hub (DEC-UX-393; its look a proposal, OP-UX-149): the date written as Data Hub writes it,
-     1 Apr 2024, a calendar on a click, Monday first; an empty side says what it means, from the start or until now.
-     It moves to base.css once its look is decided. */
-  .date-field { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-width: 150px; padding: 7px 10px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); background: var(--surface-solid); font-size: var(--text-small); color: var(--text-primary); }
-  .date-field i { margin-left: auto; color: var(--text-muted); }
-  .date-field.empty span { color: var(--text-muted); font-style: italic; }
-  .date-field[aria-expanded="true"], .date-field:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
-  .has-hint { cursor: help; text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }
-  /* The date field of a period (DEC-UX-395): the field itself, and a quiet mark when it is the Date Field of the Resource. */
-  .field > .gap-field-pick { display: flex; align-items: center; gap: 10px; margin: 0; font-size: var(--text-small); color: var(--text-primary); }
-  .gap-field-pick select { width: auto; min-width: 180px; font-family: var(--font-mono, ui-monospace, monospace); }
-  .gap-field-pick .meta[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -419,7 +407,7 @@ The lead source is set by the form the visitor used: website, app, partner or ma
      </form>
      <form class="gap-form" data-for="owner datateam" data-pane-group="gapform" data-pane="open" hidden onsubmit="return false" aria-label="A new Known Gap">
       <label class="field"><span>Why, and what you know about it</span><textarea rows="2" placeholder="Why is it so? What happened, will it come back, what to do about it.">The partner feed only started in March 2025; there is nothing to load before it.</textarea></label>
-      <div class="scope-add"><span class="meta">Narrow it down</span><button class="btn-quiet outline sm" type="button" disabled><i class="ph ph-calendar-blank"></i>Period</button><button class="btn-quiet outline sm" type="button"><i class="ph ph-columns"></i>Fields</button><button class="btn-quiet outline sm" type="button" disabled><i class="ph ph-rows"></i>Rows</button></div>
+      <div class="scope-add"><span class="meta">Narrow it down</span><button class="btn-quiet outline sm" type="button"><i class="ph ph-plus"></i>Fields</button></div>
       <div class="scope-edit">
        <div class="scope-edit-head"><i class="ph ph-calendar-blank" aria-hidden="true"></i><b class="has-hint" title="The time it holds for">Period</b><button class="icon-btn" type="button" aria-label="Remove the period"><i class="ph ph-x"></i></button></div>
        <!-- One day or a period (OP-UX-110), its dates right behind the choice: one date for one day, from and until for a
