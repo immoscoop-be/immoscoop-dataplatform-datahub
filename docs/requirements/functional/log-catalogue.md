@@ -51,6 +51,11 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `RES-011` | Known Gap added by {actor}: {gap} | Known Gap toegevoegd door {actor}: {gap} | actor, gap |
 | `RES-012` | Known Gap changed by {actor}: {gap} | Known Gap gewijzigd door {actor}: {gap} | actor, gap |
 | `RES-013` | Known Gap removed by {actor}: {gap} | Known Gap verwijderd door {actor}: {gap} | actor, gap |
+| `RES-014` | Pitfall added by {actor}: {pitfall} | Pitfall toegevoegd door {actor}: {pitfall} | actor, pitfall |
+| `RES-015` | Pitfall changed by {actor}: {pitfall} | Pitfall gewijzigd door {actor}: {pitfall} | actor, pitfall |
+| `RES-016` | Pitfall removed by {actor}: {pitfall} | Pitfall verwijderd door {actor}: {pitfall} | actor, pitfall |
+| `RES-017` | Known Gap dropped, its result of the EDA read as Expected by {actor}: {gap} | Known Gap weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {gap} | actor, gap, probe, field |
+| `RES-018` | Pitfall dropped, its result of the EDA read as Expected by {actor}: {pitfall} | Pitfall weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
 | `COL-001` | Collection created by {actor} | Collection aangemaakt door {actor} | actor, name, ownerUnit, visibility |
 | `COL-002` | {field, select, name {Name} description {Description} icon {Icon} other {{field}}} changed by {actor} | {field, select, name {Naam} description {Beschrijving} icon {Icoon} other {{field}}} gewijzigd door {actor} | field, old, new, actor |
 | `COL-003` | Owner Unit changed from {old} to {new} by {actor} | Owner Unit gewijzigd van {old} naar {new} door {actor} | old, new, actor |

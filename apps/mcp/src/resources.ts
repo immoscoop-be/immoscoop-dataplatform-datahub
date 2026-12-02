@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { answer, attempt, firstSentence, levelName, plain, refusal } from './answers.js';
 import { rangesOf } from '@datahub/contracts';
+import { PITFALL_MAX } from '@datahub/contracts/eda';
 import { type GapScope, gapScopeSchema } from '@datahub/contracts/gaps';
 import type { FieldOfType, ModelType, TypeField } from '@datahub/contracts/model-types';
 import { dateFieldOf, reliableSinceSchema } from '@datahub/contracts/reliable';
 import { APP_ONLY, bytes, type Context, READ, SHARE, SHOWS, WRITE } from './context.js';
 import { pages, Refused } from './datahub.js';
+import { type Recorded, recordedText } from './eda-words.js';
 import { collectionIcon } from './icons.js';
 import { CARD_RULE, cardAnswer, notInClaude, runShape, shapeOf, shapeText } from './results.js';
 import { type SummaryFacts, summaryParts, summaryText } from './summary.js';
@@ -56,6 +58,10 @@ interface Detail extends Item {
 const id = z.string().min(1).describe('The ID of the Resource, from list_resources or search.');
 /** How many of each a search gives Claude: the best few, not every match (FR-CL-42). */
 const SEARCH_RESOURCES = 8;
+/** An issue ends only when its result in the EDA is read as Expected after a new run, never by hand (DEC-ED-40). */
+const ISSUE_STAYS = 'An issue, a Known Gap or pitfall from the EDA marked Issue, is not removed: it ends once its EDA-Probe runs again and its result is read as Expected.';
+const ISSUE_REFUSED =
+  'It is an issue, recorded from a result of the EDA read as A problem: it is not removed by hand. It ends once its EDA-Probe runs again after a fix and its result is read as Expected. Say so to the User.';
 const SEARCH_LENSES = 5;
 const SEARCH_COLLECTIONS = 5;
 const WINDOWS = [1, 4, 12] as const;
@@ -406,7 +412,6 @@ export function resourceTools(context: Context): void {
   const card = {
     businessDescription: z.string().max(4000).optional().describe('The Business Description of the table, next to the one from dbt, in Markdown.'),
     intendedUse: z.string().max(2000).optional().describe('What it is meant for, in Markdown (FR-RC-23).'),
-    pitfalls: z.string().max(2000).optional().describe('Where it trips people up, in Markdown (FR-RC-23).'),
     reliableSince: reliableSinceSchema
       .nullable()
       .optional()
@@ -424,7 +429,6 @@ export function resourceTools(context: Context): void {
   const CARD_NAMES: Record<keyof typeof card, string> = {
     businessDescription: 'the Business Description',
     intendedUse: 'intended use',
-    pitfalls: 'pitfalls',
     reliableSince: 'Reliable since',
     dateField: 'its Date Field',
     keyFields: 'key fields',
@@ -463,7 +467,8 @@ export function resourceTools(context: Context): void {
           if (before) {
             const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
             const now = (key: string) => resource.card[key];
-            const moved = Object.entries(before).filter(([key, value]) => JSON.stringify(comparable(key, now(key))) !== JSON.stringify(comparable(key, value)));
+            // Only what this tool writes is compared: the pitfalls and Known Gaps are items with tools of their own (DEC-RC-36).
+            const moved = Object.entries(before).filter(([key, value]) => key in writable && JSON.stringify(comparable(key, now(key))) !== JSON.stringify(comparable(key, value)));
             if (moved.length > 0) {
               return refusal(
                 `Changed since you showed it, by someone else: ${moved.map(([key]) => `${key} is now ${JSON.stringify(now(key) ?? null)}`).join('; ')}. Show the User the new text, and ask again before you write.`,
@@ -485,6 +490,7 @@ export function resourceTools(context: Context): void {
       scope: GapScope | null;
       addedBy?: string | null;
       addedAt?: string | null;
+      issue?: boolean;
     }
     const gapId = z.string().min(1).describe('The ID of the Known Gap, from card.knownGaps of get_resource.');
     const scope = gapScopeSchema
@@ -498,7 +504,7 @@ export function resourceTools(context: Context): void {
       return (resource.card.knownGaps ?? []) as Gap[];
     };
     const shown = (gap: Gap) => ({ text: gap.text, scope: gap.scope ?? null });
-    const TEST = 'A Known Gap is in the data itself: it would go away if the data were repaired. How the data is misread is a pitfall, written with update_resource_card.';
+    const TEST = 'A Known Gap is in the data itself: it would go away if the data were repaired. How the data is misread is a pitfall, written with add_pitfall.';
 
     server.registerTool(
       'add_known_gap',
@@ -547,7 +553,7 @@ export function resourceTools(context: Context): void {
       'remove_known_gap',
       {
         title: 'Remove a Known Gap',
-        description: 'Removes one Known Gap of a Resource the User may describe, by its ID from get_resource with describe true. Ask the User first, and pass in before its text as you showed it.',
+        description: `Removes one Known Gap of a Resource the User may describe, by its ID from get_resource with describe true. ${ISSUE_STAYS} Ask the User first, and pass in before its text as you showed it.`,
         inputSchema: { id, gap: gapId, before: z.string().optional().describe('The text of the gap as you showed it to the User.') },
         annotations: WRITE,
       },
@@ -557,9 +563,90 @@ export function resourceTools(context: Context): void {
             const found = (await gapsOf(resourceId)).find((gap) => gap.id === which);
             if (!found) return refusal('This Resource has no such Known Gap. Read it again with get_resource.');
             if (found.text !== before) return refusal(`Changed since you showed it, by someone else: it now reads ${JSON.stringify(found.text)}. Show the User the gap as it is, and ask again.`);
+            if (found.issue) return refusal(ISSUE_REFUSED);
           }
           await hub.send('catalogue', 'DELETE', `/resources/${enc(resourceId)}/gaps/${enc(which)}`);
           return answer({ removed: which, page: hub.page(pages.resource(resourceId, 'gaps')) }, 'Removed.');
+        }),
+    );
+  }
+
+  // The pitfalls one at a time, each in inline Markdown, as the Known Gaps: a pitfall keeps who added it when its text
+  // changes (DEC-RC-36, FR-RC-36).
+  if (permits.pitfalls) {
+    interface Pitfall {
+      id: string;
+      text: string;
+      addedBy?: string | null;
+      addedAt?: string | null;
+      issue?: boolean;
+    }
+    const pitfallId = z.string().min(1).describe('The ID of the pitfall, from card.pitfalls of get_resource.');
+    const text = z
+      .string()
+      .min(1)
+      .max(PITFALL_MAX)
+      .describe('How the data is easily misread, and what to do instead, in inline Markdown: bold, italic, `code` and links; no headings or lists. Never which rows: rows are a Known Gap.');
+    const pitfallsOf = async (resourceId: string) => {
+      const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
+      return (Array.isArray(resource.card.pitfalls) ? resource.card.pitfalls : []) as Pitfall[];
+    };
+    const TEST = 'A pitfall is in how the data is read: it stays true even when every row is right, such as what a field means or what a figure counts. Missing data is a Known Gap, written with add_known_gap.';
+
+    server.registerTool(
+      'add_pitfall',
+      {
+        title: 'Add a pitfall',
+        description: `Adds one pitfall to a Resource the User may describe: one way it is easily misread, and what to do instead, written in English (FR-CL-43). ${TEST} One pitfall per call: several are several calls. Show the User the text first, and call this only once they agree.`,
+        inputSchema: { id, text },
+        annotations: WRITE,
+      },
+      ({ id: resourceId, text: written }) =>
+        attempt(async () => {
+          const { pitfall } = await hub.send<{ pitfall: Pitfall }>('catalogue', 'POST', `/resources/${enc(resourceId)}/pitfalls`, { text: written });
+          return answer({ added: pitfall, page: hub.page(pages.resource(resourceId, 'behaviour')) }, 'Added, with your name.');
+        }),
+    );
+
+    server.registerTool(
+      'change_pitfall',
+      {
+        title: 'Change a pitfall',
+        description:
+          'Changes the text of one pitfall of a Resource the User may describe, by its ID from get_resource with describe true, in English (FR-CL-43); who added it, and where in the EDA it came from, stay. Show the User the change first, and call this only once they agree. Pass in before its text as you showed it.',
+        inputSchema: { id, pitfall: pitfallId, text, before: z.string().optional().describe('The text of the pitfall as you showed it to the User, before the change.') },
+        annotations: WRITE,
+      },
+      ({ id: resourceId, pitfall: which, text: written, before }) =>
+        attempt(async () => {
+          if (before !== undefined) {
+            const found = (await pitfallsOf(resourceId)).find((pitfall) => pitfall.id === which);
+            if (!found) return refusal('This Resource has no such pitfall. Read it again with get_resource.');
+            if (found.text !== before) return refusal(`Changed since you showed it, by someone else: it now reads ${JSON.stringify(found.text)}. Show the User the pitfall as it is, and ask again before you write.`);
+          }
+          const { pitfall } = await hub.send<{ pitfall: Pitfall }>('catalogue', 'PATCH', `/resources/${enc(resourceId)}/pitfalls/${enc(which)}`, { text: written });
+          return answer({ changed: pitfall, page: hub.page(pages.resource(resourceId, 'behaviour')) }, 'Changed; who added it stays.');
+        }),
+    );
+
+    server.registerTool(
+      'remove_pitfall',
+      {
+        title: 'Remove a pitfall',
+        description: `Removes one pitfall of a Resource the User may describe, by its ID from get_resource with describe true. ${ISSUE_STAYS} Ask the User first, and pass in before its text as you showed it.`,
+        inputSchema: { id, pitfall: pitfallId, before: z.string().optional().describe('The text of the pitfall as you showed it to the User.') },
+        annotations: WRITE,
+      },
+      ({ id: resourceId, pitfall: which, before }) =>
+        attempt(async () => {
+          if (before !== undefined) {
+            const found = (await pitfallsOf(resourceId)).find((pitfall) => pitfall.id === which);
+            if (!found) return refusal('This Resource has no such pitfall. Read it again with get_resource.');
+            if (found.text !== before) return refusal(`Changed since you showed it, by someone else: it now reads ${JSON.stringify(found.text)}. Show the User the pitfall as it is, and ask again.`);
+            if (found.issue) return refusal(ISSUE_REFUSED);
+          }
+          await hub.send('catalogue', 'DELETE', `/resources/${enc(resourceId)}/pitfalls/${enc(which)}`);
+          return answer({ removed: which, page: hub.page(pages.resource(resourceId, 'behaviour')) }, 'Removed.');
         }),
     );
   }
@@ -675,7 +762,9 @@ export function resourceTools(context: Context): void {
                 : !ready
                   ? `It is not ready to publish: still open, ${checks.open.map((step) => `${step.name} (${step.what})`).join('; ')}. Do not ask the User to publish: take them through these steps with guide_owner_journey first (DEC-CL-17).`
                   : `The publication is shown to the User, with the whole card read back. Only they can publish it, by ticking the declaration in the window; you cannot. If they see no window, they publish it on its page: ${resource.page}`;
-          return answer({ view: 'publish', resource, ready, checks }, note);
+          // The pitfalls and Known Gaps read back one item each, an issue and where in the EDA it came from said (FR-RC-36).
+          const items = (key: string) => (Array.isArray(resource.card[key]) ? (resource.card[key] as Recorded[]) : []).filter((item) => item.text).map((item) => recordedText(item));
+          return answer({ view: 'publish', resource, ready, checks, readBack: { pitfalls: items('pitfalls'), knownGaps: items('knownGaps') } }, note);
         }),
     );
 

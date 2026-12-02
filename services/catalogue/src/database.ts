@@ -1,5 +1,6 @@
 import type { CollectionIcon, CollectionVisibility } from '@datahub/contracts';
 import type { SubjectKind } from '@datahub/contracts/messages';
+import type { EdaLink } from '@datahub/contracts/eda';
 import type { GapScope } from '@datahub/contracts/gaps';
 import type { JourneyAnswer, JourneyStepId } from '@datahub/contracts/journey';
 import type { ModelType, TypeRole } from '@datahub/contracts/model-types';
@@ -121,7 +122,6 @@ export interface CatalogueDatabase {
     /** What the Owner and the Data Team keep about it in Data Hub (FR-RC-15). */
     businessDescription: ColumnType<string, string | undefined, string>;
     intendedUse: ColumnType<string, string | undefined, string>;
-    pitfalls: ColumnType<string, string | undefined, string>;
     /** Reliable Since (FR-RC-31): its day, as `YYYY-MM-DD`, from a later day; null from its first row or not set. */
     reliableSince: ColumnType<Date | null, string | null | undefined, string | null>;
     /** From its first row or a later day; null while not set, which is never either. */
@@ -153,6 +153,24 @@ export interface CatalogueDatabase {
     addedAt: Date | null;
     /** Where it holds: a period, fields and rows; null for a gap of free text (FR-RC-24). */
     scope: ColumnType<GapScope | null, GapScope | null | undefined, GapScope | null>;
+    /** The EDA-Probe and field of the result it was recorded from; null when it was not (DEC-ED-38). */
+    eda: ColumnType<EdaLink | null, EdaLink | null | undefined, EdaLink | null>;
+    /** Recorded as A problem: it ends only when its result is read as Expected (DEC-ED-40); only with `eda`. */
+    issue: ColumnType<boolean, boolean | undefined, boolean>;
+  };
+  /** The pitfalls of a Resource, one item each in inline Markdown, in the order they were added (DEC-RC-36, FR-RC-36). */
+  pitfalls: {
+    id: Generated<string>;
+    resourceId: string;
+    text: string;
+    /** The fixed Google ID and the name of whoever added it, and when; null for the text of before without a Log Entry. */
+    addedBy: string | null;
+    addedByName: string | null;
+    addedAt: Date | null;
+    /** The EDA-Probe and field of the result it was recorded from; null when it was not (DEC-ED-38). */
+    eda: ColumnType<EdaLink | null, EdaLink | null | undefined, EdaLink | null>;
+    /** Recorded as A problem: it ends only when its result is read as Expected (DEC-ED-40); only with `eda`. */
+    issue: ColumnType<boolean, boolean | undefined, boolean>;
   };
   /** Each Confirmation, with the Fingerprint and the fields of that moment (FR-MR-08). */
   resourceConfirmations: {

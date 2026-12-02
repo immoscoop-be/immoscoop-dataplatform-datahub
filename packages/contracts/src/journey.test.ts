@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { JOURNEY_STEPS, journeyOf, REQUIRED_TO_PUBLISH, type JourneyFacts } from './journey.js';
 
-/** The test case of the brief: Search Console impressions, Described, not published, two texts written before. */
+/** The test case of the brief: Search Console impressions, Described, not published, an intended use and a pitfall written before. */
 const SEARCH_CONSOLE: JourneyFacts = {
   level: 2,
   inCollection: true,
@@ -10,7 +10,7 @@ const SEARCH_CONSOLE: JourneyFacts = {
   keyFields: [],
   fields: ['data_date', 'query', 'search_type', 'impressions', 'clicks', 'country'].map((name) => ({ name, businessDescription: '' })),
   intendedUse: 'The trend of our organic search visibility.',
-  pitfalls: 'Do not average the position.',
+  pitfalls: 1,
   knownGaps: 0,
   reliableSince: null,
   modelType: null,
@@ -64,8 +64,15 @@ describe('the Owner Journey (OP-CL-12)', () => {
     expect(status(FILLED)).toMatchObject({ admin: 'open', messages: 'open', publish: 'open' });
   });
 
+  it('is done at the pitfalls with one item or more, each an item of its own (DEC-RC-36)', () => {
+    expect(status({ ...FILLED, pitfalls: 1 }).pitfalls).toBe('done');
+    expect(status({ ...FILLED, pitfalls: 3 }).pitfalls).toBe('done');
+    expect(journeyOf({ ...FILLED, pitfalls: 0 }).open).toEqual(['pitfalls']);
+    expect(JOURNEY_STEPS.find((step) => step.id === 'pitfalls')?.writes).toBe('add_pitfall');
+  });
+
   it('takes "nothing to add" as an answer to the pitfalls, with who and when (DEC-MR-16)', () => {
-    const empty: JourneyFacts = { ...FILLED, pitfalls: '', knownGaps: 0 };
+    const empty: JourneyFacts = { ...FILLED, pitfalls: 0, knownGaps: 0 };
     expect(journeyOf(empty).open).toEqual(['pitfalls']);
     const said: JourneyFacts = {
       ...empty,

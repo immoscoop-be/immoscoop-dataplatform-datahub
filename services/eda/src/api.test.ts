@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { createTestIssuer, type TestIssuer } from '@datahub/auth/testing';
 import {
   type DigAnswer,
+  type EdaDrop,
   type EdaQueryRequest,
   type EdaView,
   isComplete,
@@ -14,6 +15,7 @@ import {
   type RunAnswer,
   type RunKind,
   type RunView,
+  type Who,
 } from '@datahub/contracts/eda';
 import { createDatabase, type Database, migrate } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
@@ -146,6 +148,8 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
   /** The Resources catalogue was told are Explored; while deaf, it does not take it (TR-ED-05). */
   const told: string[] = [];
   let catalogueDeaf = false;
+  /** What catalogue was asked to drop, from a result read as Expected (DEC-ED-40); while deaf, it does not take it. */
+  const drops: { resourceId: string; drop: EdaDrop; by: Who }[] = [];
   const catalogue: Catalogue = {
     async resource(id, authorization) {
       if (catalogueDown) throw new CatalogueUnavailable('down');
@@ -164,6 +168,11 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     async explored(resourceId) {
       if (catalogueDeaf) throw new CatalogueUnavailable('down');
       told.push(resourceId);
+    },
+    async drop(resourceId, drop, by) {
+      if (catalogueDeaf) throw new CatalogueUnavailable('down');
+      drops.push({ resourceId, drop, by });
+      return { gaps: 1, pitfalls: 0 };
     },
   };
 
@@ -616,9 +625,36 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     const changed = await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'problem' });
     expect(result(changed.json<EdaView>(), 'lead_channel')?.yours?.reading).toBe('problem');
     expect(await database.db.selectFrom('edaReadings').selectAll().execute()).toHaveLength(1);
+    // Known and A problem drop nothing (DEC-ED-40).
+    expect(drops).toEqual([]);
     // On the table as a whole, the subject is empty.
     const grain = await call(dirk, 'PUT', readingOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', reading: 'expected' });
     expect(grain.json<EdaView>().probes.find((probe) => probe.key === 'grainHolds')?.lastRun?.results[0]?.yours?.reading).toBe('expected');
+  });
+
+  it('asks catalogue to drop what was recorded from a result read as Expected, and keeps the reading when catalogue does not take it (DEC-ED-40)', async () => {
+    drops.length = 0;
+    const path = readingOf(WEEKLY_ANSWER.id, 'nullsPerKeyField');
+    // A problem before, read as Expected after a new run: what was recorded from it drops, by whoever read it.
+    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'expected' })).statusCode).toBe(200);
+    expect(drops).toEqual([{ resourceId: WEEKLY_ANSWER.id, drop: { probe: 'nullsPerKeyField', field: 'lead_channel' }, by: { id: '103', name: 'Dirk Vos' } }]);
+    // The table as a whole is no field: null.
+    expect((await call(dirk, 'PUT', readingOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', reading: 'expected' })).statusCode).toBe(200);
+    expect(drops.at(-1)?.drop).toEqual({ probe: 'grainHolds', field: null });
+
+    // catalogue not taking it: the reading is kept all the same, and the next Expected asks again.
+    catalogueDeaf = true;
+    try {
+      const kept = await call(dirk, 'PUT', path, { subject: 'lead_source', reading: 'expected' });
+      expect(kept.statusCode).toBe(200);
+      const reading = await database.db.selectFrom('edaReadings').select(['subject', 'reading']).where('subject', '=', 'lead_source').executeTakeFirst();
+      expect(reading).toEqual({ subject: 'lead_source', reading: 'expected' });
+      expect(drops).toHaveLength(2);
+    } finally {
+      catalogueDeaf = false;
+    }
+    expect((await call(dirk, 'PUT', path, { subject: 'lead_source', reading: 'expected' })).statusCode).toBe(200);
+    expect(drops.at(-1)).toMatchObject({ drop: { probe: 'nullsPerKeyField', field: 'lead_source' } });
   });
 
   it('lists the EDAs of the Resources the User sees, and those ready for one (FR-ED-03)', async () => {
