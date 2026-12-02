@@ -11,6 +11,7 @@ import {
   type EdaResource,
   type EdaView,
   type ProbeKey,
+  type ProbeView,
   type ProbeResult,
   type ResultView,
   type RunAnswer,
@@ -322,43 +323,75 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     expect(step('Relations between fields').getByRole('button', { name: /Add probe/ }).textContent).toContain('More to add in Relations between fields');
   });
 
-  it('shows on the right the needed EDA-Probes complete, the four places, the best next step, the table as a whole and every field (DEC-UX-322, DEC-UX-323)', async () => {
+  it('runs Steps over the whole width, a thin line on top with the needed EDA-Probes complete and the way to Overview (DEC-UX-402)', async () => {
     show(viewOf({ grainHolds: GRAIN_HOLDS }));
-    const side = within(await screen.findByRole('complementary', { name: 'EDA-Setup' }));
-    expect(side.getByText('1 of 10')).toBeTruthy();
-    const bar = side.getByRole('img', { name: '1 of 10 needed EDA-Probes complete' });
+    await screen.findByRole('heading', { level: 1, name: 'Weekly lead volume' });
+    // What its right column held is on Overview (DEC-UX-391).
+    expect(screen.queryByRole('complementary')).toBeNull();
+    const bar = screen.getByRole('img', { name: '1 of 10 needed EDA-Probes complete' });
     expect(bar.querySelectorAll('span')).toHaveLength(10);
     expect(bar.querySelectorAll('span.on')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'The whole picture on Overview' }).getAttribute('href')).toBe('/eda/r2/overview');
+  });
+
+  it('shows on Overview where the EDA-Setup stands per EDA-Step, the four places, what waits for the User, the best next step, the table as a whole and every field (DEC-UX-391, DEC-UX-401, DEC-UX-403)', async () => {
+    const view = structuredClone(viewOf({ grainHolds: GRAIN_HOLDS, nullsPerKeyField: NULLS }));
+    // lead_channel was read as A problem: an issue.
+    const nulls = view.probes.find((probe) => probe.key === 'nullsPerKeyField') as ProbeView;
+    (nulls.lastRun as RunView).results = (nulls.lastRun as RunView).results.map((result) =>
+      result.subject === 'lead_channel' ? { ...result, yours: { reading: 'problem', by: AN, at: '2026-11-25T10:00:00Z' } } : result,
+    );
+    show(view, { tab: 'overview' });
+    const setup = within(await screen.findByRole('region', { name: 'EDA-Setup' }));
+    expect(setup.getByText('2 of 10')).toBeTruthy();
+    // Per EDA-Step a bar of its own, a segment per needed EDA-Probe.
+    expect(setup.getByRole('img', { name: 'Basis: 1 of 3 needed' }).querySelectorAll('span.on')).toHaveLength(1);
+    expect(setup.getByRole('img', { name: 'Gaps: 1 of 3 needed' })).toBeTruthy();
+    expect(setup.getByRole('img', { name: 'Relations between fields: None needed' })).toBeTruthy();
     // Needed EDA-Probes Data Hub does not run yet are coming, and still count (OP-ED-09).
-    expect(side.getByText(/3 needed EDA-Probes are coming/)).toBeTruthy();
-    const places = side.getAllByRole('listitem').slice(0, 4).map((item) => item.textContent);
-    expect(places).toEqual(['The rows1 of 3 needed', 'The Key Fields0 of 4 complete', 'Two columns togetherNone needed', 'Other Resources0 of 1 needed']);
-    expect(side.getByText('Best next step')).toBeTruthy();
-    expect(side.getByText('Nulls per Key Field')).toBeTruthy();
-    expect(side.getByRole('link', { name: /Add this EDA-Probe/ }).getAttribute('href')).toBe('/eda/r2/probes/nullsPerKeyField');
-    const table = side.getByRole('heading', { name: 'The table as a whole' }).parentElement as HTMLElement;
-    expect([...table.querySelectorAll('li')].map((item) => item.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'The Grain holds Added',
-      'Date range Needed',
-      'Volume over time, with empty periods Needed',
-      'Settling between EDA-Reruns On request · Coming',
-    ]);
-    const fields = side.getByRole('heading', { name: 'Per field' }).closest('section') as HTMLElement;
-    const rows = [...fields.querySelectorAll('ul li')];
+    expect(setup.getByText(/3 needed EDA-Probes are coming/)).toBeTruthy();
+    expect(setup.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['The rows1 of 3 needed', 'The Key Fields4 started, 0 complete', 'Two columns togetherNone needed', 'Other Resources0 of 1 needed']);
+    expect(setup.getByText(/The last EDA-Probe ran on 21 Nov, by An Claes\./)).toBeTruthy();
+
+    // For you: the results that wait for a reading, and the issues, each a line to its EDA-Probe; the best next step.
+    const you = within(screen.getByRole('region', { name: 'For you' }));
+    expect(you.getByText('2 results wait for your reading')).toBeTruthy();
+    expect(you.getByRole('link', { name: 'Read The Grain holds on The table as a whole' }).getAttribute('href')).toBe('/eda/r2/probes/grainHolds');
+    expect(you.getByRole('link', { name: 'Read Nulls per Key Field on lead_source' }).getAttribute('href')).toBe('/eda/r2/probes/nullsPerKeyField');
+    expect(you.getByText('1 issue, read as A problem')).toBeTruthy();
+    const issue = you.getByRole('link', { name: 'Open Nulls per Key Field on lead_channel' }).closest('li') as HTMLElement;
+    expect(issue.textContent).toContain('lead_channel is empty on 12% of rows.');
+    expect(issue.textContent).toContain('Read as A problem on 25 Nov by An Claes; it ends once a new run is read as Expected.');
+    expect(you.getByText('Disguised nulls')).toBeTruthy();
+    expect(you.getByRole('link', { name: /Add this EDA-Probe/ }).getAttribute('href')).toBe('/eda/r2/probes/disguisedNulls');
+
+    // The table as a whole: a line per EDA-Probe on its rows, its result and reading, or how much it is asked for.
+    const table = screen.getByRole('region', { name: 'The table as a whole' });
+    const lines = [...table.querySelectorAll('li')];
+    expect(lines.map((line) => line.querySelector('.name')?.textContent)).toEqual(['The Grain holds', 'Date range', 'Volume over time, with empty periods', 'Settling between EDA-Reruns']);
+    expect(lines[0]?.textContent).toContain('One row per week_start, lead_source: none twice in 16,224 rows.');
+    expect(within(lines[0] as HTMLElement).getByTitle('The Grain holds: Waits for your reading')).toBeTruthy();
+    expect(within(lines[1] as HTMLElement).getByRole('link', { name: 'Add Date range' }).getAttribute('href')).toBe('/eda/r2/probes/dateRange');
+    expect(lines[3]?.textContent).toContain('On request · Coming');
+    expect(within(lines[3] as HTMLElement).queryByRole('link')).toBeNull();
+
+    // Per field, in the order of the Resource Card: its EDA-Probes per EDA-Step as chips in the colour of their reading,
+    // by short name, the full name on a hover (DEC-UX-401); what it holds; a field that is no Key Field not explored.
+    const fields = screen.getByRole('region', { name: 'Per field' });
+    const rows = [...fields.querySelectorAll('tbody tr')] as HTMLElement[];
     expect(rows.map((row) => row.querySelector('.mono')?.textContent)).toEqual(['week_start', 'lead_source', 'lead_count', 'lead_channel', 'unique_applicants', 'loaded_at']);
     expect(rows[0]?.classList.contains('key')).toBe(true);
-    expect(rows[4]?.classList.contains('key')).toBe(false);
-    // Every square says on hover which EDA-Step it is and how the field stands, with the EDA-Probes it waits for.
-    expect(within(rows[2] as HTMLElement).getByRole('img', { name: 'Gaps: needed, not covered yet: Nulls per Key Field, Disguised nulls' })).toBeTruthy();
-    expect(within(rows[2] as HTMLElement).getByRole('img', { name: 'Weight: needed, not covered yet: Distribution of numbers, Spread' }).getAttribute('title')).toBe(
-      'Weight: needed, not covered yet: Distribution of numbers, Spread',
-    );
-    expect(within(rows[0] as HTMLElement).getByRole('img', { name: 'Weight: not needed' })).toBeTruthy();
-    expect(within(rows[0] as HTMLElement).getByRole('img', { name: 'Gaps: needed, not covered yet: Nulls per Key Field, Disguised nulls' })).toBeTruthy();
-    // The letters of the EDA-Steps named under the intro and on hover; a long name whole on hover.
-    expect(fields.querySelector('.letters')?.textContent).toBe('G Gaps · W Weight · C Correctness · R Relations between fields');
-    expect(fields.querySelector('.steps abbr')?.getAttribute('title')).toBe('Gaps');
-    expect(rows[0]?.querySelector('.mono')?.getAttribute('title')).toBe('week_start');
+    const chipsOf = (row: HTMLElement) => [...row.querySelectorAll('.chip')].map((chip) => `${chip.textContent} ${chip.getAttribute('title')}`);
+    expect(chipsOf(rows[1] as HTMLElement)).toEqual([
+      'Nulls Nulls per Key Field: Waits for your reading',
+      'Disguised Disguised nulls: Needed, not set on it yet',
+      'Without a match · Coming Values without a match: Needed, coming: Data Hub does not run it yet',
+      'Categories Distribution of categories: Needed, not set on it yet',
+    ]);
+    expect(rows[3]?.querySelector('.chip.issue')?.textContent).toBe('Nulls');
+    expect(rows[0]?.querySelector('.holds')?.textContent).toBe('week_start is always filled.');
+    expect(rows[1]?.querySelector('.holds')?.textContent).toBe('lead_source is empty on 130 rows, though its role, grouped by, needs it on every row.');
+    expect(rows[4]?.querySelector('.holds')?.textContent).toBe('Not explored: not a Key Field');
   });
 
   it('names the columns of a drawing by their kind, never by the fields of the Resource, and keeps the foot of a card on one line (DEC-UX-330)', async () => {
@@ -392,14 +425,6 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     } finally {
       setLanguage('en');
     }
-  });
-
-  it('says on hover which EDA-Probe covers a field (DEC-UX-322)', async () => {
-    show(viewOf({ grainHolds: GRAIN_HOLDS, nullsPerKeyField: NULLS }));
-    const side = within(await screen.findByRole('complementary', { name: 'EDA-Setup' }));
-    const fields = side.getByRole('heading', { name: 'Per field' }).closest('section') as HTMLElement;
-    const channel = [...fields.querySelectorAll('ul li')][3] as HTMLElement;
-    expect(within(channel).getByRole('img', { name: 'Gaps: covered by Nulls per Key Field' })).toBeTruthy();
   });
 
   it('shows on a card of Date range and Distribution of categories their result in a sentence and on their drawing (FR-ED-17, FR-ED-18)', async () => {

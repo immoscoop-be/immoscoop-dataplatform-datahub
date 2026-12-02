@@ -2009,4 +2009,184 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       expect((await call(mia, 'GET', '/projects')).json().projects).toEqual([]);
     });
   });
+  describe('the queries behind an EDA, opened from it (DEC-ED-43 to DEC-ED-47, TR-ED-13)', () => {
+    /** Data Admins, who explore and make queries, and see Weekly lead volume. */
+    const sienOf = () => userOf('111', 'Sien Wouters', 'admin', undefined, [], [WEEKLY.id]);
+    const jonasOf = () => userOf('112', 'Jonas Peeters', 'admin', undefined, [], [WEEKLY.id]);
+    const open = (authorization: string, payload: unknown, id = WEEKLY.id) => call(authorization, 'POST', `/resources/${id}/eda/query`, payload);
+    const origin = (field: string | null, finding: unknown = null, ranAt = '2026-12-02T09:30:00.000Z') => ({ resource: WEEKLY.id, probe: 'disguisedNulls', field, finding, ranAt });
+    const sqlOf = (field: string, day = '2 Dec 2026') => `-- From the EDA: Disguised nulls · ${field}, as it ran on ${day}\nselect count(*) as row_count from \`${WEEKLY.key}\``;
+    const asked = (field: string, extra: Record<string, unknown> = {}) => ({
+      origin: origin(field),
+      name: `Disguised nulls · ${field}`,
+      question: `How many rows of ${field} say nothing?`,
+      sql: sqlOf(field),
+      ...extra,
+    });
+    let first: { queryId: string; projectId: string; created: boolean };
+
+    it('makes the Project of the EDA the first time, and in it the query of the User, saying where it came from', async () => {
+      const sien = await sienOf();
+      const made = await open(sien, asked('lead_source'));
+      expect(made.statusCode).toBe(201);
+      first = made.json();
+      expect(first).toEqual({ queryId: expect.any(String), projectId: expect.any(String), created: true });
+
+      const project = (await call(sien, 'GET', `/projects/${first.projectId}`)).json().project;
+      expect(project).toMatchObject({
+        name: 'EDA · Weekly lead volume',
+        description: 'The queries behind the EDA-Probes of Weekly lead volume',
+        madeBy: { id: '111', name: 'Sien Wouters' },
+        edaOf: WEEKLY.id,
+        members: [{ id: '111', name: 'Sien Wouters', addedBy: null, queriesMade: 1 }],
+      });
+      expect(project.queries).toMatchObject([{ id: first.queryId, name: 'Disguised nulls · lead_source', position: 0, locked: false }]);
+      expect((await call(sien, 'GET', '/projects')).json().projects).toMatchObject([{ id: first.projectId, edaOf: WEEKLY.id, queries: 1 }]);
+
+      // Her own query of the kind query, reading that Resource, with where it came from under its question.
+      const query = (await call(sien, 'GET', `/queries/${first.queryId}`)).json().query;
+      expect(query).toMatchObject({
+        kind: 'query',
+        mine: true,
+        editable: true,
+        ownerName: 'Sien Wouters',
+        name: 'Disguised nulls · lead_source',
+        question: 'How many rows of lead_source say nothing?',
+        sql: sqlOf('lead_source'),
+        fromEda: origin('lead_source'),
+        project: { id: first.projectId, name: 'EDA · Weekly lead volume' },
+        resources: [{ id: WEEKLY.id, displayName: 'Weekly lead volume', visible: true }],
+      });
+      expect(query).not.toHaveProperty('edaKey');
+      // In her panel, as any query of hers; a query made in the web app otherwise is not from the EDA.
+      expect((await call(sien, 'GET', '/queries')).json().queries.map((one: { id: string }) => one.id)).toContain(first.queryId);
+      const plain = (await call(sien, 'POST', '/queries', { name: 'Plain', resources: [WEEKLY.id] })).json().query;
+      expect(plain.fromEda).toBeNull();
+      expect((await call(sien, 'GET', '/projects')).json().projects).toHaveLength(1);
+    });
+
+    it('makes a second User who opens the same a member, without telling, and answers the same query', async () => {
+      const jonas = await jonasOf();
+      expect((await call(jonas, 'GET', `/projects/${first.projectId}`)).statusCode).toBe(404);
+      const same = await open(jonas, asked('lead_source', { sql: 'select 2', name: 'Another name' }));
+      expect(same.statusCode).toBe(200);
+      expect(same.json()).toEqual({ ...first, created: false });
+      // Without again, the query stays as it is.
+      const query = (await call(jonas, 'GET', `/queries/${first.queryId}`)).json().query;
+      expect(query).toMatchObject({ mine: false, editable: true, name: 'Disguised nulls · lead_source', sql: sqlOf('lead_source'), sqlChanged: null });
+      const members = (await call(jonas, 'GET', `/projects/${first.projectId}`)).json().project.members;
+      expect(members.map((one: { id: string; addedBy: string | null }) => [one.id, one.addedBy])).toEqual([
+        ['111', null],
+        ['112', null],
+      ]);
+      expect((await call(jonas, 'GET', '/projects')).json().projects).toMatchObject([{ id: first.projectId, edaOf: WEEKLY.id }]);
+    });
+
+    it('makes another field, and a finding, a query of their own in the same Project, at its end', async () => {
+      const jonas = await jonasOf();
+      const other = await open(jonas, asked('lead_channel'));
+      expect(other.statusCode).toBe(201);
+      expect(other.json()).toMatchObject({ projectId: first.projectId, created: true });
+      const gap = { label: 'the rows from the app', selection: { where: [{ kind: 'equals', field: 'lead_source', value: 'app' }, { kind: 'range', field: 'week_start', from: '2026-11-02', before: '2026-11-09' }] } };
+      const found = await open(jonas, { ...asked('lead_source'), origin: origin('lead_source', gap), name: 'Disguised nulls · lead_source · the rows from the app' });
+      expect(found.statusCode).toBe(201);
+      // The same finding, its keys in another order, is the same query.
+      const reordered = { label: 'the rows from the app', selection: { where: [{ field: 'lead_source', value: 'app', kind: 'equals' }, { before: '2026-11-09', kind: 'range', from: '2026-11-02', field: 'week_start' }] } };
+      expect((await open(jonas, { ...asked('lead_source'), origin: origin('lead_source', reordered) })).json()).toEqual({ ...found.json(), created: false });
+      const queries = (await call(jonas, 'GET', `/projects/${first.projectId}`)).json().project.queries;
+      expect(queries.map((one: { id: string; position: number }) => [one.id, one.position])).toEqual([
+        [first.queryId, 0],
+        [other.json().queryId, 1],
+        [found.json().queryId, 2],
+      ]);
+      expect((await call(jonas, 'GET', `/queries/${found.json().queryId}`)).json().query).toMatchObject({ mine: true, fromEda: { field: 'lead_source', finding: gap } });
+    });
+
+    it('takes the SQL of the EDA-Probe as it is now into the query with again, as a change by who asked', async () => {
+      const jonas = await jonasOf();
+      const again = await open(jonas, { ...asked('lead_source'), origin: origin('lead_source', null, '2026-12-09T08:00:00.000Z'), sql: sqlOf('lead_source', '9 Dec 2026'), again: true });
+      expect(again.statusCode).toBe(200);
+      expect(again.json()).toEqual({ ...first, created: false });
+      const query = (await call(jonas, 'GET', `/queries/${first.queryId}`)).json().query;
+      expect(query).toMatchObject({
+        ownerName: 'Sien Wouters',
+        sql: sqlOf('lead_source', '9 Dec 2026'),
+        fromEda: { ranAt: '2026-12-09T08:00:00.000Z' },
+        sqlChanged: { by: { id: '112', name: 'Jonas Peeters' } },
+      });
+    });
+
+    it('answers a query someone moved to another Project there, and puts one out of any Project back at the end of the EDA', async () => {
+      const sien = await sienOf();
+      const jonas = await jonasOf();
+      // Sien moves her query to a Project of her own, which Jonas is not in.
+      const own = (await call(sien, 'POST', '/projects', { name: 'Sources, by Sien' })).json().project.id;
+      expect((await call(sien, 'PUT', `/projects/${own}/queries/${first.queryId}`)).json()).toEqual({ added: true });
+      const moved = await open(jonas, { ...asked('lead_source'), sql: 'select 3', again: true });
+      expect(moved.json()).toEqual({ ...first, created: false });
+      // Not his to write any more: again changes nothing there.
+      expect((await call(sien, 'GET', `/queries/${first.queryId}`)).json().query).toMatchObject({ sql: sqlOf('lead_source', '9 Dec 2026'), project: { id: own } });
+
+      // Out of any Project, it goes back to the end of the Project of the EDA.
+      expect((await call(sien, 'DELETE', `/projects/${own}/queries/${first.queryId}`)).json()).toEqual({ removed: true });
+      await open(jonas, asked('lead_source'));
+      expect((await call(jonas, 'GET', `/projects/${first.projectId}`)).json().project.queries.at(-1)).toMatchObject({ id: first.queryId, position: 3 });
+
+      // A deleted Project of the EDA leaves room for a new one, its queries taken in it as they are opened.
+      expect((await call(jonas, 'DELETE', `/projects/${first.projectId}`)).statusCode).toBe(204);
+      const anew = await open(jonas, asked('lead_channel'));
+      expect(anew.json()).toMatchObject({ created: false });
+      expect(anew.json().projectId).not.toBe(first.projectId);
+      expect((await call(jonas, 'GET', `/projects/${anew.json().projectId}`)).json().project).toMatchObject({ edaOf: WEEKLY.id, madeBy: { id: '112' }, queries: [{ name: 'Disguised nulls · lead_channel' }] });
+    });
+
+    it('is only for who explores and makes queries, on a Resource they see, as it was asked', async () => {
+      const sien = await sienOf();
+      const noEda = await open(an, asked('lead_source'));
+      expect(noEda.statusCode).toBe(403);
+      expect(noEda.json()).toMatchObject({ error: 'forbidden', permission: 'eda.use' });
+      const noQueries = await userOf('113', 'Ruben Claes', 'admin', (permissions) => (permissions['queries.make'].on = false), [], [WEEKLY.id]);
+      expect((await open(noQueries, asked('lead_source'))).json()).toMatchObject({ error: 'forbidden', permission: 'queries.make' });
+      const elsewhere = await userOf('114', 'Lise Maes', 'admin', undefined, [], [SOURCES.id]);
+      expect((await open(elsewhere, asked('lead_source'))).statusCode).toBe(404);
+      expect((await open(sien, { ...asked('lead_source'), origin: { ...origin('lead_source'), resource: SOURCES.id } }, SOURCES.id)).statusCode).toBe(404);
+
+      for (const wrong of [
+        { ...asked('lead_source'), origin: { ...origin('lead_source'), resource: SOURCES.id } },
+        { ...asked('lead_source'), origin: { ...origin('lead_source'), probe: 'everything' } },
+        { ...asked('lead_source'), origin: { ...origin('lead_source'), ranAt: 'yesterday' } },
+        { ...asked('lead_source'), origin: { ...origin('lead_source'), extra: 1 } },
+        { ...asked('lead_source'), origin: origin('lead_source', { label: 'a gap', selection: { where: [] } }) },
+        { ...asked('lead_source'), origin: origin('lead_source', { label: '', selection: { where: [{ kind: 'empty', field: 'lead_source' }] } }) },
+        { ...asked('lead_source'), name: 'x'.repeat(121) },
+        { ...asked('lead_source'), question: 'x'.repeat(501) },
+        { ...asked('lead_source'), sql: ' ' },
+        { ...asked('lead_source'), again: 'yes' },
+        { ...asked('lead_source'), kind: 'eda' },
+      ]) {
+        expect((await open(sien, wrong)).statusCode, JSON.stringify(wrong).slice(0, 120)).toBe(400);
+      }
+    });
+
+    it('migrates down and up again (0016-eda-queries)', async () => {
+      const migration = migrations['0016-eda-queries'];
+      const other = `query_eda_${randomBytes(4).toString('hex')}`;
+      const db = createDatabase<unknown>({ connectionString: url }, other);
+      try {
+        await migrate({ db: db.db, schema: other, migrations, serviceUser: 'postgres' });
+        await migration!.down!(db.db);
+        const columns = async () =>
+          (
+            await sql<{ tableName: string; columnName: string }>`select table_name, column_name from information_schema.columns where table_schema = ${other} and column_name in ('eda_of', 'from_eda', 'eda_key') order by table_name, column_name`.execute(db.db)
+          ).rows.map((row) => `${row.tableName}.${row.columnName}`);
+        // The kind eda of 0014 keeps its own eda_of on queries.
+        expect(await columns()).toEqual(['queries.eda_of']);
+        await migration!.up(db.db);
+        expect(await columns()).toEqual(['projects.eda_of', 'queries.eda_key', 'queries.eda_of', 'queries.from_eda']);
+      } finally {
+        await sql`drop schema if exists ${sql.id(other)} cascade`.execute(db.db);
+        await db.close();
+      }
+    });
+  });
 });

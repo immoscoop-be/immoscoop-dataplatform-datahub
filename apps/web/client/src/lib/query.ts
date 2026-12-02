@@ -1,3 +1,4 @@
+import type { EdaOrigin } from '@datahub/contracts/eda';
 import { createCall, Refused } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
@@ -162,6 +163,8 @@ export interface Query {
   broken?: Missing | null;
   /** The Project it is in, if any (FR-SR-63). */
   project?: { id: string; name: string } | null;
+  /** Where it came from when it was opened from the EDA, said under its question as plain text (DEC-ED-44, DEC-ED-47). */
+  fromEda?: EdaOrigin | null;
   /** Whether the User writes and runs it: theirs, or of a Project they are in, and they may make queries (DEC-SR-47). */
   editable?: boolean;
   /** Who changed its SQL last, and when (OP-UX-99). */

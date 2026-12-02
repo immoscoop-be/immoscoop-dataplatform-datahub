@@ -70,4 +70,9 @@ export function dateRangeResults(rows: readonly Record<string, unknown>[], { sou
   });
 }
 
-export const dateRange: RunnableProbe = { key: 'dateRange', params: noParams, sql: dateRangeSql, results: dateRangeResults };
+/** What each column of its answer holds: one row, a moment on its day in Brussels (DEC-ED-44). */
+export function dateRangeLegend({ fields }: ProbeContext): string[] {
+  return fields.map((field, index) => `first_${index}, last_${index}: the first and the last day of ${field}`);
+}
+
+export const dateRange: RunnableProbe = { key: 'dateRange', params: noParams, sql: dateRangeSql, results: dateRangeResults, legend: dateRangeLegend };

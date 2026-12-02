@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DISGUISED_DEFAULTS, PROBES, type CategoriesResult, type DisguisedLists, type DistributionResult, type EdaField, type EdaView, type OwnerReading, type ProbeKey } from '@datahub/contracts/eda';
+  import { DISGUISED_DEFAULTS, PROBES, type CategoriesResult, type DisguisedLists, type DistributionResult, type EdaField, type EdaView, type OpenInQueryAsk, type OwnerReading, type ProbeKey } from '@datahub/contracts/eda';
   import { kindOf } from '@datahub/contracts/model-types';
   import RunButton from '@datahub/ui/components/RunButton.svelte';
   import MenuButton, { type MenuChoice } from '@datahub/ui/containers/MenuButton.svelte';
@@ -13,6 +13,7 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { disguisedListsOf, type EdaClient, MARK_ICONS, markOf, number, PROBE_ABOUT, PROBE_TERMS, PROBE_TEXTS, type RunAsk, sameLists, STEP_TEXTS } from '../lib/eda.js';
+  import { Refused } from '../lib/api.js';
   import { when } from '../lib/moment.js';
   import { digPath, edaPath } from '../lib/routes.js';
   import EdaDisguisedLists from './EdaDisguisedLists.svelte';
@@ -35,6 +36,7 @@
     client,
     onview,
     go,
+    onquery,
   }: {
     view: EdaView;
     probe: ProbeKey;
@@ -43,7 +45,29 @@
     onview: (view: EdaView) => void;
     /** Goes to an address of the app, for Dig into a value chosen from a menu. */
     go?: (path: string) => void;
+    /**
+     * Opens the EDA-Probe in Query as the User's own query, in the Project of the EDA (DEC-ED-43 to DEC-ED-45), for a
+     * User who may make queries; it goes there once the query is made.
+     */
+    onquery?: (ask: OpenInQueryAsk) => Promise<void>;
   } = $props();
+
+  /** While Open in Query makes the query, and why it could not. */
+  let querying = $state(false);
+  let queryProblem = $state('');
+  async function openInQuery(ask: OpenInQueryAsk): Promise<void> {
+    if (!onquery || querying) return;
+    querying = true;
+    queryProblem = '';
+    try {
+      await onquery(ask);
+    } catch (error) {
+      console.error('The EDA-Probe could not be opened in Query', error);
+      queryProblem = error instanceof Refused && error.detail ? error.detail : t('eda.query.failed');
+    } finally {
+      querying = false;
+    }
+  }
 
   const language = $derived(currentLanguage());
   const id = $derived(view.resource.id);
@@ -369,6 +393,11 @@
               <span class="meta">{t('eda.run.adds')}</span>
             {/if}
           {/if}
+          {#if onquery && lastRun && !running}
+            <!-- Open in Query, for the whole EDA-Probe: one query over all its fields, the User's own (DEC-ED-45). -->
+            <Button variant="outline" disabled={querying} title={t('eda.query.title')} onclick={() => openInQuery({ field: null })}><Icon name="terminal-window" />{t('eda.query.open')}</Button>
+          {/if}
+          {#if queryProblem}<p class="note" role="alert"><Icon name="warning-fill" />{queryProblem}</p>{/if}
           {#if refused}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.refused', { reason: refused })}</p>{/if}
           {#if failed}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.failed')}</p>{/if}
         </div>

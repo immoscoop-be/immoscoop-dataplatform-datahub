@@ -7,13 +7,17 @@ import {
   asksReading,
   createEda,
   disguisedListsOf,
+  fieldChips,
   fitsFilter,
   hasToAdd,
   isoWeek,
+  lastRunOf,
   listStateOf,
   niceTicks,
   overallReading,
   percent,
+  resultsIn,
+  resultState,
   sameLists,
   standingOf,
   stepCount,
@@ -171,6 +175,55 @@ describe('what the screens read from an EDA', () => {
     expect(percent(130, 16224, 'en')).toBe('0.8%');
     expect(percent(1947, 16224, 'nl')).toBe('12%');
     expect(percent(1, 100_000, 'en')).toBe('< 0.1%');
+  });
+});
+
+describe('what the tab Overview reads from an EDA (DEC-UX-401, DEC-UX-403)', () => {
+  const AN = { id: '1', name: 'An Claes' };
+  const result = (subject: string, empty: number, yours: ResultView['yours'] = null): ResultView => ({ subject, data: { rows: 10, empty, role: null }, reading: empty ? 'judge' : 'expected', yours });
+  const run = (ranAt: string, fields: string[], results: ResultView[]) => ({ id: `run-${ranAt}`, ranAt, ranBy: AN, bytes: 1, fields, params: {}, results }) as NonNullable<ProbeView['lastRun']>;
+  const applies = (needs: string[]) => ({ table: false, fields: needs, needs, block: null });
+
+  it("reads a result by the User's reading first, else by whether it asks for one", () => {
+    expect(resultState('nullsPerKeyField', result('a', 3, { reading: 'problem', by: AN, at: '2026-11-25T10:00:00Z' }))).toBe('issue');
+    expect(resultState('nullsPerKeyField', result('a', 3, { reading: 'known', by: AN, at: '2026-11-25T10:00:00Z' }))).toBe('known');
+    expect(resultState('nullsPerKeyField', result('a', 3, { reading: 'expected', by: AN, at: '2026-11-25T10:00:00Z' }))).toBe('expected');
+    expect(resultState('nullsPerKeyField', result('a', 3))).toBe('waiting');
+    // A field without any empty value has nothing to read.
+    expect(resultState('nullsPerKeyField', result('a', 0))).toBe('expected');
+  });
+
+  it('gives a field the EDA-Probes of an EDA-Step on it, by the reading of its result, then those needed on it, needed or coming', () => {
+    const view = {
+      probes: [
+        probe('nullsPerKeyField', { added: true, applies: applies(['a', 'b']), lastRun: run('2026-11-21T10:00:00Z', ['a', 'b'], [result('a', 0), result('b', 2)]) }),
+        probe('disguisedNulls', { applies: applies(['a']) }),
+        probe('whereGapsCluster', { needed: false, runs: false, applies: applies(['a']) }),
+        probe('valuesWithoutAMatch', { runs: false, applies: applies(['b']) }),
+      ],
+    };
+    expect(fieldChips(view, 'a', 'gaps')).toEqual([
+      { probe: 'nullsPerKeyField', state: 'expected' },
+      { probe: 'disguisedNulls', state: 'needed' },
+    ]);
+    expect(fieldChips(view, 'b', 'gaps')).toEqual([
+      { probe: 'nullsPerKeyField', state: 'waiting' },
+      { probe: 'valuesWithoutAMatch', state: 'coming' },
+    ]);
+    expect(fieldChips(view, 'a', 'weight')).toEqual([]);
+  });
+
+  it('lists the results that wait for a reading and the issues, and when the EDA last ran and by whom', () => {
+    const view = {
+      probes: [
+        probe('grainHolds', { added: true, lastRun: run('2026-11-21T10:00:00Z', [], [{ subject: '', data: {} as never, reading: 'expected', yours: null }]) }),
+        probe('nullsPerKeyField', { added: true, lastRun: run('2026-11-24T10:00:00Z', ['a', 'b'], [result('a', 0), result('b', 2, { reading: 'problem', by: AN, at: '2026-11-25T10:00:00Z' })]) }),
+      ],
+    };
+    expect(resultsIn(view, 'waiting').map((one) => `${one.probe}:${one.result.subject}`)).toEqual(['grainHolds:']);
+    expect(resultsIn(view, 'issue').map((one) => `${one.probe}:${one.result.subject}`)).toEqual(['nullsPerKeyField:b']);
+    expect(lastRunOf(view)).toEqual({ at: '2026-11-24T10:00:00Z', by: 'An Claes' });
+    expect(lastRunOf({ probes: [probe('grainHolds')] })).toBeNull();
   });
 });
 

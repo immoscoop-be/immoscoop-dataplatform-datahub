@@ -14,6 +14,7 @@ import * as lensFields from './0012-lens-fields.js';
 import * as projects from './0013-projects.js';
 import * as edaRuns from './0014-eda-runs.js';
 import * as projectArchive from './0015-project-archive.js';
+import * as edaQueries from './0016-eda-queries.js';
 
 /** The migrations of query, by name; they run in the order of their names (TR-PF-09). */
 export const migrations: Record<string, Migration> = {
@@ -32,4 +33,5 @@ export const migrations: Record<string, Migration> = {
   '0013-projects': projects,
   '0014-eda-runs': edaRuns,
   '0015-project-archive': projectArchive,
+  '0016-eda-queries': edaQueries,
 };

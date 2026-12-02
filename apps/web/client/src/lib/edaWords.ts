@@ -22,6 +22,7 @@ import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { day } from '@datahub/ui/foundations/when.js';
 import { conditionOfValue, sharesOf, splitAt, strongestIn, strongestOf } from './dig.js';
 import { isoWeek, number, percent, periodDay, stillMissing } from './eda.js';
+import { roleWords } from './typeFields.js';
 
 /**
  * The sentences of the results of the EDA-Probes (FR-ED-07 to FR-ED-10): the conclusion on top of a result, the
@@ -476,6 +477,42 @@ export function cardSentence(probe: ProbeView, view: Pick<EdaView, 'resource'>, 
   })(probe.key);
   const missing = probe.needed ? stillMissing(probe) : [];
   return missing.length > 0 ? [...said, { key: 'eda.card.missing', names: { fields: listed(missing) }, warn: true }] : said;
+}
+
+// One result on Overview (DEC-UX-403)
+
+/**
+ * The result of an EDA-Probe on one subject in a sentence, as the detail of the EDA-Probe concludes it, for a line of
+ * For you and what a field holds on Overview. Empty for an EDA-Probe Data Hub does not run.
+ */
+export function resultSaid(probe: ProbeKey, result: ResultView, view: Pick<EdaView, 'resource'>, language: Language): Said[] {
+  const roleOf = (one: ResultView) => {
+    const role = (one.data as NullsResult | DisguisedResult).role;
+    return role ? roleWords(role) : null;
+  };
+  switch (probe) {
+    case 'grainHolds':
+      return grainConclusion(result.data as GrainResult, view.resource.fields.filter((field) => field.grain).map((field) => field.name));
+    case 'nullsPerKeyField':
+      // One field always filled says so by its name, not as "every field it is set on".
+      return (result.data as NullsResult).empty === 0
+        ? [{ key: 'eda.nulls.alwaysFilled', values: { count: 1 }, names: { fields: result.subject } }]
+        : nullsConclusion([result], language, roleOf);
+    case 'volumeOverTime':
+      return volumeConclusion([result], language);
+    case 'distributionOfNumbers':
+      return distributionConclusion([result], language);
+    case 'distributionOfCategories':
+      return categoriesConclusion([result], language);
+    case 'dateRange':
+      return dateRangeConclusion([result], language);
+    case 'disguisedNulls':
+      return (result.data as DisguisedResult).saysNothing === 0
+        ? [{ key: 'eda.disguised.alwaysSays', values: { count: 1 }, names: { fields: result.subject } }]
+        : disguisedConclusion([result], language, roleOf);
+    default:
+      return [];
+  }
 }
 
 // The rows a run ran on (OP-ED-12)

@@ -1,6 +1,6 @@
 import { DISGUISED_DEFAULTS, DISGUISED_NINES, type DataHubReading, type DisguisedLists, type DisguisedResult } from '@datahub/contracts/eda';
 import type { EdaSource } from '../catalogue.js';
-import type { Outcome, ProbeContext, RunnableProbe } from './probe.js';
+import { listed, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
 import { disguisedOf } from './selection.js';
 import {
   comparedOf,
@@ -129,4 +129,55 @@ export function disguisedResults(rows: readonly Record<string, unknown>[], conte
   });
 }
 
-export const disguisedNulls: RunnableProbe = { key: 'disguisedNulls', params: disguisedParams, sql: disguisedSql, results: disguisedResults };
+/** A text of the lists as a comment says it: quoted as BigQuery writes it. */
+const quoted = (text: string) => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+
+/**
+ * Its settings in words (DEC-ED-35, DEC-ED-44): the values that say nothing besides no value, for the kinds of the
+ * fields it is set on, as the lists of this EDA were when it ran.
+ */
+export function disguisedSettings({ source, fields, params }: ProbeContext): string {
+  const lists = disguisedOf(params);
+  const kinds = new Set(fields.map((name) => conditionKind(fieldOf(source, name).dataType)));
+  const parts = ['a field says nothing without a value'];
+  if (kinds.has('text')) parts.push(`a text, trimmed and in lower case, that is empty${lists.text.length ? ` or one of ${lists.text.map(quoted).join(', ')}` : ''}`);
+  if (kinds.has('date') && lists.date.length) parts.push(`a date on ${listed(lists.date)}`);
+  if (kinds.has('number')) {
+    const numbers = lists.number.filter((number) => number !== 0);
+    const nines = lists.ninesOnly ? 'a number of nines only, such as 999' : '';
+    const listedNumbers = numbers.length ? `the number${numbers.length > 1 ? 's' : ''} ${listed(numbers.map(String))}` : '';
+    const both = [listedNumbers, nines].filter(Boolean).join(', or ');
+    if (both) parts.push(both);
+  }
+  return `the values that say nothing: ${parts.join('; ')}`;
+}
+
+/** What each column of its answer holds: one row, per field the rows that say nothing and each value apart (DEC-ED-44). */
+export function disguisedLegend({ source, fields, params }: ProbeContext): string[] {
+  const lists = disguisedOf(params);
+  return [
+    'row_count: the rows it reads',
+    ...fields.flatMap((name, index) => {
+      const looked = lookedFor(source, name, lists);
+      const values = looked.map((one) => (one.value === NINES ? 'nines only' : conditionKind(fieldOf(source, name).dataType) === 'text' ? quoted(one.value) : one.value));
+      return [
+        `says_${index}: the rows where ${name} says nothing`,
+        `null_${index}: the rows where ${name} has no value`,
+        ...(looked.length === 0
+          ? []
+          : looked.length === 1
+            ? [`found_${index}_0: the rows where ${name} is ${values[0]}`]
+            : [`found_${index}_0 ${looked.length === 2 ? 'and' : 'to'} found_${index}_${looked.length - 1}: the rows where ${name} is ${values.join(', ')}, each apart, in that order`]),
+      ];
+    }),
+  ];
+}
+
+export const disguisedNulls: RunnableProbe = {
+  key: 'disguisedNulls',
+  params: disguisedParams,
+  sql: disguisedSql,
+  results: disguisedResults,
+  settings: disguisedSettings,
+  legend: disguisedLegend,
+};

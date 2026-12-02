@@ -1,6 +1,6 @@
 import type { VolumeResult, VolumeUnit } from '@datahub/contracts/eda';
 import type { EdaSource } from '../catalogue.js';
-import type { Outcome, ProbeContext, RunnableProbe } from './probe.js';
+import { indexed, listed, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
 import { AnswerMismatch, countOf, dayOf, heading, numberOf, quote, whereOf } from './sql.js';
 
 /**
@@ -223,9 +223,39 @@ export function volumeResults(rows: readonly Record<string, unknown>[], { source
   });
 }
 
+/** How each date is counted, in words: per week or per day, named per date when there is more than one. */
+function countedPer({ source, fields }: ProbeContext): string {
+  if (fields.length === 1) return `counted per ${unitOf(source, fields[0] ?? '')}`;
+  return `counted ${listed(fields.map((field) => `per ${unitOf(source, field)} for ${field}`))}`;
+}
+
+/** Its settings in words (DEC-ED-44): the unit of each date, what it counts, and whether weekends may be without rows. */
+export function volumeSettings(context: ProbeContext): string {
+  const measure = measureOf(context.source, context.params);
+  return [
+    countedPer(context),
+    measure ? `rows and the sum of ${measure}` : 'rows only',
+    ...(context.params.mayBeEmpty === 'weekends' ? ['Saturdays and Sundays may be without rows'] : []),
+  ].join('; ');
+}
+
+/** What each column of its answer holds: a row per date and period with rows (DEC-ED-44). */
+export function volumeLegend(context: ProbeContext): string[] {
+  const { source, fields, params } = context;
+  const measure = measureOf(source, params);
+  return [
+    `date_index: the date, ${indexed(fields)}`,
+    `period_start: the first day of a period with rows, ${countedPer(context)}; a period without rows has no row`,
+    'row_count: the rows in that period',
+    ...(measure ? [`measure_sum: the sum of ${measure} in that period`] : []),
+  ];
+}
+
 export const volumeOverTime: RunnableProbe = {
   key: 'volumeOverTime',
   params: volumeParams,
   sql: volumeSql,
   results: volumeResults,
+  settings: volumeSettings,
+  legend: volumeLegend,
 };

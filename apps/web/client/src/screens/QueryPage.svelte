@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { EdaOrigin } from '@datahub/contracts/eda';
   import { tick, untrack } from 'svelte';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import DataGrid from '@datahub/ui/components/DataGrid.svelte';
@@ -11,7 +12,7 @@
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import { formatBigQuery } from '@datahub/ui/components/sqlFormat.js';
   import { currentLanguage, t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
-  import { ago } from '@datahub/ui/foundations/when.js';
+  import { ago, day } from '@datahub/ui/foundations/when.js';
   import KindIcon from '@datahub/ui/marks/KindIcon.svelte';
   import MaturityIcon from '@datahub/ui/marks/MaturityIcon.svelte';
   import Button from '@datahub/ui/primitives/Button.svelte';
@@ -29,6 +30,7 @@
   import { asCsv, asJson, type CopyFormat, ROWS_COPIED } from '../lib/copyResult.js';
   import type { Collection } from '../lib/catalogue.js';
   import { clock, when as whenIn } from '../lib/moment.js';
+  import { PROBE_TEXTS } from '../lib/eda.js';
   import { dayOf, describe, formatDay, isFunction, kindOf, lineOf, namesOf } from '../lib/parameters.js';
   import type { Lens, LensSuggestions as Found, Missing as Lost, NewQuery, Page, Parameter, Preflight, Problem, Query, QueryClient, Run, Warning } from '../lib/query.js';
   import { lensPath, newLensPath, resourcePath } from '../lib/routes.js';
@@ -84,6 +86,7 @@
     projectNow,
     placeable = false,
     onproject,
+    eda,
   }: {
     id: string;
     /** Its history opened from the panel, at one of its runs or at all of them. */
@@ -127,6 +130,11 @@
     placeable?: boolean;
     /** The Project button (DEC-UX-318): add it to a Project, move it to another, or take it out of the one it is in. */
     onproject?: (kind: 'add' | 'move' | 'remove', query: { id: string; name: string }, inIt: { id: string; name: string } | null) => void;
+    /**
+     * For a query opened from the EDA, and a User who may explore Resources (DEC-ED-44): when its EDA-Probe last ran,
+     * and its SQL as it is now taken again into the query.
+     */
+    eda?: { ranAt: (origin: EdaOrigin) => Promise<string | null>; again: (origin: EdaOrigin) => Promise<void> };
   } = $props();
   /** Several queries stay open at once (OP-UX-85): what one names by an id is its own. */
   const uid = $props.id();
@@ -407,6 +415,57 @@
     const timer = setInterval(() => void beat(), PRESENCE);
     return () => clearInterval(timer);
   });
+  /**
+   * Where a query opened from the EDA came from, as plain text, without a link back (DEC-ED-44, DEC-ED-47): the
+   * EDA-Probe, its field or all of them, a finding, and the day of the run whose SQL it took.
+   */
+  const fromEda = $derived(query?.fromEda ?? null);
+  const fromEdaSaid = $derived.by(() => {
+    if (!fromEda) return '';
+    const what = `${t(PROBE_TEXTS[fromEda.probe])}${fromEda.field ? ` · ${fromEda.field}` : ''}${fromEda.finding ? `, ${fromEda.finding.label}` : ''}`;
+    return t('query.fromEda', { what, date: day(fromEda.ranAt, currentLanguage()) });
+  });
+  /** When its EDA-Probe last ran, read from the EDA: a later run than the one it took says so, with Take its SQL again. */
+  let edaRanAt = $state<string | null>(null);
+  let takingAgain = $state(false);
+  let againFailed = $state(false);
+  const originKey = $derived(fromEda ? JSON.stringify(fromEda) : '');
+  $effect(() => {
+    const key = originKey;
+    edaRanAt = null;
+    againFailed = false;
+    const origin = untrack(() => fromEda);
+    if (!key || !origin || !eda) return;
+    eda.ranAt(origin).then(
+      (at) => {
+        if (originKey === key) edaRanAt = at;
+      },
+      (error: unknown) => console.error('The EDA of the query could not be read', error),
+    );
+  });
+  const ranAgain = $derived(fromEda && edaRanAt && Date.parse(edaRanAt) > Date.parse(fromEda.ranAt) ? edaRanAt : null);
+  /** Takes the SQL of the EDA-Probe as it is now into the query; what the User wrote in it before goes (DEC-ED-44). */
+  async function takeAgain(): Promise<void> {
+    const origin = fromEda;
+    if (!origin || !eda || takingAgain) return;
+    takingAgain = true;
+    againFailed = false;
+    try {
+      await eda.again(origin);
+      const found = await client.get(id);
+      if (loadedId !== id || !query) return;
+      query = { ...query, sql: found.sql, parameters: found.parameters, sqlChanged: found.sqlChanged ?? null, fromEda: found.fromEda ?? null };
+      atOnce = true;
+      sql = formatted(found.sql);
+      parameters = found.parameters;
+    } catch (error) {
+      console.error('The SQL of the EDA-Probe could not be taken again', error);
+      againFailed = true;
+    } finally {
+      takingAgain = false;
+    }
+  }
+
   /** Takes the SQL as another in the query wrote it (OP-UX-99). */
   async function takeTheirs(): Promise<void> {
     theirChange = null;
@@ -1213,6 +1272,18 @@
         <h1 class="page-title one-line" title={query.name}>{query.name}</h1>
         {#if query.question}<p class="question">{query.question}</p>{/if}
       {/if}
+      {#if fromEda}
+        <!-- Opened from the EDA: where it came from, as plain text; the way back is the guide of the EDA (DEC-ED-47). -->
+        <p class="meta origin from-eda"><Icon name="binoculars-fill" /><span>{fromEdaSaid}</span></p>
+        {#if ranAgain}
+          <div class="meta origin eda-again" role="status">
+            <Icon name="arrows-clockwise" />
+            <span>{t('query.fromEda.again', { probe: t(PROBE_TEXTS[fromEda.probe]), date: day(ranAgain, currentLanguage()) })}</span>
+            {#if editable}<Button variant="outline" disabled={takingAgain} onclick={takeAgain}>{t('query.fromEda.take')}</Button>{/if}
+          </div>
+          {#if againFailed}<p class="meta failed" role="alert">{t('query.fromEda.failed')}</p>{/if}
+        {/if}
+      {/if}
       <!-- Where it started from is in its History, not here (DEC-UX-250). -->
       <!-- A query used as a Lens says so on the hover of "Update the Lens", not under its question (DEC-UX-374). -->
       {#if query.mine && query.kind === 'query' && !query.lens && unpublished.length > 0}
@@ -1781,6 +1852,9 @@
   .rename-failed { font-size: var(--text-small); color: var(--signal-urgent); }
   .origin { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; }
   .origin a { color: var(--text-secondary); }
+  .from-eda :global(.icon) { color: var(--text-muted); }
+  .eda-again { flex-wrap: wrap; padding: 8px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
+  .eda-again span { flex: 1; min-width: 240px; }
   .one-line, .one-line .in-place { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
   /* Why the button is greyed, on a hover or on focus (DEC-UX-232) */

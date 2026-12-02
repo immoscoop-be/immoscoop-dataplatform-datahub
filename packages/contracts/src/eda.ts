@@ -726,6 +726,62 @@ export type ProbeRunAnswer =
   | { state: 'approve'; bytes: number }
   | { state: 'refused'; bytes: number | null; reason: string };
 
+// ----------------------------------------------------------------------------------------------------------------
+// Open in Query from the EDA (DEC-ED-43 to DEC-ED-47)
+
+/** A finding of a result: a part that stands out, named, and the rows it is about (DEC-ED-45). */
+export interface Finding {
+  /** What it is, in words, such as "the week of 1 Apr 2024". At most 200 characters. */
+  label: string;
+  /** The rows it is about: the query of the EDA-Probe runs narrowed to them. */
+  selection: Selection;
+}
+
+/**
+ * Where a query opened from the EDA came from (DEC-ED-44, DEC-ED-47): the Resource, the EDA-Probe, its field or all its
+ * fields, a finding, and the run whose settings its SQL holds. Query keeps it and says it under the question, as plain
+ * text.
+ */
+export interface EdaOrigin {
+  resource: string;
+  probe: ProbeKey;
+  /** The field it is about; null for all the fields of the EDA-Probe, or the table as a whole. */
+  field: string | null;
+  finding: Finding | null;
+  /** When the run ran whose settings its SQL holds. */
+  ranAt: string;
+}
+
+/**
+ * What the web app asks eda to open in Query (POST /resources/{id}/eda/probes/{probe}/query): a field, or all its
+ * fields; a finding; and again, to take the SQL of the EDA-Probe as it is now into the query there is.
+ */
+export interface OpenInQueryAsk {
+  field?: string | null;
+  finding?: Finding | null;
+  again?: boolean;
+}
+
+/** What opening in Query answers: the query, its Project, and whether it was made now. */
+export interface OpenInQueryAnswer {
+  queryId: string;
+  projectId: string;
+  created: boolean;
+}
+
+/**
+ * What eda asks query to keep (POST /resources/{id}/eda/query, with the Access Token of the User): the query of an
+ * EDA-Probe, made once per EDA-Probe, field and finding in the Project of the EDA, or, with again, its SQL taken anew.
+ */
+export interface EdaQueryRequest {
+  origin: EdaOrigin;
+  /** Its name, such as "Disguised nulls · lead_source". */
+  name: string;
+  question: string;
+  sql: string;
+  again?: boolean;
+}
+
 /** The rows of the table, a fact of the EDA (DEC-ED-32): how many, which EDA-Probe counted them, and when it ran. */
 export interface EdaRows {
   rows: number;
