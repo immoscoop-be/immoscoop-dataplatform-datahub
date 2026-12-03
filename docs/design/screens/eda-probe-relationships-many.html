@@ -2,7 +2,9 @@
 <!--
   Screen: a study of how Relationships hold draws a many to many (OP-ED-29), drawn on 2026-12-03 for Max on a small
   dataset he chose, so that every row of it can be followed in the drawing. Three options for the same 8 rows, one
-  under the other, each on a card of its own, for Max to compare; none is decided.
+  under the other, each on a card of its own, for Max to compare. Max chose Option 2, with the choice of a group from
+  Option 3 (DEC-ED-56); its heading says so, and Options 1 and 3 stay as the record, their headings quietly marked
+  not chosen.
   The Resource: Credit leads per bank, in Credits, a fact with one row per credit lead and bank it was sent to; its
   Grain is the credit lead and the bank together. Its field bank_id relatesTo a bank (bank.bankId), a relation type
   that holds many (DEC-RC-05), on a field that is not the Grain alone: a credit lead goes to many banks, and a bank
@@ -26,36 +28,40 @@
     the right the banks by how many credit leads they get, plus no row in Banks and never pointed at. A group is as
     tall as its members times their links and says so, "to 2 banks · 1 credit lead × 2"; while a group holds at most
     20 members, a thin line parts them, so L1 is one part twice as tall as each of L2, L6 and L5, and on the right
-    KBC and ING each a part of three (OP-ED-29, a proposal). The bands run per pair, so each arrives in the part of
-    its bank; a band between two groups is one part of the flow. A quiet line under it says why a credit lead with
-    two banks is twice as tall, then the trade-off: it draws the same at thousands of rows, the names go into the
-    groups and a query opens them.
+    KBC and ING each a part of three. The bands run per pair, so each arrives in the part of its bank; a band
+    between two groups is one part of the flow. With the choice of a group from Option 3: a tap on a group on the
+    left chooses it, its bands stay and the others fade, and each group on the right says how many of its rows come
+    from it, "from 3 credit leads · 2 of its 6 rows"; a line above the flow says what is chosen, and a second tap or
+    Esc lets it go (DEC-ED-56). A quiet line under it says why a credit lead with two banks is twice as tall, then
+    the trade-off: it draws the same at thousands of rows, the names go into the groups and a query opens them.
   - Option 2 on a wide dataset, with ?data=views, to show the ranges (OP-ED-30): Credit leads per listing viewed, the
     listings a credit lead viewed before applying, against Listings; 4,800 credit leads that viewed 1 to 240 listings,
     in 6 ranges of about 7,600 rows each, 1–4 up to 121–240, each "× n" its average; the listings by how many credit
     leads viewed them, from 1 to 26–80, then 7,662 never viewed and 251 values without a row in Listings. The rows
     add up: 45,638 on both sides. Above the drawing, on the grey of the card, the bounds as chips, with Change and a
     proposal: Change makes the chips editable, with Run again. On the page itself they stand on the grey of the row,
-    as OP-ED-30 proposes; here only Option 2 changes its data, so they stand in its card.
+    as OP-ED-30 proposes; here only Option 2 changes its data, so they stand in its card. A range on the left can be
+    chosen as a group of the 8 rows can: each range on the right then says how many of its rows come from it.
   - Option 3, from Max's idea, as the EDA evaluates the credit leads: on the left the credit leads grouped by how
     many banks they go to, each block as high as its rows and its label counting credit leads, with a query marker
     that queries those credit leads and their banks; on the right the banks by name, ranked, as a many to one draws
     them (DEC-ED-55), then no row in Banks and BNP greyed out. A tap on a group chooses it: its bands stay, the others
     fade to a tenth, and each bank says how many of its rows come from it, "KBC · 1 of its 3"; a second tap or Esc
-    lets go. Under it: it starts from the credit leads, the Resource of the EDA.
+    lets go. Under it: it starts from the credit leads, the Resource of the EDA. Not chosen: its choice of a group
+    went into Option 2.
   - Every block and band explains itself in the bubble of the ⓘ (DEC-UX-409, DEC-UX-57): the pointer resting on it
     for a second, as on the ⓘ, opens a text bubble that hangs from it with its arrow, under it or above it near the foot of the
     window, and says what kind of part it is, its name, what it holds, and Open in Query with what that query reads,
-    narrowed to it (DEC-ED-45). Half a second, not the second of the ⓘ: the chart is what is being read, so a
-    shorter rest is not a pass over the page. It stays while the pointer is on the part or the bubble, and closes on
-    leaving, Escape or scrolling; keyboard focus and a tap open it at once, Enter moves into it. In Option 3 a tap on
-    a group chooses it instead; its bubble opens on a rest, as everywhere.
-  Switches: ?select=1, 2 or 3 renders a group of Option 3 chosen; ?data=views draws Option 2 on the wide dataset;
+    narrowed to it (DEC-ED-45). It stays while the pointer is on the part or the bubble, and closes on leaving,
+    Escape or scrolling; keyboard focus and a tap open it at once, Enter moves into it. In Options 2 and 3 a tap or
+    Enter on a group on the left chooses it instead; its bubble opens on a rest, as everywhere.
+  Switches: ?select=1, 2 or 3 renders the group "to 1, 2 or 3 banks" chosen, in Option 2 and in Option 3 alike;
+  ?data=views draws Option 2 on the wide dataset, where ?select=1 to 6 renders its first to sixth range chosen;
   ?theme=dark.
   Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
-  Decisions: DEC-ED-45, DEC-ED-50, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-RC-05, DEC-SR-33, DEC-UX-57, DEC-UX-382,
-  DEC-UX-407, DEC-UX-408, DEC-UX-409.
-  Open points: OP-ED-24, OP-ED-29, OP-ED-30.
+  Decisions: DEC-ED-45, DEC-ED-50, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-ED-56, DEC-RC-05, DEC-SR-33, DEC-UX-57,
+  DEC-UX-382, DEC-UX-407, DEC-UX-408, DEC-UX-409.
+  Open points: OP-ED-24, OP-ED-29 (decided as DEC-ED-56), OP-ED-30.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -399,11 +405,13 @@
   .mm-option { margin: 4px 2px 6px; font-size: var(--text-meta); color: var(--text-muted); }
   .mm-option b { font-weight: 500; color: var(--text-primary); }
   .mm-option:not(:first-child) { margin-top: 16px; }
+  .mm-option .mm-chosen { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-primary); font-weight: 500; }
+  .mm-option .mm-not { margin-left: 8px; font-style: italic; }
   .mm-trade { margin: 8px 2px 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
   .mm-trade i { margin-right: 4px; }
   .rc-legend > span.n::before { background: transparent; outline: 1.2px dashed var(--signal-warn); outline-offset: -1.2px; }
-  /* Option 3: a group of credit leads can be chosen; its bands stay, the others fade to a tenth, and each bank says
-     how many of its rows come from it. */
+  /* Options 2 and 3: a group of credit leads can be chosen (DEC-ED-56); its bands stay, the others fade to a tenth,
+     and each group or bank on the right says how many of its rows come from it. */
   g.sk.pick { cursor: pointer; }
   .sk-svg.has-pick g.sk.off { opacity: .1; }
   .sk-svg.has-pick g.sk.dim { opacity: .4; }
@@ -535,6 +543,16 @@
   const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   const TIMES = { 2: 'twice', 3: 'three times' };
   const QD = 'query.html?from=eda&amp;q=field';
+  // The group chosen on the left, per option (DEC-ED-56): ?select=1, 2 or 3 chooses "to N banks" in Options 2 and 3;
+  // on the wide dataset ?select=1 to 6 chooses the Nth range of Option 2.
+  const SEL = Number(params.get('select')) || 0;
+  const pick = {
+    o2: !VIEWS && SEL >= 1 && SEL <= 3 ? `o2-to${SEL}` : null,
+    o2v: VIEWS && SEL >= 1 && SEL <= 6 ? `o2v-l${SEL - 1}` : null,
+    o3: SEL >= 1 && SEL <= 3 ? `o3-to${SEL}` : null,
+  };
+  const optionOf = (key) => key.slice(0, key.indexOf('-'));
+  const TAP = 'Tap the group to see where its credit leads end up.', LET_GO = 'Tap the group again, or Esc, to let go.';
   // What each part of a flow says in its bubble (DEC-UX-409): the kind of part, its name, what it holds, and what its
   // Open in Query reads.
   const POPS = {};
@@ -650,7 +668,7 @@
   const NONE_Q = 'the rows that find no row in Banks', NEVER_Q = 'BNP, never pointed at';
   const noRow = (key, label) => {
     say(key, 'No row in Banks', 'Argenta · 1 row', `From L5: a ${code('bank_id')} that finds no row in Banks.`, 'these rows, whole');
-    return { key, tone: 'none', rows: 1, aria: 'No row in Banks: Argenta, 1 row', label: label || `${strong('no row in Banks')} · Argenta · 1 row`, selLabel: (n) => `${strong('no row in Banks')} · ${n} of 1`, queryName: NONE_Q };
+    return { key, tone: 'none', rows: 1, aria: 'No row in Banks: Argenta, 1 row', label: label || `${strong('no row in Banks')} · Argenta · 1 row`, selLabel: (n) => `${strong('no row in Banks')} · ${strong(n)} of its 1 row`, queryName: NONE_Q };
   };
   const never = (key, label) => {
     say(key, 'Never pointed at', 'BNP', 'A row of Banks no credit lead was sent to.', 'the banks no credit lead was sent to');
@@ -696,14 +714,15 @@
       const rows = g.n * g.leads.length, key = `${p}to${g.n}`, leads = [...g.leads].sort((a, b) => first(a) - first(b));
       const each = leads.map((l) => `${l} to ${list(banksOf(l))}`);
       say(key, 'A group of credit leads', `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')} × ${g.n}`,
-        `${each.join(', ')}: ${plural(rows, 'row', 'rows')}.${g.n > 1 ? ` Drawn ${TIMES[g.n]} as tall as a credit lead with one bank: once per bank it goes to.` : ''}`, 'these credit leads with their banks');
-      return { key, rows, parts: leads.map((l) => ({ key: l, rows: g.n })), aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${list(leads)}`, label: `${groupLabel(g)} × ${g.n}`, queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}, with their banks` };
+        `${each.join(', ')}: ${plural(rows, 'row', 'rows')}.${g.n > 1 ? ` Drawn ${TIMES[g.n]} as tall as a credit lead with one bank: once per bank it goes to.` : ''}`, 'these credit leads with their banks', pick.o2 === key ? LET_GO : TAP);
+      return { key, rows, parts: leads.map((l) => ({ key: l, rows: g.n })), aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${list(leads)}. ${pick.o2 === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: `${groupLabel(g)} × ${g.n}`, queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}, with their banks` };
     });
     const right = [3, 1].map((n) => {
       const banks = ['KBC', 'ING', 'Belfius'].filter((b) => leadsOf(b).length === n), rows = n * banks.length, key = `${p}from${n}`;
       say(key, 'A group of banks', `From ${plural(n, 'credit lead', 'credit leads')} · ${plural(banks.length, 'bank', 'banks')} × ${n}`,
         `${banks.map((b) => `${b} from ${list(leadsOf(b))}`).join('; ')}: ${plural(rows, 'row', 'rows')}.`, 'these banks with their credit leads');
-      return { key, tone: 'teal', rows, parts: banks.map((b) => ({ key: b, rows: n })), aria: `Banks that get ${plural(n, 'credit lead', 'credit leads')}: ${list(banks)}`, label: `${prim(`from ${plural(n, 'credit lead', 'credit leads')}`)} · ${plural(banks.length, 'bank', 'banks')} × ${n}`, queryName: `the banks that get ${plural(n, 'credit lead', 'credit leads')}, with their credit leads` };
+      const head = prim(`from ${plural(n, 'credit lead', 'credit leads')}`);
+      return { key, tone: 'teal', rows, parts: banks.map((b) => ({ key: b, rows: n })), aria: `Banks that get ${plural(n, 'credit lead', 'credit leads')}: ${list(banks)}`, label: `${head} · ${plural(banks.length, 'bank', 'banks')} × ${n}`, selLabel: (k) => `${head} · ${strong(k)} of its ${plural(rows, 'row', 'rows')}`, queryName: `the banks that get ${plural(n, 'credit lead', 'credit leads')}, with their credit leads` };
     });
     right.push(never(p + 'never', 'never pointed at · 1 bank'), noRow(p + 'none', `${strong('no row in Banks')} · 1 value · 1 row`));
     const between = {};
@@ -714,7 +733,9 @@
       say(key, `A band · ${plural(pairs.length, 'row', 'rows')}`, pairs.join(' · '), `From ${name(from)} to ${name(to)}.`, 'these rows with their banks');
       return { key, from, to, fromPart: l, toPart: b, rows: 1, aria: `${plural(pairs.length, 'row', 'rows')}: ${pairs.join(', ')}` };
     });
-    return flow({ id: 'o2', heads: HEADS, left, right, links, aria: 'Grouped by how many links each side has: credit leads sent to 3, 2 and 1 banks on the left, each as tall as its credit leads times their banks; banks that get 3 and 1 credit leads on the right; no row in Banks; BNP never pointed at' });
+    const g = pick.o2 && LEAD_GROUPS.find((x) => `${p}to${x.n}` === pick.o2);
+    const hint = `<p class="sk-caption mm-pick-line">${g ? `Chosen: the ${plural(g.leads.length, 'credit lead', 'credit leads')} sent to ${plural(g.n, 'bank', 'banks')}, ${list(g.leads)}. Each group on the right says how many of its rows come from ${g.leads.length === 1 ? 'it' : 'them'}. ${LET_GO}` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
+    return flow({ id: 'o2', heads: HEADS, left, right, links, selected: pick.o2, selectable: true, hint, aria: 'Grouped by how many links each side has: credit leads sent to 3, 2 and 1 banks on the left, each as tall as its credit leads times their banks; banks that get 3 and 1 credit leads on the right; no row in Banks; BNP never pointed at. A group on the left can be chosen' });
   }
 
   // Option 2 on a wide dataset (?data=views): Credit leads per listing viewed, the listings a credit lead viewed before
@@ -736,18 +757,18 @@
     const p = 'o2v-';
     const left = VL.map((g, i) => {
       const [b, n, avg] = g, rows = vrows(g), key = `${p}l${i}`;
-      say(key, 'A group of credit leads', `${b} listings · ${plural(n, 'credit lead', 'credit leads')} × ${fmt(avg)}`, `${plural(n, 'credit lead', 'credit leads')} viewed ${words(b)} listings each, ${fmt(avg)} on average: ${fmt(rows)} rows.`, 'these credit leads with the listings they viewed');
-      return { key, rows, aria: `Credit leads that viewed ${words(b)} listings: ${fmt(n)}`, label: `${prim(`${b} listings`)} · ${plural(n, 'credit lead', 'credit leads')} × ${fmt(avg)}`, queryName: `the credit leads that viewed ${words(b)} listings, with their listings` };
+      say(key, 'A group of credit leads', `${b} listings · ${plural(n, 'credit lead', 'credit leads')} × ${fmt(avg)}`, `${plural(n, 'credit lead', 'credit leads')} viewed ${words(b)} listings each, ${fmt(avg)} on average: ${fmt(rows)} rows.`, 'these credit leads with the listings they viewed', pick.o2v === key ? LET_GO : TAP);
+      return { key, rows, aria: `Credit leads that viewed ${words(b)} listings: ${fmt(n)}. ${pick.o2v === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: `${prim(`${b} listings`)} · ${plural(n, 'credit lead', 'credit leads')} × ${fmt(avg)}`, queryName: `the credit leads that viewed ${words(b)} listings, with their listings` };
     });
     const right = VR.map((g, j) => {
       const [b, n, avg] = g, rows = vrows(g), key = `${p}r${j}`, by = b === '1' ? '1 credit lead' : `${b} credit leads`;
       say(key, 'A group of listings', `By ${by} · ${plural(n, 'listing', 'listings')} × ${fmt(avg)}`, `${plural(n, 'listing', 'listings')}, each viewed by ${words(by)}${avg !== 1 ? `, ${fmt(avg)} on average` : ''}: ${fmt(rows)} rows.`, 'these listings with their credit leads');
-      return { key, tone: 'teal', rows, aria: `Listings viewed by ${words(by)}: ${fmt(n)}`, label: `${prim(`by ${by}`)} · ${plural(n, 'listing', 'listings')} × ${fmt(avg)}`, queryName: `the listings viewed by ${words(by)}, with their credit leads` };
+      return { key, tone: 'teal', rows, aria: `Listings viewed by ${words(by)}: ${fmt(n)}`, label: `${prim(`by ${by}`)} · ${plural(n, 'listing', 'listings')} × ${fmt(avg)}`, selLabel: (k) => `${prim(`by ${by}`)} · ${strong(fmt(k))} of its ${fmt(rows)} rows`, queryName: `the listings viewed by ${words(by)}, with their credit leads` };
     });
     say(`${p}never`, 'Never pointed at', `${fmt(VNEVER)} listings`, 'Rows of Listings no credit lead viewed.', 'these listings');
     say(`${p}none`, 'No row in Listings', `${fmt(VNONE.values)} values · ${fmt(VNONE.rows)} rows`, `Values of ${code('listing_id')} that find no row in Listings.`, 'these rows, whole');
     right.push({ key: `${p}never`, tone: 'never', rows: 0, aria: `${fmt(VNEVER)} listings never viewed`, label: `never viewed · ${fmt(VNEVER)} listings`, queryName: 'the listings never viewed' },
-      { key: `${p}none`, tone: 'none', rows: VNONE.rows, aria: `No row in Listings: ${VNONE.values} values, ${VNONE.rows} rows`, label: `${strong('no row in Listings')} · ${fmt(VNONE.values)} values · ${fmt(VNONE.rows)} rows`, queryName: 'the rows that find no row in Listings' });
+      { key: `${p}none`, tone: 'none', rows: VNONE.rows, aria: `No row in Listings: ${VNONE.values} values, ${VNONE.rows} rows`, label: `${strong('no row in Listings')} · ${fmt(VNONE.values)} values · ${fmt(VNONE.rows)} rows`, selLabel: (k) => `${strong('no row in Listings')} · ${strong(fmt(k))} of its ${fmt(VNONE.rows)} rows`, queryName: 'the rows that find no row in Listings' });
     const links = [];
     VM.forEach((row, i) => row.forEach((rows, j) => {
       const key = `${p}l${i}-${j}`, to = j < 6 ? `${p}r${j}` : `${p}none`, toName = j < 6 ? `the listings viewed by ${words(VR[j][0])} ${VR[j][0] === '1' ? 'credit lead' : 'credit leads'}` : 'no row in Listings';
@@ -758,18 +779,19 @@
     const hint = `<p class="sk-caption">A wide dataset, to show the ranges: <b>Credit leads per listing viewed</b>, the listings a credit lead viewed before applying, one row per credit lead and listing, ${fmt(VTOTAL)} rows; ${code('listing_id')} against Listings, ${fmt(VLISTINGS)} rows.</p>
       <div class="mm-bounds" id="bounds"><p><span class="lbl">Grouped by</span>${chips(VL)}<span>listings viewed</span></p><p><span class="lbl">and by</span>${chips(VR)}<span>credit leads per listing</span></p>
       <p class="mm-bounds-foot"><span class="when-view"><button class="btn-quiet outline sm" type="button" data-bounds="edit"><i class="ph ph-pencil-simple"></i>Change</button></span><span class="when-edit"><button class="btn-primary sm" type="button" data-bounds="done"><i class="ph ph-arrow-clockwise"></i>Run again</button><button class="btn-quiet sm" type="button" data-bounds="done">Cancel</button></span><span class="prop" title="The ranges a many to many is grouped by (OP-ED-30)">a proposal</span><span class="when-view">Proposed by Data Hub: at most 6 groups, each holding about as many rows, with round bounds.</span><span class="when-edit">Set the bounds; Run again groups by them.</span></p></div>`;
-    return flow({ id: 'o2v', heads: [marker('Credit leads'), marker('Listings')], target: 'Listings', left, right, links, lx: 300, rx: 560, unit: 44 / 7600, hint, aria: `Credit leads per listing viewed, grouped in ranges: credit leads by how many listings they viewed on the left, listings by how many credit leads viewed them on the right` });
+    const ci = pick.o2v ? Number(pick.o2v.slice(`${p}l`.length)) : -1;
+    const line = `<p class="sk-caption mm-pick-line">${ci >= 0 ? `Chosen: the ${plural(VL[ci][1], 'credit lead', 'credit leads')} that viewed ${words(VL[ci][0])} listings, ${fmt(vrows(VL[ci]))} rows. Each group on the right says how many of its rows come from them. ${LET_GO}` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
+    return flow({ id: 'o2v', heads: [marker('Credit leads'), marker('Listings')], target: 'Listings', left, right, links, lx: 300, rx: 560, unit: 44 / 7600, hint: hint + line, selected: pick.o2v, selectable: true, aria: `Credit leads per listing viewed, grouped in ranges: credit leads by how many listings they viewed on the left, listings by how many credit leads viewed them on the right. A group on the left can be chosen` });
   };
 
   // Option 3: the credit leads grouped by how many banks they go to, the banks by name; a group can be chosen, to see
   // where its credit leads end up.
-  let picked = ['1', '2', '3'].includes(params.get('select')) ? `o3-to${params.get('select')}` : null;
   function option3() {
     const p = 'o3-';
     const left = LEAD_GROUPS.map((g) => {
       const rows = g.n * g.leads.length, key = `${p}to${g.n}`;
-      say(key, 'A group of credit leads', `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')}`, `${list(g.leads)}: ${plural(rows, 'row', 'rows')}.`, 'these credit leads with their banks', picked === key ? 'Tap the group again, or Esc, to let go.' : 'Tap the group to see where its credit leads end up.');
-      return { key, rows, aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${list(g.leads)}. ${picked === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: groupLabel(g), queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}, with their banks` };
+      say(key, 'A group of credit leads', `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')}`, `${list(g.leads)}: ${plural(rows, 'row', 'rows')}.`, 'these credit leads with their banks', pick.o3 === key ? LET_GO : TAP);
+      return { key, rows, aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${list(g.leads)}. ${pick.o3 === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: groupLabel(g), queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}, with their banks` };
     });
     const right = ['KBC', 'ING', 'Belfius'].map((b) => {
       const ls = leadsOf(b), n = ls.length, key = p + b;
@@ -784,12 +806,12 @@
       say(key, `A band · ${plural(pairs.length, 'row', 'rows')}`, pairs.join(' · '), to.endsWith('none') ? 'Points nowhere: Argenta is in no row of Banks.' : 'Each finds its one row in Banks.', 'these rows with their banks');
       return { key, from, to, rows: pairs.length, aria: `${plural(pairs.length, 'row', 'rows')}: ${pairs.join(', ')}` };
     });
-    const g = picked && LEAD_GROUPS.find((x) => `${p}to${x.n}` === picked);
-    const hint = `<p class="sk-caption mm-pick-line">${g ? `Chosen: the ${plural(g.leads.length, 'credit lead', 'credit leads')} sent to ${plural(g.n, 'bank', 'banks')}, ${list(g.leads)}. Each bank says how many of its rows come from them. Tap the group again, or Esc, to let go.` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
-    return flow({ id: 'o3', heads: HEADS, left, right, links, selected: picked, selectable: true, hint, aria: 'Credit leads grouped by how many banks they go to, on the left; the banks by name on the right, KBC, ING and Belfius, then no row in Banks and BNP never pointed at. A group can be chosen' });
+    const g = pick.o3 && LEAD_GROUPS.find((x) => `${p}to${x.n}` === pick.o3);
+    const hint = `<p class="sk-caption mm-pick-line">${g ? `Chosen: the ${plural(g.leads.length, 'credit lead', 'credit leads')} sent to ${plural(g.n, 'bank', 'banks')}, ${list(g.leads)}. Each bank says how many of its rows come from ${g.leads.length === 1 ? 'it' : 'them'}. ${LET_GO}` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
+    return flow({ id: 'o3', heads: HEADS, left, right, links, selected: pick.o3, selectable: true, hint, aria: 'Credit leads grouped by how many banks they go to, on the left; the banks by name on the right, KBC, ING and Belfius, then no row in Banks and BNP never pointed at. A group can be chosen' });
   }
 
-  const kind = (one, many) => `<p class="rc-kind"><b>Many to many</b>: a credit lead to many ${many}, a${/^[aeiou]/.test(one) ? 'n' : ''} ${one} to many credit leads<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">relatesTo</span><span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a proposal</span></p>`;
+  const kind = (one, many, decided = false) => `<p class="rc-kind"><b>Many to many</b>: a credit lead to many ${many}, a${/^[aeiou]/.test(one) ? 'n' : ''} ${one} to many credit leads<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">relatesTo</span>${decided ? '' : '<span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a proposal</span>'}</p>`;
   const READINGS = [['ph ph-check', 'Expected'], ['ph ph-bookmark-simple', 'Known…'], ['ph ph-flag', 'A problem…']];
   const foot = (ask) => `<div class="rc-card-foot"><div class="rc-ask"><i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${ask}</span></div><div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([icon, label]) => `<button class="rc-reading" aria-pressed="false" type="button"><i class="${icon}"></i>${label}</button>`).join('')}</div></div>`;
   const card = (id, chart, conclusion, ask, k = kind('bank', 'banks')) => `<section class="rc-card" id="${id}" aria-label="bank_id">${k}<div class="rc-card-body full"><div class="rc-chart">${chart}</div></div><div class="rc-rule"></div><p class="rc-card-conclusion">${conclusion}</p>${foot(ask)}</section>`;
@@ -813,14 +835,14 @@
     const o3 = option3();
     cardsEl.innerHTML = `<div class="rc-row with-form open"><div class="rc-row-head"><code>bank_id</code><small>relates to banks · bank.bankId</small><span class="needed">needed: a Key Field</span></div>
       <div class="rc-row-body">${form}<div>
-        <p class="mm-option"><b>Option 1</b> · a band per pair</p>
+        <p class="mm-option"><b>Option 1</b> · a band per pair<span class="mm-not">not chosen</span></p>
         ${card('option1', option1(), CONCLUSION, ASK)}
         <p class="mm-trade"><i class="ph ph-scales"></i>Clear on a few rows; at thousands of credit leads every band crosses every other.</p>
-        <p class="mm-option"><b>Option 2</b> · grouped by how many links each side has${VIEWS ? ', on a wide dataset' : ''}</p>
-        ${VIEWS ? card('option2', option2Views(), V_CONCLUSION, V_ASK, kind('listing', 'listings')) : card('option2', option2(), CONCLUSION, ASK)}
+        <p class="mm-option"><b>Option 2</b> · grouped by how many links each side has, with the choice of a group from Option 3${VIEWS ? ', on a wide dataset' : ''}<span class="mm-chosen" title="How Relationships hold draws a many to many, decided by Max on 2026-12-03"><i class="ph ph-check"></i>chosen · DEC-ED-56</span></p>
+        ${VIEWS ? card('option2', option2Views(), V_CONCLUSION, V_ASK, kind('listing', 'listings', true)) : card('option2', option2(), CONCLUSION, ASK, kind('bank', 'banks', true))}
         <p class="mm-trade"><i class="ph ph-arrows-vertical"></i>${WEIGH}</p>
         <p class="mm-trade"><i class="ph ph-scales"></i>Works the same at thousands of rows; the names go into the groups, and a query opens them.</p>
-        <p class="mm-option"><b>Option 3</b> · the credit leads grouped by how many banks, the banks by name; choose a group</p>
+        <p class="mm-option"><b>Option 3</b> · the credit leads grouped by how many banks, the banks by name; choose a group<span class="mm-not">not chosen; its choice of a group went into Option 2</span></p>
         ${card('option3', o3, CONCLUSION, ASK)}
         <p class="mm-trade"><i class="ph ph-scales"></i>Starts from the credit leads, the Resource of the EDA: how many banks each goes to, and where those of one kind end up.</p>
       </div></div></div>`;
@@ -833,7 +855,7 @@
   // rests on the part for a second, as on the ⓘ; keyboard
   // focus and a tap open it at once. It hangs from the part with its arrow, under it or above it near the foot of the
   // window, stays while the pointer is on the part or on it, and closes on leaving, Escape or scrolling. A tap on a
-  // group of Option 3 chooses it instead; a second tap or Esc lets it go.
+  // group on the left of Option 2 or 3 chooses it instead (DEC-ED-56); a second tap or Esc lets it go.
   const REST = 1000;
   const bubble = document.createElement('div');
   bubble.className = 'lc-pop sk-pop';
@@ -906,11 +928,14 @@
   bubble.addEventListener('focusout', (e) => { if (!bubble.contains(e.relatedTarget) && e.relatedTarget !== owner) leave(); });
 
   function choose(key) {
-    picked = picked === key ? null : key;
+    const o = optionOf(key);
+    pick[o] = pick[o] === key ? null : key;
     hide();
     hovered = null;
+    hush = true;
     render();
-    document.querySelector(`#option3 g.sk[data-pop="${picked || key}"]`)?.focus({ preventScroll: true });
+    document.querySelector(`g.sk[data-pop="${key}"]`)?.focus({ preventScroll: true });
+    hush = false;
   }
   cardsEl.addEventListener('click', (e) => {
     const bounds = e.target.closest('[data-bounds]');
@@ -941,7 +966,12 @@
     const was = owner, back = was && bubble.contains(document.activeElement);
     hide();
     if (back) { hush = true; was.focus({ preventScroll: true }); hush = false; }
-    if (picked) { picked = null; render(); }
+    if (Object.values(pick).some(Boolean)) {
+      const at = document.activeElement?.closest?.('g.sk[data-pop]')?.dataset.pop;
+      Object.keys(pick).forEach((o) => { pick[o] = null; });
+      render();
+      if (at) { hush = true; document.querySelector(`g.sk[data-pop="${at}"]`)?.focus({ preventScroll: true }); hush = false; }
+    }
   });
   document.addEventListener('click', (e) => { if (!bubble.hidden && !bubble.contains(e.target) && !e.target.closest('[data-pop]')) hide(); });
   document.addEventListener('scroll', (e) => { if (!bubble.hidden && !bubble.contains(e.target)) hide(); }, true);
