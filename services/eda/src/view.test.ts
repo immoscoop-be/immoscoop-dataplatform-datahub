@@ -27,7 +27,9 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
     expect(nulls).toMatchObject({ level: 'must', runs: true, needed: true, added: false, complete: false, fields: [], params: {}, lastRun: null });
     expect(view.probes.find((probe) => probe.key === 'dateRange')).toMatchObject({ runs: true, needed: true, applies: { fields: ['week_start'] } });
     // One Data Hub does not run yet is needed all the same (OP-ED-09).
-    expect(view.probes.find((probe) => probe.key === 'impossibleValues')).toMatchObject({ runs: false, needed: true });
+    expect(view.probes.find((probe) => probe.key === 'spread')).toMatchObject({ runs: false, needed: true });
+    // Impossible values runs, on the Key Fields not mapped to an Entity (FR-ED-25).
+    expect(view.probes.find((probe) => probe.key === 'impossibleValues')).toMatchObject({ runs: true, needed: true, applies: { fields: ['week_start', 'lead_count', 'lead_channel'] } });
     // Not offered for an aggregate.
     expect(view.probes.some((probe) => probe.key === 'datesInOrder')).toBe(false);
   });

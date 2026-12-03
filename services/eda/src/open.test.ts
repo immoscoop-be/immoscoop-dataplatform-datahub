@@ -75,12 +75,12 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`);
   });
 
   it('Volume over time narrowed to a finding: the finding and its rows in words, and the SQL on those rows only (DEC-ED-45)', () => {
-    const context = weekly(['week_start'], { measure: null, mayBeEmpty: 'weekends' }, { selection: GAP.selection });
+    const context = weekly(['week_start'], { measure: null }, { selection: GAP.selection });
     const sql = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context, field: 'week_start', finding: GAP, ranAt: RAN_AT });
     expect(sql.split('\n').slice(0, 3)).toEqual([
       '-- From the EDA: Volume over time, with empty periods · week_start, the week of 1 Apr 2024, as it ran on 2 Dec 2026',
       '-- The finding: the week of 1 Apr 2024. It reads only the rows where week_start is from 2024-04-01 to before 2024-04-08.',
-      '-- Its settings then: counted per week; rows only; Saturdays and Sundays may be without rows.',
+      '-- Its settings then: counted per week; rows only.',
     ]);
     expect(sql).not.toContain('measure_sum');
     expect(sql).toContain("where (`week_start` is null or `week_start` >= date '0001-01-01')\n  and (`week_start` >= date '2024-04-01' and `week_start` < date '2024-04-08')\n  and eda_dated.period is not null");

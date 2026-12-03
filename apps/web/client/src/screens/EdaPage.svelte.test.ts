@@ -10,6 +10,8 @@ import {
   probesFor,
   type EdaResource,
   type EdaView,
+  type ImpossibleResult,
+  type ImpossibleRule,
   type OpenInQueryAsk,
   type ProbeKey,
   type ProbeView,
@@ -17,6 +19,7 @@ import {
   type ResultView,
   type RunAnswer,
   type RunView,
+  type ValuesAnswer,
 } from '@datahub/contracts/eda';
 import type { GapScope } from '@datahub/contracts/gaps';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
@@ -221,8 +224,136 @@ const DISGUISED = ran(['week_start', 'lead_source', 'lead_count', 'lead_channel'
   ],
 ]);
 
+/**
+ * Impossible values on the Key Fields that are not mapped (FR-ED-25), as the prototype draws them: week_start has a week
+ * that has not begun yet, on 3 rows of partner; lead_count keeps its rules, among them one of the Owner with a condition;
+ * and lead_channel holds tv, not one of its values, on 4 rows of partner in weeks of September 2026.
+ */
+const IMPOSSIBLE = ran(
+  ['week_start', 'lead_count', 'lead_channel'],
+  [
+    [
+      'week_start',
+      {
+        kind: 'date',
+        rows: 16224,
+        filled: 16224,
+        broken: 3,
+        rules: [
+          { rule: { by: 'dataHub', kind: 'notInFuture' }, broken: 3 },
+          { rule: { by: 'dataHub', kind: 'monday' }, broken: 0 },
+        ],
+        breaking: [{ value: '2026-12-07', rows: 3 }],
+        dates: {
+          first: '2021-01-04',
+          last: '2026-12-07',
+          unit: 'week',
+          periods: [
+            { start: '2021-01-04', rows: 52 },
+            { start: '2021-01-11', rows: 55 },
+            { start: '2026-11-23', rows: 61 },
+            { start: '2026-11-30', rows: 58 },
+            { start: '2026-12-07', rows: 3 },
+          ],
+          after: 1,
+        },
+        numbers: null,
+        texts: null,
+        where: { fields: ['lead_source', 'lead_channel'], date: null, combinations: [{ value: '2026-12-07', keys: ['partner', 'app'], day: null, rows: 3 }], first: null, last: null, shared: [{ field: 'lead_source', value: 'partner' }] },
+        role: 'period',
+      },
+      'look',
+    ],
+    [
+      'lead_count',
+      {
+        kind: 'number',
+        rows: 16224,
+        filled: 16224,
+        broken: 0,
+        rules: [
+          { rule: { by: 'dataHub', kind: 'notNegative' }, broken: 0 },
+          { rule: { by: 'owner', kind: 'notZero', condition: { kind: 'unless', field: 'lead_source', value: 'partner' } }, broken: 0 },
+        ],
+        breaking: [],
+        dates: null,
+        numbers: { lowest: 0, median: 41, highest: 412, start: 0, width: 50, tailFrom: 450, bins: [1200, 5400, 4800, 2600, 1300, 600, 200, 80, 44], tail: 0 },
+        texts: null,
+        where: null,
+        role: 'addsUp',
+      },
+      'expected',
+    ],
+    [
+      'lead_channel',
+      {
+        kind: 'text',
+        rows: 16224,
+        filled: 14277,
+        broken: 4,
+        rules: [{ rule: { by: 'owner', kind: 'onlyValues', values: ['web', 'app', 'partner'] }, broken: 4 }],
+        breaking: [{ value: 'tv', rows: 4 }],
+        dates: null,
+        numbers: null,
+        texts: {
+          values: 4,
+          top: [
+            { value: 'web', rows: 9000 },
+            { value: 'app', rows: 4000 },
+            { value: 'partner', rows: 1273 },
+            { value: 'tv', rows: 4 },
+          ],
+        },
+        where: {
+          fields: ['lead_source'],
+          date: 'week_start',
+          combinations: [
+            { value: 'tv', keys: ['partner'], day: '2026-09-21', rows: 2 },
+            { value: 'tv', keys: ['partner'], day: '2026-09-07', rows: 1 },
+            { value: 'tv', keys: ['partner'], day: '2026-09-14', rows: 1 },
+          ],
+          first: '2026-09-07',
+          last: '2026-09-21',
+          shared: [{ field: 'lead_source', value: 'partner' }],
+        },
+        role: null,
+      },
+      'judge',
+    ],
+  ],
+  {
+    params: {
+      rules: {
+        week_start: [
+          { by: 'dataHub', kind: 'notInFuture' },
+          { by: 'dataHub', kind: 'monday' },
+        ],
+        lead_count: [
+          { by: 'dataHub', kind: 'notNegative' },
+          { by: 'owner', kind: 'notZero', condition: { kind: 'unless', field: 'lead_source', value: 'partner' } },
+        ],
+        lead_channel: [{ by: 'owner', kind: 'onlyValues', values: ['web', 'app', 'partner'] }],
+      },
+    },
+  },
+);
+/** The values of lead_channel as Data Hub looks them up before a first run (FR-ED-25). */
+const CHANNELS: ValuesAnswer = {
+  state: 'ran',
+  field: 'lead_channel',
+  values: [
+    { value: 'web', rows: 9000 },
+    { value: 'app', rows: 4000 },
+    { value: 'partner', rows: 1239 },
+    { value: 'tv', rows: 38 },
+  ],
+  more: 0,
+  filled: 14277,
+  bytes: 120_000,
+};
+
 /** eda as the page meets it: the EDA it holds, and what a run or a reading answers. */
-function fakeEda(view: EdaView | null, answers: RunAnswer[] = []) {
+function fakeEda(view: EdaView | null, answers: (RunAnswer | { state: 'needsRule'; fields: string[] })[] = [], values: ValuesAnswer[] = []) {
   let now = view;
   const client = {
     get: vi.fn(async () => structuredClone(now)),
@@ -233,6 +364,8 @@ function fakeEda(view: EdaView | null, answers: RunAnswer[] = []) {
       if (answer.state === 'ran') now = answer.eda;
       return structuredClone(answer);
     }),
+    // The values of a text, for only these values of Impossible values (FR-ED-25).
+    values: vi.fn(async (): Promise<ValuesAnswer> => structuredClone(values.shift() ?? { state: 'refused', bytes: null, reason: 'nothing more' })),
     read: vi.fn(async (_id: string, probe: ProbeKey, subject: string, reading: 'expected' | 'known' | 'problem') => {
       if (!now) throw new Error('no EDA');
       now = {
@@ -298,14 +431,15 @@ function show(
   options: {
     tab?: EdaTab;
     probe?: ProbeKey | null;
-    answers?: RunAnswer[];
+    answers?: (RunAnswer | { state: 'needsRule'; fields: string[] })[];
+    values?: ValuesAnswer[];
     recorder?: ReturnType<typeof fakeRecorder>;
     onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
     table?: (id: string) => Promise<EdaTable>;
     onguide?: () => void;
   } = {},
 ) {
-  const client = fakeEda(view, options.answers);
+  const client = fakeEda(view, options.answers, options.values);
   const onchanged = vi.fn();
   const go = vi.fn();
   const { rerender } = render(EdaPage, {
@@ -425,7 +559,7 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     expect(setup.getByRole('img', { name: 'Gaps: 1 of 2 needed' })).toBeTruthy();
     expect(setup.getByRole('img', { name: 'Relations between fields: None needed' })).toBeTruthy();
     // Needed EDA-Probes Data Hub does not run yet are coming, and still count (OP-ED-09).
-    expect(setup.getByText(/3 needed EDA-Probes are coming/)).toBeTruthy();
+    expect(setup.getByText(/2 needed EDA-Probes are coming/)).toBeTruthy();
     expect(setup.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['The rows1 of 3 needed', 'The Key Fields4 started, 0 complete', 'Two columns togetherNone needed', 'Other Resources0 of 1 needed']);
     expect(setup.getByText(/The last EDA-Probe ran on 21 Nov, by An Claes\./)).toBeTruthy();
 
@@ -772,7 +906,7 @@ describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
   it('filters on the needed ones, those Data Hub runs, or those added, and searches by name and question', async () => {
     const sheet = await openList(viewOf({ grainHolds: GRAIN_HOLDS }), 'Basis');
     await fireEvent.click(sheet.getByRole('radio', { name: 'Data Hub runs it' }));
-    expect(sheet.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Basis', 'Gaps', 'Weight']);
+    expect(sheet.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Basis', 'Gaps', 'Weight', 'Correctness']);
     expect(rows(sheet, 'Basis')).toEqual(['The Grain holds', 'Date range', 'Volume over time, with empty periods']);
     expect(rows(sheet, 'Gaps')).toEqual(['Nulls per Key Field', 'Disguised nulls']);
     expect(rows(sheet, 'Weight')).toEqual(['Distribution of numbers', 'Distribution of categories']);
@@ -889,6 +1023,20 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     const run = await screen.findByRole('button', { name: /^Run$/ });
     expect((run as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole('status').textContent).toContain('the Data Team records its Grain first');
+  });
+
+  it('runs Date range on a date added while no field holds the date of its model type, and says it stays incomplete (DEC-ED-58)', async () => {
+    const roleless = { ...WEEKLY, fields: WEEKLY.fields.map((field) => (field.role === 'period' ? { ...field, role: null } : field)) };
+    const { client } = show(viewOf({}, roleless), { probe: 'dateRange' });
+    const run = await screen.findByRole('button', { name: /^Run$/ });
+    expect((run as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toContain('Add a date to run it on; it stays incomplete until the Data Team records that date');
+    await fireEvent.click(screen.getByRole('button', { name: /Add a date/ }));
+    expect(rowNames()).toEqual(['week_start']);
+    expect((screen.getByRole('button', { name: /^Run$/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('status').textContent).toContain('It runs on the dates added, here week_start, but stays incomplete until a field holds the date its model type names.');
+    await fireEvent.click(screen.getByRole('button', { name: /^Run$/ }));
+    expect(client.run).toHaveBeenLastCalledWith('r2', 'dateRange', { fields: ['week_start'] });
   });
 
   it('draws The Grain holds in one row for the table, without Remove: the Grain values on more than one row, the numbers and examples (FR-ED-07)', async () => {
@@ -1503,5 +1651,183 @@ describe('Disguised nulls (DEC-ED-35)', () => {
     const quiet = within(step('Gaps').getByRole('article', { name: 'Disguised nulls' }));
     expect(quiet.getByRole('paragraph').textContent).toBe('Every row says something in all 4 fields.');
     expect(quiet.getByText('every value says something')).toBeTruthy();
+  });
+});
+
+describe('Impossible values (FR-ED-25)', () => {
+  /** The rules of a field on the grey of its row. */
+  const grey = (field: string) => within(document.querySelector(`section.row[aria-label="${field}"] .settings`) as HTMLElement);
+  const runButton = () => screen.getByRole('button', { name: /^Run( again)?$/ }) as HTMLButtonElement;
+  const RULES = IMPOSSIBLE.params.rules as Record<string, unknown>;
+
+  it('is set on the Key Fields that are not mapped, with the rules Data Hub fills in, and waits while a text has none (DEC-ED-28, DEC-ED-30)', async () => {
+    const { client } = show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'impossibleValues', values: [CHANNELS] });
+    expect(await screen.findByRole('heading', { level: 2, name: 'Impossible values' })).toBeTruthy();
+    expect(screen.getByText(/^It checks every value against what can be true for its field/)).toBeTruthy();
+    expect(rowNames()).toEqual(['week_start', 'lead_count', 'lead_channel']);
+    // A date: not in the future and, as the period, a Monday, ticked with their why; not before a date, the Owner's, unticked.
+    expect((grey('week_start').getByRole('checkbox', { name: 'Not in the future' }) as HTMLInputElement).checked).toBe(true);
+    expect((grey('week_start').getByRole('checkbox', { name: 'A Monday' }) as HTMLInputElement).checked).toBe(true);
+    expect(grey('week_start').getByText('Filled in: its period is a week, Monday to Sunday.')).toBeTruthy();
+    expect((grey('week_start').getByRole('checkbox', { name: 'Not before' }) as HTMLInputElement).checked).toBe(false);
+    expect((grey('lead_count').getByRole('checkbox', { name: 'Not negative' }) as HTMLInputElement).checked).toBe(true);
+    expect(grey('lead_count').getByText('Filled in: it adds up, so it counts.')).toBeTruthy();
+    expect(grey('lead_count').getByRole('textbox', { name: 'The number of Not above' })).toBeTruthy();
+    // A text: the values Data Hub found, the most first, with their share, to tick; Run waits for it.
+    expect(client.values).toHaveBeenCalledWith('r2', 'lead_channel', false);
+    await waitFor(() => expect(grey('lead_channel').getAllByRole('checkbox').map((box) => box.parentElement?.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['web 63%', 'app 28%', 'partner 8.7%', 'tv 38 rows']));
+    expect(document.querySelector('section.row[aria-label="lead_channel"] .needs')?.textContent).toBe('Tick the values lead_channel can have, or add Any value can be true. Run waits for it.');
+    expect(runButton().disabled).toBe(true);
+    expect(line().textContent).toContain('It waits until every field has a rule: lead_channel.');
+  });
+
+  it('asks to approve a look-up of the values of a text above what runs freely', async () => {
+    const { client } = show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'impossibleValues', values: [{ state: 'approve', bytes: 300_000_000 }, CHANNELS] });
+    await screen.findByRole('heading', { level: 2, name: 'Impossible values' });
+    expect(await grey('lead_channel').findByText(/^Looking up its values reads 300 MB/)).toBeTruthy();
+    await fireEvent.click(grey('lead_channel').getByRole('button', { name: /Approve/ }));
+    expect(client.values).toHaveBeenLastCalledWith('r2', 'lead_channel', true);
+    expect(await grey('lead_channel').findByRole('checkbox', { name: /web/ })).toBeTruthy();
+  });
+
+  it('runs once the values of a text are ticked, with the rules of every field, and says which fields eda still waits for (DEC-ED-30)', async () => {
+    const ran = viewOf({ grainHolds: GRAIN_HOLDS, impossibleValues: IMPOSSIBLE });
+    const { client } = show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'impossibleValues', values: [CHANNELS], answers: [{ state: 'needsRule', fields: ['lead_channel'] }, { state: 'ran', eda: ran }] });
+    await screen.findByRole('heading', { level: 2, name: 'Impossible values' });
+    for (const value of ['web', 'app', 'partner']) await fireEvent.click(await grey('lead_channel').findByRole('checkbox', { name: new RegExp(`^${value}`) }));
+    expect(runButton().disabled).toBe(false);
+    await fireEvent.click(runButton());
+    expect(client.run).toHaveBeenLastCalledWith('r2', 'impossibleValues', {
+      fields: ['week_start', 'lead_count', 'lead_channel'],
+      params: { rules: { week_start: RULES.week_start, lead_count: [{ by: 'dataHub', kind: 'notNegative' }], lead_channel: RULES.lead_channel } },
+    });
+    expect((await screen.findByRole('alert')).textContent).toBe('It did not run: it waits for a rule on lead_channel.');
+    await fireEvent.click(runButton());
+    expect(await screen.findByRole('article', { name: 'week_start' })).toBeTruthy();
+  });
+
+  it('adds a rule with a condition in the window of a rule, kept on the row until Run again (DEC-ED-49)', async () => {
+    const view = viewOf({ grainHolds: GRAIN_HOLDS, impossibleValues: IMPOSSIBLE });
+    const { client } = show(view, { probe: 'impossibleValues', answers: [{ state: 'ran', eda: view }] });
+    await screen.findAllByRole('article');
+    // The rule of the Owner kept with the EDA, with its condition.
+    expect(grey('lead_count').getByText('Not zero')).toBeTruthy();
+    expect(grey('lead_count').getByText('unless')).toBeTruthy();
+    await fireEvent.click(grey('lead_count').getByRole('button', { name: 'Add a rule' }));
+    const window = within(screen.getByRole('dialog', { name: /New rule/ }));
+    expect(window.getByText('Rule of lead_count · Impossible values')).toBeTruthy();
+    // Those in its list already are marked and cannot be chosen.
+    expect((window.getByRole('radio', { name: /Not negative/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((window.getByRole('radio', { name: /Not zero/ }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(window.getByRole('radio', { name: /Not below/ }));
+    await fireEvent.input(window.getByRole('textbox', { name: 'Number' }), { target: { value: '5' } });
+    await fireEvent.click(within(window.getByRole('radiogroup', { name: 'Condition' })).getAllByRole('radio')[1] as HTMLElement);
+    await fireEvent.change(window.getByRole('combobox', { name: 'Unless or only when' }), { target: { value: 'onlyWhen' } });
+    await fireEvent.change(window.getByRole('combobox', { name: 'The field' }), { target: { value: 'lead_source' } });
+    await fireEvent.input(window.getByRole('combobox', { name: 'The value' }), { target: { value: 'partner' } });
+    expect(document.querySelector('.reads')?.textContent).toBe('Not below 5, only when lead_source is partner.');
+    await fireEvent.click(window.getByRole('button', { name: 'Add the rule' }));
+    expect(screen.queryByRole('dialog', { name: /New rule/ })).toBeNull();
+    expect(grey('lead_count').getByText('Not below 5')).toBeTruthy();
+    expect(line().textContent).toContain('The rules changed on lead_count run with Run again.');
+    await fireEvent.click(runButton());
+    expect(client.run).toHaveBeenLastCalledWith('r2', 'impossibleValues', {
+      fields: IMPOSSIBLE.fields,
+      params: { rules: { ...RULES, lead_count: [...(RULES.lead_count as unknown[]).slice(0, 1), { by: 'owner', condition: { kind: 'onlyWhen', field: 'lead_source', value: 'partner' }, kind: 'notBelow', number: 5 }, ...(RULES.lead_count as unknown[]).slice(1)] } },
+    });
+  });
+
+  it('gives a text Any value can be true with the why of the Owner, as its only rule, and runs on it (DEC-ED-57)', async () => {
+    const { client } = show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'impossibleValues', values: [CHANNELS] });
+    await screen.findByRole('heading', { level: 2, name: 'Impossible values' });
+    await grey('lead_channel').findByRole('checkbox', { name: /^web/ });
+    await fireEvent.click(grey('lead_channel').getByRole('button', { name: 'Add a rule' }));
+    const window = within(screen.getByRole('dialog', { name: /New rule/ }));
+    expect(window.getByRole('radio', { name: /Any value can be true/ }).getAttribute('aria-checked')).toBe('true');
+    // No condition: it breaks nothing.
+    expect(window.queryByRole('radiogroup', { name: 'Condition' })).toBeNull();
+    const add = window.getByRole('button', { name: 'Add the rule' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    await fireEvent.input(window.getByRole('textbox', { name: 'Why' }), { target: { value: ' free text of the form ' } });
+    expect(document.querySelector('.reads')?.textContent).toBe('Any value can be true.');
+    await fireEvent.click(add);
+    // On the grey: the rule with its why, its values no longer to tick, and Run no longer waits.
+    expect(grey('lead_channel').getByText('Any value can be true')).toBeTruthy();
+    expect(grey('lead_channel').getByText('free text of the form')).toBeTruthy();
+    expect(grey('lead_channel').queryByRole('checkbox', { name: /^web/ })).toBeNull();
+    expect(grey('lead_channel').queryByRole('button', { name: 'Add a rule' })).toBeNull();
+    await fireEvent.click(runButton());
+    expect(client.run).toHaveBeenLastCalledWith('r2', 'impossibleValues', {
+      fields: ['week_start', 'lead_count', 'lead_channel'],
+      params: { rules: { week_start: RULES.week_start, lead_count: [{ by: 'dataHub', kind: 'notNegative' }], lead_channel: [{ by: 'owner', kind: 'anyValue', why: 'free text of the form' }] } },
+    });
+  });
+
+  it('offers Any value can be true only on a text without ticked values', async () => {
+    show(viewOf({ grainHolds: GRAIN_HOLDS }), { probe: 'impossibleValues', values: [CHANNELS] });
+    await screen.findByRole('heading', { level: 2, name: 'Impossible values' });
+    await fireEvent.click(await grey('lead_channel').findByRole('checkbox', { name: /^web/ }));
+    await fireEvent.click(grey('lead_channel').getByRole('button', { name: 'Add a rule' }));
+    const any = within(screen.getByRole('dialog', { name: /New rule/ })).getByRole('radio', { name: /Any value can be true/ }) as HTMLButtonElement;
+    expect(any.disabled).toBe(true);
+    expect(any.title).toBe('Only as its only rule: untick its values first.');
+  });
+
+  it('shows a card per field as the prototype does: its chart, the rows as an example or where they lie, its numbers, its conclusion and its question (DEC-ED-45)', async () => {
+    const onquery = vi.fn(async () => {});
+    show(viewOf({ grainHolds: GRAIN_HOLDS, impossibleValues: IMPOSSIBLE }), { probe: 'impossibleValues', onquery });
+    await screen.findAllByRole('article');
+    expect(line().querySelector('.conclusion')?.textContent).toBe('2 of its 3 fields have impossible values: a week that has not begun yet in week_start, and tv in lead_channel. lead_count is as expected.');
+    const card = (field: string) => screen.getByRole('article', { name: field });
+    const numbers = (field: string) => within(card(field)).getAllByRole('row').map((one) => one.textContent);
+    const text = (field: string, selector: string) => card(field).querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim();
+    // A period date: its weeks, those after today and their rows, the rule kept, the first and the last week; the last without its year in the year it is now.
+    expect(numbers('week_start').map((one) => one?.replace(/^Last week7 Dec( 2026)?$/, 'Last week7 Dec'))).toEqual(['Weeks310', 'After today1', 'Rows in it3', 'Not on a Monday0', 'First week4 Jan 2021', 'Last week7 Dec']);
+    expect(numbers('lead_count')).toEqual(['Rows16,224', 'Below 00', 'Zerounless lead_source is partner0', 'Lowest0', 'Median41', 'Highest412']);
+    expect(numbers('lead_channel')).toEqual(['Values found4', 'It may have3', 'Not one of themtv', 'Rows with tv4', 'Empty1,947 · in Nulls']);
+    // The charts: the rows per week against today, the rows per bin with the median, the share of each value.
+    expect(within(card('week_start')).getByRole('img', { name: /^week_start from 4 Jan 2021 to 7 Dec( 2026)?, against today$/ }).textContent).toContain('not begun yet');
+    const histogram = within(card('lead_count')).getByRole('img', { name: 'lead_count from 0 to 412' });
+    expect(histogram.querySelectorAll('.bin')).toHaveLength(9);
+    expect(histogram.textContent).toContain('median 41');
+    expect(histogram.textContent).toContain('none');
+    expect(within(card('lead_channel')).getByRole('img', { name: /^The share of each value of lead_channel/ })).toBeTruthy();
+    // Under the chart: the rows as an example where the date is the field itself, else where they lie.
+    const under = (field: string) => [text(field, '.ex .meta'), text(field, '.ex')?.replace(text(field, '.ex .meta') ?? '', '').trim()];
+    expect(under('week_start')).toEqual(['The rows', '2026-12-07 · partner · app · 3 rows']);
+    expect(under('lead_channel')).toEqual(['Where', 'lead_channel tv on 4 rows, all lead_source partner, weeks of September 2026']);
+    expect(card('lead_count').querySelector('.ex')).toBeNull();
+    // The conclusion of each field, and its question specific to what breaks.
+    expect(text('week_start', '.conclusion')).toBe('1 week starts after today: 2026-12-07, on 3 rows, all lead_source partner. Every week starts on a Monday.');
+    expect(text('lead_channel', '.conclusion')).toBe('4 rows have tv, which is not one of its values: all lead_source partner, in weeks of September 2026.');
+    expect(text('lead_count', '.conclusion')).toBe('No count below 0. Not zero, unless lead_source is partner: no row breaks it. The lowest is 0, the highest 412. Whether 412 can be, only you can say, with Not above.');
+    expect(card('week_start').textContent).toContain('A week that has not begun yet. What is it?');
+    expect(card('lead_channel').textContent).toContain('tv is not one of its values. What is it?');
+    expect(card('lead_count').textContent).toContain('Nothing to read.');
+    expect(within(row('week_start')).getByText('Look at this')).toBeTruthy();
+    await fireEvent.click(within(card('lead_channel')).getByRole('button', { name: 'tv · 4 rows' }));
+    const pop = within(screen.getByRole('dialog', { name: 'tv · 4 rows' }));
+    await fireEvent.click(pop.getByRole('button', { name: /Open in Query/ }));
+    expect(onquery).toHaveBeenCalledWith('impossibleValues', expect.objectContaining({ finding: { label: 'lead_channel is tv', selection: { where: [{ kind: 'equals', field: 'lead_channel', value: 'tv' }] } } }));
+  });
+
+  it('says on the card of a field no rule limits only that, with the why of the Owner (DEC-ED-57)', async () => {
+    const free: ImpossibleRule = { by: 'owner', kind: 'anyValue', why: 'free text of the form' };
+    const channel: ImpossibleResult = { kind: 'text', rows: 16224, filled: 14277, broken: 0, rules: [{ rule: free, broken: 0 }], breaking: [], dates: null, numbers: null, texts: null, where: null, role: null };
+    const run = { ...IMPOSSIBLE, params: { rules: { ...RULES, lead_channel: [free] } }, results: IMPOSSIBLE.results.map((one) => (one.subject === 'lead_channel' ? { ...one, data: channel, reading: 'expected' as const } : one)) };
+    show(viewOf({ impossibleValues: run }), { probe: 'impossibleValues' });
+    const card = await screen.findByRole('article', { name: 'lead_channel' });
+    expect(within(card).getByText('free text of the form')).toBeTruthy();
+    expect(within(card).getAllByRole('row').map((one) => one.textContent)).toEqual(['Rows16,224', 'Empty1,947 · in Nulls']);
+    expect(card.querySelector('.conclusion')?.textContent).toBe('No rule limits it: any value can be true.');
+    expect(line().querySelector('.conclusion')?.textContent).toContain('No rule limits lead_channel: any value can be true.');
+  });
+
+  it('shows on its card how many fields have impossible values, the breaking values written in its drawing', async () => {
+    show(viewOf({ grainHolds: GRAIN_HOLDS, impossibleValues: IMPOSSIBLE }));
+    await screen.findByRole('heading', { level: 1, name: 'Weekly lead volume' });
+    const card = within(step('Correctness').getByRole('article', { name: 'Impossible values' }));
+    expect(card.getByRole('paragraph').textContent).toBe('2 fields have impossible values: lead_channel the most, on 4 rows.');
+    expect(within(card.getByRole('img', { name: 'Impossible values' })).getByText('2 fields with impossible values')).toBeTruthy();
   });
 });

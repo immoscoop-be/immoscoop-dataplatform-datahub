@@ -1,7 +1,7 @@
 import { EDA_STEPS, PROBE_KEYS, PROBES, type EdaView, type ProbeBlock, type ProbeKey, type ProbeView } from '@datahub/contracts/eda';
 import type { FlowStep } from '@datahub/ui/containers/FlowBox.svelte';
 import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
-import { overallReading, PROBE_ABOUT, PROBE_TEXTS, READING_LOOK, STEP_TEXTS, stillMissing } from './eda.js';
+import { onDates, overallReading, PROBE_ABOUT, PROBE_TEXTS, READING_LOOK, STEP_TEXTS, stillMissing } from './eda.js';
 import { askOf, cardSentence, saidText } from './edaWords.js';
 
 /**
@@ -20,6 +20,7 @@ const HOW: Readonly<Partial<Record<ProbeKey, string>>> = {
   distributionOfCategories: 'eda.flow.how.distributionOfCategories',
   dateRange: 'eda.flow.how.dateRange',
   disguisedNulls: 'eda.flow.how.disguisedNulls',
+  impossibleValues: 'eda.flow.how.impossibleValues',
 };
 
 /** The Learning Card of an EDA-Probe, where one is written. */
@@ -91,7 +92,7 @@ export function edaFlowOf(view: EdaView, options: { here?: ProbeKey | null; card
       ...(coming
         ? { how: t('eda.detail.coming.text') }
         : block
-          ? { how: t(BLOCKED[block].how) }
+          ? { how: t(block === 'noRoleDate' && onDates(probe.key) ? 'eda.block.noRoleDate.none' : BLOCKED[block].how) }
           : how
             ? { how: t(how, { date: probe.applies.fields[0] ?? '' }) }
             : {}),

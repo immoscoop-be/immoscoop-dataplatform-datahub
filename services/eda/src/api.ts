@@ -12,7 +12,9 @@ import {
   type ProbeRunAnswer,
   type RunAnswer,
   type RunView,
+  ruleKindOf,
   type Selection,
+  type ValuesAnswer,
   WHOLE_TABLE,
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -22,6 +24,7 @@ import { digResult, digSql } from './dig.js';
 import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type Outcome, parseSelection, RUNNERS, settingOf } from './probes/index.js';
+import { valuesResult, valuesSql } from './probes/impossible.js';
 import { ResultRefused, TIME_ZONE, UnsafeValue } from './probes/sql.js';
 import { type Query, QueryRefused, QueryUnavailable } from './query.js';
 import { coversOf, explorable, NEEDED, type NeededOf, runView, viewOf } from './view.js';
@@ -91,6 +94,20 @@ export function parseDig(body: unknown): { selection: Selection; approve: boolea
   // The whole table has no rest to set it against.
   if (isWholeTable(rows)) return 'A dig takes a selection of at least one condition.';
   return { selection: rows, approve };
+}
+
+/**
+ * A look at the values of a text for the rule only these values (TR-ED-15): its field, and whether the User approves
+ * what it reads; a string says what does not fit.
+ */
+export function parseValues(body: unknown): { field: string; approve: boolean } | string {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return 'Send a JSON object.';
+  const { field, approve = false, ...rest } = body as Record<string, unknown>;
+  const unknown = Object.keys(rest)[0];
+  if (unknown !== undefined) return `A look at the values has no field ${unknown}.`;
+  if (typeof field !== 'string' || field === '') return 'field is the name of a field.';
+  if (typeof approve !== 'boolean') return 'approve is true or false.';
+  return { field, approve };
 }
 
 /** The reading of a result: its subject, '' for the table as a whole or a field, and the reading (FR-ED-11). */
@@ -245,18 +262,31 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       // Without fields, an EDA-Probe added before runs again on its own fields, not those it would start from, so that a
       // field taken out of it does not come back by itself (FR-ED-06, DEC-ED-40); without parameters too, on its own
       // parameters. A field says nothing by the lists of the Disguised nulls of this EDA, once added with them (DEC-ED-35).
+      // An EDA-Probe that keeps what a request leaves out of its parameters, such as the rules of a field of Impossible
+      // values, takes it from the EDA (FR-ED-25).
+      const runner = RUNNERS[probe];
       const again = asked.fields === undefined;
-      const added = again || selection.where.some((condition) => condition.kind === 'saysNothing') ? (await edas.state(eda.id)).probes : [];
+      const added =
+        again || runner?.mergesKept || selection.where.some((condition) => condition.kind === 'saysNothing') ? (await edas.state(eda.id)).probes : [];
       let given: { fields?: string[]; params?: Record<string, unknown> } = asked;
-      const kept = again ? added.find((one) => one.probe === probe) : undefined;
+      const own = added.find((one) => one.probe === probe);
+      const kept = again ? own : undefined;
       if (kept) given = { fields: kept.fields, params: asked.params ?? kept.params };
       const disguised = disguisedOf(added.find((one) => one.probe === 'disguisedNulls')?.params);
-      const setting = settingOf(probe, source, given);
+      const setting = settingOf(probe, source, given, runner?.mergesKept ? own?.params : undefined);
       if ('problem' in setting) {
         return reply.code(setting.problem === 'invalid' ? 400 : 422).send({ error: setting.problem === 'invalid' ? 'invalid_request' : 'cannot_run', message: setting.message });
       }
-      const runner = RUNNERS[probe];
       if (!runner) return reply.code(422).send({ error: 'cannot_run', message: 'Data Hub does not run this EDA-Probe yet.' });
+      // A field it is set on without a rule is not covered: the run waits for one (DEC-ED-30).
+      const waiting = runner.waitsFor?.(setting) ?? [];
+      if (waiting.length > 0) {
+        return reply.code(409).send({
+          error: 'needs_rule',
+          message: `${PROBES[probe].name} waits for a rule on ${waiting.join(', ')} (DEC-ED-30).`,
+          fields: waiting,
+        });
+      }
       const context = { source, ...setting, selection, disguised, today: todayAt(now()) };
       let sql: string;
       try {
@@ -354,6 +384,49 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       // Not kept in eda: the Query Log of query holds the run.
       request.log.info({ resource: source.resource.id, runId: answer.runId, bytes: answer.bytes }, 'A dig into a selection ran; it is not kept');
       return { state: 'ran', selection: asked.selection, result, ranAt: now().toISOString(), bytes: answer.bytes } satisfies DigAnswer;
+    } catch (error) {
+      return unavailable(error, reply, request);
+    }
+  });
+
+  // The values of a text with their rows, the 50 on the most rows, through query as the User with the Pre-flight of a
+  // run (TR-ED-15): what the window of the rule only these values offers. It changes nothing of the EDA.
+  app.post<{ Params: { id: string }; Body: unknown }>('/resources/:id/eda/probes/impossibleValues/values', async (request, reply) => {
+    const asked = parseValues(request.body);
+    if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
+    try {
+      const source = await sourceOf(request);
+      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const eda = await edas.ofResource(source.resource.id);
+      if (!eda) return reply.code(404).send(NO_EDA);
+      const field = source.resource.fields.find((candidate) => candidate.name === asked.field);
+      if (!field) return reply.code(400).send({ error: 'invalid_request', message: `${asked.field} is no field of this Resource.` });
+      if (ruleKindOf(field) !== 'text') {
+        return reply.code(400).send({ error: 'invalid_request', message: `${asked.field} is not a text: only a text has the rule only these values.` });
+      }
+      const sql = valuesSql(source, field.name);
+
+      let answer: ProbeRunAnswer;
+      try {
+        answer = await query.run(source.resource.id, { probe: 'impossibleValues', sql, approve: asked.approve }, authorization(request));
+      } catch (error) {
+        if (error instanceof QueryRefused) return reply.code(error.status).send({ error: error.status === 404 ? 'not_found' : 'forbidden', message: error.message });
+        throw error;
+      }
+      // What the Pre-flight asks is passed on: to approve, or that it cannot run, as for a run (FR-ED-06).
+      if (answer.state !== 'ran') return answer satisfies ValuesAnswer;
+
+      let found: ReturnType<typeof valuesResult>;
+      try {
+        found = valuesResult(answer.rows);
+      } catch (error) {
+        if (!(error instanceof AnswerMismatch)) throw error;
+        request.log.error({ err: error, probe: 'impossibleValues', runId: answer.runId }, 'The answer of query does not have the shape of the SQL of the values');
+        return reply.code(502).send({ error: 'bad_answer', message: 'The values could not be read; the run is in the Query Log.' });
+      }
+      // Not kept in eda: the Query Log of query holds the run.
+      request.log.info({ resource: source.resource.id, runId: answer.runId, bytes: answer.bytes }, 'The values of a text were read; they are not kept');
+      return { state: 'ran', field: field.name, ...found, bytes: answer.bytes } satisfies ValuesAnswer;
     } catch (error) {
       return unavailable(error, reply, request);
     }

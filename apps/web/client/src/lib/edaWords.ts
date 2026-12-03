@@ -1,4 +1,5 @@
 import {
+  anyValueOf,
   headOf,
   roleDate,
   type CategoriesResult,
@@ -6,9 +7,13 @@ import {
   type DigResult,
   type DisguisedResult,
   type DistributionResult,
+  type EdaField,
   type EdaResource,
   type EdaView,
   type GrainResult,
+  type ImpossibleResult,
+  type ImpossibleRule,
+  type ImpossibleWhere,
   type NullsResult,
   type ProbeKey,
   type ProbeView,
@@ -21,7 +26,7 @@ import type { Language } from '@datahub/contracts/messages';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { day } from '@datahub/ui/foundations/when.js';
 import { conditionOfValue, sharesOf, splitAt, strongestIn, strongestOf } from './dig.js';
-import { isoWeek, number, percent, periodDay, stillMissing } from './eda.js';
+import { isoWeek, number, percent, periodDay, RULE_TEXTS, stillMissing } from './eda.js';
 import { roleWords } from './typeFields.js';
 
 /**
@@ -222,9 +227,15 @@ export function volumeConclusion(results: readonly ResultView[], language: Langu
   if (results.length === 1 && only) return volumeSentence(only.data as VolumeResult, language);
   const empties = results.reduce((sum, result) => sum + (result.data as VolumeResult).empty.length, 0);
   const dates = results.map((result) => result.subject);
-  return empties > 0
-    ? [{ key: 'eda.volume.summary.some', values: { count: empties } }, { key: 'eda.volume.summary.dates', names: { fields: listed(dates) } }]
-    : [{ key: 'eda.volume.summary.none' }, { key: 'eda.volume.summary.dates', names: { fields: listed(dates) } }];
+  if (empties === 0) return [{ key: 'eda.volume.summary.none' }, { key: 'eda.volume.summary.dates', names: { fields: listed(dates) } }];
+  // Per date, so that a date without any empty period is not taken for one that has them.
+  const some = results.filter((result) => (result.data as VolumeResult).empty.length > 0);
+  const none = results.filter((result) => (result.data as VolumeResult).empty.length === 0).map((result) => result.subject);
+  return [
+    { key: 'eda.volume.summary.some', values: { count: empties } },
+    ...some.map((result, index): Said => ({ key: index === 0 ? 'eda.volume.summary.by' : 'eda.volume.summary.byMore', values: { count: (result.data as VolumeResult).empty.length }, names: { field: result.subject } })),
+    none.length > 0 ? { key: 'eda.volume.summary.without', values: { count: none.length }, names: { fields: listed(none) } } : { key: 'eda.volume.summary.end' },
+  ];
 }
 
 function volumeCard(probe: ProbeView, language: Language): Said[] {
@@ -448,6 +459,295 @@ function dateRangeCard(probe: ProbeView, language: Language): Said[] {
   return [spanOf({ ...result, first: result.first, last: result.last }, language), { key: 'eda.card.dateRange.rest', values: { periods: periodsOf(result.unit, result.periods) } }];
 }
 
+// Impossible values (FR-ED-25)
+
+/** A rule in words, with its day or its number, such as "Not before 4 Jan 2021" or "Not above 412"; its condition apart. */
+export function ruleText(rule: ImpossibleRule, language: Language): string {
+  const name = t(RULE_TEXTS[rule.kind]);
+  if (rule.kind === 'notBefore') return `${name} ${dayOfDate(rule.day, language)}`;
+  if (rule.kind === 'notBelow' || rule.kind === 'notAbove') return `${name} ${number(rule.number, language)}`;
+  return name;
+}
+
+/** The value of a condition as a name: a day as it is written, a number, true or false. */
+export const conditionName = (value: string | number | boolean): string => String(value);
+
+/**
+ * A rule in one sentence, as the window of a rule says how it reads (DEC-ED-49): "Not zero, unless lead_source is
+ * partner."; the field and the value go in as names.
+ */
+export function ruleReads(rule: ImpossibleRule, language: Language): Said {
+  const condition = rule.condition;
+  return { key: 'eda.rule.reads', values: { rule: ruleText(rule, language), kind: condition?.kind ?? 'none' }, names: { field: condition?.field ?? '', value: condition ? conditionName(condition.value) : '' } };
+}
+
+/** A value that breaks a rule as a sentence names it: as it is, or the empty text and only spaces in words. */
+export const breakingName = (value: string): string => (value.trim() === '' ? nothingName(value) : value);
+
+/** The fields of a Resource, by which a sentence knows whether a date is counted per week. */
+type Fields = readonly Pick<EdaField, 'name' | 'role'>[];
+
+/** Whether a date of the Resource is counted per week: the period of an aggregate (DEC-ED-23). */
+const isWeekly = (fields: Fields | undefined, name: string | null): boolean => name !== null && fields?.find((field) => field.name === name)?.role === 'period';
+
+/** A month of a year in words, such as "September 2026". */
+const monthOf = (date: string, language: Language): string =>
+  new Intl.DateTimeFormat(language === 'nl' ? 'nl-BE' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date.slice(0, 10)}T00:00:00Z`));
+
+/**
+ * The periods the rows that break a rule fall in, by the date of the time role of the Resource (TR-ED-15): "the week
+ * of 7 Sep 2026", "weeks of September 2026", or "days from 2 Sep 2026 to 3 Oct 2026"; null without that date.
+ */
+export function periodsSaid(where: ImpossibleWhere, fields: Fields | undefined, language: Language): { text: string; one: boolean } | null {
+  const { first, last } = where;
+  if (!where.date || !first || !last) return null;
+  const unit = isWeekly(fields, where.date) ? 'week' : 'day';
+  if (first === last) return { text: t('eda.impossible.where.one', { unit, day: dayOfDate(first, language) }), one: unit === 'day' };
+  if (first.slice(0, 7) === last.slice(0, 7)) return { text: t('eda.impossible.where.month', { unit, month: monthOf(first, language) }), one: false };
+  return { text: t('eda.impossible.where.span', { unit, first: dayOfDate(first, language), last: dayOfDate(last, language) }), one: false };
+}
+
+/** The rule a field breaks on the most rows: what its conclusion and its question lead with. */
+export function leadingRule(result: ImpossibleResult): ImpossibleResult['rules'][number] | undefined {
+  return [...result.rules].filter((one) => one.broken > 0).sort((a, b) => b.broken - a.broken)[0];
+}
+
+/** Whether a value breaks a rule, its condition aside: to name with a rule only the values that break it. */
+function breaksRule(rule: ImpossibleRule, value: string): boolean {
+  const amount = Number(value);
+  switch (rule.kind) {
+    case 'monday':
+      return new Date(`${value.slice(0, 10)}T00:00:00Z`).getUTCDay() !== 1;
+    case 'notBefore':
+      return value.slice(0, 10) < rule.day;
+    case 'notNegative':
+      return amount < 0;
+    case 'notBelow':
+      return amount < rule.number;
+    case 'notAbove':
+      return amount > rule.number;
+    case 'notZero':
+      return amount === 0;
+    case 'wholeNumber':
+      return !Number.isInteger(amount);
+    default:
+      return true;
+  }
+}
+
+/**
+ * The values that break a rule, at most three, the most first: for not in the future, the periods that start after the
+ * day it ran, or else the values; for any other rule, the values that break it.
+ */
+function valuesBreaking(result: ImpossibleResult, rule: ImpossibleRule): string[] {
+  if (rule.kind === 'notInFuture' && result.dates && result.dates.after > 0) return result.dates.periods.slice(-result.dates.after).map((period) => period.start).slice(0, 3);
+  return result.breaking.filter((one) => breaksRule(rule, one.value)).map((one) => breakingName(one.value)).slice(0, 3);
+}
+
+/** How many values break a rule: the periods after today for not in the future, else the values named. */
+const breakingCount = (result: ImpossibleResult, rule: ImpossibleRule): number =>
+  rule.kind === 'notInFuture' && result.dates && result.dates.after > 0 ? result.dates.after : Math.max(1, valuesBreaking(result, rule).length);
+
+/** What the rows that break a rule are, such as "below 0" or "not on a Monday"; not in the future and only these values lead in words of their own. */
+const WHAT_TEXTS: Readonly<Record<ImpossibleRule['kind'], string>> = {
+  notInFuture: 'eda.impossible.what.notInFuture',
+  monday: 'eda.impossible.what.monday',
+  notBefore: 'eda.impossible.what.notBefore',
+  notNegative: 'eda.impossible.what.notNegative',
+  notBelow: 'eda.impossible.what.notBelow',
+  notAbove: 'eda.impossible.what.notAbove',
+  notZero: 'eda.impossible.what.notZero',
+  wholeNumber: 'eda.impossible.what.wholeNumber',
+  onlyValues: 'eda.impossible.what.onlyValues',
+  anyValue: 'eda.impossible.what.onlyValues',
+};
+
+/** A rule no row breaks, said by name: "Every week starts on a Monday.". Any value can be true is never broken nor kept. */
+const KEPT_TEXTS: Readonly<Record<ImpossibleRule['kind'], string>> = {
+  notInFuture: 'eda.impossible.kept.notInFuture',
+  monday: 'eda.impossible.kept.monday',
+  notBefore: 'eda.impossible.kept.notBefore',
+  notNegative: 'eda.impossible.kept.notNegative',
+  notBelow: 'eda.impossible.kept.notBelow',
+  notAbove: 'eda.impossible.kept.notAbove',
+  notZero: 'eda.impossible.kept.notZero',
+  wholeNumber: 'eda.impossible.kept.wholeNumber',
+  onlyValues: 'eda.impossible.kept.onlyValues',
+  anyValue: 'eda.impossible.anyValue',
+};
+
+/** What a rule a number or a day breaks says of its rows, such as "below 0" or "not on a Monday". */
+const whatOf = (rule: ImpossibleRule, language: Language): string =>
+  t(WHAT_TEXTS[rule.kind], { day: rule.kind === 'notBefore' ? dayOfDate(rule.day, language) : '', number: rule.kind === 'notBelow' || rule.kind === 'notAbove' ? number(rule.number, language) : '' });
+
+/**
+ * Where the rows that break a rule lie, after what precedes it with a colon or a comma: the value another Key Field
+ * holds on all of them, and the periods they fall in (TR-ED-15).
+ */
+function whereParts(result: ImpossibleResult, fields: Fields | undefined, language: Language, colon: boolean): Said[] {
+  const where = result.where;
+  if (!where) return [];
+  const parts: Said[] = [];
+  let after = colon ? 'colon' : 'comma';
+  if (where.shared.length > 0) {
+    parts.push({ key: 'eda.impossible.lies.all', values: { after }, names: { pairs: where.shared.map((one) => `${one.field} ${one.value}`).join(', ') } });
+    after = 'comma';
+  }
+  const periods = periodsSaid(where, fields, language);
+  if (periods) parts.push({ key: 'eda.impossible.lies.when', values: { after, one: periods.one ? 'day' : 'other', periods: periods.text } });
+  return parts;
+}
+
+/** The lead of a field whose rows break a rule, and what it names: the rows, the values and where they lie. */
+function brokenLead(result: ImpossibleResult, one: ImpossibleResult['rules'][number], fields: Fields | undefined, language: Language): Said[] {
+  const { rule, broken } = one;
+  const values = valuesBreaking(result, rule);
+  const unit = result.dates?.unit ?? 'day';
+  if (rule.kind === 'notInFuture') {
+    return [
+      { key: 'eda.impossible.lead.notInFuture', values: { unit, count: breakingCount(result, rule) } },
+      { key: 'eda.impossible.lead.values', values: { count: broken }, names: { values: values.join(', ') } },
+      ...whereParts(result, fields, language, false),
+    ];
+  }
+  if (rule.kind === 'onlyValues') {
+    const [only] = values;
+    return values.length === 1 && only !== undefined
+      ? [{ key: 'eda.impossible.lead.onlyValues.one', values: { count: broken }, names: { value: only } }, { key: 'eda.impossible.lead.notOne' }, ...whereParts(result, fields, language, true)]
+      : [{ key: 'eda.impossible.lead.onlyValues', values: { count: broken } }, { key: 'eda.impossible.lead.list', names: { values: values.join(', ') } }, ...whereParts(result, fields, language, false)];
+  }
+  return [
+    { key: 'eda.impossible.lead.rows', values: { count: broken, what: whatOf(rule, language) } },
+    ...(values.length > 0 ? [{ key: 'eda.impossible.lead.list', names: { values: values.join(', ') } }] : []),
+    ...whereParts(result, fields, language, false),
+  ];
+}
+
+/** A rule no row breaks, in a sentence of its own, such as "Every week starts on a Monday."; with its condition by name. */
+function keptSaid(rule: ImpossibleRule, result: ImpossibleResult, language: Language): Said {
+  const condition = rule.condition;
+  if (condition) {
+    return { key: 'eda.impossible.kept.rule', values: { rule: ruleText(rule, language), kind: condition.kind }, names: { field: condition.field, value: conditionName(condition.value) } };
+  }
+  const counts = result.role === 'addsUp' || result.role === 'uniqueCount' || result.role === 'measure' ? 'yes' : 'no';
+  return {
+    key: KEPT_TEXTS[rule.kind],
+    values: {
+      unit: result.dates?.unit ?? 'day',
+      counts,
+      day: rule.kind === 'notBefore' ? dayOfDate(rule.day, language) : '',
+      number: rule.kind === 'notBelow' || rule.kind === 'notAbove' ? number(rule.number, language) : '',
+    },
+  };
+}
+
+/**
+ * The sentence of a field of Impossible values, as the prototype words it: the rule broken on the most rows, with the
+ * values that break it, how many rows and where they lie; the other rules broken, with their rows; and each rule no
+ * row breaks by name, such as "Every week starts on a Monday.". A field where no row breaks a rule leads with its
+ * rules kept, a number with its lowest and highest, and without a highest of its own that only the Owner can say
+ * whether its highest can be (DEC-ED-28).
+ */
+export function impossibleSentence(result: ImpossibleResult, language: Language, fields?: Fields): Said[] {
+  // Any value can be true: its result says only that no rule limits it (DEC-ED-57).
+  if (isFree(result)) return [{ key: 'eda.impossible.anyValue' }];
+  const lead = leadingRule(result);
+  const kept = result.rules.filter((one) => one.broken === 0).map((one) => keptSaid(one.rule, result, language));
+  if (lead) {
+    return [
+      ...brokenLead(result, lead, fields, language),
+      { key: 'eda.impossible.end' },
+      ...result.rules
+        .filter((one) => one.broken > 0 && one !== lead)
+        .map((one): Said => ({ key: 'eda.impossible.rule.broken', values: { rule: ruleText(one.rule, language), count: one.broken } })),
+      ...kept,
+    ];
+  }
+  const parts: Said[] = kept.length > 0 ? [...kept] : [{ key: 'eda.impossible.none' }];
+  const numbers = result.numbers;
+  if (numbers && numbers.lowest !== null && numbers.highest !== null) {
+    const highest = number(numbers.highest, language);
+    parts.push({ key: 'eda.impossible.range', values: { lowest: number(numbers.lowest, language), highest } });
+    if (!result.rules.some((one) => one.rule.kind === 'notAbove')) parts.push({ key: 'eda.impossible.notAbove', values: { highest } });
+  }
+  return parts;
+}
+
+/**
+ * The question a field whose rows break a rule asks of who reads it, specific to what breaks: "A week that has not
+ * begun yet. What is it?" or "tv is not one of its values. What is it?"; null where nothing breaks.
+ */
+export function impossibleAsk(result: ImpossibleResult, language: Language): Said | null {
+  const lead = leadingRule(result);
+  if (!lead) return null;
+  const { rule } = lead;
+  if (rule.kind === 'notInFuture') return { key: 'eda.impossible.ask.notInFuture', values: { unit: result.dates?.unit ?? 'day', count: breakingCount(result, rule) } };
+  if (rule.kind === 'onlyValues') {
+    const values = valuesBreaking(result, rule);
+    const [only] = values;
+    return values.length === 1 && only !== undefined ? { key: 'eda.impossible.ask.onlyValues.one', names: { value: only } } : { key: 'eda.impossible.ask.onlyValues' };
+  }
+  return { key: 'eda.impossible.ask.rows', values: { count: lead.broken, what: whatOf(rule, language) } };
+}
+
+/** Whether a result is of a field no rule limits: it holds Any value can be true (DEC-ED-57). */
+export const isFree = (result: ImpossibleResult): boolean => anyValueOf(result.rules.map((one) => one.rule)) !== undefined;
+
+/** What a field has that is impossible, in a few words with its name, as the conclusion of a run lists it. */
+function impossibleIn(result: ResultView, language: Language): Said {
+  const data = result.data as ImpossibleResult;
+  const lead = leadingRule(data);
+  if (!lead) return { key: 'eda.impossible.run.rows', values: { count: data.broken, what: '' }, names: { field: result.subject } };
+  const { rule } = lead;
+  if (rule.kind === 'notInFuture') return { key: 'eda.impossible.run.notInFuture', values: { unit: data.dates?.unit ?? 'day', count: breakingCount(data, rule) }, names: { field: result.subject } };
+  if (rule.kind === 'onlyValues') {
+    const values = valuesBreaking(data, rule);
+    const [only] = values;
+    return values.length === 1 && only !== undefined
+      ? { key: 'eda.impossible.run.onlyValues.one', names: { value: only, field: result.subject } }
+      : { key: 'eda.impossible.run.onlyValues', values: { count: values.length }, names: { field: result.subject } };
+  }
+  return { key: 'eda.impossible.run.rows', values: { count: lead.broken, what: whatOf(rule, language) }, names: { field: result.subject } };
+}
+
+/**
+ * The conclusion over the fields of a run of Impossible values, as the prototype words it: "2 of its 3 fields have
+ * impossible values: a week that has not begun yet in week_start, and tv in lead_channel. lead_count is as
+ * expected."; the fields no rule limits named apart (DEC-ED-57).
+ */
+export function impossibleConclusion(results: readonly ResultView[], language: Language): Said[] {
+  const data = (result: ResultView) => result.data as ImpossibleResult;
+  const broken = results.filter((result) => data(result).broken > 0);
+  const kept = results.filter((result) => data(result).broken === 0 && !isFree(data(result))).map((result) => result.subject);
+  const free = results.filter((result) => isFree(data(result))).map((result) => result.subject);
+  const freeSaid: Said[] = free.length > 0 ? [{ key: 'eda.impossible.run.free', values: { count: free.length }, names: { fields: listed(free) } }] : [];
+  if (broken.length === 0) {
+    return [{ key: 'eda.impossible.run.none' }, { key: 'eda.impossible.run.none.rest', values: { count: results.length, rows: data(results[0] as ResultView).rows } }, ...freeSaid];
+  }
+  return [
+    { key: 'eda.impossible.run.some', values: { count: broken.length, total: results.length } },
+    ...broken.flatMap((result, index): Said[] => [
+      { key: 'eda.impossible.run.join', values: { at: index === 0 ? 'first' : index === broken.length - 1 ? 'last' : 'middle' } },
+      impossibleIn(result, language),
+    ]),
+    { key: 'eda.impossible.end' },
+    ...(kept.length > 0 ? [{ key: 'eda.impossible.run.kept', values: { count: kept.length }, names: { fields: listed(kept) } }] : []),
+    ...freeSaid,
+  ];
+}
+
+function impossibleCard(probe: ProbeView): Said[] {
+  const results = probe.lastRun?.results ?? [];
+  const broken = results.filter((result) => (result.data as ImpossibleResult).broken > 0);
+  const worst = [...broken].sort((a, b) => (b.data as ImpossibleResult).broken - (a.data as ImpossibleResult).broken)[0];
+  return worst
+    ? [
+        { key: 'eda.card.impossible.some', values: { count: broken.length } },
+        { key: 'eda.card.impossible.worst', values: { count: (worst.data as ImpossibleResult).broken }, names: { field: worst.subject } },
+      ]
+    : [{ key: 'eda.card.impossible.none' }, { key: 'eda.card.impossible.none.rest', values: { count: results.length } }];
+}
+
 // A card (DEC-UX-322)
 
 /** The result of the last run of an EDA-Probe on its card, in a sentence; and what a needed one still misses. */
@@ -471,6 +771,8 @@ export function cardSentence(probe: ProbeView, view: Pick<EdaView, 'resource'>, 
         return dateRangeCard(probe, language);
       case 'disguisedNulls':
         return disguisedCard(probe, language);
+      case 'impossibleValues':
+        return impossibleCard(probe);
       default:
         return [];
     }
@@ -510,6 +812,9 @@ export function resultSaid(probe: ProbeKey, result: ResultView, view: Pick<EdaVi
       return (result.data as DisguisedResult).saysNothing === 0
         ? [{ key: 'eda.disguised.alwaysSays', values: { count: 1 }, names: { fields: result.subject } }]
         : disguisedConclusion([result], language, roleOf);
+    case 'impossibleValues':
+      if (isFree(result.data as ImpossibleResult)) return [{ key: 'eda.impossible.anyValue.field', names: { field: result.subject } }];
+      return (result.data as ImpossibleResult).broken === 0 ? [{ key: 'eda.impossible.keeps', names: { field: result.subject } }] : impossibleSentence(result.data as ImpossibleResult, language, view.resource.fields);
     default:
       return [];
   }
@@ -540,6 +845,8 @@ export function cardConclusion(probe: ProbeKey, result: ResultView, resource: Pi
       return categoriesSentence(result.data as CategoriesResult, language);
     case 'dateRange':
       return dateRangeSentence(result.data as DateRangeResult, language, result.subject);
+    case 'impossibleValues':
+      return impossibleSentence(result.data as ImpossibleResult, language, resource.fields);
     default:
       return [];
   }
@@ -571,6 +878,8 @@ export function runConclusion(probe: ProbeKey, results: readonly ResultView[], r
       return dateRangeConclusion(results, language);
     case 'disguisedNulls':
       return disguisedConclusion(results, language, roleOf);
+    case 'impossibleValues':
+      return impossibleConclusion(results, language);
     default:
       return [];
   }

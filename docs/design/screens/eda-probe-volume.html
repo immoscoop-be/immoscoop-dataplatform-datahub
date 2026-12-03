@@ -10,7 +10,7 @@
   - A row per date. week_start, the period its role names, is needed and has no Remove. loaded_at is added and can be
     removed, asked in the alert box (DEC-UX-386). On the grey, the settings of each date: it counts per its unit, a week
     for the period of an aggregate, a day for when something happened; the rows and the sum of the field that adds up,
-    lead_count; and, for a day, whether weekends may be empty. On the white card, its result: on the left the volume over
+    lead_count; no setting for days that may be empty (DEC-ED-59). On the white card, its result: on the left the volume over
     the whole history, drawn per 7, 14, 21 or 28 days as chosen on the chart, from a Monday, the period without rows
     hatched and the current one dotted, and under it How calm, per unit, which opens on a click, closed giving the
     range from 7 to 28 days in one line; on the right its numbers, per the unit of the date, whatever the chart is
@@ -23,10 +23,12 @@
   week_start waits for a reading; loaded_at was read as Known, its Known Gap shown under its readings. Known… and
   A problem… select the reading and open its sheet from the right, where a Known Gap and a pitfall are written with the
   forms of the Resource Card and one Save; chosen already, they only open it (DEC-UX-388).
+  The chart names its two series, the sum and the rows; a date without a number that adds up has one series, the rows,
+  which carries no name of its own, as Drawn per above it already says what it counts (Max, 2026-12-03).
   Switches: Reading, Waits (the default), Known… or A problem…, the sheet open on week_start (?sheet=known, ?sheet=problem);
   Run, Its result (the default) or Added, not run yet (?run=none); ?theme=dark.
   Requirements: FR-ED-06, FR-ED-09, FR-ED-11, FR-ED-22, FR-ED-23
-  Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-23, DEC-ED-40, DEC-ED-42, DEC-CM-29, DEC-UX-332, DEC-UX-382, DEC-UX-383, DEC-UX-385, DEC-UX-386, DEC-UX-387, DEC-UX-388, DEC-ED-43, DEC-ED-44, DEC-ED-45.
+  Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-23, DEC-ED-59, DEC-ED-40, DEC-ED-42, DEC-CM-29, DEC-UX-332, DEC-UX-382, DEC-UX-383, DEC-UX-385, DEC-UX-386, DEC-UX-387, DEC-UX-388, DEC-ED-43, DEC-ED-44, DEC-ED-45.
   Open points: OP-ED-14.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -426,8 +428,8 @@
         conclusion: '<b>The week of 1 Apr 2024 has no rows at all</b>, between weeks of about 2,000 leads. Otherwise every week has its 52 lead sources and about 2,061 leads, slowly rising. A dip, such as the 980 leads of the week of 15 Jun 2026, is for you to judge. The current week is not complete yet.' },
       { title: ['loaded_at'], what: 'a day · added by An Claes', state: 'read', reading: 'known', ask: '',
         chart: chartOf('loaded_at'),
-        nums: [['Days', '962'], ['Without rows', '5', 'warn'], ['Weekends without rows', '274'], ['Leads per day, median', '412'], ['Calm per 7 days', '± 13%']],
-        conclusion: '<b>Nothing was loaded in the week of 8 Sep 2025</b>; the week after loaded twice as much. A load that failed and was caught up: by week_start, those weeks are whole. Weekends without rows are expected, as you said they may be empty.' },
+        nums: [['Days', '962'], ['Without rows', '5', 'warn'], ['Leads per day, median', '412'], ['Calm per 7 days', '± 13%']],
+        conclusion: '<b>Nothing was loaded in the week of 8 Sep 2025</b>; the week after loaded twice as much. A load that failed and was caught up: by week_start, those weeks are whole.' },
     ],
   };
 
@@ -469,7 +471,7 @@
           <div class="check"><input type="checkbox" checked id="rows-${f}"><label for="rows-${f}" style="margin:0">Rows</label></div>
           <div class="check"><input type="checkbox" checked id="sum-${f}"><label for="sum-${f}" style="margin:0">The sum of</label><select aria-label="The field that adds up"><option>lead_count</option></select></div>
           ${day ? '' : '<p class="hint" style="margin-top:6px">unique_applicants, a unique count, does not add up: it would be counted per week only.</p>'}</div>
-        ${day ? `<div class="group"><span class="lbl">May be empty</span><div class="check"><input type="checkbox" ${f === 'loaded_at' ? 'checked' : ''} id="we-${f}"><label for="we-${f}" style="margin:0">Weekends</label></div><p class="hint" style="margin-top:6px">A weekend without rows is then expected, not a break.</p></div>` : ''}`;
+        `;
     },
     distribution: (c) => `<label><span>Width of a bin</span><input type="number" value="20"></label><label><span>The tail from</span><input type="number" value="${c.title[0] === 'unique_applicants' ? 120 : 240}"></label><p class="hint">Chosen by Data Hub, round, so that about twenty bins fit; change it where the shape hides.</p>`,
     disguised: (c) => {

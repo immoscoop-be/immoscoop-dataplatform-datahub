@@ -96,7 +96,7 @@ describe('the guide of an EDA in the Flow Box (FR-ED-14, DEC-UX-327)', () => {
       [10, 'Correctness', 'Relationships hold'],
     ]);
     // Date range, Distribution of categories and Disguised nulls run now (FR-ED-17, FR-ED-18, FR-ED-19): 3 of the 10 are still coming.
-    expect(flow.steps.filter((step) => step.coming).map((step) => step.id)).toEqual(['spread', 'impossibleValues', 'relationshipsHold']);
+    expect(flow.steps.filter((step) => step.coming).map((step) => step.id)).toEqual(['spread', 'relationshipsHold']);
     expect(flow.steps.find((step) => step.id === 'relationshipsHold')).toMatchObject({ said: 'Coming: Data Hub does not run it yet', warn: false, done: false });
     expect(flow.steps.find((step) => step.id === 'dateRange')).toMatchObject({ said: 'Not added yet', warn: true, coming: false, go: 'Open the EDA-Probe' });
     expect(flow.steps.find((step) => step.id === 'disguisedNulls')).toMatchObject({ said: 'Not added yet', warn: true, coming: false, go: 'Open the EDA-Probe' });
@@ -106,7 +106,7 @@ describe('the guide of an EDA in the Flow Box (FR-ED-14, DEC-UX-327)', () => {
     // whatever else misses more (DEC-ED-37).
     expect(flow.now).toBe('grainHolds');
     expect(flow.progress).toBe('0 of 10 needed EDA-Probes complete');
-    expect(flow.foot).toMatch(/^10 to go, of which 3 are coming: they still count\./);
+    expect(flow.foot).toMatch(/^10 to go, of which 2 are coming: they still count\./);
   });
 
   it('says a step done with Data Hub reading and its result in a few words, and an open one with what it misses', () => {
@@ -118,7 +118,7 @@ describe('the guide of an EDA in the Flow Box (FR-ED-14, DEC-UX-327)', () => {
     // Disguised nulls misses all four Key Fields, more than any other: the best next step.
     expect(flow.now).toBe('disguisedNulls');
     expect(flow.progress).toBe('1 of 10 needed EDA-Probes complete');
-    expect(flow.foot).toMatch(/^9 to go, of which 3 are coming/);
+    expect(flow.foot).toMatch(/^9 to go, of which 2 are coming/);
   });
 
   it('unfolds What, Why and How, the Learning Card where one is written, and Open the EDA-Probe, except on its own detail', () => {
@@ -140,8 +140,8 @@ describe('the guide of an EDA in the Flow Box (FR-ED-14, DEC-UX-327)', () => {
     expect(categories?.why).toMatch(/^A category with one value that brings nearly everything/);
     expect(categories?.how).toMatch(/^On its detail: set on the texts among its Key Fields, weighed by the number that adds up or by rows/);
     // A coming one says what it asks, that Data Hub does not run it yet, and leads nowhere.
-    const coming = flow.steps.find((step) => step.id === 'impossibleValues');
-    expect(coming?.what).toBe('Which values cannot be, such as a negative count or a week that does not start on a Monday?');
+    const coming = flow.steps.find((step) => step.id === 'spread');
+    expect(coming?.what).toBe('How far do the values lie from their average?');
     expect(coming?.why).toBeUndefined();
     expect(coming?.how).toMatch(/^Data Hub does not run this EDA-Probe yet/);
     expect(coming?.go).toBeUndefined();
@@ -235,5 +235,15 @@ describe('the step of Disguised nulls, which Data Hub runs (DEC-ED-35, FR-ED-19)
     ]);
     const step = edaFlowOf(viewOf({ disguisedNulls: disguised })).steps.find((one) => one.id === 'disguisedNulls');
     expect(step).toMatchObject({ done: true, tag: { text: 'For you to judge', tone: 'informative' }, said: '1 field says nothing on some rows: lead_channel the most, 16% of its rows.' });
+  });
+});
+
+describe('the step of Impossible values, which Data Hub runs (FR-ED-25)', () => {
+  it('unfolds What, Why and How, and leads to its detail', () => {
+    const step = edaFlowOf(viewOf()).steps.find((one) => one.id === 'impossibleValues');
+    expect(step).toMatchObject({ coming: false, go: 'Open the EDA-Probe' });
+    expect(step?.what).toMatch(/^It checks every value against what can be true for its field/);
+    expect(step?.why).toMatch(/^An impossible value is wrong for certain, unlike an outlier/);
+    expect(step?.how).toBe('On its detail: set on every Key Field that is not mapped; Data Hub fills in the rules it knows, you give the others and tick the values of a text. Run.');
   });
 });

@@ -232,6 +232,7 @@ The Confluence pages are in Dutch, and so were the session in which the [design]
 | nuttig, ruis | useful, noise |
 | onderwerp (van een bericht) | Subject |
 | onderwerp (van het master-leerplan) | Learning Card |
+| Onmogelijke waarden (EDA-Probe), een regel ervan, tenzij, enkel als (een voorwaarde op een ander veld), Elke waarde kan waar zijn (een regel ervan) | Impossible values, a rule of it, unless, only when (a condition on another field), Any value can be true (a rule of it) |
 | ontsluiting, ontsluiten | Release, release |
 | ontwerprichtlijnen | design principles |
 | open punten | open points |

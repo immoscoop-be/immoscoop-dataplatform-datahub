@@ -1,5 +1,20 @@
 <script lang="ts">
-  import { DISGUISED_DEFAULTS, PROBES, type CategoriesResult, type DisguisedLists, type DistributionResult, type EdaView, type OpenInQueryAsk, type OwnerReading, type ProbeKey, type ResultView } from '@datahub/contracts/eda';
+  import {
+    DISGUISED_DEFAULTS,
+    PROBES,
+    anyValueOf,
+    ruleKindOf,
+    type CategoriesResult,
+    type DisguisedLists,
+    type DistributionResult,
+    type EdaView,
+    type ImpossibleResult,
+    type ImpossibleRule,
+    type OpenInQueryAsk,
+    type OwnerReading,
+    type ProbeKey,
+    type ResultView,
+  } from '@datahub/contracts/eda';
   import { kindOf } from '@datahub/contracts/model-types';
   import RunButton from '@datahub/ui/components/RunButton.svelte';
   import AlertBox from '@datahub/ui/containers/AlertBox.svelte';
@@ -20,6 +35,7 @@
     type EdaRecorder,
     fitsProbe,
     fitsRecord,
+    type FoundValues,
     number,
     onDates,
     overallReading,
@@ -29,10 +45,14 @@
     proposedScope,
     type Recorded,
     recordedFrom,
+    ruleless,
+    rulesStart,
     type RunAsk,
     sameLists,
+    sameRules,
     STEP_TEXTS,
     waitsForReading,
+    withRule,
   } from '../lib/eda.js';
   import { cardConclusion, runConclusion } from '../lib/edaWords.js';
   import { when } from '../lib/moment.js';
@@ -40,8 +60,10 @@
   import { roleWords } from '../lib/typeFields.js';
   import EdaDisguisedLists from './EdaDisguisedLists.svelte';
   import EdaDrawing from './EdaDrawing.svelte';
+  import EdaImpossibleRules from './EdaImpossibleRules.svelte';
   import EdaReadingSheet from './EdaReadingSheet.svelte';
   import EdaResult from './EdaResult.svelte';
+  import EdaRuleWindow from './EdaRuleWindow.svelte';
   import EdaSaid from './EdaSaid.svelte';
   import EdaTone from './EdaTone.svelte';
   import IssueChip from './IssueChip.svelte';
@@ -176,17 +198,15 @@
     bins = { ...bins, [field]: { ...bins[field], [part]: value } };
   }
 
-  // Volume over time: the field whose sum is the volume, for an aggregate or a fact, and whether weekends may be empty;
-  // one setting for the EDA-Probe, shown on each date it applies to.
+  // Volume over time: the field whose sum is the volume, for an aggregate or a fact; one setting for the EDA-Probe,
+  // shown on each date it applies to. A weekend without rows counts as empty like any other day (DEC-ED-59).
   const addingRole = $derived(view.resource.modelType === 'aggregate' ? 'addsUp' : view.resource.modelType === 'fact' ? 'measure' : null);
   const adding = $derived(view.resource.fields.filter((field) => addingRole !== null && field.role === addingRole));
   /** The field that adds up, as eda takes it: the one set, or the first Key Field that adds up, else the first. */
   const measure = $derived(typeof shown?.params.measure === 'string' ? shown.params.measure : ((adding.find((field) => field.keyField) ?? adding[0])?.name ?? null));
   let summed = $state(untrack(() => shown?.params.measure !== null));
-  let weekends = $state(untrack(() => shown?.params.mayBeEmpty === 'weekends'));
   /** The unit of a date: the week from a Monday for the period of an aggregate, a day otherwise (DEC-ED-23). */
   const weekly = (field: string | undefined) => (field ? fieldsByName.get(field)?.role === 'period' : false);
-  const daily = $derived(fields.some((field) => !weekly(field)));
 
   // Distribution of categories: what it weighs each value by, a number that adds up, its role first, or rows (DEC-ED-33).
   // eda takes it as the name of a field, or null for rows; left out, eda starts from the number that adds up.
@@ -210,14 +230,65 @@
   // Disguised nulls: the values it looks for, kept per EDA as its parameters (DEC-ED-35): as it was set, else Data Hub's.
   let lists = $state<DisguisedLists>(untrack(() => disguisedListsOf(shown?.params)));
 
+  // Impossible values: the rules of each field (FR-ED-25), as changed here, else as kept with the EDA, else those Data
+  // Hub fills in (DEC-ED-28). A run waits while a field has none (DEC-ED-30); what changed runs with the next run.
+  const impossible = $derived(probe === 'impossibleValues');
+  let ruled = $state<Record<string, ImpossibleRule[]>>({});
+  const startOf = (name: string): ImpossibleRule[] => {
+    const field = fieldsByName.get(name);
+    return field ? rulesStart(field, shown?.params) : [];
+  };
+  const rulesOf = (name: string): ImpossibleRule[] => ruled[name] ?? startOf(name);
+  /** The fields Run waits for: without a rule, here or as eda answered a run. */
+  const unruled = $derived(impossible ? ruleless(setOn, rulesOf) : []);
+  let needsRule = $state<string[]>([]);
+  /** The fields that ran whose rules changed here since: they run with Run again. */
+  const rulesChanged = $derived(impossible && lastRun ? setOn.filter((name) => lastRun.fields.includes(name) && ruled[name] !== undefined && !sameRules(ruled[name], startOf(name))) : []);
+  /** The field whose window of a rule is open. */
+  let ruleFor = $state<string | null>(null);
+  // The values of each text, for only these values, looked up while it has no result that gives them.
+  let found = $state<Record<string, FoundValues>>({});
+  async function lookUp(name: string, approved = false): Promise<void> {
+    found = { ...found, [name]: { state: 'looking' } };
+    try {
+      const answer = await client.values(id, name, approved);
+      found = { ...found, [name]: answer.state === 'refused' ? { state: 'refused', reason: answer.reason || t('eda.run.refused.unknown') } : answer };
+    } catch (error) {
+      console.error(`The values of ${name} could not be looked up`, error);
+      found = { ...found, [name]: { state: 'failed' } };
+    }
+  }
+  $effect(() => {
+    if (!impossible) return;
+    for (const name of setOn) {
+      const field = fieldsByName.get(name);
+      const result = lastRun?.fields.includes(name) ? lastRun.results.find((one) => one.subject === name) : undefined;
+      // A text that holds Any value can be true has no values to tick: they are not read (DEC-ED-57).
+      const free = anyValueOf(rulesOf(name));
+      if (field && ruleKindOf(field) === 'text' && !result && !free && untrack(() => found[name]) === undefined) void untrack(() => lookUp(name));
+    }
+  });
+  /** The values of the texts as Data Hub found them, for the value of a condition. */
+  const known = $derived(
+    Object.fromEntries(
+      view.resource.fields.flatMap((field) => {
+        const result = lastRun?.results.find((one) => one.subject === field.name)?.data as ImpossibleResult | undefined;
+        const lookedUp = found[field.name];
+        const values = impossible && result?.texts ? result.texts.top.map((one) => one.value) : lookedUp?.state === 'ran' ? lookedUp.values.map((one) => one.value) : [];
+        return values.length > 0 ? [[field.name, values] as const] : [];
+      }),
+    ),
+  );
+
   /** The parameters of the run: what the User changed, as eda takes them. */
   const params = $derived.by((): Record<string, unknown> | undefined => {
     if (probe === 'disguisedNulls') return shown?.params.lists !== undefined || !sameLists(lists, DISGUISED_DEFAULTS) ? { lists: $state.snapshot(lists) } : undefined;
     if (probe === 'volumeOverTime') {
-      const set = { ...(measure && !summed ? { measure: null } : {}), ...(measure && summed && shown?.params.measure !== undefined ? { measure } : {}), ...(weekends && daily ? { mayBeEmpty: 'weekends' } : {}) };
+      const set = { ...(measure && !summed ? { measure: null } : {}), ...(measure && summed && shown?.params.measure !== undefined ? { measure } : {}) };
       return Object.keys(set).length > 0 ? set : undefined;
     }
     if (probe === 'distributionOfCategories') return shown?.params.weighedBy !== undefined || weighed !== weighedNow ? { weighedBy: weighed } : undefined;
+    if (probe === 'impossibleValues') return { rules: Object.fromEntries(setOn.map((name) => [name, $state.snapshot(rulesOf(name))])) };
     if (probe !== 'distributionOfNumbers') return undefined;
     const per = (part: 'width' | 'tailFrom') =>
       Object.fromEntries(
@@ -243,13 +314,18 @@
     running = true;
     refused = null;
     failed = false;
+    needsRule = [];
     const ask: RunAsk = { fields: [...setOn], ...(params ? { params } : {}), ...(approved ? { approve: true } : {}) };
     try {
       const answer = await client.run(id, probe, ask);
       if (answer.state === 'ran') {
         approve = null;
         added = [];
+        ruled = {};
         onview(answer.eda);
+      } else if (answer.state === 'needsRule') {
+        approve = null;
+        needsRule = answer.fields;
       } else if (answer.state === 'approve') {
         approve = answer.bytes;
       } else {
@@ -319,10 +395,17 @@
     if (!(shown?.added && shown.fields.includes(field))) {
       fields = fields.filter((one) => one !== field);
       added = added.filter((one) => one !== field);
+      forget(field);
       return;
     }
     removeFailed = false;
     removing = field;
+  }
+  /** The rules of a field taken out go with it (DEC-ED-40): named again, it starts from those Data Hub fills in. */
+  function forget(field: string): void {
+    const { [field]: _gone, ...rest } = ruled;
+    ruled = rest;
+    if (ruleFor === field) ruleFor = null;
   }
   /** What goes with the field taken out: what was recorded from it, issues marked (DEC-UX-386). */
   const goneItems = $derived.by(() => {
@@ -340,6 +423,7 @@
     try {
       onview(await client.removeField(id, probe, field));
       fields = fields.filter((one) => one !== field);
+      forget(field);
       removing = null;
       readCard();
     } catch (error) {
@@ -359,7 +443,12 @@
   const notRun = $derived(lastRun ? rows.length - ran.length : 0);
 
   const BLOCK_TEXTS: Readonly<Record<string, string>> = { noGrain: 'eda.block.noGrain', noRoleDate: 'eda.block.noRoleDate', nothing: 'eda.block.nothing' };
-  const blocked = $derived(shown?.applies.block ?? null);
+  /**
+   * Date range and Volume over time on a Resource whose model type names no date yet: they run on the dates added, and
+   * stay incomplete until a field holds that date (DEC-ED-58); with none added, they wait.
+   */
+  const roleless = $derived(dates && shown?.applies.block === 'noRoleDate');
+  const blocked = $derived(roleless && setOn.length > 0 ? null : (shown?.applies.block ?? null));
 
   // Opened to run: it runs once, as it opens, where Run could (DEC-UX-405).
   const runOnArrival = untrack(() => runNow);
@@ -367,7 +456,7 @@
     untrack(() => {
       if (!runOnArrival) return;
       onarrived?.();
-      if (shown?.runs && about && !blocked && setOn.length > 0) void run();
+      if (shown?.runs && about && !blocked && setOn.length > 0 && unruled.length === 0) void run();
     }),
   );
 
@@ -378,6 +467,7 @@
   function whatOf(row: Row): string {
     if (probe === 'grainHolds') return t('eda.row.grain');
     const field = fieldsByName.get(row.subject);
+    if (impossible) return [t('eda.rule.kindWord', { kind: (field && ruleKindOf(field)) ?? 'other' }), ...(field?.role ? [roleWords(field.role)] : []), ...(needs.includes(row.subject) ? [] : [t('eda.block.added')])].join(' · ');
     const parts = [field?.role ? roleWords(field.role) : t('eda.block.noRole')];
     if (dates) parts.push(t(weekly(row.subject) ? 'eda.dateRange.unit.week' : 'eda.dateRange.unit.day'));
     if (field?.mapped) parts.push(t('eda.field.mapped'));
@@ -385,7 +475,9 @@
     return parts.join(' · ');
   }
   /** Whether the EDA-Probe has settings per field, on the grey of its row (DEC-UX-385). */
-  const settled = $derived(probe === 'volumeOverTime' || probe === 'distributionOfNumbers' || probe === 'distributionOfCategories' || probe === 'disguisedNulls');
+  const settled = $derived(probe === 'volumeOverTime' || probe === 'distributionOfNumbers' || probe === 'distributionOfCategories' || probe === 'disguisedNulls' || probe === 'impossibleValues');
+  /** What stands where Remove would for a field the EDA-Probe needs: a date its role names, or a Key Field. */
+  const neededOf = (subject: string): string | null => (!needs.includes(subject) ? null : impossible ? 'eda.row.needed.keyField' : dates ? 'eda.row.needed' : null);
   const kindIn = (field: string) => {
     const kind = kindOf(fieldsByName.get(field)?.dataType ?? null);
     return kind === 'text' || kind === 'date' || kind === 'number' ? kind : 'other';
@@ -454,7 +546,9 @@
           {#if waiting > 0}<b>{t('eda.line.waiting', { count: waiting })}</b>{:else if ran.length > 0}{t('eda.line.allRead')}{/if}
           {#if issues > 0}{' '}{t('eda.line.issues', { count: issues })}{/if}
           {#if notRun > 0}{' '}{t('eda.line.notRunFields', { count: notRun })}{/if}
+          {#if rulesChanged.length > 0}{' '}<Sentence key="eda.line.rulesChanged" names={{ fields: rulesChanged.join(', ') }} />{/if}
         {/if}
+        {#if unruled.length > 0}{' '}<b><Sentence key="eda.line.waitsRule" names={{ fields: unruled.join(', ') }} /></b>{/if}
       </p>
     </div>
     <div class="run">
@@ -465,6 +559,8 @@
       {:else}
         {#if running}
           <span class="meta">{t('eda.run.running')} <Loading inline /></span>
+        {:else if unruled.length > 0}
+          <span class="meta">{t('eda.run.waitsRule')}</span>
         {:else if lastRun}
           <span class="meta">{t('eda.result.ran', { when: when(lastRun.ranAt, language), name: lastRun.ranBy.name, bytes: formatBytes(lastRun.bytes, language) })}</span>
         {/if}
@@ -472,17 +568,19 @@
           <!-- Open in Query, for the whole EDA-Probe: one query over all its fields, the User's own (DEC-ED-45). -->
           <Button variant="outline" disabled={querying} title={t('eda.query.title')} onclick={() => openInQuery({ field: null })}><Icon name="terminal-window" />{t('eda.query.open')}</Button>
         {/if}
-        <Button disabled={running || setOn.length === 0} onclick={() => run()}><Icon name="play-fill" />{t(lastRun ? 'eda.run.again' : 'eda.run')}</Button>
+        <Button disabled={running || setOn.length === 0 || unruled.length > 0} onclick={() => run()}><Icon name="play-fill" />{t(lastRun ? 'eda.run.again' : 'eda.run')}</Button>
       {/if}
     </div>
   </div>
-  {#if blocked || approve !== null || queryProblem || refused || failed}
+  {#if blocked || roleless || approve !== null || queryProblem || refused || failed || needsRule.length > 0}
     <div class="notes">
-      {#if blocked}<p class="note" role="status"><Icon name="warning-circle-fill" />{t(BLOCK_TEXTS[blocked] ?? 'eda.block.nothing')}</p>{/if}
+      {#if blocked}<p class="note" role="status"><Icon name="warning-circle-fill" />{t(blocked === 'noRoleDate' && dates ? 'eda.block.noRoleDate.none' : (BLOCK_TEXTS[blocked] ?? 'eda.block.nothing'))}</p>
+      {:else if roleless}<p class="note" role="status"><Icon name="warning-circle-fill" /><span><Sentence key="eda.block.noRoleDate.added" names={{ fields: setOn.join(', ') }} /></span></p>{/if}
       {#if approve !== null}<p class="note quiet">{t('eda.run.approve', { bytes: formatBytes(approve, language) })}</p>{/if}
       {#if queryProblem}<p class="note" role="alert"><Icon name="warning-fill" />{queryProblem}</p>{/if}
       {#if refused}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.refused', { reason: refused })}</p>{/if}
       {#if failed}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.failed')}</p>{/if}
+      {#if needsRule.length > 0}<p class="note" role="alert"><Icon name="warning-fill" /><span><Sentence key="eda.run.needsRule" names={{ fields: needsRule.join(', ') }} /></span></p>{/if}
     </div>
   {/if}
 
@@ -493,7 +591,7 @@
       {@const recorded = recordedOf(row.subject)}
       {@const waits = row.result ? waitsForReading(probe, row.result, recorded) : false}
       {@const fresh = added.includes(row.subject)}
-      <section class="row" class:open={waits} class:settled aria-label={row.title.join(', ')}>
+      <section class="row" class:open={waits} class:settled class:ruled={impossible} aria-label={row.title.join(', ')}>
         <div class="row-head">
           {#if fresh}
             <select {...NO_PASSWORD_MANAGER} class="pick" aria-label={t('eda.row.pick')} value={row.subject} onchange={(event) => pick(row.subject, event.currentTarget.value)}>
@@ -506,11 +604,11 @@
           <small>{whatOf(row)}</small>
           {#if row.result}<EdaTone reading={row.result.reading} />{/if}
           <span class="tools">
-            {#if probe !== 'grainHolds' && dates && needs.includes(row.subject)}<span class="needed">{t('eda.row.needed')}</span>{/if}
+            {#if probe !== 'grainHolds' && neededOf(row.subject)}<span class="needed">{t(neededOf(row.subject) ?? '')}</span>{/if}
             {#if onquery && row.result && probe !== 'grainHolds'}
               <IconButton icon="terminal-window" label={t('eda.row.query', { field: row.subject })} disabled={querying} onclick={() => openInQuery({ field: row.subject })} />
             {/if}
-            {#if probe !== 'grainHolds' && !(dates && needs.includes(row.subject))}
+            {#if probe !== 'grainHolds' && !neededOf(row.subject)}
               <IconButton icon="x" label={t('eda.row.remove', { field: row.subject })} onclick={() => askRemove(row.subject)} />
             {/if}
           </span>
@@ -525,11 +623,6 @@
                 <span class="check"><Icon name="check-square-fill" /><span>{t(weekly(row.subject) ? 'eda.params.volume.rows.week' : 'eda.params.volume.rows.day')}</span></span>
                 {#if measure}
                   <label class="check"><input type="checkbox" bind:checked={summed} /><span><Sentence key="eda.params.volume.sum" names={{ field: measure }} /></span></label>
-                {/if}
-                {#if !weekly(row.subject)}
-                  <span class="label">{t('eda.params.mayBeEmpty')}</span>
-                  <label class="check"><input type="checkbox" bind:checked={weekends} /><span>{t('eda.params.volume.weekends')}</span></label>
-                  <small>{t('eda.params.volume.empty.day')}</small>
                 {/if}
               {:else if probe === 'distributionOfNumbers'}
                 {@const now = binsOf(row.subject)}
@@ -559,6 +652,19 @@
                 <small>{t('eda.params.categories.shows')}</small>
               {:else if probe === 'disguisedNulls'}
                 <EdaDisguisedLists {lists} kind={kindIn(row.subject)} onchange={(next) => (lists = next)} />
+              {:else if impossible && field}
+                <EdaImpossibleRules
+                  {field}
+                  rules={rulesOf(row.subject)}
+                  start={startOf(row.subject)}
+                  result={(row.result?.data as ImpossibleResult | undefined) ?? null}
+                  found={found[row.subject]}
+                  ran={lastRun !== null}
+                  adding={ruleFor === row.subject}
+                  onchange={(next) => (ruled = { ...ruled, [row.subject]: next })}
+                  onadd={() => (ruleFor = ruleFor === row.subject ? null : row.subject)}
+                  onapprove={() => lookUp(row.subject, true)}
+                />
               {/if}
             </div>
           {/if}
@@ -616,6 +722,25 @@
     {/if}
   {/if}
 
+  {#if ruleFor && impossible}
+    {@const field = fieldsByName.get(ruleFor)}
+    {#if field}
+      <EdaRuleWindow
+        {field}
+        rules={rulesOf(field.name)}
+        fields={view.resource.fields}
+        {known}
+        ran={lastRun !== null}
+        probe={name}
+        onadd={(rule) => {
+          ruled = { ...ruled, [field.name]: withRule(rulesOf(field.name), rule) };
+          ruleFor = null;
+        }}
+        onclose={() => (ruleFor = null)}
+      />
+    {/if}
+  {/if}
+
   {#if removing}
     <AlertBox title={t('eda.remove.title', { field: removing, probe: name })} action={t('eda.remove.action')} busy={removingBusy} onaction={remove} oncancel={() => (removing = null)} what={goneItems.length > 0 ? goneWhat : undefined} after={goneItems.some((item) => item.issue) || removeFailed ? goneAfter : undefined}>
       <p>{t(!(lastRun?.fields.includes(removing) ?? false) ? 'eda.remove.notRun' : goneItems.length > 0 ? 'eda.remove.recorded' : 'eda.remove.result')}</p>
@@ -665,6 +790,8 @@
   .pick { font: var(--weight-medium) 14px var(--font-mono); padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
   .row-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
   .settled .row-body { grid-template-columns: 260px minmax(0, 1fr); }
+  /* The rules of Impossible values need a little more room (FR-ED-25). */
+  .settled.ruled .row-body { grid-template-columns: 280px minmax(0, 1fr); }
   /* The settings of a field, on the grey of its row. */
   .settings { padding: 2px 4px; font-size: var(--text-small); color: var(--text-secondary); min-width: 0; }
   .settings .label { display: block; margin: 10px 0 4px; font-size: var(--text-meta); color: var(--text-muted); }
