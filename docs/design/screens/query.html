@@ -7,13 +7,22 @@
   question "From the EDA: …, as it ran on 2 Dec", as plain text, no link back to the EDA (DEC-ED-47); when the EDA-Probe changed since, a line says so
   with "Take its SQL again"; the guide of the EDA opens in the Flow Box; in the panel the Project of the EDA comes first.
   Decisions on it: DEC-ED-43, DEC-ED-44, DEC-ED-45, DEC-ED-46.
-  Opened from Matched against of Relationships hold (DEC-ED-50, DEC-ED-53): ?from=eda&list=lead-sources (or
-  lead-source-history, listings, campaigns). A new query in the Project "EDA · Credit leads", reading only the Resource
+  Opened from Matched against of Relationships hold (DEC-ED-50, DEC-ED-53), or from the query marker after Lead
+  sources above its flow (DEC-UX-408): ?from=eda&list=lead-sources (or lead-source-history, listings, campaigns,
+  loan-profiles). A new query in the Project "EDA · Credit leads", reading only the Resource
   the field is matched against, under its question "From the EDA: Relationships hold · lead_source, matched against
   Lead sources"; its SQL prepared to play with: a CTE of its whole rows and a CTE grouped by its identifier, each with
   what it is for, the whole rows as its result; its chip opens its own Summary, naming its Collection as that window
   does. A new query from the EDA has not run yet: its result card says Result and History · no runs, never the runs of
   another query. The guide is drawn for Weekly lead volume only, so it stays closed here.
+  Opened from the query marker after Credit leads above the flow of Relationships hold (DEC-ED-54, DEC-UX-408):
+  ?from=eda&res=credit-leads. A new query in the same Project, reading Credit leads and Lead sources, its chips in that
+  order, each opening its Summary; its SQL in two CTEs: the whole rows of Credit leads, and its rows per lead_source
+  with a count, left-joined to Lead sources so that a match shows; the rows per lead_source as its result, the heaviest
+  first. A block of the flow opens it narrowed with &on=: a lead source, such as website, its rows; others the lead
+  sources under 2% of the rows each; none the values that find no row and their rows; never the rows of Lead sources
+  no credit lead points at. The same CTEs each time, only the result after them changes. &field=loan_profile_id is the
+  example of a one to one, against Loan profiles.
   SQL over every Resource the User may see, later Lenses too. Panel = the queries that ran: yours; for the Data Team also
   everyone's under "All" (DEC-UX-20); a click opens one. Resources come in through the suggestions, or from "Query" on a Resource.
   A query is bounded by its Resources (DEC-UX-73, DEC-UX-74): on top of its frame "Reads only" and its Resources, a click on one opening its Summary as a double-click on its name
@@ -988,8 +997,17 @@
   const FROM = new URLSearchParams(location.search);
   const EDA_Q = { gap: 'Volume over time · the week of 1 Apr 2024', field: 'Volume over time · week_start', all: 'Volume over time', project: 'Volume over time · the week of 1 Apr 2024' };
   // Opened from Matched against of Relationships hold (DEC-ED-50): a new query on the Resource it is matched against.
-  const EDA_LIST = { 'lead-sources': 'Relationships hold · Lead sources', 'lead-source-history': 'Relationships hold · Lead source history', listings: 'Relationships hold · Listings', campaigns: 'Relationships hold · Campaigns' };
-  const listTitle = EDA_LIST[FROM.get('list')];
+  const EDA_LIST = { 'lead-sources': 'Relationships hold · Lead sources', 'lead-source-history': 'Relationships hold · Lead source history', listings: 'Relationships hold · Listings', campaigns: 'Relationships hold · Campaigns', 'loan-profiles': 'Relationships hold · Loan profiles' };
+  // Opened from the flow of Relationships hold (DEC-ED-54, DEC-UX-408): a new query on Credit leads, narrowed with &on=
+  // to a block of the flow; &field=loan_profile_id for the example of a one to one.
+  const relTitle = FROM.get('res') === 'credit-leads' ? (() => {
+    const f = FROM.get('field') === 'loan_profile_id' ? 'loan_profile_id' : 'lead_source';
+    const values = f === 'lead_source' ? ['website', 'app', 'partner', 'home_loan_sim', 'search_page', 'others'] : [];
+    const on = [...values, 'none', 'never'].includes(FROM.get('on')) ? FROM.get('on') : null;
+    return !on ? `Relationships hold · Credit leads per ${f}` : on === 'others' ? `Relationships hold · ${f}, Others` : on === 'none' ? `Relationships hold · ${f}, None`
+      : on === 'never' ? `Relationships hold · ${f === 'lead_source' ? 'Lead sources' : 'Loan profiles'} never pointed at` : `Relationships hold · ${f} ${on}`;
+  })() : null;
+  const listTitle = EDA_LIST[FROM.get('list')] || relTitle;
   if (FROM.get('from') === 'eda') { const t = listTitle || EDA_Q[FROM.get('q')] || EDA_Q.gap; document.getElementById('q-title').textContent = t; document.getElementById('q-title').title = t; }
   // The row on top (DEC-UX-316, DEC-UX-317, DEC-UX-319): no flagged queries; while a Project is active, which follows the
   // query that is open, a tab for its details without a key and then its queries in their order; the first ten carry ⌘1
@@ -1296,72 +1314,84 @@
       document.querySelector('[data-group="rtab"] [data-target="result"]').textContent = 'Result';
     };
     // Opened from Matched against of Relationships hold (DEC-ED-50): &list=lead-sources (or lead-source-history,
-    // listings, campaigns). A new query in the Project of the EDA, reading only the Resource the field is matched
-    // against; its SQL prepared to play with, a CTE of its whole rows and one grouped by its identifier, the whole rows
-    // as its result. Its chip opens its own Summary, the same window as on the EDA (DEC-UX-259).
-    const LIST = {
-      'lead-sources': { name: 'Lead sources', res: 'lead_sources', level: 4, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead sources: 18 rows, no partition', mb: '0.1 MB' },
-      'lead-source-history': { name: 'Lead source history', res: 'lead_source_history', level: 2, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead source history: 41 rows, no partition', mb: '0.1 MB' },
-      listings: { name: 'Listings', res: 'listings', level: 4, collection: 'Listings and sales', field: 'listing_id', id: 'listing_id', mapping: 'listing.listingId', per: 'per_listing', size: 'All of Listings: 1.2 million rows, no partition', mb: '48 MB' },
-      campaigns: { name: 'Campaigns', res: 'campaigns', level: 3, collection: 'Marketing', field: 'campaign_id', id: 'campaign_id', mapping: 'campaign.campaignId', per: 'per_campaign', size: 'All of Campaigns: 230 rows, no partition', mb: '0.1 MB' },
-    }[ask.get('list')];
-    if (LIST) {
-      const L = LIST;
-      // Its Summary, as on its page and in the window on the EDA: eight parts, each with its weight. Placeholder content.
-      const SUMMARY = {
-        lead_sources: ['Every lead source we know, with its name as colleagues know it: the website, the app, a partner or a mailing.',
-          'One lead source <span class="code-chip">lead_source</span> · a <b>dimension</b>, one row per lead source.',
-          'Giving a lead source its readable name, and grouping lead sources by channel.',
-          'Small: 18 rows, under 1 MB. No partition: read it whole.',
-          '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span> joins Credit leads, Weekly lead volume and Lead response time.',
-          'Only the lead sources that are live today: one that ended leaves it. <b>Lead source history</b> keeps every one there ever was.',
-          null, '4 · Explored. Published by Karel Leys on 12 Mar 2026, confirmed on 30 Oct 2026. Owner Unit Credit team.'],
-        lead_source_history: ['Every lead source there ever was, ended ones too, with each change to its name or channel and from when to when it held.',
-          'One lead source × one change <span class="code-chip">lead_source</span><span class="code-chip">valid_from</span> · a <b>state</b>, a row per change.',
-          'Finding when a lead source started, changed or ended.',
-          'Small: 41 rows. No partition: read it whole. For the lead sources as they are now, filter on <span class="mono">valid_to</span> is null.',
-          '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span>, as of a date: between <span class="mono">valid_from</span> and <span class="mono">valid_to</span>.',
-          'A lead source has a row per change: join on <span class="mono">lead_source</span> alone and every change doubles your rows.',
-          ['Changes before 2023 are not kept: a lead source that ended before then is missing.', 'until 31 Dec 2022'],
-          '2 · Described. Published by Karel Leys on 5 Jun 2026, not confirmed yet. Owner Unit Credit team.'],
-        listings: ['Every listing on Immoscoop, as it stands today: its price, its place and whether it is still online.',
-          'One listing <span class="code-chip">listing_id</span> · a <b>state</b>, one row per listing.',
-          'Counting and describing listings, and giving a lead the listing it is about.',
-          'Read whole it is 48 MB, 1.2 million rows. Clustered by <span class="mono">listing_id</span>: a filter on it reads less.',
-          '<span class="code-chip">listing.listingId</span>on <span class="mono">listing_id</span> joins Asking prices, Views and CTAs.',
-          'A listing taken offline stays, with <span class="mono">is_online</span> false.',
-          null, '4 · Explored. Confirmed on 14 Nov 2026. Owner Unit Listings team.'],
-        campaigns: ['Every marketing campaign, with its channel and its dates.',
-          'One campaign <span class="code-chip">campaign_id</span> · a <b>dimension</b>, one row per campaign.',
-          'Giving a campaign its name and channel.',
-          'Small: 230 rows. No partition: read it whole.',
-          '<span class="code-chip">campaign.campaignId</span>on <span class="mono">campaign_id</span> joins Sessions and Credit leads.',
-          'A campaign of before 2024 has no channel.',
-          null, '3 · Confirmed. Confirmed on 2 Oct 2026. Owner Unit Marketing.'],
-      }[L.res];
-      const W = { 1: 'Read first', 2: 'Before you query', 3: 'When interpreting results', 4: 'Context' };
-      const PARTS = [[1, 'What it is'], [1, 'One row is'], [1, 'Use it for'], [2, 'How to query it cheaply'], [2, 'What it joins'], [3, 'Watch out'], [3, 'Known Gaps'], [4, 'Where it stands']];
-      const NAMES = ['Beta', 'Available', 'Described', 'Confirmed', 'Explored', 'Monitored'];
-      const level = (l, id = '') => `<span class="maturity" ${id} role="img" aria-label="Maturity ${l} · ${NAMES[l]}" data-name="${l} · ${NAMES[l]}"><svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((i) => { const h = 4 + i * 2.4; return `<rect x="${i * 5}" y="${16 - h}" width="4" height="${h}" rx="1.4" fill="${i <= l ? 'var(--text-primary)' : 'var(--tint-active)'}"/>`; }).join('')}</svg></span>`;
-      const rs = $('rs');
-      const fill = () => {
-        $('rs-title').textContent = L.name;
-        $('rs-meta').textContent = `Resource of this query · ${L.collection}`;
-        rs.querySelector('.float-head .maturity').outerHTML = level(L.level);
-        rs.querySelector('.sum').innerHTML = PARTS.map(([w, h], i) => {
-          const t = SUMMARY[i];
-          const body = Array.isArray(t) ? `<ul class="sum-gaps"><li>${t[0]} <span class="sum-scope">${t[1]}</span></li></ul>` : `<p class="sum-text-line">${t || 'None recorded.'}</p>`;
-          return `<li class="sum-part"><div class="sum-side"><span class="sum-n">${i + 1}</span><span class="weight w${w}">${W[w]}</span><h3>${h}</h3></div><div class="sum-main">${body}</div></li>`;
-        }).join('');
-      };
-      fill();
-      $('q-question').textContent = `What does ${L.name} hold, the Resource ${L.field} is matched against: its whole rows, and its rows per ${L.id}?`;
-      document.querySelectorAll('.q-origin, [data-pane-group="lens"]').forEach((el) => { el.hidden = true; });
-      const origin = document.createElement('p');
-      origin.className = 'q-origin from-eda';
-      origin.innerHTML = `<i class="ph-fill ph-binoculars"></i><span>From the EDA: Relationships hold · ${L.field}, matched against ${L.name}</span>`;
-      $('q-question').after(origin);
-      // It reads only that Resource: its chip, made from the chip of Lead sources when it is another one.
+    // listings, campaigns, loan-profiles). A new query in the Project of the EDA, reading only the Resource the field is
+    // matched against; its SQL prepared to play with, a CTE of its whole rows and one grouped by its identifier, the
+    // whole rows as its result. Its chip opens its own Summary, the same window as on the EDA (DEC-UX-259). The query
+    // marker after Lead sources above the flow opens the same (DEC-UX-408).
+    const LISTS = {
+      'lead-sources': { name: 'Lead sources', res: 'lead_sources', level: 4, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead sources: 18 rows, no partition', mb: '0.1 MB', entity: 'lead sources' },
+      'lead-source-history': { name: 'Lead source history', res: 'lead_source_history', level: 2, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead source history: 41 rows, no partition', mb: '0.1 MB', entity: 'lead sources' },
+      listings: { name: 'Listings', res: 'listings', level: 4, collection: 'Listings and sales', field: 'listing_id', id: 'listing_id', mapping: 'listing.listingId', per: 'per_listing', size: 'All of Listings: 1.2 million rows, no partition', mb: '48 MB', entity: 'listings' },
+      campaigns: { name: 'Campaigns', res: 'campaigns', level: 3, collection: 'Marketing', field: 'campaign_id', id: 'campaign_id', mapping: 'campaign.campaignId', per: 'per_campaign', size: 'All of Campaigns: 230 rows, no partition', mb: '0.1 MB', entity: 'campaigns' },
+      'loan-profiles': { name: 'Loan profiles', res: 'loan_profiles', level: 3, collection: 'Credits', field: 'loan_profile_id', id: 'loan_profile_id', mapping: 'loanProfile.loanProfileId', per: 'per_loan_profile', size: 'All of Loan profiles: 52,000 rows, no partition', mb: '9 MB', entity: 'loan profiles' },
+    };
+    const CREDIT = { name: 'Credit leads', res: 'credit_leads', level: 3, collection: 'Credits' };
+    // The Summary of each, as on its page and in the window on the EDA: eight parts, each with its weight. Placeholder
+    // content.
+    const SUMMARY = {
+      lead_sources: ['Every lead source we know, with its name as colleagues know it: the website, the app, a partner or a mailing.',
+        'One lead source <span class="code-chip">lead_source</span> · a <b>dimension</b>, one row per lead source.',
+        'Giving a lead source its readable name, and grouping lead sources by channel.',
+        'Small: 18 rows, under 1 MB. No partition: read it whole.',
+        '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span> joins Credit leads, Weekly lead volume and Lead response time.',
+        'Only the lead sources that are live today: one that ended leaves it. <b>Lead source history</b> keeps every one there ever was.',
+        null, '4 · Explored. Published by Karel Leys on 12 Mar 2026, confirmed on 30 Oct 2026. Owner Unit Credit team.'],
+      lead_source_history: ['Every lead source there ever was, ended ones too, with each change to its name or channel and from when to when it held.',
+        'One lead source × one change <span class="code-chip">lead_source</span><span class="code-chip">valid_from</span> · a <b>state</b>, a row per change.',
+        'Finding when a lead source started, changed or ended.',
+        'Small: 41 rows. No partition: read it whole. For the lead sources as they are now, filter on <span class="mono">valid_to</span> is null.',
+        '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span>, as of a date: between <span class="mono">valid_from</span> and <span class="mono">valid_to</span>.',
+        'A lead source has a row per change: join on <span class="mono">lead_source</span> alone and every change doubles your rows.',
+        ['Changes before 2023 are not kept: a lead source that ended before then is missing.', 'until 31 Dec 2022'],
+        '2 · Described. Published by Karel Leys on 5 Jun 2026, not confirmed yet. Owner Unit Credit team.'],
+      listings: ['Every listing on Immoscoop, as it stands today: its price, its place and whether it is still online.',
+        'One listing <span class="code-chip">listing_id</span> · a <b>state</b>, one row per listing.',
+        'Counting and describing listings, and giving a lead the listing it is about.',
+        'Read whole it is 48 MB, 1.2 million rows. Clustered by <span class="mono">listing_id</span>: a filter on it reads less.',
+        '<span class="code-chip">listing.listingId</span>on <span class="mono">listing_id</span> joins Asking prices, Views and CTAs.',
+        'A listing taken offline stays, with <span class="mono">is_online</span> false.',
+        null, '4 · Explored. Confirmed on 14 Nov 2026. Owner Unit Listings team.'],
+      campaigns: ['Every marketing campaign, with its channel and its dates.',
+        'One campaign <span class="code-chip">campaign_id</span> · a <b>dimension</b>, one row per campaign.',
+        'Giving a campaign its name and channel.',
+        'Small: 230 rows. No partition: read it whole.',
+        '<span class="code-chip">campaign.campaignId</span>on <span class="mono">campaign_id</span> joins Sessions and Credit leads.',
+        'A campaign of before 2024 has no channel.',
+        null, '3 · Confirmed. Confirmed on 2 Oct 2026. Owner Unit Marketing.'],
+      loan_profiles: ['Every loan profile: what a visitor told about the home loan they look for, such as the amount, the term and their own means.',
+        'One loan profile <span class="code-chip">loan_profile_id</span> · a <b>state</b>, one row per loan profile, as it stands today.',
+        'Describing what a credit lead asked for.',
+        'Read whole it is 9 MB, 52,000 rows. No partition: read it whole.',
+        '<span class="code-chip">loanProfile.loanProfileId</span>on <span class="mono">loan_profile_id</span> joins Credit leads.',
+        'A loan profile can stand without a credit lead: the visitor stopped before asking.',
+        null, '3 · Confirmed. Confirmed on 20 Oct 2026. Owner Unit Credit team.'],
+      credit_leads: ['Every credit lead: a visitor who asked for a home loan through Immoscoop, with where they came from.',
+        'One credit lead <span class="code-chip">lead_id</span> · a <b>fact</b>, one row per credit lead.',
+        'Counting credit leads per lead source, per week or per office.',
+        'Partitioned by day on <span class="mono">created_at</span>: filter on it. Read whole it is 6 MB, 48,210 rows.',
+        '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span> joins Lead sources; <span class="code-chip">office.officeId</span>on <span class="mono">office_id</span> an office; <span class="code-chip">loanProfile.loanProfileId</span>on <span class="mono">loan_profile_id</span> Loan profiles.',
+        'A credit lead without a lead source has an empty <span class="mono">lead_source</span>.',
+        null, '3 · Confirmed. Published by An Claes on 2 Feb 2026, confirmed on 10 Sep 2026; its EDA is in progress. Owner Unit Credit team.'],
+    };
+    const W = { 1: 'Read first', 2: 'Before you query', 3: 'When interpreting results', 4: 'Context' };
+    const PARTS = [[1, 'What it is'], [1, 'One row is'], [1, 'Use it for'], [2, 'How to query it cheaply'], [2, 'What it joins'], [3, 'Watch out'], [3, 'Known Gaps'], [4, 'Where it stands']];
+    const NAMES = ['Beta', 'Available', 'Described', 'Confirmed', 'Explored', 'Monitored'];
+    const level = (l, id = '') => `<span class="maturity" ${id} role="img" aria-label="Maturity ${l} · ${NAMES[l]}" data-name="${l} · ${NAMES[l]}"><svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((i) => { const h = 4 + i * 2.4; return `<rect x="${i * 5}" y="${16 - h}" width="4" height="${h}" rx="1.4" fill="${i <= l ? 'var(--text-primary)' : 'var(--tint-active)'}"/>`; }).join('')}</svg></span>`;
+    const rs = $('rs');
+    // The window of a Resource of this query: its Summary.
+    const fill = (L) => {
+      $('rs-title').textContent = L.name;
+      $('rs-meta').textContent = `Resource of this query · ${L.collection}`;
+      rs.querySelector('.float-head .maturity').outerHTML = level(L.level);
+      rs.querySelector('.sum').innerHTML = PARTS.map(([w, h], i) => {
+        const t = SUMMARY[L.res][i];
+        const body = Array.isArray(t) ? `<ul class="sum-gaps"><li>${t[0]} <span class="sum-scope">${t[1]}</span></li></ul>` : `<p class="sum-text-line">${t || 'None recorded.'}</p>`;
+        return `<li class="sum-part"><div class="sum-side"><span class="sum-n">${i + 1}</span><span class="weight w${w}">${W[w]}</span><h3>${h}</h3></div><div class="sum-main">${body}</div></li>`;
+      }).join('');
+    };
+    // The chip of a Resource it reads, made from the chip of Lead sources when it is another one; a click opens its
+    // Summary. Only the chips of what it reads show.
+    const chipOf = (L) => {
       let chip = document.querySelector('#scope-chips [data-res="lead_sources"]');
       if (L.res !== 'lead_sources') {
         document.querySelector(`#scope-chips [data-res="${L.res}"]`)?.remove();
@@ -1372,24 +1402,80 @@
       }
       // The chip names its Collection as the window of its details does.
       chip.querySelector('.muted').textContent = `· ${L.collection}`;
-      document.querySelectorAll('#scope-chips [data-res]').forEach((c) => { c.hidden = c !== chip; });
       chip.addEventListener('click', (e) => {
         if (e.target.closest('.scope-x')) return;
-        fill();
+        fill(L);
         $('kt').hidden = true; $('fd-pop').hidden = true; rs.hidden = false;
         if (rs.classList.contains('folded')) rs.querySelector('.float-fold').click();
       });
-      // The SQL, prepared to play with: each CTE says what it is for; the result is the whole rows.
-      const C = (t) => `<span class="sql-comment">${t}</span>`;
-      const R = (t) => `<span class="sql-ref">${t}</span>`;
-      const key = `<span class="sql-key" data-table="${L.res}">\`immoscoop-dataplatform-398214.dbt_prod_stacks.${L.res}\`</span>`;
-      const spec = [
+      return chip;
+    };
+    const reads = (chips) => document.querySelectorAll('#scope-chips [data-res]').forEach((c) => { c.hidden = !chips.includes(c); });
+    // Its question, and under it where it came from, as plain text (DEC-ED-47).
+    const from = (question, where) => {
+      $('q-question').textContent = question;
+      document.querySelectorAll('.q-origin, [data-pane-group="lens"]').forEach((el) => { el.hidden = true; });
+      const origin = document.createElement('p');
+      origin.className = 'q-origin from-eda';
+      origin.innerHTML = `<i class="ph-fill ph-binoculars"></i><span>From the EDA: ${where}</span>`;
+      $('q-question').after(origin);
+    };
+    // The SQL, prepared to play with: each CTE says what it is for, and folds.
+    const C = (t) => `<span class="sql-comment">${t}</span>`;
+    const R = (t) => `<span class="sql-ref">${t}</span>`;
+    const KEY = (res) => `<span class="sql-key" data-table="${res}">\`immoscoop-dataplatform-398214.dbt_prod_stacks.${res}\`</span>`;
+    const drawSql = (spec) => {
+      let n = 0;
+      const line = (code, attr = '') => `<div class="ln"${attr}><span class="ln-no">${++n}</span><span class="ln-fold"></span><span class="ln-code">${code}</span></div>`;
+      document.querySelector('.sql-editor').innerHTML = spec.map((x) => Array.isArray(x) ? line(x[0])
+        : `<div class="ln" data-fold-start="${x.cte}"><span class="ln-no">${++n}</span><button class="ln-fold" type="button" aria-expanded="true" aria-label="Fold ${x.cte}"><i class="ph ph-caret-down"></i></button><span class="ln-code">${x.first ? 'with ' : ''}${R(x.cte)} as (<button class="fold-ph" type="button" aria-label="Unfold ${x.cte}" hidden>⋯ ${x.body.length} lines</button><span class="fold-close" hidden>)${x.comma ? ',' : ''}</span></span></div>`
+          + x.body.concat([`)${x.comma ? ',' : ''}`]).map((code) => line(code, ` data-fold-in="${x.cte}"`)).join('')).join('');
+      document.querySelector('.sql-summary').textContent = `${n} lines · ${spec.filter((x) => !Array.isArray(x)).length} CTEs`;
+    };
+    // No Parameters; its Pre-flight: the whole of what it reads, below what runs without approval.
+    const preflight = (size, mb) => {
+      $('ptiles').innerHTML = ''; $('pbox-summary').textContent = 'none';
+      $('param-box').classList.remove('open'); document.querySelector('.pbox-toggle').setAttribute('aria-expanded', 'false');
+      $('run-note').classList.remove('shown'); $('run-pf').classList.add('shown');
+      $('run-pf').querySelector('.gauge-fill').style.width = `${Math.max(2, parseFloat(mb))}%`;
+      $('run-pf').lastElementChild.innerHTML = size;
+      $('run-btn').classList.remove('high');
+      $('run-btn').innerHTML = `<i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">${mb}</span>`;
+    };
+    // In the panel the Project of the EDA of Credit leads comes first, active and open on its queries, the new one last.
+    const projectFirst = () => {
+      const credit = document.querySelector('.proj-entry[data-proj="credit"]');
+      if (!credit) return;
+      credit.classList.remove('open');
+      credit.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'false');
+      credit.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
+      const eda = credit.cloneNode(true);
+      eda.dataset.proj = 'edaCredit';
+      eda.classList.add('open');
+      eda.querySelector('.item-title').textContent = 'EDA · Credit leads';
+      eda.querySelector('.proj-item .meta').textContent = '3 queries · with An Claes';
+      eda.querySelector('.proj-item').dataset.name = 'eda credit leads nulls relationships hold';
+      eda.querySelector('.flag-m, .ph-flag')?.remove();
+      eda.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'true');
+      const titles = ['Nulls per Key Field · lead_source', 'Relationships hold · lead_source', $('q-title').textContent];
+      const here = [...ask].filter(([k]) => k !== 'from').map(([k, v]) => `&amp;${k}=${v}`).join('');
+      eda.querySelector('.proj-queries').innerHTML = titles.map((t, i) => `<a href="query.html?from=eda${i === 2 ? here : ''}" ${i === 2 ? 'aria-current="page"' : ''}><span class="kbd">${i + 1}</span><span class="clip">${t}</span></a>`).join('');
+      credit.before(eda);
+    };
+    const LIST = LISTS[ask.get('list')];
+    if (LIST) {
+      const L = LIST;
+      fill(L);
+      from(`What does ${L.name} hold, the Resource ${L.field} is matched against: its whole rows, and its rows per ${L.id}?`, `Relationships hold · ${L.field}, matched against ${L.name}`);
+      // It reads only that Resource.
+      reads([chipOf(L)]);
+      drawSql([
         [C(`-- From the EDA: Relationships hold · ${L.field}`)],
         [C(`-- ${L.name}, which ${L.field} is matched against, in two CTEs`)],
         [C('-- prepared to play with. The result: its whole rows.')],
         [''],
         [C(`-- 1. Its whole rows: every column of ${L.name}`)],
-        { cte: L.res, first: true, comma: true, body: ['  select *', `  from ${key}`] },
+        { cte: L.res, first: true, comma: true, body: ['  select *', `  from ${KEY(L.res)}`] },
         [''],
         [C(`-- 2. Grouped by ${L.id}, its identifier (${L.mapping})`)],
         [C('--    one row per value, with how many rows carry it')],
@@ -1399,40 +1485,62 @@
         ['select *'],
         [`from ${R(L.res)}`],
         [`order by ${L.id}`],
-      ];
-      let n = 0;
-      const line = (code, attr = '') => `<div class="ln"${attr}><span class="ln-no">${++n}</span><span class="ln-fold"></span><span class="ln-code">${code}</span></div>`;
-      document.querySelector('.sql-editor').innerHTML = spec.map((x) => Array.isArray(x) ? line(x[0])
-        : `<div class="ln" data-fold-start="${x.cte}"><span class="ln-no">${++n}</span><button class="ln-fold" type="button" aria-expanded="true" aria-label="Fold ${x.cte}"><i class="ph ph-caret-down"></i></button><span class="ln-code">${x.first ? 'with ' : ''}${R(x.cte)} as (<button class="fold-ph" type="button" aria-label="Unfold ${x.cte}" hidden>⋯ ${x.body.length} lines</button><span class="fold-close" hidden>)${x.comma ? ',' : ''}</span></span></div>`
-          + x.body.concat([`)${x.comma ? ',' : ''}`]).map((code) => line(code, ` data-fold-in="${x.cte}"`)).join('')).join('');
-      document.querySelector('.sql-summary').textContent = `${n} lines · 2 CTEs`;
-      // No Parameters; its Pre-flight: the whole Resource, below what runs without approval.
-      $('ptiles').innerHTML = ''; $('pbox-summary').textContent = 'none';
-      $('param-box').classList.remove('open'); document.querySelector('.pbox-toggle').setAttribute('aria-expanded', 'false');
-      $('run-note').classList.remove('shown'); $('run-pf').classList.add('shown');
-      $('run-pf').querySelector('.gauge-fill').style.width = L.mb === '48 MB' ? '48%' : '2%';
-      $('run-pf').lastElementChild.innerHTML = L.size;
-      $('run-btn').classList.remove('high');
-      $('run-btn').innerHTML = `<i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">${L.mb}</span>`;
+      ]);
+      preflight(L.size, L.mb);
       notRunYet();
-      // In the panel the Project of the EDA of Credit leads comes first, active and open on its queries, the new one last.
-      const credit = document.querySelector('.proj-entry[data-proj="credit"]');
-      if (credit) {
-        credit.classList.remove('open');
-        credit.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'false');
-        credit.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
-        const eda = credit.cloneNode(true);
-        eda.dataset.proj = 'edaCredit';
-        eda.classList.add('open');
-        eda.querySelector('.item-title').textContent = 'EDA · Credit leads';
-        eda.querySelector('.proj-item .meta').textContent = '3 queries · with An Claes';
-        eda.querySelector('.proj-item').dataset.name = 'eda credit leads nulls relationships hold';
-        eda.querySelector('.flag-m, .ph-flag')?.remove();
-        eda.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'true');
-        const titles = ['Nulls per Key Field · lead_source', 'Relationships hold · lead_source', $('q-title').textContent];
-        eda.querySelector('.proj-queries').innerHTML = titles.map((t, i) => `<a href="query.html?from=eda${i === 2 ? `&amp;list=${ask.get('list')}` : ''}" ${i === 2 ? 'aria-current="page"' : ''}><span class="kbd">${i + 1}</span><span class="clip">${t}</span></a>`).join('');
-        credit.before(eda);
-      }
+      projectFirst();
+      return;
+    }
+    // Opened from the flow of Relationships hold (DEC-ED-54, DEC-UX-408): &res=credit-leads, the query marker after
+    // Credit leads, a new query on Credit leads in the Project of the EDA. Its SQL in CTEs: its whole rows, and its rows
+    // per lead_source with a count, left-joined to Lead sources so that a match shows. It reads Credit leads and Lead
+    // sources. A block of the flow opens it narrowed to that block with &on=: a lead source (website…) its rows, others
+    // the lead sources under 2% of the rows with their rows, none the values that find no row and their rows, never the
+    // rows of Lead sources no credit lead points at. &field=loan_profile_id is the example of a one to one, against
+    // Loan profiles.
+    if (ask.get('res') === 'credit-leads') {
+      const f = ask.get('field') === 'loan_profile_id' ? 'loan_profile_id' : 'lead_source';
+      const L = LISTS[f === 'lead_source' ? 'lead-sources' : 'loan-profiles'];
+      const VALUES = f === 'lead_source' ? ['website', 'app', 'partner', 'home_loan_sim', 'search_page'] : [];
+      const on = [...VALUES, ...(f === 'lead_source' ? ['others'] : []), 'none', 'never'].includes(ask.get('on')) ? ask.get('on') : null;
+      const per = `per_${f}`, inL = `in_${L.res}`;
+      const RESULT = {
+        base: [`its rows per ${f}, the heaviest first`, [['select *'], [`from ${R(per)}`], ['order by row_count desc']],
+          `How do the rows of Credit leads split over ${L.name}: how many rows per ${f}, and does each find its row?`, ''],
+        value: [`the rows with ${f} ${on}, whole`, [['select *'], [`from ${R('credit_leads')}`], [`where ${f} = '${on}'`]],
+          `Which credit leads point at ${on} in ${L.name}: their whole rows?`, `, ${on}`],
+        others: [`Others, the ${L.entity} under 2% of the rows each, with their rows`, [['select *'], [`from ${R(per)}`], [`where ${inL} is not null`], [`  and row_count < 0.02 * (select count(*) from ${R('credit_leads')})`], ['order by row_count desc']],
+          `Which ${L.entity} each carry less than 2% of the rows of Credit leads, and how many rows point at each?`, ', Others'],
+        none: [`the rows whose ${f} finds no row in ${L.name}, whole`, [['select *'], [`from ${R('credit_leads')}`], [`where ${f} in (`], [`  select ${f} from ${R(per)} where ${inL} is null`], [')'], [`order by ${f}`]],
+          `Which values of ${f} find no row in ${L.name}, and which credit leads carry them?`, ', None'],
+        never: [`the rows of ${L.name} no credit lead points at, whole`, [['select l.*'], [`from ${KEY(L.res)} as l`], [`left join ${R(per)} as p`], [`  on p.${f} = l.${L.id}`], [`where p.${f} is null`]],
+          `Which ${L.entity} does no credit lead point at?`, `, the ${L.entity} never pointed at`],
+      }[!on ? 'base' : VALUES.includes(on) ? 'value' : on];
+      fill(CREDIT);
+      from(RESULT[2], `Relationships hold · ${f}, matched against ${L.name}${RESULT[3]}`);
+      // It reads Credit leads and the Resource the field is matched against, Credit leads first.
+      const list = chipOf(L), credit = chipOf(CREDIT);
+      list.before(credit);
+      reads([credit, list]);
+      drawSql([
+        [C(`-- From the EDA: Relationships hold · ${f}`)],
+        [C(`-- Credit leads and ${f} against ${L.name},`)],
+        [C('-- in two CTEs prepared to play with.')],
+        [''],
+        [C('-- 1. Its whole rows: every column of Credit leads')],
+        { cte: 'credit_leads', first: true, comma: true, body: ['  select *', `  from ${KEY('credit_leads')}`] },
+        [''],
+        [C(`-- 2. Its rows per ${f}, with a count,`)],
+        [C(`--    left-joined to ${L.name} (${L.mapping}):`)],
+        [C(`--    ${inL} is empty for a value that finds no row`)],
+        { cte: per, comma: false, body: [`  select c.${f},`, '         count(*) as row_count,', `         l.${L.id} as ${inL}`, `  from ${R('credit_leads')} as c`, `  left join ${KEY(L.res)} as l`, `    on l.${L.id} = c.${f}`, `  group by c.${f}, l.${L.id}`] },
+        [''],
+        [C(`-- The result: ${RESULT[0]}`)],
+        ...RESULT[1],
+      ]);
+      preflight(`All of Credit leads, 48,210 rows over its whole history, and all of ${L.name}, ${f === 'lead_source' ? '18' : '52,000'} rows`, f === 'lead_source' ? '6 MB' : '15 MB');
+      notRunYet();
+      projectFirst();
       return;
     }
     const which = ['gap', 'field', 'all', 'project'].includes(ask.get('q')) ? ask.get('q') : 'gap';
