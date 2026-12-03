@@ -19,10 +19,11 @@
   ?from=eda&res=credit-leads. A new query in the same Project, reading Credit leads and Lead sources, its chips in that
   order, each opening its Summary; its SQL in two CTEs: the whole rows of Credit leads, and its rows per lead_source
   with a count, left-joined to Lead sources so that a match shows; the rows per lead_source as its result, the heaviest
-  first. A block of the flow opens it narrowed with &on=: a lead source, such as website, its rows; others the lead
-  sources under 2% of the rows each; none the values that find no row and their rows; never the rows of Lead sources
-  no credit lead points at. The same CTEs each time, only the result after them changes. &field=loan_profile_id is the
-  example of a one to one, against Loan profiles.
+  first. A part of the flow opens it narrowed with &on= (DEC-ED-55): a value of lead_source, such as website, or one
+  that finds no row, such as kbc_live_v2, its rows; tail the 8 lead sources under 2% of the rows each with their rows;
+  none the values that find no row and their rows; a row never pointed at, such as feasibility, its row of Lead
+  sources; never the 7 rows of Lead sources no credit lead points at. The same CTEs each time, only the result after
+  them changes. &field=loan_profile_id is the example of a one to one, against Loan profiles.
   SQL over every Resource the User may see, later Lenses too. Panel = the queries that ran: yours; for the Data Team also
   everyone's under "All" (DEC-UX-20); a click opens one. Resources come in through the suggestions, or from "Query" on a Resource.
   A query is bounded by its Resources (DEC-UX-73, DEC-UX-74): on top of its frame "Reads only" and its Resources, a click on one opening its Summary as a double-click on its name
@@ -998,14 +999,16 @@
   const EDA_Q = { gap: 'Volume over time · the week of 1 Apr 2024', field: 'Volume over time · week_start', all: 'Volume over time', project: 'Volume over time · the week of 1 Apr 2024' };
   // Opened from Matched against of Relationships hold (DEC-ED-50): a new query on the Resource it is matched against.
   const EDA_LIST = { 'lead-sources': 'Relationships hold · Lead sources', 'lead-source-history': 'Relationships hold · Lead source history', listings: 'Relationships hold · Listings', campaigns: 'Relationships hold · Campaigns', 'loan-profiles': 'Relationships hold · Loan profiles' };
-  // Opened from the flow of Relationships hold (DEC-ED-54, DEC-UX-408): a new query on Credit leads, narrowed with &on=
-  // to a block of the flow; &field=loan_profile_id for the example of a one to one.
+  // Opened from the flow of Relationships hold (DEC-ED-54, DEC-ED-55, DEC-UX-408): a new query on Credit leads,
+  // narrowed with &on= to a part of the flow; &field=loan_profile_id for the example of a one to one.
   const relTitle = FROM.get('res') === 'credit-leads' ? (() => {
     const f = FROM.get('field') === 'loan_profile_id' ? 'loan_profile_id' : 'lead_source';
-    const values = f === 'lead_source' ? ['website', 'app', 'partner', 'home_loan_sim', 'search_page', 'others'] : [];
-    const on = [...values, 'none', 'never'].includes(FROM.get('on')) ? FROM.get('on') : null;
-    return !on ? `Relationships hold · Credit leads per ${f}` : on === 'others' ? `Relationships hold · ${f}, Others` : on === 'none' ? `Relationships hold · ${f}, None`
-      : on === 'never' ? `Relationships hold · ${f === 'lead_source' ? 'Lead sources' : 'Loan profiles'} never pointed at` : `Relationships hold · ${f} ${on}`;
+    const lead = f === 'lead_source';
+    const values = lead ? ['website', 'app', 'partner', 'home_loan_sim', 'search_page', 'newsletter', 'kbc_live', 'mailing', 'office_walk_in', 'phone', 'fair_2025', 'podcast', 'flyer', 'kbc_live_v2', 'simulation_start_v1', 'test_source'] : [];
+    const rows = lead ? ['feasibility', 'valuation_tool', 'open_house', 'radio_2023', 'print_ad', 'referral', 'chat'] : [];
+    const on = [...values, ...rows, ...(lead ? ['tail'] : []), 'none', 'never'].includes(FROM.get('on')) ? FROM.get('on') : null;
+    return !on ? `Relationships hold · Credit leads per ${f}` : on === 'tail' ? `Relationships hold · ${f}, the tail` : on === 'none' ? `Relationships hold · ${f}, no row in ${lead ? 'Lead sources' : 'Loan profiles'}`
+      : on === 'never' ? `Relationships hold · ${lead ? 'Lead sources' : 'Loan profiles'} never pointed at` : rows.includes(on) ? `Relationships hold · Lead sources ${on}` : `Relationships hold · ${f} ${on}`;
   })() : null;
   const listTitle = EDA_LIST[FROM.get('list')] || relTitle;
   if (FROM.get('from') === 'eda') { const t = listTitle || EDA_Q[FROM.get('q')] || EDA_Q.gap; document.getElementById('q-title').textContent = t; document.getElementById('q-title').title = t; }
@@ -1319,7 +1322,7 @@
     // whole rows as its result. Its chip opens its own Summary, the same window as on the EDA (DEC-UX-259). The query
     // marker after Lead sources above the flow opens the same (DEC-UX-408).
     const LISTS = {
-      'lead-sources': { name: 'Lead sources', res: 'lead_sources', level: 4, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead sources: 18 rows, no partition', mb: '0.1 MB', entity: 'lead sources' },
+      'lead-sources': { name: 'Lead sources', res: 'lead_sources', level: 4, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead sources: 20 rows, no partition', mb: '0.1 MB', entity: 'lead sources' },
       'lead-source-history': { name: 'Lead source history', res: 'lead_source_history', level: 2, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead source history: 41 rows, no partition', mb: '0.1 MB', entity: 'lead sources' },
       listings: { name: 'Listings', res: 'listings', level: 4, collection: 'Listings and sales', field: 'listing_id', id: 'listing_id', mapping: 'listing.listingId', per: 'per_listing', size: 'All of Listings: 1.2 million rows, no partition', mb: '48 MB', entity: 'listings' },
       campaigns: { name: 'Campaigns', res: 'campaigns', level: 3, collection: 'Marketing', field: 'campaign_id', id: 'campaign_id', mapping: 'campaign.campaignId', per: 'per_campaign', size: 'All of Campaigns: 230 rows, no partition', mb: '0.1 MB', entity: 'campaigns' },
@@ -1332,7 +1335,7 @@
       lead_sources: ['Every lead source we know, with its name as colleagues know it: the website, the app, a partner or a mailing.',
         'One lead source <span class="code-chip">lead_source</span> · a <b>dimension</b>, one row per lead source.',
         'Giving a lead source its readable name, and grouping lead sources by channel.',
-        'Small: 18 rows, under 1 MB. No partition: read it whole.',
+        'Small: 20 rows, under 1 MB. No partition: read it whole.',
         '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span> joins Credit leads, Weekly lead volume and Lead response time.',
         'Only the lead sources that are live today: one that ended leaves it. <b>Lead source history</b> keeps every one there ever was.',
         null, '4 · Explored. Published by Karel Leys on 12 Mar 2026, confirmed on 30 Oct 2026. Owner Unit Credit team.'],
@@ -1494,28 +1497,36 @@
     // Opened from the flow of Relationships hold (DEC-ED-54, DEC-UX-408): &res=credit-leads, the query marker after
     // Credit leads, a new query on Credit leads in the Project of the EDA. Its SQL in CTEs: its whole rows, and its rows
     // per lead_source with a count, left-joined to Lead sources so that a match shows. It reads Credit leads and Lead
-    // sources. A block of the flow opens it narrowed to that block with &on=: a lead source (website…) its rows, others
-    // the lead sources under 2% of the rows with their rows, none the values that find no row and their rows, never the
+    // sources. A part of the flow opens it narrowed to that part with &on= (DEC-ED-55): a value (website…) its rows, one
+    // that finds no row (kbc_live_v2…) its rows, tail the lead sources under 2% of the rows with their rows, none the
+    // values that find no row and their rows, a row never pointed at (feasibility…) its row of Lead sources, never the
     // rows of Lead sources no credit lead points at. &field=loan_profile_id is the example of a one to one, against
     // Loan profiles.
     if (ask.get('res') === 'credit-leads') {
       const f = ask.get('field') === 'loan_profile_id' ? 'loan_profile_id' : 'lead_source';
       const L = LISTS[f === 'lead_source' ? 'lead-sources' : 'loan-profiles'];
-      const VALUES = f === 'lead_source' ? ['website', 'app', 'partner', 'home_loan_sim', 'search_page'] : [];
-      const on = [...VALUES, ...(f === 'lead_source' ? ['others'] : []), 'none', 'never'].includes(ask.get('on')) ? ask.get('on') : null;
+      const lead = f === 'lead_source';
+      const VALUES = lead ? ['website', 'app', 'partner', 'home_loan_sim', 'search_page', 'newsletter', 'kbc_live', 'mailing', 'office_walk_in', 'phone', 'fair_2025', 'podcast', 'flyer'] : [];
+      const MISSING = lead ? ['kbc_live_v2', 'simulation_start_v1', 'test_source'] : [];
+      const ROWS = lead ? ['feasibility', 'valuation_tool', 'open_house', 'radio_2023', 'print_ad', 'referral', 'chat'] : [];
+      const on = [...VALUES, ...MISSING, ...ROWS, ...(lead ? ['tail'] : []), 'none', 'never'].includes(ask.get('on')) ? ask.get('on') : null;
       const per = `per_${f}`, inL = `in_${L.res}`;
       const RESULT = {
         base: [`its rows per ${f}, the heaviest first`, [['select *'], [`from ${R(per)}`], ['order by row_count desc']],
           `How do the rows of Credit leads split over ${L.name}: how many rows per ${f}, and does each find its row?`, ''],
         value: [`the rows with ${f} ${on}, whole`, [['select *'], [`from ${R('credit_leads')}`], [`where ${f} = '${on}'`]],
           `Which credit leads point at ${on} in ${L.name}: their whole rows?`, `, ${on}`],
-        others: [`Others, the ${L.entity} under 2% of the rows each, with their rows`, [['select *'], [`from ${R(per)}`], [`where ${inL} is not null`], [`  and row_count < 0.02 * (select count(*) from ${R('credit_leads')})`], ['order by row_count desc']],
-          `Which ${L.entity} each carry less than 2% of the rows of Credit leads, and how many rows point at each?`, ', Others'],
+        missing: [`the rows with ${f} ${on}, which finds no row, whole`, [['select *'], [`from ${R('credit_leads')}`], [`where ${f} = '${on}'`]],
+          `Which credit leads carry ${on}, a value that finds no row in ${L.name}?`, `, ${on}`],
+        tail: [`the tail, the ${L.entity} under 2% of the rows each, with their rows`, [['select *'], [`from ${R(per)}`], [`where ${inL} is not null`], [`  and row_count < 0.02 * (select count(*) from ${R('credit_leads')})`], ['order by row_count desc']],
+          `Which ${L.entity} each carry less than 2% of the rows of Credit leads, and how many rows point at each?`, ', the tail'],
+        row: [`the row ${on} of ${L.name}, whole`, [['select *'], [`from ${KEY(L.res)}`], [`where ${L.id} = '${on}'`]],
+          `Which is the row ${on} of ${L.name}, which no credit lead points at?`, `, ${on} never pointed at`],
         none: [`the rows whose ${f} finds no row in ${L.name}, whole`, [['select *'], [`from ${R('credit_leads')}`], [`where ${f} in (`], [`  select ${f} from ${R(per)} where ${inL} is null`], [')'], [`order by ${f}`]],
-          `Which values of ${f} find no row in ${L.name}, and which credit leads carry them?`, ', None'],
+          `Which values of ${f} find no row in ${L.name}, and which credit leads carry them?`, `, no row in ${L.name}`],
         never: [`the rows of ${L.name} no credit lead points at, whole`, [['select l.*'], [`from ${KEY(L.res)} as l`], [`left join ${R(per)} as p`], [`  on p.${f} = l.${L.id}`], [`where p.${f} is null`]],
           `Which ${L.entity} does no credit lead point at?`, `, the ${L.entity} never pointed at`],
-      }[!on ? 'base' : VALUES.includes(on) ? 'value' : on];
+      }[!on ? 'base' : VALUES.includes(on) ? 'value' : MISSING.includes(on) ? 'missing' : ROWS.includes(on) ? 'row' : on];
       fill(CREDIT);
       from(RESULT[2], `Relationships hold · ${f}, matched against ${L.name}${RESULT[3]}`);
       // It reads Credit leads and the Resource the field is matched against, Credit leads first.
@@ -1538,7 +1549,7 @@
         [C(`-- The result: ${RESULT[0]}`)],
         ...RESULT[1],
       ]);
-      preflight(`All of Credit leads, 48,210 rows over its whole history, and all of ${L.name}, ${f === 'lead_source' ? '18' : '52,000'} rows`, f === 'lead_source' ? '6 MB' : '15 MB');
+      preflight(`All of Credit leads, 48,210 rows over its whole history, and all of ${L.name}, ${lead ? '20' : '52,000'} rows`, f === 'lead_source' ? '6 MB' : '15 MB');
       notRunYet();
       projectFirst();
       return;

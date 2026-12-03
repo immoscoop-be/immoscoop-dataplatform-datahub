@@ -28,28 +28,34 @@
   - On the white card, its result. Its first line, above the chart and not a title, the row holding the title
     (DEC-UX-407): the kind of relationship, known from what is recorded (a proposal, OP-ED-24), "Many to one: many
     credit leads to one lead source", with its relation type, references, beside it, quieter. Then the flow, over the
-    whole width of the card, with no numbers beside it (DEC-ED-52, DEC-ED-54). Above it only the names of the two
-    Resources, Credit leads and Lead sources, never a field, each with its query marker right after it, the Query icon
-    of the rail in the colour of its text, as the learning centre has its ⓘ (DEC-UX-408): a tap opens a new query on
-    that Resource in the Project of the EDA, Lead sources on query.html?from=eda&list=lead-sources, Credit leads on
-    query.html?from=eda&res=credit-leads. On the left one block, "Credit leads · 48,210 rows"; to the right it splits
-    into the lead sources its rows point to, ranked, each block as high as the rows that flow into it: the five with 2%
-    of the rows or more on their own, at most 8, the six others together, "Others · 6 lead sources · 2,226", then
-    "None · 3 values · 584 rows", dashed and warm; a warm block "two rows or more" only when there is one, here none
-    (OP-ED-26, a proposal). The left block is split as its bands are, so the warm sliver of None leaves from it. Under
-    the right side a quiet line, "7 lead sources never pointed at", without a band. A block, a band or the line shows
-    its rows on a hover, and a click opens the window of the finding with Open in Query narrowed to it (DEC-ED-45): a
-    lead source opens its rows, Others the six with their rows, None the three values and their rows, the line the
-    seven rows of Lead sources. A block too thin to see gets a least height; its band stays as wide as its rows. No
-    timeline of the values that point nowhere: the query digs into a value (DEC-ED-54). Then its conclusion and its
-    readings, as on every card (DEC-UX-382).
-  - ?kind=one-to-many swaps only that card for the same flipped, as on the EDA of Lead sources, a caption saying so:
-    the lead sources on the left, ranked, the seven without a credit lead a quiet stub, "None · 7 lead sources"; on the
-    right one block, "Credit leads · 47,626 rows", and under it, quiet, the 584 credit leads that point at no lead
-    source. ?kind=one-to-one swaps it for an example of a one to one, loan_profile_id of Credit leads (OP-ED-27, a
-    proposal): a block on each side, "Credit leads · 48,210" and "Loan profiles · 52,000", joined by one wide band of
-    the 47,900 that find their one row; from the left None, 310, dashed and warm; on the right, quiet, the 4,100
-    never pointed at. Many to many is not drawn (DEC-ED-54).
+    whole width of the card, with no numbers beside it (DEC-ED-52, DEC-ED-54, DEC-ED-55). Above it only the names of
+    the two Resources, Credit leads and Lead sources, never a field, each with its query marker right after it, the
+    Query icon of the rail in the colour of its text, as the learning centre has its ⓘ (DEC-UX-408): a tap opens a new
+    query on that Resource in the Project of the EDA, Lead sources on query.html?from=eda&list=lead-sources, Credit
+    leads on query.html?from=eda&res=credit-leads. On the left a block per value of lead_source, as tall as its rows,
+    with only its number, "21,400"; its name shows in its tooltip. On the right a small block per row of Lead sources,
+    each one row, with its name, so that every band narrows from the weight of a value into its one row. The light
+    tail, the 8 values under 2% of the rows each, is one block on the left, "2,226", flowing into a group on the right
+    under a bracket: its first 5 rows, then "3 more" with the query marker, which opens a query on the rows of the
+    group (OP-ED-26, a proposal: under 2% of the rows to the tail, at most 5 rows per group before "N more"). Below,
+    greyed out, the 7 rows of Lead sources never pointed at, grouped the same way, 5 and "2 more" with the marker, each
+    with a band back towards the left that fades from grey into nothing well before it; no block on the left. At the
+    very bottom the 3 values that find no row, each with its name and number on the left, "kbc_live_v2 · 412", flowing
+    to "no row in Lead sources", dashed and warm. Every value, row, group, "N more" and band shows its rows on a hover,
+    and a click opens the window of the finding with Open in Query narrowed to it (DEC-ED-45): a value or a row of the
+    tail opens its rows, the tail its 8 lead sources with their rows, a row never pointed at its row of Lead sources,
+    their group the 7 rows, a value without a match its rows, "no row in Lead sources" the 3 values and their rows. A
+    block too thin to see gets a least height. Legend: finds its one row, finds no row, never pointed at. No table of
+    numbers and no timeline of the values that point nowhere: the query digs into a value (DEC-ED-54). Then its
+    conclusion and its readings, as on every card (DEC-UX-382).
+  - ?kind=one-to-many swaps only that card for the same mirrored, as on the EDA of Lead sources, a caption saying so:
+    the rows of Lead sources on the left, one row each, the tail grouped and the rows never pointed at greyed out the
+    same way, their fading bands running to the right; the weights of the credit leads on the right, and under them the
+    3 values that point at no lead source, flowing to "no row in Lead sources" on the left. ?kind=one-to-one swaps it
+    for an example of a one to one, loan_profile_id of Credit leads (OP-ED-27, a proposal): a block on each side,
+    "Credit leads · 48,210" and "Loan profiles · 52,000", joined by one wide band of the 47,900 that find their one
+    row; from the left None, 310, dashed and warm; on the right, quiet, the 4,100 never pointed at. How a many to many
+    is drawn is open (OP-ED-29).
   - office_id: no Resource the User may see lists the offices. Its card still names the kind of relationship, known
     from its mapping alone. Its row says no list is there, without naming what they may not see, and offers Ask the
     Data Team, which opens the Messages of Credit leads on a Request of its own, "A list of the offices is asked for",
@@ -63,16 +69,16 @@
   Known… and A problem… select the reading and open its sheet, as on every EDA-Probe (DEC-UX-388).
   Proposals, for Max, marked "a proposal" where they show: a Key Field with no list the User may see and the Request
   it asks (OP-ED-21), what it counts and what it reads (OP-ED-23), how the kind is known (OP-ED-24), where the flow
-  cuts to Others (OP-ED-26) and the flow of a one to one (OP-ED-27).
+  cuts to the tail and how many rows a group shows (OP-ED-26) and the flow of a one to one (OP-ED-27).
   Switches: Run, Not run yet (the default, ?run=before) or Its result (?run=after); ?sheet=known or ?sheet=problem,
   with ?run=after; ?list=history chooses Lead source history; ?details=1 opens the details of what lead_source is
   matched against; ?ask=form opens the Request for office_id, ?ask=sent shows it sent; ?kind=one-to-many or
   ?kind=one-to-one draws the card of lead_source as that kind (many-to-one, the default); ?theme=dark.
   Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
   Decisions: DEC-ED-16, DEC-ED-17, DEC-ED-19, DEC-ED-21, DEC-ED-27, DEC-ED-31, DEC-ED-43, DEC-ED-45, DEC-ED-50,
-  DEC-ED-51, DEC-ED-52, DEC-ED-53, DEC-ED-54, DEC-RC-05, DEC-RC-06, DEC-UX-221, DEC-UX-259, DEC-UX-332, DEC-UX-382,
-  DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-UX-406, DEC-UX-407, DEC-UX-408.
-  Open points: OP-ED-21, OP-ED-23, OP-ED-24, OP-ED-26, OP-ED-27.
+  DEC-ED-51, DEC-ED-52, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-RC-05, DEC-RC-06, DEC-UX-221, DEC-UX-259, DEC-UX-332,
+  DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-UX-406, DEC-UX-407, DEC-UX-408.
+  Open points: OP-ED-21, OP-ED-23, OP-ED-24, OP-ED-26, OP-ED-27, OP-ED-29.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -416,7 +422,14 @@
   .sk-heads > span { position: absolute; top: 0; white-space: nowrap; }
   .q-mark { display: inline-block; margin-left: 3px; padding: 1px 2px; border-radius: 4px; font-size: .86em; line-height: 1; vertical-align: .08em; color: currentColor; text-decoration: none; }
   .q-mark:hover, .q-mark:focus-visible { background: var(--tint-active); outline: none; }
-  g.sk:hover .quiet-line, g.sk:focus-visible .quiet-line { fill: var(--text-primary); text-decoration: underline; }
+  /* The query marker after "N more" in the flow, as after a Resource name (DEC-UX-408). */
+  .sk-qm { color: var(--text-primary); cursor: pointer; outline: none; }
+  .sk-qm .hit { fill: transparent; }
+  .sk-qm:hover .hit, .sk-qm:focus-visible .hit { fill: var(--tint-active); }
+  /* A row never pointed at: its band back towards the left fades into nothing (DEC-ED-55). */
+  g.sk .fade { opacity: .7; }
+  g.sk:hover .fade, g.sk:focus-visible .fade { opacity: 1; }
+  g.sk:hover text, g.sk:focus-visible text { text-decoration: underline; }
 </style>
 </head>
 <body>
@@ -578,26 +591,27 @@
   const kindLine = (c) => { const r = REL[c.title.join(' + ')]; return r ? `<p class="rc-kind"><b>${r[0]}</b>: ${r[1]}<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">${r[2]}</span><span class="prop" title="How Data Hub knows the kind (OP-ED-24)">a proposal</span></p>` : ''; };
 
   // ?kind= shows the drawing of another kind on the card of lead_source, the rest of the page as it is: one-to-many,
-  // as on the EDA of Lead sources, or one-to-one, an example on loan_profile_id. Many to many is not drawn (DEC-ED-54).
+  // as on the EDA of Lead sources, or one-to-one, an example on loan_profile_id. How a many to many is drawn is open
+  // (OP-ED-29).
   const KIND = ['one-to-many', 'one-to-one'].includes(params.get('kind')) ? params.get('kind') : 'many-to-one';
   if (KIND === 'one-to-many') REL.lead_source = ['One to many', 'one lead source to many credit leads', 'referenced by'];
   if (KIND === 'one-to-one') REL.lead_source = ['One to one', 'one credit lead to one loan profile', 'references'];
 
-  // The flow of a field (DEC-ED-52, DEC-ED-54): it scales with the number of rows. Above it stand only the names of the
-  // two Resources, each with its query marker, which opens a new query on it (DEC-UX-408). Many to one: on the left one
-  // block, the rows of the Resource of the EDA; to the right they split into the rows they point to, ranked by how many
-  // rows point to each, each block as high as its rows: those with 2% of the rows or more on their own, at most 8, the
-  // rest together in Others (OP-ED-26, a proposal); then None, dashed and warm, for the values that find no row, and a
-  // warm block for those that find two rows or more, only when there is one. The rows of the list never pointed at carry
-  // no band: a quiet line under the right side. One to many is the same, flipped. One to one is a block on each side
-  // joined by one band, its flaws apart from it (OP-ED-27, a proposal). A block too thin to see gets a least height; its
-  // band stays as wide as its rows. A block, a band or the quiet line shows its rows on a hover and opens Query narrowed
-  // to it on a click (DEC-ED-45).
+  // The flow of a field (DEC-ED-52, DEC-ED-54, DEC-ED-55): it scales with the number of rows. Above it stand only the
+  // names of the two Resources, each with its query marker, which opens a new query on it (DEC-UX-408). Many to one: on
+  // the left a block per value, as tall as its rows, with only its number; on the right a small block per row it points
+  // to, each one row, with its name, so that every band narrows from a weight into one row. A value under 2% of the rows
+  // goes to the tail: one block on the left flowing into a group on the right, which shows at most 5 rows and then
+  // "N more" with the query marker (OP-ED-26, a proposal). Below, greyed out, the rows never pointed at, grouped the same
+  // way, each with a band back towards the left that fades into nothing; at the very bottom the values that find no row,
+  // with their name and number, flowing to "no row in Lead sources", dashed and warm. One to many is the same, mirrored.
+  // One to one is a block on each side joined by one band, its flaws apart from it (OP-ED-27, a proposal). Every value,
+  // row, group, "N more" and band shows its rows on a hover and opens Query narrowed to it on a click (DEC-ED-45).
+  // Lead sources has 20 rows: 13 pointed at, 7 never. lead_source has 16 values: 13 find their row, 3 find none.
   const SOURCES = {
     top: [['website', 21400], ['app', 11800], ['partner', 6900], ['home_loan_sim', 3100], ['search_page', 2200]],
-    others: [['newsletter', 940], ['kbc_live', 650], ['mailing', 340], ['office_walk_in', 180], ['phone', 76], ['fair_2025', 40]],
+    tail: [['newsletter', 820], ['kbc_live', 560], ['mailing', 340], ['office_walk_in', 230], ['phone', 120], ['fair_2025', 86], ['podcast', 44], ['flyer', 26]],
     none: [['kbc_live_v2', 412], ['simulation_start_v1', 169], ['test_source', 3]],
-    two: [],
     never: ['feasibility', 'valuation_tool', 'open_house', 'radio_2023', 'print_ad', 'referral', 'chat'],
   };
   const fmt = (n) => n.toLocaleString('en-GB');
@@ -610,7 +624,7 @@
     const W = 860, LX = 250, RX = 598, BW = 12, TOP = 6, GAP = 10, LEAST = 7, HIGH = 300;
     const S = SOURCES;
     const sum = (xs) => xs.reduce((s, [, n]) => s + n, 0);
-    const others = sum(S.others), nowhere = sum(S.none), twice = sum(S.two), found = sum(S.top) + others, total = found + nowhere + twice;
+    const tail = sum(S.tail), nowhere = sum(S.none), found = sum(S.top) + tail, total = found + nowhere;
     const pct = (n, of) => (Math.round((n / of) * 1000) / 10).toLocaleString('en-GB');
     const txt = (x, y, inner, o = {}) => `<text x="${r1(x)}" y="${r1(y)}" dy="0.35em" font-size="${o.size || 11}" text-anchor="${o.anchor || 'start'}" font-family="var(--font-family)" font-weight="400" fill="${o.fill || 'var(--text-secondary)'}"${o.cls ? ` class="${o.cls}"` : ''}>${inner}</text>`;
     const em = (s, o = {}) => `<tspan fill="var(--text-primary)"${o.mono ? ' font-family="var(--font-mono)"' : ''}${o.strong ? ' font-weight="500"' : ''}>${s}</tspan>`;
@@ -628,7 +642,6 @@
     const heads = (l, r) => `<div class="sk-heads"><span style="right:${r1(100 - ((LX + BW) / W) * 100)}%">${l}</span><span style="left:${r1((RX / W) * 100)}%">${r}</span></div>`;
     const svg = (H, aria, out) => `<svg class="mini sk-svg" viewBox="0 0 ${W} ${Math.ceil(H)}" role="group" aria-label="${aria}">${out}</svg>`;
     const legend = (items, note) => `<div class="rc-legend">${items.map(([c, t]) => `<span class="${c}">${t}</span>`).join('')}${note ? `<em>${note}</em>` : ''}</div>`;
-    const cutNote = `Others: under 2% of the rows each<span class="prop" title="Where the flow cuts to Others (OP-ED-26)">a proposal</span>`;
 
     // One to one (OP-ED-27, a proposal): a block on each side, joined by one band, those that find their one row; from
     // the left, None; on the right, quiet, the rows never pointed at.
@@ -663,96 +676,144 @@
         + legend([['', 'finds its one row'], ['w', 'finds no row'], ['q', 'never pointed at']]);
     }
 
-    // Many to one, and one to many flipped: one block on the one side, the ranked blocks on the other.
+    // Many to one (DEC-ED-55), and one to many the same, mirrored. The weight side: a block per value, as tall as its
+    // rows, with only its number, its name standing beside its row; the light tail one block. The row side: a small block
+    // per row of Lead sources, each one row, so that every band narrows from the weight of a value into its one row; the
+    // tail flows into a group under a bracket, which shows at most 5 rows and then "N more" with the query marker
+    // (OP-ED-26, a proposal; DEC-UX-408). Below, greyed out, the rows never pointed at, grouped the same way, each with a
+    // band back towards the weight side that fades into nothing. At the very bottom the values that find no row, each with
+    // its name and number, flowing to "no row in Lead sources", dashed and warm.
     const flip = kind === 'one-to-many';
-    const items = [
-      ...S.top.map(([n, rows], i) => ({ key: `t${i}`, name: n, rows, tone: 'teal', label: `${em(n, { mono: true })} · ${fmt(rows)}` })),
-      { key: 'others', rows: others, tone: 'teal', label: `${em('Others')} · ${S.others.length} lead sources · ${fmt(others)}` },
-      ...(flip ? [{ key: 'stub', rows: 0, tone: 'quiet', fill: 'var(--text-muted)', label: `None · ${S.never.length} lead sources` }]
-        : [{ key: 'none', rows: nowhere, tone: 'none', band: 'warm', label: `${em('None', { strong: true })} · ${S.none.length} values · ${fmt(nowhere)} rows` },
-          ...(S.two.length ? [{ key: 'two', rows: twice, tone: 'warm', band: 'warm', label: `${em('Two rows or more', { strong: true })} · ${S.two.length} values · ${fmt(twice)} rows` }] : [])]),
-    ];
+    const SHOWN = 5, RH = 5, P = 16, GAP_W = 6, COMB = 7, FADE = 190, NH = 3;
+    const MX = flip ? RX : LX, OX = flip ? LX : RX;
+    const wEdge = flip ? MX : MX + BW, oEdge = flip ? OX + BW : OX, bx = flip ? OX + BW + COMB : OX - COMB;
+    const wLabel = (y, inner, o = {}) => txt(flip ? MX + BW + 8 : MX - 8, y, inner, { ...o, anchor: flip ? 'start' : 'end' });
+    const oLabel = (y, inner, o = {}) => txt(flip ? OX - 8 : OX + BW + 8, y, inner, { ...o, anchor: flip ? 'end' : 'start' });
+    const flow = (wa, wb, ra, rb, x = oEdge) => (flip ? bandPath(x, ra, rb, wEdge, wa, wb) : bandPath(wEdge, wa, wb, x, ra, rb));
+    const wHit = (y, h) => (flip ? hit(MX - 2, y, W - MX + 2, h) : hit(0, y, MX + BW + 2, h));
+    const oHit = (y, h) => (flip ? hit(0, y, OX + BW + 2, h) : hit(OX - 2, y, W - OX + 2, h));
+    const row = (y, tone = 'teal') => `<rect x="${OX}" y="${r1(y)}" width="${BW}" height="${RH}" rx="1" ${FILL[tone]}/>`;
+    const QV = (v) => `${QB}&amp;on=${v}`;
     const whole = flip ? found : total;
-    const k = HIGH / whole;
+    const k = HIGH / found;
+    // The weight side: the top values, then the tail.
+    const vals = [...S.top.map(([n, rows]) => ({ n, rows })), { n: 'tail', rows: tail, members: S.tail }];
     let y = 0;
-    items.forEach((it) => { it.bh = it.rows * k; it.h = Math.max(it.bh, LEAST); it.y = y; y += it.h + GAP; });
-    // The shorter side is centred on the taller one.
-    const span = y - GAP, oh = whole * k;
-    items.forEach((it) => { it.y += TOP + Math.max(0, (oh - span) / 2); });
-    const sy = TOP + Math.max(0, (span - oh) / 2);
-    const SX = flip ? RX : LX, IX = flip ? LX : RX;
-    // The tips and what a click opens.
-    const of = flip ? 'one lead source' : 'its one row in Lead sources';
-    items.forEach((it) => {
-      if (it.name) {
-        TIPS[it.key] = `<b><code>${it.name}</code> · ${of}</b>${fmt(it.rows)} credit leads point at it · ${pct(it.rows, whole)}%`;
-        FINDINGS[it.key] = [`lead_source ${it.name} · ${fmt(it.rows)} rows`, `${fmt(it.rows)} credit leads, ${pct(it.rows, whole)}% of them, point at the one row ${it.name} of Lead sources. Open in Query these rows, whole.`, `${QB}&amp;on=${it.name}`];
-      }
+    vals.forEach((v) => { v.wy = y; v.wh = v.rows * k; y += v.wh + GAP_W; });
+    const wSpan = y - GAP_W;
+    // The row side: a row per top value, then the group of the tail, its first rows and a slot for "N more".
+    y = 0;
+    vals.forEach((v) => {
+      if (!v.members) { v.ry = y; y += P; return; }
+      y += 8;
+      v.slots = v.members.slice(0, SHOWN).map((_, s) => y + s * P);
+      v.more = v.members.length > SHOWN ? y + SHOWN * P : null;
+      y = (v.more ?? v.slots[v.slots.length - 1]) + P;
     });
+    const rSpan = y - P + RH;
+    // The shorter side is centred on the taller one.
+    const wOff = TOP + Math.max(0, (rSpan - wSpan) / 2), rOff = TOP + Math.max(0, (wSpan - rSpan) / 2);
+    vals.forEach((v) => { v.wy += wOff; if (v.members) { v.slots = v.slots.map((s) => s + rOff); if (v.more !== null) v.more += rOff; } else v.ry += rOff; });
+    // "N more" and the query marker after it, which opens a query on the rows of its group (DEC-UX-408).
+    const font = getComputedStyle(document.documentElement).getPropertyValue('--font-family') || 'sans-serif';
+    const measure = (t) => { const c = (measure.c ||= document.createElement('canvas').getContext('2d')); c.font = `11px ${font}`; return c.measureText(t).width; };
+    const more = (key, yc, n, href, what, fill) => {
+      const t = `${n} more`, w = measure(t);
+      const tx = flip ? OX - 8 - 16 : OX + BW + 8, mx = flip ? OX - 8 - 12 : tx + w + 4;
+      const dots = [0, 1, 2].map((d) => `<circle cx="${r1(OX + 2.5 + d * 3.5)}" cy="${r1(yc)}" r="1.1" fill="${fill}"/>`).join('');
+      return group(key, `${n} more ${what}`, oHit(yc - 7, 14) + dots + txt(tx, yc, t, { anchor: flip ? 'end' : 'start', fill }))
+        + `<a class="sk-qm" href="${href}" aria-label="Open a new query on the ${what}"><title>A new query on the ${what}, in the Project EDA · Credit leads</title><rect class="hit" x="${r1(mx - 2)}" y="${r1(yc - 8)}" width="16" height="16" rx="3"/><text x="${r1(mx)}" y="${r1(yc)}" dy="0.35em" font-size="11" font-family="Phosphor-Fill" fill="currentColor">&#xeae8;</text></a>`;
+    };
+    const bracket = (ys, yMore, stroke) => {
+      const last = yMore ?? ys[ys.length - 1];
+      return `<g stroke="${stroke}" stroke-width="1.2" fill="none"><line x1="${bx}" y1="${r1(ys[0] + RH / 2)}" x2="${bx}" y2="${r1(last + RH / 2)}"/>${ys.map((s) => `<line x1="${bx}" y1="${r1(s + RH / 2)}" x2="${oEdge}" y2="${r1(s + RH / 2)}"/>`).join('')}${yMore !== null ? `<line x1="${bx}" y1="${r1(yMore + RH / 2)}" x2="${oEdge}" y2="${r1(yMore + RH / 2)}" stroke-dasharray="2 2"/>` : ''}</g>`;
+    };
+    // The tips and what a click opens (DEC-ED-45).
+    const point = (n, rows) => `<b><code>${n}</code> → its one row in Lead sources</b>${fmt(rows)} credit leads point at it · ${pct(rows, whole)}%`;
+    const narrowed = (n, rows) => [`lead_source ${n} · ${fmt(rows)} rows`, `${fmt(rows)} credit leads, ${pct(rows, whole)}% of them, point at the one row ${n} of Lead sources. Open in Query these rows, whole.`, QV(n)];
+    const tailOf = `the tail · ${S.tail.length} lead sources`;
     Object.assign(TIPS, {
-      others: `<b>Others · ${S.others.length} lead sources, each under 2%</b>${S.others.map(([n, c]) => `${n} ${fmt(c)}`).join(' · ')}<br>each finds its one row`,
-      none: `<b>None · no row in Lead sources</b>${S.none.map(([n, c]) => `${n} ${fmt(c)}`).join(' · ')}<br>${fmt(nowhere)} rows, ${pct(nowhere, total)}%, point nowhere`,
+      tail: `<b>${tailOf.replace(/^t/, 'T')}, each under 2%</b>${S.tail.map(([n, c]) => `${n} ${fmt(c)}`).join(' · ')}<br>${fmt(tail)} credit leads, each value finding its one row`,
+      tailMore: `<b>${S.tail.length - SHOWN} more in the tail</b>${S.tail.slice(SHOWN).map(([n, c]) => `${n} ${fmt(c)}`).join(' · ')}`,
       never: `<b>${S.never.length} lead sources never pointed at</b>${S.never.join(', ')}`,
-      stub: `<b>None · ${S.never.length} lead sources</b>no credit lead points at them: ${S.never.join(', ')}`,
-      rest: `<b>${fmt(nowhere)} credit leads point at no lead source</b>their lead_source finds no row in Lead sources: ${S.none.map(([n]) => n).join(', ')}`,
-      all: flip ? `<b>Credit leads · ${fmt(found)} rows</b>each points at its one lead source` : `<b>Credit leads · ${fmt(total)} rows</b>${fmt(found)} find their one row in Lead sources · ${fmt(nowhere)} find none · ${twice ? `${fmt(twice)} find two or more` : 'none finds two'}`,
+      neverMore: `<b>${S.never.length - SHOWN} more never pointed at</b>${S.never.slice(SHOWN).join(', ')}`,
+      none: `<b>No row in Lead sources</b>${S.none.length} values, ${fmt(nowhere)} rows, ${pct(nowhere, total)}%: ${S.none.map(([n, c]) => `${n} ${fmt(c)}`).join(' · ')}`,
     });
     Object.assign(FINDINGS, {
-      others: [`Others · ${S.others.length} lead sources · ${fmt(others)} rows`, `${S.others.map(([n]) => n).join(', ')}: each under 2% of the rows, each finding its one row. Open in Query the ${S.others.length} with their rows.`, `${QB}&amp;on=others`],
-      none: [`None · ${S.none.length} values · ${fmt(nowhere)} rows`, `${S.none.map(([n]) => n).join(', ')} find no row in Lead sources. Open in Query the ${S.none.length} values and their rows.`, `${QB}&amp;on=none`],
-      never: [`${S.never.length} lead sources never pointed at`, `${S.never.slice(0, 3).join(', ')} and ${S.never.length - 3} more: no credit lead points at them. Open in Query their rows of Lead sources.`, `${QB}&amp;on=never`],
-      all: [`Credit leads · ${fmt(flip ? found : total)} rows`, 'All of them, per lead_source, with the row each finds in Lead sources. Open in Query.', QB],
+      tail: [`The tail · ${S.tail.length} lead sources · ${fmt(tail)} rows`, `${S.tail.map(([n]) => n).join(', ')}: each under 2% of the rows, each finding its one row. Open in Query the ${S.tail.length} with their rows.`, QV('tail')],
+      never: [`${S.never.length} lead sources never pointed at`, `${S.never.slice(0, 3).join(', ')} and ${S.never.length - 3} more: no credit lead points at them. Open in Query their rows of Lead sources.`, QV('never')],
+      none: [`No row in Lead sources · ${S.none.length} values · ${fmt(nowhere)} rows`, `${S.none.map(([n]) => n).join(', ')} find no row in Lead sources. Open in Query the ${S.none.length} values and their rows.`, QV('none')],
     });
-    FINDINGS.stub = FINDINGS.never;
-    FINDINGS.rest = FINDINGS.none;
-    // The one side: one block, warm where its warm bands leave it, so the sliver of None leaves from it.
-    let segs = '', s = sy, out = '';
-    items.forEach((it) => {
-      const inner = [];
-      const hh = Math.max(it.h + 6, 16);
-      inner.push(flip ? hit(0, it.y + it.h / 2 - hh / 2, IX + BW + 2, hh) : hit(IX - 2, it.y + it.h / 2 - hh / 2, W - IX + 2, hh));
-      if (it.bh) {
-        const a = s, b = s + it.bh; s = b;
-        const ea = it.y + (it.h - it.bh) / 2, eb = ea + it.bh;
-        inner.push(band(flip ? bandPath(IX + BW, ea, eb, SX, a, b) : bandPath(SX + BW, a, b, IX, ea, eb), it.band));
-        if (it.band) segs += `<rect x="${SX}" y="${r1(a)}" width="${BW}" height="${r1(it.bh)}" ${FILL[it.band]}/>`;
+    FINDINGS.tailMore = [`${S.tail.length - SHOWN} more in the tail`, `${S.tail.slice(SHOWN).map(([n]) => n).join(', ')}, with the rest of the tail. Open in Query the ${S.tail.length} with their rows.`, QV('tail')];
+    FINDINGS.neverMore = [`${S.never.length - SHOWN} more never pointed at`, `${S.never.slice(SHOWN).join(', ')}, with the other lead sources no credit lead points at. Open in Query their rows of Lead sources.`, QV('never')];
+    let out = '';
+    // Greyed out, the rows never pointed at, under the rows: each with a band back towards the weight side that fades.
+    const rEnd = rOff + rSpan;
+    const nSlots = S.never.slice(0, SHOWN).map((_, s) => rEnd + 18 + s * P);
+    const nMore = S.never.length > SHOWN ? rEnd + 18 + SHOWN * P : null;
+    const nEnd = (nMore ?? nSlots[nSlots.length - 1]) + RH;
+    out += `<defs><linearGradient id="sk-fade" x1="${flip ? 1 : 0}" x2="${flip ? 0 : 1}"><stop offset="0" stop-color="var(--text-muted)" stop-opacity="0"/><stop offset="1" stop-color="var(--text-muted)" stop-opacity=".32"/></linearGradient></defs>`;
+    nSlots.forEach((ys, s) => {
+      const n = S.never[s], key = `n${s}`;
+      const fx = flip ? oEdge : oEdge - FADE;
+      TIPS[key] = `<b><code>${n}</code> · a row of Lead sources</b>no credit lead points at it`;
+      FINDINGS[key] = [`${n} · a row of Lead sources`, 'No credit lead points at it. Open in Query its row of Lead sources, whole.', QV(n)];
+      out += group(key, `${n}, a row of Lead sources no credit lead points at`, oHit(ys - 5, RH + 10) + hit(fx, ys - 3, FADE, RH + 6) + `<rect class="fade" x="${fx}" y="${r1(ys)}" width="${FADE}" height="${RH}" fill="url(#sk-fade)"/>` + row(ys, 'quiet') + oLabel(ys + RH / 2, `<tspan font-family="var(--font-mono)">${n}</tspan>`, { fill: 'var(--text-muted)' }));
+    });
+    if (nMore !== null) out += more('neverMore', nMore + RH / 2, S.never.length - SHOWN, QV('never'), 'lead sources never pointed at', 'var(--text-muted)');
+    // The values and the rows they point to.
+    vals.forEach((v, i) => {
+      if (!v.members) {
+        const key = `v${i}`;
+        TIPS[key] = point(v.n, v.rows);
+        FINDINGS[key] = narrowed(v.n, v.rows);
+        out += group(key, `${v.n}: ${fmt(v.rows)} credit leads point at its one row`, wHit(v.wy - 2, v.wh + 4) + oHit(v.ry - 5, RH + 10) + band(flow(v.wy, v.wy + v.wh, v.ry, v.ry + RH)) + block(MX, v.wy, v.wh) + row(v.ry) + wLabel(v.wy + v.wh / 2, fmt(v.rows), { fill: 'var(--text-primary)' }) + oLabel(v.ry + RH / 2, em(v.n, { mono: true })));
+        return;
       }
-      inner.push(block(IX, it.y, it.h, it.tone));
-      inner.push(txt(flip ? IX - 8 : IX + BW + 8, it.y + it.h / 2, it.label, { anchor: flip ? 'end' : 'start', fill: it.fill }));
-      const aria = it.name ? `${it.name}: ${fmt(it.rows)} credit leads point at this one lead source`
-        : { others: `Others: ${S.others.length} lead sources under 2% of the rows each, ${fmt(others)} rows`, none: `None: ${S.none.length} values find no row in Lead sources, on ${fmt(nowhere)} rows`, two: `Two rows or more: ${S.two.length} values, ${fmt(twice)} rows`, stub: `None: ${S.never.length} lead sources no credit lead points at` }[it.key];
-      out += group(it.key, aria, inner.join(''));
+      // The tail: one block, its band into the middle of the bracket of its group, at the height of one row.
+      const mid = (v.slots[0] + (v.more ?? v.slots[v.slots.length - 1])) / 2;
+      const top = v.slots[0] - 4, bottom = (v.more ?? v.slots[v.slots.length - 1]) + RH + 4;
+      out += group('tail', `The tail: ${S.tail.length} lead sources under 2% of the rows each, ${fmt(tail)} rows`, wHit(v.wy - 2, v.wh + 4) + (flip ? hit(oEdge, top, COMB + 4, bottom - top) : hit(bx - 4, top, COMB + 4, bottom - top)) + band(flow(v.wy, v.wy + v.wh, mid, mid + RH, bx)) + block(MX, v.wy, v.wh) + bracket(v.slots, v.more, 'var(--col-teal)') + wLabel(v.wy + v.wh / 2, fmt(v.rows), { fill: 'var(--text-primary)' }));
+      v.slots.forEach((ys, s) => {
+        const [n, rows] = v.members[s], key = `t${s}`;
+        TIPS[key] = point(n, rows);
+        FINDINGS[key] = narrowed(n, rows);
+        out += group(key, `${n}: ${fmt(rows)} credit leads point at its one row`, oHit(ys - 5, RH + 10) + row(ys) + oLabel(ys + RH / 2, em(n, { mono: true })));
+      });
+      if (v.more !== null) out += more('tailMore', v.more + RH / 2, v.members.length - SHOWN, QV('tail'), 'lead sources of the tail', 'var(--text-secondary)');
     });
-    const single = `${em('Credit leads', { strong: true })} · ${fmt(whole)} rows`;
-    out = group('all', `Credit leads: ${fmt(whole)} rows`, (flip ? hit(SX - 2, sy - 3, W - SX + 2, oh + 6) : hit(0, sy - 3, SX + BW + 2, oh + 6))
-      + `<clipPath id="sk-one"><rect x="${SX}" y="${r1(sy)}" width="${BW}" height="${r1(oh)}" rx="2"/></clipPath><g clip-path="url(#sk-one)"><rect x="${SX}" y="${r1(sy)}" width="${BW}" height="${r1(oh)}" fill="var(--col-teal)"/>${segs}</g>`
-      + txt(flip ? SX + BW + 8 : SX - 8, sy + oh / 2, single, { anchor: flip ? 'start' : 'end', size: 12 })) + out;
-    // Under the right side, quiet: the rows nothing points at, a line of their own, no band.
-    const qy = (flip ? sy + oh : TOP + span) + 22;
-    const quiet = flip ? ['rest', `${fmt(nowhere)} credit leads point at no lead source`] : ['never', `${S.never.length} lead sources never pointed at`];
-    out += group(quiet[0], quiet[1], hit(RX - 4, qy - 9, W - RX + 4, 18) + txt(RX, qy, quiet[1], { fill: 'var(--text-muted)', cls: 'quiet-line' }));
-    const aria = flip
-      ? `One to many, as on the EDA of Lead sources: the lead sources, the heaviest first, each as high as the credit leads that point at it, flowing into the ${fmt(found)} rows of Credit leads: ${S.top.length} on their own, ${S.others.length} in Others; None, ${S.never.length} lead sources no credit lead points at; ${fmt(nowhere)} credit leads point at no lead source`
-      : `Many to one: the ${fmt(total)} rows of Credit leads split into the lead sources they point to, the heaviest first, each as high as its rows: ${S.top.length} on their own, ${S.others.length} in Others, ${fmt(found)} rows that find their one row; None, ${S.none.length} values on ${fmt(nowhere)} rows that find no row; ${twice ? `${S.two.length} find two rows or more` : 'none finds two'}; ${S.never.length} lead sources never pointed at`;
+    // At the very bottom, the values that find no row, with their name and number, into "no row in Lead sources".
+    const PITCH = 14, boxH = S.none.length * NH + (S.none.length - 1) * 1.5 + 6;
+    const mid = Math.max(wOff + wSpan + 26 + NH / 2 + ((S.none.length - 1) * PITCH) / 2, nEnd + 20 + boxH / 2);
+    const yu = mid - NH / 2 - ((S.none.length - 1) * PITCH) / 2, boxY = mid - boxH / 2;
+    S.none.forEach(([n, rows], j) => {
+      const yv = yu + j * PITCH, ys = boxY + 3 + j * (NH + 1.5), key = `u${j}`;
+      TIPS[key] = `<b><code>${n}</code> → no row in Lead sources</b>${fmt(rows)} credit leads point nowhere · ${pct(rows, total)}%`;
+      FINDINGS[key] = [`lead_source ${n} · ${fmt(rows)} rows`, `${fmt(rows)} credit leads carry ${n}, which finds no row in Lead sources. Open in Query these rows, whole.`, QV(n)];
+      out += group(key, `${n}: ${fmt(rows)} credit leads, no row in Lead sources`, wHit(yv - 5.5, NH + 11) + band(flow(yv, yv + NH, ys, ys + NH), 'warm') + block(MX, yv, NH, 'warm') + wLabel(yv + NH / 2, `${em(n, { mono: true })} · ${fmt(rows)}`));
+    });
+    out += group('none', `No row in Lead sources: ${S.none.length} values, ${fmt(nowhere)} rows`, oHit(boxY - 4, boxH + 8) + `<rect x="${OX}" y="${r1(boxY)}" width="${BW}" height="${r1(boxH)}" rx="2" ${FILL.none}/>` + oLabel(boxY + boxH / 2 - 6, em('no row in Lead sources', { strong: true })) + oLabel(boxY + boxH / 2 + 7, `${S.none.length} values · ${fmt(nowhere)} rows`, { size: 10, fill: 'var(--text-muted)' }));
+    const H = Math.max(yu + (S.none.length - 1) * PITCH + NH, boxY + boxH) + 10;
+    const aria = `${flip ? 'One to many, as on the EDA of Lead sources' : 'Many to one'}: the values of lead_source, each as tall as its rows, with only its number, narrowing into the one row of Lead sources each points at: ${S.top.length} values on their own, the tail of ${S.tail.length} into a group; ${S.never.length} rows of Lead sources never pointed at, greyed out; ${S.none.length} values on ${fmt(nowhere)} rows find no row; none finds two`;
     return (flip ? '<p class="sk-caption">Drawn as on the EDA of Lead sources: the relationship of lead_source, seen from Lead sources.</p>' : '')
       + (flip ? heads(marker('Lead sources', QL), marker('Credit leads', QB)) : heads(marker('Credit leads', QB), marker('Lead sources', QL)))
-      + svg(Math.max(qy, ...items.map((it) => it.y + it.h)) + 10, aria, out)
-      + legend(flip ? [['', 'has credit leads'], ['q', 'has none']] : [['', 'finds its one row'], ['w', 'finds no row'], ...(S.two.length ? [['w', 'finds two rows or more']] : [])], cutNote);
+      + svg(H, aria, out)
+      + legend([['', 'finds its one row'], ['w', 'finds no row'], ['q', 'never pointed at']]);
   }
 
   // The card of lead_source per kind: its conclusion and what it asks.
   const CARD = {
     'many-to-one': { ask: '3 values point nowhere. What are they?',
-      conclusion: '<b>3 values find no row in Lead sources</b>, on 584 rows (1.2%). The other 47,626 rows each find their one row, most of them website and app, so a join doubles nothing. 7 of the 18 lead sources are never pointed at.' },
+      conclusion: '<b>3 values find no row in Lead sources</b>, on 584 rows (1.2%). The other 47,626 rows each find their one row, most of them website and app, so a join doubles nothing. 7 of the 20 lead sources are never pointed at.' },
     'one-to-many': { ask: '7 lead sources have no credit lead. Expected?',
-      conclusion: '<b>11 of the 18 lead sources have credit leads</b>, 47,626 in all, website alone 44.9%. 7 have none. Each credit lead points at one lead source only.' },
+      conclusion: '<b>13 of the 20 lead sources have credit leads</b>, 47,626 in all, website alone 44.9%. 7 have none. Each credit lead points at one lead source only.' },
     'one-to-one': { ask: '310 credit leads find no loan profile. What are they?',
       conclusion: '<b>47,900 credit leads find their one loan profile</b>, none shared. 310 find none (0.6%), and 4,100 loan profiles have no credit lead.' },
   }[KIND];
 
   const DATA = {
     tone: 'Look at this',
-    conclusion: '<b>3 of the 14 values of lead_source point nowhere</b>: no row in Lead sources, on 584 rows (1.2%). None finds two rows. <b>office_id</b> is not covered: nothing you may see lists the offices.',
+    conclusion: '<b>3 of the 16 values of lead_source point nowhere</b>: no row in Lead sources, on 584 rows (1.2%). None finds two rows. <b>office_id</b> is not covered: nothing you may see lists the offices.',
     cards: [
       { title: ['lead_source'], what: 'references a lead source · leadSource.leadSourceId', needed: 'a Key Field', state: 'open', ask: CARD.ask,
         chart: flowChart(KIND), conclusion: CARD.conclusion },
@@ -791,7 +852,7 @@
       'Every lead source we know, with its name as colleagues know it: the website, the app, a partner or a mailing.',
       'One lead source <span class="code-chip">lead_source</span> · a <b>dimension</b>, one row per lead source.',
       'Giving a lead source its readable name, and grouping lead sources by channel.',
-      'Small: 18 rows, under 1 MB. No partition: read it whole.',
+      'Small: 20 rows, under 1 MB. No partition: read it whole.',
       '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span> joins Credit leads, Weekly lead volume and Lead response time.',
       'Only the lead sources that are live today: one that ended leaves it. <b>Lead source history</b> keeps every one there ever was.',
       null,
@@ -849,8 +910,8 @@
   const INTRO = {
     relationships: { kicker: 'Correctness · the Resources it points to · needed for 4 · Explored', concept: null, add: 'Add a field',
       why: 'A join trusts that every value finds exactly one row. A value that finds none drops out of the join: its leads vanish from the report per source, and nobody sees the total shrink. A value that finds two doubles its rows, and every sum over them counts twice.',
-      what: 'For each mapped field it matches every value against one Resource that lists its Entity, such as Lead sources, and asks: does every value find exactly one row? It names the kind of relationship and draws it as a flow, from the rows of this Resource to the rows they point to, each as wide as its rows.',
-      deliver: 'Per field: the kind of relationship, the flow of its rows to the rows they point to, the heaviest on their own and the rest together, the values that find none or two, and the rows nothing points at, each a query away.' },
+      what: 'For each mapped field it matches every value against one Resource that lists its Entity, such as Lead sources, and asks: does every value find exactly one row? It names the kind of relationship and draws it as a flow, from each value of this Resource, as tall as its rows, into the one row it points to.',
+      deliver: 'Per field: the kind of relationship, the weight of each value flowing into the one row it points to, the light tail grouped, the rows nothing points at and the values that find no row, each a query away.' },
     impossible: { kicker: 'Correctness · one column · needed for 4 · Explored', concept: null, add: 'Add a field',
       why: 'An impossible value is wrong for certain, unlike an outlier, which may be real. It skews every sum and average it is in, and often points to a fault in how the data is made.',
       what: 'It checks every value against what can be true for its field: a week that has not begun yet, a number of leads below zero, a channel that does not exist. Each field gets its own rules.',
