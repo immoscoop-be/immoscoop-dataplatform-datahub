@@ -17,7 +17,7 @@
     coming?: boolean;
     /** The name of the group it stands under, said once above the first step of the group (DEC-UX-327). */
     group?: string;
-    /** A word that judges what it holds, in a tone, said before it, such as Data Hub's reading of a result. */
+    /** A word that judges what it holds, in a tone, said above it, such as Data Hub's reading of a result. */
     tag?: { text: string; tone: 'healthy' | 'attention' | 'informative' };
     /** Why it matters, shown first, then what it asks and how (DEC-UX-334). Why and how are left out where there is
      * nothing to say, such as for a step that cannot be done yet. */
@@ -151,7 +151,7 @@
                   {/if}
                   <span class="name">
                     <b>{step.name}</b>
-                    <span class="said">{#if coming}<span class="soon"><Icon name="hourglass-medium" /></span>{:else if !step.done && step.warn}<Icon name="warning-circle-fill" />{/if}{#if step.tag}<span class="tag {step.tag.tone}">{step.tag.text}</span>{/if}<span>{step.said}</span></span>
+                    <span class="said" class:stacked={step.tag}>{#if coming}<span class="soon"><Icon name="hourglass-medium" /></span>{:else if !step.done && step.warn}<Icon name="warning-circle-fill" />{/if}{#if step.tag}<span class="tag {step.tag.tone}">{step.tag.text}</span>{/if}<span>{step.said}</span></span>
                   </span>
                   <span class="sr-only">, {t(step.done ? 'flowbox.done' : coming ? 'flowbox.coming' : 'flowbox.open')}</span>
                   <span class="chev" aria-hidden="true"><Icon name="caret-down" /></span>
@@ -226,6 +226,8 @@
   .said { display: flex; align-items: baseline; gap: 5px; font-size: var(--text-meta); line-height: 1.45; color: var(--text-muted); }
   .said :global(.icon) { flex: none; position: relative; top: 1px; font-size: 12px; color: var(--signal-warn); }
   .said .soon { display: inline-flex; }
+  /* A tag, such as Data Hub's reading, stands above what is said, not beside it, to save room (note on DEC-UX-327). */
+  .said.stacked { flex-direction: column; align-items: flex-start; gap: 1px; }
   .said .soon :global(.icon) { color: var(--text-muted); }
   .tag { --tone-informative: var(--col-slate); flex: none; font-size: 10.5px; font-weight: var(--weight-medium); }
   :global([data-theme='dark']) .tag { --tone-informative: color-mix(in srgb, var(--col-slate) 45%, var(--text-primary)); }
