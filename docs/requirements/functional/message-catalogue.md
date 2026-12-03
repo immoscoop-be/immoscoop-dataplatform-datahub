@@ -27,10 +27,10 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 
 | From ↓ to → | User | Owner | Data Team |
 | --- | --- | --- | --- |
-| User | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-04](#msg-cnv-04), [MSG-CNV-07](#msg-cnv-07) | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-LRN-01](#msg-lrn-01) | [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-LEN-01](#msg-len-01), [MSG-QRY-01](#msg-qry-01) |
+| User | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-04](#msg-cnv-04), [MSG-CNV-07](#msg-cnv-07) | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12), [MSG-LRN-01](#msg-lrn-01) | [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12), [MSG-LEN-01](#msg-len-01), [MSG-QRY-01](#msg-qry-01) |
 | Owner | [MSG-RES-07](#msg-res-07) | – | – |
 | Data Team | [MSG-CNV-05](#msg-cnv-05) | – | – |
-| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-KEY-03](#msg-key-03), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
+| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-RES-13](#msg-res-13), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-KEY-03](#msg-key-03), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
 
 ## Overview
 
@@ -55,6 +55,8 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 | [MSG-RES-09](#msg-res-09) | A field of its model type is gone | Resource | Data Hub → Data Team | Something to do | Named: 2.3.6 | Implemented |
 | [MSG-RES-10](#msg-res-10) | A description from dbt seems wrong | Resource | User → Data Team and Owner | A decision | By the writer | Implemented |
 | [MSG-RES-11](#msg-res-11) | A reported description was corrected in dbt | Resource | Data Hub → its writer and who joined it | Nothing | Proposed: K2.4 | Implemented |
+| [MSG-RES-12](#msg-res-12) | A list of an Entity is asked for | Resource | User → Data Team and Owner | A decision | By the writer | Implemented |
+| [MSG-RES-13](#msg-res-13) | A list asked for is there | Resource | Data Hub → its writer | Nothing | Proposed: 3.1.1 | Implemented |
 | [MSG-LEN-01](#msg-len-01) | Request to accept a very large Lens | Lens | User → Data Team | A decision | By the writer | Implemented |
 | [MSG-LEN-02](#msg-len-02) | A Lens grew into large | Lens | Data Hub → its author | Nothing | Named: K5.6 | Implemented |
 | [MSG-LEN-03](#msg-len-03) | A Lens grew into very large | Lens | Data Hub → Data Team and Owner | A decision | Named: K5.6 | Implemented |
@@ -418,9 +420,9 @@ Template, English, laid out:
 | Kind | decision |
 | About | Resource, Lens or query |
 | From → to | Data Team → its writer, who joined it and its author |
-| When | A member of the Data Team accepts or refuses a Request ([MSG-LEN-01](#msg-len-01), [MSG-LEN-03](#msg-len-03), [MSG-QRY-01](#msg-qry-01), [MSG-RES-10](#msg-res-10)). The decision is its reply. |
+| When | A member of the Data Team accepts or refuses a Request ([MSG-LEN-01](#msg-len-01), [MSG-LEN-03](#msg-len-03), [MSG-QRY-01](#msg-qry-01), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12)). The decision is its reply. |
 | Status | Implemented |
-| Comes from | [FR-CV-08](14-conversations.md#fr-cv-08), [FR-LE-09](09-lenses.md#fr-le-09), [DEC-SR-29](04-stacks-and-resources.md#dec-sr-29), [DEC-SR-36](04-stacks-and-resources.md#dec-sr-36), [FR-CV-17](14-conversations.md#fr-cv-17) |
+| Comes from | [FR-CV-08](14-conversations.md#fr-cv-08), [FR-LE-09](09-lenses.md#fr-le-09), [DEC-SR-29](04-stacks-and-resources.md#dec-sr-29), [DEC-SR-36](04-stacks-and-resources.md#dec-sr-36), [FR-CV-17](14-conversations.md#fr-cv-17), [DEC-ED-60](15-eda.md#dec-ed-60) |
 
 **What it asks:** Nothing. It tells the writer of the Request, and who joined it, the decision; a refused Lens or query is theirs to change.
 
@@ -469,6 +471,7 @@ Dirk Vos accepted the request on the lens Credit funnel by region.
 | --- | --- | --- |
 | `outcome` | choice: `accepted`, `refused` | The decision |
 | `text` | text, optional | The reason; needed for a refusal |
+| `about` | choice: `description`, `list`, optional | What a Request on a Resource asked: a description from dbt corrected ([MSG-RES-10](#msg-res-10)), or a list of an Entity ([MSG-RES-12](#msg-res-12)) |
 
 Template, Dutch, plain:
 
@@ -484,7 +487,7 @@ Template, Dutch, laid out:
 
 > {text}
 
-{outcome, select, accepted {{subjectKind, select, lens {De lens is gepubliceerd.} resource {De beschrijving wordt aangepast in dbt.} other {De query mag draaien.}}} other {{subjectKind, select, lens {De lens blijft ongepubliceerd: pas hem aan en stuur hem opnieuw.} resource {De beschrijving blijft zoals ze is.} other {De query draait niet: laat hem minder lezen en draai hem opnieuw.}}}}
+{outcome, select, accepted {{subjectKind, select, lens {De lens is gepubliceerd.} resource {{about, select, list {Het datateam voegt een lijst toe of zet er een voor de aanvrager open; Data Hub sluit de aanvraag zodra ze er is.} other {De beschrijving wordt aangepast in dbt.}}} other {De query mag draaien.}}} other {{subjectKind, select, lens {De lens blijft ongepubliceerd: pas hem aan en stuur hem opnieuw.} resource {{about, select, list {Er komt geen lijst: het veld blijft buiten de EDA-Probe.} other {De beschrijving blijft zoals ze is.}}} other {De query draait niet: laat hem minder lezen en draai hem opnieuw.}}}}
 ```
 
 Template, English, plain:
@@ -501,7 +504,7 @@ Template, English, laid out:
 
 > {text}
 
-{outcome, select, accepted {{subjectKind, select, lens {The lens is published.} resource {The description is to be corrected in dbt.} other {The query may run.}}} other {{subjectKind, select, lens {The lens stays unpublished: change it and send it again.} resource {The description stays as it is.} other {The query does not run: make it read less and run it again.}}}}
+{outcome, select, accepted {{subjectKind, select, lens {The lens is published.} resource {{about, select, list {The data team adds a list or opens one to its writer; Data Hub closes the request once it is there.} other {The description is to be corrected in dbt.}}} other {The query may run.}}} other {{subjectKind, select, lens {The lens stays unpublished: change it and send it again.} resource {{about, select, list {No list comes: the field stays out of the EDA-Probe.} other {The description stays as it is.}}} other {The query does not run: make it read less and run it again.}}}}
 ```
 
 </details>
@@ -840,6 +843,115 @@ Template, English, laid out:
 **What it should say:** {should}
 
 The data team accepts it, to correct the description in dbt, or refuses it with why. Until then, everyone sees at the description that it is reported.
+```
+
+</details>
+
+<a id="msg-res-12"></a>
+
+### MSG-RES-12 · A list of an Entity is asked for
+
+| | |
+| --- | --- |
+| Kind | Request |
+| About | Resource |
+| From → to | User → Data Team and Owner |
+| When | On Relationships hold, a field mapped to an Entity finds no Resource that lists that Entity among those its User may see, and the User presses Ask the Data Team and sends the form ([DEC-ED-60](15-eda.md#dec-ed-60), [FR-ED-26](15-eda.md#fr-ed-26)). |
+| How many | One per writer, Resource and identity while it is open, waiting or accepted: sending again gives that one back. |
+| Status | Implemented |
+| Comes from | [FR-ED-26](15-eda.md#fr-ed-26), [DEC-ED-60](15-eda.md#dec-ed-60) |
+
+**What it asks:** A decision, of the Data Team. A member of the Data Team adds a Resource that lists the Entity to a Collection, or has the Owner of one let the writer see it, and accepts; or refuses, with why, when none exists. The Owner of the Resource is told, and asked nothing ([DEC-ED-60](15-eda.md#dec-ed-60)).
+
+**How it ends:** The decision is its reply ([MSG-CNV-05](#msg-cnv-05)), which notifies its writer. Once a Resource that lists the Entity is there for its writer, while it waits or once accepted, Data Hub closes it itself ([MSG-RES-13](#msg-res-13)); until then the field stays out of the run, not covered. It starts `waiting` and ends `accepted`, `refused` or `listed`.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| Open in context · *Openen in context* | The page of the Resource, with the Request in a floating window over it ([FR-CV-09](14-conversations.md#fr-cv-09)) | every recipient |
+| Accept · *Aanvaarden* | Decides in the floating window: a list is added or opened to its writer | Data Team |
+| Refuse · *Weigeren* | Decides in the floating window, after a reason, which is needed for a refusal: no list comes | Data Team |
+
+**Learning Card:** By the writer. Its writer says what the EDA needs; Data Hub fills it in from the field and its mapping, and the Data Team can add a card to its answer.
+
+**Dutch, laid out**, with the example:
+
+> **An Claes vraagt het datateam een lijst van `office`**
+>
+> > The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?
+>
+> - Relationships hold legt `office_id` van Credit leads, gekoppeld aan `office.officeId`, naast een resource met één rij per `office`: An Claes ziet er geen.
+>
+> Het datateam antwoordt met wat het deed: een lijst toegevoegd, er een opengezet voor wie ze vroeg, of dat er geen bestaat. Data Hub sluit de aanvraag zelf zodra er een lijst van `office` is voor wie ze vroeg.
+
+**Dutch, plain:**
+
+```text
+An Claes vraagt het datateam een lijst van office, om office_id van Credit leads mee te vergelijken.
+“The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?”
+```
+
+**English, laid out**, with the example:
+
+> **An Claes asks the data team for a list of `office`**
+>
+> > The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?
+>
+> - Relationships hold matches `office_id` of Credit leads, mapped to `office.officeId`, against a resource with one row per `office`: An Claes sees none.
+>
+> The data team answers with what it did: a list added, one opened to who asked, or that none exists. Data Hub closes the request itself once a list of `office` is there for who asked.
+
+**English, plain:**
+
+```text
+An Claes asks the data team for a list of office, to match office_id of Credit leads against.
+“The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?”
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `field` | name | The field of the Resource that Relationships hold matches against a list |
+| `identity` | name | What the field is mapped to, as entity.identifier, such as office.officeId |
+| `entity` | name | The Entity of that identity, such as office: the rows of the list asked for |
+
+Template, Dutch, plain:
+
+```text
+{writer} vraagt het datateam een lijst van {entity}, om {field} van {subject} mee te vergelijken.
+“{text}”
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**{writer} vraagt het datateam een lijst van `{entity}`**
+
+> {text}
+
+- Relationships hold legt `{field}` van {subject}, gekoppeld aan `{identity}`, naast een resource met één rij per `{entity}`: {writer} ziet er geen.
+
+Het datateam antwoordt met wat het deed: een lijst toegevoegd, er een opengezet voor wie ze vroeg, of dat er geen bestaat. Data Hub sluit de aanvraag zelf zodra er een lijst van `{entity}` is voor wie ze vroeg.
+```
+
+Template, English, plain:
+
+```text
+{writer} asks the data team for a list of {entity}, to match {field} of {subject} against.
+“{text}”
+```
+
+Template, English, laid out:
+
+```markdown
+**{writer} asks the data team for a list of `{entity}`**
+
+> {text}
+
+- Relationships hold matches `{field}` of {subject}, mapped to `{identity}`, against a resource with one row per `{entity}`: {writer} sees none.
+
+The data team answers with what it did: a list added, one opened to who asked, or that none exists. Data Hub closes the request itself once a list of `{entity}` is there for who asked.
 ```
 
 </details>
@@ -2285,6 +2397,102 @@ Template, English, laid out:
 The dbt run of {run} changed the description that was reported as wrong. Data Hub closed the request with it.
 
 **In dbt now:** {after}
+```
+
+</details>
+
+<a id="msg-res-13"></a>
+
+### MSG-RES-13 · A list asked for is there
+
+| | |
+| --- | --- |
+| Kind | Data Hub |
+| About | Resource |
+| From → to | Data Hub → its writer |
+| When | A Resource that lists the Entity a Request asked a list of ([MSG-RES-12](#msg-res-12)) is there for its writer, while it waits or once it was accepted: Data Hub finds it when its writer opens their Messages, or reads the lists of Relationships hold ([DEC-ED-60](15-eda.md#dec-ed-60)). |
+| How many | One per Request: its last reply, which closes it. |
+| Status | Implemented |
+| Comes from | [FR-ED-26](15-eda.md#fr-ed-26), [DEC-ED-60](15-eda.md#dec-ed-60) |
+
+**What it asks:** Nothing. It tells who sent the Request that a list is there; the field runs on Relationships hold with Run again.
+
+**How it ends:** When it is read.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| Open in context · *Openen in context* | The page of its object as it is, with the Message in a floating window over it ([FR-CV-09](14-conversations.md#fr-cv-09)) | every recipient |
+
+**Learning Card:** Proposed: **3.1.1 Entities and relations**. A list of an Entity is a Resource whose rows are that Entity, which a field relates to; the card explains Entities and the relations between them.
+
+**Dutch, laid out**, with the example:
+
+> **Er is een lijst van `office` voor je**
+>
+> Offices heeft één rij per `office.officeId`. Data Hub sloot je aanvraag daarmee.
+>
+> `office_id` van Credit leads loopt mee met Opnieuw uitvoeren op Relationships hold.
+
+**Dutch, plain:**
+
+```text
+Er is een lijst van office voor je: Offices. Relationships hold kan office_id van Credit leads er nu mee vergelijken.
+```
+
+**English, laid out**, with the example:
+
+> **A list of `office` is there for you**
+>
+> Offices has one row per `office.officeId`. Data Hub closed your request with it.
+>
+> `office_id` of Credit leads runs with Run again on Relationships hold.
+
+**English, plain:**
+
+```text
+A list of office is there for you: Offices. Relationships hold can now match office_id of Credit leads against it.
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `field` | name | The field of the Resource that Relationships hold matches against a list |
+| `identity` | name | What the field is mapped to, as entity.identifier |
+| `entity` | name | The Entity of that identity |
+| `list` | name | The Display Name of a Resource that lists it, which its writer sees |
+
+Template, Dutch, plain:
+
+```text
+Er is een lijst van {entity} voor je: {list}. Relationships hold kan {field} van {subject} er nu mee vergelijken.
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**Er is een lijst van `{entity}` voor je**
+
+{list} heeft één rij per `{identity}`. Data Hub sloot je aanvraag daarmee.
+
+`{field}` van {subject} loopt mee met Opnieuw uitvoeren op Relationships hold.
+```
+
+Template, English, plain:
+
+```text
+A list of {entity} is there for you: {list}. Relationships hold can now match {field} of {subject} against it.
+```
+
+Template, English, laid out:
+
+```markdown
+**A list of `{entity}` is there for you**
+
+{list} has one row per `{identity}`. Data Hub closed your request with it.
+
+`{field}` of {subject} runs with Run again on Relationships hold.
 ```
 
 </details>

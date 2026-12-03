@@ -2130,6 +2130,104 @@ describe.skipIf(!url)('the routes of Collections', () => {
       // A closed Request stays: its decision and its correction belong to the history of the Resource (DEC-CV-16).
       expect((await kim('DELETE', `/messages/${request.id}`)).statusCode).toBe(409);
     });
+
+    it('asks the Data Team a list of an Entity for a field, one open per writer and identity, and closes it once a list is there for its writer (DEC-ED-60, MSG-RES-12)', async () => {
+      const kim = await user('Kim', [DIGIKOM]);
+      const eva = await user('Eva', [AGENTS]);
+      const dirk = await user('Dirk', [], 'admin');
+      // A dbt project of its own: the credit leads, which point to an office, and the offices, without a Collection yet.
+      const table = (name: string, columns: string[]) => ({
+        key: `immoscoop-dataplatform.dbt_lists.${name}`,
+        nodeId: `model.lists_test.${name}`,
+        name,
+        resourceType: 'model',
+        description: `About ${name}.`,
+        exposures: [`datahub_${name}`],
+        label: null,
+        checksum: `sum-${name}`,
+        columns: columns.map((column, index) => ({ name: column, position: index + 1, dataType: 'STRING', description: `The ${column}.` })),
+      });
+      const registered = await app.inject({
+        method: 'POST',
+        url: '/internal/resources',
+        headers: { authorization: 'Bearer registry-id-token' },
+        payload: {
+          projectId: '5252',
+          projectName: 'lists_test',
+          runId: '1',
+          generatedAt: '2026-12-03T06:12:00Z',
+          tables: [table('ls_leads', ['ls_leads_id', 'office_id', 'agent_id']), table('ls_offices', ['ls_offices_id']), table('ls_office_counts', ['office_id', 'leads'])],
+        },
+      });
+      expect(registered.statusCode).toBe(200);
+      const waiting = (await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[];
+      const idOf = (name: string) => waiting.find((resource) => resource.name === name)!.id;
+      const [leads, offices, counts] = [idOf('ls_leads'), idOf('ls_offices'), idOf('ls_office_counts')];
+      const collection = (await kim('POST', '/collections', { name: 'Lists', description: 'Lists.', icon: 'list', ownerUnit: DIGIKOM.id })).json();
+      expect((await dirk('PUT', `/resources/${leads}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+      const map = (resourceId: string, field: string, kind: 'is' | 'relation', identity: string) =>
+        database.db
+          .insertInto('resourceMappings')
+          .values({ resourceId, field, kind, relationType: kind === 'relation' ? 'references' : null, identity, subject: null, origin: 'here', inDomainModel: true, release: null })
+          .execute();
+      await map(leads, 'office_id', 'relation', 'office.officeId');
+      await map(offices, 'ls_offices_id', 'is', 'office.officeId');
+      await database.db.updateTable('resources').set({ grain: ['ls_offices_id'] }).where('id', '=', offices).execute();
+      // An aggregate that groups by the office is no list of offices.
+      await map(counts, 'office_id', 'is', 'office.officeId');
+      await database.db.updateTable('resources').set({ modelType: 'aggregate' }).where('id', '=', counts).execute();
+      const ask = (who: typeof kim, body: object) => who('POST', `/resources/${leads}/list-requests`, body);
+      const words = 'The EDA of ls_leads needs a list of office to match office_id against. I see none. Can one be added, or opened to me?';
+
+      // Only a field of the Resource, mapped to that identity, on a Resource its writer sees.
+      expect((await ask(kim, { field: 'office_id' })).statusCode).toBe(400);
+      expect((await ask(kim, { field: 'office_id', identity: 'office' })).statusCode).toBe(400);
+      expect((await ask(kim, { field: 'nope', identity: 'office.officeId' })).statusCode).toBe(404);
+      expect((await ask(eva, { field: 'office_id', identity: 'office.officeId' })).statusCode).toBe(404);
+      expect((await ask(kim, { field: 'agent_id', identity: 'agent.agentId' })).json().error).toBe('not_mapped');
+      // Who sees the offices needs no Request: the field runs with Run again.
+      expect((await ask(dirk, { field: 'office_id', identity: 'office.officeId' })).json()).toMatchObject({ error: 'listed', list: 'ls_offices' });
+
+      const sent = await ask(kim, { field: 'office_id', identity: 'office.officeId', text: words });
+      expect(sent.statusCode).toBe(201);
+      const request = sent.json().message;
+      expect(request).toMatchObject({
+        type: 'MSG-RES-12',
+        kind: 'request',
+        state: 'waiting',
+        subject: { kind: 'resource', id: leads },
+        params: { field: 'office_id', identity: 'office.officeId', entity: 'office', text: words },
+        mine: true,
+        mayReply: false,
+        mayJoin: false,
+      });
+      // Sending again gives the open one back; the Data Team gets it, the Owner Unit is told.
+      expect((await ask(kim, { field: 'office_id', identity: 'office.officeId' })).json()).toMatchObject({ outcome: 'already', message: { id: request.id } });
+      expect((await dirk('GET', '/messages?view=forYou')).json().messages.map((message: { id: string }) => message.id)).toContain(request.id);
+      const onLeads = (await kim('GET', `/messages/on/resource/${leads}`)).json().messages as { id: string; type: string; state: string }[];
+      expect(onLeads.filter((message) => message.type === 'MSG-RES-12').map((message) => [message.id, message.state])).toEqual([[request.id, 'waiting']]);
+
+      // The Data Team accepts it: its decision says a list comes.
+      const accepted = (await dirk('POST', `/messages/${request.id}/decision`, { outcome: 'accepted', text: 'We add the offices to Lists.' })).json().message;
+      expect(accepted).toMatchObject({ state: 'accepted', replies: [{ type: 'MSG-CNV-05', params: { outcome: 'accepted', about: 'list' } }] });
+      // Still open once accepted: asking again gives it back.
+      expect((await ask(kim, { field: 'office_id', identity: 'office.officeId' })).json()).toMatchObject({ outcome: 'already', message: { id: request.id } });
+
+      // The offices come into a Collection Kim sees: as she reads her Messages, Data Hub closes the Request itself, once.
+      expect((await dirk('PUT', `/resources/${offices}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+      expect((await kim('GET', '/messages/unread')).statusCode).toBe(200);
+      expect((await kim('GET', '/messages/unread')).statusCode).toBe(200);
+      const listed = (await kim('GET', `/messages/${request.id}`)).json().message;
+      expect(listed.state).toBe('listed');
+      expect(listed.replies.map((reply: { type: string; writer: unknown; params: Record<string, string> }) => [reply.type, reply.writer === null, reply.params])).toEqual([
+        ['MSG-CNV-05', false, expect.objectContaining({ outcome: 'accepted', about: 'list' })],
+        ['MSG-RES-13', true, { field: 'office_id', identity: 'office.officeId', entity: 'office', list: 'ls_offices', listId: offices }],
+      ]);
+      expect(listed.unread).toBe(true);
+      // Closed, it stays; a new one is no longer needed.
+      expect((await kim('DELETE', `/messages/${request.id}`)).statusCode).toBe(409);
+      expect((await ask(kim, { field: 'office_id', identity: 'office.officeId' })).json()).toMatchObject({ error: 'listed', list: 'ls_offices' });
+    });
   });
 
   describe('Permission groups (TR-PL-06, DEC-PL-02 to DEC-PL-06)', () => {

@@ -11,7 +11,7 @@
     rows of the Resource they point to, one finding its one row, one finding none, one finding two; Why; What; and
     What you get.
   - The line of the run. Before its first run: Not run yet, what it reads, the field and the Resource it is matched
-    against, and Run, which runs on the fields that have a list and leaves out office_id (a proposal, OP-ED-21). After
+    against, and Run, which runs on the fields that have a list and leaves out office_id (DEC-ED-60). After
     it: Look at this, the conclusion over its fields, what waits for a reading, when it ran, by whom and what it read,
     Open in Query and Run again.
   - A row per mapped Key Field, in the order of the Resource Card, each needed (DEC-ED-19, DEC-ED-53), so "needed: a
@@ -26,7 +26,7 @@
     lead volume, is not offered, and the row says why. A value is looked up in the chosen Resource only, never in the
     other lists of its Entity (DEC-ED-51).
   - On the white card, its result. Its first line, above the chart and not a title, the row holding the title
-    (DEC-UX-407): the kind of relationship, known from what is recorded (a proposal, OP-ED-24), "Many to one: many
+    (DEC-UX-407): the kind of relationship, known from what is recorded (DEC-ED-62), "Many to one: many
     credit leads to one lead source", with its relation type, references, beside it, quieter. Then the flow, over the
     whole width of the card, with no numbers beside it (DEC-ED-52, DEC-ED-54, DEC-ED-55). Above it only the names of
     the two Resources, Credit leads and Lead sources, never a field, each with its query marker right after it, the
@@ -38,7 +38,8 @@
     value into its one row. The light
     tail, the 8 values under 2% of the rows each, is one block on the left, "2,226", flowing into a group on the right
     under a bracket: its first 5 rows, then "3 more" with the query marker, which opens a query on the rows of the
-    group (OP-ED-26, a proposal: under 2% of the rows to the tail, at most 5 rows per group before "N more"). Below,
+    group (DEC-ED-63: under 2% of the rows, or past the 8 heaviest values, to the tail; at most 5 rows per group before
+    "N more"). Below,
     greyed out, the 7 rows of Lead sources never pointed at, grouped the same way, 5 and "2 more" with the marker, each
     with a band back towards the left that fades from grey into nothing well before it; no block on the left. At the
     very bottom the 3 values that find no row, each with its name, number and the query marker on the left,
@@ -58,35 +59,37 @@
     the rows of Lead sources on the left, one row each, the tail grouped and the rows never pointed at greyed out the
     same way, their fading bands running to the right; the weights of the credit leads on the right, and under them the
     3 values that point at no lead source, flowing to "no row in Lead sources" on the left. ?kind=one-to-one swaps it
-    for an example of a one to one, loan_profile_id of Credit leads (OP-ED-27, a proposal): a block on each side,
+    for an example drawn as a one to one, loan_profile_id of Credit leads (DEC-ED-64). It is not the Grain of Credit
+    leads, so it is recorded as many to one, and its first line says so; in the data each loan profile has one credit
+    lead, so the flow is drawn as a one to one and its conclusion says why (DEC-ED-62): a block on each side,
     "Credit leads · 48,210" and "Loan profiles · 52,000", joined by one wide band of the 47,900 that find their one
     row; from the left None, 310, dashed and warm; on the right, quiet, the 4,100 never pointed at. None and the 4,100
     carry the query marker; the two blocks of the Resources do not, their names above already carry it. Both kinds
-    explain their parts in the same bubble. How a many to many is drawn is open (OP-ED-29).
+    explain their parts in the same bubble. A many to many is drawn in eda-probe-relationships-many.html (DEC-ED-56).
   - office_id: no Resource the User may see lists the offices. Its card still names the kind of relationship, known
     from its mapping alone. Its row says no list is there, without naming what they may not see, and offers Ask the
     Data Team, which opens the Messages of Credit leads on a Request of its own, "A list of the offices is asked for",
     the form a Request about a description from dbt has (resource-messages.html?from=report): filled in from the field
-    and its mapping, editable, sent to the Data Team, the Owner told (a proposal, OP-ED-21). Sent, the row says the
+    and its mapping, editable, sent to the Data Team, the Owner told (DEC-ED-60). Sent, the row says the
     Request waits, with See the Request, which opens it in the same sheet; its card says it stays not covered under
     Correctness; the EDA-Probe is not complete until it is (DEC-ED-19, DEC-ED-27).
   - Add a field, under the rows: a mapped field that is not a Key Field, its list proposed in the same dropdown, its
     kind on its card, removable. Under it, lead_id, the identity of the row itself, left to The grain holds; a field
     without a mapping is not offered.
   Known… and A problem… select the reading and open its sheet, as on every EDA-Probe (DEC-UX-388).
-  Proposals, for Max, marked "a proposal" where they show: a Key Field with no list the User may see and the Request
-  it asks (OP-ED-21), what it counts and what it reads (OP-ED-23), how the kind is known (OP-ED-24), where the flow
-  cuts to the tail and how many rows a group shows (OP-ED-26) and the flow of a one to one (OP-ED-27).
+  Decided with Max on 2026-12-03: a Key Field with no list the User may see and the Request it asks (DEC-ED-60), what
+  it counts and what it reads (DEC-ED-61), how the kind is known (DEC-ED-62), where the flow cuts to the tail and how
+  many rows a group shows (DEC-ED-63) and the flow of a one to one (DEC-ED-64).
   Switches: Run, Not run yet (the default, ?run=before) or Its result (?run=after); ?sheet=known or ?sheet=problem,
   with ?run=after; ?list=history chooses Lead source history; ?details=1 opens the details of what lead_source is
   matched against; ?ask=form opens the Request for office_id, ?ask=sent shows it sent; ?kind=one-to-many or
   ?kind=one-to-one draws the card of lead_source as that kind (many-to-one, the default); ?theme=dark.
-  Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
+  Requirements: FR-ED-26.
   Decisions: DEC-ED-16, DEC-ED-17, DEC-ED-19, DEC-ED-21, DEC-ED-27, DEC-ED-31, DEC-ED-43, DEC-ED-45, DEC-ED-50,
   DEC-ED-51, DEC-ED-52, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-RC-05, DEC-RC-06, DEC-UX-221, DEC-UX-259, DEC-UX-332,
   DEC-UX-54, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-UX-406, DEC-UX-407, DEC-UX-408,
-  DEC-UX-409.
-  Open points: OP-ED-21, OP-ED-23, OP-ED-24, OP-ED-26, OP-ED-27, OP-ED-29.
+  DEC-UX-409, DEC-ED-56, DEC-ED-60, DEC-ED-61, DEC-ED-62, DEC-ED-63, DEC-ED-64.
+  Open points: none open; OP-ED-21, OP-ED-23, OP-ED-24, OP-ED-26, OP-ED-27 and OP-ED-29 are decided.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -382,7 +385,7 @@
   .rc-form .asked { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
   .rc-form .asked-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
   .rc-form .asked .text-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; cursor: pointer; }
-  /* The Request for a list (OP-ED-21, a proposal): the form of a Request in the Messages of the Resource. */
+  /* The Request for a list (DEC-ED-60): the form of a Request in the Messages of the Resource. */
   .ask-sheet .composer { margin-top: 16px; }
   .ask-sheet .ask-need { margin: 10px 0 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
   .ask-sheet .ask-need b { color: var(--text-primary); font-weight: var(--weight-medium); }
@@ -548,7 +551,7 @@
   <a class="btn-primary" href="resource-overview.html"><i class="ph ph-arrow-square-out"></i>Open the Resource</a>
  </div>
 </section>
-<!-- Ask the Data Team, for a Key Field with no list (OP-ED-21, a proposal): the Messages of Credit leads open on a
+<!-- Ask the Data Team, for a Key Field with no list (DEC-ED-60): the Messages of Credit leads open on a
      Request of its own, as "Seems wrong?" opens them on the Request about a description from dbt (FR-CV-17). -->
 <div class="sheet-backdrop" id="askback" hidden></div>
 <aside class="sheet msg-sheet ask-sheet" id="asksheet" role="dialog" aria-modal="true" aria-labelledby="asksheet-title" hidden></aside>
@@ -582,7 +585,7 @@
   const histogram = (vals) => { const max = Math.max(...vals); return `<div class="rc-bars">${vals.map((v, i) => `<div><i style="height:${Math.max(2, (v / max) * 86)}%"></i>${i * 20}</div>`).join('')}</div><div class="rc-legend"><span>rows per value, in bins of 20</span></div>`; };
   const stack = (share, chips) => `<div class="rc-stack">${share ? `<i style="width:${Math.max(share, 1.5)}%"></i>` : ''}</div>${chips.length ? `<div class="rc-chips">${chips.map((c) => `<span class="rc-chip">${c}</span>`).join('')}</div>` : ''}<div class="rc-legend"><span>says something</span><span class="w">says nothing</span></div>`;
 
-  // The kind of each relationship, from what is recorded, not guessed from the data (a proposal, OP-ED-24): the
+  // The kind of each relationship, from what is recorded, not guessed from the data (DEC-ED-62): the
   // relation type says how many the field points to, and the left side is many unless the field alone is the Grain or
   // is mapped as `is`. It stands as the first line of the card, above its chart (DEC-UX-407).
   const REL = {
@@ -591,24 +594,24 @@
     listing_id: ['Many to one', 'many credit leads to one listing', 'based on'],
     campaign_id: ['Many to one', 'many credit leads to one campaign', 'references'],
   };
-  const kindLine = (c) => { const r = REL[c.title.join(' + ')]; return r ? `<p class="rc-kind"><b>${r[0]}</b>: ${r[1]}<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">${r[2]}</span><span class="prop" title="How Data Hub knows the kind (OP-ED-24)">a proposal</span></p>` : ''; };
+  const kindLine = (c) => { const r = REL[c.title.join(' + ')]; return r ? `<p class="rc-kind"><b>${r[0]}</b>: ${r[1]}<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">${r[2]}</span></p>` : ''; };
 
   // ?kind= shows the drawing of another kind on the card of lead_source, the rest of the page as it is: one-to-many,
-  // as on the EDA of Lead sources, or one-to-one, an example on loan_profile_id. How a many to many is drawn is open
-  // (OP-ED-29).
+  // as on the EDA of Lead sources, or one-to-one, an example on loan_profile_id: recorded as many to one, drawn as one
+  // to one as every value occurs once (DEC-ED-62, DEC-ED-64). A many to many is drawn in eda-probe-relationships-many.html.
   const KIND = ['one-to-many', 'one-to-one'].includes(params.get('kind')) ? params.get('kind') : 'many-to-one';
   if (KIND === 'one-to-many') REL.lead_source = ['One to many', 'one lead source to many credit leads', 'referenced by'];
-  if (KIND === 'one-to-one') REL.lead_source = ['One to one', 'one credit lead to one loan profile', 'references'];
+  if (KIND === 'one-to-one') REL.lead_source = ['Many to one', 'many credit leads to one loan profile', 'references'];
 
   // The flow of a field (DEC-ED-52, DEC-ED-54, DEC-ED-55): it scales with the number of rows. Above it stand only the
   // names of the two Resources, each with its query marker, which opens a new query on it (DEC-UX-408). Many to one: on
   // the left a block per value, as tall as its rows, with only its number; on the right a small block per row it points
   // to, each one row, with its name, so that every band narrows from a weight into one row. A value under 2% of the rows
   // goes to the tail: one block on the left flowing into a group on the right, which shows at most 5 rows and then
-  // "N more" with the query marker (OP-ED-26, a proposal). Below, greyed out, the rows never pointed at, grouped the same
+  // "N more" with the query marker (DEC-ED-63). Below, greyed out, the rows never pointed at, grouped the same
   // way, each with a band back towards the left that fades into nothing; at the very bottom the values that find no row,
   // with their name and number, flowing to "no row in Lead sources", dashed and warm. One to many is the same, mirrored.
-  // One to one is a block on each side joined by one band, its flaws apart from it (OP-ED-27, a proposal). Every named
+  // One to one is a block on each side joined by one band, its flaws apart from it (DEC-ED-64). Every named
   // part carries the query marker after its name (DEC-UX-408). Every value, row, group, "N more" and band explains itself
   // in the bubble of the ⓘ, with Open in Query narrowed to it (DEC-UX-409, DEC-ED-45).
   // Lead sources has 20 rows: 13 pointed at, 7 never. lead_source has 16 values: 13 find their row, 3 find none.
@@ -650,7 +653,7 @@
     const svg = (H, aria, out) => `<svg class="mini sk-svg" viewBox="0 0 ${W} ${Math.ceil(H)}" role="group" aria-label="${aria}">${out}</svg>`;
     const legend = (items, note) => `<div class="rc-legend">${items.map(([c, t]) => `<span class="${c}">${t}</span>`).join('')}${note ? `<em>${note}</em>` : ''}</div>`;
 
-    // One to one (OP-ED-27, a proposal): a block on each side, joined by one band, those that find their one row; from
+    // One to one (DEC-ED-64): a block on each side, joined by one band, those that find their one row; from
     // the left, None; on the right, quiet, the rows never pointed at.
     if (kind === 'one-to-one') {
       const O = { left: 48210, right: 52000, found: 47900, none: 310, never: 4100 };
@@ -677,7 +680,7 @@
       out += group('never', `${fmt(O.never)} loan profiles never pointed at`, hit(RX - 2, TOP + fh + 1, W - RX + 2, rh - fh - 1, RX + BW / 2) + block(RX, TOP + fh + 1, rh - fh - 1, 'quiet') + txt(RX + BW + 8, TOP + fh + (rh - fh) / 2, `${fmt(O.never)} never pointed at${qm(`${QO}&amp;on=never`, 'the loan profiles never pointed at', 'var(--text-muted)')}`, { fill: 'var(--text-muted)' }));
       out += group('none', `None: ${fmt(O.none)} credit leads find no loan profile`, hit(RX - 2, ny - 5, W - RX + 2, LEAST + 10, RX + BW / 2) + band(pn, 'warm') + block(RX, ny, LEAST, 'none') + txt(RX + BW + 8, nm, `${em('None', { strong: true })} · ${fmt(O.none)} rows${qm(`${QO}&amp;on=none`, 'the credit leads that find no loan profile', 'var(--text-secondary)')}`));
       const aria = `One to one: the ${fmt(O.left)} rows of Credit leads and the ${fmt(O.right)} of Loan profiles, joined by one band of ${fmt(O.found)} that find their one row; None, ${fmt(O.none)} rows that find no row; none finds two; ${fmt(O.never)} loan profiles never pointed at`;
-      return `<p class="sk-caption">An example of a one to one: loan_profile_id of Credit leads, which references a loan profile.<span class="prop" title="The flow of a one to one (OP-ED-27)">a proposal</span></p>`
+      return `<p class="sk-caption">An example drawn as a one to one: loan_profile_id of Credit leads, which references a loan profile. Recorded as many to one, as it is not the Grain of Credit leads; drawn as a one to one, as every value occurs once (DEC-ED-62).</p>`
         + heads(marker('Credit leads', QO), marker('Loan profiles', 'query.html?from=eda&amp;list=loan-profiles'))
         + svg(ny + LEAST + 8, aria, out)
         + legend([['', 'finds its one row'], ['w', 'finds no row'], ['q', 'never pointed at']]);
@@ -687,7 +690,7 @@
     // rows, with only its number, its name standing beside its row; the light tail one block. The row side: a small block
     // per row of Lead sources, each one row, so that every band narrows from the weight of a value into its one row; the
     // tail flows into a group under a bracket, which shows at most 5 rows and then "N more" with the query marker
-    // (OP-ED-26, a proposal; DEC-UX-408). Below, greyed out, the rows never pointed at, grouped the same way, each with a
+    // (DEC-ED-63; DEC-UX-408). Below, greyed out, the rows never pointed at, grouped the same way, each with a
     // band back towards the weight side that fades into nothing. At the very bottom the values that find no row, each with
     // its name and number, flowing to "no row in Lead sources", dashed and warm.
     const flip = kind === 'one-to-many';
@@ -810,7 +813,7 @@
     'one-to-many': { ask: '7 lead sources have no credit lead. Expected?',
       conclusion: '<b>13 of the 20 lead sources have credit leads</b>, 47,626 in all, website alone 44.9%. 7 have none. Each credit lead points at one lead source only.' },
     'one-to-one': { ask: '310 credit leads find no loan profile. What are they?',
-      conclusion: '<b>47,900 credit leads find their one loan profile</b>, none shared. 310 find none (0.6%), and 4,100 loan profiles have no credit lead.' },
+      conclusion: 'Recorded as many to one; in the data each loan profile has one credit lead. <b>47,900 credit leads find their one loan profile</b>, none shared. 310 find none (0.6%), and 4,100 loan profiles have no credit lead.' },
   }[KIND];
 
   const DATA = {
@@ -904,7 +907,7 @@
     if (rs.classList.contains('folded')) rs.querySelector('.float-fold').click();
   }
 
-  // Ask the Data Team (OP-ED-21, a proposal): a Request on Credit leads, to the Data Team, filled in and editable;
+  // Ask the Data Team (DEC-ED-60): a Request on Credit leads, to the Data Team, filled in and editable;
   // sent, it waits, and the row says so.
   const requested = {};
 
@@ -952,13 +955,13 @@
       const f = c.title[0];
       const l = LISTS[f] || { entity: 'its Entity', lists: [] };
       if (!l.lists.length) {
-        // Sent, the row says the Request waits, and opens it again (OP-ED-21, a proposal).
+        // Sent, the row says the Request waits, and opens it again (DEC-ED-60).
         const ask = requested[f]
           ? `<div class="asked"><div class="asked-head"><span class="kind request">Request</span><span class="mc-status"><i class="ph ph-hourglass-medium"></i>Waiting</span></div>A list of the ${l.entity} is asked for: sent by you today to the Data Team, on Credit leads.<br><a class="text-link" data-ask-open="${f}"><i class="ph ph-chat-circle-text"></i><span>See the Request</span></a></div>
             <p class="not-offered">Data Hub closes it itself once a list of the ${l.entity} is there for you; ${f} then runs with Run again.</p>`
           : `<p class="not-offered">A Data Admin can add a list of the ${l.entity}, or the Owner of one can let you see it. Until then ${f} stays out of the run, not covered.</p>
             <button class="btn-quiet outline ask-dt" type="button" data-ask-open="${f}"><i class="ph ph-chat-circle-text"></i>Ask the Data Team</button>`;
-        return `<div class="rules"><span class="lbl">Matched against<span class="prop">a proposal</span></span>
+        return `<div class="rules"><span class="lbl">Matched against</span>
           <p class="needs"><i class="ph-fill ph-warning-circle"></i><span>No Resource you may see lists the ${l.entity}: none carries ${c.what.split(' · ')[1]} as the identity of its rows.</span></p>
           ${ask}</div>`;
       }
@@ -1368,7 +1371,7 @@
     if (i >= 0) { DATA.cards[i].reading = asked; render(); openSheet(i, asked); }
   }
 
-  // Ask the Data Team (OP-ED-21, a proposal): the Messages of Credit leads, on a Request of its own, as "Seems wrong?"
+  // Ask the Data Team (DEC-ED-60): the Messages of Credit leads, on a Request of its own, as "Seems wrong?"
   // opens them on the Request about a description from dbt (FR-CV-17). Its text is filled in from the field and its
   // mapping, and editable; it never names a Resource the User may not see. Sent, it stands there as a Request, waiting.
   const askSheet = document.getElementById('asksheet');
@@ -1390,7 +1393,7 @@
           <p class="meta" style="display:block;margin-top:6px">The credit team, Owner of Credit leads, was told too. The Data Team answers with what it did: a list added, one opened to you, or that none exists.</p></div></div>
         <p class="ask-after">Data Hub closes it itself once a list of the ${l.entity} is there for you, and tells you; ${f} then runs with Run again.</p>`
       : `<div class="composer" aria-label="Ask the Data Team for a list of the ${l.entity}">
-          <div style="display:flex;align-items:center;gap:8px"><span class="label" style="margin:0;flex:1">A list of the ${l.entity} is asked for<span class="prop">a proposal</span></span><span class="kind request">Request</span></div>
+          <div style="display:flex;align-items:center;gap:8px"><span class="label" style="margin:0;flex:1">A list of the ${l.entity} is asked for</span><span class="kind request">Request</span></div>
           <div class="ask-need"><b>What the EDA needs</b><br>Relationships hold matches <code>${f}</code>, which ${c.what.split(' · ')[0]} (<code>${c.what.split(' · ')[1]}</code>), against a list of the ${l.entity}, to see that every value finds exactly one row. No Resource you may see lists them.</div>
           <label class="field"><span>Your Request · filled in by Data Hub, change it as you like</span><textarea rows="4" data-ask-text>${askText(c, l)}</textarea></label>
           <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>The Data Team gets the Request; the credit team, Owner of Credit leads, is told too.</p><button class="btn-quiet" type="button" data-ask="close">Cancel</button><button class="btn-primary" type="button" data-ask="send"><i class="ph-fill ph-paper-plane-tilt" style="font-size:15px"></i>Send to the Data Team</button></div>

@@ -8,11 +8,12 @@
   The Resource: Credit leads per bank, in Credits, a fact with one row per credit lead and bank it was sent to; its
   Grain is the credit lead and the bank together. Its field bank_id relatesTo a bank (bank.bankId), a relation type
   that holds many (DEC-RC-05), on a field that is not the Grain alone: a credit lead goes to many banks, and a bank
-  gets many credit leads, so the kind is many to many (OP-ED-24, OP-ED-29). As no field holds a list (DEC-SR-33), the
+  gets many credit leads, so the kind is many to many (DEC-ED-62). As no field holds a list (DEC-SR-33), the
   pairs are its rows. It is matched against Banks (DEC-ED-50), four rows: KBC, ING, Belfius and BNP.
   The rows: L1 KBC · L1 ING · L2 KBC · L3 KBC · L3 ING · L3 Belfius · L5 Argenta · L6 ING. So 8 rows, 5 credit leads,
   3 of the 4 banks pointed at; Argenta finds no row in Banks; BNP is never pointed at. L4, a credit lead sent to no
-  bank, is not in this Resource: it shows only against Credit leads itself, an open question under the flows.
+  bank, is not in this Resource, so no flow can draw it: the card of Option 2 says so in a quiet note under its flow,
+  with the query marker, a query that finds such credit leads from Credit leads (DEC-ED-66).
   - At the top, the data itself: the 8 rows and Banks, so that the drawings can be read against them.
   - The row of bank_id: on the grey, Matched against Banks, with Details and Open in Query (DEC-ED-50); beside it three
     result cards, each with the first line of its kind, "Many to many: a credit lead to many banks, a bank to many
@@ -34,13 +35,13 @@
     from it, "from 3 credit leads · 2 of its 6 rows"; a line above the flow says what is chosen, and a second tap or
     Esc lets it go (DEC-ED-56). A quiet line under it says why a credit lead with two banks is twice as tall, then
     the trade-off: it draws the same at thousands of rows, the names go into the groups and a query opens them.
-  - Option 2 on a wide dataset, with ?data=views, to show the ranges (OP-ED-30): Credit leads per listing viewed, the
+  - Option 2 on a wide dataset, with ?data=views, to show the ranges (DEC-ED-65): Credit leads per listing viewed, the
     listings a credit lead viewed before applying, against Listings; 4,800 credit leads that viewed 1 to 240 listings,
     in 6 ranges of about 7,600 rows each, 1–4 up to 121–240, each "× n" its average; the listings by how many credit
     leads viewed them, from 1 to 26–80, then 7,662 never viewed and 251 values without a row in Listings. The rows
-    add up: 45,638 on both sides. Above the drawing, on the grey of the card, the bounds as chips, with Change and a
-    proposal: Change makes the chips editable, with Run again. On the page itself they stand on the grey of the row,
-    as OP-ED-30 proposes; here only Option 2 changes its data, so they stand in its card. A range on the left can be
+    add up: 45,638 on both sides. Above the drawing, on the grey of the card, the bounds as chips, with Change: Change
+    makes the chips editable, with Run again (DEC-ED-65). On the page itself they stand on the grey of the row; here
+    only Option 2 changes its data, so they stand in its card. A range on the left can be
     chosen as a group of the 8 rows can: each range on the right then says how many of its rows come from it.
   - Option 3, from Max's idea, as the EDA evaluates the credit leads: on the left the credit leads grouped by how
     many banks they go to, each block as high as its rows and its label counting credit leads, with a query marker
@@ -58,10 +59,10 @@
   Switches: ?select=1, 2 or 3 renders the group "to 1, 2 or 3 banks" chosen, in Option 2 and in Option 3 alike;
   ?data=views draws Option 2 on the wide dataset, where ?select=1 to 6 renders its first to sixth range chosen;
   ?theme=dark.
-  Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
-  Decisions: DEC-ED-45, DEC-ED-50, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-ED-56, DEC-RC-05, DEC-SR-33, DEC-UX-57,
-  DEC-UX-382, DEC-UX-407, DEC-UX-408, DEC-UX-409.
-  Open points: OP-ED-24, OP-ED-29 (decided as DEC-ED-56), OP-ED-30.
+  Requirements: FR-ED-26.
+  Decisions: DEC-ED-45, DEC-ED-50, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-ED-56, DEC-ED-62, DEC-ED-65, DEC-ED-66, DEC-RC-05,
+  DEC-SR-33, DEC-UX-57, DEC-UX-382, DEC-UX-407, DEC-UX-408, DEC-UX-409.
+  Open points: none open; OP-ED-24, OP-ED-29, OP-ED-30 and OP-ED-33 are decided.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -349,7 +350,7 @@
   .rc-form .asked { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
   .rc-form .asked-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
   .rc-form .asked .text-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; cursor: pointer; }
-  /* The Request for a list (OP-ED-21, a proposal): the form of a Request in the Messages of the Resource. */
+  /* The Request for a list (DEC-ED-60): the form of a Request in the Messages of the Resource. */
   .ask-sheet .composer { margin-top: 16px; }
   .ask-sheet .ask-need { margin: 10px 0 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
   .ask-sheet .ask-need b { color: var(--text-primary); font-weight: var(--weight-medium); }
@@ -433,7 +434,7 @@
   .sk-pop-tap { display: block; margin-top: 6px; font-size: var(--text-meta); color: var(--text-muted); }
   .sk-pop-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: var(--text-meta); line-height: 1.35; color: var(--text-muted); }
   .sk-pop-foot .btn-primary { flex: none; display: inline-flex; gap: 6px; align-items: center; text-decoration: none; }
-  /* The ranges a group is made of, proposed by Data Hub and set by the Owner (OP-ED-30): the bounds as chips on the
+  /* The ranges a group is made of, proposed by Data Hub and set by the Owner (DEC-ED-65): the bounds as chips on the
      grey, with Change; Run again groups by the bounds set. */
   .mm-bounds { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-meta); color: var(--text-muted); }
   .mm-bounds p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
@@ -521,7 +522,7 @@
   </section>
 
   <div class="rc-cards" id="cards" style="margin-top:16px"></div>
-  <p class="rc-note"><i class="ph ph-question"></i><span><code>L4</code>, a credit lead sent to no bank, has no row in Credit leads per bank: it shows only against Credit leads itself. Whether the flow should show it, read from Credit leads, is open <span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a proposal</span></span></p>
+  <p class="rc-note"><i class="ph ph-info"></i><span><code>L4</code>, a credit lead sent to no bank, has no row in Credit leads per bank, so no flow can draw it: the card says so in a quiet note under its flow, with a query that finds it (DEC-ED-66).</span></p>
   <p class="rc-note"><i class="ph ph-key"></i><span><code>credit_lead_id</code> and <code>bank_id</code> together are the Grain: The grain holds checks the pair, this EDA-Probe what <code>bank_id</code> points to.</span></p>
  </div>
 </div>
@@ -534,7 +535,7 @@
 {
   const params = new URLSearchParams(location.search);
   if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
-  // ?data=views draws Option 2 on a wide dataset, to show the ranges it is grouped by (OP-ED-30).
+  // ?data=views draws Option 2 on a wide dataset, to show the ranges it is grouped by (DEC-ED-65).
   const VIEWS = params.get('data') === 'views';
   const fmt = (n) => n.toLocaleString('en-GB');
   const r1 = (n) => Math.round(n * 10) / 10;
@@ -740,7 +741,7 @@
 
   // Option 2 on a wide dataset (?data=views): Credit leads per listing viewed, the listings a credit lead viewed before
   // applying, against Listings. Data Hub groups each side in at most 6 ranges that each hold about as many rows, with
-  // round bounds (OP-ED-30). Every group is its members times their links on average, and the rows add up.
+  // round bounds (DEC-ED-65). Every group is its members times their links on average, and the rows add up.
   const VL = [['1–4', 3160, 2.4], ['5–12', 950, 8], ['13–30', 382, 20], ['31–60', 174, 44], ['61–120', 88, 86], ['121–240', 46, 165]];
   const VR = [['1', 7552, 1], ['2–3', 3145, 2.4], ['4–6', 1575, 4.8], ['7–12', 838, 9], ['13–25', 419, 18], ['26–80', 209, 36]];
   // The rows between the ranges; the last column is no row in Listings.
@@ -778,7 +779,7 @@
     const chips = (g) => g.map(([b]) => `<span class="mm-chip">${b}</span>`).join('');
     const hint = `<p class="sk-caption">A wide dataset, to show the ranges: <b>Credit leads per listing viewed</b>, the listings a credit lead viewed before applying, one row per credit lead and listing, ${fmt(VTOTAL)} rows; ${code('listing_id')} against Listings, ${fmt(VLISTINGS)} rows.</p>
       <div class="mm-bounds" id="bounds"><p><span class="lbl">Grouped by</span>${chips(VL)}<span>listings viewed</span></p><p><span class="lbl">and by</span>${chips(VR)}<span>credit leads per listing</span></p>
-      <p class="mm-bounds-foot"><span class="when-view"><button class="btn-quiet outline sm" type="button" data-bounds="edit"><i class="ph ph-pencil-simple"></i>Change</button></span><span class="when-edit"><button class="btn-primary sm" type="button" data-bounds="done"><i class="ph ph-arrow-clockwise"></i>Run again</button><button class="btn-quiet sm" type="button" data-bounds="done">Cancel</button></span><span class="prop" title="The ranges a many to many is grouped by (OP-ED-30)">a proposal</span><span class="when-view">Proposed by Data Hub: at most 6 groups, each holding about as many rows, with round bounds.</span><span class="when-edit">Set the bounds; Run again groups by them.</span></p></div>`;
+      <p class="mm-bounds-foot"><span class="when-view"><button class="btn-quiet outline sm" type="button" data-bounds="edit"><i class="ph ph-pencil-simple"></i>Change</button></span><span class="when-edit"><button class="btn-primary sm" type="button" data-bounds="done"><i class="ph ph-arrow-clockwise"></i>Run again</button><button class="btn-quiet sm" type="button" data-bounds="done">Cancel</button></span><span class="when-view">Proposed by Data Hub: at most 6 groups, each holding about as many rows, with round bounds.</span><span class="when-edit">Set the bounds; Run again groups by them.</span></p></div>`;
     const ci = pick.o2v ? Number(pick.o2v.slice(`${p}l`.length)) : -1;
     const line = `<p class="sk-caption mm-pick-line">${ci >= 0 ? `Chosen: the ${plural(VL[ci][1], 'credit lead', 'credit leads')} that viewed ${words(VL[ci][0])} listings, ${fmt(vrows(VL[ci]))} rows. Each group on the right says how many of its rows come from them. ${LET_GO}` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
     return flow({ id: 'o2v', heads: [marker('Credit leads'), marker('Listings')], target: 'Listings', left, right, links, lx: 300, rx: 560, unit: 44 / 7600, hint: hint + line, selected: pick.o2v, selectable: true, aria: `Credit leads per listing viewed, grouped in ranges: credit leads by how many listings they viewed on the left, listings by how many credit leads viewed them on the right. A group on the left can be chosen` });
@@ -814,7 +815,10 @@
   const kind = (one, many, decided = false) => `<p class="rc-kind"><b>Many to many</b>: a credit lead to many ${many}, a${/^[aeiou]/.test(one) ? 'n' : ''} ${one} to many credit leads<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">relatesTo</span>${decided ? '' : '<span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a proposal</span>'}</p>`;
   const READINGS = [['ph ph-check', 'Expected'], ['ph ph-bookmark-simple', 'Known…'], ['ph ph-flag', 'A problem…']];
   const foot = (ask) => `<div class="rc-card-foot"><div class="rc-ask"><i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${ask}</span></div><div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([icon, label]) => `<button class="rc-reading" aria-pressed="false" type="button"><i class="${icon}"></i>${label}</button>`).join('')}</div></div>`;
-  const card = (id, chart, conclusion, ask, k = kind('bank', 'banks')) => `<section class="rc-card" id="${id}" aria-label="bank_id">${k}<div class="rc-card-body full"><div class="rc-chart">${chart}</div></div><div class="rc-rule"></div><p class="rc-card-conclusion">${conclusion}</p>${foot(ask)}</section>`;
+  // A row of an Entity without any pair has no row here, so no flow draws it: a quiet note under the flow says so, with
+  // a query that finds them from the list of that Entity (DEC-ED-66). Only on the chosen Option 2.
+  const unpaired = (text, what) => `<p class="rc-note rc-unpaired"><i class="ph ph-info"></i><span>${text}<a class="q-mark" href="query.html?from=eda&amp;q=unpaired" title="A new query in the Project of this EDA: ${what}" aria-label="Open a new query on ${what}"><i class="ph-fill ph-terminal-window" aria-hidden="true"></i></a></span></p>`;
+  const card = (id, chart, conclusion, ask, k = kind('bank', 'banks'), note = '') => `<section class="rc-card" id="${id}" aria-label="bank_id">${k}<div class="rc-card-body full"><div class="rc-chart">${chart}${note}</div></div><div class="rc-rule"></div><p class="rc-card-conclusion">${conclusion}</p>${foot(ask)}</section>`;
   const CONCLUSION = '<b>1 value finds no row in Banks</b>: Argenta, on 1 of the 8 rows, from L5. The other 7 find their one bank. L3 goes to three banks and L1 to two; KBC and ING get three credit leads each. BNP is never pointed at.';
   const ASK = '1 value points nowhere. What is Argenta?';
   const V_CONCLUSION = `<b>${fmt(VNONE.values)} values find no row in Listings</b>, on ${fmt(VNONE.rows)} of the ${fmt(VTOTAL)} rows. The ${fmt(VLEADS)} credit leads viewed from 1 to 240 listings each: ${fmt(VL[0][1])} viewed 1 to 4, ${fmt(VL[5][1])} more than 120. ${fmt(VVIEWED)} listings were viewed, ${fmt(VNEVER)} never.`;
@@ -839,7 +843,9 @@
         ${card('option1', option1(), CONCLUSION, ASK)}
         <p class="mm-trade"><i class="ph ph-scales"></i>Clear on a few rows; at thousands of credit leads every band crosses every other.</p>
         <p class="mm-option"><b>Option 2</b> · grouped by how many links each side has, with the choice of a group from Option 3${VIEWS ? ', on a wide dataset' : ''}<span class="mm-chosen" title="How Relationships hold draws a many to many, decided by Max on 2026-12-03"><i class="ph ph-check"></i>chosen · DEC-ED-56</span></p>
-        ${VIEWS ? card('option2', option2Views(), V_CONCLUSION, V_ASK, kind('listing', 'listings', true)) : card('option2', option2(), CONCLUSION, ASK, kind('bank', 'banks', true))}
+        ${VIEWS
+          ? card('option2', option2Views(), V_CONCLUSION, V_ASK, kind('listing', 'listings', true), unpaired('A credit lead that viewed no listing has no row in Credit leads per listing viewed, so it is not drawn.', 'the credit leads of Credit leads without a row here'))
+          : card('option2', option2(), CONCLUSION, ASK, kind('bank', 'banks', true), unpaired('A credit lead sent to no bank has no row in Credit leads per bank, so it is not drawn.', 'the credit leads of Credit leads without a row here'))}
         <p class="mm-trade"><i class="ph ph-arrows-vertical"></i>${WEIGH}</p>
         <p class="mm-trade"><i class="ph ph-scales"></i>Works the same at thousands of rows; the names go into the groups, and a query opens them.</p>
         <p class="mm-option"><b>Option 3</b> · the credit leads grouped by how many banks, the banks by name; choose a group<span class="mm-not">not chosen; its choice of a group went into Option 2</span></p>

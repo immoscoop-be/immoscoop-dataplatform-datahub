@@ -2,7 +2,7 @@
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
-  import { buttonsOf, type Conversation, type MessagesClient, SUBJECT_TITLES } from '../lib/messages.js';
+  import { buttonsOf, type Conversation, LIST_ASKED, type MessagesClient, SUBJECT_TITLES } from '../lib/messages.js';
   import MessageComposer from './MessageComposer.svelte';
   import MessageThread from './MessageThread.svelte';
   import RequestDecision from './RequestDecision.svelte';
@@ -57,7 +57,7 @@
     message.subject.kind === 'query'
       ? t('messages.decision.query', { writer: message.writer?.name ?? '' })
       : message.subject.kind === 'resource'
-        ? t('messages.decision.resource', { writer: message.writer?.name ?? '' })
+        ? t(message.type === LIST_ASKED ? 'messages.decision.list' : 'messages.decision.resource', { writer: message.writer?.name ?? '' })
         : message.writer
           ? t('messages.decision.lens', { writer: message.writer.name })
           : t('messages.decision.stopped'),

@@ -5,8 +5,9 @@
   project, and &changed=1. The User's own query, in the Project "EDA · Weekly lead volume" that Data Hub made, a tab in
   its row; the SQL that EDA-Probe ran, with its settings as they were, reading only the same Resource; under its
   question "From the EDA: …, as it ran on 2 Dec", as plain text, no link back to the EDA (DEC-ED-47); when the EDA-Probe changed since, a line says so
-  with "Take its SQL again"; the guide of the EDA opens in the Flow Box; in the panel the Project of the EDA comes first.
-  Decisions on it: DEC-ED-43, DEC-ED-44, DEC-ED-45, DEC-ED-46.
+  with "Take its SQL again"; the guide of the EDA opens in the Flow Box, minimized to its strip, which opens it (DEC-ED-67;
+  ?guide=open shows it opened); in the panel the Project of the EDA comes first.
+  Decisions on it: DEC-ED-43, DEC-ED-44, DEC-ED-45, DEC-ED-46, DEC-ED-67.
   Opened from Matched against of Relationships hold (DEC-ED-50, DEC-ED-53), or from the query marker after Lead
   sources above its flow (DEC-UX-408): ?from=eda&list=lead-sources (or lead-source-history, listings, campaigns,
   loan-profiles). A new query in the Project "EDA · Credit leads", reading only the Resource
@@ -586,12 +587,18 @@
 
 <!-- Opened from the EDA, Query opens the guide of the EDA in the Flow Box when it was not open, so that the way back
      stays at hand (DEC-ED-45): the same Flow Box as on eda.html. -->
-<div class="contents" id="eda-guide" hidden><aside class="flowbox eda-flow" aria-label="Flow Box: set up the EDA of Weekly lead volume">
+<div class="contents" id="eda-guide" hidden><aside class="flowstrip" id="eda-guide-strip" aria-label="Flow Box, minimized: set up the EDA of Weekly lead volume, 3 of 10 needed EDA-Probes complete">
+ <button class="icon-btn" type="button" data-guide-open aria-label="Maximize" title="Open the guide"><i class="ph ph-arrows-out-simple"></i></button>
+ <span class="fb-icon" aria-hidden="true"><i class="ph-fill ph-binoculars"></i></span>
+ <span class="fs-count" aria-hidden="true"><b>3</b>/10</span>
+ <ol class="fs-dots" aria-hidden="true"><li class="done"></li><li class="done"></li><li></li><li></li><li></li><li></li><li class="done"></li><li></li><li class="now"></li><li></li></ol>
+ <button class="fs-label" type="button" data-guide-open>Set up its EDA · Weekly lead volume</button>
+</aside><aside class="flowbox eda-flow" id="eda-guide-box" aria-label="Flow Box: set up the EDA of Weekly lead volume" hidden>
  <div class="fb-inner">
   <div class="fb-head">
    <span class="fb-icon" aria-hidden="true"><i class="ph-fill ph-binoculars"></i></span>
    <div class="fb-titles"><b class="fb-title">Set up its EDA</b><a class="fb-object" href="eda.html?state=progress"><i class="ph ph-table" aria-hidden="true"></i>Weekly lead volume</a></div>
-   <button class="icon-btn" type="button" data-guide-close aria-label="Minimize" title="Minimize"><i class="ph ph-arrows-in-simple"></i></button>
+   <button class="icon-btn" type="button" data-guide-min aria-label="Minimize" title="Minimize"><i class="ph ph-arrows-in-simple"></i></button>
    <button class="icon-btn" type="button" data-guide-close aria-label="Close" title="Close: Guide me on its EDA brings it back"><i class="ph ph-x"></i></button>
   </div>
   <div class="fb-progress"><div class="fb-bar" aria-hidden="true"><span class="done"></span><span class="done"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class="done"></span><span class=""></span><span class="now"></span><span class=""></span></div><span class="meta">3 of 10 needed EDA-Probes complete</span></div>
@@ -1603,9 +1610,14 @@
       eda.querySelector('.proj-queries').innerHTML = titles.map((t, i) => `<a href="query.html?from=eda" ${t === document.getElementById('q-title').textContent ? 'aria-current="page"' : ''}><span class="kbd">${i + 1}</span><span class="clip">${t}</span></a>`).join('');
       credit.before(eda);
     }
-    // The guide of the EDA opens in the Flow Box (DEC-ED-45).
-    const guide = $('eda-guide');
+    // The guide of the EDA opens in the Flow Box (DEC-ED-45), minimized to its strip, so that the query keeps the width
+    // of the main area; the strip, or Maximize on it, opens it (DEC-ED-67). ?guide=open shows it opened.
+    const guide = $('eda-guide'), strip = $('eda-guide-strip'), box = $('eda-guide-box');
+    const show = (open) => { strip.hidden = open; box.hidden = !open; };
     guide.hidden = false;
+    show(FROM.get('guide') === 'open');
+    guide.querySelectorAll('[data-guide-open]').forEach((b) => b.addEventListener('click', () => show(true)));
+    guide.querySelectorAll('[data-guide-min]').forEach((b) => b.addEventListener('click', () => show(false)));
     guide.querySelectorAll('[data-guide-close]').forEach((b) => b.addEventListener('click', () => { guide.hidden = true; }));
   })();
 </script>
