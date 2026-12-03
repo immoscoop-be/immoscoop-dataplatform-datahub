@@ -199,17 +199,15 @@ describe('what the tab Overview reads from an EDA (DEC-UX-401, DEC-UX-403)', () 
         probe('nullsPerKeyField', { added: true, applies: applies(['a', 'b']), lastRun: run('2026-11-21T10:00:00Z', ['a', 'b'], [result('a', 0), result('b', 2)]) }),
         probe('disguisedNulls', { applies: applies(['a']) }),
         probe('whereGapsCluster', { needed: false, runs: false, applies: applies(['a']) }),
-        probe('valuesWithoutAMatch', { runs: false, applies: applies(['b']) }),
+        probe('relationshipsHold', { runs: false, applies: applies(['b']) }),
       ],
     };
     expect(fieldChips(view, 'a', 'gaps')).toEqual([
       { probe: 'nullsPerKeyField', state: 'expected' },
       { probe: 'disguisedNulls', state: 'needed' },
     ]);
-    expect(fieldChips(view, 'b', 'gaps')).toEqual([
-      { probe: 'nullsPerKeyField', state: 'waiting' },
-      { probe: 'valuesWithoutAMatch', state: 'coming' },
-    ]);
+    expect(fieldChips(view, 'b', 'gaps')).toEqual([{ probe: 'nullsPerKeyField', state: 'waiting' }]);
+    expect(fieldChips(view, 'b', 'correctness')).toEqual([{ probe: 'relationshipsHold', state: 'coming' }]);
     expect(fieldChips(view, 'a', 'weight')).toEqual([]);
   });
 

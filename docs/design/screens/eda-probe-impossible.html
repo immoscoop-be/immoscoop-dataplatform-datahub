@@ -18,14 +18,14 @@
     the rows as an example; on the right its numbers; then its conclusion and its readings. week_start and lead_channel
     wait for a reading; lead_count is as expected, with nothing to read.
   - Add a field, under the rows: a field that is not a Key Field, its rules filled in from its type, removable. Under it,
-    lead_source, mapped to Lead sources, left to Values without a match (DEC-ED-31).
+    lead_source, mapped to Lead sources, left to Relationships hold (DEC-ED-31, DEC-ED-53).
   Adding a rule: Add a rule opens the floating window of a rule, drawn on lead_count: the rules a number can have, those
   in its list marked, and a condition, unless or only when another field has a value (DEC-ED-49), with how it reads.
   A rule of one's own in SQL is not offered for now (DEC-ED-48). A rule added runs with Run again; the EDA-Probe stays
   complete. Known… and A problem… select the reading and open its sheet, as on every EDA-Probe (DEC-UX-388).
   Switches: Run, A rule to give (the default, ?run=before) or Its result (?run=after); Add a rule, Closed, The window
   (?rule=menu) or A rule added (?rule=added); ?sheet=known or ?sheet=problem, with ?run=after; ?theme=dark.
-  Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
+  Requirements: FR-ED-25.
   Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-28, DEC-ED-30, DEC-ED-31, DEC-ED-45, DEC-ED-48, DEC-ED-49, DEC-UX-325,
   DEC-UX-332, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397.
   Rules: ../principles.md  ·  Placeholder content only.
@@ -410,7 +410,7 @@
   <!-- A row per field: its rules on the grey, its result in a white card. -->
   <div class="rc-cards" id="cards"></div>
   <button class="rc-addrow" id="addrow"><i class="ph ph-plus"></i><span></span></button>
-  <p class="rc-note"><i class="ph ph-link"></i><span><code>lead_source</code> is mapped to Lead sources: whether its values exist there is for Values without a match, not this probe.</span></p>
+  <p class="rc-note"><i class="ph ph-link"></i><span><code>lead_source</code> is mapped to Lead sources: whether each value finds its row there is for Relationships hold, not this probe.</span></p>
  </div>
 </div>
 <div style="height:90px" aria-hidden="true"></div>
