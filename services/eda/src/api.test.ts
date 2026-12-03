@@ -772,7 +772,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     for (const probe of ['grainHolds', 'dateRange', 'volumeOverTime', 'nullsPerKeyField', 'disguisedNulls', 'distributionOfNumbers', 'distributionOfCategories']) {
       expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, probe))).statusCode, probe).toBe(200);
     }
-    // Every EDA-Probe Data Hub runs is complete; Values without a match, Spread and Impossible values are not.
+    // Every EDA-Probe Data Hub runs is complete; Spread, Impossible values and Relationships hold are not.
     const view = (await call(dirk, 'GET', edaOf(WEEKLY_ANSWER.id))).json<EdaView>();
     expect(view).toMatchObject({ status: 'inProgress', exploredAt: null, needed: { total: 10, complete: 7 }, next: null });
     expect(told).toHaveLength(0);

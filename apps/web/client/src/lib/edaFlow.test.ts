@@ -89,15 +89,15 @@ describe('the guide of an EDA in the Flow Box (FR-ED-14, DEC-UX-327)', () => {
       [3, 'Basis', 'Volume over time, with empty periods'],
       [4, 'Gaps', 'Nulls per Key Field'],
       [5, 'Gaps', 'Disguised nulls'],
-      [6, 'Gaps', 'Values without a match'],
-      [7, 'Weight', 'Distribution of numbers'],
-      [8, 'Weight', 'Distribution of categories'],
-      [9, 'Weight', 'Spread'],
-      [10, 'Correctness', 'Impossible values'],
+      [6, 'Weight', 'Distribution of numbers'],
+      [7, 'Weight', 'Distribution of categories'],
+      [8, 'Weight', 'Spread'],
+      [9, 'Correctness', 'Impossible values'],
+      [10, 'Correctness', 'Relationships hold'],
     ]);
     // Date range, Distribution of categories and Disguised nulls run now (FR-ED-17, FR-ED-18, FR-ED-19): 3 of the 10 are still coming.
-    expect(flow.steps.filter((step) => step.coming).map((step) => step.id)).toEqual(['valuesWithoutAMatch', 'spread', 'impossibleValues']);
-    expect(flow.steps.find((step) => step.id === 'valuesWithoutAMatch')).toMatchObject({ said: 'Coming: Data Hub does not run it yet', warn: false, done: false });
+    expect(flow.steps.filter((step) => step.coming).map((step) => step.id)).toEqual(['spread', 'impossibleValues', 'relationshipsHold']);
+    expect(flow.steps.find((step) => step.id === 'relationshipsHold')).toMatchObject({ said: 'Coming: Data Hub does not run it yet', warn: false, done: false });
     expect(flow.steps.find((step) => step.id === 'dateRange')).toMatchObject({ said: 'Not added yet', warn: true, coming: false, go: 'Open the EDA-Probe' });
     expect(flow.steps.find((step) => step.id === 'disguisedNulls')).toMatchObject({ said: 'Not added yet', warn: true, coming: false, go: 'Open the EDA-Probe' });
     expect(flow.steps.find((step) => step.id === 'distributionOfCategories')).toMatchObject({ said: 'Not added yet', warn: true, coming: false });
@@ -209,7 +209,7 @@ describe('the question an EDA-Probe asks of a Resource (FR-ED-13)', () => {
     expect(askOf('grainHolds', WEEKLY).names).toEqual({ grain: 'week_start, lead_source' });
     expect(saidText([askOf('dateRange', WEEKLY)])).toBe('From when to when does it run, on week_start?');
     expect(saidText([askOf('volumeOverTime', WEEKLY)])).toBe('How much comes in per week, and are there weeks without rows?');
-    expect(saidText([askOf('valuesWithoutAMatch', WEEKLY)])).toBe('Which values of lead_source have no match in what they are mapped to?');
+    expect(saidText([askOf('relationshipsHold', WEEKLY)])).toBe('Does every value of lead_source find exactly one row in what it is mapped to?');
     expect(saidText([askOf('disguisedNulls', WEEKLY)])).toBe('How many rows say nothing, per Key Field: no value, "n/a", "unknown" or 1900-01-01?');
     const plain = { ...WEEKLY, fields: WEEKLY.fields.map((field) => ({ ...field, grain: false, mapped: false, role: null })) };
     expect(saidText([askOf('grainHolds', plain)])).toBe('Is every row one thing, one row per value of its Grain?');

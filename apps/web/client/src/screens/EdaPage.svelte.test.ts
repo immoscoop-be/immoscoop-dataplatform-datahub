@@ -392,7 +392,7 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     // The whole card opens the detail of its EDA-Probe: its title is the link, stretched over the card.
     expect(card.getByRole('link', { name: 'The Grain holds' }).getAttribute('href')).toBe('/eda/r2/probes/grainHolds');
     expect(basis.getByRole('button', { name: /Add probe/ }).textContent).toContain('2 needed still in Basis');
-    expect(step('Gaps').getByText('0 of 3 needed')).toBeTruthy();
+    expect(step('Gaps').getByText('0 of 2 needed')).toBeTruthy();
     // Coming ones count as EDA-Probes left to add, as the list shows them (FR-ED-04, DEC-ED-27).
     expect(step('Correctness').getByRole('button', { name: /Add probe/ })).toBeTruthy();
     expect(step('Relations between fields').getByText('None needed')).toBeTruthy();
@@ -422,7 +422,7 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     expect(setup.getByText('2 of 10')).toBeTruthy();
     // Per EDA-Step a bar of its own, a segment per needed EDA-Probe.
     expect(setup.getByRole('img', { name: 'Basis: 1 of 3 needed' }).querySelectorAll('span.on')).toHaveLength(1);
-    expect(setup.getByRole('img', { name: 'Gaps: 1 of 3 needed' })).toBeTruthy();
+    expect(setup.getByRole('img', { name: 'Gaps: 1 of 2 needed' })).toBeTruthy();
     expect(setup.getByRole('img', { name: 'Relations between fields: None needed' })).toBeTruthy();
     // Needed EDA-Probes Data Hub does not run yet are coming, and still count (OP-ED-09).
     expect(setup.getByText(/3 needed EDA-Probes are coming/)).toBeTruthy();
@@ -461,8 +461,8 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     expect(chipsOf(rows[1] as HTMLElement)).toEqual([
       'Nulls Nulls per Key Field: Waits for your reading',
       'Disguised Disguised nulls: Needed, not set on it yet',
-      'Without a match · Coming Values without a match: Needed, coming: Data Hub does not run it yet',
       'Categories Distribution of categories: Needed, not set on it yet',
+      'Relationships · Coming Relationships hold: Needed, coming: Data Hub does not run it yet',
     ]);
     expect(rows[3]?.querySelector('.chip.issue')?.textContent).toBe('Nulls');
     expect(rows[0]?.querySelector('.holds')?.textContent).toBe('week_start is always filled.');
@@ -562,7 +562,7 @@ describe('the start of a new EDA (FR-ED-24, DEC-UX-404, DEC-UX-405)', () => {
     // The five EDA-Steps in their order, each with what it asks and how many of its EDA-Probes this table needs.
     const cells = within(screen.getByRole('list', { name: 'The five EDA-Steps' })).getAllByRole('listitem');
     expect(cells.map((cell) => cell.querySelector('b')?.textContent)).toEqual(['Basis', 'Gaps', 'Weight', 'Correctness', 'Relations between fields']);
-    expect(cells.map((cell) => cell.querySelector('small')?.textContent)).toEqual(['3 needed here', '3 needed here', '3 needed here', '1 needed here', 'None needed here']);
+    expect(cells.map((cell) => cell.querySelector('small')?.textContent)).toEqual(['3 needed here', '2 needed here', '3 needed here', '2 needed here', 'None needed here']);
     expect(cells[0]?.textContent).toContain('The rows: is every row one thing, how many are there, and how do they come in over time?');
     // The guide, ticked by default, with how it stays beside every screen.
     const box = screen.getByRole('checkbox', { name: /Set up the guide/ }) as HTMLInputElement;
@@ -721,7 +721,7 @@ describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
     expect(document.activeElement).toBe(search);
     const gaps = group(sheet, 'Gaps');
     expect(gaps.getByText('From its tile')).toBeTruthy();
-    expect(gaps.getByText('0 of 3 needed complete')).toBeTruthy();
+    expect(gaps.getByText('0 of 2 needed complete')).toBeTruthy();
     expect(group(sheet, 'Basis').queryByText('From its tile')).toBeNull();
     expect(sheet.getByText(/^Weekly lead volume · model type/).textContent).toBe('Weekly lead volume · model type aggregate');
     expect(sheet.getByText(/An EDA-Probe that is not offered for/).textContent).toBe('An EDA-Probe that is not offered for aggregate is not listed.');
@@ -753,12 +753,12 @@ describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
     expect(disguised.textContent).toContain('Open');
     expect(disguised.getAttribute('href')).toBe('/eda/r2/probes/disguisedNulls');
     // Coming: quieter, still Needed, and it opens nothing.
-    const row = sheet.getByText('Values without a match').closest('.row') as HTMLElement;
+    const row = sheet.getByText('Relationships hold').closest('.row') as HTMLElement;
     expect(row.tagName).toBe('DIV');
     expect(row.getAttribute('aria-disabled')).toBe('true');
     expect(row.textContent).toContain('Coming');
     expect(row.textContent).toContain('Needed');
-    expect(sheet.queryByRole('link', { name: /Values without a match/ })).toBeNull();
+    expect(sheet.queryByRole('link', { name: /Relationships hold/ })).toBeNull();
     expect(sheet.getByText('Settling between EDA-Reruns').closest('.row')?.textContent).toContain('On request');
     // Set on part of what it needs.
     const nulls = sheet.getByRole('link', { name: /Nulls per Key Field/ });

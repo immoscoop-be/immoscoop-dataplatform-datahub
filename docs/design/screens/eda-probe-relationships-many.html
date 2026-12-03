@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<!--
+  Screen: a study of how Relationships hold draws a many to many (OP-ED-29), drawn on 2026-12-03 for Max on a small
+  dataset he chose, so that every row of it can be followed in the drawing. Three options for the same 8 rows, one
+  under the other, each on a card of its own, for Max to compare. Max chose Option 2, with the choice of a group from
+  Option 3 (DEC-ED-56); its heading says so, and Options 1 and 3 stay as the record, their headings quietly marked
+  not chosen.
+  The Resource: Credit leads per bank, in Credits, a fact with one row per credit lead and bank it was sent to; its
+  Grain is the credit lead and the bank together. Its field bank_id relatesTo a bank (bank.bankId), a relation type
+  that holds many (DEC-RC-05), on a field that is not the Grain alone: a credit lead goes to many banks, and a bank
+  gets many credit leads, so the kind is many to many (OP-ED-24, OP-ED-29). As no field holds a list (DEC-SR-33), the
+  pairs are its rows. It is matched against Banks (DEC-ED-50), four rows: KBC, ING, Belfius and BNP.
+  The rows: L1 KBC · L1 ING · L2 KBC · L3 KBC · L3 ING · L3 Belfius · L5 Argenta · L6 ING. So 8 rows, 5 credit leads,
+  3 of the 4 banks pointed at; Argenta finds no row in Banks; BNP is never pointed at. L4, a credit lead sent to no
+  bank, is not in this Resource: it shows only against Credit leads itself, an open question under the flows.
+  - At the top, the data itself: the 8 rows and Banks, so that the drawings can be read against them.
+  - The row of bank_id: on the grey, Matched against Banks, with Details and Open in Query (DEC-ED-50); beside it three
+    result cards, each with the first line of its kind, "Many to many: a credit lead to many banks, a bank to many
+    credit leads", relatesTo beside it, quieter, and a proposal (DEC-UX-407, OP-ED-29); above its flow only the names
+    of the two Resources, each with its query marker (DEC-UX-408); its conclusion and its foot (DEC-UX-382). No table
+    of numbers and no timeline (DEC-ED-54). Every named block carries the query marker after its label, on both sides,
+    in every option (DEC-UX-409).
+  - Option 1, a band per pair: a block per credit lead on the left and per bank on the right, each as high as its
+    pairs, and one band per row, so every crossing shows; L5's band goes to "no row in Banks", dashed and warm; BNP
+    stands greyed out on the right, with a band back towards the left that fades into nothing (DEC-ED-55). Under it,
+    the trade-off: clear on a few rows, a wall of crossings at thousands.
+  - Option 2, grouped by how many links each side has: on the left the credit leads by how many banks they go to, on
+    the right the banks by how many credit leads they get, plus no row in Banks and never pointed at. A group is as
+    tall as its members times their links and says so, "to 2 banks · 1 credit lead × 2"; while a group holds at most
+    20 members, a thin line parts them, so L1 is one part twice as tall as each of L2, L6 and L5, and on the right
+    KBC and ING each a part of three. The bands run per pair, so each arrives in the part of its bank; a band
+    between two groups is one part of the flow. With the choice of a group from Option 3: a tap on a group on the
+    left chooses it, its bands stay and the others fade, and each group on the right says how many of its rows come
+    from it, "from 3 credit leads · 2 of its 6 rows"; a line above the flow says what is chosen, and a second tap or
+    Esc lets it go (DEC-ED-56). A quiet line under it says why a credit lead with two banks is twice as tall, then
+    the trade-off: it draws the same at thousands of rows, the names go into the groups and a query opens them.
+  - Option 2 on a wide dataset, with ?data=views, to show the ranges (OP-ED-30): Credit leads per listing viewed, the
+    listings a credit lead viewed before applying, against Listings; 4,800 credit leads that viewed 1 to 240 listings,
+    in 6 ranges of about 7,600 rows each, 1–4 up to 121–240, each "× n" its average; the listings by how many credit
+    leads viewed them, from 1 to 26–80, then 7,662 never viewed and 251 values without a row in Listings. The rows
+    add up: 45,638 on both sides. Above the drawing, on the grey of the card, the bounds as chips, with Change and a
+    proposal: Change makes the chips editable, with Run again. On the page itself they stand on the grey of the row,
+    as OP-ED-30 proposes; here only Option 2 changes its data, so they stand in its card. A range on the left can be
+    chosen as a group of the 8 rows can: each range on the right then says how many of its rows come from it.
+  - Option 3, from Max's idea, as the EDA evaluates the credit leads: on the left the credit leads grouped by how
+    many banks they go to, each block as high as its rows and its label counting credit leads, with a query marker
+    that queries those credit leads and their banks; on the right the banks by name, ranked, as a many to one draws
+    them (DEC-ED-55), then no row in Banks and BNP greyed out. A tap on a group chooses it: its bands stay, the others
+    fade to a tenth, and each bank says how many of its rows come from it, "KBC · 1 of its 3"; a second tap or Esc
+    lets go. Under it: it starts from the credit leads, the Resource of the EDA. Not chosen: its choice of a group
+    went into Option 2.
+  - Every block and band explains itself in the bubble of the ⓘ (DEC-UX-409, DEC-UX-57): the pointer resting on it
+    for a second, as on the ⓘ, opens a text bubble that hangs from it with its arrow, under it or above it near the foot of the
+    window, and says what kind of part it is, its name, what it holds, and Open in Query with what that query reads,
+    narrowed to it (DEC-ED-45). It stays while the pointer is on the part or the bubble, and closes on leaving,
+    Escape or scrolling; keyboard focus and a tap open it at once, Enter moves into it. In Options 2 and 3 a tap or
+    Enter on a group on the left chooses it instead; its bubble opens on a rest, as everywhere.
+  Switches: ?select=1, 2 or 3 renders the group "to 1, 2 or 3 banks" chosen, in Option 2 and in Option 3 alike;
+  ?data=views draws Option 2 on the wide dataset, where ?select=1 to 6 renders its first to sixth range chosen;
+  ?theme=dark.
+  Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
+  Decisions: DEC-ED-45, DEC-ED-50, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-ED-56, DEC-RC-05, DEC-SR-33, DEC-UX-57,
+  DEC-UX-382, DEC-UX-407, DEC-UX-408, DEC-UX-409.
+  Open points: OP-ED-24, OP-ED-29 (decided as DEC-ED-56), OP-ED-30.
+  Rules: ../principles.md  ·  Placeholder content only.
+-->
+<html lang="en" data-role="owner">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<title>Data Hub — EDA · Relationships hold · many to many</title>
+<style>
+  :root {
+    --sk-line: color-mix(in srgb, var(--text-muted) 45%, transparent);
+    --sk-head: color-mix(in srgb, var(--text-secondary) 70%, transparent);
+    --sk-ink: color-mix(in srgb, var(--text-muted) 38%, transparent);
+    --sk-paper: var(--surface-solid);
+  }
+  .eda-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .tone[data-tone="warmup-chip"] { color: var(--text-secondary); background: none; outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
+  .tab.soon { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
+  .pd-ill { margin: 0 32px 0 0; padding: 8px; border-radius: var(--radius-md); background: var(--surface-solid); position: relative; max-width: 300px; }
+  .pd-ill-svg { width: 100%; height: auto; display: block; }
+  .replay { all: unset; cursor: pointer; position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-meta); color: var(--text-muted); padding: 2px 6px; border-radius: var(--radius-pill); }
+  .replay:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .vol-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .vb-chart, .vb-calm { margin-top: 10px; }
+  .vb-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--text-small); } .vb-top b { font-weight: 500; }
+  .calm-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .calm-row:hover rect:first-of-type { fill: color-mix(in srgb, var(--col-teal) 30%, transparent); }
+  .calm-key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .calm-key > span { display: inline-flex; gap: 6px; align-items: center; }
+  .calm-key i { display: inline-block; }
+  .k-line { width: 18px; height: 1.5px; background: var(--col-slate); } .k-box { width: 14px; height: 9px; border: 1.2px solid var(--col-slate); border-radius: 2px; }
+  .k-med { width: 2px; height: 12px; background: var(--text-primary); } .k-sd { width: 18px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--col-teal) 25%, transparent); }
+  .unit { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-solid); }
+  .unit .seg[disabled] { color: color-mix(in srgb, var(--text-muted) 60%, transparent); cursor: not-allowed; }
+  .ut-note { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+
+
+  .rc-conclusion { font-size: 15px; line-height: 1.5; margin: 8px 0 4px; }
+  .rc-waiting { margin: 0 0 12px; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-waiting b { color: var(--signal-warn); font-weight: 500; }
+  .rc-tone { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); font-weight: 500; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
+  .rc-cards { display: flex; flex-direction: column; gap: 10px; }
+
+  /* The card of a result: title, line, body (chart left, numbers right), line, conclusion, foot. */
+  .rc-card { border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); container-type: inline-size; }
+  .rc-rule { height: 1px; margin: 0 16px; background: var(--tint-active); }
+  .rc-card-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: center; padding: 14px 16px; }
+  @container (max-width: 620px) { .rc-card-body { grid-template-columns: 1fr; gap: 14px; } }
+  .rc-chart { min-width: 0; max-width: 560px; }
+  .rc-nums { border-collapse: collapse; width: 100%; font-size: var(--text-small); }
+  .rc-nums th { text-align: left; font-weight: 400; color: var(--text-secondary); padding: 4px 0; }
+  .rc-nums td { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; padding: 4px 0 4px 12px; white-space: nowrap; }
+  .rc-nums td.warn { color: var(--signal-warn); }
+  .rc-nums th, .rc-nums td { border: 0; }
+  .rc-nums tr + tr th, .rc-nums tr + tr td { border-top: 1px solid var(--tint-hover); }
+  .rc-nums th small { display: block; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-card-conclusion { margin: 0; padding: 10px 16px 12px; font-size: var(--text-small); line-height: 1.55; }
+  .rc-card-conclusion .warn { color: var(--signal-warn); font-weight: 500; }
+  .rc-card-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px 12px; border-top: 1px solid var(--tint-active); }
+  .rc-ask { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: var(--text-small); }
+  .rc-ask i { font-size: 17px; flex: none; }
+  .rc-ask b { font-weight: 500; white-space: nowrap; }
+  .rc-ask span { color: var(--text-secondary); }
+  .rc-row.open .rc-ask i, .rc-row.open .rc-ask b { color: var(--signal-warn); }
+  .rc-ask .done { color: var(--col-teal-ink); }
+  .rc-ask .muted { color: var(--text-muted); }
+  .rc-readings { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+  @container (max-width: 560px) {
+    .rc-card-foot { flex-direction: column; align-items: stretch; }
+    .rc-readings { flex-direction: column; }
+    .rc-readings .rc-reading { justify-content: center; }
+  }
+  .rc-reading { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 500; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .rc-reading:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
+  .rc-reading:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-reading.on { background: var(--text-primary); color: var(--surface-solid); box-shadow: none; }
+  .rc-row:not(.open) .rc-reading:not(.on) { color: var(--text-muted); box-shadow: 0 0 0 1px var(--tint-hover); }
+
+  /* Charts. */
+  .rc-timeline { position: relative; height: 54px; }
+  .rc-timeline .span { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: var(--col-teal); }
+  .rc-timeline .gap { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 40%, transparent) 3px 6px); }
+  .rc-timeline .today { position: absolute; top: 12px; height: 28px; border-left: 1.5px solid var(--text-primary); }
+  .rc-timeline .lbl { position: absolute; top: 36px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+  .rc-timeline .lbl.top { top: -2px; transform: translateX(-100%); color: var(--text-primary); }
+  .rc-timeline .lbl.end { transform: translateX(-100%); }
+  .rc-bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; }
+  .rc-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; font-size: 10px; color: var(--text-muted); }
+  .rc-bars i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--col-teal); }
+  .rc-bars i.warn { background: var(--signal-warn); }
+  .rc-stack { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--col-teal); }
+  .rc-stack i { display: block; margin-left: auto; background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 45%, transparent) 3px 6px); }
+  .rc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .rc-chip { font-size: var(--text-meta); padding: 1px 7px; border-radius: var(--radius-pill); outline: 1px dashed var(--signal-warn); outline-offset: -1px; color: var(--text-secondary); }
+  .rc-legend { display: flex; gap: 12px; margin-top: 8px; font-size: 10px; color: var(--text-muted); }
+  .rc-legend > span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--col-teal); }
+  .rc-legend > span.w::before { background: var(--signal-warn); }
+  svg.rc-spark { width: 100%; height: 110px; display: block; }
+  svg.rc-spark .line { fill: none; stroke: var(--col-teal-ink); stroke-width: 1.6; }
+  svg.rc-spark .hole { fill: color-mix(in srgb, var(--signal-warn) 25%, transparent); }
+  svg.rc-spark .axis { fill: var(--text-muted); font-size: 10px; }
+  svg.rc-spark .mark { stroke: var(--text-primary); stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+  /* What was recorded, once saved, under the foot of the card. */
+  .rc-badge { display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: 500; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-secondary); }
+  .rc-badge.issue { background: var(--signal-urgent); color: var(--text-on-urgent); }
+  .rc-made { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rc-made div { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-small); line-height: 1.5; }
+  .rc-made div .rc-badge { flex: none; }
+  .rc-made small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rc-made a { margin-left: auto; flex: none; font-size: var(--text-meta); color: var(--text-secondary); }
+  .rc-ask .issue { color: var(--signal-urgent); }
+
+  /* The sheet of a reading (DEC-UX-388): Known… and A problem… open it from the right; the card stays as it is.
+     On top what it is about, the result in a sentence; then a Known Gap and a pitfall, flat, each a box to tick that
+     opens the form of the Resource Card without its own frame and buttons; one Save and Cancel at its foot. */
+  .rd-kicker { display: flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rd-kicker code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+  .rd-kicker .issue { color: var(--signal-urgent); }
+  .rd-sheet h2 { margin-top: 4px; }
+  .rd-result { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rd-result b { color: var(--text-primary); font-weight: 500; }
+  .rd-lead { margin: 12px 0 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rd-body { flex: 1; overflow: auto; margin: 6px -22px 0; padding: 0 22px; }
+  .rd-sec { padding: 14px 0; }
+  .rd-sec + .rd-sec { border-top: 1px solid var(--tint-hover); }
+  .rd-sec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--text-small); cursor: pointer; }
+  .rd-sec-head input { margin: 0; accent-color: var(--text-primary); }
+  .rd-sec-head b { font-weight: 500; }
+  .rd-sec-head small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rd-sheet .sheet-foot p { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+  .rc-fits { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); }
+  .text-link { all: unset; cursor: pointer; font-size: var(--text-meta); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+  /* The date field, the date field of a period and the hint of a title are in base.css (DEC-UX-393, 394, 395). */
+  /* The GapForm is the Resource Card's own, .gap-form of base.css (DEC-UX-390). In the sheet it is bare: no frame and no
+     buttons of its own, as the sheet has one Save (DEC-UX-388). A locked part shows its value, with why, and no ×. */
+  .gap-form.bare { outline: 0; padding: 0 0 0 24px; margin-top: 10px; }
+  .gap-form .value-chips select { flex: 1; min-width: 100px; width: auto; border: 0; padding: 2px 0; background: none; font: var(--text-small) var(--font-family); color: var(--text-secondary); }
+  .gap-form .value-chips .code { display: inline-flex; align-items: center; font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-sub); padding: 2px 4px 2px 8px; border-radius: var(--radius-chip); }
+  .scope-edit.locked .scope-edit-head .locked-why { flex: 1; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .scope-locked { margin: 0; font-size: var(--text-small); color: var(--text-primary); }
+  .scope-locked .code { font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-solid); padding: 2px 8px; border-radius: var(--radius-chip); margin-right: 4px; }
+  .text-locked { margin: 0; padding: 8px 10px; border-radius: var(--radius-field); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+
+  /* The page of an EDA-Probe: head, introduction box, the line of the run, the rows, Add. */
+  .rc-page { background: var(--surface-solid); border-radius: var(--radius-lg); padding: 18px 22px 24px; }
+  .rc-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; }
+  .rc-kicker { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-title { font-size: 20px; font-weight: 500; margin: 2px 0 14px; }
+  .rc-concept { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
+  .rc-concept a { color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; }
+  .rc-concept sup { font-size: 11px; color: var(--text-muted); margin-left: 1px; }
+  .rc-intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  @media (max-width: 1100px) { .rc-intro { grid-template-columns: 200px 1fr 1fr; } .rc-intro > :last-child { grid-column: 2 / -1; } }
+  .rc-intro h3 { font-size: var(--text-small); font-weight: 500; margin: 0 0 4px; }
+  .rc-intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .rc-intro-draw { border-radius: var(--radius-sm); background: var(--surface-sub); padding: 10px; }
+  .rc-intro-draw svg { width: 100%; height: auto; display: block; }
+  .rc-runline { display: flex; align-items: flex-start; gap: 16px; margin: 18px 0 12px; }
+  .rc-runline-left { flex: 1; min-width: 0; }
+  .rc-runline-left .rc-conclusion { margin: 6px 0 2px; }
+  .rc-runline-left .rc-waiting { margin: 0; }
+  .rc-runline-right { display: flex; align-items: center; gap: 12px; flex: none; }
+  /* A row per field: its head, the field and what it is, with Remove in the top right corner; then its form and its card. */
+  .rc-row { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
+  .rc-row-head { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 0 8px 4px; }
+  .rc-row-head code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; }
+  .rc-row-head .plus { color: var(--text-muted); font-size: var(--text-small); }
+  .rc-row-head small { font-size: var(--text-meta); color: var(--text-muted); white-space: nowrap; }
+  /* The tools of a row, on the right of its title: Open in Query, then Remove (DEC-ED-45). */
+  .rc-row-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+  .rc-row-q { box-sizing: border-box; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; text-decoration: none; }
+  .rc-row-q:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-q-all { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
+  .rc-row-x:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-row-x:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  /* The alert box is in base.css (DEC-UX-386); the chips in its list are those of this screen. */
+  .alert-box-what .rc-badge { flex: none; }
+  .rc-pick { font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  /* A field not run yet: a text in the middle of the white card, nothing else. */
+  .rc-notrun { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; }
+  .rc-notrun p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+  .rc-row-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .rc-row.with-form .rc-row-body { grid-template-columns: 260px minmax(0, 1fr); }
+  /* A row that waits for a reading: the dashed edge and the warm colour go around the whole row; the card inside looks the same in every state. */
+  .rc-row.open { background: color-mix(in srgb, var(--signal-warn) 7%, var(--surface-sub)); outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .rc-form { padding: 2px 4px; font-size: var(--text-small); }
+  .rc-form label { display: block; margin-bottom: 10px; }
+  .rc-form label > span { display: block; font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 4px; }
+  .rc-form input[type=number], .rc-form select { font: inherit; font-size: var(--text-small); width: 100%; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  .rc-form .check { display: flex; gap: 8px; align-items: center; font-size: var(--text-small); }
+  .rc-form .hint { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; margin: 0; }
+  .rc-form .lists { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rc-form .lists span { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .rc-addrow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 14px; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); color: var(--text-secondary); font-size: var(--text-small); font-weight: 500; }
+  .rc-addrow:hover { background: var(--tint-hover); }
+  .rc-addrow:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-addrow[hidden] { display: none; }
+  .rc-notes { margin-top: 24px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
+  .rc-notes b { color: var(--text-primary); font-weight: 500; }
+
+  /* This screen: the page sits in the tab Steps; the drawing of the card in the introduction box. */
+  .tab-content .rc-page { padding: 0; background: none; }
+  .rc-intro .pd-ill { margin: 0; max-width: none; padding: 0; background: none; }
+  .rc-intro .replay { top: -4px; right: -4px; }
+  .rc-form .lbl { display: block; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 6px; }
+  .rc-form .check + .check { margin-top: 6px; }
+  .rc-form .check select { width: auto; padding: 3px 8px; }
+  .rc-form .unit-line { margin: 0 0 12px; }
+  .rc-form .group + .group { margin-top: 14px; }
+  .rc-chart .vb-chart { margin-top: 0; }
+  .rc-card-body:has(.vb-chart) { align-items: start; }
+  .rc-chart .vb-calm { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-hover); }
+  /* How calm, per unit opens on a click (DEC-UX-387); closed, its line gives the range from 7 to 28 days. */
+  .calm-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); font-weight: 500; color: var(--text-primary); border-radius: var(--radius-sm); }
+  .calm-toggle i { transition: transform .15s; }
+  .calm-toggle:hover { color: var(--text-secondary); }
+  .calm-toggle:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .vb-calm.open .calm-toggle i { transform: rotate(90deg); }
+  .vb-calm:not(.open) > :not(.vb-top) { display: none; }
+  .vb-calm:not(.open) .vb-top .meta:not(.calm-sum), .vb-calm.open .calm-sum { display: none; }
+  .vb-calm .calm-sum { font-variant-numeric: tabular-nums; }
+  /* The switches of the prototype stay out of the way of a sheet or the alert box. */
+  body:has(.sheet:not([hidden])) .proto-switch, body:has(.alert-box:not([hidden])) .proto-switch { display: none; }
+  .rc-row-head .needed { font-size: var(--text-meta); color: var(--text-muted); margin-left: auto; padding-right: 6px; }
+  /* Impossible values: the rules of a field on the grey, its charts on the card, the window of a rule. */
+  .rc-row.with-form .rc-row-body { grid-template-columns: 280px minmax(0, 1fr); }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .rules .lbl { display: block; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 4px; }
+  .rule { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 4px 0; font-size: var(--text-small); cursor: pointer; }
+  .rc-form .rule { display: grid; margin: 0; }
+  .rc-form .rule > span { display: block; margin: 0; font-size: var(--text-small); color: var(--text-primary); line-height: 1.4; }
+  .rc-form .rule.off > span { color: var(--text-secondary); }
+  .rc-form .val { display: inline-flex; margin: 0; }
+  .rc-form .val > span { display: inline; margin: 0; font-size: 12px; color: var(--text-primary); }
+  .rule > i { font-size: 16px; color: var(--text-primary); margin-top: 1px; }
+  .rule.off > i { color: var(--text-muted); }
+  .rule.off > span { color: var(--text-secondary); }
+  .rule small { display: block; color: var(--text-muted); font-size: var(--text-meta); line-height: 1.45; }
+  .rule.new { grid-template-columns: 18px 1fr 24px; background: color-mix(in srgb, var(--col-teal) 10%, var(--surface-solid)); border-radius: var(--radius-sm); padding: 6px; margin: 4px -6px; }
+  .inp { display: inline-block; min-width: 64px; padding: 0 8px; margin-left: 4px; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-muted); font-size: var(--text-meta); }
+  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .cond > i { color: var(--text-muted); }
+  .cond-word { font-style: italic; }
+  .inp-filled { display: inline-block; padding: 0 8px; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+  .rule-x { all: unset; cursor: pointer; color: var(--text-muted); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); }
+  .rule-x:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .rule-vals { font-size: var(--text-small); }
+  .rule-vals > small { display: block; color: var(--text-muted); font-size: var(--text-meta); line-height: 1.45; margin: 2px 0 8px; }
+  .vals { display: flex; flex-wrap: wrap; gap: 6px; }
+  .val { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font-size: 12px; cursor: pointer; }
+  .val .code { font-family: var(--font-mono, ui-monospace, monospace); }
+  .val i { font-size: 14px; color: var(--text-muted); }
+  .val.on i { color: var(--text-primary); }
+  .val small { color: var(--text-muted); font-size: 10.5px; }
+  .needs { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: var(--text-meta); line-height: 1.45; color: var(--signal-warn); }
+  .needs i { margin-top: 2px; }
+  .add-rule { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; margin: 8px 0 0 -8px; padding: 4px 8px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-secondary); }
+  .add-rule:hover, .add-rule.on { background: var(--tint-hover); color: var(--text-primary); }
+  .add-rule:focus-visible { outline: 2px solid var(--text-secondary); }
+  .rc-chart svg.mini { width: 100%; height: auto; display: block; }
+  .rc-ex { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; margin: 10px 0 0; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-ex .meta { color: var(--text-muted); }
+  .rc-ex code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-primary); }
+  .rc-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 4px 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .rc-note i { margin-top: 2px; }
+  .rc-note code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+  .rc-runline-right .meta.waits { color: var(--text-muted); }
+  /* Relationships hold: the Resource a field is matched against, on the grey (DEC-ED-50); a field with no list and
+     its Request. */
+  .prop { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); font-size: 10.5px; line-height: 16px; color: var(--text-muted); outline: 1px dashed var(--text-muted); outline-offset: -1px; vertical-align: 1px; }
+  .rc-form .match-pick { margin: 0; }
+  .rc-form .match-of { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--text-meta); line-height: 1.4; color: var(--text-secondary); }
+  .rc-form .match-of .maturity { flex: none; }
+  .rc-form .match-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  .rc-form .match-tools .btn-quiet { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-meta); padding: 4px 10px; text-decoration: none; }
+  .rc-form .not-offered { margin: 8px 0 0; font-size: var(--text-meta); line-height: 1.45; color: var(--text-muted); }
+  .rc-form .ask-dt { display: inline-flex; gap: 6px; align-items: center; margin-top: 10px; font-size: var(--text-meta); padding: 4px 10px; }
+  .rc-form .asked { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
+  .rc-form .asked-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .rc-form .asked .text-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; cursor: pointer; }
+  /* The Request for a list (OP-ED-21, a proposal): the form of a Request in the Messages of the Resource. */
+  .ask-sheet .composer { margin-top: 16px; }
+  .ask-sheet .ask-need { margin: 10px 0 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .ask-sheet .ask-need b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .ask-sheet .ask-need code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--text-primary); }
+  .ask-sheet .field { display: block; margin: 0 0 10px; }
+  .ask-sheet .field > span { display: block; margin-bottom: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .ask-sheet .composer-foot .btn-quiet { flex: none; }
+  .ask-sheet .ask-after { margin: 14px 2px 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .ask-sheet .thread { margin-top: 16px; }
+  .rc-nolist { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; padding: 16px 24px; text-align: center; }
+  .rc-nolist i { font-size: 20px; color: var(--text-muted); }
+  .rc-nolist p { margin: 0; max-width: 440px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rc-nolist p + p { color: var(--text-muted); font-size: var(--text-meta); }
+  /* The first line of a result card, above its chart: what kind of thing the result is about, not a title
+     (DEC-UX-407); here the kind of relationship, its relation type beside it, quieter. */
+  .rc-kind { margin: 0; padding: 12px 16px 0; font-size: var(--text-small); line-height: 1.45; color: var(--text-secondary); }
+  .rc-kind b { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .rc-kind .rc-kind-type { margin-left: 10px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; color: var(--text-muted); }
+  /* The flow (DEC-ED-52): a band or block lights up on a hover, and stays lit while its bubble is open (DEC-UX-409). */
+  .rc-card-body:has(.sk-svg) { align-items: start; }
+  g.sk { cursor: pointer; outline: none; }
+  g.sk .hit { fill: transparent; }
+  g.sk path.hit { stroke: transparent; stroke-width: 6; }
+  g.sk:hover .band, g.sk:focus-visible .band, g.sk.open .band, g.sk.lit .band { fill-opacity: .6; }
+  /* The part pointed at stands out, a block with its bands: the others step back. */
+  .sk-svg:has(g.sk:hover, g.sk:focus-visible, g.sk.open) g.sk:not(:hover):not(:focus-visible):not(.open):not(.lit) .band { fill-opacity: .1; }
+  g.sk .stub { fill: var(--tint-active); }
+  g.sk:hover .stub, g.sk:focus-visible .stub, g.sk.open .stub { fill: var(--text-muted); }
+  g.sk:focus-visible rect.hit:first-of-type { stroke: var(--text-secondary); stroke-width: 1; }
+  .rc-legend > span.q::before { background: var(--tint-active); }
+  .rc-legend em { margin-left: auto; font-style: normal; }
+  /* The flow takes the width of the card body, with no numbers beside it (DEC-ED-54). Above it only the names of the
+     two Resources, each with its query marker right after it, as the ⓘ of the learning centre: the Query icon of the
+     rail in the colour of its text (DEC-UX-408). */
+  .rc-card-body.full { grid-template-columns: minmax(0, 1fr); }
+  .rc-card-body.full .rc-chart { max-width: none; }
+  .sk-caption { margin: 0 0 10px; font-size: var(--text-meta); color: var(--text-muted); }
+  .sk-heads { position: relative; height: 24px; font-size: var(--text-small); font-weight: var(--weight-medium); color: var(--text-primary); }
+  .sk-heads > span { position: absolute; top: 0; white-space: nowrap; }
+  .q-mark { display: inline-block; margin-left: 3px; padding: 1px 2px; border-radius: 4px; font-size: .86em; line-height: 1; vertical-align: .08em; color: currentColor; text-decoration: none; }
+  .q-mark:hover, .q-mark:focus-visible { background: var(--tint-active); outline: none; }
+  g.sk:hover .quiet-line, g.sk:focus-visible .quiet-line { fill: var(--text-primary); text-decoration: underline; }
+  /* The study of a many to many (OP-ED-29): the data it is drawn on, then the two options, one card each. */
+  .mm-data { display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 28px; align-items: start; padding: 14px 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  @media (max-width: 1000px) { .mm-data { grid-template-columns: 1fr 1fr; } .mm-data > :last-child { grid-column: 1 / -1; } }
+  .mm-data h3 { font-size: var(--text-small); font-weight: 500; margin: 0 0 6px; }
+  .mm-data table { border-collapse: collapse; font-size: var(--text-meta); }
+  .mm-data th { text-align: left; font-weight: 400; color: var(--text-muted); padding: 0 18px 4px 0; }
+  .mm-data td { padding: 2px 18px 2px 0; font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-primary); }
+  .mm-data td.warn { color: var(--signal-warn); }
+  .mm-data td.quiet { color: var(--text-muted); }
+  .mm-data p { margin: 0 0 6px; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .mm-option { margin: 4px 2px 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .mm-option b { font-weight: 500; color: var(--text-primary); }
+  .mm-option:not(:first-child) { margin-top: 16px; }
+  .mm-option .mm-chosen { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-primary); font-weight: 500; }
+  .mm-option .mm-not { margin-left: 8px; font-style: italic; }
+  .mm-trade { margin: 8px 2px 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .mm-trade i { margin-right: 4px; }
+  .rc-legend > span.n::before { background: transparent; outline: 1.2px dashed var(--signal-warn); outline-offset: -1.2px; }
+  /* Options 2 and 3: a group of credit leads can be chosen (DEC-ED-56); its bands stay, the others fade to a tenth,
+     and each group or bank on the right says how many of its rows come from it. */
+  g.sk.pick { cursor: pointer; }
+  .sk-svg.has-pick g.sk.off { opacity: .1; }
+  .sk-svg.has-pick g.sk.dim { opacity: .4; }
+  .sk-svg g.sk.picked rect:not(.hit) { stroke: var(--text-primary); stroke-width: 1.5; }
+  .sk-svg.has-pick g.sk:not(.off) .band { fill-opacity: .42; }
+  a.sk-q { cursor: pointer; }
+  a.sk-q:hover rect:first-of-type, a.sk-q:focus-visible rect:first-of-type { fill: var(--tint-active); }
+  .mm-pick-line { min-height: 18px; }
+  a.sk-q.dim { opacity: .4; }
+  /* A part of the flow explains itself in the bubble of the ⓘ (DEC-UX-409, DEC-UX-57): the text bubble of the
+     learning centre, its arrow on the part; what kind of part, its name, what it holds, and Open in Query with what
+     that query reads. */
+  .sk-pop { width: 330px; }
+  .sk-pop .lc-pop-head { padding: 2px 6px 6px; }
+  .sk-pop-item { padding: 10px 12px 12px; }
+  .sk-pop-title { display: block; font-size: 12.5px; font-weight: var(--weight-medium); color: var(--text-primary); }
+  .sk-pop-what { display: block; margin-top: 5px; line-height: 1.45; color: var(--text-primary); }
+  .sk-pop-what code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+  .sk-pop-tap { display: block; margin-top: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .sk-pop-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: var(--text-meta); line-height: 1.35; color: var(--text-muted); }
+  .sk-pop-foot .btn-primary { flex: none; display: inline-flex; gap: 6px; align-items: center; text-decoration: none; }
+  /* The ranges a group is made of, proposed by Data Hub and set by the Owner (OP-ED-30): the bounds as chips on the
+     grey, with Change; Run again groups by the bounds set. */
+  .mm-bounds { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-meta); color: var(--text-muted); }
+  .mm-bounds p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+  .mm-bounds p + p { margin-top: 6px; }
+  .mm-bounds .lbl { min-width: 70px; }
+  .mm-chip { display: inline-block; min-width: 14px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; line-height: 18px; text-align: center; color: var(--text-primary); }
+  .mm-bounds.editing .mm-chip { box-shadow: inset 0 0 0 1px var(--text-secondary); cursor: text; }
+  .mm-bounds .mm-chip:focus { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+  .mm-bounds .mm-bounds-foot { margin-top: 10px; }
+  .mm-bounds-foot .btn-quiet, .mm-bounds-foot .btn-primary { display: inline-flex; gap: 6px; align-items: center; }
+  .mm-bounds-foot > span { display: inline-flex; gap: 6px; align-items: center; }
+  .mm-bounds .prop { margin-left: 0; }
+  .mm-bounds:not(.editing) .when-edit, .mm-bounds.editing .when-view { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="rail" aria-label="Main navigation">
+  <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
+  <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
+  <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
+  <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
+  <a class="nav-btn active" href="eda.html" data-label="EDA" aria-label="EDA" aria-current="page"><i class="ph-fill ph-binoculars"></i><span class="flare top"></span><span class="flare bottom"></span></a>
+  <a class="nav-btn" href="monitoring-start.html" data-label="Monitoring" aria-label="Monitoring"><i class="ph-fill ph-pulse"></i></a>
+  <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
+  <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
+  <div class="spacer"></div>
+  <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
+</nav>
+<aside class="panel" aria-label="EDA">
+ <div class="panel-inner">
+  <div style="display:flex;align-items:center;gap:4px">
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0"><a href="eda.html" style="color:inherit;text-decoration:none">EDA</a></h1>
+   <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
+  </div>
+  <label class="search" style="margin-top:12px"><i class="ph ph-magnifying-glass"></i><input type="search" placeholder="Search Resources" aria-label="Search Resources"></label>
+  <div class="panel-label">Credits</div>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="warmup" aria-label="In progress"></span><span>Weekly lead volume</span></a>
+  <a class="mc-filter" href="eda-probe-relationships.html"><span class="tone-dot" data-tone="warmup" aria-label="In progress"></span><span>Credit leads</span></a>
+  <a class="mc-filter on" aria-current="page" href="eda-probe-relationships-many.html"><span class="tone-dot" data-tone="warmup" aria-label="In progress"></span><span>Credit leads per bank</span></a>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Lead sources</span></a>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Banks</span></a>
+  <div class="panel-label">Listings</div>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Asking prices</span></a>
+ </div>
+</aside>
+<main class="main">
+<div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits · Credit leads per bank</div>
+<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
+ <div style="flex:1;min-width:280px"><h1 class="page-title">Credit leads per bank</h1>
+ <p class="meta" style="display:block;margin-top:4px;line-height:1.5">Its EDA, started on 3 December by An Claes, its Owner. A fact: one row per credit lead and bank it was sent to.</p></div>
+ <a class="btn-quiet outline" href="query.html?from=eda&amp;q=project" title="The Project EDA · Credit leads per bank, in Query" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-folders"></i>Its queries · 0</a>
+ <a class="btn-quiet outline" href="resource-overview.html?ov=maturity&amp;lvl=eda" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-arrow-square-out"></i>Open the Resource</a>
+</div>
+<div class="eda-facts">
+ <span class="tone" data-tone="warmup-chip"><i class="ph ph-hourglass-medium"></i>In progress</span>
+ <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
+</div>
+<div class="tabs" role="tablist">
+ <a class="tab" href="eda.html?tab=overview" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
+ <a class="tab on" href="eda.html?state=progress" role="tab" aria-selected="true" style="text-decoration:none">Steps</a>
+ <a class="tab soon" href="eda.html?tab=profile" role="tab" aria-selected="false" style="text-decoration:none" title="Opens once the EDA-Setup is complete">Profile</a>
+</div>
+<div class="tab-content card">
+ <div class="rc-page">
+  <a class="rc-back" href="eda.html"><i class="ph ph-arrow-left"></i>All EDA-Steps</a>
+  <div class="rc-kicker">Correctness · the Resources it points to · needed for 4 · Explored</div>
+  <h2 class="rc-title">Relationships hold <span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a study of many to many</span></h2>
+
+  <section class="mm-data" aria-label="The data these drawings are made of">
+   <div><h3>Credit leads per bank · 8 rows</h3>
+    <table><thead><tr><th>credit lead</th><th>bank</th></tr></thead><tbody>
+     <tr><td>L1</td><td>KBC</td></tr><tr><td>L1</td><td>ING</td></tr><tr><td>L2</td><td>KBC</td></tr><tr><td>L3</td><td>KBC</td></tr>
+     <tr><td>L3</td><td>ING</td></tr><tr><td>L3</td><td>Belfius</td></tr><tr><td>L5</td><td class="warn">Argenta</td></tr><tr><td>L6</td><td>ING</td></tr>
+    </tbody></table></div>
+   <div><h3>Banks · 4 rows</h3>
+    <table><thead><tr><th>bank</th></tr></thead><tbody>
+     <tr><td>KBC</td></tr><tr><td>ING</td></tr><tr><td>Belfius</td></tr><tr><td class="quiet">BNP</td></tr>
+    </tbody></table></div>
+   <div><h3>What a drawing has to show</h3>
+    <p>A credit lead that goes to many banks: L3 to three, L1 to two. A bank that gets many credit leads: KBC and ING three each. A pair alone on both sides: L2, L6 and Belfius.</p>
+    <p>A value without a match: Argenta is in no row of Banks. A row never pointed at: BNP.</p>
+    <p>Three ways to draw the same 8 rows follow, for you to compare.</p></div>
+  </section>
+
+  <div class="rc-cards" id="cards" style="margin-top:16px"></div>
+  <p class="rc-note"><i class="ph ph-question"></i><span><code>L4</code>, a credit lead sent to no bank, has no row in Credit leads per bank: it shows only against Credit leads itself. Whether the flow should show it, read from Credit leads, is open <span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a proposal</span></span></p>
+  <p class="rc-note"><i class="ph ph-key"></i><span><code>credit_lead_id</code> and <code>bank_id</code> together are the Grain: The grain holds checks the pair, this EDA-Probe what <code>bank_id</code> points to.</span></p>
+ </div>
+</div>
+</main>
+</div>
+
+
+<script src="app.js"></script>
+<script>
+{
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  // ?data=views draws Option 2 on a wide dataset, to show the ranges it is grouped by (OP-ED-30).
+  const VIEWS = params.get('data') === 'views';
+  const fmt = (n) => n.toLocaleString('en-GB');
+  const r1 = (n) => Math.round(n * 10) / 10;
+  const bandPath = (x0, a0, b0, x1, a1, b1) => { const m = (x0 + x1) / 2; return `M${x0},${r1(a0)} C${m},${r1(a0)} ${m},${r1(a1)} ${x1},${r1(a1)} L${x1},${r1(b1)} C${m},${r1(b1)} ${m},${r1(b0)} ${x0},${r1(b0)} Z`; };
+  const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
+  const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const TIMES = { 2: 'twice', 3: 'three times' };
+  const QD = 'query.html?from=eda&amp;q=field';
+  // The group chosen on the left, per option (DEC-ED-56): ?select=1, 2 or 3 chooses "to N banks" in Options 2 and 3;
+  // on the wide dataset ?select=1 to 6 chooses the Nth range of Option 2.
+  const SEL = Number(params.get('select')) || 0;
+  const pick = {
+    o2: !VIEWS && SEL >= 1 && SEL <= 3 ? `o2-to${SEL}` : null,
+    o2v: VIEWS && SEL >= 1 && SEL <= 6 ? `o2v-l${SEL - 1}` : null,
+    o3: SEL >= 1 && SEL <= 3 ? `o3-to${SEL}` : null,
+  };
+  const optionOf = (key) => key.slice(0, key.indexOf('-'));
+  const TAP = 'Tap the group to see where its credit leads end up.', LET_GO = 'Tap the group again, or Esc, to let go.';
+  // What each part of a flow says in its bubble (DEC-UX-409): the kind of part, its name, what it holds, and what its
+  // Open in Query reads.
+  const POPS = {};
+  const say = (key, head, title, what, reads, extra = '') => { POPS[key] = { head, title, what, reads, extra }; };
+  const strong = (s) => `<tspan fill="var(--text-primary)" font-weight="500">${s}</tspan>`;
+  const prim = (s) => `<tspan fill="var(--text-primary)">${s}</tspan>`;
+  const mono = (s) => `<tspan fill="var(--text-primary)" style="font-family:var(--font-mono, ui-monospace, monospace)">${s}</tspan>`;
+
+  // The flow of a many to many (OP-ED-29), drawn from nodes and links: the left nodes from the top, each as high as
+  // its rows; on the right the teal nodes, then greyed out those never pointed at, each with a band back towards the
+  // left that fades into nothing, and at the very bottom the values without a row (DEC-ED-55). A node of at most 20
+  // members is parted by a thin line per member, each part as high as its rows (OP-ED-29). Bands are as wide as their
+  // rows; they leave a block or part in the order of the other side, so that they cross as little as they can. Links
+  // that share a key are one part of the flow, with one bubble. Every named block carries its query marker after its
+  // label, on both sides (DEC-UX-409).
+  function flow(o) {
+    const W = 860, LX = o.lx || 250, RX = o.rx || 598, BW = 12, TOP = 8, GAP = 12, U = o.unit || 26, NEVER = 12, MIN = 6, PARTS = 20;
+    const txt = (x, y, inner, t = {}) => `<text${t.id ? ` id="${t.id}"` : ''} x="${r1(x)}" y="${r1(y)}" dy="0.35em" font-size="11" text-anchor="${t.anchor || 'start'}" font-family="var(--font-family)" fill="${t.fill || 'var(--text-secondary)'}">${inner}</text>`;
+    const hit = (x, y, w, h) => `<rect class="hit" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}"/>`;
+    const FILL = { teal: 'fill="var(--col-teal)"', none: 'fill="color-mix(in srgb, var(--signal-warn) 14%, transparent)" stroke="var(--signal-warn)" stroke-width="1.2" stroke-dasharray="3 2"', never: 'class="stub"' };
+    const block = (x, y, h, tone = 'teal') => `<rect x="${x}" y="${r1(y)}" width="${BW}" height="${r1(h)}" rx="2" ${FILL[tone]}/>`;
+    const BAND = { teal: 'fill="var(--col-teal)" fill-opacity=".22"', warm: 'fill="var(--signal-warn)" fill-opacity=".4"' };
+    const band = (p, tone) => `<path class="hit" d="${p}"/><path class="band" d="${p}" ${BAND[tone]}/>`;
+    // A part of the flow: its bubble hangs from the anchor, a point and the top and bottom of the part there.
+    const group = (key, aria, inner, extra, [ax, at, ab], ends = '') => `<g class="sk${extra}" data-pop="${key}"${ends} data-ax="${r1(ax)}" data-at="${r1(at)}" data-ab="${r1(ab)}" tabindex="0" role="button" aria-expanded="false" aria-label="${aria}">${inner}</g>`;
+    // A query marker in the drawing, after a label (DEC-UX-408): the Query icon of the rail, drawn small. A marker
+    // after a label on the right is moved to the end of its label once the label is measured.
+    const qmark = (x, y, name, after = '', cls = '') => `<a class="sk-q${cls}" href="${QD}"${after ? ` data-after="${after}"` : ''} aria-label="Open a new query on ${name}"><title>A new query on ${name}</title><g transform="translate(${r1(x)},${r1(y)})"><rect x="0" y="-6" width="14" height="12" rx="3" fill="transparent"/><rect x="1.5" y="-4.5" width="11" height="9" rx="1.8" fill="var(--text-primary)"/><path d="M4,-2 l2,2 l-2,2 M7.5,2 h3" stroke="var(--surface-solid)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></a>`;
+    const parting = (n, x) => (n.parts || []).slice(1).map((q) => `<line x1="${x}" x2="${x + BW}" y1="${r1(q.y)}" y2="${r1(q.y)}" stroke="var(--surface-solid)" stroke-width="1.5"/>`).join('');
+
+    // The places of the blocks, and of the parts in them.
+    let y = TOP;
+    const L = o.left.map((n) => { const h = Math.max(n.rows * U, MIN), p = { ...n, y, h }; y += h + GAP; return p; });
+    const leftEnd = y - GAP;
+    y = TOP;
+    const R = [];
+    const put = (n, h) => { R.push({ ...n, y, h }); y += h + GAP; };
+    o.right.filter((n) => n.tone === 'teal').forEach((n) => put(n, Math.max(n.rows * U, MIN)));
+    y += 6;
+    o.right.filter((n) => n.tone === 'never').forEach((n) => put(n, NEVER));
+    o.right.filter((n) => n.tone === 'none').forEach((n) => put(n, Math.max(n.rows * U, MIN)));
+    const rightEnd = y - GAP;
+    const H = Math.max(leftEnd, rightEnd) + TOP;
+    [...L, ...R].forEach((n) => {
+      if (!n.parts || n.parts.length > PARTS) { n.parts = null; return; }
+      let py = n.y;
+      n.parts = n.parts.map((q) => { const r = { ...q, y: py }; py += q.rows * U; return r; });
+    });
+    const at = (list, key) => list.find((n) => n.key === key);
+    const lo = (k) => L.findIndex((n) => n.key === k), ro = (k) => R.findIndex((n) => n.key === k);
+    const pi = (n, part) => (n.parts && part != null ? n.parts.findIndex((q) => q.key === part) : -1);
+    const fi = (k) => pi(at(L, k.from), k.fromPart), ti = (k) => pi(at(R, k.to), k.toPart);
+    const cur = {};
+    const take = (n, i, rows) => { const c = `${n.key}|${i}`; if (!(c in cur)) cur[c] = i < 0 ? n.y : n.parts[i].y; const v = cur[c]; cur[c] += rows * U; return v; };
+    const links = o.links.map((k) => ({ ...k }));
+    [...links].sort((a, b) => lo(a.from) - lo(b.from) || fi(a) - fi(b) || ro(a.to) - ro(b.to) || ti(a) - ti(b)).forEach((k) => { k.y0 = take(at(L, k.from), fi(k), k.rows); });
+    [...links].sort((a, b) => ro(a.to) - ro(b.to) || ti(a) - ti(b) || lo(a.from) - lo(b.from) || fi(a) - fi(b)).forEach((k) => { k.y1 = take(at(R, k.to), ti(k), k.rows); });
+
+    const sel = o.selected;
+    let out = `<defs><linearGradient id="${o.id}-fade" x1="1" x2="0" y1="0" y2="0"><stop offset="0" style="stop-color:var(--text-muted);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--text-muted);stop-opacity:0"/></linearGradient></defs>`;
+    // The bands first, under the blocks; its bubble hangs from the middle of its widest band.
+    const byKey = new Map();
+    links.forEach((k) => { if (!byKey.has(k.key)) byKey.set(k.key, []); byKey.get(k.key).push(k); });
+    const MX = (LX + BW + RX) / 2;
+    byKey.forEach((ks, key) => {
+      const tone = at(R, ks[0].to).tone === 'none' ? 'warm' : 'teal';
+      const paths = ks.map((k) => band(bandPath(LX + BW, k.y0, k.y0 + k.rows * U, RX, k.y1, k.y1 + k.rows * U), tone)).join('');
+      const big = ks.reduce((a, b) => (b.rows > a.rows ? b : a));
+      const mid = (big.y0 + big.y1) / 2;
+      out += group(key, ks[0].aria, paths, sel && ks[0].from !== sel ? ' off' : '', [MX, mid, mid + big.rows * U], ` data-from="${ks[0].from}" data-to="${ks[0].to}"`);
+    });
+    // The rows never pointed at: a band back towards the left that fades into nothing.
+    R.filter((n) => n.tone === 'never').forEach((n) => {
+      const x0 = LX + BW + (RX - LX - BW) * 0.38;
+      out += `<path d="${bandPath(x0, n.y + 2, n.y + NEVER - 2, RX, n.y + 2, n.y + NEVER - 2)}" fill="url(#${o.id}-fade)"/>`;
+    });
+    // The left blocks, each with its label and then its query marker.
+    L.forEach((n) => {
+      const cls = sel ? (n.key === sel ? ' picked' : ' dim') : '';
+      const cy = n.y + n.h / 2;
+      out += group(n.key, n.aria, hit(0, n.y - 2, LX + BW + 2, n.h + 4) + block(LX, n.y, n.h) + parting(n, LX) + txt(LX - 26, cy, n.label, { anchor: 'end' }), `${cls}${o.selectable ? ' pick' : ''}`, [LX + BW / 2, n.y, n.y + n.h]) + qmark(LX - 22, cy, n.queryName);
+    });
+    // The right blocks, each with its label and then its query marker; with a group chosen, how many of each block
+    // come from it.
+    R.forEach((n, i) => {
+      const from = sel ? links.filter((k) => k.to === n.key && k.from === sel).reduce((s, k) => s + k.rows, 0) : null;
+      const label = sel && n.tone !== 'never' ? n.selLabel(from) : n.label;
+      const dim = sel && n.tone !== 'never' && !from ? ' dim' : '';
+      const cy = n.y + n.h / 2, id = `${o.id}-r${i}`, guess = label.replace(/<[^>]+>/g, '').length * 6;
+      out += group(n.key, n.aria, hit(RX - 2, n.y - 2, W - RX + 2, n.h + 4) + block(RX, n.y, n.h, n.tone) + parting(n, RX) + txt(RX + BW + 8, cy, label, { id, ...(n.tone === 'never' ? { fill: 'var(--text-muted)' } : {}) }), dim, [RX + BW / 2, n.y, n.y + n.h]) + qmark(RX + BW + 12 + guess, cy, n.queryName, id, dim);
+    });
+    const heads = `<div class="sk-heads"><span style="right:${r1(100 - ((LX + BW) / W) * 100)}%">${o.heads[0]}</span><span style="left:${r1((RX / W) * 100)}%">${o.heads[1]}</span></div>`;
+    return `${o.hint || ''}${heads}<svg class="mini sk-svg${sel ? ' has-pick' : ''}" viewBox="0 0 ${W} ${Math.ceil(H)}" role="group" aria-label="${o.aria}">${out}</svg>`
+      + `<div class="rc-legend"><span>finds its one row</span><span class="n">no row in ${o.target || 'Banks'}</span><span class="q">never pointed at</span></div>`;
+  }
+  // A marker after a label on the right goes right after its end, once the label is measured.
+  function placeMarks() {
+    document.querySelectorAll('a.sk-q[data-after]').forEach((a) => {
+      const t = document.getElementById(a.dataset.after), g = a.querySelector('g');
+      if (!t || !g) return;
+      const b = t.getBBox(), m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(g.getAttribute('transform'));
+      g.setAttribute('transform', `translate(${r1(b.x + b.width + 4)},${m[2]})`);
+    });
+  }
+
+  // The names above the flow, each with its query marker (DEC-UX-408).
+  const marker = (name) => `${name}<a class="q-mark" href="${QD}" title="A new query on ${name}, in the Project EDA · Credit leads per bank" aria-label="Open a new query on ${name}"><i class="ph-fill ph-terminal-window" aria-hidden="true"></i></a>`;
+  const HEADS = [marker('Credit leads'), marker('Banks')];
+  const PAIRS = [['L1', 'KBC'], ['L1', 'ING'], ['L2', 'KBC'], ['L3', 'KBC'], ['L3', 'ING'], ['L3', 'Belfius'], ['L5', 'Argenta'], ['L6', 'ING']];
+  const leadsOf = (bank) => PAIRS.filter(([, b]) => b === bank).map(([l]) => l);
+  const banksOf = (lead) => PAIRS.filter(([l]) => l === lead).map(([, b]) => b);
+  const code = (s) => `<code>${s}</code>`;
+  const NONE_Q = 'the rows that find no row in Banks', NEVER_Q = 'BNP, never pointed at';
+  const noRow = (key, label) => {
+    say(key, 'No row in Banks', 'Argenta · 1 row', `From L5: a ${code('bank_id')} that finds no row in Banks.`, 'these rows, whole');
+    return { key, tone: 'none', rows: 1, aria: 'No row in Banks: Argenta, 1 row', label: label || `${strong('no row in Banks')} · Argenta · 1 row`, selLabel: (n) => `${strong('no row in Banks')} · ${strong(n)} of its 1 row`, queryName: NONE_Q };
+  };
+  const never = (key, label) => {
+    say(key, 'Never pointed at', 'BNP', 'A row of Banks no credit lead was sent to.', 'the banks no credit lead was sent to');
+    return { key, tone: 'never', rows: 0, aria: 'BNP, never pointed at', label: label || 'BNP · never pointed at', queryName: NEVER_Q };
+  };
+
+  // Option 1: a band per pair. A block per credit lead and per bank, each as high as its pairs; one band per row.
+  function option1() {
+    const p = 'o1-';
+    const left = ['L1', 'L2', 'L3', 'L6', 'L5'].map((l) => {
+      const bs = banksOf(l), n = bs.length;
+      say(p + l, 'A credit lead', `${l} · ${plural(n, 'bank', 'banks')}`, `Sent to ${list(bs)}: ${plural(n, 'row', 'rows')}.`, `${l} with its banks`);
+      return { key: p + l, rows: n, aria: `Credit lead ${l}, to ${plural(n, 'bank', 'banks')}`, label: `${mono(l)} · ${plural(n, 'bank', 'banks')}`, queryName: `credit lead ${l}, with its banks` };
+    });
+    const right = ['KBC', 'ING', 'Belfius'].map((b) => {
+      const ls = leadsOf(b), n = ls.length;
+      say(p + b, 'A bank', `${b} · ${plural(n, 'credit lead', 'credit leads')}`, `From ${list(ls)}: ${plural(n, 'row', 'rows')}, each finding its one row in Banks.`, `all credit leads sent to ${b}`);
+      return { key: p + b, tone: 'teal', rows: n, aria: `${b}, from ${plural(n, 'credit lead', 'credit leads')}`, label: `${mono(b)} · ${plural(n, 'credit lead', 'credit leads')}`, queryName: `all credit leads sent to ${b}` };
+    });
+    right.push(never(p + 'never'), noRow(p + 'none'));
+    const links = PAIRS.map(([l, b]) => {
+      const key = `${p}${l}-${b}`;
+      say(key, 'A band · 1 row', `${l} → ${b}`, b === 'Argenta' ? 'Points nowhere: Argenta is in no row of Banks.' : 'Finds its one row in Banks.', 'this row with its bank');
+      return { key, from: p + l, to: b === 'Argenta' ? p + 'none' : p + b, rows: 1, aria: `${l} to ${b}, 1 row` };
+    });
+    return flow({ id: 'o1', heads: HEADS, left, right, links, aria: 'A band per pair: five credit leads on the left, KBC, ING and Belfius on the right, one band for each of the 8 rows; L5 to Argenta goes to no row in Banks; BNP is never pointed at' });
+  }
+
+  // Groups of credit leads by how many banks they go to, as Options 2 and 3 draw them.
+  const LEAD_GROUPS = [1, 2, 3].map((n) => ({ n, leads: ['L1', 'L2', 'L3', 'L5', 'L6'].filter((l) => banksOf(l).length === n) }));
+  const groupLabel = (g) => `${prim(`to ${plural(g.n, 'bank', 'banks')}`)} · ${plural(g.leads.length, 'credit lead', 'credit leads')}`;
+
+  // Option 2: grouped by how many links each side has. A group is as tall as its members times their links, and says
+  // so; a group of few members is parted per member, so a credit lead with two banks is one part twice as tall
+  // (OP-ED-29). Its bands run per pair, so each arrives in the part of its bank.
+  function option2() {
+    const p = 'o2-';
+    const BANK_ORDER = ['KBC', 'ING', 'Belfius', 'Argenta'];
+    const first = (l) => Math.min(...banksOf(l).map((b) => BANK_ORDER.indexOf(b)));
+    const groupOfLead = (l) => `${p}to${banksOf(l).length}`;
+    const groupOfBank = (b) => (b === 'Argenta' ? `${p}none` : `${p}from${leadsOf(b).length}`);
+    const left = [...LEAD_GROUPS].reverse().map((g) => {
+      const rows = g.n * g.leads.length, key = `${p}to${g.n}`, leads = [...g.leads].sort((a, b) => first(a) - first(b));
+      const each = leads.map((l) => `${l} to ${list(banksOf(l))}`);
+      say(key, 'A group of credit leads', `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')} × ${g.n}`,
+        `${each.join(', ')}: ${plural(rows, 'row', 'rows')}.${g.n > 1 ? ` Drawn ${TIMES[g.n]} as tall as a credit lead with one bank: once per bank it goes to.` : ''}`, 'these credit leads with their banks', pick.o2 === key ? LET_GO : TAP);
+      return { key, rows, parts: leads.map((l) => ({ key: l, rows: g.n })), aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${list(leads)}. ${pick.o2 === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: `${groupLabel(g)} × ${g.n}`, queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}, with their banks` };
+    });
+    const right = [3, 1].map((n) => {
+      const banks = ['KBC', 'ING', 'Belfius'].filter((b) => leadsOf(b).length === n), rows = n * banks.length, key = `${p}from${n}`;
+      say(key, 'A group of banks', `From ${plural(n, 'credit lead', 'credit leads')} · ${plural(banks.length, 'bank', 'banks')} × ${n}`,
+        `${banks.map((b) => `${b} from ${list(leadsOf(b))}`).join('; ')}: ${plural(rows, 'row', 'rows')}.`, 'these banks with their credit leads');
+      const head = prim(`from ${plural(n, 'credit lead', 'credit leads')}`);
+      return { key, tone: 'teal', rows, parts: banks.map((b) => ({ key: b, rows: n })), aria: `Banks that get ${plural(n, 'credit lead', 'credit leads')}: ${list(banks)}`, label: `${head} · ${plural(banks.length, 'bank', 'banks')} × ${n}`, selLabel: (k) => `${head} · ${strong(k)} of its ${plural(rows, 'row', 'rows')}`, queryName: `the banks that get ${plural(n, 'credit lead', 'credit leads')}, with their credit leads` };
+    });
+    right.push(never(p + 'never', 'never pointed at · 1 bank'), noRow(p + 'none', `${strong('no row in Banks')} · 1 value · 1 row`));
+    const between = {};
+    PAIRS.forEach(([l, b]) => { const k = `${groupOfLead(l)}|${groupOfBank(b)}`; (between[k] ||= []).push(`${l} → ${b}`); });
+    const name = (k) => ({ [`${p}to1`]: 'the credit leads sent to 1 bank', [`${p}to2`]: 'the credit leads sent to 2 banks', [`${p}to3`]: 'the credit leads sent to 3 banks', [`${p}from3`]: 'the banks that get 3 credit leads', [`${p}from1`]: 'the bank that gets 1 credit lead', [`${p}none`]: 'no row in Banks' }[k]);
+    const links = PAIRS.map(([l, b]) => {
+      const from = groupOfLead(l), to = groupOfBank(b), key = `${from}-${to.slice(p.length)}`, pairs = between[`${from}|${to}`];
+      say(key, `A band · ${plural(pairs.length, 'row', 'rows')}`, pairs.join(' · '), `From ${name(from)} to ${name(to)}.`, 'these rows with their banks');
+      return { key, from, to, fromPart: l, toPart: b, rows: 1, aria: `${plural(pairs.length, 'row', 'rows')}: ${pairs.join(', ')}` };
+    });
+    const g = pick.o2 && LEAD_GROUPS.find((x) => `${p}to${x.n}` === pick.o2);
+    const hint = `<p class="sk-caption mm-pick-line">${g ? `Chosen: the ${plural(g.leads.length, 'credit lead', 'credit leads')} sent to ${plural(g.n, 'bank', 'banks')}, ${list(g.leads)}. Each group on the right says how many of its rows come from ${g.leads.length === 1 ? 'it' : 'them'}. ${LET_GO}` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
+    return flow({ id: 'o2', heads: HEADS, left, right, links, selected: pick.o2, selectable: true, hint, aria: 'Grouped by how many links each side has: credit leads sent to 3, 2 and 1 banks on the left, each as tall as its credit leads times their banks; banks that get 3 and 1 credit leads on the right; no row in Banks; BNP never pointed at. A group on the left can be chosen' });
+  }
+
+  // Option 2 on a wide dataset (?data=views): Credit leads per listing viewed, the listings a credit lead viewed before
+  // applying, against Listings. Data Hub groups each side in at most 6 ranges that each hold about as many rows, with
+  // round bounds (OP-ED-30). Every group is its members times their links on average, and the rows add up.
+  const VL = [['1–4', 3160, 2.4], ['5–12', 950, 8], ['13–30', 382, 20], ['31–60', 174, 44], ['61–120', 88, 86], ['121–240', 46, 165]];
+  const VR = [['1', 7552, 1], ['2–3', 3145, 2.4], ['4–6', 1575, 4.8], ['7–12', 838, 9], ['13–25', 419, 18], ['26–80', 209, 36]];
+  // The rows between the ranges; the last column is no row in Listings.
+  const VM = [[652, 848, 1082, 1344, 1639, 1951, 68], [851, 1013, 1184, 1348, 1504, 1640, 60], [1090, 1189, 1272, 1325, 1354, 1353, 57], [1360, 1359, 1331, 1271, 1190, 1088, 57], [1638, 1499, 1344, 1175, 1008, 844, 60], [1961, 1640, 1347, 1079, 847, 648, 68]];
+  const VNONE = { values: 251, rows: 370 }, VLISTINGS = 21400;
+  const vrows = ([, n, avg]) => Math.round(n * avg);
+  const VTOTAL = VL.reduce((s, g) => s + vrows(g), 0), VLEADS = VL.reduce((s, g) => s + g[1], 0), VVIEWED = VR.reduce((s, g) => s + g[1], 0);
+  VL.forEach((g, i) => { if (VM[i].reduce((s, x) => s + x, 0) !== vrows(g)) throw new Error(`views: left ${g[0]} does not add up`); });
+  VR.forEach((g, j) => { if (VM.reduce((s, r) => s + r[j], 0) !== vrows(g)) throw new Error(`views: right ${g[0]} does not add up`); });
+  if (VM.reduce((s, r) => s + r[6], 0) !== VNONE.rows || VLEADS !== 4800) throw new Error('views: the totals do not add up');
+  const VNEVER = VLISTINGS - VVIEWED;
+  const words = (b) => b.replace('–', ' to ');
+  const option2Views = () => {
+    const p = 'o2v-';
+    const left = VL.map((g, i) => {
+      const [b, n, avg] = g, rows = vrows(g), key = `${p}l${i}`;
+      say(key, 'A group of credit leads', `${b} listings · ${plural(n, 'credit lead', 'credit leads')} × ${fmt(avg)}`, `${plural(n, 'credit lead', 'credit leads')} viewed ${words(b)} listings each, ${fmt(avg)} on average: ${fmt(rows)} rows.`, 'these credit leads with the listings they viewed', pick.o2v === key ? LET_GO : TAP);
+      return { key, rows, aria: `Credit leads that viewed ${words(b)} listings: ${fmt(n)}. ${pick.o2v === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: `${prim(`${b} listings`)} · ${plural(n, 'credit lead', 'credit leads')} × ${fmt(avg)}`, queryName: `the credit leads that viewed ${words(b)} listings, with their listings` };
+    });
+    const right = VR.map((g, j) => {
+      const [b, n, avg] = g, rows = vrows(g), key = `${p}r${j}`, by = b === '1' ? '1 credit lead' : `${b} credit leads`;
+      say(key, 'A group of listings', `By ${by} · ${plural(n, 'listing', 'listings')} × ${fmt(avg)}`, `${plural(n, 'listing', 'listings')}, each viewed by ${words(by)}${avg !== 1 ? `, ${fmt(avg)} on average` : ''}: ${fmt(rows)} rows.`, 'these listings with their credit leads');
+      return { key, tone: 'teal', rows, aria: `Listings viewed by ${words(by)}: ${fmt(n)}`, label: `${prim(`by ${by}`)} · ${plural(n, 'listing', 'listings')} × ${fmt(avg)}`, selLabel: (k) => `${prim(`by ${by}`)} · ${strong(fmt(k))} of its ${fmt(rows)} rows`, queryName: `the listings viewed by ${words(by)}, with their credit leads` };
+    });
+    say(`${p}never`, 'Never pointed at', `${fmt(VNEVER)} listings`, 'Rows of Listings no credit lead viewed.', 'these listings');
+    say(`${p}none`, 'No row in Listings', `${fmt(VNONE.values)} values · ${fmt(VNONE.rows)} rows`, `Values of ${code('listing_id')} that find no row in Listings.`, 'these rows, whole');
+    right.push({ key: `${p}never`, tone: 'never', rows: 0, aria: `${fmt(VNEVER)} listings never viewed`, label: `never viewed · ${fmt(VNEVER)} listings`, queryName: 'the listings never viewed' },
+      { key: `${p}none`, tone: 'none', rows: VNONE.rows, aria: `No row in Listings: ${VNONE.values} values, ${VNONE.rows} rows`, label: `${strong('no row in Listings')} · ${fmt(VNONE.values)} values · ${fmt(VNONE.rows)} rows`, selLabel: (k) => `${strong('no row in Listings')} · ${strong(fmt(k))} of its ${fmt(VNONE.rows)} rows`, queryName: 'the rows that find no row in Listings' });
+    const links = [];
+    VM.forEach((row, i) => row.forEach((rows, j) => {
+      const key = `${p}l${i}-${j}`, to = j < 6 ? `${p}r${j}` : `${p}none`, toName = j < 6 ? `the listings viewed by ${words(VR[j][0])} ${VR[j][0] === '1' ? 'credit lead' : 'credit leads'}` : 'no row in Listings';
+      say(key, 'A band', `${fmt(rows)} rows`, `From the credit leads that viewed ${words(VL[i][0])} listings to ${toName}.`, 'these rows');
+      links.push({ key, from: `${p}l${i}`, to, rows, aria: `${fmt(rows)} rows` });
+    }));
+    const chips = (g) => g.map(([b]) => `<span class="mm-chip">${b}</span>`).join('');
+    const hint = `<p class="sk-caption">A wide dataset, to show the ranges: <b>Credit leads per listing viewed</b>, the listings a credit lead viewed before applying, one row per credit lead and listing, ${fmt(VTOTAL)} rows; ${code('listing_id')} against Listings, ${fmt(VLISTINGS)} rows.</p>
+      <div class="mm-bounds" id="bounds"><p><span class="lbl">Grouped by</span>${chips(VL)}<span>listings viewed</span></p><p><span class="lbl">and by</span>${chips(VR)}<span>credit leads per listing</span></p>
+      <p class="mm-bounds-foot"><span class="when-view"><button class="btn-quiet outline sm" type="button" data-bounds="edit"><i class="ph ph-pencil-simple"></i>Change</button></span><span class="when-edit"><button class="btn-primary sm" type="button" data-bounds="done"><i class="ph ph-arrow-clockwise"></i>Run again</button><button class="btn-quiet sm" type="button" data-bounds="done">Cancel</button></span><span class="prop" title="The ranges a many to many is grouped by (OP-ED-30)">a proposal</span><span class="when-view">Proposed by Data Hub: at most 6 groups, each holding about as many rows, with round bounds.</span><span class="when-edit">Set the bounds; Run again groups by them.</span></p></div>`;
+    const ci = pick.o2v ? Number(pick.o2v.slice(`${p}l`.length)) : -1;
+    const line = `<p class="sk-caption mm-pick-line">${ci >= 0 ? `Chosen: the ${plural(VL[ci][1], 'credit lead', 'credit leads')} that viewed ${words(VL[ci][0])} listings, ${fmt(vrows(VL[ci]))} rows. Each group on the right says how many of its rows come from them. ${LET_GO}` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
+    return flow({ id: 'o2v', heads: [marker('Credit leads'), marker('Listings')], target: 'Listings', left, right, links, lx: 300, rx: 560, unit: 44 / 7600, hint: hint + line, selected: pick.o2v, selectable: true, aria: `Credit leads per listing viewed, grouped in ranges: credit leads by how many listings they viewed on the left, listings by how many credit leads viewed them on the right. A group on the left can be chosen` });
+  };
+
+  // Option 3: the credit leads grouped by how many banks they go to, the banks by name; a group can be chosen, to see
+  // where its credit leads end up.
+  function option3() {
+    const p = 'o3-';
+    const left = LEAD_GROUPS.map((g) => {
+      const rows = g.n * g.leads.length, key = `${p}to${g.n}`;
+      say(key, 'A group of credit leads', `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')}`, `${list(g.leads)}: ${plural(rows, 'row', 'rows')}.`, 'these credit leads with their banks', pick.o3 === key ? LET_GO : TAP);
+      return { key, rows, aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${list(g.leads)}. ${pick.o3 === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: groupLabel(g), queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}, with their banks` };
+    });
+    const right = ['KBC', 'ING', 'Belfius'].map((b) => {
+      const ls = leadsOf(b), n = ls.length, key = p + b;
+      say(key, 'A bank', `${b} · ${plural(n, 'credit lead', 'credit leads')}`, `From ${list(ls)}: ${plural(n, 'row', 'rows')}.`, `all credit leads sent to ${b}`);
+      return { key, tone: 'teal', rows: n, aria: `${b}, from ${plural(n, 'credit lead', 'credit leads')}`, label: `${mono(b)} · ${plural(n, 'credit lead', 'credit leads')}`, selLabel: (k) => `${mono(b)} · ${strong(k)} of its ${n}`, queryName: `all credit leads sent to ${b}` };
+    });
+    right.push(never(p + 'never'), noRow(p + 'none'));
+    const between = {};
+    PAIRS.forEach(([l, b]) => { const k = `${p}to${banksOf(l).length}|${b === 'Argenta' ? p + 'none' : p + b}`; (between[k] ||= []).push(`${l} → ${b}`); });
+    const links = Object.entries(between).map(([k, pairs]) => {
+      const [from, to] = k.split('|'), key = `${from}-${to.slice(p.length)}`;
+      say(key, `A band · ${plural(pairs.length, 'row', 'rows')}`, pairs.join(' · '), to.endsWith('none') ? 'Points nowhere: Argenta is in no row of Banks.' : 'Each finds its one row in Banks.', 'these rows with their banks');
+      return { key, from, to, rows: pairs.length, aria: `${plural(pairs.length, 'row', 'rows')}: ${pairs.join(', ')}` };
+    });
+    const g = pick.o3 && LEAD_GROUPS.find((x) => `${p}to${x.n}` === pick.o3);
+    const hint = `<p class="sk-caption mm-pick-line">${g ? `Chosen: the ${plural(g.leads.length, 'credit lead', 'credit leads')} sent to ${plural(g.n, 'bank', 'banks')}, ${list(g.leads)}. Each bank says how many of its rows come from ${g.leads.length === 1 ? 'it' : 'them'}. ${LET_GO}` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
+    return flow({ id: 'o3', heads: HEADS, left, right, links, selected: pick.o3, selectable: true, hint, aria: 'Credit leads grouped by how many banks they go to, on the left; the banks by name on the right, KBC, ING and Belfius, then no row in Banks and BNP never pointed at. A group can be chosen' });
+  }
+
+  const kind = (one, many, decided = false) => `<p class="rc-kind"><b>Many to many</b>: a credit lead to many ${many}, a${/^[aeiou]/.test(one) ? 'n' : ''} ${one} to many credit leads<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">relatesTo</span>${decided ? '' : '<span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a proposal</span>'}</p>`;
+  const READINGS = [['ph ph-check', 'Expected'], ['ph ph-bookmark-simple', 'Known…'], ['ph ph-flag', 'A problem…']];
+  const foot = (ask) => `<div class="rc-card-foot"><div class="rc-ask"><i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${ask}</span></div><div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([icon, label]) => `<button class="rc-reading" aria-pressed="false" type="button"><i class="${icon}"></i>${label}</button>`).join('')}</div></div>`;
+  const card = (id, chart, conclusion, ask, k = kind('bank', 'banks')) => `<section class="rc-card" id="${id}" aria-label="bank_id">${k}<div class="rc-card-body full"><div class="rc-chart">${chart}</div></div><div class="rc-rule"></div><p class="rc-card-conclusion">${conclusion}</p>${foot(ask)}</section>`;
+  const CONCLUSION = '<b>1 value finds no row in Banks</b>: Argenta, on 1 of the 8 rows, from L5. The other 7 find their one bank. L3 goes to three banks and L1 to two; KBC and ING get three credit leads each. BNP is never pointed at.';
+  const ASK = '1 value points nowhere. What is Argenta?';
+  const V_CONCLUSION = `<b>${fmt(VNONE.values)} values find no row in Listings</b>, on ${fmt(VNONE.rows)} of the ${fmt(VTOTAL)} rows. The ${fmt(VLEADS)} credit leads viewed from 1 to 240 listings each: ${fmt(VL[0][1])} viewed 1 to 4, ${fmt(VL[5][1])} more than 120. ${fmt(VVIEWED)} listings were viewed, ${fmt(VNEVER)} never.`;
+  const V_ASK = `${fmt(VNONE.values)} values point nowhere. What are they?`;
+  const WEIGH = VIEWS
+    ? 'A group is as tall as its rows: its credit leads times the listings each viewed. A credit lead that viewed eight listings is drawn eight times, once per listing; the bands leave it side by side, as the overlap itself cannot be drawn.'
+    : 'A credit lead with two banks is drawn twice as tall: once per bank it goes to. The bands leave it side by side, as the overlap itself cannot be drawn.';
+
+  const form = `<div class="rc-form"><div class="rules"><label class="match-pick"><span class="lbl">Matched against</span><select aria-label="What bank_id is matched against"><option>Banks · proposed</option></select></label>
+    <p class="match-of"><span class="maturity" data-level="4" data-no-tooltip></span><span>4 · Explored · a dimension · one row per bank</span></p>
+    <div class="match-tools"><button class="btn-quiet outline" type="button" data-pop="details" title="Its Summary, as Query shows it"><i class="ph ph-info"></i>Details</button><a class="btn-quiet outline" href="${QD}" title="A new query in the Project of this EDA, reading only Banks: its whole rows, and its rows per identifier"><i class="ph ph-terminal-window"></i>Open in Query</a></div>
+    <p class="not-offered">Proposed by Data Hub: one row per bank, the highest Level.</p>
+    <p class="not-offered">An empty value is left to Nulls per Key Field.</p></div></div>`;
+  say('details', 'Matched against', 'Banks · 4 rows', 'Every bank a credit lead can be sent to: KBC, ING, Belfius and BNP. A dimension, one row per bank, 4 · Explored.', 'its whole rows');
+
+  const cardsEl = document.getElementById('cards');
+  function render() {
+    const o3 = option3();
+    cardsEl.innerHTML = `<div class="rc-row with-form open"><div class="rc-row-head"><code>bank_id</code><small>relates to banks · bank.bankId</small><span class="needed">needed: a Key Field</span></div>
+      <div class="rc-row-body">${form}<div>
+        <p class="mm-option"><b>Option 1</b> · a band per pair<span class="mm-not">not chosen</span></p>
+        ${card('option1', option1(), CONCLUSION, ASK)}
+        <p class="mm-trade"><i class="ph ph-scales"></i>Clear on a few rows; at thousands of credit leads every band crosses every other.</p>
+        <p class="mm-option"><b>Option 2</b> · grouped by how many links each side has, with the choice of a group from Option 3${VIEWS ? ', on a wide dataset' : ''}<span class="mm-chosen" title="How Relationships hold draws a many to many, decided by Max on 2026-12-03"><i class="ph ph-check"></i>chosen · DEC-ED-56</span></p>
+        ${VIEWS ? card('option2', option2Views(), V_CONCLUSION, V_ASK, kind('listing', 'listings', true)) : card('option2', option2(), CONCLUSION, ASK, kind('bank', 'banks', true))}
+        <p class="mm-trade"><i class="ph ph-arrows-vertical"></i>${WEIGH}</p>
+        <p class="mm-trade"><i class="ph ph-scales"></i>Works the same at thousands of rows; the names go into the groups, and a query opens them.</p>
+        <p class="mm-option"><b>Option 3</b> · the credit leads grouped by how many banks, the banks by name; choose a group<span class="mm-not">not chosen; its choice of a group went into Option 2</span></p>
+        ${card('option3', o3, CONCLUSION, ASK)}
+        <p class="mm-trade"><i class="ph ph-scales"></i>Starts from the credit leads, the Resource of the EDA: how many banks each goes to, and where those of one kind end up.</p>
+      </div></div></div>`;
+    placeMarks();
+  }
+  render();
+  document.fonts.ready.then(placeMarks);
+
+  // The bubble of a part of the flow (DEC-UX-409), as the pop-out of the ⓘ (DEC-UX-57): it opens when the pointer
+  // rests on the part for a second, as on the ⓘ; keyboard
+  // focus and a tap open it at once. It hangs from the part with its arrow, under it or above it near the foot of the
+  // window, stays while the pointer is on the part or on it, and closes on leaving, Escape or scrolling. A tap on a
+  // group on the left of Option 2 or 3 chooses it instead (DEC-ED-56); a second tap or Esc lets it go.
+  const REST = 1000;
+  const bubble = document.createElement('div');
+  bubble.className = 'lc-pop sk-pop';
+  bubble.setAttribute('role', 'dialog');
+  bubble.hidden = true;
+  document.body.append(bubble);
+  let owner = null, pending = null, hovered = null, showT, hideT, hush = false;
+  // A block pointed at, or with its bubble open, keeps its bands lit.
+  const relight = () => {
+    document.querySelectorAll('g.sk.lit').forEach((b) => b.classList.remove('lit'));
+    [hovered, owner].forEach((el) => { if (el?.ownerSVGElement && !el.dataset.from) el.ownerSVGElement.querySelectorAll(`g.sk[data-from="${el.dataset.pop}"], g.sk[data-to="${el.dataset.pop}"]`).forEach((b) => b.classList.add('lit')); });
+  };
+  const anchorOf = (el) => {
+    if (el.dataset.ax) {
+      const svg = el.ownerSVGElement, m = svg.getScreenCTM(), pt = svg.createSVGPoint();
+      pt.x = +el.dataset.ax; pt.y = +el.dataset.at; const a = pt.matrixTransform(m);
+      pt.y = +el.dataset.ab; const b = pt.matrixTransform(m);
+      return { x: a.x, top: a.y, bottom: b.y };
+    }
+    const r = el.getBoundingClientRect();
+    return { x: r.left + Math.min(28, r.width / 2), top: r.top, bottom: r.bottom };
+  };
+  function show(el) {
+    clearTimeout(showT); clearTimeout(hideT); pending = null;
+    const p = POPS[el.dataset.pop];
+    if (!p) return;
+    if (owner && owner !== el) { owner.classList.remove('open'); owner.setAttribute('aria-expanded', 'false'); }
+    bubble.innerHTML = `<div class="lc-pop-head">${p.head}</div><div class="lc-pop-item sk-pop-item"><span class="sk-pop-title">${p.title}</span><span class="sk-pop-what">${p.what}</span>${p.extra ? `<span class="sk-pop-tap">${p.extra}</span>` : ''}<span class="sk-pop-foot"><a class="btn-primary sm" href="${QD}"><i class="ph ph-terminal-window"></i>Open in Query</a><span>${p.reads}</span></span></div>`;
+    bubble.setAttribute('aria-label', p.title.replace(/<[^>]+>/g, ''));
+    bubble.hidden = false;
+    const a = anchorOf(el), w = bubble.offsetWidth, h = bubble.offsetHeight;
+    const below = a.bottom + 12 + h <= innerHeight - 12;
+    const left = Math.min(Math.max(12, a.x - 32), innerWidth - w - 12);
+    bubble.dataset.side = below ? 'below' : 'above';
+    bubble.style.setProperty('--arrow-x', `${Math.min(Math.max(18, a.x - left), w - 18)}px`);
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${below ? a.bottom + 12 : a.top - h - 12}px`;
+    owner = el;
+    el.classList.add('open');
+    el.setAttribute('aria-expanded', 'true');
+    relight();
+  }
+  function hide() {
+    clearTimeout(showT); clearTimeout(hideT); pending = null;
+    bubble.hidden = true;
+    if (owner) { owner.classList.remove('open'); owner.setAttribute('aria-expanded', 'false'); }
+    owner = null;
+    relight();
+  }
+  const leave = () => { clearTimeout(hideT); hideT = setTimeout(hide, 300); };
+  cardsEl.addEventListener('mouseover', (e) => {
+    const g = e.target.closest('g.sk[data-pop]');
+    if (!g) return;
+    if (hovered !== g) { hovered = g; relight(); }
+    if (g === owner) { clearTimeout(hideT); return; }
+    if (g === pending) return;
+    clearTimeout(showT); pending = g;
+    showT = setTimeout(() => show(g), REST);
+  });
+  cardsEl.addEventListener('mouseout', (e) => {
+    const g = e.target.closest('g.sk[data-pop]');
+    if (!g || g.contains(e.relatedTarget)) return;
+    if (hovered === g) { hovered = null; relight(); }
+    if (g === owner) { if (!bubble.contains(e.relatedTarget)) leave(); } else if (g === pending) { clearTimeout(showT); pending = null; }
+  });
+  bubble.addEventListener('mouseenter', () => clearTimeout(hideT));
+  bubble.addEventListener('mouseleave', (e) => { if (!owner || !owner.contains(e.relatedTarget)) leave(); });
+  cardsEl.addEventListener('focusin', (e) => { const g = e.target.closest?.('g.sk[data-pop]'); if (g && !hush && g.matches(':focus-visible')) show(g); });
+  cardsEl.addEventListener('focusout', (e) => { const g = e.target.closest?.('[data-pop]'); if (g && g === owner && !bubble.contains(e.relatedTarget)) leave(); });
+  bubble.addEventListener('focusout', (e) => { if (!bubble.contains(e.relatedTarget) && e.relatedTarget !== owner) leave(); });
+
+  function choose(key) {
+    const o = optionOf(key);
+    pick[o] = pick[o] === key ? null : key;
+    hide();
+    hovered = null;
+    hush = true;
+    render();
+    document.querySelector(`g.sk[data-pop="${key}"]`)?.focus({ preventScroll: true });
+    hush = false;
+  }
+  cardsEl.addEventListener('click', (e) => {
+    const bounds = e.target.closest('[data-bounds]');
+    if (bounds) {
+      const box = document.getElementById('bounds'), edit = bounds.dataset.bounds === 'edit';
+      box.classList.toggle('editing', edit);
+      box.querySelectorAll('.mm-chip').forEach((c) => { if (edit) c.setAttribute('contenteditable', 'plaintext-only'); else c.removeAttribute('contenteditable'); });
+      if (edit) box.querySelector('.mm-chip').focus();
+      return;
+    }
+    if (e.target.closest('a')) return;
+    const el = e.target.closest('[data-pop]');
+    if (!el) return;
+    e.stopPropagation();
+    if (el.matches('g.sk.pick')) choose(el.dataset.pop);
+    else show(el);
+  });
+  cardsEl.addEventListener('keydown', (e) => {
+    const el = e.target.closest?.('g.sk[data-pop]');
+    if (!el || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    if (el.matches('.pick')) { choose(el.dataset.pop); return; }
+    show(el);
+    bubble.querySelector('a')?.focus();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const was = owner, back = was && bubble.contains(document.activeElement);
+    hide();
+    if (back) { hush = true; was.focus({ preventScroll: true }); hush = false; }
+    if (Object.values(pick).some(Boolean)) {
+      const at = document.activeElement?.closest?.('g.sk[data-pop]')?.dataset.pop;
+      Object.keys(pick).forEach((o) => { pick[o] = null; });
+      render();
+      if (at) { hush = true; document.querySelector(`g.sk[data-pop="${at}"]`)?.focus({ preventScroll: true }); hush = false; }
+    }
+  });
+  document.addEventListener('click', (e) => { if (!bubble.hidden && !bubble.contains(e.target) && !e.target.closest('[data-pop]')) hide(); });
+  document.addEventListener('scroll', (e) => { if (!bubble.hidden && !bubble.contains(e.target)) hide(); }, true);
+}
+</script>
+</body>
+</html>
