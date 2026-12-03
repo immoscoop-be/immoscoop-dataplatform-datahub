@@ -45,7 +45,7 @@
     "kbc_live_v2 · 412", flowing to "no row in Lead sources", dashed and warm, with its marker too. Every named part
     carries the query marker after its name, on both sides; the blocks of numbers only do not (DEC-UX-408, DEC-UX-409).
     Every value, row, group, "N more" and band explains itself in the bubble of the ⓘ (DEC-UX-54, DEC-UX-409), never a
-    tip that follows the pointer: the pointer resting on it for half a second opens a bubble that hangs from it, its
+    tip that follows the pointer: the pointer resting on it for a second, as on the ⓘ, opens a bubble that hangs from it, its
     arrow on the block, row or band, not on the pointer, saying what it holds, with Open in Query narrowed to it and
     what that opens (DEC-ED-45); the other bands step back while it is open. It stays while the pointer is on the part
     or the bubble, and closes on leaving, Escape or scrolling; keyboard focus and a tap open it at once. A value or a
@@ -1428,7 +1428,7 @@
   play(document.getElementById('drawing'));
 
   // A part of the flow explains itself in the bubble of the ⓘ (DEC-UX-409), as the pop-out of DEC-UX-54 does: the
-  // pointer resting on it for half a second opens a bubble that hangs from it, its arrow on the part (the block or row
+  // pointer resting on it for a second, as on the ⓘ, opens a bubble that hangs from it, its arrow on the part (the block or row
   // under the pointer, or the middle of its band), never on the pointer. It says what the part holds and carries Open in
   // Query narrowed to it (DEC-ED-45). It stays while the pointer is on the part or the bubble, and closes on leaving,
   // Escape or scrolling. Keyboard focus and a tap open it at once. The query marker inside a part is a link of its own.
@@ -1477,7 +1477,7 @@
     if (e.target.closest('.sk-qm')) { clearTimeout(openT); return; }
     if (g === owner) { clearTimeout(closeT); return; }
     clearTimeout(openT);
-    openT = setTimeout(() => show(g, hitAt(g, px, py)), 500);
+    openT = setTimeout(() => show(g, hitAt(g, px, py)), 1000);
   });
   cardsEl.addEventListener('mousemove', (e) => { if (e.target.closest('g.sk')) { px = e.clientX; py = e.clientY; } });
   cardsEl.addEventListener('mouseout', (e) => {

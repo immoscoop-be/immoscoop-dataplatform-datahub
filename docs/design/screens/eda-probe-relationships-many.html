@@ -16,27 +16,46 @@
     result cards, each with the first line of its kind, "Many to many: a credit lead to many banks, a bank to many
     credit leads", relatesTo beside it, quieter, and a proposal (DEC-UX-407, OP-ED-29); above its flow only the names
     of the two Resources, each with its query marker (DEC-UX-408); its conclusion and its foot (DEC-UX-382). No table
-    of numbers and no timeline (DEC-ED-54).
+    of numbers and no timeline (DEC-ED-54). Every named block carries the query marker after its label, on both sides,
+    in every option (DEC-UX-409).
   - Option 1, a band per pair: a block per credit lead on the left and per bank on the right, each as high as its
     pairs, and one band per row, so every crossing shows; L5's band goes to "no row in Banks", dashed and warm; BNP
     stands greyed out on the right, with a band back towards the left that fades into nothing (DEC-ED-55). Under it,
     the trade-off: clear on a few rows, a wall of crossings at thousands.
   - Option 2, grouped by how many links each side has: on the left the credit leads by how many banks they go to, on
-    the right the banks by how many credit leads they get, plus no row in Banks and never pointed at; the bands carry
-    the rows between the groups, and each block names its members on a hover. Under it, the trade-off: it draws the
-    same at thousands of rows, the names go into the groups and a query opens them.
+    the right the banks by how many credit leads they get, plus no row in Banks and never pointed at. A group is as
+    tall as its members times their links and says so, "to 2 banks · 1 credit lead × 2"; while a group holds at most
+    20 members, a thin line parts them, so L1 is one part twice as tall as each of L2, L6 and L5, and on the right
+    KBC and ING each a part of three (OP-ED-29, a proposal). The bands run per pair, so each arrives in the part of
+    its bank; a band between two groups is one part of the flow. A quiet line under it says why a credit lead with
+    two banks is twice as tall, then the trade-off: it draws the same at thousands of rows, the names go into the
+    groups and a query opens them.
+  - Option 2 on a wide dataset, with ?data=views, to show the ranges (OP-ED-30): Credit leads per listing viewed, the
+    listings a credit lead viewed before applying, against Listings; 4,800 credit leads that viewed 1 to 240 listings,
+    in 6 ranges of about 7,600 rows each, 1–4 up to 121–240, each "× n" its average; the listings by how many credit
+    leads viewed them, from 1 to 26–80, then 7,662 never viewed and 251 values without a row in Listings. The rows
+    add up: 45,638 on both sides. Above the drawing, on the grey of the card, the bounds as chips, with Change and a
+    proposal: Change makes the chips editable, with Run again. On the page itself they stand on the grey of the row,
+    as OP-ED-30 proposes; here only Option 2 changes its data, so they stand in its card.
   - Option 3, from Max's idea, as the EDA evaluates the credit leads: on the left the credit leads grouped by how
     many banks they go to, each block as high as its rows and its label counting credit leads, with a query marker
     that queries those credit leads and their banks; on the right the banks by name, ranked, as a many to one draws
     them (DEC-ED-55), then no row in Banks and BNP greyed out. A tap on a group chooses it: its bands stay, the others
     fade to a tenth, and each bank says how many of its rows come from it, "KBC · 1 of its 3"; a second tap or Esc
     lets go. Under it: it starts from the credit leads, the Resource of the EDA.
-  - Every block and band shows its rows on a hover and opens Query narrowed to it on a click (DEC-ED-45).
-  Switches: ?select=1, 2 or 3 renders a group of Option 3 chosen; ?theme=dark.
+  - Every block and band explains itself in the bubble of the ⓘ (DEC-UX-409, DEC-UX-57): the pointer resting on it
+    for a second, as on the ⓘ, opens a text bubble that hangs from it with its arrow, under it or above it near the foot of the
+    window, and says what kind of part it is, its name, what it holds, and Open in Query with what that query reads,
+    narrowed to it (DEC-ED-45). Half a second, not the second of the ⓘ: the chart is what is being read, so a
+    shorter rest is not a pass over the page. It stays while the pointer is on the part or the bubble, and closes on
+    leaving, Escape or scrolling; keyboard focus and a tap open it at once, Enter moves into it. In Option 3 a tap on
+    a group chooses it instead; its bubble opens on a rest, as everywhere.
+  Switches: ?select=1, 2 or 3 renders a group of Option 3 chosen; ?data=views draws Option 2 on the wide dataset;
+  ?theme=dark.
   Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
-  Decisions: DEC-ED-45, DEC-ED-50, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-RC-05, DEC-SR-33, DEC-UX-382, DEC-UX-407,
-  DEC-UX-408.
-  Open points: OP-ED-24, OP-ED-29.
+  Decisions: DEC-ED-45, DEC-ED-50, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-RC-05, DEC-SR-33, DEC-UX-57, DEC-UX-382,
+  DEC-UX-407, DEC-UX-408, DEC-UX-409.
+  Open points: OP-ED-24, OP-ED-29, OP-ED-30.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -267,14 +286,6 @@
   .vb-calm .calm-sum { font-variant-numeric: tabular-nums; }
   /* The switches of the prototype stay out of the way of a sheet or the alert box. */
   body:has(.sheet:not([hidden])) .proto-switch, body:has(.alert-box:not([hidden])) .proto-switch { display: none; }
-  /* A finding on a chart: the period without rows, a click offers Open in Query, narrowed to it (DEC-ED-45). */
-  .rc-finding { cursor: pointer; }
-  rect.rc-finding:hover { stroke: var(--signal-warn); stroke-width: 1.5; }
-  .finding-pop { position: fixed; z-index: 50; width: 300px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--surface-solid); box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font-size: var(--text-small); }
-  .finding-pop[hidden] { display: none; }
-  .finding-pop b { font-weight: 500; }
-  .finding-pop p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.45; }
-  .finding-pop a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
   .rc-row-head .needed { font-size: var(--text-meta); color: var(--text-muted); margin-left: auto; padding-right: 6px; }
   /* Impossible values: the rules of a field on the grey, its charts on the card, the window of a rule. */
   .rc-row.with-form .rc-row-body { grid-template-columns: 280px minmax(0, 1fr); }
@@ -346,28 +357,22 @@
   .rc-nolist i { font-size: 20px; color: var(--text-muted); }
   .rc-nolist p { margin: 0; max-width: 440px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
   .rc-nolist p + p { color: var(--text-muted); font-size: var(--text-meta); }
-  g.rc-finding .hit { fill: transparent; }
-  g.rc-finding:hover .hit { fill: var(--tint-hover); }
   /* The first line of a result card, above its chart: what kind of thing the result is about, not a title
      (DEC-UX-407); here the kind of relationship, its relation type beside it, quieter. */
   .rc-kind { margin: 0; padding: 12px 16px 0; font-size: var(--text-small); line-height: 1.45; color: var(--text-secondary); }
   .rc-kind b { font-weight: var(--weight-medium); color: var(--text-primary); }
   .rc-kind .rc-kind-type { margin-left: 10px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; color: var(--text-muted); }
-  /* The flow (DEC-ED-52): a band or block lights up on a hover and shows its rows; a click opens Query (DEC-ED-45). */
+  /* The flow (DEC-ED-52): a band or block lights up on a hover, and stays lit while its bubble is open (DEC-UX-409). */
   .rc-card-body:has(.sk-svg) { align-items: start; }
   g.sk { cursor: pointer; outline: none; }
   g.sk .hit { fill: transparent; }
   g.sk path.hit { stroke: transparent; stroke-width: 6; }
-  g.sk:hover .band, g.sk:focus-visible .band { fill-opacity: .6; }
-  /* The band pointed at stands out: the others step back. */
-  .sk-svg:has(g.sk:hover, g.sk:focus-visible) g.sk:not(:hover):not(:focus-visible) .band { fill-opacity: .1; }
+  g.sk:hover .band, g.sk:focus-visible .band, g.sk.open .band, g.sk.lit .band { fill-opacity: .6; }
+  /* The part pointed at stands out, a block with its bands: the others step back. */
+  .sk-svg:has(g.sk:hover, g.sk:focus-visible, g.sk.open) g.sk:not(:hover):not(:focus-visible):not(.open):not(.lit) .band { fill-opacity: .1; }
   g.sk .stub { fill: var(--tint-active); }
-  g.sk:hover .stub, g.sk:focus-visible .stub { fill: var(--text-muted); }
+  g.sk:hover .stub, g.sk:focus-visible .stub, g.sk.open .stub { fill: var(--text-muted); }
   g.sk:focus-visible rect.hit:first-of-type { stroke: var(--text-secondary); stroke-width: 1; }
-  .sk-tip { position: fixed; z-index: 40; pointer-events: none; max-width: 260px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
-  .sk-tip[hidden] { display: none; }
-  .sk-tip b { display: block; font-weight: var(--weight-medium); color: var(--text-primary); }
-  .sk-tip code { font-family: var(--font-mono, ui-monospace, monospace); }
   .rc-legend > span.q::before { background: var(--tint-active); }
   .rc-legend em { margin-left: auto; font-style: normal; }
   /* The flow takes the width of the card body, with no numbers beside it (DEC-ED-54). Above it only the names of the
@@ -407,6 +412,33 @@
   a.sk-q { cursor: pointer; }
   a.sk-q:hover rect:first-of-type, a.sk-q:focus-visible rect:first-of-type { fill: var(--tint-active); }
   .mm-pick-line { min-height: 18px; }
+  a.sk-q.dim { opacity: .4; }
+  /* A part of the flow explains itself in the bubble of the ⓘ (DEC-UX-409, DEC-UX-57): the text bubble of the
+     learning centre, its arrow on the part; what kind of part, its name, what it holds, and Open in Query with what
+     that query reads. */
+  .sk-pop { width: 330px; }
+  .sk-pop .lc-pop-head { padding: 2px 6px 6px; }
+  .sk-pop-item { padding: 10px 12px 12px; }
+  .sk-pop-title { display: block; font-size: 12.5px; font-weight: var(--weight-medium); color: var(--text-primary); }
+  .sk-pop-what { display: block; margin-top: 5px; line-height: 1.45; color: var(--text-primary); }
+  .sk-pop-what code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+  .sk-pop-tap { display: block; margin-top: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .sk-pop-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: var(--text-meta); line-height: 1.35; color: var(--text-muted); }
+  .sk-pop-foot .btn-primary { flex: none; display: inline-flex; gap: 6px; align-items: center; text-decoration: none; }
+  /* The ranges a group is made of, proposed by Data Hub and set by the Owner (OP-ED-30): the bounds as chips on the
+     grey, with Change; Run again groups by the bounds set. */
+  .mm-bounds { margin: 0 0 14px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-meta); color: var(--text-muted); }
+  .mm-bounds p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; }
+  .mm-bounds p + p { margin-top: 6px; }
+  .mm-bounds .lbl { min-width: 70px; }
+  .mm-chip { display: inline-block; min-width: 14px; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; line-height: 18px; text-align: center; color: var(--text-primary); }
+  .mm-bounds.editing .mm-chip { box-shadow: inset 0 0 0 1px var(--text-secondary); cursor: text; }
+  .mm-bounds .mm-chip:focus { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+  .mm-bounds .mm-bounds-foot { margin-top: 10px; }
+  .mm-bounds-foot .btn-quiet, .mm-bounds-foot .btn-primary { display: inline-flex; gap: 6px; align-items: center; }
+  .mm-bounds-foot > span { display: inline-flex; gap: 6px; align-items: center; }
+  .mm-bounds .prop { margin-left: 0; }
+  .mm-bounds:not(.editing) .when-edit, .mm-bounds.editing .when-view { display: none; }
 </style>
 </head>
 <body>
@@ -477,7 +509,7 @@
    <div><h3>What a drawing has to show</h3>
     <p>A credit lead that goes to many banks: L3 to three, L1 to two. A bank that gets many credit leads: KBC and ING three each. A pair alone on both sides: L2, L6 and Belfius.</p>
     <p>A value without a match: Argenta is in no row of Banks. A row never pointed at: BNP.</p>
-    <p>Two ways to draw the same 8 rows follow, for you to compare.</p></div>
+    <p>Three ways to draw the same 8 rows follow, for you to compare.</p></div>
   </section>
 
   <div class="rc-cards" id="cards" style="margin-top:16px"></div>
@@ -488,173 +520,246 @@
 </main>
 </div>
 
-<div class="finding-pop" id="finding" role="dialog" aria-label="A finding" hidden></div>
 
 <script src="app.js"></script>
 <script>
 {
   const params = new URLSearchParams(location.search);
   if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  // ?data=views draws Option 2 on a wide dataset, to show the ranges it is grouped by (OP-ED-30).
+  const VIEWS = params.get('data') === 'views';
   const fmt = (n) => n.toLocaleString('en-GB');
   const r1 = (n) => Math.round(n * 10) / 10;
   const bandPath = (x0, a0, b0, x1, a1, b1) => { const m = (x0 + x1) / 2; return `M${x0},${r1(a0)} C${m},${r1(a0)} ${m},${r1(a1)} ${x1},${r1(a1)} L${x1},${r1(b1)} C${m},${r1(b1)} ${m},${r1(b0)} ${x0},${r1(b0)} Z`; };
-  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-  const TIPS = {};
-  const FINDINGS = {};
+  const plural = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
+  const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const TIMES = { 2: 'twice', 3: 'three times' };
   const QD = 'query.html?from=eda&amp;q=field';
+  // What each part of a flow says in its bubble (DEC-UX-409): the kind of part, its name, what it holds, and what its
+  // Open in Query reads.
+  const POPS = {};
+  const say = (key, head, title, what, reads, extra = '') => { POPS[key] = { head, title, what, reads, extra }; };
+  const strong = (s) => `<tspan fill="var(--text-primary)" font-weight="500">${s}</tspan>`;
+  const prim = (s) => `<tspan fill="var(--text-primary)">${s}</tspan>`;
+  const mono = (s) => `<tspan fill="var(--text-primary)" style="font-family:var(--font-mono, ui-monospace, monospace)">${s}</tspan>`;
 
   // The flow of a many to many (OP-ED-29), drawn from nodes and links: the left nodes from the top, each as high as
-  // its rows; on the right the banks, then greyed out those never pointed at, each with a band back towards the left
-  // that fades into nothing, and at the very bottom no row in Banks (DEC-ED-55). Bands are as wide as their rows; in a
-  // block they keep the order of the other side, so that they cross as little as they can.
+  // its rows; on the right the teal nodes, then greyed out those never pointed at, each with a band back towards the
+  // left that fades into nothing, and at the very bottom the values without a row (DEC-ED-55). A node of at most 20
+  // members is parted by a thin line per member, each part as high as its rows (OP-ED-29). Bands are as wide as their
+  // rows; they leave a block or part in the order of the other side, so that they cross as little as they can. Links
+  // that share a key are one part of the flow, with one bubble. Every named block carries its query marker after its
+  // label, on both sides (DEC-UX-409).
   function flow(o) {
-    const W = 860, LX = 250, RX = 598, BW = 12, TOP = 8, GAP = 12, U = o.unit || 26, NEVER = 12;
-    const txt = (x, y, inner, t = {}) => `<text x="${r1(x)}" y="${r1(y)}" dy="0.35em" font-size="${t.size || 11}" text-anchor="${t.anchor || 'start'}" font-family="var(--font-family)" fill="${t.fill || 'var(--text-secondary)'}">${inner}</text>`;
-    const em = (s, t = {}) => `<tspan fill="var(--text-primary)"${t.mono ? ' style="font-family:var(--font-mono, ui-monospace, monospace)"' : ''}${t.strong ? ' font-weight="500"' : ''}>${s}</tspan>`;
+    const W = 860, LX = o.lx || 250, RX = o.rx || 598, BW = 12, TOP = 8, GAP = 12, U = o.unit || 26, NEVER = 12, MIN = 6, PARTS = 20;
+    const txt = (x, y, inner, t = {}) => `<text${t.id ? ` id="${t.id}"` : ''} x="${r1(x)}" y="${r1(y)}" dy="0.35em" font-size="11" text-anchor="${t.anchor || 'start'}" font-family="var(--font-family)" fill="${t.fill || 'var(--text-secondary)'}">${inner}</text>`;
     const hit = (x, y, w, h) => `<rect class="hit" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}"/>`;
     const FILL = { teal: 'fill="var(--col-teal)"', none: 'fill="color-mix(in srgb, var(--signal-warn) 14%, transparent)" stroke="var(--signal-warn)" stroke-width="1.2" stroke-dasharray="3 2"', never: 'class="stub"' };
     const block = (x, y, h, tone = 'teal') => `<rect x="${x}" y="${r1(y)}" width="${BW}" height="${r1(h)}" rx="2" ${FILL[tone]}/>`;
     const BAND = { teal: 'fill="var(--col-teal)" fill-opacity=".22"', warm: 'fill="var(--signal-warn)" fill-opacity=".4"' };
-    const band = (p, tone = 'teal') => `<path class="hit" d="${p}"/><path class="band" d="${p}" ${BAND[tone]}/>`;
-    const group = (key, aria, inner, extra = '') => `<g class="sk${extra}" data-tip="${key}" data-finding="${key}" tabindex="0" role="button" aria-label="${aria}">${inner}</g>`;
-    // A query marker in the drawing, after a label (DEC-UX-408): the Query icon of the rail, drawn small.
-    const qmark = (x, y, href, name) => `<a class="sk-q" href="${href}" aria-label="Open a new query on ${name}"><title>A new query on ${name}</title><rect x="${r1(x)}" y="${r1(y - 6)}" width="14" height="12" rx="3" fill="transparent"/><rect x="${r1(x + 1.5)}" y="${r1(y - 4.5)}" width="11" height="9" rx="1.8" fill="var(--text-primary)"/><path d="M${r1(x + 4)},${r1(y - 2)} l2,2 l-2,2 M${r1(x + 7.5)},${r1(y + 2)} h3" stroke="var(--surface-solid)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></a>`;
+    const band = (p, tone) => `<path class="hit" d="${p}"/><path class="band" d="${p}" ${BAND[tone]}/>`;
+    // A part of the flow: its bubble hangs from the anchor, a point and the top and bottom of the part there.
+    const group = (key, aria, inner, extra, [ax, at, ab], ends = '') => `<g class="sk${extra}" data-pop="${key}"${ends} data-ax="${r1(ax)}" data-at="${r1(at)}" data-ab="${r1(ab)}" tabindex="0" role="button" aria-expanded="false" aria-label="${aria}">${inner}</g>`;
+    // A query marker in the drawing, after a label (DEC-UX-408): the Query icon of the rail, drawn small. A marker
+    // after a label on the right is moved to the end of its label once the label is measured.
+    const qmark = (x, y, name, after = '', cls = '') => `<a class="sk-q${cls}" href="${QD}"${after ? ` data-after="${after}"` : ''} aria-label="Open a new query on ${name}"><title>A new query on ${name}</title><g transform="translate(${r1(x)},${r1(y)})"><rect x="0" y="-6" width="14" height="12" rx="3" fill="transparent"/><rect x="1.5" y="-4.5" width="11" height="9" rx="1.8" fill="var(--text-primary)"/><path d="M4,-2 l2,2 l-2,2 M7.5,2 h3" stroke="var(--surface-solid)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></a>`;
+    const parting = (n, x) => (n.parts || []).slice(1).map((q) => `<line x1="${x}" x2="${x + BW}" y1="${r1(q.y)}" y2="${r1(q.y)}" stroke="var(--surface-solid)" stroke-width="1.5"/>`).join('');
 
-    // The places of the blocks.
+    // The places of the blocks, and of the parts in them.
     let y = TOP;
-    const L = o.left.map((n) => { const h = n.rows * U, p = { ...n, y, h, out: y }; y += h + GAP; return p; });
+    const L = o.left.map((n) => { const h = Math.max(n.rows * U, MIN), p = { ...n, y, h }; y += h + GAP; return p; });
     const leftEnd = y - GAP;
     y = TOP;
     const R = [];
-    o.right.filter((n) => n.tone === 'teal').forEach((n) => { const h = n.rows * U; R.push({ ...n, y, h, in: y }); y += h + GAP; });
+    const put = (n, h) => { R.push({ ...n, y, h }); y += h + GAP; };
+    o.right.filter((n) => n.tone === 'teal').forEach((n) => put(n, Math.max(n.rows * U, MIN)));
     y += 6;
-    o.right.filter((n) => n.tone === 'never').forEach((n) => { R.push({ ...n, y, h: NEVER, in: y }); y += NEVER + GAP; });
-    o.right.filter((n) => n.tone === 'none').forEach((n) => { const h = n.rows * U; R.push({ ...n, y, h, in: y }); y += h + GAP; });
+    o.right.filter((n) => n.tone === 'never').forEach((n) => put(n, NEVER));
+    o.right.filter((n) => n.tone === 'none').forEach((n) => put(n, Math.max(n.rows * U, MIN)));
     const rightEnd = y - GAP;
     const H = Math.max(leftEnd, rightEnd) + TOP;
+    [...L, ...R].forEach((n) => {
+      if (!n.parts || n.parts.length > PARTS) { n.parts = null; return; }
+      let py = n.y;
+      n.parts = n.parts.map((q) => { const r = { ...q, y: py }; py += q.rows * U; return r; });
+    });
     const at = (list, key) => list.find((n) => n.key === key);
-    // The bands, each leaving its left block in the order of the right blocks and arriving in the order of the left.
-    const order = (list) => (k) => list.findIndex((n) => n.key === k);
-    const lo = order(L), ro = order(R);
+    const lo = (k) => L.findIndex((n) => n.key === k), ro = (k) => R.findIndex((n) => n.key === k);
+    const pi = (n, part) => (n.parts && part != null ? n.parts.findIndex((q) => q.key === part) : -1);
+    const fi = (k) => pi(at(L, k.from), k.fromPart), ti = (k) => pi(at(R, k.to), k.toPart);
+    const cur = {};
+    const take = (n, i, rows) => { const c = `${n.key}|${i}`; if (!(c in cur)) cur[c] = i < 0 ? n.y : n.parts[i].y; const v = cur[c]; cur[c] += rows * U; return v; };
     const links = o.links.map((k) => ({ ...k }));
-    [...links].sort((a, b) => lo(a.from) - lo(b.from) || ro(a.to) - ro(b.to)).forEach((k) => { const n = at(L, k.from); k.y0 = n.out; n.out += k.rows * U; });
-    [...links].sort((a, b) => ro(a.to) - ro(b.to) || lo(a.from) - lo(b.from)).forEach((k) => { const n = at(R, k.to); k.y1 = n.in; n.in += k.rows * U; });
+    [...links].sort((a, b) => lo(a.from) - lo(b.from) || fi(a) - fi(b) || ro(a.to) - ro(b.to) || ti(a) - ti(b)).forEach((k) => { k.y0 = take(at(L, k.from), fi(k), k.rows); });
+    [...links].sort((a, b) => ro(a.to) - ro(b.to) || ti(a) - ti(b) || lo(a.from) - lo(b.from) || fi(a) - fi(b)).forEach((k) => { k.y1 = take(at(R, k.to), ti(k), k.rows); });
 
     const sel = o.selected;
     let out = `<defs><linearGradient id="${o.id}-fade" x1="1" x2="0" y1="0" y2="0"><stop offset="0" style="stop-color:var(--text-muted);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--text-muted);stop-opacity:0"/></linearGradient></defs>`;
-    // The bands first, under the blocks.
-    links.forEach((k) => {
-      const to = at(R, k.to), tone = to.tone === 'none' ? 'warm' : 'teal';
-      const p = bandPath(LX + BW, k.y0, k.y0 + k.rows * U, RX, k.y1, k.y1 + k.rows * U);
-      const off = sel && k.from !== sel ? ' off' : '';
-      out += group(k.key, k.aria, band(p, tone), off);
+    // The bands first, under the blocks; its bubble hangs from the middle of its widest band.
+    const byKey = new Map();
+    links.forEach((k) => { if (!byKey.has(k.key)) byKey.set(k.key, []); byKey.get(k.key).push(k); });
+    const MX = (LX + BW + RX) / 2;
+    byKey.forEach((ks, key) => {
+      const tone = at(R, ks[0].to).tone === 'none' ? 'warm' : 'teal';
+      const paths = ks.map((k) => band(bandPath(LX + BW, k.y0, k.y0 + k.rows * U, RX, k.y1, k.y1 + k.rows * U), tone)).join('');
+      const big = ks.reduce((a, b) => (b.rows > a.rows ? b : a));
+      const mid = (big.y0 + big.y1) / 2;
+      out += group(key, ks[0].aria, paths, sel && ks[0].from !== sel ? ' off' : '', [MX, mid, mid + big.rows * U], ` data-from="${ks[0].from}" data-to="${ks[0].to}"`);
     });
     // The rows never pointed at: a band back towards the left that fades into nothing.
     R.filter((n) => n.tone === 'never').forEach((n) => {
       const x0 = LX + BW + (RX - LX - BW) * 0.38;
       out += `<path d="${bandPath(x0, n.y + 2, n.y + NEVER - 2, RX, n.y + 2, n.y + NEVER - 2)}" fill="url(#${o.id}-fade)"/>`;
     });
-    // The left blocks, with their labels.
+    // The left blocks, each with its label and then its query marker.
     L.forEach((n) => {
       const cls = sel ? (n.key === sel ? ' picked' : ' dim') : '';
-      const mark = n.query ? qmark(LX - 22, n.y + n.h / 2, n.query, n.queryName) : '';
-      const lx = n.query ? LX - 26 : LX - 8;
-      out += group(n.key, n.aria, hit(0, n.y - 2, LX + BW + 2, n.h + 4) + block(LX, n.y, n.h) + txt(lx, n.y + n.h / 2, n.label, { anchor: 'end' }), `${cls}${o.selectable ? ' pick' : ''}`) + mark;
+      const cy = n.y + n.h / 2;
+      out += group(n.key, n.aria, hit(0, n.y - 2, LX + BW + 2, n.h + 4) + block(LX, n.y, n.h) + parting(n, LX) + txt(LX - 26, cy, n.label, { anchor: 'end' }), `${cls}${o.selectable ? ' pick' : ''}`, [LX + BW / 2, n.y, n.y + n.h]) + qmark(LX - 22, cy, n.queryName);
     });
-    // The right blocks, with their labels; with a group chosen, how many of each block come from it.
-    R.forEach((n) => {
+    // The right blocks, each with its label and then its query marker; with a group chosen, how many of each block
+    // come from it.
+    R.forEach((n, i) => {
       const from = sel ? links.filter((k) => k.to === n.key && k.from === sel).reduce((s, k) => s + k.rows, 0) : null;
       const label = sel && n.tone !== 'never' ? n.selLabel(from) : n.label;
       const dim = sel && n.tone !== 'never' && !from ? ' dim' : '';
-      out += group(n.key, n.aria, hit(RX - 2, n.y - 2, W - RX + 2, n.h + 4) + block(RX, n.y, n.h, n.tone) + txt(RX + BW + 8, n.y + n.h / 2, label, n.tone === 'never' ? { fill: 'var(--text-muted)' } : {}), dim);
+      const cy = n.y + n.h / 2, id = `${o.id}-r${i}`, guess = label.replace(/<[^>]+>/g, '').length * 6;
+      out += group(n.key, n.aria, hit(RX - 2, n.y - 2, W - RX + 2, n.h + 4) + block(RX, n.y, n.h, n.tone) + parting(n, RX) + txt(RX + BW + 8, cy, label, { id, ...(n.tone === 'never' ? { fill: 'var(--text-muted)' } : {}) }), dim, [RX + BW / 2, n.y, n.y + n.h]) + qmark(RX + BW + 12 + guess, cy, n.queryName, id, dim);
     });
     const heads = `<div class="sk-heads"><span style="right:${r1(100 - ((LX + BW) / W) * 100)}%">${o.heads[0]}</span><span style="left:${r1((RX / W) * 100)}%">${o.heads[1]}</span></div>`;
     return `${o.hint || ''}${heads}<svg class="mini sk-svg${sel ? ' has-pick' : ''}" viewBox="0 0 ${W} ${Math.ceil(H)}" role="group" aria-label="${o.aria}">${out}</svg>`
-      + `<div class="rc-legend"><span>finds its one row</span><span class="n">no row in Banks</span><span class="q">never pointed at</span></div>`;
+      + `<div class="rc-legend"><span>finds its one row</span><span class="n">no row in ${o.target || 'Banks'}</span><span class="q">never pointed at</span></div>`;
+  }
+  // A marker after a label on the right goes right after its end, once the label is measured.
+  function placeMarks() {
+    document.querySelectorAll('a.sk-q[data-after]').forEach((a) => {
+      const t = document.getElementById(a.dataset.after), g = a.querySelector('g');
+      if (!t || !g) return;
+      const b = t.getBBox(), m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(g.getAttribute('transform'));
+      g.setAttribute('transform', `translate(${r1(b.x + b.width + 4)},${m[2]})`);
+    });
   }
 
   // The names above the flow, each with its query marker (DEC-UX-408).
   const marker = (name) => `${name}<a class="q-mark" href="${QD}" title="A new query on ${name}, in the Project EDA · Credit leads per bank" aria-label="Open a new query on ${name}"><i class="ph-fill ph-terminal-window" aria-hidden="true"></i></a>`;
   const HEADS = [marker('Credit leads'), marker('Banks')];
   const PAIRS = [['L1', 'KBC'], ['L1', 'ING'], ['L2', 'KBC'], ['L3', 'KBC'], ['L3', 'ING'], ['L3', 'Belfius'], ['L5', 'Argenta'], ['L6', 'ING']];
-  const BANKS = ['KBC', 'ING', 'Belfius', 'BNP'];
   const leadsOf = (bank) => PAIRS.filter(([, b]) => b === bank).map(([l]) => l);
   const banksOf = (lead) => PAIRS.filter(([l]) => l === lead).map(([, b]) => b);
   const code = (s) => `<code>${s}</code>`;
-  const tip = (key, title, body) => { TIPS[key] = `<b>${title}</b>${body}`; };
-  const finding = (key, title, what) => { FINDINGS[key] = [title, what, QD]; };
-  const noRow = (key, rows, sel) => ({ key, tone: 'none', rows, aria: 'No row in Banks: Argenta, 1 row. Opens in Query', label: `<tspan fill="var(--text-primary)" font-weight="500">no row in Banks</tspan> · Argenta · 1 row`, selLabel: (n) => `<tspan fill="var(--text-primary)" font-weight="500">no row in Banks</tspan> · ${n} of 1` });
-  const never = (key) => ({ key, tone: 'never', rows: 0, aria: 'BNP, never pointed at. Opens in Query', label: 'BNP · never pointed at' });
+  const NONE_Q = 'the rows that find no row in Banks', NEVER_Q = 'BNP, never pointed at';
+  const noRow = (key, label) => {
+    say(key, 'No row in Banks', 'Argenta · 1 row', `From L5: a ${code('bank_id')} that finds no row in Banks.`, 'these rows, whole');
+    return { key, tone: 'none', rows: 1, aria: 'No row in Banks: Argenta, 1 row', label: label || `${strong('no row in Banks')} · Argenta · 1 row`, selLabel: (n) => `${strong('no row in Banks')} · ${n} of 1`, queryName: NONE_Q };
+  };
+  const never = (key, label) => {
+    say(key, 'Never pointed at', 'BNP', 'A row of Banks no credit lead was sent to.', 'the banks no credit lead was sent to');
+    return { key, tone: 'never', rows: 0, aria: 'BNP, never pointed at', label: label || 'BNP · never pointed at', queryName: NEVER_Q };
+  };
 
   // Option 1: a band per pair. A block per credit lead and per bank, each as high as its pairs; one band per row.
   function option1() {
     const p = 'o1-';
-    const leads = ['L1', 'L2', 'L3', 'L6', 'L5'];
-    const left = leads.map((l) => {
-      const n = banksOf(l).length;
-      tip(p + l, `Credit lead ${l} · ${plural(n, 'row', 'rows')}`, `sent to ${banksOf(l).join(', ')}`);
-      finding(p + l, `Credit lead ${l}`, `Its ${plural(n, 'row', 'rows')}, each with the bank it was sent to. Open in Query.`);
-      return { key: p + l, rows: n, aria: `Credit lead ${l}, to ${plural(n, 'bank', 'banks')}. Opens in Query`, label: `<tspan fill="var(--text-primary)" style="font-family:var(--font-mono, ui-monospace, monospace)">${l}</tspan> · ${plural(n, 'bank', 'banks')}` };
+    const left = ['L1', 'L2', 'L3', 'L6', 'L5'].map((l) => {
+      const bs = banksOf(l), n = bs.length;
+      say(p + l, 'A credit lead', `${l} · ${plural(n, 'bank', 'banks')}`, `Sent to ${list(bs)}: ${plural(n, 'row', 'rows')}.`, `${l} with its banks`);
+      return { key: p + l, rows: n, aria: `Credit lead ${l}, to ${plural(n, 'bank', 'banks')}`, label: `${mono(l)} · ${plural(n, 'bank', 'banks')}`, queryName: `credit lead ${l}, with its banks` };
     });
     const right = ['KBC', 'ING', 'Belfius'].map((b) => {
-      const n = leadsOf(b).length;
-      tip(p + b, `${b} · ${plural(n, 'row', 'rows')}`, `from ${leadsOf(b).join(', ')}`);
-      finding(p + b, b, `The ${plural(n, 'credit lead', 'credit leads')} sent to it, and its row in Banks. Open in Query.`);
-      return { key: p + b, tone: 'teal', rows: n, aria: `${b}, from ${plural(n, 'credit lead', 'credit leads')}. Opens in Query`, label: `<tspan fill="var(--text-primary)" style="font-family:var(--font-mono, ui-monospace, monospace)">${b}</tspan> · ${plural(n, 'credit lead', 'credit leads')}` };
+      const ls = leadsOf(b), n = ls.length;
+      say(p + b, 'A bank', `${b} · ${plural(n, 'credit lead', 'credit leads')}`, `From ${list(ls)}: ${plural(n, 'row', 'rows')}, each finding its one row in Banks.`, `all credit leads sent to ${b}`);
+      return { key: p + b, tone: 'teal', rows: n, aria: `${b}, from ${plural(n, 'credit lead', 'credit leads')}`, label: `${mono(b)} · ${plural(n, 'credit lead', 'credit leads')}`, queryName: `all credit leads sent to ${b}` };
     });
-    right.push(never(p + 'never'), noRow(p + 'none', 1));
-    tip(p + 'never', 'BNP · never pointed at', 'a row of Banks no credit lead was sent to');
-    finding(p + 'never', 'BNP, never pointed at', 'The rows of Banks no credit lead was sent to. Open in Query.');
-    tip(p + 'none', 'No row in Banks · 1 row', `${code('Argenta')}, from L5: a bank_id that finds no row in Banks`);
-    finding(p + 'none', 'No row in Banks', 'The rows whose bank_id finds no row in Banks: Argenta, from L5. Open in Query these rows, whole.');
+    right.push(never(p + 'never'), noRow(p + 'none'));
     const links = PAIRS.map(([l, b]) => {
-      const key = `${p}${l}-${b}`, to = b === 'Argenta' ? p + 'none' : p + b;
-      tip(key, `${l} → ${b}`, b === 'Argenta' ? '1 row · points nowhere: Argenta is in no row of Banks' : '1 row · finds its one row in Banks');
-      finding(key, `${l} → ${b}`, 'This row of Credit leads per bank, with its row in Banks. Open in Query.');
-      return { key, from: p + l, to, rows: 1, aria: `${l} to ${b}, 1 row. Opens in Query` };
+      const key = `${p}${l}-${b}`;
+      say(key, 'A band · 1 row', `${l} → ${b}`, b === 'Argenta' ? 'Points nowhere: Argenta is in no row of Banks.' : 'Finds its one row in Banks.', 'this row with its bank');
+      return { key, from: p + l, to: b === 'Argenta' ? p + 'none' : p + b, rows: 1, aria: `${l} to ${b}, 1 row` };
     });
     return flow({ id: 'o1', heads: HEADS, left, right, links, aria: 'A band per pair: five credit leads on the left, KBC, ING and Belfius on the right, one band for each of the 8 rows; L5 to Argenta goes to no row in Banks; BNP is never pointed at' });
   }
 
   // Groups of credit leads by how many banks they go to, as Options 2 and 3 draw them.
   const LEAD_GROUPS = [1, 2, 3].map((n) => ({ n, leads: ['L1', 'L2', 'L3', 'L5', 'L6'].filter((l) => banksOf(l).length === n) }));
-  const groupLabel = (g) => `<tspan fill="var(--text-primary)">to ${plural(g.n, 'bank', 'banks')}</tspan> · ${plural(g.leads.length, 'credit lead', 'credit leads')}`;
+  const groupLabel = (g) => `${prim(`to ${plural(g.n, 'bank', 'banks')}`)} · ${plural(g.leads.length, 'credit lead', 'credit leads')}`;
 
-  // Option 2: grouped by how many links each side has.
+  // Option 2: grouped by how many links each side has. A group is as tall as its members times their links, and says
+  // so; a group of few members is parted per member, so a credit lead with two banks is one part twice as tall
+  // (OP-ED-29). Its bands run per pair, so each arrives in the part of its bank.
   function option2() {
     const p = 'o2-';
-    const groups = [...LEAD_GROUPS].reverse();
-    const left = groups.map((g) => {
-      const rows = g.n * g.leads.length, key = `${p}to${g.n}`;
-      tip(key, `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')}`, `${g.leads.join(', ')} · ${plural(rows, 'row', 'rows')}`);
-      finding(key, `Credit leads sent to ${plural(g.n, 'bank', 'banks')}`, `${g.leads.join(', ')}, with the banks they were sent to. Open in Query.`);
-      return { key, rows, aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${g.leads.join(', ')}. Opens in Query`, label: groupLabel(g) };
-    });
-    const bankGroups = [3, 1].map((n) => ({ n, banks: ['KBC', 'ING', 'Belfius'].filter((b) => leadsOf(b).length === n) }));
-    const right = bankGroups.map((g) => {
-      const rows = g.n * g.banks.length, key = `${p}from${g.n}`;
-      tip(key, `From ${plural(g.n, 'credit lead', 'credit leads')} · ${plural(g.banks.length, 'bank', 'banks')}`, `${g.banks.join(', ')} · ${plural(rows, 'row', 'rows')}`);
-      finding(key, `Banks that get ${plural(g.n, 'credit lead', 'credit leads')}`, `${g.banks.join(', ')}, with the credit leads sent to them. Open in Query.`);
-      return { key, tone: 'teal', rows, aria: `Banks that get ${plural(g.n, 'credit lead', 'credit leads')}: ${g.banks.join(', ')}. Opens in Query`, label: `<tspan fill="var(--text-primary)">from ${plural(g.n, 'credit lead', 'credit leads')}</tspan> · ${plural(g.banks.length, 'bank', 'banks')}` };
-    });
-    right.push({ ...never(p + 'never'), label: 'never pointed at · 1 bank' }, { ...noRow(p + 'none', 1), label: '<tspan fill="var(--text-primary)" font-weight="500">no row in Banks</tspan> · 1 value · 1 row' });
-    tip(p + 'never', 'Never pointed at · 1 bank', 'BNP: no credit lead was sent to it');
-    finding(p + 'never', 'Banks never pointed at', 'BNP: no credit lead was sent to it. Open in Query.');
-    tip(p + 'none', 'No row in Banks · 1 row', `${code('Argenta')}, from L5`);
-    finding(p + 'none', 'No row in Banks', 'The rows whose bank_id finds no row in Banks: Argenta, from L5. Open in Query these rows, whole.');
-    // The rows between the groups.
+    const BANK_ORDER = ['KBC', 'ING', 'Belfius', 'Argenta'];
+    const first = (l) => Math.min(...banksOf(l).map((b) => BANK_ORDER.indexOf(b)));
     const groupOfLead = (l) => `${p}to${banksOf(l).length}`;
     const groupOfBank = (b) => (b === 'Argenta' ? `${p}none` : `${p}from${leadsOf(b).length}`);
-    const sums = {};
-    PAIRS.forEach(([l, b]) => { const k = `${groupOfLead(l)}|${groupOfBank(b)}`; (sums[k] ||= []).push(`${l} → ${b}`); });
-    const links = Object.entries(sums).map(([k, pairs]) => {
-      const [from, to] = k.split('|'), key = `${from}-${to.slice(p.length)}`;
-      tip(key, `${plural(pairs.length, 'row', 'rows')}`, pairs.join(' · '));
-      finding(key, `${plural(pairs.length, 'row', 'rows')} between two groups`, `${pairs.join(', ')}. Open in Query.`);
-      return { key, from, to, rows: pairs.length, aria: `${plural(pairs.length, 'row', 'rows')}: ${pairs.join(', ')}. Opens in Query` };
+    const left = [...LEAD_GROUPS].reverse().map((g) => {
+      const rows = g.n * g.leads.length, key = `${p}to${g.n}`, leads = [...g.leads].sort((a, b) => first(a) - first(b));
+      const each = leads.map((l) => `${l} to ${list(banksOf(l))}`);
+      say(key, 'A group of credit leads', `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')} × ${g.n}`,
+        `${each.join(', ')}: ${plural(rows, 'row', 'rows')}.${g.n > 1 ? ` Drawn ${TIMES[g.n]} as tall as a credit lead with one bank: once per bank it goes to.` : ''}`, 'these credit leads with their banks');
+      return { key, rows, parts: leads.map((l) => ({ key: l, rows: g.n })), aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${list(leads)}`, label: `${groupLabel(g)} × ${g.n}`, queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}, with their banks` };
     });
-    return flow({ id: 'o2', heads: HEADS, left, right, links, aria: 'Grouped by how many links each side has: credit leads sent to 3, 2 and 1 banks on the left; banks that get 3 and 1 credit leads on the right; no row in Banks; BNP never pointed at' });
+    const right = [3, 1].map((n) => {
+      const banks = ['KBC', 'ING', 'Belfius'].filter((b) => leadsOf(b).length === n), rows = n * banks.length, key = `${p}from${n}`;
+      say(key, 'A group of banks', `From ${plural(n, 'credit lead', 'credit leads')} · ${plural(banks.length, 'bank', 'banks')} × ${n}`,
+        `${banks.map((b) => `${b} from ${list(leadsOf(b))}`).join('; ')}: ${plural(rows, 'row', 'rows')}.`, 'these banks with their credit leads');
+      return { key, tone: 'teal', rows, parts: banks.map((b) => ({ key: b, rows: n })), aria: `Banks that get ${plural(n, 'credit lead', 'credit leads')}: ${list(banks)}`, label: `${prim(`from ${plural(n, 'credit lead', 'credit leads')}`)} · ${plural(banks.length, 'bank', 'banks')} × ${n}`, queryName: `the banks that get ${plural(n, 'credit lead', 'credit leads')}, with their credit leads` };
+    });
+    right.push(never(p + 'never', 'never pointed at · 1 bank'), noRow(p + 'none', `${strong('no row in Banks')} · 1 value · 1 row`));
+    const between = {};
+    PAIRS.forEach(([l, b]) => { const k = `${groupOfLead(l)}|${groupOfBank(b)}`; (between[k] ||= []).push(`${l} → ${b}`); });
+    const name = (k) => ({ [`${p}to1`]: 'the credit leads sent to 1 bank', [`${p}to2`]: 'the credit leads sent to 2 banks', [`${p}to3`]: 'the credit leads sent to 3 banks', [`${p}from3`]: 'the banks that get 3 credit leads', [`${p}from1`]: 'the bank that gets 1 credit lead', [`${p}none`]: 'no row in Banks' }[k]);
+    const links = PAIRS.map(([l, b]) => {
+      const from = groupOfLead(l), to = groupOfBank(b), key = `${from}-${to.slice(p.length)}`, pairs = between[`${from}|${to}`];
+      say(key, `A band · ${plural(pairs.length, 'row', 'rows')}`, pairs.join(' · '), `From ${name(from)} to ${name(to)}.`, 'these rows with their banks');
+      return { key, from, to, fromPart: l, toPart: b, rows: 1, aria: `${plural(pairs.length, 'row', 'rows')}: ${pairs.join(', ')}` };
+    });
+    return flow({ id: 'o2', heads: HEADS, left, right, links, aria: 'Grouped by how many links each side has: credit leads sent to 3, 2 and 1 banks on the left, each as tall as its credit leads times their banks; banks that get 3 and 1 credit leads on the right; no row in Banks; BNP never pointed at' });
   }
+
+  // Option 2 on a wide dataset (?data=views): Credit leads per listing viewed, the listings a credit lead viewed before
+  // applying, against Listings. Data Hub groups each side in at most 6 ranges that each hold about as many rows, with
+  // round bounds (OP-ED-30). Every group is its members times their links on average, and the rows add up.
+  const VL = [['1–4', 3160, 2.4], ['5–12', 950, 8], ['13–30', 382, 20], ['31–60', 174, 44], ['61–120', 88, 86], ['121–240', 46, 165]];
+  const VR = [['1', 7552, 1], ['2–3', 3145, 2.4], ['4–6', 1575, 4.8], ['7–12', 838, 9], ['13–25', 419, 18], ['26–80', 209, 36]];
+  // The rows between the ranges; the last column is no row in Listings.
+  const VM = [[652, 848, 1082, 1344, 1639, 1951, 68], [851, 1013, 1184, 1348, 1504, 1640, 60], [1090, 1189, 1272, 1325, 1354, 1353, 57], [1360, 1359, 1331, 1271, 1190, 1088, 57], [1638, 1499, 1344, 1175, 1008, 844, 60], [1961, 1640, 1347, 1079, 847, 648, 68]];
+  const VNONE = { values: 251, rows: 370 }, VLISTINGS = 21400;
+  const vrows = ([, n, avg]) => Math.round(n * avg);
+  const VTOTAL = VL.reduce((s, g) => s + vrows(g), 0), VLEADS = VL.reduce((s, g) => s + g[1], 0), VVIEWED = VR.reduce((s, g) => s + g[1], 0);
+  VL.forEach((g, i) => { if (VM[i].reduce((s, x) => s + x, 0) !== vrows(g)) throw new Error(`views: left ${g[0]} does not add up`); });
+  VR.forEach((g, j) => { if (VM.reduce((s, r) => s + r[j], 0) !== vrows(g)) throw new Error(`views: right ${g[0]} does not add up`); });
+  if (VM.reduce((s, r) => s + r[6], 0) !== VNONE.rows || VLEADS !== 4800) throw new Error('views: the totals do not add up');
+  const VNEVER = VLISTINGS - VVIEWED;
+  const words = (b) => b.replace('–', ' to ');
+  const option2Views = () => {
+    const p = 'o2v-';
+    const left = VL.map((g, i) => {
+      const [b, n, avg] = g, rows = vrows(g), key = `${p}l${i}`;
+      say(key, 'A group of credit leads', `${b} listings · ${plural(n, 'credit lead', 'credit leads')} × ${fmt(avg)}`, `${plural(n, 'credit lead', 'credit leads')} viewed ${words(b)} listings each, ${fmt(avg)} on average: ${fmt(rows)} rows.`, 'these credit leads with the listings they viewed');
+      return { key, rows, aria: `Credit leads that viewed ${words(b)} listings: ${fmt(n)}`, label: `${prim(`${b} listings`)} · ${plural(n, 'credit lead', 'credit leads')} × ${fmt(avg)}`, queryName: `the credit leads that viewed ${words(b)} listings, with their listings` };
+    });
+    const right = VR.map((g, j) => {
+      const [b, n, avg] = g, rows = vrows(g), key = `${p}r${j}`, by = b === '1' ? '1 credit lead' : `${b} credit leads`;
+      say(key, 'A group of listings', `By ${by} · ${plural(n, 'listing', 'listings')} × ${fmt(avg)}`, `${plural(n, 'listing', 'listings')}, each viewed by ${words(by)}${avg !== 1 ? `, ${fmt(avg)} on average` : ''}: ${fmt(rows)} rows.`, 'these listings with their credit leads');
+      return { key, tone: 'teal', rows, aria: `Listings viewed by ${words(by)}: ${fmt(n)}`, label: `${prim(`by ${by}`)} · ${plural(n, 'listing', 'listings')} × ${fmt(avg)}`, queryName: `the listings viewed by ${words(by)}, with their credit leads` };
+    });
+    say(`${p}never`, 'Never pointed at', `${fmt(VNEVER)} listings`, 'Rows of Listings no credit lead viewed.', 'these listings');
+    say(`${p}none`, 'No row in Listings', `${fmt(VNONE.values)} values · ${fmt(VNONE.rows)} rows`, `Values of ${code('listing_id')} that find no row in Listings.`, 'these rows, whole');
+    right.push({ key: `${p}never`, tone: 'never', rows: 0, aria: `${fmt(VNEVER)} listings never viewed`, label: `never viewed · ${fmt(VNEVER)} listings`, queryName: 'the listings never viewed' },
+      { key: `${p}none`, tone: 'none', rows: VNONE.rows, aria: `No row in Listings: ${VNONE.values} values, ${VNONE.rows} rows`, label: `${strong('no row in Listings')} · ${fmt(VNONE.values)} values · ${fmt(VNONE.rows)} rows`, queryName: 'the rows that find no row in Listings' });
+    const links = [];
+    VM.forEach((row, i) => row.forEach((rows, j) => {
+      const key = `${p}l${i}-${j}`, to = j < 6 ? `${p}r${j}` : `${p}none`, toName = j < 6 ? `the listings viewed by ${words(VR[j][0])} ${VR[j][0] === '1' ? 'credit lead' : 'credit leads'}` : 'no row in Listings';
+      say(key, 'A band', `${fmt(rows)} rows`, `From the credit leads that viewed ${words(VL[i][0])} listings to ${toName}.`, 'these rows');
+      links.push({ key, from: `${p}l${i}`, to, rows, aria: `${fmt(rows)} rows` });
+    }));
+    const chips = (g) => g.map(([b]) => `<span class="mm-chip">${b}</span>`).join('');
+    const hint = `<p class="sk-caption">A wide dataset, to show the ranges: <b>Credit leads per listing viewed</b>, the listings a credit lead viewed before applying, one row per credit lead and listing, ${fmt(VTOTAL)} rows; ${code('listing_id')} against Listings, ${fmt(VLISTINGS)} rows.</p>
+      <div class="mm-bounds" id="bounds"><p><span class="lbl">Grouped by</span>${chips(VL)}<span>listings viewed</span></p><p><span class="lbl">and by</span>${chips(VR)}<span>credit leads per listing</span></p>
+      <p class="mm-bounds-foot"><span class="when-view"><button class="btn-quiet outline sm" type="button" data-bounds="edit"><i class="ph ph-pencil-simple"></i>Change</button></span><span class="when-edit"><button class="btn-primary sm" type="button" data-bounds="done"><i class="ph ph-arrow-clockwise"></i>Run again</button><button class="btn-quiet sm" type="button" data-bounds="done">Cancel</button></span><span class="prop" title="The ranges a many to many is grouped by (OP-ED-30)">a proposal</span><span class="when-view">Proposed by Data Hub: at most 6 groups, each holding about as many rows, with round bounds.</span><span class="when-edit">Set the bounds; Run again groups by them.</span></p></div>`;
+    return flow({ id: 'o2v', heads: [marker('Credit leads'), marker('Listings')], target: 'Listings', left, right, links, lx: 300, rx: 560, unit: 44 / 7600, hint, aria: `Credit leads per listing viewed, grouped in ranges: credit leads by how many listings they viewed on the left, listings by how many credit leads viewed them on the right` });
+  };
 
   // Option 3: the credit leads grouped by how many banks they go to, the banks by name; a group can be chosen, to see
   // where its credit leads end up.
@@ -663,47 +768,45 @@
     const p = 'o3-';
     const left = LEAD_GROUPS.map((g) => {
       const rows = g.n * g.leads.length, key = `${p}to${g.n}`;
-      tip(key, `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')}`, `${g.leads.join(', ')} · ${plural(rows, 'row', 'rows')}<br>${picked === key ? 'Tap again to let go' : 'Tap to see where they end up'}`);
-      return { key, rows, aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${g.leads.join(', ')}. ${picked === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: groupLabel(g), query: QD, queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}` };
+      say(key, 'A group of credit leads', `To ${plural(g.n, 'bank', 'banks')} · ${plural(g.leads.length, 'credit lead', 'credit leads')}`, `${list(g.leads)}: ${plural(rows, 'row', 'rows')}.`, 'these credit leads with their banks', picked === key ? 'Tap the group again, or Esc, to let go.' : 'Tap the group to see where its credit leads end up.');
+      return { key, rows, aria: `Credit leads sent to ${plural(g.n, 'bank', 'banks')}: ${list(g.leads)}. ${picked === key ? 'Chosen; tap to let go' : 'Tap to see where they end up'}`, label: groupLabel(g), queryName: `the credit leads sent to ${plural(g.n, 'bank', 'banks')}, with their banks` };
     });
     const right = ['KBC', 'ING', 'Belfius'].map((b) => {
-      const n = leadsOf(b).length, key = p + b;
-      tip(key, `${b} · ${plural(n, 'row', 'rows')}`, `from ${leadsOf(b).join(', ')}`);
-      finding(key, b, `The ${plural(n, 'credit lead', 'credit leads')} sent to it. Open in Query.`);
-      const name = `<tspan fill="var(--text-primary)" style="font-family:var(--font-mono, ui-monospace, monospace)">${b}</tspan>`;
-      return { key, tone: 'teal', rows: n, aria: `${b}, from ${plural(n, 'credit lead', 'credit leads')}. Opens in Query`, label: `${name} · ${plural(n, 'credit lead', 'credit leads')}`, selLabel: (k) => `${name} · <tspan fill="var(--text-primary)" font-weight="500">${k}</tspan> of its ${n}` };
+      const ls = leadsOf(b), n = ls.length, key = p + b;
+      say(key, 'A bank', `${b} · ${plural(n, 'credit lead', 'credit leads')}`, `From ${list(ls)}: ${plural(n, 'row', 'rows')}.`, `all credit leads sent to ${b}`);
+      return { key, tone: 'teal', rows: n, aria: `${b}, from ${plural(n, 'credit lead', 'credit leads')}`, label: `${mono(b)} · ${plural(n, 'credit lead', 'credit leads')}`, selLabel: (k) => `${mono(b)} · ${strong(k)} of its ${n}`, queryName: `all credit leads sent to ${b}` };
     });
-    right.push(never(p + 'never'), noRow(p + 'none', 1));
-    tip(p + 'never', 'BNP · never pointed at', 'a row of Banks no credit lead was sent to');
-    finding(p + 'never', 'BNP, never pointed at', 'The rows of Banks no credit lead was sent to. Open in Query.');
-    tip(p + 'none', 'No row in Banks · 1 row', `${code('Argenta')}, from L5`);
-    finding(p + 'none', 'No row in Banks', 'The rows whose bank_id finds no row in Banks: Argenta, from L5. Open in Query these rows, whole.');
-    const sums = {};
-    PAIRS.forEach(([l, b]) => { const k = `${p}to${banksOf(l).length}|${b === 'Argenta' ? p + 'none' : p + b}`; (sums[k] ||= []).push(`${l} → ${b}`); });
-    const links = Object.entries(sums).map(([k, pairs]) => {
+    right.push(never(p + 'never'), noRow(p + 'none'));
+    const between = {};
+    PAIRS.forEach(([l, b]) => { const k = `${p}to${banksOf(l).length}|${b === 'Argenta' ? p + 'none' : p + b}`; (between[k] ||= []).push(`${l} → ${b}`); });
+    const links = Object.entries(between).map(([k, pairs]) => {
       const [from, to] = k.split('|'), key = `${from}-${to.slice(p.length)}`;
-      tip(key, `${plural(pairs.length, 'row', 'rows')}`, pairs.join(' · '));
-      finding(key, `${plural(pairs.length, 'row', 'rows')}`, `${pairs.join(', ')}. Open in Query.`);
-      return { key, from, to, rows: pairs.length, aria: `${plural(pairs.length, 'row', 'rows')}: ${pairs.join(', ')}. Opens in Query` };
+      say(key, `A band · ${plural(pairs.length, 'row', 'rows')}`, pairs.join(' · '), to.endsWith('none') ? 'Points nowhere: Argenta is in no row of Banks.' : 'Each finds its one row in Banks.', 'these rows with their banks');
+      return { key, from, to, rows: pairs.length, aria: `${plural(pairs.length, 'row', 'rows')}: ${pairs.join(', ')}` };
     });
     const g = picked && LEAD_GROUPS.find((x) => `${p}to${x.n}` === picked);
-    const hint = `<p class="sk-caption mm-pick-line">${g ? `Chosen: the ${plural(g.leads.length, 'credit lead', 'credit leads')} sent to ${plural(g.n, 'bank', 'banks')}, ${g.leads.join(', ')}. Each bank says how many of its rows come from them. Tap the group again, or Esc, to let go.` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
+    const hint = `<p class="sk-caption mm-pick-line">${g ? `Chosen: the ${plural(g.leads.length, 'credit lead', 'credit leads')} sent to ${plural(g.n, 'bank', 'banks')}, ${list(g.leads)}. Each bank says how many of its rows come from them. Tap the group again, or Esc, to let go.` : 'Tap a group on the left to see where its credit leads end up.'}</p>`;
     return flow({ id: 'o3', heads: HEADS, left, right, links, selected: picked, selectable: true, hint, aria: 'Credit leads grouped by how many banks they go to, on the left; the banks by name on the right, KBC, ING and Belfius, then no row in Banks and BNP never pointed at. A group can be chosen' });
   }
 
-  const KIND = '<p class="rc-kind"><b>Many to many</b>: a credit lead to many banks, a bank to many credit leads<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">relatesTo</span><span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a proposal</span></p>';
+  const kind = (one, many) => `<p class="rc-kind"><b>Many to many</b>: a credit lead to many ${many}, a${/^[aeiou]/.test(one) ? 'n' : ''} ${one} to many credit leads<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">relatesTo</span><span class="prop" title="How Relationships hold draws a many to many (OP-ED-29)">a proposal</span></p>`;
   const READINGS = [['ph ph-check', 'Expected'], ['ph ph-bookmark-simple', 'Known…'], ['ph ph-flag', 'A problem…']];
   const foot = (ask) => `<div class="rc-card-foot"><div class="rc-ask"><i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${ask}</span></div><div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([icon, label]) => `<button class="rc-reading" aria-pressed="false" type="button"><i class="${icon}"></i>${label}</button>`).join('')}</div></div>`;
-  const card = (id, chart, conclusion, ask) => `<section class="rc-card" id="${id}" aria-label="bank_id">${KIND}<div class="rc-card-body full"><div class="rc-chart">${chart}</div></div><div class="rc-rule"></div><p class="rc-card-conclusion">${conclusion}</p>${foot(ask)}</section>`;
+  const card = (id, chart, conclusion, ask, k = kind('bank', 'banks')) => `<section class="rc-card" id="${id}" aria-label="bank_id">${k}<div class="rc-card-body full"><div class="rc-chart">${chart}</div></div><div class="rc-rule"></div><p class="rc-card-conclusion">${conclusion}</p>${foot(ask)}</section>`;
   const CONCLUSION = '<b>1 value finds no row in Banks</b>: Argenta, on 1 of the 8 rows, from L5. The other 7 find their one bank. L3 goes to three banks and L1 to two; KBC and ING get three credit leads each. BNP is never pointed at.';
   const ASK = '1 value points nowhere. What is Argenta?';
+  const V_CONCLUSION = `<b>${fmt(VNONE.values)} values find no row in Listings</b>, on ${fmt(VNONE.rows)} of the ${fmt(VTOTAL)} rows. The ${fmt(VLEADS)} credit leads viewed from 1 to 240 listings each: ${fmt(VL[0][1])} viewed 1 to 4, ${fmt(VL[5][1])} more than 120. ${fmt(VVIEWED)} listings were viewed, ${fmt(VNEVER)} never.`;
+  const V_ASK = `${fmt(VNONE.values)} values point nowhere. What are they?`;
+  const WEIGH = VIEWS
+    ? 'A group is as tall as its rows: its credit leads times the listings each viewed. A credit lead that viewed eight listings is drawn eight times, once per listing; the bands leave it side by side, as the overlap itself cannot be drawn.'
+    : 'A credit lead with two banks is drawn twice as tall: once per bank it goes to. The bands leave it side by side, as the overlap itself cannot be drawn.';
 
   const form = `<div class="rc-form"><div class="rules"><label class="match-pick"><span class="lbl">Matched against</span><select aria-label="What bank_id is matched against"><option>Banks · proposed</option></select></label>
     <p class="match-of"><span class="maturity" data-level="4" data-no-tooltip></span><span>4 · Explored · a dimension · one row per bank</span></p>
-    <div class="match-tools"><button class="btn-quiet outline" type="button" data-finding="details" title="Its Summary, as Query shows it"><i class="ph ph-info"></i>Details</button><a class="btn-quiet outline" href="${QD}" title="A new query in the Project of this EDA, reading only Banks: its whole rows, and its rows per identifier"><i class="ph ph-terminal-window"></i>Open in Query</a></div>
+    <div class="match-tools"><button class="btn-quiet outline" type="button" data-pop="details" title="Its Summary, as Query shows it"><i class="ph ph-info"></i>Details</button><a class="btn-quiet outline" href="${QD}" title="A new query in the Project of this EDA, reading only Banks: its whole rows, and its rows per identifier"><i class="ph ph-terminal-window"></i>Open in Query</a></div>
     <p class="not-offered">Proposed by Data Hub: one row per bank, the highest Level.</p>
     <p class="not-offered">An empty value is left to Nulls per Key Field.</p></div></div>`;
-  FINDINGS.details = ['Banks · 4 rows', 'Every bank a credit lead can be sent to: KBC, ING, Belfius and BNP. A dimension, one row per bank, 4 · Explored. Open in Query its whole rows.', QD];
+  say('details', 'Matched against', 'Banks · 4 rows', 'Every bank a credit lead can be sent to: KBC, ING, Belfius and BNP. A dimension, one row per bank, 4 · Explored.', 'its whole rows');
 
   const cardsEl = document.getElementById('cards');
   function render() {
@@ -713,70 +816,135 @@
         <p class="mm-option"><b>Option 1</b> · a band per pair</p>
         ${card('option1', option1(), CONCLUSION, ASK)}
         <p class="mm-trade"><i class="ph ph-scales"></i>Clear on a few rows; at thousands of credit leads every band crosses every other.</p>
-        <p class="mm-option"><b>Option 2</b> · grouped by how many links each side has</p>
-        ${card('option2', option2(), CONCLUSION, ASK)}
+        <p class="mm-option"><b>Option 2</b> · grouped by how many links each side has${VIEWS ? ', on a wide dataset' : ''}</p>
+        ${VIEWS ? card('option2', option2Views(), V_CONCLUSION, V_ASK, kind('listing', 'listings')) : card('option2', option2(), CONCLUSION, ASK)}
+        <p class="mm-trade"><i class="ph ph-arrows-vertical"></i>${WEIGH}</p>
         <p class="mm-trade"><i class="ph ph-scales"></i>Works the same at thousands of rows; the names go into the groups, and a query opens them.</p>
         <p class="mm-option"><b>Option 3</b> · the credit leads grouped by how many banks, the banks by name; choose a group</p>
         ${card('option3', o3, CONCLUSION, ASK)}
         <p class="mm-trade"><i class="ph ph-scales"></i>Starts from the credit leads, the Resource of the EDA: how many banks each goes to, and where those of one kind end up.</p>
       </div></div></div>`;
+    placeMarks();
   }
   render();
+  document.fonts.ready.then(placeMarks);
 
-  // A tap on a group of Option 3 chooses it, a second tap or Esc lets it go; every other block and band opens in
-  // Query, narrowed to it (DEC-ED-45), in a small window where it was tapped.
-  const findingPop = document.getElementById('finding');
-  function openFinding(key, x, y) {
-    const [title, what, href] = FINDINGS[key];
-    findingPop.innerHTML = `<b>${title}</b><p>${what}</p><a class="btn-primary" href="${href}"><i class="ph ph-terminal-window"></i>Open in Query</a>`;
-    findingPop.style.left = `${Math.max(12, Math.min(x + 12, innerWidth - 316))}px`;
-    findingPop.style.top = `${Math.max(12, Math.min(y - 10, innerHeight - 170))}px`;
-    findingPop.hidden = false;
-    tipEl.hidden = true;
+  // The bubble of a part of the flow (DEC-UX-409), as the pop-out of the ⓘ (DEC-UX-57): it opens when the pointer
+  // rests on the part for a second, as on the ⓘ; keyboard
+  // focus and a tap open it at once. It hangs from the part with its arrow, under it or above it near the foot of the
+  // window, stays while the pointer is on the part or on it, and closes on leaving, Escape or scrolling. A tap on a
+  // group of Option 3 chooses it instead; a second tap or Esc lets it go.
+  const REST = 1000;
+  const bubble = document.createElement('div');
+  bubble.className = 'lc-pop sk-pop';
+  bubble.setAttribute('role', 'dialog');
+  bubble.hidden = true;
+  document.body.append(bubble);
+  let owner = null, pending = null, hovered = null, showT, hideT, hush = false;
+  // A block pointed at, or with its bubble open, keeps its bands lit.
+  const relight = () => {
+    document.querySelectorAll('g.sk.lit').forEach((b) => b.classList.remove('lit'));
+    [hovered, owner].forEach((el) => { if (el?.ownerSVGElement && !el.dataset.from) el.ownerSVGElement.querySelectorAll(`g.sk[data-from="${el.dataset.pop}"], g.sk[data-to="${el.dataset.pop}"]`).forEach((b) => b.classList.add('lit')); });
+  };
+  const anchorOf = (el) => {
+    if (el.dataset.ax) {
+      const svg = el.ownerSVGElement, m = svg.getScreenCTM(), pt = svg.createSVGPoint();
+      pt.x = +el.dataset.ax; pt.y = +el.dataset.at; const a = pt.matrixTransform(m);
+      pt.y = +el.dataset.ab; const b = pt.matrixTransform(m);
+      return { x: a.x, top: a.y, bottom: b.y };
+    }
+    const r = el.getBoundingClientRect();
+    return { x: r.left + Math.min(28, r.width / 2), top: r.top, bottom: r.bottom };
+  };
+  function show(el) {
+    clearTimeout(showT); clearTimeout(hideT); pending = null;
+    const p = POPS[el.dataset.pop];
+    if (!p) return;
+    if (owner && owner !== el) { owner.classList.remove('open'); owner.setAttribute('aria-expanded', 'false'); }
+    bubble.innerHTML = `<div class="lc-pop-head">${p.head}</div><div class="lc-pop-item sk-pop-item"><span class="sk-pop-title">${p.title}</span><span class="sk-pop-what">${p.what}</span>${p.extra ? `<span class="sk-pop-tap">${p.extra}</span>` : ''}<span class="sk-pop-foot"><a class="btn-primary sm" href="${QD}"><i class="ph ph-terminal-window"></i>Open in Query</a><span>${p.reads}</span></span></div>`;
+    bubble.setAttribute('aria-label', p.title.replace(/<[^>]+>/g, ''));
+    bubble.hidden = false;
+    const a = anchorOf(el), w = bubble.offsetWidth, h = bubble.offsetHeight;
+    const below = a.bottom + 12 + h <= innerHeight - 12;
+    const left = Math.min(Math.max(12, a.x - 32), innerWidth - w - 12);
+    bubble.dataset.side = below ? 'below' : 'above';
+    bubble.style.setProperty('--arrow-x', `${Math.min(Math.max(18, a.x - left), w - 18)}px`);
+    bubble.style.left = `${left}px`;
+    bubble.style.top = `${below ? a.bottom + 12 : a.top - h - 12}px`;
+    owner = el;
+    el.classList.add('open');
+    el.setAttribute('aria-expanded', 'true');
+    relight();
   }
+  function hide() {
+    clearTimeout(showT); clearTimeout(hideT); pending = null;
+    bubble.hidden = true;
+    if (owner) { owner.classList.remove('open'); owner.setAttribute('aria-expanded', 'false'); }
+    owner = null;
+    relight();
+  }
+  const leave = () => { clearTimeout(hideT); hideT = setTimeout(hide, 300); };
+  cardsEl.addEventListener('mouseover', (e) => {
+    const g = e.target.closest('g.sk[data-pop]');
+    if (!g) return;
+    if (hovered !== g) { hovered = g; relight(); }
+    if (g === owner) { clearTimeout(hideT); return; }
+    if (g === pending) return;
+    clearTimeout(showT); pending = g;
+    showT = setTimeout(() => show(g), REST);
+  });
+  cardsEl.addEventListener('mouseout', (e) => {
+    const g = e.target.closest('g.sk[data-pop]');
+    if (!g || g.contains(e.relatedTarget)) return;
+    if (hovered === g) { hovered = null; relight(); }
+    if (g === owner) { if (!bubble.contains(e.relatedTarget)) leave(); } else if (g === pending) { clearTimeout(showT); pending = null; }
+  });
+  bubble.addEventListener('mouseenter', () => clearTimeout(hideT));
+  bubble.addEventListener('mouseleave', (e) => { if (!owner || !owner.contains(e.relatedTarget)) leave(); });
+  cardsEl.addEventListener('focusin', (e) => { const g = e.target.closest?.('g.sk[data-pop]'); if (g && !hush && g.matches(':focus-visible')) show(g); });
+  cardsEl.addEventListener('focusout', (e) => { const g = e.target.closest?.('[data-pop]'); if (g && g === owner && !bubble.contains(e.relatedTarget)) leave(); });
+  bubble.addEventListener('focusout', (e) => { if (!bubble.contains(e.relatedTarget) && e.relatedTarget !== owner) leave(); });
+
   function choose(key) {
     picked = picked === key ? null : key;
-    tipEl.hidden = true;
+    hide();
+    hovered = null;
     render();
-    document.querySelector(`#option3 g.sk[data-finding="${picked || key}"]`)?.focus({ preventScroll: true });
-  }
-  function act(el, x, y) {
-    if (el.matches('g.sk.pick')) choose(el.dataset.finding);
-    else if (FINDINGS[el.dataset.finding]) openFinding(el.dataset.finding, x, y);
+    document.querySelector(`#option3 g.sk[data-pop="${picked || key}"]`)?.focus({ preventScroll: true });
   }
   cardsEl.addEventListener('click', (e) => {
+    const bounds = e.target.closest('[data-bounds]');
+    if (bounds) {
+      const box = document.getElementById('bounds'), edit = bounds.dataset.bounds === 'edit';
+      box.classList.toggle('editing', edit);
+      box.querySelectorAll('.mm-chip').forEach((c) => { if (edit) c.setAttribute('contenteditable', 'plaintext-only'); else c.removeAttribute('contenteditable'); });
+      if (edit) box.querySelector('.mm-chip').focus();
+      return;
+    }
     if (e.target.closest('a')) return;
-    const f = e.target.closest('[data-finding]');
-    if (!f) return;
+    const el = e.target.closest('[data-pop]');
+    if (!el) return;
     e.stopPropagation();
-    act(f, e.clientX, e.clientY);
+    if (el.matches('g.sk.pick')) choose(el.dataset.pop);
+    else show(el);
   });
   cardsEl.addEventListener('keydown', (e) => {
-    const f = e.target.closest && e.target.closest('g.sk');
-    if (!f || (e.key !== 'Enter' && e.key !== ' ')) return;
+    const el = e.target.closest?.('g.sk[data-pop]');
+    if (!el || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
-    const r = f.getBoundingClientRect();
-    act(f, r.left + r.width / 2, r.top + r.height / 2);
+    if (el.matches('.pick')) { choose(el.dataset.pop); return; }
+    show(el);
+    bubble.querySelector('a')?.focus();
   });
-  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; findingPop.hidden = true; if (picked) { picked = null; render(); } });
-  document.addEventListener('click', (e) => { if (!findingPop.hidden && !e.target.closest('#finding') && !e.target.closest('[data-finding]')) findingPop.hidden = true; });
-
-  // The hover of the flow: a band or block shows its rows, beside the pointer.
-  const tipEl = document.createElement('div');
-  tipEl.className = 'sk-tip';
-  tipEl.setAttribute('role', 'tooltip');
-  tipEl.hidden = true;
-  document.body.append(tipEl);
-  const placeTip = (x, y) => {
-    tipEl.style.left = `${Math.min(x + 14, innerWidth - tipEl.offsetWidth - 12)}px`;
-    tipEl.style.top = `${Math.min(y + 16, innerHeight - tipEl.offsetHeight - 12)}px`;
-  };
-  const showTip = (g, x, y) => { if (!TIPS[g.dataset.tip]) return; tipEl.innerHTML = TIPS[g.dataset.tip]; tipEl.hidden = false; placeTip(x, y); };
-  cardsEl.addEventListener('mouseover', (e) => { const g = e.target.closest('g.sk'); if (g) showTip(g, e.clientX, e.clientY); });
-  cardsEl.addEventListener('mousemove', (e) => { if (!tipEl.hidden && e.target.closest('g.sk')) placeTip(e.clientX, e.clientY); });
-  cardsEl.addEventListener('mouseout', (e) => { const g = e.target.closest('g.sk'); if (g && !g.contains(e.relatedTarget)) tipEl.hidden = true; });
-  cardsEl.addEventListener('focusin', (e) => { const g = e.target.closest && e.target.closest('g.sk'); if (!g) return; const r = g.getBoundingClientRect(); showTip(g, r.right - 40, r.top); });
-  cardsEl.addEventListener('focusout', () => { tipEl.hidden = true; });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const was = owner, back = was && bubble.contains(document.activeElement);
+    hide();
+    if (back) { hush = true; was.focus({ preventScroll: true }); hush = false; }
+    if (picked) { picked = null; render(); }
+  });
+  document.addEventListener('click', (e) => { if (!bubble.hidden && !bubble.contains(e.target) && !e.target.closest('[data-pop]')) hide(); });
+  document.addEventListener('scroll', (e) => { if (!bubble.hidden && !bubble.contains(e.target)) hide(); }, true);
 }
 </script>
 </body>
