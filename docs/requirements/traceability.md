@@ -9,7 +9,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 
 | File | Requirements | Edge cases | Decisions | Open points |
 | --- | --- | --- | --- | --- |
-| [Data Hub design principles](../design/principles.md) | – | – | 398 | 152 (28 open, 124 done) |
+| [Data Hub design principles](../design/principles.md) | – | – | 399 | 152 (28 open, 124 done) |
 | [Backlog](../overview/backlog.md) | – | – | – | 7 (5 open, 2 done) |
 | [Data Hub](../overview/data-hub.md) | – | – | 78 | – |
 | [Open themes](../overview/open-themes.md) | – | – | 6 | 47 (7 open, 40 done) |
@@ -27,7 +27,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 17 (1 proposed, 16 implemented) | 4 (4 implemented) | 13 | 2 (1 open, 1 done) |
 | [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 8 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
-| [EDA](functional/15-eda.md) | 24 (24 implemented) | – | 47 | 17 (9 open, 8 done) |
+| [EDA](functional/15-eda.md) | 24 (24 implemented) | – | 51 | 23 (12 open, 11 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
 | [Claude](functional/17-claude.md) | 43 (1 proposed, 42 implemented) | 5 (5 implemented) | 24 | 12 (7 open, 5 done) |
 | [Localisation](non-functional/localisation.md) | 12 (8 specified, 3 implemented, 1 withdrawn) | – | – | – |

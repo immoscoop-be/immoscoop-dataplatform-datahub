@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<!--
+  Screen: the whole screen of Values without a match on Credit leads, drawn on 2026-12-03 for Max in the rows of
+  DEC-UX-385, DEC-UX-397 and DEC-UX-406, as eda-probe-impossible.html draws one EDA-Probe: in the tab Steps of its EDA,
+  one column. Credit leads is a fact, one row per credit lead; two of its Key Fields are mapped: lead_source references
+  a lead source (leadSource.leadSourceId), office_id an office (office.officeId).
+  - Its name; no concept between brackets, as none is planned for it (OP-ED-16).
+  - The introduction box: the drawing of its card, animated once with Replay: the values of a field, each finding its
+    row in the list of its Entity, one pointing nowhere; Why; What; and What you get.
+  - The line of the run. Before its first run: Not run yet, what it reads, both Resources, and Run, which runs on the
+    fields that have a list and leaves out office_id (a proposal). After it: Look at this, the conclusion over its
+    fields, what waits for a reading, when it ran, by whom and what it read, Open in Query and Run again.
+  - A row per mapped Key Field, in the order of the Resource Card, each needed (DEC-ED-19, DEC-ED-31), so "needed: a Key
+    Field" stands where Remove would. On the grey, what it is matched against (a proposal): the lists of its Entity the
+    User sees, Resources that carry the identity as `is` (DEC-RC-06), the one whose Grain is the identity alone proposed,
+    another to choose, such as its history; a Resource that only groups by it, such as Weekly lead volume, not offered;
+    and a box, ticked, to look up what has no match in the other lists, to tell an ended value from one that never was
+    (a proposal). On the white card, its result: on the left the share of rows with and without a match, then each value
+    without a match with its rows and when it came in, on a timeline, each opening Query (DEC-ED-45); on the right its
+    numbers; then its conclusion and its readings.
+  - office_id: no Resource the User may see lists the offices. Its row says so without naming what they may not see,
+    offers Ask the Data Team, and its card says it stays not covered under Gaps (a proposal); the EDA-Probe is not
+    complete until it is (DEC-ED-19, DEC-ED-27).
+  - Add a field, under the rows: a mapped field that is not a Key Field, its list proposed, removable. Under it, lead_id,
+    the identity of the row itself, left to The grain holds; a field without a mapping is not offered.
+  Known… and A problem… select the reading and open its sheet, as on every EDA-Probe (DEC-UX-388).
+  Proposals, for Max: the split with Relationships hold, what a value is matched against, a Key Field with no list the
+  User may see, ended values, and what counts and what it reads (the open points proposed with this drawing).
+  Switches: Run, Not run yet (the default, ?run=before) or Its result (?run=after); ?sheet=known or ?sheet=problem,
+  with ?run=after; ?theme=dark.
+  Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
+  Decisions: DEC-ED-16, DEC-ED-17, DEC-ED-19, DEC-ED-21, DEC-ED-27, DEC-ED-31, DEC-ED-45, DEC-RC-05, DEC-RC-06,
+  DEC-UX-332, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-UX-406.
+  Rules: ../principles.md  ·  Placeholder content only.
+-->
+<html lang="en" data-role="owner">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<title>Data Hub — EDA · Values without a match</title>
+<style>
+  :root {
+    --sk-line: color-mix(in srgb, var(--text-muted) 45%, transparent);
+    --sk-head: color-mix(in srgb, var(--text-secondary) 70%, transparent);
+    --sk-ink: color-mix(in srgb, var(--text-muted) 38%, transparent);
+    --sk-paper: var(--surface-solid);
+  }
+  .eda-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .tone[data-tone="warmup-chip"] { color: var(--text-secondary); background: none; outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
+  .tab.soon { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
+  .pd-ill { margin: 0 32px 0 0; padding: 8px; border-radius: var(--radius-md); background: var(--surface-solid); position: relative; max-width: 300px; }
+  .pd-ill-svg { width: 100%; height: auto; display: block; }
+  .replay { all: unset; cursor: pointer; position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-meta); color: var(--text-muted); padding: 2px 6px; border-radius: var(--radius-pill); }
+  .replay:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .vol-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .vb-chart, .vb-calm { margin-top: 10px; }
+  .vb-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--text-small); } .vb-top b { font-weight: 500; }
+  .calm-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .calm-row:hover rect:first-of-type { fill: color-mix(in srgb, var(--col-teal) 30%, transparent); }
+  .calm-key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .calm-key > span { display: inline-flex; gap: 6px; align-items: center; }
+  .calm-key i { display: inline-block; }
+  .k-line { width: 18px; height: 1.5px; background: var(--col-slate); } .k-box { width: 14px; height: 9px; border: 1.2px solid var(--col-slate); border-radius: 2px; }
+  .k-med { width: 2px; height: 12px; background: var(--text-primary); } .k-sd { width: 18px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--col-teal) 25%, transparent); }
+  .unit { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-solid); }
+  .unit .seg[disabled] { color: color-mix(in srgb, var(--text-muted) 60%, transparent); cursor: not-allowed; }
+  .ut-note { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+
+
+  .rc-conclusion { font-size: 15px; line-height: 1.5; margin: 8px 0 4px; }
+  .rc-waiting { margin: 0 0 12px; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-waiting b { color: var(--signal-warn); font-weight: 500; }
+  .rc-tone { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); font-weight: 500; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
+  .rc-cards { display: flex; flex-direction: column; gap: 10px; }
+
+  /* The card of a result: title, line, body (chart left, numbers right), line, conclusion, foot. */
+  .rc-card { border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); container-type: inline-size; }
+  .rc-rule { height: 1px; margin: 0 16px; background: var(--tint-active); }
+  .rc-card-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: center; padding: 14px 16px; }
+  @container (max-width: 620px) { .rc-card-body { grid-template-columns: 1fr; gap: 14px; } }
+  .rc-chart { min-width: 0; max-width: 560px; }
+  .rc-nums { border-collapse: collapse; width: 100%; font-size: var(--text-small); }
+  .rc-nums th { text-align: left; font-weight: 400; color: var(--text-secondary); padding: 4px 0; }
+  .rc-nums td { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; padding: 4px 0 4px 12px; white-space: nowrap; }
+  .rc-nums td.warn { color: var(--signal-warn); }
+  .rc-nums th, .rc-nums td { border: 0; }
+  .rc-nums tr + tr th, .rc-nums tr + tr td { border-top: 1px solid var(--tint-hover); }
+  .rc-nums th small { display: block; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-card-conclusion { margin: 0; padding: 10px 16px 12px; font-size: var(--text-small); line-height: 1.55; }
+  .rc-card-conclusion .warn { color: var(--signal-warn); font-weight: 500; }
+  .rc-card-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px 12px; border-top: 1px solid var(--tint-active); }
+  .rc-ask { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: var(--text-small); }
+  .rc-ask i { font-size: 17px; flex: none; }
+  .rc-ask b { font-weight: 500; white-space: nowrap; }
+  .rc-ask span { color: var(--text-secondary); }
+  .rc-row.open .rc-ask i, .rc-row.open .rc-ask b { color: var(--signal-warn); }
+  .rc-ask .done { color: var(--col-teal-ink); }
+  .rc-ask .muted { color: var(--text-muted); }
+  .rc-readings { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+  @container (max-width: 560px) {
+    .rc-card-foot { flex-direction: column; align-items: stretch; }
+    .rc-readings { flex-direction: column; }
+    .rc-readings .rc-reading { justify-content: center; }
+  }
+  .rc-reading { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 500; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .rc-reading:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
+  .rc-reading:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-reading.on { background: var(--text-primary); color: var(--surface-solid); box-shadow: none; }
+  .rc-row:not(.open) .rc-reading:not(.on) { color: var(--text-muted); box-shadow: 0 0 0 1px var(--tint-hover); }
+
+  /* Charts. */
+  .rc-timeline { position: relative; height: 54px; }
+  .rc-timeline .span { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: var(--col-teal); }
+  .rc-timeline .gap { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 40%, transparent) 3px 6px); }
+  .rc-timeline .today { position: absolute; top: 12px; height: 28px; border-left: 1.5px solid var(--text-primary); }
+  .rc-timeline .lbl { position: absolute; top: 36px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+  .rc-timeline .lbl.top { top: -2px; transform: translateX(-100%); color: var(--text-primary); }
+  .rc-timeline .lbl.end { transform: translateX(-100%); }
+  .rc-bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; }
+  .rc-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; font-size: 10px; color: var(--text-muted); }
+  .rc-bars i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--col-teal); }
+  .rc-bars i.warn { background: var(--signal-warn); }
+  .rc-stack { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--col-teal); }
+  .rc-stack i { display: block; margin-left: auto; background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 45%, transparent) 3px 6px); }
+  .rc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .rc-chip { font-size: var(--text-meta); padding: 1px 7px; border-radius: var(--radius-pill); outline: 1px dashed var(--signal-warn); outline-offset: -1px; color: var(--text-secondary); }
+  .rc-legend { display: flex; gap: 12px; margin-top: 8px; font-size: 10px; color: var(--text-muted); }
+  .rc-legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--col-teal); }
+  .rc-legend span.w::before { background: var(--signal-warn); }
+  svg.rc-spark { width: 100%; height: 110px; display: block; }
+  svg.rc-spark .line { fill: none; stroke: var(--col-teal-ink); stroke-width: 1.6; }
+  svg.rc-spark .hole { fill: color-mix(in srgb, var(--signal-warn) 25%, transparent); }
+  svg.rc-spark .axis { fill: var(--text-muted); font-size: 10px; }
+  svg.rc-spark .mark { stroke: var(--text-primary); stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+  /* What was recorded, once saved, under the foot of the card. */
+  .rc-badge { display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: 500; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-secondary); }
+  .rc-badge.issue { background: var(--signal-urgent); color: var(--text-on-urgent); }
+  .rc-made { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rc-made div { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-small); line-height: 1.5; }
+  .rc-made div .rc-badge { flex: none; }
+  .rc-made small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rc-made a { margin-left: auto; flex: none; font-size: var(--text-meta); color: var(--text-secondary); }
+  .rc-ask .issue { color: var(--signal-urgent); }
+
+  /* The sheet of a reading (DEC-UX-388): Known… and A problem… open it from the right; the card stays as it is.
+     On top what it is about, the result in a sentence; then a Known Gap and a pitfall, flat, each a box to tick that
+     opens the form of the Resource Card without its own frame and buttons; one Save and Cancel at its foot. */
+  .rd-kicker { display: flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rd-kicker code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+  .rd-kicker .issue { color: var(--signal-urgent); }
+  .rd-sheet h2 { margin-top: 4px; }
+  .rd-result { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rd-result b { color: var(--text-primary); font-weight: 500; }
+  .rd-lead { margin: 12px 0 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rd-body { flex: 1; overflow: auto; margin: 6px -22px 0; padding: 0 22px; }
+  .rd-sec { padding: 14px 0; }
+  .rd-sec + .rd-sec { border-top: 1px solid var(--tint-hover); }
+  .rd-sec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--text-small); cursor: pointer; }
+  .rd-sec-head input { margin: 0; accent-color: var(--text-primary); }
+  .rd-sec-head b { font-weight: 500; }
+  .rd-sec-head small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rd-sheet .sheet-foot p { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+  .rc-fits { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); }
+  .text-link { all: unset; cursor: pointer; font-size: var(--text-meta); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+  /* The date field, the date field of a period and the hint of a title are in base.css (DEC-UX-393, 394, 395). */
+  /* The GapForm is the Resource Card's own, .gap-form of base.css (DEC-UX-390). In the sheet it is bare: no frame and no
+     buttons of its own, as the sheet has one Save (DEC-UX-388). A locked part shows its value, with why, and no ×. */
+  .gap-form.bare { outline: 0; padding: 0 0 0 24px; margin-top: 10px; }
+  .gap-form .value-chips select { flex: 1; min-width: 100px; width: auto; border: 0; padding: 2px 0; background: none; font: var(--text-small) var(--font-family); color: var(--text-secondary); }
+  .gap-form .value-chips .code { display: inline-flex; align-items: center; font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-sub); padding: 2px 4px 2px 8px; border-radius: var(--radius-chip); }
+  .scope-edit.locked .scope-edit-head .locked-why { flex: 1; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .scope-locked { margin: 0; font-size: var(--text-small); color: var(--text-primary); }
+  .scope-locked .code { font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-solid); padding: 2px 8px; border-radius: var(--radius-chip); margin-right: 4px; }
+  .text-locked { margin: 0; padding: 8px 10px; border-radius: var(--radius-field); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+
+  /* The page of an EDA-Probe: head, introduction box, the line of the run, the rows, Add. */
+  .rc-page { background: var(--surface-solid); border-radius: var(--radius-lg); padding: 18px 22px 24px; }
+  .rc-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; }
+  .rc-kicker { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-title { font-size: 20px; font-weight: 500; margin: 2px 0 14px; }
+  .rc-concept { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
+  .rc-concept a { color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; }
+  .rc-concept sup { font-size: 11px; color: var(--text-muted); margin-left: 1px; }
+  .rc-intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  @media (max-width: 1100px) { .rc-intro { grid-template-columns: 200px 1fr 1fr; } .rc-intro > :last-child { grid-column: 2 / -1; } }
+  .rc-intro h3 { font-size: var(--text-small); font-weight: 500; margin: 0 0 4px; }
+  .rc-intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .rc-intro-draw { border-radius: var(--radius-sm); background: var(--surface-sub); padding: 10px; }
+  .rc-intro-draw svg { width: 100%; height: auto; display: block; }
+  .rc-runline { display: flex; align-items: flex-start; gap: 16px; margin: 18px 0 12px; }
+  .rc-runline-left { flex: 1; min-width: 0; }
+  .rc-runline-left .rc-conclusion { margin: 6px 0 2px; }
+  .rc-runline-left .rc-waiting { margin: 0; }
+  .rc-runline-right { display: flex; align-items: center; gap: 12px; flex: none; }
+  /* A row per field: its head, the field and what it is, with Remove in the top right corner; then its form and its card. */
+  .rc-row { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
+  .rc-row-head { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 0 8px 4px; }
+  .rc-row-head code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; }
+  .rc-row-head .plus { color: var(--text-muted); font-size: var(--text-small); }
+  .rc-row-head small { font-size: var(--text-meta); color: var(--text-muted); white-space: nowrap; }
+  /* The tools of a row, on the right of its title: Open in Query, then Remove (DEC-ED-45). */
+  .rc-row-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+  .rc-row-q { box-sizing: border-box; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; text-decoration: none; }
+  .rc-row-q:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-q-all { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
+  .rc-row-x:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-row-x:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  /* The alert box is in base.css (DEC-UX-386); the chips in its list are those of this screen. */
+  .alert-box-what .rc-badge { flex: none; }
+  .rc-pick { font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  /* A field not run yet: a text in the middle of the white card, nothing else. */
+  .rc-notrun { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; }
+  .rc-notrun p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+  .rc-row-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .rc-row.with-form .rc-row-body { grid-template-columns: 260px minmax(0, 1fr); }
+  /* A row that waits for a reading: the dashed edge and the warm colour go around the whole row; the card inside looks the same in every state. */
+  .rc-row.open { background: color-mix(in srgb, var(--signal-warn) 7%, var(--surface-sub)); outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .rc-form { padding: 2px 4px; font-size: var(--text-small); }
+  .rc-form label { display: block; margin-bottom: 10px; }
+  .rc-form label > span { display: block; font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 4px; }
+  .rc-form input[type=number], .rc-form select { font: inherit; font-size: var(--text-small); width: 100%; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  .rc-form .check { display: flex; gap: 8px; align-items: center; font-size: var(--text-small); }
+  .rc-form .hint { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; margin: 0; }
+  .rc-form .lists { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rc-form .lists span { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .rc-addrow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 14px; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); color: var(--text-secondary); font-size: var(--text-small); font-weight: 500; }
+  .rc-addrow:hover { background: var(--tint-hover); }
+  .rc-addrow:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-addrow[hidden] { display: none; }
+  .rc-notes { margin-top: 24px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
+  .rc-notes b { color: var(--text-primary); font-weight: 500; }
+
+  /* This screen: the page sits in the tab Steps; the drawing of the card in the introduction box. */
+  .tab-content .rc-page { padding: 0; background: none; }
+  .rc-intro .pd-ill { margin: 0; max-width: none; padding: 0; background: none; }
+  .rc-intro .replay { top: -4px; right: -4px; }
+  .rc-form .lbl { display: block; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 6px; }
+  .rc-form .check + .check { margin-top: 6px; }
+  .rc-form .check select { width: auto; padding: 3px 8px; }
+  .rc-form .unit-line { margin: 0 0 12px; }
+  .rc-form .group + .group { margin-top: 14px; }
+  .rc-chart .vb-chart { margin-top: 0; }
+  .rc-card-body:has(.vb-chart) { align-items: start; }
+  .rc-chart .vb-calm { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-hover); }
+  /* How calm, per unit opens on a click (DEC-UX-387); closed, its line gives the range from 7 to 28 days. */
+  .calm-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); font-weight: 500; color: var(--text-primary); border-radius: var(--radius-sm); }
+  .calm-toggle i { transition: transform .15s; }
+  .calm-toggle:hover { color: var(--text-secondary); }
+  .calm-toggle:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .vb-calm.open .calm-toggle i { transform: rotate(90deg); }
+  .vb-calm:not(.open) > :not(.vb-top) { display: none; }
+  .vb-calm:not(.open) .vb-top .meta:not(.calm-sum), .vb-calm.open .calm-sum { display: none; }
+  .vb-calm .calm-sum { font-variant-numeric: tabular-nums; }
+  /* The switches of the prototype stay out of the way of a sheet or the alert box. */
+  body:has(.sheet:not([hidden])) .proto-switch, body:has(.alert-box:not([hidden])) .proto-switch { display: none; }
+  /* A finding on a chart: the period without rows, a click offers Open in Query, narrowed to it (DEC-ED-45). */
+  .rc-finding { cursor: pointer; }
+  rect.rc-finding:hover { stroke: var(--signal-warn); stroke-width: 1.5; }
+  .finding-pop { position: fixed; z-index: 50; width: 300px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--surface-solid); box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font-size: var(--text-small); }
+  .finding-pop[hidden] { display: none; }
+  .finding-pop b { font-weight: 500; }
+  .finding-pop p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.45; }
+  .finding-pop a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .rc-row-head .needed { font-size: var(--text-meta); color: var(--text-muted); margin-left: auto; padding-right: 6px; }
+  /* Impossible values: the rules of a field on the grey, its charts on the card, the window of a rule. */
+  .rc-row.with-form .rc-row-body { grid-template-columns: 280px minmax(0, 1fr); }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .rules .lbl { display: block; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 4px; }
+  .rule { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 4px 0; font-size: var(--text-small); cursor: pointer; }
+  .rc-form .rule { display: grid; margin: 0; }
+  .rc-form .rule > span { display: block; margin: 0; font-size: var(--text-small); color: var(--text-primary); line-height: 1.4; }
+  .rc-form .rule.off > span { color: var(--text-secondary); }
+  .rc-form .val { display: inline-flex; margin: 0; }
+  .rc-form .val > span { display: inline; margin: 0; font-size: 12px; color: var(--text-primary); }
+  .rule > i { font-size: 16px; color: var(--text-primary); margin-top: 1px; }
+  .rule.off > i { color: var(--text-muted); }
+  .rule.off > span { color: var(--text-secondary); }
+  .rule small { display: block; color: var(--text-muted); font-size: var(--text-meta); line-height: 1.45; }
+  .rule.new { grid-template-columns: 18px 1fr 24px; background: color-mix(in srgb, var(--col-teal) 10%, var(--surface-solid)); border-radius: var(--radius-sm); padding: 6px; margin: 4px -6px; }
+  .inp { display: inline-block; min-width: 64px; padding: 0 8px; margin-left: 4px; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-muted); font-size: var(--text-meta); }
+  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .cond > i { color: var(--text-muted); }
+  .cond-word { font-style: italic; }
+  .inp-filled { display: inline-block; padding: 0 8px; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+  .rule-x { all: unset; cursor: pointer; color: var(--text-muted); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); }
+  .rule-x:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .rule-vals { font-size: var(--text-small); }
+  .rule-vals > small { display: block; color: var(--text-muted); font-size: var(--text-meta); line-height: 1.45; margin: 2px 0 8px; }
+  .vals { display: flex; flex-wrap: wrap; gap: 6px; }
+  .val { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font-size: 12px; cursor: pointer; }
+  .val .code { font-family: var(--font-mono, ui-monospace, monospace); }
+  .val i { font-size: 14px; color: var(--text-muted); }
+  .val.on i { color: var(--text-primary); }
+  .val small { color: var(--text-muted); font-size: 10.5px; }
+  .needs { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: var(--text-meta); line-height: 1.45; color: var(--signal-warn); }
+  .needs i { margin-top: 2px; }
+  .add-rule { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; margin: 8px 0 0 -8px; padding: 4px 8px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-secondary); }
+  .add-rule:hover, .add-rule.on { background: var(--tint-hover); color: var(--text-primary); }
+  .add-rule:focus-visible { outline: 2px solid var(--text-secondary); }
+  .rc-chart svg.mini { width: 100%; height: auto; display: block; }
+  .rc-ex { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; margin: 10px 0 0; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-ex .meta { color: var(--text-muted); }
+  .rc-ex code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-primary); }
+  .rc-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 4px 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .rc-note i { margin-top: 2px; }
+  .rc-note code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+  .rc-runline-right .meta.waits { color: var(--text-muted); }
+  /* Values without a match: the list a field is matched against, on the grey; a field with no list; the chart. */
+  .rule.opt { cursor: pointer; }
+  .rule .of-level { color: var(--text-muted); font-size: var(--text-meta); }
+  .prop { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); font-size: 10.5px; line-height: 16px; color: var(--text-muted); outline: 1px dashed var(--text-muted); outline-offset: -1px; vertical-align: 1px; }
+  .rc-form .not-offered { margin: 6px 0 0; font-size: var(--text-meta); line-height: 1.45; color: var(--text-muted); }
+  .rc-form .also { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--tint-hover); }
+  .rc-form .ask-dt { display: inline-flex; gap: 6px; align-items: center; margin-top: 10px; font-size: var(--text-meta); padding: 4px 10px; }
+  .rc-nolist { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; padding: 16px 24px; text-align: center; }
+  .rc-nolist i { font-size: 20px; color: var(--text-muted); }
+  .rc-nolist p { margin: 0; max-width: 440px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rc-nolist p + p { color: var(--text-muted); font-size: var(--text-meta); }
+  g.rc-finding .hit { fill: transparent; }
+  g.rc-finding:hover .hit { fill: var(--tint-hover); }
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="rail" aria-label="Main navigation">
+  <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
+  <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
+  <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
+  <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
+  <a class="nav-btn active" href="eda.html" data-label="EDA" aria-label="EDA" aria-current="page"><i class="ph-fill ph-binoculars"></i><span class="flare top"></span><span class="flare bottom"></span></a>
+  <a class="nav-btn" href="monitoring-start.html" data-label="Monitoring" aria-label="Monitoring"><i class="ph-fill ph-pulse"></i></a>
+  <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
+  <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
+  <div class="spacer"></div>
+  <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
+</nav>
+<aside class="panel" aria-label="EDA">
+ <div class="panel-inner">
+  <div style="display:flex;align-items:center;gap:4px">
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0"><a href="eda.html" style="color:inherit;text-decoration:none">EDA</a></h1>
+   <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
+  </div>
+  <label class="search" style="margin-top:12px"><i class="ph ph-magnifying-glass"></i><input type="search" placeholder="Search Resources" aria-label="Search Resources"></label>
+  <div class="panel-label">Credits</div>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="warmup" aria-label="In progress"></span><span>Weekly lead volume</span></a>
+  <a class="mc-filter on" aria-current="page" href="eda.html"><span class="tone-dot" data-tone="warmup" aria-label="In progress"></span><span>Credit leads</span></a>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Lead sources</span></a>
+  <div class="panel-label">Listings</div>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Asking prices</span></a>
+  <div class="panel-label">Ready for an EDA</div>
+  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>Listing states</span></a>
+  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>Views</span></a>
+  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>CTAs</span></a>
+ </div>
+</aside>
+<main class="main">
+<div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits · Credit leads</div>
+<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
+ <div style="flex:1;min-width:280px"><h1 class="page-title">Credit leads</h1>
+ <p class="meta" style="display:block;margin-top:4px;line-height:1.5">Its EDA, started on 24 November by An Claes, its Owner. A fact: one row per credit lead.</p></div>
+ <a class="btn-quiet outline" href="query.html?from=eda&amp;q=project" title="The Project EDA · Credit leads, in Query" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-folders"></i>Its queries · 2</a>
+ <a class="btn-quiet outline" href="resource-overview.html?ov=maturity&amp;lvl=eda" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-arrow-square-out"></i>Open the Resource</a>
+</div>
+<div class="eda-facts">
+ <span class="tone" data-tone="warmup-chip"><i class="ph ph-hourglass-medium"></i>In progress</span>
+ <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
+</div>
+<div class="tabs" role="tablist">
+ <a class="tab" href="eda.html?tab=overview" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
+ <a class="tab on" href="eda.html?state=progress" role="tab" aria-selected="true" style="text-decoration:none">Steps</a>
+ <a class="tab soon" href="eda.html?tab=profile" role="tab" aria-selected="false" style="text-decoration:none" title="Opens once the EDA-Setup is complete">Profile</a>
+</div>
+<div class="tab-content card">
+ <div class="rc-page">
+  <a class="rc-back" href="eda.html"><i class="ph ph-arrow-left"></i>All EDA-Steps</a>
+  <div class="rc-kicker" id="kicker"></div>
+  <h2 class="rc-title"><span id="title"></span> <span class="rc-concept" id="concept"></span></h2>
+
+  <!-- The introduction box: the drawing of its card, animated once with Replay; why, what, and what you get. -->
+  <section class="rc-intro" aria-label="About this EDA-Probe">
+   <div class="rc-intro-draw" id="drawing"><figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="Each value of lead_source finds its row in Lead sources, but kbc_live_v2 points nowhere"><defs><marker id="unm-arr" viewBox="0 0 6 6" refX="5.5" refY="3" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="var(--sk-head)"/></marker></defs><g><rect x="14" y="28" width="98" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
+<line x1="14" y1="52" x2="112" y2="52" stroke="var(--sk-head)" stroke-width="1.2"/>
+<line x1="14" y1="70" x2="112" y2="70" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="14" y1="88" x2="112" y2="88" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="14" y1="106" x2="112" y2="106" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="14" y1="124" x2="112" y2="124" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="14" y1="142" x2="112" y2="142" stroke="var(--sk-line)" stroke-width=".6"/>
+<svg x="56.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-primary)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
+<text x="63" y="24" font-size="7" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="500">lead_source</text>
+<rect x="150" y="28" width="88" height="114" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
+<line x1="150" y1="52" x2="238" y2="52" stroke="var(--sk-head)" stroke-width="1.2"/>
+<line x1="150" y1="70" x2="238" y2="70" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="150" y1="88" x2="238" y2="88" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="150" y1="106" x2="238" y2="106" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="150" y1="124" x2="238" y2="124" stroke="var(--sk-line)" stroke-width=".6"/>
+<svg x="187.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"/></svg>
+<text x="194" y="24" font-size="7" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">Lead sources</text></g><g data-t="250" data-a="fade"><text x="63" y="63.3" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">home_loan_sim</text><text x="63" y="81.3" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">search_page</text><text x="63" y="99.3" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">kbc_live</text><text x="63" y="117.3" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">kbc_live_v2</text><text x="63" y="135.3" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">search_page</text><text x="63" y="153.3" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">newsletter</text></g><g data-t="500" data-a="fade"><text x="194" y="63.3" font-size="6.4" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">home_loan_sim</text><text x="194" y="81.3" font-size="6.4" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">search_page</text><text x="194" y="99.3" font-size="6.4" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">kbc_live</text><text x="194" y="117.3" font-size="6.4" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">newsletter</text><text x="194" y="135.3" font-size="6.4" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">feasibility</text></g><g data-t="850" data-a="fade"><line x1="112" y1="61" x2="148" y2="61" stroke="var(--sk-head)" stroke-width=".9" marker-end="url(#unm-arr)"/></g><g data-t="1020" data-a="fade"><line x1="112" y1="79" x2="148" y2="79" stroke="var(--sk-head)" stroke-width=".9" marker-end="url(#unm-arr)"/></g><g data-t="1190" data-a="fade"><line x1="112" y1="97" x2="148" y2="97" stroke="var(--sk-head)" stroke-width=".9" marker-end="url(#unm-arr)"/></g><g data-t="1360" data-a="fade"><line x1="112" y1="133" x2="148" y2="79" stroke="var(--sk-head)" stroke-width=".9" marker-end="url(#unm-arr)"/></g><g data-t="1530" data-a="fade"><line x1="112" y1="151" x2="148" y2="115" stroke="var(--sk-head)" stroke-width=".9" marker-end="url(#unm-arr)"/></g><g data-t="1850" data-a="fade"><rect x="17" y="110" width="92" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/><line x1="112" y1="115" x2="132" y2="115" stroke="var(--signal-warn)" stroke-width="1.1" stroke-dasharray="2 2"/><text x="138.5" y="118.4" font-size="9.5" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">?</text></g><g data-t="2400" data-a="fade"><rect x="56" y="166.6" width="140" height="14.4" rx="7.2" fill="color-mix(in srgb, var(--signal-warn) 14%, var(--sk-paper))"/><text x="126" y="176.5" font-size="7.4" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">kbc_live_v2 points nowhere</text></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure></div>
+   <div><h3>Why</h3><p id="why"></p></div>
+   <div><h3>What</h3><p id="what"></p></div>
+   <div><h3>What you get</h3><p id="deliver"></p></div>
+  </section>
+
+  <!-- The line of the run: Data Hub's reading and the conclusion over its fields; when it ran, and Run again. -->
+  <div class="rc-runline">
+   <div class="rc-runline-left"><span class="rc-tone" id="tone"></span><p class="rc-conclusion" id="conclusion"></p><p class="rc-waiting" id="waiting"></p></div>
+   <div class="rc-runline-right" id="runright"></div>
+  </div>
+
+  <!-- A row per field: its rules on the grey, its result in a white card. -->
+  <div class="rc-cards" id="cards"></div>
+  <button class="rc-addrow" id="addrow"><i class="ph ph-plus"></i><span></span></button>
+  <p class="rc-note"><i class="ph ph-key"></i><span><code>lead_id</code> is the identity of the row itself: The grain holds checks it, not this probe. A field without a mapping is not offered.</span></p>
+ </div>
+</div>
+<div style="height:90px" aria-hidden="true"></div>
+</main>
+</div>
+<div class="alert-box-backdrop" id="alertback" hidden></div>
+<div class="alert-box" id="alertbox" role="alertdialog" aria-modal="true" aria-labelledby="alertbox-title" hidden></div>
+<div class="sheet-backdrop" id="readback" hidden></div>
+<aside class="sheet rd-sheet" id="readsheet" role="dialog" aria-modal="true" aria-labelledby="readsheet-title" hidden></aside>
+<div class="cal" id="cal" role="dialog" aria-label="Choose a day" hidden></div>
+<div class="finding-pop" id="finding" role="dialog" aria-label="A finding" hidden></div>
+
+<!-- The charts of each field, as drawn in the proposal: what cannot be shaded, and the rows as an example. -->
+<template id="chart-lead_source"><svg class="mini" viewBox="0 0 470 140" role="img" aria-label="98.8% of the rows of lead_source find a match in Lead sources; 3 values do not, with when they came in"><rect x="16" y="6" width="428" height="10" rx="3" fill="var(--col-teal)"/><rect x="446" y="6" width="10" height="10" rx="3" fill="var(--signal-warn)"/><text x="16" y="30" font-size="10" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">rows with a match · 98.8%</text><text x="456" y="30" font-size="10" fill="var(--signal-warn)" text-anchor="end" font-family="var(--font-family)" font-weight="500">without a match · 1.2%</text><g class="rc-finding" data-finding="v0" role="button" aria-label="Open kbc_live_v2 in Query"><rect class="hit" x="8" y="41" width="456" height="26" rx="4"/><text x="16" y="54" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">kbc_live_v2</text><text x="16" y="65.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">412 rows · since 14 Oct 2026, still coming in</text><line x1="228" y1="51" x2="456" y2="51" stroke="var(--sk-line)" stroke-width="1"/><rect x="444.1" y="47" width="11.9" height="8" rx="2" fill="var(--signal-warn)"/></g><g class="rc-finding" data-finding="v1" role="button" aria-label="Open simulation_start_v1 in Query"><rect class="hit" x="8" y="69" width="456" height="26" rx="4"/><text x="16" y="82" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">simulation_start_v1</text><text x="16" y="93.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">169 rows · ended Jun 2024, in its history</text><line x1="228" y1="79" x2="456" y2="79" stroke="var(--sk-line)" stroke-width="1"/><rect x="228.0" y="75" width="18.0" height="8" rx="2" fill="var(--signal-warn)"/></g><g class="rc-finding" data-finding="v2" role="button" aria-label="Open test_source in Query"><rect class="hit" x="8" y="97" width="456" height="26" rx="4"/><text x="16" y="110" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">test_source</text><text x="16" y="121.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">3 rows · one week, Mar 2025</text><line x1="228" y1="107" x2="456" y2="107" stroke="var(--sk-line)" stroke-width="1"/><rect x="306.0" y="103" width="3.0" height="8" rx="2" fill="var(--signal-warn)"/></g><line x1="228.0" y1="122" x2="228.0" y2="130" stroke="var(--sk-line)"/><text x="228" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">Apr 2024</text><line x1="289.8" y1="122" x2="289.8" y2="130" stroke="var(--sk-line)"/><text x="292.8" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2025</text><line x1="376.4" y1="122" x2="376.4" y2="130" stroke="var(--sk-line)"/><text x="379.4" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2026</text><line x1="456.0" y1="122" x2="456.0" y2="130" stroke="var(--sk-line)"/><text x="456" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="end" font-family="var(--font-family)" font-weight="400">today</text></svg></template>
+
+<div class="proto-switch" data-group="run" role="tablist" aria-label="Prototype: before or after its first run" style="left:110px;right:auto">Run
+ <button class="seg on" data-target="before" role="tab" aria-selected="true">Not run yet</button>
+ <button class="seg" data-target="after" role="tab" aria-selected="false">Its result</button>
+</div>
+<script src="app.js"></script>
+<script>
+{
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const PROBES = ['daterange', 'grain', 'volume', 'distribution', 'disguised'];
+  const NAMES = { unmatched: 'Values without a match', impossible: 'Impossible values', daterange: 'Date range', grain: 'The Grain holds', volume: 'Volume over time, with empty periods', distribution: 'Distribution of numbers', disguised: 'Disguised nulls' };
+  const probe = 'unmatched';
+  // Before its first run (the default) or after it.
+  let notRun = params.get('run') !== 'after';
+  document.getElementById('title').textContent = NAMES[probe];
+
+  // A card: its title, chart, numbers, conclusion, and its state: open, read (with the reading) or nothing to read.
+  const timeline = (from, to, gap, labels) => `<div class="rc-timeline"><span class="span" style="left:${from}%;width:${to - from}%"></span>${gap ? `<span class="gap" style="left:${gap[0]}%;width:${gap[1] - gap[0]}%"></span>` : ''}<span class="today" style="left:97%"></span>${labels.map(([t, x, c]) => `<span class="lbl ${c || ''}" style="left:${x}%">${t}</span>`).join('')}</div>`;
+  const bars = (vals, labels, warnFrom) => { const max = Math.max(...vals); return `<div class="rc-bars">${vals.map((v, i) => `<div><i class="${i >= warnFrom ? 'warn' : ''}" style="height:${Math.max(2, (v / max) * 86)}%"></i>${labels[i]}</div>`).join('')}</div>`; };
+  const spark = (hole) => {
+    const pts = []; for (let i = 0; i <= 60; i++) { if (hole && i >= 38 && i <= 39) continue; const y = 60 - 22 * Math.sin(i / 6) - (i % 7 === 3 ? 8 : 0) - i * 0.3; pts.push(`${(i / 60) * 100},${y}`); }
+    const split = hole ? [pts.slice(0, 38).join(' '), pts.slice(38).join(' ')] : [pts.join(' ')];
+    return `<svg class="rc-spark" viewBox="0 0 100 90" preserveAspectRatio="none">${hole ? '<rect class="hole" x="62.5" y="0" width="3.3" height="80"/>' : ''}${split.map((s) => `<polyline class="line" vector-effect="non-scaling-stroke" points="${s}"/>`).join('')}</svg><div class="rc-legend"><span>leads per week</span>${hole ? '<span class="w">a week without rows</span>' : ''}</div>`;
+  };
+  const histogram = (vals) => { const max = Math.max(...vals); return `<div class="rc-bars">${vals.map((v, i) => `<div><i style="height:${Math.max(2, (v / max) * 86)}%"></i>${i * 20}</div>`).join('')}</div><div class="rc-legend"><span>rows per value, in bins of 20</span></div>`; };
+  const stack = (share, chips) => `<div class="rc-stack">${share ? `<i style="width:${Math.max(share, 1.5)}%"></i>` : ''}</div>${chips.length ? `<div class="rc-chips">${chips.map((c) => `<span class="rc-chip">${c}</span>`).join('')}</div>` : ''}<div class="rc-legend"><span>says something</span><span class="w">says nothing</span></div>`;
+
+  const chartOf = (field) => document.getElementById('chart-' + field).innerHTML;
+  const DATA = {
+    tone: 'Look at this',
+    conclusion: '<b>3 of the 14 values of lead_source find no match</b> in Lead sources, on 584 rows (1.2%); <b>kbc_live_v2</b> still comes in. <b>office_id</b> is not covered: nothing you may see lists the offices.',
+    cards: [
+      { title: ['lead_source'], what: 'references a lead source · leadSource.leadSourceId', needed: 'a Key Field', state: 'open', ask: '3 values point nowhere. What are they?',
+        chart: chartOf('lead_source'),
+        nums: [['Values', '14'], ['With a match', '11'], ['Without a match', '3', 'warn'], ['Rows', '48,210'], ['Rows without a match', '584 · 1.2%', 'warn'], ['Empty', '0 · in Nulls']],
+        conclusion: '<b>3 values find no row in Lead sources</b>: kbc_live_v2 since 14 Oct 2026 and still coming in; simulation_start_v1 until June 2024, a lead source that ended, found in Lead source history; test_source in one week of March 2025.' },
+      { title: ['office_id'], what: 'references an office · office.officeId', needed: 'a Key Field', state: 'nolist', nolist: true },
+    ],
+  };
+
+// What each field is matched against (a proposal): the lists of its Entity the User sees, Resources that carry its
+  // identity as `is` (DEC-RC-06); the one whose Grain is that identity alone proposed, the highest Level first.
+  const LISTS = {
+    lead_source: { entity: 'lead sources', lists: [
+      { name: 'Lead sources', level: '4 · Explored', what: 'a dimension · one row per lead source', on: true, why: 'Proposed: one row per lead source, the highest Level.' },
+      { name: 'Lead source history', level: '2 · Described', what: 'a state · one row per lead source and change', on: false, why: 'Every lead source there ever was, ended ones too.' },
+    ], notOffered: 'Weekly lead volume carries leadSource.leadSourceId too, but groups its counts by it: not a list of lead sources, so not offered.',
+      also: 'Lead source history' },
+    office_id: { entity: 'offices', lists: [] },
+    listing_id: { entity: 'listings', lists: [{ name: 'Listings', level: '4 · Explored', what: 'a state · one row per listing', on: true, why: 'Proposed: the only list of listings you see.' }] },
+    campaign_id: { entity: 'campaigns', lists: [{ name: 'Campaigns', level: '3 · Confirmed', what: 'a dimension · one row per campaign', on: true, why: 'Proposed: the only list of campaigns you see.' }] },
+  };
+  let chosen = 'Lead sources';
+  let alsoHistory = true;
+
+  // The introduction box, the concept behind the name (DEC-ED-42), and what the row of a field offers to set.
+  const INTRO = {
+    unmatched: { kicker: 'Gaps · the Resources it points to · needed for 4 · Explored', concept: null, add: 'Add a field',
+      why: 'A value that points nowhere drops out of every join: a lead with an unknown source vanishes from the report per source, and nobody sees the total shrink. It often means a list that was not kept up, or a value typed by hand.',
+      what: 'It looks up every value of a mapped field in a list of its Entity, a Resource whose rows are that Entity, such as Lead sources, and counts the values and rows that find nothing there.',
+      deliver: 'Per field: which values find no match, on how many rows, and when they came in, so you see whether it is old history or happening now.' },
+    impossible: { kicker: 'Correctness · one column · needed for 4 · Explored', concept: null, add: 'Add a field',
+      why: 'An impossible value is wrong for certain, unlike an outlier, which may be real. It skews every sum and average it is in, and often points to a fault in how the data is made.',
+      what: 'It checks every value against what can be true for its field: a week that has not begun yet, a number of leads below zero, a channel that does not exist. Each field gets its own rules.',
+      deliver: 'Per field: the rows that break its rules, how many, which values and where, with the rows as an example.' },
+    daterange: { kicker: 'Basis · the rows · needed for 4 · Explored', concept: null, add: 'Add a date',
+      why: 'A table that stopped three weeks ago looks just like one loaded this morning. Every report on it shows a calm last month, and nobody sees the load stopped.',
+      what: 'It finds the first and the last value of a date, how many periods lie between, and sets the last against today.',
+      deliver: 'Per date: from when to when the table runs, and whether its last period is today, or how far it is behind.' },
+    grain: { kicker: 'Basis · the table as a whole · needed for 4 · Explored', concept: ['Grain', '2.3.5', true], add: null,
+      why: 'If a row is not one thing, every count and sum over the table doubles up where it repeats, and nobody sees it in a total.',
+      what: 'It counts the values of the Grain, and how many of them stand on more than one row.',
+      deliver: 'Whether one row is one thing: how many Grain values repeat, on how many rows, with examples.' },
+    volume: { kicker: 'Basis · the rows · needed for 4 · Explored', concept: ['Time series', 'R1', false], add: 'Add a date',
+      why: 'A period without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm period, and every trend and comparison over it is off.',
+      what: 'It counts what comes in per period of a date, from its first period to the current one: the rows, and for an aggregate the sum of the field that adds up. It finds the periods without a single row.',
+      deliver: 'Per date: which periods are covered, with how many records, which periods have none, and how calm the volume is per 7, 14, 21 and 28 days.' },
+    distribution: { kicker: 'Weight · one column · needed for 4 · Explored', concept: ['Distribution', 'R7', false], add: 'Add a field',
+      why: 'An average alone hides the shape. When a few rows bring very much, the average lies far above what most rows bring, and a report tells a story that fits almost no row.',
+      what: 'It shows how the values of a number spread: how many rows hold small values and how many large, where the middle lies, how long the tail runs.',
+      deliver: 'Per number: where most values lie, the median against the mean, and how long its tail is.' },
+    disguised: { kicker: 'Gaps · one column · needed for 4 · Explored', concept: ['Empty, zero and unknown', '3.2.5', false], add: 'Add a field',
+      why: 'An empty value you see as missing; "unknown" counts as a value. It becomes a lead source of its own in every report, and a date in 1900 skews every average.',
+      what: 'It counts, per field, the rows that say nothing: no value at all, or a value that fills the cell but stands for nothing.',
+      deliver: 'Per field: how many rows say nothing, and which values they hide behind.' },
+  }[probe];
+  const ADDABLE = {
+    unmatched: [['listing_id', 'based on a listing · listing.listingId'], ['campaign_id', 'references a campaign · campaign.campaignId']],
+    impossible: [['loaded_at', 'a day'], ['unique_applicants', 'a number · a unique count']],
+    daterange: [['created_at', 'a day'], ['updated_at', 'a day']],
+    volume: [['updated_at', 'a day']],
+    distribution: [['lead_value', 'a number'], ['days_to_first_contact', 'a number']],
+    disguised: [['lead_type', 'grouped by'], ['postcode', 'grouped by'], ['created_at', 'a day']],
+  }[probe] || [];
+  const FORMS = {
+    unmatched: (c) => {
+      const f = c.title[0];
+      const l = LISTS[f] || { entity: 'its Entity', lists: [] };
+      if (!l.lists.length) {
+        return `<div class="rules"><span class="lbl">Matched against<span class="prop">a proposal</span></span>
+          <p class="needs"><i class="ph-fill ph-warning-circle"></i><span>No Resource you may see lists the ${l.entity}: none carries ${c.what.split(' · ')[1]} as the identity of its rows.</span></p>
+          <p class="not-offered">A Data Admin can add a list of the ${l.entity}, or the Owner of one can let you see it. Until then ${f} stays out of the run, not covered.</p>
+          <button class="btn-quiet outline ask-dt" type="button"><i class="ph ph-chat-circle-text"></i>Ask the Data Team</button></div>`;
+      }
+      const opt = (x) => { const on = f === 'lead_source' ? x.name === chosen : x.on; return `<label class="rule opt ${on ? '' : 'off'}" data-list="${f}:${x.name}"><i class="${on ? 'ph-fill ph-radio-button' : 'ph ph-circle'}"></i><span>${x.name} <span class="of-level">· ${x.level}</span><small>${x.what}. ${x.why}</small></span></label>`; };
+      const changed = f === 'lead_source' && chosen !== 'Lead sources' && !notRun ? '<p class="not-offered">Chosen by you: it runs with Run again.</p>' : '';
+      const other = f === 'lead_source' ? l.lists.find((x) => x.name !== chosen).name : null;
+      const also = other ? `<div class="also"><label class="rule ${alsoHistory ? '' : 'off'}" data-also><i class="${alsoHistory ? 'ph-fill ph-check-square' : 'ph ph-square'}"></i><span>Also look up what has no match in ${other}<span class="prop">a proposal</span><small>To tell a value that ended from one that never was. It reads ${other} too.</small></span></label></div>` : '';
+      return `<div class="rules"><span class="lbl">Matched against${f === 'lead_source' ? '<span class="prop">a proposal</span>' : ''}</span>${l.lists.map(opt).join('')}${changed}${l.notOffered ? `<p class="not-offered">${l.notOffered}</p>` : ''}${also}
+        <p class="not-offered" style="margin-top:10px">An empty value is left to Nulls per Key Field.</p></div>`;
+    },
+    volume: (c) => {
+      const f = c.title[0];
+      const day = f !== 'week_start';
+      return `<p class="hint unit-line">Counted per ${day ? 'day, as it says when something happened' : 'week, its period'}; the chart also gives 7, 14, 21 and 28 days, from a Monday.</p>
+        <div class="group"><span class="lbl">Counts</span>
+          <div class="check"><input type="checkbox" checked id="rows-${f}"><label for="rows-${f}" style="margin:0">Rows</label></div>
+          <div class="check"><input type="checkbox" checked id="sum-${f}"><label for="sum-${f}" style="margin:0">The sum of</label><select aria-label="The field that adds up"><option>lead_count</option></select></div>
+          ${day ? '' : '<p class="hint" style="margin-top:6px">unique_applicants, a unique count, does not add up: it would be counted per week only.</p>'}</div>
+        ${day ? `<div class="group"><span class="lbl">May be empty</span><div class="check"><input type="checkbox" ${f === 'loaded_at' ? 'checked' : ''} id="we-${f}"><label for="we-${f}" style="margin:0">Weekends</label></div><p class="hint" style="margin-top:6px">A weekend without rows is then expected, not a break.</p></div>` : ''}`;
+    },
+    distribution: (c) => `<label><span>Width of a bin</span><input type="number" value="20"></label><label><span>The tail from</span><input type="number" value="${c.title[0] === 'unique_applicants' ? 120 : 240}"></label><p class="hint">Chosen by Data Hub, round, so that about twenty bins fit; change it where the shape hides.</p>`,
+    disguised: (c) => {
+      const kind = c.title[0] === 'lead_count' ? 'number' : /week_start|_at$/.test(c.title[0]) ? 'date' : 'text';
+      const list = { number: ['-1', '999…9'], date: ['1900-01-01', '1970-01-01', '0001-01-01', '9999-12-31'], text: ['empty text', 'n/a', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd'] }[kind];
+      return `<span class="hint" style="display:block;margin-bottom:6px">Looks for, in a ${kind}</span><div class="lists">${list.map((v) => `<span>${v}</span>`).join('')}</div><p class="hint" style="margin-top:8px">The same list for every ${kind} of this EDA; change it here or on any of them.</p>`;
+    },
+  };
+  document.getElementById('kicker').textContent = INTRO.kicker;
+  document.getElementById('why').textContent = INTRO.why;
+  document.getElementById('what').textContent = INTRO.what;
+  document.getElementById('deliver').textContent = INTRO.deliver;
+  document.getElementById('concept').innerHTML = INTRO.concept
+    ? (INTRO.concept[2] ? `(<a href="learning-card.html" title="Learning Card ${INTRO.concept[1]}">${INTRO.concept[0]}</a><sup>ⓘ</sup>)` : `(<span title="Learning Card ${INTRO.concept[1]}, coming">${INTRO.concept[0]}</span>)`)
+    : '';
+  const addrow = document.getElementById('addrow');
+  if (INTRO.add) addrow.querySelector('span').textContent = INTRO.add; else addrow.hidden = true;
+
+  // What Known and A problem propose per field, as the Resource Card keeps it: a Known Gap with its scope (the
+  // GapForm of the Resource Card), and a pitfall (its own form, the same on the Resource Card); and which fits first.
+  const PROPOSE = {
+    lead_source: { fits: 'pitfall',
+      gap: { text: '', period: null, fields: [], rows: { field: 'lead_source', values: ['kbc_live_v2', 'simulation_start_v1', 'test_source'] } },
+      pitfall: { text: 'Some leads have a lead_source that Lead sources does not list, such as kbc_live_v2: an inner join to Lead sources drops them; join with a left join and count them apart.', fields: ['lead_source'] } },
+  };
+  const EMPTY = { fits: 'gap', gap: { text: '', period: null, fields: [], rows: null }, pitfall: { text: '', fields: [] } };
+  const keyOf = (c) => c.title.join(' + ');
+  const day = (iso) => (iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+  const scopeLine = (g) => [
+    g.period ? `${g.period.from && g.period.to ? `${day(g.period.from)} – ${day(g.period.to)}` : g.period.from ? `from ${day(g.period.from)}` : `until ${day(g.period.to)}`}, on ${g.period.field}` : '',
+    g.fields && g.fields.length ? `fields ${g.fields.join(', ')}` : '',
+    g.rows ? `${g.rows.field} is ${g.rows.values.join(' or ')}` : '',
+  ].filter(Boolean).join(' · ');
+
+  // What was recorded already, for the cards that are read: the same items as on the Resource Card, its text the why.
+  const RECORDED = {};
+  DATA.cards.forEach((c) => {
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    c.items = { gap: null, pitfall: null };
+    if (c.reading === 'known') c.items.gap = { ...pr.gap, text: RECORDED[keyOf(c)] || '' };
+    if (c.reading === 'problem') c.items.gap = { ...pr.gap, text: RECORDED[keyOf(c)] || '', issue: true };
+    c.by = c.reading ? 'An Claes on 25 Nov' : null;
+  });
+
+  // ?run=none: the EDA-Probe is added, with its fields and their settings, and has not run yet.
+  const RAN = DATA.cards.map((c) => ({ ...c }));
+  const setRun = () => { DATA.cards.forEach((c) => { if (c.nolist) { c.state = 'nolist'; return; } const ran = RAN.find((r) => keyOf(r) === keyOf(c)); Object.assign(c, notRun || !ran ? { state: 'notrun', reading: null, by: null, items: { gap: null, pitfall: null } } : { ...ran, items: { gap: null, pitfall: null } }); }); };
+  setRun();
+
+  // Known… and A problem… end in an ellipsis: they open the sheet of a reading (DEC-UX-388).
+  const READINGS = [['expected', 'ph ph-check', 'Expected'], ['known', 'ph ph-bookmark-simple', 'Known…'], ['problem', 'ph ph-flag', 'A problem…']];
+  const LABEL = { known: 'Known', problem: 'A problem' };
+  const cardsEl = document.getElementById('cards');
+  const saved = (c) => ['gap', 'pitfall'].map((k) => (c.items || {})[k]).filter(Boolean);
+
+  function askOf(c) {
+    if (c.state === 'nothing') return `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`;
+    // Chosen, but nothing recorded yet: the result still waits.
+    if (c.state === 'open' && (c.reading === 'known' || c.reading === 'problem')) return `<i class="ph-fill ph-hand-pointing"></i><b>${LABEL[c.reading]}</b><span>· nothing recorded yet: ${LABEL[c.reading]}… opens it again.</span>`;
+    if (c.state === 'open') return `<i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${c.ask}</span>`;
+    if (c.reading === 'expected') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Expected</b><span>· read by ${c.by}</span>`;
+    if (c.reading === 'known') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Known</b><span>· recorded by ${c.by}</span>`;
+    return `<i class="ph-fill ph-flag issue"></i><b class="issue">A problem</b><span>· recorded as an issue by ${c.by}, until a run again shows it fixed and it is read as Expected</span>`;
+  }
+
+  // The GapForm, the Resource Card's own (DEC-UX-390), with its parameters:
+  // - applies: the kinds that apply here, of period, fields and rows; a kind that does not apply is not offered;
+  // - locked: the parts the User may not change, each with why: shown as their value, without input or ×;
+  // - bare: without its frame and buttons, in the sheet of a reading, which has one Save.
+  // By default everything applies and nothing is locked: the Owner decides (DEC-UX-389).
+  // The date field of Data Hub (DEC-UX-393): the date as Data Hub writes it, or what an empty side means.
+  const EMPTY_SIDE = { from: 'from the start', to: 'until now' };
+  const dateField = (g, side) => {
+    const v = g.period[side];
+    return `<button type="button" class="date-field ${v ? '' : 'empty'}" data-date="${side}" aria-haspopup="dialog" aria-expanded="false" aria-label="${side === 'from' ? 'From' : 'Until'}: ${v ? day(v) : EMPTY_SIDE[side]}"><span>${v ? day(v) : EMPTY_SIDE[side]}</span><i class="ph ph-calendar-blank"></i></button>`;
+  };
+  const KINDS = [['period', 'ph-calendar-blank', 'Period'], ['fields', 'ph-columns', 'Fields'], ['rows', 'ph-rows', 'Rows']];
+  const lockOf = (why) => `<span class="locked-why"><i class="ph ph-lock-simple"></i>${why}</span>`;
+  function gapForm(g, opts = {}) {
+    const applies = opts.applies || ['period', 'fields', 'rows'];
+    const locked = opts.locked || {};
+    const has = { period: !!g.period, fields: !!(g.fields && g.fields.length), rows: !!g.rows };
+    const head = (k, icon, name, hint) => `<div class="scope-edit-head"><i class="ph ${icon}" aria-hidden="true"></i><b class="has-hint" title="${hint}">${name}</b>${locked[k] ? lockOf(locked[k]) : `<button class="icon-btn" type="button" aria-label="Remove the ${name.toLowerCase()}"><i class="ph ph-x"></i></button>`}</div>`;
+    const period = applies.includes('period') && has.period ? `<div class="scope-edit ${locked.period ? 'locked' : ''}">${head('period', 'ph-calendar-blank', 'Period', 'The time it holds for')}
+        ${locked.period ? `<p class="scope-locked">${scopeLine({ period: g.period })}</p>` : `<div class="gap-when-row"><span class="gap-when" role="tablist" aria-label="One day or a period"><button type="button" class="seg">One day</button><button type="button" class="seg on">A period</button></span><span class="gap-when-in">${dateField(g, 'from')}<span class="meta">until</span>${dateField(g, 'to')}</span></div>
+        <div class="gap-field"><label class="field"><span>On the date field · optional</span><span class="gap-field-pick"><select data-datefield aria-label="The date field">${['requested_at'].map((f) => `<option ${f === g.period.field ? 'selected' : ''}>${f}</option>`).join('')}</select><span class="meta" data-df-note ${g.period.field === 'week_start' ? '' : 'hidden'}>the Date Field of the Resource</span></span></label></div>`}</div>` : '';
+    const fields = applies.includes('fields') && has.fields ? `<div class="scope-edit ${locked.fields ? 'locked' : ''}">${head('fields', 'ph-columns', 'Fields', 'The fields that are empty or unreliable where it holds')}
+        ${locked.fields ? `<p class="scope-locked">${g.fields.map((f) => `<span class="code">${f}</span>`).join('')}</p>` : `<div class="value-chips">${g.fields.map((f) => `<span class="code">${f}<button type="button" aria-label="Remove ${f}">×</button></span>`).join('')}<select aria-label="Add a field"><option>+ Add a field</option><option>lead_source</option><option>lead_count</option></select></div>`}</div>` : '';
+    const rows = applies.includes('rows') && has.rows ? `<div class="scope-edit ${locked.rows ? 'locked' : ''}">${head('rows', 'ph-rows', 'Rows', 'The rows it holds for: where a field has these values, or is empty')}
+        ${locked.rows ? `<p class="scope-locked">${scopeLine({ rows: g.rows })}</p>` : `<div class="scope-row"><label class="field"><span>Field</span><select><option>${g.rows.field}</option></select></label><label class="field"><span>Is</span><select><option>one of</option><option>empty</option></select></label><div class="field"><span>Values</span><div class="value-chips">${g.rows.values.map((v) => `<span class="code">${v}<button type="button" aria-label="Remove ${v}">×</button></span>`).join('')}<input type="text" aria-label="Add a value" placeholder="Add a value"></div></div></div>`}</div>` : '';
+    // Only what can still be added, never greyed (DEC-UX-398): an added kind is its block, removed with its ×.
+    const offered = KINDS.filter(([k]) => applies.includes(k) && !locked[k] && !has[k]);
+    const add = offered.length ? `<div class="scope-add"><span class="meta">Narrow it down</span>${offered.map(([k, icon, name]) => `<button class="btn-quiet outline sm" type="button"><i class="ph ph-plus"></i>${name}</button>`).join('')}</div>` : '';
+    // The text asks for the why: the what is in its scope, filled in by Data Hub (DEC-UX-392). Without a scope, the
+    // text says the what as well.
+    const scoped = has.period || has.fields || has.rows;
+    const ask = scoped ? 'Why, and what you know about it' : 'What is missing, and why';
+    const hint = scoped ? 'Why is it so? What happened, will it come back, what to do about it.' : 'What is missing or holds only in part, and why.';
+    const text = locked.text ? `<div class="field"><span>${ask} ${lockOf(locked.text)}</span><p class="text-locked">${g.text}</p></div>`
+      : `<label class="field"><span>${ask}</span><textarea rows="2" placeholder="${hint}">${g.text}</textarea></label>`;
+    const foot = opts.bare ? '' : `<div class="gap-form-foot"><span class="meta">Goes into the history, with your name.</span><button class="btn-quiet" type="button">Cancel</button><button class="btn-primary sm" type="button">Save</button></div>`;
+    return `<div class="gap-form ${opts.bare ? 'bare' : ''}">${text}${add}${period}${fields}${rows}${foot}</div>`;
+  }
+  // The form of a pitfall, the Resource Card's own: its text alone (DEC-ED-41).
+  function pitfallForm(p, opts = {}) {
+    return `<div class="gap-form ${opts.bare ? 'bare' : ''}"><label class="field"><span class="has-hint" title="About how the data is read, never which rows: rows that are missing or wrong are a Known Gap.">How it is easily misread, and what to do instead</span><textarea rows="2">${p.text}</textarea></label>
+</div>`;
+  }
+  // The prototype shows the parameters: ?only=period,rows offers only those kinds; ?lock=fields locks the fields, as an
+  // EDA-Probe could, its field being the one it looked at.
+  const ONLY = params.get('only') ? params.get('only').split(',') : null;
+  const LOCK = Object.fromEntries((params.get('lock') || '').split(',').filter(Boolean).map((k) => [k, k === 'text' ? 'written by Data Hub' : 'set by this EDA-Probe']));
+  // The sheet of a reading: what it is about, then a Known Gap and a pitfall, each a box to tick that opens the form of
+  // the Resource Card, filled in from the result or with what was recorded; one Save for both.
+  const sheet = document.getElementById('readsheet');
+  const sheetBack = document.getElementById('readback');
+  function sheetSection(c, i, kind, reading) {
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    const item = c.items[kind];
+    const ticked = sheet.dataset.ticks.split(',').includes(kind);
+    const name = kind === 'gap' ? 'Known Gap' : 'Pitfall';
+    const hint = kind === 'gap' ? 'what is missing in the data' : 'how the data is easily misread';
+    const fits = pr.fits === kind ? '<span class="rc-fits">fits this EDA-Probe</span>' : '';
+    const badge = reading === 'problem' ? '<span class="rc-badge issue">Issue</span>' : '';
+    return `<section class="rd-sec" data-kind="${kind}">
+        <label class="rd-sec-head"><input type="checkbox" data-tick="${kind}" ${ticked ? 'checked' : ''}>${badge}<b>${name}</b><small>${hint}</small>${fits}</label>
+        ${ticked ? (kind === 'gap' ? gapForm(item || c.items.gapDraft || pr.gap, { bare: true, applies: ONLY, locked: LOCK }) : pitfallForm(item || pr.pitfall, { bare: true })) : ''}
+      </section>`;
+  }
+  function drawSheet() {
+    const i = Number(sheet.dataset.row);
+    const c = DATA.cards[i];
+    const reading = sheet.dataset.reading;
+    const problem = reading === 'problem';
+    const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
+    sheet.innerHTML = `<div class="rd-kicker">${problem ? '<i class="ph-fill ph-flag issue"></i>' : '<i class="ph ph-bookmark-simple"></i>'}${LABEL[reading]} · <code>${keyOf(c)}</code> · ${NAMES[probe]}</div>
+      <h2 id="readsheet-title">${problem ? 'Record the problem, as an issue' : 'Record what is known'}</h2>
+      <p class="rd-result">${c.conclusion}</p>
+      <p class="rd-lead">${problem
+        ? 'Tick what it is: a Known Gap, a pitfall or both, each marked as an <b>issue</b>. It goes with Credit leads everywhere it is used, until a run again shows it fixed and the Owner or the Data Team reads it as Expected. The Data Team gets a Signal.'
+        : 'Tick what it is: a Known Gap, a pitfall or both, filled in from the result. Each is the same item as on the Resource Card: a change on either side shows on both.'}</p>
+      <div class="rd-body">${sheetSection(c, i, 'gap', reading)}${sheetSection(c, i, 'pitfall', reading)}</div>
+      <div class="sheet-foot"><p>Goes into the history, with your name; on the Resource Card, linked to ${NAMES[probe]} · ${keyOf(c)}.</p><button class="btn-quiet" data-sheet="cancel">Cancel</button><button class="btn-primary" data-sheet="save" ${any ? '' : 'disabled'}>Save</button></div>`;
+  }
+  // Known… or A problem… selects the reading and opens the sheet; chosen already, it only opens it.
+  function openSheet(i, reading) {
+    const c = DATA.cards[i];
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    const has = Object.entries(c.items).filter(([, it]) => it).map(([k]) => k);
+    Object.assign(sheet.dataset, { row: i, reading, ticks: (has.length ? has : [pr.fits]).join(',') });
+    drawSheet();
+    canSave();
+    sheet.hidden = false; sheetBack.hidden = false;
+    (sheet.querySelector('textarea') || sheet.querySelector('input'))?.focus();
+  }
+  // Closing drops a draft of dates that was not saved.
+  const closeSheet = () => { const c = DATA.cards[Number(sheet.dataset.row)]; if (c && c.items) delete c.items.gapDraft; sheet.hidden = true; sheetBack.hidden = true; render(); };
+  // The mark of the Date Field of the Resource follows the field chosen.
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-datefield]')) return;
+    e.target.parentElement.querySelector('[data-df-note]').hidden = e.target.value !== 'week_start';
+  });
+  const canSave = () => {
+    const empty = [...sheet.querySelectorAll('.rd-sec textarea')].some((t) => !t.value.trim());
+    const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
+    const save = sheet.querySelector('[data-sheet="save"]');
+    save.disabled = !any || empty;
+    sheet.querySelector('.sheet-foot p').textContent = empty ? 'Write why it is so, then Save.' : `Goes into the history, with your name; on the Resource Card, linked to ${NAMES[probe]} · ${keyOf(DATA.cards[Number(sheet.dataset.row)])}.`;
+  };
+  sheet.addEventListener('input', canSave);
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-tick]')) return;
+    const ticks = new Set(sheet.dataset.ticks.split(',').filter(Boolean));
+    if (e.target.checked) ticks.add(e.target.dataset.tick); else ticks.delete(e.target.dataset.tick);
+    sheet.dataset.ticks = [...ticks].join(',');
+    drawSheet();
+    canSave();
+  });
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sheet]');
+    if (!b) return;
+    if (b.dataset.sheet === 'save') {
+      const c = DATA.cards[Number(sheet.dataset.row)];
+      const pr = PROPOSE[keyOf(c)] || EMPTY;
+      const ticks = sheet.dataset.ticks.split(',').filter(Boolean);
+      ['gap', 'pitfall'].forEach((k) => {
+        const sec = sheet.querySelector(`[data-kind="${k}"] textarea, [data-kind="${k}"] .text-locked`);
+        c.items[k] = ticks.includes(k) ? { ...(c.items[k] || (k === 'gap' && c.items.gapDraft) || pr[k]), text: (sec.value ?? sec.textContent).trim(), issue: sheet.dataset.reading === 'problem' } : null;
+      });
+      Object.assign(c, { reading: sheet.dataset.reading, state: 'read', by: 'An Claes on 2 Dec' });
+    }
+    closeSheet();
+  });
+  sheetBack.addEventListener('click', closeSheet);
+  // The calendar of the date field: Monday first, the month in words, the chosen day and the period between marked;
+  // its foot empties the side, which then means from the start or until now, or takes today.
+  const cal = document.getElementById('cal');
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const iso = (d) => d.toISOString().slice(0, 10);
+  let calAt = null;
+  function drawCal() {
+    const { g, side, month } = calAt;
+    const first = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
+    const start = new Date(first); start.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));
+    const days = Array.from({ length: 42 }, (_, n) => { const d = new Date(start); d.setUTCDate(start.getUTCDate() + n); return d; });
+    const [from, to] = [g.period.from, g.period.to];
+    cal.innerHTML = `<div class="cal-head"><button type="button" data-cal="prev" aria-label="The month before"><i class="ph ph-caret-left"></i></button><b>${MONTHS[first.getUTCMonth()]} ${first.getUTCFullYear()}</b><button type="button" data-cal="next" aria-label="The month after"><i class="ph ph-caret-right"></i></button></div>
+      <div class="cal-grid">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => `<span class="wd">${w}</span>`).join('')}${days.map((d) => {
+        const v = iso(d);
+        const cls = [d.getUTCMonth() !== first.getUTCMonth() ? 'out' : '', v === '2026-12-02' ? 'today' : '', v === g.period[side] ? 'on' : '', from && to && v > from && v < to ? 'in' : ''].join(' ');
+        return `<button type="button" class="${cls}" data-cal-day="${v}">${d.getUTCDate()}</button>`;
+      }).join('')}</div>
+      <div class="cal-foot"><button type="button" data-cal="empty">${side === 'from' ? 'From the start' : 'Until now'}</button><button type="button" class="end" data-cal="today">Today</button></div>`;
+  }
+  function openCal(btn, g) {
+    const side = btn.dataset.date;
+    const v = g.period[side] || (side === 'from' ? g.period.to : g.period.from) || '2026-12-02';
+    calAt = { g, side, btn, month: new Date(v + 'T00:00:00Z') };
+    drawCal();
+    const r = btn.getBoundingClientRect();
+    cal.style.left = `${Math.min(r.left, innerWidth - 290)}px`;
+    cal.style.top = `${r.bottom + 6}px`;
+    cal.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  const closeCal = () => { if (calAt) calAt.btn.setAttribute('aria-expanded', 'false'); cal.hidden = true; calAt = null; };
+  cal.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !calAt) return;
+    const { g, side, btn } = calAt;
+    const set = (v) => {
+      g.period[side] = v;
+      btn.outerHTML = dateField(g, side);
+      closeCal();
+    };
+    if (b.dataset.calDay) return set(b.dataset.calDay);
+    if (b.dataset.cal === 'empty') return set('');
+    if (b.dataset.cal === 'today') return set('2026-12-02');
+    calAt.month.setUTCMonth(calAt.month.getUTCMonth() + (b.dataset.cal === 'prev' ? -1 : 1));
+    drawCal();
+  });
+  // A click beside the calendar closes it; its own buttons are redrawn, so the path of the click is what counts.
+  document.addEventListener('click', (e) => { if (calAt && !e.composedPath().some((n) => n === cal || (n.dataset && n.dataset.date))) closeCal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && calAt) { e.stopImmediatePropagation(); closeCal(); } }, true);
+  sheet.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-date]');
+    if (!btn) return;
+    const c = DATA.cards[Number(sheet.dataset.row)];
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    if (!c.items.gap) c.items.gapDraft = c.items.gapDraft || JSON.parse(JSON.stringify(pr.gap));
+    openCal(btn, c.items.gap || c.items.gapDraft);
+  });
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  function madeOf(c) {
+    if (!saved(c).length) return '';
+    return `<div class="rc-made">${['gap', 'pitfall'].map((k) => [k, c.items[k]]).filter(([, it]) => it).map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}${kind === 'gap' && scopeLine(it) ? ` <small>${scopeLine(it)}</small>` : ''}</span><a href="#">On the Resource Card</a></div>`).join('')}</div>`;
+  }
+  function render() {
+    const open = DATA.cards.filter((c) => c.state === 'open').length;
+    const issues = DATA.cards.filter((c) => c.reading === 'problem').length;
+    const notrun = DATA.cards.filter((c) => c.state === 'notrun').length;
+    const runnable = DATA.cards.filter((c) => !c.nolist);
+    const nolist = DATA.cards.filter((c) => c.nolist).map(keyOf);
+    const never = notRun;
+    const names = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0];
+    const reads = chosen + (alsoHistory ? ` and ${chosen === 'Lead sources' ? 'Lead source history' : 'Lead sources'}` : '');
+    document.getElementById('tone').textContent = never ? 'Not run yet' : DATA.tone;
+    document.getElementById('conclusion').innerHTML = !DATA.cards.length ? `${INTRO.add} to run it on.` : never ? `Run it to see what it finds: ${names(runnable.map((c) => `<b>${keyOf(c)}</b>`))}.` : DATA.conclusion;
+    document.getElementById('waiting').innerHTML = never
+      ? `It reads ${names(runnable.map(keyOf))} over the whole history, and the lead sources of ${reads}: about 2 MB, so it runs without approval.` + (nolist.length ? ` <b>${names(nolist)} has nothing you may see to match against: Run leaves it out, and it stays not covered.</b>` : '')
+      : (open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.') + (issues ? ` ${issues} issue with the Data Team.` : '')
+        + (notrun ? ` ${notrun} field${notrun > 1 ? 's' : ''} not run yet: Run again runs ${notrun > 1 ? 'them' : 'it'}.` : '')
+        + (nolist.length ? ` The EDA-Probe stays incomplete while ${names(nolist)} is not covered.` : '');
+    document.getElementById('runright').innerHTML = never
+      ? `<span class="meta">Adds it to the EDA and runs it on ${names(runnable.map(keyOf))}</span><button class="btn-primary" ${runnable.length ? '' : 'disabled'}><i class="ph-fill ph-play"></i> Run</button>`
+      : `<span class="meta">Ran today, 11:05 by An Claes · read 2 MB</span><a class="btn-quiet outline rc-q-all" href="query.html?from=eda&amp;q=all"><i class="ph ph-terminal-window"></i>Open in Query</a><button class="btn-primary"><i class="ph-fill ph-play"></i> Run again</button>`;
+    addrow.hidden = !INTRO.add || !ADDABLE.some(([f]) => !DATA.cards.map(keyOf).includes(f));
+    cardsEl.innerHTML = DATA.cards.map((c, i) => {
+      const chosen = c.reading;
+      const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${chosen === k ? 'on' : ''}" aria-pressed="${chosen === k}" ${k === 'expected' ? '' : 'aria-haspopup="dialog"'} data-read="${i}:${k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
+      const form = FORMS[probe] ? FORMS[probe](c) : null;
+      // The Grain is the Resource's own: its row cannot be removed here.
+      const x = probe === 'grain' ? '' : c.needed ? `<span class="needed">needed: ${c.needed}</span>` : `<button class="rc-row-x" data-ask-remove="${i}" aria-haspopup="dialog" aria-label="Remove ${keyOf(c)} from this EDA-Probe" title="Remove this field"><i class="ph ph-x"></i></button>`;
+      const taken = DATA.cards.filter((o) => o !== c).map(keyOf);
+      const name = c.added
+        ? `<select class="rc-pick" data-pick="${i}" aria-label="The field">${ADDABLE.filter(([f]) => !taken.includes(f)).map(([f]) => `<option ${f === c.title[0] ? 'selected' : ''}>${f}</option>`).join('')}</select>`
+        : c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>');
+      // Open in Query, for this field (DEC-ED-45): beside Remove, once it has run.
+      const qb = c.state === 'notrun' || c.state === 'nolist' ? '' : `<a class="rc-row-q" href="query.html?from=eda&amp;q=field" title="Open in Query" aria-label="Open ${keyOf(c)} in Query"><i class="ph ph-terminal-window"></i></a>`;
+      const head = `<div class="rc-row-head">${name}<small>${c.what}</small><span class="rc-row-tools">${c.needed ? x + qb : qb + x}</span></div>`;
+      if (c.state === 'nolist') {
+        const none = `<section class="rc-card rc-nolist" aria-label="${keyOf(c)}, not covered"><i class="ph ph-link-break"></i><p>Nothing to match against: no Resource you may see lists the ${(LISTS[keyOf(c)] || {}).entity || 'values'}.</p><p>Not covered under Gaps. It runs once a list is there for you.</p></section>`;
+        return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${none}</div></div>`;
+      }
+      if (c.state === 'notrun') {
+        const empty = `<section class="rc-card rc-notrun" aria-label="${keyOf(c)}, not run yet"><p>Not run yet: its result comes here once it runs.</p></section>`;
+        return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${empty}</div></div>`;
+      }
+      return `<div class="rc-row ${form ? 'with-form' : ''} ${c.state === 'open' ? 'open' : ''}" data-row="${i}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}<section class="rc-card" aria-label="${keyOf(c)}">
+        <div class="rc-card-body"><div class="rc-chart">${c.chart}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table></div>
+        <div class="rc-rule"></div>
+        <p class="rc-card-conclusion">${c.conclusion}</p>
+        <div class="rc-card-foot"><div class="rc-ask">${askOf(c)}</div>${buttons}</div>
+        ${madeOf(c)}
+      </section></div></div>`;
+    }).join('');
+    // The unit chosen on a chart stays when the page draws again.
+    DATA.cards.forEach((c, i) => {
+      const row = cardsEl.querySelector(`[data-row="${i}"]`);
+      if (!row) return;
+      row.querySelectorAll('.vb-calm').forEach((v) => { v.classList.toggle('open', !!c.calmOpen); v.querySelector('.calm-toggle').setAttribute('aria-expanded', String(!!c.calmOpen)); });
+      if (!c.unit) return;
+      row.querySelectorAll('.unit .seg').forEach((b) => b.classList.toggle('on', b.dataset.target === c.unit));
+      row.querySelectorAll('[data-unit-pane]').forEach((p) => { p.hidden = p.dataset.pane !== c.unit; });
+    });
+  }
+  const at = (v) => { const [i, k] = v.split(':'); return [DATA.cards[Number(i)], k, Number(i)]; };
+  cardsEl.addEventListener('click', (e) => {
+    const t = (sel) => e.target.closest(sel);
+    if (t('[data-read]')) {
+      const [c, k, i] = at(t('[data-read]').dataset.read);
+      if (k === 'expected') { Object.assign(c, { reading: 'expected', state: 'read', items: { gap: null, pitfall: null }, by: 'An Claes on 2 Dec' }); return render(); }
+      // Known… and A problem… select and open; chosen already, they only open. Until something is saved, it waits.
+      // Switching between Known and A problem on what was recorded marks it as an issue, or no longer, at once.
+      if (c.reading !== k) { c.reading = k; if (!saved(c).length) c.state = 'open'; else Object.values(c.items).forEach((it) => { if (it) it.issue = k === 'problem'; }); render(); }
+      return openSheet(i, k);
+    }
+    if (t('.calm-toggle')) { const c = DATA.cards[Number(t('.rc-row').dataset.row)]; c.calmOpen = !c.calmOpen; return render(); }
+    if (t('.unit .seg')) { const row = t('.rc-row'); DATA.cards[Number(row.dataset.row)].unit = t('.unit .seg').dataset.target; return render(); }
+    if (t('[data-ask-remove]')) return askRemove(Number(t('[data-ask-remove]').dataset.askRemove));
+    if (t('[data-list]')) { const [f, name] = t('[data-list]').dataset.list.split(':'); if (f === 'lead_source') { chosen = name; render(); } return; }
+    if (t('[data-also]')) { alsoHistory = !alsoHistory; return render(); }
+  });
+  // Remove asks in the alert box: what goes with the field, and what was recorded from it, an issue too (DEC-ED-40).
+  const box = document.getElementById('alertbox');
+  const back = document.getElementById('alertback');
+  const closeBox = () => { box.hidden = true; back.hidden = true; };
+  function askRemove(i) {
+    const c = DATA.cards[i];
+    const items = Object.entries(c.items || {}).filter(([, it]) => it);
+    const issue = items.some(([, it]) => it.issue);
+    box.innerHTML = `<div class="alert-box-icon"><i class="ph-fill ph-trash"></i></div>
+      <h2 id="alertbox-title">Remove <code>${keyOf(c)}</code> from ${NAMES[probe]}?</h2>
+      <p>${c.state === 'notrun' ? 'It has not run yet: nothing else goes with it.' : items.length ? 'Its result goes with it, and so does what was recorded from it, on the Resource Card too:' : 'Its result goes with it.'}</p>
+      ${items.length ? `<div class="alert-box-what">${items.map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}</span></div>`).join('')}</div>` : ''}
+      ${issue ? '<p>The issue ends with it. Keep the field if the issue still matters.</p>' : ''}
+      <div class="alert-box-foot"><button class="btn-quiet" data-box="cancel">Cancel</button><button class="btn-primary is-urgent" data-box="remove">Remove</button></div>`;
+    box.dataset.row = i;
+    box.hidden = false; back.hidden = false;
+    box.querySelector('[data-box="cancel"]').focus();
+  }
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-box]');
+    if (!b) return;
+    if (b.dataset.box === 'remove') { DATA.cards.splice(Number(box.dataset.row), 1); render(); }
+    closeBox();
+  });
+  back.addEventListener('click', closeBox);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) closeBox(); });
+  addrow.addEventListener('click', () => {
+    const free = ADDABLE.find(([f]) => !DATA.cards.map(keyOf).includes(f));
+    if (!free) return;
+    DATA.cards.push({ title: [free[0]], what: free[1], state: 'notrun', added: true, items: { gap: null, pitfall: null } });
+    render();
+  });
+  cardsEl.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-pick]')) return;
+    const c = DATA.cards[Number(e.target.dataset.pick)];
+    c.title = [e.target.value]; c.what = (ADDABLE.find(([f]) => f === e.target.value) || [, c.what])[1];
+    render();
+  });
+  render();
+  // ?sheet=known or ?sheet=problem opens the sheet on the first card that waits, as Known… or A problem… does.
+  const asked = params.get('sheet') || params.get('fold');
+  if (asked === 'known' || asked === 'problem') {
+    const i = DATA.cards.findIndex((x) => x.state === 'open');
+    if (i >= 0) { DATA.cards[i].reading = asked; render(); openSheet(i, asked); }
+  }
+
+  // The drawing comes in once, and again on Replay; still for whoever asks for less motion.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function play(root) {
+    if (still) return;
+    root.querySelectorAll('[data-a]').forEach((el) => {
+      el.getAnimations().forEach((a) => a.cancel());
+      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: Number(el.dataset.t), fill: 'backwards', easing: 'ease-out' });
+    });
+  }
+  document.querySelector('#drawing .replay').addEventListener('click', () => play(document.getElementById('drawing')));
+  play(document.getElementById('drawing'));
+
+  // A finding on a chart opens in Query, narrowed to it: here a value without a match (DEC-ED-45).
+  const findingPop = document.getElementById('finding');
+  const FINDINGS = {
+    v0: ['lead_source kbc_live_v2 · 412 rows', 'Open in Query the rows with kbc_live_v2, per week: when it started and whether it still comes in.'],
+    v1: ['lead_source simulation_start_v1 · 169 rows', 'Open in Query these rows, with the lead source as Lead source history kept it: when it ended.'],
+    v2: ['lead_source test_source · 3 rows', 'Open in Query the 3 rows, whole.'],
+  };
+  cardsEl.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-finding]');
+    if (!f) return;
+    e.stopPropagation();
+    const [title, what] = FINDINGS[f.dataset.finding];
+    findingPop.innerHTML = `<b>${title}</b><p>${what}</p><a class="btn-primary" href="query.html?from=eda&amp;q=gap"><i class="ph ph-terminal-window"></i>Open in Query</a>`;
+    const r = f.getBoundingClientRect();
+    findingPop.style.left = `${Math.min(r.right + 8, innerWidth - 316)}px`;
+    findingPop.style.top = `${Math.max(r.top, 12)}px`;
+    findingPop.hidden = false;
+  });
+  document.addEventListener('click', (e) => { if (!findingPop.hidden && !e.target.closest('#finding') && !e.target.closest('[data-finding]')) findingPop.hidden = true; });
+
+  // The switch of the prototype: before or after its first run.
+  const pick = (g, t) => document.querySelector(`[data-group="${g}"] [data-target="${t}"]`)?.click();
+  document.querySelectorAll('[data-group="run"] [data-target]').forEach((b) => b.addEventListener('click', () => { notRun = b.dataset.target === 'before'; setRun(); render(); }));
+  pick('run', notRun ? 'before' : 'after');
+}
+</script>
+</body>
+</html>
