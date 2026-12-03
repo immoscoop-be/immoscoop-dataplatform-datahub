@@ -7,6 +7,12 @@
   question "From the EDA: …, as it ran on 2 Dec", as plain text, no link back to the EDA (DEC-ED-47); when the EDA-Probe changed since, a line says so
   with "Take its SQL again"; the guide of the EDA opens in the Flow Box; in the panel the Project of the EDA comes first.
   Decisions on it: DEC-ED-43, DEC-ED-44, DEC-ED-45, DEC-ED-46.
+  Opened from Matched against of Values without a match (DEC-ED-50): ?from=eda&list=lead-sources (or
+  lead-source-history, listings, campaigns). A new query in the Project "EDA · Credit leads", reading only the Resource
+  the field is matched against, under its question "From the EDA: Values without a match · lead_source, matched
+  against Lead sources"; its SQL prepared to play with: a CTE of its whole rows and a CTE grouped by its identifier,
+  each with what it is for, the whole rows as its result; its chip opens its own Summary. The guide is drawn for
+  Weekly lead volume only, so it stays closed here.
   SQL over every Resource the User may see, later Lenses too. Panel = the queries that ran: yours; for the Data Team also
   everyone's under "All" (DEC-UX-20); a click opens one. Resources come in through the suggestions, or from "Query" on a Resource.
   A query is bounded by its Resources (DEC-UX-73, DEC-UX-74): on top of its frame "Reads only" and its Resources, a click on one opening its Summary as a double-click on its name
@@ -980,7 +986,10 @@
   // Opened from the EDA (DEC-ED-43): the query is in the Project of the EDA, made by Data Hub, its name set first.
   const FROM = new URLSearchParams(location.search);
   const EDA_Q = { gap: 'Volume over time · the week of 1 Apr 2024', field: 'Volume over time · week_start', all: 'Volume over time', project: 'Volume over time · the week of 1 Apr 2024' };
-  if (FROM.get('from') === 'eda') { const t = EDA_Q[FROM.get('q')] || EDA_Q.gap; document.getElementById('q-title').textContent = t; document.getElementById('q-title').title = t; }
+  // Opened from Matched against of Values without a match (DEC-ED-50): a new query on the Resource it is matched against.
+  const EDA_LIST = { 'lead-sources': 'Values without a match · Lead sources', 'lead-source-history': 'Values without a match · Lead source history', listings: 'Values without a match · Listings', campaigns: 'Values without a match · Campaigns' };
+  const listTitle = EDA_LIST[FROM.get('list')];
+  if (FROM.get('from') === 'eda') { const t = listTitle || EDA_Q[FROM.get('q')] || EDA_Q.gap; document.getElementById('q-title').textContent = t; document.getElementById('q-title').title = t; }
   // The row on top (DEC-UX-316, DEC-UX-317, DEC-UX-319): no flagged queries; while a Project is active, which follows the
   // query that is open, a tab for its details without a key and then its queries in their order; the first ten carry ⌘1
   // to ⌘9 and ⌘0, any further one no key (DEC-UX-283), and the tabs scroll sideways behind "All 14". The × on a tab
@@ -992,6 +1001,8 @@
   const PROJECTS = {
     eda: { name: 'EDA · Weekly lead volume', people: ['MP', 'AC'], queries: [q('Disguised nulls · lead_source', '', 'AC'), q('Volume over time · week_start'), q('Volume over time · the week of 1 Apr 2024', 'new'), ...(FROM.get('q') === 'all' ? [q('Volume over time')] : [])] },
     credit: { name: 'Credit leads Q4', people: ['MP', 'KL', 'AC', 'LD'], queries: [q('Leads per source name'), q('Partner share per week', 'running', 'KL'), q('Listings per postal code, last 28 days', 'new', 'AC'), q('Saved searches by price band', 'failed'), q('Leads that came back within a week', '', 'KL'), q('Credit leads per partner, this year'), q('Price per m² by province', 'broken', 'AC'), q('New listings per day'), q('Leads without a source', '', 'KL'), q('Partner contracts ending soon'), q('Searches per user, last week', '', 'AC'), q('Response time per broker', '', 'KL'), q('Leads per postal code'), q('Conversion per channel', '', 'AC')] },
+    // Only when opened from Matched against: the Project of the EDA of Credit leads, the new query last
+    ...(listTitle ? { edaCredit: { name: 'EDA · Credit leads', people: ['MP', 'AC'], queries: [q('Nulls per Key Field · lead_source', '', 'AC'), q('Values without a match · lead_source'), q(listTitle)] } } : {}),
     partner: { name: 'Partner review', people: ['MP'], queries: [q('Partner share per month'), q('Leads per partner, last 12 weeks'), q('Partners without leads'), q('Partner contracts ending soon')] },
     listings: { name: 'Listings audit', people: ['MP', 'JP', 'LD', 'EY', 'KL'], queries: [q('Listings without a price', '', 'JP'), q('Price changes per week', '', 'LD'), q('Listings per agency', '', 'EY'), q('Duplicate listings', '', 'JP'), q('Days on market by province'), q('Listings per postal code, last 28 days', '', 'LD')] },
   };
@@ -1277,6 +1288,145 @@
     const ask = new URLSearchParams(location.search);
     if (ask.get('from') !== 'eda') return;
     const $ = (id) => document.getElementById(id);
+    // Opened from Matched against of Values without a match (DEC-ED-50): &list=lead-sources (or lead-source-history,
+    // listings, campaigns). A new query in the Project of the EDA, reading only the Resource the field is matched
+    // against; its SQL prepared to play with, a CTE of its whole rows and one grouped by its identifier, the whole rows
+    // as its result. Its chip opens its own Summary, the same window as on the EDA (DEC-UX-259).
+    const LIST = {
+      'lead-sources': { name: 'Lead sources', res: 'lead_sources', level: 4, collection: 'Credit leads', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead sources: 18 rows, no partition', mb: '0.1 MB' },
+      'lead-source-history': { name: 'Lead source history', res: 'lead_source_history', level: 2, collection: 'Credit leads', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead source history: 41 rows, no partition', mb: '0.1 MB' },
+      listings: { name: 'Listings', res: 'listings', level: 4, collection: 'Listings and sales', field: 'listing_id', id: 'listing_id', mapping: 'listing.listingId', per: 'per_listing', size: 'All of Listings: 1.2 million rows, no partition', mb: '48 MB' },
+      campaigns: { name: 'Campaigns', res: 'campaigns', level: 3, collection: 'Marketing', field: 'campaign_id', id: 'campaign_id', mapping: 'campaign.campaignId', per: 'per_campaign', size: 'All of Campaigns: 230 rows, no partition', mb: '0.1 MB' },
+    }[ask.get('list')];
+    if (LIST) {
+      const L = LIST;
+      // Its Summary, as on its page and in the window on the EDA: eight parts, each with its weight. Placeholder content.
+      const SUMMARY = {
+        lead_sources: ['Every lead source we know, with its name as colleagues know it: the website, the app, a partner or a mailing.',
+          'One lead source <span class="code-chip">lead_source</span> · a <b>dimension</b>, one row per lead source.',
+          'Giving a lead source its readable name, and grouping lead sources by channel.',
+          'Small: 18 rows, under 1 MB. No partition: read it whole.',
+          '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span> joins Credit leads, Weekly lead volume and Lead response time.',
+          'Only the lead sources that are live today: one that ended leaves it. <b>Lead source history</b> keeps every one there ever was.',
+          null, '4 · Explored. Published by Karel Leys on 12 Mar 2026, confirmed on 30 Oct 2026. Owner Unit Credit team.'],
+        lead_source_history: ['Every lead source there ever was, ended ones too, with each change to its name or channel and from when to when it held.',
+          'One lead source × one change <span class="code-chip">lead_source</span><span class="code-chip">valid_from</span> · a <b>state</b>, a row per change.',
+          'Finding when a lead source started, changed or ended.',
+          'Small: 41 rows. No partition: read it whole. For the lead sources as they are now, filter on <span class="mono">valid_to</span> is null.',
+          '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span>, as of a date: between <span class="mono">valid_from</span> and <span class="mono">valid_to</span>.',
+          'A lead source has a row per change: join on <span class="mono">lead_source</span> alone and every change doubles your rows.',
+          ['Changes before 2023 are not kept: a lead source that ended before then is missing.', 'until 31 Dec 2022'],
+          '2 · Described. Published by Karel Leys on 5 Jun 2026, not confirmed yet. Owner Unit Credit team.'],
+        listings: ['Every listing on Immoscoop, as it stands today: its price, its place and whether it is still online.',
+          'One listing <span class="code-chip">listing_id</span> · a <b>state</b>, one row per listing.',
+          'Counting and describing listings, and giving a lead the listing it is about.',
+          'Read whole it is 48 MB, 1.2 million rows. Clustered by <span class="mono">listing_id</span>: a filter on it reads less.',
+          '<span class="code-chip">listing.listingId</span>on <span class="mono">listing_id</span> joins Asking prices, Views and CTAs.',
+          'A listing taken offline stays, with <span class="mono">is_online</span> false.',
+          null, '4 · Explored. Confirmed on 14 Nov 2026. Owner Unit Listings team.'],
+        campaigns: ['Every marketing campaign, with its channel and its dates.',
+          'One campaign <span class="code-chip">campaign_id</span> · a <b>dimension</b>, one row per campaign.',
+          'Giving a campaign its name and channel.',
+          'Small: 230 rows. No partition: read it whole.',
+          '<span class="code-chip">campaign.campaignId</span>on <span class="mono">campaign_id</span> joins Sessions and Credit leads.',
+          'A campaign of before 2024 has no channel.',
+          null, '3 · Confirmed. Confirmed on 2 Oct 2026. Owner Unit Marketing.'],
+      }[L.res];
+      const W = { 1: 'Read first', 2: 'Before you query', 3: 'When interpreting results', 4: 'Context' };
+      const PARTS = [[1, 'What it is'], [1, 'One row is'], [1, 'Use it for'], [2, 'How to query it cheaply'], [2, 'What it joins'], [3, 'Watch out'], [3, 'Known Gaps'], [4, 'Where it stands']];
+      const NAMES = ['Beta', 'Available', 'Described', 'Confirmed', 'Explored', 'Monitored'];
+      const level = (l, id = '') => `<span class="maturity" ${id} role="img" aria-label="Maturity ${l} · ${NAMES[l]}" data-name="${l} · ${NAMES[l]}"><svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((i) => { const h = 4 + i * 2.4; return `<rect x="${i * 5}" y="${16 - h}" width="4" height="${h}" rx="1.4" fill="${i <= l ? 'var(--text-primary)' : 'var(--tint-active)'}"/>`; }).join('')}</svg></span>`;
+      const rs = $('rs');
+      const fill = () => {
+        $('rs-title').textContent = L.name;
+        $('rs-meta').textContent = `Resource of this query · ${L.collection}`;
+        rs.querySelector('.float-head .maturity').outerHTML = level(L.level);
+        rs.querySelector('.sum').innerHTML = PARTS.map(([w, h], i) => {
+          const t = SUMMARY[i];
+          const body = Array.isArray(t) ? `<ul class="sum-gaps"><li>${t[0]} <span class="sum-scope">${t[1]}</span></li></ul>` : `<p class="sum-text-line">${t || 'None recorded.'}</p>`;
+          return `<li class="sum-part"><div class="sum-side"><span class="sum-n">${i + 1}</span><span class="weight w${w}">${W[w]}</span><h3>${h}</h3></div><div class="sum-main">${body}</div></li>`;
+        }).join('');
+      };
+      fill();
+      $('q-question').textContent = `What does ${L.name} hold, the Resource ${L.field} is matched against: its whole rows, and its rows per ${L.id}?`;
+      document.querySelectorAll('.q-origin, [data-pane-group="lens"]').forEach((el) => { el.hidden = true; });
+      const origin = document.createElement('p');
+      origin.className = 'q-origin from-eda';
+      origin.innerHTML = `<i class="ph-fill ph-binoculars"></i><span>From the EDA: Values without a match · ${L.field}, matched against ${L.name}</span>`;
+      $('q-question').after(origin);
+      // It reads only that Resource: its chip, made from the chip of Lead sources when it is another one.
+      let chip = document.querySelector('#scope-chips [data-res="lead_sources"]');
+      if (L.res !== 'lead_sources') {
+        document.querySelector(`#scope-chips [data-res="${L.res}"]`)?.remove();
+        chip = chip.cloneNode(false);
+        chip.dataset.res = L.res;
+        chip.innerHTML = `<i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i>${L.name}<span class="muted">· ${L.collection}</span>${level(L.level)}<button class="scope-x" data-remove-res="${L.res}" aria-label="Remove ${L.name}" title="Take it out of this query"><i class="ph ph-x"></i></button>`;
+        $('scope-outside').before(chip);
+      }
+      document.querySelectorAll('#scope-chips [data-res]').forEach((c) => { c.hidden = c !== chip; });
+      chip.addEventListener('click', (e) => {
+        if (e.target.closest('.scope-x')) return;
+        fill();
+        $('kt').hidden = true; $('fd-pop').hidden = true; rs.hidden = false;
+        if (rs.classList.contains('folded')) rs.querySelector('.float-fold').click();
+      });
+      // The SQL, prepared to play with: each CTE says what it is for; the result is the whole rows.
+      const C = (t) => `<span class="sql-comment">${t}</span>`;
+      const R = (t) => `<span class="sql-ref">${t}</span>`;
+      const key = `<span class="sql-key" data-table="${L.res}">\`immoscoop-dataplatform-398214.dbt_prod_stacks.${L.res}\`</span>`;
+      const spec = [
+        [C(`-- From the EDA: Values without a match · ${L.field}`)],
+        [C(`-- ${L.name}, which ${L.field} is matched against, in two CTEs`)],
+        [C('-- prepared to play with. The result: its whole rows.')],
+        [''],
+        [C(`-- 1. Its whole rows: every column of ${L.name}`)],
+        { cte: L.res, first: true, comma: true, body: ['  select *', `  from ${key}`] },
+        [''],
+        [C(`-- 2. Grouped by ${L.id}, its identifier (${L.mapping})`)],
+        [C('--    one row per value, with how many rows carry it')],
+        { cte: L.per, comma: false, body: [`  select ${L.id},`, '         count(*) as row_count', `  from ${R(L.res)}`, `  group by ${L.id}`] },
+        [''],
+        [C(`-- The result: the whole rows; from ${L.per} for the groups`)],
+        ['select *'],
+        [`from ${R(L.res)}`],
+        [`order by ${L.id}`],
+      ];
+      let n = 0;
+      const line = (code, attr = '') => `<div class="ln"${attr}><span class="ln-no">${++n}</span><span class="ln-fold"></span><span class="ln-code">${code}</span></div>`;
+      document.querySelector('.sql-editor').innerHTML = spec.map((x) => Array.isArray(x) ? line(x[0])
+        : `<div class="ln" data-fold-start="${x.cte}"><span class="ln-no">${++n}</span><button class="ln-fold" type="button" aria-expanded="true" aria-label="Fold ${x.cte}"><i class="ph ph-caret-down"></i></button><span class="ln-code">${x.first ? 'with ' : ''}${R(x.cte)} as (<button class="fold-ph" type="button" aria-label="Unfold ${x.cte}" hidden>⋯ ${x.body.length} lines</button><span class="fold-close" hidden>)${x.comma ? ',' : ''}</span></span></div>`
+          + x.body.concat([`)${x.comma ? ',' : ''}`]).map((code) => line(code, ` data-fold-in="${x.cte}"`)).join('')).join('');
+      document.querySelector('.sql-summary').textContent = `${n} lines · 2 CTEs`;
+      // No Parameters; its Pre-flight: the whole Resource, below what runs without approval.
+      $('ptiles').innerHTML = ''; $('pbox-summary').textContent = 'none';
+      $('param-box').classList.remove('open'); document.querySelector('.pbox-toggle').setAttribute('aria-expanded', 'false');
+      $('run-note').classList.remove('shown'); $('run-pf').classList.add('shown');
+      $('run-pf').querySelector('.gauge-fill').style.width = L.mb === '48 MB' ? '48%' : '2%';
+      $('run-pf').lastElementChild.innerHTML = L.size;
+      $('run-btn').classList.remove('high');
+      $('run-btn').innerHTML = `<i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">${L.mb}</span>`;
+      document.querySelector('.result-card').classList.add('not-run');
+      $('not-run').hidden = false;
+      // In the panel the Project of the EDA of Credit leads comes first, active and open on its queries, the new one last.
+      const credit = document.querySelector('.proj-entry[data-proj="credit"]');
+      if (credit) {
+        credit.classList.remove('open');
+        credit.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'false');
+        credit.querySelectorAll('[aria-current]').forEach((x) => x.removeAttribute('aria-current'));
+        const eda = credit.cloneNode(true);
+        eda.dataset.proj = 'edaCredit';
+        eda.classList.add('open');
+        eda.querySelector('.item-title').textContent = 'EDA · Credit leads';
+        eda.querySelector('.proj-item .meta').textContent = '3 queries · with An Claes';
+        eda.querySelector('.proj-item').dataset.name = 'eda credit leads nulls values without a match';
+        eda.querySelector('.flag-m, .ph-flag')?.remove();
+        eda.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'true');
+        const titles = ['Nulls per Key Field · lead_source', 'Values without a match · lead_source', $('q-title').textContent];
+        eda.querySelector('.proj-queries').innerHTML = titles.map((t, i) => `<a href="query.html?from=eda${i === 2 ? `&amp;list=${ask.get('list')}` : ''}" ${i === 2 ? 'aria-current="page"' : ''}><span class="kbd">${i + 1}</span><span class="clip">${t}</span></a>`).join('');
+        credit.before(eda);
+      }
+      return;
+    }
     const which = ['gap', 'field', 'all', 'project'].includes(ask.get('q')) ? ask.get('q') : 'gap';
     const SQL = {"gap": "<div class=\"ln\"><span class=\"ln-no\">1</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- From the EDA: Volume over time, with empty periods \u00b7 week_start, as it ran on 2 Dec 2026</span></span></div><div class=\"ln\"><span class=\"ln-no\">2</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- The finding: the week of 1 Apr 2024 has no rows. The weeks around it, per day and lead source.</span></span></div><div class=\"ln\"><span class=\"ln-no\">3</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Its settings then: counted per week; rows and the sum of lead_count.</span></span></div><div class=\"ln\"><span class=\"ln-no\">4</span><span class=\"ln-fold\"></span><span class=\"ln-code\">select</span></div><div class=\"ln\"><span class=\"ln-no\">5</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  date(loaded_at) as day,</span></div><div class=\"ln\"><span class=\"ln-no\">6</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  week_start,</span></div><div class=\"ln\"><span class=\"ln-no\">7</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  lead_source,</span></div><div class=\"ln\"><span class=\"ln-no\">8</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  count(*) as row_count,</span></div><div class=\"ln\"><span class=\"ln-no\">9</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  sum(lead_count) as lead_count</span></div><div class=\"ln\"><span class=\"ln-no\">10</span><span class=\"ln-fold\"></span><span class=\"ln-code\">from `immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume`</span></div><div class=\"ln\"><span class=\"ln-no\">11</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Two weeks before and after the week without rows</span></span></div><div class=\"ln\"><span class=\"ln-no\">12</span><span class=\"ln-fold\"></span><span class=\"ln-code\">where week_start between date '2024-03-18' and date '2024-04-15'</span></div><div class=\"ln\"><span class=\"ln-no\">13</span><span class=\"ln-fold\"></span><span class=\"ln-code\">group by day, week_start, lead_source</span></div><div class=\"ln\"><span class=\"ln-no\">14</span><span class=\"ln-fold\"></span><span class=\"ln-code\">order by day, lead_source</span></div>", "field": "<div class=\"ln\"><span class=\"ln-no\">1</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- From the EDA: Volume over time, with empty periods \u00b7 week_start, as it ran on 2 Dec 2026</span></span></div><div class=\"ln\"><span class=\"ln-no\">2</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Its settings then: counted per week; rows and the sum of lead_count; weeks without rows kept.</span></span></div><div class=\"ln\"><span class=\"ln-no\">3</span><span class=\"ln-fold\"></span><span class=\"ln-code\">with weeks as (</span></div><div class=\"ln\"><span class=\"ln-no\">4</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  select week from unnest(generate_date_array(date '2021-01-04', date_trunc(current_date(), week(monday)), interval 1 week)) as week</span></div><div class=\"ln\"><span class=\"ln-no\">5</span><span class=\"ln-fold\"></span><span class=\"ln-code\">)</span></div><div class=\"ln\"><span class=\"ln-no\">6</span><span class=\"ln-fold\"></span><span class=\"ln-code\">select</span></div><div class=\"ln\"><span class=\"ln-no\">7</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  weeks.week as week_start,</span></div><div class=\"ln\"><span class=\"ln-no\">8</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  count(t.week_start) as row_count,</span></div><div class=\"ln\"><span class=\"ln-no\">9</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  coalesce(sum(t.lead_count), 0) as lead_count</span></div><div class=\"ln\"><span class=\"ln-no\">10</span><span class=\"ln-fold\"></span><span class=\"ln-code\">from weeks</span></div><div class=\"ln\"><span class=\"ln-no\">11</span><span class=\"ln-fold\"></span><span class=\"ln-code\">left join `immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume` as t on t.week_start = weeks.week</span></div><div class=\"ln\"><span class=\"ln-no\">12</span><span class=\"ln-fold\"></span><span class=\"ln-code\">group by week_start</span></div><div class=\"ln\"><span class=\"ln-no\">13</span><span class=\"ln-fold\"></span><span class=\"ln-code\">order by week_start</span></div>", "all": "<div class=\"ln\"><span class=\"ln-no\">1</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- From the EDA: Volume over time, with empty periods, its two dates, as it ran on 2 Dec 2026</span></span></div><div class=\"ln\"><span class=\"ln-no\">2</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Its settings then: counted per week; rows and the sum of lead_count; weeks without rows kept.</span></span></div><div class=\"ln\"><span class=\"ln-no\">3</span><span class=\"ln-fold\"></span><span class=\"ln-code\">with weeks as (</span></div><div class=\"ln\"><span class=\"ln-no\">4</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  select week from unnest(generate_date_array(date '2021-01-04', date_trunc(current_date(), week(monday)), interval 1 week)) as week</span></div><div class=\"ln\"><span class=\"ln-no\">5</span><span class=\"ln-fold\"></span><span class=\"ln-code\">)</span></div><div class=\"ln\"><span class=\"ln-no\">6</span><span class=\"ln-fold\"></span><span class=\"ln-code\">select</span></div><div class=\"ln\"><span class=\"ln-no\">7</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  weeks.week as week_start,</span></div><div class=\"ln\"><span class=\"ln-no\">8</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  count(t.week_start) as row_count,</span></div><div class=\"ln\"><span class=\"ln-no\">9</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  coalesce(sum(t.lead_count), 0) as lead_count</span></div><div class=\"ln\"><span class=\"ln-no\">10</span><span class=\"ln-fold\"></span><span class=\"ln-code\">from weeks</span></div><div class=\"ln\"><span class=\"ln-no\">11</span><span class=\"ln-fold\"></span><span class=\"ln-code\">left join `immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume` as t on t.week_start = weeks.week</span></div><div class=\"ln\"><span class=\"ln-no\">12</span><span class=\"ln-fold\"></span><span class=\"ln-code\">group by week_start</span></div><div class=\"ln\"><span class=\"ln-no\">13</span><span class=\"ln-fold\"></span><span class=\"ln-code\">order by week_start</span></div>", "project": "<div class=\"ln\"><span class=\"ln-no\">1</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- From the EDA: Volume over time, with empty periods \u00b7 week_start, as it ran on 2 Dec 2026</span></span></div><div class=\"ln\"><span class=\"ln-no\">2</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- The finding: the week of 1 Apr 2024 has no rows. The weeks around it, per day and lead source.</span></span></div><div class=\"ln\"><span class=\"ln-no\">3</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Its settings then: counted per week; rows and the sum of lead_count.</span></span></div><div class=\"ln\"><span class=\"ln-no\">4</span><span class=\"ln-fold\"></span><span class=\"ln-code\">select</span></div><div class=\"ln\"><span class=\"ln-no\">5</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  date(loaded_at) as day,</span></div><div class=\"ln\"><span class=\"ln-no\">6</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  week_start,</span></div><div class=\"ln\"><span class=\"ln-no\">7</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  lead_source,</span></div><div class=\"ln\"><span class=\"ln-no\">8</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  count(*) as row_count,</span></div><div class=\"ln\"><span class=\"ln-no\">9</span><span class=\"ln-fold\"></span><span class=\"ln-code\">  sum(lead_count) as lead_count</span></div><div class=\"ln\"><span class=\"ln-no\">10</span><span class=\"ln-fold\"></span><span class=\"ln-code\">from `immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume`</span></div><div class=\"ln\"><span class=\"ln-no\">11</span><span class=\"ln-fold\"></span><span class=\"ln-code\"><span class=\"sql-comment\">-- Two weeks before and after the week without rows</span></span></div><div class=\"ln\"><span class=\"ln-no\">12</span><span class=\"ln-fold\"></span><span class=\"ln-code\">where week_start between date '2024-03-18' and date '2024-04-15'</span></div><div class=\"ln\"><span class=\"ln-no\">13</span><span class=\"ln-fold\"></span><span class=\"ln-code\">group by day, week_start, lead_source</span></div><div class=\"ln\"><span class=\"ln-no\">14</span><span class=\"ln-fold\"></span><span class=\"ln-code\">order by day, lead_source</span></div>"}, QUESTION = {"gap": "The weeks around the week of 1 Apr 2024, which has no rows: per day and lead source, where did it stop and come back?", "field": "How many rows and leads come in per week, the weeks without rows kept?", "all": "How many rows and leads come in per week and per day of loading?", "project": "The weeks around the week of 1 Apr 2024, which has no rows: per day and lead source, where did it stop and come back?"}, ORIGIN = {"gap": "Volume over time \u00b7 week_start, the week of 1 Apr 2024", "field": "Volume over time \u00b7 week_start", "all": "Volume over time, with empty periods", "project": "Volume over time \u00b7 week_start, the week of 1 Apr 2024"};
     $('q-question').textContent = QUESTION[which];

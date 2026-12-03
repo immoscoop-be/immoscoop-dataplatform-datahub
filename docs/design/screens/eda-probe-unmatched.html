@@ -3,34 +3,47 @@
   Screen: the whole screen of Values without a match on Credit leads, drawn on 2026-12-03 for Max in the rows of
   DEC-UX-385, DEC-UX-397 and DEC-UX-406, as eda-probe-impossible.html draws one EDA-Probe: in the tab Steps of its EDA,
   one column. Credit leads is a fact, one row per credit lead; two of its Key Fields are mapped: lead_source references
-  a lead source (leadSource.leadSourceId), office_id an office (office.officeId).
+  a lead source (leadSource.leadSourceId), office_id an office (office.officeId). Its setup follows Max's feedback of
+  the same day (DEC-ED-50, DEC-ED-51).
   - Its name; no concept between brackets, as none is planned for it (OP-ED-16).
   - The introduction box: the drawing of its card, animated once with Replay: the values of a field, each finding its
     row in the list of its Entity, one pointing nowhere; Why; What; and What you get.
-  - The line of the run. Before its first run: Not run yet, what it reads, both Resources, and Run, which runs on the
-    fields that have a list and leaves out office_id (a proposal). After it: Look at this, the conclusion over its
-    fields, what waits for a reading, when it ran, by whom and what it read, Open in Query and Run again.
+  - The line of the run. Before its first run: Not run yet, what it reads, the field and the Resource it is matched
+    against, and Run, which runs on the fields that have a list and leaves out office_id (a proposal, OP-ED-21). After
+    it: Look at this, the conclusion over its fields, what waits for a reading, when it ran, by whom and what it read,
+    Open in Query and Run again.
   - A row per mapped Key Field, in the order of the Resource Card, each needed (DEC-ED-19, DEC-ED-31), so "needed: a Key
-    Field" stands where Remove would. On the grey, what it is matched against (a proposal): the lists of its Entity the
-    User sees, Resources that carry the identity as `is` (DEC-RC-06), the one whose Grain is the identity alone proposed,
-    another to choose, such as its history; a Resource that only groups by it, such as Weekly lead volume, not offered;
-    and a box, ticked, to look up what has no match in the other lists, to tell an ended value from one that never was
-    (a proposal). On the white card, its result: on the left the share of rows with and without a match, then each value
-    without a match with its rows and when it came in, on a timeline, each opening Query (DEC-ED-45); on the right its
-    numbers; then its conclusion and its readings.
+    Field" stands where Remove would. On the grey, Matched against (DEC-ED-50): a dropdown of the lists of its Entity the
+    User sees, Resources that carry the identity as `is` (DEC-RC-06), the one whose Grain is the identity alone proposed
+    first and marked so, such as Lead sources, another to choose, such as Lead source history, which runs with Run again;
+    under it the Level and model type of the chosen one, and two buttons: Details, the Summary of the chosen Resource in
+    a floating window over the page, the same window Query opens on a click on a Resource (DEC-UX-221, DEC-UX-259), and
+    Open in Query, a new query in the Project of the EDA (DEC-ED-43) that reads only that Resource, its SQL prepared to
+    play with: a CTE of its whole rows and one grouped by its identifier, the whole rows as its result
+    (query.html?from=eda&list=lead-sources). A Resource that only groups by the identity, such as Weekly lead volume, is
+    not offered, and the row says why. A value is looked up in the chosen Resource only, never in the other lists of
+    its Entity (DEC-ED-51). On the white card, its result: on the left the share of rows with and without a match, then
+    each value without a match with its rows and when it came in, on a timeline, each opening Query (DEC-ED-45); on the
+    right its numbers; then its conclusion and its readings.
   - office_id: no Resource the User may see lists the offices. Its row says so without naming what they may not see,
-    offers Ask the Data Team, and its card says it stays not covered under Gaps (a proposal); the EDA-Probe is not
-    complete until it is (DEC-ED-19, DEC-ED-27).
-  - Add a field, under the rows: a mapped field that is not a Key Field, its list proposed, removable. Under it, lead_id,
-    the identity of the row itself, left to The grain holds; a field without a mapping is not offered.
+    and offers Ask the Data Team, which opens the Messages of Credit leads on a Request of its own, "A list of the
+    offices is asked for", the form a Request about a description from dbt has (resource-messages.html?from=report):
+    filled in from the field and its mapping, editable, sent to the Data Team, the Owner told (a proposal, OP-ED-21).
+    Sent, the row says the Request waits, with See the Request, which opens it in the same sheet; its card says it
+    stays not covered under Gaps; the EDA-Probe is not complete until it is (DEC-ED-19, DEC-ED-27).
+  - Add a field, under the rows: a mapped field that is not a Key Field, its list proposed in the same dropdown,
+    removable. Under it, lead_id, the identity of the row itself, left to The grain holds; a field without a mapping is
+    not offered.
   Known… and A problem… select the reading and open its sheet, as on every EDA-Probe (DEC-UX-388).
-  Proposals, for Max: the split with Relationships hold, what a value is matched against, a Key Field with no list the
-  User may see, ended values, and what counts and what it reads (the open points proposed with this drawing).
+  Proposals, for Max, marked "a proposal" where they show: the split with Relationships hold (OP-ED-19), a Key Field
+  with no list the User may see and the Request it asks (OP-ED-21), and what counts and what it reads (OP-ED-23).
   Switches: Run, Not run yet (the default, ?run=before) or Its result (?run=after); ?sheet=known or ?sheet=problem,
-  with ?run=after; ?theme=dark.
+  with ?run=after; ?list=history chooses Lead source history; ?details=1 opens the details of what lead_source is
+  matched against; ?ask=form opens the Request for office_id, ?ask=sent shows it sent; ?theme=dark.
   Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
-  Decisions: DEC-ED-16, DEC-ED-17, DEC-ED-19, DEC-ED-21, DEC-ED-27, DEC-ED-31, DEC-ED-45, DEC-RC-05, DEC-RC-06,
-  DEC-UX-332, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-UX-406.
+  Decisions: DEC-ED-16, DEC-ED-17, DEC-ED-19, DEC-ED-21, DEC-ED-27, DEC-ED-31, DEC-ED-43, DEC-ED-45, DEC-ED-50,
+  DEC-ED-51, DEC-RC-05, DEC-RC-06, DEC-UX-221, DEC-UX-259, DEC-UX-332, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388,
+  DEC-UX-397, DEC-UX-406.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -313,13 +326,29 @@
   .rc-note i { margin-top: 2px; }
   .rc-note code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
   .rc-runline-right .meta.waits { color: var(--text-muted); }
-  /* Values without a match: the list a field is matched against, on the grey; a field with no list; the chart. */
-  .rule.opt { cursor: pointer; }
-  .rule .of-level { color: var(--text-muted); font-size: var(--text-meta); }
+  /* Values without a match: the Resource a field is matched against, on the grey (DEC-ED-50); a field with no list
+     and its Request; the chart. */
   .prop { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); font-size: 10.5px; line-height: 16px; color: var(--text-muted); outline: 1px dashed var(--text-muted); outline-offset: -1px; vertical-align: 1px; }
-  .rc-form .not-offered { margin: 6px 0 0; font-size: var(--text-meta); line-height: 1.45; color: var(--text-muted); }
-  .rc-form .also { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--tint-hover); }
+  .rc-form .match-pick { margin: 0; }
+  .rc-form .match-of { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font-size: var(--text-meta); line-height: 1.4; color: var(--text-secondary); }
+  .rc-form .match-of .maturity { flex: none; }
+  .rc-form .match-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+  .rc-form .match-tools .btn-quiet { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-meta); padding: 4px 10px; text-decoration: none; }
+  .rc-form .not-offered { margin: 8px 0 0; font-size: var(--text-meta); line-height: 1.45; color: var(--text-muted); }
   .rc-form .ask-dt { display: inline-flex; gap: 6px; align-items: center; margin-top: 10px; font-size: var(--text-meta); padding: 4px 10px; }
+  .rc-form .asked { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
+  .rc-form .asked-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .rc-form .asked .text-link { display: inline-flex; gap: 4px; align-items: center; margin-top: 4px; cursor: pointer; }
+  /* The Request for a list (OP-ED-21, a proposal): the form of a Request in the Messages of the Resource. */
+  .ask-sheet .composer { margin-top: 16px; }
+  .ask-sheet .ask-need { margin: 10px 0 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .ask-sheet .ask-need b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .ask-sheet .ask-need code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--text-primary); }
+  .ask-sheet .field { display: block; margin: 0 0 10px; }
+  .ask-sheet .field > span { display: block; margin-bottom: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .ask-sheet .composer-foot .btn-quiet { flex: none; }
+  .ask-sheet .ask-after { margin: 14px 2px 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .ask-sheet .thread { margin-top: 16px; }
   .rc-nolist { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; padding: 16px 24px; text-align: center; }
   .rc-nolist i { font-size: 20px; color: var(--text-muted); }
   .rc-nolist p { margin: 0; max-width: 440px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
@@ -430,9 +459,33 @@
 <aside class="sheet rd-sheet" id="readsheet" role="dialog" aria-modal="true" aria-labelledby="readsheet-title" hidden></aside>
 <div class="cal" id="cal" role="dialog" aria-label="Choose a day" hidden></div>
 <div class="finding-pop" id="finding" role="dialog" aria-label="A finding" hidden></div>
+<!-- Details beside Matched against: the Summary of the chosen Resource in a floating window over the page, the same
+     window Query opens on a click on a Resource (DEC-UX-221, DEC-UX-259; DEC-ED-50). It folds and moves as there. -->
+<section class="float-win rs-win" id="rs" role="dialog" aria-modal="false" aria-labelledby="rs-title" hidden>
+ <div class="float-head" title="Drag to move">
+  <i class="ph ph-dots-six-vertical float-grip" aria-hidden="true"></i>
+  <i class="ph ph-table" style="font-size:17px;color:var(--text-secondary)" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta" id="rs-meta">What lead_source is matched against · Credits</div><div class="float-title" id="rs-title">Lead sources</div></div>
+  <span class="maturity" id="rs-level" data-level="4"></span>
+  <button class="icon-btn float-fold" aria-label="Fold" aria-expanded="true"><i class="ph ph-minus"></i></button>
+  <button class="icon-btn" data-float-close aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <div class="float-body">
+  <p class="meta rs-lead">Its Summary, as on its page: in the order to read it, each part with its weight.</p>
+  <ol class="sum" id="rs-sum"></ol>
+ </div>
+ <div class="float-foot">
+  <span class="meta" style="flex:1">Your EDA stays as it is.</span>
+  <a class="btn-primary" href="resource-overview.html"><i class="ph ph-arrow-square-out"></i>Open the Resource</a>
+ </div>
+</section>
+<!-- Ask the Data Team, for a Key Field with no list (OP-ED-21, a proposal): the Messages of Credit leads open on a
+     Request of its own, as "Seems wrong?" opens them on the Request about a description from dbt (FR-CV-17). -->
+<div class="sheet-backdrop" id="askback" hidden></div>
+<aside class="sheet msg-sheet ask-sheet" id="asksheet" role="dialog" aria-modal="true" aria-labelledby="asksheet-title" hidden></aside>
 
 <!-- The charts of each field, as drawn in the proposal: what cannot be shaded, and the rows as an example. -->
-<template id="chart-lead_source"><svg class="mini" viewBox="0 0 470 140" role="img" aria-label="98.8% of the rows of lead_source find a match in Lead sources; 3 values do not, with when they came in"><rect x="16" y="6" width="428" height="10" rx="3" fill="var(--col-teal)"/><rect x="446" y="6" width="10" height="10" rx="3" fill="var(--signal-warn)"/><text x="16" y="30" font-size="10" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">rows with a match · 98.8%</text><text x="456" y="30" font-size="10" fill="var(--signal-warn)" text-anchor="end" font-family="var(--font-family)" font-weight="500">without a match · 1.2%</text><g class="rc-finding" data-finding="v0" role="button" aria-label="Open kbc_live_v2 in Query"><rect class="hit" x="8" y="41" width="456" height="26" rx="4"/><text x="16" y="54" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">kbc_live_v2</text><text x="16" y="65.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">412 rows · since 14 Oct 2026, still coming in</text><line x1="228" y1="51" x2="456" y2="51" stroke="var(--sk-line)" stroke-width="1"/><rect x="444.1" y="47" width="11.9" height="8" rx="2" fill="var(--signal-warn)"/></g><g class="rc-finding" data-finding="v1" role="button" aria-label="Open simulation_start_v1 in Query"><rect class="hit" x="8" y="69" width="456" height="26" rx="4"/><text x="16" y="82" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">simulation_start_v1</text><text x="16" y="93.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">169 rows · ended Jun 2024, in its history</text><line x1="228" y1="79" x2="456" y2="79" stroke="var(--sk-line)" stroke-width="1"/><rect x="228.0" y="75" width="18.0" height="8" rx="2" fill="var(--signal-warn)"/></g><g class="rc-finding" data-finding="v2" role="button" aria-label="Open test_source in Query"><rect class="hit" x="8" y="97" width="456" height="26" rx="4"/><text x="16" y="110" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">test_source</text><text x="16" y="121.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">3 rows · one week, Mar 2025</text><line x1="228" y1="107" x2="456" y2="107" stroke="var(--sk-line)" stroke-width="1"/><rect x="306.0" y="103" width="3.0" height="8" rx="2" fill="var(--signal-warn)"/></g><line x1="228.0" y1="122" x2="228.0" y2="130" stroke="var(--sk-line)"/><text x="228" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">Apr 2024</text><line x1="289.8" y1="122" x2="289.8" y2="130" stroke="var(--sk-line)"/><text x="292.8" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2025</text><line x1="376.4" y1="122" x2="376.4" y2="130" stroke="var(--sk-line)"/><text x="379.4" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2026</text><line x1="456.0" y1="122" x2="456.0" y2="130" stroke="var(--sk-line)"/><text x="456" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="end" font-family="var(--font-family)" font-weight="400">today</text></svg></template>
+<template id="chart-lead_source"><svg class="mini" viewBox="0 0 470 140" role="img" aria-label="98.8% of the rows of lead_source find a match in Lead sources; 3 values do not, with when they came in"><rect x="16" y="6" width="428" height="10" rx="3" fill="var(--col-teal)"/><rect x="446" y="6" width="10" height="10" rx="3" fill="var(--signal-warn)"/><text x="16" y="30" font-size="10" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">rows with a match · 98.8%</text><text x="456" y="30" font-size="10" fill="var(--signal-warn)" text-anchor="end" font-family="var(--font-family)" font-weight="500">without a match · 1.2%</text><g class="rc-finding" data-finding="v0" role="button" aria-label="Open kbc_live_v2 in Query"><rect class="hit" x="8" y="41" width="456" height="26" rx="4"/><text x="16" y="54" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">kbc_live_v2</text><text x="16" y="65.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">412 rows · since 14 Oct 2026, still coming in</text><line x1="228" y1="51" x2="456" y2="51" stroke="var(--sk-line)" stroke-width="1"/><rect x="444.1" y="47" width="11.9" height="8" rx="2" fill="var(--signal-warn)"/></g><g class="rc-finding" data-finding="v1" role="button" aria-label="Open simulation_start_v1 in Query"><rect class="hit" x="8" y="69" width="456" height="26" rx="4"/><text x="16" y="82" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">simulation_start_v1</text><text x="16" y="93.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">169 rows · until Jun 2024</text><line x1="228" y1="79" x2="456" y2="79" stroke="var(--sk-line)" stroke-width="1"/><rect x="228.0" y="75" width="18.0" height="8" rx="2" fill="var(--signal-warn)"/></g><g class="rc-finding" data-finding="v2" role="button" aria-label="Open test_source in Query"><rect class="hit" x="8" y="97" width="456" height="26" rx="4"/><text x="16" y="110" font-size="10.5" fill="var(--text-primary)" text-anchor="start" font-family="var(--font-mono)" font-weight="400">test_source</text><text x="16" y="121.5" font-size="9" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="400">3 rows · one week, Mar 2025</text><line x1="228" y1="107" x2="456" y2="107" stroke="var(--sk-line)" stroke-width="1"/><rect x="306.0" y="103" width="3.0" height="8" rx="2" fill="var(--signal-warn)"/></g><line x1="228.0" y1="122" x2="228.0" y2="130" stroke="var(--sk-line)"/><text x="228" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">Apr 2024</text><line x1="289.8" y1="122" x2="289.8" y2="130" stroke="var(--sk-line)"/><text x="292.8" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2025</text><line x1="376.4" y1="122" x2="376.4" y2="130" stroke="var(--sk-line)"/><text x="379.4" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2026</text><line x1="456.0" y1="122" x2="456.0" y2="130" stroke="var(--sk-line)"/><text x="456" y="138" font-size="9.5" fill="var(--text-muted)" text-anchor="end" font-family="var(--font-family)" font-weight="400">today</text></svg></template>
 
 <div class="proto-switch" data-group="run" role="tablist" aria-label="Prototype: before or after its first run" style="left:110px;right:auto">Run
  <button class="seg on" data-target="before" role="tab" aria-selected="true">Not run yet</button>
@@ -470,25 +523,95 @@
       { title: ['lead_source'], what: 'references a lead source · leadSource.leadSourceId', needed: 'a Key Field', state: 'open', ask: '3 values point nowhere. What are they?',
         chart: chartOf('lead_source'),
         nums: [['Values', '14'], ['With a match', '11'], ['Without a match', '3', 'warn'], ['Rows', '48,210'], ['Rows without a match', '584 · 1.2%', 'warn'], ['Empty', '0 · in Nulls']],
-        conclusion: '<b>3 values find no row in Lead sources</b>: kbc_live_v2 since 14 Oct 2026 and still coming in; simulation_start_v1 until June 2024, a lead source that ended, found in Lead source history; test_source in one week of March 2025.' },
+        conclusion: '<b>3 values find no row in Lead sources</b>: kbc_live_v2 since 14 Oct 2026 and still coming in; simulation_start_v1 until June 2024, no longer coming in; test_source in one week of March 2025.' },
       { title: ['office_id'], what: 'references an office · office.officeId', needed: 'a Key Field', state: 'nolist', nolist: true },
     ],
   };
 
-// What each field is matched against (a proposal): the lists of its Entity the User sees, Resources that carry its
-  // identity as `is` (DEC-RC-06); the one whose Grain is that identity alone proposed, the highest Level first.
+  // What each field is matched against (DEC-ED-50): one Resource, chosen in a dropdown among the lists of its Entity
+  // the User sees, Resources that carry its identity as `is` (DEC-RC-06); Data Hub proposes first the one whose Grain is
+  // that identity alone, the highest Level first. A value is looked up there only (DEC-ED-51). `slug` names the list
+  // for Open in Query (query.html?from=eda&list=…).
   const LISTS = {
     lead_source: { entity: 'lead sources', lists: [
-      { name: 'Lead sources', level: '4 · Explored', what: 'a dimension · one row per lead source', on: true, why: 'Proposed: one row per lead source, the highest Level.' },
-      { name: 'Lead source history', level: '2 · Described', what: 'a state · one row per lead source and change', on: false, why: 'Every lead source there ever was, ended ones too.' },
-    ], notOffered: 'Weekly lead volume carries leadSource.leadSourceId too, but groups its counts by it: not a list of lead sources, so not offered.',
-      also: 'Lead source history' },
+      { name: 'Lead sources', slug: 'lead-sources', level: 4, what: 'a dimension · one row per lead source', proposed: 'one row per lead source, the highest Level' },
+      { name: 'Lead source history', slug: 'lead-source-history', level: 2, what: 'a state · one row per lead source and change' },
+    ], notOffered: 'Weekly lead volume carries leadSource.leadSourceId too, but groups its counts by it: not a list of lead sources, so not offered.' },
     office_id: { entity: 'offices', lists: [] },
-    listing_id: { entity: 'listings', lists: [{ name: 'Listings', level: '4 · Explored', what: 'a state · one row per listing', on: true, why: 'Proposed: the only list of listings you see.' }] },
-    campaign_id: { entity: 'campaigns', lists: [{ name: 'Campaigns', level: '3 · Confirmed', what: 'a dimension · one row per campaign', on: true, why: 'Proposed: the only list of campaigns you see.' }] },
+    listing_id: { entity: 'listings', lists: [{ name: 'Listings', slug: 'listings', level: 4, what: 'a state · one row per listing', proposed: 'the only list of listings you see' }] },
+    campaign_id: { entity: 'campaigns', lists: [{ name: 'Campaigns', slug: 'campaigns', level: 3, what: 'a dimension · one row per campaign', proposed: 'the only list of campaigns you see' }] },
   };
-  let chosen = 'Lead sources';
-  let alsoHistory = true;
+  const LEVEL_NAMES = ['Beta', 'Available', 'Described', 'Confirmed', 'Explored', 'Monitored'];
+  // The chosen list per field; the proposed one until the User chooses another, which runs with Run again.
+  const chosenOf = {};
+  Object.entries(LISTS).forEach(([f, l]) => { if (l.lists.length) chosenOf[f] = l.lists[0].name; });
+  if (params.get('list') === 'history') chosenOf.lead_source = 'Lead source history';
+  const listOf = (f) => (LISTS[f] || { lists: [] }).lists.find((x) => x.name === chosenOf[f]);
+  // The Level icon of app.js, drawn again for what is drawn after it ran.
+  const levelIcon = (l) => `<span class="maturity" role="img" aria-label="Maturity ${l} · ${LEVEL_NAMES[l]}"><svg width="30" height="16" viewBox="0 0 30 16" aria-hidden="true">${[0, 1, 2, 3, 4, 5].map((i) => { const h = 4 + i * 2.4; return `<rect x="${i * 5}" y="${16 - h}" width="4" height="${h}" rx="1.4" fill="${i <= l ? 'var(--text-primary)' : 'var(--tint-active)'}"/>`; }).join('')}</svg></span>`;
+
+  // The Summary of each list, as on its page and in the window Query opens (DEC-UX-221): eight parts, each with its
+  // weight. Placeholder content.
+  const W = { 1: 'Read first', 2: 'Before you query', 3: 'When interpreting results', 4: 'Context' };
+  const PARTS = [[1, 'What it is'], [1, 'One row is'], [1, 'Use it for'], [2, 'How to query it cheaply'], [2, 'What it joins'], [3, 'Watch out'], [3, 'Known Gaps'], [4, 'Where it stands']];
+  const SUMMARY = {
+    'Lead sources': { collection: 'Credits', parts: [
+      'Every lead source we know, with its name as colleagues know it: the website, the app, a partner or a mailing.',
+      'One lead source <span class="code-chip">lead_source</span> · a <b>dimension</b>, one row per lead source.',
+      'Giving a lead source its readable name, and grouping lead sources by channel.',
+      'Small: 18 rows, under 1 MB. No partition: read it whole.',
+      '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span> joins Credit leads, Weekly lead volume and Lead response time.',
+      'Only the lead sources that are live today: one that ended leaves it. <b>Lead source history</b> keeps every one there ever was.',
+      null,
+      '4 · Explored. Published by Karel Leys on 12 Mar 2026, confirmed on 30 Oct 2026. Owner Unit Credit team.'] },
+    'Lead source history': { collection: 'Credits', parts: [
+      'Every lead source there ever was, ended ones too, with each change to its name or channel and from when to when it held.',
+      'One lead source × one change <span class="code-chip">lead_source</span><span class="code-chip">valid_from</span> · a <b>state</b>, a row per change.',
+      'Finding when a lead source started, changed or ended.',
+      'Small: 41 rows. No partition: read it whole. For the lead sources as they are now, filter on <span class="mono">valid_to</span> is null.',
+      '<span class="code-chip">leadSource.leadSourceId</span>on <span class="mono">lead_source</span>, as of a date: between <span class="mono">valid_from</span> and <span class="mono">valid_to</span>.',
+      'A lead source has a row per change: join on <span class="mono">lead_source</span> alone and every change doubles your rows.',
+      ['Changes before 2023 are not kept: a lead source that ended before then is missing.', 'until 31 Dec 2022'],
+      '2 · Described. Published by Karel Leys on 5 Jun 2026, not confirmed yet. Owner Unit Credit team.'] },
+    Listings: { collection: 'Listings', parts: [
+      'Every listing on Immoscoop, as it stands today: its price, its place and whether it is still online.',
+      'One listing <span class="code-chip">listing_id</span> · a <b>state</b>, one row per listing.',
+      'Counting and describing listings, and giving a lead the listing it is about.',
+      'Read whole it is 48 MB, 1.2 million rows. Clustered by <span class="mono">listing_id</span>: a filter on it reads less.',
+      '<span class="code-chip">listing.listingId</span>on <span class="mono">listing_id</span> joins Asking prices, Views and CTAs.',
+      'A listing taken offline stays, with <span class="mono">is_online</span> false.',
+      null,
+      '4 · Explored. Confirmed on 14 Nov 2026. Owner Unit Listings team.'] },
+    Campaigns: { collection: 'Marketing', parts: [
+      'Every marketing campaign, with its channel and its dates.',
+      'One campaign <span class="code-chip">campaign_id</span> · a <b>dimension</b>, one row per campaign.',
+      'Giving a campaign its name and channel.',
+      'Small: 230 rows. No partition: read it whole.',
+      '<span class="code-chip">campaign.campaignId</span>on <span class="mono">campaign_id</span> joins Sessions and Credit leads.',
+      'A campaign of before 2024 has no channel.',
+      null,
+      '3 · Confirmed. Confirmed on 2 Oct 2026. Owner Unit Marketing.'] },
+  };
+  const rs = document.getElementById('rs');
+  function openDetails(f) {
+    const x = listOf(f);
+    const sm = SUMMARY[x.name];
+    document.getElementById('rs-title').textContent = x.name;
+    document.getElementById('rs-meta').textContent = `What ${f} is matched against · ${sm.collection}`;
+    document.getElementById('rs-level').outerHTML = levelIcon(x.level).replace('class="maturity"', 'class="maturity" id="rs-level"');
+    document.getElementById('rs-sum').innerHTML = PARTS.map(([w, h], i) => {
+      const t = sm.parts[i];
+      const body = Array.isArray(t) ? `<ul class="sum-gaps"><li>${t[0]} <span class="sum-scope">${t[1]}</span></li></ul>` : `<p class="sum-text-line">${t || 'None recorded.'}</p>`;
+      return `<li class="sum-part"><div class="sum-side"><span class="sum-n">${i + 1}</span><span class="weight w${w}">${W[w]}</span><h3>${h}</h3></div><div class="sum-main">${body}</div></li>`;
+    }).join('');
+    rs.dataset.field = f;
+    rs.hidden = false;
+    if (rs.classList.contains('folded')) rs.querySelector('.float-fold').click();
+  }
+
+  // Ask the Data Team (OP-ED-21, a proposal): a Request on Credit leads, to the Data Team, filled in and editable;
+  // sent, it waits, and the row says so.
+  const requested = {};
 
   // The introduction box, the concept behind the name (DEC-ED-42), and what the row of a field offers to set.
   const INTRO = {
@@ -534,17 +657,28 @@
       const f = c.title[0];
       const l = LISTS[f] || { entity: 'its Entity', lists: [] };
       if (!l.lists.length) {
+        // Sent, the row says the Request waits, and opens it again (OP-ED-21, a proposal).
+        const ask = requested[f]
+          ? `<div class="asked"><div class="asked-head"><span class="kind request">Request</span><span class="mc-status"><i class="ph ph-hourglass-medium"></i>Waiting</span></div>A list of the ${l.entity} is asked for: sent by you today to the Data Team, on Credit leads.<br><a class="text-link" data-ask-open="${f}"><i class="ph ph-chat-circle-text"></i><span>See the Request</span></a></div>
+            <p class="not-offered">Data Hub closes it itself once a list of the ${l.entity} is there for you; ${f} then runs with Run again.</p>`
+          : `<p class="not-offered">A Data Admin can add a list of the ${l.entity}, or the Owner of one can let you see it. Until then ${f} stays out of the run, not covered.</p>
+            <button class="btn-quiet outline ask-dt" type="button" data-ask-open="${f}"><i class="ph ph-chat-circle-text"></i>Ask the Data Team</button>`;
         return `<div class="rules"><span class="lbl">Matched against<span class="prop">a proposal</span></span>
           <p class="needs"><i class="ph-fill ph-warning-circle"></i><span>No Resource you may see lists the ${l.entity}: none carries ${c.what.split(' · ')[1]} as the identity of its rows.</span></p>
-          <p class="not-offered">A Data Admin can add a list of the ${l.entity}, or the Owner of one can let you see it. Until then ${f} stays out of the run, not covered.</p>
-          <button class="btn-quiet outline ask-dt" type="button"><i class="ph ph-chat-circle-text"></i>Ask the Data Team</button></div>`;
+          ${ask}</div>`;
       }
-      const opt = (x) => { const on = f === 'lead_source' ? x.name === chosen : x.on; return `<label class="rule opt ${on ? '' : 'off'}" data-list="${f}:${x.name}"><i class="${on ? 'ph-fill ph-radio-button' : 'ph ph-circle'}"></i><span>${x.name} <span class="of-level">· ${x.level}</span><small>${x.what}. ${x.why}</small></span></label>`; };
-      const changed = f === 'lead_source' && chosen !== 'Lead sources' && !notRun ? '<p class="not-offered">Chosen by you: it runs with Run again.</p>' : '';
-      const other = f === 'lead_source' ? l.lists.find((x) => x.name !== chosen).name : null;
-      const also = other ? `<div class="also"><label class="rule ${alsoHistory ? '' : 'off'}" data-also><i class="${alsoHistory ? 'ph-fill ph-check-square' : 'ph ph-square'}"></i><span>Also look up what has no match in ${other}<span class="prop">a proposal</span><small>To tell a value that ended from one that never was. It reads ${other} too.</small></span></label></div>` : '';
-      return `<div class="rules"><span class="lbl">Matched against${f === 'lead_source' ? '<span class="prop">a proposal</span>' : ''}</span>${l.lists.map(opt).join('')}${changed}${l.notOffered ? `<p class="not-offered">${l.notOffered}</p>` : ''}${also}
-        <p class="not-offered" style="margin-top:10px">An empty value is left to Nulls per Key Field.</p></div>`;
+      // A dropdown of its lists, the proposed one first and marked so; under it the Level and model type of the chosen
+      // one, then its details and Open in Query (DEC-ED-50).
+      const x = listOf(f);
+      const opts = l.lists.map((o) => `<option value="${o.name}" ${o.name === x.name ? 'selected' : ''}>${o.name}${o.proposed ? ' · proposed' : ''}</option>`).join('');
+      const why = x.proposed
+        ? `<p class="not-offered">Proposed by Data Hub: ${x.proposed}.</p>`
+        : `<p class="not-offered">Chosen by you${notRun ? '' : ': it runs with Run again'}. Proposed by Data Hub: ${l.lists[0].name}.</p>`;
+      return `<div class="rules"><label class="match-pick"><span class="lbl">Matched against</span><select data-list="${f}" aria-label="What ${f} is matched against">${opts}</select></label>
+        <p class="match-of">${levelIcon(x.level)}<span>${x.level} · ${LEVEL_NAMES[x.level]} · ${x.what}</span></p>
+        <div class="match-tools"><button class="btn-quiet outline" type="button" data-details="${f}" aria-haspopup="dialog" title="Its Summary, as Query shows it"><i class="ph ph-info"></i>Details</button><a class="btn-quiet outline" href="query.html?from=eda&amp;list=${x.slug}" title="A new query in the Project of this EDA, reading only ${x.name}: its whole rows, and its rows per identifier"><i class="ph ph-terminal-window"></i>Open in Query</a></div>
+        ${why}${l.notOffered ? `<p class="not-offered">${l.notOffered}</p>` : ''}
+        <p class="not-offered">An empty value is left to Nulls per Key Field.</p></div>`;
     },
     volume: (c) => {
       const f = c.title[0];
@@ -821,14 +955,16 @@
     const nolist = DATA.cards.filter((c) => c.nolist).map(keyOf);
     const never = notRun;
     const names = (xs) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0];
-    const reads = chosen + (alsoHistory ? ` and ${chosen === 'Lead sources' ? 'Lead source history' : 'Lead sources'}` : '');
+    // What it reads: the fields, and the one Resource each is matched against (DEC-ED-51).
+    const against = [...new Set(runnable.map((c) => (listOf(keyOf(c)) || {}).name).filter(Boolean))];
+    const waits = nolist.filter((f) => requested[f]);
     document.getElementById('tone').textContent = never ? 'Not run yet' : DATA.tone;
     document.getElementById('conclusion').innerHTML = !DATA.cards.length ? `${INTRO.add} to run it on.` : never ? `Run it to see what it finds: ${names(runnable.map((c) => `<b>${keyOf(c)}</b>`))}.` : DATA.conclusion;
     document.getElementById('waiting').innerHTML = never
-      ? `It reads ${names(runnable.map(keyOf))} over the whole history, and the lead sources of ${reads}: about 2 MB, so it runs without approval.` + (nolist.length ? ` <b>${names(nolist)} has nothing you may see to match against: Run leaves it out, and it stays not covered.</b>` : '')
+      ? `It reads ${names(runnable.map(keyOf))} over the whole history, and ${names(against)}, which ${runnable.length > 1 ? 'they are' : 'it is'} matched against: about 2 MB, so it runs without approval.` + (nolist.length ? ` <b>${names(nolist)} has nothing you may see to match against: Run leaves it out, and it stays not covered.</b>` : '') + (waits.length ? ` Your Request for a list waits with the Data Team.` : '')
       : (open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.') + (issues ? ` ${issues} issue with the Data Team.` : '')
         + (notrun ? ` ${notrun} field${notrun > 1 ? 's' : ''} not run yet: Run again runs ${notrun > 1 ? 'them' : 'it'}.` : '')
-        + (nolist.length ? ` The EDA-Probe stays incomplete while ${names(nolist)} is not covered.` : '');
+        + (nolist.length ? ` The EDA-Probe stays incomplete while ${names(nolist)} is not covered${waits.length ? ': your Request for a list waits with the Data Team' : ''}.` : '');
     document.getElementById('runright').innerHTML = never
       ? `<span class="meta">Adds it to the EDA and runs it on ${names(runnable.map(keyOf))}</span><button class="btn-primary" ${runnable.length ? '' : 'disabled'}><i class="ph-fill ph-play"></i> Run</button>`
       : `<span class="meta">Ran today, 11:05 by An Claes · read 2 MB</span><a class="btn-quiet outline rc-q-all" href="query.html?from=eda&amp;q=all"><i class="ph ph-terminal-window"></i>Open in Query</a><button class="btn-primary"><i class="ph-fill ph-play"></i> Run again</button>`;
@@ -847,7 +983,7 @@
       const qb = c.state === 'notrun' || c.state === 'nolist' ? '' : `<a class="rc-row-q" href="query.html?from=eda&amp;q=field" title="Open in Query" aria-label="Open ${keyOf(c)} in Query"><i class="ph ph-terminal-window"></i></a>`;
       const head = `<div class="rc-row-head">${name}<small>${c.what}</small><span class="rc-row-tools">${c.needed ? x + qb : qb + x}</span></div>`;
       if (c.state === 'nolist') {
-        const none = `<section class="rc-card rc-nolist" aria-label="${keyOf(c)}, not covered"><i class="ph ph-link-break"></i><p>Nothing to match against: no Resource you may see lists the ${(LISTS[keyOf(c)] || {}).entity || 'values'}.</p><p>Not covered under Gaps. It runs once a list is there for you.</p></section>`;
+        const none = `<section class="rc-card rc-nolist" aria-label="${keyOf(c)}, not covered"><i class="ph ph-link-break"></i><p>Nothing to match against: no Resource you may see lists the ${(LISTS[keyOf(c)] || {}).entity || 'values'}.</p><p>Not covered under Gaps. It runs once a list is there for you.${requested[keyOf(c)] ? ' Your Request for one waits with the Data Team.' : ''}</p></section>`;
         return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${none}</div></div>`;
       }
       if (c.state === 'notrun') {
@@ -886,8 +1022,8 @@
     if (t('.calm-toggle')) { const c = DATA.cards[Number(t('.rc-row').dataset.row)]; c.calmOpen = !c.calmOpen; return render(); }
     if (t('.unit .seg')) { const row = t('.rc-row'); DATA.cards[Number(row.dataset.row)].unit = t('.unit .seg').dataset.target; return render(); }
     if (t('[data-ask-remove]')) return askRemove(Number(t('[data-ask-remove]').dataset.askRemove));
-    if (t('[data-list]')) { const [f, name] = t('[data-list]').dataset.list.split(':'); if (f === 'lead_source') { chosen = name; render(); } return; }
-    if (t('[data-also]')) { alsoHistory = !alsoHistory; return render(); }
+    if (t('[data-details]')) return openDetails(t('[data-details]').dataset.details);
+    if (t('[data-ask-open]')) return openAsk(t('[data-ask-open]').dataset.askOpen);
   });
   // Remove asks in the alert box: what goes with the field, and what was recorded from it, an issue too (DEC-ED-40).
   const box = document.getElementById('alertbox');
@@ -922,6 +1058,8 @@
     render();
   });
   cardsEl.addEventListener('change', (e) => {
+    // Another list chosen: it runs with Run again; its Level, model type and details follow it.
+    if (e.target.matches('select[data-list]')) { chosenOf[e.target.dataset.list] = e.target.value; if (!rs.hidden && rs.dataset.field === e.target.dataset.list) openDetails(e.target.dataset.list); return render(); }
     if (!e.target.matches('[data-pick]')) return;
     const c = DATA.cards[Number(e.target.dataset.pick)];
     c.title = [e.target.value]; c.what = (ADDABLE.find(([f]) => f === e.target.value) || [, c.what])[1];
@@ -934,6 +1072,53 @@
     const i = DATA.cards.findIndex((x) => x.state === 'open');
     if (i >= 0) { DATA.cards[i].reading = asked; render(); openSheet(i, asked); }
   }
+
+  // Ask the Data Team (OP-ED-21, a proposal): the Messages of Credit leads, on a Request of its own, as "Seems wrong?"
+  // opens them on the Request about a description from dbt (FR-CV-17). Its text is filled in from the field and its
+  // mapping, and editable; it never names a Resource the User may not see. Sent, it stands there as a Request, waiting.
+  const askSheet = document.getElementById('asksheet');
+  const askBack = document.getElementById('askback');
+  const askText = (c, l) => `The EDA of Credit leads needs a list of the ${l.entity} to match ${keyOf(c)} against: a Resource whose rows are ${l.entity}, one per ${c.what.split(' · ')[1]}. I see none. Can one be added to a Collection, or opened to me?`;
+  function openAsk(f) {
+    const c = DATA.cards.find((x) => keyOf(x) === f);
+    const l = LISTS[f];
+    const head = `<div style="display:flex;align-items:flex-start;gap:10px">
+        <i class="ph ph-table" style="font-size:22px;color:var(--text-secondary);margin-top:2px" aria-hidden="true"></i>
+        <div style="flex:1;min-width:0"><div class="meta">Messages on this Resource</div><h2 id="asksheet-title">Credit leads</h2><p class="meta" style="display:block;margin-top:2px">Resource · Credits</p></div>
+        <button class="icon-btn" type="button" data-ask="close" aria-label="Close"><i class="ph ph-x"></i></button></div>`;
+    const sent = requested[f];
+    askSheet.innerHTML = head + (sent
+      ? `<div class="thread"><span class="mini-avatar" style="width:28px;height:28px;font-size:10px">MP</span><div class="thread-body">
+          <div class="thread-head"><span class="kind request">Request</span><span class="mc-status"><i class="ph ph-hourglass-medium"></i>Waiting</span><span class="item-title">You</span><span class="meta">Today</span></div>
+          <p class="meta" style="display:block;margin:2px 0 6px">A list of the ${l.entity} is asked for · to the Data Team · from Values without a match</p>
+          <p>${sent}</p>
+          <p class="meta" style="display:block;margin-top:6px">The credit team, Owner of Credit leads, was told too. The Data Team answers with what it did: a list added, one opened to you, or that none exists.</p></div></div>
+        <p class="ask-after">Data Hub closes it itself once a list of the ${l.entity} is there for you, and tells you; ${f} then runs with Run again.</p>`
+      : `<div class="composer" aria-label="Ask the Data Team for a list of the ${l.entity}">
+          <div style="display:flex;align-items:center;gap:8px"><span class="label" style="margin:0;flex:1">A list of the ${l.entity} is asked for<span class="prop">a proposal</span></span><span class="kind request">Request</span></div>
+          <div class="ask-need"><b>What the EDA needs</b><br>Values without a match checks <code>${f}</code>, which ${c.what.split(' · ')[0]} (<code>${c.what.split(' · ')[1]}</code>), against a list of the ${l.entity}. No Resource you may see lists them.</div>
+          <label class="field"><span>Your Request · filled in by Data Hub, change it as you like</span><textarea rows="4" data-ask-text>${askText(c, l)}</textarea></label>
+          <div class="composer-foot"><p class="meta"><i class="ph-fill ph-bell-simple"></i>The Data Team gets the Request; the credit team, Owner of Credit leads, is told too.</p><button class="btn-quiet" type="button" data-ask="close">Cancel</button><button class="btn-primary" type="button" data-ask="send"><i class="ph-fill ph-paper-plane-tilt" style="font-size:15px"></i>Send to the Data Team</button></div>
+        </div>
+        <p class="ask-after">Sent, it stands with the other Messages on Credit leads, as a Request, waiting. Data Hub closes it itself once a list of the ${l.entity} is there for you; ${f} then runs with Run again.</p>`);
+    askSheet.dataset.field = f;
+    askSheet.hidden = false; askBack.hidden = false;
+    (askSheet.querySelector('textarea') || askSheet.querySelector('[data-ask="close"]')).focus();
+  }
+  const closeAsk = () => { askSheet.hidden = true; askBack.hidden = true; };
+  askSheet.addEventListener('input', (e) => { if (e.target.matches('[data-ask-text]')) askSheet.querySelector('[data-ask="send"]').disabled = !e.target.value.trim(); });
+  askSheet.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ask]');
+    if (!b) return;
+    if (b.dataset.ask === 'send') { requested[askSheet.dataset.field] = askSheet.querySelector('[data-ask-text]').value.trim(); render(); }
+    closeAsk();
+  });
+  askBack.addEventListener('click', closeAsk);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !askSheet.hidden) closeAsk(); });
+  // ?ask=form opens the Request for office_id; ?ask=sent shows it sent. ?details=1 opens the details of Lead sources.
+  if (params.get('ask') === 'sent') { const c = DATA.cards.find((x) => x.nolist); requested[keyOf(c)] = askText(c, LISTS[keyOf(c)]); render(); }
+  if (params.get('ask') === 'form') openAsk(keyOf(DATA.cards.find((x) => x.nolist)));
+  if (params.get('details')) openDetails('lead_source');
 
   // The drawing comes in once, and again on Replay; still for whoever asks for less motion.
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -951,7 +1136,7 @@
   const findingPop = document.getElementById('finding');
   const FINDINGS = {
     v0: ['lead_source kbc_live_v2 · 412 rows', 'Open in Query the rows with kbc_live_v2, per week: when it started and whether it still comes in.'],
-    v1: ['lead_source simulation_start_v1 · 169 rows', 'Open in Query these rows, with the lead source as Lead source history kept it: when it ended.'],
+    v1: ['lead_source simulation_start_v1 · 169 rows', 'Open in Query the rows with simulation_start_v1, per week: when it came in and when it stopped.'],
     v2: ['lead_source test_source · 3 rows', 'Open in Query the 3 rows, whole.'],
   };
   cardsEl.addEventListener('click', (e) => {
