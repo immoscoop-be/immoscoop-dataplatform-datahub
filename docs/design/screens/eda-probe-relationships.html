@@ -29,11 +29,13 @@
     (DEC-UX-407): the kind of relationship, known from what is recorded (a proposal, OP-ED-24), "Many to one: many
     credit leads to one lead source", with its relation type, references, beside it, quieter. Then the flow (DEC-ED-52,
     drawn as OP-ED-25 proposes): on the left Credit leads, a block per value of lead_source as high as its rows, the
-    five heaviest and the six others together; on the right Lead sources, a block per row; a band per value, as wide as
-    the rows it carries, so that a value finding two rows would fan out to both. The three values that find no row flow
-    to a block of their own, dashed and warm, "no row in Lead sources"; the seven rows of Lead sources nothing points at
-    stand below it, quieter. A band or block shows its rows on a hover and opens Query narrowed to it on a click
-    (DEC-ED-45). A value too small to see gets a least height, so it can be seen and pointed at; its rows are in its
+    five heaviest and the six others together; on the right Lead sources, a block per row, each one row high, evenly
+    spaced and centred on the left; a band per value narrows from the height of its block to its one row, so that a
+    thick block narrowing into one row shows the many to one. The six lighter values find their six rows under a comb.
+    The drawing follows the kind: one to one draws rows on both sides, one to many mirrors it. The three values that
+    find no row flow to a block of their own, dashed and warm, "no row in Lead sources", under the rows; the seven rows
+    of Lead sources nothing points at are one row high too, quieter, without a band. A band or block shows its rows on
+    a hover and opens Query narrowed to it on a click (DEC-ED-45). A value too small to see gets a least height, so it can be seen and pointed at; its rows are in its
     label, its hover and the table. Under the flow, each value that points nowhere with its rows and when it came in,
     first and last, on a timeline. On the right its numbers, against the question "Does every value find exactly one
     row?" (OP-ED-23); then its conclusion and its readings, as on every card (DEC-UX-382).
@@ -555,14 +557,20 @@
   };
   const kindLine = (c) => { const r = REL[c.title.join(' + ')]; return r ? `<p class="rc-kind"><b>${r[0]}</b>: ${r[1]}<span class="rc-kind-type" title="Its relation type, as mapped on the Resource Card">${r[2]}</span><span class="prop" title="How Data Hub knows the kind (OP-ED-24)">a proposal</span></p>` : ''; };
 
-  // The flow of a field (DEC-ED-52; what it draws is a proposal, OP-ED-25): on the left a block per value of the field,
-  // as high as its rows, the heaviest values and the rest together; on the right a block per row of the Resource it is
-  // matched against; a band per value, as wide as the rows it carries. A value that finds no row flows to a block of its
-  // own, dashed and warm; the rows nothing points at stand quietly below it. A value too small to see gets a least
-  // height; its rows are in its label, its hover and the table.
+  // The flow of a field (DEC-ED-52; what it draws is a proposal, OP-ED-25): on the left the values of the field in the
+  // Resource of the EDA, on the right the rows of the Resource it is matched against, a band from each value to the row
+  // it finds. The kind decides the drawing: a side that is many has a block per value, as high as its rows; a side
+  // that is one has a block per row, each one row high, evenly spaced. A band runs from the height of its block on the
+  // one side to the height on the other, so many to one narrows a thick block into its one row, one to many fans one
+  // row out into many, and one to one stays level. Values grouped on a many side, such as the six lightest, find their
+  // rows on the one side under a comb. A value that finds no row flows to a block of its own, dashed and warm; the rows
+  // nothing points at are one row high too, quieter, without a band. A value too small to see gets a least height; its
+  // rows are in its label, its hover and the table.
+  const SIDES = { 'Many to one': [true, false], 'One to one': [false, false], 'One to many': [false, true], 'Many to many': [true, true] };
   const FLOW = {
-    lead_source: { left: 'Credit leads', right: 'Lead sources', count: 14, found: 11,
-      values: [['website', 21400], ['app', 11800], ['partner', 6900], ['home_loan_sim', 3100], ['search_page', 2200], ['6 more values', 2226, 'their 6 rows', 'newsletter, kbc_live, mailing, office_walk_in, phone and fair_2025']],
+    lead_source: { left: 'Credit leads', right: 'Lead sources', unit: 'credit leads', count: 14, found: 11,
+      values: [['website', 21400], ['app', 11800], ['partner', 6900], ['home_loan_sim', 3100], ['search_page', 2200],
+        ['6 more values', 2226, 'their 6 rows', [['newsletter', 980], ['kbc_live', 610], ['mailing', 340], ['office_walk_in', 180], ['phone', 76], ['fair_2025', 40]]]],
       none: [['kbc_live_v2', 412, 'v0', 'since 14 Oct 2026, still coming in'], ['simulation_start_v1', 169, 'v1', 'until June 2024'], ['test_source', 3, 'v2', 'one week, March 2025']],
       never: ['feasibility', 'valuation_tool', 'open_house', 'radio_2023', 'print_ad', 'referral', 'chat'] },
   };
@@ -574,52 +582,87 @@
   const FINDINGS = {};
   function flowChart(f) {
     const F = FLOW[f];
-    const W = 480, LX = 156, RX = 326, BW = 10, TOP = 30;
+    const [leftMany, rightMany] = SIDES[(REL[f] || ['Many to one'])[0]];
+    const W = 480, LX = 156, RX = 326, BW = 10, TOP = 30, RH = 4, P = 13, GAP = 5;
     const matched = F.values.reduce((s, v) => s + v[1], 0);
     const nowhere = F.none.reduce((s, v) => s + v[1], 0);
-    const k = 170 / matched;
+    const k = 190 / matched;
     const mono = (s, fill = 'var(--text-primary)') => `<tspan font-family="var(--font-mono)" fill="${fill}">${s}</tspan>`;
     const label = (x, y, inner, o = {}) => `<text x="${x}" y="${r1(y)}" dy="0.35em" font-size="${o.size || 10}" text-anchor="${o.anchor || 'start'}" font-family="var(--font-family)" font-weight="${o.weight || 400}" fill="${o.fill || 'var(--text-secondary)'}">${inner}</text>`;
     const hit = (x, y, w, h) => `<rect class="hit" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}"/>`;
+    const block = (x, y, h, fill = 'var(--col-teal)') => `<rect x="${x}" y="${r1(y)}" width="${BW}" height="${r1(h)}" rx="${h > 4 ? 2 : 1}" fill="${fill}"/>`;
     const q = 'query.html?from=eda&amp;q=gap';
     const qList = 'query.html?from=eda&amp;list=lead-sources';
+    // A side laid out: on a many side a block per value, as high as its rows; on a one side a row per slot, evenly
+    // spaced, a group taking a slot per value in it.
+    const layout = (many, top = TOP) => {
+      let y = top;
+      return F.values.map(([, rows, , members]) => {
+        if (many) { const r = { y, h: rows * k, slots: null }; y += r.h + GAP; return r; }
+        const slots = Array.from({ length: members ? members.length : 1 }, (_, s) => y + s * P);
+        y = slots[slots.length - 1] + P;
+        return { y: slots[0], h: slots[slots.length - 1] + RH - slots[0], slots };
+      });
+    };
+    // The shorter side is centred on the taller one, so the bands meet it from above and below alike.
+    const endOf = (side) => side[side.length - 1].y + side[side.length - 1].h;
+    const span = (side) => endOf(side) - TOP;
+    const L0 = layout(leftMany), R0 = layout(rightMany);
+    const L = layout(leftMany, TOP + Math.max(0, (span(R0) - span(L0)) / 2)), R = layout(rightMany, TOP + Math.max(0, (span(L0) - span(R0)) / 2));
     let out = label(LX + BW, 12, `${F.left} · ${mono(f, 'var(--text-primary)')}`, { anchor: 'end', weight: 500, fill: 'var(--text-primary)' }) + label(RX, 12, F.right, { weight: 500, fill: 'var(--text-primary)' });
-    // The values that find their one row, in the same order on both sides.
-    let yl = TOP, yr = TOP;
-    F.values.forEach(([name, rows, rname, who], i) => {
-      const h = rows * k, key = 'm' + i;
-      TIPS[key] = rname ? `<b>${name} → ${rname}</b>${who}<br>${fmt(rows)} rows · each value finds its one row` : `<b><code>${name}</code> → its row in ${F.right}</b>${fmt(rows)} rows · finds one row`;
-      FINDINGS[key] = rname ? [`${name} of ${f} · ${fmt(rows)} rows`, `${who}: each finds its one row in ${F.right}. Open in Query their rows per value, with the row each finds.`, q] : [`${f} ${name} · ${fmt(rows)} rows`, `Finds its one row in ${F.right}. Open in Query its rows, with that row beside them.`, q];
-      out += `<g class="sk" data-tip="${key}" data-finding="${key}" tabindex="0" role="button" aria-label="${name}: ${fmt(rows)} rows, find${rname ? ' each' : 's'} one row in ${F.right}. Opens in Query">${hit(0, yl - 2.5, LX + BW, h + 5)}<path class="hit" d="${bandPath(LX + BW, yl, yl + h, RX, yr, yr + h)}"/>${hit(RX, yr - 2.5, W - RX, h + 5)}<path class="band" d="${bandPath(LX + BW, yl, yl + h, RX, yr, yr + h)}" fill="var(--col-teal)" fill-opacity=".22"/><rect x="${LX}" y="${r1(yl)}" width="${BW}" height="${r1(h)}" rx="2" fill="var(--col-teal)"/><rect x="${RX}" y="${r1(yr)}" width="${BW}" height="${r1(h)}" rx="2" fill="var(--col-teal)"/>${label(LX - 6, yl + h / 2, `${rname ? name : mono(name)} · ${fmt(rows)}`, { anchor: 'end' })}${label(RX + BW + 6, yr + h / 2, rname || mono(name, 'var(--text-secondary)'))}</g>`;
-      yl += h + 5; yr += h + 9;
+    // Where a band meets a side: a block on a many side; its row on a one side, or the middle of the comb of a group.
+    const COMB = 6;
+    const end = (s) => (s.slots && s.slots.length > 1 ? [s.y + s.h / 2 - RH / 2, s.y + s.h / 2 + RH / 2] : [s.y, s.y + s.h]);
+    const drawSide = (s, x, side) => {
+      if (!s.slots) return block(x, s.y, s.h);
+      const rows = s.slots.map((y) => block(x, y, RH)).join('');
+      if (s.slots.length === 1) return rows;
+      const cx = side === 'right' ? x - COMB : x + BW + COMB, tx = side === 'right' ? x : x + BW;
+      return rows + `<g stroke="var(--col-teal)" stroke-width="1.2" fill="none"><line x1="${cx}" y1="${r1(s.slots[0] + RH / 2)}" x2="${cx}" y2="${r1(s.slots[s.slots.length - 1] + RH / 2)}"/>${s.slots.map((y) => `<line x1="${cx}" y1="${r1(y + RH / 2)}" x2="${tx}" y2="${r1(y + RH / 2)}"/>`).join('')}</g>`;
+    };
+    F.values.forEach(([name, rows, rname, members], i) => {
+      const key = 'm' + i, l = L[i], r = R[i];
+      const [la, lb] = end(l), [ra, rb] = end(r);
+      const lx = LX + BW + (l.slots && l.slots.length > 1 ? COMB : 0), rx = RX - (r.slots && r.slots.length > 1 ? COMB : 0);
+      const path = bandPath(lx, la, lb, rx, ra, rb);
+      const list = members ? members.map(([n, c]) => `${n} ${fmt(c)}`).join(' · ') : '';
+      TIPS[key] = members ? `<b>${name} → ${rname}</b>${list}<br>each value finds its one row` : `<b><code>${name}</code> → its one row in ${F.right}</b>${fmt(rows)} ${F.unit} point at it`;
+      FINDINGS[key] = members ? [`${name} of ${f} · ${fmt(rows)} rows`, `${members.map(([n]) => n).join(', ')}: each finds its one row in ${F.right}. Open in Query their rows per value, with the row each finds.`, q] : [`${f} ${name} · ${fmt(rows)} rows`, `${fmt(rows)} ${F.unit}, all pointing at one row of ${F.right}. Open in Query its rows, with that row beside them.`, q];
+      // Labels: a many side names the value and its rows; a one side names each row.
+      const leftLabels = l.slots ? (members || [[name]]).map(([n], s) => label(LX - 6, l.slots[s] + RH / 2, mono(n), { anchor: 'end' })).join('') : label(LX - 6, l.y + l.h / 2, `${members ? name : mono(name)} · ${fmt(rows)}`, { anchor: 'end' });
+      const rightLabels = r.slots ? (members || [[name]]).map(([n], s) => label(RX + BW + 6, r.slots[s] + RH / 2, mono(n, 'var(--text-secondary)'))).join('') : label(RX + BW + 6, r.y + r.h / 2, `${members ? rname : mono(name, 'var(--text-secondary)')} · ${fmt(rows)}`);
+      const hits = hit(0, l.y - 3, LX + BW + COMB, l.h + 6) + hit(RX - COMB, r.y - 3, W - RX + COMB, r.h + 6);
+      out += `<g class="sk" data-tip="${key}" data-finding="${key}" tabindex="0" role="button" aria-label="${name}: ${fmt(rows)} rows, ${members ? 'each value finds its one row' : 'all point at one row'} in ${F.right}. Opens in Query">${hits}<path class="hit" d="${path}"/><path class="band" d="${path}" fill="var(--col-teal)" fill-opacity=".22"/>${drawSide(l, LX, 'left')}${drawSide(r, RX, 'right')}${leftLabels}${rightLabels}</g>`;
     });
-    // The values that find no row: a least height, one under the other, into a block of their own on the right.
-    const NH = 3, PITCH = 14, SLOT = 1.5;
-    const yu = yl - 5 + 22;
+    // The rows of the related Resource that no value points at: one row high, quieter, no band, for the Owner to judge.
+    const ny = endOf(R) + P;
+    TIPS.never = `<b>${F.never.length} rows of ${F.right} never pointed at</b>${F.never.join(', ')}`;
+    FINDINGS.never = [`${F.never.length} rows of ${F.right} never pointed at`, `${F.never.slice(0, 3).join(', ')} and ${F.never.length - 3} more: no credit lead points at them. Open in Query these rows of ${F.right}.`, qList];
+    out += `<g class="sk" data-tip="never" data-finding="never" tabindex="0" role="button" aria-label="${F.never.length} rows of ${F.right} never pointed at. Opens in Query">${hit(RX + BW + 2, ny - 6, W - RX - BW - 2, 12)}${label(RX + BW + 6, ny, `${F.never.length} never pointed at`, { size: 9, fill: 'var(--text-muted)' })}</g>`;
+    const n0 = ny + P * 0.8;
+    F.never.forEach((name, j) => {
+      const y = n0 + j * P, key = 'n' + j;
+      TIPS[key] = `<b><code>${name}</code> · a row of ${F.right}</b>No credit lead points at it.`;
+      FINDINGS[key] = [`${name} · a row of ${F.right}`, 'No credit lead points at it. Open in Query its row, whole.', qList];
+      out += `<g class="sk" data-tip="${key}" data-finding="${key}" tabindex="0" role="button" aria-label="${name}, a row of ${F.right} no credit lead points at. Opens in Query">${hit(RX - 4, y - (P - RH) / 2, W - RX + 4, P)}<rect class="stub" x="${RX}" y="${r1(y)}" width="${BW}" height="${RH}" rx="1"/>${label(RX + BW + 6, y + RH / 2, mono(name, 'var(--text-muted)'), { size: 9.5 })}</g>`;
+    });
+    const neverEnd = n0 + (F.never.length - 1) * P + RH;
+    // The values that find no row: a least height, one under the other, into a block of their own, under the rows.
+    const NH = leftMany ? 3 : RH, PITCH = 14, SLOT = 1.5;
     const boxH = F.none.length * NH + (F.none.length - 1) * SLOT + 6;
-    const boxY = yu + NH / 2 + ((F.none.length - 1) * PITCH) / 2 - boxH / 2;
+    const mid = Math.max(endOf(L) + 22 + NH / 2 + ((F.none.length - 1) * PITCH) / 2, neverEnd + 14 + boxH / 2);
+    const yu = mid - NH / 2 - ((F.none.length - 1) * PITCH) / 2;
+    const boxY = mid - boxH / 2;
     F.none.forEach(([name, rows, key, when], j) => {
       const y = yu + j * PITCH, ys = boxY + 3 + j * (NH + SLOT);
       TIPS[key] = `<b><code>${name}</code> → no row in ${F.right}</b>${fmt(rows)} rows · points nowhere<br>${when}`;
-      out += `<g class="sk" data-tip="${key}" data-finding="${key}" tabindex="0" role="button" aria-label="${name}: ${fmt(rows)} rows, no row in ${F.right}. Opens in Query">${hit(0, y - 5.5, LX + BW, NH + 11)}<path class="hit" d="${bandPath(LX + BW, y, y + NH, RX, ys, ys + NH)}"/><path class="band" d="${bandPath(LX + BW, y, y + NH, RX, ys, ys + NH)}" fill="var(--signal-warn)" fill-opacity=".4"/><rect x="${LX}" y="${r1(y)}" width="${BW}" height="${NH}" rx="1" fill="var(--signal-warn)"/>${label(LX - 6, y + NH / 2, `${mono(name)} · ${fmt(rows)}`, { anchor: 'end' })}</g>`;
+      out += `<g class="sk" data-tip="${key}" data-finding="${key}" tabindex="0" role="button" aria-label="${name}: ${fmt(rows)} rows, no row in ${F.right}. Opens in Query">${hit(0, y - 5.5, LX + BW, NH + 11)}<path class="hit" d="${bandPath(LX + BW, y, y + NH, RX, ys, ys + NH)}"/><path class="band" d="${bandPath(LX + BW, y, y + NH, RX, ys, ys + NH)}" fill="var(--signal-warn)" fill-opacity=".4"/>${block(LX, y, NH, 'var(--signal-warn)')}${label(LX - 6, y + NH / 2, `${mono(name)} · ${fmt(rows)}`, { anchor: 'end' })}</g>`;
     });
     TIPS.none = `<b>No row in ${F.right}</b>${F.none.length} values point nowhere, on ${fmt(nowhere)} rows`;
     FINDINGS.none = [`No row in ${F.right} · ${fmt(nowhere)} rows`, `The ${F.none.length} values that point nowhere. Open in Query their rows, per value and week.`, q];
     out += `<g class="sk" data-tip="none" data-finding="none" tabindex="0" role="button" aria-label="No row in ${F.right}: ${F.none.length} values, ${fmt(nowhere)} rows. Opens in Query">${hit(RX - 4, boxY - 4, W - RX + 4, boxH + 8)}<rect x="${RX}" y="${r1(boxY)}" width="${BW}" height="${r1(boxH)}" rx="2" fill="color-mix(in srgb, var(--signal-warn) 14%, transparent)" stroke="var(--signal-warn)" stroke-width="1.2" stroke-dasharray="3 2"/>${label(RX + BW + 6, boxY + boxH / 2 - 6, `no row in ${F.right}`, { weight: 500, fill: 'var(--text-primary)' })}${label(RX + BW + 6, boxY + boxH / 2 + 6.5, `${F.none.length} values · ${fmt(nowhere)} rows`, { size: 9, fill: 'var(--text-muted)' })}</g>`;
-    // The rows of the related Resource that no value points at, quieter, for the Owner to judge.
-    const yn = boxY + boxH + 18;
-    F.never.forEach((name, j) => {
-      const y = yn + j * 6, key = 'n' + j;
-      TIPS[key] = `<b><code>${name}</code> · a row of ${F.right}</b>No credit lead points at it.`;
-      FINDINGS[key] = [`${name} · a row of ${F.right}`, 'No credit lead points at it. Open in Query its row, whole.', qList];
-      out += `<g class="sk" data-tip="${key}" data-finding="${key}" tabindex="0" role="button" aria-label="${name}, a row of ${F.right} no credit lead points at. Opens in Query">${hit(RX - 4, y - 1, BW + 8, 6)}<rect class="stub" x="${RX}" y="${r1(y)}" width="${BW}" height="4" rx="1"/></g>`;
-    });
-    const nm = yn + (F.never.length * 6 - 2) / 2;
-    TIPS.never = `<b>${F.never.length} rows of ${F.right} never pointed at</b>${F.never.join(', ')}`;
-    FINDINGS.never = [`${F.never.length} rows of ${F.right} never pointed at`, `${F.never.slice(0, 3).join(', ')} and ${F.never.length - 3} more: no credit lead points at them. Open in Query these rows of ${F.right}.`, qList];
-    out += `<g class="sk" data-tip="never" data-finding="never" tabindex="0" role="button" aria-label="${F.never.length} rows of ${F.right} never pointed at. Opens in Query">${hit(RX + BW + 2, nm - 13, W - RX - BW - 2, 26)}${label(RX + BW + 6, nm - 6, `${F.never.length} rows never pointed at`)}${label(RX + BW + 6, nm + 6.5, `${F.never.slice(0, 2).join(', ')}, …`, { size: 9, fill: 'var(--text-muted)' })}</g>`;
-    const H = Math.ceil(yn + F.never.length * 6 + 6);
-    const aria = `The flow from the ${F.count} values of ${f} in ${F.left} to the rows of ${F.right}: ${F.found} find one row each, ${F.none.length} find none, on ${fmt(nowhere)} rows; none finds two; ${F.never.length} rows of ${F.right} are never pointed at`;
+    const H = Math.ceil(Math.max(yu + (F.none.length - 1) * PITCH + NH, boxY + boxH) + 8);
+    const aria = `${(REL[f] || ['Many to one'])[0]}: the flow from the ${F.count} values of ${f} in ${F.left}, each as high as its rows, to the rows of ${F.right}, one row high each: ${F.found} find one row, ${F.none.length} find none, on ${fmt(nowhere)} rows; none finds two; ${F.never.length} rows of ${F.right} are never pointed at`;
     return `<svg class="mini sk-svg" viewBox="0 0 ${W} ${H}" role="group" aria-label="${aria}">${out}</svg>
       <div class="rc-legend"><span>finds one row</span><span class="w">finds no row</span><span class="q">never pointed at</span></div>
       <p class="sk-list-head">The ${F.none.length} values that point nowhere, with when they came in</p>${document.getElementById('list-' + f).innerHTML}`;
