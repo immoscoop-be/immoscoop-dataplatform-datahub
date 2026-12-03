@@ -117,6 +117,7 @@ const QUESTIONS: Readonly<Partial<Record<ProbeKey, (fields: About) => string>>> 
   disguisedNulls: ({ about }) => `How many rows of ${about} say nothing: empty, or a value that stands for nothing?`,
   distributionOfNumbers: ({ about }) => `How are the values of ${about} spread, from the lowest to the highest?`,
   distributionOfCategories: ({ about }) => `Which values of ${about} weigh most, and how much do the others weigh?`,
+  impossibleValues: ({ about }) => `How many rows of ${about} break a rule, and with which values?`,
 };
 
 /** A label in a sentence: on one line, without the point it may end with. */

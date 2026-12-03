@@ -44,7 +44,7 @@ For a Resource, eda asks catalogue with the token of the User whether the User s
 
 **Status:** Implemented · **Realises:** [FR-ED-05](../functional/15-eda.md#fr-ed-05), [DEC-ED-11](../functional/15-eda.md#dec-ed-11), [DEC-ED-12](../functional/15-eda.md#dec-ed-12), [DEC-ED-17](../functional/15-eda.md#dec-ed-17)
 
-`@datahub/contracts/eda` holds the EDA-Probes of [the table](../functional/15-eda.md#eda-steps-and-eda-probes) for eda and the web app alike: per EDA-Probe its key, name, EDA-Step, place on the table (the rows, one column, two columns together, another Resource), its level per model type (`must`, `should`, `could`, or not offered) and whether Data Hub runs it yet. It also holds what an EDA-Probe applies to on a Resource, the fields a needed one must be set on to be complete, and the shapes of the answers of eda. In the first build Data Hub runs `grainHolds`, `nullsPerKeyField`, `volumeOverTime` and `distributionOfNumbers`; every other EDA-Probe is listed as coming and, needed, still counts ([OP-ED-09](../functional/15-eda.md#op-ed-09)).
+`@datahub/contracts/eda` holds the EDA-Probes of [the table](../functional/15-eda.md#eda-steps-and-eda-probes) for eda and the web app alike: per EDA-Probe its key, name, EDA-Step, place on the table (the rows, one column, two columns together, another Resource), its level per model type (`must`, `should`, `could`, or not offered) and whether Data Hub runs it yet. It also holds what an EDA-Probe applies to on a Resource, the fields a needed one must be set on to be complete, and the shapes of the answers of eda. In the first build Data Hub runs `grainHolds`, `nullsPerKeyField`, `volumeOverTime` and `distributionOfNumbers`, and since then `dateRange`, `distributionOfCategories`, `disguisedNulls` and `impossibleValues`; every other EDA-Probe is listed as coming and, needed, still counts ([OP-ED-09](../functional/15-eda.md#op-ed-09)).
 
 A needed EDA-Probe is complete once a run of it covers what it applies to ([DEC-ED-21](../functional/15-eda.md#dec-ed-21)):
 
@@ -54,6 +54,7 @@ A needed EDA-Probe is complete once a run of it covers what it applies to ([DEC-
 | Nulls per Key Field | Every Key Field |
 | Volume over time, with empty periods | The date its role names: when it happened, when it occurred, created at or as of when, the period of an aggregate |
 | Distribution of numbers | The numbers among the Key Fields |
+| Impossible values | The Key Fields not mapped to an Entity, each once it has a rule ([DEC-ED-30](../functional/15-eda.md#dec-ed-30)) |
 
 <a id="tr-ed-03"></a>
 ### TR-ED-03 · eda writes the SQL of an EDA-Probe, which returns aggregates only
@@ -68,6 +69,7 @@ Per EDA-Probe that Data Hub runs, eda writes one `SELECT` over the table of the 
 - **Distribution of numbers:** per field the rows with a value, the lowest, P25, the median, P75, P95, the highest and the mean, by `APPROX_QUANTILES`; a round bin width of 1, 2, 5, 10, 20, 25, 50 or 100 times a power of ten such that about twelve bins reach P95, or the width and tail the User gave; and the rows per bin, the tail in one bin. Always for you to judge ([DEC-ED-24](../functional/15-eda.md#dec-ed-24)).
 - **Distribution of categories:** per field, the weight of each value, the sum of the number it weighs by or the rows, its 10 heaviest values, the number of values, the weight and number of the rest, the weight of the empty values, and how many values weigh less than 0.1% each; values of a field reach Claude only as results do ([TR-ED-10](#tr-ed-10)). Always for you to judge ([DEC-ED-33](../functional/15-eda.md#dec-ed-33)).
 - **Date range:** per date, its first and last value; eda adds, in the time zone of Immoscoop, the periods between, the current period, how many periods the last is behind it, and, from the Resource Card, how many lie before its Reliable Since. Expected when the last is the current period or the one before; look at this otherwise ([DEC-ED-34](../functional/15-eda.md#dec-ed-34)).
+- **Impossible values:** the rows, and per field the rows with a value, per rule the rows that break it, a row its condition leaves out not counting, and the rows that break any; the 5 values that break a rule on the most rows, by `APPROX_TOP_COUNT`; for a date its first and last day, for a number its lowest, median and highest, for a text how many values it holds and the 20 on the most rows. A row without a value breaks no rule. Expected when no row breaks a rule; look at this otherwise ([FR-ED-25](../functional/15-eda.md#fr-ed-25), [TR-ED-15](#tr-ed-15)).
 
 <a id="tr-ed-04"></a>
 ### TR-ED-04 · query runs an EDA-Probe as the User
@@ -182,7 +184,7 @@ A run without fields runs on the fields the EDA-Probe is set on, also when param
 <a id="tr-ed-15"></a>
 ### TR-ED-15 · eda runs Impossible values on the rules of each field
 
-**Status:** Specified · **Realises:** [FR-ED-25](../functional/15-eda.md#fr-ed-25), [DEC-ED-28](../functional/15-eda.md#dec-ed-28), [DEC-ED-30](../functional/15-eda.md#dec-ed-30), [DEC-ED-48](../functional/15-eda.md#dec-ed-48), [DEC-ED-49](../functional/15-eda.md#dec-ed-49) · **Refs:** [TR-ED-02](#tr-ed-02), [TR-ED-03](#tr-ed-03), [TR-ED-11](#tr-ed-11), [OP-ED-31](../functional/15-eda.md#op-ed-31)
+**Status:** Implemented · **Realises:** [FR-ED-25](../functional/15-eda.md#fr-ed-25), [DEC-ED-28](../functional/15-eda.md#dec-ed-28), [DEC-ED-30](../functional/15-eda.md#dec-ed-30), [DEC-ED-48](../functional/15-eda.md#dec-ed-48), [DEC-ED-49](../functional/15-eda.md#dec-ed-49) · **Refs:** [TR-ED-02](#tr-ed-02), [TR-ED-03](#tr-ed-03), [TR-ED-11](#tr-ed-11), [OP-ED-31](../functional/15-eda.md#op-ed-31)
 
 `@datahub/contracts/eda` holds the rules of Impossible values: not in the future, a Monday, not negative, not before a day, not below or above a number, not zero, a whole number, and only these values, each rule with who gave it, Data Hub or the Owner, and an optional condition on another field, `unless` or `onlyWhen` it equals a value. The parameters of the EDA-Probe keep the rules per field; it also holds the rules Data Hub fills in for a field from its type and role ([FR-ED-25](../functional/15-eda.md#fr-ed-25)), and which rules a field of each kind can have. Impossible values runs in eda: it is set on the Key Fields not mapped to an Entity, and a run covers a field only once the field has a rule. A run asked while a field it is set on has none is refused with 409 `needs_rule`, naming the fields; a rule that does not fit the kind of its field, or a condition on a field the Resource does not have, with 400.
 

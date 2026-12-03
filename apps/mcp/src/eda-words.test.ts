@@ -1,6 +1,6 @@
-import { DISGUISED_NINES, type DisguisedResult, type ResultView } from '@datahub/contracts/eda';
+import { DISGUISED_NINES, type DisguisedResult, type ImpossibleResult, type ImpossibleRule, type ResultView } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
-import { conclusionOf, foundName, listItem, recordedText, resultTable } from './eda-words.js';
+import { compactData, conclusionOf, foundName, listItem, nextWhy, recordedText, resultTable, ruleWords } from './eda-words.js';
 
 const result = (subject: string, data: DisguisedResult, reading: ResultView['reading']): ResultView => ({ subject, data, reading, yours: null });
 
@@ -33,6 +33,91 @@ describe('Disguised nulls in words (DEC-ED-35)', () => {
       ['lead_source', ['40 · 4%', '"n/a" 25 · the empty text 5'], true],
       ['lead_count', ['30 · 3%', 'nines only (999…9) 30'], true],
     ]);
+  });
+});
+
+describe('Impossible values in words (FR-ED-25)', () => {
+  const MONDAY: ImpossibleRule = { by: 'dataHub', kind: 'monday' };
+  const NOT_NEGATIVE: ImpossibleRule = { by: 'dataHub', kind: 'notNegative' };
+  const NOT_ABOVE: ImpossibleRule = { by: 'owner', kind: 'notAbove', number: 500, condition: { kind: 'unless', field: 'lead_source', value: 'partner' } };
+  const ONLY: ImpossibleRule = { by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] };
+  const base = { rows: 312, filled: 312, breaking: [], dates: null, numbers: null, texts: null, role: null };
+  const impossible = (subject: string, data: ImpossibleResult): ResultView => ({ subject, data, reading: data.broken === 0 ? 'expected' : 'look', yours: null });
+  const results = [
+    impossible('week_start', {
+      ...base,
+      kind: 'date',
+      broken: 2,
+      rules: [
+        { rule: { by: 'dataHub', kind: 'notInFuture' }, broken: 0 },
+        { rule: MONDAY, broken: 2 },
+      ],
+      breaking: [{ value: '2026-11-03', rows: 2 }],
+      dates: { first: '2021-01-04', last: '2026-11-16' },
+      role: 'period',
+    }),
+    impossible('lead_count', {
+      ...base,
+      kind: 'number',
+      broken: 0,
+      rules: [
+        { rule: NOT_NEGATIVE, broken: 0 },
+        { rule: NOT_ABOVE, broken: 0 },
+      ],
+      numbers: { lowest: 0, median: 20, highest: 400 },
+      role: 'addsUp',
+    }),
+    impossible('lead_channel', {
+      ...base,
+      kind: 'text',
+      filled: 290,
+      broken: 4,
+      rules: [{ rule: ONLY, broken: 4 }],
+      breaking: [{ value: 'tv', rows: 4 }],
+      texts: { values: 3, top: [{ value: 'web', rows: 200 }, { value: 'mobile', rows: 86 }, { value: 'tv', rows: 4 }] },
+    }),
+  ];
+
+  it('says a rule as the window of a rule does, its values and the value of its condition only when values may reach Claude (FR-CL-28)', () => {
+    expect(ruleWords(NOT_ABOVE, true)).toBe('not above 500, unless `lead_source` is "partner"');
+    expect(ruleWords(NOT_ABOVE, false)).toBe('not above 500, unless `lead_source` is the value the Owner gave');
+    expect(ruleWords(ONLY, true)).toBe('only "web", "mobile"');
+    expect(ruleWords(ONLY, false)).toBe('only 2 values the Owner ticked');
+    expect(ruleWords({ by: 'owner', kind: 'notBefore', day: '2021-01-04', condition: { kind: 'onlyWhen', field: 'is_test', value: false } }, true)).toBe('not before 4 Jan 2021, only when `is_test` is false');
+    expect(nextWhy('impossibleValues', ['week_start', 'lead_count'])).toBe(
+      'It finds the values that cannot be, such as a date in the future or a negative count, by the rules of `week_start` and `lead_count`: such a value is wrong for certain.',
+    );
+  });
+
+  it('says per field on how many rows a rule is broken, and which, without the values of the data', () => {
+    expect(conclusionOf('impossibleValues', results, [])).toBe(
+      '`week_start` breaks a rule on 2 rows of 312 with a value: a Monday on 2. ' +
+        '`lead_channel` breaks a rule on 4 rows of 290 with a value: only 2 values the Owner ticked on 4. `lead_count` breaks none of its rules.',
+    );
+    expect(conclusionOf('impossibleValues', [results[1] as ResultView], [])).toBe('No field it is set on has an impossible value: 1 field, 312 rows.');
+  });
+
+  it('gives a row per field with its rules and range, asks no reading where no rule is broken, and names the values only when they may reach Claude', () => {
+    const table = resultTable('impossibleValues', results, [], true);
+    expect(table.columns).toEqual(['Field', 'Breaks a rule', 'Its rules', 'Range']);
+    expect(table.rows.map((row) => [row.subject, row.cells, row.asks, row.why])).toEqual([
+      ['week_start', ['2 · 0.6%', 'not in the future; a Monday', '4 Jan 2021 – 16 Nov 2026'], true, 'a value that breaks a rule is wrong for certain'],
+      ['lead_count', ['0', 'not negative; not above 500, unless `lead_source` is "partner"', '0 – 400'], false, null],
+      ['lead_channel', ['4 · 1.4%', 'only "web", "mobile"', '3 values'], true, 'a value that breaks a rule is wrong for certain'],
+    ]);
+    expect(table.rows[2]?.detail).toBe('`lead_channel` breaks a rule on 4 rows of 290 with a value: only "web", "mobile" on 4. The values that break one most: "tv" on 4. Its rules: only "web", "mobile".');
+    const hidden = resultTable('impossibleValues', results, [], false);
+    expect(hidden.rows[2]?.detail).toBe('`lead_channel` breaks a rule on 4 rows of 290 with a value: only 2 values the Owner ticked on 4. Its rules: only 2 values the Owner ticked.');
+    expect(JSON.stringify(hidden.rows)).not.toMatch(/"tv"|partner|mobile/);
+  });
+
+  it('keeps the values of the data out of what Claude reads unless results may reach it (FR-CL-28)', () => {
+    const channel = results[2]?.data as ImpossibleResult;
+    expect(compactData('impossibleValues', channel, true)).toEqual(channel);
+    const kept = compactData('impossibleValues', channel, false);
+    expect(kept).toMatchObject({ broken: 4, breaking: [{ rows: 4 }], texts: { values: 3, top: [{ rows: 200 }, { rows: 86 }, { rows: 4 }] } });
+    expect(kept.rules).toEqual([{ kind: 'onlyValues', by: 'owner', rule: 'only 2 values the Owner ticked', broken: 4 }]);
+    expect(JSON.stringify(kept)).not.toMatch(/tv|web|mobile/);
   });
 });
 

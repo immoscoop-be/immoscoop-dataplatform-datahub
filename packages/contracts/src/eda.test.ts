@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { appliesTo, bestNext, coverage, type EdaResource, type EdaView, isComplete, isNeeded, levelOf, neededOf, PROBE_KEYS, PROBES, probesFor, roleDate, rowsOf, RUNNABLE_PROBES, type RunCover, type RunView, asksReading } from './eda.js';
+import {
+  appliesTo,
+  asksReading,
+  bestNext,
+  coverage,
+  type EdaResource,
+  type EdaView,
+  impossibleDefaults,
+  isComplete,
+  isNeeded,
+  levelOf,
+  neededOf,
+  PROBE_KEYS,
+  PROBES,
+  probesFor,
+  RULE_KINDS,
+  RULES_BY_KIND,
+  roleDate,
+  rowsOf,
+  ruleKindOf,
+  RUNNABLE_PROBES,
+  type RunCover,
+  type RunView,
+} from './eda.js';
 
 /** Weekly lead volume, an aggregate: one row per week and lead source, as the screens draw it. */
 const weekly: EdaResource = {
@@ -19,9 +42,18 @@ const weekly: EdaResource = {
 };
 
 describe('the catalogue of EDA-Probes (TR-ED-02)', () => {
-  it('holds the 24 EDA-Probes of the table (DEC-ED-32), Values without a match in Relationships hold (DEC-ED-53), seven of which Data Hub runs', () => {
+  it('holds the 24 EDA-Probes of the table (DEC-ED-32), Values without a match in Relationships hold (DEC-ED-53), eight of which Data Hub runs', () => {
     expect(PROBE_KEYS).toHaveLength(24);
-    expect(RUNNABLE_PROBES).toEqual(['grainHolds', 'dateRange', 'volumeOverTime', 'nullsPerKeyField', 'disguisedNulls', 'distributionOfNumbers', 'distributionOfCategories']);
+    expect(RUNNABLE_PROBES).toEqual([
+      'grainHolds',
+      'dateRange',
+      'volumeOverTime',
+      'nullsPerKeyField',
+      'disguisedNulls',
+      'distributionOfNumbers',
+      'distributionOfCategories',
+      'impossibleValues',
+    ]);
     expect(PROBES.spread.levels).toMatchObject({ fact: 'must', aggregate: 'must', event: 'should' });
   });
 
@@ -90,6 +122,9 @@ describe('needed, complete, covered (DEC-ED-17, DEC-ED-21)', () => {
     runs.push({ probe: 'dateRange', fields: ['week_start'] }, { probe: 'distributionOfCategories', fields: ['lead_source', 'lead_channel'] });
     expect(bestNext(weekly, runs)).toBe('disguisedNulls');
     runs.push({ probe: 'disguisedNulls', fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'] });
+    // Impossible values runs too (FR-ED-25): on the Key Fields not mapped to an Entity.
+    expect(bestNext(weekly, runs)).toBe('impossibleValues');
+    runs.push({ probe: 'impossibleValues', fields: ['week_start', 'lead_count', 'lead_channel'] });
     expect(bestNext(weekly, runs)).toBeNull();
   });
 });
@@ -122,5 +157,41 @@ describe('the reading of who works on the EDA (FR-ED-11)', () => {
     expect(asksReading('disguisedNulls', { reading: 'judge' })).toBe(true);
     expect(asksReading('dateRange', { reading: 'look' })).toBe(true);
     expect(asksReading('grainHolds', { reading: 'expected' })).toBe(true);
+    // A field where no row breaks a rule of Impossible values (FR-ED-25).
+    expect(asksReading('impossibleValues', { reading: 'expected' })).toBe(false);
+    expect(asksReading('impossibleValues', { reading: 'look' })).toBe(true);
+  });
+});
+
+describe('the rules of Impossible values (FR-ED-25, DEC-ED-28)', () => {
+  const field = (name: string) => {
+    const found = weekly.fields.find((one) => one.name === name);
+    if (!found) throw new Error(name);
+    return found;
+  };
+
+  it('fills in not in the future for any date, a Monday too for a period, not negative for what adds up or counts', () => {
+    expect(impossibleDefaults(field('week_start'))).toEqual([
+      { by: 'dataHub', kind: 'notInFuture' },
+      { by: 'dataHub', kind: 'monday' },
+    ]);
+    expect(impossibleDefaults(field('loaded_at'))).toEqual([{ by: 'dataHub', kind: 'notInFuture' }]);
+    expect(impossibleDefaults(field('lead_count'))).toEqual([{ by: 'dataHub', kind: 'notNegative' }]);
+    expect(impossibleDefaults(field('unique_applicants'))).toEqual([{ by: 'dataHub', kind: 'notNegative' }]);
+  });
+
+  it('fills in nothing else: a text, a number without such a role, a field that is neither', () => {
+    expect(impossibleDefaults(field('lead_channel'))).toEqual([]);
+    expect(impossibleDefaults({ dataType: 'FLOAT64', role: null })).toEqual([]);
+    expect(impossibleDefaults({ dataType: 'BOOL', role: null })).toEqual([]);
+  });
+
+  it('gives each kind of field its own rules, every rule to one kind, and none to a field that is neither', () => {
+    expect(ruleKindOf({ dataType: 'TIMESTAMP' })).toBe('date');
+    expect(ruleKindOf({ dataType: 'NUMERIC(10, 2)' })).toBe('number');
+    expect(ruleKindOf({ dataType: 'STRING' })).toBe('text');
+    expect(ruleKindOf({ dataType: 'BOOL' })).toBeNull();
+    expect(Object.values(RULES_BY_KIND).flat().toSorted()).toEqual([...RULE_KINDS].toSorted());
+    expect(RULES_BY_KIND.text).toEqual(['onlyValues']);
   });
 });

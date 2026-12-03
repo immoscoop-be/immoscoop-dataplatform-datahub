@@ -425,7 +425,7 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     expect(setup.getByRole('img', { name: 'Gaps: 1 of 2 needed' })).toBeTruthy();
     expect(setup.getByRole('img', { name: 'Relations between fields: None needed' })).toBeTruthy();
     // Needed EDA-Probes Data Hub does not run yet are coming, and still count (OP-ED-09).
-    expect(setup.getByText(/3 needed EDA-Probes are coming/)).toBeTruthy();
+    expect(setup.getByText(/2 needed EDA-Probes are coming/)).toBeTruthy();
     expect(setup.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['The rows1 of 3 needed', 'The Key Fields4 started, 0 complete', 'Two columns togetherNone needed', 'Other Resources0 of 1 needed']);
     expect(setup.getByText(/The last EDA-Probe ran on 21 Nov, by An Claes\./)).toBeTruthy();
 
@@ -772,7 +772,7 @@ describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
   it('filters on the needed ones, those Data Hub runs, or those added, and searches by name and question', async () => {
     const sheet = await openList(viewOf({ grainHolds: GRAIN_HOLDS }), 'Basis');
     await fireEvent.click(sheet.getByRole('radio', { name: 'Data Hub runs it' }));
-    expect(sheet.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Basis', 'Gaps', 'Weight']);
+    expect(sheet.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Basis', 'Gaps', 'Weight', 'Correctness']);
     expect(rows(sheet, 'Basis')).toEqual(['The Grain holds', 'Date range', 'Volume over time, with empty periods']);
     expect(rows(sheet, 'Gaps')).toEqual(['Nulls per Key Field', 'Disguised nulls']);
     expect(rows(sheet, 'Weight')).toEqual(['Distribution of numbers', 'Distribution of categories']);

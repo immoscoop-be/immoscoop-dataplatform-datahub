@@ -22,7 +22,7 @@ import { createDatabase, type Database, migrate } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parseDig, parseReading, parseRun, todayAt } from './api.js';
+import { parseDig, parseReading, parseRun, parseValues, todayAt } from './api.js';
 
 /** What a run on a selection answers: the EDA, and the run itself (OP-ED-12). */
 type RanOnSelection = Extract<RunAnswer, { state: 'ran' }> & { run: RunView };
@@ -83,6 +83,15 @@ describe('the requests of eda', () => {
     expect(parseReading({ subject: '', reading: 'known', by: 'me' })).toBe('A reading has no field by.');
   });
 
+  it('take the field of a look at the values of a text, and its approval (TR-ED-15)', () => {
+    expect(parseValues({ field: 'lead_channel' })).toEqual({ field: 'lead_channel', approve: false });
+    expect(parseValues({ field: 'lead_channel', approve: true })).toEqual({ field: 'lead_channel', approve: true });
+    expect(parseValues({})).toBe('field is the name of a field.');
+    expect(parseValues({ field: 'lead_channel', approve: 'yes' })).toBe('approve is true or false.');
+    expect(parseValues({ field: 'lead_channel', limit: 1000 })).toBe('A look at the values has no field limit.');
+    expect(parseValues(undefined)).toBe('Send a JSON object.');
+  });
+
   it('take today in Brussels', () => {
     expect(todayAt(new Date('2026-11-21T22:30:00Z'))).toBe('2026-11-21');
     expect(todayAt(new Date('2026-11-21T23:30:00Z'))).toBe('2026-11-22');
@@ -120,6 +129,32 @@ const ROWS: Partial<Record<RunKind, Record<string, unknown>[]>> = {
     },
     { part: 'rows', field_index: '0', selected_rows: '40', rest_rows: '272', entries: 'null' },
     { part: 'text', field_index: '0', selected_rows: '40', rest_rows: '272', entries: '[{"value":"app","selected_rows":30,"rest_rows":20},{"value":"website","selected_rows":10,"rest_rows":252}]' },
+  ],
+  // Per field, week_start (0), lead_count (1) and lead_channel (2): the rows with a value, per rule those that break it.
+  impossibleValues: [
+    {
+      row_count: '312',
+      filled_0: '312',
+      broken_0: '2',
+      rule_0_0: '0',
+      rule_0_1: '2',
+      breaking_0: '[{"value":null,"count":310},{"value":"2026-11-03","count":2}]',
+      first_0: '2021-01-04',
+      last_0: '2026-11-16',
+      filled_1: '312',
+      broken_1: '0',
+      rule_1_0: '0',
+      breaking_1: '[{"value":null,"count":312}]',
+      lowest_1: '0',
+      median_1: '20',
+      highest_1: '400',
+      filled_2: '290',
+      broken_2: '0',
+      rule_2_0: '0',
+      breaking_2: '[{"value":null,"count":312}]',
+      values_2: '2',
+      top_2: '[{"value":"web","count":200},{"value":"mobile","count":90},{"value":null,"count":22}]',
+    },
   ],
   distributionOfCategories: [
     { field_index: '0', total_weight: '1000', value_count: '3', empty_weight: '0', others_count: '0', others_weight: '0', small_count: '0', top: '[{"value":"website","weight":"600"},{"value":"app","weight":"300"},{"value":"partner","weight":"100"}]' },
@@ -592,7 +627,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
 
   it('says what does not fit, and what cannot run here', async () => {
     expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'noSuchProbe'))).statusCode).toBe(404);
-    expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'impossibleValues'))).json()).toEqual({ error: 'cannot_run', message: 'Data Hub does not run Impossible values yet (OP-ED-09).' });
+    expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'spread'))).json()).toEqual({ error: 'cannot_run', message: 'Data Hub does not run Spread yet (OP-ED-09).' });
     expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'distributionOfNumbers'), { fields: ['lead_channel'] })).statusCode).toBe(400);
     expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { sql: 'select 1' })).statusCode).toBe(400);
     expect((await call(dirk, 'POST', runOf(DRAFT.id, 'nullsPerKeyField'))).json()).toEqual({ error: 'not_found', message: 'This Resource has no EDA yet.' });
@@ -772,24 +807,36 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     for (const probe of ['grainHolds', 'dateRange', 'volumeOverTime', 'nullsPerKeyField', 'disguisedNulls', 'distributionOfNumbers', 'distributionOfCategories']) {
       expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, probe))).statusCode, probe).toBe(200);
     }
-    // Every EDA-Probe Data Hub runs is complete; Spread, Impossible values and Relationships hold are not.
+    // Impossible values runs once lead_channel, a text, has a rule of the Owner (DEC-ED-30).
+    const rules = { lead_channel: [{ by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] }] };
+    expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'impossibleValues'), { params: { rules } })).statusCode).toBe(200);
+    // Every EDA-Probe Data Hub runs is complete; Spread and Relationships hold are not.
     const view = (await call(dirk, 'GET', edaOf(WEEKLY_ANSWER.id))).json<EdaView>();
-    expect(view).toMatchObject({ status: 'inProgress', exploredAt: null, needed: { total: 10, complete: 7 }, next: null });
+    expect(view).toMatchObject({ status: 'inProgress', exploredAt: null, needed: { total: 10, complete: 8 }, next: null });
     expect(told).toHaveLength(0);
   });
 
   it('becomes Explored once every needed EDA-Probe is complete, and tells catalogue until it heard it (FR-ED-12, TR-ED-05)', async () => {
     const started = await call(dirk, 'POST', edaOf(LEADS_ANSWER.id), undefined, explorer);
-    expect(started.json<EdaView>().needed).toEqual({ total: 7, complete: 0 });
+    expect(started.json<EdaView>().needed).toEqual({ total: 8, complete: 0 });
     for (const probe of ['grainHolds', 'dateRange', 'nullsPerKeyField', 'disguisedNulls', 'volumeOverTime', 'distributionOfCategories']) {
       const ran = (await call(dirk, 'POST', runOf(LEADS_ANSWER.id, probe), {}, explorer)).json<RunAnswer>();
       expect(ran.state === 'ran' && ran.eda.status).toBe('inProgress');
     }
+    // Impossible values, with a rule of the Owner on each Key Field Data Hub fills in none for: lead_id is an identifier,
+    // which only these values fits until OP-ED-31 is decided.
+    const rules = {
+      lead_id: [{ by: 'owner', kind: 'onlyValues', values: ['L-1'] }],
+      price: [{ by: 'owner', kind: 'notNegative' }],
+      channel: [{ by: 'owner', kind: 'onlyValues', values: ['web', 'app'] }],
+    };
+    const impossible = (await call(dirk, 'POST', runOf(LEADS_ANSWER.id, 'impossibleValues'), { params: { rules } }, explorer)).json<RunAnswer>();
+    expect(impossible.state === 'ran' && impossible.eda.status).toBe('inProgress');
     // catalogue does not take it the first time: the EDA is Explored all the same, and catalogue is told again.
     catalogueDeaf = true;
     const last = (await call(dirk, 'POST', runOf(LEADS_ANSWER.id, 'distributionOfNumbers'), {}, explorer)).json<RunAnswer>();
     catalogueDeaf = false;
-    expect(last.state === 'ran' && last.eda).toMatchObject({ status: 'explored', exploredAt: expect.any(String), needed: { total: 7, complete: 7 } });
+    expect(last.state === 'ran' && last.eda).toMatchObject({ status: 'explored', exploredAt: expect.any(String), needed: { total: 8, complete: 8 } });
     expect(told).toHaveLength(0);
     const row = () => database.db.selectFrom('edas').select(['status', 'exploredAt', 'toldAt']).where('resourceId', '=', LEADS_ANSWER.id).executeTakeFirstOrThrow();
     expect(await row()).toMatchObject({ status: 'explored', toldAt: null });
@@ -805,7 +852,8 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     await call(dirk, 'GET', edaOf(LEADS_ANSWER.id), undefined, explorer);
     expect(told).toHaveLength(2);
 
-    // What counts as needed later, a run or a reading lowers nothing (FR-ED-12).
+    // What counts as needed later, a run or a reading lowers nothing (FR-ED-12): here Impossible values set on one field.
+    expect((await call(dirk, 'POST', runOf(LEADS_ANSWER.id, 'impossibleValues'), { fields: ['created_at'] })).statusCode).toBe(200);
     const later = (await call(dirk, 'GET', edaOf(LEADS_ANSWER.id))).json<EdaView>();
     expect(later.status).toBe('explored');
     expect(later.needed.complete).toBeLessThan(later.needed.total);
@@ -1037,6 +1085,148 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(probeIn(out, 'distributionOfNumbers')).toMatchObject({ fields: ['lead_count'], params: { width: { lead_count: 5 }, tailFrom: 100 } });
       expect((await call(dirk, 'POST', runOf(TRIMMED.id, 'distributionOfNumbers'))).statusCode).toBe(200);
       expect(asked.at(-1)?.run.sql).not.toContain('unique_applicants');
+    });
+  });
+
+  describe('Impossible values (FR-ED-25, TR-ED-15)', () => {
+    /** A Resource of its own, so that what the tests before hold stays as it is. */
+    const RULED: CatalogueResource = { ...WEEKLY_ANSWER, id: 'be6f7a9d-3f6c-4b8d-8e75-6a7b8c9daeb5', displayName: 'Ruled leads' };
+    const probeIn = (view: EdaView) => view.probes.find((one) => one.key === 'impossibleValues') as EdaView['probes'][number];
+    const viewNow = async () => (await call(dirk, 'GET', edaOf(RULED.id))).json<EdaView>();
+    const valuesOf = (id: string) => `/resources/${id}/eda/probes/impossibleValues/values`;
+    const CHANNEL = [{ by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] }];
+    const DEFAULTS = {
+      week_start: [
+        { by: 'dataHub', kind: 'notInFuture' },
+        { by: 'dataHub', kind: 'monday' },
+      ],
+      lead_count: [{ by: 'dataHub', kind: 'notNegative' }],
+    };
+
+    beforeAll(async () => {
+      answers.set(RULED.id, RULED);
+      visible.get(dirk)?.push(RULED.id);
+      expect((await call(dirk, 'POST', edaOf(RULED.id))).statusCode).toBe(201);
+    });
+
+    it('waits for a rule on every field it is set on without one: 409 needs_rule, naming them, and runs nothing (DEC-ED-30)', async () => {
+      const before = asked.length;
+      const waiting = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'));
+      expect(waiting.statusCode).toBe(409);
+      expect(waiting.json()).toEqual({ error: 'needs_rule', message: 'Impossible values waits for a rule on lead_channel (DEC-ED-30).', fields: ['lead_channel'] });
+      const emptied = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { params: { rules: { lead_count: [], lead_channel: CHANNEL } } });
+      expect(emptied.json()).toMatchObject({ error: 'needs_rule', fields: ['lead_count'] });
+      expect(asked).toHaveLength(before);
+      expect(probeIn(await viewNow())).toMatchObject({ added: false, lastRun: null });
+    });
+
+    it('refuses a rule that does not fit the kind of its field, a condition on a field the Resource lacks, and a mapped field (400)', async () => {
+      const unfit = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { params: { rules: { week_start: [{ by: 'owner', kind: 'notNegative' }], lead_channel: CHANNEL } } });
+      expect(unfit.statusCode).toBe(400);
+      expect(unfit.json()).toEqual({ error: 'invalid_request', message: 'week_start: week_start is a date: its rules are notInFuture, monday, notBefore.' });
+      const condition = { kind: 'unless', field: 'lead_kind', value: 'partner' };
+      const stranger = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { params: { rules: { lead_count: [{ by: 'owner', kind: 'notZero', condition }], lead_channel: CHANNEL } } });
+      expect(stranger.json()).toEqual({ error: 'invalid_request', message: 'lead_count: lead_kind is no field of this Resource.' });
+      const mapped = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { fields: ['lead_source'] });
+      expect(mapped.json()).toEqual({ error: 'invalid_request', message: 'lead_source is mapped to an Entity: Relationships hold checks its values (DEC-ED-31).' });
+    });
+
+    it('runs on the rules Data Hub fills in and those of the Owner, keeps them, and reads a field without a broken rule as expected (FR-ED-25)', async () => {
+      const ran = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { params: { rules: { lead_channel: CHANNEL } } });
+      expect(ran.statusCode).toBe(200);
+      const run = asked.at(-1)?.run;
+      expect(run).toMatchObject({ probe: 'impossibleValues', approve: false });
+      // Today in Brussels is 21 November 2026.
+      expect(run?.sql).toContain("countif((`week_start` is not null and (`week_start` > date '2026-11-21'))) as rule_0_0");
+      expect(run?.sql).toContain("countif((`lead_channel` is not null and (`lead_channel` not in ('web', 'mobile')))) as rule_2_0");
+      const probe = probeIn(ran.json<Extract<RunAnswer, { state: 'ran' }>>().eda);
+      expect(probe).toMatchObject({ added: true, complete: true, fields: ['week_start', 'lead_count', 'lead_channel'], params: { rules: { ...DEFAULTS, lead_channel: CHANNEL } } });
+      expect(probe.lastRun?.results.map((result) => [result.subject, result.reading])).toEqual([
+        ['week_start', 'look'],
+        ['lead_count', 'expected'],
+        ['lead_channel', 'expected'],
+      ]);
+      expect(probe.lastRun?.results[0]?.data).toMatchObject({ kind: 'date', broken: 2, rules: [{ broken: 0 }, { broken: 2 }], breaking: [{ value: '2026-11-03', rows: 2 }] });
+    });
+
+    it('keeps the rules of a field a later request leaves out, and runs again on them all without any', async () => {
+      const notAbove = { by: 'owner', kind: 'notAbove', number: 500, condition: { kind: 'unless', field: 'lead_source', value: 'partner' } };
+      const changed = (await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { params: { rules: { lead_count: [{ by: 'dataHub', kind: 'notNegative' }, notAbove] } } })).json<RunAnswer>();
+      const rules = { ...DEFAULTS, lead_count: [{ by: 'dataHub', kind: 'notNegative' }, notAbove], lead_channel: CHANNEL };
+      expect(changed.state === 'ran' && probeIn(changed.eda).params).toEqual({ rules });
+      expect(asked.at(-1)?.run.sql).toContain("and not coalesce(`lead_source` = 'partner', false)");
+      const again = (await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'))).json<RunAnswer>();
+      expect(again.state === 'ran' && probeIn(again.eda).params).toEqual({ rules });
+    });
+
+    it("opens in Query with its rules in words, for one field (DEC-ED-44)", async () => {
+      const answer = await call(dirk, 'POST', openOf(RULED.id, 'impossibleValues'), { field: 'week_start' });
+      expect(answer.statusCode).toBe(201);
+      const sent = opened.at(-1)?.open;
+      expect(sent?.question).toBe('How many rows of week_start break a rule, and with which values?');
+      expect(sent?.sql).toContain('-- Its settings then: week_start: not in the future; a Monday.');
+      expect(sent?.sql).toContain('--   rule_0_1: the rows that break the rule of week_start: a Monday');
+      expect(sent?.sql).not.toContain('lead_channel');
+    });
+
+    it('takes the rules of a field out with the field, so that it waits for a rule again once named (DEC-ED-40)', async () => {
+      const out = await call(dirk, 'DELETE', fieldOf(RULED.id, 'impossibleValues', 'lead_channel'));
+      expect(out.statusCode).toBe(200);
+      expect(probeIn(out.json<EdaView>())).toMatchObject({ fields: ['week_start', 'lead_count'], params: { rules: { week_start: DEFAULTS.week_start } } });
+      expect(probeIn(out.json<EdaView>()).params.rules).not.toHaveProperty('lead_channel');
+      const back = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { fields: ['week_start', 'lead_count', 'lead_channel'] });
+      expect(back.json()).toMatchObject({ error: 'needs_rule', fields: ['lead_channel'] });
+    });
+
+    it('reads the values of a text through query as the User, with the Pre-flight of a run, and keeps nothing (TR-ED-15)', async () => {
+      const eda = await database.db.selectFrom('edas').select('id').where('resourceId', '=', RULED.id).executeTakeFirstOrThrow();
+      const runs = async () => (await database.db.selectFrom('edaRuns').select('id').where('edaId', '=', eda.id).execute()).length;
+      const runsBefore = await runs();
+
+      next = { state: 'ran', rows: [{ top: '[{"value":"web","count":200},{"value":"mobile","count":90}]', value_count: '57', filled: '310' }], bytes: 5_000_000, runId: 'q-20261121-ffffff' };
+      const found = await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_channel', approve: true });
+      expect(found.statusCode).toBe(200);
+      expect(found.json()).toEqual({
+        state: 'ran',
+        field: 'lead_channel',
+        values: [
+          { value: 'web', rows: 200 },
+          { value: 'mobile', rows: 90 },
+        ],
+        more: 55,
+        filled: 310,
+        bytes: 5_000_000,
+      });
+      expect(asked.at(-1)).toMatchObject({ resourceId: RULED.id, authorization: dirk, run: { probe: 'impossibleValues', approve: true } });
+      expect(asked.at(-1)?.run.sql).toContain('with counted as (\n  select `lead_channel` as v, count(*) as n');
+      expect(await runs()).toBe(runsBefore);
+
+      // What the Pre-flight asks is passed on.
+      next = { state: 'approve', bytes: 300_000_000 };
+      expect((await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_channel' })).json()).toEqual({ state: 'approve', bytes: 300_000_000 });
+      next = { state: 'refused', bytes: 2_000_000_000, reason: 'It reads 2 GB.' };
+      expect((await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_channel' })).json()).toEqual({ state: 'refused', bytes: 2_000_000_000, reason: 'It reads 2 GB.' });
+    });
+
+    it('refuses a field that is no text or not of the Resource, a Resource without an EDA, and answers as a run does when it cannot', async () => {
+      const before = asked.length;
+      expect((await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_count' })).json()).toEqual({
+        error: 'invalid_request',
+        message: 'lead_count is not a text: only a text has the rule only these values.',
+      });
+      expect((await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_kind' })).json()).toEqual({ error: 'invalid_request', message: 'lead_kind is no field of this Resource.' });
+      expect((await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_channel', sql: 'select 1' })).statusCode).toBe(400);
+      expect((await call(dirk, 'POST', valuesOf(DRAFT.id), { field: 'lead_channel' })).json()).toEqual({ error: 'not_found', message: 'This Resource has no EDA yet.' });
+      expect((await call(mia, 'POST', valuesOf(RULED.id), { field: 'lead_channel' })).statusCode).toBe(404);
+      expect((await call(karel, 'POST', valuesOf(WEEKLY_ANSWER.id), { field: 'lead_channel' })).statusCode).toBe(403);
+      expect(asked).toHaveLength(before);
+
+      next = 'down';
+      expect((await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_channel' })).statusCode).toBe(503);
+      next = { state: 'ran', rows: [{ top: '{"value":"web"}', value_count: '1', filled: '1' }], bytes: 10, runId: 'q-20261121-abcdef' };
+      const bad = await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_channel' });
+      expect(bad.statusCode).toBe(502);
+      expect(bad.json()).toMatchObject({ error: 'bad_answer' });
     });
   });
 });

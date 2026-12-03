@@ -41,7 +41,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Lenses: technical requirements](technical/09-lenses.md) | 11 (11 implemented) | – | – | – |
 | [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md) | 10 (10 implemented) | – | – | – |
 | [Conversations: technical requirements](technical/14-conversations.md) | 5 (5 implemented) | – | – | – |
-| [EDA: technical requirements](technical/15-eda.md) | 15 (1 specified, 14 implemented) | – | – | – |
+| [EDA: technical requirements](technical/15-eda.md) | 15 (15 implemented) | – | – | – |
 | [Learning: technical requirements](technical/16-learning.md) | 10 (10 implemented) | – | – | – |
 
 ## Functional requirements
@@ -465,7 +465,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [FR-ED-22](functional/15-eda.md#fr-ed-22) | An EDA-Probe opens in Query as the User's own query | Implemented | – | [eda-probe-volume](../design/screens/eda-probe-volume.html), [query](../design/screens/query.html) | – | [eb05056](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/eb05056503571bb9a4343d907e2b6d84bfbf64f5) implements, 2026-12-02<br>[5196d8c](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/5196d8cf5007fed7c146a7fd1e320b49bf6a5b68) refs, 2026-12-02<br>[cdf8059](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cdf8059146d0917c2fbe42e4da6a75cc18f5f54b) refs, 2026-12-02<br>[94be21f](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/94be21fc341ddfcb88cd89331acb65aa002fb76b) refs, 2026-12-02 |
 | [FR-ED-23](functional/15-eda.md#fr-ed-23) | The detail of an EDA-Probe in rows, and the sheet of a reading | Implemented | – | [eda-reading](../design/screens/eda-reading.html), [eda-probe-volume](../design/screens/eda-probe-volume.html) | – | [eb05056](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/eb05056503571bb9a4343d907e2b6d84bfbf64f5) implements, 2026-12-02 |
 | [FR-ED-24](functional/15-eda.md#fr-ed-24) | A new EDA starts in two steps, before its first EDA-Probe | Implemented | – | [eda-start](../design/screens/eda-start.html) | – | [d08d927](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/d08d927c069e41e8f9c90cc983649637176e0413) implements, 2026-12-02 |
-| [FR-ED-25](functional/15-eda.md#fr-ed-25) | Impossible values | Specified | – | [eda-probe-impossible](../design/screens/eda-probe-impossible.html) | [TR-ED-15](technical/15-eda.md#tr-ed-15) | – |
+| [FR-ED-25](functional/15-eda.md#fr-ed-25) | Impossible values | Specified | – | [eda-probe-impossible](../design/screens/eda-probe-impossible.html) | [TR-ED-15](technical/15-eda.md#tr-ed-15) | [d72b775](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/d72b77533bfae536fd3eb15ba986f803c593a863) refs, 2026-12-03 |
 
 ### [Learning](functional/16-learning.md)
 
@@ -859,7 +859,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-ED-12](technical/15-eda.md#tr-ed-12) | eda digs into a selection against the rest | Implemented | [FR-ED-20](functional/15-eda.md#fr-ed-20), [DEC-ED-36](functional/15-eda.md#dec-ed-36) | [8fba3b7](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/8fba3b733d50c226b4a3a529cf9616b69ec918bf) implements, 2026-11-22<br>[56003a6](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/56003a6cf1f6442e1d9ea2811dc4e41404cb31a8) refs, 2026-11-22 |
 | [TR-ED-13](technical/15-eda.md#tr-ed-13) | eda opens the SQL of an EDA-Probe in Query, and query keeps it in the Project of the EDA | Implemented | [DEC-ED-43](functional/15-eda.md#dec-ed-43), [DEC-ED-44](functional/15-eda.md#dec-ed-44), [DEC-ED-45](functional/15-eda.md#dec-ed-45), [DEC-ED-46](functional/15-eda.md#dec-ed-46), [DEC-ED-47](functional/15-eda.md#dec-ed-47) | [cdf8059](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cdf8059146d0917c2fbe42e4da6a75cc18f5f54b) implements, 2026-12-02 |
 | [TR-ED-14](technical/15-eda.md#tr-ed-14) | eda takes a field out of an EDA-Probe, and what was recorded from it drops | Implemented | [DEC-ED-40](functional/15-eda.md#dec-ed-40), [DEC-UX-386](../design/principles.md#dec-ux-386), [DEC-UX-397](../design/principles.md#dec-ux-397) | [2595946](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/2595946d775359a9b9be01576241f783675b23b7) implements, 2026-12-02 |
-| [TR-ED-15](technical/15-eda.md#tr-ed-15) | eda runs Impossible values on the rules of each field | Specified | [FR-ED-25](functional/15-eda.md#fr-ed-25), [DEC-ED-28](functional/15-eda.md#dec-ed-28), [DEC-ED-30](functional/15-eda.md#dec-ed-30), [DEC-ED-48](functional/15-eda.md#dec-ed-48), [DEC-ED-49](functional/15-eda.md#dec-ed-49) | – |
+| [TR-ED-15](technical/15-eda.md#tr-ed-15) | eda runs Impossible values on the rules of each field | Implemented | [FR-ED-25](functional/15-eda.md#fr-ed-25), [DEC-ED-28](functional/15-eda.md#dec-ed-28), [DEC-ED-30](functional/15-eda.md#dec-ed-30), [DEC-ED-48](functional/15-eda.md#dec-ed-48), [DEC-ED-49](functional/15-eda.md#dec-ed-49) | [d72b775](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/d72b77533bfae536fd3eb15ba986f803c593a863) refs, 2026-12-03 |
 
 ### [Learning: technical requirements](technical/16-learning.md)
 

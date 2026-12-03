@@ -8,6 +8,8 @@ import type {
   EdaStatus,
   EdaStep,
   GrainResult,
+  ImpossibleResult,
+  ImpossibleRule,
   NullsResult,
   OwnerReading,
   ProbeKey,
@@ -78,6 +80,8 @@ export function nextWhy(probe: ProbeKey, fields: readonly string[]): string {
       return 'It shows where the weight of the texts among the Key Fields lies: which few values bring most of it.';
     case 'disguisedNulls':
       return 'It finds the values that fill a field but say nothing, such as n/a or 1900-01-01: Gaps that Nulls per Key Field cannot see.';
+    case 'impossibleValues':
+      return `It finds the values that cannot be, such as a date in the future or a negative count, by the rules of ${listed(fields)}: such a value is wrong for certain.`;
     default:
       return '';
   }
@@ -393,6 +397,75 @@ function dateRangeSentences(results: readonly ResultView[]): string {
 // ----------------------------------------------------------------------------------------------------------------
 // A run, in words and numbers
 
+// ----------------------------------------------------------------------------------------------------------------
+// Impossible values (FR-ED-25)
+
+/**
+ * A rule in words, as the window of a rule says it. The values of only these values and of a condition are values of
+ * the data, ticked from what Data Hub found: they reach Claude only when results may (FR-CL-28).
+ */
+export function ruleWords(rule: ImpossibleRule, values: boolean): string {
+  const what = ((): string => {
+    switch (rule.kind) {
+      case 'notInFuture':
+        return 'not in the future';
+      case 'monday':
+        return 'a Monday';
+      case 'notBefore':
+        return `not before ${periodDay(rule.day)}`;
+      case 'notNegative':
+        return 'not negative';
+      case 'notBelow':
+        return `not below ${number(rule.number)}`;
+      case 'notAbove':
+        return `not above ${number(rule.number)}`;
+      case 'notZero':
+        return 'not zero';
+      case 'wholeNumber':
+        return 'a whole number';
+      case 'onlyValues':
+        return values ? `only ${rule.values.map((value) => JSON.stringify(value)).join(', ')}` : `only ${many(rule.values.length, 'value', 'values')} the Owner ticked`;
+    }
+  })();
+  if (!rule.condition) return what;
+  const { kind, field, value } = rule.condition;
+  const shown = values ? (typeof value === 'string' ? JSON.stringify(value) : String(value)) : 'the value the Owner gave';
+  return `${what}, ${kind === 'unless' ? 'unless' : 'only when'} ${code(field)} is ${shown}`;
+}
+
+/** The rules a field breaks, with the rows that break each: the rules no row breaks left out. */
+function brokenRules(result: ImpossibleResult, values: boolean): string {
+  return result.rules
+    .filter((one) => one.broken > 0)
+    .map((one) => `${ruleWords(one.rule, values)} on ${number(one.broken)}`)
+    .join('; ');
+}
+
+/** A field of Impossible values in a sentence: none of its rules broken, or on how many rows, and which rules. */
+function impossibleFieldSentence(field: string, result: ImpossibleResult, values: boolean): string {
+  if (result.broken === 0) return `${code(field)} breaks none of its rules: ${many(result.filled, 'row has', 'rows have')} a value.`;
+  return `${code(field)} breaks a rule on ${many(result.broken, 'row', 'rows')} of ${number(result.filled)} with a value: ${brokenRules(result, values)}.`;
+}
+
+function impossibleSentence(results: readonly ResultView[]): string {
+  const data = (result: ResultView) => result.data as ImpossibleResult;
+  const broken = results.filter((result) => data(result).broken > 0);
+  const clean = results.filter((result) => data(result).broken === 0).map((result) => result.subject);
+  const first = results[0];
+  if (broken.length === 0 && first) return `No field it is set on has an impossible value: ${many(clean.length, 'field', 'fields')}, ${many(data(first).rows, 'row', 'rows')}.`;
+  const parts = broken.map((result) => impossibleFieldSentence(result.subject, data(result), false));
+  if (clean.length > 0) parts.push(`${listed(clean)} ${clean.length === 1 ? 'breaks' : 'break'} none of ${clean.length === 1 ? 'its' : 'their'} rules.`);
+  return parts.join(' ');
+}
+
+/** What a field of Impossible values holds, by its kind: its first and last day, its lowest and highest, or how many values. */
+function impossibleRange(result: ImpossibleResult): string {
+  if (result.dates) return result.dates.first && result.dates.last ? `${periodDay(result.dates.first)} – ${periodDay(result.dates.last)}` : '–';
+  if (result.numbers) return result.numbers.lowest !== null && result.numbers.highest !== null ? `${number(result.numbers.lowest)} – ${number(result.numbers.highest)}` : '–';
+  if (result.texts) return many(result.texts.values, 'value', 'values');
+  return '–';
+}
+
 /** The reading of an EDA-Probe as a whole: look at this before for you to judge, before as expected. */
 export function overallReading(results: readonly Pick<ResultView, 'reading'>[]): DataHubReading | null {
   if (results.length === 0) return null;
@@ -422,6 +495,8 @@ export function conclusionOf(probe: ProbeKey, results: readonly ResultView[], gr
       return categoriesSentences(results);
     case 'disguisedNulls':
       return disguisedSentence(results);
+    case 'impossibleValues':
+      return impossibleSentence(results);
     default:
       return '';
   }
@@ -555,6 +630,20 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
           return row(result, [cell, found], disguisedWhy(data), detail);
         }),
       };
+    case 'impossibleValues':
+      return {
+        columns: ['Field', 'Breaks a rule', 'Its rules', 'Range'],
+        bar: false,
+        rows: results.map((result) => {
+          const data = result.data as ImpossibleResult;
+          const cell = data.broken === 0 ? '0' : `${number(data.broken)} · ${percent(data.broken, data.filled)}`;
+          const rules = data.rules.map((one) => ruleWords(one.rule, values)).join('; ') || '–';
+          // The values that break a rule are values of the data: they reach Claude only when results may (FR-CL-28).
+          const named = values && data.breaking.length > 0 ? ` The values that break one most: ${data.breaking.map((one) => `${JSON.stringify(one.value)} on ${number(one.rows)}`).join(', ')}.` : '';
+          const detail = `${impossibleFieldSentence(result.subject, data, values)}${named} Its rules: ${rules}.`;
+          return row(result, [cell, rules, impossibleRange(data)], data.broken > 0 ? 'a value that breaks a rule is wrong for certain' : null, detail);
+        }),
+      };
     default:
       return { columns: ['Field'], bar: false, rows: [] };
   }
@@ -583,6 +672,17 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
     case 'distributionOfCategories': {
       const { top, ...rest } = data as CategoriesResult;
       return { ...rest, top: values ? top : top.map(({ weight, share: part }) => ({ weight, share: part })) };
+    }
+    case 'impossibleValues': {
+      const result = data as ImpossibleResult;
+      if (values) return { ...result };
+      // Without values: the rows each value breaks a rule on, the rules in words, and how many values a text holds.
+      return {
+        ...result,
+        rules: result.rules.map(({ rule, broken }) => ({ kind: rule.kind, by: rule.by, rule: ruleWords(rule, false), broken })),
+        breaking: result.breaking.map(({ rows }) => ({ rows })),
+        texts: result.texts ? { values: result.texts.values, top: result.texts.top.map(({ rows }) => ({ rows })) } : null,
+      };
     }
     default:
       return { ...data };

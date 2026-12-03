@@ -8,7 +8,8 @@
  * the rows of the table are a fact of the EDA, counted by The grain holds and Nulls per Key Field (DEC-ED-32).
  * An EDA-Probe is set on its fields and gives a result per field, or per pair or group, or for the table as a whole
  * (DEC-ED-17); a needed one is complete once it has run, set on every field it applies to (DEC-ED-21). Data Hub runs
- * four of them in the first build (DEC-ED-26); the others are listed as coming and, needed, still count (OP-ED-09).
+ * four of them in the first build (DEC-ED-26), and since then Date range, Distribution of categories, Disguised nulls
+ * and Impossible values; the others are listed as coming and, needed, still count (OP-ED-09).
  */
 import { kindOf, type ModelType, type TypeRole } from './modelTypes.js';
 
@@ -104,7 +105,7 @@ export const PROBES: Readonly<Record<ProbeKey, ProbeSpec>> = {
   outliers: { key: 'outliers', name: 'Outliers', step: 'weight', place: 'column', target: 'numbers', levels: levels(S, S, S, C, S, C), runs: false },
   mode: { key: 'mode', name: 'The mode', step: 'weight', place: 'column', target: 'any', levels: levels(S, S, S, S, S, S), runs: false },
   spread: { key: 'spread', name: 'Spread', step: 'weight', place: 'column', target: 'numbers', levels: levels(S, S, M, S, M, S), runs: false },
-  impossibleValues: { key: 'impossibleValues', name: 'Impossible values', step: 'correctness', place: 'column', target: 'unmapped', levels: levels(M, M, M, M, M, M), runs: false },
+  impossibleValues: { key: 'impossibleValues', name: 'Impossible values', step: 'correctness', place: 'column', target: 'unmapped', levels: levels(M, M, M, M, M, M), runs: true },
   storedAsText: { key: 'storedAsText', name: 'Numbers or dates stored as text', step: 'correctness', place: 'column', target: 'texts', levels: levels(S, S, S, S, S, S), runs: false },
   variants: { key: 'variants', name: 'Variants of one category', step: 'correctness', place: 'column', target: 'texts', levels: levels(S, S, S, M, C, S), runs: false },
   relationshipsHold: { key: 'relationshipsHold', name: 'Relationships hold', step: 'correctness', place: 'resource', target: 'mapped', levels: levels(M, M, M, M, M, M), runs: false },
@@ -514,7 +515,129 @@ export interface DisguisedResult {
   role: TypeRole | null;
 }
 
-export type ProbeResult = GrainResult | NullsResult | VolumeResult | DistributionResult | CategoriesResult | DateRangeResult | DisguisedResult;
+// ----------------------------------------------------------------------------------------------------------------
+// Impossible values (FR-ED-25, TR-ED-15)
+
+/**
+ * A condition on another field of the Resource that limits a rule of Impossible values (DEC-ED-49): the rule holds
+ * `unless` that field is the value, or `onlyWhen` it is. A row the condition leaves out does not count against the rule.
+ */
+export interface RuleCondition {
+  kind: 'unless' | 'onlyWhen';
+  field: string;
+  /** A value of the kind of that field: a text, a number, a day as YYYY-MM-DD, or true or false. */
+  value: string | number | boolean;
+}
+
+/** The kinds of rule of Impossible values (DEC-ED-28, DEC-ED-48): no rule of one's own in SQL for now. */
+export const RULE_KINDS = ['notInFuture', 'monday', 'notBefore', 'notNegative', 'notBelow', 'notAbove', 'notZero', 'wholeNumber', 'onlyValues'] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
+
+/**
+ * A rule of Impossible values on a field (FR-ED-25): what a value of it can never be. A row without a value never breaks
+ * a rule: an empty value is left to Nulls per Key Field. `by` says who gave it: Data Hub, from the type and the role of
+ * the field (DEC-ED-28), or the Owner, in a sentence.
+ */
+export type ImpossibleRule = {
+  by: 'dataHub' | 'owner';
+  condition?: RuleCondition;
+} & (
+  | { kind: 'notInFuture' } // a date: not after today, in the time zone of Immoscoop
+  | { kind: 'monday' } // a date: a Monday, as the period of an aggregate starts
+  | { kind: 'notBefore'; day: string } // a date: not before this day, YYYY-MM-DD
+  | { kind: 'notNegative' } // a number: not below zero
+  | { kind: 'notBelow'; number: number }
+  | { kind: 'notAbove'; number: number }
+  | { kind: 'notZero' }
+  | { kind: 'wholeNumber' }
+  | { kind: 'onlyValues'; values: string[] } // a text: only these values, compared as they are
+);
+
+/** The parameters of Impossible values: the rules of each field it is set on, kept per EDA (FR-ED-25). */
+export interface ImpossibleParams {
+  rules: Record<string, ImpossibleRule[]>;
+}
+
+/** The kinds of field Impossible values has rules for; a field of another kind has none (OP-ED-31). */
+export type RuleFieldKind = 'date' | 'number' | 'text';
+
+/** The rules a field of each kind can have (FR-ED-25): those Data Hub fills in and those the Owner gives. */
+export const RULES_BY_KIND: Readonly<Record<RuleFieldKind, readonly RuleKind[]>> = {
+  date: ['notInFuture', 'monday', 'notBefore'],
+  number: ['notNegative', 'notBelow', 'notAbove', 'notZero', 'wholeNumber'],
+  text: ['onlyValues'],
+};
+
+/** The kind of a field as Impossible values gives it rules, or null for a kind it has none for. */
+export function ruleKindOf(field: Pick<EdaField, 'dataType'>): RuleFieldKind | null {
+  const kind = kindOf(field.dataType);
+  return kind === 'other' ? null : kind;
+}
+
+/**
+ * The rules Data Hub fills in for a field, from its type and its role (DEC-ED-28, FR-ED-25): a date is not in the
+ * future; the period of an aggregate also starts on a Monday; a number that adds up, or a unique count, is not
+ * negative. Data Hub never invents a highest number or a first date, and knows no rule for a text: the Owner ticks
+ * the values it may have.
+ */
+export function impossibleDefaults(field: Pick<EdaField, 'dataType' | 'role'>): ImpossibleRule[] {
+  const kind = ruleKindOf(field);
+  if (kind === 'date') return field.role === 'period' ? [{ by: 'dataHub', kind: 'notInFuture' }, { by: 'dataHub', kind: 'monday' }] : [{ by: 'dataHub', kind: 'notInFuture' }];
+  if (kind === 'number' && (field.role === 'addsUp' || field.role === 'uniqueCount')) return [{ by: 'dataHub', kind: 'notNegative' }];
+  return [];
+}
+
+/** How many values of a text a result names, and how many breaking values (TR-ED-15). */
+export const IMPOSSIBLE_LIMITS = { found: 20, breaking: 5, values: 50 } as const;
+
+/** A value of the data with its rows: a date as its day, YYYY-MM-DD, a number as BigQuery writes it. */
+export interface ValueRows {
+  value: string;
+  rows: number;
+}
+
+/** Impossible values, per field (FR-ED-25, TR-ED-15). */
+export interface ImpossibleResult {
+  /** The kind of the field, which says which of `dates`, `numbers` and `texts` it holds. */
+  kind: RuleFieldKind;
+  /** The rows it reads, and those with a value. */
+  rows: number;
+  filled: number;
+  /** The rows that break at least one rule. */
+  broken: number;
+  /** Per rule, in the order of the field's rules, the rows that break it, those its condition leaves out not counted. */
+  rules: { rule: ImpossibleRule; broken: number }[];
+  /** The values that break a rule on the most rows, at most 5, the most first. */
+  breaking: ValueRows[];
+  /** A date: its first and last day. */
+  dates: { first: string | null; last: string | null } | null;
+  /** A number: its lowest, median and highest. */
+  numbers: { lowest: number | null; median: number | null; highest: number | null } | null;
+  /** A text: how many values it holds, and the 20 on the most rows, the most first. */
+  texts: { values: number; top: ValueRows[] } | null;
+  /** The role the field holds for its model type. */
+  role: TypeRole | null;
+}
+
+/** The values of a text with their rows, for the rule only these values (POST /resources/{id}/eda/probes/impossibleValues/values). */
+export type ValuesAnswer =
+  | {
+      state: 'ran';
+      field: string;
+      /** The 50 values on the most rows, the most first. */
+      values: ValueRows[];
+      /** How many values more it holds. */
+      more: number;
+      /** The rows with a value. */
+      filled: number;
+      bytes: number;
+    }
+  /** It reads more than runs freely: the User approves it, then it runs with `approve`. */
+  | { state: 'approve'; bytes: number }
+  /** It reads more than the User may approve, or cannot run: why. */
+  | { state: 'refused'; bytes: number | null; reason: string };
+
+export type ProbeResult = GrainResult | NullsResult | VolumeResult | DistributionResult | CategoriesResult | DateRangeResult | DisguisedResult | ImpossibleResult;
 
 /**
  * A condition on the rows of a table (OP-ED-12): the field holds no value (empty); says nothing (no value, or one of the
@@ -599,11 +722,11 @@ export type DigAnswer =
 
 /**
  * Whether a result asks for the reading of who works on the EDA, the same for the web app and Claude (FR-ED-11): not
- * when there is nothing to read, a field without empty values, one where nothing says nothing, or a date that is up
- * to date.
+ * when there is nothing to read, a field without empty values, one where nothing says nothing, a date that is up to
+ * date, or a field where no row breaks a rule of Impossible values (FR-ED-25).
  */
 export function asksReading(probe: ProbeKey, result: { reading: DataHubReading }): boolean {
-  return !((probe === 'nullsPerKeyField' || probe === 'disguisedNulls' || probe === 'dateRange') && result.reading === 'expected');
+  return !((probe === 'nullsPerKeyField' || probe === 'disguisedNulls' || probe === 'dateRange' || probe === 'impossibleValues') && result.reading === 'expected');
 }
 
 /** The share of the weight with a value that the head of a field brings (DEC-ED-33): three quarters. */
