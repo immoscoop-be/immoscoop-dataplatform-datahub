@@ -222,7 +222,7 @@ describe('the SQL of Impossible values (TR-ED-15, TR-ED-03)', () => {
       "select to_json_string(array_agg(struct(format_date('%F', eda_period) as start, eda_rows as count) order by eda_period desc limit 2000))\n    from (select date_trunc(`week_start`, week(monday)) as eda_period, count(*) as eda_rows from eda_base where date_trunc(`week_start`, week(monday)) is not null group by 1)\n  ) as periods_0",
     );
     expect(sql).toContain('eda_numbers as (\n  select eda_value.field_index, eda_value.v\n  from eda_base\n  cross join unnest([\n    struct(1 as field_index, cast(`lead_count` as float64) as v)\n  ]) as eda_value\n),\nchosen as (');
-    expect(sql).toContain('struct(1 as field_index, cast(null as float64) as width, cast(null as float64) as tail_from)');
+    expect(sql).toContain('struct(1 as field_index, 1 as parent_index, cast(null as float64) as width, cast(null as float64) as tail_from)');
     expect(sql).toContain('(select width from bounded where field_index = 1) as width_1');
     expect(sql).toContain('(select bins from per_field where field_index = 1) as bins_1');
     // A text has neither periods nor bins; without a number there is nothing to bin.

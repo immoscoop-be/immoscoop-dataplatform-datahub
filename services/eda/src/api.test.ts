@@ -58,7 +58,7 @@ describe('the requests of eda', () => {
     expect(parseRun({ selection: { where: [] } })).toEqual({ selection: { where: [] }, approve: false });
     expect(parseRun({ selection: 'lead_channel is null' })).toBe('selection is { where: [conditions] }.');
     expect(parseRun({ selection: { where: new Array(11).fill(selection.where[0]) } })).toBe('A selection holds at most 10 conditions.');
-    expect(parseRun({ selection: { where: [{ kind: 'sql', field: 'lead_channel' }] } })).toBe('Condition 1 is empty, saysNothing, equals or range, as its kind.');
+    expect(parseRun({ selection: { where: [{ kind: 'sql', field: 'lead_channel' }] } })).toBe('Condition 1 is empty, saysNothing, equals, range, oneOf, notOneOf or hasValue, as its kind.');
     expect(parseRun({ selection: { where: [{ kind: 'empty', field: 'lead_channel' }] } })).toEqual({ selection: { where: [{ kind: 'empty', field: 'lead_channel' }] }, approve: false });
   });
 
@@ -71,7 +71,7 @@ describe('the requests of eda', () => {
     expect(parseDig({})).toBe('A dig takes a selection of at least one condition.');
     expect(parseDig({ selection, approve: 'yes' })).toBe('approve is true or false.');
     expect(parseDig({ selection, sql: 'select 1' })).toBe('A dig has no field sql.');
-    expect(parseDig({ selection: { where: [{ kind: 'where', field: 'lead_channel' }] } })).toBe('Condition 1 is empty, saysNothing, equals or range, as its kind.');
+    expect(parseDig({ selection: { where: [{ kind: 'where', field: 'lead_channel' }] } })).toBe('Condition 1 is empty, saysNothing, equals, range, oneOf, notOneOf or hasValue, as its kind.');
     expect(parseDig(undefined)).toBe('Send a JSON object.');
     expect(parseDig([])).toBe('Send a JSON object.');
   });
@@ -1122,6 +1122,76 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(probeIn(out, 'distributionOfNumbers')).toMatchObject({ fields: ['lead_count'], params: { width: { lead_count: 5 }, tailFrom: 100 } });
       expect((await call(dirk, 'POST', runOf(TRIMMED.id, 'distributionOfNumbers'))).statusCode).toBe(200);
       expect(asked.at(-1)?.run.sql).not.toContain('unique_applicants');
+    });
+  });
+
+  describe('segments of Distribution of numbers (FR-ED-27, DEC-ED-68 to DEC-ED-73, TR-ED-17)', () => {
+    /** A Resource of its own, so that what the tests before hold stays as it is. */
+    const SEGMENTED: CatalogueResource = { ...WEEKLY_ANSWER, id: 'c7a8b9d0-4e1f-4c2a-9b3d-8e9f0a1b2c3d', displayName: 'Segmented leads' };
+    const probeIn = (view: EdaView) => view.probes.find((one) => one.key === 'distributionOfNumbers') as EdaView['probes'][number];
+    const viewNow = async () => (await call(dirk, 'GET', edaOf(SEGMENTED.id))).json<EdaView>();
+    const partner = { field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_channel', values: ['partner'] } };
+    const subject = 'lead_count · lead_channel is partner';
+    const ALL_ROWS = ROWS.distributionOfNumbers ?? [];
+
+    beforeAll(async () => {
+      answers.set(SEGMENTED.id, SEGMENTED);
+      visible.get(dirk)?.push(SEGMENTED.id);
+      expect((await call(dirk, 'POST', edaOf(SEGMENTED.id))).statusCode).toBe(201);
+      // BigQuery answers a row for the field and one for its segment.
+      ROWS.distributionOfNumbers = [...ALL_ROWS, { ...ALL_ROWS[0], field_index: '1', value_count: '40', median: '56' }];
+    });
+    afterAll(() => {
+      ROWS.distributionOfNumbers = ALL_ROWS;
+    });
+
+    it('runs a field with a segment, reading the table once, and gives the segment a result of its own to read', async () => {
+      const ran = await call(dirk, 'POST', runOf(SEGMENTED.id, 'distributionOfNumbers'), { fields: ['lead_count'], params: { segments: [partner] } });
+      expect(ran.statusCode).toBe(200);
+      expect(asked.at(-1)?.run.sql).toContain("if(`lead_channel` in ('partner'), cast(`lead_count` as float64), null) as v");
+      const numbers = probeIn(await viewNow());
+      expect(numbers).toMatchObject({ added: true, complete: true, fields: ['lead_count'], params: { segments: [partner] } });
+      expect(numbers.lastRun?.results.map((result) => result.subject)).toEqual(['lead_count', subject]);
+      expect(numbers.lastRun?.results[1]?.data).toMatchObject({ rows: 40, median: 56, segment: partner });
+      expect((await call(dirk, 'PUT', readingOf(SEGMENTED.id, 'distributionOfNumbers'), { subject, reading: 'known' })).statusCode).toBe(200);
+      // A segment of a field it is not set on, or with a filter on its own field, does not run.
+      expect((await call(dirk, 'POST', runOf(SEGMENTED.id, 'distributionOfNumbers'), { fields: ['unique_applicants'], params: { segments: [partner] } })).statusCode).toBe(400);
+    });
+
+    it('opens a segment in Query narrowed to its filter on the bins of its field, and the line of the run as one query with a column per segment (DEC-ED-73)', async () => {
+      const one = await call(dirk, 'POST', openOf(SEGMENTED.id, 'distributionOfNumbers'), { field: subject });
+      expect(one.statusCode).toBe(201);
+      const sent = opened.at(-1)?.open;
+      expect(sent?.origin).toMatchObject({ probe: 'distributionOfNumbers', field: subject, finding: null });
+      expect(sent?.name).toBe(`Distribution of numbers · ${subject}`);
+      expect(sent?.sql.split('\n').slice(1, 3)).toEqual([
+        "-- A segment of lead_count: it reads only the rows where lead_channel is 'partner', on the bins of lead_count on all rows.",
+        '-- Its settings then: bins 10 wide; the tail from 110.',
+      ]);
+      expect(sent?.sql).toContain("and `lead_channel` in ('partner')");
+      const all = await call(dirk, 'POST', openOf(SEGMENTED.id, 'distributionOfNumbers'));
+      expect(all.statusCode).toBe(201);
+      expect(opened.at(-1)?.open.sql).toContain('as segment_1');
+      const stranger = await call(dirk, 'POST', openOf(SEGMENTED.id, 'distributionOfNumbers'), { field: 'lead_count · lead_channel is web' });
+      expect(stranger.json()).toMatchObject({ error: 'not_run' });
+    });
+
+    it('takes a segment out alone, its reading and what was recorded from it with it; its field with its segments', async () => {
+      drops.length = 0;
+      const out = await call(dirk, 'DELETE', fieldOf(SEGMENTED.id, 'distributionOfNumbers', subject));
+      expect(out.statusCode).toBe(200);
+      const numbers = probeIn(out.json<EdaView>());
+      expect(numbers).toMatchObject({ fields: ['lead_count'], params: {}, complete: true });
+      expect(numbers.lastRun?.results.map((result) => result.subject)).toEqual(['lead_count']);
+      expect(drops.map((drop) => drop.drop.field)).toEqual([subject]);
+      expect(await database.db.selectFrom('edaReadings').select('subject').where('subject', '=', subject).execute()).toEqual([]);
+      expect((await call(dirk, 'DELETE', fieldOf(SEGMENTED.id, 'distributionOfNumbers', subject))).statusCode).toBe(404);
+
+      expect((await call(dirk, 'POST', runOf(SEGMENTED.id, 'distributionOfNumbers'), { fields: ['lead_count'], params: { segments: [partner] } })).statusCode).toBe(200);
+      drops.length = 0;
+      const field = probeIn((await call(dirk, 'DELETE', fieldOf(SEGMENTED.id, 'distributionOfNumbers', 'lead_count'))).json<EdaView>());
+      expect(field).toMatchObject({ fields: [], params: {}, lastRun: null });
+      expect(drops.map((drop) => drop.drop.field)).toEqual(['lead_count', subject]);
     });
   });
 

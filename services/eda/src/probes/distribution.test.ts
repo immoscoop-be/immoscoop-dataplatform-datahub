@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEADS, WEEKLY } from '../testing.js';
-import { distributionOfNumbers, distributionResults, distributionSql } from './distribution.js';
+import { distributionOfNumbers, distributionResults, distributionSql, distributionWhole, segmentParamsOf } from './distribution.js';
 import type { ProbeContext } from './probe.js';
 import { ResultRefused } from './sql.js';
 
@@ -22,14 +22,14 @@ describe('Distribution of numbers (FR-ED-10, DEC-ED-24, TR-ED-03)', () => {
     expect(sql).toContain('(select as struct x.* from unnest(bounds.b) as x where x.field_index = eda_row.field_index) as f');
     expect(sql).toContain('cross join bounds');
     expect(sql).not.toMatch(/join bounded using \(field_index\)/);
-    expect(sql).toContain('struct(0 as field_index, cast(null as float64) as width, cast(null as float64) as tail_from)');
+    expect(sql).toContain('struct(0 as field_index, 0 as parent_index, cast(null as float64) as width, cast(null as float64) as tail_from)');
     // The table once: the second pass reads the first, never the table again by another name.
     expect(sql.match(/from `immoscoop/g)).toHaveLength(1);
   });
 
   it('takes the width and the tail the User gave, for every field or per field', () => {
     const sql = distributionSql({ source: LEADS, fields: ['price'], params: { width: { price: 50000 }, tailFrom: 1000000 }, today: '2026-11-21' });
-    expect(sql).toContain('struct(0 as field_index, cast(50000 as float64) as width, cast(1000000 as float64) as tail_from)');
+    expect(sql).toContain('struct(0 as field_index, 0 as parent_index, cast(50000 as float64) as width, cast(1000000 as float64) as tail_from)');
     // Leads requires no partition filter.
     expect(sql).not.toContain('`created_at`');
   });
@@ -88,5 +88,70 @@ describe('Distribution of numbers (FR-ED-10, DEC-ED-24, TR-ED-03)', () => {
   it('refuses bins so narrow that there are more than a thousand', () => {
     const rows = [{ field_index: '0', value_count: '1', low: '0', p25: '0', median: '0', p75: '0', p95: '1000', high: '1000', mean: '1', width: '0.5', tail_from: '1000', start: '0', bins: '[]' }];
     expect(() => distributionResults(rows, weekly)).toThrow(ResultRefused);
+  });
+});
+
+describe('segments of Distribution of numbers (FR-ED-27, DEC-ED-68 to DEC-ED-73, TR-ED-17)', () => {
+  const partner = { field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_channel', values: ['partner'] } } as const;
+  const web = { field: 'lead_count', filter: { kind: 'notOneOf', field: 'lead_channel', values: ['partner', 'web'] } } as const;
+  const segmented: ProbeContext = { ...weekly, params: { segments: [partner, web] } };
+  const params = (given: Record<string, unknown>, fields = ['lead_count']) => distributionOfNumbers.params(given, WEEKLY, fields);
+
+  it('takes segments of a field it is set on, with one condition on another field, by the kind of that field', () => {
+    expect(params({ segments: [partner] })).toEqual({ segments: [partner] });
+    expect(params({ segments: [{ field: 'lead_count', filter: { kind: 'range', field: 'week_start', from: '2026-01-05', before: '2026-02-02' } }] })).toMatchObject({ segments: [{ field: 'lead_count' }] });
+    expect(params({ segments: [{ field: 'lead_count', filter: { kind: 'hasValue', field: 'lead_origin' } }] })).toMatchObject({ segments: [{ field: 'lead_count' }] });
+    expect(params({ segments: [] })).toEqual({});
+    expect(params({ segments: 'partner' })).toMatch(/segments is a list/);
+    expect(params({ segments: [{ ...partner, field: 'unique_applicants' }] })).toBe('A segment is of a field it is set on; it is not set on unique_applicants.');
+    expect(params({ segments: [{ field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_count', values: ['3'] } }] })).toMatch(/is on another field/);
+    expect(params({ segments: [{ field: 'lead_count', filter: { kind: 'equals', field: 'lead_channel', value: 'web' } }] })).toMatch(/oneOf, notOneOf, range, empty or hasValue/);
+    expect(params({ segments: [{ field: 'lead_count', filter: { kind: 'oneOf', field: 'unique_applicants', values: [3] } }] })).toMatch(/Only a text is one of/);
+    expect(params({ segments: [{ field: 'lead_count', filter: { kind: 'oneOf', field: 'nothing', values: ['a'] } }] })).toMatch(/nothing/);
+    expect(params({ segments: [{ field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_channel', values: Array.from({ length: 51 }, (_, i) => `v${i}`) } }] })).toMatch(/at most 50 values/);
+    expect(params({ segments: [partner, partner] })).toBe('The segment lead_count · lead_channel is partner is set twice.');
+    expect(params({ segments: Array.from({ length: 21 }, () => partner) })).toBe('Distribution of numbers takes at most 20 segments.');
+    expect(params({ segments: [{ ...partner, extra: 1 }] })).toMatch(/segments is a list/);
+  });
+
+  it('reads the table once, a segment as a value where its filter holds, binned on the bounds of its field on all rows', () => {
+    const sql = distributionSql(segmented);
+    expect(sql).toContain("struct(1 as field_index, if(`lead_channel` in ('partner'), cast(`lead_count` as float64), null) as v)");
+    // Not one of keeps the rows where the field is empty (DEC-ED-69).
+    expect(sql).toContain("struct(2 as field_index, if((`lead_channel` is null or `lead_channel` not in ('partner', 'web')), cast(`lead_count` as float64), null) as v)");
+    expect(sql).toContain('struct(1 as field_index, 0 as parent_index, cast(null as float64) as width, cast(null as float64) as tail_from)');
+    expect(sql).toContain('join own_bounds as parent on parent.field_index = own.parent_index');
+    expect(sql.match(/from `immoscoop/g)).toHaveLength(1);
+    expect(sql).not.toMatch(/join bounded using \(field_index\)/);
+  });
+
+  it('gives each segment a result of its own, named by its field and filter, after the fields', () => {
+    const row = (index: number) => ({ field_index: String(index), value_count: '10', low: '0', p25: '1', median: '2', p75: '3', p95: '9', high: '30', mean: '4', width: '5', tail_from: '10', start: '0', bins: '[{"bin":"0","bin_rows":"8"},{"bin":"-1","bin_rows":"2"}]' });
+    const results = distributionResults([row(0), row(1), row(2)], segmented);
+    expect(results.map((result) => result.subject)).toEqual(['lead_count', 'lead_count · lead_channel is partner', 'lead_count · lead_channel is none of partner, web']);
+    expect(results[1]?.data).toMatchObject({ rows: 10, bins: [8, 0], tail: 2, segment: partner });
+    expect(results[0]?.data).not.toHaveProperty('segment');
+  });
+
+  it('takes a segment out alone, or with its field (DEC-ED-71)', () => {
+    const without = (field: string) => distributionOfNumbers.paramsWithout?.({ width: 5, segments: [partner, web] }, field);
+    expect(without('lead_count · lead_channel is partner')).toEqual({ width: 5, segments: [web] });
+    expect(without('lead_count')).toEqual({ width: 5 });
+  });
+
+  it('says its segments in its settings, and opens every row of the page as one query, a column per segment (DEC-ED-73)', () => {
+    expect(distributionOfNumbers.settings?.(segmented)).toContain('segments, each on the bins of its field on all rows: lead_count where lead_channel is partner and lead_count where lead_channel is none of partner, web');
+    const whole = distributionWhole(segmented);
+    expect(whole?.sql).toContain('as all_rows');
+    expect(whole?.sql).toContain('if(grid.field_index = 0, coalesce(sum(if(counted.field_index = 1, counted.bin_rows, null)), 0), null) as segment_1');
+    expect(whole?.sql).toContain('if(grid.field_index = 0, coalesce(sum(if(counted.field_index = 2, counted.bin_rows, null)), 0), null) as segment_2');
+    expect(whole?.legend).toContain('segment_1: the rows of lead_count where lead_channel is partner, on the bins of lead_count');
+    expect(whole?.sql.match(/from `immoscoop/g)).toHaveLength(1);
+    expect(distributionWhole(weekly)).toBeNull();
+  });
+
+  it('opens a segment on the bins of its field on all rows', () => {
+    expect(segmentParamsOf({ width: 10, tailFrom: 120, start: 0 })).toEqual({ width: 10, tailFrom: 120 });
+    expect(segmentParamsOf(undefined)).toEqual({});
   });
 });

@@ -25,6 +25,20 @@ describe('a selection in a request (OP-ED-12)', () => {
     expect(parseSelection({ where: new Array(10).fill({ kind: 'saysNothing', field: 'lead_channel' }) })).toMatchObject({ where: expect.any(Array) });
   });
 
+  it('takes one of and none of 1 to 100 values, and has a value (DEC-ED-69)', () => {
+    const where = [
+      { kind: 'oneOf', field: 'lead_channel', values: ['web', 'partner'] },
+      { kind: 'notOneOf', field: 'lead_source', values: ['website'] },
+      { kind: 'hasValue', field: 'lead_origin' },
+    ];
+    expect(parseSelection({ where })).toEqual({ where });
+    expect(parseSelection({ where: [{ kind: 'oneOf', field: 'lead_channel', values: [] }] })).toMatch(/values/);
+    expect(parseSelection({ where: [{ kind: 'oneOf', field: 'lead_channel', values: new Array(101).fill('a') }] })).toMatch(/values/);
+    expect(parseSelection({ where: [{ kind: 'oneOf', field: 'lead_channel', value: 'web' }] })).toMatch(/Condition 1/);
+    expect(checkSelection({ where: [{ kind: 'oneOf', field: 'lead_count', values: ['many'] }] } as Selection, WIDER)).toMatch(/lead_count/);
+    expect(checkSelection({ where: [{ kind: 'hasValue', field: 'payload' }] } as Selection, WIDER)).toBeNull();
+  });
+
   it('says what does not fit its shape', () => {
     expect(parseSelection('lead_channel is null')).toBe('selection is { where: [conditions] }.');
     expect(parseSelection([])).toBe('selection is { where: [conditions] }.');
@@ -32,7 +46,7 @@ describe('a selection in a request (OP-ED-12)', () => {
     expect(parseSelection({ where: [], sql: 'true' })).toBe('A selection has no sql.');
     expect(parseSelection({ where: new Array(11).fill({ kind: 'saysNothing', field: 'lead_channel' }) })).toBe('A selection holds at most 10 conditions.');
     expect(parseSelection({ where: [null] })).toBe('Condition 1 is a JSON object.');
-    expect(parseSelection({ where: [{ kind: 'raw', field: 'lead_channel', sql: 'true' }] })).toBe('Condition 1 is empty, saysNothing, equals or range, as its kind.');
+    expect(parseSelection({ where: [{ kind: 'raw', field: 'lead_channel', sql: 'true' }] })).toBe('Condition 1 is empty, saysNothing, equals, range, oneOf, notOneOf or hasValue, as its kind.');
     expect(parseSelection({ where: [{ kind: 'saysNothing' }] })).toBe('Condition 1 names its field.');
     expect(parseSelection({ where: [{ kind: 'empty', field: '' }] })).toBe('Condition 1 names its field.');
     expect(parseSelection({ where: [{ kind: 'empty', field: 7 }] })).toBe('Condition 1 names its field.');
@@ -81,7 +95,7 @@ describe('a selection in a request (OP-ED-12)', () => {
     expect(check([{ kind: 'equals', field: 'week_start', value: "2026-01-01' or '1'='1" }])).toBe('week_start equals a day, YYYY-MM-DD.');
     expect(check([{ kind: 'equals', field: 'week_start', value: '2026-02-30' }])).toBe('week_start equals a day, YYYY-MM-DD.');
     expect(check([{ kind: 'equals', field: 'is_test', value: 'true' }])).toBe('is_test equals true or false.');
-    expect(check([{ kind: 'equals', field: 'payload', value: '{}' }])).toBe('payload is a JSON: a selection on it is only empty or saysNothing.');
+    expect(check([{ kind: 'equals', field: 'payload', value: '{}' }])).toBe('payload is a JSON: a selection on it is only empty, saysNothing or hasValue.');
     expect(check([{ kind: 'range', field: 'lead_channel', from: 'a' }])).toBe('A range is on a number or a date; lead_channel is a text.');
     expect(check([{ kind: 'range', field: 'week_start', from: 20260105 }])).toBe('The range of week_start is of days, YYYY-MM-DD.');
     expect(check([{ kind: 'range', field: 'lead_count', from: '0) or (1=1' }])).toBe('The range of lead_count is of numbers.');

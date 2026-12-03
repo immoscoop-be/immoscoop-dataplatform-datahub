@@ -1,4 +1,18 @@
-import { DISGUISED_DEFAULTS, type CategoriesResult, type EdaField, type ImpossibleResult, type ImpossibleRule, type DateRangeResult, type DisguisedResult, type EdaView, type ProbeView, type ResultView, type VolumeResult } from '@datahub/contracts/eda';
+import {
+  DISGUISED_DEFAULTS,
+  type CategoriesResult,
+  type DistributionResult,
+  type EdaField,
+  type ImpossibleResult,
+  type ImpossibleRule,
+  type DateRangeResult,
+  type DisguisedResult,
+  type EdaView,
+  type ProbeView,
+  type ResultView,
+  type SegmentFilter,
+  type VolumeResult,
+} from '@datahub/contracts/eda';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TEXTS } from '../texts/index.js';
@@ -19,6 +33,7 @@ import {
   niceTicks,
   overallReading,
   percent,
+  proposedScope,
   resultsIn,
   resultState,
   ruleless,
@@ -42,10 +57,12 @@ import {
   categoriesConclusion,
   categoriesSentence,
   conditionSaid,
+  criteriaSaid,
   dateRangeConclusion,
   dateRangeSentence,
   disguisedConclusion,
   disguisedWhy,
+  distributionConclusion,
   distributionSentence,
   grainConclusion,
   impossibleAsk,
@@ -57,6 +74,8 @@ import {
   nothingName,
   saidNothingOf,
   saidText,
+  segmentSaid,
+  segmentSentence,
   selectionSaid,
   shapeOf,
   topOf,
@@ -678,5 +697,67 @@ describe('Impossible values (FR-ED-25, DEC-ED-57)', () => {
     }
     expect(periodsSaid(where('created_at', '2024-10-05', '2024-11-19'), fields, 'en')?.text).toBe('days from 5 Oct 2024 to 19 Nov 2024');
     expect(periodsSaid(where(null, null, null), fields, 'en')).toBeNull();
+  });
+});
+
+describe('segments of Distribution of numbers (FR-ED-27)', () => {
+  const ALL: DistributionResult = { rows: 16224, low: 1, p25: 17, median: 25, p75: 38, p95: 120, high: 412, mean: 38, width: 10, tailFrom: 120, start: 0, bins: [], tail: 773 };
+  const segmentOf = (filter: SegmentFilter, more: Partial<DistributionResult>): DistributionResult => ({ ...ALL, ...more, segment: { field: 'lead_count', filter } });
+  const PARTNER = segmentOf({ kind: 'oneOf', field: 'lead_channel', values: ['partner'] }, { rows: 1947, p25: 30, median: 56, p75: 110, p95: 300, mean: 98, tail: 549 });
+  const WEB = segmentOf({ kind: 'oneOf', field: 'lead_channel', values: ['web'] }, { rows: 9000, p25: 16, median: 24, p75: 36, p95: 110, mean: 28, tail: 140 });
+  const view = (subject: string, data: DistributionResult): ResultView => ({ subject, data, reading: 'judge', yours: null });
+
+  it('says the criteria of a filter as the title of its row does (DEC-ED-70)', () => {
+    expect(criteriaSaid({ kind: 'oneOf', field: 'lead_channel', values: ['partner'] }, 'en')).toBe('is partner');
+    expect(criteriaSaid({ kind: 'oneOf', field: 'lead_channel', values: ['web', 'app', 'tv'] }, 'en')).toBe('is web, app or tv');
+    expect(criteriaSaid({ kind: 'notOneOf', field: 'lead_channel', values: ['tv'] }, 'en')).toBe('is not tv');
+    expect(criteriaSaid({ kind: 'notOneOf', field: 'lead_channel', values: ['tv', 'app'] }, 'en')).toBe('is none of tv, app');
+    expect(criteriaSaid({ kind: 'range', field: 'week_start', from: '2026-01-05', before: '2026-04-06' }, 'en')).toBe('from 5 Jan 2026, before 6 Apr 2026');
+    expect(criteriaSaid({ kind: 'range', field: 'lead_count', from: 10 }, 'en')).toBe('from 10');
+    expect(criteriaSaid({ kind: 'empty', field: 'lead_channel' }, 'en')).toBe('is empty');
+    expect(criteriaSaid({ kind: 'hasValue', field: 'lead_channel' }, 'en')).toBe('has a value');
+    expect(segmentSaid({ field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_channel', values: ['partner'] } }, 'en')).toBe('lead_count · lead_channel is partner');
+    setLanguage('nl');
+    try {
+      expect(criteriaSaid({ kind: 'oneOf', field: 'lead_channel', values: ['web', 'app'] }, 'nl')).toBe('is web of app');
+      expect(criteriaSaid({ kind: 'notOneOf', field: 'lead_channel', values: ['tv'] }, 'nl')).toBe('is niet tv');
+      expect(criteriaSaid({ kind: 'hasValue', field: 'lead_channel' }, 'nl')).toBe('heeft een waarde');
+    } finally {
+      setLanguage('en');
+    }
+  });
+
+  it('says a segment against all rows: where its middle lies, its shape, and its share where it differs (DEC-ED-71)', () => {
+    const partner = segmentSentence(PARTNER, ALL, 'en');
+    expect(partner.map((part) => part.key)).toEqual(['eda.distribution.segment.against', 'eda.distribution.right', 'eda.distribution.segment.share']);
+    expect(partner[0]?.values).toMatchObject({ median: '56', all: '25', filter: 'lead_channel is partner' });
+    expect(partner[2]?.values).toEqual({ rows: '12%', tail: '71%' });
+    // Close to all rows, within 15% of its median, it says so and no share.
+    expect(segmentSentence(WEB, ALL, 'en').map((part) => part.key)).toEqual(['eda.distribution.segment.close', 'eda.distribution.even']);
+    // Without the result of its field on all rows, it says its own middle only.
+    expect(segmentSentence(PARTNER, undefined, 'en')[0]?.key).toBe('eda.distribution.segment.half');
+  });
+
+  it('names in the conclusion of the run the segment that differs most from all rows (DEC-ED-73)', () => {
+    const said = distributionConclusion([view('lead_count', ALL), view('lead_count · lead_channel is partner', PARTNER), view('lead_count · lead_channel is web', WEB)], 'en');
+    expect(said.map((part) => part.key)).toEqual(['eda.distribution.shape.right', 'eda.distribution.shape.rest', 'eda.distribution.segments.differ', 'eda.distribution.segments.tail']);
+    expect(saidText(said.slice(2))).toBe('Its segments differ: half of the rows where lead_channel is partner have up to 56, against 25 on all rows; 71% of the tail of lead_count lies there.');
+    // Segments close to all rows are not named.
+    expect(distributionConclusion([view('lead_count', ALL), view('lead_count · lead_channel is web', WEB)], 'en').map((part) => part.key)).toEqual(['eda.distribution.shape.right', 'eda.distribution.shape.rest']);
+  });
+
+  it('proposes as the scope of a Known Gap the rows of the filter of a segment, where a Known Gap can hold them (DEC-ED-72)', () => {
+    expect(proposedScope('distributionOfNumbers', view('lead_count · lead_channel is partner', PARTNER))).toEqual({ rows: { field: 'lead_channel', is: 'oneOf', values: ['partner'] } });
+    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'empty', field: 'lead_channel' }, {})))).toEqual({ rows: { field: 'lead_channel', is: 'empty' } });
+    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'week_start', from: '2026-01-05', before: '2026-04-06' }, {})))).toEqual({
+      period: { from: '2026-01-05', to: '2026-04-05', dateField: 'week_start' },
+    });
+    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'week_start', before: '2026-04-06' }, {})))).toEqual({
+      period: { from: null, to: '2026-04-05', dateField: 'week_start' },
+    });
+    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'notOneOf', field: 'lead_channel', values: ['tv'] }, {})))).toBeNull();
+    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'hasValue', field: 'lead_channel' }, {})))).toBeNull();
+    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'lead_count', from: 10 }, {})))).toBeNull();
+    expect(proposedScope('distributionOfNumbers', view('lead_count', ALL))).toBeNull();
   });
 });

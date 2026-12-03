@@ -16,6 +16,9 @@ import {
   type RunView,
   ruleKindOf,
   type Selection,
+  isSegmentSubject,
+  segmentsOf,
+  segmentSubject,
   type ValuesAnswer,
   WHOLE_TABLE,
 } from '@datahub/contracts/eda';
@@ -26,6 +29,7 @@ import { digResult, digSql } from './dig.js';
 import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type ListSource, type Outcome, parseSelection, type RelationField, RUNNERS, settingOf } from './probes/index.js';
+import { segmentParamsOf } from './probes/distribution.js';
 import { valuesResult, valuesSql } from './probes/impossible.js';
 import { entitiesOf, fieldLists, listFor, RelationUnfit, relationshipParamsOf } from './probes/relationships.js';
 import { ResultRefused, TIME_ZONE, UnsafeValue } from './probes/sql.js';
@@ -570,7 +574,9 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (!source) return reply.code(404).send(NO_RESOURCE);
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
-      if (asked.field !== null && !source.resource.fields.some((field) => field.name === asked.field)) {
+      // A field of this Resource, or a segment of Distribution of numbers, by its subject (DEC-ED-73).
+      const segmentAsked = asked.field !== null && isSegmentSubject(asked.field);
+      if (asked.field !== null && !segmentAsked && !source.resource.fields.some((field) => field.name === asked.field)) {
         return reply.code(400).send({ error: 'invalid_request', message: `${asked.field} is no field of this Resource.` });
       }
       // The grain holds reads the fields of the grain together: one of them alone is no grain (FR-ED-07).
@@ -596,15 +602,19 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       }
       const last = state.lastRuns.find((run) => run.probe === probe);
       if (!last) return reply.code(409).send({ error: 'not_run', message: `${name} has not run yet: run it first.` });
-      if (asked.field !== null && !last.fields.includes(asked.field)) {
+      const segment = segmentAsked ? segmentsOf(last.params).find((one) => segmentSubject(one) === asked.field && last.fields.includes(one.field)) : undefined;
+      if (asked.field !== null && (segmentAsked ? !segment : !last.fields.includes(asked.field))) {
         return reply.code(409).send({ error: 'not_run', message: `${name} did not run on ${asked.field} last time: run it on that field first.` });
       }
 
       // As a run of it writes it: the fields and parameters of its last run, the field asked alone, on the rows of the
-      // finding, a field saying nothing by the lists of the Disguised nulls of this EDA (DEC-ED-35).
-      const fields = asked.field === null ? last.fields : [asked.field];
+      // finding, a field saying nothing by the lists of the Disguised nulls of this EDA (DEC-ED-35). A segment opens as
+      // the query of its field narrowed to its filter, on the bins its field had on all rows (DEC-ED-71, DEC-ED-73).
+      const fields = segment ? [segment.field] : asked.field === null ? last.fields : [asked.field];
       const disguised = disguisedOf(state.probes.find((one) => one.probe === 'disguisedNulls')?.params);
-      const selection = asked.finding?.selection ?? last.selection ?? WHOLE_TABLE;
+      const rows = asked.finding?.selection ?? last.selection ?? WHOLE_TABLE;
+      const selection = segment ? { ...rows, where: [...rows.where, segment.filter] } : rows;
+      const params = segment ? segmentParamsOf(last.results.find((result) => result.subject === segment.field)?.data) : last.params;
       // Relationships hold reads the lists its last run matched each field against, as far as the User still sees them
       // (TR-ED-16).
       let relations: Record<string, RelationField> | undefined;
@@ -616,7 +626,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const context = {
         source,
         fields,
-        params: last.params,
+        params,
         selection,
         disguised,
         today: todayAt(now()),
@@ -625,7 +635,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       };
       let sql: string;
       try {
-        sql = readableSql({ probe, runner, context, field: asked.field, finding: asked.finding, ranAt: last.ranAt });
+        sql = readableSql({ probe, runner, context, field: asked.field, finding: asked.finding, ranAt: last.ranAt, ...(segment ? { segment } : {}) });
       } catch (error) {
         if (error instanceof RelationUnfit) return reply.code(400).send({ error: 'invalid_request', message: error.message });
         // checkSelection lets no such value through; should one get past it, it is refused, never kept.
@@ -725,13 +735,22 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       }
       const added = (await edas.state(eda.id)).probes.find((one) => one.probe === probe);
       if (!added) return reply.code(409).send({ error: 'not_added', message: `${name} is not added to this EDA.` });
-      if (!added.fields.includes(field)) return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });
+      // A field it is set on, or a segment of one, by its subject (FR-ED-27).
+      const segments = segmentsOf(added.params).map(segmentSubject);
+      if (!added.fields.includes(field) && !segments.includes(field)) return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });
 
-      // What was recorded from its result drops first: when catalogue does not take it, the field stays and the User
-      // tries again (503).
+      // What was recorded from its result drops first, and from those of the segments that go with a field
+      // (DEC-ED-71): when catalogue does not take it, the field stays and the User tries again (503).
       const by = whoOf(request);
-      const dropped = await catalogue.drop(source.resource.id, { probe, field, reason: 'removed' }, by);
       const runner = RUNNERS[probe];
+      const left = new Set(segmentsOf(runner?.paramsWithout?.(added.params, field) ?? added.params).map(segmentSubject));
+      const going = [field, ...segments.filter((subject) => subject !== field && !left.has(subject))];
+      const dropped = { gaps: 0, pitfalls: 0 };
+      for (const subject of going) {
+        const one = await catalogue.drop(source.resource.id, { probe, field: subject, reason: 'removed' }, by);
+        dropped.gaps += one.gaps;
+        dropped.pitfalls += one.pitfalls;
+      }
       const removed = await edas.removeField(eda.id, probe, field, (params) => runner?.paramsWithout?.(params, field) ?? params);
       if (removed === 'not_added') return reply.code(409).send({ error: 'not_added', message: `${name} is not added to this EDA.` });
       if (removed === 'not_set') return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });

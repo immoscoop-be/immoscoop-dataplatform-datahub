@@ -22,6 +22,8 @@ import {
   type RelationshipsResult,
   type ResultView,
   type RowCondition,
+  type Segment,
+  type SegmentFilter,
   type Selection,
   type VolumeResult,
 } from '@datahub/contracts/eda';
@@ -282,19 +284,48 @@ export function distributionSentence(result: DistributionResult, language: Langu
   ];
 }
 
+/** Whether a result of Distribution of numbers is that of a segment (DEC-ED-70). */
+const isSegment = (result: ResultView): boolean => (result.data as DistributionResult).segment !== undefined;
+
+/**
+ * The conclusion over the rows of Distribution of numbers: the shape of its one number, or how many numbers it read;
+ * then, with segments, the one that differs most from all rows (DEC-ED-73), such as "Its segments differ: half of the
+ * rows where lead_channel is partner have up to 56, against 25 on all rows; 71% of the tail of lead_count lies there."
+ */
 export function distributionConclusion(results: readonly ResultView[], language: Language): Said[] {
-  const only = results[0];
-  if (results.length !== 1 || !only) return [{ key: 'eda.distribution.several', values: { count: results.length } }, { key: 'eda.distribution.several.rest' }];
-  const result = only.data as DistributionResult;
-  const shape = shapeOf(result);
-  const values = { median: number(result.median, language), mean: number(result.mean, language) };
-  return shape === 'even'
-    ? [{ key: 'eda.distribution.shape.even' }, { key: 'eda.distribution.shape.even.rest', values }]
-    : [{ key: shape === 'right' ? 'eda.distribution.shape.right' : 'eda.distribution.shape.left' }, { key: 'eda.distribution.shape.rest', values }];
+  const fields = results.filter((result) => !isSegment(result));
+  const only = fields[0];
+  const base: Said[] =
+    fields.length !== 1 || !only
+      ? [{ key: 'eda.distribution.several', values: { count: fields.length } }, { key: 'eda.distribution.several.rest' }]
+      : (() => {
+          const result = only.data as DistributionResult;
+          const shape = shapeOf(result);
+          const values = { median: number(result.median, language), mean: number(result.mean, language) };
+          return shape === 'even'
+            ? [{ key: 'eda.distribution.shape.even' }, { key: 'eda.distribution.shape.even.rest', values }]
+            : [{ key: shape === 'right' ? 'eda.distribution.shape.right' : 'eda.distribution.shape.left' }, { key: 'eda.distribution.shape.rest', values }];
+        })();
+  const differing = results
+    .flatMap((result) => {
+      const data = result.data as DistributionResult;
+      const all = data.segment ? (fields.find((one) => one.subject === data.segment?.field)?.data as DistributionResult | undefined) : undefined;
+      if (!data.segment || !all || data.rows === 0 || closeToAll(data, all)) return [];
+      return [{ data, all, apart: Math.abs(data.median - all.median) / Math.max(Math.abs(all.median), Math.abs(data.median), 1e-9) }];
+    })
+    .sort((one, other) => other.apart - one.apart)[0];
+  if (!differing) return base;
+  const { data, all } = differing;
+  const values = { median: number(data.median, language), all: number(all.median, language), filter: data.segment ? filterSaid(data.segment.filter, language) : '' };
+  return [
+    ...base,
+    { key: 'eda.distribution.segments.differ', values },
+    ...(all.tail > 0 ? [{ key: 'eda.distribution.segments.tail', values: { tail: percent(data.tail, all.tail, language) }, names: { field: data.segment?.field ?? '' } }] : [{ key: 'eda.distribution.segments.end' }]),
+  ];
 }
 
 function distributionCard(probe: ProbeView, language: Language): Said[] {
-  const results = probe.lastRun?.results ?? [];
+  const results = (probe.lastRun?.results ?? []).filter((result) => !isSegment(result));
   const only = results[0];
   if (results.length === 1 && only) {
     const result = only.data as DistributionResult;
@@ -884,7 +915,8 @@ export function resultSaid(probe: ProbeKey, result: ResultView, view: Pick<EdaVi
     case 'volumeOverTime':
       return volumeConclusion([result], language);
     case 'distributionOfNumbers':
-      return distributionConclusion([result], language);
+      // A segment says where its middle lies (DEC-ED-71); without the result of its field on all rows, on its own.
+      return isSegment(result) ? segmentSentence(result.data as DistributionResult, undefined, language) : distributionConclusion([result], language);
     case 'distributionOfCategories':
       return categoriesConclusion([result], language);
     case 'dateRange':
@@ -908,7 +940,14 @@ export function resultSaid(probe: ProbeKey, result: ResultView, view: Pick<EdaVi
  * card says it under its body and the sheet of a reading repeats it (DEC-UX-388): the sentence of a field of its own,
  * without its name where the title of its row says it.
  */
-export function cardConclusion(probe: ProbeKey, result: ResultView, resource: Pick<EdaResource, 'fields'> & Partial<Pick<EdaResource, 'displayName'>>, language: Language): Said[] {
+export function cardConclusion(
+  probe: ProbeKey,
+  result: ResultView,
+  resource: Pick<EdaResource, 'fields'> & Partial<Pick<EdaResource, 'displayName'>>,
+  language: Language,
+  /** For a segment of Distribution of numbers, the result of its field on all rows, which it is said against (DEC-ED-71). */
+  all?: DistributionResult,
+): Said[] {
   const roleOf = (one: ResultView) => {
     const role = (one.data as NullsResult | DisguisedResult).role;
     return role ? roleWords(role) : null;
@@ -923,7 +962,7 @@ export function cardConclusion(probe: ProbeKey, result: ResultView, resource: Pi
     case 'volumeOverTime':
       return volumeSentence(result.data as VolumeResult, language);
     case 'distributionOfNumbers':
-      return distributionSentence(result.data as DistributionResult, language);
+      return (result.data as DistributionResult).segment ? segmentSentence(result.data as DistributionResult, all, language) : distributionSentence(result.data as DistributionResult, language);
     case 'distributionOfCategories':
       return categoriesSentence(result.data as CategoriesResult, language);
     case 'dateRange':
@@ -986,12 +1025,84 @@ export function conditionSaid(condition: RowCondition, language: Language): Said
   if (condition.kind === 'empty') return { key: 'eda.selection.empty', names: { field: condition.field } };
   if (condition.kind === 'saysNothing') return { key: 'eda.selection.saysNothing', names: { field: condition.field } };
   if (condition.kind === 'equals') return { key: 'eda.selection.equals', names: { field: condition.field, value: String(condition.value) } };
+  if (condition.kind === 'hasValue') return { key: 'eda.selection.hasValue', names: { field: condition.field } };
+  if (condition.kind === 'oneOf' || condition.kind === 'notOneOf') {
+    const values = condition.values.map((value) => (typeof value === 'number' ? number(value, language) : String(value)));
+    return { key: condition.kind === 'oneOf' ? 'eda.selection.oneOf' : 'eda.selection.notOneOf', values: { values: eitherOf(values, condition.kind === 'oneOf') }, names: { field: condition.field } };
+  }
   const { from, before } = condition;
   const kind = typeof (from ?? before) === 'number' ? 'number' : 'date';
   if (from !== undefined && before !== undefined) return { key: 'eda.selection.range', values: { kind, from: boundOf(from, language), before: boundOf(before, language) }, names: { field: condition.field } };
   if (from !== undefined) return { key: 'eda.selection.from', values: { kind, from: boundOf(from, language) }, names: { field: condition.field } };
   if (before !== undefined) return { key: 'eda.selection.before', values: { kind, before: boundOf(before, language) }, names: { field: condition.field } };
   return null;
+}
+
+/** Values in a sentence, the last joined by or, or for none of by and: `a`, `a or b`, `a, b or c`. */
+function eitherOf(values: readonly string[], or: boolean): string {
+  const word = t(or ? 'eda.segment.or' : 'eda.segment.and');
+  return values.length <= 1 ? (values[0] ?? '') : `${values.slice(0, -1).join(', ')} ${word} ${values.at(-1)}`;
+}
+
+// Segments of Distribution of numbers (FR-ED-27)
+
+/** A bound of the range of a filter as its title says it: a day as the language writes it, a number with its digits. */
+const filterBound = (value: string | number, language: Language): string => (typeof value === 'number' ? number(value, language) : /^\d{4}-\d{2}-\d{2}$/.test(value) ? periodDay(value, language) : value);
+
+/**
+ * The criteria of the filter of a segment, as the title of its row says them after the name of the field it is on
+ * (DEC-ED-70): `is partner`, `is web or app`, `is not tv`, `is none of tv, app`, `from 5 Jan 2026, before 6 Apr 2026`,
+ * `is empty`, `has a value`. The values stay as they are in the data.
+ */
+export function criteriaSaid(filter: SegmentFilter, language: Language): string {
+  switch (filter.kind) {
+    case 'oneOf':
+      return t('eda.segment.oneOf', { values: eitherOf(filter.values, true) });
+    case 'notOneOf':
+      return filter.values.length === 1 ? t('eda.segment.notOne', { value: filter.values[0] ?? '' }) : t('eda.segment.noneOf', { values: filter.values.join(', ') });
+    case 'range': {
+      const from = filter.from === undefined ? null : filterBound(filter.from, language);
+      const before = filter.before === undefined ? null : filterBound(filter.before, language);
+      return from !== null && before !== null ? t('eda.segment.between', { from, before }) : from !== null ? t('eda.segment.from', { from }) : t('eda.segment.before', { before: before ?? '' });
+    }
+    case 'empty':
+      return t('eda.segment.empty');
+    case 'hasValue':
+      return t('eda.segment.hasValue');
+  }
+}
+
+/** The filter of a segment in one line, its field and its criteria: `lead_channel is partner`. */
+export const filterSaid = (filter: SegmentFilter, language: Language): string => `${filter.field} ${criteriaSaid(filter, language)}`;
+
+/** A segment in one line, as its row is titled: `lead_count · lead_channel is partner`. */
+export const segmentSaid = (segment: Segment, language: Language): string => `${segment.field} · ${filterSaid(segment.filter, language)}`;
+
+/** Whether the median of a segment lies close to that of all rows: within 15%, as a mean close to its median (shapeOf). */
+export function closeToAll(segment: Pick<DistributionResult, 'median'>, all: Pick<DistributionResult, 'median'>): boolean {
+  const scale = Math.max(Math.abs(all.median), Math.abs(segment.median), 1e-9);
+  return Math.abs(segment.median - all.median) / scale <= 0.15;
+}
+
+/**
+ * The sentence of the card of a segment (DEC-ED-71): where its middle lies against all rows, its own shape, and, where
+ * it differs, how much of the rows and of the tail it holds. Such as: "Half of the rows where lead_channel is partner
+ * have up to 56, against 25 on all rows; the mean is 98, 75% higher, as a few rows bring much: 28% of them are 120 or
+ * more, up to 412. They are 12% of the rows, and 71% of the tail."
+ */
+export function segmentSentence(result: DistributionResult, all: DistributionResult | undefined, language: Language): Said[] {
+  const filter = result.segment ? filterSaid(result.segment.filter, language) : '';
+  const own = distributionSentence(result, language);
+  const shape = own[1] ?? { key: 'eda.distribution.even' };
+  if (!all) return [{ key: 'eda.distribution.segment.half', values: { median: number(result.median, language), filter } }, shape];
+  const close = closeToAll(result, all);
+  const values = { median: number(result.median, language), all: number(all.median, language), filter };
+  const parts: Said[] = [{ key: close ? 'eda.distribution.segment.close' : 'eda.distribution.segment.against', values }, shape];
+  if (!close) {
+    const rows = percent(result.rows, all.rows, language);
+    parts.push(all.tail > 0 ? { key: 'eda.distribution.segment.share', values: { rows, tail: percent(result.tail, all.tail, language) } } : { key: 'eda.distribution.segment.rows', values: { rows } });
+  }
+  return parts;
 }
 
 /** The conditions of a selection in words; none for the whole table. */

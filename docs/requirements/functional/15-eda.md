@@ -399,7 +399,7 @@ Every value, row, group and band explains itself in a bubble with Open in Query,
 <a id="fr-ed-27"></a>
 ### FR-ED-27 · Segments on Distribution of numbers
 
-**Status:** Specified · **Source:** Max, 2026-12-03 ([DEC-ED-68](#dec-ed-68) to [DEC-ED-73](#dec-ed-73)) · **Screens:** [eda-probe-distribution](../../design/screens/eda-probe-distribution.html)
+**Status:** Implemented · **Source:** Max, 2026-12-03 ([DEC-ED-68](#dec-ed-68) to [DEC-ED-73](#dec-ed-73)) · **Screens:** [eda-probe-distribution](../../design/screens/eda-probe-distribution.html)
 
 The Owner can set Distribution of numbers on a number more than once, each time with a filter: a segment ([FR-ED-10](#fr-ed-10), [DEC-ED-70](#dec-ed-70)). Add a field offers a number set already as a segment of it; the segment stands right under the rows of its field, titled by the field and its filter, such as `lead_count` · `lead_channel` is partner. Its filter is one field of the Resource and its criteria, by the kind of that field: values of a text it is or is not, a range of a number or a date, empty or a value ([DEC-ED-68](#dec-ed-68), [DEC-ED-69](#dec-ed-69)). A segment draws the share of its own rows on the bins of its field on all rows, with the shape of all rows behind it, and its numbers beside those of all rows, so that it shows where these rows differ ([DEC-ED-71](#dec-ed-71)). Once added, it counts as the row of its field does: the EDA-Probe is complete when it has run, and it is read like any row ([DEC-ED-72](#dec-ed-72)). Open in Query opens it narrowed to its filter, and the run names a segment that differs from all rows ([DEC-ED-73](#dec-ed-73)).
 
