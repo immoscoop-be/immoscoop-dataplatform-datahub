@@ -33,19 +33,25 @@
     Query icon of the rail in the colour of its text, as the learning centre has its ⓘ (DEC-UX-408): a tap opens a new
     query on that Resource in the Project of the EDA, Lead sources on query.html?from=eda&list=lead-sources, Credit
     leads on query.html?from=eda&res=credit-leads. On the left a block per value of lead_source, as tall as its rows,
-    with only its number, "21,400"; its name shows in its tooltip. On the right a small block per row of Lead sources,
-    each one row, with its name, so that every band narrows from the weight of a value into its one row. The light
+    with only its number, "21,400"; its name and its query are in its bubble. On the right a small block per row of
+    Lead sources, each one row, with its name and the query marker, so that every band narrows from the weight of a
+    value into its one row. The light
     tail, the 8 values under 2% of the rows each, is one block on the left, "2,226", flowing into a group on the right
     under a bracket: its first 5 rows, then "3 more" with the query marker, which opens a query on the rows of the
     group (OP-ED-26, a proposal: under 2% of the rows to the tail, at most 5 rows per group before "N more"). Below,
     greyed out, the 7 rows of Lead sources never pointed at, grouped the same way, 5 and "2 more" with the marker, each
     with a band back towards the left that fades from grey into nothing well before it; no block on the left. At the
-    very bottom the 3 values that find no row, each with its name and number on the left, "kbc_live_v2 · 412", flowing
-    to "no row in Lead sources", dashed and warm. Every value, row, group, "N more" and band shows its rows on a hover,
-    and a click opens the window of the finding with Open in Query narrowed to it (DEC-ED-45): a value or a row of the
-    tail opens its rows, the tail its 8 lead sources with their rows, a row never pointed at its row of Lead sources,
-    their group the 7 rows, a value without a match its rows, "no row in Lead sources" the 3 values and their rows. A
-    block too thin to see gets a least height. Legend: finds its one row, finds no row, never pointed at. No table of
+    very bottom the 3 values that find no row, each with its name, number and the query marker on the left,
+    "kbc_live_v2 · 412", flowing to "no row in Lead sources", dashed and warm, with its marker too. Every named part
+    carries the query marker after its name, on both sides; the blocks of numbers only do not (DEC-UX-408, DEC-UX-409).
+    Every value, row, group, "N more" and band explains itself in the bubble of the ⓘ (DEC-UX-54, DEC-UX-409), never a
+    tip that follows the pointer: the pointer resting on it for half a second opens a bubble that hangs from it, its
+    arrow on the block, row or band, not on the pointer, saying what it holds, with Open in Query narrowed to it and
+    what that opens (DEC-ED-45); the other bands step back while it is open. It stays while the pointer is on the part
+    or the bubble, and closes on leaving, Escape or scrolling; keyboard focus and a tap open it at once. A value or a
+    row of the tail opens its rows, the tail its 8 lead sources with their rows, a row never pointed at its row of Lead
+    sources, their group the 7 rows, a value without a match its rows, "no row in Lead sources" the 3 values and their
+    rows. A block too thin to see gets a least height. Legend: finds its one row, finds no row, never pointed at. No table of
     numbers and no timeline of the values that point nowhere: the query digs into a value (DEC-ED-54). Then its
     conclusion and its readings, as on every card (DEC-UX-382).
   - ?kind=one-to-many swaps only that card for the same mirrored, as on the EDA of Lead sources, a caption saying so:
@@ -54,8 +60,9 @@
     3 values that point at no lead source, flowing to "no row in Lead sources" on the left. ?kind=one-to-one swaps it
     for an example of a one to one, loan_profile_id of Credit leads (OP-ED-27, a proposal): a block on each side,
     "Credit leads · 48,210" and "Loan profiles · 52,000", joined by one wide band of the 47,900 that find their one
-    row; from the left None, 310, dashed and warm; on the right, quiet, the 4,100 never pointed at. How a many to many
-    is drawn is open (OP-ED-29).
+    row; from the left None, 310, dashed and warm; on the right, quiet, the 4,100 never pointed at. None and the 4,100
+    carry the query marker; the two blocks of the Resources do not, their names above already carry it. Both kinds
+    explain their parts in the same bubble. How a many to many is drawn is open (OP-ED-29).
   - office_id: no Resource the User may see lists the offices. Its card still names the kind of relationship, known
     from its mapping alone. Its row says no list is there, without naming what they may not see, and offers Ask the
     Data Team, which opens the Messages of Credit leads on a Request of its own, "A list of the offices is asked for",
@@ -77,7 +84,8 @@
   Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
   Decisions: DEC-ED-16, DEC-ED-17, DEC-ED-19, DEC-ED-21, DEC-ED-27, DEC-ED-31, DEC-ED-43, DEC-ED-45, DEC-ED-50,
   DEC-ED-51, DEC-ED-52, DEC-ED-53, DEC-ED-54, DEC-ED-55, DEC-RC-05, DEC-RC-06, DEC-UX-221, DEC-UX-259, DEC-UX-332,
-  DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-UX-406, DEC-UX-407, DEC-UX-408.
+  DEC-UX-54, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-UX-406, DEC-UX-407, DEC-UX-408,
+  DEC-UX-409.
   Open points: OP-ED-21, OP-ED-23, OP-ED-24, OP-ED-26, OP-ED-27, OP-ED-29.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -309,14 +317,14 @@
   .vb-calm .calm-sum { font-variant-numeric: tabular-nums; }
   /* The switches of the prototype stay out of the way of a sheet or the alert box. */
   body:has(.sheet:not([hidden])) .proto-switch, body:has(.alert-box:not([hidden])) .proto-switch { display: none; }
-  /* A finding on a chart: the period without rows, a click offers Open in Query, narrowed to it (DEC-ED-45). */
-  .rc-finding { cursor: pointer; }
-  rect.rc-finding:hover { stroke: var(--signal-warn); stroke-width: 1.5; }
-  .finding-pop { position: fixed; z-index: 50; width: 300px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--surface-solid); box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font-size: var(--text-small); }
-  .finding-pop[hidden] { display: none; }
-  .finding-pop b { font-weight: 500; }
-  .finding-pop p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.45; }
-  .finding-pop a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  /* A part of the flow explains itself in the bubble of the ⓘ (DEC-UX-54, DEC-UX-409): what it holds, and Open in
+     Query narrowed to it (DEC-ED-45). The look of the pop-out of the learning centre, narrower. */
+  .sk-bubble { width: 320px; padding: 10px 8px 8px; }
+  .sk-bubble .lc-pop-def { margin-bottom: 8px; }
+  .sk-bubble .lc-pop-def code { font-family: var(--font-mono, ui-monospace, monospace); }
+  .sk-bubble .lc-pop-foot { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 6px 4px; border-top: 1px solid var(--tint-active); }
+  .sk-bubble .lc-pop-foot a { display: inline-flex; align-items: center; gap: 6px; flex: none; text-decoration: none; }
+  .sk-bubble .lc-pop-foot span { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.35; }
   .rc-row-head .needed { font-size: var(--text-meta); color: var(--text-muted); margin-left: auto; padding-right: 6px; }
   /* Impossible values: the rules of a field on the grey, its charts on the card, the window of a rule. */
   .rc-row.with-form .rc-row-body { grid-template-columns: 280px minmax(0, 1fr); }
@@ -395,21 +403,17 @@
   .rc-kind { margin: 0; padding: 12px 16px 0; font-size: var(--text-small); line-height: 1.45; color: var(--text-secondary); }
   .rc-kind b { font-weight: var(--weight-medium); color: var(--text-primary); }
   .rc-kind .rc-kind-type { margin-left: 10px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; color: var(--text-muted); }
-  /* The flow (DEC-ED-52): a band or block lights up on a hover and shows its rows; a click opens Query (DEC-ED-45). */
+  /* The flow (DEC-ED-52): a part lights up on a hover, and while its bubble is open (DEC-UX-409). */
   .rc-card-body:has(.sk-svg) { align-items: start; }
   g.sk { cursor: pointer; outline: none; }
   g.sk .hit { fill: transparent; }
   g.sk path.hit { stroke: transparent; stroke-width: 6; }
-  g.sk:hover .band, g.sk:focus-visible .band { fill-opacity: .6; }
-  /* The band pointed at stands out: the others step back. */
-  .sk-svg:has(g.sk:hover, g.sk:focus-visible) g.sk:not(:hover):not(:focus-visible) .band { fill-opacity: .1; }
+  g.sk:is(:hover, :focus-visible, .on) .band { fill-opacity: .6; }
+  /* The part pointed at, or whose bubble is open, stands out: the others step back. */
+  .sk-svg:has(g.sk:is(:hover, :focus-visible, .on)) g.sk:not(:hover, :focus-visible, .on) .band { fill-opacity: .1; }
   g.sk .stub { fill: var(--tint-active); }
-  g.sk:hover .stub, g.sk:focus-visible .stub { fill: var(--text-muted); }
+  g.sk:is(:hover, :focus-visible, .on) .stub { fill: var(--text-muted); }
   g.sk:focus-visible rect.hit:first-of-type { stroke: var(--text-secondary); stroke-width: 1; }
-  .sk-tip { position: fixed; z-index: 40; pointer-events: none; max-width: 260px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
-  .sk-tip[hidden] { display: none; }
-  .sk-tip b { display: block; font-weight: var(--weight-medium); color: var(--text-primary); }
-  .sk-tip code { font-family: var(--font-mono, ui-monospace, monospace); }
   .rc-legend > span.q::before { background: var(--tint-active); }
   .rc-legend em { margin-left: auto; font-style: normal; }
   /* The flow takes the width of the card body, with no numbers beside it (DEC-ED-54). Above it only the names of the
@@ -422,14 +426,13 @@
   .sk-heads > span { position: absolute; top: 0; white-space: nowrap; }
   .q-mark { display: inline-block; margin-left: 3px; padding: 1px 2px; border-radius: 4px; font-size: .86em; line-height: 1; vertical-align: .08em; color: currentColor; text-decoration: none; }
   .q-mark:hover, .q-mark:focus-visible { background: var(--tint-active); outline: none; }
-  /* The query marker after "N more" in the flow, as after a Resource name (DEC-UX-408). */
-  .sk-qm { color: var(--text-primary); cursor: pointer; outline: none; }
-  .sk-qm .hit { fill: transparent; }
-  .sk-qm:hover .hit, .sk-qm:focus-visible .hit { fill: var(--tint-active); }
+  /* The query marker after every named part of the flow, as after a Resource name (DEC-UX-408, DEC-UX-409): a soft
+     tint around it on a hover, as the background of the marker in HTML. */
+  .sk-qm { cursor: pointer; outline: none; }
+  .sk-qm:is(:hover, :focus-visible) tspan { stroke: var(--tint-active); stroke-width: 6px; stroke-linejoin: round; paint-order: stroke; }
   /* A row never pointed at: its band back towards the left fades into nothing (DEC-ED-55). */
   g.sk .fade { opacity: .7; }
-  g.sk:hover .fade, g.sk:focus-visible .fade { opacity: 1; }
-  g.sk:hover text, g.sk:focus-visible text { text-decoration: underline; }
+  g.sk:is(:hover, :focus-visible, .on) .fade { opacity: 1; }
 </style>
 </head>
 <body>
@@ -524,7 +527,7 @@
 <div class="sheet-backdrop" id="readback" hidden></div>
 <aside class="sheet rd-sheet" id="readsheet" role="dialog" aria-modal="true" aria-labelledby="readsheet-title" hidden></aside>
 <div class="cal" id="cal" role="dialog" aria-label="Choose a day" hidden></div>
-<div class="finding-pop" id="finding" role="dialog" aria-label="A finding" hidden></div>
+<div class="lc-pop sk-bubble" id="sk-bubble" role="dialog" aria-label="What this part of the flow holds" hidden></div>
 <!-- Details beside Matched against: the Summary of the chosen Resource in a floating window over the page, the same
      window Query opens on a click on a Resource (DEC-UX-221, DEC-UX-259; DEC-ED-50). It folds and moves as there. -->
 <section class="float-win rs-win" id="rs" role="dialog" aria-modal="false" aria-labelledby="rs-title" hidden>
@@ -605,8 +608,9 @@
   // "N more" with the query marker (OP-ED-26, a proposal). Below, greyed out, the rows never pointed at, grouped the same
   // way, each with a band back towards the left that fades into nothing; at the very bottom the values that find no row,
   // with their name and number, flowing to "no row in Lead sources", dashed and warm. One to many is the same, mirrored.
-  // One to one is a block on each side joined by one band, its flaws apart from it (OP-ED-27, a proposal). Every value,
-  // row, group, "N more" and band shows its rows on a hover and opens Query narrowed to it on a click (DEC-ED-45).
+  // One to one is a block on each side joined by one band, its flaws apart from it (OP-ED-27, a proposal). Every named
+  // part carries the query marker after its name (DEC-UX-408). Every value, row, group, "N more" and band explains itself
+  // in the bubble of the ⓘ, with Open in Query narrowed to it (DEC-UX-409, DEC-ED-45).
   // Lead sources has 20 rows: 13 pointed at, 7 never. lead_source has 16 values: 13 find their row, 3 find none.
   const SOURCES = {
     top: [['website', 21400], ['app', 11800], ['partner', 6900], ['home_loan_sim', 3100], ['search_page', 2200]],
@@ -617,7 +621,7 @@
   const fmt = (n) => n.toLocaleString('en-GB');
   const r1 = (n) => Math.round(n * 10) / 10;
   const bandPath = (x0, a0, b0, x1, a1, b1) => { const m = (x0 + x1) / 2; return `M${x0},${r1(a0)} C${m},${r1(a0)} ${m},${r1(a1)} ${x1},${r1(a1)} L${x1},${r1(b1)} C${m},${r1(b1)} ${m},${r1(b0)} ${x0},${r1(b0)} Z`; };
-  // What a band or block shows on a hover, and what a click on it opens in Query (DEC-ED-45).
+  // What a part holds, in its bubble, and what its Open in Query opens with its link (DEC-UX-409, DEC-ED-45).
   const TIPS = {};
   const FINDINGS = {};
   function flowChart(kind) {
@@ -628,12 +632,15 @@
     const pct = (n, of) => (Math.round((n / of) * 1000) / 10).toLocaleString('en-GB');
     const txt = (x, y, inner, o = {}) => `<text x="${r1(x)}" y="${r1(y)}" dy="0.35em" font-size="${o.size || 11}" text-anchor="${o.anchor || 'start'}" font-family="var(--font-family)" font-weight="400" fill="${o.fill || 'var(--text-secondary)'}"${o.cls ? ` class="${o.cls}"` : ''}>${inner}</text>`;
     const em = (s, o = {}) => `<tspan fill="var(--text-primary)"${o.mono ? ' font-family="var(--font-mono)"' : ''}${o.strong ? ' font-weight="500"' : ''}>${s}</tspan>`;
-    const hit = (x, y, w, h) => `<rect class="hit" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}"/>`;
+    // A hit area of a part; ax is where the arrow of its bubble points, the middle of its block, when not its middle.
+    const hit = (x, y, w, h, ax) => `<rect class="hit" x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}"${ax === undefined ? '' : ` data-ax="${r1(ax)}"`}/>`;
     const FILL = { teal: 'fill="var(--col-teal)"', warm: 'fill="var(--signal-warn)"', none: 'fill="color-mix(in srgb, var(--signal-warn) 14%, transparent)" stroke="var(--signal-warn)" stroke-width="1.2" stroke-dasharray="3 2"', quiet: 'class="stub"' };
     const block = (x, y, h, tone = 'teal') => `<rect x="${x}" y="${r1(y)}" width="${BW}" height="${r1(h)}" rx="${h > 5 ? 2 : 1}" ${FILL[tone]}/>`;
     const BAND = { teal: 'fill="var(--col-teal)" fill-opacity=".22"', warm: 'fill="var(--signal-warn)" fill-opacity=".4"' };
     const band = (p, tone = 'teal') => `<path class="hit" d="${p}"/><path class="band" d="${p}" ${BAND[tone]}/>`;
-    const group = (key, aria, inner) => `<g class="sk" data-tip="${key}" data-finding="${key}" tabindex="0" role="button" aria-label="${aria}. Opens in Query">${inner}</g>`;
+    const group = (key, aria, inner) => `<g class="sk" data-part="${key}" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="false" aria-label="${aria}">${inner}</g>`;
+    // The query marker after the name of a part, in the colour of its text (DEC-UX-408, DEC-UX-409): a new query on it.
+    const qm = (href, what, fill = 'var(--text-primary)') => `<a class="sk-qm" href="${href}" aria-label="Open a new query on ${what}"><title>A new query on ${what}, in the Project EDA · Credit leads</title><tspan dx="4" font-family="Phosphor-Fill" font-size="10" font-weight="400" fill="${fill}">&#xeae8;</tspan></a>`;
     // Above the flow only the names of the two Resources, each with its query marker (DEC-ED-54, DEC-UX-408): the left
     // one ends where its block ends, the right one starts where its blocks start.
     const QB = 'query.html?from=eda&amp;res=credit-leads';
@@ -657,18 +664,18 @@
         never: `<b>${fmt(O.never)} loan profiles never pointed at</b>no credit lead points at them`,
       });
       Object.assign(FINDINGS, {
-        all: [`Credit leads · ${fmt(O.left)} rows`, 'All of them, per loan_profile_id, with the row each finds in Loan profiles. Open in Query.', QO],
-        one: [`${fmt(O.found)} find their one row`, 'The credit leads whose loan_profile_id finds its one row in Loan profiles. Open in Query.', QO],
-        none: [`None · ${fmt(O.none)} rows`, 'The credit leads whose loan_profile_id finds no row in Loan profiles. Open in Query these rows, whole.', `${QO}&amp;on=none`],
-        never: [`${fmt(O.never)} loan profiles never pointed at`, 'No credit lead points at them. Open in Query these rows of Loan profiles.', `${QO}&amp;on=never`],
+        all: ['all of them, per loan_profile_id, with the row each finds', QO],
+        one: ['the credit leads that find their one row', QO],
+        none: [`the ${fmt(O.none)} credit leads, whole`, `${QO}&amp;on=none`],
+        never: [`the ${fmt(O.never)} rows of Loan profiles`, `${QO}&amp;on=never`],
       });
       const pm = bandPath(LX + BW, TOP, TOP + fh, RX, TOP, TOP + fh);
       const pn = bandPath(LX + BW, TOP + fh, TOP + lh, RX, nm - nb / 2, nm + nb / 2);
-      let out = group('all', `Credit leads: ${fmt(O.left)} rows`, hit(0, TOP - 3, LX + BW + 2, lh + 6) + block(LX, TOP, fh) + block(LX, TOP + fh, nb, 'warm') + txt(LX - 8, TOP + lh / 2, `${em('Credit leads', { strong: true })} · ${fmt(O.left)}`, { anchor: 'end', size: 12 }));
+      let out = group('all', `Credit leads: ${fmt(O.left)} rows`, hit(0, TOP - 3, LX + BW + 2, lh + 6, LX + BW / 2) + block(LX, TOP, fh) + block(LX, TOP + fh, nb, 'warm') + txt(LX - 8, TOP + lh / 2, `${em('Credit leads', { strong: true })} · ${fmt(O.left)}`, { anchor: 'end', size: 12 }));
       out += group('one', `${fmt(O.found)} credit leads find their one loan profile`, band(pm) + hit(RX - 2, TOP - 3, BW + 4, fh + 6) + block(RX, TOP, fh) + txt((LX + BW + RX) / 2, TOP + fh / 2, `${fmt(O.found)} find their one row`, { anchor: 'middle', fill: 'var(--text-primary)' }));
       out += txt(RX + BW + 8, TOP + rh / 2, `${em('Loan profiles', { strong: true })} · ${fmt(O.right)}`, { size: 12 });
-      out += group('never', `${fmt(O.never)} loan profiles never pointed at`, hit(RX - 2, TOP + fh + 1, W - RX + 2, rh - fh - 1) + block(RX, TOP + fh + 1, rh - fh - 1, 'quiet') + txt(RX + BW + 8, TOP + fh + (rh - fh) / 2, `${fmt(O.never)} never pointed at`, { fill: 'var(--text-muted)' }));
-      out += group('none', `None: ${fmt(O.none)} credit leads find no loan profile`, hit(RX - 2, ny - 5, W - RX + 2, LEAST + 10) + band(pn, 'warm') + block(RX, ny, LEAST, 'none') + txt(RX + BW + 8, nm, `${em('None', { strong: true })} · ${fmt(O.none)} rows`));
+      out += group('never', `${fmt(O.never)} loan profiles never pointed at`, hit(RX - 2, TOP + fh + 1, W - RX + 2, rh - fh - 1, RX + BW / 2) + block(RX, TOP + fh + 1, rh - fh - 1, 'quiet') + txt(RX + BW + 8, TOP + fh + (rh - fh) / 2, `${fmt(O.never)} never pointed at${qm(`${QO}&amp;on=never`, 'the loan profiles never pointed at', 'var(--text-muted)')}`, { fill: 'var(--text-muted)' }));
+      out += group('none', `None: ${fmt(O.none)} credit leads find no loan profile`, hit(RX - 2, ny - 5, W - RX + 2, LEAST + 10, RX + BW / 2) + band(pn, 'warm') + block(RX, ny, LEAST, 'none') + txt(RX + BW + 8, nm, `${em('None', { strong: true })} · ${fmt(O.none)} rows${qm(`${QO}&amp;on=none`, 'the credit leads that find no loan profile', 'var(--text-secondary)')}`));
       const aria = `One to one: the ${fmt(O.left)} rows of Credit leads and the ${fmt(O.right)} of Loan profiles, joined by one band of ${fmt(O.found)} that find their one row; None, ${fmt(O.none)} rows that find no row; none finds two; ${fmt(O.never)} loan profiles never pointed at`;
       return `<p class="sk-caption">An example of a one to one: loan_profile_id of Credit leads, which references a loan profile.<span class="prop" title="The flow of a one to one (OP-ED-27)">a proposal</span></p>`
         + heads(marker('Credit leads', QO), marker('Loan profiles', 'query.html?from=eda&amp;list=loan-profiles'))
@@ -690,8 +697,8 @@
     const wLabel = (y, inner, o = {}) => txt(flip ? MX + BW + 8 : MX - 8, y, inner, { ...o, anchor: flip ? 'start' : 'end' });
     const oLabel = (y, inner, o = {}) => txt(flip ? OX - 8 : OX + BW + 8, y, inner, { ...o, anchor: flip ? 'end' : 'start' });
     const flow = (wa, wb, ra, rb, x = oEdge) => (flip ? bandPath(x, ra, rb, wEdge, wa, wb) : bandPath(wEdge, wa, wb, x, ra, rb));
-    const wHit = (y, h) => (flip ? hit(MX - 2, y, W - MX + 2, h) : hit(0, y, MX + BW + 2, h));
-    const oHit = (y, h) => (flip ? hit(0, y, OX + BW + 2, h) : hit(OX - 2, y, W - OX + 2, h));
+    const wHit = (y, h) => (flip ? hit(MX - 2, y, W - MX + 2, h, MX + BW / 2) : hit(0, y, MX + BW + 2, h, MX + BW / 2));
+    const oHit = (y, h) => (flip ? hit(0, y, OX + BW + 2, h, OX + BW / 2) : hit(OX - 2, y, W - OX + 2, h, OX + BW / 2));
     const row = (y, tone = 'teal') => `<rect x="${OX}" y="${r1(y)}" width="${BW}" height="${RH}" rx="1" ${FILL[tone]}/>`;
     const QV = (v) => `${QB}&amp;on=${v}`;
     const whole = flip ? found : total;
@@ -715,14 +722,9 @@
     const wOff = TOP + Math.max(0, (rSpan - wSpan) / 2), rOff = TOP + Math.max(0, (wSpan - rSpan) / 2);
     vals.forEach((v) => { v.wy += wOff; if (v.members) { v.slots = v.slots.map((s) => s + rOff); if (v.more !== null) v.more += rOff; } else v.ry += rOff; });
     // "N more" and the query marker after it, which opens a query on the rows of its group (DEC-UX-408).
-    const font = getComputedStyle(document.documentElement).getPropertyValue('--font-family') || 'sans-serif';
-    const measure = (t) => { const c = (measure.c ||= document.createElement('canvas').getContext('2d')); c.font = `11px ${font}`; return c.measureText(t).width; };
     const more = (key, yc, n, href, what, fill) => {
-      const t = `${n} more`, w = measure(t);
-      const tx = flip ? OX - 8 - 16 : OX + BW + 8, mx = flip ? OX - 8 - 12 : tx + w + 4;
       const dots = [0, 1, 2].map((d) => `<circle cx="${r1(OX + 2.5 + d * 3.5)}" cy="${r1(yc)}" r="1.1" fill="${fill}"/>`).join('');
-      return group(key, `${n} more ${what}`, oHit(yc - 7, 14) + dots + txt(tx, yc, t, { anchor: flip ? 'end' : 'start', fill }))
-        + `<a class="sk-qm" href="${href}" aria-label="Open a new query on the ${what}"><title>A new query on the ${what}, in the Project EDA · Credit leads</title><rect class="hit" x="${r1(mx - 2)}" y="${r1(yc - 8)}" width="16" height="16" rx="3"/><text x="${r1(mx)}" y="${r1(yc)}" dy="0.35em" font-size="11" font-family="Phosphor-Fill" fill="currentColor">&#xeae8;</text></a>`;
+      return group(key, `${n} more ${what}`, oHit(yc - 7, 14) + dots + oLabel(yc, `${n} more${qm(href, `the ${what}`, fill)}`, { fill }));
     };
     const bracket = (ys, yMore, stroke) => {
       const last = yMore ?? ys[ys.length - 1];
@@ -730,7 +732,7 @@
     };
     // The tips and what a click opens (DEC-ED-45).
     const point = (n, rows) => `<b><code>${n}</code> → its one row in Lead sources</b>${fmt(rows)} credit leads point at it · ${pct(rows, whole)}%`;
-    const narrowed = (n, rows) => [`lead_source ${n} · ${fmt(rows)} rows`, `${fmt(rows)} credit leads, ${pct(rows, whole)}% of them, point at the one row ${n} of Lead sources. Open in Query these rows, whole.`, QV(n)];
+    const narrowed = (n, rows) => [`the ${fmt(rows)} credit leads, whole`, QV(n)];
     const tailOf = `the tail · ${S.tail.length} lead sources`;
     Object.assign(TIPS, {
       tail: `<b>${tailOf.replace(/^t/, 'T')}, each under 2%</b>${S.tail.map(([n, c]) => `${n} ${fmt(c)}`).join(' · ')}<br>${fmt(tail)} credit leads, each value finding its one row`,
@@ -740,12 +742,12 @@
       none: `<b>No row in Lead sources</b>${S.none.length} values, ${fmt(nowhere)} rows, ${pct(nowhere, total)}%: ${S.none.map(([n, c]) => `${n} ${fmt(c)}`).join(' · ')}`,
     });
     Object.assign(FINDINGS, {
-      tail: [`The tail · ${S.tail.length} lead sources · ${fmt(tail)} rows`, `${S.tail.map(([n]) => n).join(', ')}: each under 2% of the rows, each finding its one row. Open in Query the ${S.tail.length} with their rows.`, QV('tail')],
-      never: [`${S.never.length} lead sources never pointed at`, `${S.never.slice(0, 3).join(', ')} and ${S.never.length - 3} more: no credit lead points at them. Open in Query their rows of Lead sources.`, QV('never')],
-      none: [`No row in Lead sources · ${S.none.length} values · ${fmt(nowhere)} rows`, `${S.none.map(([n]) => n).join(', ')} find no row in Lead sources. Open in Query the ${S.none.length} values and their rows.`, QV('none')],
+      tail: [`the ${S.tail.length} lead sources with their rows`, QV('tail')],
+      tailMore: [`the ${S.tail.length} lead sources with their rows`, QV('tail')],
+      never: [`their ${S.never.length} rows of Lead sources`, QV('never')],
+      neverMore: [`their ${S.never.length} rows of Lead sources`, QV('never')],
+      none: [`the ${S.none.length} values and their rows`, QV('none')],
     });
-    FINDINGS.tailMore = [`${S.tail.length - SHOWN} more in the tail`, `${S.tail.slice(SHOWN).map(([n]) => n).join(', ')}, with the rest of the tail. Open in Query the ${S.tail.length} with their rows.`, QV('tail')];
-    FINDINGS.neverMore = [`${S.never.length - SHOWN} more never pointed at`, `${S.never.slice(SHOWN).join(', ')}, with the other lead sources no credit lead points at. Open in Query their rows of Lead sources.`, QV('never')];
     let out = '';
     // Greyed out, the rows never pointed at, under the rows: each with a band back towards the weight side that fades.
     const rEnd = rOff + rSpan;
@@ -757,8 +759,8 @@
       const n = S.never[s], key = `n${s}`;
       const fx = flip ? oEdge : oEdge - FADE;
       TIPS[key] = `<b><code>${n}</code> · a row of Lead sources</b>no credit lead points at it`;
-      FINDINGS[key] = [`${n} · a row of Lead sources`, 'No credit lead points at it. Open in Query its row of Lead sources, whole.', QV(n)];
-      out += group(key, `${n}, a row of Lead sources no credit lead points at`, oHit(ys - 5, RH + 10) + hit(fx, ys - 3, FADE, RH + 6) + `<rect class="fade" x="${fx}" y="${r1(ys)}" width="${FADE}" height="${RH}" fill="url(#sk-fade)"/>` + row(ys, 'quiet') + oLabel(ys + RH / 2, `<tspan font-family="var(--font-mono)">${n}</tspan>`, { fill: 'var(--text-muted)' }));
+      FINDINGS[key] = ['its row of Lead sources, whole', QV(n)];
+      out += group(key, `${n}, a row of Lead sources no credit lead points at`, oHit(ys - 5, RH + 10) + hit(fx, ys - 3, FADE, RH + 6) + `<rect class="fade" x="${fx}" y="${r1(ys)}" width="${FADE}" height="${RH}" fill="url(#sk-fade)"/>` + row(ys, 'quiet') + oLabel(ys + RH / 2, `<tspan font-family="var(--font-mono)">${n}</tspan>${qm(QV(n), `the row ${n} of Lead sources`, 'var(--text-muted)')}`, { fill: 'var(--text-muted)' }));
     });
     if (nMore !== null) out += more('neverMore', nMore + RH / 2, S.never.length - SHOWN, QV('never'), 'lead sources never pointed at', 'var(--text-muted)');
     // The values and the rows they point to.
@@ -767,7 +769,7 @@
         const key = `v${i}`;
         TIPS[key] = point(v.n, v.rows);
         FINDINGS[key] = narrowed(v.n, v.rows);
-        out += group(key, `${v.n}: ${fmt(v.rows)} credit leads point at its one row`, wHit(v.wy - 2, v.wh + 4) + oHit(v.ry - 5, RH + 10) + band(flow(v.wy, v.wy + v.wh, v.ry, v.ry + RH)) + block(MX, v.wy, v.wh) + row(v.ry) + wLabel(v.wy + v.wh / 2, fmt(v.rows), { fill: 'var(--text-primary)' }) + oLabel(v.ry + RH / 2, em(v.n, { mono: true })));
+        out += group(key, `${v.n}: ${fmt(v.rows)} credit leads point at its one row`, wHit(v.wy - 2, v.wh + 4) + oHit(v.ry - 5, RH + 10) + band(flow(v.wy, v.wy + v.wh, v.ry, v.ry + RH)) + block(MX, v.wy, v.wh) + row(v.ry) + wLabel(v.wy + v.wh / 2, fmt(v.rows), { fill: 'var(--text-primary)' }) + oLabel(v.ry + RH / 2, em(v.n, { mono: true }) + qm(QV(v.n), `the credit leads of ${v.n}`)));
         return;
       }
       // The tail: one block, its band into the middle of the bracket of its group, at the height of one row.
@@ -778,7 +780,7 @@
         const [n, rows] = v.members[s], key = `t${s}`;
         TIPS[key] = point(n, rows);
         FINDINGS[key] = narrowed(n, rows);
-        out += group(key, `${n}: ${fmt(rows)} credit leads point at its one row`, oHit(ys - 5, RH + 10) + row(ys) + oLabel(ys + RH / 2, em(n, { mono: true })));
+        out += group(key, `${n}: ${fmt(rows)} credit leads point at its one row`, oHit(ys - 5, RH + 10) + row(ys) + oLabel(ys + RH / 2, em(n, { mono: true }) + qm(QV(n), `the credit leads of ${n}`)));
       });
       if (v.more !== null) out += more('tailMore', v.more + RH / 2, v.members.length - SHOWN, QV('tail'), 'lead sources of the tail', 'var(--text-secondary)');
     });
@@ -789,10 +791,10 @@
     S.none.forEach(([n, rows], j) => {
       const yv = yu + j * PITCH, ys = boxY + 3 + j * (NH + 1.5), key = `u${j}`;
       TIPS[key] = `<b><code>${n}</code> → no row in Lead sources</b>${fmt(rows)} credit leads point nowhere · ${pct(rows, total)}%`;
-      FINDINGS[key] = [`lead_source ${n} · ${fmt(rows)} rows`, `${fmt(rows)} credit leads carry ${n}, which finds no row in Lead sources. Open in Query these rows, whole.`, QV(n)];
-      out += group(key, `${n}: ${fmt(rows)} credit leads, no row in Lead sources`, wHit(yv - 5.5, NH + 11) + band(flow(yv, yv + NH, ys, ys + NH), 'warm') + block(MX, yv, NH, 'warm') + wLabel(yv + NH / 2, `${em(n, { mono: true })} · ${fmt(rows)}`));
+      FINDINGS[key] = [`the ${fmt(rows)} credit leads, whole`, QV(n)];
+      out += group(key, `${n}: ${fmt(rows)} credit leads, no row in Lead sources`, wHit(yv - 5.5, NH + 11) + band(flow(yv, yv + NH, ys, ys + NH), 'warm') + block(MX, yv, NH, 'warm') + wLabel(yv + NH / 2, `${em(n, { mono: true })} · ${fmt(rows)}${qm(QV(n), `the credit leads of ${n}`, 'var(--text-secondary)')}`));
     });
-    out += group('none', `No row in Lead sources: ${S.none.length} values, ${fmt(nowhere)} rows`, oHit(boxY - 4, boxH + 8) + `<rect x="${OX}" y="${r1(boxY)}" width="${BW}" height="${r1(boxH)}" rx="2" ${FILL.none}/>` + oLabel(boxY + boxH / 2 - 6, em('no row in Lead sources', { strong: true })) + oLabel(boxY + boxH / 2 + 7, `${S.none.length} values · ${fmt(nowhere)} rows`, { size: 10, fill: 'var(--text-muted)' }));
+    out += group('none', `No row in Lead sources: ${S.none.length} values, ${fmt(nowhere)} rows`, oHit(boxY - 4, boxH + 8) + `<rect x="${OX}" y="${r1(boxY)}" width="${BW}" height="${r1(boxH)}" rx="2" ${FILL.none}/>` + oLabel(boxY + boxH / 2 - 6, em('no row in Lead sources', { strong: true }) + qm(QV('none'), 'the values that find no row and their credit leads')) + oLabel(boxY + boxH / 2 + 7, `${S.none.length} values · ${fmt(nowhere)} rows`, { size: 10, fill: 'var(--text-muted)' }));
     const H = Math.max(yu + (S.none.length - 1) * PITCH + NH, boxY + boxH) + 10;
     const aria = `${flip ? 'One to many, as on the EDA of Lead sources' : 'Many to one'}: the values of lead_source, each as tall as its rows, with only its number, narrowing into the one row of Lead sources each points at: ${S.top.length} values on their own, the tail of ${S.tail.length} into a group; ${S.never.length} rows of Lead sources never pointed at, greyed out; ${S.none.length} values on ${fmt(nowhere)} rows find no row; none finds two`;
     return (flip ? '<p class="sk-caption">Drawn as on the EDA of Lead sources: the relationship of lead_source, seen from Lead sources.</p>' : '')
@@ -1425,49 +1427,85 @@
   document.querySelector('#drawing .replay').addEventListener('click', () => play(document.getElementById('drawing')));
   play(document.getElementById('drawing'));
 
-  // A block, a band or the quiet line under the flow opens in Query, narrowed to it (DEC-ED-45): a small window with
-  // what it opens, where it was clicked.
-  const findingPop = document.getElementById('finding');
-  function openFinding(f, x, y) {
-    const [title, what, href] = FINDINGS[f.dataset.finding];
-    findingPop.innerHTML = `<b>${title}</b><p>${what}</p><a class="btn-primary" href="${href}"><i class="ph ph-terminal-window"></i>Open in Query</a>`;
-    findingPop.style.left = `${Math.max(12, Math.min(x + 12, innerWidth - 316))}px`;
-    findingPop.style.top = `${Math.max(12, Math.min(y - 10, innerHeight - 170))}px`;
-    findingPop.hidden = false;
-    tip.hidden = true;
+  // A part of the flow explains itself in the bubble of the ⓘ (DEC-UX-409), as the pop-out of DEC-UX-54 does: the
+  // pointer resting on it for half a second opens a bubble that hangs from it, its arrow on the part (the block or row
+  // under the pointer, or the middle of its band), never on the pointer. It says what the part holds and carries Open in
+  // Query narrowed to it (DEC-ED-45). It stays while the pointer is on the part or the bubble, and closes on leaving,
+  // Escape or scrolling. Keyboard focus and a tap open it at once. The query marker inside a part is a link of its own.
+  const bubble = document.getElementById('sk-bubble');
+  let owner = null, openT = 0, closeT = 0, px = 0, py = 0;
+  const toScreen = (svg, x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(svg.getScreenCTM()); };
+  // Where the bubble hangs: the hit area under the pointer, else the band of the part, else its first hit area.
+  function anchorOf(g, at) {
+    const svg = g.ownerSVGElement;
+    const el = at || g.querySelector('path.hit') || g.querySelector('rect.hit');
+    if (el.tagName === 'path') {
+      // A band: M x0,a0 C m,a0 m,a1 x1,a1 L x1,b1 C m,b1 m,b0 x0,b0 Z; at m its edges stand halfway.
+      const n = el.getAttribute('d').match(/-?[\d.]+/g).map(Number);
+      const top = toScreen(svg, n[2], (n[1] + n[7]) / 2), bottom = toScreen(svg, n[2], (n[9] + n[15]) / 2);
+      return { x: top.x, top: top.y, bottom: bottom.y };
+    }
+    const r = el.getBoundingClientRect();
+    return { x: el.dataset.ax ? toScreen(svg, Number(el.dataset.ax), 0).x : r.left + r.width / 2, top: r.top, bottom: r.bottom };
   }
+  const hitAt = (g, x, y) => document.elementsFromPoint(x, y).find((e) => e.classList.contains('hit') && g.contains(e));
+  function show(g, at) {
+    clearTimeout(openT); clearTimeout(closeT);
+    const key = g.dataset.part, [opens, href] = FINDINGS[key];
+    bubble.innerHTML = `<p class="lc-pop-def">${TIPS[key]}</p><div class="lc-pop-foot"><a class="btn-primary sm" href="${href}"><i class="ph ph-terminal-window" aria-hidden="true"></i>Open in Query</a><span>${opens}</span></div>`;
+    if (owner && owner !== g) { owner.classList.remove('on'); owner.setAttribute('aria-expanded', 'false'); }
+    owner = g; g.classList.add('on'); g.setAttribute('aria-expanded', 'true');
+    bubble.hidden = false;
+    const a = anchorOf(g, at), w = bubble.offsetWidth, h = bubble.offsetHeight;
+    const below = a.bottom + 12 + h <= innerHeight - 12;
+    const left = Math.min(Math.max(12, a.x - 32), innerWidth - w - 12);
+    bubble.dataset.side = below ? 'below' : 'above';
+    bubble.style.setProperty('--arrow-x', `${Math.min(Math.max(18, a.x - left), w - 18)}px`);
+    Object.assign(bubble.style, { left: `${left}px`, top: `${below ? a.bottom + 12 : a.top - h - 12}px` });
+  }
+  function hide() {
+    clearTimeout(openT); clearTimeout(closeT);
+    bubble.hidden = true;
+    if (owner) { owner.classList.remove('on'); owner.setAttribute('aria-expanded', 'false'); }
+    owner = null;
+  }
+  const later = () => { clearTimeout(closeT); closeT = setTimeout(hide, 300); };
+  cardsEl.addEventListener('mouseover', (e) => {
+    const g = e.target.closest('g.sk');
+    if (!g) return;
+    px = e.clientX; py = e.clientY;
+    if (e.target.closest('.sk-qm')) { clearTimeout(openT); return; }
+    if (g === owner) { clearTimeout(closeT); return; }
+    clearTimeout(openT);
+    openT = setTimeout(() => show(g, hitAt(g, px, py)), 500);
+  });
+  cardsEl.addEventListener('mousemove', (e) => { if (e.target.closest('g.sk')) { px = e.clientX; py = e.clientY; } });
+  cardsEl.addEventListener('mouseout', (e) => {
+    const g = e.target.closest('g.sk');
+    if (!g || g.contains(e.relatedTarget)) return;
+    clearTimeout(openT);
+    if (g === owner && !bubble.contains(e.relatedTarget)) later();
+  });
+  bubble.addEventListener('mouseenter', () => clearTimeout(closeT));
+  bubble.addEventListener('mouseleave', (e) => { if (!owner || !owner.contains(e.relatedTarget)) later(); });
+  bubble.addEventListener('focusout', (e) => { if (!bubble.contains(e.relatedTarget) && e.relatedTarget !== owner) later(); });
+  cardsEl.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('g.sk') && e.target.matches(':focus-visible')) show(e.target); });
+  cardsEl.addEventListener('focusout', (e) => { if (e.target === owner && !bubble.contains(e.relatedTarget)) later(); });
   cardsEl.addEventListener('click', (e) => {
-    const f = e.target.closest('[data-finding]');
-    if (!f) return;
-    e.stopPropagation();
-    openFinding(f, e.clientX, e.clientY);
+    const g = e.target.closest('g.sk');
+    if (!g || e.target.closest('.sk-qm')) return;
+    show(g, hitAt(g, e.clientX, e.clientY));
   });
   cardsEl.addEventListener('keydown', (e) => {
-    const f = e.target.closest && e.target.closest('g.sk');
-    if (!f || (e.key !== 'Enter' && e.key !== ' ')) return;
+    const g = e.target.closest && e.target.closest('g.sk');
+    if (!g || e.target.closest('.sk-qm') || (e.key !== 'Enter' && e.key !== ' ')) return;
     e.preventDefault();
-    const r = f.getBoundingClientRect();
-    openFinding(f, r.left + r.width / 2, r.top + r.height / 2);
+    show(g);
+    bubble.querySelector('a').focus();
   });
-  document.addEventListener('click', (e) => { if (!findingPop.hidden && !e.target.closest('#finding') && !e.target.closest('[data-finding]')) findingPop.hidden = true; });
-
-  // The hover of the flow: a band or block shows its rows (DEC-ED-52, OP-ED-25), beside the pointer, or beside it when
-  // reached with the keyboard.
-  const tip = document.createElement('div');
-  tip.className = 'sk-tip';
-  tip.setAttribute('role', 'tooltip');
-  tip.hidden = true;
-  document.body.append(tip);
-  const placeTip = (x, y) => {
-    tip.style.left = `${Math.min(x + 14, innerWidth - tip.offsetWidth - 12)}px`;
-    tip.style.top = `${Math.min(y + 16, innerHeight - tip.offsetHeight - 12)}px`;
-  };
-  const showTip = (g, x, y) => { tip.innerHTML = TIPS[g.dataset.tip]; tip.hidden = false; placeTip(x, y); };
-  cardsEl.addEventListener('mouseover', (e) => { const g = e.target.closest('g.sk'); if (g) showTip(g, e.clientX, e.clientY); });
-  cardsEl.addEventListener('mousemove', (e) => { if (!tip.hidden && e.target.closest('g.sk')) placeTip(e.clientX, e.clientY); });
-  cardsEl.addEventListener('mouseout', (e) => { const g = e.target.closest('g.sk'); if (g && !g.contains(e.relatedTarget)) tip.hidden = true; });
-  cardsEl.addEventListener('focusin', (e) => { const g = e.target.closest && e.target.closest('g.sk'); if (!g) return; const r = g.getBoundingClientRect(); showTip(g, r.right - 40, r.top); });
-  cardsEl.addEventListener('focusout', () => { tip.hidden = true; });
+  document.addEventListener('click', (e) => { if (!bubble.hidden && !bubble.contains(e.target) && !e.target.closest('g.sk')) hide(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !bubble.hidden) { const back = bubble.contains(document.activeElement) ? owner : null; hide(); back?.focus(); } });
+  document.addEventListener('scroll', (e) => { if (!bubble.hidden && !(e.target.closest && e.target.closest('#sk-bubble'))) hide(); }, true);
 
   // The switch of the prototype: before or after its first run.
   const pick = (g, t) => document.querySelector(`[data-group="${g}"] [data-target="${t}"]`)?.click();
