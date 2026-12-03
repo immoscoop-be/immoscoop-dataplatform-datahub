@@ -69,6 +69,9 @@ const float = (value: number | null) => (value === null ? 'cast(null as float64)
  * the quantiles, from which the width of a bin and the start of the tail follow, unless given; then the rows per bin
  * and in the tail, in `binned`, beside `bounded`, which holds per field its quantiles, width, start and tail. The bins
  * start at 0, or at a round number at or below the lowest when it is below 0. Impossible values bins its numbers so too.
+ * Each row finds the bounds of its field in `bounds`, one row with every field, never by a join on `field_index`: all
+ * rows of a field share that key, so BigQuery would hash every row under one key and spend minutes of compute on one
+ * worker (on 1.3 million prices, 2.5 million slot-ms against 12 thousand this way).
  */
 export function binnedSql(base: string, choices: readonly string[]): string {
   return `chosen as (
@@ -108,14 +111,24 @@ bounded as (
     coalesce(chosen_tail, start + greatest(1, ceil((p95 - start) / width - 1e-9)) * width) as tail_from
   from (select *, if(low < 0, floor(low / width) * width, 0) as start from sized) as placed
 ),
+bounds as (
+  select array_agg(struct(field_index, start, width, tail_from)) as b
+  from bounded
+),
 binned as (
   select
     field_index,
-    if(v >= tail_from, -1, cast(floor((v - start) / width + 1e-9) as int64)) as bin,
+    if(v >= f.tail_from, -1, cast(floor((v - f.start) / f.width + 1e-9) as int64)) as bin,
     count(*) as bin_rows
-  from ${base}
-  join bounded using (field_index)
-  where v is not null
+  from (
+    select
+      eda_row.field_index,
+      eda_row.v,
+      (select as struct x.* from unnest(bounds.b) as x where x.field_index = eda_row.field_index) as f
+    from ${base} as eda_row
+    cross join bounds
+    where eda_row.v is not null
+  ) as placed_rows
   group by 1, 2
 ),
 per_field as (
