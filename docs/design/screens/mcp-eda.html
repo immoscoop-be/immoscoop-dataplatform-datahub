@@ -78,7 +78,7 @@
    <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
    <span class="status"><i class="ph-fill ph-check-circle"></i>4 of 10 needed EDA-Probes complete</span>
   </div>
-  <div class="me-bar" aria-hidden="true"><span class="done"></span><span class=""></span><span class="done"></span><span class="done"></span><span class="coming"></span><span class="coming"></span><span class="done"></span><span class=""></span><span class="coming"></span><span class="coming"></span><span class="coming"></span></div>
+  <div class="me-bar" aria-hidden="true"><span class="done"></span><span class=""></span><span class="done"></span><span class="done"></span><span class="coming"></span><span class="done"></span><span class=""></span><span class="coming"></span><span class="coming"></span><span class="coming"></span></div>
 
   <!-- show_eda: the whole EDA -->
   <div data-pane-group="e" data-pane="eda">
@@ -89,14 +89,14 @@
     <div class="me-probe"><i class="ph-fill ph-check-circle expected" aria-hidden="true"></i><div><b>The Grain holds</b><span class="me-tone expected">As expected</span><p>One row per week and lead source: none twice in 16,224 rows.</p><span class="meta">Set on week_start, lead_source · 21 Nov</span></div></div>
     <div class="me-probe"><i class="ph-fill ph-warning-circle look" aria-hidden="true"></i><div><b>Volume over time, with empty periods</b><span class="me-tone look">Look at this</span><p>2 weeks have no rows at all, from 8 Sept 2025, between weeks of about 2,061 leads.</p><span class="meta">Set on week_start · 21 Nov</span></div></div>
    </div>
-   <div class="me-sec"><h3>Gaps <small>1 of 3 needed complete</small></h3>
+   <div class="me-sec"><h3>Gaps <small>1 of 2 needed complete</small></h3>
     <div class="me-probe"><i class="ph-fill ph-warning-circle look" aria-hidden="true"></i><div><b>Nulls per Key Field</b><span class="me-tone look">Look at this</span><p><span class="mono">lead_source</span> is empty on 130 rows, though its role needs it on every row; <span class="mono">lead_channel</span> on 12% of rows.</p><span class="meta">Set on the 4 Key Fields · 21 Nov</span></div></div>
    </div>
    <div class="me-sec"><h3>Weight <small>1 of 3 needed complete</small></h3>
     <div class="me-probe"><i class="ph-fill ph-question look judge" aria-hidden="true"></i><div><b>Distribution of numbers</b><span class="me-tone judge">For you to judge</span><p>Most rows bring little, a few bring much: the median of <span class="mono">lead_count</span> is 25, the mean 38.</p><span class="meta">Set on lead_count · 21 Nov</span></div></div>
    </div>
    <div class="me-sec"><h3>Coming <small class="none">4 needed, which count already</small></h3></div>
-   <p class="me-coming"><i class="ph ph-hourglass-medium" aria-hidden="true"></i><span>Disguised nulls and Values without a match in Gaps, Spread in Weight, Impossible values in Correctness. Data Hub does not run them yet; Date range and Distribution of categories it runs, and are still to add.</span></p>
+   <p class="me-coming"><i class="ph ph-hourglass-medium" aria-hidden="true"></i><span>Disguised nulls in Gaps, Spread in Weight, Impossible values and Relationships hold in Correctness. Data Hub does not run them yet; Date range and Distribution of categories it runs, and are still to add.</span></p>
   </div>
 
   <!-- run_eda_probe: within what runs freely -->

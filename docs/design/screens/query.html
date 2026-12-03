@@ -7,12 +7,13 @@
   question "From the EDA: …, as it ran on 2 Dec", as plain text, no link back to the EDA (DEC-ED-47); when the EDA-Probe changed since, a line says so
   with "Take its SQL again"; the guide of the EDA opens in the Flow Box; in the panel the Project of the EDA comes first.
   Decisions on it: DEC-ED-43, DEC-ED-44, DEC-ED-45, DEC-ED-46.
-  Opened from Matched against of Values without a match (DEC-ED-50): ?from=eda&list=lead-sources (or
+  Opened from Matched against of Relationships hold (DEC-ED-50, DEC-ED-53): ?from=eda&list=lead-sources (or
   lead-source-history, listings, campaigns). A new query in the Project "EDA · Credit leads", reading only the Resource
-  the field is matched against, under its question "From the EDA: Values without a match · lead_source, matched
-  against Lead sources"; its SQL prepared to play with: a CTE of its whole rows and a CTE grouped by its identifier,
-  each with what it is for, the whole rows as its result; its chip opens its own Summary. The guide is drawn for
-  Weekly lead volume only, so it stays closed here.
+  the field is matched against, under its question "From the EDA: Relationships hold · lead_source, matched against
+  Lead sources"; its SQL prepared to play with: a CTE of its whole rows and a CTE grouped by its identifier, each with
+  what it is for, the whole rows as its result; its chip opens its own Summary, naming its Collection as that window
+  does. A new query from the EDA has not run yet: its result card says Result and History · no runs, never the runs of
+  another query. The guide is drawn for Weekly lead volume only, so it stays closed here.
   SQL over every Resource the User may see, later Lenses too. Panel = the queries that ran: yours; for the Data Team also
   everyone's under "All" (DEC-UX-20); a click opens one. Resources come in through the suggestions, or from "Query" on a Resource.
   A query is bounded by its Resources (DEC-UX-73, DEC-UX-74): on top of its frame "Reads only" and its Resources, a click on one opening its Summary as a double-click on its name
@@ -583,7 +584,7 @@
    <button class="icon-btn" type="button" data-guide-close aria-label="Minimize" title="Minimize"><i class="ph ph-arrows-in-simple"></i></button>
    <button class="icon-btn" type="button" data-guide-close aria-label="Close" title="Close: Guide me on its EDA brings it back"><i class="ph ph-x"></i></button>
   </div>
-  <div class="fb-progress"><div class="fb-bar" aria-hidden="true"><span class="done"></span><span class="done"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class="done"></span><span class=""></span><span class="now"></span></div><span class="meta">3 of 10 needed EDA-Probes complete</span></div>
+  <div class="fb-progress"><div class="fb-bar" aria-hidden="true"><span class="done"></span><span class="done"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class="done"></span><span class=""></span><span class="now"></span><span class=""></span></div><span class="meta">3 of 10 needed EDA-Probes complete</span></div>
   <div class="fb-body-scroll"><ol class="fb-steps">
    <li class="fb-group" aria-hidden="true">Basis</li><li class="fb-step done">
       <button class="fb-row" type="button" aria-expanded="false"><i class="ph-fill ph-check-circle fb-tick" aria-hidden="true"></i><span class="fb-name"><b>The Grain holds</b><span class="fb-said"><span class="fb-reading" data-tone="expected">As expected</span><span>One row per week and lead source; none twice in 16,224 rows</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
@@ -595,19 +596,19 @@
       <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">4</span><span class="fb-name"><b>Nulls per Key Field</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Set on 3 of 4 Key Fields: lead_channel still missing</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
       </li><li class="fb-step">
       <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">5</span><span class="fb-name"><b>Disguised nulls</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
-      </li><li class="fb-step">
-      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">6</span><span class="fb-name"><b>Values without a match</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
       </li><li class="fb-group" aria-hidden="true">Weight</li><li class="fb-step">
-      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">7</span><span class="fb-name"><b>Distribution of numbers</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">6</span><span class="fb-name"><b>Distribution of numbers</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
       </li><li class="fb-step done">
       <button class="fb-row" type="button" aria-expanded="false"><i class="ph-fill ph-check-circle fb-tick" aria-hidden="true"></i><span class="fb-name"><b>Distribution of categories</b><span class="fb-said"><span class="fb-reading" data-tone="judge">For you to judge</span><span>Website brings 48% of the leads</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
       </li><li class="fb-step">
-      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">9</span><span class="fb-name"><b>Spread</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">8</span><span class="fb-name"><b>Spread</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
       </li><li class="fb-group" aria-hidden="true">Correctness</li><li class="fb-step now open open">
-      <button class="fb-row" type="button" aria-expanded="true"><span class="fb-num" aria-hidden="true">10</span><span class="fb-name"><b>Impossible values</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      <button class="fb-row" type="button" aria-expanded="true"><span class="fb-num" aria-hidden="true">9</span><span class="fb-name"><b>Impossible values</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
       <div class="fb-detail">
        <dl class="fb-wwh"><dt>What</dt><dd>It checks each Key Field against a rule: a count not negative, a week on a Monday.</dd><dt>Why</dt><dd>An impossible value is a mistake upstream, which every total takes along.</dd></dl>
-       <a class="btn-primary fb-go" href="eda-probe.html" style="text-decoration:none">Open the EDA-Probe<i class="ph ph-arrow-right" aria-hidden="true"></i></a></div></li>
+       <a class="btn-primary fb-go" href="eda-probe.html" style="text-decoration:none">Open the EDA-Probe<i class="ph ph-arrow-right" aria-hidden="true"></i></a></div></li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">10</span><span class="fb-name"><b>Relationships hold</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li>
   </ol></div>
   <div class="fb-foot"><span class="meta">7 to go. The best next step comes first, as on its page; the others can be done in any order.</span></div>
  </div>
@@ -986,8 +987,8 @@
   // Opened from the EDA (DEC-ED-43): the query is in the Project of the EDA, made by Data Hub, its name set first.
   const FROM = new URLSearchParams(location.search);
   const EDA_Q = { gap: 'Volume over time · the week of 1 Apr 2024', field: 'Volume over time · week_start', all: 'Volume over time', project: 'Volume over time · the week of 1 Apr 2024' };
-  // Opened from Matched against of Values without a match (DEC-ED-50): a new query on the Resource it is matched against.
-  const EDA_LIST = { 'lead-sources': 'Values without a match · Lead sources', 'lead-source-history': 'Values without a match · Lead source history', listings: 'Values without a match · Listings', campaigns: 'Values without a match · Campaigns' };
+  // Opened from Matched against of Relationships hold (DEC-ED-50): a new query on the Resource it is matched against.
+  const EDA_LIST = { 'lead-sources': 'Relationships hold · Lead sources', 'lead-source-history': 'Relationships hold · Lead source history', listings: 'Relationships hold · Listings', campaigns: 'Relationships hold · Campaigns' };
   const listTitle = EDA_LIST[FROM.get('list')];
   if (FROM.get('from') === 'eda') { const t = listTitle || EDA_Q[FROM.get('q')] || EDA_Q.gap; document.getElementById('q-title').textContent = t; document.getElementById('q-title').title = t; }
   // The row on top (DEC-UX-316, DEC-UX-317, DEC-UX-319): no flagged queries; while a Project is active, which follows the
@@ -1002,7 +1003,7 @@
     eda: { name: 'EDA · Weekly lead volume', people: ['MP', 'AC'], queries: [q('Disguised nulls · lead_source', '', 'AC'), q('Volume over time · week_start'), q('Volume over time · the week of 1 Apr 2024', 'new'), ...(FROM.get('q') === 'all' ? [q('Volume over time')] : [])] },
     credit: { name: 'Credit leads Q4', people: ['MP', 'KL', 'AC', 'LD'], queries: [q('Leads per source name'), q('Partner share per week', 'running', 'KL'), q('Listings per postal code, last 28 days', 'new', 'AC'), q('Saved searches by price band', 'failed'), q('Leads that came back within a week', '', 'KL'), q('Credit leads per partner, this year'), q('Price per m² by province', 'broken', 'AC'), q('New listings per day'), q('Leads without a source', '', 'KL'), q('Partner contracts ending soon'), q('Searches per user, last week', '', 'AC'), q('Response time per broker', '', 'KL'), q('Leads per postal code'), q('Conversion per channel', '', 'AC')] },
     // Only when opened from Matched against: the Project of the EDA of Credit leads, the new query last
-    ...(listTitle ? { edaCredit: { name: 'EDA · Credit leads', people: ['MP', 'AC'], queries: [q('Nulls per Key Field · lead_source', '', 'AC'), q('Values without a match · lead_source'), q(listTitle)] } } : {}),
+    ...(listTitle ? { edaCredit: { name: 'EDA · Credit leads', people: ['MP', 'AC'], queries: [q('Nulls per Key Field · lead_source', '', 'AC'), q('Relationships hold · lead_source'), q(listTitle)] } } : {}),
     partner: { name: 'Partner review', people: ['MP'], queries: [q('Partner share per month'), q('Leads per partner, last 12 weeks'), q('Partners without leads'), q('Partner contracts ending soon')] },
     listings: { name: 'Listings audit', people: ['MP', 'JP', 'LD', 'EY', 'KL'], queries: [q('Listings without a price', '', 'JP'), q('Price changes per week', '', 'LD'), q('Listings per agency', '', 'EY'), q('Duplicate listings', '', 'JP'), q('Days on market by province'), q('Listings per postal code, last 28 days', '', 'LD')] },
   };
@@ -1288,13 +1289,19 @@
     const ask = new URLSearchParams(location.search);
     if (ask.get('from') !== 'eda') return;
     const $ = (id) => document.getElementById(id);
-    // Opened from Matched against of Values without a match (DEC-ED-50): &list=lead-sources (or lead-source-history,
+    // A new query, not run yet: its result card names no run and no history of another query.
+    const notRunYet = () => {
+      document.querySelector('.result-card').classList.add('not-run');
+      $('not-run').hidden = false; $('no-history').hidden = false; $('hist-tab').textContent = 'History · no runs';
+      document.querySelector('[data-group="rtab"] [data-target="result"]').textContent = 'Result';
+    };
+    // Opened from Matched against of Relationships hold (DEC-ED-50): &list=lead-sources (or lead-source-history,
     // listings, campaigns). A new query in the Project of the EDA, reading only the Resource the field is matched
     // against; its SQL prepared to play with, a CTE of its whole rows and one grouped by its identifier, the whole rows
     // as its result. Its chip opens its own Summary, the same window as on the EDA (DEC-UX-259).
     const LIST = {
-      'lead-sources': { name: 'Lead sources', res: 'lead_sources', level: 4, collection: 'Credit leads', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead sources: 18 rows, no partition', mb: '0.1 MB' },
-      'lead-source-history': { name: 'Lead source history', res: 'lead_source_history', level: 2, collection: 'Credit leads', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead source history: 41 rows, no partition', mb: '0.1 MB' },
+      'lead-sources': { name: 'Lead sources', res: 'lead_sources', level: 4, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead sources: 18 rows, no partition', mb: '0.1 MB' },
+      'lead-source-history': { name: 'Lead source history', res: 'lead_source_history', level: 2, collection: 'Credits', field: 'lead_source', id: 'lead_source', mapping: 'leadSource.leadSourceId', per: 'per_lead_source', size: 'All of Lead source history: 41 rows, no partition', mb: '0.1 MB' },
       listings: { name: 'Listings', res: 'listings', level: 4, collection: 'Listings and sales', field: 'listing_id', id: 'listing_id', mapping: 'listing.listingId', per: 'per_listing', size: 'All of Listings: 1.2 million rows, no partition', mb: '48 MB' },
       campaigns: { name: 'Campaigns', res: 'campaigns', level: 3, collection: 'Marketing', field: 'campaign_id', id: 'campaign_id', mapping: 'campaign.campaignId', per: 'per_campaign', size: 'All of Campaigns: 230 rows, no partition', mb: '0.1 MB' },
     }[ask.get('list')];
@@ -1352,7 +1359,7 @@
       document.querySelectorAll('.q-origin, [data-pane-group="lens"]').forEach((el) => { el.hidden = true; });
       const origin = document.createElement('p');
       origin.className = 'q-origin from-eda';
-      origin.innerHTML = `<i class="ph-fill ph-binoculars"></i><span>From the EDA: Values without a match · ${L.field}, matched against ${L.name}</span>`;
+      origin.innerHTML = `<i class="ph-fill ph-binoculars"></i><span>From the EDA: Relationships hold · ${L.field}, matched against ${L.name}</span>`;
       $('q-question').after(origin);
       // It reads only that Resource: its chip, made from the chip of Lead sources when it is another one.
       let chip = document.querySelector('#scope-chips [data-res="lead_sources"]');
@@ -1363,6 +1370,8 @@
         chip.innerHTML = `<i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i>${L.name}<span class="muted">· ${L.collection}</span>${level(L.level)}<button class="scope-x" data-remove-res="${L.res}" aria-label="Remove ${L.name}" title="Take it out of this query"><i class="ph ph-x"></i></button>`;
         $('scope-outside').before(chip);
       }
+      // The chip names its Collection as the window of its details does.
+      chip.querySelector('.muted').textContent = `· ${L.collection}`;
       document.querySelectorAll('#scope-chips [data-res]').forEach((c) => { c.hidden = c !== chip; });
       chip.addEventListener('click', (e) => {
         if (e.target.closest('.scope-x')) return;
@@ -1375,7 +1384,7 @@
       const R = (t) => `<span class="sql-ref">${t}</span>`;
       const key = `<span class="sql-key" data-table="${L.res}">\`immoscoop-dataplatform-398214.dbt_prod_stacks.${L.res}\`</span>`;
       const spec = [
-        [C(`-- From the EDA: Values without a match · ${L.field}`)],
+        [C(`-- From the EDA: Relationships hold · ${L.field}`)],
         [C(`-- ${L.name}, which ${L.field} is matched against, in two CTEs`)],
         [C('-- prepared to play with. The result: its whole rows.')],
         [''],
@@ -1405,8 +1414,7 @@
       $('run-pf').lastElementChild.innerHTML = L.size;
       $('run-btn').classList.remove('high');
       $('run-btn').innerHTML = `<i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">${L.mb}</span>`;
-      document.querySelector('.result-card').classList.add('not-run');
-      $('not-run').hidden = false;
+      notRunYet();
       // In the panel the Project of the EDA of Credit leads comes first, active and open on its queries, the new one last.
       const credit = document.querySelector('.proj-entry[data-proj="credit"]');
       if (credit) {
@@ -1418,10 +1426,10 @@
         eda.classList.add('open');
         eda.querySelector('.item-title').textContent = 'EDA · Credit leads';
         eda.querySelector('.proj-item .meta').textContent = '3 queries · with An Claes';
-        eda.querySelector('.proj-item').dataset.name = 'eda credit leads nulls values without a match';
+        eda.querySelector('.proj-item').dataset.name = 'eda credit leads nulls relationships hold';
         eda.querySelector('.flag-m, .ph-flag')?.remove();
         eda.querySelector('.q-unfold')?.setAttribute('aria-expanded', 'true');
-        const titles = ['Nulls per Key Field · lead_source', 'Values without a match · lead_source', $('q-title').textContent];
+        const titles = ['Nulls per Key Field · lead_source', 'Relationships hold · lead_source', $('q-title').textContent];
         eda.querySelector('.proj-queries').innerHTML = titles.map((t, i) => `<a href="query.html?from=eda${i === 2 ? `&amp;list=${ask.get('list')}` : ''}" ${i === 2 ? 'aria-current="page"' : ''}><span class="kbd">${i + 1}</span><span class="clip">${t}</span></a>`).join('');
         credit.before(eda);
       }
@@ -1457,8 +1465,7 @@
     $('run-btn').classList.remove('high');
     $('run-btn').innerHTML = '<i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">0.4 MB</span>';
     // Not run yet: its result comes once it runs.
-    document.querySelector('.result-card').classList.add('not-run');
-    $('not-run').hidden = false;
+    notRunYet();
     // In the panel the Project of the EDA comes first, active and open on its queries; the others close (DEC-UX-317).
     const credit = document.querySelector('.proj-entry[data-proj="credit"]');
     if (credit) {
