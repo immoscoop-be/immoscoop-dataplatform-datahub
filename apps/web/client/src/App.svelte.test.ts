@@ -2531,10 +2531,10 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     // One step per needed EDA-Probe, grouped under its EDA-Step, the coming ones counted.
     expect([...document.querySelectorAll('.box li.group')].map((group) => group.textContent)).toEqual(['Basis', 'Hiaten', 'Gewicht', 'Juistheid']);
     expect(guide.getByText('0 van 10 nodige EDA-Probes af')).toBeTruthy();
-    // Date range and Disguised nulls run now (FR-ED-18, FR-ED-19); Values without a match is still coming.
+    // Date range and Disguised nulls run now (FR-ED-18, FR-ED-19); Relationships hold is still coming.
     expect(guide.getByRole('button', { name: /^Datumbereik/ }).textContent).toContain('Nog niet toegevoegd');
     expect(guide.getByRole('button', { name: /^Verkapte lege waarden/ }).textContent).toContain('Nog niet toegevoegd');
-    expect(guide.getByRole('button', { name: /^Waarden zonder match/ }).textContent).toContain('Komt eraan: Data Hub voert hem nog niet uit');
+    expect(guide.getByRole('button', { name: /^De relaties kloppen/ }).textContent).toContain('Komt eraan: Data Hub voert hem nog niet uit');
     expect(guide.getByRole('button', { name: /^De Grain klopt/ }).textContent).toContain('Nog niet toegevoegd');
     // The step to do now is the best next step, as the page proposes it, unfolded: The grain holds, while it is open,
     // whatever else misses more (DEC-ED-37).

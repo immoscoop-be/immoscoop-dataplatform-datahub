@@ -696,7 +696,6 @@ const ASKS: Readonly<Record<ProbeKey, { key: string; without?: string }>> = {
   nullsPerKeyField: { key: 'eda.ask.nullsPerKeyField' },
   disguisedNulls: { key: 'eda.ask.disguisedNulls' },
   whereGapsCluster: { key: 'eda.ask.whereGapsCluster' },
-  valuesWithoutAMatch: { key: 'eda.ask.valuesWithoutAMatch', without: 'eda.ask.valuesWithoutAMatch.without' },
   distributionOfNumbers: { key: 'eda.ask.distributionOfNumbers' },
   distributionOfCategories: { key: 'eda.ask.distributionOfCategories' },
   sharePerSegment: { key: 'eda.ask.sharePerSegment' },
@@ -743,7 +742,6 @@ export function askOf(probe: ProbeKey, resource: EdaResource): Said {
       const updated = fields.find((field) => field.role === 'updatedAt');
       return named(updated ? { field: updated.name } : null);
     }
-    case 'valuesWithoutAMatch':
     case 'relationshipsHold': {
       const mapped = fields.filter((field) => field.mapped).map((field) => field.name);
       return named(mapped.length > 0 ? { fields: listed(mapped) } : null);

@@ -3,7 +3,8 @@
  * needed one is complete, what the EDA covers, and the shapes of the answers of the service eda. One definition for
  * eda and the web app (TR-ED-02).
  *
- * The EDA-Probes and their level per model type are the table of DEC-ED-11 and DEC-ED-12, with the three of DEC-ED-14;
+ * The EDA-Probes and their level per model type are the table of DEC-ED-11 and DEC-ED-12, with the three of DEC-ED-14,
+ * Values without a match taken into Relationships hold (DEC-ED-53);
  * the rows of the table are a fact of the EDA, counted by The grain holds and Nulls per Key Field (DEC-ED-32).
  * An EDA-Probe is set on its fields and gives a result per field, or per pair or group, or for the table as a whole
  * (DEC-ED-17); a needed one is complete once it has run, set on every field it applies to (DEC-ED-21). Data Hub runs
@@ -31,7 +32,6 @@ export const PROBE_KEYS = [
   'nullsPerKeyField',
   'disguisedNulls',
   'whereGapsCluster',
-  'valuesWithoutAMatch',
   'distributionOfNumbers',
   'distributionOfCategories',
   'sharePerSegment',
@@ -98,7 +98,6 @@ export const PROBES: Readonly<Record<ProbeKey, ProbeSpec>> = {
   nullsPerKeyField: { key: 'nullsPerKeyField', name: 'Nulls per Key Field', step: 'gaps', place: 'column', target: 'any', levels: levels(M, M, M, M, M, M), runs: true },
   disguisedNulls: { key: 'disguisedNulls', name: 'Disguised nulls', step: 'gaps', place: 'column', target: 'any', levels: levels(M, M, M, M, M, M), runs: true },
   whereGapsCluster: { key: 'whereGapsCluster', name: 'Where gaps cluster', step: 'gaps', place: 'column', target: 'any', levels: levels(S, S, S, C, S, C), runs: false },
-  valuesWithoutAMatch: { key: 'valuesWithoutAMatch', name: 'Values without a match', step: 'gaps', place: 'resource', target: 'mapped', levels: levels(M, M, M, M, M, M), runs: false },
   distributionOfNumbers: { key: 'distributionOfNumbers', name: 'Distribution of numbers', step: 'weight', place: 'column', target: 'numbers', levels: levels(M, M, M, M, M, M), runs: true },
   distributionOfCategories: { key: 'distributionOfCategories', name: 'Distribution of categories', step: 'weight', place: 'column', target: 'texts', levels: levels(M, M, M, M, M, M), runs: true },
   sharePerSegment: { key: 'sharePerSegment', name: 'Share per segment', step: 'weight', place: 'column', target: 'texts', levels: levels(S, S, S, S, S, C), runs: false },
@@ -108,7 +107,7 @@ export const PROBES: Readonly<Record<ProbeKey, ProbeSpec>> = {
   impossibleValues: { key: 'impossibleValues', name: 'Impossible values', step: 'correctness', place: 'column', target: 'unmapped', levels: levels(M, M, M, M, M, M), runs: false },
   storedAsText: { key: 'storedAsText', name: 'Numbers or dates stored as text', step: 'correctness', place: 'column', target: 'texts', levels: levels(S, S, S, S, S, S), runs: false },
   variants: { key: 'variants', name: 'Variants of one category', step: 'correctness', place: 'column', target: 'texts', levels: levels(S, S, S, M, C, S), runs: false },
-  relationshipsHold: { key: 'relationshipsHold', name: 'Relationships hold', step: 'correctness', place: 'resource', target: 'mapped', levels: levels(M, M, M, S, C, S), runs: false },
+  relationshipsHold: { key: 'relationshipsHold', name: 'Relationships hold', step: 'correctness', place: 'resource', target: 'mapped', levels: levels(M, M, M, M, M, M), runs: false },
   datesInOrder: { key: 'datesInOrder', name: 'Dates in order', step: 'correctness', place: 'columns', target: 'createdUpdated', levels: levels(null, M, null, null, null, null), runs: false },
   addsUpToSource: { key: 'addsUpToSource', name: 'The aggregate adds up to its source', step: 'correctness', place: 'resource', target: 'table', levels: levels(null, null, null, null, S, null), runs: false },
   derivedValuesAgree: { key: 'derivedValuesAgree', name: 'Derived values agree', step: 'relations', place: 'columns', target: 'pairs', levels: levels(C, C, C, C, C, C), runs: false },

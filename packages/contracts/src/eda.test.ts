@@ -19,8 +19,8 @@ const weekly: EdaResource = {
 };
 
 describe('the catalogue of EDA-Probes (TR-ED-02)', () => {
-  it('holds the 25 EDA-Probes of the table (DEC-ED-32), seven of which Data Hub runs', () => {
-    expect(PROBE_KEYS).toHaveLength(25);
+  it('holds the 24 EDA-Probes of the table (DEC-ED-32), Values without a match in Relationships hold (DEC-ED-53), seven of which Data Hub runs', () => {
+    expect(PROBE_KEYS).toHaveLength(24);
     expect(RUNNABLE_PROBES).toEqual(['grainHolds', 'dateRange', 'volumeOverTime', 'nullsPerKeyField', 'disguisedNulls', 'distributionOfNumbers', 'distributionOfCategories']);
     expect(PROBES.spread.levels).toMatchObject({ fact: 'must', aggregate: 'must', event: 'should' });
   });
@@ -51,7 +51,8 @@ describe('what an EDA-Probe applies to on a Resource', () => {
 describe('needed, complete, covered (DEC-ED-17, DEC-ED-21)', () => {
   it('needs ten EDA-Probes for this aggregate, its mapped Key Field among them, none complete before a run', () => {
     expect(neededOf(weekly, [])).toEqual({ total: 10, complete: 0 });
-    expect(isNeeded('relationshipsHold', weekly)).toBe(false);
+    // Relationships hold is Must for every model type once a Key Field is mapped (DEC-ED-53).
+    expect(isNeeded('relationshipsHold', weekly)).toBe(true);
   });
 
   it('completes an EDA-Probe only once it is set on every field it needs', () => {
