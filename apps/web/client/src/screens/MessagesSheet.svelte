@@ -5,7 +5,8 @@
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
-  import { type Conversation, type MessagesClient, SUBJECT_TITLES, WRITTEN_ON, type WrittenKind, type WrittenOn } from '../lib/messages.js';
+  import { type Conversation, LIST_ASKED, type MessagesClient, SUBJECT_TITLES, WRITTEN_ON, type WrittenKind, type WrittenOn } from '../lib/messages.js';
+  import AskListForm from './AskListForm.svelte';
   import DescriptionReport from './DescriptionReport.svelte';
   import MessageComposer from './MessageComposer.svelte';
   import MessageThread, { KIND_NAMES } from './MessageThread.svelte';
@@ -29,6 +30,8 @@
     start = null,
     report = null,
     onreported,
+    ask = null,
+    onasked,
     decides = false,
   }: {
     /** The kinds of Message the User may write (`messages.write`, DEC-PL-04); none hides the new Message. */
@@ -53,6 +56,13 @@
     report?: { field: string | null; quoted: string; should: string } | null;
     /** The form is sent or cancelled: a new Message is back on top. */
     onreported?: () => void;
+    /**
+     * A list of an Entity to ask the Data Team for, when Ask the Data Team on Relationships hold opened the slide-in: its
+     * form takes the place of a new Message (DEC-ED-60, MSG-RES-12). `entity` is how the row names the Entity.
+     */
+    ask?: { field: string; identity: string; entity?: string } | null;
+    /** The form is sent, or cancelled, with the Request when it was sent: a new Message is back on top. */
+    onasked?: (request: Conversation | null) => void;
     /** The User decides on Requests (`requests.decide`): a Request about a description from dbt takes it here. */
     decides?: boolean;
   } = $props();
@@ -105,6 +115,29 @@
           } catch (error) {
             console.error('The description could not be reported', error);
             return false;
+          }
+        }}
+      />
+    {/key}
+  {:else if ask}
+    {#key ask}
+      <AskListForm
+        field={ask.field}
+        identity={ask.identity}
+        entity={ask.entity}
+        subject={subject.name}
+        {owner}
+        oncancel={() => onasked?.(null)}
+        onsend={async (text) => {
+          try {
+            const answer = await client.askList(subject.id, { field: ask.field, identity: ask.identity, text });
+            if (answer.outcome === 'listed') return { listed: answer.list };
+            onchanged();
+            onasked?.(answer.message);
+            return 'sent';
+          } catch (error) {
+            console.error('The list could not be asked for', error);
+            return 'failed';
           }
         }}
       />
@@ -210,7 +243,7 @@
         {#if decides && message.kind === 'request' && message.state === 'waiting'}
           <RequestDecision
             {message}
-            note={t('messages.decision.resource', { writer: message.writer?.name ?? '' })}
+            note={t(message.type === LIST_ASKED ? 'messages.decision.list' : 'messages.decision.resource', { writer: message.writer?.name ?? '' })}
             ondecide={async (outcome, reason) => {
               await client.decide(message.id, outcome, reason);
               onchanged();

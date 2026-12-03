@@ -2553,7 +2553,7 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     expect(await screen.findByRole('complementary', { name: /^Zijn EDA opzetten · Weekly lead volume · 0 van 10/ })).toBeTruthy();
   });
 
-  it('opens an EDA-Probe in Query as the User\'s own query, opens its guide there, says where it came from as plain text, and takes its SQL again after a new run (DEC-ED-43 to DEC-ED-47)', async () => {
+  it('opens an EDA-Probe in Query as the User\'s own query, opens its guide there minimized, says where it came from as plain text, and takes its SQL again after a new run (DEC-ED-43 to DEC-ED-47, DEC-ED-67)', async () => {
     const fromEda = { resource: 'r2', probe: 'grainHolds', field: null, finding: null, ranAt: GRAIN_RUN.ranAt };
     let view = edaWith({ grainHolds: GRAIN_RUN });
     const calls = serve({
@@ -2577,8 +2577,11 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     await fireEvent.click(await main.findByRole('button', { name: /Openen in Query/ }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null } }));
     await vi.waitFor(() => expect(location.pathname).toBe('/query/q9'), { timeout: 3000 });
-    // The guide of the EDA opens in the Flow Box, the way back (DEC-ED-47).
-    expect(await box()).toBeTruthy();
+    // The guide of the EDA opens in the Flow Box, the way back (DEC-ED-47), minimized to its strip, so that the query
+    // keeps the width of the main area (DEC-ED-67).
+    const strip = within(await screen.findByRole('complementary', { name: /^Zijn EDA opzetten · Weekly lead volume · / }));
+    expect(strip.getByRole('button', { name: 'Maximaliseren' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Zijn EDA opzetten · Weekly lead volume' })).toBeNull();
     // Under its question, where it came from, as plain text, without a link back. Query loads as its own part of the
     // page, and the query is read after it: longer than the default wait on a busy machine.
     const origin = await screen.findByText(/^Uit de EDA: De Grain klopt, zoals hij liep op 21 nov/, {}, { timeout: 3000 });

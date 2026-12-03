@@ -31,6 +31,7 @@ import * as explored from './0029-explored.js';
 import * as descriptionReports from './0030-description-reports.js';
 import * as messageMarks from './0031-message-marks.js';
 import * as pitfallsAsItems from './0032-pitfalls-as-items.js';
+import * as listRequests from './0033-list-requests.js';
 
 /** The migrations of catalogue, by name; they run in the order of their names (TR-PF-09). */
 export const migrations: Record<string, Migration> = {
@@ -66,4 +67,5 @@ export const migrations: Record<string, Migration> = {
   '0030-description-reports': descriptionReports,
   '0031-message-marks': messageMarks,
   '0032-pitfalls-as-items': pitfallsAsItems,
+  '0033-list-requests': listRequests,
 };

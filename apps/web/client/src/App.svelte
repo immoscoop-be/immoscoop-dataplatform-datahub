@@ -24,6 +24,7 @@
     type Counts,
     createMessages,
     type Filter,
+    LIST_ASKED,
     type Message,
     MESSAGE_MARKS,
     type MessageMark,
@@ -655,12 +656,14 @@
 
   /**
    * Opens an EDA-Probe in Query (DEC-ED-43 to DEC-ED-45): eda makes the User's own query in the Project of the EDA, or
-   * answers the one there is; the guide of the EDA opens in the Flow Box if it was not, the way back to the EDA (DEC-ED-47),
-   * and the page goes to the query.
+   * answers the one there is; the guide of the EDA opens in the Flow Box, the way back to the EDA (DEC-ED-47), minimized
+   * to its strip, also when it was open, so that the query keeps the width of the main area (DEC-ED-67); and the page
+   * goes to the query.
    */
   async function openEdaQuery(resource: string, probe: ProbeKey, ask: OpenInQueryAsk): Promise<void> {
     const answer = await edaClient.openInQuery(resource, probe, ask);
-    if (flowBox.open?.flow !== 'eda' || flowBox.open.resource !== resource) guideEda(resource);
+    if (flowBox.open?.flow !== 'eda' || flowBox.open.resource !== resource) flowBox.show(resource, 'eda');
+    flowBox.minimize(true);
     refreshProjects();
     await refreshQueries();
     router.go(queryPath(answer.queryId));
@@ -784,10 +787,11 @@
     const key = `${subject.kind}:${subject.id}`;
     if (onObject?.key !== key) onObject = { key };
     messages.on(subject.kind, subject.id).then(
-      // What a person writes on it: Questions, Remarks and Signals (FR-CV-07), and a description from dbt reported as wrong (FR-CV-17).
+      // What a person writes on it: Questions, Remarks and Signals (FR-CV-07), a description from dbt reported as wrong (FR-CV-17)
+      // and a list of an Entity asked for (DEC-ED-60).
       (found) =>
         onObject?.key === key &&
-        (onObject = { key, messages: found.messages.filter((message) => ['question', 'remark', 'signal'].includes(message.kind) || message.type === REPORT), kinds: found.kinds }),
+        (onObject = { key, messages: found.messages.filter((message) => ['question', 'remark', 'signal'].includes(message.kind) || message.type === REPORT || message.type === LIST_ASKED), kinds: found.kinds }),
       (error: unknown) => {
         if (!(error instanceof Missing)) console.error('The Messages on this page could not be read', error);
         if (onObject?.key === key) onObject = { key, messages: [] };

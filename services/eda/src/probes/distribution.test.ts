@@ -16,7 +16,12 @@ describe('Distribution of numbers (FR-ED-10, DEC-ED-24, TR-ED-03)', () => {
     expect(sql).toContain('from unnest([1.0, 2.0, 2.5, 5.0, 10.0]) as step');
     expect(sql).toContain('order by abs(ceil(span / candidate) - 12), candidate desc');
     expect(sql).toContain('if(low < 0, floor(low / width) * width, 0) as start');
-    expect(sql).toContain('if(v >= tail_from, -1, cast(floor((v - start) / width + 1e-9) as int64)) as bin');
+    expect(sql).toContain('if(v >= f.tail_from, -1, cast(floor((v - f.start) / f.width + 1e-9) as int64)) as bin');
+    // Each row finds the bounds of its field in one row of all fields, never by a join on field_index, which BigQuery
+    // would hash under one key per field: minutes of compute on a table of a million rows.
+    expect(sql).toContain('(select as struct x.* from unnest(bounds.b) as x where x.field_index = eda_row.field_index) as f');
+    expect(sql).toContain('cross join bounds');
+    expect(sql).not.toMatch(/join bounded using \(field_index\)/);
     expect(sql).toContain('struct(0 as field_index, cast(null as float64) as width, cast(null as float64) as tail_from)');
     // The table once: the second pass reads the first, never the table again by another name.
     expect(sql.match(/from `immoscoop/g)).toHaveLength(1);
