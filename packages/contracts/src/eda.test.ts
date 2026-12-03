@@ -97,6 +97,15 @@ describe('needed, complete, covered (DEC-ED-17, DEC-ED-21)', () => {
     expect(neededOf(weekly, runs)).toEqual({ total: 10, complete: 2 });
   });
 
+  it('never completes Date range or Volume over time run on dates added while no field holds the date of its role (DEC-ED-58)', () => {
+    const roleless = { ...weekly, fields: weekly.fields.map((field) => (field.role === 'period' ? { ...field, role: null } : field)) };
+    expect(appliesTo('dateRange', roleless).block).toBe('noRoleDate');
+    expect(isNeeded('volumeOverTime', roleless)).toBe(true);
+    expect(isComplete('dateRange', roleless, [{ probe: 'dateRange', fields: ['week_start'] }])).toBe(false);
+    expect(isComplete('volumeOverTime', roleless, [{ probe: 'volumeOverTime', fields: ['week_start'] }])).toBe(false);
+    expect(isComplete('volumeOverTime', weekly, [{ probe: 'volumeOverTime', fields: ['week_start'] }])).toBe(true);
+  });
+
   it('shows per field what covers it, and what a Key Field still needs', () => {
     const runs = [{ probe: 'nullsPerKeyField' as const, fields: ['week_start', 'lead_source', 'lead_count'] }];
     const { fields, places } = coverage(weekly, runs);

@@ -213,7 +213,7 @@ Nulls per Key Field is set on every Key Field, mapped ones too, and has no param
 <a id="fr-ed-09"></a>
 ### FR-ED-09 · Volume over time, with empty periods
 
-**Status:** Specified · **Source:** Max, 2026-11-21 ([DEC-ED-23](#dec-ed-23), [DEC-ED-59](#dec-ed-59)) · **Screens:** [eda-probe-volume](../../design/screens/eda-probe-volume.html)
+**Status:** Implemented · **Source:** Max, 2026-11-21 ([DEC-ED-23](#dec-ed-23), [DEC-ED-59](#dec-ed-59)) · **Screens:** [eda-probe-volume](../../design/screens/eda-probe-volume.html)
 
 Volume over time is set on the date its role names, which it needs, and on any other date added, each with its own result. While no field holds the date its role names, it runs on the dates added and stays incomplete, saying where to record that date ([DEC-ED-58](#dec-ed-58)). It counts per the unit of its date, the rows, and for an aggregate or a fact also the sum of the field that adds up. Its result per date: a sentence; the volume over the whole history, drawn per 7, 14, 21 or 28 days as chosen on the chart, the periods without rows hatched, the current one dotted; and how calm each unit is, against its own average: lowest to highest, P25 to P75, the median, and the standard deviation, also as a share of the average. Data Hub reads a period without rows between the first and the last as look at this, and as expected otherwise.
 
@@ -296,7 +296,7 @@ Distribution of categories is set on the text fields among the Key Fields, which
 <a id="fr-ed-18"></a>
 ### FR-ED-18 · Date range
 
-**Status:** Specified · **Source:** Claude, 2026-11-21, confirmed by Max on 2026-11-22 ([DEC-ED-34](#dec-ed-34)) · **Screens:** [eda-probe-daterange](../../design/screens/eda-probe-daterange.html)
+**Status:** Implemented · **Source:** Claude, 2026-11-21, confirmed by Max on 2026-11-22 ([DEC-ED-34](#dec-ed-34)) · **Screens:** [eda-probe-daterange](../../design/screens/eda-probe-daterange.html)
 
 Date range is set on the date its role names, which it needs, and on any other date added, each with its own result: the first and the last value, the periods between, how many periods the last is behind the current one, and how many lie before the Reliable Since of the Resource Card, on a timeline with today. Data Hub reads it as expected when the last is the current period or the one before, and as look at this when it is behind. While no field holds the date its role names, it runs on the dates added and stays incomplete, saying where to record that date ([DEC-ED-58](#dec-ed-58)).
 

@@ -443,7 +443,12 @@
   const notRun = $derived(lastRun ? rows.length - ran.length : 0);
 
   const BLOCK_TEXTS: Readonly<Record<string, string>> = { noGrain: 'eda.block.noGrain', noRoleDate: 'eda.block.noRoleDate', nothing: 'eda.block.nothing' };
-  const blocked = $derived(shown?.applies.block ?? null);
+  /**
+   * Date range and Volume over time on a Resource whose model type names no date yet: they run on the dates added, and
+   * stay incomplete until a field holds that date (DEC-ED-58); with none added, they wait.
+   */
+  const roleless = $derived(dates && shown?.applies.block === 'noRoleDate');
+  const blocked = $derived(roleless && setOn.length > 0 ? null : (shown?.applies.block ?? null));
 
   // Opened to run: it runs once, as it opens, where Run could (DEC-UX-405).
   const runOnArrival = untrack(() => runNow);
@@ -567,9 +572,10 @@
       {/if}
     </div>
   </div>
-  {#if blocked || approve !== null || queryProblem || refused || failed || needsRule.length > 0}
+  {#if blocked || roleless || approve !== null || queryProblem || refused || failed || needsRule.length > 0}
     <div class="notes">
-      {#if blocked}<p class="note" role="status"><Icon name="warning-circle-fill" />{t(BLOCK_TEXTS[blocked] ?? 'eda.block.nothing')}</p>{/if}
+      {#if blocked}<p class="note" role="status"><Icon name="warning-circle-fill" />{t(blocked === 'noRoleDate' && dates ? 'eda.block.noRoleDate.none' : (BLOCK_TEXTS[blocked] ?? 'eda.block.nothing'))}</p>
+      {:else if roleless}<p class="note" role="status"><Icon name="warning-circle-fill" /><span><Sentence key="eda.block.noRoleDate.added" names={{ fields: setOn.join(', ') }} /></span></p>{/if}
       {#if approve !== null}<p class="note quiet">{t('eda.run.approve', { bytes: formatBytes(approve, language) })}</p>{/if}
       {#if queryProblem}<p class="note" role="alert"><Icon name="warning-fill" />{queryProblem}</p>{/if}
       {#if refused}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.run.refused', { reason: refused })}</p>{/if}

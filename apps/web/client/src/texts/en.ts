@@ -2999,6 +2999,8 @@ export default {
   'eda.params.disguised.not': 'Only the empty values, apart: Nulls per Key Field. One value written two ways, such as Web and web: Variants of one category.',
   'eda.block.noGrain': 'It cannot run yet: the Data Team records its Grain first, in the Resource, by Edit Grain and relations.',
   'eda.block.noRoleDate': 'It cannot run yet: its model type names no date to count by. The Data Team records it first, in the Resource, by Edit Grain and relations.',
+  'eda.block.noRoleDate.none': 'It cannot run yet: its model type names no date. Add a date to run it on; it stays incomplete until the Data Team records that date in the Resource, by Edit Grain and relations.',
+  'eda.block.noRoleDate.added': 'It runs on the dates added, here {fields}, but stays incomplete until a field holds the date its model type names. The Data Team records it in the Resource, by Edit Grain and relations.',
   'eda.block.nothing': 'It cannot run here: no field of this Resource fits it.',
   'eda.block.added': 'added',
   'eda.block.noRole': 'no role',

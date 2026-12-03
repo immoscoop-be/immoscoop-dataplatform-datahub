@@ -52,8 +52,13 @@ describe('what an EDA-Probe is set on when it runs (DEC-ED-13, DEC-ED-17)', () =
     const fields = WEEKLY.resource.fields.map((field) => ({ ...field, grain: false, role: null, keyField: false }));
     const bare = { ...WEEKLY, resource: { ...WEEKLY.resource, fields } };
     expect(settingOf('grainHolds', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/records its grain first/) });
-    expect(settingOf('volumeOverTime', bare, { fields: ['loaded_at'] })).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/date of its model type/) });
-    expect(settingOf('dateRange', bare, { fields: ['loaded_at'] })).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/date of its model type/) });
+    // Without the date its model type names, Date range and Volume over time run on the dates added (DEC-ED-58), and
+    // say what is missing with none added.
+    expect(settingOf('volumeOverTime', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/date of its model type.*set it on a date/) });
+    expect(settingOf('dateRange', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/date of its model type.*set it on a date/) });
+    expect(settingOf('volumeOverTime', bare, { fields: ['loaded_at'] })).toEqual({ fields: ['loaded_at'], params: {} });
+    expect(settingOf('dateRange', bare, { fields: ['loaded_at', 'week_start'] })).toEqual({ fields: ['week_start', 'loaded_at'], params: {} });
+    expect(settingOf('dateRange', bare, { fields: ['lead_source'] })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/not a date/) });
     expect(settingOf('distributionOfCategories', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/choose its fields/) });
     expect(settingOf('distributionOfCategories', bare, { fields: ['lead_channel'] })).toEqual({ fields: ['lead_channel'], params: {} });
     expect(settingOf('nullsPerKeyField', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/choose its fields/) });

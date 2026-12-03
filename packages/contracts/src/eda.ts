@@ -263,9 +263,15 @@ export interface RunCover {
   fields: string[];
 }
 
-/** Whether a needed EDA-Probe is complete: a run of it is set on every field it needs (DEC-ED-17, DEC-ED-21). */
+/**
+ * Whether a needed EDA-Probe is complete: a run of it is set on every field it needs (DEC-ED-17, DEC-ED-21). One set on
+ * a date while no field holds the date its model type names ran on the dates added, and is never complete until a
+ * field does (DEC-ED-58).
+ */
 export function isComplete(probe: ProbeKey, resource: EdaResource, runs: readonly RunCover[]): boolean {
-  const needs = appliesTo(probe, resource).needs;
+  const applies = appliesTo(probe, resource);
+  if (applies.block === 'noRoleDate') return false;
+  const needs = applies.needs;
   return runs.some((run) => run.probe === probe && needs.every((field) => run.fields.includes(field)));
 }
 

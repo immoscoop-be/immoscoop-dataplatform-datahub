@@ -40,7 +40,8 @@ export interface SettingProblem {
 /** Why it cannot run on a Resource, in a sentence, by what it is missing (TR-ED-02). */
 const BLOCKED: Record<'noGrain' | 'noRoleDate' | 'nothing', string> = {
   noGrain: 'The grain of this Resource is not recorded yet: the Data Team records its grain first (FR-ED-07).',
-  noRoleDate: 'No field of this Resource holds the date of its model type yet: the Data Admin records it first (DEC-ED-23).',
+  noRoleDate:
+    'No field of this Resource holds the date of its model type yet: set it on a date to run it, which leaves it incomplete until the Data Admin records that date (DEC-ED-23, DEC-ED-58).',
   nothing: 'This Resource has no field this EDA-Probe can be set on.',
 };
 
@@ -77,7 +78,10 @@ export function settingOf(
     return { problem: 'blocked', message: `${PROBES[probe].name} is not offered for ${source.resource.modelType ? `a Resource of the model type ${source.resource.modelType}` : 'a Resource without a model type'} (DEC-ED-12).` };
   }
   const applies = appliesTo(probe, source.resource);
-  if (applies.block === 'noGrain' || applies.block === 'noRoleDate') return { problem: 'blocked', message: BLOCKED[applies.block] };
+  // Without the date its model type names, Date range and Volume over time still run on the dates added, never complete
+  // until a field holds it (DEC-ED-58); with none added, they say what is missing below.
+  const onAdded = applies.block === 'noRoleDate' && PROBES[probe].target === 'roleDate' && given.fields !== undefined;
+  if (applies.block === 'noGrain' || (applies.block === 'noRoleDate' && !onAdded)) return { problem: 'blocked', message: BLOCKED[applies.block] };
 
   const order = source.resource.fields.map((field) => field.name);
   let fields: string[];

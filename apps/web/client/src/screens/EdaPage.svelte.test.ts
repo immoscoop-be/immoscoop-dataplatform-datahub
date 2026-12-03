@@ -1025,6 +1025,20 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     expect(screen.getByRole('status').textContent).toContain('the Data Team records its Grain first');
   });
 
+  it('runs Date range on a date added while no field holds the date of its model type, and says it stays incomplete (DEC-ED-58)', async () => {
+    const roleless = { ...WEEKLY, fields: WEEKLY.fields.map((field) => (field.role === 'period' ? { ...field, role: null } : field)) };
+    const { client } = show(viewOf({}, roleless), { probe: 'dateRange' });
+    const run = await screen.findByRole('button', { name: /^Run$/ });
+    expect((run as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toContain('Add a date to run it on; it stays incomplete until the Data Team records that date');
+    await fireEvent.click(screen.getByRole('button', { name: /Add a date/ }));
+    expect(rowNames()).toEqual(['week_start']);
+    expect((screen.getByRole('button', { name: /^Run$/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('status').textContent).toContain('It runs on the dates added, here week_start, but stays incomplete until a field holds the date its model type names.');
+    await fireEvent.click(screen.getByRole('button', { name: /^Run$/ }));
+    expect(client.run).toHaveBeenLastCalledWith('r2', 'dateRange', { fields: ['week_start'] });
+  });
+
   it('draws The Grain holds in one row for the table, without Remove: the Grain values on more than one row, the numbers and examples (FR-ED-07)', async () => {
     show(viewOf({ grainHolds: GRAIN_TWICE }), { probe: 'grainHolds' });
     const card = within(await screen.findByRole('article', { name: 'week_start, lead_source' }));

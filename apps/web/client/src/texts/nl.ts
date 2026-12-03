@@ -2998,6 +2998,8 @@ export default {
   'eda.params.disguised.not': 'Enkel de lege waarden, apart: Lege waarden per Key Field. Eén waarde in twee schrijfwijzen, zoals Web en web: Varianten van één categorie.',
   'eda.block.noGrain': 'Hij kan nog niet lopen: het Data Team legt eerst zijn Grain vast, in de Resource, via Grain en relaties bewerken.',
   'eda.block.noRoleDate': 'Hij kan nog niet lopen: zijn modeltype noemt geen datum om op te tellen. Het Data Team legt die eerst vast, in de Resource, via Grain en relaties bewerken.',
+  'eda.block.noRoleDate.none': 'Hij kan nog niet lopen: zijn modeltype noemt geen datum. Voeg een datum toe om hem daarop te laten lopen; hij blijft onvolledig tot het Data Team die datum vastlegt in de Resource, via Grain en relaties bewerken.',
+  'eda.block.noRoleDate.added': 'Hij loopt op de toegevoegde datums, hier {fields}, maar blijft onvolledig tot een veld de datum houdt die zijn modeltype noemt. Het Data Team legt die vast in de Resource, via Grain en relaties bewerken.',
   'eda.block.nothing': 'Hij kan hier niet lopen: geen veld van deze Resource past erbij.',
   'eda.block.added': 'toegevoegd',
   'eda.block.noRole': 'geen rol',
