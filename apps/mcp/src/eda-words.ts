@@ -8,6 +8,9 @@ import type {
   EdaStatus,
   EdaStep,
   GrainResult,
+  ImpossibleResult,
+  ImpossibleRule,
+  ImpossibleWhere,
   NullsResult,
   OwnerReading,
   ProbeKey,
@@ -17,7 +20,7 @@ import type {
   VolumeResult,
 } from '@datahub/contracts/eda';
 import type { TypeRole } from '@datahub/contracts/model-types';
-import { asksReading, DISGUISED_NINES, headOf, PROBES } from '@datahub/contracts/eda';
+import { anyValueOf, asksReading, DISGUISED_NINES, headOf, PROBES } from '@datahub/contracts/eda';
 
 /**
  * The EDA of a Resource in words (FR-ED-15, FR-ED-16): the result of each EDA-Probe Data Hub runs in a sentence, and its
@@ -78,6 +81,8 @@ export function nextWhy(probe: ProbeKey, fields: readonly string[]): string {
       return 'It shows where the weight of the texts among the Key Fields lies: which few values bring most of it.';
     case 'disguisedNulls':
       return 'It finds the values that fill a field but say nothing, such as n/a or 1900-01-01: Gaps that Nulls per Key Field cannot see.';
+    case 'impossibleValues':
+      return `It finds the values that cannot be, such as a date in the future or a negative count, by the rules of ${listed(fields)}: such a value is wrong for certain.`;
     default:
       return '';
   }
@@ -226,8 +231,12 @@ function volumeSentences(results: readonly ResultView[]): string {
   const only = results[0];
   if (results.length === 1 && only) return volumeSentence(only.data as VolumeResult);
   const empties = results.reduce((sum, result) => sum + (result.data as VolumeResult).empty.length, 0);
-  const dates = listed(results.map((result) => result.subject));
-  return empties > 0 ? `${many(empties, 'period', 'periods')} without any row, by ${dates}.` : `No period without rows, by ${dates}.`;
+  if (empties === 0) return `No period without rows, by ${listed(results.map((result) => result.subject))}.`;
+  // Per date, so that a date without any empty period is not taken for one that has them.
+  const some = results.filter((result) => (result.data as VolumeResult).empty.length > 0).map((result) => `${number((result.data as VolumeResult).empty.length)} by ${code(result.subject)}`);
+  const none = results.filter((result) => (result.data as VolumeResult).empty.length === 0).map((result) => result.subject);
+  const said = some.length <= 1 ? (some[0] ?? '') : `${some.slice(0, -1).join(', ')} and ${some.at(-1)}`;
+  return `${many(empties, 'period', 'periods')} without any row: ${said}${none.length > 0 ? `; ${listed(none)} ${none.length === 1 ? 'has' : 'have'} none` : ''}.`;
 }
 
 // ----------------------------------------------------------------------------------------------------------------
@@ -393,6 +402,99 @@ function dateRangeSentences(results: readonly ResultView[]): string {
 // ----------------------------------------------------------------------------------------------------------------
 // A run, in words and numbers
 
+// ----------------------------------------------------------------------------------------------------------------
+// Impossible values (FR-ED-25)
+
+/**
+ * A rule in words, as the window of a rule says it. The values of only these values and of a condition are values of
+ * the data, ticked from what Data Hub found: they reach Claude only when results may (FR-CL-28).
+ */
+export function ruleWords(rule: ImpossibleRule, values: boolean): string {
+  const what = ((): string => {
+    switch (rule.kind) {
+      case 'notInFuture':
+        return 'not in the future';
+      case 'monday':
+        return 'a Monday';
+      case 'notBefore':
+        return `not before ${periodDay(rule.day)}`;
+      case 'notNegative':
+        return 'not negative';
+      case 'notBelow':
+        return `not below ${number(rule.number)}`;
+      case 'notAbove':
+        return `not above ${number(rule.number)}`;
+      case 'notZero':
+        return 'not zero';
+      case 'wholeNumber':
+        return 'a whole number';
+      case 'onlyValues':
+        return values ? `only ${rule.values.map((value) => JSON.stringify(value)).join(', ')}` : `only ${many(rule.values.length, 'value', 'values')} the Owner ticked`;
+      case 'anyValue':
+        // Its why is the Owner's text, not a value of the data (DEC-ED-57).
+        return `any value can be true: ${JSON.stringify(rule.why)}`;
+    }
+  })();
+  if (!rule.condition) return what;
+  const { kind, field, value } = rule.condition;
+  const shown = values ? (typeof value === 'string' ? JSON.stringify(value) : String(value)) : 'the value the Owner gave';
+  return `${what}, ${kind === 'unless' ? 'unless' : 'only when'} ${code(field)} is ${shown}`;
+}
+
+/** The rules a field breaks, with the rows that break each: the rules no row breaks left out. */
+function brokenRules(result: ImpossibleResult, values: boolean): string {
+  return result.rules
+    .filter((one) => one.broken > 0)
+    .map((one) => `${ruleWords(one.rule, values)} on ${number(one.broken)}`)
+    .join('; ');
+}
+
+/** The result of a field no rule limits: it holds Any value can be true (DEC-ED-57). */
+const isFree = (result: ImpossibleResult): boolean => anyValueOf(result.rules.map((one) => one.rule)) !== undefined;
+
+/**
+ * Where the rows that break a rule lie (TR-ED-15): the value another Key Field holds on all of them, named only when
+ * values may reach Claude (FR-CL-28), and the days of the date of its time role they fall on.
+ */
+function whereWords(where: ImpossibleWhere | null, values: boolean): string {
+  if (!where) return '';
+  const parts: string[] = [];
+  if (where.shared.length > 0) parts.push(`all ${where.shared.map((one) => (values ? `${code(one.field)} ${JSON.stringify(one.value)}` : `the same ${code(one.field)}`)).join(', ')}`);
+  if (where.date && where.first && where.last) {
+    parts.push(where.first === where.last ? `${code(where.date)} ${periodDay(where.first)}` : `${code(where.date)} from ${periodDay(where.first)} to ${periodDay(where.last)}`);
+  }
+  return parts.length > 0 ? ` They lie in ${parts.join(', ')}.` : '';
+}
+
+/** A field of Impossible values in a sentence: no rule limits it, none of its rules broken, or on how many rows, which rules and where. */
+function impossibleFieldSentence(field: string, result: ImpossibleResult, values: boolean): string {
+  const free = anyValueOf(result.rules.map((one) => one.rule));
+  if (free) return `No rule limits ${code(field)}: any value can be true, as the Owner says: ${JSON.stringify(free.why)}.`;
+  if (result.broken === 0) return `${code(field)} breaks none of its rules: ${many(result.filled, 'row has', 'rows have')} a value.`;
+  return `${code(field)} breaks a rule on ${many(result.broken, 'row', 'rows')} of ${number(result.filled)} with a value: ${brokenRules(result, values)}.${whereWords(result.where, values)}`;
+}
+
+function impossibleSentence(results: readonly ResultView[]): string {
+  const data = (result: ResultView) => result.data as ImpossibleResult;
+  const broken = results.filter((result) => data(result).broken > 0);
+  const clean = results.filter((result) => data(result).broken === 0 && !isFree(data(result))).map((result) => result.subject);
+  const free = results.filter((result) => isFree(data(result))).map((result) => result.subject);
+  const first = results[0];
+  const freeSaid = free.length > 0 ? ` No rule limits ${listed(free)}: any value can be true.` : '';
+  if (broken.length === 0 && first) return `No field it is set on has an impossible value: ${many(results.length, 'field', 'fields')}, ${many(data(first).rows, 'row', 'rows')}.${freeSaid}`;
+  const parts = broken.map((result) => impossibleFieldSentence(result.subject, data(result), false));
+  if (clean.length > 0) parts.push(`${listed(clean)} ${clean.length === 1 ? 'breaks' : 'break'} none of ${clean.length === 1 ? 'its' : 'their'} rules.`);
+  return `${parts.join(' ')}${freeSaid}`;
+}
+
+/** What a field of Impossible values holds, by its kind: its first and last day, its lowest and highest, or how many values. */
+function impossibleRange(result: ImpossibleResult): string {
+  if (result.dates) return result.dates.first && result.dates.last ? `${periodDay(result.dates.first)} – ${periodDay(result.dates.last)}` : '–';
+  if (result.numbers) return result.numbers.lowest !== null && result.numbers.highest !== null ? `${number(result.numbers.lowest)} – ${number(result.numbers.highest)}` : '–';
+  if (result.texts) return many(result.texts.values, 'value', 'values');
+  return '–';
+}
+
 /** The reading of an EDA-Probe as a whole: look at this before for you to judge, before as expected. */
 export function overallReading(results: readonly Pick<ResultView, 'reading'>[]): DataHubReading | null {
   if (results.length === 0) return null;
@@ -422,6 +524,8 @@ export function conclusionOf(probe: ProbeKey, results: readonly ResultView[], gr
       return categoriesSentences(results);
     case 'disguisedNulls':
       return disguisedSentence(results);
+    case 'impossibleValues':
+      return impossibleSentence(results);
     default:
       return '';
   }
@@ -555,6 +659,20 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
           return row(result, [cell, found], disguisedWhy(data), detail);
         }),
       };
+    case 'impossibleValues':
+      return {
+        columns: ['Field', 'Breaks a rule', 'Its rules', 'Range'],
+        bar: false,
+        rows: results.map((result) => {
+          const data = result.data as ImpossibleResult;
+          const cell = data.broken === 0 ? '0' : `${number(data.broken)} · ${percent(data.broken, data.filled)}`;
+          const rules = data.rules.map((one) => ruleWords(one.rule, values)).join('; ') || '–';
+          // The values that break a rule are values of the data: they reach Claude only when results may (FR-CL-28).
+          const named = values && data.breaking.length > 0 ? ` The values that break one most: ${data.breaking.map((one) => `${JSON.stringify(one.value)} on ${number(one.rows)}`).join(', ')}.` : '';
+          const detail = `${impossibleFieldSentence(result.subject, data, values)}${named} Its rules: ${rules}.`;
+          return row(result, [cell, rules, impossibleRange(data)], data.broken > 0 ? 'a value that breaks a rule is wrong for certain' : null, detail);
+        }),
+      };
     default:
       return { columns: ['Field'], bar: false, rows: [] };
   }
@@ -583,6 +701,27 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
     case 'distributionOfCategories': {
       const { top, ...rest } = data as CategoriesResult;
       return { ...rest, top: values ? top : top.map(({ weight, share: part }) => ({ weight, share: part })) };
+    }
+    case 'impossibleValues': {
+      const result = data as ImpossibleResult;
+      // The periods of a date and the bins of a number are drawn by the chart, and stay in Data Hub.
+      const dates = result.dates ? { first: result.dates.first, last: result.dates.last, unit: result.dates.unit, periods: result.dates.periods.length, after: result.dates.after } : null;
+      const numbers = result.numbers ? { lowest: result.numbers.lowest, median: result.numbers.median, highest: result.numbers.highest } : null;
+      if (values) return { ...result, dates, numbers };
+      // Without values: the rows each value breaks a rule on, the rules in words, how many values a text holds, and
+      // where the breaking rows lie by their days and rows, without the values of the other Key Fields.
+      const where = result.where
+        ? { ...result.where, combinations: result.where.combinations.map(({ day, rows }) => ({ day, rows })), shared: result.where.shared.map(({ field }) => ({ field })) }
+        : null;
+      return {
+        ...result,
+        dates,
+        numbers,
+        rules: result.rules.map(({ rule, broken }) => ({ kind: rule.kind, by: rule.by, rule: ruleWords(rule, false), broken })),
+        breaking: result.breaking.map(({ rows }) => ({ rows })),
+        texts: result.texts ? { values: result.texts.values, top: result.texts.top.map(({ rows }) => ({ rows })) } : null,
+        where,
+      };
     }
     default:
       return { ...data };

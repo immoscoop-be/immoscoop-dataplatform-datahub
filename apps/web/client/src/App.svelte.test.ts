@@ -2540,7 +2540,7 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     // whatever else misses more (DEC-ED-37).
     expect(guide.getByRole('button', { name: /^De Grain klopt/ }).getAttribute('aria-expanded')).toBe('true');
     expect(guide.getByRole('button', { name: /^Lege waarden per Key Field/ }).getAttribute('aria-expanded')).toBe('false');
-    expect(guide.getByText(/Nog 10 te gaan, waarvan 3 eraan komen: ze tellen toch mee/)).toBeTruthy();
+    expect(guide.getByText(/Nog 10 te gaan, waarvan 2 eraan komen: ze tellen toch mee/)).toBeTruthy();
     // It stays open on every other page; its Resource leads back to its EDA, where, opened there, it stays open.
     await fireEvent.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Query' }));
     const away = within(await box());

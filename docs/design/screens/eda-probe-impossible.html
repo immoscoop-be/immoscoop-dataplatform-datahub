@@ -23,11 +23,17 @@
   in its list marked, and a condition, unless or only when another field has a value (DEC-ED-49), with how it reads.
   A rule of one's own in SQL is not offered for now (DEC-ED-48). A rule added runs with Run again; the EDA-Probe stays
   complete. Known… and A problem… select the reading and open its sheet, as on every EDA-Probe (DEC-UX-388).
+  Any value can be true (DEC-ED-57), drawn on lead_channel as built: the window of a rule offers it beside Only these
+  values, without a condition, with a Why row in its place, the why of the Owner for whoever reads the EDA; once added
+  it stands alone on the grey, with its why, its values no longer to tick and no Add a rule, and Run no longer waits for
+  the field. After the run its card says only that no rule limits it, with the why in place of a chart, its rows and
+  how many are empty; the conclusion over the fields names it apart, and it has nothing to read.
   Switches: Run, A rule to give (the default, ?run=before) or Its result (?run=after); Add a rule, Closed, The window
-  (?rule=menu) or A rule added (?rule=added); ?sheet=known or ?sheet=problem, with ?run=after; ?theme=dark.
+  (?rule=menu), A rule added (?rule=added), the window of Any value can be true (?rule=anymenu) or Any value can be
+  true added (?rule=any), its card with ?run=after; ?sheet=known or ?sheet=problem, with ?run=after; ?theme=dark.
   Requirements: FR-ED-25.
-  Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-28, DEC-ED-30, DEC-ED-31, DEC-ED-45, DEC-ED-48, DEC-ED-49, DEC-UX-325,
-  DEC-UX-332, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397.
+  Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-28, DEC-ED-30, DEC-ED-31, DEC-ED-45, DEC-ED-48, DEC-ED-49, DEC-ED-57,
+  DEC-UX-325, DEC-UX-332, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -316,6 +322,10 @@
   .rule-win .pe-opts > label { gap: 6px; }
   .rw-reads { margin: 0; font-size: var(--text-small); font-weight: 500; }
   .fchip { display: inline-flex; gap: 5px; align-items: center; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-sub); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--text-primary); }
+  .rw-why { box-sizing: border-box; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font: inherit; font-size: var(--text-small); color: var(--text-primary); }
+  .rc-free { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-sub); font-size: var(--text-small); color: var(--text-primary); }
+  .rc-free > i { font-size: 16px; margin-top: 2px; color: var(--text-muted); }
+  .rc-free small { display: block; color: var(--text-secondary); font-size: var(--text-meta); line-height: 1.45; }
   body:has(.rule-win:not([hidden])) .proto-switch { display: none; }
 </style>
 </head>
@@ -432,11 +442,38 @@
  <button class="seg on" data-target="none" role="tab" aria-selected="true">Closed</button>
  <button class="seg" data-target="menu" role="tab" aria-selected="false">The window</button>
  <button class="seg" data-target="added" role="tab" aria-selected="false">A rule added</button>
+ <button class="seg" data-target="anymenu" role="tab" aria-selected="false">Any value: the window</button>
+ <button class="seg" data-target="any" role="tab" aria-selected="false">Any value added</button>
 </div>
 <div class="proto-switch" data-group="run" role="tablist" aria-label="Prototype: before or after its first run" style="left:110px;right:auto">Run
  <button class="seg on" data-target="before" role="tab" aria-selected="true">A rule to give</button>
  <button class="seg" data-target="after" role="tab" aria-selected="false">Its result</button>
 </div>
+<section class="float-win pm-win rule-win" id="rwa" role="dialog" aria-modal="false" aria-labelledby="rwa-title" data-pane-group="rule" data-pane="anymenu" hidden>
+ <div class="float-head" title="Drag to move">
+  <i class="ph ph-dots-six-vertical float-grip" aria-hidden="true"></i>
+  <i class="ph ph-list-checks" style="font-size:17px;color:var(--text-secondary)" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta">Rule of lead_channel · Impossible values</div><div class="float-title" id="rwa-title">New rule</div></div>
+  <button class="icon-btn float-fold" aria-label="Fold" aria-expanded="true"><i class="ph ph-minus"></i></button>
+  <button class="icon-btn" type="button" data-go="rule:none" aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <div class="float-body pm-body">
+  <div class="pm-form">
+   <div class="pe-row"><span class="pe-label">Field</span><div><span class="fchip"><i class="ph ph-key"></i>lead_channel</span><p class="pe-hint">The rules a text can have.</p></div></div>
+   <div class="pe-row"><span class="pe-label">Rule</span><div><div class="kind-grid" role="radiogroup" aria-label="Rule">
+    <button class="kind-opt had" type="button" role="radio" aria-checked="false" disabled title="In its list, yours to give"><i class="ph ph-check"></i>Only these values</button>
+    <button class="kind-opt on" type="button" role="radio" aria-checked="true"><i class="ph ph-asterisk"></i>Any value can be true</button>
+   </div><p class="pe-hint">Ticked: already in its list.</p></div></div>
+   <div class="pe-row"><label class="pe-label" for="rwa-why">Why</label><div><input class="rw-why" id="rwa-why" type="text" maxlength="200" placeholder="such as: an identifier from the tracker" value="Free text of the partner form: any channel a partner names can be true."><p class="pe-hint">Say why no value of it can be impossible, for whoever reads the EDA. It is its only rule, without a condition.</p></div></div>
+   <div class="pe-row"><span class="pe-label">It reads</span><div><p class="rw-reads">Any value can be true.</p><p class="pe-hint" data-any-runs>It runs with Run.</p></div></div>
+  </div>
+ </div>
+ <div class="float-foot">
+  <span style="flex:1"></span>
+  <button class="btn-quiet" type="button" data-go="rule:none">Cancel</button>
+  <button class="btn-primary" type="button" data-go="rule:any">Add the rule</button>
+ </div>
+</section>
 <section class="float-win pm-win rule-win" id="rw" role="dialog" aria-modal="false" aria-labelledby="rw-title" data-pane-group="rule" data-pane="menu" hidden>
  <div class="float-head" title="Drag to move">
   <i class="ph ph-dots-six-vertical float-grip" aria-hidden="true"></i>
@@ -478,9 +515,11 @@
   const PROBES = ['daterange', 'grain', 'volume', 'distribution', 'disguised'];
   const NAMES = { impossible: 'Impossible values', daterange: 'Date range', grain: 'The Grain holds', volume: 'Volume over time, with empty periods', distribution: 'Distribution of numbers', disguised: 'Disguised nulls' };
   const probe = 'impossible';
-  // Before its first run (the default) or after it; and the rule added to lead_count, its window open or not.
+  // Before its first run (the default) or after it; the rule added to lead_count, its window open or not; and Any value
+  // can be true on lead_channel, its window open or added (DEC-ED-57).
   let notRun = params.get('run') !== 'after';
-  let ruleState = ['menu', 'added'].includes(params.get('rule')) ? params.get('rule') : 'none';
+  let ruleState = ['menu', 'added', 'anymenu', 'any'].includes(params.get('rule')) ? params.get('rule') : 'none';
+  const WHY = 'Free text of the partner form: any channel a partner names can be true.';
   document.getElementById('title').textContent = NAMES[probe];
 
   // A card: its title, chart, numbers, conclusion, and its state: open, read (with the reading) or nothing to read.
@@ -513,6 +552,14 @@
         conclusion: '<b>4 rows have tv</b>, which is not one of its values: all lead_source partner, in weeks of September 2026.' },
     ],
   };
+
+  // Any value can be true on lead_channel (DEC-ED-57): its card says only that no rule limits it, with the why of the
+  // Owner in place of a chart; the conclusion over the fields names it apart.
+  const FREE = { title: ['lead_channel'], what: 'a category', needed: 'a Key Field', state: 'nothing', ask: 'Nothing to read.',
+    chart: `<div class="rc-free"><i class="ph ph-asterisk"></i><span><b>Any value can be true</b><small>${WHY}</small></span></div>`,
+    nums: [['Rows', '16,016'], ['Empty', '0 · in Nulls']],
+    conclusion: '<b>No rule limits it</b>: any value can be true.' };
+  const FREE_CONCLUSION = '<b>1 of its 3 fields has impossible values</b>: a week that has not begun yet in <b>week_start</b>. <b>lead_count</b> is as expected. No rule limits <b>lead_channel</b>: any value can be true.';
 
   // The rules of each field (DEC-ED-28, DEC-ED-30): those Data Hub fills in from its type and role, ticked, saying why;
   // those only the Owner can give, optional; for a category, the values it may have, ticked from those Data Hub found.
@@ -580,10 +627,15 @@
         ? `<button class="add-rule ${ruleState === 'menu' ? 'on' : ''}" type="button" data-rule-go="${ruleState === 'menu' ? 'none' : 'menu'}"><i class="ph ph-plus"></i>Add a rule</button>`
         : '<button class="add-rule" type="button" title="The window of a rule is drawn on lead_count"><i class="ph ph-plus"></i>Add a rule</button>';
       if (f === 'lead_channel') {
+        // Any value can be true, alone on the grey with its why: no values to tick and no Add a rule (DEC-ED-57).
+        if (ruleState === 'any') {
+          return `<div class="rules"><span class="lbl">Its rules</span><div class="rule ${notRun ? 'new' : ''}"><i class="ph-fill ph-check-square"></i><span>Any value can be true<small>${WHY}</small>${notRun ? '<small>Added by you, today. It runs with Run.</small>' : ''}</span><button class="rule-x" type="button" data-rule-go="none" aria-label="Remove Any value can be true" title="Remove Any value can be true"><i class="ph ph-trash"></i></button></div></div>`;
+        }
         const ticked = !notRun;
+        const addAny = `<button class="add-rule ${ruleState === 'anymenu' ? 'on' : ''}" type="button" data-rule-go="${ruleState === 'anymenu' ? 'none' : 'anymenu'}"><i class="ph ph-plus"></i>Add a rule</button>`;
         return `<div class="rules"><span class="lbl">Its rules</span><div class="rule-vals"><span>Only these values</span><small>The values Data Hub found, most first. Tick those it can have; an empty one counts in Nulls.</small>
           <div class="vals">${VALUES.map(([v, share]) => { const on = ticked && v !== 'tv'; return `<label class="val ${on ? 'on' : ''}"><i class="${on ? 'ph-fill ph-check-square' : 'ph ph-square'}"></i><span class="code">${v}</span><small>${share}</small></label>`; }).join('')}</div></div>
-          ${ticked ? '' : '<p class="needs"><i class="ph-fill ph-warning-circle"></i><span>Tick the values lead_channel can have. Run waits for it.</span></p>'}${add}</div>`;
+          ${ticked ? '' : '<p class="needs"><i class="ph-fill ph-warning-circle"></i><span>Tick the values lead_channel can have, or add Any value can be true. Run waits for it.</span></p>'}${addAny}</div>`;
       }
       // The rule added to lead_count, with its condition (DEC-ED-49).
       const added = f === 'lead_count' && ruleState === 'added'
@@ -652,7 +704,7 @@
 
   // ?run=none: the EDA-Probe is added, with its fields and their settings, and has not run yet.
   const RAN = DATA.cards.map((c) => ({ ...c }));
-  const setRun = () => { DATA.cards.forEach((c) => { const ran = RAN.find((r) => keyOf(r) === keyOf(c)); Object.assign(c, notRun || !ran ? { state: 'notrun', reading: null, by: null, items: { gap: null, pitfall: null } } : { ...ran, items: { gap: null, pitfall: null } }); }); };
+  const setRun = () => { DATA.cards.forEach((c) => { const ran = ruleState === 'any' && keyOf(c) === 'lead_channel' ? FREE : RAN.find((r) => keyOf(r) === keyOf(c)); Object.assign(c, notRun || !ran ? { state: 'notrun', reading: null, by: null, items: { gap: null, pitfall: null } } : { ...ran, items: { gap: null, pitfall: null } }); }); };
   setRun();
 
   // Known… and A problem… end in an ellipsis: they open the sheet of a reading (DEC-UX-388).
@@ -872,8 +924,8 @@
     const fields = DATA.cards.map((c) => `<b>${keyOf(c)}</b>`);
     const list = fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields[fields.length - 1]}` : fields[0];
     document.getElementById('tone').textContent = never ? 'Not run yet' : DATA.tone;
-    document.getElementById('conclusion').innerHTML = !DATA.cards.length ? `${INTRO.add} to run it on.` : never ? `Run it to see what it finds${probe === 'grain' ? ' for the Grain' : ''}: ${list}.` : DATA.conclusion;
-    const noRule = never && DATA.cards.some((c) => c.title[0] === 'lead_channel');
+    document.getElementById('conclusion').innerHTML = !DATA.cards.length ? `${INTRO.add} to run it on.` : never ? `Run it to see what it finds${probe === 'grain' ? ' for the Grain' : ''}: ${list}.` : ruleState === 'any' ? FREE_CONCLUSION : DATA.conclusion;
+    const noRule = never && ruleState !== 'any' && DATA.cards.some((c) => c.title[0] === 'lead_channel');
     document.getElementById('waiting').innerHTML = never
       ? 'It reads these fields over the whole history, about 1 MB, so it runs without approval.' + (noRule ? ' <b>It waits until every field has a rule: tick the values of lead_channel.</b>' : '')
       : (open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.') + (issues ? ` ${issues} issue with the Data Team.` : '')
@@ -1013,8 +1065,13 @@
 
   // The switches of the prototype: before or after its first run; the rule added to lead_count, its window open or not.
   const pick = (g, t) => document.querySelector(`[data-group="${g}"] [data-target="${t}"]`)?.click();
-  document.querySelectorAll('[data-group="run"] [data-target]').forEach((b) => b.addEventListener('click', () => { notRun = b.dataset.target === 'before'; setRun(); render(); }));
-  document.querySelectorAll('[data-group="rule"] [data-target]').forEach((b) => b.addEventListener('click', () => { ruleState = b.dataset.target; render(); }));
+  document.querySelectorAll('[data-group="run"] [data-target]').forEach((b) => b.addEventListener('click', () => { notRun = b.dataset.target === 'before'; setRun(); render(); document.querySelector('[data-any-runs]').textContent = notRun ? 'It runs with Run.' : 'It runs with Run again; Impossible values stays complete.'; }));
+  document.querySelectorAll('[data-group="rule"] [data-target]').forEach((b) => b.addEventListener('click', () => {
+    ruleState = b.dataset.target;
+    document.querySelector('[data-any-runs]').textContent = notRun ? 'It runs with Run.' : 'It runs with Run again; Impossible values stays complete.';
+    setRun();
+    render();
+  }));
   cardsEl.addEventListener('click', (e) => { const g = e.target.closest('[data-rule-go]'); if (g) pick('rule', g.dataset.ruleGo); });
   pick('run', notRun ? 'before' : 'after');
   pick('rule', ruleState);

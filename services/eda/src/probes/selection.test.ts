@@ -111,6 +111,16 @@ const SETTINGS: Record<string, Pick<ProbeContext, 'fields' | 'params'>> = {
   distributionOfNumbers: { fields: ['lead_count'], params: {} },
   distributionOfCategories: { fields: ['lead_source', 'lead_channel'], params: {} },
   disguisedNulls: { fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'], params: {} },
+  impossibleValues: {
+    fields: ['week_start', 'lead_count', 'lead_channel'],
+    params: {
+      rules: {
+        week_start: [{ by: 'dataHub', kind: 'notInFuture' }],
+        lead_count: [{ by: 'owner', kind: 'notAbove', number: 500, condition: { kind: 'unless', field: 'lead_source', value: 'partner' } }],
+        lead_channel: [{ by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] }],
+      },
+    },
+  },
 };
 
 describe('every EDA-Probe runs on a selection of rows (OP-ED-12)', () => {

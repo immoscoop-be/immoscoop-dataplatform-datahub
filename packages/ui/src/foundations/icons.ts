@@ -204,6 +204,12 @@ import tag from '@phosphor-icons/core/assets/regular/tag.svg?raw';
 // Previous and next match of find in the SQL (DEC-UX-376).
 import arrowUp from '@phosphor-icons/core/assets/regular/arrow-up.svg?raw';
 import arrowDown from '@phosphor-icons/core/assets/regular/arrow-down.svg?raw';
+// The kinds of rule of Impossible values in the window of a rule (FR-ED-25).
+import arrowLineDown from '@phosphor-icons/core/assets/regular/arrow-line-down.svg?raw';
+import arrowLineLeft from '@phosphor-icons/core/assets/regular/arrow-line-left.svg?raw';
+import arrowLineUp from '@phosphor-icons/core/assets/regular/arrow-line-up.svg?raw';
+import numberCircleOne from '@phosphor-icons/core/assets/regular/number-circle-one.svg?raw';
+import asterisk from '@phosphor-icons/core/assets/regular/asterisk.svg?raw';
 
 export const ICONS = {
   'signpost-fill': signpostFill,
@@ -403,6 +409,11 @@ export const ICONS = {
   tag,
   'arrow-up': arrowUp,
   'arrow-down': arrowDown,
+  'arrow-line-down': arrowLineDown,
+  'arrow-line-left': arrowLineLeft,
+  'arrow-line-up': arrowLineUp,
+  'number-circle-one': numberCircleOne,
+  asterisk,
 } as const;
 
 export type IconName = keyof typeof ICONS;

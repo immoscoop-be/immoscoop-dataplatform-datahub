@@ -115,22 +115,15 @@ order by 1, 2`);
     expect(result?.reading).toBe('look');
   });
 
-  it('lets weekends be empty when they may be, for a count per day', () => {
+  it('counts a weekend without rows as empty, a setting kept from before dropped (DEC-ED-59)', () => {
     const weekend = ['2026-11-07', '2026-11-08', '2026-11-14', '2026-11-15'];
     const rows = days('2026-11-02', '2026-11-20')
       .filter((day) => !weekend.includes(day))
       .map((day) => row(0, day, 10));
     const context = { source: LEADS, fields: ['created_at'], params: { mayBeEmpty: 'weekends' }, today: TODAY };
     const [result] = volumeResults(rows, context);
-    const data = result!.data as ReturnType<typeof volumeOf>;
-    expect(result?.reading).toBe('expected');
-    expect(data.empty).toEqual([]);
-    expect(data.current).toBeNull();
-    expect(data.units.find((unit) => unit.days === 7)).toMatchObject({ average: 50, lowest: { start: '2026-11-02' }, highest: { start: '2026-11-02' } });
-    expect(data.units.find((unit) => unit.days === 14)).toMatchObject({ average: 100 });
-    const [strict] = volumeResults(rows, { ...context, params: {} });
-    expect(strict?.reading).toBe('look');
-    expect((strict!.data as ReturnType<typeof volumeOf>).empty).toEqual(weekend);
+    expect(result?.reading).toBe('look');
+    expect((result!.data as ReturnType<typeof volumeOf>).empty).toEqual(weekend);
   });
 
   it('gives each date its own result, and nothing to flag without rows', () => {

@@ -28,8 +28,18 @@ export interface Outcome {
 /** An EDA-Probe Data Hub runs (DEC-ED-26): its parameters, its SQL and how its answer becomes results (TR-ED-03). */
 export interface RunnableProbe {
   key: ProbeKey;
-  /** Its parameters from a request, as kept; a string says what does not fit. */
-  params(given: Record<string, unknown>, source: EdaSource, fields: string[]): Record<string, unknown> | string;
+  /**
+   * Its parameters from a request, as kept; a string says what does not fit. `kept` holds its parameters as the EDA keeps
+   * them, for an EDA-Probe that takes from them what a request leaves out (`mergesKept`).
+   */
+  params(given: Record<string, unknown>, source: EdaSource, fields: string[], kept?: Record<string, unknown>): Record<string, unknown> | string;
+  /** Whether a request that leaves part of its parameters out keeps that part as the EDA holds it, such as the rules of a field. */
+  mergesKept?: boolean;
+  /**
+   * The fields it cannot run on yet, as set: such as a field without a rule of Impossible values (DEC-ED-30). A run on
+   * any of them waits: eda answers 409. Left out for an EDA-Probe that runs on any field it is set on.
+   */
+  waitsFor?(setting: ProbeSetting): string[];
   /**
    * Its parameters as kept, without what they hold for one field alone, once that field is taken out of it (DEC-ED-40).
    * Left out for an EDA-Probe whose parameters hold nothing per field: they stay as they are.

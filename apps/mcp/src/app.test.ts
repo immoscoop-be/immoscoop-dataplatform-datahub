@@ -1786,6 +1786,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
       'disguisedNulls',
       'distributionOfNumbers',
       'distributionOfCategories',
+      'impossibleValues',
     ]);
     // Each is named in its description, with its parameters.
     const described = tools.find((item) => item.name === 'run_eda_probe')?.inputSchema.properties as Record<string, { description?: string }>;
@@ -1794,6 +1795,8 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(described.params?.description).toContain('Distribution of categories: weighedBy');
     expect(described.probe?.description).toContain('disguisedNulls (Disguised nulls)');
     expect(described.params?.description).toContain('Disguised nulls: lists');
+    expect(described.probe?.description).toContain('impossibleValues (Impossible values)');
+    expect(described.params?.description).toContain('Impossible values: rules, per field the rules it may not break');
     // Explore Resources brings them to any Permission group; without claude.use there is nothing of Data Hub in Claude.
     const exploring = names(await toolsOf(await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) })));
     expect(exploring).toEqual(expect.arrayContaining(EDA_TOOLS));
@@ -1817,9 +1820,9 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     // The rows of the table are a fact of the EDA, from the last run that counted them (DEC-ED-32).
     expect(text).toContain('Started on 2026-11-21 by An Claes. The table has 16,224 rows, counted by The grain holds on 2026-11-21.');
     // The needed ones Data Hub does not run yet are named once, and still count (DEC-ED-27).
-    expect(text).toContain('2 needed ones are Coming: Spread in Weight, Impossible values in Correctness.');
-    // Date range, Disguised nulls and Distribution of categories Data Hub runs: needed, still to add.
-    expect(text).toContain('Needed, not added yet: Date range, Disguised nulls, Distribution of categories.');
+    expect(text).toContain('1 needed one is Coming: Spread in Weight.');
+    // Date range, Disguised nulls, Distribution of categories and Impossible values Data Hub runs: needed, still to add.
+    expect(text).toContain('Needed, not added yet: Date range, Disguised nulls, Distribution of categories, Impossible values.');
     // Disguised nulls misses all four Key Fields, more than any other (DEC-ED-16).
     expect(text).toContain('Best next step: Disguised nulls. It finds the values that fill a field but say nothing, such as n/a or 1900-01-01: Gaps that Nulls per Key Field cannot see.');
     expect(text.indexOf('Look at this, first:')).toBeLessThan(text.indexOf('For the User to judge:'));
@@ -1848,14 +1851,16 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
         page: `${WEB}/eda/${RESOURCE_ID}`,
       },
       attention: { ran: 7, look: 2, judge: 2, read: 0 },
-      coming: { count: 2 },
+      coming: { count: 1 },
     });
     const view = shown.structuredContent as { bar: { state: string }[]; steps: { name: string; needed: unknown; probes: { name: string }[] }[] };
-    expect(view.bar.map((part) => part.state)).toEqual(['done', 'open', 'done', 'done', 'open', 'done', 'open', 'coming', 'coming']);
+    expect(view.bar.map((part) => part.state)).toEqual(['done', 'open', 'done', 'done', 'open', 'done', 'open', 'coming', 'open']);
     expect(view.steps.map((step) => [step.name, step.needed, step.probes.map((one) => one.name)])).toEqual([
       ['Basis', { total: 3, complete: 2 }, ['The grain holds', 'Volume over time, with empty periods']],
       ['Gaps', { total: 2, complete: 1 }, ['Nulls per Key Field']],
       ['Weight', { total: 3, complete: 1 }, ['Distribution of numbers']],
+      // Impossible values is needed and runs, not added yet (FR-ED-25).
+      ['Correctness', { total: 1, complete: 0 }, []],
     ]);
 
     // The card: what needs a look first, then per EDA-Step, the Coming ones once, and no chart.
@@ -1867,7 +1872,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(html.match(/<i class="ed-(done|open|coming)"/g)).toHaveLength(9);
     expect(html).toContain('<code>lead_source</code> is empty on 130 rows, though its role, grouped by, needs it on every row.');
     expect(html).toContain('Basis<small class="ed-open">2 of 3 needed complete</small>');
-    expect(html).toContain('Coming<small>2 needed, which count already</small>');
+    expect(html).toContain('Coming<small>1 needed, which count already</small>');
     expect(html).toContain('Needed, not added yet: Date range.');
     expect(html).toContain(`data-open="${WEB}/eda/${RESOURCE_ID}"`);
     expect(html).not.toContain('data-reading');
@@ -1902,6 +1907,62 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const hidden = await tool('get_eda', { id: RESOURCE_ID }, token);
     expect(hidden.isError).toBe(true);
     expect(hidden.content[0]?.text).toContain('Data Hub found nothing you may see there');
+  });
+
+  it('runs Impossible values on the rules the User gives, and passes on that a field waits for a rule (FR-ED-25, DEC-ED-30)', async () => {
+    stub(edaView([grain]));
+    answers[`POST ${EDA_PATH}/probes/impossibleValues/runs`] = () => [
+      409,
+      { error: 'needs_rule', message: 'Impossible values waits for a rule on lead_channel (DEC-ED-30).', fields: ['lead_channel'] },
+    ];
+    const token = await admin();
+    const waiting = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'impossibleValues' }, token);
+    expect(waiting.isError).toBe(true);
+    expect(waiting.content[0]?.text).toBe('Data Hub refused (needs_rule): Impossible values waits for a rule on lead_channel (DEC-ED-30).');
+
+    const rules = { lead_channel: [{ by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] }] };
+    const impossible: Ran = {
+      probe: 'impossibleValues',
+      fields: ['week_start', 'lead_channel'],
+      params: { rules: { week_start: [{ by: 'dataHub', kind: 'notInFuture' }], ...rules } },
+      results: [
+        result(
+          'week_start',
+          { kind: 'date', rows: 16224, filled: 16224, broken: 0, rules: [{ rule: { by: 'dataHub', kind: 'notInFuture' }, broken: 0 }], breaking: [], dates: { first: '2021-01-04', last: '2026-11-16', unit: 'week', periods: [{ start: '2021-01-04', rows: 52 }, { start: '2026-11-16', rows: 52 }], after: 0 }, numbers: null, texts: null, where: null, role: 'period' },
+          'expected',
+        ),
+        result(
+          'lead_channel',
+          {
+            kind: 'text',
+            rows: 16224,
+            filled: 14277,
+            broken: 12,
+            rules: [{ rule: rules.lead_channel[0], broken: 12 }],
+            breaking: [{ value: 'tv', rows: 12 }],
+            dates: null,
+            numbers: null,
+            texts: { values: 3, top: [{ value: 'web', rows: 8000 }, { value: 'mobile', rows: 6265 }, { value: 'tv', rows: 12 }] },
+            where: { fields: ['lead_source'], date: 'week_start', combinations: [{ value: 'tv', keys: ['partner'], day: '2026-10-05', rows: 12 }], first: '2026-10-05', last: '2026-10-05', shared: [{ field: 'lead_source', value: 'partner' }] },
+            role: null,
+          },
+          'look',
+        ),
+      ],
+    };
+    answers[`POST ${EDA_PATH}/probes/impossibleValues/runs`] = () => [200, { state: 'ran', eda: edaView([grain, impossible]) }];
+    asked = [];
+    const ran = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'impossibleValues', params: { rules } }, token);
+    // The rules the User gives go as they are: eda keeps those of the other fields, or fills in its own.
+    expect(asked.find((one) => one.method === 'POST')).toMatchObject({ body: { params: { rules }, approve: false } });
+    const rows = (ran.structuredContent?.run as { rows: { subject: string; cells: string[]; readingName: string; asks: boolean }[] }).rows;
+    expect(rows.map((row) => [row.subject, row.cells, row.readingName, row.asks])).toEqual([
+      ['week_start', ['0', 'not in the future', '4 Jan 2021 – 16 Nov 2026'], 'As expected', false],
+      ['lead_channel', ['12 · < 0.1%', 'only "web", "mobile"', '3 values'], 'Look at this', true],
+    ]);
+    expect(ran.content[0]?.text).toContain(
+      'Impossible values on Weekly lead volume (3 · Confirmed) ran and its result is shown to the User: Look at this. `lead_channel` breaks a rule on 12 rows of 14,277 with a value',
+    );
   });
 
   it('runs an EDA-Probe as the User on what it is set on, and shows its result per field with the buttons of their reading (FR-ED-16)', async () => {
