@@ -1,19 +1,46 @@
 <!DOCTYPE html>
 <!--
-  Screen: the detail of Distribution of numbers, on Weekly lead volume, designed with Max on 2026-11-21, in the layout of
-  DEC-UX-324: what it does and Run on the left, 40%, folding to a strip; its result on the right, 60%.
-  Set on the numbers among the Key Fields, here lead_count, needed; any other number can be added, each with its own
-  result (DEC-ED-24). Its bins: a round width chosen by Data Hub, about twelve, and everything from about P95 in one open
-  bin, the tail; both changeable. It leaves how far values lie from the average to Spread, values far from the rest to
-  Outliers, and the value that comes most to The mode.
-  Its result is a block per field (DEC-UX-326): a sentence that names the shape; the rows per bin, the middle half from
-  P25 to P75 shaded, the median and the mean drawn, the tail set apart; then the numbers: rows, lowest, P25, median,
-  P75, highest and mean; and the Owner's reading. Data Hub reads every distribution as for you to judge: a shape is
-  neither right nor wrong.
-  Switches: ?run=before (the default) or after; ?fields=one (the default) or two, unique_applicants added.
-  Requirements: FR-ED-06, FR-ED-10, FR-ED-11
-  Decisions: DEC-ED-14, DEC-ED-17, DEC-ED-21, DEC-ED-24, DEC-UX-268, DEC-UX-324, DEC-UX-325, DEC-UX-326.
-  Open points: OP-UX-119.
+  Screen: the whole screen of Distribution of numbers on Weekly lead volume, redrawn on 2026-12-03 for Max in the layout
+  of DEC-UX-385 and DEC-UX-397, as eda-probe-impossible.html draws one EDA-Probe: in the tab Steps of its EDA, one
+  column. It replaces the two columns of the proposal of 2026-11-21 (DEC-UX-324), and adds segments: a filter on a row,
+  and a field more than once, on Max's remark of 2026-12-03, decided with him that day (DEC-ED-68 to DEC-ED-73).
+  - Its name, with the concept between brackets, Distribution, its Learning Card coming (R7).
+  - The introduction box: the drawing of its card, animated once with Replay; Why; What; and What you get: per number,
+    and per segment of it, where most values lie, the median against the mean, and how long its tail is.
+  - The line of the run. Before its first run: Not run yet, what it will read, and Run. After it: For you to judge, the
+    conclusion over its rows, naming a segment that differs from all rows; what waits for a reading; when it ran, by
+    whom and what it read, Open in Query over every row and Run again.
+  - A row per number, as built (DEC-ED-24): lead_count, the number among its Key Fields, needed, so "needed: a Key
+    Field" stands where Remove would. On the grey, its bins: a width, the tail from, chosen by Data Hub and changeable;
+    under them, Only rows where. For the row of a needed field on all rows it says that this row counts for complete,
+    and how to make a segment. On the white card, its result as built: the rows per bin, the middle half shaded, the
+    median and the mean, the tail apart; its numbers; its conclusion and its readings.
+  - A segment: Add a field offers every number, also one set already, under "Set already: a segment". Chosen again,
+    the field comes as a row of its own right under the rows of that field, tied to it by a line, its title the field
+    and its filter, such as lead_count · lead_channel is partner, with "a segment", Open in Query and
+    Remove. On its grey, the bins of its field on all rows, not its own, so that the shapes compare; and its filter,
+    Only rows where: one field of the Resource and its criteria. Until it has a filter, it says so and Run again leaves
+    it out. Its card draws the share of its own rows per bin, on the bins of all rows, with the shape of all rows as a
+    dotted line behind it; its numbers stand beside those of all rows; its conclusion says where it differs.
+  - The window of a filter: Add a filter, or a click on a filter, opens it, built as the window of a rule of Impossible
+    values (DEC-ED-49): the field it is a segment of; Only rows where, a field of the Resource and its criteria by the
+    kind of that field: a text is one of or is not one of values, ticked from those Data Hub found or typed; a number or
+    a date is between, is from or is before, from counted in and before not, as the selection of an EDA-Probe compares
+    (OP-ED-12); any field is empty or has a value. One condition per segment. It reads, in a line, with how many rows
+    it keeps where Data Hub knows it; a segment runs with Run again and counts as
+    the row of its field does: the EDA-Probe is complete once it has run (DEC-ED-72).
+  - Not here: Spread, Outliers and The mode, under the rows.
+  Known… and A problem… select the reading and open its sheet, as on every EDA-Probe (DEC-UX-388); from a segment, the
+  Known Gap it proposes holds the rows of its filter.
+  Switches: Run, Before (the default, ?run=before) or Its result (?run=after); Segments, None (the default), The window
+  of a filter on a new row of lead_count (?seg=filter), A segment added and not run yet (?seg=added), Two segments of
+  lead_count, partner and web (?seg=two); ?sheet=known or ?sheet=problem, with ?run=after; ?theme=dark. In the window,
+  the field chooses the criteria: lead_channel and lead_source are texts, week_start and loaded_at dates,
+  unique_applicants a number.
+  Requirements: FR-ED-06, FR-ED-10, FR-ED-11, FR-ED-27.
+  Decisions: DEC-ED-14, DEC-ED-17, DEC-ED-21, DEC-ED-24, DEC-ED-36, DEC-ED-45, DEC-ED-49, DEC-UX-325, DEC-UX-332,
+  DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-ED-68 to DEC-ED-73.
+  Open points: none open; OP-ED-34 to OP-ED-39 are decided.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -33,182 +60,316 @@
     --sk-ink: color-mix(in srgb, var(--text-muted) 38%, transparent);
     --sk-paper: var(--surface-solid);
   }
-
   .eda-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
   .tone[data-tone="warmup-chip"] { color: var(--text-secondary); background: none; outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
   .tab.soon { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
-  .eda-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr); gap: 22px; align-items: start; }
-  .step + .step { margin-top: 24px; }
-  .step-head { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; margin-bottom: 10px; }
-  .step-head h3 { font-size: 16px; font-weight: 500; margin: 0; }
-  .step-head p { grid-column: 1 / -1; margin: 0; font-size: var(--text-small); color: var(--text-secondary); }
-  .step-need { display: inline-flex; gap: 5px; align-items: center; font-size: var(--text-meta); }
-  .step-done { color: var(--col-teal-ink); } .step-part { color: var(--signal-warn); } .step-none { color: var(--text-muted); }
-  .pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
-  .pc { display: flex; flex-direction: column; padding: 12px 14px 10px; min-height: 300px; }
-  .pc-head { display: flex; gap: 8px; align-items: flex-start; }
-  .pc-head h4 { flex: 1; font-size: 14px; font-weight: 500; margin: 0; line-height: 1.3; }
-  .pc-draw { width: 100%; height: auto; display: block; margin: 4px 0 2px; }
-  .pc-result { font-size: var(--text-small); line-height: 1.5; margin: 2px 0 8px; }
-  .pc-result b { font-weight: 500; } .pc-result .warn { color: var(--signal-warn); }
-  .pc-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--tint-active); font-size: var(--text-meta); color: var(--text-muted); }
-  .pc-foot span:first-child { flex: 1; min-width: 0; }
-  .pc-need { display: inline-flex; gap: 4px; align-items: center; color: var(--text-secondary); margin-right: 6px; }
-  .add-tile { all: unset; box-sizing: border-box; cursor: pointer; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px 22px; text-align: center; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); background: color-mix(in srgb, var(--text-muted) 8%, transparent); color: var(--text-secondary); }
-  .add-tile i { font-size: 28px; color: var(--text-muted); }
-  .add-tile b { font-size: 15px; font-weight: 500; color: var(--text-primary); }
-  .add-tile span { font-size: var(--text-small); line-height: 1.5; max-width: 30ch; }
-  .add-tile small { font-size: var(--text-meta); color: var(--text-muted); }
-  .add-tile:hover { background: color-mix(in srgb, var(--text-muted) 14%, transparent); }
-  .add-tile:focus-visible { outline: 2px solid var(--text-secondary); }
-  .side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; }
-  .side h3 { font-size: 14px; font-weight: 500; margin: 0; }
-  .side-top { display: flex; align-items: center; gap: 8px; } .side-top h3 { flex: 1; }
-  .side-meta { display: block; margin: 6px 0 0; line-height: 1.5; }
-  .big { margin: 10px 0 8px; font-size: var(--text-small); color: var(--text-secondary); } .big b { font-size: 22px; font-weight: 500; color: var(--text-primary); margin-right: 4px; }
-  .prog { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
-  .prog span { height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--text-muted) 22%, transparent); }
-  .prog span.on { background: var(--col-teal); }
-  .cov { list-style: none; margin: 12px 0 0; padding: 0; }
-  .cov li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint-active); font-size: var(--text-small); }
-  .cov li i { color: var(--text-muted); font-size: 15px; }
-  .cov b { font-weight: 500; font-size: var(--text-meta); }
-  .cov-part b { color: var(--signal-warn); } .cov-none b { color: var(--signal-warn); } .cov-muted b { color: var(--text-muted); font-weight: 400; } .cov-done b { color: var(--col-teal-ink); }
-  .next { margin-top: 12px; padding: 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .next .meta { display: block; margin-bottom: 2px; } .next b { font-weight: 500; } .next p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.5; }
-  .next .btn-primary { display: inline-flex; gap: 6px; align-items: center; }
-  .tw { list-style: none; margin: 8px 0 0; padding: 0; }
-  .tw li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; font-size: var(--text-small); }
-  .tw small { font-size: var(--text-meta); color: var(--text-muted); }
-  .tw-done i { color: var(--col-teal-ink); } .tw-need i, .tw-need small { color: var(--signal-warn); } .tw-sugg i, .tw-req i { color: var(--text-muted); }
-  .tw-req span { color: var(--text-muted); }
-  .fhead { display: grid; grid-template-columns: repeat(4, 14px); gap: 4px; font-size: 10px; color: var(--text-muted); text-align: center; }
-  .fl { list-style: none; margin: 10px 0 0; padding: 0; }
-  .fr { display: grid; grid-template-columns: 14px 16px 1fr auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint-active); }
-  .fkey { font-size: 12px; color: var(--text-primary); }
-  .fkind { font-size: 14px; color: var(--text-muted); }
-  .fname { min-width: 0; font-size: 12.5px; color: var(--text-muted); }
-  .fname small { display: flex; gap: 4px; align-items: center; font-family: var(--font-family); font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fr.key .fname > .mono { color: var(--text-primary); font-weight: 500; }
-  .fr:not(.key) .fkind { opacity: .6; }
-  .fcells { display: grid; grid-template-columns: repeat(4, 14px); gap: 4px; }
-  .fc { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
-  .fc-done { background: var(--col-teal); }
-  .fc-need { border: 1.5px dashed var(--signal-warn); box-sizing: border-box; }
-  .fc-free { background: color-mix(in srgb, var(--text-muted) 16%, transparent); }
-  .fc-na { background: none; border: 1px solid color-mix(in srgb, var(--text-muted) 25%, transparent); box-sizing: border-box; background-image: linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--text-muted) 45%, transparent) 45%, color-mix(in srgb, var(--text-muted) 45%, transparent) 55%, transparent 55%); }
-  .flegend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 10.5px; color: var(--text-muted); }
-  .flegend > span { display: inline-flex; gap: 5px; align-items: center; } .flegend .fc { width: 11px; height: 11px; }
-  .soon-pane { padding: 40px 20px; text-align: center; color: var(--text-secondary); }
-  .soon-pane i { font-size: 34px; color: var(--text-muted); }
-  .soon-pane h3 { font-size: 17px; font-weight: 500; margin: 10px 0 6px; color: var(--text-primary); }
-  .soon-pane p { max-width: 560px; margin: 0 auto; line-height: 1.55; font-size: var(--text-small); }
-  @media (max-width: 1180px) { .eda-layout { grid-template-columns: 1fr; } .side { position: static; } }
-
-  .back { margin-bottom: 10px; }
-  .pd-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  .pd-head h2 { font-size: 20px; font-weight: 500; margin: 0; }
-  .pd-head .meta { width: 100%; }
-  .pd-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 16px; align-items: start; transition: grid-template-columns .2s; }
-  .pd-grid.folded { grid-template-columns: 44px minmax(0, 1fr); }
-  .pd-left { position: relative; padding: 14px 16px 16px; }
-  .pd-fold { all: unset; cursor: pointer; position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); }
-  .pd-fold:hover, .pd-unfold:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pd-unfold { all: unset; cursor: pointer; display: none; writing-mode: vertical-rl; gap: 8px; align-items: center; font-size: var(--text-small); color: var(--text-secondary); padding: 10px 0; border-radius: var(--radius-md); }
-  .pd-unfold i { writing-mode: horizontal-tb; }
-  .pd-grid.folded .pd-left { padding: 6px 0; display: flex; justify-content: center; }
-  .pd-grid.folded .pd-left-body, .pd-grid.folded .pd-fold { display: none; }
-  .pd-grid.folded .pd-unfold { display: inline-flex; }
-  .pd-left h4 { font-size: var(--text-small); font-weight: 500; margin: 12px 0 4px; }
-  .pd-left p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
   .pd-ill { margin: 0 32px 0 0; padding: 8px; border-radius: var(--radius-md); background: var(--surface-solid); position: relative; max-width: 300px; }
   .pd-ill-svg { width: 100%; height: auto; display: block; }
   .replay { all: unset; cursor: pointer; position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-meta); color: var(--text-muted); padding: 2px 6px; border-radius: var(--radius-pill); }
   .replay:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pd-params { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--tint-active); }
-  .pd-params dl { margin: 6px 0 0; display: grid; gap: 8px; }
-  .pd-params dl > div { display: grid; grid-template-columns: 64px 1fr; gap: 10px; font-size: var(--text-small); }
-  .pd-params dt { color: var(--text-muted); } .pd-params dd { margin: 0; color: var(--text-secondary); line-height: 1.5; }
-  .pd-params dd small { display: block; color: var(--text-muted); font-size: var(--text-meta); margin-top: 4px; }
-  .fchip { display: inline-flex; gap: 5px; align-items: center; margin: 0 6px 4px 0; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-solid); font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); }
-  .pd-run { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
-  .pd-runbtn { display: inline-flex; gap: 6px; align-items: center; }
-  .lbl-again { display: none; } .ran .lbl-again { display: inline; } .ran .lbl-first { display: none; }
-  .ran .pd-runbtn { background: var(--surface-solid); color: var(--text-primary); }
-  .pd-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 420px; padding: 24px; text-align: center; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); color: var(--text-secondary); }
-  .pd-empty i { font-size: 30px; color: var(--text-muted); } .pd-empty b { font-weight: 500; color: var(--text-primary); } .pd-empty p { margin: 0; max-width: 40ch; font-size: var(--text-small); line-height: 1.5; }
-  .pd-result { margin: 0; }
-  .res-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .res-head .meta { margin-left: auto; }
-  .res-sentence { font-size: 17px; line-height: 1.45; margin: 10px 0 16px; } .res-sentence b { font-weight: 500; }
-  .res-chart { margin: 0; padding: 12px 14px 8px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .res-chart figcaption { font-size: var(--text-small); font-weight: 500; }
-  .res-svg { width: 100%; height: auto; display: block; margin-top: 6px; }
-  .res-low { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; align-items: flex-start; }
-  .res-nums { margin: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 8px 22px; }
-  .res-nums dt { font-size: var(--text-meta); color: var(--text-muted); } .res-nums dd { margin: 2px 0 0; font-size: 18px; font-weight: 500; } .res-nums dd.warn { color: var(--signal-warn); }
-  .res-ex { flex: 1; min-width: 260px; }
-  .ex { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 12px; }
-  .ex th { text-align: left; font-weight: 400; color: var(--text-muted); font-size: var(--text-meta); padding: 3px 6px; } .ex td { padding: 4px 6px; border-top: 1px solid var(--tint-active); } .ex .num { text-align: right; }
-  .res-reading { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
-  .rd-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
-  .rd { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 20px 1fr; gap: 0 6px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .rd i { grid-row: span 2; font-size: 16px; color: var(--text-secondary); margin-top: 1px; } .rd b { font-weight: 500; } .rd small { color: var(--text-muted); font-size: var(--text-meta); }
-  .rd:hover { outline: 1.5px solid var(--text-secondary); outline-offset: -1.5px; }
-  @media (prefers-reduced-motion: reduce) { [data-a] { opacity: 1 !important; } }
+  .vol-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .vb-chart, .vb-calm { margin-top: 10px; }
+  .vb-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--text-small); } .vb-top b { font-weight: 500; }
+  .calm-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .calm-row:hover rect:first-of-type { fill: color-mix(in srgb, var(--col-teal) 30%, transparent); }
+  .calm-key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .calm-key > span { display: inline-flex; gap: 6px; align-items: center; }
+  .calm-key i { display: inline-block; }
+  .k-line { width: 18px; height: 1.5px; background: var(--col-slate); } .k-box { width: 14px; height: 9px; border: 1.2px solid var(--col-slate); border-radius: 2px; }
+  .k-med { width: 2px; height: 12px; background: var(--text-primary); } .k-sd { width: 18px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--col-teal) 25%, transparent); }
+  .unit { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-solid); }
+  .unit .seg[disabled] { color: color-mix(in srgb, var(--text-muted) 60%, transparent); cursor: not-allowed; }
+  .ut-note { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
 
-  .rules { display: grid; gap: 10px; margin-top: 6px; }
-  .rf { padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .rf-head { display: flex; align-items: center; gap: 6px; font-size: var(--text-small); margin-bottom: 6px; }
-  .rf-head .ph-key { font-size: 12px; } .rf-head .ph:not(.ph-key) { color: var(--text-muted); }
-  .rf-head .mono { font-weight: 500; } .rf-head small { color: var(--text-muted); font-size: var(--text-meta); margin-left: 4px; }
-  .rule { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 4px 0; font-size: var(--text-small); cursor: pointer; }
-  .rule > i { font-size: 16px; color: var(--text-primary); margin-top: 1px; } .rule.off > i { color: var(--text-muted); }
-  .rule small { display: block; color: var(--text-muted); font-size: var(--text-meta); }
-  .rule.off > span { color: var(--text-secondary); }
-  .inp { display: inline-block; min-width: 70px; padding: 0 8px; margin-left: 4px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); color: var(--text-muted); font-size: var(--text-meta); }
-  .rule-vals { font-size: var(--text-small); } .rule-vals > small { display: block; color: var(--text-muted); font-size: var(--text-meta); margin: 2px 0 6px; }
+
+  .rc-conclusion { font-size: 15px; line-height: 1.5; margin: 8px 0 4px; }
+  .rc-waiting { margin: 0 0 12px; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-waiting b { color: var(--signal-warn); font-weight: 500; }
+  .rc-tone { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); font-weight: 500; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
+  .rc-cards { display: flex; flex-direction: column; gap: 10px; }
+
+  /* The card of a result: title, line, body (chart left, numbers right), line, conclusion, foot. */
+  .rc-card { border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); container-type: inline-size; }
+  .rc-rule { height: 1px; margin: 0 16px; background: var(--tint-active); }
+  .rc-card-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: center; padding: 14px 16px; }
+  @container (max-width: 620px) { .rc-card-body { grid-template-columns: 1fr; gap: 14px; } }
+  .rc-chart { min-width: 0; max-width: 560px; }
+  .rc-nums { border-collapse: collapse; width: 100%; font-size: var(--text-small); }
+  .rc-nums th { text-align: left; font-weight: 400; color: var(--text-secondary); padding: 4px 0; }
+  .rc-nums td { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; padding: 4px 0 4px 12px; white-space: nowrap; }
+  .rc-nums td.warn { color: var(--signal-warn); }
+  .rc-nums th, .rc-nums td { border: 0; }
+  .rc-nums tr + tr th, .rc-nums tr + tr td { border-top: 1px solid var(--tint-hover); }
+  .rc-nums th small { display: block; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-card-conclusion { margin: 0; padding: 10px 16px 12px; font-size: var(--text-small); line-height: 1.55; }
+  .rc-card-conclusion .warn { color: var(--signal-warn); font-weight: 500; }
+  .rc-card-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px 12px; border-top: 1px solid var(--tint-active); }
+  .rc-ask { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: var(--text-small); }
+  .rc-ask i { font-size: 17px; flex: none; }
+  .rc-ask b { font-weight: 500; white-space: nowrap; }
+  .rc-ask span { color: var(--text-secondary); }
+  .rc-row.open .rc-ask i, .rc-row.open .rc-ask b { color: var(--signal-warn); }
+  .rc-ask .done { color: var(--col-teal-ink); }
+  .rc-ask .muted { color: var(--text-muted); }
+  .rc-readings { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+  @container (max-width: 560px) {
+    .rc-card-foot { flex-direction: column; align-items: stretch; }
+    .rc-readings { flex-direction: column; }
+    .rc-readings .rc-reading { justify-content: center; }
+  }
+  .rc-reading { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 500; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .rc-reading:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
+  .rc-reading:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-reading.on { background: var(--text-primary); color: var(--surface-solid); box-shadow: none; }
+  .rc-row:not(.open) .rc-reading:not(.on) { color: var(--text-muted); box-shadow: 0 0 0 1px var(--tint-hover); }
+
+  /* Charts. */
+  .rc-timeline { position: relative; height: 54px; }
+  .rc-timeline .span { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: var(--col-teal); }
+  .rc-timeline .gap { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 40%, transparent) 3px 6px); }
+  .rc-timeline .today { position: absolute; top: 12px; height: 28px; border-left: 1.5px solid var(--text-primary); }
+  .rc-timeline .lbl { position: absolute; top: 36px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+  .rc-timeline .lbl.top { top: -2px; transform: translateX(-100%); color: var(--text-primary); }
+  .rc-timeline .lbl.end { transform: translateX(-100%); }
+  .rc-bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; }
+  .rc-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; font-size: 10px; color: var(--text-muted); }
+  .rc-bars i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--col-teal); }
+  .rc-bars i.warn { background: var(--signal-warn); }
+  .rc-stack { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--col-teal); }
+  .rc-stack i { display: block; margin-left: auto; background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 45%, transparent) 3px 6px); }
+  .rc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .rc-chip { font-size: var(--text-meta); padding: 1px 7px; border-radius: var(--radius-pill); outline: 1px dashed var(--signal-warn); outline-offset: -1px; color: var(--text-secondary); }
+  .rc-legend { display: flex; gap: 12px; margin-top: 8px; font-size: 10px; color: var(--text-muted); }
+  .rc-legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--col-teal); }
+  .rc-legend span.w::before { background: var(--signal-warn); }
+  svg.rc-spark { width: 100%; height: 110px; display: block; }
+  svg.rc-spark .line { fill: none; stroke: var(--col-teal-ink); stroke-width: 1.6; }
+  svg.rc-spark .hole { fill: color-mix(in srgb, var(--signal-warn) 25%, transparent); }
+  svg.rc-spark .axis { fill: var(--text-muted); font-size: 10px; }
+  svg.rc-spark .mark { stroke: var(--text-primary); stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+  /* What was recorded, once saved, under the foot of the card. */
+  .rc-badge { display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: 500; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-secondary); }
+  .rc-badge.issue { background: var(--signal-urgent); color: var(--text-on-urgent); }
+  .rc-made { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rc-made div { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-small); line-height: 1.5; }
+  .rc-made div .rc-badge { flex: none; }
+  .rc-made small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rc-made a { margin-left: auto; flex: none; font-size: var(--text-meta); color: var(--text-secondary); }
+  .rc-ask .issue { color: var(--signal-urgent); }
+
+  /* The sheet of a reading (DEC-UX-388): Known… and A problem… open it from the right; the card stays as it is.
+     On top what it is about, the result in a sentence; then a Known Gap and a pitfall, flat, each a box to tick that
+     opens the form of the Resource Card without its own frame and buttons; one Save and Cancel at its foot. */
+  .rd-kicker { display: flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rd-kicker code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+  .rd-kicker .issue { color: var(--signal-urgent); }
+  .rd-sheet h2 { margin-top: 4px; }
+  .rd-result { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rd-result b { color: var(--text-primary); font-weight: 500; }
+  .rd-lead { margin: 12px 0 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rd-body { flex: 1; overflow: auto; margin: 6px -22px 0; padding: 0 22px; }
+  .rd-sec { padding: 14px 0; }
+  .rd-sec + .rd-sec { border-top: 1px solid var(--tint-hover); }
+  .rd-sec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--text-small); cursor: pointer; }
+  .rd-sec-head input { margin: 0; accent-color: var(--text-primary); }
+  .rd-sec-head b { font-weight: 500; }
+  .rd-sec-head small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rd-sheet .sheet-foot p { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+  .rc-fits { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); }
+  .text-link { all: unset; cursor: pointer; font-size: var(--text-meta); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+  /* The date field, the date field of a period and the hint of a title are in base.css (DEC-UX-393, 394, 395). */
+  /* The GapForm is the Resource Card's own, .gap-form of base.css (DEC-UX-390). In the sheet it is bare: no frame and no
+     buttons of its own, as the sheet has one Save (DEC-UX-388). A locked part shows its value, with why, and no ×. */
+  .gap-form.bare { outline: 0; padding: 0 0 0 24px; margin-top: 10px; }
+  .gap-form .value-chips select { flex: 1; min-width: 100px; width: auto; border: 0; padding: 2px 0; background: none; font: var(--text-small) var(--font-family); color: var(--text-secondary); }
+  .gap-form .value-chips .code { display: inline-flex; align-items: center; font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-sub); padding: 2px 4px 2px 8px; border-radius: var(--radius-chip); }
+  .scope-edit.locked .scope-edit-head .locked-why { flex: 1; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .scope-locked { margin: 0; font-size: var(--text-small); color: var(--text-primary); }
+  .scope-locked .code { font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-solid); padding: 2px 8px; border-radius: var(--radius-chip); margin-right: 4px; }
+  .text-locked { margin: 0; padding: 8px 10px; border-radius: var(--radius-field); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+
+  /* The page of an EDA-Probe: head, introduction box, the line of the run, the rows, Add. */
+  .rc-page { background: var(--surface-solid); border-radius: var(--radius-lg); padding: 18px 22px 24px; }
+  .rc-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; }
+  .rc-kicker { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-title { font-size: 20px; font-weight: 500; margin: 2px 0 14px; }
+  .rc-concept { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
+  .rc-concept a { color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; }
+  .rc-concept sup { font-size: 11px; color: var(--text-muted); margin-left: 1px; }
+  .rc-intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  @media (max-width: 1100px) { .rc-intro { grid-template-columns: 200px 1fr 1fr; } .rc-intro > :last-child { grid-column: 2 / -1; } }
+  .rc-intro h3 { font-size: var(--text-small); font-weight: 500; margin: 0 0 4px; }
+  .rc-intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .rc-intro-draw { border-radius: var(--radius-sm); background: var(--surface-sub); padding: 10px; }
+  .rc-intro-draw svg { width: 100%; height: auto; display: block; }
+  .rc-runline { display: flex; align-items: flex-start; gap: 16px; margin: 18px 0 12px; }
+  .rc-runline-left { flex: 1; min-width: 0; }
+  .rc-runline-left .rc-conclusion { margin: 6px 0 2px; }
+  .rc-runline-left .rc-waiting { margin: 0; }
+  .rc-runline-right { display: flex; align-items: center; gap: 12px; flex: none; }
+  /* A row per field: its head, the field and what it is, with Remove in the top right corner; then its form and its card. */
+  .rc-row { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
+  .rc-row-head { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 0 8px 4px; }
+  .rc-row-head code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; }
+  .rc-row-head .plus { color: var(--text-muted); font-size: var(--text-small); }
+  .rc-row-head small { font-size: var(--text-meta); color: var(--text-muted); white-space: nowrap; }
+  /* The tools of a row, on the right of its title: Open in Query, then Remove (DEC-ED-45). */
+  .rc-row-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+  .rc-row-q { box-sizing: border-box; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; text-decoration: none; }
+  .rc-row-q:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-q-all { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
+  .rc-row-x:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-row-x:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  /* The alert box is in base.css (DEC-UX-386); the chips in its list are those of this screen. */
+  .alert-box-what .rc-badge { flex: none; }
+  .rc-pick { font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  /* A field not run yet: a text in the middle of the white card, nothing else. */
+  .rc-notrun { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; }
+  .rc-notrun p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+  .rc-row-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .rc-row.with-form .rc-row-body { grid-template-columns: 260px minmax(0, 1fr); }
+  /* A row that waits for a reading: the dashed edge and the warm colour go around the whole row; the card inside looks the same in every state. */
+  .rc-row.open { background: color-mix(in srgb, var(--signal-warn) 7%, var(--surface-sub)); outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .rc-form { padding: 2px 4px; font-size: var(--text-small); }
+  .rc-form label { display: block; margin-bottom: 10px; }
+  .rc-form label > span { display: block; font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 4px; }
+  .rc-form input[type=number], .rc-form select { font: inherit; font-size: var(--text-small); width: 100%; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  .rc-form .check { display: flex; gap: 8px; align-items: center; font-size: var(--text-small); }
+  .rc-form .hint { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; margin: 0; }
+  .rc-form .lists { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rc-form .lists span { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .rc-addrow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 14px; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); color: var(--text-secondary); font-size: var(--text-small); font-weight: 500; }
+  .rc-addrow:hover { background: var(--tint-hover); }
+  .rc-addrow:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-addrow[hidden] { display: none; }
+  .rc-notes { margin-top: 24px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
+  .rc-notes b { color: var(--text-primary); font-weight: 500; }
+
+  /* This screen: the page sits in the tab Steps; the drawing of the card in the introduction box. */
+  .tab-content .rc-page { padding: 0; background: none; }
+  .rc-intro .pd-ill { margin: 0; max-width: none; padding: 0; background: none; }
+  .rc-intro .replay { top: -4px; right: -4px; }
+  .rc-form .lbl { display: block; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 6px; }
+  .rc-form .check + .check { margin-top: 6px; }
+  .rc-form .check select { width: auto; padding: 3px 8px; }
+  .rc-form .unit-line { margin: 0 0 12px; }
+  .rc-form .group + .group { margin-top: 14px; }
+  .rc-chart .vb-chart { margin-top: 0; }
+  .rc-card-body:has(.vb-chart) { align-items: start; }
+  .rc-chart .vb-calm { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-hover); }
+  /* How calm, per unit opens on a click (DEC-UX-387); closed, its line gives the range from 7 to 28 days. */
+  .calm-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); font-weight: 500; color: var(--text-primary); border-radius: var(--radius-sm); }
+  .calm-toggle i { transition: transform .15s; }
+  .calm-toggle:hover { color: var(--text-secondary); }
+  .calm-toggle:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .vb-calm.open .calm-toggle i { transform: rotate(90deg); }
+  .vb-calm:not(.open) > :not(.vb-top) { display: none; }
+  .vb-calm:not(.open) .vb-top .meta:not(.calm-sum), .vb-calm.open .calm-sum { display: none; }
+  .vb-calm .calm-sum { font-variant-numeric: tabular-nums; }
+  /* The switches of the prototype stay out of the way of a sheet or the alert box. */
+  body:has(.sheet:not([hidden])) .proto-switch, body:has(.alert-box:not([hidden])) .proto-switch { display: none; }
+  /* A finding on a chart: the period without rows, a click offers Open in Query, narrowed to it (DEC-ED-45). */
+  .rc-finding { cursor: pointer; }
+  rect.rc-finding:hover { stroke: var(--signal-warn); stroke-width: 1.5; }
+  .finding-pop { position: fixed; z-index: 50; width: 300px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--surface-solid); box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font-size: var(--text-small); }
+  .finding-pop[hidden] { display: none; }
+  .finding-pop b { font-weight: 500; }
+  .finding-pop p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.45; }
+  .finding-pop a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .rc-row-head .needed { font-size: var(--text-meta); color: var(--text-muted); margin-left: auto; padding-right: 6px; }
+  .rc-row.with-form .rc-row-body { grid-template-columns: 280px minmax(0, 1fr); }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .inp { display: inline-block; min-width: 64px; padding: 0 8px; margin-left: 4px; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-muted); font-size: var(--text-meta); }
+  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .cond > i { color: var(--text-muted); }
+  .cond-word { font-style: italic; }
+  .inp-filled { display: inline-block; padding: 0 8px; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+  .rule-x { all: unset; cursor: pointer; color: var(--text-muted); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); }
+  .rule-x:hover { color: var(--text-primary); background: var(--tint-hover); }
   .vals { display: flex; flex-wrap: wrap; gap: 6px; }
-  .val { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: var(--radius-chip); border: 1px solid var(--tint-active); font-size: 12px; cursor: pointer; }
-  .val i { font-size: 14px; color: var(--text-muted); } .val.on i { color: var(--text-primary); } .val small { color: var(--text-muted); font-size: 10.5px; }
-  .needs { display: flex; gap: 6px; align-items: center; margin: 8px 0 0 !important; font-size: var(--text-meta) !important; color: var(--signal-warn) !important; }
-  .rf-note { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-meta) !important; color: var(--text-muted) !important; margin: 2px 2px 0 !important; }
-  .pd-runbtn[disabled] { opacity: .45; cursor: not-allowed; }
-  .rf { position: relative; }
-  .add-rule { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; padding: 4px 8px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-secondary); }
+  .val { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font-size: 12px; cursor: pointer; }
+  .val .code { font-family: var(--font-mono, ui-monospace, monospace); }
+  .val i { font-size: 14px; color: var(--text-muted); }
+  .val.on i { color: var(--text-primary); }
+  .val small { color: var(--text-muted); font-size: 10.5px; }
+  .needs { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: var(--text-meta); line-height: 1.45; color: var(--signal-warn); }
+  .needs i { margin-top: 2px; }
+  .add-rule { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; margin: 8px 0 0 -8px; padding: 4px 8px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-secondary); }
   .add-rule:hover, .add-rule.on { background: var(--tint-hover); color: var(--text-primary); }
   .add-rule:focus-visible { outline: 2px solid var(--text-secondary); }
+  .rc-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 4px 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .rc-note i { margin-top: 2px; }
+  .rc-note code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+  .rc-runline-right .meta.waits { color: var(--text-muted); }
   .rule-win { right: 24px; bottom: 24px; }
-  .rule-win .kind-opt.had { color: var(--text-muted); cursor: default; } .rule-win .kind-opt.had:hover { background: none; }
+  .rule-win .kind-opt.had { color: var(--text-muted); cursor: default; }
+  .rule-win .kind-opt.had:hover { background: none; }
   .rule-win .pe-opts > label { gap: 6px; }
   .rw-reads { margin: 0; font-size: var(--text-small); font-weight: 500; }
-  .rule.new { grid-template-columns: 18px 1fr 24px; background: color-mix(in srgb, var(--col-teal) 9%, transparent); border-radius: var(--radius-field); padding: 6px; margin: 2px -6px; }
-  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-secondary); }
-  .cond > i { color: var(--text-muted); } .cond-word { font-style: italic; }
-  .inp-filled { display: inline-block; padding: 0 8px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-primary); font-size: 11.5px; }
-  .cond-x, .rule-x { all: unset; cursor: pointer; color: var(--text-muted); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); }
-  .cond-x:hover, .rule-x:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pfbs { display: grid; gap: 10px; }
-  .pfb { padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .pfb-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--text-small); }
-  .pfb-head .ph-key { font-size: 12px; } .pfb-head .ph:not(.ph-key) { color: var(--text-muted); }
-  .pfb-head .mono { font-weight: 500; } .pfb-head small { color: var(--text-muted); font-size: var(--text-meta); margin-left: 4px; flex: 1; }
-  .pfb-sentence { margin: 8px 0 4px; font-size: var(--text-small); line-height: 1.5; } .pfb-sentence b { font-weight: 500; }
-  .mini { width: 100%; height: auto; display: block; margin: 4px 0; }
-  .pfb-ex { margin: 2px 0 0; font-size: var(--text-meta); color: var(--text-secondary); } .pfb-ex .meta { display: inline; margin-right: 8px; }
-  .pfb-read { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tint-active); }
-  .pfb-read .meta { margin-right: 6px; } .pfb-read .seg { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--tint-active); }
-
-  .db { padding: 14px 16px 12px; }
-  .dist-svg { width: 100%; height: auto; display: block; margin-top: 6px; }
-  .db-nums { margin: 10px 0 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px 12px; }
-  .db-nums dt { font-size: var(--text-meta); color: var(--text-muted); } .db-nums dd { margin: 2px 0 0; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
-  .chip-note { margin-left: 6px; font-family: var(--font-family); font-size: 10.5px; color: var(--text-muted); }
-  .chip-x { all: unset; cursor: pointer; margin-left: 4px; color: var(--text-muted); display: inline-grid; place-items: center; } .chip-x:hover { color: var(--text-primary); }
-  .inp-filled { display: inline-block; padding: 0 8px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-primary); font-size: 12px; font-family: var(--font-mono); }
-  .ut-note { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
-  .pd-params dl > div:last-child dd { color: var(--text-muted); }
-  @media (max-width: 1300px) { .db-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-
+  .fchip { display: inline-flex; gap: 5px; align-items: center; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-sub); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--text-primary); }
+  body:has(.rule-win:not([hidden])) .proto-switch { display: none; }
+  /* Distribution of numbers: its chart as built (EdaDistributionChart), the bins and the filter of a row on the grey,
+     a segment under the rows of its field, the window of a filter. */
+  .dc { width: 100%; max-width: 520px; height: auto; display: block; }
+  .dc text { font-family: var(--font-family); }
+  .dc-middle { fill: color-mix(in srgb, var(--col-slate) 9%, transparent); }
+  .dc-note { font-size: 7.5px; fill: var(--text-muted); }
+  .dc-bin { fill: var(--col-slate); }
+  .dc-tail { fill: color-mix(in srgb, var(--text-muted) 45%, transparent); }
+  .dc-share { font-size: 8px; font-weight: 500; fill: var(--text-secondary); }
+  .dc-tick { font-size: 8px; fill: var(--text-muted); }
+  .dc-axis { stroke: var(--sk-line); }
+  .dc-median { stroke: var(--text-primary); stroke-width: 1.8; }
+  .dc-median-t { font-size: 8.5px; font-weight: 600; fill: var(--text-primary); }
+  .dc-mean { stroke: var(--col-teal-ink); stroke-width: 1.8; stroke-dasharray: 4 3; }
+  .dc-mean-t { font-size: 8.5px; font-weight: 600; fill: var(--col-teal-ink); }
+  .dc-pull { fill: none; stroke: var(--col-teal-ink); stroke-width: 1.2; }
+  .dc-mean-n { font-size: 7.5px; fill: var(--col-teal-ink); }
+  .dc-title { font-size: 8.5px; font-weight: 500; fill: var(--text-secondary); }
+  .dc-all { fill: none; stroke: var(--text-primary); stroke-width: 1.2; stroke-dasharray: 2 2; }
+  /* The numbers of a segment beside those of all rows. */
+  .rc-nums .nh td { padding-top: 0; font-size: var(--text-meta); font-weight: 400; color: var(--text-muted); }
+  .rc-nums td.all { font-weight: 400; color: var(--text-muted); }
+  /* The filter of a row, under its bins. */
+  .seg-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
+  .seg-hint code, .bins-same code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; color: var(--text-secondary); }
+  .seg-block > small { display: block; margin-top: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .bins-same p { margin: 0; font-size: var(--text-small); line-height: 1.45; }
+  .seg-hint { display: block; margin: 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .bins-same p.seg-hint { margin-top: 6px; font-size: var(--text-meta); }
+  .seg-hint .prop { margin-left: 4px; }
+  .segf { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 9px; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font-size: var(--text-small); line-height: 1.45; }
+  .segf > span { flex: 1; min-width: 0; }
+  .segf > i { margin-top: 2px; color: var(--text-muted); }
+  .segf:hover, .segf.on { box-shadow: inset 0 0 0 1.5px var(--text-secondary); }
+  .segf:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .segf.new { background: color-mix(in srgb, var(--col-teal) 10%, var(--surface-solid)); }
+  .segf .inp-filled { margin-right: 2px; }
+  /* A segment: a row of its own, under the rows of its field, tied to it by a line. */
+  .rc-row.is-seg { margin-left: 30px; position: relative; }
+  .rc-row.is-seg::before { content: ''; position: absolute; left: -20px; top: -10px; width: 14px; height: 35px; border-left: 1.5px solid color-mix(in srgb, var(--text-muted) 55%, transparent); border-bottom: 1.5px solid color-mix(in srgb, var(--text-muted) 55%, transparent); border-bottom-left-radius: 8px; }
+  .rc-row-head .seg-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .rc-row-head .seg-name.to-give { font-weight: 400; color: var(--text-muted); }
+  .rc-row-head .seg-name code { font-size: 14px; }
+  .rc-row-head .rc-pick { width: auto; flex: none; }
+  .prop { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--radius-pill); font-size: 10.5px; line-height: 16px; font-weight: 400; color: var(--text-muted); outline: 1px dashed var(--text-muted); outline-offset: -1px; vertical-align: 1px; white-space: nowrap; }
+  /* The window of a filter, built as the window of a rule. */
+  .seg-win .pe-row { grid-template-columns: 84px minmax(0, 1fr); }
+  .sw-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sw-line select, .sw-range input { font: var(--text-small) var(--font-family); color: var(--text-primary); background: var(--surface-sub); border: 0; border-radius: 8px; padding: 6px 8px; }
+  .sw-line select[data-sw="field"] { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+  .sw-what { margin-top: 4px; }
+  .seg-win .vals { margin-top: 10px; }
+  .seg-win .val { cursor: pointer; }
+  .sw-chips { margin-top: 10px; }
+  .sw-chips .code { display: inline-flex; align-items: center; font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-sub); padding: 2px 4px 2px 8px; border-radius: var(--radius-chip); }
+  .sw-range { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+  .sw-range label { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-small); color: var(--text-secondary); }
+  .sw-one { margin-top: 10px; }
+  .sw-one .prop { margin-left: 4px; }
 </style>
 </head>
 <body>
@@ -250,6 +411,7 @@
 <div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
  <div style="flex:1;min-width:280px"><h1 class="page-title">Weekly lead volume</h1>
  <p class="meta" style="display:block;margin-top:4px;line-height:1.5">Its EDA, started on 21 November by An Claes, its Owner. An aggregate: one row per week and lead source.</p></div>
+ <a class="btn-quiet outline" href="query.html?from=eda&amp;q=project" title="The Project EDA · Weekly lead volume, in Query" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-folders"></i>Its queries · 3</a>
  <a class="btn-quiet outline" href="resource-overview.html?ov=maturity&amp;lvl=eda" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-arrow-square-out"></i>Open the Resource</a>
 </div>
 <div class="eda-facts">
@@ -262,223 +424,735 @@
  <a class="tab soon" href="eda.html?tab=profile" role="tab" aria-selected="false" style="text-decoration:none" title="Opens once the EDA-Setup is complete">Profile</a>
 </div>
 <div class="tab-content card">
- <div data-pane-group="fields" data-pane="one">
-  <div data-pane-group="run" data-pane="before"><a class="text-link back" href="eda.html"><i class="ph ph-arrow-left"></i><span>All EDA-Steps</span></a><header class="pd-head"><span class="meta">Weight · one column · needed for 4 · Explored</span><h2>Distribution of numbers</h2></header><div class="pd-grid"><section class="pd-left sub-tile">
-  <button class="pd-fold" type="button" aria-expanded="true" title="Fold away what it does"><i class="ph ph-caret-double-left"></i></button>
-  <div class="pd-left-body">
-   <figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="Numbers as bars: most short, one long; the median and the mean drawn apart"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="14" y="28" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
-<line x1="70" y1="28" x2="70" y2="160" stroke="var(--sk-line)"/>
-<line x1="126" y1="28" x2="126" y2="160" stroke="var(--sk-line)"/>
-<line x1="182" y1="28" x2="182" y2="160" stroke="var(--sk-line)"/>
-<line x1="14" y1="52" x2="238" y2="52" stroke="var(--sk-head)" stroke-width="1.2"/>
-<line x1="14" y1="70" x2="238" y2="70" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="88" x2="238" y2="88" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="106" x2="238" y2="106" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="124" x2="238" y2="124" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="142" x2="238" y2="142" stroke="var(--sk-line)" stroke-width=".6"/>
-<svg x="35.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></svg>
-<svg x="91.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<svg x="147.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-primary)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"/></svg>
-<svg x="203.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<text x="154.0" y="24" font-size="7" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="500">lead_count</text>
-</g><g data-t="250" data-a="fade"><rect x="29.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="58.0" width="10" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="450" data-a="fade"><rect x="29.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="76.0" width="14" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="650" data-a="fade"><rect x="29.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="94.0" width="8" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="850" data-a="fade"><rect x="29.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="112.0" width="44" height="6" rx="2" fill="var(--col-bordeaux)"/></g><g data-t="1050" data-a="fade"><rect x="29.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="130.0" width="12" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1250" data-a="fade"><rect x="29.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="148.0" width="18" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1700" data-a="fade"><line x1="144" y1="52" x2="144" y2="160" stroke="var(--text-primary)" stroke-width="1.4"/><line x1="148" y1="52" x2="148" y2="160" stroke="var(--col-teal-ink)" stroke-width="1.4" stroke-dasharray="3 2"/></g><g data-t="2300" data-a="fade"><g><rect x="10.343999999999994" y="166.4" width="231.312" height="14.6" rx="7.3" fill="color-mix(in srgb, var(--col-teal-ink) 14%, var(--sk-paper))"/><text x="126.0" y="176.5" font-size="7.6" fill="var(--col-teal-ink)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">most small, one large: the median and the mean apart</text></g></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
-   <h4>What it does</h4>
-   <p>It shows how the values of a number are spread: how many rows have small values and how many large, where the middle is, and how long the tail runs.</p>
-   <h4>Why it matters</h4>
-   <p>An average alone hides the shape. When a few rows bring many, the mean lies well above what most rows bring, and a report on the average tells a story that fits almost no row.</p>
-   <div class="pd-params">
-    <h4>Parameters</h4>
-    <dl>
-     <div><dt>Set on</dt><dd><span class="fchip"><i class="ph ph-key"></i>lead_count<span class="chip-note">needed</span></span><small>The numbers among its Key Fields are needed; any other number can be added, each with its own result. <a class="text-link" href="#" style="font-size:inherit">Add a field</a></small></dd></div>
-     <div><dt>Bins</dt><dd>Width <span class="inp-filled">10</span> from 0; the tail from <span class="inp-filled">120</span>, about P95, in one bin.<small>Chosen by Data Hub, round, so that about twelve bins fit; change them where they hide what matters.</small></dd></div>
-     <div><dt>Reads</dt><dd>lead_count over the whole history: about 0.3 MB, so it runs at once.</dd></div>
-     <div><dt>Not here</dt><dd>How far values lie from the average: Spread. Values far from the rest: Outliers. The value that comes most: The mode.</dd></div>
-    </dl>
-   </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div>
+ <div class="rc-page">
+  <a class="rc-back" href="eda.html"><i class="ph ph-arrow-left"></i>All EDA-Steps</a>
+  <div class="rc-kicker" id="kicker"></div>
+  <h2 class="rc-title"><span id="title"></span> <span class="rc-concept" id="concept"></span></h2>
+
+  <!-- The introduction box: the drawing of its card, animated once with Replay; why, what, and what you get. -->
+  <section class="rc-intro" aria-label="About this EDA-Probe">
+   <div class="rc-intro-draw" id="drawing">
+<figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="Numbers as bars: most short, one long; the median and the mean drawn apart"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="14" y="28" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/><line x1="70" y1="28" x2="70" y2="160" stroke="var(--sk-line)"/><line x1="126" y1="28" x2="126" y2="160" stroke="var(--sk-line)"/><line x1="182" y1="28" x2="182" y2="160" stroke="var(--sk-line)"/><line x1="14" y1="52" x2="238" y2="52" stroke="var(--sk-head)" stroke-width="1.2"/><line x1="14" y1="70" x2="238" y2="70" stroke="var(--sk-line)" stroke-width=".6"/><line x1="14" y1="88" x2="238" y2="88" stroke="var(--sk-line)" stroke-width=".6"/><line x1="14" y1="106" x2="238" y2="106" stroke="var(--sk-line)" stroke-width=".6"/><line x1="14" y1="124" x2="238" y2="124" stroke="var(--sk-line)" stroke-width=".6"/><line x1="14" y1="142" x2="238" y2="142" stroke="var(--sk-line)" stroke-width=".6"/><svg x="35.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></svg><svg x="91.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg><svg x="147.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-primary)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"/></svg><svg x="203.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg><text x="154.0" y="24" font-size="7" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="500">lead_count</text></g><g data-t="250" data-a="fade"><rect x="29.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="58.0" width="10" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="450" data-a="fade"><rect x="29.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="76.0" width="14" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="650" data-a="fade"><rect x="29.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="94.0" width="8" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="850" data-a="fade"><rect x="29.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="112.0" width="44" height="6" rx="2" fill="var(--col-bordeaux)"/></g><g data-t="1050" data-a="fade"><rect x="29.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="130.0" width="12" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1250" data-a="fade"><rect x="29.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="148.0" width="18" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1700" data-a="fade"><line x1="144" y1="52" x2="144" y2="160" stroke="var(--text-primary)" stroke-width="1.4"/><line x1="148" y1="52" x2="148" y2="160" stroke="var(--col-teal-ink)" stroke-width="1.4" stroke-dasharray="3 2"/></g><g data-t="2300" data-a="fade"><g><rect x="10.343999999999994" y="166.4" width="231.312" height="14.6" rx="7.3" fill="color-mix(in srgb, var(--col-teal-ink) 14%, var(--sk-paper))"/><text x="126.0" y="176.5" font-size="7.6" fill="var(--col-teal-ink)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">most small, one large: the median and the mean apart</text></g></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure></div>
+   <div><h3>Why</h3><p id="why"></p></div>
+   <div><h3>What</h3><p id="what"></p></div>
+   <div><h3>What you get</h3><p id="deliver"></p></div>
+  </section>
+
+  <!-- The line of the run: Data Hub's reading and the conclusion over its rows; when it ran, and Run again. -->
+  <div class="rc-runline">
+   <div class="rc-runline-left"><span class="rc-tone" id="tone"></span><p class="rc-conclusion" id="conclusion"></p><p class="rc-waiting" id="waiting"></p></div>
+   <div class="rc-runline-right" id="runright"></div>
   </div>
-  <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
-</section><div><section class="pd-empty">
-  <i class="ph ph-play-circle"></i>
-  <b>The result comes here</b>
-  <p>Run it, and how the values of each number are spread appears here: the bins, the median and the mean, and the tail.</p>
-</section></div></div></div>
-  <div data-pane-group="run" data-pane="after" hidden><a class="text-link back" href="eda.html"><i class="ph ph-arrow-left"></i><span>All EDA-Steps</span></a><header class="pd-head"><span class="meta">Weight · one column · needed for 4 · Explored</span><h2>Distribution of numbers</h2></header><div class="pd-grid ran"><section class="pd-left sub-tile">
-  <button class="pd-fold" type="button" aria-expanded="true" title="Fold away what it does"><i class="ph ph-caret-double-left"></i></button>
-  <div class="pd-left-body">
-   <figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="Numbers as bars: most short, one long; the median and the mean drawn apart"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="14" y="28" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
-<line x1="70" y1="28" x2="70" y2="160" stroke="var(--sk-line)"/>
-<line x1="126" y1="28" x2="126" y2="160" stroke="var(--sk-line)"/>
-<line x1="182" y1="28" x2="182" y2="160" stroke="var(--sk-line)"/>
-<line x1="14" y1="52" x2="238" y2="52" stroke="var(--sk-head)" stroke-width="1.2"/>
-<line x1="14" y1="70" x2="238" y2="70" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="88" x2="238" y2="88" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="106" x2="238" y2="106" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="124" x2="238" y2="124" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="142" x2="238" y2="142" stroke="var(--sk-line)" stroke-width=".6"/>
-<svg x="35.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></svg>
-<svg x="91.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<svg x="147.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-primary)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"/></svg>
-<svg x="203.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<text x="154.0" y="24" font-size="7" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="500">lead_count</text>
-</g><g data-t="250" data-a="fade"><rect x="29.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="58.0" width="10" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="450" data-a="fade"><rect x="29.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="76.0" width="14" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="650" data-a="fade"><rect x="29.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="94.0" width="8" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="850" data-a="fade"><rect x="29.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="112.0" width="44" height="6" rx="2" fill="var(--col-bordeaux)"/></g><g data-t="1050" data-a="fade"><rect x="29.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="130.0" width="12" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1250" data-a="fade"><rect x="29.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="148.0" width="18" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1700" data-a="fade"><line x1="144" y1="52" x2="144" y2="160" stroke="var(--text-primary)" stroke-width="1.4"/><line x1="148" y1="52" x2="148" y2="160" stroke="var(--col-teal-ink)" stroke-width="1.4" stroke-dasharray="3 2"/></g><g data-t="2300" data-a="fade"><g><rect x="10.343999999999994" y="166.4" width="231.312" height="14.6" rx="7.3" fill="color-mix(in srgb, var(--col-teal-ink) 14%, var(--sk-paper))"/><text x="126.0" y="176.5" font-size="7.6" fill="var(--col-teal-ink)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">most small, one large: the median and the mean apart</text></g></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
-   <h4>What it does</h4>
-   <p>It shows how the values of a number are spread: how many rows have small values and how many large, where the middle is, and how long the tail runs.</p>
-   <h4>Why it matters</h4>
-   <p>An average alone hides the shape. When a few rows bring many, the mean lies well above what most rows bring, and a report on the average tells a story that fits almost no row.</p>
-   <div class="pd-params">
-    <h4>Parameters</h4>
-    <dl>
-     <div><dt>Set on</dt><dd><span class="fchip"><i class="ph ph-key"></i>lead_count<span class="chip-note">needed</span></span><small>The numbers among its Key Fields are needed; any other number can be added, each with its own result. <a class="text-link" href="#" style="font-size:inherit">Add a field</a></small></dd></div>
-     <div><dt>Bins</dt><dd>Width <span class="inp-filled">10</span> from 0; the tail from <span class="inp-filled">120</span>, about P95, in one bin.<small>Chosen by Data Hub, round, so that about twelve bins fit; change them where they hide what matters.</small></dd></div>
-     <div><dt>Reads</dt><dd>lead_count over the whole history: about 0.3 MB, so it runs at once.</dd></div>
-     <div><dt>Not here</dt><dd>How far values lie from the average: Spread. Values far from the rest: Outliers. The value that comes most: The mode.</dd></div>
-    </dl>
-   </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div>
-  </div>
-  <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
-</section><div><section class="pd-result sub-tile" aria-label="Result">
-  <div class="res-head"><span class="tone" data-tone="informative"><i class="ph-fill ph-question"></i>For you to judge</span><span class="meta">Ran today at 12:40 · read 0.3 MB · in its first EDA-Profile</span></div>
-  <p class="res-sentence"><b>Most weeks and lead sources bring few leads, a few bring many.</b> The median is 25, the mean 38: an average of 38 describes almost no row. </p>
-  <div class="pfbs"><article class="pfb db">
-  <header class="pfb-head"><i class="ph ph-key"></i><i class="ph ph-hash"></i><span class="mono">lead_count</span><small>adds up · needed</small><span class="tone" data-tone="informative"><i class="ph-fill ph-question"></i>For you to judge</span></header>
-  <p class="pfb-sentence"><b>Half of the weeks and lead sources bring up to 25 leads</b>; the mean is 38, 52% higher, as a few rows bring many: 4.8% of them are 120 or more, up to 412.</p>
-  <svg class="dist-svg" viewBox="0 0 520 180" role="img" aria-label="How the values of lead_count are spread, with the median, the mean and the tail"><rect x="96.66666666666666" y="28" width="70.00000000000003" height="122" fill="color-mix(in srgb, var(--col-slate) 9%, transparent)"/><text x="131.66666666666669" y="24" font-size="7.5" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">the middle half</text><rect x="41.0" y="125.88734912829683" width="31.333333333333336" height="24.11265087170317" rx="2" fill="var(--col-slate)"><title>0 to 10: 1,023 rows</title></rect><rect x="74.33333333333334" y="47.84532856504248" width="31.333333333333336" height="102.15467143495752" rx="2" fill="var(--col-slate)"><title>10 to 20: 4,334 rows</title></rect><rect x="107.66666666666667" y="44.54545454545456" width="31.333333333333336" height="105.45454545454544" rx="2" fill="var(--col-slate)"><title>20 to 30: 4,474 rows</title></rect><rect x="141.0" y="85.7467387328809" width="31.333333333333336" height="64.2532612671191" rx="2" fill="var(--col-slate)"><title>30 to 40: 2,726 rows</title></rect><rect x="174.33333333333334" y="115.82273336855367" width="31.333333333333336" height="34.17726663144633" rx="2" fill="var(--col-slate)"><title>40 to 50: 1,450 rows</title></rect><rect x="207.66666666666669" y="132.18068029422523" width="31.333333333333336" height="17.819319705774777" rx="2" fill="var(--col-slate)"><title>50 to 60: 756 rows</title></rect><rect x="241.0" y="140.83106433128785" width="31.333333333333336" height="9.168935668712153" rx="2" fill="var(--col-slate)"><title>60 to 70: 389 rows</title></rect><rect x="274.33333333333337" y="147.03011338237087" width="31.333333333333336" height="2.9698866176291294" rx="2" fill="var(--col-slate)"><title>70 to 80: 126 rows</title></rect><rect x="307.6666666666667" y="149.15146096639168" width="31.333333333333336" height="0.8485390336083227" rx="2" fill="var(--col-slate)"><title>80 to 90: 36 rows</title></rect><rect x="341.0" y="149.2221725525257" width="31.333333333333336" height="0.7778274474742959" rx="2" fill="var(--col-slate)"><title>90 to 100: 33 rows</title></rect><rect x="374.33333333333337" y="148.7743325070102" width="31.333333333333336" height="1.2256674929897995" rx="2" fill="var(--col-slate)"><title>100 to 110: 52 rows</title></rect><rect x="407.6666666666667" y="148.7743325070102" width="31.333333333333336" height="1.2256674929897995" rx="2" fill="var(--col-slate)"><title>110 to 120: 52 rows</title></rect><rect x="458" y="131.7799813061324" width="46" height="18.220018693867598" rx="2" fill="color-mix(in srgb, var(--text-muted) 45%, transparent)"><title>120 and more: 773 rows</title></rect><text x="481.0" y="126.77998130613241" font-size="8" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">4.8%</text><text x="481.0" y="162" font-size="8" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">120+</text><text x="481.0" y="173" font-size="7.5" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">the tail</text><line x1="40" y1="150.5" x2="440" y2="150.5" stroke="var(--sk-line)"/><line x1="458" y1="150.5" x2="504" y2="150.5" stroke="var(--sk-line)"/><text x="40.0" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">0</text><text x="106.66666666666667" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">20</text><text x="173.33333333333334" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">40</text><text x="240.0" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">60</text><text x="306.6666666666667" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">80</text><text x="373.3333333333333" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">100</text><text x="440.0" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">120</text><line x1="123.33333333333333" y1="32" x2="123.33333333333333" y2="150" stroke="var(--text-primary)" stroke-width="1.8"/><text x="119.33333333333333" y="42" font-size="8.5" fill="var(--text-primary)" text-anchor="end" font-family="var(--font-family)" font-weight="600">median 25</text><line x1="166.44230769230768" y1="32" x2="166.44230769230768" y2="150" stroke="var(--col-teal-ink)" stroke-width="1.8" stroke-dasharray="4 3"/><text x="170.44230769230768" y="42" font-size="8.5" fill="var(--col-teal-ink)" text-anchor="start" font-family="var(--font-family)" font-weight="600">mean 38</text><path d="M126.33333333333333 52 L163.44230769230768 52 M159.44230769230768 48 L163.44230769230768 52 L159.44230769230768 56" fill="none" stroke="var(--col-teal-ink)" stroke-width="1.2"/><text x="174.8878205128205" y="64" font-size="7.5" fill="var(--col-teal-ink)" text-anchor="start" font-family="var(--font-family)" font-weight="400">the tail pulls the mean up</text><text x="40" y="12" font-size="8.5" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="500">Rows per value of lead_count, in bins of 10</text></svg>
-  <dl class="db-nums"><div><dt>Rows</dt><dd>16,224</dd></div><div><dt>Lowest</dt><dd>1</dd></div><div><dt>P25</dt><dd>17</dd></div><div><dt>Median</dt><dd>25</dd></div><div><dt>P75</dt><dd>38</dd></div><div><dt>Highest</dt><dd>412</dd></div><div><dt>Mean</dt><dd>38</dd></div></dl>
-  
-  <div class="pfb-read"><span class="meta">Your reading</span><button class="seg" type="button"><i class="ph ph-check"></i>Expected</button><button class="seg" type="button"><i class="ph ph-bookmark-simple"></i>Known</button><button class="seg" type="button"><i class="ph ph-flag"></i>A problem</button></div>
-</article></div>
-</section></div></div></div>
- </div>
- <div data-pane-group="fields" data-pane="two" hidden>
-  <div data-pane-group="run" data-pane="before"><a class="text-link back" href="eda.html"><i class="ph ph-arrow-left"></i><span>All EDA-Steps</span></a><header class="pd-head"><span class="meta">Weight · one column · needed for 4 · Explored</span><h2>Distribution of numbers</h2></header><div class="pd-grid"><section class="pd-left sub-tile">
-  <button class="pd-fold" type="button" aria-expanded="true" title="Fold away what it does"><i class="ph ph-caret-double-left"></i></button>
-  <div class="pd-left-body">
-   <figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="Numbers as bars: most short, one long; the median and the mean drawn apart"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="14" y="28" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
-<line x1="70" y1="28" x2="70" y2="160" stroke="var(--sk-line)"/>
-<line x1="126" y1="28" x2="126" y2="160" stroke="var(--sk-line)"/>
-<line x1="182" y1="28" x2="182" y2="160" stroke="var(--sk-line)"/>
-<line x1="14" y1="52" x2="238" y2="52" stroke="var(--sk-head)" stroke-width="1.2"/>
-<line x1="14" y1="70" x2="238" y2="70" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="88" x2="238" y2="88" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="106" x2="238" y2="106" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="124" x2="238" y2="124" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="142" x2="238" y2="142" stroke="var(--sk-line)" stroke-width=".6"/>
-<svg x="35.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></svg>
-<svg x="91.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<svg x="147.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-primary)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"/></svg>
-<svg x="203.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<text x="154.0" y="24" font-size="7" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="500">lead_count</text>
-</g><g data-t="250" data-a="fade"><rect x="29.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="58.0" width="10" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="450" data-a="fade"><rect x="29.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="76.0" width="14" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="650" data-a="fade"><rect x="29.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="94.0" width="8" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="850" data-a="fade"><rect x="29.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="112.0" width="44" height="6" rx="2" fill="var(--col-bordeaux)"/></g><g data-t="1050" data-a="fade"><rect x="29.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="130.0" width="12" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1250" data-a="fade"><rect x="29.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="148.0" width="18" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1700" data-a="fade"><line x1="144" y1="52" x2="144" y2="160" stroke="var(--text-primary)" stroke-width="1.4"/><line x1="148" y1="52" x2="148" y2="160" stroke="var(--col-teal-ink)" stroke-width="1.4" stroke-dasharray="3 2"/></g><g data-t="2300" data-a="fade"><g><rect x="10.343999999999994" y="166.4" width="231.312" height="14.6" rx="7.3" fill="color-mix(in srgb, var(--col-teal-ink) 14%, var(--sk-paper))"/><text x="126.0" y="176.5" font-size="7.6" fill="var(--col-teal-ink)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">most small, one large: the median and the mean apart</text></g></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
-   <h4>What it does</h4>
-   <p>It shows how the values of a number are spread: how many rows have small values and how many large, where the middle is, and how long the tail runs.</p>
-   <h4>Why it matters</h4>
-   <p>An average alone hides the shape. When a few rows bring many, the mean lies well above what most rows bring, and a report on the average tells a story that fits almost no row.</p>
-   <div class="pd-params">
-    <h4>Parameters</h4>
-    <dl>
-     <div><dt>Set on</dt><dd><span class="fchip"><i class="ph ph-key"></i>lead_count<span class="chip-note">needed</span></span><span class="fchip"><i class="ph ph-hash"></i>unique_applicants<button class="chip-x" type="button" aria-label="Remove unique_applicants"><i class="ph ph-x"></i></button></span><small>The numbers among its Key Fields are needed; any other number can be added, each with its own result. <a class="text-link" href="#" style="font-size:inherit">Add a field</a></small></dd></div>
-     <div><dt>Bins</dt><dd>Width <span class="inp-filled">10</span> from 0; the tail from <span class="inp-filled">120</span>, about P95, in one bin.<small>Chosen by Data Hub, round, so that about twelve bins fit; change them where they hide what matters.</small></dd></div>
-     <div><dt>Reads</dt><dd>lead_count and unique_applicants over the whole history: about 0.6 MB, so it runs at once.</dd></div>
-     <div><dt>Not here</dt><dd>How far values lie from the average: Spread. Values far from the rest: Outliers. The value that comes most: The mode.</dd></div>
-    </dl>
-   </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div>
-  </div>
-  <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
-</section><div><section class="pd-empty">
-  <i class="ph ph-play-circle"></i>
-  <b>The result comes here</b>
-  <p>Run it, and how the values of each number are spread appears here: the bins, the median and the mean, and the tail.</p>
-</section></div></div></div>
-  <div data-pane-group="run" data-pane="after" hidden><a class="text-link back" href="eda.html"><i class="ph ph-arrow-left"></i><span>All EDA-Steps</span></a><header class="pd-head"><span class="meta">Weight · one column · needed for 4 · Explored</span><h2>Distribution of numbers</h2></header><div class="pd-grid ran"><section class="pd-left sub-tile">
-  <button class="pd-fold" type="button" aria-expanded="true" title="Fold away what it does"><i class="ph ph-caret-double-left"></i></button>
-  <div class="pd-left-body">
-   <figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="Numbers as bars: most short, one long; the median and the mean drawn apart"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="14" y="28" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
-<line x1="70" y1="28" x2="70" y2="160" stroke="var(--sk-line)"/>
-<line x1="126" y1="28" x2="126" y2="160" stroke="var(--sk-line)"/>
-<line x1="182" y1="28" x2="182" y2="160" stroke="var(--sk-line)"/>
-<line x1="14" y1="52" x2="238" y2="52" stroke="var(--sk-head)" stroke-width="1.2"/>
-<line x1="14" y1="70" x2="238" y2="70" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="88" x2="238" y2="88" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="106" x2="238" y2="106" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="124" x2="238" y2="124" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="142" x2="238" y2="142" stroke="var(--sk-line)" stroke-width=".6"/>
-<svg x="35.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></svg>
-<svg x="91.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<svg x="147.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-primary)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"/></svg>
-<svg x="203.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<text x="154.0" y="24" font-size="7" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="500">lead_count</text>
-</g><g data-t="250" data-a="fade"><rect x="29.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="58.0" width="10" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="450" data-a="fade"><rect x="29.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="76.0" width="14" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="650" data-a="fade"><rect x="29.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="94.0" width="8" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="850" data-a="fade"><rect x="29.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="112.0" width="44" height="6" rx="2" fill="var(--col-bordeaux)"/></g><g data-t="1050" data-a="fade"><rect x="29.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="130.0" width="12" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1250" data-a="fade"><rect x="29.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="85.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="197.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/><rect x="131" y="148.0" width="18" height="6" rx="2" fill="var(--col-slate)"/></g><g data-t="1700" data-a="fade"><line x1="144" y1="52" x2="144" y2="160" stroke="var(--text-primary)" stroke-width="1.4"/><line x1="148" y1="52" x2="148" y2="160" stroke="var(--col-teal-ink)" stroke-width="1.4" stroke-dasharray="3 2"/></g><g data-t="2300" data-a="fade"><g><rect x="10.343999999999994" y="166.4" width="231.312" height="14.6" rx="7.3" fill="color-mix(in srgb, var(--col-teal-ink) 14%, var(--sk-paper))"/><text x="126.0" y="176.5" font-size="7.6" fill="var(--col-teal-ink)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">most small, one large: the median and the mean apart</text></g></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
-   <h4>What it does</h4>
-   <p>It shows how the values of a number are spread: how many rows have small values and how many large, where the middle is, and how long the tail runs.</p>
-   <h4>Why it matters</h4>
-   <p>An average alone hides the shape. When a few rows bring many, the mean lies well above what most rows bring, and a report on the average tells a story that fits almost no row.</p>
-   <div class="pd-params">
-    <h4>Parameters</h4>
-    <dl>
-     <div><dt>Set on</dt><dd><span class="fchip"><i class="ph ph-key"></i>lead_count<span class="chip-note">needed</span></span><span class="fchip"><i class="ph ph-hash"></i>unique_applicants<button class="chip-x" type="button" aria-label="Remove unique_applicants"><i class="ph ph-x"></i></button></span><small>The numbers among its Key Fields are needed; any other number can be added, each with its own result. <a class="text-link" href="#" style="font-size:inherit">Add a field</a></small></dd></div>
-     <div><dt>Bins</dt><dd>Width <span class="inp-filled">10</span> from 0; the tail from <span class="inp-filled">120</span>, about P95, in one bin.<small>Chosen by Data Hub, round, so that about twelve bins fit; change them where they hide what matters.</small></dd></div>
-     <div><dt>Reads</dt><dd>lead_count and unique_applicants over the whole history: about 0.6 MB, so it runs at once.</dd></div>
-     <div><dt>Not here</dt><dd>How far values lie from the average: Spread. Values far from the rest: Outliers. The value that comes most: The mode.</dd></div>
-    </dl>
-   </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div>
-  </div>
-  <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
-</section><div><section class="pd-result sub-tile" aria-label="Result">
-  <div class="res-head"><span class="tone" data-tone="informative"><i class="ph-fill ph-question"></i>For you to judge</span><span class="meta">Ran today at 12:40 · read 0.6 MB · in its first EDA-Profile</span></div>
-  <p class="res-sentence"><b>Most weeks and lead sources bring few leads, a few bring many.</b> The median is 25, the mean 38: an average of 38 describes almost no row. unique_applicants has the same shape, a little lower.</p>
-  <div class="pfbs"><article class="pfb db">
-  <header class="pfb-head"><i class="ph ph-key"></i><i class="ph ph-hash"></i><span class="mono">lead_count</span><small>adds up · needed</small><span class="tone" data-tone="informative"><i class="ph-fill ph-question"></i>For you to judge</span></header>
-  <p class="pfb-sentence"><b>Half of the weeks and lead sources bring up to 25 leads</b>; the mean is 38, 52% higher, as a few rows bring many: 4.8% of them are 120 or more, up to 412.</p>
-  <svg class="dist-svg" viewBox="0 0 520 180" role="img" aria-label="How the values of lead_count are spread, with the median, the mean and the tail"><rect x="96.66666666666666" y="28" width="70.00000000000003" height="122" fill="color-mix(in srgb, var(--col-slate) 9%, transparent)"/><text x="131.66666666666669" y="24" font-size="7.5" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">the middle half</text><rect x="41.0" y="125.88734912829683" width="31.333333333333336" height="24.11265087170317" rx="2" fill="var(--col-slate)"><title>0 to 10: 1,023 rows</title></rect><rect x="74.33333333333334" y="47.84532856504248" width="31.333333333333336" height="102.15467143495752" rx="2" fill="var(--col-slate)"><title>10 to 20: 4,334 rows</title></rect><rect x="107.66666666666667" y="44.54545454545456" width="31.333333333333336" height="105.45454545454544" rx="2" fill="var(--col-slate)"><title>20 to 30: 4,474 rows</title></rect><rect x="141.0" y="85.7467387328809" width="31.333333333333336" height="64.2532612671191" rx="2" fill="var(--col-slate)"><title>30 to 40: 2,726 rows</title></rect><rect x="174.33333333333334" y="115.82273336855367" width="31.333333333333336" height="34.17726663144633" rx="2" fill="var(--col-slate)"><title>40 to 50: 1,450 rows</title></rect><rect x="207.66666666666669" y="132.18068029422523" width="31.333333333333336" height="17.819319705774777" rx="2" fill="var(--col-slate)"><title>50 to 60: 756 rows</title></rect><rect x="241.0" y="140.83106433128785" width="31.333333333333336" height="9.168935668712153" rx="2" fill="var(--col-slate)"><title>60 to 70: 389 rows</title></rect><rect x="274.33333333333337" y="147.03011338237087" width="31.333333333333336" height="2.9698866176291294" rx="2" fill="var(--col-slate)"><title>70 to 80: 126 rows</title></rect><rect x="307.6666666666667" y="149.15146096639168" width="31.333333333333336" height="0.8485390336083227" rx="2" fill="var(--col-slate)"><title>80 to 90: 36 rows</title></rect><rect x="341.0" y="149.2221725525257" width="31.333333333333336" height="0.7778274474742959" rx="2" fill="var(--col-slate)"><title>90 to 100: 33 rows</title></rect><rect x="374.33333333333337" y="148.7743325070102" width="31.333333333333336" height="1.2256674929897995" rx="2" fill="var(--col-slate)"><title>100 to 110: 52 rows</title></rect><rect x="407.6666666666667" y="148.7743325070102" width="31.333333333333336" height="1.2256674929897995" rx="2" fill="var(--col-slate)"><title>110 to 120: 52 rows</title></rect><rect x="458" y="131.7799813061324" width="46" height="18.220018693867598" rx="2" fill="color-mix(in srgb, var(--text-muted) 45%, transparent)"><title>120 and more: 773 rows</title></rect><text x="481.0" y="126.77998130613241" font-size="8" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">4.8%</text><text x="481.0" y="162" font-size="8" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">120+</text><text x="481.0" y="173" font-size="7.5" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">the tail</text><line x1="40" y1="150.5" x2="440" y2="150.5" stroke="var(--sk-line)"/><line x1="458" y1="150.5" x2="504" y2="150.5" stroke="var(--sk-line)"/><text x="40.0" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">0</text><text x="106.66666666666667" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">20</text><text x="173.33333333333334" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">40</text><text x="240.0" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">60</text><text x="306.6666666666667" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">80</text><text x="373.3333333333333" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">100</text><text x="440.0" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">120</text><line x1="123.33333333333333" y1="32" x2="123.33333333333333" y2="150" stroke="var(--text-primary)" stroke-width="1.8"/><text x="119.33333333333333" y="42" font-size="8.5" fill="var(--text-primary)" text-anchor="end" font-family="var(--font-family)" font-weight="600">median 25</text><line x1="166.44230769230768" y1="32" x2="166.44230769230768" y2="150" stroke="var(--col-teal-ink)" stroke-width="1.8" stroke-dasharray="4 3"/><text x="170.44230769230768" y="42" font-size="8.5" fill="var(--col-teal-ink)" text-anchor="start" font-family="var(--font-family)" font-weight="600">mean 38</text><path d="M126.33333333333333 52 L163.44230769230768 52 M159.44230769230768 48 L163.44230769230768 52 L159.44230769230768 56" fill="none" stroke="var(--col-teal-ink)" stroke-width="1.2"/><text x="174.8878205128205" y="64" font-size="7.5" fill="var(--col-teal-ink)" text-anchor="start" font-family="var(--font-family)" font-weight="400">the tail pulls the mean up</text><text x="40" y="12" font-size="8.5" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="500">Rows per value of lead_count, in bins of 10</text></svg>
-  <dl class="db-nums"><div><dt>Rows</dt><dd>16,224</dd></div><div><dt>Lowest</dt><dd>1</dd></div><div><dt>P25</dt><dd>17</dd></div><div><dt>Median</dt><dd>25</dd></div><div><dt>P75</dt><dd>38</dd></div><div><dt>Highest</dt><dd>412</dd></div><div><dt>Mean</dt><dd>38</dd></div></dl>
-  
-  <div class="pfb-read"><span class="meta">Your reading</span><button class="seg" type="button"><i class="ph ph-check"></i>Expected</button><button class="seg" type="button"><i class="ph ph-bookmark-simple"></i>Known</button><button class="seg" type="button"><i class="ph ph-flag"></i>A problem</button></div>
-</article><article class="pfb db">
-  <header class="pfb-head"><i class="ph ph-key"></i><i class="ph ph-hash"></i><span class="mono">unique_applicants</span><small>a unique count · added by you</small><span class="tone" data-tone="informative"><i class="ph-fill ph-question"></i>For you to judge</span></header>
-  <p class="pfb-sentence"><b>Half of the weeks and lead sources bring up to 23 applicants</b>; the mean is 35, 53% higher, as a few rows bring many: 4.8% of them are 110 or more, up to 398.</p>
-  <svg class="dist-svg" viewBox="0 0 520 180" role="img" aria-label="How the values of unique_applicants are spread, with the median, the mean and the tail"><rect x="98.18181818181819" y="28" width="69.09090909090907" height="122" fill="color-mix(in srgb, var(--col-slate) 9%, transparent)"/><text x="132.72727272727272" y="24" font-size="7.5" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">the middle half</text><rect x="41.0" y="121.57425206696404" width="34.36363636363637" height="28.42574793303596" rx="2" fill="var(--col-slate)"><title>0 to 10: 1,313 rows</title></rect><rect x="77.36363636363637" y="44.54545454545455" width="34.36363636363637" height="105.45454545454545" rx="2" fill="var(--col-slate)"><title>10 to 20: 4,871 rows</title></rect><rect x="113.72727272727273" y="53.616580504283235" width="34.36363636363637" height="96.38341949571677" rx="2" fill="var(--col-slate)"><title>20 to 30: 4,452 rows</title></rect><rect x="150.0909090909091" y="95.29180119818594" width="34.36363636363637" height="54.70819880181407" rx="2" fill="var(--col-slate)"><title>30 to 40: 2,527 rows</title></rect><rect x="186.45454545454547" y="124.12888897183703" width="34.36363636363637" height="25.871111028162968" rx="2" fill="var(--col-slate)"><title>40 to 50: 1,195 rows</title></rect><rect x="222.81818181818184" y="136.07939381497172" width="34.36363636363637" height="13.920606185028275" rx="2" fill="var(--col-slate)"><title>50 to 60: 643 rows</title></rect><rect x="259.1818181818182" y="145.12887030850487" width="34.36363636363637" height="4.87112969149512" rx="2" fill="var(--col-slate)"><title>60 to 70: 225 rows</title></rect><rect x="295.54545454545456" y="148.28969224165283" width="34.36363636363637" height="1.710307758347175" rx="2" fill="var(--col-slate)"><title>70 to 80: 79 rows</title></rect><rect x="331.90909090909093" y="149.35051604113397" width="34.36363636363637" height="0.6494839588660158" rx="2" fill="var(--col-slate)"><title>80 to 90: 30 rows</title></rect><rect x="368.2727272727273" y="148.89587726992778" width="34.36363636363637" height="1.104122730072227" rx="2" fill="var(--col-slate)"><title>90 to 100: 51 rows</title></rect><rect x="404.6363636363637" y="148.76598047815457" width="34.36363636363637" height="1.2340195218454302" rx="2" fill="var(--col-slate)"><title>100 to 110: 57 rows</title></rect><rect x="458" y="133.09176760418805" width="46" height="16.908232395811947" rx="2" fill="color-mix(in srgb, var(--text-muted) 45%, transparent)"><title>110 and more: 781 rows</title></rect><text x="481.0" y="128.09176760418805" font-size="8" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">4.8%</text><text x="481.0" y="162" font-size="8" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">110+</text><text x="481.0" y="173" font-size="7.5" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">the tail</text><line x1="40" y1="150.5" x2="440" y2="150.5" stroke="var(--sk-line)"/><line x1="458" y1="150.5" x2="504" y2="150.5" stroke="var(--sk-line)"/><text x="40.0" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">0</text><text x="112.72727272727273" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">20</text><text x="185.45454545454547" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">40</text><text x="258.1818181818182" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">60</text><text x="330.90909090909093" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">80</text><text x="403.6363636363636" y="162" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">100</text><line x1="123.63636363636364" y1="32" x2="123.63636363636364" y2="150" stroke="var(--text-primary)" stroke-width="1.8"/><text x="119.63636363636364" y="42" font-size="8.5" fill="var(--text-primary)" text-anchor="end" font-family="var(--font-family)" font-weight="600">median 23</text><line x1="167.6486013986014" y1="32" x2="167.6486013986014" y2="150" stroke="var(--col-teal-ink)" stroke-width="1.8" stroke-dasharray="4 3"/><text x="171.6486013986014" y="42" font-size="8.5" fill="var(--col-teal-ink)" text-anchor="start" font-family="var(--font-family)" font-weight="600">mean 35</text><path d="M126.63636363636364 52 L164.6486013986014 52 M160.6486013986014 48 L164.6486013986014 52 L160.6486013986014 56" fill="none" stroke="var(--col-teal-ink)" stroke-width="1.2"/><text x="175.6424825174825" y="64" font-size="7.5" fill="var(--col-teal-ink)" text-anchor="start" font-family="var(--font-family)" font-weight="400">the tail pulls the mean up</text><text x="40" y="12" font-size="8.5" fill="var(--text-secondary)" text-anchor="start" font-family="var(--font-family)" font-weight="500">Rows per value of unique_applicants, in bins of 10</text></svg>
-  <dl class="db-nums"><div><dt>Rows</dt><dd>16,224</dd></div><div><dt>Lowest</dt><dd>1</dd></div><div><dt>P25</dt><dd>16</dd></div><div><dt>Median</dt><dd>23</dd></div><div><dt>P75</dt><dd>35</dd></div><div><dt>Highest</dt><dd>398</dd></div><div><dt>Mean</dt><dd>35</dd></div></dl>
-  <p class="ut-note"><i class="ph ph-info"></i><span>A unique count: never add up its rows, as one applicant can be in two weeks.</span></p>
-  <div class="pfb-read"><span class="meta">Your reading</span><button class="seg" type="button"><i class="ph ph-check"></i>Expected</button><button class="seg" type="button"><i class="ph ph-bookmark-simple"></i>Known</button><button class="seg" type="button"><i class="ph ph-flag"></i>A problem</button></div>
-</article></div>
-</section></div></div></div>
+
+  <!-- A row per number, and per segment of it: its bins and its filter on the grey, its result in a white card. -->
+  <div class="rc-cards" id="cards"></div>
+  <button class="rc-addrow" id="addrow"><i class="ph ph-plus"></i><span></span></button>
+  <p class="rc-note"><i class="ph ph-info"></i><span>Not here: how far values lie from the average is Spread; values far from the rest, Outliers; the value that comes most, The mode.</span></p>
  </div>
 </div>
 <div style="height:90px" aria-hidden="true"></div>
 </main>
 </div>
-<div class="proto-switch" data-group="fields" role="tablist" aria-label="Prototype: one field or two" style="bottom:72px">Fields
- <button class="seg on" data-target="one" role="tab" aria-selected="true">lead_count</button>
- <button class="seg" data-target="two" role="tab" aria-selected="false">and unique_applicants</button>
+<div class="alert-box-backdrop" id="alertback" hidden></div>
+<div class="alert-box" id="alertbox" role="alertdialog" aria-modal="true" aria-labelledby="alertbox-title" hidden></div>
+<div class="sheet-backdrop" id="readback" hidden></div>
+<aside class="sheet rd-sheet" id="readsheet" role="dialog" aria-modal="true" aria-labelledby="readsheet-title" hidden></aside>
+<div class="cal" id="cal" role="dialog" aria-label="Choose a day" hidden></div>
+
+<div class="proto-switch" data-group="seg" role="tablist" aria-label="Prototype: segments of lead_count" style="bottom:72px;left:110px;right:auto">Segments
+ <button class="seg on" data-target="none" role="tab" aria-selected="true">None</button>
+ <button class="seg" data-target="filter" role="tab" aria-selected="false">The window of a filter</button>
+ <button class="seg" data-target="added" role="tab" aria-selected="false">A segment added</button>
+ <button class="seg" data-target="two" role="tab" aria-selected="false">Two segments</button>
 </div>
-<div class="proto-switch" data-group="run" role="tablist" aria-label="Prototype: before or after its first run">Run
+<div class="proto-switch" data-group="run" role="tablist" aria-label="Prototype: before or after its first run" style="left:110px;right:auto">Run
  <button class="seg on" data-target="before" role="tab" aria-selected="true">Before</button>
  <button class="seg" data-target="after" role="tab" aria-selected="false">Its result</button>
 </div>
+
+<!-- The window of a filter (DEC-ED-68, DEC-ED-69): the field it is a segment of; one field of the Resource and its
+     criteria by its kind; how it reads. Built as the window of a rule of Impossible values (DEC-ED-49). -->
+<section class="float-win pm-win rule-win seg-win" id="sw" role="dialog" aria-modal="false" aria-labelledby="sw-title" hidden>
+ <div class="float-head" title="Drag to move">
+  <i class="ph ph-dots-six-vertical float-grip" aria-hidden="true"></i>
+  <i class="ph ph-funnel" style="font-size:17px;color:var(--text-secondary)" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta" id="sw-meta">Segment of lead_count · Distribution of numbers</div><div class="float-title" id="sw-title">New filter</div></div>
+  <button class="icon-btn float-fold" aria-label="Fold" aria-expanded="true"><i class="ph ph-minus"></i></button>
+  <button class="icon-btn" type="button" data-sw-close aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <div class="float-body pm-body">
+  <div class="pm-form">
+   <div class="pe-row"><span class="pe-label">Field</span><div><span class="fchip"><i class="ph ph-hash"></i><span id="sw-field">lead_count</span></span><p class="pe-hint" id="sw-field-hint">Its shape on the rows the filter keeps, on the same bins as on all rows.</p></div></div>
+   <div class="pe-row"><span class="pe-label">Only rows where</span><div id="sw-cond"></div></div>
+   <div class="pe-row"><span class="pe-label">It reads</span><div><p class="rw-reads" id="sw-reads"></p><p class="pe-hint" id="sw-runs"></p></div></div>
+  </div>
+ </div>
+ <div class="float-foot">
+  <span style="flex:1"></span>
+  <button class="btn-quiet" type="button" data-sw-close>Cancel</button>
+  <button class="btn-primary" type="button" data-sw-add>Add the filter</button>
+ </div>
+</section>
 <script src="app.js"></script>
 <script>
 {
-  // One form per state, folded once it has run; the drawing comes in once, again on Replay
-  const grids = [...document.querySelectorAll('.pd-grid')];
-  grids.forEach(grid => {
-    const fold = on => { grid.classList.toggle('folded', on); grid.querySelector('.pd-fold').setAttribute('aria-expanded', String(!on)); };
-    grid.querySelector('.pd-fold').addEventListener('click', () => fold(true));
-    grid.querySelector('.pd-unfold').addEventListener('click', () => { fold(false); play(grid); });
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const NAMES = { distribution: 'Distribution of numbers' };
+  const probe = 'distribution';
+  // Before its first run (the default) or after it; and the segments of lead_count: none, the window of a filter open on
+  // a new row of lead_count, one segment added and not run yet, or two segments, partner and web.
+  let notRun = params.get('run') !== 'after';
+  let segState = ['filter', 'added', 'two'].includes(params.get('seg')) ? params.get('seg') : 'none';
+  document.getElementById('title').textContent = NAMES[probe];
+  const fmt = (n) => Number(n).toLocaleString('en-GB');
+  const day = (iso) => (iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+  const scopeLine = (g) => [
+    g.period ? `${g.period.from && g.period.to ? `${day(g.period.from)} – ${day(g.period.to)}` : g.period.from ? `from ${day(g.period.from)}` : `until ${day(g.period.to)}`}, on ${g.period.field}` : '',
+    g.fields && g.fields.length ? `fields ${g.fields.join(', ')}` : '',
+    g.rows ? `${g.rows.field} is ${g.rows.values.join(' or ')}` : '',
+  ].filter(Boolean).join(' · ');
+
+  // The fields of Weekly lead volume a filter can be on: every field of the Resource but the number it is a segment
+  // of, each with its kind, which gives its criteria (DEC-ED-69); for a category, the values Data Hub found, most first.
+  const FIELDS = {
+    lead_channel: { kind: 'text', what: 'a category · a Key Field', values: [['web', 61], ['app', 27], ['partner', 12], ['tv', 0]] },
+    lead_source: { kind: 'text', what: 'a text · mapped to Lead sources' },
+    week_start: { kind: 'date', what: 'a date · its period is a week · a Key Field' },
+    loaded_at: { kind: 'date', what: 'a day' },
+    unique_applicants: { kind: 'number', what: 'a number · a unique count' },
+  };
+  const OPS = {
+    text: [['oneOf', 'is one of'], ['notOneOf', 'is not one of'], ['empty', 'is empty'], ['hasValue', 'has a value']],
+    number: [['between', 'is between'], ['from', 'is from'], ['before', 'is before'], ['empty', 'is empty'], ['hasValue', 'has a value']],
+  };
+  OPS.date = OPS.number;
+  const RANGE = ['between', 'from', 'before'];
+
+  // A filter as it reads, in the title of its row and in the window: the field, then its criteria.
+  const valueOf = (f, v) => (FIELDS[f] && FIELDS[f].kind === 'date' ? day(v) : fmt(v));
+  const either = (vs, word) => (vs.length === 1 ? vs[0] : `${vs.slice(0, -1).join(', ')} ${word} ${vs[vs.length - 1]}`);
+  function criteriaOf(flt) {
+    const f = flt.field;
+    switch (flt.op) {
+      case 'oneOf': return `is ${either(flt.values, 'or')}`;
+      case 'notOneOf': return flt.values.length === 1 ? `is not ${flt.values[0]}` : `is none of ${flt.values.join(', ')}`;
+      case 'between': return `from ${valueOf(f, flt.from)}, before ${valueOf(f, flt.before)}`;
+      case 'from': return `from ${valueOf(f, flt.from)}`;
+      case 'before': return `before ${valueOf(f, flt.before)}`;
+      case 'empty': return 'is empty';
+      default: return 'has a value';
+    }
+  }
+  const filterText = (flt) => `${flt.field} ${criteriaOf(flt)}`;
+  const filterHtml = (flt) => `<code>${flt.field}</code> ${criteriaOf(flt)}`;
+  const keyOf = (c) => c.title.join(' + ') + (c.filter ? ` · ${filterText(c.filter)}` : '');
+
+  // How the values of a number spread, as built (EdaDistributionChart, DEC-ED-24): the rows per bin, the middle half
+  // shaded, the median and the mean drawn apart, the tail in one bin of its own. A segment is drawn on the bins of its
+  // field on all rows, as the share of its own rows per bin, with the shape of all rows as a dotted line (DEC-ED-71).
+  const LEFT = 40;
+  const RIGHT = 440;
+  const BASE = 150;
+  const HIGHEST = 96;
+  function distChart(r, field, all, segName) {
+    const span = Math.max(r.tailFrom - r.start, r.width);
+    const xOf = (v) => LEFT + ((Math.min(Math.max(v, r.start), r.tailFrom) - r.start) / span) * (RIGHT - LEFT);
+    const sh = (n, of) => (all ? n / of : n);
+    const most = Math.max(1e-9, ...r.bins.map((n) => sh(n, r.rows)), sh(r.tail, r.rows), ...(all ? [...all.bins, all.tail].map((n) => n / all.rows) : []));
+    const hOf = (v) => (v === 0 ? 0 : Math.max(0.7, (v / most) * HIGHEST));
+    const bw = Math.max(1, xOf(r.start + r.width) - xOf(r.start) - 2);
+    const every = Math.max(1, Math.ceil(r.bins.length / 6));
+    const ticks = [];
+    for (let i = 0; i <= r.bins.length; i += every) ticks.push(r.start + i * r.width);
+    const pct = (n, of) => { const p = (n / of) * 100; return `${p < 10 ? p.toFixed(1) : Math.round(p)}%`; };
+    const T = (x, y, s, cls, anchor = 'start') => `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`;
+    const med = xOf(r.median);
+    const mean = xOf(r.mean);
+    const th = hOf(sh(r.tail, r.rows));
+    const out = [
+      `<rect class="dc-middle" x="${xOf(r.p25)}" y="28" width="${Math.max(1, xOf(r.p75) - xOf(r.p25))}" height="${BASE - 28}"/>`,
+      T((xOf(r.p25) + xOf(r.p75)) / 2, 24, 'the middle half', 'dc-note', 'middle'),
+      ...r.bins.map((n, i) => { const from = r.start + i * r.width; const h = hOf(sh(n, r.rows)); return `<rect class="dc-bin" x="${xOf(from) + 1}" y="${BASE - h}" width="${bw}" height="${h}" rx="2"><title>${fmt(from)} to ${fmt(from + r.width)}: ${fmt(n)} rows</title></rect>`; }),
+      `<rect class="dc-tail" x="458" y="${BASE - th}" width="46" height="${th}" rx="2"><title>${fmt(r.tailFrom)} and more: ${fmt(r.tail)} rows</title></rect>`,
+    ];
+    if (all) {
+      // The shape of all rows, as a dotted line over the same bins and the tail.
+      const pts = all.bins.map((n, i) => { const x = xOf(r.start + i * r.width) + 1; const y = BASE - hOf(n / all.rows); return `${x},${y} ${x + bw},${y}`; });
+      out.push(`<polyline class="dc-all" points="${pts.join(' ')}"/>`, `<polyline class="dc-all" points="458,${BASE - hOf(all.tail / all.rows)} 504,${BASE - hOf(all.tail / all.rows)}"/>`);
+      out.push(`<line class="dc-all" x1="452" y1="9" x2="468" y2="9"/>`, T(472, 12, 'all rows', 'dc-note'));
+    }
+    out.push(
+      T(481, BASE - Math.max(th, all ? hOf(all.tail / all.rows) : 0) - 5, pct(r.tail, r.rows), 'dc-share', 'middle'),
+      T(481, 162, `${fmt(r.tailFrom)}+`, 'dc-tick', 'middle'),
+      T(481, 173, 'the tail', 'dc-note', 'middle'),
+      `<line class="dc-axis" x1="${LEFT}" y1="150.5" x2="${RIGHT}" y2="150.5"/><line class="dc-axis" x1="458" y1="150.5" x2="504" y2="150.5"/>`,
+      ...ticks.filter((v) => v <= r.tailFrom).map((v) => T(xOf(v), 162, fmt(v), 'dc-tick', 'middle')),
+      `<line class="dc-median" x1="${med}" y1="30" x2="${med}" y2="150"/>`, T(med - 4, 38, `median ${fmt(r.median)}`, 'dc-median-t', 'end'),
+      `<line class="dc-mean" x1="${mean}" y1="30" x2="${mean}" y2="150"/>`, T(mean + 4, 38, `mean ${fmt(r.mean)}`, 'dc-mean-t'),
+    );
+    if (Math.abs(mean - med) > 14) {
+      const up = mean > med;
+      out.push(`<path class="dc-pull" d="${up ? `M${med + 3} 45 L${mean - 3} 45 M${mean - 7} 41.5 L${mean - 3} 45 L${mean - 7} 48.5` : `M${med - 3} 45 L${mean + 3} 45 M${mean + 7} 41.5 L${mean + 3} 45 L${mean + 7} 48.5`}"/>`,
+        T(up ? mean + 8 : mean - 8, 51, up ? 'the tail pulls the mean up' : 'the tail pulls the mean down', 'dc-mean-n', up ? 'start' : 'end'));
+    }
+    out.push(T(LEFT, 12, all ? `The share of its rows per value of ${field}, in bins of ${fmt(r.width)}` : `Rows per value of ${field}, in bins of ${fmt(r.width)}`, 'dc-title'));
+    return `<svg class="dc" viewBox="0 0 520 180" role="img" aria-label="How the values of ${field}${segName ? `, where ${segName},` : ''} are spread, with the median, the mean and the tail">${out.join('')}</svg>`;
+  }
+
+  // The results: lead_count on all rows, and its segments, partner and web, on the same bins.
+  const ALL = { start: 0, width: 10, tailFrom: 120, rows: 16224, low: 1, p25: 17, median: 25, p75: 38, high: 412, mean: 38,
+    bins: [1023, 4334, 4474, 2726, 1450, 756, 389, 126, 36, 33, 52, 52], tail: 773 };
+  const PARTNER = { ...ALL, rows: 1947, low: 1, p25: 35, median: 56, p75: 168, high: 412, mean: 98,
+    bins: [60, 130, 180, 230, 250, 210, 160, 70, 18, 20, 36, 38], tail: 545 };
+  const WEB = { ...ALL, rows: 9897, low: 1, p25: 16, median: 24, p75: 34, high: 214, mean: 28,
+    bins: [640, 2980, 3050, 1720, 790, 330, 140, 40, 15, 12, 10, 10], tail: 160 };
+  const numsOf = (r, all) => [['Rows', r.rows], ['Lowest', r.low], ['P25', r.p25], ['Median', r.median], ['P75', r.p75], ['Highest', r.high], ['Mean', r.mean]]
+    .map(([k, v], i) => [k, fmt(v), '', all ? fmt([all.rows, all.low, all.p25, all.median, all.p75, all.high, all.mean][i]) : null]);
+  const ASK = 'For you to judge: is this the shape you expect?';
+  const WHOLE = { title: ['lead_count'], what: 'a number · adds up', needed: 'a Key Field', ask: ASK, r: ALL,
+    conclusion: '<b>Half of the rows have up to 25</b>; the mean is 38, 52% higher, as a few rows bring much: 4.8% of them are 120 or more, up to 412.' };
+  const segOf = (value, r, conclusion) => ({ title: ['lead_count'], segment: true, filter: { field: 'lead_channel', op: 'oneOf', values: [value] },
+    what: 'a segment', ask: ASK, r, all: ALL, conclusion });
+  const SEG_PARTNER = segOf('partner', PARTNER, '<b>Half of the rows where lead_channel is partner have up to 56</b>, against 25 on all rows; the mean is 98, 75% higher, as a few rows bring much: 28% of them are 120 or more, up to 412. They are 12% of the rows, and 71% of the tail.');
+  const SEG_WEB = segOf('web', WEB, '<b>Half of the rows where lead_channel is web have up to 24</b>, close to the 25 of all rows; the mean is 28, 17% higher: 1.6% of them are 120 or more, up to 214.');
+  const CONCLUSION = '<b>Most rows bring little, a few bring much.</b> The median of <b>lead_count</b> is 25, the mean 38: an average of 38 describes almost no row.';
+  const CONCLUSION_SEGS = `${CONCLUSION} <b>Its segments differ</b>: half of the rows where lead_channel is partner have up to 56, against 24 where it is web; 71% of the tail is partner.`;
+  const DATA = { tone: 'For you to judge', cards: [] };
+
+  // The introduction box, the concept behind the name (DEC-ED-42), and what the row of a number offers to set.
+  const INTRO = { kicker: 'Weight · one column · needed for 4 · Explored', concept: ['Distribution', 'R7', false], add: 'Add a field',
+    why: 'An average alone hides the shape. When a few rows bring very much, the average lies far above what most rows bring, and a report tells a story that fits almost no row.',
+    what: 'It shows how the values of a number spread: how many rows hold small values and how many large, where the middle lies, how long the tail runs.',
+    deliver: 'Per number, and per segment of it: where most values lie, the median against the mean, and how long its tail is.' };
+  // The numbers that are not a Key Field; a number set already comes back as a segment (DEC-ED-70).
+  const NUMBERS = [['lead_count', 'a number · adds up'], ['lead_value', 'a number'], ['days_to_first_contact', 'a number']];
+  const BINS = { lead_count: [10, 120], lead_value: [500, 6000], days_to_first_contact: [1, 14] };
+  document.getElementById('kicker').textContent = INTRO.kicker;
+  document.getElementById('why').textContent = INTRO.why;
+  document.getElementById('what').textContent = INTRO.what;
+  document.getElementById('deliver').textContent = INTRO.deliver;
+  document.getElementById('concept').innerHTML = `(<span title="Learning Card ${INTRO.concept[1]}, coming">${INTRO.concept[0]}</span>)`;
+  const addrow = document.getElementById('addrow');
+  addrow.querySelector('span').textContent = INTRO.add;
+
+  // The grey of a row: its bins, then Only rows where. A segment takes the bins of its field on all rows (DEC-ED-71).
+  // The row of a needed field on all rows has no filter: it counts for complete (DEC-ED-70, DEC-ED-72).
+  const sw = document.getElementById('sw');
+  let editing = null;
+  function formOf(c, i) {
+    const f = c.title[0];
+    const [w, tail] = BINS[f] || [10, 120];
+    const bins = c.segment
+      ? `<div class="bins-same"><span class="lbl">Bins</span><p>Those of <code>${f}</code> on all rows: a width of ${fmt(w)} from 0, the tail from ${fmt(tail)}.</p><p class="seg-hint">The same for each segment, so that their shapes compare.</p></div>`
+      : `<label><span>Width of a bin</span><input type="number" value="${w}"></label><label><span>The tail from</span><input type="number" value="${tail}"></label><p class="hint">The bins start at 0; the tail, from about P95, is one bin. Chosen by Data Hub, round, so that about twelve bins fit; change them where they hide what matters.</p>`;
+    const lbl = '<span class="lbl">Only rows where</span>';
+    let filter;
+    if (c.needed && !c.segment) {
+      filter = `<p class="seg-hint">All rows: this row counts for complete. For a segment, choose <code>${f}</code> again with Add a field.</p>`;
+    } else if (c.filter) {
+      filter = `<button class="segf ${c.fresh ? 'new' : ''} ${editing === i ? 'on' : ''}" type="button" data-sw-open="${i}" title="Change the filter"><i class="ph ph-funnel"></i><span>${filterHtml(c.filter)}</span><i class="ph ph-pencil-simple"></i></button>${c.fresh ? `<small>Added by you, today. It runs with ${notRun ? 'Run' : 'Run again'}.</small>` : ''}`;
+    } else {
+      filter = `<button class="add-rule ${editing === i ? 'on' : ''}" type="button" data-sw-open="${i}"><i class="ph ph-plus"></i>Add a filter</button>`
+        + (c.segment ? `<p class="needs"><i class="ph-fill ph-warning-circle"></i><span>A segment needs its filter: until it has one, ${notRun ? 'Run' : 'Run again'} leaves it out.</span></p>` : '<p class="seg-hint" style="margin-top:4px">Without a filter it runs on all rows.</p>');
+    }
+    return `${bins}<div class="seg-block">${lbl}${filter}</div>`;
+  }
+
+  // What Known and A problem propose per row; from a segment, a Known Gap holds the rows of its filter (DEC-ED-72).
+  const PROPOSE = {
+    lead_count: { fits: 'pitfall',
+      gap: { text: '', period: null, fields: [], rows: null },
+      pitfall: { text: 'An average of lead_count describes almost no row, as a few rows bring much: report the median.', fields: ['lead_count'] } },
+    'lead_count · lead_channel is partner': { fits: 'pitfall',
+      gap: { text: '', period: null, fields: [], rows: { field: 'lead_channel', values: ['partner'] } },
+      pitfall: { text: 'Partner rows pull the mean of lead_count up: 71% of its tail is partner. Report partner apart, or the median.', fields: ['lead_count'] } },
+  };
+  const EMPTY = { fits: 'gap', gap: { text: '', period: null, fields: [], rows: null }, pitfall: { text: '', fields: [] } };
+
+  // The rows per state of the switches: lead_count on all rows, and its segments under it.
+  function build() {
+    const read = segState === 'added' || segState === 'two';
+    const cards = [{ ...WHOLE, ...(read ? { state: 'read', reading: 'expected', by: 'An Claes on 2 Dec' } : { state: 'open', reading: null }) }];
+    if (segState === 'filter') cards.push({ title: ['lead_count'], segment: true, added: true, filter: null, what: 'a segment', state: 'notrun', opens: true });
+    if (segState === 'added') cards.push({ ...SEG_PARTNER, filter: { ...SEG_PARTNER.filter }, state: 'notrun', fresh: true });
+    if (segState === 'two') cards.push({ ...SEG_PARTNER, state: 'open' }, { ...SEG_WEB, state: 'open' });
+    cards.forEach((c) => {
+      if (notRun) Object.assign(c, { state: 'notrun', reading: null, by: null });
+      c.items = { gap: null, pitfall: null };
+    });
+    DATA.cards = cards;
+  }
+
+  // Known… and A problem… end in an ellipsis: they open the sheet of a reading (DEC-UX-388).
+  const READINGS = [['expected', 'ph ph-check', 'Expected'], ['known', 'ph ph-bookmark-simple', 'Known…'], ['problem', 'ph ph-flag', 'A problem…']];
+  const LABEL = { known: 'Known', problem: 'A problem' };
+  const cardsEl = document.getElementById('cards');
+  const saved = (c) => ['gap', 'pitfall'].map((k) => (c.items || {})[k]).filter(Boolean);
+
+  function askOf(c) {
+    if (c.state === 'nothing') return `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`;
+    // Chosen, but nothing recorded yet: the result still waits.
+    if (c.state === 'open' && (c.reading === 'known' || c.reading === 'problem')) return `<i class="ph-fill ph-hand-pointing"></i><b>${LABEL[c.reading]}</b><span>· nothing recorded yet: ${LABEL[c.reading]}… opens it again.</span>`;
+    if (c.state === 'open') return `<i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${c.ask}</span>`;
+    if (c.reading === 'expected') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Expected</b><span>· read by ${c.by}</span>`;
+    if (c.reading === 'known') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Known</b><span>· recorded by ${c.by}</span>`;
+    return `<i class="ph-fill ph-flag issue"></i><b class="issue">A problem</b><span>· recorded as an issue by ${c.by}, until a run again shows it fixed and it is read as Expected</span>`;
+  }
+
+  // The GapForm, the Resource Card's own (DEC-UX-390), with its parameters:
+  // - applies: the kinds that apply here, of period, fields and rows; a kind that does not apply is not offered;
+  // - locked: the parts the User may not change, each with why: shown as their value, without input or ×;
+  // - bare: without its frame and buttons, in the sheet of a reading, which has one Save.
+  // By default everything applies and nothing is locked: the Owner decides (DEC-UX-389).
+  // The date field of Data Hub (DEC-UX-393): the date as Data Hub writes it, or what an empty side means.
+  const EMPTY_SIDE = { from: 'from the start', to: 'until now' };
+  const dateField = (g, side) => {
+    const v = g.period[side];
+    return `<button type="button" class="date-field ${v ? '' : 'empty'}" data-date="${side}" aria-haspopup="dialog" aria-expanded="false" aria-label="${side === 'from' ? 'From' : 'Until'}: ${v ? day(v) : EMPTY_SIDE[side]}"><span>${v ? day(v) : EMPTY_SIDE[side]}</span><i class="ph ph-calendar-blank"></i></button>`;
+  };
+  const KINDS = [['period', 'ph-calendar-blank', 'Period'], ['fields', 'ph-columns', 'Fields'], ['rows', 'ph-rows', 'Rows']];
+  const lockOf = (why) => `<span class="locked-why"><i class="ph ph-lock-simple"></i>${why}</span>`;
+  function gapForm(g, opts = {}) {
+    const applies = opts.applies || ['period', 'fields', 'rows'];
+    const locked = opts.locked || {};
+    const has = { period: !!g.period, fields: !!(g.fields && g.fields.length), rows: !!g.rows };
+    const head = (k, icon, name, hint) => `<div class="scope-edit-head"><i class="ph ${icon}" aria-hidden="true"></i><b class="has-hint" title="${hint}">${name}</b>${locked[k] ? lockOf(locked[k]) : `<button class="icon-btn" type="button" aria-label="Remove the ${name.toLowerCase()}"><i class="ph ph-x"></i></button>`}</div>`;
+    const period = applies.includes('period') && has.period ? `<div class="scope-edit ${locked.period ? 'locked' : ''}">${head('period', 'ph-calendar-blank', 'Period', 'The time it holds for')}
+        ${locked.period ? `<p class="scope-locked">${scopeLine({ period: g.period })}</p>` : `<div class="gap-when-row"><span class="gap-when" role="tablist" aria-label="One day or a period"><button type="button" class="seg">One day</button><button type="button" class="seg on">A period</button></span><span class="gap-when-in">${dateField(g, 'from')}<span class="meta">until</span>${dateField(g, 'to')}</span></div>
+        <div class="gap-field"><label class="field"><span>On the date field · optional</span><span class="gap-field-pick"><select data-datefield aria-label="The date field">${['week_start', 'loaded_at'].map((f) => `<option ${f === g.period.field ? 'selected' : ''}>${f}</option>`).join('')}</select><span class="meta" data-df-note ${g.period.field === 'week_start' ? '' : 'hidden'}>the Date Field of the Resource</span></span></label></div>`}</div>` : '';
+    const fields = applies.includes('fields') && has.fields ? `<div class="scope-edit ${locked.fields ? 'locked' : ''}">${head('fields', 'ph-columns', 'Fields', 'The fields that are empty or unreliable where it holds')}
+        ${locked.fields ? `<p class="scope-locked">${g.fields.map((f) => `<span class="code">${f}</span>`).join('')}</p>` : `<div class="value-chips">${g.fields.map((f) => `<span class="code">${f}<button type="button" aria-label="Remove ${f}">×</button></span>`).join('')}<select aria-label="Add a field"><option>+ Add a field</option><option>lead_source</option><option>lead_count</option></select></div>`}</div>` : '';
+    const rows = applies.includes('rows') && has.rows ? `<div class="scope-edit ${locked.rows ? 'locked' : ''}">${head('rows', 'ph-rows', 'Rows', 'The rows it holds for: where a field has these values, or is empty')}
+        ${locked.rows ? `<p class="scope-locked">${scopeLine({ rows: g.rows })}</p>` : `<div class="scope-row"><label class="field"><span>Field</span><select><option>${g.rows.field}</option></select></label><label class="field"><span>Is</span><select><option>one of</option><option>empty</option></select></label><div class="field"><span>Values</span><div class="value-chips">${g.rows.values.map((v) => `<span class="code">${v}<button type="button" aria-label="Remove ${v}">×</button></span>`).join('')}<input type="text" aria-label="Add a value" placeholder="Add a value"></div></div></div>`}</div>` : '';
+    // Only what can still be added, never greyed (DEC-UX-398): an added kind is its block, removed with its ×.
+    const offered = KINDS.filter(([k]) => applies.includes(k) && !locked[k] && !has[k]);
+    const add = offered.length ? `<div class="scope-add"><span class="meta">Narrow it down</span>${offered.map(([k, icon, name]) => `<button class="btn-quiet outline sm" type="button"><i class="ph ph-plus"></i>${name}</button>`).join('')}</div>` : '';
+    // The text asks for the why: the what is in its scope, filled in by Data Hub (DEC-UX-392). Without a scope, the
+    // text says the what as well.
+    const scoped = has.period || has.fields || has.rows;
+    const ask = scoped ? 'Why, and what you know about it' : 'What is missing, and why';
+    const hint = scoped ? 'Why is it so? What happened, will it come back, what to do about it.' : 'What is missing or holds only in part, and why.';
+    const text = locked.text ? `<div class="field"><span>${ask} ${lockOf(locked.text)}</span><p class="text-locked">${g.text}</p></div>`
+      : `<label class="field"><span>${ask}</span><textarea rows="2" placeholder="${hint}">${g.text}</textarea></label>`;
+    const foot = opts.bare ? '' : `<div class="gap-form-foot"><span class="meta">Goes into the history, with your name.</span><button class="btn-quiet" type="button">Cancel</button><button class="btn-primary sm" type="button">Save</button></div>`;
+    return `<div class="gap-form ${opts.bare ? 'bare' : ''}">${text}${add}${period}${fields}${rows}${foot}</div>`;
+  }
+  // The form of a pitfall, the Resource Card's own: its text alone (DEC-ED-41).
+  function pitfallForm(p, opts = {}) {
+    return `<div class="gap-form ${opts.bare ? 'bare' : ''}"><label class="field"><span class="has-hint" title="About how the data is read, never which rows: rows that are missing or wrong are a Known Gap.">How it is easily misread, and what to do instead</span><textarea rows="2">${p.text}</textarea></label>
+</div>`;
+  }
+  // The prototype shows the parameters: ?only=period,rows offers only those kinds; ?lock=fields locks the fields, as an
+  // EDA-Probe could, its field being the one it looked at.
+  const ONLY = params.get('only') ? params.get('only').split(',') : null;
+  const LOCK = Object.fromEntries((params.get('lock') || '').split(',').filter(Boolean).map((k) => [k, k === 'text' ? 'written by Data Hub' : 'set by this EDA-Probe']));
+  // The sheet of a reading: what it is about, then a Known Gap and a pitfall, each a box to tick that opens the form of
+  // the Resource Card, filled in from the result or with what was recorded; one Save for both.
+  const sheet = document.getElementById('readsheet');
+  const sheetBack = document.getElementById('readback');
+  function sheetSection(c, i, kind, reading) {
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    const item = c.items[kind];
+    const ticked = sheet.dataset.ticks.split(',').includes(kind);
+    const name = kind === 'gap' ? 'Known Gap' : 'Pitfall';
+    const hint = kind === 'gap' ? 'what is missing in the data' : 'how the data is easily misread';
+    const fits = pr.fits === kind ? '<span class="rc-fits">fits this EDA-Probe</span>' : '';
+    const badge = reading === 'problem' ? '<span class="rc-badge issue">Issue</span>' : '';
+    return `<section class="rd-sec" data-kind="${kind}">
+        <label class="rd-sec-head"><input type="checkbox" data-tick="${kind}" ${ticked ? 'checked' : ''}>${badge}<b>${name}</b><small>${hint}</small>${fits}</label>
+        ${ticked ? (kind === 'gap' ? gapForm(item || c.items.gapDraft || pr.gap, { bare: true, applies: ONLY, locked: LOCK }) : pitfallForm(item || pr.pitfall, { bare: true })) : ''}
+      </section>`;
+  }
+  function drawSheet() {
+    const i = Number(sheet.dataset.row);
+    const c = DATA.cards[i];
+    const reading = sheet.dataset.reading;
+    const problem = reading === 'problem';
+    const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
+    sheet.innerHTML = `<div class="rd-kicker">${problem ? '<i class="ph-fill ph-flag issue"></i>' : '<i class="ph ph-bookmark-simple"></i>'}${LABEL[reading]} · <code>${keyOf(c)}</code> · ${NAMES[probe]}</div>
+      <h2 id="readsheet-title">${problem ? 'Record the problem, as an issue' : 'Record what is known'}</h2>
+      <p class="rd-result">${c.conclusion}</p>
+      <p class="rd-lead">${problem
+        ? 'Tick what it is: a Known Gap, a pitfall or both, each marked as an <b>issue</b>. It goes with Weekly lead volume everywhere it is used, until a run again shows it fixed and the Owner or the Data Team reads it as Expected. The Data Team gets a Signal.'
+        : 'Tick what it is: a Known Gap, a pitfall or both, filled in from the result. Each is the same item as on the Resource Card: a change on either side shows on both.'}</p>
+      <div class="rd-body">${sheetSection(c, i, 'gap', reading)}${sheetSection(c, i, 'pitfall', reading)}</div>
+      <div class="sheet-foot"><p>Goes into the history, with your name; on the Resource Card, linked to ${NAMES[probe]} · ${keyOf(c)}.</p><button class="btn-quiet" data-sheet="cancel">Cancel</button><button class="btn-primary" data-sheet="save" ${any ? '' : 'disabled'}>Save</button></div>`;
+  }
+  // Known… or A problem… selects the reading and opens the sheet; chosen already, it only opens it.
+  function openSheet(i, reading) {
+    const c = DATA.cards[i];
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    const has = Object.entries(c.items).filter(([, it]) => it).map(([k]) => k);
+    Object.assign(sheet.dataset, { row: i, reading, ticks: (has.length ? has : [pr.fits]).join(',') });
+    drawSheet();
+    canSave();
+    sheet.hidden = false; sheetBack.hidden = false;
+    (sheet.querySelector('textarea') || sheet.querySelector('input'))?.focus();
+  }
+  // Closing drops a draft of dates that was not saved.
+  const closeSheet = () => { const c = DATA.cards[Number(sheet.dataset.row)]; if (c && c.items) delete c.items.gapDraft; sheet.hidden = true; sheetBack.hidden = true; render(); };
+  // The mark of the Date Field of the Resource follows the field chosen.
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-datefield]')) return;
+    e.target.parentElement.querySelector('[data-df-note]').hidden = e.target.value !== 'week_start';
   });
+  const canSave = () => {
+    const empty = [...sheet.querySelectorAll('.rd-sec textarea')].some((t) => !t.value.trim());
+    const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
+    const save = sheet.querySelector('[data-sheet="save"]');
+    save.disabled = !any || empty;
+    sheet.querySelector('.sheet-foot p').textContent = empty ? 'Write why it is so, then Save.' : `Goes into the history, with your name; on the Resource Card, linked to ${NAMES[probe]} · ${keyOf(DATA.cards[Number(sheet.dataset.row)])}.`;
+  };
+  sheet.addEventListener('input', canSave);
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-tick]')) return;
+    const ticks = new Set(sheet.dataset.ticks.split(',').filter(Boolean));
+    if (e.target.checked) ticks.add(e.target.dataset.tick); else ticks.delete(e.target.dataset.tick);
+    sheet.dataset.ticks = [...ticks].join(',');
+    drawSheet();
+    canSave();
+  });
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sheet]');
+    if (!b) return;
+    if (b.dataset.sheet === 'save') {
+      const c = DATA.cards[Number(sheet.dataset.row)];
+      const pr = PROPOSE[keyOf(c)] || EMPTY;
+      const ticks = sheet.dataset.ticks.split(',').filter(Boolean);
+      ['gap', 'pitfall'].forEach((k) => {
+        const sec = sheet.querySelector(`[data-kind="${k}"] textarea, [data-kind="${k}"] .text-locked`);
+        c.items[k] = ticks.includes(k) ? { ...(c.items[k] || (k === 'gap' && c.items.gapDraft) || pr[k]), text: (sec.value ?? sec.textContent).trim(), issue: sheet.dataset.reading === 'problem' } : null;
+      });
+      Object.assign(c, { reading: sheet.dataset.reading, state: 'read', by: 'An Claes on 2 Dec' });
+    }
+    closeSheet();
+  });
+  sheetBack.addEventListener('click', closeSheet);
+  // The calendar of the date field: Monday first, the month in words, the chosen day and the period between marked;
+  // its foot empties the side, which then means from the start or until now, or takes today.
+  const cal = document.getElementById('cal');
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const iso = (d) => d.toISOString().slice(0, 10);
+  let calAt = null;
+  function drawCal() {
+    const { g, side, month } = calAt;
+    const first = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
+    const start = new Date(first); start.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));
+    const days = Array.from({ length: 42 }, (_, n) => { const d = new Date(start); d.setUTCDate(start.getUTCDate() + n); return d; });
+    const [from, to] = [g.period.from, g.period.to];
+    cal.innerHTML = `<div class="cal-head"><button type="button" data-cal="prev" aria-label="The month before"><i class="ph ph-caret-left"></i></button><b>${MONTHS[first.getUTCMonth()]} ${first.getUTCFullYear()}</b><button type="button" data-cal="next" aria-label="The month after"><i class="ph ph-caret-right"></i></button></div>
+      <div class="cal-grid">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => `<span class="wd">${w}</span>`).join('')}${days.map((d) => {
+        const v = iso(d);
+        const cls = [d.getUTCMonth() !== first.getUTCMonth() ? 'out' : '', v === '2026-12-02' ? 'today' : '', v === g.period[side] ? 'on' : '', from && to && v > from && v < to ? 'in' : ''].join(' ');
+        return `<button type="button" class="${cls}" data-cal-day="${v}">${d.getUTCDate()}</button>`;
+      }).join('')}</div>
+      <div class="cal-foot"><button type="button" data-cal="empty">${side === 'from' ? 'From the start' : 'Until now'}</button><button type="button" class="end" data-cal="today">Today</button></div>`;
+  }
+  function openCal(btn, g) {
+    const side = btn.dataset.date;
+    const v = g.period[side] || (side === 'from' ? g.period.to : g.period.from) || '2026-12-02';
+    calAt = { g, side, btn, month: new Date(v + 'T00:00:00Z') };
+    drawCal();
+    const r = btn.getBoundingClientRect();
+    cal.style.left = `${Math.min(r.left, innerWidth - 290)}px`;
+    cal.style.top = `${r.bottom + 6}px`;
+    cal.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  const closeCal = () => { if (calAt) calAt.btn.setAttribute('aria-expanded', 'false'); cal.hidden = true; calAt = null; };
+  cal.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !calAt) return;
+    const { g, side, btn } = calAt;
+    const set = (v) => {
+      g.period[side] = v;
+      btn.outerHTML = dateField(g, side);
+      closeCal();
+    };
+    if (b.dataset.calDay) return set(b.dataset.calDay);
+    if (b.dataset.cal === 'empty') return set('');
+    if (b.dataset.cal === 'today') return set('2026-12-02');
+    calAt.month.setUTCMonth(calAt.month.getUTCMonth() + (b.dataset.cal === 'prev' ? -1 : 1));
+    drawCal();
+  });
+  // A click beside the calendar closes it; its own buttons are redrawn, so the path of the click is what counts.
+  document.addEventListener('click', (e) => { if (calAt && !e.composedPath().some((n) => n === cal || (n.dataset && n.dataset.date))) closeCal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && calAt) { e.stopImmediatePropagation(); closeCal(); } }, true);
+  sheet.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-date]');
+    if (!btn) return;
+    const c = DATA.cards[Number(sheet.dataset.row)];
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    if (!c.items.gap) c.items.gapDraft = c.items.gapDraft || JSON.parse(JSON.stringify(pr.gap));
+    openCal(btn, c.items.gap || c.items.gapDraft);
+  });
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  function madeOf(c) {
+    if (!saved(c).length) return '';
+    return `<div class="rc-made">${['gap', 'pitfall'].map((k) => [k, c.items[k]]).filter(([, it]) => it).map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}${kind === 'gap' && scopeLine(it) ? ` <small>${scopeLine(it)}</small>` : ''}</span><a href="#">On the Resource Card</a></div>`).join('')}</div>`;
+  }
+  function render() {
+    const open = DATA.cards.filter((c) => c.state === 'open').length;
+    const issues = DATA.cards.filter((c) => c.reading === 'problem').length;
+    const notrun = DATA.cards.filter((c) => c.state === 'notrun');
+    const never = notrun.length === DATA.cards.length;
+    const waitingSegs = notrun.filter((c) => c.segment && c.filter).length;
+    const waitingFields = notrun.filter((c) => !c.segment).length;
+    const noFilter = DATA.cards.some((c) => c.segment && !c.filter);
+    const names = DATA.cards.filter((c) => !c.segment || c.filter).map((c) => `<b>${keyOf(c)}</b>`);
+    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+    // It reads the numbers, and the fields of the filters of their segments.
+    const reads = [...new Set([...DATA.cards.map((c) => c.title[0]), ...DATA.cards.filter((c) => c.filter).map((c) => c.filter.field)])];
+    const mb = reads.length > 1 ? '0.5' : '0.3';
+    document.getElementById('tone').textContent = never ? 'Not run yet' : DATA.tone;
+    document.getElementById('conclusion').innerHTML = never ? `Run it to see how the values spread: ${list}.` : segState === 'two' ? CONCLUSION_SEGS : CONCLUSION;
+    document.getElementById('waiting').innerHTML = never
+      ? `It reads ${reads.join(' and ')} over the whole history, about ${mb} MB, so it runs without approval.` + (noFilter ? ' A segment without its filter is left out.' : '')
+      : (open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.') + (issues ? ` ${issues} issue with the Data Team.` : '')
+        + (waitingFields ? ` ${waitingFields} field${waitingFields > 1 ? 's' : ''} not run yet: Run again runs ${waitingFields > 1 ? 'them' : 'it'}.` : '')
+        + (waitingSegs ? ` ${waitingSegs} segment${waitingSegs > 1 ? 's' : ''} not run yet: Run again runs ${waitingSegs > 1 ? 'them' : 'it'}; Distribution of numbers is complete again once ${waitingSegs > 1 ? 'they have' : 'it has'} run.` : '');
+    document.getElementById('runright').innerHTML = never
+      ? `<span class="meta">Adds it to the EDA and runs it</span><button class="btn-primary" ${DATA.cards.length ? '' : 'disabled'}><i class="ph-fill ph-play"></i> Run</button>`
+      : `<span class="meta">Ran today, 11:05 by An Claes · read ${mb} MB</span><a class="btn-quiet outline rc-q-all" href="query.html?from=eda&amp;q=all" title="One query over every row of this EDA-Probe, a segment as a column of its own (DEC-ED-73)"><i class="ph ph-terminal-window"></i>Open in Query</a><button class="btn-primary"><i class="ph-fill ph-play"></i> Run again</button>`;
+    cardsEl.innerHTML = DATA.cards.map((c, i) => {
+      const chosen = c.reading;
+      const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${chosen === k ? 'on' : ''}" aria-pressed="${chosen === k}" ${k === 'expected' ? '' : 'aria-haspopup="dialog"'} data-read="${i}:${k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
+      const form = formOf(c, i);
+      const x = c.needed && !c.segment ? `<span class="needed">needed: ${c.needed}</span>` : `<button class="rc-row-x" data-ask-remove="${i}" aria-haspopup="dialog" aria-label="Remove ${keyOf(c)} from this EDA-Probe" title="Remove this ${c.segment ? 'segment' : 'field'}"><i class="ph ph-x"></i></button>`;
+      // An added row picks its number; one set already on another row comes back as a segment of it (DEC-ED-70).
+      const before = DATA.cards.slice(0, i).map((o) => o.title[0]);
+      const name = c.added
+        ? `<select class="rc-pick" data-pick="${i}" aria-label="The field"><optgroup label="Set already: a segment">${NUMBERS.filter(([f]) => before.includes(f)).map(([f]) => `<option ${f === c.title[0] ? 'selected' : ''}>${f}</option>`).join('')}</optgroup><optgroup label="Not set yet">${NUMBERS.filter(([f]) => !DATA.cards.some((o) => o !== c && o.title[0] === f)).map(([f]) => `<option ${f === c.title[0] ? 'selected' : ''}>${f}</option>`).join('')}</optgroup></select>`
+        : c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>');
+      const seg = c.segment
+        ? (c.filter ? `<span class="seg-name">· ${filterHtml(c.filter)}</span>` : '<span class="seg-name to-give">· its filter to give</span>')
+        : '';
+      const what = c.segment ? `<small>${c.what}</small>` : `<small>${c.what}</small>`;
+      // Open in Query, for this row (DEC-ED-45): a segment opens narrowed to the rows of its filter (DEC-ED-73).
+      const qb = c.state === 'notrun' ? '' : `<a class="rc-row-q" href="query.html?from=eda&amp;q=field" title="Open in Query${c.filter ? `: ${c.title[0]}, only rows where ${filterText(c.filter)}` : ''}" aria-label="Open ${keyOf(c)} in Query"><i class="ph ph-terminal-window"></i></a>`;
+      const head = `<div class="rc-row-head">${name}${seg}${what}<span class="rc-row-tools">${c.needed && !c.segment ? x + qb : qb + x}</span></div>`;
+      const cls = `rc-row with-form ${c.segment ? 'is-seg' : ''}`;
+      if (c.state === 'notrun') {
+        const empty = `<section class="rc-card rc-notrun" aria-label="${keyOf(c)}, not run yet"><p>${c.segment && !c.filter ? 'Not run yet: give it a filter, and its result comes here once it runs.' : `Not run yet: its result comes here once ${notRun ? 'it runs' : 'Run again runs it'}.`}</p></section>`;
+        return `<div class="${cls}">${head}<div class="rc-row-body"><div class="rc-form">${form}</div>${empty}</div></div>`;
+      }
+      const chart = distChart(c.r, c.title[0], c.all, c.filter ? filterText(c.filter) : null);
+      const nums = c.all
+        ? `<table class="rc-nums"><tr class="nh"><th></th><td>these rows</td><td>all rows</td></tr>${numsOf(c.r, c.all).map(([k, v, w, a]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td><td class="all">${a}</td></tr>`).join('')}</table>`
+        : `<table class="rc-nums">${numsOf(c.r).map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table>`;
+      return `<div class="${cls} ${c.state === 'open' ? 'open' : ''}" data-row="${i}">${head}<div class="rc-row-body"><div class="rc-form">${form}</div><section class="rc-card" aria-label="${keyOf(c)}">
+        <div class="rc-card-body"><div class="rc-chart">${chart}</div>${nums}</div>
+        <div class="rc-rule"></div>
+        <p class="rc-card-conclusion">${c.conclusion}</p>
+        <div class="rc-card-foot"><div class="rc-ask">${askOf(c)}</div>${buttons}</div>
+        ${madeOf(c)}
+      </section></div></div>`;
+    }).join('');
+  }
+  const at = (v) => { const [i, k] = v.split(':'); return [DATA.cards[Number(i)], k, Number(i)]; };
+  cardsEl.addEventListener('click', (e) => {
+    const t = (sel) => e.target.closest(sel);
+    if (t('[data-read]')) {
+      const [c, k, i] = at(t('[data-read]').dataset.read);
+      if (k === 'expected') { Object.assign(c, { reading: 'expected', state: 'read', items: { gap: null, pitfall: null }, by: 'An Claes on 2 Dec' }); return render(); }
+      // Known… and A problem… select and open; chosen already, they only open. Until something is saved, it waits.
+      // Switching between Known and A problem on what was recorded marks it as an issue, or no longer, at once.
+      if (c.reading !== k) { c.reading = k; if (!saved(c).length) c.state = 'open'; else Object.values(c.items).forEach((it) => { if (it) it.issue = k === 'problem'; }); render(); }
+      return openSheet(i, k);
+    }
+    if (t('.calm-toggle')) { const c = DATA.cards[Number(t('.rc-row').dataset.row)]; c.calmOpen = !c.calmOpen; return render(); }
+    if (t('.unit .seg')) { const row = t('.rc-row'); DATA.cards[Number(row.dataset.row)].unit = t('.unit .seg').dataset.target; return render(); }
+    if (t('[data-ask-remove]')) return askRemove(Number(t('[data-ask-remove]').dataset.askRemove));
+  });
+  // Remove asks in the alert box: what goes with the field, and what was recorded from it, an issue too (DEC-ED-40).
+  const box = document.getElementById('alertbox');
+  const back = document.getElementById('alertback');
+  const closeBox = () => { box.hidden = true; back.hidden = true; };
+  function askRemove(i) {
+    const c = DATA.cards[i];
+    const items = Object.entries(c.items || {}).filter(([, it]) => it);
+    const issue = items.some(([, it]) => it.issue);
+    box.innerHTML = `<div class="alert-box-icon"><i class="ph-fill ph-trash"></i></div>
+      <h2 id="alertbox-title">Remove <code>${keyOf(c)}</code> from ${NAMES[probe]}?</h2>
+      <p>${c.state === 'notrun' ? 'It has not run yet: nothing else goes with it.' : items.length ? 'Its result goes with it, and so does what was recorded from it, on the Resource Card too:' : 'Its result goes with it.'}</p>
+      ${items.length ? `<div class="alert-box-what">${items.map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}</span></div>`).join('')}</div>` : ''}
+      ${issue ? '<p>The issue ends with it. Keep the field if the issue still matters.</p>' : ''}
+      <div class="alert-box-foot"><button class="btn-quiet" data-box="cancel">Cancel</button><button class="btn-primary is-urgent" data-box="remove">Remove</button></div>`;
+    box.dataset.row = i;
+    box.hidden = false; back.hidden = false;
+    box.querySelector('[data-box="cancel"]').focus();
+  }
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-box]');
+    if (!b) return;
+    if (b.dataset.box === 'remove') { DATA.cards.splice(Number(box.dataset.row), 1); render(); }
+    closeBox();
+  });
+  back.addEventListener('click', closeBox);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) closeBox(); });
+  // Add a field: the next number not set yet, or lead_count again, as a segment of it (DEC-ED-70).
+  addrow.addEventListener('click', () => {
+    const free = NUMBERS.find(([f]) => !DATA.cards.some((c) => c.title[0] === f));
+    const f = free ? free[0] : 'lead_count';
+    DATA.cards.push({ title: [f], what: free ? free[1] : 'a segment', segment: !free, filter: null, state: 'notrun', added: true, items: { gap: null, pitfall: null } });
+    if (!free) placeUnder(DATA.cards.length - 1);
+    render();
+  });
+  // A segment stands right under the rows of its field, in the order it was added.
+  function placeUnder(i) {
+    const [c] = DATA.cards.splice(i, 1);
+    let at = DATA.cards.length;
+    DATA.cards.forEach((o, j) => { if (o.title[0] === c.title[0]) at = j + 1; });
+    DATA.cards.splice(at, 0, c);
+    return at;
+  }
+  cardsEl.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-pick]')) return;
+    const i = Number(e.target.dataset.pick);
+    const c = DATA.cards[i];
+    c.title = [e.target.value];
+    c.segment = DATA.cards.some((o, j) => j !== i && o.title[0] === c.title[0]);
+    c.what = c.segment ? 'a segment' : (NUMBERS.find(([f]) => f === c.title[0]) || [, c.what])[1];
+    c.filter = null;
+    if (c.segment) placeUnder(i);
+    render();
+  });
+
+  // The window of a filter: one field of the Resource and its criteria, by the kind of that field (DEC-ED-68, DEC-ED-69).
+  let draft = null;
+  function openWin(i) {
+    editing = i;
+    const c = DATA.cards[i];
+    draft = c.filter ? JSON.parse(JSON.stringify(c.filter)) : { field: 'lead_channel', op: 'oneOf', values: c.opens ? ['partner'] : [], from: '', before: '' };
+    sw.querySelector('#sw-field').textContent = c.title[0];
+    sw.querySelector('#sw-meta').textContent = `${c.segment ? 'Segment' : 'Filter'} of ${c.title[0]} · Distribution of numbers`;
+    sw.querySelector('#sw-title').textContent = c.filter ? 'Its filter' : 'New filter';
+    sw.querySelector('#sw-field-hint').textContent = c.segment ? 'Its shape on the rows the filter keeps, on the same bins as on all rows.' : 'Its shape on the rows the filter keeps.';
+    sw.querySelector('[data-sw-add]').textContent = c.filter ? 'Save the filter' : 'Add the filter';
+    drawWin();
+    sw.hidden = false;
+    render();
+  }
+  function closeWin() { sw.hidden = true; editing = null; }
+  function drawWin() {
+    const c = DATA.cards[editing];
+    const f = FIELDS[draft.field];
+    const ops = OPS[f.kind];
+    if (!ops.some(([k]) => k === draft.op)) draft.op = ops[0][0];
+    const fieldSel = `<select data-sw="field" aria-label="The field">${Object.keys(FIELDS).map((n) => `<option ${n === draft.field ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    const opSel = `<select data-sw="op" aria-label="Its criteria">${ops.map(([k, l]) => `<option value="${k}" ${k === draft.op ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    let more = '';
+    if (draft.op === 'oneOf' || draft.op === 'notOneOf') {
+      const which = f.values ? 'a value ticked' : 'one of these values';
+      const keeps = draft.op === 'oneOf' ? `A row with ${which} is kept.` : `A row with ${which} is left out; an empty one is kept.`;
+      more = f.values
+        ? `<div class="vals">${f.values.map(([v, s]) => { const on = draft.values.includes(v); return `<label class="val ${on ? 'on' : ''}" data-sw-val="${v}"><i class="${on ? 'ph-fill ph-check-square' : 'ph ph-square'}"></i><span class="code">${v}</span><small>${s ? `${s}%` : '4 rows'}</small></label>`; }).join('')}</div><p class="pe-hint">The values Data Hub found, most first. ${keeps}</p>`
+        : `<div class="value-chips sw-chips">${draft.values.map((v) => `<span class="code">${v}<button type="button" data-sw-unval="${v}" aria-label="Remove ${v}">×</button></span>`).join('')}<input type="text" data-sw-type placeholder="Type a value, then Enter" aria-label="Add a value"></div><p class="pe-hint">Data Hub does not list its values: type those you mean. ${keeps}</p>`;
+    } else if (RANGE.includes(draft.op)) {
+      // A date is chosen in the date field of Data Hub, with its calendar (DEC-UX-393); a number is typed.
+      const inp = (side) => (f.kind === 'date'
+        ? `<label><span>${side}</span><button type="button" class="date-field ${draft[side] ? '' : 'empty'}" data-sw-date="${side}" data-date="${side === 'from' ? 'from' : 'to'}" aria-haspopup="dialog" aria-expanded="false" aria-label="${side}: ${draft[side] ? day(draft[side]) : 'a day'}"><span>${draft[side] ? day(draft[side]) : 'a day'}</span><i class="ph ph-calendar-blank"></i></button></label>`
+        : `<label><span>${side}</span><input type="number" data-sw-side="${side}" value="${draft[side] || ''}" aria-label="${side}"></label>`);
+      const example = draft.field === 'week_start' ? ': from 5 Jan 2026, before 6 Apr 2026 is the first quarter' : '';
+      more = `<div class="sw-range">${draft.op !== 'before' ? inp('from') : ''}${draft.op !== 'from' ? inp('before') : ''}</div><p class="pe-hint">From is counted in, before is not${f.kind === 'date' ? `, on the day${example}` : ''}. An empty one is left out.</p>`;
+    } else {
+      more = `<p class="pe-hint">${draft.op === 'empty' ? `Only the rows without a value in ${draft.field}.` : `Every row with a value in ${draft.field}; an empty one is left out.`}</p>`;
+    }
+    sw.querySelector('#sw-cond').innerHTML = `<div class="sw-line">${fieldSel}${opSel}</div><p class="pe-hint sw-what">${f.what}</p>${more}<p class="pe-hint sw-one">One condition: a field and its criteria.</p>`;
+    const done = (draft.op === 'oneOf' || draft.op === 'notOneOf') ? draft.values.length > 0
+      : draft.op === 'between' ? draft.from && draft.before : draft.op === 'from' ? draft.from : draft.op === 'before' ? draft.before : true;
+    sw.querySelector('#sw-reads').innerHTML = done ? `${c.title[0]} · ${filterText(draft)}` : `${c.title[0]} · ${draft.field} …`;
+    // How many rows it keeps, where Data Hub knows it from the values it found.
+    const share = f.values && done && (draft.op === 'oneOf' || draft.op === 'notOneOf')
+      ? f.values.filter(([v]) => draft.values.includes(v) === (draft.op === 'oneOf')).reduce((s, [, p]) => s + p, 0) : null;
+    sw.querySelector('#sw-runs').textContent = `${share !== null ? `About ${share}% of the rows, as Data Hub found its values. ` : 'How many rows it keeps, the run says. '}It runs with ${notRun ? 'Run' : 'Run again'}; a segment counts as the row of its field does, so Distribution of numbers is complete once it has run.`;
+    const add = sw.querySelector('[data-sw-add]');
+    add.disabled = !done;
+  }
+  sw.addEventListener('change', (e) => {
+    if (e.target.matches('[data-sw="field"]')) { draft.field = e.target.value; draft.values = []; draft.from = ''; draft.before = ''; draft.op = OPS[FIELDS[draft.field].kind][0][0]; }
+    else if (e.target.matches('[data-sw="op"]')) draft.op = e.target.value;
+    else if (e.target.matches('[data-sw-side]')) draft[e.target.dataset.swSide] = e.target.value;
+    else return;
+    drawWin();
+  });
+  sw.addEventListener('keydown', (e) => {
+    if (!e.target.matches('[data-sw-type]') || e.key !== 'Enter' || !e.target.value.trim()) return;
+    draft.values.push(e.target.value.trim());
+    drawWin();
+    sw.querySelector('[data-sw-type]').focus();
+  });
+  sw.addEventListener('click', (e) => {
+    const val = e.target.closest('[data-sw-val]');
+    const unval = e.target.closest('[data-sw-unval]');
+    if (val || unval) {
+      e.preventDefault();
+      const v = (val || unval).dataset[val ? 'swVal' : 'swUnval'];
+      draft.values = draft.values.includes(v) ? draft.values.filter((x) => x !== v) : [...draft.values, v];
+      return drawWin();
+    }
+    const db = e.target.closest('[data-sw-date]');
+    if (db) {
+      swDates = { period: { from: draft.from, to: draft.before } };
+      return openCal(db, swDates);
+    }
+    if (e.target.closest('[data-sw-close]')) { closeWin(); return render(); }
+    if (e.target.closest('[data-sw-add]')) {
+      const c = DATA.cards[editing];
+      const changed = !c.filter || filterText(c.filter) !== filterText(draft);
+      c.filter = { ...draft, values: [...draft.values] };
+      if (changed && c.state !== 'notrun') Object.assign(c, { state: 'notrun', reading: null, by: null, r: null });
+      if (changed) c.fresh = true;
+      delete c.opens;
+      closeWin();
+      render();
+    }
+  });
+  // The calendar sets a day of the window once it closes on it.
+  let swDates = null;
+  cal.addEventListener('click', () => {
+    if (!swDates || !cal.hidden || editing === null) return;
+    draft.from = swDates.period.from;
+    draft.before = swDates.period.to;
+    swDates = null;
+    drawWin();
+  });
+  cardsEl.addEventListener('click', (e) => { const o = e.target.closest('[data-sw-open]'); if (o) openWin(Number(o.dataset.swOpen)); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sw.hidden) { closeWin(); render(); } });
+
+  // The switches of the prototype: before or after its first run; the segments of lead_count.
+  const pick = (g, t) => document.querySelector(`[data-group="${g}"] [data-target="${t}"]`)?.click();
+  const apply = () => {
+    closeWin();
+    build();
+    render();
+    if (segState === 'filter') openWin(DATA.cards.findIndex((c) => c.opens));
+  };
+  document.querySelectorAll('[data-group="run"] [data-target]').forEach((b) => b.addEventListener('click', () => { notRun = b.dataset.target === 'before'; apply(); }));
+  document.querySelectorAll('[data-group="seg"] [data-target]').forEach((b) => b.addEventListener('click', () => { segState = b.dataset.target; apply(); }));
+  pick('run', notRun ? 'before' : 'after');
+  pick('seg', segState);
+
+  // ?sheet=known or ?sheet=problem opens the sheet on the first card that waits, as Known… or A problem… does.
+  const asked = params.get('sheet');
+  if (asked === 'known' || asked === 'problem') {
+    const i = DATA.cards.findIndex((x) => x.state === 'open' && x.segment) >= 0 ? DATA.cards.findIndex((x) => x.state === 'open' && x.segment) : DATA.cards.findIndex((x) => x.state === 'open');
+    if (i >= 0) { DATA.cards[i].reading = asked; render(); openSheet(i, asked); }
+  }
+
+  // The drawing comes in once, and again on Replay; still for whoever asks for less motion.
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function play(root) {
     if (still) return;
-    root.querySelectorAll('[data-a]').forEach(el => {
-      el.getAnimations().forEach(a => a.cancel());
+    root.querySelectorAll('[data-a]').forEach((el) => {
+      el.getAnimations().forEach((a) => a.cancel());
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: Number(el.dataset.t), fill: 'backwards', easing: 'ease-out' });
     });
   }
-  document.querySelectorAll('.replay').forEach(b => b.addEventListener('click', () => play(b.closest('.pd-left'))));
-  grids.forEach(g => play(g));
+  document.querySelector('#drawing .replay').addEventListener('click', () => play(document.getElementById('drawing')));
+  play(document.getElementById('drawing'));
 }
 </script>
 </body>

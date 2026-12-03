@@ -2,7 +2,7 @@ import { MESSAGE_CATALOGUE } from '@datahub/contracts/message-catalogue';
 import { type Language, MESSAGE_MARKS, type MessageKind, type MessageMark, type MessageType, type MessageValues, messageValues, renderMessage, type SubjectKind } from '@datahub/contracts/messages';
 
 export { MESSAGE_MARKS, type MessageMark };
-import { createCall } from './api.js';
+import { createCall, Refused } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
 
@@ -30,10 +30,35 @@ export const STATE_TEXTS: Readonly<Record<string, string>> = {
   withdrawn: 'messages.state.withdrawn',
   // A description reported as wrong that dbt changed: Data Hub closed it (FR-CV-17, MSG-RES-11).
   corrected: 'messages.state.corrected',
+  // A list asked for that is there for its writer: Data Hub closed it (DEC-ED-60, MSG-RES-13).
+  listed: 'messages.state.listed',
 };
 
 /** A Request about a description from dbt that seems wrong (FR-CV-17), by its Message ID. */
 export const REPORT = 'MSG-RES-10';
+/** A Request for a list of an Entity, from Relationships hold (DEC-ED-60), by its Message ID. */
+export const LIST_ASKED = 'MSG-RES-12';
+
+/** What a User asks the Data Team a list for (DEC-ED-60): the field, what it is mapped to as `entity.identifier`, and their words. */
+export interface ListAsk {
+  field: string;
+  identity: string;
+  text: string;
+}
+
+/**
+ * The Requests for a list a User sent on a Resource that are still open, waiting or accepted, by the identity they ask a
+ * list for: what the row of a field on Relationships hold says once one is sent (DEC-ED-60).
+ */
+export function openListAsks(messages: readonly Pick<Conversation, 'id' | 'type' | 'state' | 'mine' | 'params'>[]): Map<string, { id: string; state: 'waiting' | 'accepted' }> {
+  const open = new Map<string, { id: string; state: 'waiting' | 'accepted' }>();
+  for (const message of messages) {
+    if (message.type !== LIST_ASKED || !message.mine || (message.state !== 'waiting' && message.state !== 'accepted')) continue;
+    const identity = message.params.identity;
+    if (identity && !open.has(identity)) open.set(identity, { id: message.id, state: message.state });
+  }
+  return open;
+}
 
 /** A colleague who joined a Request about a description from dbt, with their words if they wrote any (FR-CV-17). */
 export interface Joiner {
@@ -243,6 +268,18 @@ export function createMessages(config: Config, session: Pick<Session, 'accessTok
     async report(resourceId: string, report: DescriptionReport): Promise<{ outcome: 'sent' | 'joined' | 'already'; message: Conversation }> {
       const answer = (await (await call(`/resources/${encodeURIComponent(resourceId)}/description-reports`, { method: 'POST', body: report })).json()) as { outcome: 'sent' | 'joined' | 'already'; message: Conversation };
       return answer;
+    },
+    /**
+     * Asks the Data Team a list of an Entity for a field of a Resource (DEC-ED-60, MSG-RES-12): sent, or the one open for
+     * the same field's identity given back; `listed` when a Resource the User sees lists it already, naming it.
+     */
+    async askList(resourceId: string, ask: ListAsk): Promise<{ outcome: 'sent' | 'already'; message: Conversation } | { outcome: 'listed'; list: string }> {
+      try {
+        return (await (await call(`/resources/${encodeURIComponent(resourceId)}/list-requests`, { method: 'POST', body: ask })).json()) as { outcome: 'sent' | 'already'; message: Conversation };
+      } catch (error) {
+        if (error instanceof Refused && error.code === 'listed') return { outcome: 'listed', list: typeof error.body?.list === 'string' ? error.body.list : '' };
+        throw error;
+      }
     },
     /** "Join it" on a waiting Request about a description from dbt (FR-CV-17). */
     async join(id: string): Promise<Conversation> {

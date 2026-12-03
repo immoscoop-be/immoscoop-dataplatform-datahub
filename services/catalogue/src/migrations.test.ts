@@ -310,7 +310,7 @@ describe.skipIf(!url)('catalogue migrations', () => {
     // A Known Gap of before, which stays as it is: not from the EDA, no issue.
     await sql`insert into known_gaps (resource_id, text, added_by, added_by_name, added_at) values (${journey}, 'No partner leads before March.', 'u-an', 'An Claes', now())`.execute(admin.db);
 
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0033'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0032-pitfalls-as-items', 'Success']]);
 
     const items = await sql<{ resourceId: string; text: string; addedBy: string | null; addedByName: string | null; addedAt: Date | null; eda: unknown; issue: boolean }>`
@@ -352,5 +352,36 @@ describe.skipIf(!url)('catalogue migrations', () => {
     // And up again: each text one item once more.
     await pitfallsAsItems.up(admin.db);
     expect((await sql<{ text: string }>`select text from pitfalls where resource_id = ${journey}`.execute(admin.db)).rows).toEqual([{ text: `${written}\n\nPartner leads count twice.` }]);
+  });
+
+  it('keeps one Request for a list open per writer, Resource and identity, and says what the decisions of before were about (DEC-ED-60, MSG-RES-12)', async () => {
+    const id = (await sql<{ id: string }>`select id from resources where key = 'p.d.journey'`.execute(admin.db)).rows[0]!.id;
+    // A decision of before on a description from dbt, and one on a query.
+    const decision = (kind: string) =>
+      sql<{ id: string }>`insert into messages (type, subject_kind, subject_id, writer_id, params, state) values ('MSG-CNV-05', ${kind}, ${kind === 'resource' ? id : 'q-2'}, 'u-dirk', '{"outcome": "accepted"}'::jsonb, null) returning id`.execute(admin.db);
+    const onResource = (await decision('resource')).rows[0]!.id;
+    const onQuery = (await decision('query')).rows[0]!.id;
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0033-list-requests', 'Success']]);
+    const about = await sql<{ id: string; about: string | null }>`select id, params->>'about' as about from messages where id in (${onResource}, ${onQuery})`.execute(admin.db);
+    expect(Object.fromEntries(about.rows.map((row) => [row.id, row.about]))).toEqual({ [onResource]: 'description', [onQuery]: null });
+
+    const ask = (writer: string, identity: string, state = 'waiting') =>
+      sql`insert into messages (type, subject_kind, subject_id, writer_id, params, state) values ('MSG-RES-12', 'resource', ${id}, ${writer}, ${JSON.stringify({ identity })}::jsonb, ${state})`.execute(admin.db);
+    // One writer asks a list for each Entity the Resource points to; another writer the same one.
+    await ask('u-an', 'office.officeId');
+    await ask('u-an', 'agent.agentId');
+    await ask('u-jan', 'office.officeId');
+    await expect(ask('u-an', 'office.officeId')).rejects.toThrow(/messages_one_open_list/);
+    // Accepted, it is still open; once listed or refused, a new one may be asked.
+    await sql`update messages set state = 'accepted' where type = 'MSG-RES-12' and writer_id = 'u-an' and params->>'identity' = 'office.officeId'`.execute(admin.db);
+    await expect(ask('u-an', 'office.officeId')).rejects.toThrow(/messages_one_open_list/);
+    await sql`update messages set state = 'listed' where type = 'MSG-RES-12' and writer_id = 'u-an' and params->>'identity' = 'office.officeId'`.execute(admin.db);
+    await ask('u-an', 'office.officeId');
+    // The other Requests keep one waiting per writer, object and type.
+    const query = (writer: string) =>
+      sql`insert into messages (type, subject_kind, subject_id, writer_id, params, state) values ('MSG-QRY-01', 'query', 'q-3', ${writer}, '{}'::jsonb, 'waiting')`.execute(admin.db);
+    await query('u-an');
+    await expect(query('u-an')).rejects.toThrow(/messages_one_waiting_request/);
   });
 });
