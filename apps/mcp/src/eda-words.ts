@@ -231,8 +231,12 @@ function volumeSentences(results: readonly ResultView[]): string {
   const only = results[0];
   if (results.length === 1 && only) return volumeSentence(only.data as VolumeResult);
   const empties = results.reduce((sum, result) => sum + (result.data as VolumeResult).empty.length, 0);
-  const dates = listed(results.map((result) => result.subject));
-  return empties > 0 ? `${many(empties, 'period', 'periods')} without any row, by ${dates}.` : `No period without rows, by ${dates}.`;
+  if (empties === 0) return `No period without rows, by ${listed(results.map((result) => result.subject))}.`;
+  // Per date, so that a date without any empty period is not taken for one that has them.
+  const some = results.filter((result) => (result.data as VolumeResult).empty.length > 0).map((result) => `${number((result.data as VolumeResult).empty.length)} by ${code(result.subject)}`);
+  const none = results.filter((result) => (result.data as VolumeResult).empty.length === 0).map((result) => result.subject);
+  const said = some.length <= 1 ? (some[0] ?? '') : `${some.slice(0, -1).join(', ')} and ${some.at(-1)}`;
+  return `${many(empties, 'period', 'periods')} without any row: ${said}${none.length > 0 ? `; ${listed(none)} ${none.length === 1 ? 'has' : 'have'} none` : ''}.`;
 }
 
 // ----------------------------------------------------------------------------------------------------------------

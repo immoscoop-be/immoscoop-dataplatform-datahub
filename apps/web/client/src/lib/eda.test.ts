@@ -60,6 +60,7 @@ import {
   selectionSaid,
   shapeOf,
   topOf,
+  volumeConclusion,
   volumeSentence,
 } from './edaWords.js';
 
@@ -301,6 +302,19 @@ describe('Volume over time, per block of days from a Monday (DEC-ED-23)', () => 
   it('says the period without rows, and a dip for the User to judge', () => {
     const unit = { days: 7 as const, average: 2061, sd: 228, p25: 1894, median: 2059, p75: 2236, lowest: { value: 980, start: '2026-06-15' }, highest: { value: 2559, start: '2026-04-06' } };
     expect(volumeSentence({ ...weeks, units: [unit] }, 'en').map((part) => part.key)).toEqual(['eda.volume.empty.one', 'eda.volume.empty.rest', 'eda.volume.dip']);
+  });
+
+  it('names the periods without rows per date, and the dates without any (Max, 2026-12-03)', () => {
+    const of = (subject: string, empty: string[]) => ({ subject, reading: empty.length ? 'look' : 'expected', yours: null, data: { ...weeks, empty } }) as unknown as ResultView;
+    const results = [of('createDatetime', []), of('updateDatetime', ['2024-04-08', '2024-04-15']), of('deleteDatetime', ['2024-04-08'])];
+    expect(volumeConclusion(results, 'en').map((part) => [part.key, part.values?.count, part.names?.field ?? part.names?.fields])).toEqual([
+      ['eda.volume.summary.some', 3, undefined],
+      ['eda.volume.summary.by', 2, 'updateDatetime'],
+      ['eda.volume.summary.byMore', 1, 'deleteDatetime'],
+      ['eda.volume.summary.without', 1, 'createDatetime'],
+    ]);
+    expect(volumeConclusion([of('updateDatetime', ['2024-04-08']), of('deleteDatetime', ['2024-04-08'])], 'en').at(-1)?.key).toBe('eda.volume.summary.end');
+    expect(volumeConclusion([of('createDatetime', []), of('deleteDatetime', [])], 'en').map((part) => part.key)).toEqual(['eda.volume.summary.none', 'eda.volume.summary.dates']);
   });
 });
 

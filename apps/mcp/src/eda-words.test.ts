@@ -36,6 +36,16 @@ describe('Disguised nulls in words (DEC-ED-35)', () => {
   });
 });
 
+describe('Volume over time in words (FR-ED-09)', () => {
+  it('names the periods without rows per date, and the dates without any', () => {
+    const of = (subject: string, empty: string[]) => ({ subject, reading: empty.length ? 'look' : 'expected', yours: null, data: { unit: 'day', measure: null, periods: [], empty, current: null, units: [] } }) as unknown as ResultView;
+    expect(conclusionOf('volumeOverTime', [of('createDatetime', []), of('updateDatetime', ['2024-04-08', '2024-04-09']), of('deleteDatetime', ['2024-04-08'])], [])).toBe(
+      '3 periods without any row: 2 by `updateDatetime` and 1 by `deleteDatetime`; `createDatetime` has none.',
+    );
+    expect(conclusionOf('volumeOverTime', [of('createDatetime', []), of('deleteDatetime', [])], [])).toBe('No period without rows, by `createDatetime` and `deleteDatetime`.');
+  });
+});
+
 describe('Impossible values in words (FR-ED-25)', () => {
   const MONDAY: ImpossibleRule = { by: 'dataHub', kind: 'monday' };
   const NOT_NEGATIVE: ImpossibleRule = { by: 'dataHub', kind: 'notNegative' };

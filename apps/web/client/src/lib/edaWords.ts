@@ -227,9 +227,15 @@ export function volumeConclusion(results: readonly ResultView[], language: Langu
   if (results.length === 1 && only) return volumeSentence(only.data as VolumeResult, language);
   const empties = results.reduce((sum, result) => sum + (result.data as VolumeResult).empty.length, 0);
   const dates = results.map((result) => result.subject);
-  return empties > 0
-    ? [{ key: 'eda.volume.summary.some', values: { count: empties } }, { key: 'eda.volume.summary.dates', names: { fields: listed(dates) } }]
-    : [{ key: 'eda.volume.summary.none' }, { key: 'eda.volume.summary.dates', names: { fields: listed(dates) } }];
+  if (empties === 0) return [{ key: 'eda.volume.summary.none' }, { key: 'eda.volume.summary.dates', names: { fields: listed(dates) } }];
+  // Per date, so that a date without any empty period is not taken for one that has them.
+  const some = results.filter((result) => (result.data as VolumeResult).empty.length > 0);
+  const none = results.filter((result) => (result.data as VolumeResult).empty.length === 0).map((result) => result.subject);
+  return [
+    { key: 'eda.volume.summary.some', values: { count: empties } },
+    ...some.map((result, index): Said => ({ key: index === 0 ? 'eda.volume.summary.by' : 'eda.volume.summary.byMore', values: { count: (result.data as VolumeResult).empty.length }, names: { field: result.subject } })),
+    none.length > 0 ? { key: 'eda.volume.summary.without', values: { count: none.length }, names: { fields: listed(none) } } : { key: 'eda.volume.summary.end' },
+  ];
 }
 
 function volumeCard(probe: ProbeView, language: Language): Said[] {
