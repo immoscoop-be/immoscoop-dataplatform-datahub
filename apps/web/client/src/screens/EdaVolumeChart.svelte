@@ -69,8 +69,15 @@
     return lines;
   }
 
-  /** Where each year starts, under the chart. */
-  const years = $derived(blocks.flatMap((block, index) => (index === 0 || block.start.slice(0, 4) !== blocks[index - 1]?.start.slice(0, 4) ? [{ index, year: block.start.slice(0, 4) }] : [])));
+  /**
+   * Where each year starts, under the chart. The year the data starts in is named at its start only when the next year
+   * lies far enough on, so that the two never print over each other.
+   */
+  const years = $derived.by(() => {
+    const starts = blocks.flatMap((block, index) => (index === 0 || block.start.slice(0, 4) !== blocks[index - 1]?.start.slice(0, 4) ? [{ index, year: block.start.slice(0, 4) }] : []));
+    const [first, next] = starts;
+    return first && next && xOf(next.index) - xOf(first.index) < 28 ? starts.slice(1) : starts;
+  });
   const empties = $derived(blocks.flatMap((block, index) => (block.empty ? [{ block, index }] : [])));
   const currentAt = $derived(blocks.findIndex((block) => block.current));
 
@@ -106,7 +113,8 @@
     {#if at < 3}<text class="gap-text" x={xOf(index) + 8} y={18 + at * 10}>{t('eda.volume.chart.gap', { day: periodDay(block.start, language) })}</text>{/if}
   {/each}
   {#each panels as panel (panel.kind)}
-    <text class="panel-label" x={LEFT} y={panel.top - 10}>{panel.label}</text>
+    <!-- One series needs no name: Drawn per above it says what it counts. Two name which is which. -->
+    {#if panels.length > 1}<text class="panel-label" x={LEFT} y={panel.top - 10}>{panel.label}</text>{/if}
     {#each panel.ticks as tick (tick)}
       <line class="grid" x1={LEFT} y1={yOf(panel, tick)} x2={RIGHT} y2={yOf(panel, tick)} />
       <text class="tick" x="36" y={yOf(panel, tick) + 3} text-anchor="end">{number(tick, language)}</text>
@@ -124,7 +132,7 @@
         {@const before = blocks[currentAt - 1]}
         {#if before && !before.empty}<line class="current {panel.kind}" x1={xOf(currentAt - 1)} y1={yOf(panel, valueOf(panel, before))} x2={xOf(currentAt)} y2={y} />{/if}
         <circle class="current-dot {panel.kind}" cx={xOf(currentAt)} cy={y} r="2.6" />
-        {#if panel.kind === panels[0]?.kind}<text class="tick" x={RIGHT + 2} y={y - 8} text-anchor="end">{t('eda.volume.chart.current')}</text>{/if}
+        {#if panel.kind === panels[0]?.kind}<text class="tick current-label" x={RIGHT + 2} y={y - 8} text-anchor="end">{t('eda.volume.chart.current')}</text>{/if}
       {/if}
     {/if}
   {/each}
@@ -176,6 +184,8 @@
   .gap { fill: color-mix(in srgb, var(--signal-warn) 18%, transparent); }
   .gap-text { font-size: 8px; font-weight: var(--weight-semibold); fill: var(--signal-warn); }
   .gap-dot { fill: var(--signal-warn); }
+  /* The current period is named over the line it ends, so it keeps a rim of the card around it. */
+  .current-label { paint-order: stroke; stroke: var(--surface-solid); stroke-width: 3px; stroke-linejoin: round; }
   .panel-label { font-size: 8.5px; font-weight: var(--weight-medium); fill: var(--text-secondary); }
   .grid { stroke: var(--sk-line); stroke-width: .5; }
   .tick { font-size: 7.5px; fill: var(--text-muted); }
