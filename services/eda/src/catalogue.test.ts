@@ -90,6 +90,39 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
     await expect(catalogue.resource('broken', 'Bearer an')).rejects.toThrow(CatalogueUnavailable);
   });
 
+  it('reads the Resources that carry the identity of each mapping with the token of the User, filling in what an older catalogue does not tell (TR-ED-16)', async () => {
+    const carrier = { id: 'r2', displayName: 'Lead sources', level: 3, field: 'code', kind: 'is', modelType: 'dimension', grain: ['code'] };
+    const { request, asked } = fakeFetch({
+      [`GET /resources/${WEEKLY_ANSWER.id}/related`]: {
+        status: 200,
+        body: {
+          related: [
+            { field: 'lead_source', kind: 'relation', relationType: 'references', identity: 'leadSource.code', cardinality: 'one', resources: [carrier] },
+            // As a catalogue before the lists answered: no cardinality, nor how a Resource carries the identity.
+            { field: 'lead_channel', kind: 'relation', relationType: 'relatesTo', identity: 'channel.code', resources: [{ id: 'r3', displayName: 'Channels', level: 2, field: 'code' }] },
+          ],
+        },
+      },
+      'GET /resources/hidden/related': { status: 404, body: { error: 'not_found' } },
+      'GET /resources/broken/related': { status: 503 },
+    });
+    const catalogue = createCatalogue(BASE, request);
+    expect(await catalogue.related(WEEKLY_ANSWER.id, 'Bearer an')).toEqual([
+      { field: 'lead_source', kind: 'relation', relationType: 'references', identity: 'leadSource.code', cardinality: 'one', resources: [carrier] },
+      {
+        field: 'lead_channel',
+        kind: 'relation',
+        relationType: 'relatesTo',
+        identity: 'channel.code',
+        cardinality: null,
+        resources: [{ id: 'r3', displayName: 'Channels', level: 2, field: 'code', kind: 'relation', modelType: null, grain: [] }],
+      },
+    ]);
+    expect(asked[0]?.headers).toEqual({ authorization: 'Bearer an' });
+    expect(await catalogue.related('hidden', 'Bearer an')).toBeNull();
+    await expect(catalogue.related('broken', 'Bearer an')).rejects.toThrow(CatalogueUnavailable);
+  });
+
   it('tells catalogue an EDA is Explored as eda itself, with its Google ID token for catalogue’s address (TR-ED-05)', async () => {
     const { request, asked } = fakeFetch({ [`POST /internal/resources/${WEEKLY_ANSWER.id}/eda`]: { status: 200, body: { explored: true, level: 4 } } });
     const audiences: string[] = [];

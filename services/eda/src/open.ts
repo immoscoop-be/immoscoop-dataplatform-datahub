@@ -1,4 +1,4 @@
-import { type Finding, PROBES, type ProbeKey, type RowCondition } from '@datahub/contracts/eda';
+import { type Finding, PROBES, type ProbeKey, parseRelationFinding, type RowCondition, WHOLE_TABLE } from '@datahub/contracts/eda';
 import { parseSelection, type ProbeContext, type RunnableProbe } from './probes/index.js';
 import { listed } from './probes/probe.js';
 import { conditionKind, TIME_ZONE } from './probes/sql.js';
@@ -36,10 +36,20 @@ export function parseOpen(body: unknown): OpenAsked | string {
   if (typeof again !== 'boolean') return 'again is true or false.';
   if (finding === null) return { field, finding: null, again };
   if (typeof finding !== 'object' || Array.isArray(finding)) return 'finding is { label, selection }.';
-  const { label, selection, ...other } = finding as Record<string, unknown>;
+  const { label, selection, relation, ...other } = finding as Record<string, unknown>;
   const extra = Object.keys(other)[0];
   if (extra !== undefined) return `A finding has no ${extra}.`;
   if (typeof label !== 'string' || !label.isWellFormed() || label.trim() === '' || label.trim().length > MAX_LABEL) return `The label of a finding has 1 to ${MAX_LABEL} characters.`;
+  // A finding of Relationships hold names a part of the relationship, which no selection of rows says (TR-ED-16).
+  if (relation !== undefined) {
+    if (field === null) return 'A finding of a relation is about one field.';
+    const part = parseRelationFinding(relation);
+    if (typeof part === 'string') return part;
+    const rows = selection === undefined ? WHOLE_TABLE : parseSelection(selection);
+    if (typeof rows === 'string') return rows;
+    if (rows.where.length > 0) return 'A finding of a relation takes no selection of rows.';
+    return { field, finding: { label: label.trim(), selection: { where: [] }, relation: part }, again };
+  }
   if (selection === undefined) return 'A finding takes a selection of at least one condition.';
   const rows = parseSelection(selection);
   if (typeof rows === 'string') return rows;
@@ -118,6 +128,7 @@ const QUESTIONS: Readonly<Partial<Record<ProbeKey, (fields: About) => string>>> 
   distributionOfNumbers: ({ about }) => `How are the values of ${about} spread, from the lowest to the highest?`,
   distributionOfCategories: ({ about }) => `Which values of ${about} weigh most, and how much do the others weigh?`,
   impossibleValues: ({ about }) => `How many rows of ${about} break a rule, and with which values?`,
+  relationshipsHold: ({ about }) => `Does every value of ${about} find exactly one row in the list it is matched against?`,
 };
 
 /** A label in a sentence: on one line, without the point it may end with. */
@@ -167,7 +178,9 @@ export function readableSql({ probe, runner, context, field, finding, ranAt }: O
   const name = PROBES[probe].name;
   const texts = new Set(context.source.resource.fields.filter((one) => conditionKind(one.dataType) === 'text').map((one) => one.name));
   const header: string[] = [`From the EDA: ${name} · ${field ?? 'all its fields'}${finding ? `, ${labelIn(finding)}` : ''}, as it ran on ${dayIn(ranAt)}`];
-  if (finding) {
+  if (finding?.relation) {
+    header.push(`The finding: ${labelIn(finding)}. It lists what the finding is about, with its rows here and in the list.`);
+  } else if (finding) {
     header.push(`The finding: ${labelIn(finding)}. It reads only the rows where ${finding.selection.where.map((condition) => conditionInWords(condition, texts)).join(', and ')}.`);
   }
   const settings = runner.settings?.(context);

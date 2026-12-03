@@ -11,11 +11,14 @@ import type {
   ImpossibleResult,
   ImpossibleRule,
   ImpossibleWhere,
+  LinkGroup,
   NullsResult,
   OwnerReading,
   ProbeKey,
   ProbeResult,
   ProbeView,
+  RelationshipKind,
+  RelationshipsResult,
   ResultView,
   VolumeResult,
 } from '@datahub/contracts/eda';
@@ -83,6 +86,8 @@ export function nextWhy(probe: ProbeKey, fields: readonly string[]): string {
       return 'It finds the values that fill a field but say nothing, such as n/a or 1900-01-01: Gaps that Nulls per Key Field cannot see.';
     case 'impossibleValues':
       return `It finds the values that cannot be, such as a date in the future or a negative count, by the rules of ${listed(fields)}: such a value is wrong for certain.`;
+    case 'relationshipsHold':
+      return `It checks that every value of ${listed(fields)} finds exactly one row in the list of its Entity: a value without one points at nothing.`;
     default:
       return '';
   }
@@ -495,6 +500,65 @@ function impossibleRange(result: ImpossibleResult): string {
   return '–';
 }
 
+/** The kind of a relationship in words (DEC-ED-62). */
+export const RELATIONSHIP_KINDS: Readonly<Record<RelationshipKind, string>> = {
+  manyToOne: 'many to one',
+  oneToMany: 'one to many',
+  oneToOne: 'one to one',
+  manyToMany: 'many to many',
+};
+
+/** The rows of the side whose weight is drawn: the list for a one to many, else the Resource (DEC-ED-63). */
+const weighed = (result: RelationshipsResult) => (result.weight === 'right' ? result.right : result.left);
+
+/** Values with their rows, as `"web" on 12`, only when values may reach Claude (FR-CL-28). */
+const valuesOn = (values: readonly { value: string; rows: number }[]) => values.map((one) => `${JSON.stringify(one.value)} on ${number(one.rows)}`).join(', ');
+
+/** The groups of a side of a many to many by their links, such as `1, 2 and 3–5 links`. */
+function groupsWords(groups: readonly LinkGroup[]): string {
+  const named = groups.map((group) => (group.from === group.to ? `${number(group.from)}` : `${number(group.from)}–${number(group.to)}`));
+  return `${named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}` : (named[0] ?? '–')} ${groups.length === 1 && groups[0]?.from === 1 && groups[0]?.to === 1 ? 'link' : 'links'}`;
+}
+
+/**
+ * A field of Relationships hold in a sentence (FR-ED-26): what it was matched against and how, the values that find no
+ * row or two, the rows of the list never pointed at, and for a many to many how both sides are grouped. The values of
+ * the data are named only when they may reach Claude (FR-CL-28).
+ */
+function relationshipFieldSentence(field: string, result: RelationshipsResult, values: boolean): string {
+  const how = [RELATIONSHIP_KINDS[result.kind], ...(result.relationType ? [result.relationType] : [])].join(', ');
+  const side = weighed(result);
+  const head = `${code(field)} (${how}) against ${result.list.displayName} on ${code(result.list.field)}: ${many(side.values, 'value', 'values')} on ${many(side.rows, 'row', 'rows')}`;
+  const parts: string[] = [];
+  if (result.none.values === 0 && result.twice.values === 0) parts.push('every value finds exactly one row');
+  if (result.none.values > 0) {
+    parts.push(`${many(result.none.values, 'value finds', 'values find')} no row, on ${many(result.none.rows, 'row', 'rows')}${values && result.none.most.length > 0 ? ` (${valuesOn(result.none.most)})` : ''}`);
+  }
+  if (result.twice.values > 0) parts.push(`${many(result.twice.values, 'value finds', 'values find')} two rows or more, on ${many(result.twice.rows, 'row', 'rows')}`);
+  const never =
+    result.never.values > 0
+      ? ` ${many(result.never.values, 'value', 'values')} of the other side ${result.never.values === 1 ? 'is' : 'are'} never pointed at${values && result.never.first.length > 0 ? `, such as ${result.never.first.map((one) => JSON.stringify(one)).join(', ')}` : ''}.`
+      : '';
+  // Recorded as many to one, drawn as one to one where every value occurs once (DEC-ED-62, DEC-ED-64).
+  const drawn = result.drawn !== result.kind ? ` Recorded as ${RELATIONSHIP_KINDS[result.kind]}; in the data every value occurs once.` : '';
+  const many2many = result.many
+    ? ` Grouped by their links: here ${groupsWords(result.many.left)}, in ${result.list.displayName} ${groupsWords(result.many.right)}.${
+        result.many.unpaired ? ` ${many(result.many.unpaired.values, 'row', 'rows')} of ${result.many.unpaired.list.displayName} ${result.many.unpaired.values === 1 ? 'has' : 'have'} no pair here.` : ''
+      }`
+    : '';
+  return `${head}; ${parts.join('; ')}.${never}${drawn}${many2many}`;
+}
+
+function relationshipsSentence(results: readonly ResultView[]): string {
+  const data = (result: ResultView) => result.data as RelationshipsResult;
+  const holding = results.filter((result) => result.reading === 'expected').map((result) => result.subject);
+  const broken = results.filter((result) => result.reading !== 'expected');
+  if (broken.length === 0) return `Every value of ${listed(holding)} finds exactly one row in its list.`;
+  const parts = broken.map((result) => relationshipFieldSentence(result.subject, data(result), false));
+  if (holding.length > 0) parts.push(`Every value of ${listed(holding)} finds exactly one row.`);
+  return parts.join(' ');
+}
+
 /** The reading of an EDA-Probe as a whole: look at this before for you to judge, before as expected. */
 export function overallReading(results: readonly Pick<ResultView, 'reading'>[]): DataHubReading | null {
   if (results.length === 0) return null;
@@ -526,6 +590,8 @@ export function conclusionOf(probe: ProbeKey, results: readonly ResultView[], gr
       return disguisedSentence(results);
     case 'impossibleValues':
       return impossibleSentence(results);
+    case 'relationshipsHold':
+      return relationshipsSentence(results);
     default:
       return '';
   }
@@ -673,6 +739,26 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
           return row(result, [cell, rules, impossibleRange(data)], data.broken > 0 ? 'a value that breaks a rule is wrong for certain' : null, detail);
         }),
       };
+    case 'relationshipsHold':
+      return {
+        columns: ['Field', 'Kind', 'Against', 'Finds one row', 'Finds none', 'Finds two or more', 'Never pointed at'],
+        bar: false,
+        rows: results.map((result) => {
+          const data = result.data as RelationshipsResult;
+          const side = weighed(data);
+          const part = (count: number, rows: number) => (count === 0 ? '0' : `${many(count, 'value', 'values')} · ${many(rows, 'row', 'rows')}`);
+          const cells = [
+            RELATIONSHIP_KINDS[data.kind],
+            data.list.displayName,
+            `${number(data.found)} · ${percent(data.found, side.rows)}`,
+            part(data.none.values, data.none.rows),
+            part(data.twice.values, data.twice.rows),
+            data.never.values === 0 ? '0' : many(data.never.values, 'value', 'values'),
+          ];
+          const why = data.none.values > 0 ? 'a value that finds no row points at nothing' : data.twice.values > 0 ? 'a value that finds two rows points at more than one' : null;
+          return row(result, cells, why, relationshipFieldSentence(result.subject, data, values));
+        }),
+      };
     default:
       return { columns: ['Field'], bar: false, rows: [] };
   }
@@ -721,6 +807,18 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
         breaking: result.breaking.map(({ rows }) => ({ rows })),
         texts: result.texts ? { values: result.texts.values, top: result.texts.top.map(({ rows }) => ({ rows })) } : null,
         where,
+      };
+    }
+    case 'relationshipsHold': {
+      const result = data as RelationshipsResult;
+      if (values) return { ...result };
+      // Without values: how many values and rows each part holds, never the values themselves.
+      return {
+        ...result,
+        top: result.top.map(({ rows, finds }) => ({ rows, finds })),
+        tail: { ...result.tail, first: result.tail.first.map(({ rows }) => ({ rows })) },
+        none: { ...result.none, most: result.none.most.map(({ rows }) => ({ rows })) },
+        never: { values: result.never.values, rows: result.never.rows },
       };
     }
     default:

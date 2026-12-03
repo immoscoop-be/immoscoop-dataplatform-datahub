@@ -13,8 +13,10 @@ import {
   levelOf,
   neededOf,
   PROBE_KEYS,
+  parseRelationFinding,
   PROBES,
   probesFor,
+  relationshipKind,
   RULE_KINDS,
   RULES_BY_KIND,
   roleDate,
@@ -43,7 +45,7 @@ const weekly: EdaResource = {
 };
 
 describe('the catalogue of EDA-Probes (TR-ED-02)', () => {
-  it('holds the 24 EDA-Probes of the table (DEC-ED-32), Values without a match in Relationships hold (DEC-ED-53), eight of which Data Hub runs', () => {
+  it('holds the 24 EDA-Probes of the table (DEC-ED-32), Values without a match in Relationships hold (DEC-ED-53), nine of which Data Hub runs', () => {
     expect(PROBE_KEYS).toHaveLength(24);
     expect(RUNNABLE_PROBES).toEqual([
       'grainHolds',
@@ -54,6 +56,7 @@ describe('the catalogue of EDA-Probes (TR-ED-02)', () => {
       'distributionOfNumbers',
       'distributionOfCategories',
       'impossibleValues',
+      'relationshipsHold',
     ]);
     expect(PROBES.spread.levels).toMatchObject({ fact: 'must', aggregate: 'must', event: 'should' });
   });
@@ -135,6 +138,9 @@ describe('needed, complete, covered (DEC-ED-17, DEC-ED-21)', () => {
     // Impossible values runs too (FR-ED-25): on the Key Fields not mapped to an Entity.
     expect(bestNext(weekly, runs)).toBe('impossibleValues');
     runs.push({ probe: 'impossibleValues', fields: ['week_start', 'lead_count', 'lead_channel'] });
+    // Relationships hold runs too (FR-ED-26): on the Key Fields mapped to an Entity.
+    expect(bestNext(weekly, runs)).toBe('relationshipsHold');
+    runs.push({ probe: 'relationshipsHold', fields: ['lead_source'] });
     expect(bestNext(weekly, runs)).toBeNull();
   });
 });
@@ -211,5 +217,38 @@ describe('the rules of Impossible values (FR-ED-25, DEC-ED-28)', () => {
     expect(anyValueOf([{ by: 'owner', kind: 'anyValue', why: 'an identifier from the tracker' }])).toEqual({ by: 'owner', kind: 'anyValue', why: 'an identifier from the tracker' });
     expect(anyValueOf([{ by: 'dataHub', kind: 'notNegative' }])).toBeUndefined();
     expect(anyValueOf([])).toBeUndefined();
+  });
+});
+
+describe('the relationships of Relationships hold (FR-ED-26, DEC-ED-62)', () => {
+  it('takes its kind from the side of the Resource and the cardinality recorded', () => {
+    expect(relationshipKind(false, false)).toBe('manyToOne');
+    expect(relationshipKind(false, true)).toBe('manyToMany');
+    expect(relationshipKind(true, false)).toBe('oneToOne');
+    expect(relationshipKind(true, true)).toBe('oneToMany');
+  });
+
+  it('takes a finding by its shape: a value, a part, a group of a side or a band between two groups (TR-ED-16)', () => {
+    expect(parseRelationFinding({ kind: 'value', value: "web'site" })).toEqual({ kind: 'value', value: "web'site" });
+    for (const kind of ['tail', 'none', 'twice', 'never', 'unpaired']) expect(parseRelationFinding({ kind })).toEqual({ kind });
+    expect(parseRelationFinding({ kind: 'group', side: 'right', from: 2, to: 4 })).toEqual({ kind: 'group', side: 'right', from: 2, to: 4 });
+    expect(parseRelationFinding({ kind: 'band', left: { from: 1, to: 1 }, right: { from: 5, to: 12 } })).toEqual({ kind: 'band', left: { from: 1, to: 1 }, right: { from: 5, to: 12 } });
+    // The links of the right side of a band are none: the rows whose value finds no row in the list.
+    expect(parseRelationFinding({ kind: 'band', left: { from: 1, to: 3 }, right: null })).toEqual({ kind: 'band', left: { from: 1, to: 3 }, right: null });
+  });
+
+  it('says what does not fit', () => {
+    expect(parseRelationFinding('none')).toBe('The relation of a finding is a JSON object.');
+    expect(parseRelationFinding({ kind: 'all' })).toBe('The kind of a relation is value, tail, none, twice, never, unpaired, group or band.');
+    expect(parseRelationFinding({ kind: 'none', value: 'x' })).toBe('The none of a relation has nothing more.');
+    expect(parseRelationFinding({ kind: 'value', value: 7 })).toBe('The value of a relation is a text of at most 1000 characters.');
+    expect(parseRelationFinding({ kind: 'value', value: 'x'.repeat(1001) })).toBe('The value of a relation is a text of at most 1000 characters.');
+    expect(parseRelationFinding({ kind: 'value', value: 'x', sql: 'or true' })).toBe('A value of a relation has only its value.');
+    expect(parseRelationFinding({ kind: 'group', side: 'middle', from: 1, to: 2 })).toBe('The side of a group is left or right.');
+    expect(parseRelationFinding({ kind: 'group', side: 'left', from: 3, to: 2 })).toBe('A group of a relation is { from, to }, whole numbers from 1, from at most to.');
+    expect(parseRelationFinding({ kind: 'group', side: 'left', from: 0, to: 2 })).toBe('A group of a relation is { from, to }, whole numbers from 1, from at most to.');
+    expect(parseRelationFinding({ kind: 'group', side: 'left', from: 1.5, to: 2 })).toBe('A group of a relation is { from, to }, whole numbers from 1, from at most to.');
+    expect(parseRelationFinding({ kind: 'band', left: { from: 1, to: 2 } })).toBe('The right of a band is { from, to }.');
+    expect(parseRelationFinding({ kind: 'band', left: { from: 1, to: '2' }, right: null })).toBe('The left of a band is { from, to }, whole numbers from 1, from at most to.');
   });
 });
