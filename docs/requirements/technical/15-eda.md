@@ -42,7 +42,7 @@ For a Resource, eda asks catalogue with the token of the User whether the User s
 <a id="tr-ed-02"></a>
 ### TR-ED-02 · One catalogue of EDA-Probes, shared
 
-**Status:** Implemented · **Realises:** [FR-ED-05](../functional/15-eda.md#fr-ed-05), [DEC-ED-11](../functional/15-eda.md#dec-ed-11), [DEC-ED-12](../functional/15-eda.md#dec-ed-12), [DEC-ED-17](../functional/15-eda.md#dec-ed-17)
+**Status:** Specified · **Realises:** [FR-ED-05](../functional/15-eda.md#fr-ed-05), [DEC-ED-11](../functional/15-eda.md#dec-ed-11), [DEC-ED-12](../functional/15-eda.md#dec-ed-12), [DEC-ED-17](../functional/15-eda.md#dec-ed-17), [DEC-ED-58](../functional/15-eda.md#dec-ed-58)
 
 `@datahub/contracts/eda` holds the EDA-Probes of [the table](../functional/15-eda.md#eda-steps-and-eda-probes) for eda and the web app alike: per EDA-Probe its key, name, EDA-Step, place on the table (the rows, one column, two columns together, another Resource), its level per model type (`must`, `should`, `could`, or not offered) and whether Data Hub runs it yet. It also holds what an EDA-Probe applies to on a Resource, the fields a needed one must be set on to be complete, and the shapes of the answers of eda. In the first build Data Hub runs `grainHolds`, `nullsPerKeyField`, `volumeOverTime` and `distributionOfNumbers`, and since then `dateRange`, `distributionOfCategories`, `disguisedNulls` and `impossibleValues`; every other EDA-Probe is listed as coming and, needed, still counts ([OP-ED-09](../functional/15-eda.md#op-ed-09)).
 
@@ -52,7 +52,7 @@ A needed EDA-Probe is complete once a run of it covers what it applies to ([DEC-
 | --- | --- |
 | The Grain holds | The table, through its Grain fields; without recorded Grain fields it cannot run |
 | Nulls per Key Field | Every Key Field |
-| Volume over time, with empty periods | The date its role names: when it happened, when it occurred, created at or as of when, the period of an aggregate |
+| Volume over time, with empty periods, and Date range | The date its role names: when it happened, when it occurred, created at or as of when, the period of an aggregate. While no field holds it, they run on the dates added but are never complete ([DEC-ED-58](../functional/15-eda.md#dec-ed-58)) |
 | Distribution of numbers | The numbers among the Key Fields |
 | Impossible values | The Key Fields not mapped to an Entity, each once it has a rule ([DEC-ED-30](../functional/15-eda.md#dec-ed-30)) |
 
@@ -149,7 +149,7 @@ eda writes the SQL as a run of the EDA-Probe writes it ([TR-ED-03](#tr-ed-03)): 
 
 - `-- From the EDA: <EDA-Probe> · <field, or all its fields>[, <finding>], as it ran on 2 Dec 2026`, the day of its last run in Brussels;
 - for a finding, `-- The finding: <label>. It reads only the rows where <its conditions in words>.`;
-- for an EDA-Probe with settings, `-- Its settings then: …`, in words: the unit and the measure of Volume over time and whether weekends may be empty, the values that say nothing of Disguised nulls, the bins of Distribution of numbers, and what Distribution of categories weighs its values by;
+- for an EDA-Probe with settings, `-- Its settings then: …`, in words: the unit and the measure of Volume over time, the values that say nothing of Disguised nulls, the bins of Distribution of numbers, and what Distribution of categories weighs its values by;
 - `-- Its columns:`, with what each column of its answer holds, written per EDA-Probe beside its SQL.
 
 The first line of the SQL of an EDA-Probe, which names it for the Query Log, is left out. A name or a label in a comment is written on one line: a line break, a control character or a separator becomes a space, so that nothing of it becomes SQL. The name of the query is `<EDA-Probe> · <field>`, or the EDA-Probe alone for all its fields, with ` · <finding>` for a finding, cut to 120 characters; its question is one sentence per EDA-Probe of what it asks of its fields, with the finding after it, at most 500 characters.
