@@ -8,8 +8,8 @@ import { AnswerMismatch, countOf, dayOf, heading, numberOf, quote, whereOf } fro
  * date, each with its own result. It counts per period of the unit of its date, a day, or the week from a Monday for
  * the period of an aggregate, the rows and, for an aggregate or a fact, the sum of the field that adds up.
  *
- * Its parameters: `measure`, the field that adds up, when it has more than one, or null to count rows only; and
- * `mayBeEmpty: 'weekends'`, for a count per day whose Saturdays and Sundays may be without rows.
+ * Its parameter: `measure`, the field that adds up, when it has more than one, or null to count rows only. A weekend
+ * without rows is a period without rows like any other day (DEC-ED-59).
  */
 
 /** The blocks of days the volume is judged over, from a Monday: the same weekdays in each (DEC-ED-23, DEC-CM-29). */
@@ -60,8 +60,8 @@ function volumeParams(given: Record<string, unknown>, source: EdaSource): Record
       }
       params.measure = field.name;
     } else if (name === 'mayBeEmpty') {
-      if (value !== 'weekends') return "mayBeEmpty is 'weekends', for a count per day.";
-      params.mayBeEmpty = value;
+      // Saturdays and Sundays may be empty is gone (DEC-ED-59): a setting an EDA kept from before is dropped.
+      continue;
     } else {
       return `Volume over time has no parameter ${name}.`;
     }
@@ -106,7 +106,6 @@ const dayAt = (time: number) => new Date(time).toISOString().slice(0, 10);
 const addDays = (day: string, days: number) => dayAt(timeOf(day) + days * DAY);
 /** The Monday of the week a day is in. */
 export const mondayOf = (day: string) => addDays(day, -((new Date(timeOf(day)).getUTCDay() + 6) % 7));
-const isWeekend = (day: string) => [0, 6].includes(new Date(timeOf(day)).getUTCDay());
 
 /** A value and the start of the period or block it is of. */
 interface Valued {
@@ -157,7 +156,7 @@ export interface Counted {
  * one, not complete yet, which never counts as empty; and per unit, 7, 14, 21 and 28 days from a Monday and a day for
  * a daily unit, how calm it is, leaving out a block with a period without rows and the current, incomplete one.
  */
-export function volumeOf(counted: readonly Counted[], options: { unit: Unit; measure: string | null; today: string; weekendsMayBeEmpty?: boolean }): VolumeResult {
+export function volumeOf(counted: readonly Counted[], options: { unit: Unit; measure: string | null; today: string }): VolumeResult {
   const { unit, measure, today } = options;
   const step = unit === 'day' ? 1 : 7;
   const sorted = [...counted].sort((a, b) => a.start.localeCompare(b.start));
@@ -176,9 +175,7 @@ export function volumeOf(counted: readonly Counted[], options: { unit: Unit; mea
 
   const currentStart = unit === 'day' ? today : mondayOf(today);
   const current = first <= currentStart && currentStart <= last ? currentStart : null;
-  /** A Saturday or Sunday that may be without rows, for a count per day. */
-  const mayBeEmpty = (start: string) => options.weekendsMayBeEmpty === true && unit === 'day' && isWeekend(start);
-  const empty = periods.filter((period) => period.rows === 0 && period.start !== currentStart && !mayBeEmpty(period.start)).map((period) => period.start);
+  const empty = periods.filter((period) => period.rows === 0 && period.start !== currentStart).map((period) => period.start);
 
   // Only complete periods count: those before the current one.
   const complete = periods.filter((period) => period.start < currentStart);
@@ -199,7 +196,7 @@ export function volumeOf(counted: readonly Counted[], options: { unit: Unit; mea
         const start = addDays(anchor, -back * days);
         if (start < first) break;
         const inside = periods.slice(indexOf(start), indexOf(start) + days / step);
-        if (inside.some((period) => period.rows === 0 && !mayBeEmpty(period.start))) continue;
+        if (inside.some((period) => period.rows === 0)) continue;
         blocks.push({ value: inside.reduce((sum, period) => sum + valueOf(period), 0), start });
       }
       const block = calm(days, blocks.reverse());
@@ -220,7 +217,7 @@ export function volumeResults(rows: readonly Record<string, unknown>[], { source
     perDate[index].push({ start, rows: countOf(row.row_count), sum: measure ? numberOf(row.measure_sum) : null });
   }
   return fields.map((field, index) => {
-    const data = volumeOf(perDate[index] ?? [], { unit: unitOf(source, field), measure, today, weekendsMayBeEmpty: params.mayBeEmpty === 'weekends' });
+    const data = volumeOf(perDate[index] ?? [], { unit: unitOf(source, field), measure, today });
     return { subject: field, data, reading: data.empty.length > 0 ? 'look' : 'expected' };
   });
 }
@@ -231,13 +228,12 @@ function countedPer({ source, fields }: ProbeContext): string {
   return `counted ${listed(fields.map((field) => `per ${unitOf(source, field)} for ${field}`))}`;
 }
 
-/** Its settings in words (DEC-ED-44): the unit of each date, what it counts, and whether weekends may be without rows. */
+/** Its settings in words (DEC-ED-44): the unit of each date and what it counts. */
 export function volumeSettings(context: ProbeContext): string {
   const measure = measureOf(context.source, context.params);
   return [
     countedPer(context),
     measure ? `rows and the sum of ${measure}` : 'rows only',
-    ...(context.params.mayBeEmpty === 'weekends' ? ['Saturdays and Sundays may be without rows'] : []),
   ].join('; ');
 }
 

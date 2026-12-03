@@ -198,17 +198,15 @@
     bins = { ...bins, [field]: { ...bins[field], [part]: value } };
   }
 
-  // Volume over time: the field whose sum is the volume, for an aggregate or a fact, and whether weekends may be empty;
-  // one setting for the EDA-Probe, shown on each date it applies to.
+  // Volume over time: the field whose sum is the volume, for an aggregate or a fact; one setting for the EDA-Probe,
+  // shown on each date it applies to. A weekend without rows counts as empty like any other day (DEC-ED-59).
   const addingRole = $derived(view.resource.modelType === 'aggregate' ? 'addsUp' : view.resource.modelType === 'fact' ? 'measure' : null);
   const adding = $derived(view.resource.fields.filter((field) => addingRole !== null && field.role === addingRole));
   /** The field that adds up, as eda takes it: the one set, or the first Key Field that adds up, else the first. */
   const measure = $derived(typeof shown?.params.measure === 'string' ? shown.params.measure : ((adding.find((field) => field.keyField) ?? adding[0])?.name ?? null));
   let summed = $state(untrack(() => shown?.params.measure !== null));
-  let weekends = $state(untrack(() => shown?.params.mayBeEmpty === 'weekends'));
   /** The unit of a date: the week from a Monday for the period of an aggregate, a day otherwise (DEC-ED-23). */
   const weekly = (field: string | undefined) => (field ? fieldsByName.get(field)?.role === 'period' : false);
-  const daily = $derived(fields.some((field) => !weekly(field)));
 
   // Distribution of categories: what it weighs each value by, a number that adds up, its role first, or rows (DEC-ED-33).
   // eda takes it as the name of a field, or null for rows; left out, eda starts from the number that adds up.
@@ -286,7 +284,7 @@
   const params = $derived.by((): Record<string, unknown> | undefined => {
     if (probe === 'disguisedNulls') return shown?.params.lists !== undefined || !sameLists(lists, DISGUISED_DEFAULTS) ? { lists: $state.snapshot(lists) } : undefined;
     if (probe === 'volumeOverTime') {
-      const set = { ...(measure && !summed ? { measure: null } : {}), ...(measure && summed && shown?.params.measure !== undefined ? { measure } : {}), ...(weekends && daily ? { mayBeEmpty: 'weekends' } : {}) };
+      const set = { ...(measure && !summed ? { measure: null } : {}), ...(measure && summed && shown?.params.measure !== undefined ? { measure } : {}) };
       return Object.keys(set).length > 0 ? set : undefined;
     }
     if (probe === 'distributionOfCategories') return shown?.params.weighedBy !== undefined || weighed !== weighedNow ? { weighedBy: weighed } : undefined;
@@ -619,11 +617,6 @@
                 <span class="check"><Icon name="check-square-fill" /><span>{t(weekly(row.subject) ? 'eda.params.volume.rows.week' : 'eda.params.volume.rows.day')}</span></span>
                 {#if measure}
                   <label class="check"><input type="checkbox" bind:checked={summed} /><span><Sentence key="eda.params.volume.sum" names={{ field: measure }} /></span></label>
-                {/if}
-                {#if !weekly(row.subject)}
-                  <span class="label">{t('eda.params.mayBeEmpty')}</span>
-                  <label class="check"><input type="checkbox" bind:checked={weekends} /><span>{t('eda.params.volume.weekends')}</span></label>
-                  <small>{t('eda.params.volume.empty.day')}</small>
                 {/if}
               {:else if probe === 'distributionOfNumbers'}
                 {@const now = binsOf(row.subject)}
