@@ -164,6 +164,29 @@ query takes it from a User with `eda.use` and `queries.make`, each named in its 
 
 Migration `0016-eda-queries` of query adds `projects.eda_of`, unique among the Projects not deleted, `queries.from_eda`, the `EdaOrigin`, and `queries.eda_key`, unique. `GET /queries/{id}` answers `fromEda`, null for any other query, which the web app says under its question as plain text ([DEC-ED-47](../functional/15-eda.md#dec-ed-47)); `GET /projects` and `GET /projects/{id}` answer `edaOf`, the Resource, null for any other Project.
 
+<a id="tr-ed-16"></a>
+### TR-ED-16 · eda runs Relationships hold against the list of each field
+
+**Status:** Specified · **Realises:** [FR-ED-26](../functional/15-eda.md#fr-ed-26), [DEC-ED-50](../functional/15-eda.md#dec-ed-50), [DEC-ED-51](../functional/15-eda.md#dec-ed-51), [DEC-ED-52](../functional/15-eda.md#dec-ed-52), [DEC-ED-54](../functional/15-eda.md#dec-ed-54), [DEC-ED-55](../functional/15-eda.md#dec-ed-55), [DEC-ED-56](../functional/15-eda.md#dec-ed-56), [DEC-ED-60](../functional/15-eda.md#dec-ed-60), [DEC-ED-61](../functional/15-eda.md#dec-ed-61), [DEC-ED-62](../functional/15-eda.md#dec-ed-62), [DEC-ED-63](../functional/15-eda.md#dec-ed-63), [DEC-ED-64](../functional/15-eda.md#dec-ed-64), [DEC-ED-65](../functional/15-eda.md#dec-ed-65), [DEC-ED-66](../functional/15-eda.md#dec-ed-66) · **Refs:** [TR-ED-03](#tr-ed-03), [TR-ED-04](#tr-ed-04), [TR-ED-13](#tr-ed-13), [DEC-RC-05](../functional/05-resource-card.md#dec-rc-05)
+
+Relationships hold runs in eda. The lists of a field come from catalogue: `GET /resources/{id}/related` names, for each mapping of the Resource, the Resources the User sees that are mapped to the same identity, and for each of them its mapping kind, whether that field alone is its Grain, its Level and its model type. A list is one that carries the identity as `is`, the rows it is about; one that only groups by it, an aggregate, is not offered. eda proposes first the list whose Grain is that field alone, then the highest Level ([DEC-ED-50](../functional/15-eda.md#dec-ed-50)). The kind of relationship comes from what is recorded: the right side from the cardinality of the relation type in the Domain Model, as registry gives it, `either` counting as many; the left side one when the field alone is the Grain of the Resource, else many ([DEC-ED-62](../functional/15-eda.md#dec-ed-62)).
+
+`GET /resources/{id}/eda/probes/relationshipsHold/lists` of eda answers, per field the EDA-Probe can be set on, its lists in that order, with the one proposed, and whether a list is there at all; a field without one the User sees answers none, and does not say whether another exists. The parameters of the EDA-Probe keep the list chosen per field, and the bounds of the groups of a many to many per field and side. A run covers a field only when it has a list; a field without one is left out of the run and stays not covered ([DEC-ED-60](../functional/15-eda.md#dec-ed-60)).
+
+eda writes one `SELECT` that returns aggregates only ([TR-ED-03](#tr-ed-03)), over the whole history of the Resource and of each list, without a selection of rows, which query runs as the User with one Pre-flight for the Resource and its lists together ([TR-ED-04](#tr-ed-04), [DEC-ED-61](../functional/15-eda.md#dec-ed-61)). An empty value is not counted: it is left to Nulls per Key Field. Per field it returns:
+
+- the rows with a value and how many values;
+- the values on at least 2% of the rows, at most 8, each with its rows and the rows of the list it finds; the rest as the tail, with its values, rows and first 5 values ([DEC-ED-63](../functional/15-eda.md#dec-ed-63));
+- the values that find no row in the list: how many, their rows, and the 5 on the most rows;
+- the values that find two rows or more: how many and their rows;
+- the rows of the list never pointed at: how many and the first 5;
+- whether every value occurs once, so that a many to one is drawn as a one to one ([DEC-ED-62](../functional/15-eda.md#dec-ed-62), [DEC-ED-64](../functional/15-eda.md#dec-ed-64));
+- for a many to many: the rows of each side grouped by how many links each has, at most 6 groups per side, each count its own group when there are 6 or fewer, otherwise ranges of about as many rows with round bounds, or the bounds the Owner gave; the links between each pair of groups; and how many rows of each side have no pair ([DEC-ED-56](../functional/15-eda.md#dec-ed-56), [DEC-ED-65](../functional/15-eda.md#dec-ed-65), [DEC-ED-66](../functional/15-eda.md#dec-ed-66)).
+
+Its reading is expected when every value finds exactly one row, look at this when a value finds none or two; the rows never pointed at are for the Owner to judge. Open in Query opens, as for every EDA-Probe ([TR-ED-13](#tr-ed-13)), the SQL of a field, or of a finding: a value, the tail, the values without a row, those with two, the rows never pointed at, a group, a band between two groups, and the rows without a pair, which reads only the list of that side; a finding on a list the User no longer sees is refused as for a field not run.
+
+Ask the Data Team on a field without a list sends the Request "A list of an Entity is asked for" to catalogue, on the Resource of the EDA, from the User to the Data Team, the Owner of the Resource told. catalogue closes it itself once a list of that identity is there for its writer, which it checks when a Resource is mapped, published or moved, and when its writer opens the Messages ([DEC-ED-60](../functional/15-eda.md#dec-ed-60)).
+
 ## Open points
 
 None yet.

@@ -655,12 +655,14 @@
 
   /**
    * Opens an EDA-Probe in Query (DEC-ED-43 to DEC-ED-45): eda makes the User's own query in the Project of the EDA, or
-   * answers the one there is; the guide of the EDA opens in the Flow Box if it was not, the way back to the EDA (DEC-ED-47),
-   * and the page goes to the query.
+   * answers the one there is; the guide of the EDA opens in the Flow Box, the way back to the EDA (DEC-ED-47), minimized
+   * to its strip, also when it was open, so that the query keeps the width of the main area (DEC-ED-67); and the page
+   * goes to the query.
    */
   async function openEdaQuery(resource: string, probe: ProbeKey, ask: OpenInQueryAsk): Promise<void> {
     const answer = await edaClient.openInQuery(resource, probe, ask);
-    if (flowBox.open?.flow !== 'eda' || flowBox.open.resource !== resource) guideEda(resource);
+    if (flowBox.open?.flow !== 'eda' || flowBox.open.resource !== resource) flowBox.show(resource, 'eda');
+    flowBox.minimize(true);
     refreshProjects();
     await refreshQueries();
     router.go(queryPath(answer.queryId));
