@@ -1,4 +1,5 @@
 import {
+  anyValueOf,
   asksReading,
   DISGUISED_DEFAULTS,
   EDA_STEPS,
@@ -11,14 +12,23 @@ import {
   type EdaListItem,
   type EdaStep,
   type EdaView,
+  impossibleDefaults,
+  type ImpossibleResult,
+  type ImpossibleRule,
   type OpenInQueryAnswer,
   type OpenInQueryAsk,
   type OwnerReading,
   type ProbeKey,
   type ProbeView,
   type ResultView,
+  RULE_KINDS,
+  RULES_BY_KIND,
+  ruleKindOf,
+  type RuleFieldKind,
+  type RuleKind,
   type RunAnswer,
   type Selection,
+  type ValuesAnswer,
   type VolumeResult,
   type VolumeUnit,
 } from '@datahub/contracts/eda';
@@ -44,6 +54,12 @@ export interface RunAsk {
   params?: Readonly<Record<string, unknown>>;
   approve?: boolean;
 }
+
+/**
+ * What a run answers on the page: as eda answers it, or, for Impossible values, that it waits for a rule on these
+ * fields (DEC-ED-30), which eda answers with 409 needs_rule.
+ */
+export type RunOutcome = RunAnswer | { state: 'needsRule'; fields: string[] };
 
 /** An answer of eda that is the EDA itself, rather than an acknowledgement. */
 function isView(body: unknown): body is EdaView {
@@ -89,6 +105,9 @@ export function createEda(config: Config, session: Pick<Session, 'accessToken'>,
     } catch (error) {
       const state = error instanceof Refused ? error.body?.state : undefined;
       if (error instanceof Refused && (state === 'approve' || state === 'refused')) return error.body as unknown as A;
+      // A run that waits for a rule names the fields that have none (DEC-ED-30).
+      const fields = error instanceof Refused && error.code === 'needs_rule' ? error.body?.fields : undefined;
+      if (Array.isArray(fields)) return { state: 'needsRule', fields: fields.filter((field): field is string => typeof field === 'string') } as A;
       if (error instanceof Refused && error.status !== 403 && error.status < 500) {
         return { state: 'refused', bytes: null, reason: error.detail ?? error.code ?? '' } as A;
       }
@@ -129,10 +148,19 @@ export function createEda(config: Config, session: Pick<Session, 'accessToken'>,
     },
     /**
      * Adds an EDA-Probe if it is not yet and runs it (FR-ED-06): it ran, it waits for the User to approve it, or it
-     * cannot run, with why. A refusal that eda answers with an error status says the same.
+     * cannot run, with why. A refusal that eda answers with an error status says the same; Impossible values waits for a
+     * rule on the fields that have none (DEC-ED-30).
      */
-    async run(id: string, probe: ProbeKey, ask: RunAsk = {}): Promise<RunAnswer> {
-      return answerOf<RunAnswer>(() => call(`${of(id)}/probes/${encodeURIComponent(probe)}/runs`, { method: 'POST', body: ask }));
+    async run(id: string, probe: ProbeKey, ask: RunAsk = {}): Promise<RunOutcome> {
+      return answerOf<RunOutcome>(() => call(`${of(id)}/probes/${encodeURIComponent(probe)}/runs`, { method: 'POST', body: ask }));
+    },
+    /**
+     * The values of a text with their rows, the most first, for the rule only these values of Impossible values
+     * (FR-ED-25, TR-ED-15): read through query as the User, as a run is, so above what runs freely the User approves it.
+     * Nothing of it is kept.
+     */
+    async values(id: string, field: string, approve = false): Promise<ValuesAnswer> {
+      return answerOf<ValuesAnswer>(() => call(`${of(id)}/probes/impossibleValues/values`, { method: 'POST', body: { field, ...(approve ? { approve: true } : {}) } }));
     },
     /**
      * Digs into a selection of its rows against the rest (FR-ED-20, TR-ED-12), as a run does: it ran, it waits for the
@@ -247,6 +275,14 @@ export const PROBE_ABOUT: Readonly<Partial<Record<ProbeKey, { does: string; why:
     empty: 'eda.about.disguisedNulls.empty',
     gets: 'eda.about.disguisedNulls.gets',
     notHere: 'eda.params.disguised.not',
+  },
+  impossibleValues: {
+    does: 'eda.about.impossibleValues.does',
+    why: 'eda.about.impossibleValues.why',
+    setOn: 'eda.about.impossibleValues.setOn',
+    empty: 'eda.about.impossibleValues.empty',
+    gets: 'eda.about.impossibleValues.gets',
+    notHere: 'eda.params.impossible.not',
   },
 };
 
@@ -525,6 +561,208 @@ export function withoutValue(lists: DisguisedLists, kind: DisguisedKind, value: 
 }
 
 // ----------------------------------------------------------------------------------------------------------------
+// The rules of Impossible values (FR-ED-25)
+
+/** The rules of a field as the parameters of Impossible values keep them per EDA (`{ rules }`); none when it holds none. */
+export function keptRules(params: Readonly<Record<string, unknown>> | undefined, field: string): ImpossibleRule[] {
+  const rules = params?.rules;
+  const list = typeof rules === 'object' && rules !== null ? (rules as Record<string, unknown>)[field] : undefined;
+  return Array.isArray(list) ? (list as ImpossibleRule[]) : [];
+}
+
+/**
+ * The rules a field starts from, as eda gives them when a run leaves them out: those kept with the EDA, else those
+ * Data Hub fills in from its type and role (DEC-ED-28).
+ */
+export function rulesStart(field: Pick<EdaField, 'name' | 'dataType' | 'role'>, params: Readonly<Record<string, unknown>> | undefined): ImpossibleRule[] {
+  const kept = keptRules(params, field.name);
+  return kept.length > 0 ? kept : impossibleDefaults(field);
+}
+
+/**
+ * The rule of the Owner a field shows unticked with its blank on the grey of its row, which Data Hub never fills in
+ * (DEC-ED-28): not before a day for a date, not above a number for a number; a text has its values to tick instead.
+ */
+export const BLANK_RULES: Readonly<Record<RuleFieldKind, 'notBefore' | 'notAbove' | null>> = { date: 'notBefore', number: 'notAbove', text: null, other: null };
+
+/** The rules that hold a value: a day or a number. */
+export const VALUED: Readonly<Partial<Record<RuleKind, 'day' | 'number'>>> = { notBefore: 'day', notBelow: 'number', notAbove: 'number' };
+
+/** The name of each kind of rule, as its row on the grey and its window say it. */
+export const RULE_TEXTS: Readonly<Record<RuleKind, string>> = {
+  notInFuture: 'eda.rule.notInFuture',
+  monday: 'eda.rule.monday',
+  notBefore: 'eda.rule.notBefore',
+  notNegative: 'eda.rule.notNegative',
+  notBelow: 'eda.rule.notBelow',
+  notAbove: 'eda.rule.notAbove',
+  notZero: 'eda.rule.notZero',
+  wholeNumber: 'eda.rule.wholeNumber',
+  onlyValues: 'eda.rule.onlyValues',
+  anyValue: 'eda.rule.anyValue',
+};
+
+/** The icon of each kind of rule in the window of a rule. */
+export const RULE_ICONS: Readonly<Record<RuleKind, IconName>> = {
+  notInFuture: 'calendar-blank',
+  monday: 'calendar-dots',
+  notBefore: 'arrow-line-left',
+  notNegative: 'minus',
+  notBelow: 'arrow-line-down',
+  notAbove: 'arrow-line-up',
+  notZero: 'circle',
+  wholeNumber: 'number-circle-one',
+  onlyValues: 'list-checks',
+  anyValue: 'asterisk',
+};
+
+/** The rows that break each kind of rule, as the numbers of a result name them. */
+export const BREAKS_TEXTS: Readonly<Record<RuleKind, string>> = {
+  notInFuture: 'eda.impossible.breaks.notInFuture',
+  monday: 'eda.impossible.breaks.monday',
+  notBefore: 'eda.impossible.breaks.notBefore',
+  notNegative: 'eda.impossible.breaks.notNegative',
+  notBelow: 'eda.impossible.breaks.notBelow',
+  notAbove: 'eda.impossible.breaks.notAbove',
+  notZero: 'eda.impossible.breaks.notZero',
+  wholeNumber: 'eda.impossible.breaks.wholeNumber',
+  onlyValues: 'eda.impossible.breaks.onlyValues',
+  anyValue: 'eda.impossible.breaks.anyValue',
+};
+
+/**
+ * The kinds of rule a field has in its list on the grey of its row: those it holds, those Data Hub fills in for it,
+ * ticked or not, its blank, and for a text only these values. A field that holds Any value can be true has that rule
+ * alone (DEC-ED-57).
+ */
+export function rulesInList(field: Pick<EdaField, 'dataType' | 'role'>, rules: readonly ImpossibleRule[]): RuleKind[] {
+  if (anyValueOf(rules)) return ['anyValue'];
+  const kind = ruleKindOf(field);
+  const blank = BLANK_RULES[kind];
+  const listed: RuleKind[] = [...rules.map((rule) => rule.kind), ...impossibleDefaults(field).map((rule) => rule.kind), ...(blank ? [blank] : []), ...(kind === 'text' ? (['onlyValues'] as const) : [])];
+  return RULES_BY_KIND[kind].filter((one) => listed.includes(one));
+}
+
+/**
+ * The kinds of rule the window of a rule can add to a field: those of its kind that are not in its list yet; none
+ * beside Any value can be true (DEC-ED-57).
+ */
+export function rulesToAdd(field: Pick<EdaField, 'dataType' | 'role'>, rules: readonly ImpossibleRule[]): RuleKind[] {
+  const listed = rulesInList(field, rules);
+  if (listed.includes('anyValue')) return [];
+  return RULES_BY_KIND[ruleKindOf(field)].filter((one) => !listed.includes(one));
+}
+
+/** Whether a field can take Any value can be true: only as its only rule, so while it holds no other (DEC-ED-57). */
+export const anyValueFits = (rules: readonly ImpossibleRule[]): boolean => rules.every((rule) => rule.kind === 'anyValue');
+
+/** A rule as it compares: its parts in a fixed order. */
+const ruleKey = (rule: ImpossibleRule): string =>
+  JSON.stringify([
+    rule.kind,
+    rule.by,
+    'day' in rule ? rule.day : null,
+    'number' in rule ? rule.number : null,
+    'values' in rule ? [...rule.values].sort() : null,
+    'why' in rule ? rule.why : null,
+    rule.condition ? [rule.condition.kind, rule.condition.field, rule.condition.value] : null,
+  ]);
+
+/** Whether two rules are the same, with their values and condition. */
+export const sameRule = (a: ImpossibleRule, b: ImpossibleRule): boolean => ruleKey(a) === ruleKey(b);
+
+/** Whether two lists of rules hold the same rules, in any order. */
+export const sameRules = (a: readonly ImpossibleRule[], b: readonly ImpossibleRule[]): boolean => a.length === b.length && a.every((rule) => b.some((other) => sameRule(rule, other)));
+
+/** The rules of a field with a rule in place of the one of its kind, or added; in the order of the kinds of rule. */
+export function withRule(rules: readonly ImpossibleRule[], rule: ImpossibleRule): ImpossibleRule[] {
+  return [...rules.filter((one) => one.kind !== rule.kind), rule].sort((a, b) => RULE_KINDS.indexOf(a.kind) - RULE_KINDS.indexOf(b.kind));
+}
+
+/** The rules of a field without the rule of a kind. */
+export const withoutRule = (rules: readonly ImpossibleRule[], kind: RuleKind): ImpossibleRule[] => rules.filter((one) => one.kind !== kind);
+
+/** The values only these values holds; none without the rule. */
+export function onlyValuesOf(rules: readonly ImpossibleRule[]): string[] {
+  const rule = rules.find((one) => one.kind === 'onlyValues');
+  return rule?.kind === 'onlyValues' ? rule.values : [];
+}
+
+/** A value of a text ticked, or no longer: the rule only these values with it, or without it, gone when none is left. */
+export function withValueTicked(rules: readonly ImpossibleRule[], value: string, on: boolean): ImpossibleRule[] {
+  const rule = rules.find((one) => one.kind === 'onlyValues');
+  const before = onlyValuesOf(rules);
+  const values = on ? (before.includes(value) ? before : [...before, value]) : before.filter((one) => one !== value);
+  if (values.length === 0) return withoutRule(rules, 'onlyValues');
+  return withRule(rules, { by: 'owner', ...(rule?.condition ? { condition: rule.condition } : {}), kind: 'onlyValues', values });
+}
+
+/**
+ * The values Data Hub found in a text, for only these values (FR-ED-25): while it looks, what it found, a read the User
+ * approves first, or why it found none.
+ */
+export type FoundValues =
+  | { state: 'looking' }
+  | Extract<ValuesAnswer, { state: 'ran' }>
+  | { state: 'approve'; bytes: number }
+  | { state: 'refused'; reason: string }
+  | { state: 'failed' };
+
+/** The values of a text to tick, the most first, with the rows each has; those ticked that were not found, last. */
+export function valuesToTick(result: ImpossibleResult | null, found: FoundValues | undefined, ticked: readonly string[]): { values: { value: string; rows: number | null }[]; filled: number; more: number } {
+  const texts = result?.texts;
+  const source = texts ? { values: texts.top, filled: result.filled, more: Math.max(0, texts.values - texts.top.length) } : found?.state === 'ran' ? found : null;
+  const seen = source?.values ?? [];
+  const extra = ticked.filter((value) => !seen.some((one) => one.value === value)).map((value) => ({ value, rows: null }));
+  return { values: [...seen.map((one) => ({ value: one.value, rows: one.rows })), ...extra], filled: source?.filled ?? 0, more: source?.more ?? 0 };
+}
+
+/** The fields a run of Impossible values waits for: those without a rule (DEC-ED-30). */
+export const ruleless = (fields: readonly string[], rulesOf: (field: string) => readonly ImpossibleRule[]): string[] => fields.filter((field) => rulesOf(field).length === 0);
+
+/** A number as a rule takes it, from what is typed; null when it is not one. */
+export function ruleNumber(typed: string): number | null {
+  const text = typed.trim().replace(',', '.');
+  if (text === '') return null;
+  const value = Number(text);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** The kind of a field a condition can be on (DEC-ED-49): a text, a number, a date or true or false; null for another. */
+export function conditionKindOf(dataType: string | null): 'text' | 'number' | 'date' | 'boolean' | null {
+  const base = (dataType ?? '').trim().toUpperCase().replace(/\(.*$/, '');
+  if (base === 'BOOL' || base === 'BOOLEAN') return 'boolean';
+  const kind = kindOf(dataType);
+  return kind === 'other' ? null : kind;
+}
+
+/** Why Data Hub fills in a rule of its own for a field, as the grey of its row says under it (DEC-ED-28). */
+export function dataHubWhy(kind: RuleKind, field: Pick<EdaField, 'role'>): string {
+  if (kind === 'monday') return 'eda.rule.why.period';
+  if (kind === 'notInFuture') return 'eda.rule.why.date';
+  if (kind === 'notNegative' && field.role === 'addsUp') return 'eda.rule.why.addsUp';
+  if (kind === 'notNegative' && field.role === 'uniqueCount') return 'eda.rule.why.uniqueCount';
+  return 'eda.rule.why.dataHub';
+}
+
+/**
+ * A value that breaks a rule as a finding (DEC-ED-45): the rows of the field with that value, a number as a number and
+ * a date as its day, opened in Query.
+ */
+export function breakingFinding(kind: RuleFieldKind, field: string, value: string): Finding {
+  const equals = kind === 'number' && Number.isFinite(Number(value)) ? Number(value) : kind === 'date' ? value.slice(0, 10) : value;
+  return { label: t('eda.impossible.finding.label', { field, value: value.slice(0, 150) }), selection: { where: [{ kind: 'equals', field, value: equals }] } };
+}
+
+/** A value typed for a condition, as eda takes it for the kind of its field; null when it does not fit. */
+export function conditionValue(kind: 'text' | 'number' | 'date' | 'boolean', typed: string): string | number | boolean | null {
+  if (kind === 'number') return ruleNumber(typed);
+  if (kind === 'boolean') return typed === 'true' ? true : typed === 'false' ? false : null;
+  if (kind === 'date') return /^\d{4}-\d{2}-\d{2}$/.test(typed) ? typed : null;
+  return typed.trim() === '' ? null : typed;
+}
+
+// ----------------------------------------------------------------------------------------------------------------
 // Numbers
 
 /** About `count` round steps from 0 to above `max`: 1, 2 or 5 times a power of ten. */
@@ -619,19 +857,26 @@ export function volumeBlocks(result: Pick<VolumeResult, 'periods' | 'empty' | 'c
 // ----------------------------------------------------------------------------------------------------------------
 // The detail of an EDA-Probe in rows, and the sheet of a reading (DEC-UX-385, DEC-UX-388, DEC-UX-397)
 
-/** Which fields an EDA-Probe can be set on besides those it needs: any field, the dates, the numbers or the texts (DEC-ED-17). */
-const FITS: Readonly<Partial<Record<ProbeKey, 'any' | 'date' | 'number' | 'text'>>> = {
+/**
+ * Which fields an EDA-Probe can be set on besides those it needs: any field, the dates, the numbers or the texts
+ * (DEC-ED-17); for Impossible values a field a rule fits, a date, a number or a text, that is not mapped to an Entity
+ * (DEC-ED-31).
+ */
+const FITS: Readonly<Partial<Record<ProbeKey, 'any' | 'date' | 'number' | 'text' | 'rule'>>> = {
   nullsPerKeyField: 'any',
   disguisedNulls: 'any',
   volumeOverTime: 'date',
   dateRange: 'date',
   distributionOfNumbers: 'number',
   distributionOfCategories: 'text',
+  impossibleValues: 'rule',
 };
 
 /** Whether a field fits an EDA-Probe, so that a row of it can be added (DEC-ED-17). */
-export function fitsProbe(probe: ProbeKey, field: Pick<EdaField, 'dataType'>): boolean {
+export function fitsProbe(probe: ProbeKey, field: Pick<EdaField, 'dataType'> & Partial<Pick<EdaField, 'mapped'>>): boolean {
   const kind = FITS[probe];
+  // Any field that is not mapped: a field that is neither a date, a number nor a text holds Any value can be true (DEC-ED-57).
+  if (kind === 'rule') return !field.mapped;
   return kind === 'any' || (kind !== undefined && kindOf(field.dataType) === kind);
 }
 
@@ -704,6 +949,11 @@ export function proposedScope(probe: ProbeKey, result: ResultView): GapScope | n
     case 'nullsPerKeyField':
     case 'disguisedNulls':
       return field ? { fields: [field] } : null;
+    case 'impossibleValues': {
+      // The rows with the values that break its rules the most.
+      const values = (result.data as ImpossibleResult).breaking.map((one) => one.value).filter((value) => value.trim() !== '' && value.length <= 200);
+      return field && values.length > 0 ? { rows: { field, is: 'oneOf', values } } : null;
+    }
     case 'volumeOverTime': {
       const data = result.data as VolumeResult;
       const first = data.empty[0];
@@ -758,6 +1008,7 @@ export const NEXT_TEXTS: Readonly<Partial<Record<ProbeKey, string>>> = {
   distributionOfCategories: 'eda.next.distributionOfCategories',
   dateRange: 'eda.next.dateRange',
   disguisedNulls: 'eda.next.disguisedNulls',
+  impossibleValues: 'eda.next.impossibleValues',
 };
 
 /**

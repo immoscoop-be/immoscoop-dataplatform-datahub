@@ -65,32 +65,20 @@ export function distributionWithout(params: Record<string, unknown>, field: stri
 const float = (value: number | null) => (value === null ? 'cast(null as float64)' : `cast(${String(value)} as float64)`);
 
 /**
- * Two passes over its fields, beside each other: the first gives the quantiles, from which the width of a bin and
- * the start of the tail follow, unless given; the second counts the rows per bin and in the tail. The bins start at
- * 0, or at a round number at or below the lowest when it is below 0.
+ * The passes that bin numbers, after a CTE of this name that holds `field_index` and `v`, a number as FLOAT64, per row:
+ * the quantiles, from which the width of a bin and the start of the tail follow, unless given; then the rows per bin
+ * and in the tail, in `binned`, beside `bounded`, which holds per field its quantiles, width, start and tail. The bins
+ * start at 0, or at a round number at or below the lowest when it is below 0. Impossible values bins its numbers so too.
  */
-export function distributionSql(context: ProbeContext): string {
-  const { source, fields, params } = context;
-  const values = fields.map((field, index) => `struct(${index} as field_index, cast(${quote(field)} as float64) as v)`);
-  const choices = fields.map(
-    (field, index) => `struct(${index} as field_index, ${float(given(params.width as Given | undefined, field))} as width, ${float(given(params.tailFrom as Given | undefined, field))} as tail_from)`,
-  );
-  return `${heading('distributionOfNumbers', source)}
-with base as (
-  select eda_value.field_index, eda_value.v
-  from ${quote(source.fullName)}
-  cross join unnest([
-    ${values.join(',\n    ')}
-  ]) as eda_value${whereOf(context, [], '  ')}
-),
-chosen as (
+export function binnedSql(base: string, choices: readonly string[]): string {
+  return `chosen as (
   select * from unnest([
     ${choices.join(',\n    ')}
   ])
 ),
 stats as (
   select field_index, count(v) as value_count, min(v) as low, max(v) as high, avg(v) as mean, approx_quantiles(v, 100) as q
-  from base
+  from ${base}
   group by field_index
 ),
 reach as (
@@ -125,7 +113,7 @@ binned as (
     field_index,
     if(v >= tail_from, -1, cast(floor((v - start) / width + 1e-9) as int64)) as bin,
     count(*) as bin_rows
-  from base
+  from ${base}
   join bounded using (field_index)
   where v is not null
   group by 1, 2
@@ -134,7 +122,30 @@ per_field as (
   select field_index, to_json_string(array_agg(struct(bin, bin_rows) order by bin)) as bins
   from binned
   group by 1
-)
+)`;
+}
+
+/** The choice of the width of a bin and the start of its tail for a field, unless given: null, Data Hub's. */
+export const choiceOf = (index: number, width: number | null, tailFrom: number | null): string =>
+  `struct(${index} as field_index, ${float(width)} as width, ${float(tailFrom)} as tail_from)`;
+
+/**
+ * Two passes over its fields, beside each other: the first gives the quantiles, from which the width of a bin and
+ * the start of the tail follow, unless given; the second counts the rows per bin and in the tail.
+ */
+export function distributionSql(context: ProbeContext): string {
+  const { source, fields, params } = context;
+  const values = fields.map((field, index) => `struct(${index} as field_index, cast(${quote(field)} as float64) as v)`);
+  const choices = fields.map((field, index) => choiceOf(index, given(params.width as Given | undefined, field), given(params.tailFrom as Given | undefined, field)));
+  return `${heading('distributionOfNumbers', source)}
+with base as (
+  select eda_value.field_index, eda_value.v
+  from ${quote(source.fullName)}
+  cross join unnest([
+    ${values.join(',\n    ')}
+  ]) as eda_value${whereOf(context, [], '  ')}
+),
+${binnedSql('base', choices)}
 select
   field_index, value_count, low, p25, median, p75, p95, high, mean, width, tail_from, start, per_field.bins
 from bounded
@@ -142,27 +153,36 @@ left join per_field using (field_index)
 order by field_index`;
 }
 
+/**
+ * The bins of a field from its answer: the width, start and tail as BigQuery gives them, and the rows per bin as JSON,
+ * bin -1 the tail; refused when the width gives more bins than a picture of a distribution can show.
+ */
+export function binsOf(answer: { width: unknown; start: unknown; tailFrom: unknown; bins: unknown }, field: string): Pick<DistributionResult, 'width' | 'start' | 'tailFrom' | 'bins' | 'tail'> {
+  const width = numberOf(answer.width) ?? 1;
+  const start = numberOf(answer.start) ?? 0;
+  const tailFrom = numberOf(answer.tailFrom) ?? start;
+  const count = width > 0 && tailFrom > start ? Math.ceil((tailFrom - start) / width - 1e-9) : 0;
+  if (count > MAX_BINS) throw new ResultRefused(`The width of a bin gives ${count} bins for ${field}; choose a wider one, at most ${MAX_BINS} bins.`);
+  const bins = new Array<number>(count).fill(0);
+  let tail = 0;
+  const counted = jsonOf(answer.bins) ?? [];
+  if (!Array.isArray(counted)) throw new AnswerMismatch('the bins of a distribution are no list');
+  for (const entry of counted as { bin?: unknown; bin_rows?: unknown }[]) {
+    const bin = countOf(entry.bin);
+    const binRows = countOf(entry.bin_rows);
+    if (bin < 0) tail += binRows;
+    else if (count > 0) bins[Math.min(bin, count - 1)] = (bins[Math.min(bin, count - 1)] ?? 0) + binRows;
+    else tail += binRows;
+  }
+  return { width, start, tailFrom, bins, tail };
+}
+
 /** Its answer, a row per field, as a result per field: always for you to judge, as a shape is neither right nor wrong. */
 export function distributionResults(rows: readonly Record<string, unknown>[], { fields }: ProbeContext): Outcome[] {
   const byIndex = new Map(rows.map((row) => [countOf(row.field_index), row]));
   return fields.map((field, index) => {
     const row = byIndex.get(index) ?? {};
-    const width = numberOf(row.width) ?? 1;
-    const start = numberOf(row.start) ?? 0;
-    const tailFrom = numberOf(row.tail_from) ?? start;
-    const count = width > 0 && tailFrom > start ? Math.ceil((tailFrom - start) / width - 1e-9) : 0;
-    if (count > MAX_BINS) throw new ResultRefused(`The width of a bin gives ${count} bins for ${field}; choose a wider one, at most ${MAX_BINS} bins.`);
-    const bins = new Array<number>(count).fill(0);
-    let tail = 0;
-    const counted = jsonOf(row.bins) ?? [];
-    if (!Array.isArray(counted)) throw new AnswerMismatch('the bins of a distribution are no list');
-    for (const entry of counted as { bin?: unknown; bin_rows?: unknown }[]) {
-      const bin = countOf(entry.bin);
-      const binRows = countOf(entry.bin_rows);
-      if (bin < 0) tail += binRows;
-      else if (count > 0) bins[Math.min(bin, count - 1)] = (bins[Math.min(bin, count - 1)] ?? 0) + binRows;
-      else tail += binRows;
-    }
+    const binned = binsOf({ width: row.width, start: row.start, tailFrom: row.tail_from, bins: row.bins }, field);
     const data: DistributionResult = {
       rows: countOf(row.value_count),
       low: numberOf(row.low) ?? 0,
@@ -172,11 +192,7 @@ export function distributionResults(rows: readonly Record<string, unknown>[], { 
       p95: numberOf(row.p95) ?? 0,
       high: numberOf(row.high) ?? 0,
       mean: numberOf(row.mean) ?? 0,
-      width,
-      tailFrom,
-      start,
-      bins,
-      tail,
+      ...binned,
     };
     return { subject: field, data, reading: 'judge' };
   });

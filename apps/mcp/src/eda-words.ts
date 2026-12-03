@@ -10,6 +10,7 @@ import type {
   GrainResult,
   ImpossibleResult,
   ImpossibleRule,
+  ImpossibleWhere,
   NullsResult,
   OwnerReading,
   ProbeKey,
@@ -19,7 +20,7 @@ import type {
   VolumeResult,
 } from '@datahub/contracts/eda';
 import type { TypeRole } from '@datahub/contracts/model-types';
-import { asksReading, DISGUISED_NINES, headOf, PROBES } from '@datahub/contracts/eda';
+import { anyValueOf, asksReading, DISGUISED_NINES, headOf, PROBES } from '@datahub/contracts/eda';
 
 /**
  * The EDA of a Resource in words (FR-ED-15, FR-ED-16): the result of each EDA-Probe Data Hub runs in a sentence, and its
@@ -425,6 +426,9 @@ export function ruleWords(rule: ImpossibleRule, values: boolean): string {
         return 'a whole number';
       case 'onlyValues':
         return values ? `only ${rule.values.map((value) => JSON.stringify(value)).join(', ')}` : `only ${many(rule.values.length, 'value', 'values')} the Owner ticked`;
+      case 'anyValue':
+        // Its why is the Owner's text, not a value of the data (DEC-ED-57).
+        return `any value can be true: ${JSON.stringify(rule.why)}`;
     }
   })();
   if (!rule.condition) return what;
@@ -441,21 +445,42 @@ function brokenRules(result: ImpossibleResult, values: boolean): string {
     .join('; ');
 }
 
-/** A field of Impossible values in a sentence: none of its rules broken, or on how many rows, and which rules. */
+/** The result of a field no rule limits: it holds Any value can be true (DEC-ED-57). */
+const isFree = (result: ImpossibleResult): boolean => anyValueOf(result.rules.map((one) => one.rule)) !== undefined;
+
+/**
+ * Where the rows that break a rule lie (TR-ED-15): the value another Key Field holds on all of them, named only when
+ * values may reach Claude (FR-CL-28), and the days of the date of its time role they fall on.
+ */
+function whereWords(where: ImpossibleWhere | null, values: boolean): string {
+  if (!where) return '';
+  const parts: string[] = [];
+  if (where.shared.length > 0) parts.push(`all ${where.shared.map((one) => (values ? `${code(one.field)} ${JSON.stringify(one.value)}` : `the same ${code(one.field)}`)).join(', ')}`);
+  if (where.date && where.first && where.last) {
+    parts.push(where.first === where.last ? `${code(where.date)} ${periodDay(where.first)}` : `${code(where.date)} from ${periodDay(where.first)} to ${periodDay(where.last)}`);
+  }
+  return parts.length > 0 ? ` They lie in ${parts.join(', ')}.` : '';
+}
+
+/** A field of Impossible values in a sentence: no rule limits it, none of its rules broken, or on how many rows, which rules and where. */
 function impossibleFieldSentence(field: string, result: ImpossibleResult, values: boolean): string {
+  const free = anyValueOf(result.rules.map((one) => one.rule));
+  if (free) return `No rule limits ${code(field)}: any value can be true, as the Owner says: ${JSON.stringify(free.why)}.`;
   if (result.broken === 0) return `${code(field)} breaks none of its rules: ${many(result.filled, 'row has', 'rows have')} a value.`;
-  return `${code(field)} breaks a rule on ${many(result.broken, 'row', 'rows')} of ${number(result.filled)} with a value: ${brokenRules(result, values)}.`;
+  return `${code(field)} breaks a rule on ${many(result.broken, 'row', 'rows')} of ${number(result.filled)} with a value: ${brokenRules(result, values)}.${whereWords(result.where, values)}`;
 }
 
 function impossibleSentence(results: readonly ResultView[]): string {
   const data = (result: ResultView) => result.data as ImpossibleResult;
   const broken = results.filter((result) => data(result).broken > 0);
-  const clean = results.filter((result) => data(result).broken === 0).map((result) => result.subject);
+  const clean = results.filter((result) => data(result).broken === 0 && !isFree(data(result))).map((result) => result.subject);
+  const free = results.filter((result) => isFree(data(result))).map((result) => result.subject);
   const first = results[0];
-  if (broken.length === 0 && first) return `No field it is set on has an impossible value: ${many(clean.length, 'field', 'fields')}, ${many(data(first).rows, 'row', 'rows')}.`;
+  const freeSaid = free.length > 0 ? ` No rule limits ${listed(free)}: any value can be true.` : '';
+  if (broken.length === 0 && first) return `No field it is set on has an impossible value: ${many(results.length, 'field', 'fields')}, ${many(data(first).rows, 'row', 'rows')}.${freeSaid}`;
   const parts = broken.map((result) => impossibleFieldSentence(result.subject, data(result), false));
   if (clean.length > 0) parts.push(`${listed(clean)} ${clean.length === 1 ? 'breaks' : 'break'} none of ${clean.length === 1 ? 'its' : 'their'} rules.`);
-  return parts.join(' ');
+  return `${parts.join(' ')}${freeSaid}`;
 }
 
 /** What a field of Impossible values holds, by its kind: its first and last day, its lowest and highest, or how many values. */
@@ -675,13 +700,23 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
     }
     case 'impossibleValues': {
       const result = data as ImpossibleResult;
-      if (values) return { ...result };
-      // Without values: the rows each value breaks a rule on, the rules in words, and how many values a text holds.
+      // The periods of a date and the bins of a number are drawn by the chart, and stay in Data Hub.
+      const dates = result.dates ? { first: result.dates.first, last: result.dates.last, unit: result.dates.unit, periods: result.dates.periods.length, after: result.dates.after } : null;
+      const numbers = result.numbers ? { lowest: result.numbers.lowest, median: result.numbers.median, highest: result.numbers.highest } : null;
+      if (values) return { ...result, dates, numbers };
+      // Without values: the rows each value breaks a rule on, the rules in words, how many values a text holds, and
+      // where the breaking rows lie by their days and rows, without the values of the other Key Fields.
+      const where = result.where
+        ? { ...result.where, combinations: result.where.combinations.map(({ day, rows }) => ({ day, rows })), shared: result.where.shared.map(({ field }) => ({ field })) }
+        : null;
       return {
         ...result,
+        dates,
+        numbers,
         rules: result.rules.map(({ rule, broken }) => ({ kind: rule.kind, by: rule.by, rule: ruleWords(rule, false), broken })),
         breaking: result.breaking.map(({ rows }) => ({ rows })),
         texts: result.texts ? { values: result.texts.values, top: result.texts.top.map(({ rows }) => ({ rows })) } : null,
+        where,
       };
     }
     default:

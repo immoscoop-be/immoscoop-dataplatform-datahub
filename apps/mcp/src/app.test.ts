@@ -1928,7 +1928,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
       results: [
         result(
           'week_start',
-          { kind: 'date', rows: 16224, filled: 16224, broken: 0, rules: [{ rule: { by: 'dataHub', kind: 'notInFuture' }, broken: 0 }], breaking: [], dates: { first: '2021-01-04', last: '2026-11-16' }, numbers: null, texts: null, role: 'period' },
+          { kind: 'date', rows: 16224, filled: 16224, broken: 0, rules: [{ rule: { by: 'dataHub', kind: 'notInFuture' }, broken: 0 }], breaking: [], dates: { first: '2021-01-04', last: '2026-11-16', unit: 'week', periods: [{ start: '2021-01-04', rows: 52 }, { start: '2026-11-16', rows: 52 }], after: 0 }, numbers: null, texts: null, where: null, role: 'period' },
           'expected',
         ),
         result(
@@ -1943,6 +1943,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
             dates: null,
             numbers: null,
             texts: { values: 3, top: [{ value: 'web', rows: 8000 }, { value: 'mobile', rows: 6265 }, { value: 'tv', rows: 12 }] },
+            where: { fields: ['lead_source'], date: 'week_start', combinations: [{ value: 'tv', keys: ['partner'], day: '2026-10-05', rows: 12 }], first: '2026-10-05', last: '2026-10-05', shared: [{ field: 'lead_source', value: 'partner' }] },
             role: null,
           },
           'look',

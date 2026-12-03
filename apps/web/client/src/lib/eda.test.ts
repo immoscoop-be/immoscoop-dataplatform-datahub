@@ -1,14 +1,17 @@
-import { DISGUISED_DEFAULTS, type CategoriesResult, type DateRangeResult, type DisguisedResult, type EdaView, type ProbeView, type ResultView, type VolumeResult } from '@datahub/contracts/eda';
+import { DISGUISED_DEFAULTS, type CategoriesResult, type EdaField, type ImpossibleResult, type ImpossibleRule, type DateRangeResult, type DisguisedResult, type EdaView, type ProbeView, type ResultView, type VolumeResult } from '@datahub/contracts/eda';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TEXTS } from '../texts/index.js';
 import {
+  anyValueFits,
   askedOf,
   asksReading,
+  breakingFinding,
   createEda,
   disguisedListsOf,
   fieldChips,
   fitsFilter,
+  fitsProbe,
   hasToAdd,
   isoWeek,
   lastRunOf,
@@ -18,13 +21,21 @@ import {
   percent,
   resultsIn,
   resultState,
+  ruleless,
+  rulesInList,
+  rulesStart,
+  rulesToAdd,
   sameLists,
+  sameRules,
   standingOf,
   stepCount,
   stillMissing,
+  valuesToTick,
   volumeBlocks,
   withoutValue,
+  withRule,
   withValue,
+  withValueTicked,
 } from './eda.js';
 import {
   cardSentence,
@@ -37,6 +48,12 @@ import {
   disguisedWhy,
   distributionSentence,
   grainConclusion,
+  impossibleAsk,
+  impossibleConclusion,
+  impossibleSentence,
+  periodsSaid,
+  ruleReads,
+  type Said,
   nothingName,
   saidNothingOf,
   saidText,
@@ -107,6 +124,22 @@ describe('the calls of the page to eda (TR-ED-01)', () => {
     expect(await asked.eda.dig('r1', selection)).toEqual({ state: 'approve', bytes: 300_000_000 });
     const bad = fake({ 'POST /resources/r1/eda/dig': () => Response.json({ error: 'invalid_request', message: 'lead_x is no field of this Resource.' }, { status: 400 }) });
     expect(await bad.eda.dig('r1', selection)).toEqual({ state: 'refused', bytes: null, reason: 'lead_x is no field of this Resource.' });
+  });
+
+  it('runs Impossible values while a field waits for a rule as needs_rule, naming the fields (DEC-ED-30)', async () => {
+    const { eda } = fake({
+      'POST /resources/r1/eda/probes/impossibleValues/runs': () => Response.json({ error: 'needs_rule', message: 'Impossible values waits for a rule on lead_channel (DEC-ED-30).', fields: ['lead_channel'] }, { status: 409 }),
+    });
+    expect(await eda.run('r1', 'impossibleValues')).toEqual({ state: 'needsRule', fields: ['lead_channel'] });
+  });
+
+  it('looks up the values of a text with its approval, and answers as a run does (TR-ED-15)', async () => {
+    const found = { state: 'ran', field: 'lead_channel', values: [{ value: 'web', rows: 200 }], more: 0, filled: 200, bytes: 10 };
+    const { eda, calls } = fake({ 'POST /resources/r1/eda/probes/impossibleValues/values': () => Response.json(found) });
+    expect(await eda.values('r1', 'lead_channel')).toEqual(found);
+    expect(calls[0]?.body).toEqual({ field: 'lead_channel' });
+    await eda.values('r1', 'lead_channel', true);
+    expect(calls[1]?.body).toEqual({ field: 'lead_channel', approve: true });
   });
 
   it('keeps a reading and answers the EDA as it is now', async () => {
@@ -505,5 +538,131 @@ describe('Disguised nulls (DEC-ED-35)', () => {
     expect(conditionSaid({ kind: 'range', field: 'week_start' }, 'en')).toBeNull();
     expect(selectionSaid(undefined, 'en')).toEqual([]);
     expect(selectionSaid({ where: [{ kind: 'range', field: 'week_start' }, { kind: 'saysNothing', field: 'lead_channel' }] }, 'en')).toHaveLength(1);
+  });
+});
+
+describe('Impossible values (FR-ED-25, DEC-ED-57)', () => {
+  const field = (name: string, dataType: string, role: EdaField['role'] = null): EdaField => ({ name, dataType, keyField: true, role, grain: false, mapped: false });
+  const WEEK = field('week_start', 'DATE', 'period');
+  const COUNT = field('lead_count', 'INT64', 'addsUp');
+  const CHANNEL = field('lead_channel', 'STRING');
+  const FLAG = field('is_test', 'BOOL');
+  const FREE: ImpossibleRule = { by: 'owner', kind: 'anyValue', why: 'an identifier from the tracker' };
+
+  it('starts a field from the rules kept with the EDA, else from those Data Hub fills in (DEC-ED-28)', () => {
+    expect(rulesStart(WEEK, {})).toEqual([
+      { by: 'dataHub', kind: 'notInFuture' },
+      { by: 'dataHub', kind: 'monday' },
+    ]);
+    expect(rulesStart(CHANNEL, { rules: { lead_channel: [FREE] } })).toEqual([FREE]);
+    expect(rulesStart(FLAG, undefined)).toEqual([]);
+  });
+
+  it('lists the rules of a field on the grey of its row, with its blank, and offers the others in the window of a rule', () => {
+    expect(rulesInList(WEEK, rulesStart(WEEK, {}))).toEqual(['notInFuture', 'monday', 'notBefore']);
+    expect(rulesToAdd(WEEK, rulesStart(WEEK, {}))).toEqual([]);
+    expect(rulesInList(COUNT, rulesStart(COUNT, {}))).toEqual(['notNegative', 'notAbove']);
+    expect(rulesToAdd(COUNT, rulesStart(COUNT, {}))).toEqual(['notBelow', 'notZero', 'wholeNumber']);
+    expect(rulesInList(CHANNEL, [])).toEqual(['onlyValues']);
+    expect(rulesToAdd(CHANNEL, [])).toEqual(['anyValue']);
+    expect(rulesInList(FLAG, [])).toEqual([]);
+    expect(rulesToAdd(FLAG, [])).toEqual(['anyValue']);
+  });
+
+  it('holds Any value can be true alone: nothing beside it, and only on a field without another rule (DEC-ED-57)', () => {
+    expect(rulesInList(CHANNEL, [FREE])).toEqual(['anyValue']);
+    expect(rulesToAdd(CHANNEL, [FREE])).toEqual([]);
+    expect(rulesToAdd(FLAG, [FREE])).toEqual([]);
+    expect(anyValueFits([])).toBe(true);
+    expect(anyValueFits([{ by: 'owner', kind: 'onlyValues', values: ['web'] }])).toBe(false);
+    expect(saidText([ruleReads(FREE, 'en')])).toBe('Any value can be true.');
+    expect(fitsProbe('impossibleValues', FLAG)).toBe(true);
+    expect(fitsProbe('impossibleValues', { ...CHANNEL, mapped: true })).toBe(false);
+  });
+
+  it('ticks the values of a text into only these values, in the order ticked, and drops the rule with the last one', () => {
+    const one = withValueTicked([], 'web', true);
+    expect(one).toEqual([{ by: 'owner', kind: 'onlyValues', values: ['web'] }]);
+    expect(withValueTicked(one, 'app', true)).toEqual([{ by: 'owner', kind: 'onlyValues', values: ['web', 'app'] }]);
+    expect(withValueTicked(one, 'web', false)).toEqual([]);
+    expect(withRule([{ by: 'owner', kind: 'notZero' }], { by: 'dataHub', kind: 'notNegative' }).map((rule) => rule.kind)).toEqual(['notNegative', 'notZero']);
+    expect(sameRules([FREE], [{ ...FREE }])).toBe(true);
+    expect(sameRules([FREE], [{ ...FREE, why: 'another why' }])).toBe(false);
+    expect(ruleless(['week_start', 'lead_channel'], (name) => (name === 'week_start' ? rulesStart(WEEK, {}) : []))).toEqual(['lead_channel']);
+  });
+
+  it('offers the values to tick from the result, else from the values looked up, those ticked but not found last', () => {
+    const found = { state: 'ran' as const, field: 'lead_channel', values: [{ value: 'web', rows: 9000 }, { value: 'app', rows: 4000 }], more: 2, filled: 14277, bytes: 10 };
+    expect(valuesToTick(null, found, ['partner'])).toEqual({ values: [{ value: 'web', rows: 9000 }, { value: 'app', rows: 4000 }, { value: 'partner', rows: null }], filled: 14277, more: 2 });
+    expect(valuesToTick(null, { state: 'looking' }, [])).toEqual({ values: [], filled: 0, more: 0 });
+  });
+
+  it('opens a value that breaks a rule in Query as the rows that equal it, a number as a number and a moment by its day (DEC-ED-45)', () => {
+    expect(breakingFinding('number', 'lead_count', '-3')).toEqual({ label: 'lead_count is -3', selection: { where: [{ kind: 'equals', field: 'lead_count', value: -3 }] } });
+    expect(breakingFinding('date', 'week_start', '2026-12-07T00:00:00')).toMatchObject({ selection: { where: [{ kind: 'equals', field: 'week_start', value: '2026-12-07' }] } });
+    expect(breakingFinding('text', 'lead_channel', 'tv').selection.where[0]).toEqual({ kind: 'equals', field: 'lead_channel', value: 'tv' });
+  });
+
+  it('says a result in words as the prototype does: what breaks, on how many rows and where, and each rule kept by name (DEC-ED-57)', () => {
+    const base = { rows: 16224, filled: 16224, breaking: [], dates: null, numbers: null, texts: null, where: null, role: null };
+    const fields = [WEEK, COUNT, CHANNEL, field('lead_source', 'STRING')];
+    const week: ImpossibleResult = {
+      ...base,
+      kind: 'date',
+      role: 'period',
+      broken: 3,
+      rules: [{ rule: { by: 'dataHub', kind: 'notInFuture' }, broken: 3 }, { rule: { by: 'dataHub', kind: 'monday' }, broken: 0 }],
+      breaking: [{ value: '2026-12-07', rows: 3 }],
+      dates: { first: '2025-01-06', last: '2026-12-07', unit: 'week', periods: [{ start: '2026-11-30', rows: 310 }, { start: '2026-12-07', rows: 3 }], after: 1 },
+      where: { fields: ['lead_source', 'lead_channel'], date: null, combinations: [{ value: '2026-12-07', keys: ['partner', 'app'], day: null, rows: 3 }], first: null, last: null, shared: [{ field: 'lead_source', value: 'partner' }] },
+    };
+    const channel: ImpossibleResult = {
+      ...base,
+      kind: 'text',
+      broken: 4,
+      rules: [{ rule: { by: 'owner', kind: 'onlyValues', values: ['web', 'app', 'partner'] }, broken: 4 }],
+      breaking: [{ value: 'tv', rows: 4 }],
+      where: { fields: ['lead_source'], date: 'week_start', combinations: [{ value: 'tv', keys: ['partner'], day: '2026-09-21', rows: 2 }], first: '2026-09-07', last: '2026-09-21', shared: [{ field: 'lead_source', value: 'partner' }] },
+    };
+    const count: ImpossibleResult = { ...base, kind: 'number', role: 'addsUp', broken: 0, rules: [{ rule: { by: 'dataHub', kind: 'notNegative' }, broken: 0 }], numbers: { lowest: 0, median: 41, highest: 412, start: 0, width: 50, tailFrom: 450, bins: [3, 9], tail: 0 } };
+    const lead: ImpossibleResult = { ...base, kind: 'text', broken: 0, rules: [{ rule: FREE, broken: 0 }] };
+    expect(saidText(impossibleSentence(week, 'en', fields))).toBe('1 week starts after today: 2026-12-07, on 3 rows, all lead_source partner. Every week starts on a Monday.');
+    expect(saidText(impossibleSentence(channel, 'en', fields))).toBe('4 rows have tv, which is not one of its values: all lead_source partner, in weeks of September 2026.');
+    expect(saidText(impossibleSentence(count, 'en', fields))).toBe('No count below 0. The lowest is 0, the highest 412. Whether 412 can be, only you can say, with Not above.');
+    expect(saidText(impossibleSentence(lead, 'en'))).toBe('No rule limits it: any value can be true.');
+    const conditioned: ImpossibleResult = { ...count, rules: [{ rule: { by: 'owner', kind: 'notAbove', number: 500, condition: { kind: 'unless', field: 'lead_source', value: 'partner' } }, broken: 0 }] };
+    expect(saidText(impossibleSentence(conditioned, 'en', fields))).toBe('Not above 500, unless lead_source is partner: no row breaks it. The lowest is 0, the highest 412.');
+    const below: ImpossibleResult = { ...count, broken: 2, breaking: [{ value: '-3', rows: 2 }], rules: [{ rule: { by: 'dataHub', kind: 'notNegative' }, broken: 2 }, { rule: { by: 'owner', kind: 'wholeNumber' }, broken: 0 }], where: { ...(channel.where as NonNullable<ImpossibleResult['where']>), shared: [], first: '2024-10-07', last: '2024-11-18' } };
+    expect(saidText(impossibleSentence(below, 'en', fields))).toBe('2 rows are below 0: -3, in weeks from 7 Oct 2024 to 18 Nov 2024. Every number is whole.');
+    expect(saidText([impossibleAsk(week, 'en') as Said])).toBe('A week that has not begun yet. What is it?');
+    expect(saidText([impossibleAsk(channel, 'en') as Said])).toBe('tv is not one of its values. What is it?');
+    expect(saidText([impossibleAsk(below, 'en') as Said])).toBe('Rows below 0. What are they?');
+    expect(impossibleAsk(count, 'en')).toBeNull();
+    const view = (subject: string, data: ImpossibleResult): ResultView => ({ subject, data, reading: data.broken > 0 ? 'look' : 'expected', yours: null });
+    expect(saidText(impossibleConclusion([view('week_start', week), view('lead_channel', channel), view('lead_count', count)], 'en'))).toBe(
+      '2 of its 3 fields have impossible values: a week that has not begun yet in week_start, and tv in lead_channel. lead_count is as expected.',
+    );
+    expect(saidText(impossibleConclusion([view('lead_channel', channel), view('lead_count', count), view('lead_id', lead)], 'en'))).toBe(
+      '1 of its 3 fields has impossible values: tv in lead_channel. lead_count is as expected. No rule limits lead_id: any value can be true.',
+    );
+    expect(saidText(impossibleConclusion([view('lead_count', count), view('lead_id', lead)], 'en'))).toBe(
+      'No field has an impossible value. 2 fields, 16,224 rows: every value keeps its rules. No rule limits lead_id: any value can be true.',
+    );
+  });
+
+  it('names the periods the breaking rows fall in by the time role of the Resource: one, a month, or from one to another (TR-ED-15)', () => {
+    const fields = [WEEK, field('created_at', 'TIMESTAMP', 'happenedAt')];
+    const where = (date: string | null, first: string | null, last: string | null) => ({ fields: [], date, combinations: [], first, last, shared: [] });
+    expect(periodsSaid(where('week_start', '2024-10-07', '2024-10-07'), fields, 'en')).toEqual({ text: 'the week of 7 Oct 2024', one: false });
+    expect(periodsSaid(where('created_at', '2024-10-05', '2024-10-05'), fields, 'en')).toEqual({ text: '5 Oct 2024', one: true });
+    expect(periodsSaid(where('week_start', '2026-09-07', '2026-09-21'), fields, 'en')?.text).toBe('weeks of September 2026');
+    setLanguage('nl');
+    try {
+      expect(periodsSaid(where('week_start', '2026-09-07', '2026-09-21'), fields, 'nl')?.text).toBe('weken van september 2026');
+    } finally {
+      setLanguage('en');
+    }
+    expect(periodsSaid(where('created_at', '2024-10-05', '2024-11-19'), fields, 'en')?.text).toBe('days from 5 Oct 2024 to 19 Nov 2024');
+    expect(periodsSaid(where(null, null, null), fields, 'en')).toBeNull();
   });
 });

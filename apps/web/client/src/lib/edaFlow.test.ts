@@ -237,3 +237,13 @@ describe('the step of Disguised nulls, which Data Hub runs (DEC-ED-35, FR-ED-19)
     expect(step).toMatchObject({ done: true, tag: { text: 'For you to judge', tone: 'informative' }, said: '1 field says nothing on some rows: lead_channel the most, 16% of its rows.' });
   });
 });
+
+describe('the step of Impossible values, which Data Hub runs (FR-ED-25)', () => {
+  it('unfolds What, Why and How, and leads to its detail', () => {
+    const step = edaFlowOf(viewOf()).steps.find((one) => one.id === 'impossibleValues');
+    expect(step).toMatchObject({ coming: false, go: 'Open the EDA-Probe' });
+    expect(step?.what).toMatch(/^It checks every value against what can be true for its field/);
+    expect(step?.why).toMatch(/^An impossible value is wrong for certain, unlike an outlier/);
+    expect(step?.how).toBe('On its detail: set on every Key Field that is not mapped; Data Hub fills in the rules it knows, you give the others and tick the values of a text. Run.');
+  });
+});

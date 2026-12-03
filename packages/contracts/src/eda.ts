@@ -529,8 +529,8 @@ export interface RuleCondition {
   value: string | number | boolean;
 }
 
-/** The kinds of rule of Impossible values (DEC-ED-28, DEC-ED-48): no rule of one's own in SQL for now. */
-export const RULE_KINDS = ['notInFuture', 'monday', 'notBefore', 'notNegative', 'notBelow', 'notAbove', 'notZero', 'wholeNumber', 'onlyValues'] as const;
+/** The kinds of rule of Impossible values (DEC-ED-28, DEC-ED-48, DEC-ED-57): no rule of one's own in SQL for now. */
+export const RULE_KINDS = ['notInFuture', 'monday', 'notBefore', 'notNegative', 'notBelow', 'notAbove', 'notZero', 'wholeNumber', 'onlyValues', 'anyValue'] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 
 /**
@@ -551,6 +551,9 @@ export type ImpossibleRule = {
   | { kind: 'notZero' }
   | { kind: 'wholeNumber' }
   | { kind: 'onlyValues'; values: string[] } // a text: only these values, compared as they are
+  // A text or a field that is neither a date nor a number: no rule limits it, for the why the Owner writes, such as "an
+  // identifier from the tracker" (DEC-ED-57). Always the Owner's, never with a condition, and the only rule of its field.
+  | { kind: 'anyValue'; by: 'owner'; why: string }
 );
 
 /** The parameters of Impossible values: the rules of each field it is set on, kept per EDA (FR-ED-25). */
@@ -558,20 +561,31 @@ export interface ImpossibleParams {
   rules: Record<string, ImpossibleRule[]>;
 }
 
-/** The kinds of field Impossible values has rules for; a field of another kind has none (OP-ED-31). */
-export type RuleFieldKind = 'date' | 'number' | 'text';
+/** The kinds of field Impossible values gives rules: a date, a number, a text, and a field that is none of them. */
+export type RuleFieldKind = 'date' | 'number' | 'text' | 'other';
 
-/** The rules a field of each kind can have (FR-ED-25): those Data Hub fills in and those the Owner gives. */
+/**
+ * The rules a field of each kind can have (FR-ED-25): those Data Hub fills in and those the Owner gives. A text and a
+ * field that is neither a date nor a number can also hold Any value can be true (DEC-ED-57).
+ */
 export const RULES_BY_KIND: Readonly<Record<RuleFieldKind, readonly RuleKind[]>> = {
   date: ['notInFuture', 'monday', 'notBefore'],
   number: ['notNegative', 'notBelow', 'notAbove', 'notZero', 'wholeNumber'],
-  text: ['onlyValues'],
+  text: ['onlyValues', 'anyValue'],
+  other: ['anyValue'],
 };
 
-/** The kind of a field as Impossible values gives it rules, or null for a kind it has none for. */
-export function ruleKindOf(field: Pick<EdaField, 'dataType'>): RuleFieldKind | null {
-  const kind = kindOf(field.dataType);
-  return kind === 'other' ? null : kind;
+/** The kind of a field as Impossible values gives it rules. */
+export function ruleKindOf(field: Pick<EdaField, 'dataType'>): RuleFieldKind {
+  return kindOf(field.dataType);
+}
+
+/**
+ * The rule Any value can be true of a field, when it holds it (DEC-ED-57): no rule then limits the field, its result
+ * says only that, and its values are not read.
+ */
+export function anyValueOf(rules: readonly ImpossibleRule[]): Extract<ImpossibleRule, { kind: 'anyValue' }> | undefined {
+  return rules.find((rule): rule is Extract<ImpossibleRule, { kind: 'anyValue' }> => rule.kind === 'anyValue');
 }
 
 /**
@@ -587,8 +601,30 @@ export function impossibleDefaults(field: Pick<EdaField, 'dataType' | 'role'>): 
   return [];
 }
 
-/** How many values of a text a result names, and how many breaking values (TR-ED-15). */
-export const IMPOSSIBLE_LIMITS = { found: 20, breaking: 5, values: 50 } as const;
+/**
+ * How many values of a text a result names, how many breaking values and combinations where they lie, how many periods
+ * of a date, the latest, how many values the window of a rule offers (TR-ED-15), and how long the why of Any value can
+ * be true may be (DEC-ED-57).
+ */
+export const IMPOSSIBLE_LIMITS = { found: 20, breaking: 5, where: 5, periods: 2000, values: 50, why: 200 } as const;
+
+/**
+ * Where the rows that break a rule of a field lie (TR-ED-15): told by the other Key Fields of the Resource that say
+ * where a row lies, those that add up or count left out, and by the date of its time role, unless that is the field.
+ */
+export interface ImpossibleWhere {
+  /** The other Key Fields it tells them by, in the order of the Resource. */
+  fields: string[];
+  /** The date of the time role of the Resource: its period, when it happened or occurred, or as of when; null without. */
+  date: string | null;
+  /** The combinations on the most rows, at most 5, the most first: the value, per field its value, the day of `date`. */
+  combinations: { value: string; keys: (string | null)[]; day: string | null; rows: number }[];
+  /** The first and the last day of `date` on them. */
+  first: string | null;
+  last: string | null;
+  /** The other Key Fields that hold one value on all of them, never empty, with that value. */
+  shared: { field: string; value: string }[];
+}
 
 /** A value of the data with its rows: a date as its day, YYYY-MM-DD, a number as BigQuery writes it. */
 export interface ValueRows {
@@ -598,7 +634,10 @@ export interface ValueRows {
 
 /** Impossible values, per field (FR-ED-25, TR-ED-15). */
 export interface ImpossibleResult {
-  /** The kind of the field, which says which of `dates`, `numbers` and `texts` it holds. */
+  /**
+   * The kind of the field, which says which of `dates`, `numbers` and `texts` it holds. A field that holds Any value
+   * can be true holds none of them, and breaks nothing (DEC-ED-57).
+   */
   kind: RuleFieldKind;
   /** The rows it reads, and those with a value. */
   rows: number;
@@ -609,12 +648,30 @@ export interface ImpossibleResult {
   rules: { rule: ImpossibleRule; broken: number }[];
   /** The values that break a rule on the most rows, at most 5, the most first. */
   breaking: ValueRows[];
-  /** A date: its first and last day. */
-  dates: { first: string | null; last: string | null } | null;
-  /** A number: its lowest, median and highest. */
-  numbers: { lowest: number | null; median: number | null; highest: number | null } | null;
+  /**
+   * A date: its first and last day, and its rows per period, a day, or a week from a Monday for the period of an
+   * aggregate, as Volume over time counts them: only the periods with rows, the latest 2000, in order; and how many of
+   * them start after the day it ran, a week that has not begun yet.
+   */
+  dates: { first: string | null; last: string | null; unit: 'day' | 'week'; periods: { start: string; rows: number }[]; after: number } | null;
+  /**
+   * A number: its lowest, median and highest, and its rows per bin as Distribution of numbers counts them: bins of a
+   * round width from 0, or from the lowest when below 0, to the tail, and the rows of the tail.
+   */
+  numbers: {
+    lowest: number | null;
+    median: number | null;
+    highest: number | null;
+    start: number;
+    width: number;
+    tailFrom: number;
+    bins: number[];
+    tail: number;
+  } | null;
   /** A text: how many values it holds, and the 20 on the most rows, the most first. */
   texts: { values: number; top: ValueRows[] } | null;
+  /** Where the rows that break a rule lie; null when no row breaks one. */
+  where: ImpossibleWhere | null;
   /** The role the field holds for its model type. */
   role: TypeRole | null;
 }

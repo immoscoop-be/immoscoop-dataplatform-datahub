@@ -824,9 +824,9 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       expect(ran.state === 'ran' && ran.eda.status).toBe('inProgress');
     }
     // Impossible values, with a rule of the Owner on each Key Field Data Hub fills in none for: lead_id is an identifier,
-    // which only these values fits until OP-ED-31 is decided.
+    // so any value of it can be true (DEC-ED-57).
     const rules = {
-      lead_id: [{ by: 'owner', kind: 'onlyValues', values: ['L-1'] }],
+      lead_id: [{ by: 'owner', kind: 'anyValue', why: 'an identifier from the tracker' }],
       price: [{ by: 'owner', kind: 'notNegative' }],
       channel: [{ by: 'owner', kind: 'onlyValues', values: ['web', 'app'] }],
     };
@@ -1166,7 +1166,9 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(sent?.question).toBe('How many rows of week_start break a rule, and with which values?');
       expect(sent?.sql).toContain('-- Its settings then: week_start: not in the future; a Monday.');
       expect(sent?.sql).toContain('--   rule_0_1: the rows that break the rule of week_start: a Monday');
-      expect(sent?.sql).not.toContain('lead_channel');
+      // Only the rules of week_start: lead_channel is read only as a Key Field that says where its breaking rows lie.
+      expect(sent?.sql).not.toMatch(/eda_breaks_1|`lead_channel` not in/);
+      expect(sent?.sql).toContain('shared_0_1: the value of lead_channel on all of them, when they hold one');
     });
 
     it('takes the rules of a field out with the field, so that it waits for a rule again once named (DEC-ED-40)', async () => {
@@ -1176,6 +1178,24 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(probeIn(out.json<EdaView>()).params.rules).not.toHaveProperty('lead_channel');
       const back = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { fields: ['week_start', 'lead_count', 'lead_channel'] });
       expect(back.json()).toMatchObject({ error: 'needs_rule', fields: ['lead_channel'] });
+    });
+
+    it('runs a text that holds Any value can be true without reading its values: no rule limits it, and it is as expected (DEC-ED-57)', async () => {
+      const free = [{ by: 'owner', kind: 'anyValue', why: 'free text of the form' }];
+      const given = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { fields: ['week_start', 'lead_count', 'lead_channel'], params: { rules: { lead_channel: free } } });
+      expect(given.statusCode).toBe(200);
+      const sql = asked.at(-1)?.run.sql ?? '';
+      expect(sql).toContain('countif(`lead_channel` is not null) as filled_2');
+      expect(sql).not.toMatch(/rule_2_0|broken_2|top_2/);
+      const probe = probeIn(given.json<Extract<RunAnswer, { state: 'ran' }>>().eda);
+      expect(probe).toMatchObject({ complete: true, params: { rules: { lead_channel: free } } });
+      const channel = probe.lastRun?.results.find((result) => result.subject === 'lead_channel');
+      expect(channel).toMatchObject({ reading: 'expected', data: { kind: 'text', filled: 290, broken: 0, rules: [{ rule: free[0], broken: 0 }], breaking: [], texts: null } });
+      // Beside another rule, or given as Data Hub's, it is refused (400).
+      const beside = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { params: { rules: { lead_channel: [...free, ...CHANNEL] } } });
+      expect(beside.json()).toEqual({ error: 'invalid_request', message: 'lead_channel: the rule anyValue is the only rule of its field: no other rule limits it beside it.' });
+      const dataHubs = await call(dirk, 'POST', runOf(RULED.id, 'impossibleValues'), { params: { rules: { lead_channel: [{ ...free[0], by: 'dataHub' }] } } });
+      expect(dataHubs.statusCode).toBe(400);
     });
 
     it('reads the values of a text through query as the User, with the Pre-flight of a run, and keeps nothing (TR-ED-15)', async () => {

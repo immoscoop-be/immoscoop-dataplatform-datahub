@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    anyValueOf,
     asksReading,
     type CategoriesResult,
     type DateRangeResult,
@@ -8,6 +9,7 @@
     type EdaResource,
     type Finding,
     type GrainResult,
+    type ImpossibleResult,
     type NullsResult,
     type OwnerReading,
     type ProbeKey,
@@ -25,14 +27,15 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
   import { digFrom } from '../lib/dig.js';
-  import { anyRecorded, BLOCKS, type BlockDays, calmRange, emptyFinding, number, percent, periodDay, type Recorded, waitsForReading } from '../lib/eda.js';
-  import { cardConclusion, dayOfDate, isUpToDate, isWordOf, nothingName, nowWord, periodName, periodsOf, saidNothingOf, saidText, selectionSaid, sinceWord, topOf } from '../lib/edaWords.js';
+  import { anyRecorded, BLOCKS, type BlockDays, breakingFinding, BREAKS_TEXTS, calmRange, emptyFinding, number, onlyValuesOf, percent, periodDay, type Recorded, waitsForReading } from '../lib/eda.js';
+  import { breakingName, cardConclusion, conditionName, dayOfDate, impossibleAsk, isUpToDate, isWordOf, nothingName, nowWord, periodName, periodsOf, periodsSaid, saidNothingOf, saidText, selectionSaid, sinceWord, topOf } from '../lib/edaWords.js';
   import { scopeLine } from '../lib/gaps.js';
   import EdaCalmChart from './EdaCalmChart.svelte';
   import EdaCategoriesChart from './EdaCategoriesChart.svelte';
   import EdaDateRangeChart from './EdaDateRangeChart.svelte';
   import EdaDistributionChart from './EdaDistributionChart.svelte';
   import EdaGrainChart from './EdaGrainChart.svelte';
+  import EdaImpossibleChart from './EdaImpossibleChart.svelte';
   import EdaReading from './EdaReading.svelte';
   import EdaSaid from './EdaSaid.svelte';
   import EdaVolumeChart from './EdaVolumeChart.svelte';
@@ -118,17 +121,42 @@
   let calm = $state(false);
   let finding = $state<{ start: string; x: number; y: number } | null>(null);
   let card: HTMLElement | undefined = $state();
-  function choose(start: string, at: { x: number; y: number }): void {
-    // Beside the period, within the card.
+  /** Where the pop of a finding stands: beside where it was chosen, within the card. */
+  function placed(at: { x: number; y: number }): { x: number; y: number } {
     const box = card?.getBoundingClientRect();
     const width = box?.width ?? 0;
-    finding = { start, x: Math.max(8, Math.min(at.x - (box?.left ?? 0) + 8, width - 308)), y: Math.max(8, at.y - (box?.top ?? 0)) };
+    return { x: Math.max(8, Math.min(at.x - (box?.left ?? 0) + 8, width - 308)), y: Math.max(8, at.y - (box?.top ?? 0)) };
   }
+  function choose(start: string, at: { x: number; y: number }): void {
+    finding = { start, ...placed(at) };
+  }
+
+  // Impossible values: a value that breaks a rule, chosen on its chart, offers to open its rows in Query (DEC-ED-45).
+  let breaking = $state<{ value: string; x: number; y: number } | null>(null);
+  /** A rule with its day or number, as the numbers of a result name the rows that break it. */
+  const breaksOf = (rule: ImpossibleResult['rules'][number]['rule']) =>
+    t(BREAKS_TEXTS[rule.kind], { day: rule.kind === 'notBefore' ? dayOfDate(rule.day, language) : '', number: rule.kind === 'notBelow' || rule.kind === 'notAbove' ? number(rule.number, language) : '' });
+  /** How many days or weeks lie from the first to the last of a date, both counted. */
+  const periodsBetween = (first: string, last: string, unit: 'day' | 'week') =>
+    Math.floor((Date.parse(`${last.slice(0, 10)}T00:00:00Z`) - Date.parse(`${first.slice(0, 10)}T00:00:00Z`)) / (86_400_000 * (unit === 'week' ? 7 : 1))) + 1;
+  /** The question a result asks of who reads it, where it has one of its own: what breaks a rule of Impossible values. */
+  const ask = $derived(probe === 'impossibleValues' ? impossibleAsk(result.data as ImpossibleResult, language) : null);
+  /** The condition of a rule in plain words, under its name in the numbers. */
+  const conditionOf = (rule: ImpossibleResult['rules'][number]['rule']) =>
+    rule.condition ? `${t('eda.rule.conditionWord', { kind: rule.condition.kind })} ${t('eda.rule.conditionIs', { field: rule.condition.field, value: conditionName(rule.condition.value) })}` : '';
 </script>
 
 <svelte:window
-  onkeydown={(event) => event.key === 'Escape' && finding && (finding = null)}
-  onclick={(event) => finding && !(event.target as Element | null)?.closest?.('.finding-pop, .finding') && (finding = null)}
+  onkeydown={(event) => {
+    if (event.key !== 'Escape') return;
+    finding = null;
+    breaking = null;
+  }}
+  onclick={(event) => {
+    if ((event.target as Element | null)?.closest?.('.finding-pop, .finding')) return;
+    finding = null;
+    breaking = null;
+  }}
 />
 
 <article class="card" aria-label={subject || grain.join(', ')} bind:this={card}>
@@ -359,6 +387,100 @@
           </tbody>
         </table>
       {/if}
+    {:else if probe === 'impossibleValues' && anyValueOf((result.data as ImpossibleResult).rules.map((one) => one.rule))}
+      <!-- Any value can be true: no rule limits the field, and its card says only that, with the why of the Owner (DEC-ED-57). -->
+      {@const data = result.data as ImpossibleResult}
+      {@const free = anyValueOf(data.rules.map((one) => one.rule))}
+      <div class="free">
+        <Icon name="asterisk" />
+        <span><b>{t('eda.rule.anyValue')}</b><small>{free?.why}</small></span>
+      </div>
+      <table class="numbers">
+        <tbody>
+          <tr><th>{t('eda.grain.rows')}</th><td>{number(data.rows, language)}</td></tr>
+          <tr><th>{t('eda.impossible.empty')}</th><td>{number(data.rows - data.filled, language)}{' · '}{t('eda.impossible.empty.in')}</td></tr>
+        </tbody>
+      </table>
+    {:else if probe === 'impossibleValues'}
+      {@const data = result.data as ImpossibleResult}
+      {@const allowed = onlyValuesOf(data.rules.map((one) => one.rule))}
+      <div class="chart">
+        <EdaImpossibleChart result={data} field={subject} ranAt={run.ranAt} onfinding={onfinding ? (value, at) => (breaking = { value, ...placed(at) }) : undefined} />
+        {#if data.where && data.where.date === null && data.where.combinations[0]}
+          <!-- The rows as an example: the combination on the most rows of the value and the other Key Fields (TR-ED-15). -->
+          {@const top = data.where.combinations[0]}
+          <p class="ex">
+            <span class="meta">{t('eda.impossible.example')}</span><code>{breakingName(top.value)}</code>{#each top.keys as key, index (index)}{#if key !== null}{' · '}{key}{/if}{/each}{' · '}{t('eda.impossible.chart.rows', { count: top.rows })}
+          </p>
+        {:else if data.where}
+          <!-- Where they lie: the value another Key Field holds on all of them, and the periods they fall in (TR-ED-15). -->
+          {@const lies = data.where}
+          {@const only = data.breaking.length === 1 ? data.breaking[0] : undefined}
+          {@const periods = periodsSaid(lies, resource.fields, language)}
+          <p class="ex">
+            <span class="meta">{t('eda.impossible.where')}</span>{#if only}<Sentence key="eda.impossible.where.value" values={{ count: only.rows }} names={{ field: subject, value: breakingName(only.value) }} />{:else}<Sentence
+                key="eda.impossible.where.rows"
+                values={{ count: data.broken }}
+                names={{ field: subject }}
+              />{/if}{#each lies.shared as one (one.field)}<Sentence key="eda.impossible.where.all" names={{ field: one.field, value: one.value }} />{/each}{#if periods}{`, ${periods.text}`}{/if}
+          </p>
+        {/if}
+      </div>
+      <table class="numbers">
+        <tbody>
+          {#if data.kind === 'date' && data.dates}
+            {@const unit = data.dates.unit}
+            {@const first = data.dates.first}
+            {@const last = data.dates.last}
+            {@const late = data.rules.some((one) => one.rule.kind === 'notInFuture' && one.broken > 0)}
+            {#if first && last}<tr><th>{t('eda.impossible.periods', { unit })}</th><td>{number(periodsBetween(first, last, unit), language)}</td></tr>{/if}
+            {#each data.rules as one, index (index)}
+              {#if one.rule.kind === 'notInFuture'}
+                <tr><th>{t('eda.impossible.breaks.notInFuture')}</th><td class:warn={data.dates.after > 0}>{number(data.dates.after, language)}</td></tr>
+                <tr><th>{t('eda.impossible.rowsIn', { count: Math.max(data.dates.after, 1) })}{#if one.rule.condition}<small>{conditionOf(one.rule)}</small>{/if}</th><td class:warn={one.broken > 0}>{number(one.broken, language)}</td></tr>
+              {:else}
+                <tr><th>{breaksOf(one.rule)}{#if one.rule.condition}<small>{conditionOf(one.rule)}</small>{/if}</th><td class:warn={one.broken > 0}>{number(one.broken, language)}</td></tr>
+              {/if}
+            {/each}
+            {#if first && last}
+              <tr><th>{t('eda.impossible.first', { unit })}</th><td>{dayOfDate(first, language)}</td></tr>
+              <tr><th>{t('eda.impossible.last', { unit })}</th><td class:warn={late}>{dayOfDate(last, language)}</td></tr>
+            {/if}
+          {:else if data.kind === 'number' && data.numbers}
+            <tr><th>{t('eda.grain.rows')}</th><td>{number(data.rows, language)}</td></tr>
+            {#each data.rules as one, index (index)}
+              <tr><th>{breaksOf(one.rule)}{#if one.rule.condition}<small>{conditionOf(one.rule)}</small>{/if}</th><td class:warn={one.broken > 0}>{number(one.broken, language)}</td></tr>
+            {/each}
+            {#if data.numbers.lowest !== null}<tr><th>{t('eda.distribution.low')}</th><td>{number(data.numbers.lowest, language)}</td></tr>{/if}
+            {#if data.numbers.median !== null}<tr><th>{t('eda.distribution.median')}</th><td>{number(data.numbers.median, language)}</td></tr>{/if}
+            {#if data.numbers.highest !== null}<tr><th>{t('eda.distribution.high')}</th><td>{number(data.numbers.highest, language)}</td></tr>{/if}
+          {:else if data.kind === 'text' && data.texts}
+            {@const not = data.breaking.slice(0, 3).map((one) => breakingName(one.value))}
+            <tr><th>{t('eda.impossible.valuesFound')}</th><td>{number(data.texts.values, language)}</td></tr>
+            <tr><th>{t('eda.impossible.mayHave')}</th><td>{number(allowed.length, language)}</td></tr>
+            <tr><th>{t('eda.impossible.notOne')}</th><td class="mono" class:warn={not.length > 0}>{not.length > 0 ? not.join(', ') : '–'}</td></tr>
+            {#if data.broken > 0}
+              <tr><th><Sentence key="eda.impossible.rowsWith" values={{ count: not.length }} names={{ value: not[0] ?? '' }} /></th><td class="warn">{number(data.broken, language)}</td></tr>
+            {/if}
+            <tr><th>{t('eda.impossible.empty')}</th><td>{number(data.rows - data.filled, language)}{' · '}{t('eda.impossible.empty.in')}</td></tr>
+          {/if}
+        </tbody>
+      </table>
+      {#if breaking && onfinding}
+        {@const at = breaking}
+        {@const rows = data.breaking.find((one) => one.value === at.value)?.rows ?? 0}
+        <div class="finding-pop" role="dialog" aria-label={t('eda.impossible.finding.title', { value: breakingName(at.value), count: rows })} style:left="{at.x}px" style:top="{at.y}px">
+          <b>{t('eda.impossible.finding.title', { value: breakingName(at.value), count: rows })}</b>
+          <p>{t('eda.impossible.finding.about', { field: subject })}</p>
+          <Button
+            onclick={() => {
+              const value = at.value;
+              breaking = null;
+              onfinding?.(breakingFinding(data.kind, subject, value));
+            }}><Icon name="terminal-window" />{t('eda.query.open')}</Button
+          >
+        </div>
+      {/if}
     {/if}
   </div>
   <div class="rule"></div>
@@ -374,7 +496,7 @@
           <!-- Chosen, but nothing recorded yet: the result still waits (DEC-UX-397). -->
           <Icon name="hand-pointing" /><b>{t(yours.reading === 'known' ? 'eda.yours.known' : 'eda.yours.problem')}</b><span>{t('eda.card.unrecorded', { reading: yours.reading })}</span>
         {:else if waiting}
-          <Icon name="hand-pointing" /><b>{t('eda.yours')}</b><span>{t('eda.card.question')}</span>
+          <Icon name="hand-pointing" /><b>{t('eda.yours')}</b><span>{#if ask}<Sentence key={ask.key} values={ask.values} names={ask.names} />{:else}{t('eda.card.question')}{/if}</span>
         {:else if yours?.reading === 'expected' && said}
           <span class="done"><Icon name="check-circle-fill" /></span><b class="done">{t('eda.yours.expected')}</b><span>{t('eda.card.read', said)}</span>
         {:else if yours?.reading === 'known' && said}
@@ -416,6 +538,9 @@
   /* A chart never grows beyond the size it is drawn at (DEC-UX-332). */
   .chart { min-width: 0; max-width: 560px; }
   .caption { margin: 0 0 4px; font-size: var(--text-small); font-weight: var(--weight-medium); }
+  .ex { margin: 6px 0 0; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.5; }
+  .ex .meta { margin-right: 8px; font-size: var(--text-meta); color: var(--text-muted); }
+  .ex code { font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); }
   .numbers { border-collapse: collapse; width: 100%; font-size: var(--text-small); align-self: center; }
   .numbers th { text-align: left; font-weight: var(--weight-regular); color: var(--text-secondary); padding: 4px 0; }
   .numbers td { text-align: right; font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; padding: 4px 0 4px 12px; white-space: nowrap; }
@@ -423,6 +548,11 @@
   .numbers small { display: block; font-size: var(--text-meta); font-weight: var(--weight-regular); color: var(--text-muted); white-space: normal; }
   .numbers td.warn { color: var(--signal-warn); }
   .numbers td.unset { color: var(--text-muted); }
+  .numbers td.mono { font-family: var(--font-mono); font-size: 12px; white-space: normal; }
+  /* A field no rule limits: Any value can be true, with the why of the Owner (DEC-ED-57). */
+  .free { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-sub); font-size: var(--text-small); color: var(--text-primary); }
+  .free > :global(.icon) { font-size: 16px; margin-top: 2px; color: var(--text-muted); }
+  .free small { display: block; color: var(--text-secondary); font-size: var(--text-meta); line-height: 1.45; }
   .rule { height: 1px; margin: 0 16px; background: var(--tint-active); }
   .conclusion { margin: 0; padding: 10px 16px 12px; font-size: var(--text-small); line-height: 1.55; }
   .foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px 12px; border-top: 1px solid var(--tint-active); }

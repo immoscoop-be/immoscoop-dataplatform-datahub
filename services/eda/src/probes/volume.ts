@@ -69,6 +69,13 @@ function volumeParams(given: Record<string, unknown>, source: EdaSource): Record
   return params;
 }
 
+/** The period a value of a date falls in, as SQL: its day, or the week from a Monday for the period of an aggregate. */
+export function periodSql(source: EdaSource, field: string): string {
+  const type = source.resource.fields.find((candidate) => candidate.name === field)?.dataType ?? null;
+  const day = dayOf(field, type);
+  return unitOf(source, field) === 'week' ? `date_trunc(${day}, week(monday))` : day;
+}
+
 /**
  * One scan of the table, each date it is set on beside the others: per date and period the rows and the sum of the
  * field that adds up. Rows without a value for a date are left out of that date.
@@ -76,12 +83,7 @@ function volumeParams(given: Record<string, unknown>, source: EdaSource): Record
 export function volumeSql(context: ProbeContext): string {
   const { source, fields, params } = context;
   const measure = measureOf(source, params);
-  const periods = fields.map((field, index) => {
-    const type = source.resource.fields.find((candidate) => candidate.name === field)?.dataType ?? null;
-    const day = dayOf(field, type);
-    const period = unitOf(source, field) === 'week' ? `date_trunc(${day}, week(monday))` : day;
-    return `struct(${index} as date_index, ${period} as period)`;
-  });
+  const periods = fields.map((field, index) => `struct(${index} as date_index, ${periodSql(source, field)} as period)`);
   return `${heading('volumeOverTime', source)}
 select
   eda_dated.date_index,

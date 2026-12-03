@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  anyValueOf,
   appliesTo,
   asksReading,
   bestNext,
@@ -186,12 +187,20 @@ describe('the rules of Impossible values (FR-ED-25, DEC-ED-28)', () => {
     expect(impossibleDefaults({ dataType: 'BOOL', role: null })).toEqual([]);
   });
 
-  it('gives each kind of field its own rules, every rule to one kind, and none to a field that is neither', () => {
+  it('gives each kind of field its own rules, and Any value can be true to a text and a field that is neither a date nor a number (DEC-ED-57)', () => {
     expect(ruleKindOf({ dataType: 'TIMESTAMP' })).toBe('date');
     expect(ruleKindOf({ dataType: 'NUMERIC(10, 2)' })).toBe('number');
     expect(ruleKindOf({ dataType: 'STRING' })).toBe('text');
-    expect(ruleKindOf({ dataType: 'BOOL' })).toBeNull();
-    expect(Object.values(RULES_BY_KIND).flat().toSorted()).toEqual([...RULE_KINDS].toSorted());
-    expect(RULES_BY_KIND.text).toEqual(['onlyValues']);
+    expect(ruleKindOf({ dataType: 'BOOL' })).toBe('other');
+    expect([...new Set(Object.values(RULES_BY_KIND).flat())].toSorted()).toEqual([...RULE_KINDS].toSorted());
+    expect(RULES_BY_KIND.text).toEqual(['onlyValues', 'anyValue']);
+    expect(RULES_BY_KIND.other).toEqual(['anyValue']);
+    expect(Object.entries(RULES_BY_KIND).filter(([, rules]) => rules.includes('anyValue')).map(([kind]) => kind)).toEqual(['text', 'other']);
+  });
+
+  it('finds the rule Any value can be true among the rules of a field, with its why (DEC-ED-57)', () => {
+    expect(anyValueOf([{ by: 'owner', kind: 'anyValue', why: 'an identifier from the tracker' }])).toEqual({ by: 'owner', kind: 'anyValue', why: 'an identifier from the tracker' });
+    expect(anyValueOf([{ by: 'dataHub', kind: 'notNegative' }])).toBeUndefined();
+    expect(anyValueOf([])).toBeUndefined();
   });
 });

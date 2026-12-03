@@ -41,7 +41,7 @@ describe('Impossible values in words (FR-ED-25)', () => {
   const NOT_NEGATIVE: ImpossibleRule = { by: 'dataHub', kind: 'notNegative' };
   const NOT_ABOVE: ImpossibleRule = { by: 'owner', kind: 'notAbove', number: 500, condition: { kind: 'unless', field: 'lead_source', value: 'partner' } };
   const ONLY: ImpossibleRule = { by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] };
-  const base = { rows: 312, filled: 312, breaking: [], dates: null, numbers: null, texts: null, role: null };
+  const base = { rows: 312, filled: 312, breaking: [], dates: null, numbers: null, texts: null, where: null, role: null };
   const impossible = (subject: string, data: ImpossibleResult): ResultView => ({ subject, data, reading: data.broken === 0 ? 'expected' : 'look', yours: null });
   const results = [
     impossible('week_start', {
@@ -53,7 +53,8 @@ describe('Impossible values in words (FR-ED-25)', () => {
         { rule: MONDAY, broken: 2 },
       ],
       breaking: [{ value: '2026-11-03', rows: 2 }],
-      dates: { first: '2021-01-04', last: '2026-11-16' },
+      dates: { first: '2021-01-04', last: '2026-11-16', unit: 'week', periods: [{ start: '2021-01-04', rows: 150 }, { start: '2026-11-16', rows: 162 }], after: 0 },
+      where: { fields: ['lead_source', 'lead_channel'], date: null, combinations: [{ value: '2026-11-03', keys: ['partner', 'web'], day: null, rows: 2 }], first: null, last: null, shared: [] },
       role: 'period',
     }),
     impossible('lead_count', {
@@ -64,7 +65,7 @@ describe('Impossible values in words (FR-ED-25)', () => {
         { rule: NOT_NEGATIVE, broken: 0 },
         { rule: NOT_ABOVE, broken: 0 },
       ],
-      numbers: { lowest: 0, median: 20, highest: 400 },
+      numbers: { lowest: 0, median: 20, highest: 400, start: 0, width: 50, tailFrom: 450, bins: [100, 80, 60, 40, 20, 8, 3, 1, 0], tail: 0 },
       role: 'addsUp',
     }),
     impossible('lead_channel', {
@@ -75,6 +76,14 @@ describe('Impossible values in words (FR-ED-25)', () => {
       rules: [{ rule: ONLY, broken: 4 }],
       breaking: [{ value: 'tv', rows: 4 }],
       texts: { values: 3, top: [{ value: 'web', rows: 200 }, { value: 'mobile', rows: 86 }, { value: 'tv', rows: 4 }] },
+      where: {
+        fields: ['lead_source'],
+        date: 'week_start',
+        combinations: [{ value: 'tv', keys: ['partner'], day: '2026-10-19', rows: 2 }, { value: 'tv', keys: ['partner'], day: '2026-10-05', rows: 1 }, { value: 'tv', keys: ['partner'], day: '2026-10-12', rows: 1 }],
+        first: '2026-10-05',
+        last: '2026-10-19',
+        shared: [{ field: 'lead_source', value: 'partner' }],
+      },
     }),
   ];
 
@@ -92,7 +101,8 @@ describe('Impossible values in words (FR-ED-25)', () => {
   it('says per field on how many rows a rule is broken, and which, without the values of the data', () => {
     expect(conclusionOf('impossibleValues', results, [])).toBe(
       '`week_start` breaks a rule on 2 rows of 312 with a value: a Monday on 2. ' +
-        '`lead_channel` breaks a rule on 4 rows of 290 with a value: only 2 values the Owner ticked on 4. `lead_count` breaks none of its rules.',
+        '`lead_channel` breaks a rule on 4 rows of 290 with a value: only 2 values the Owner ticked on 4. They lie in all the same `lead_source`, `week_start` from 5 Oct 2026 to 19 Oct 2026. ' +
+        '`lead_count` breaks none of its rules.',
     );
     expect(conclusionOf('impossibleValues', [results[1] as ResultView], [])).toBe('No field it is set on has an impossible value: 1 field, 312 rows.');
   });
@@ -105,10 +115,31 @@ describe('Impossible values in words (FR-ED-25)', () => {
       ['lead_count', ['0', 'not negative; not above 500, unless `lead_source` is "partner"', '0 – 400'], false, null],
       ['lead_channel', ['4 · 1.4%', 'only "web", "mobile"', '3 values'], true, 'a value that breaks a rule is wrong for certain'],
     ]);
-    expect(table.rows[2]?.detail).toBe('`lead_channel` breaks a rule on 4 rows of 290 with a value: only "web", "mobile" on 4. The values that break one most: "tv" on 4. Its rules: only "web", "mobile".');
+    expect(table.rows[2]?.detail).toBe(
+      '`lead_channel` breaks a rule on 4 rows of 290 with a value: only "web", "mobile" on 4. They lie in all `lead_source` "partner", `week_start` from 5 Oct 2026 to 19 Oct 2026. The values that break one most: "tv" on 4. Its rules: only "web", "mobile".',
+    );
     const hidden = resultTable('impossibleValues', results, [], false);
-    expect(hidden.rows[2]?.detail).toBe('`lead_channel` breaks a rule on 4 rows of 290 with a value: only 2 values the Owner ticked on 4. Its rules: only 2 values the Owner ticked.');
+    expect(hidden.rows[2]?.detail).toBe(
+      '`lead_channel` breaks a rule on 4 rows of 290 with a value: only 2 values the Owner ticked on 4. They lie in all the same `lead_source`, `week_start` from 5 Oct 2026 to 19 Oct 2026. Its rules: only 2 values the Owner ticked.',
+    );
     expect(JSON.stringify(hidden.rows)).not.toMatch(/"tv"|partner|mobile/);
+  });
+
+  it('says of a field that holds Any value can be true that no rule limits it, with the why of the Owner (DEC-ED-57)', () => {
+    const FREE: ImpossibleRule = { by: 'owner', kind: 'anyValue', why: 'an identifier from the tracker' };
+    const lead = impossible('lead_id', { ...base, kind: 'text', broken: 0, rules: [{ rule: FREE, broken: 0 }] });
+    expect(ruleWords(FREE, false)).toBe('any value can be true: "an identifier from the tracker"');
+    expect(conclusionOf('impossibleValues', [results[1] as ResultView, lead], [])).toBe(
+      'No field it is set on has an impossible value: 2 fields, 312 rows. No rule limits `lead_id`: any value can be true.',
+    );
+    expect(conclusionOf('impossibleValues', [results[0] as ResultView, results[1] as ResultView, lead], [])).toBe(
+      '`week_start` breaks a rule on 2 rows of 312 with a value: a Monday on 2. `lead_count` breaks none of its rules. No rule limits `lead_id`: any value can be true.',
+    );
+    const table = resultTable('impossibleValues', [lead], [], false);
+    expect(table.rows.map((row) => [row.subject, row.cells, row.asks, row.why])).toEqual([['lead_id', ['0', 'any value can be true: "an identifier from the tracker"', '–'], false, null]]);
+    expect(table.rows[0]?.detail).toBe(
+      'No rule limits `lead_id`: any value can be true, as the Owner says: "an identifier from the tracker". Its rules: any value can be true: "an identifier from the tracker".',
+    );
   });
 
   it('keeps the values of the data out of what Claude reads unless results may reach it (FR-CL-28)', () => {
@@ -116,8 +147,19 @@ describe('Impossible values in words (FR-ED-25)', () => {
     expect(compactData('impossibleValues', channel, true)).toEqual(channel);
     const kept = compactData('impossibleValues', channel, false);
     expect(kept).toMatchObject({ broken: 4, breaking: [{ rows: 4 }], texts: { values: 3, top: [{ rows: 200 }, { rows: 86 }, { rows: 4 }] } });
+    expect(kept.where).toEqual({
+      fields: ['lead_source'],
+      date: 'week_start',
+      combinations: [{ day: '2026-10-19', rows: 2 }, { day: '2026-10-05', rows: 1 }, { day: '2026-10-12', rows: 1 }],
+      first: '2026-10-05',
+      last: '2026-10-19',
+      shared: [{ field: 'lead_source' }],
+    });
     expect(kept.rules).toEqual([{ kind: 'onlyValues', by: 'owner', rule: 'only 2 values the Owner ticked', broken: 4 }]);
-    expect(JSON.stringify(kept)).not.toMatch(/tv|web|mobile/);
+    expect(JSON.stringify(kept)).not.toMatch(/tv|web|mobile|partner/);
+    // The periods of a date and the bins of a number stay in Data Hub: the chart draws them.
+    expect(compactData('impossibleValues', results[0]?.data as ImpossibleResult, true).dates).toEqual({ first: '2021-01-04', last: '2026-11-16', unit: 'week', periods: 2, after: 0 });
+    expect(compactData('impossibleValues', results[1]?.data as ImpossibleResult, false).numbers).toEqual({ lowest: 0, median: 20, highest: 400 });
   });
 });
 

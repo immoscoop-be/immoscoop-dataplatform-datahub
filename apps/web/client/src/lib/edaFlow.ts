@@ -20,6 +20,7 @@ const HOW: Readonly<Partial<Record<ProbeKey, string>>> = {
   distributionOfCategories: 'eda.flow.how.distributionOfCategories',
   dateRange: 'eda.flow.how.dateRange',
   disguisedNulls: 'eda.flow.how.disguisedNulls',
+  impossibleValues: 'eda.flow.how.impossibleValues',
 };
 
 /** The Learning Card of an EDA-Probe, where one is written. */
