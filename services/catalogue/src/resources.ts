@@ -270,10 +270,30 @@ export type ExploreOutcome = { outcome: 'done'; explored: boolean; level: number
 /** What deprecating a Resource, or taking it away, came to (FR-SR-50). */
 export type DeprecateOutcome = 'done' | 'not_found' | 'not_published' | 'not_deprecated' | 'invalid';
 
+/** How many a relation type points to, as the Domain Model gives it: `either` while it gives both (DEC-RC-05). */
+export type RelationCardinality = 'one' | 'many' | 'either';
+
 /** A mapping of a Resource with the other Resources that carry the same identity (FR-RC-08, FR-RC-09). */
 export interface Related extends Pick<Mapping, 'field' | 'kind' | 'relationType' | 'identity' | 'inDomainModel'> {
-  /** The Resources the viewer sees that carry the identity too, with the field that carries it. */
-  resources: { id: string; displayName: string; level: number; field: string }[];
+  /**
+   * The cardinality of its relation type in the Domain Model, for the kind of a relationship (DEC-ED-62); null for a
+   * field mapped as `is` or `performedBy`, a type the Domain Model does not have, or while registry does not answer.
+   */
+  cardinality: RelationCardinality | null;
+  /**
+   * The Resources the viewer sees that carry the identity too, with the field that carries it and how it is mapped
+   * there, its model type and the fields of its Grain, so that the lists of Relationships hold can be told (DEC-ED-50).
+   */
+  resources: { id: string; displayName: string; level: number; field: string; kind: MappingKind; modelType: ModelType | null; grain: string[] }[];
+}
+
+/** What createResources asks outside its database. */
+export interface ResourcesOptions {
+  /**
+   * The cardinality of every relation type of the Domain Model, by name, as registry gives it to catalogue (DEC-ED-62);
+   * a throw, as when registry or the collector does not answer, leaves the cardinalities null.
+   */
+  relationTypes?: () => Promise<ReadonlyMap<string, RelationCardinality>>;
 }
 
 /** A Resource on a Node of the lineage, as the viewer may see it (FR-SR-54). */
@@ -634,7 +654,7 @@ const gapWords = (text: string) => (text.length > 200 ? `${text.slice(0, 199)}â€
 /** A Business Description is written from 2 Â· Described on (DEC-MR-10). */
 const DESCRIBED = 2;
 
-export function createResources(db: Kysely<CatalogueDatabase>): Resources {
+export function createResources(db: Kysely<CatalogueDatabase>, options: ResourcesOptions = {}): Resources {
   async function write(trx: Database, resourceId: string, logId: ResourceLogId, params: Record<string, string>, actorId: string | null = null) {
     await trx.insertInto('resourceLog').values({ resourceId, logId, params, actorId }).execute();
   }
@@ -1776,18 +1796,36 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
           : await db
               .selectFrom('resourceMappings as m')
               .innerJoin('resources as r', 'r.id', 'm.resourceId')
-              .select(['m.identity', 'm.field', 'r.id', 'r.displayName', 'r.level'])
+              .select(['m.identity', 'm.field', 'm.kind', 'r.id', 'r.displayName', 'r.level', 'r.modelType', 'r.grain'])
               .where('m.identity', 'in', identities)
               .where('r.id', '<>', id)
               .where('r.withdrawnAt', 'is', null)
               .$if(scope !== null, (query) => query.where(inScope(scope!)))
               .orderBy(sql`lower(r.display_name)`)
               .execute();
+      // The cardinalities only when a relation needs them; without registry they stay unknown, never guessed.
+      let cardinalities: ReadonlyMap<string, RelationCardinality> = new Map();
+      if (options.relationTypes && mappings.some((mapping) => mapping.kind === 'relation')) {
+        try {
+          cardinalities = await options.relationTypes();
+        } catch {
+          cardinalities = new Map();
+        }
+      }
       return mappings.map((mapping) => ({
         ...mapping,
+        cardinality: mapping.kind === 'relation' && mapping.relationType ? (cardinalities.get(mapping.relationType) ?? null) : null,
         resources: carriers
           .filter((carrier) => carrier.identity === mapping.identity)
-          .map((carrier) => ({ id: carrier.id, displayName: carrier.displayName, level: carrier.level, field: carrier.field })),
+          .map((carrier) => ({
+            id: carrier.id,
+            displayName: carrier.displayName,
+            level: carrier.level,
+            field: carrier.field,
+            kind: carrier.kind,
+            modelType: carrier.modelType,
+            grain: carrier.grain,
+          })),
       }));
     },
 

@@ -2531,16 +2531,16 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     // One step per needed EDA-Probe, grouped under its EDA-Step, the coming ones counted.
     expect([...document.querySelectorAll('.box li.group')].map((group) => group.textContent)).toEqual(['Basis', 'Hiaten', 'Gewicht', 'Juistheid']);
     expect(guide.getByText('0 van 10 nodige EDA-Probes af')).toBeTruthy();
-    // Date range and Disguised nulls run now (FR-ED-18, FR-ED-19); Relationships hold is still coming.
+    // Date range, Disguised nulls and Relationships hold run now (FR-ED-18, FR-ED-19, FR-ED-26).
     expect(guide.getByRole('button', { name: /^Datumbereik/ }).textContent).toContain('Nog niet toegevoegd');
     expect(guide.getByRole('button', { name: /^Verkapte lege waarden/ }).textContent).toContain('Nog niet toegevoegd');
-    expect(guide.getByRole('button', { name: /^De relaties kloppen/ }).textContent).toContain('Komt eraan: Data Hub voert hem nog niet uit');
+    expect(guide.getByRole('button', { name: /^De relaties kloppen/ }).textContent).toContain('Nog niet toegevoegd');
     expect(guide.getByRole('button', { name: /^De Grain klopt/ }).textContent).toContain('Nog niet toegevoegd');
     // The step to do now is the best next step, as the page proposes it, unfolded: The grain holds, while it is open,
     // whatever else misses more (DEC-ED-37).
     expect(guide.getByRole('button', { name: /^De Grain klopt/ }).getAttribute('aria-expanded')).toBe('true');
     expect(guide.getByRole('button', { name: /^Lege waarden per Key Field/ }).getAttribute('aria-expanded')).toBe('false');
-    expect(guide.getByText(/Nog 10 te gaan, waarvan 2 eraan komen: ze tellen toch mee/)).toBeTruthy();
+    expect(guide.getByText(/Nog 10 te gaan, waarvan 1 eraan komt: ze tellen toch mee/)).toBeTruthy();
     // It stays open on every other page; its Resource leads back to its EDA, where, opened there, it stays open.
     await fireEvent.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Query' }));
     const away = within(await box());

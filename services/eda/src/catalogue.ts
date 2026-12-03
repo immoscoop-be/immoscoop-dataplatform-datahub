@@ -33,9 +33,26 @@ export interface SeenResource {
   collection: { id: string; name: string };
 }
 
+/**
+ * A mapping of a Resource with the Resources the User sees that carry its identity (FR-RC-09), as `GET
+ * /resources/{id}/related` of catalogue answers it: how each carries it, its model type and Grain, and the cardinality
+ * of the relation type, for the lists and the kind of Relationships hold (DEC-ED-50, DEC-ED-62).
+ */
+export interface RelatedMapping {
+  field: string;
+  kind: 'is' | 'relation' | 'performedBy';
+  relationType: string | null;
+  identity: string;
+  /** Null for `is` and `performedBy`, or when catalogue could not read it from registry. */
+  cardinality: 'one' | 'many' | 'either' | null;
+  resources: { id: string; displayName: string; level: number; field: string; kind: 'is' | 'relation' | 'performedBy'; modelType: ModelType | null; grain: string[] }[];
+}
+
 export interface Catalogue {
   /** The Resource, if the User may see it; null when they may not, which catalogue answers as not found. */
   resource(id: string, authorization: string): Promise<EdaSource | null>;
+  /** The mappings of a Resource with the Resources the User sees that carry their identity; null when they may not see it. */
+  related(id: string, authorization: string): Promise<RelatedMapping[] | null>;
   /** The name of a Collection the User sees; null when they may not see it. */
   collectionName(id: string, authorization: string): Promise<string | null>;
   /** The Resources the User sees in the Collections they see, in the order of catalogue; withdrawn ones left out. */
@@ -146,6 +163,17 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
     async resource(id, authorization) {
       const body = await read<{ resource: CatalogueResource }>(`/resources/${encodeURIComponent(id)}`, authorization, 'a Resource');
       return body ? sourceOf(body.resource) : null;
+    },
+
+    async related(id, authorization) {
+      const body = await read<{ related: RelatedMapping[] }>(`/resources/${encodeURIComponent(id)}/related`, authorization, 'the related Resources');
+      if (!body) return null;
+      // A catalogue that does not tell how a Resource carries an identity yet leaves it a relation: no list then.
+      return body.related.map((mapping) => ({
+        ...mapping,
+        cardinality: mapping.cardinality ?? null,
+        resources: mapping.resources.map((resource) => ({ ...resource, kind: resource.kind ?? 'relation', modelType: resource.modelType ?? null, grain: resource.grain ?? [] })),
+      }));
     },
 
     async collectionName(id, authorization) {

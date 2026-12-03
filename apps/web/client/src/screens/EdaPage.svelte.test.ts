@@ -16,6 +16,8 @@ import {
   type ProbeKey,
   type ProbeView,
   type ProbeResult,
+  type RelationshipListsAnswer,
+  type RelationshipsResult,
   type ResultView,
   type RunAnswer,
   type RunView,
@@ -26,7 +28,8 @@ import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { KnownGap, Pitfall, ResourceDetail } from '../lib/catalogue.js';
-import type { EdaClient, EdaRecorder, EdaTable } from '../lib/eda.js';
+import type { EdaClient, EdaRecorder, EdaTable, EdaTalk } from '../lib/eda.js';
+import type { MessagesClient } from '../lib/messages.js';
 import type { EdaTab } from '../lib/routes.js';
 import { TEXTS } from '../texts/index.js';
 import EdaPage from './EdaPage.svelte';
@@ -353,7 +356,7 @@ const CHANNELS: ValuesAnswer = {
 };
 
 /** eda as the page meets it: the EDA it holds, and what a run or a reading answers. */
-function fakeEda(view: EdaView | null, answers: (RunAnswer | { state: 'needsRule'; fields: string[] })[] = [], values: ValuesAnswer[] = []) {
+function fakeEda(view: EdaView | null, answers: (RunAnswer | { state: 'needsRule'; fields: string[] })[] = [], values: ValuesAnswer[] = [], lists: RelationshipListsAnswer = { fields: [] }) {
   let now = view;
   const client = {
     get: vi.fn(async () => structuredClone(now)),
@@ -364,6 +367,8 @@ function fakeEda(view: EdaView | null, answers: (RunAnswer | { state: 'needsRule
       if (answer.state === 'ran') now = answer.eda;
       return structuredClone(answer);
     }),
+    // The lists each field can be matched against, for Relationships hold (DEC-ED-50).
+    lists: vi.fn(async (): Promise<RelationshipListsAnswer> => structuredClone(lists)),
     // The values of a text, for only these values of Impossible values (FR-ED-25).
     values: vi.fn(async (): Promise<ValuesAnswer> => structuredClone(values.shift() ?? { state: 'refused', bytes: null, reason: 'nothing more' })),
     read: vi.fn(async (_id: string, probe: ProbeKey, subject: string, reading: 'expected' | 'known' | 'problem') => {
@@ -433,13 +438,15 @@ function show(
     probe?: ProbeKey | null;
     answers?: (RunAnswer | { state: 'needsRule'; fields: string[] })[];
     values?: ValuesAnswer[];
+    lists?: RelationshipListsAnswer;
+    talk?: EdaTalk;
     recorder?: ReturnType<typeof fakeRecorder>;
     onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
     table?: (id: string) => Promise<EdaTable>;
     onguide?: () => void;
   } = {},
 ) {
-  const client = fakeEda(view, options.answers, options.values);
+  const client = fakeEda(view, options.answers, options.values, options.lists);
   const onchanged = vi.fn();
   const go = vi.fn();
   const { rerender } = render(EdaPage, {
@@ -453,6 +460,7 @@ function show(
     ...(options.onquery ? { canQuery: true, onquery: options.onquery } : {}),
     ...(options.table ? { table: options.table } : {}),
     ...(options.onguide ? { onguide: options.onguide } : {}),
+    ...(options.talk ? { talk: options.talk } : {}),
   });
   return { client, onchanged, go, rerender };
 }
@@ -559,7 +567,7 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     expect(setup.getByRole('img', { name: 'Gaps: 1 of 2 needed' })).toBeTruthy();
     expect(setup.getByRole('img', { name: 'Relations between fields: None needed' })).toBeTruthy();
     // Needed EDA-Probes Data Hub does not run yet are coming, and still count (OP-ED-09).
-    expect(setup.getByText(/2 needed EDA-Probes are coming/)).toBeTruthy();
+    expect(setup.getByText(/1 needed EDA-Probe is coming/)).toBeTruthy();
     expect(setup.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['The rows1 of 3 needed', 'The Key Fields4 started, 0 complete', 'Two columns togetherNone needed', 'Other Resources0 of 1 needed']);
     expect(setup.getByText(/The last EDA-Probe ran on 21 Nov, by An Claes\./)).toBeTruthy();
 
@@ -596,7 +604,7 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
       'Nulls Nulls per Key Field: Waits for your reading',
       'Disguised Disguised nulls: Needed, not set on it yet',
       'Categories Distribution of categories: Needed, not set on it yet',
-      'Relationships · Coming Relationships hold: Needed, coming: Data Hub does not run it yet',
+      'Relationships Relationships hold: Needed, not set on it yet',
     ]);
     expect(rows[3]?.querySelector('.chip.issue')?.textContent).toBe('Nulls');
     expect(rows[0]?.querySelector('.holds')?.textContent).toBe('week_start is always filled.');
@@ -886,13 +894,18 @@ describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
     expect(disguised.textContent).toContain('Needed');
     expect(disguised.textContent).toContain('Open');
     expect(disguised.getAttribute('href')).toBe('/eda/r2/probes/disguisedNulls');
+    // Relationships hold runs now: Open, to add it (FR-ED-26).
+    const relations = sheet.getByRole('link', { name: /Relationships hold/ });
+    expect(relations.textContent).toContain('Needed');
+    expect(relations.textContent).toContain('Open');
+    expect(relations.getAttribute('href')).toBe('/eda/r2/probes/relationshipsHold');
     // Coming: quieter, still Needed, and it opens nothing.
-    const row = sheet.getByText('Relationships hold').closest('.row') as HTMLElement;
+    const row = sheet.getByText('Spread').closest('.row') as HTMLElement;
     expect(row.tagName).toBe('DIV');
     expect(row.getAttribute('aria-disabled')).toBe('true');
     expect(row.textContent).toContain('Coming');
     expect(row.textContent).toContain('Needed');
-    expect(sheet.queryByRole('link', { name: /Relationships hold/ })).toBeNull();
+    expect(sheet.queryByRole('link', { name: /^Spread/ })).toBeNull();
     expect(sheet.getByText('Settling between EDA-Reruns').closest('.row')?.textContent).toContain('On request');
     // Set on part of what it needs.
     const nulls = sheet.getByRole('link', { name: /Nulls per Key Field/ });
@@ -1426,6 +1439,147 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     await screen.findByRole('article', { name: 'week_start' });
     expect(screen.queryByRole('button', { name: /Open in Query|in Query/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /no rows/ })).toBeNull();
+  });
+});
+
+/** lead_source and lead_channel both mapped to an Entity, for Relationships hold (FR-ED-26). */
+const RELATED: EdaResource = { ...WEEKLY, fields: WEEKLY.fields.map((field) => (field.name === 'lead_channel' ? { ...field, mapped: true } : field)) };
+
+/**
+ * The lists of its fields (DEC-ED-50): lead_source against two, the one whose Grain it is alone proposed, an aggregate
+ * that only groups by it not offered; lead_channel against none the User may see (DEC-ED-60).
+ */
+const LISTS: RelationshipListsAnswer = {
+  fields: [
+    {
+      field: 'lead_source',
+      identity: 'leadSource.code',
+      mapping: 'relation',
+      relationType: 'comesFrom',
+      kind: 'manyToOne',
+      lists: [
+        { id: 'r8', displayName: 'Lead sources', level: 3, modelType: 'dimension', grain: ['source_code'], field: 'source_code', grainAlone: true },
+        { id: 'r9', displayName: 'Lead source history', level: 1, modelType: 'state', grain: ['source_code', 'valid_from'], field: 'source_code', grainAlone: false },
+      ],
+      proposed: 'r8',
+      chosen: null,
+      grouped: [{ id: 'r5', displayName: 'Leads per source', modelType: 'aggregate' }],
+    },
+    { field: 'lead_channel', identity: 'leadChannel.code', mapping: 'is', relationType: null, kind: 'manyToOne', lists: [], proposed: null, chosen: null, grouped: [] },
+  ],
+};
+
+/** lead_source against Lead sources: two values find no row, eight sources are never pointed at (FR-ED-26). */
+const SOURCES: RelationshipsResult = {
+  kind: 'manyToOne',
+  drawn: 'manyToOne',
+  relationType: 'comesFrom',
+  identity: 'leadSource.code',
+  list: { id: 'r8', displayName: 'Lead sources', field: 'source_code' },
+  left: { rows: 16224, values: 14 },
+  right: { rows: 20, values: 20 },
+  weight: 'left',
+  found: 16094,
+  top: [
+    { value: 'web', rows: 9000, finds: 1 },
+    { value: 'app', rows: 4000, finds: 1 },
+    { value: 'partner', rows: 1239, finds: 1 },
+  ],
+  tail: { values: 9, rows: 1855, finds: 9, first: [{ value: 'tv', rows: 400 }] },
+  none: { values: 2, rows: 130, most: [{ value: 'unknown', rows: 100 }, { value: 'n/a', rows: 30 }] },
+  twice: { values: 0, rows: 0 },
+  never: { values: 8, rows: 8, first: ['fax', 'mail', 'phone', 'print', 'shop'] },
+  everyOnce: false,
+  many: null,
+};
+
+/** The Request for a list of leadChannel, as catalogue answers it once sent (MSG-RES-12, DEC-ED-60). */
+const ASKED = {
+  id: 'm12',
+  type: 'MSG-RES-12',
+  kind: 'request',
+  subject: { kind: 'resource', id: 'r2', name: 'Weekly lead volume', collection: { id: 'c1', name: 'Credit leads' }, exists: true },
+  writer: { id: '1', name: 'An Claes', as: null },
+  params: { writer: 'An Claes', subject: 'Weekly lead volume', field: 'lead_channel', identity: 'leadChannel.code', entity: 'leadChannel', text: 'We need the channels.' },
+  state: 'waiting',
+  createdAt: '2026-12-03T10:00:00Z',
+  lastAt: '2026-12-03T10:00:00Z',
+  replies: [],
+  replyCount: 0,
+  unread: false,
+  mine: true,
+  mayClose: true,
+};
+
+describe('Relationships hold (FR-ED-26, DEC-ED-50, DEC-ED-60)', () => {
+  it('matches each mapped field against a list on the grey of its row, the proposed one first, and runs with only the list changed', async () => {
+    const { client } = show(viewOf({}, RELATED), { probe: 'relationshipsHold', lists: LISTS });
+    const select = (await screen.findByRole('combobox', { name: 'What lead_source is matched against' })) as HTMLSelectElement;
+    expect(client.lists).toHaveBeenCalledWith('r2');
+    expect([...select.options].map((option) => option.textContent)).toEqual(['Lead sources · proposed', 'Lead source history']);
+    expect(select.value).toBe('r8');
+    // The chosen list: its Level, model type and Grain, why Data Hub proposes it, and what is not offered.
+    const source = row('lead_source');
+    expect(source.textContent).toContain('dimension');
+    expect(source.textContent).toContain('Grain source_code');
+    expect(source.textContent).toContain('Proposed by Data Hub: source_code alone is its Grain, one row per value.');
+    expect(source.textContent).toContain('Leads per source only groups by it, so it is not offered.');
+    expect(source.textContent).toContain('An empty value is left to Nulls per Key Field.');
+    expect(source.textContent).toContain('Many to one');
+    // A field without a list says so, naming only its identity; without Messages it offers no Request.
+    const channel = row('lead_channel');
+    expect(channel.textContent).toContain('No Resource you may see carries leadChannel.code as the identity of its rows.');
+    expect(within(channel).queryByRole('button', { name: /Ask the Data Team/ })).toBeNull();
+    // The line of the run: what it reads and matches against, and the field it leaves out.
+    expect(line().textContent).toContain('It reads lead_source over the whole history, and Lead sources, which it is matched against');
+    expect(line().textContent).toContain('lead_channel has nothing you may see to match against: Run leaves it out, not covered.');
+    // Another list chosen: it says so, and the run takes only what changed.
+    await fireEvent.change(select, { target: { value: 'r9' } });
+    expect(row('lead_source').textContent).toContain('Chosen by you. Proposed by Data Hub: Lead sources.');
+    expect(line().textContent).toContain('and Lead source history, which it is matched against');
+    await fireEvent.click(within(line()).getByRole('button', { name: /^Run$/ }));
+    expect(client.run).toHaveBeenLastCalledWith('r2', 'relationshipsHold', { fields: ['lead_source', 'lead_channel'], params: { lists: { lead_source: 'r9' } } });
+  });
+
+  it('asks the Data Team for a list for a field without one, and once sent says on its row and the line of the run that the Request waits', async () => {
+    let sent: unknown[] = [];
+    const messages = {
+      on: vi.fn(async () => ({ messages: structuredClone(sent) })),
+      askList: vi.fn(async () => {
+        sent = [ASKED];
+        return { outcome: 'sent', message: structuredClone(ASKED) };
+      }),
+    };
+    const talk: EdaTalk = { client: messages as unknown as MessagesClient, writes: ['question', 'remark'], decides: false, ownerOf: () => 'Credit' };
+    show(viewOf({}, RELATED), { probe: 'relationshipsHold', lists: LISTS, talk });
+    await waitFor(() => expect(row('lead_channel').textContent).toContain('No Resource you may see carries leadChannel.code'));
+    expect(row('lead_channel').textContent).toContain('Nothing to match against: no Resource you may see lists leadChannel.');
+    await fireEvent.click(within(row('lead_channel')).getByRole('button', { name: /Ask the Data Team/ }));
+    const form = within(await screen.findByRole('region', { name: 'A list of leadChannel is asked for' }));
+    await fireEvent.click(form.getByRole('button', { name: 'Send to the Data Team' }));
+    await waitFor(() => expect(messages.askList).toHaveBeenCalledWith('r2', expect.objectContaining({ field: 'lead_channel', identity: 'leadChannel.code' })));
+    await waitFor(() => expect(row('lead_channel').textContent).toContain('A list of leadChannel is asked for: sent by you to the Data Team.'));
+    expect(within(row('lead_channel')).getByRole('button', { name: /See the Request/ })).toBeTruthy();
+    expect(line().textContent).toContain('Your Request for a list waits with the Data Team.');
+  });
+
+  it('draws a result: the kind first, the flow, what calls for a look in a sentence, and asks whether every value finds exactly one row', async () => {
+    const relations = ran(['lead_source'], [['lead_source', SOURCES, 'look']], { params: { lists: { lead_source: 'r8' } } });
+    // Set on both fields, it ran on lead_source alone: lead_channel has no list (DEC-ED-60).
+    const view = viewOf({ relationshipsHold: relations }, RELATED);
+    (view.probes.find((one) => one.key === 'relationshipsHold') as ProbeView).fields = ['lead_source', 'lead_channel'];
+    show(view, { probe: 'relationshipsHold', lists: { fields: [{ ...(LISTS.fields[0] as RelationshipListsAnswer['fields'][number]), chosen: 'r8' }, LISTS.fields[1] as RelationshipListsAnswer['fields'][number]] } });
+    const card = await screen.findByRole('article', { name: 'lead_source' });
+    expect(card.textContent).toContain('Many to one');
+    expect(card.textContent).toContain('Does every value find exactly one row?');
+    expect(card.querySelector('svg')).toBeTruthy();
+    expect(line().querySelector('.conclusion')?.textContent).toBe(
+      '2 values find no row in Lead sources, on 130 rows (0.8%). The other 16,094 rows each find their one row, so a join doubles nothing. 8 of the 20 values in Lead sources are never pointed at.',
+    );
+    // A field without a list stays out, not covered, and the EDA-Probe incomplete.
+    expect(line().textContent).toContain('The EDA-Probe stays incomplete while lead_channel is not covered.');
+    expect(row('lead_channel').textContent).toContain('Nothing to match against: no Resource you may see lists leadChannel.');
+    expect(within(row('lead_channel')).queryByRole('article')).toBeNull();
   });
 });
 

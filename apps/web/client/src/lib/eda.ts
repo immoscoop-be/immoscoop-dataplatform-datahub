@@ -20,6 +20,7 @@ import {
   type OwnerReading,
   type ProbeKey,
   type ProbeView,
+  type RelationshipListsAnswer,
   type ResultView,
   RULE_KINDS,
   RULES_BY_KIND,
@@ -39,6 +40,7 @@ import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { createCall, NotFound, Refused } from './api.js';
 import type { Catalogue, Details, KnownGap, Pitfall, ResourceDetail } from './catalogue.js';
 import type { Config } from './config.js';
+import type { MessagesClient } from './messages.js';
 import type { Storage } from './query.js';
 import type { Session } from './session.js';
 
@@ -163,6 +165,13 @@ export function createEda(config: Config, session: Pick<Session, 'accessToken'>,
       return answerOf<ValuesAnswer>(() => call(`${of(id)}/probes/impossibleValues/values`, { method: 'POST', body: { field, ...(approve ? { approve: true } : {}) } }));
     },
     /**
+     * The lists each mapped field can be matched against in Relationships hold (DEC-ED-50, TR-ED-16): those the User
+     * sees, in the order Data Hub proposes them, with the one the EDA keeps. It reads no data and changes nothing.
+     */
+    async lists(id: string): Promise<RelationshipListsAnswer> {
+      return (await (await call(`${of(id)}/probes/relationshipsHold/lists`)).json()) as RelationshipListsAnswer;
+    },
+    /**
      * Digs into a selection of its rows against the rest (FR-ED-20, TR-ED-12), as a run does: it ran, it waits for the
      * User to approve it, or it cannot run, with why. Nothing of it is kept.
      */
@@ -283,6 +292,13 @@ export const PROBE_ABOUT: Readonly<Partial<Record<ProbeKey, { does: string; why:
     empty: 'eda.about.impossibleValues.empty',
     gets: 'eda.about.impossibleValues.gets',
     notHere: 'eda.params.impossible.not',
+  },
+  relationshipsHold: {
+    does: 'eda.about.relationshipsHold.does',
+    why: 'eda.about.relationshipsHold.why',
+    setOn: 'eda.about.relationshipsHold.setOn',
+    empty: 'eda.about.relationshipsHold.empty',
+    gets: 'eda.about.relationshipsHold.gets',
   },
 };
 
@@ -860,9 +876,9 @@ export function volumeBlocks(result: Pick<VolumeResult, 'periods' | 'empty' | 'c
 /**
  * Which fields an EDA-Probe can be set on besides those it needs: any field, the dates, the numbers or the texts
  * (DEC-ED-17); for Impossible values a field a rule fits, a date, a number or a text, that is not mapped to an Entity
- * (DEC-ED-31).
+ * (DEC-ED-31); for Relationships hold a field mapped to an Entity (FR-ED-26).
  */
-const FITS: Readonly<Partial<Record<ProbeKey, 'any' | 'date' | 'number' | 'text' | 'rule'>>> = {
+const FITS: Readonly<Partial<Record<ProbeKey, 'any' | 'date' | 'number' | 'text' | 'rule' | 'mapped'>>> = {
   nullsPerKeyField: 'any',
   disguisedNulls: 'any',
   volumeOverTime: 'date',
@@ -870,6 +886,7 @@ const FITS: Readonly<Partial<Record<ProbeKey, 'any' | 'date' | 'number' | 'text'
   distributionOfNumbers: 'number',
   distributionOfCategories: 'text',
   impossibleValues: 'rule',
+  relationshipsHold: 'mapped',
 };
 
 /** Whether a field fits an EDA-Probe, so that a row of it can be added (DEC-ED-17). */
@@ -877,11 +894,25 @@ export function fitsProbe(probe: ProbeKey, field: Pick<EdaField, 'dataType'> & P
   const kind = FITS[probe];
   // Any field that is not mapped: a field that is neither a date, a number nor a text holds Any value can be true (DEC-ED-57).
   if (kind === 'rule') return !field.mapped;
+  if (kind === 'mapped') return field.mapped === true;
   return kind === 'any' || (kind !== undefined && kindOf(field.dataType) === kind);
 }
 
 /** The EDA-Probes set on dates, which add a date rather than a field (DEC-UX-385). */
 export const onDates = (probe: ProbeKey): boolean => probe === 'volumeOverTime' || probe === 'dateRange';
+
+/**
+ * The Messages of the Resource of an EDA, for Ask the Data Team on Relationships hold (DEC-ED-60): the Messages, the
+ * kinds the User may write, whether they decide on Requests, the Owner Unit of a Collection by its ID, and what to tell
+ * the app once a Message changed.
+ */
+export interface EdaTalk {
+  client: MessagesClient;
+  writes: readonly string[];
+  decides: boolean;
+  ownerOf: (collection: string) => string | null;
+  onchanged?: () => void;
+}
 
 /**
  * What the detail of an EDA-Probe records from a reading (DEC-ED-38, DEC-UX-388): the Resource Card, read for what was

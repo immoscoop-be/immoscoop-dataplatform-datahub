@@ -9,16 +9,17 @@ import { grainHolds } from './grain.js';
 import { impossibleValues } from './impossible.js';
 import { nullsPerKeyField } from './nulls.js';
 import type { ProbeSetting, RunnableProbe } from './probe.js';
+import { relationshipsHold } from './relationships.js';
 import { volumeOverTime } from './volume.js';
 
-export type { Outcome, ProbeContext, ProbeSetting, RunnableProbe } from './probe.js';
+export type { ListSource, Outcome, ProbeContext, ProbeSetting, RelationField, RunnableProbe } from './probe.js';
 export { checkSelection, disguisedOf, isWholeTable, parseSelection } from './selection.js';
 export { AnswerMismatch } from './sql.js';
 
 /**
  * The EDA-Probes Data Hub runs, each in a module of its own, in the order of the table: the four of the first build
- * (DEC-ED-26), Date range and Distribution of categories (FR-ED-17, FR-ED-18), Disguised nulls (DEC-ED-35) and
- * Impossible values (FR-ED-25).
+ * (DEC-ED-26), Date range and Distribution of categories (FR-ED-17, FR-ED-18), Disguised nulls (DEC-ED-35),
+ * Impossible values (FR-ED-25) and Relationships hold (FR-ED-26).
  */
 export const RUNNERS: Readonly<Partial<Record<ProbeKey, RunnableProbe>>> = {
   grainHolds,
@@ -29,6 +30,7 @@ export const RUNNERS: Readonly<Partial<Record<ProbeKey, RunnableProbe>>> = {
   distributionOfNumbers,
   distributionOfCategories,
   impossibleValues,
+  relationshipsHold,
 };
 
 /** Why an EDA-Probe is not run as asked: what was asked does not fit (400), or it cannot run on this Resource (422). */
@@ -96,6 +98,8 @@ export function settingOf(
       const field = source.resource.fields.find((candidate) => candidate.name === name);
       if (!field) return { problem: 'invalid', message: `${name} is no field of this Resource.` };
       if (!fits(field.dataType)) return { problem: 'invalid', message: `${name} is not ${kind}, which ${PROBES[probe].name} is set on.` };
+      // Relationships hold is set on a field mapped to an Entity (DEC-ED-19).
+      if (PROBES[probe].target === 'mapped' && !field.mapped) return { problem: 'invalid', message: `${name} is not mapped to an Entity, which ${PROBES[probe].name} is set on.` };
     }
     fields = order.filter((name) => given.fields?.includes(name));
     if (fields.length === 0) return { problem: 'invalid', message: 'Choose at least one field.' };

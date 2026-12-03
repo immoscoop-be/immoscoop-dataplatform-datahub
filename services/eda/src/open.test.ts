@@ -42,6 +42,46 @@ describe('what a User opens in Query from the EDA (DEC-ED-45)', () => {
   });
 });
 
+describe('a finding of Relationships hold opened in Query (TR-ED-16)', () => {
+  it('names a part of the relationship of one field, and no rows', () => {
+    const none = { label: 'Without a lead source', relation: { kind: 'none' } };
+    expect(parseOpen({ field: 'lead_source', finding: none })).toEqual({
+      field: 'lead_source',
+      finding: { label: 'Without a lead source', selection: { where: [] }, relation: { kind: 'none' } },
+      again: false,
+    });
+    // The whole table as its selection says the same.
+    expect(parseOpen({ field: 'lead_source', finding: { ...none, selection: { where: [] } } })).toMatchObject({ finding: { relation: { kind: 'none' } } });
+    expect(parseOpen({ finding: none })).toBe('A finding of a relation is about one field.');
+    expect(parseOpen({ field: 'lead_source', finding: { ...none, selection: GAP.selection } })).toBe('A finding of a relation takes no selection of rows.');
+    expect(parseOpen({ field: 'lead_source', finding: { label: 'Some', relation: { kind: 'some' } } })).toBe('The kind of a relation is value, tail, none, twice, never, unpaired, group or band.');
+  });
+
+  it('says what it lists and what it was matched against', () => {
+    const list = {
+      source: { ...LEADS, resource: { ...LEADS.resource, displayName: 'Lead sources' }, fullName: 'immoscoop-dataplatform.dbt_prod_stacks.lead_sources' },
+      field: 'lead_id',
+    };
+    const relations = { lead_source: { field: 'lead_source', identity: 'leadSource.code', kind: 'manyToOne' as const, relationType: 'references', list, entities: [], other: null } };
+    const finding: Finding = { label: 'Without a lead source', selection: { where: [] }, relation: { kind: 'none' } };
+    const sql = readableSql({
+      probe: 'relationshipsHold',
+      runner: RUNNERS.relationshipsHold!,
+      context: { ...weekly(['lead_source']), relations, relation: finding.relation },
+      field: 'lead_source',
+      finding,
+      ranAt: RAN_AT,
+    });
+    expect(sql.split('\n').slice(0, 3)).toEqual([
+      '-- From the EDA: Relationships hold · lead_source, Without a lead source, as it ran on 2 Dec 2026',
+      '-- The finding: Without a lead source. It lists what the finding is about, with its rows here and in the list.',
+      '-- Its settings then: lead_source matched against Lead sources on lead_id.',
+    ]);
+    expect(sql).toContain('from `immoscoop-dataplatform.dbt_prod_stacks.lead_sources`');
+    expect(sql).toMatch(/where w > 0 and o = 0\norder by w desc, v$/);
+  });
+});
+
 describe('the SQL of an EDA-Probe as it opens in Query, readable and commented (DEC-ED-44, TR-ED-13)', () => {
   it('Nulls per Key Field for one field: where it came from, its columns, and the SQL it ran without the line for the Query Log', () => {
     const sql = readableSql({ probe: 'nullsPerKeyField', runner: RUNNERS.nullsPerKeyField!, context: weekly(['lead_source']), field: 'lead_source', finding: null, ranAt: RAN_AT });

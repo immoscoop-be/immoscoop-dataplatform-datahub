@@ -14,9 +14,12 @@ import {
   type ImpossibleResult,
   type ImpossibleRule,
   type ImpossibleWhere,
+  type LinkGroup,
+  type ManyToManyResult,
   type NullsResult,
   type ProbeKey,
   type ProbeView,
+  type RelationshipsResult,
   type ResultView,
   type RowCondition,
   type Selection,
@@ -42,6 +45,8 @@ export interface Said {
   names?: Readonly<Record<string, string>>;
   /** Said in the colour of a state that calls for action, such as a Key Field a needed EDA-Probe still misses. */
   warn?: boolean;
+  /** Said before the lead, never as it: the lead is the first part that is not plain. */
+  plain?: boolean;
 }
 
 /** The fields of a list in one name, such as `week_start, lead_source`. */
@@ -748,6 +753,80 @@ function impossibleCard(probe: ProbeView): Said[] {
     : [{ key: 'eda.card.impossible.none' }, { key: 'eda.card.impossible.none.rest', values: { count: results.length } }];
 }
 
+// Relationships hold (FR-ED-26)
+
+/**
+ * A relationship in a sentence (FR-ED-26, DEC-ED-53): first what calls for a look, the values that find no row on the
+ * other side or two, else that every value finds exactly one; then the rows never pointed at, for the Owner to judge.
+ * Drawn as a one to one, it says first that it is recorded as a many to one (DEC-ED-62, DEC-ED-64). Its sides are named
+ * by the Display Names of the Resource and the list: the side whose weight is drawn, and the other.
+ */
+export function relationSentence(data: RelationshipsResult, resource: string, language: Language): Said[] {
+  const right = data.weight === 'right';
+  const other = right ? resource : data.list.displayName;
+  const rows = right ? data.right.rows : data.left.rows;
+  const total = right ? data.left.values : data.right.values;
+  const said: Said[] = [];
+  // A many to many doubles rows by what it is: its sentence says how far, never that a join doubles nothing.
+  const many = data.kind === 'manyToMany' ? data.many : null;
+  if (data.kind === 'manyToOne' && data.drawn === 'oneToOne') said.push({ key: 'eda.rel.drawn.oneToOne', values: { list: data.list.displayName, resource }, plain: true });
+  const share = (part: number) => percent(part, rows, language);
+  if (data.none.values > 0) {
+    said.push({ key: 'eda.rel.none.lead', values: { count: data.none.values, other } }, { key: 'eda.rel.none.on', values: { count: data.none.rows, share: share(data.none.rows) } });
+    if (data.twice.values > 0) said.push({ key: 'eda.rel.twice.also', values: { count: data.twice.values, rows: data.twice.rows } });
+    else said.push({ key: many ? 'eda.rel.found.once.many' : 'eda.rel.found.once', values: { count: data.found } });
+  } else if (data.twice.values > 0) {
+    said.push({ key: 'eda.rel.twice.lead', values: { count: data.twice.values, other } }, { key: 'eda.rel.twice.on', values: { count: data.twice.rows, share: share(data.twice.rows) } });
+  } else {
+    said.push({ key: 'eda.rel.found.all', values: { other } }, { key: many ? 'eda.rel.found.all.rest.many' : 'eda.rel.found.all.rest', values: { count: data.found } });
+  }
+  if (many) said.push(...manySpread(many, data.list.displayName));
+  said.push(data.never.values > 0 ? { key: 'eda.rel.never', values: { count: data.never.values, total, other } } : { key: 'eda.rel.never.none', values: { other } });
+  return said;
+}
+
+/** How far a many to many spreads, from its groups: per entity of the left side, and per row of the list. */
+function manySpread(many: ManyToManyResult, list: string): Said[] {
+  const reach = (groups: readonly LinkGroup[]) => {
+    const kept = groups.filter((group) => group.members > 0);
+    return kept.length === 0 ? null : { from: Math.min(...kept.map((group) => group.from)), to: Math.max(...kept.map((group) => group.to)) };
+  };
+  const left = reach(many.left);
+  const right = reach(many.right);
+  const said: Said[] = [];
+  if (left && many.entities.length > 0) said.push({ key: 'eda.rel.many.spread.left', values: { from: left.from, to: left.to, list }, names: { entity: many.entities.join(' · ') } });
+  if (right) said.push({ key: 'eda.rel.many.spread.right', values: { from: right.from, to: right.to, list } });
+  return said;
+}
+
+/** Whether a relationship holds: no value finds no row on the other side, nor two. */
+const holds = (data: RelationshipsResult) => data.none.values === 0 && data.twice.values === 0;
+
+/** What Relationships hold found over the fields of a run (DEC-UX-397): the fields whose values do not all find one row. */
+function relationConclusion(results: readonly ResultView[], resource: string, language: Language): Said[] {
+  const only = results.length === 1 ? results[0] : undefined;
+  if (only) return relationSentence(only.data as RelationshipsResult, resource, language);
+  const off = results.filter((result) => !holds(result.data as RelationshipsResult)).map((result) => result.subject);
+  if (off.length === 0) return [{ key: 'eda.rel.run.all', values: { count: results.length } }, { key: 'eda.rel.run.all.rest' }];
+  const kept = results.filter((result) => holds(result.data as RelationshipsResult)).map((result) => result.subject);
+  return [
+    { key: 'eda.rel.run.some', values: { count: off.length, total: results.length } },
+    { key: 'eda.rel.run.which', names: { fields: listed(off) } },
+    ...(kept.length > 0 ? [{ key: 'eda.rel.run.kept', values: { count: kept.length }, names: { fields: listed(kept) } }] : []),
+  ];
+}
+
+/** Relationships hold on its card (DEC-UX-322): how many fields have values without their one row, the most rows first. */
+function relationCard(probe: ProbeView): Said[] {
+  const results = probe.lastRun?.results ?? [];
+  const off = results.filter((result) => !holds(result.data as RelationshipsResult));
+  const rowsOff = (result: ResultView) => (result.data as RelationshipsResult).none.rows + (result.data as RelationshipsResult).twice.rows;
+  const worst = [...off].sort((a, b) => rowsOff(b) - rowsOff(a))[0];
+  return worst
+    ? [{ key: 'eda.card.rel.some', values: { count: off.length, total: results.length } }, { key: 'eda.card.rel.worst', values: { count: rowsOff(worst) }, names: { field: worst.subject } }]
+    : [{ key: 'eda.card.rel.none' }, { key: 'eda.card.rel.none.rest', values: { count: results.length } }];
+}
+
 // A card (DEC-UX-322)
 
 /** The result of the last run of an EDA-Probe on its card, in a sentence; and what a needed one still misses. */
@@ -773,6 +852,8 @@ export function cardSentence(probe: ProbeView, view: Pick<EdaView, 'resource'>, 
         return disguisedCard(probe, language);
       case 'impossibleValues':
         return impossibleCard(probe);
+      case 'relationshipsHold':
+        return relationCard(probe);
       default:
         return [];
     }
@@ -815,6 +896,8 @@ export function resultSaid(probe: ProbeKey, result: ResultView, view: Pick<EdaVi
     case 'impossibleValues':
       if (isFree(result.data as ImpossibleResult)) return [{ key: 'eda.impossible.anyValue.field', names: { field: result.subject } }];
       return (result.data as ImpossibleResult).broken === 0 ? [{ key: 'eda.impossible.keeps', names: { field: result.subject } }] : impossibleSentence(result.data as ImpossibleResult, language, view.resource.fields);
+    case 'relationshipsHold':
+      return relationSentence(result.data as RelationshipsResult, view.resource.displayName, language);
     default:
       return [];
   }
@@ -825,7 +908,7 @@ export function resultSaid(probe: ProbeKey, result: ResultView, view: Pick<EdaVi
  * card says it under its body and the sheet of a reading repeats it (DEC-UX-388): the sentence of a field of its own,
  * without its name where the title of its row says it.
  */
-export function cardConclusion(probe: ProbeKey, result: ResultView, resource: Pick<EdaResource, 'fields'>, language: Language): Said[] {
+export function cardConclusion(probe: ProbeKey, result: ResultView, resource: Pick<EdaResource, 'fields'> & Partial<Pick<EdaResource, 'displayName'>>, language: Language): Said[] {
   const roleOf = (one: ResultView) => {
     const role = (one.data as NullsResult | DisguisedResult).role;
     return role ? roleWords(role) : null;
@@ -847,6 +930,8 @@ export function cardConclusion(probe: ProbeKey, result: ResultView, resource: Pi
       return dateRangeSentence(result.data as DateRangeResult, language, result.subject);
     case 'impossibleValues':
       return impossibleSentence(result.data as ImpossibleResult, language, resource.fields);
+    case 'relationshipsHold':
+      return relationSentence(result.data as RelationshipsResult, resource.displayName ?? '', language);
     default:
       return [];
   }
@@ -856,7 +941,7 @@ export function cardConclusion(probe: ProbeKey, result: ResultView, resource: Pi
  * The conclusion over all the fields of a run, as the line of the run says it (DEC-UX-397): the sentence of its one
  * field, or what its fields found together.
  */
-export function runConclusion(probe: ProbeKey, results: readonly ResultView[], resource: Pick<EdaResource, 'fields'>, language: Language): Said[] {
+export function runConclusion(probe: ProbeKey, results: readonly ResultView[], resource: Pick<EdaResource, 'fields'> & Partial<Pick<EdaResource, 'displayName'>>, language: Language): Said[] {
   const roleOf = (one: ResultView) => {
     const role = (one.data as NullsResult | DisguisedResult).role;
     return role ? roleWords(role) : null;
@@ -880,6 +965,8 @@ export function runConclusion(probe: ProbeKey, results: readonly ResultView[], r
       return disguisedConclusion(results, language, roleOf);
     case 'impossibleValues':
       return impossibleConclusion(results, language);
+    case 'relationshipsHold':
+      return relationConclusion(results, resource.displayName ?? '', language);
     default:
       return [];
   }

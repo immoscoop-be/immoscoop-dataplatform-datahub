@@ -27,7 +27,7 @@ import { parseDig, parseReading, parseRun, parseValues, todayAt } from './api.js
 /** What a run on a selection answers: the EDA, and the run itself (OP-ED-12). */
 type RanOnSelection = Extract<RunAnswer, { state: 'ran' }> & { run: RunView };
 import { buildApp } from './app.js';
-import { type Catalogue, type CatalogueResource, CatalogueUnavailable, sourceOf } from './catalogue.js';
+import { type Catalogue, type CatalogueResource, CatalogueUnavailable, type RelatedMapping, sourceOf } from './catalogue.js';
 import type { EdaDatabase } from './database.js';
 import { createEdas } from './edas.js';
 import { migrations } from './migrations/index.js';
@@ -156,6 +156,35 @@ const ROWS: Partial<Record<RunKind, Record<string, unknown>[]>> = {
       top_2: '[{"value":"web","count":200},{"value":"mobile","count":90},{"value":null,"count":22}]',
     },
   ],
+  // lead_source (0) against Lead sources: website and app find their one row, partner none; two sources never come up.
+  relationshipsHold: [
+    {
+      field_index: '0',
+      left_rows: '312',
+      left_values: '3',
+      right_rows: '4',
+      right_values: '4',
+      found_rows: '300',
+      top_values: '[{"value":"website","row_count":200,"finds":1},{"value":"app","row_count":100,"finds":1}]',
+      tail_values: '0',
+      tail_rows: '0',
+      tail_finds: '0',
+      tail_first: null,
+      none_values: '1',
+      none_rows: '12',
+      none_most: '[{"value":"partner","row_count":12}]',
+      twice_values: '0',
+      twice_rows: '0',
+      never_values: '2',
+      never_rows: '2',
+      never_first: '["fair","print"]',
+      every_once: 'false',
+      left_counts: null,
+      right_counts: null,
+      pairs: null,
+      unpaired: null,
+    },
+  ],
   distributionOfCategories: [
     { field_index: '0', total_weight: '1000', value_count: '3', empty_weight: '0', others_count: '0', others_weight: '0', small_count: '0', top: '[{"value":"website","weight":"600"},{"value":"app","weight":"300"},{"value":"partner","weight":"100"}]' },
     { field_index: '1', total_weight: '1000', value_count: '2', empty_weight: '120', others_count: '0', others_weight: '0', small_count: '0', top: '[{"value":"web","weight":"700"},{"value":"mobile","weight":"180"}]' },
@@ -181,6 +210,8 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
   const answers = new Map([WEEKLY_ANSWER, DRAFT, BARE, LEADS_ANSWER].map((answer) => [answer.id, answer]));
   const visible = new Map<string, string[]>();
   let catalogueDown = false;
+  /** The mappings of a Resource with the Resources that carry their identity, before what a token sees (FR-RC-09). */
+  const relatedOf = new Map<string, RelatedMapping[]>();
   /** The Resources catalogue was told are Explored; while deaf, it does not take it (TR-ED-05). */
   const told: string[] = [];
   let catalogueDeaf = false;
@@ -193,6 +224,12 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       if (catalogueDown) throw new CatalogueUnavailable('down');
       const answer = answers.get(id);
       return answer && visible.get(authorization)?.includes(id) ? sourceOf(answer) : null;
+    },
+    async related(id, authorization) {
+      if (catalogueDown) throw new CatalogueUnavailable('down');
+      if (!answers.has(id) || !visible.get(authorization)?.includes(id)) return null;
+      // The lists as far as this token sees them, as catalogue answers them (FR-RC-09).
+      return (relatedOf.get(id) ?? []).map((mapping) => ({ ...mapping, resources: mapping.resources.filter((resource) => visible.get(authorization)?.includes(resource.id)) }));
     },
     async collectionName(id) {
       return id === CREDIT.id ? CREDIT.name : null;
@@ -245,7 +282,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       if (instead === 'down') throw new QueryUnavailable('down');
       if (instead === 'hidden') throw new QueryRefused(404, 'There is no such Resource, or you may not see it.');
       if (instead === 'forbidden') throw new QueryRefused(403, 'Only who may make queries opens an EDA-Probe in Query.');
-      const key = JSON.stringify([open.origin.resource, open.origin.probe, open.origin.field, open.origin.finding?.selection ?? null]);
+      const key = JSON.stringify([open.origin.resource, open.origin.probe, open.origin.field, open.origin.finding?.selection ?? null, open.origin.finding?.relation ?? null]);
       const found = kept.get(key);
       if (found) return { queryId: found, projectId: EDA_PROJECT, created: false };
       const made = `5a4b3c2d-1e0f-4a9b-8c7d-${kept.size.toString(16).padStart(12, '0')}`;
@@ -810,9 +847,9 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     // Impossible values runs once lead_channel, a text, has a rule of the Owner (DEC-ED-30).
     const rules = { lead_channel: [{ by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] }] };
     expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'impossibleValues'), { params: { rules } })).statusCode).toBe(200);
-    // Every EDA-Probe Data Hub runs is complete; Spread and Relationships hold are not.
+    // Every EDA-Probe Data Hub runs is complete but Relationships hold, the next; Spread does not run yet.
     const view = (await call(dirk, 'GET', edaOf(WEEKLY_ANSWER.id))).json<EdaView>();
-    expect(view).toMatchObject({ status: 'inProgress', exploredAt: null, needed: { total: 10, complete: 8 }, next: null });
+    expect(view).toMatchObject({ status: 'inProgress', exploredAt: null, needed: { total: 10, complete: 8 }, next: 'relationshipsHold' });
     expect(told).toHaveLength(0);
   });
 
@@ -1247,6 +1284,164 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       const bad = await call(dirk, 'POST', valuesOf(RULED.id), { field: 'lead_channel' });
       expect(bad.statusCode).toBe(502);
       expect(bad.json()).toMatchObject({ error: 'bad_answer' });
+    });
+  });
+
+  describe('Relationships hold (FR-ED-26, TR-ED-16)', () => {
+    /** A Resource of its own, lead_source mapped to the lead source it references, and the list of lead sources. */
+    const MATCHED: CatalogueResource = { ...WEEKLY_ANSWER, id: 'c07a8b0e-4a7d-4c9e-9f86-7b8c9daebfc6', displayName: 'Matched leads' };
+    const SOURCES: CatalogueResource = {
+      id: 'd18b9c1f-5b8e-4daf-8a97-8c9daebfc0d7',
+      key: 'immoscoop-dataplatform.dbt_prod_stacks.lead_sources',
+      displayName: 'Lead sources',
+      collectionId: CREDIT.id,
+      level: 3,
+      fields: [
+        { name: 'code', dataType: 'STRING' },
+        { name: 'label', dataType: 'STRING' },
+      ],
+      details: { partition: null, partitionFilter: 'none', grain: ['code'], modelType: 'dimension', typeFields: [], mappings: [{ field: 'code' }] },
+      card: { keyFields: ['code'], reliableSince: null },
+    };
+    const MAPPING: RelatedMapping = {
+      field: 'lead_source',
+      kind: 'relation',
+      relationType: 'references',
+      identity: 'leadSource.code',
+      cardinality: 'one',
+      resources: [
+        // Leads only groups by it: an aggregate, no list (DEC-ED-50).
+        { id: LEADS_ANSWER.id, displayName: 'Leads', level: 4, field: 'channel', kind: 'is', modelType: 'aggregate', grain: [] },
+        { id: SOURCES.id, displayName: 'Lead sources', level: 3, field: 'code', kind: 'is', modelType: 'dimension', grain: ['code'] },
+      ],
+    };
+    const listsOf = (id: string) => `/resources/${id}/eda/probes/relationshipsHold/lists`;
+    const probeIn = (view: EdaView) => view.probes.find((one) => one.key === 'relationshipsHold') as EdaView['probes'][number];
+
+    beforeAll(async () => {
+      answers.set(MATCHED.id, MATCHED);
+      answers.set(SOURCES.id, SOURCES);
+      visible.get(dirk)?.push(MATCHED.id, SOURCES.id);
+      visible.get(mia)?.push(MATCHED.id);
+      relatedOf.set(MATCHED.id, [MAPPING]);
+      expect((await call(dirk, 'POST', edaOf(MATCHED.id))).statusCode).toBe(201);
+    });
+
+    it('gives per mapped field its lists in the order Data Hub proposes, and none to a User who sees none (DEC-ED-50, DEC-ED-60)', async () => {
+      const lists = await call(dirk, 'GET', listsOf(MATCHED.id));
+      expect(lists.statusCode).toBe(200);
+      expect(lists.json()).toEqual({
+        fields: [
+          {
+            field: 'lead_source',
+            identity: 'leadSource.code',
+            mapping: 'relation',
+            relationType: 'references',
+            // Not the Grain alone, and a reference holds one (DEC-ED-62).
+            kind: 'manyToOne',
+            lists: [{ id: SOURCES.id, displayName: 'Lead sources', level: 3, modelType: 'dimension', grain: ['code'], field: 'code', grainAlone: true }],
+            proposed: SOURCES.id,
+            chosen: null,
+            grouped: [{ id: LEADS_ANSWER.id, displayName: 'Leads', modelType: 'aggregate' }],
+          },
+        ],
+      });
+      // Mia does not see Lead sources: none, without saying one exists.
+      expect((await call(mia, 'GET', listsOf(MATCHED.id))).json()).toMatchObject({ fields: [{ field: 'lead_source', lists: [], proposed: null, chosen: null }] });
+      expect((await call(dirk, 'GET', listsOf(DRAFT.id))).json()).toEqual({ error: 'not_found', message: 'This Resource has no EDA yet.' });
+      expect((await call(mia, 'GET', listsOf(WEEKLY_ANSWER.id))).statusCode).toBe(404);
+      expect((await call(karel, 'GET', listsOf(WEEKLY_ANSWER.id))).statusCode).toBe(403);
+    });
+
+    it('runs nothing while no field has a list: 409 no_list, naming them (DEC-ED-60)', async () => {
+      const before = asked.length;
+      const none = await call(mia, 'POST', runOf(MATCHED.id, 'relationshipsHold'));
+      expect(none.statusCode).toBe(409);
+      expect(none.json()).toEqual({
+        error: 'no_list',
+        message: 'Relationships hold has no list of its Entity to match lead_source against: ask the Data Team for one (DEC-ED-60).',
+        fields: ['lead_source'],
+      });
+      expect(asked).toHaveLength(before);
+    });
+
+    it('reads the whole history: a selection of rows is refused (DEC-ED-61)', async () => {
+      const selected = await call(dirk, 'POST', runOf(MATCHED.id, 'relationshipsHold'), { selection: { where: [{ kind: 'empty', field: 'lead_channel' }] } });
+      expect(selected.statusCode).toBe(400);
+      expect(selected.json()).toEqual({ error: 'invalid_request', message: 'Relationships hold runs on the whole history of the Resource and its lists (DEC-ED-61).' });
+    });
+
+    it('runs against the list proposed, read together with it as the User, and keeps the list it matched against (FR-ED-26, TR-ED-16)', async () => {
+      const ran = await call(dirk, 'POST', runOf(MATCHED.id, 'relationshipsHold'));
+      expect(ran.statusCode).toBe(200);
+      const run = asked.at(-1);
+      expect(run).toMatchObject({ resourceId: MATCHED.id, authorization: dirk, run: { probe: 'relationshipsHold', approve: false, resources: [SOURCES.id] } });
+      expect(run?.run.sql).toContain('from `immoscoop-dataplatform.dbt_prod_stacks.lead_sources`');
+      expect(run?.run.sql).toContain('select cast(`code` as string) as v, count(*) as n');
+      const probe = probeIn(ran.json<Extract<RunAnswer, { state: 'ran' }>>().eda);
+      expect(probe).toMatchObject({ added: true, complete: true, fields: ['lead_source'], params: { lists: { lead_source: SOURCES.id }, bounds: {} } });
+      const result = probe.lastRun?.results[0];
+      // partner finds no lead source: look at this (FR-ED-26).
+      expect(result).toMatchObject({ subject: 'lead_source', reading: 'look' });
+      expect(result?.data).toEqual({
+        kind: 'manyToOne',
+        drawn: 'manyToOne',
+        relationType: 'references',
+        identity: 'leadSource.code',
+        list: { id: SOURCES.id, displayName: 'Lead sources', field: 'code' },
+        left: { rows: 312, values: 3 },
+        right: { rows: 4, values: 4 },
+        weight: 'left',
+        found: 300,
+        top: [
+          { value: 'website', rows: 200, finds: 1 },
+          { value: 'app', rows: 100, finds: 1 },
+        ],
+        tail: { values: 0, rows: 0, finds: 0, first: [] },
+        none: { values: 1, rows: 12, most: [{ value: 'partner', rows: 12 }] },
+        twice: { values: 0, rows: 0 },
+        never: { values: 2, rows: 2, first: ['fair', 'print'] },
+        everyOnce: false,
+        many: null,
+      });
+      // The list matched against is kept, and chosen from then on.
+      expect((await call(dirk, 'GET', listsOf(MATCHED.id))).json()).toMatchObject({ fields: [{ chosen: SOURCES.id }] });
+    });
+
+    it('refuses a list that is no Resource ID, and a list the User does not see leaves its field out (DEC-ED-60)', async () => {
+      const bad = await call(dirk, 'POST', runOf(MATCHED.id, 'relationshipsHold'), { params: { lists: { lead_source: 'lead_sources' } } });
+      expect(bad.json()).toEqual({ error: 'invalid_request', message: 'The list of lead_source is the ID of a Resource.' });
+      const before = asked.length;
+      const hidden = await call(dirk, 'POST', runOf(MATCHED.id, 'relationshipsHold'), { params: { lists: { lead_source: DRAFT.id } } });
+      expect(hidden.json()).toMatchObject({ error: 'no_list', fields: ['lead_source'] });
+      expect(asked).toHaveLength(before);
+    });
+
+    it('opens a finding in Query with its list among the Resources of the query, and refuses a part of another kind (TR-ED-16)', async () => {
+      const finding = { label: 'Without a lead source', relation: { kind: 'none' } };
+      const answer = await call(dirk, 'POST', openOf(MATCHED.id, 'relationshipsHold'), { field: 'lead_source', finding });
+      expect(answer.statusCode).toBe(201);
+      const sent = opened.at(-1)?.open;
+      expect(sent).toMatchObject({ resources: [SOURCES.id], origin: { probe: 'relationshipsHold', field: 'lead_source', finding: { label: 'Without a lead source', selection: { where: [] }, relation: { kind: 'none' } } } });
+      expect(sent?.sql).toContain('select v as value, here as rows_here, there as rows_in_list\nfrom t0\nwhere w > 0 and o = 0');
+      // A group is a part of a many to many; lead_source is a many to one.
+      const group = await call(dirk, 'POST', openOf(MATCHED.id, 'relationshipsHold'), { field: 'lead_source', finding: { label: 'One link', relation: { kind: 'group', side: 'left', from: 1, to: 1 } } });
+      expect(group.statusCode).toBe(400);
+      // A finding names a part of the relationship, not rows.
+      const rows = await call(dirk, 'POST', openOf(MATCHED.id, 'relationshipsHold'), { field: 'lead_source', finding: { label: 'Web', selection: { where: [{ kind: 'equals', field: 'lead_source', value: 'website' }] } } });
+      expect(rows.json()).toEqual({ error: 'invalid_request', message: 'A finding of Relationships hold names a part of the relationship.' });
+    });
+
+    it('refuses to open what it matched against once the User no longer sees the list (TR-ED-16)', async () => {
+      const seen = visible.get(dirk) ?? [];
+      visible.set(dirk, seen.filter((id) => id !== SOURCES.id));
+      try {
+        const gone = await call(dirk, 'POST', openOf(MATCHED.id, 'relationshipsHold'), { field: 'lead_source' });
+        expect(gone.statusCode).toBe(409);
+        expect(gone.json()).toEqual({ error: 'not_run', message: 'Relationships hold cannot open what it matched against: run it again first.' });
+      } finally {
+        visible.set(dirk, seen);
+      }
     });
   });
 });
