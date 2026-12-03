@@ -95,9 +95,11 @@ describe('the guide of an EDA in the Flow Box (FR-ED-14, DEC-UX-327)', () => {
       [9, 'Correctness', 'Impossible values'],
       [10, 'Correctness', 'Relationships hold'],
     ]);
-    // Date range, Distribution of categories and Disguised nulls run now (FR-ED-17, FR-ED-18, FR-ED-19): 3 of the 10 are still coming.
-    expect(flow.steps.filter((step) => step.coming).map((step) => step.id)).toEqual(['spread', 'relationshipsHold']);
-    expect(flow.steps.find((step) => step.id === 'relationshipsHold')).toMatchObject({ said: 'Coming: Data Hub does not run it yet', warn: false, done: false });
+    // Date range, Distribution of categories, Disguised nulls and Relationships hold run now (FR-ED-17, FR-ED-18, FR-ED-19,
+    // FR-ED-26): only Spread of the 10 is still coming.
+    expect(flow.steps.filter((step) => step.coming).map((step) => step.id)).toEqual(['spread']);
+    expect(flow.steps.find((step) => step.id === 'spread')).toMatchObject({ said: 'Coming: Data Hub does not run it yet', warn: false, done: false });
+    expect(flow.steps.find((step) => step.id === 'relationshipsHold')).toMatchObject({ said: 'Not added yet', warn: true, coming: false, done: false, go: 'Open the EDA-Probe' });
     expect(flow.steps.find((step) => step.id === 'dateRange')).toMatchObject({ said: 'Not added yet', warn: true, coming: false, go: 'Open the EDA-Probe' });
     expect(flow.steps.find((step) => step.id === 'disguisedNulls')).toMatchObject({ said: 'Not added yet', warn: true, coming: false, go: 'Open the EDA-Probe' });
     expect(flow.steps.find((step) => step.id === 'distributionOfCategories')).toMatchObject({ said: 'Not added yet', warn: true, coming: false });
@@ -106,7 +108,7 @@ describe('the guide of an EDA in the Flow Box (FR-ED-14, DEC-UX-327)', () => {
     // whatever else misses more (DEC-ED-37).
     expect(flow.now).toBe('grainHolds');
     expect(flow.progress).toBe('0 of 10 needed EDA-Probes complete');
-    expect(flow.foot).toMatch(/^10 to go, of which 2 are coming: they still count\./);
+    expect(flow.foot).toMatch(/^10 to go, of which 1 is coming: they still count\./);
   });
 
   it('says a step done with Data Hub reading and its result in a few words, and an open one with what it misses', () => {
@@ -118,7 +120,7 @@ describe('the guide of an EDA in the Flow Box (FR-ED-14, DEC-UX-327)', () => {
     // Disguised nulls misses all four Key Fields, more than any other: the best next step.
     expect(flow.now).toBe('disguisedNulls');
     expect(flow.progress).toBe('1 of 10 needed EDA-Probes complete');
-    expect(flow.foot).toMatch(/^9 to go, of which 2 are coming/);
+    expect(flow.foot).toMatch(/^9 to go, of which 1 is coming/);
   });
 
   it('unfolds What, Why and How, the Learning Card where one is written, and Open the EDA-Probe, except on its own detail', () => {

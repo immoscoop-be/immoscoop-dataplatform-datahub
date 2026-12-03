@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CategoriesResult, DateRangeResult, DisguisedResult, DistributionResult, EdaField, GrainResult, ImpossibleResult, NullsResult, ProbeKey, ResultView, VolumeResult } from '@datahub/contracts/eda';
+  import type { CategoriesResult, DateRangeResult, DisguisedResult, DistributionResult, EdaField, GrainResult, ImpossibleResult, NullsResult, ProbeKey, RelationshipsResult, ResultView, VolumeResult } from '@datahub/contracts/eda';
   import { kindOf } from '@datahub/contracts/model-types';
   import { ICONS, type IconName } from '@datahub/ui/foundations/icons.js';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -207,6 +207,15 @@
   const rangeLabels = $derived(range ? [labelOf(range.unit, range.first), labelOf(range.unit, range.last)] : ['w01 2021', 'w47 2026']);
   const late = $derived(range !== undefined && !isUpToDate(range));
 
+  /**
+   * Relationships hold (FR-ED-26): not a table but a flow, as its prototype draws it. Three values of a field flow to
+   * the rows of the list they point to: one finds its one row, one finds none, one finds two. The sides are named by
+   * what they are, never by the Resource or its list (DEC-UX-330). On a card, what it says counts the fields with values
+   * that find no row; a card that never ran says the idea.
+   */
+  const relations = $derived(probe === 'relationshipsHold' ? (results ?? []).map((one) => one.data as RelationshipsResult) : []);
+  const pointingNowhere = $derived(relations.filter((one) => (one.none?.values ?? 0) > 0).length);
+
   const pill: Pill | null = $derived.by(() => {
     switch (probe) {
       case 'grainHolds':
@@ -237,6 +246,9 @@
         if (!range) return null;
         if (range.last === null) return { text: t('eda.draw.dateRange.none'), tone: 'warn' };
         return late ? { text: t('eda.draw.dateRange.behind', { periods: periodsOf(range.unit, range.behind) }), tone: 'warn' } : { text: t('eda.draw.dateRange.upToDate'), tone: 'fine' };
+      case 'relationshipsHold':
+        if (relations.length === 0) return { text: t('eda.draw.rel.idea'), tone: 'warn' };
+        return pointingNowhere > 0 ? { text: t('eda.draw.rel.nowhere', { count: pointingNowhere }), tone: 'warn' } : { text: t('eda.draw.rel.allFound'), tone: 'fine' };
       default:
         return null;
     }
@@ -270,6 +282,44 @@
         <line class="hatch-line" x1="0" y1="0" x2="0" y2="5" />
       </pattern>
     </defs>
+    {#if probe === 'relationshipsHold'}
+      <g transform="translate(0,9)">
+        <text class="side" x="78" y="18" text-anchor="end">{t('eda.draw.rel.here')}</text>
+        <text class="side" x="172" y="18">{t('eda.draw.rel.list')}</text>
+        <line class="line thin" x1={LEFT} y1="24" x2={LEFT + WIDTH} y2="24" />
+        <g class="a" style:--o={1}>
+          <rect class="c-teal" x="70" y="32" width="8" height="34" rx="1.5" />
+          <rect class="warned" x="70" y="80" width="8" height="10" rx="1.5" />
+          <rect class="warned" x="70" y="106" width="8" height="20" rx="1.5" />
+          <text class="value" x="64" y="47" text-anchor="end">website</text>
+          <text class="value" x="64" y="86.5" text-anchor="end">kbc_live_v2</text>
+          <text class="value" x="64" y="114" text-anchor="end">partner</text>
+        </g>
+        <g class="a" style:--o={2}>
+          <rect class="c-teal" x="164" y="32" width="8" height="34" rx="1.5" />
+          <rect class="c-teal" x="164" y="104" width="8" height="20" rx="1.5" />
+          <rect class="c-teal" x="164" y="128" width="8" height="20" rx="1.5" />
+          <text class="value other" x="177" y="51.5">website</text>
+          <text class="value other" x="177" y="116.5">partner, 2023</text>
+          <text class="value other" x="177" y="140.5">partner, 2025</text>
+        </g>
+        <g class="a" style:--o={3}><path class="flow" d="M78,32 C121,32 121,32 164,32 L164,66 C121,66 121,66 78,66 Z" /></g>
+        <g class="a" style:--o={4}>
+          <path class="flow warned" d="M78,80 C121,80 121,80 164,80 L164,90 C121,90 121,90 78,90 Z" />
+          <rect class="nowhere" x="164" y="77" width="8" height="16" rx="1.5" />
+          <text class="no-row" x="177" y="87.5">{t('eda.draw.rel.noRow')}</text>
+        </g>
+        <g class="a" style:--o={5}>
+          <path class="flow warned" d="M78,106 C121,106 121,104 164,104 L164,124 C121,124 121,126 78,126 Z" />
+          <path class="flow warned" d="M78,106 C121,106 121,128 164,128 L164,148 C121,148 121,126 78,126 Z" />
+        </g>
+        <g class="a" style:--o={6}>
+          <text class="finds" x="64" y="55" text-anchor="end">{t('eda.draw.rel.findsOne')}</text>
+          <text class="finds warn" x="64" y="94.5" text-anchor="end">{t('eda.draw.rel.findsNone')}</text>
+          <text class="finds warn" x="64" y="122" text-anchor="end">{t('eda.draw.rel.findsTwo')}</text>
+        </g>
+      </g>
+    {:else}
     <g>
       <rect class="paper" x={LEFT} y="28" width={WIDTH} height="132" />
       {#each [1, 2, 3] as column (column)}<line class="line" x1={LEFT + COLUMN * column} y1="28" x2={LEFT + COLUMN * column} y2="160" />{/each}
@@ -359,6 +409,7 @@
         <line class="mean" x1={center(numberColumn) - 6} y1="52" x2={center(numberColumn) - 6} y2="160" />
       </g>
     {/if}
+    {/if}
     {#if pill}
       <g class="a" style:--o={10}>
         <rect class="pill {pill.tone}" x={126 - pillWidth / 2} y="166" width={pillWidth} height={15 + (pillLines.length - 1) * 10} rx="7.5" />
@@ -404,6 +455,16 @@
   .written.warn { font-weight: var(--weight-semibold); fill: var(--signal-warn); }
   .median { stroke: var(--text-primary); stroke-width: 1.4; }
   .mean { stroke: var(--col-teal-ink); stroke-width: 1.4; stroke-dasharray: 3 2; }
+  .side { font-size: 7px; font-weight: var(--weight-medium); fill: var(--text-primary); }
+  .value { font-family: var(--font-mono); font-size: 6.6px; fill: var(--text-primary); }
+  .value.other { fill: var(--text-secondary); }
+  rect.warned { fill: var(--signal-warn); }
+  .flow { fill: var(--col-teal); fill-opacity: .25; }
+  .flow.warned { fill: var(--signal-warn); fill-opacity: .3; }
+  .nowhere { fill: color-mix(in srgb, var(--signal-warn) 14%, var(--surface-solid)); stroke: var(--signal-warn); stroke-width: 1; stroke-dasharray: 2.5 1.8; }
+  .no-row { font-size: 6.8px; font-weight: var(--weight-medium); fill: var(--text-primary); }
+  .finds { font-size: 5.8px; fill: var(--text-muted); }
+  .finds.warn { font-weight: var(--weight-medium); fill: var(--signal-warn); }
   .pill.warn { fill: color-mix(in srgb, var(--signal-warn) 14%, var(--surface-solid)); }
   .pill.fine { fill: color-mix(in srgb, var(--col-teal-ink) 14%, var(--surface-solid)); }
   .pill.judge { fill: color-mix(in srgb, var(--col-slate) 14%, var(--surface-solid)); }
