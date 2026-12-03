@@ -102,6 +102,9 @@ describe('the values that say nothing in an EDA (DEC-ED-35)', () => {
   });
 });
 
+/** Relationships hold reads the whole history of the Resource and its lists, never a selection (DEC-ED-61). */
+const WHOLE_HISTORY = new Set(['relationshipsHold']);
+
 /** Each EDA-Probe Data Hub runs, set on fields it takes on Weekly lead volume. */
 const SETTINGS: Record<string, Pick<ProbeContext, 'fields' | 'params'>> = {
   grainHolds: { fields: ['week_start', 'lead_source'], params: {} },
@@ -136,10 +139,10 @@ describe('every EDA-Probe runs on a selection of rows (OP-ED-12)', () => {
   const partition = everyPartition(WEEKLY) ?? '';
 
   it('has a setting for each of them here', () => {
-    expect(Object.keys(RUNNERS).sort()).toEqual(Object.keys(SETTINGS).sort());
+    expect(Object.keys(RUNNERS).filter((key) => !WHOLE_HISTORY.has(key)).sort()).toEqual(Object.keys(SETTINGS).sort());
   });
 
-  for (const [key, runner] of Object.entries(RUNNERS)) {
+  for (const [key, runner] of Object.entries(RUNNERS).filter(([key]) => !WHOLE_HISTORY.has(key))) {
     it(`${key}: the same SQL as on the whole table, aggregates only, with the conditions beside the filter on every partition`, () => {
       const context: ProbeContext = { source: WEEKLY, today: '2026-11-21', ...(SETTINGS[key as ProbeKey] ?? { fields: [], params: {} }) };
       const whole = runner?.sql(context) ?? '';

@@ -13,6 +13,9 @@
     type OpenInQueryAsk,
     type OwnerReading,
     type ProbeKey,
+    type RelationshipList,
+    type RelationshipListsAnswer,
+    type RelationshipsResult,
     type ResultView,
   } from '@datahub/contracts/eda';
   import { kindOf } from '@datahub/contracts/model-types';
@@ -33,6 +36,7 @@
     disguisedListsOf,
     type EdaClient,
     type EdaRecorder,
+    type EdaTalk,
     fitsProbe,
     fitsRecord,
     type FoundValues,
@@ -54,7 +58,9 @@
     waitsForReading,
     withRule,
   } from '../lib/eda.js';
+  import { entityOf } from '../lib/edaRelations.js';
   import { cardConclusion, runConclusion } from '../lib/edaWords.js';
+  import { type Conversation, LIST_ASKED, openListAsks, REPORT, SUBJECT_TITLES } from '../lib/messages.js';
   import { when } from '../lib/moment.js';
   import { digPath, edaPath, resourcePath } from '../lib/routes.js';
   import { roleWords } from '../lib/typeFields.js';
@@ -62,12 +68,17 @@
   import EdaDrawing from './EdaDrawing.svelte';
   import EdaImpossibleRules from './EdaImpossibleRules.svelte';
   import EdaReadingSheet from './EdaReadingSheet.svelte';
+  import EdaRelationsBounds from './EdaRelationsBounds.svelte';
+  import EdaRelationsKind from './EdaRelationsKind.svelte';
+  import EdaRelationsMatch from './EdaRelationsMatch.svelte';
   import EdaResult from './EdaResult.svelte';
   import EdaRuleWindow from './EdaRuleWindow.svelte';
   import EdaSaid from './EdaSaid.svelte';
   import EdaTone from './EdaTone.svelte';
   import IssueChip from './IssueChip.svelte';
   import LearningRef from './LearningRef.svelte';
+  import MessagesSheet from './MessagesSheet.svelte';
+  import ResourceSummaryWindow, { type SummaryData } from './ResourceSummaryWindow.svelte';
 
   /**
    * The detail of an EDA-Probe (DEC-UX-385, DEC-UX-397, FR-ED-06), in the tab Steps in place of its rows; the state of
@@ -85,6 +96,8 @@
    * once; Known… and A problem… select the reading and open the sheet of a reading (DEC-UX-388). A run reads through
    * query as the User: above what runs freely the User approves it, and above what they may approve it does not run.
    * Opened by Start on the start of a new EDA, it runs at once with its defaults, as Run would (DEC-UX-405).
+   * Relationships hold says on the grey what each field is matched against (DEC-ED-50), and for a field without a list
+   * offers Ask the Data Team (DEC-ED-60); its card names the kind of relationship, also before a run (DEC-UX-407).
    */
   let {
     view,
@@ -96,6 +109,9 @@
     recorder,
     runNow = false,
     onarrived,
+    summaryOf,
+    onlistquery,
+    talk,
   }: {
     view: EdaView;
     probe: ProbeKey;
@@ -115,24 +131,33 @@
     runNow?: boolean;
     /** Told once it took the run on arrival, so that it is not asked again. */
     onarrived?: () => void;
+    /** The Summary of a Resource, for Details of what a field is matched against (DEC-ED-50). */
+    summaryOf?: (id: string) => Promise<SummaryData>;
+    /** A new query on a list, in the Project of the EDA, for a User who may make queries (DEC-ED-50, DEC-UX-408). */
+    onlistquery?: (list: { id: string; displayName: string; field: string }) => Promise<void>;
+    /** The Messages of the Resource, for Ask the Data Team for a list (DEC-ED-60). */
+    talk?: EdaTalk;
   } = $props();
 
   /** While Open in Query makes the query, and why it could not. */
   let querying = $state(false);
   let queryProblem = $state('');
-  async function openInQuery(ask: OpenInQueryAsk): Promise<void> {
-    if (!onquery || querying) return;
+  async function opening(open: () => Promise<void>): Promise<void> {
+    if (querying) return;
     querying = true;
     queryProblem = '';
     try {
-      await onquery(ask);
+      await open();
     } catch (error) {
-      console.error('The EDA-Probe could not be opened in Query', error);
+      console.error('The query could not be opened', error);
       queryProblem = error instanceof Refused && error.detail ? error.detail : t('eda.query.failed');
     } finally {
       querying = false;
     }
   }
+  const openInQuery = (ask: OpenInQueryAsk): Promise<void> => (onquery ? opening(() => onquery(ask)) : Promise.resolve());
+  /** A new query on the list a field is matched against (DEC-ED-50, DEC-UX-408). */
+  const openList = (list: { id: string; displayName: string; field: string }): Promise<void> => (onlistquery ? opening(() => onlistquery(list)) : Promise.resolve());
 
   const language = $derived(currentLanguage());
   const id = $derived(view.resource.id);
@@ -280,6 +305,66 @@
     ),
   );
 
+  // Relationships hold: per field the lists it can be matched against, as Data Hub proposes them and the EDA keeps one
+  // (DEC-ED-50), the one chosen here, which runs with the next run, and the bounds of a many to many set here (DEC-ED-65).
+  const relations = $derived(probe === 'relationshipsHold');
+  let relLists = $state<RelationshipListsAnswer | null | undefined>(undefined);
+  function readLists(): void {
+    if (!relations) return;
+    client.lists(id).then(
+      (found) => (relLists = found),
+      (error: unknown) => {
+        console.error(`The lists of the fields of ${id} could not be read`, error);
+        relLists = null;
+      },
+    );
+  }
+  $effect(() => untrack(readLists));
+  let picked = $state<Record<string, string>>({});
+  let boundsSet = $state<Record<string, { left: number[]; right: number[] }>>({});
+  const listsOf = (field: string) => relLists?.fields.find((one) => one.field === field);
+  /** The list a field is matched against now: chosen here, else as the EDA keeps it, else as Data Hub proposes it. */
+  const selectedOf = (field: string): string | null => {
+    const lists = listsOf(field);
+    return picked[field] ?? lists?.chosen ?? lists?.proposed ?? null;
+  };
+  const relationOf = (field: string): RelationshipsResult | undefined =>
+    relations && lastRun?.fields.includes(field) ? (lastRun.results.find((result) => result.subject === field)?.data as RelationshipsResult | undefined) : undefined;
+  /** Whether the list chosen is not the one its last run was matched against: it runs with Run again. */
+  const changedOf = (field: string): boolean => {
+    const ran = relationOf(field);
+    const now = selectedOf(field);
+    return ran !== undefined && now !== null && now !== ran.list.id;
+  };
+  /** The fields without a list the User may see: a run leaves them out, not covered (DEC-ED-60). */
+  const unlisted = $derived(relations && relLists ? setOn.filter((field) => listsOf(field)?.lists.length === 0) : []);
+  const runnable = $derived(setOn.filter((field) => !unlisted.includes(field)));
+  /** The lists the fields that run are matched against, by their names, each once. */
+  const against = $derived([...new Set(runnable.flatMap((field) => listsOf(field)?.lists.find((one) => one.id === selectedOf(field))?.displayName ?? []))]);
+  function runBounds(field: string, bounds: { left: number[]; right: number[] }): void {
+    boundsSet = { ...boundsSet, [field]: bounds };
+    void run();
+  }
+  /** The Details of a list, its Summary in a floating window (DEC-ED-50). */
+  let details = $state<{ field: string; list: RelationshipList } | null>(null);
+
+  // The Messages of the Resource: the Requests for a list this User sent (DEC-ED-60), and the sheet that asks one.
+  let threads = $state<Conversation[] | undefined>(undefined);
+  function readThreads(): void {
+    if (!relations || !talk) return;
+    talk.client.on('resource', id).then(
+      (found) => (threads = found.messages.filter((message) => ['question', 'remark', 'signal'].includes(message.kind) || message.type === REPORT || message.type === LIST_ASKED)),
+      (error: unknown) => {
+        console.error(`The Messages of ${id} could not be read`, error);
+        threads = [];
+      },
+    );
+  }
+  $effect(() => untrack(readThreads));
+  const listAsks = $derived(openListAsks(threads ?? []));
+  /** The sheet of the Messages, open on the form of a Request for a list, or on the Request sent. */
+  let talking = $state<{ ask: { field: string; identity: string; entity: string } | null } | null>(null);
+
   /** The parameters of the run: what the User changed, as eda takes them. */
   const params = $derived.by((): Record<string, unknown> | undefined => {
     if (probe === 'disguisedNulls') return shown?.params.lists !== undefined || !sameLists(lists, DISGUISED_DEFAULTS) ? { lists: $state.snapshot(lists) } : undefined;
@@ -289,6 +374,13 @@
     }
     if (probe === 'distributionOfCategories') return shown?.params.weighedBy !== undefined || weighed !== weighedNow ? { weighedBy: weighed } : undefined;
     if (probe === 'impossibleValues') return { rules: Object.fromEntries(setOn.map((name) => [name, $state.snapshot(rulesOf(name))])) };
+    if (probe === 'relationshipsHold') {
+      // Only what changed: eda keeps the rest (DEC-ED-50, DEC-ED-65).
+      const lists = Object.fromEntries(setOn.flatMap((field) => (picked[field] !== undefined && picked[field] !== listsOf(field)?.chosen ? [[field, picked[field]] as const] : [])));
+      const bounds = Object.fromEntries(Object.entries($state.snapshot(boundsSet)).filter(([field]) => setOn.includes(field)));
+      const set = { ...(Object.keys(lists).length > 0 ? { lists } : {}), ...(Object.keys(bounds).length > 0 ? { bounds } : {}) };
+      return Object.keys(set).length > 0 ? set : undefined;
+    }
     if (probe !== 'distributionOfNumbers') return undefined;
     const per = (part: 'width' | 'tailFrom') =>
       Object.fromEntries(
@@ -322,7 +414,9 @@
         approve = null;
         added = [];
         ruled = {};
+        boundsSet = {};
         onview(answer.eda);
+        readLists();
       } else if (answer.state === 'needsRule') {
         approve = null;
         needsRule = answer.fields;
@@ -440,7 +534,8 @@
   const conclusion = $derived(runConclusion(probe, ran.map((row) => row.result), view.resource, language));
   const waiting = $derived(ran.filter((row) => waitsForReading(probe, row.result, recordedOf(row.subject))).length);
   const issues = $derived(ran.filter((row) => row.result.yours?.reading === 'problem').length);
-  const notRun = $derived(lastRun ? rows.length - ran.length : 0);
+  /** The fields its last run did not cover that a run can: a field without a list is not one (DEC-ED-60). */
+  const notRun = $derived(lastRun ? rows.filter((row) => row.result === null && !unlisted.includes(row.subject)).length : 0);
 
   const BLOCK_TEXTS: Readonly<Record<string, string>> = { noGrain: 'eda.block.noGrain', noRoleDate: 'eda.block.noRoleDate', nothing: 'eda.block.nothing' };
   /**
@@ -456,7 +551,7 @@
     untrack(() => {
       if (!runOnArrival) return;
       onarrived?.();
-      if (shown?.runs && about && !blocked && setOn.length > 0 && unruled.length === 0) void run();
+      if (shown?.runs && about && !blocked && runnable.length > 0 && unruled.length === 0) void run();
     }),
   );
 
@@ -468,6 +563,11 @@
     if (probe === 'grainHolds') return t('eda.row.grain');
     const field = fieldsByName.get(row.subject);
     if (impossible) return [t('eda.rule.kindWord', { kind: (field && ruleKindOf(field)) ?? 'other' }), ...(field?.role ? [roleWords(field.role)] : []), ...(needs.includes(row.subject) ? [] : [t('eda.block.added')])].join(' · ');
+    if (relations) {
+      // How it is mapped and to what: its relation type, else `is` or `performedBy`, and its identity (DEC-ED-62).
+      const lists = listsOf(row.subject);
+      return [lists ? `${lists.relationType ?? lists.mapping} · ${lists.identity}` : t('eda.field.mapped'), ...(needs.includes(row.subject) ? [] : [t('eda.block.added')])].join(' · ');
+    }
     const parts = [field?.role ? roleWords(field.role) : t('eda.block.noRole')];
     if (dates) parts.push(t(weekly(row.subject) ? 'eda.dateRange.unit.week' : 'eda.dateRange.unit.day'));
     if (field?.mapped) parts.push(t('eda.field.mapped'));
@@ -475,9 +575,11 @@
     return parts.join(' · ');
   }
   /** Whether the EDA-Probe has settings per field, on the grey of its row (DEC-UX-385). */
-  const settled = $derived(probe === 'volumeOverTime' || probe === 'distributionOfNumbers' || probe === 'distributionOfCategories' || probe === 'disguisedNulls' || probe === 'impossibleValues');
+  const settled = $derived(
+    probe === 'volumeOverTime' || probe === 'distributionOfNumbers' || probe === 'distributionOfCategories' || probe === 'disguisedNulls' || probe === 'impossibleValues' || probe === 'relationshipsHold',
+  );
   /** What stands where Remove would for a field the EDA-Probe needs: a date its role names, or a Key Field. */
-  const neededOf = (subject: string): string | null => (!needs.includes(subject) ? null : impossible ? 'eda.row.needed.keyField' : dates ? 'eda.row.needed' : null);
+  const neededOf = (subject: string): string | null => (!needs.includes(subject) ? null : impossible || relations ? 'eda.row.needed.keyField' : dates ? 'eda.row.needed' : null);
   const kindIn = (field: string) => {
     const kind = kindOf(fieldsByName.get(field)?.dataType ?? null);
     return kind === 'text' || kind === 'date' || kind === 'number' ? kind : 'other';
@@ -489,6 +591,19 @@
   {#each goneItems as item (item.id)}
     <div class="gone">{#if item.issue}<IssueChip />{/if}<span class="badge">{t(item.kind === 'gap' ? 'eda.recorded.gap' : 'eda.recorded.pitfall')}</span><span>{item.text}</span></div>
   {/each}
+{/snippet}
+{#snippet kindLine(subject: string)}
+  <!-- The kind of relationship, known from what is recorded, also before a run (DEC-ED-62, DEC-UX-407). -->
+  {@const lists = listsOf(subject)}
+  {#if lists}
+    <EdaRelationsKind
+      kind={lists.kind}
+      relationType={lists.relationType}
+      resource={view.resource.displayName}
+      list={lists.lists.find((one) => one.id === selectedOf(subject))?.displayName ?? null}
+      entity={entityOf(lists.identity)}
+    />
+  {/if}
 {/snippet}
 {#snippet goneAfter()}
   {#if goneItems.some((item) => item.issue)}<p>{t('eda.remove.issue')}</p>{/if}
@@ -533,21 +648,28 @@
       <p class="conclusion">
         {#if lastRun && ran.length > 0}
           <EdaSaid parts={conclusion} />
+        {:else if relations && setOn.length > 0 && runnable.length === 0}
+          {t('eda.rel.line.noneCovered')}
         {:else if setOn.length > 0}
-          <Sentence key={probe === 'grainHolds' ? 'eda.line.willRead.grain' : 'eda.line.willRead'} names={{ fields: setOn.join(', ') }} />
+          <Sentence key={probe === 'grainHolds' ? 'eda.line.willRead.grain' : 'eda.line.willRead'} names={{ fields: runnable.join(', ') }} />
         {:else if !blocked}
           {t('eda.line.noField', { what: dates ? 'date' : 'field' })}
         {/if}
       </p>
       <p class="waiting">
-        {#if !lastRun}
+        {#if !lastRun && relations}
+          {#if runnable.length > 0}<Sentence key="eda.rel.line.approve" values={{ count: runnable.length, lists: against.join(', ') }} names={{ fields: runnable.join(', ') }} />{/if}
+          {#if unlisted.length > 0}{' '}<b><Sentence key="eda.rel.line.leftOut" values={{ count: unlisted.length }} names={{ fields: unlisted.join(', ') }} /></b>{/if}
+        {:else if !lastRun}
           {t('eda.line.approve')}
         {:else}
           {#if waiting > 0}<b>{t('eda.line.waiting', { count: waiting })}</b>{:else if ran.length > 0}{t('eda.line.allRead')}{/if}
           {#if issues > 0}{' '}{t('eda.line.issues', { count: issues })}{/if}
           {#if notRun > 0}{' '}{t('eda.line.notRunFields', { count: notRun })}{/if}
           {#if rulesChanged.length > 0}{' '}<Sentence key="eda.line.rulesChanged" names={{ fields: rulesChanged.join(', ') }} />{/if}
+          {#if unlisted.length > 0}{' '}<Sentence key="eda.rel.line.notCovered" values={{ count: unlisted.length }} names={{ fields: unlisted.join(', ') }} />{/if}
         {/if}
+        {#if unlisted.some((field) => listAsks.has(listsOf(field)?.identity ?? ''))}{' '}{t('eda.rel.line.asked')}{/if}
         {#if unruled.length > 0}{' '}<b><Sentence key="eda.line.waitsRule" names={{ fields: unruled.join(', ') }} /></b>{/if}
       </p>
     </div>
@@ -568,7 +690,7 @@
           <!-- Open in Query, for the whole EDA-Probe: one query over all its fields, the User's own (DEC-ED-45). -->
           <Button variant="outline" disabled={querying} title={t('eda.query.title')} onclick={() => openInQuery({ field: null })}><Icon name="terminal-window" />{t('eda.query.open')}</Button>
         {/if}
-        <Button disabled={running || setOn.length === 0 || unruled.length > 0} onclick={() => run()}><Icon name="play-fill" />{t(lastRun ? 'eda.run.again' : 'eda.run')}</Button>
+        <Button disabled={running || runnable.length === 0 || unruled.length > 0} onclick={() => run()}><Icon name="play-fill" />{t(lastRun ? 'eda.run.again' : 'eda.run')}</Button>
       {/if}
     </div>
   </div>
@@ -652,6 +774,29 @@
                 <small>{t('eda.params.categories.shows')}</small>
               {:else if probe === 'disguisedNulls'}
                 <EdaDisguisedLists {lists} kind={kindIn(row.subject)} onchange={(next) => (lists = next)} />
+              {:else if relations}
+                {@const lists = listsOf(row.subject)}
+                {@const relation = relationOf(row.subject)}
+                {#if lists}
+                  <EdaRelationsMatch
+                    field={lists}
+                    selected={selectedOf(row.subject)}
+                    changed={changedOf(row.subject)}
+                    onselect={(one) => (picked = { ...picked, [row.subject]: one })}
+                    ondetails={summaryOf ? (list) => (details = { field: row.subject, list }) : undefined}
+                    onlistquery={onlistquery ? (list) => openList(list) : undefined}
+                    asked={listAsks.get(lists.identity) ?? null}
+                    onask={talk ? () => (talking = { ask: { field: row.subject, identity: lists.identity, entity: entityOf(lists.identity) } }) : undefined}
+                    onrequest={talk ? () => (talking = { ask: null }) : undefined}
+                  />
+                {:else if relLists === undefined}
+                  <Loading />
+                {:else}
+                  <p>{t('eda.rel.match.failed')}</p>
+                {/if}
+                {#if relation?.many}
+                  <EdaRelationsBounds many={relation.many} field={row.subject} resource={view.resource.displayName} list={relation.list.displayName} busy={running} onrun={(bounds) => runBounds(row.subject, bounds)} />
+                {/if}
               {:else if impossible && field}
                 <EdaImpossibleRules
                   {field}
@@ -682,7 +827,25 @@
               digHref={(selection) => digPath(id, selection, probe)}
               {go}
               onfinding={onquery ? (finding) => openInQuery({ field: row.subject, finding }) : undefined}
+              onfield={onquery ? () => openInQuery({ field: row.subject }) : undefined}
+              onlist={onlistquery && relations ? () => { const ran = relationOf(row.subject); if (ran) void openList(ran.list); } : undefined}
             />
+          {:else if relations && unlisted.includes(row.subject)}
+            <!-- A field without a list: not covered, and why, without naming what the User may not see (DEC-ED-60). -->
+            {@const lists = listsOf(row.subject)}
+            <section class="rel-card" aria-label={t('eda.rel.nolist.label', { field: row.subject })}>
+              {@render kindLine(row.subject)}
+              <div class="middle">
+                <Icon name="link-break" />
+                <p><Sentence key="eda.rel.nolist.text" names={{ entity: entityOf(lists?.identity ?? '') }} /></p>
+                <p class="quiet">{t('eda.rel.nolist.after')}{#if listAsks.has(lists?.identity ?? '')}{' '}{t('eda.rel.nolist.asked')}{/if}</p>
+              </div>
+            </section>
+          {:else if relations}
+            <section class="rel-card" aria-label={t('eda.row.notRun.label', { field: row.title.join(', ') })}>
+              {@render kindLine(row.subject)}
+              <div class="middle"><p class="quiet">{t('eda.rel.notRun')}</p></div>
+            </section>
           {:else}
             <!-- A field not run yet: a text in the middle of its card, nothing else (DEC-UX-385). -->
             <section class="not-run-card" aria-label={t('eda.row.notRun.label', { field: row.title.join(', ') })}><p>{t('eda.row.notRun')}</p></section>
@@ -739,6 +902,40 @@
         onclose={() => (ruleFor = null)}
       />
     {/if}
+  {/if}
+
+  {#if details && summaryOf}
+    <ResourceSummaryWindow
+      table={{ id: details.list.id, name: details.list.displayName, fullName: '', other: true }}
+      load={summaryOf}
+      meta={t('eda.rel.details.meta', { field: details.field })}
+      stays={t('eda.rel.details.stays')}
+      onclose={() => (details = null)}
+    />
+  {/if}
+
+  {#if talking && talk}
+    <!-- The Messages of the Resource, on the form of a Request for a list or on the Request sent (DEC-ED-60). -->
+    <MessagesSheet
+      writes={talk.writes}
+      subject={{ kind: 'resource', id, name: view.resource.displayName }}
+      meta={`${SUBJECT_TITLES.resource}${view.resource.collection ? ` · ${view.resource.collection.name}` : ''}`}
+      owner={view.resource.collection ? talk.ownerOf(view.resource.collection.id) : null}
+      messages={threads}
+      client={talk.client}
+      onchanged={() => {
+        readThreads();
+        talk?.onchanged?.();
+      }}
+      onclose={() => (talking = null)}
+      ask={talking.ask}
+      onasked={() => {
+        if (talking) talking = { ask: null };
+        readThreads();
+        readLists();
+      }}
+      decides={talk.decides}
+    />
   {/if}
 
   {#if removing}
@@ -808,6 +1005,12 @@
   .not-run-card { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; border-radius: var(--radius-md);
     background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
   .not-run-card p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+  /* Relationships hold, not run or without a list: its kind on the first line, a text in the middle (DEC-UX-407). */
+  .rel-card { min-width: 0; border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .rel-card .middle { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; padding: 16px 24px; text-align: center; }
+  .rel-card .middle > :global(.icon) { font-size: 20px; color: var(--text-muted); }
+  .rel-card .middle p { margin: 0; max-width: 440px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rel-card .middle p.quiet { font-size: var(--text-meta); color: var(--text-muted); }
   .add-row { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 14px; border-radius: var(--radius-md); background: none; cursor: pointer;
     border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); color: var(--text-secondary); font: var(--weight-medium) var(--text-small) var(--font-family); }
   .add-row:hover { background: var(--tint-hover); }

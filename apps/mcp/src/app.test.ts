@@ -1787,6 +1787,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
       'distributionOfNumbers',
       'distributionOfCategories',
       'impossibleValues',
+      'relationshipsHold',
     ]);
     // Each is named in its description, with its parameters.
     const described = tools.find((item) => item.name === 'run_eda_probe')?.inputSchema.properties as Record<string, { description?: string }>;
@@ -1797,6 +1798,8 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(described.params?.description).toContain('Disguised nulls: lists');
     expect(described.probe?.description).toContain('impossibleValues (Impossible values)');
     expect(described.params?.description).toContain('Impossible values: rules, per field the rules it may not break');
+    expect(described.probe?.description).toContain('relationshipsHold (Relationships hold)');
+    expect(described.params?.description).toContain('Relationships hold: lists, per field the ID of the Resource it is matched against');
     // Explore Resources brings them to any Permission group; without claude.use there is nothing of Data Hub in Claude.
     const exploring = names(await toolsOf(await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) })));
     expect(exploring).toEqual(expect.arrayContaining(EDA_TOOLS));

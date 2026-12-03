@@ -8,8 +8,8 @@
  * the rows of the table are a fact of the EDA, counted by The grain holds and Nulls per Key Field (DEC-ED-32).
  * An EDA-Probe is set on its fields and gives a result per field, or per pair or group, or for the table as a whole
  * (DEC-ED-17); a needed one is complete once it has run, set on every field it applies to (DEC-ED-21). Data Hub runs
- * four of them in the first build (DEC-ED-26), and since then Date range, Distribution of categories, Disguised nulls
- * and Impossible values; the others are listed as coming and, needed, still count (OP-ED-09).
+ * four of them in the first build (DEC-ED-26), and since then Date range, Distribution of categories, Disguised nulls,
+ * Impossible values and Relationships hold; the others are listed as coming and, needed, still count (OP-ED-09).
  */
 import { kindOf, type ModelType, type TypeRole } from './modelTypes.js';
 
@@ -108,7 +108,7 @@ export const PROBES: Readonly<Record<ProbeKey, ProbeSpec>> = {
   impossibleValues: { key: 'impossibleValues', name: 'Impossible values', step: 'correctness', place: 'column', target: 'unmapped', levels: levels(M, M, M, M, M, M), runs: true },
   storedAsText: { key: 'storedAsText', name: 'Numbers or dates stored as text', step: 'correctness', place: 'column', target: 'texts', levels: levels(S, S, S, S, S, S), runs: false },
   variants: { key: 'variants', name: 'Variants of one category', step: 'correctness', place: 'column', target: 'texts', levels: levels(S, S, S, M, C, S), runs: false },
-  relationshipsHold: { key: 'relationshipsHold', name: 'Relationships hold', step: 'correctness', place: 'resource', target: 'mapped', levels: levels(M, M, M, M, M, M), runs: false },
+  relationshipsHold: { key: 'relationshipsHold', name: 'Relationships hold', step: 'correctness', place: 'resource', target: 'mapped', levels: levels(M, M, M, M, M, M), runs: true },
   datesInOrder: { key: 'datesInOrder', name: 'Dates in order', step: 'correctness', place: 'columns', target: 'createdUpdated', levels: levels(null, M, null, null, null, null), runs: false },
   addsUpToSource: { key: 'addsUpToSource', name: 'The aggregate adds up to its source', step: 'correctness', place: 'resource', target: 'table', levels: levels(null, null, null, null, S, null), runs: false },
   derivedValuesAgree: { key: 'derivedValuesAgree', name: 'Derived values agree', step: 'relations', place: 'columns', target: 'pairs', levels: levels(C, C, C, C, C, C), runs: false },
@@ -700,7 +700,205 @@ export type ValuesAnswer =
   /** It reads more than the User may approve, or cannot run: why. */
   | { state: 'refused'; bytes: number | null; reason: string };
 
-export type ProbeResult = GrainResult | NullsResult | VolumeResult | DistributionResult | CategoriesResult | DateRangeResult | DisguisedResult | ImpossibleResult;
+// ----------------------------------------------------------------------------------------------------------------
+// Relationships hold (FR-ED-26, TR-ED-16)
+
+/**
+ * The kind of a relationship (DEC-ED-52, DEC-ED-62), from what is recorded: the right side, the list, from the
+ * cardinality of the relation type in the Domain Model, `either` counting as many, a field mapped as `is` or
+ * `performedBy` pointing at one; the left side one when the field alone is the Grain of the Resource, else many.
+ */
+export type RelationshipKind = 'manyToOne' | 'oneToMany' | 'oneToOne' | 'manyToMany';
+
+/** The kind of a relationship from its two sides. */
+export function relationshipKind(leftOne: boolean, rightMany: boolean): RelationshipKind {
+  if (leftOne) return rightMany ? 'oneToMany' : 'oneToOne';
+  return rightMany ? 'manyToMany' : 'manyToOne';
+}
+
+/**
+ * How many values a result names, and how they are grouped (DEC-ED-63, DEC-ED-65): at most 8 values on their own, each
+ * on at least 2% of the rows; a group names its first 5; a many to many has at most 6 groups per side.
+ */
+export const RELATIONSHIP_LIMITS = { top: 8, share: 0.02, first: 5, groups: 6 } as const;
+
+/**
+ * The parameters of Relationships hold, kept per EDA (DEC-ED-50, DEC-ED-65): per field the Resource it is matched
+ * against, by its ID, which a run fills in with the list Data Hub proposed when none was chosen; and per field and side
+ * the lower bounds of the groups of a many to many, the first always 1, as the Owner changed them. Without bounds Data
+ * Hub proposes them.
+ */
+export interface RelationshipsParams {
+  lists: Record<string, string>;
+  bounds: Record<string, { left?: number[]; right?: number[] }>;
+}
+
+/** A list a field can be matched against (DEC-ED-50): a Resource the User sees that carries its identity as `is`. */
+export interface RelationshipList {
+  id: string;
+  displayName: string;
+  level: number;
+  modelType: ModelType | null;
+  /** The fields of its Grain. */
+  grain: string[];
+  /** Its field that carries the identity. */
+  field: string;
+  /** Whether that field alone is its Grain: one row per value, proposed first. */
+  grainAlone: boolean;
+}
+
+/** The lists of a field, for the dropdown Matched against (GET /resources/{id}/eda/probes/relationshipsHold/lists). */
+export interface RelationshipFieldLists {
+  field: string;
+  /** The identity it is mapped to, `entity.identifier`. */
+  identity: string;
+  /** How it is mapped, and its relation type for a relation. */
+  mapping: 'is' | 'relation' | 'performedBy';
+  relationType: string | null;
+  /** The kind of the relationship as recorded (DEC-ED-62). */
+  kind: RelationshipKind;
+  /** The lists the User sees, in the order Data Hub proposes them: the Grain alone first, then the highest Level. */
+  lists: RelationshipList[];
+  /** The one Data Hub proposes: the first; null when the User sees none. */
+  proposed: string | null;
+  /** The one the EDA keeps for it, if any and the User sees it. */
+  chosen: string | null;
+  /** Resources the User sees that carry the identity as `is` but only group by it, such as an aggregate: no list. */
+  grouped: { id: string; displayName: string; modelType: ModelType | null }[];
+}
+
+export interface RelationshipListsAnswer {
+  fields: RelationshipFieldLists[];
+}
+
+/** A group of a side of a many to many (DEC-ED-56, DEC-ED-65): its members with from `from` to `to` links each. */
+export interface LinkGroup {
+  from: number;
+  to: number;
+  /** Its members: the entities of the left side, or the values of the right side. */
+  members: number;
+  /** Their links, the rows of the Resource: the sum over its members of their links. */
+  rows: number;
+}
+
+/** A many to many, both sides grouped by how many links each has (DEC-ED-56, DEC-ED-65, DEC-ED-66). */
+export interface ManyToManyResult {
+  /** The fields that make the entities of the left side: the other fields of the Grain; empty when each row is one. */
+  entities: string[];
+  /** The lower bounds of the groups per side, and whether Data Hub proposed them or the Owner gave them. */
+  bounds: { left: number[]; right: number[]; proposed: { left: boolean; right: boolean } };
+  left: LinkGroup[];
+  /** The values of the right side that find a row in the list, grouped. */
+  right: LinkGroup[];
+  /** The links between the groups, by their index: `right` null for the values that find no row in the list. */
+  links: { left: number; right: number | null; rows: number }[];
+  /**
+   * The entities of the left side without any pair (DEC-ED-66): counted in the list of the other field of the Grain,
+   * when the Grain has exactly one other field and the User sees a list of it; null otherwise, and then no query.
+   */
+  unpaired: { list: { id: string; displayName: string; field: string }; values: number } | null;
+}
+
+/**
+ * Relationships hold, per field (FR-ED-26, TR-ED-16): the field against its list, over the whole history of both, empty
+ * values left to Nulls per Key Field (DEC-ED-61). The side whose weight is drawn is the Resource, the left, for a many
+ * to one, a one to one and a many to many, and the list, the right, for a one to many: `top`, `tail`, `none` and
+ * `twice` count its values and rows, `never` those of the other side.
+ */
+export interface RelationshipsResult {
+  /** As recorded (DEC-ED-62), and as drawn: a one to one for a many to one whose every value occurs once (DEC-ED-64). */
+  kind: RelationshipKind;
+  drawn: RelationshipKind;
+  /** The relation type of the mapping; null for a field mapped as `is` or `performedBy`. */
+  relationType: string | null;
+  identity: string;
+  /** The list it was matched against (DEC-ED-50). */
+  list: { id: string; displayName: string; field: string };
+  /** The rows with a value and how many values, of the Resource and of the list. */
+  left: { rows: number; values: number };
+  right: { rows: number; values: number };
+  /** The side whose weight is drawn. */
+  weight: 'left' | 'right';
+  /** The rows of that side whose value finds a row on the other side. */
+  found: number;
+  /** The values on at least 2% of its rows, at most 8, the most first, each with the rows it finds on the other side. */
+  top: { value: string; rows: number; finds: number }[];
+  /** The other values that find a row: how many, their rows, the rows they find, and the 5 on the most rows. */
+  tail: { values: number; rows: number; finds: number; first: ValueRows[] };
+  /** The values that find no row on the other side: how many, their rows, and the 5 on the most rows. */
+  none: { values: number; rows: number; most: ValueRows[] };
+  /** The values that find two rows or more on the other side: how many, and their rows. */
+  twice: { values: number; rows: number };
+  /** The values of the other side never pointed at: how many, their rows, and the first 5 by value. */
+  never: { values: number; rows: number; first: string[] };
+  /** Whether every value of its side occurs on one row only. */
+  everyOnce: boolean;
+  /** For a many to many, its groups; null otherwise. */
+  many: ManyToManyResult | null;
+}
+
+/**
+ * A finding of Relationships hold (DEC-ED-45, TR-ED-16): a value, the tail, the values that find no row or two, the
+ * rows never pointed at, a group of a side of a many to many by its bounds, a band between two groups, the right one
+ * null for the values without a row in the list, and the entities without a pair. Its query lists the values or
+ * entities it is about, each with its rows.
+ */
+export type RelationFinding =
+  | { kind: 'value'; value: string }
+  | { kind: 'tail' | 'none' | 'twice' | 'never' | 'unpaired' }
+  | { kind: 'group'; side: 'left' | 'right'; from: number; to: number }
+  | { kind: 'band'; left: { from: number; to: number }; right: { from: number; to: number } | null };
+
+/** A whole number of links, from 1. */
+const isLinks = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+
+/** A range of links, `{ from, to }`, from at most to; a string says what does not fit. */
+function linkRange(value: unknown, what: string): { from: number; to: number } | string {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return `${what} is { from, to }.`;
+  const { from, to, ...rest } = value as Record<string, unknown>;
+  if (Object.keys(rest).length > 0 || !isLinks(from) || !isLinks(to) || from > to) return `${what} is { from, to }, whole numbers from 1, from at most to.`;
+  return { from, to };
+}
+
+/** A finding of Relationships hold by its shape, its keys in one order; a string says what does not fit. */
+export function parseRelationFinding(value: unknown): RelationFinding | string {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 'The relation of a finding is a JSON object.';
+  const { kind, ...rest } = value as Record<string, unknown>;
+  const keys = Object.keys(rest);
+  switch (kind) {
+    case 'value': {
+      if (keys.some((key) => key !== 'value')) return 'A value of a relation has only its value.';
+      const { value: one } = rest;
+      if (typeof one !== 'string' || one.length > SELECTION_LIMITS.text || !one.isWellFormed()) return `The value of a relation is a text of at most ${SELECTION_LIMITS.text} characters.`;
+      return { kind, value: one };
+    }
+    case 'tail':
+    case 'none':
+    case 'twice':
+    case 'never':
+    case 'unpaired':
+      return keys.length === 0 ? { kind } : `The ${kind} of a relation has nothing more.`;
+    case 'group': {
+      if (keys.some((key) => !['side', 'from', 'to'].includes(key))) return 'A group of a relation is { side, from, to }.';
+      const { side, from, to } = rest;
+      if (side !== 'left' && side !== 'right') return 'The side of a group is left or right.';
+      const range = linkRange({ from, to }, 'A group of a relation');
+      return typeof range === 'string' ? range : { kind, side, ...range };
+    }
+    case 'band': {
+      if (keys.some((key) => key !== 'left' && key !== 'right')) return 'A band of a relation is { left, right }.';
+      const left = linkRange(rest.left, 'The left of a band');
+      if (typeof left === 'string') return left;
+      if (rest.right === null) return { kind, left, right: null };
+      const right = linkRange(rest.right, 'The right of a band');
+      return typeof right === 'string' ? right : { kind, left, right };
+    }
+    default:
+      return 'The kind of a relation is value, tail, none, twice, never, unpaired, group or band.';
+  }
+}
+
+export type ProbeResult = GrainResult | NullsResult | VolumeResult | DistributionResult | CategoriesResult | DateRangeResult | DisguisedResult | ImpossibleResult | RelationshipsResult;
 
 /**
  * A condition on the rows of a table (OP-ED-12): the field holds no value (empty); says nothing (no value, or one of the
@@ -903,6 +1101,11 @@ export interface ProbeRunRequest {
   probe: RunKind;
   sql: string;
   approve?: boolean;
+  /**
+   * The other Resources its SQL reads besides the Resource of the EDA, by their IDs: the lists of Relationships hold
+   * (TR-ED-16), each one the User sees, all in its one Pre-flight.
+   */
+  resources?: string[];
 }
 
 /** What query answers eda. */
@@ -918,8 +1121,13 @@ export type ProbeRunAnswer =
 export interface Finding {
   /** What it is, in words, such as "the week of 1 Apr 2024". At most 200 characters. */
   label: string;
-  /** The rows it is about: the query of the EDA-Probe runs narrowed to them. */
+  /** The rows it is about: the query of the EDA-Probe runs narrowed to them; none for a finding of a relation. */
   selection: Selection;
+  /**
+   * A finding of Relationships hold, which no selection of rows of the Resource can say, such as the values that find
+   * no row in the list (TR-ED-16): its query lists those values. Its selection is then the whole table.
+   */
+  relation?: RelationFinding;
 }
 
 /**
@@ -965,6 +1173,8 @@ export interface EdaQueryRequest {
   question: string;
   sql: string;
   again?: boolean;
+  /** The other Resources its SQL reads, by their IDs, such as the lists of Relationships hold (TR-ED-16). */
+  resources?: string[];
 }
 
 /** The rows of the table, a fact of the EDA (DEC-ED-32): how many, which EDA-Probe counted them, and when it ran. */

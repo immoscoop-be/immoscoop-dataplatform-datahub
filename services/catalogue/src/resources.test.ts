@@ -14,6 +14,7 @@ import {
   incomplete,
   missingSentence,
   type Resources,
+  type ResourcesOptions,
   type ResourcesUpdate,
   whatDetailsChange,
 } from './resources.js';
@@ -514,6 +515,41 @@ describe.skipIf(!url)('Resources in Postgres', () => {
     // Another model type drops the fields of the old one (DEC-RC-22).
     expect(await resources.relate(weeklyLeads!.id, { ...aggregate, modelType: 'other', typeFields: [] }, dirk, true)).toEqual({ outcome: 'edited', changed: ['details'] });
     expect((await resources.detail(weeklyLeads!.id))?.details).toMatchObject({ modelType: 'other', typeFields: [] });
+  });
+
+  it('relates a mapping to the Resources that carry its identity, with how they carry it and the cardinality of its type (FR-RC-09, DEC-ED-50, DEC-ED-62)', async () => {
+    const related = (registry: ResourcesOptions['relationTypes']) => createResources(database.db, { relationTypes: registry });
+    await resources.apply({ projectId: '7777', projectName: 'loans', runId: '1', generatedAt: '2026-12-03T06:00:00Z', tables: [table('credit'), table('loan'), table('loan_week')] });
+    const known = await byKey();
+    const base: Details = { partition: null, clusterBy: [], partitionFilter: 'none', grain: [], grainSentence: '', modelType: null, typeFields: [], origins: {}, release: null, mappings: [] };
+    const mapping = (field: string, kind: 'is' | 'relation', relationType: string | null = null) => ({ field, kind, relationType, identity: 'loan.loanId', subject: null, origin: 'here' as const, inDomainModel: true });
+    await resources.relate(known.credit!.id, { ...base, mappings: [mapping('credit_id', 'relation', 'references')] }, dirk);
+    await resources.relate(known.loan!.id, { ...base, grain: ['loan_id'], modelType: 'state', mappings: [mapping('loan_id', 'is')] }, dirk);
+    await resources.relate(known.loan_week!.id, { ...base, grain: ['loan_week_id', 'created_at'], modelType: 'aggregate', mappings: [mapping('loan_week_id', 'is')] }, dirk);
+    const asked: string[] = [];
+    const answered = await related(async () => {
+      asked.push('relation types');
+      return new Map([['references', 'one' as const]]);
+    }).related(known.credit!.id, dirk);
+    expect(answered).toEqual([
+      {
+        field: 'credit_id',
+        kind: 'relation',
+        relationType: 'references',
+        identity: 'loan.loanId',
+        inDomainModel: true,
+        cardinality: 'one',
+        resources: [
+          { id: known.loan!.id, displayName: 'loan', level: 2, field: 'loan_id', kind: 'is', modelType: 'state', grain: ['loan_id'] },
+          { id: known.loan_week!.id, displayName: 'loan_week', level: 2, field: 'loan_week_id', kind: 'is', modelType: 'aggregate', grain: ['loan_week_id', 'created_at'] },
+        ],
+      },
+    ]);
+    // Without a relation, registry is not asked; when it does not answer, the cardinality stays unknown.
+    expect((await related(async () => Promise.reject(new Error('down'))).related(known.loan!.id, dirk))[0]).toMatchObject({ kind: 'is', cardinality: null });
+    expect(asked).toEqual(['relation types']);
+    expect((await related(async () => Promise.reject(new Error('down'))).related(known.credit!.id, dirk))[0]?.cardinality).toBeNull();
+    expect((await resources.related(known.credit!.id, dirk))[0]?.cardinality).toBeNull();
   });
 
   it('warns when a field of its model type is gone, tells the Data Team once, and keeps the Level (FR-RC-29, DEC-RC-23, MSG-RES-09)', async () => {

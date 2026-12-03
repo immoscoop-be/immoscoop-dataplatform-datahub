@@ -21,4 +21,16 @@ describe('asking registry the lineage around a Resource (DEC-AR-06)', () => {
     expect(await registry(404).lineage('model.p.gone', 'downstream')).toBeUndefined();
     await expect(registry(503).lineage('model.p.a', 'downstream')).rejects.toBeInstanceOf(RegistryUnavailable);
   });
+
+  it('asks the cardinality of the relation types as catalogue, and says when registry fails (DEC-ED-62)', async () => {
+    const asked: { url: string; authorization: string | null }[] = [];
+    const types = { relationTypes: [{ name: 'references', cardinality: 'one' }, { name: 'relatesTo', cardinality: 'either' }] };
+    const registry = createRegistry('https://registry.example', async (audience) => `token-for-${audience}`, answering(200, types, asked));
+    expect([...(await registry.relationTypes())]).toEqual([
+      ['references', 'one'],
+      ['relatesTo', 'either'],
+    ]);
+    expect(asked).toEqual([{ url: 'https://registry.example/internal/relation-types', authorization: 'Bearer token-for-https://registry.example' }]);
+    await expect(createRegistry('https://registry.example', async () => 'token', answering(503, {}, [])).relationTypes()).rejects.toBeInstanceOf(RegistryUnavailable);
+  });
 });

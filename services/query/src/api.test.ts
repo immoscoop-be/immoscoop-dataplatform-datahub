@@ -1688,6 +1688,35 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       expect((await runs(els, WEEKLY.id, { probe: 'dig', sql: grain })).statusCode).toBe(400);
     });
 
+    it('read the lists of Relationships hold beside their Resource, each one the User sees, in one Pre-flight (TR-ED-16)', async () => {
+      const relationships = (sql: string, resources: string[]) => ({ probe: 'relationshipsHold', sql, resources });
+      const joined = `select count(*) as rows from \`${WEEKLY.key}\` full join \`${SOURCES.key}\` using (lead_source)`;
+      const matched = `${joined} -- reads 5000000`;
+      // Els sees Weekly lead volume, not Lead sources: the list is not found, as the Resource would not be.
+      const els = await explorer();
+      const before = fake.runs.length;
+      const hidden = await runs(els, WEEKLY.id, relationships(matched, [SOURCES.id]));
+      expect(hidden.statusCode).toBe(404);
+      expect(hidden.json()).toEqual({ error: 'not_found', message: 'There is no such Resource, or you may not see it.' });
+      expect(fake.runs).toHaveLength(before);
+      // Only Relationships hold names other Resources, and only by their IDs.
+      expect((await runs(els, WEEKLY.id, { ...relationships(matched, [SOURCES.id]), probe: 'grainHolds' })).json()).toEqual({ error: 'invalid_request', message: 'Only Relationships hold reads other Resources.' });
+      expect((await runs(els, WEEKLY.id, relationships(matched, ['lead_sources']))).statusCode).toBe(400);
+
+      // Wout sees both: it runs, reading the two together.
+      const wout = await userOf('113', 'Wout Claes', 'admin', (permissions) => {
+        permissions['runs.ranges'].values = { freeMb: 10, approveGb: 1, above: 'request' };
+      }, [], [WEEKLY.id, SOURCES.id]);
+      const ran = await runs(wout, WEEKLY.id, relationships(matched, [SOURCES.id.toUpperCase()]));
+      expect(ran.statusCode).toBe(201);
+      expect(ran.json()).toMatchObject({ state: 'ran', runId: expect.stringMatching(/^q-\d{8}-[0-9a-f]{6}$/) });
+      expect(fake.runs.at(-1)?.options.labels).toMatchObject({ 'datahub-user': '113', 'datahub-purpose': 'eda', 'datahub-eda-probe': 'relationshipshold' });
+      // Without naming it, the list is a table outside the Resource; a table that is no list is refused all the same.
+      expect((await runs(wout, WEEKLY.id, relationships(matched, []))).json()).toMatchObject({ state: 'refused', reason: expect.stringContaining('not the table of this Resource') });
+      const third = await runs(wout, WEEKLY.id, relationships(`${joined} join \`${STG.key}\` using (lead_id) -- reads 5000000`, [SOURCES.id]));
+      expect(third.json()).toMatchObject({ state: 'refused', reason: expect.stringContaining('nor of a list it is matched against') });
+    });
+
     it('keep a run BigQuery refused in the Query Log as failed, and say why', async () => {
       const els = await explorer();
       fake.refuse('Query exceeded limit for bytes billed: 1000000000.');
@@ -2166,6 +2195,41 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       ]) {
         expect((await open(sien, wrong)).statusCode, JSON.stringify(wrong).slice(0, 120)).toBe(400);
       }
+    });
+
+    it('reads the lists of Relationships hold too: a finding names a part of the relationship, and a list the User does not see is not found (TR-ED-16)', async () => {
+      const lotte = await userOf('114', 'Lotte Wouters', 'admin', undefined, [], [WEEKLY.id, SOURCES.id]);
+      const none = { label: 'Without a lead source', selection: { where: [] }, relation: { kind: 'none' } };
+      const relation = (finding: unknown, more: Record<string, unknown> = {}) => ({
+        origin: { ...origin('lead_source', finding), probe: 'relationshipsHold' },
+        name: 'Relationships hold · lead_source · Without a lead source',
+        question: 'Does every value of lead_source find exactly one row in the list it is matched against?',
+        sql: `select v from \`${WEEKLY.key}\` join \`${SOURCES.key}\` using (lead_source)`,
+        resources: [SOURCES.id],
+        ...more,
+      });
+      const made = await open(lotte, relation(none));
+      expect(made.statusCode).toBe(201);
+      const query = (await call(lotte, 'GET', `/queries/${made.json().queryId}`)).json().query;
+      expect(query).toMatchObject({
+        fromEda: { probe: 'relationshipsHold', field: 'lead_source', finding: none },
+        resources: [
+          { id: WEEKLY.id, displayName: 'Weekly lead volume', visible: true },
+          { id: SOURCES.id, displayName: 'Lead sources', visible: true },
+        ],
+      });
+      // The same part is the same query; another part, another query.
+      expect((await open(lotte, relation({ ...none, label: 'None' }))).json()).toEqual({ ...made.json(), created: false });
+      expect((await open(lotte, relation({ ...none, relation: { kind: 'twice' } }))).statusCode).toBe(201);
+      // Sien does not see Lead sources: not found, and nothing is made.
+      expect((await open(await sienOf(), relation({ ...none, relation: { kind: 'never' } }))).statusCode).toBe(404);
+      expect((await open(lotte, relation({ ...none, relation: { kind: 'never' } }, { resources: [] }))).statusCode).toBe(201);
+      // A finding of a relation names no rows; only Relationships hold reads other Resources.
+      expect((await open(lotte, relation({ ...none, selection: { where: [{ kind: 'empty', field: 'lead_source' }] } }))).json()).toEqual({
+        error: 'invalid_request',
+        message: 'The selection of a finding of a relation is the whole table, { where: [] }.',
+      });
+      expect((await open(lotte, { ...asked('lead_source'), resources: [SOURCES.id] })).json()).toEqual({ error: 'invalid_request', message: 'Only Relationships hold reads other Resources.' });
     });
 
     it('migrates down and up again (0016-eda-queries)', async () => {

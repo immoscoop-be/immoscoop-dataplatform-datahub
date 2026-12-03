@@ -3,8 +3,8 @@ import { cut, edaKeyOf, parseEdaQuery, parseProbeRun, reasonOf, recordsOf } from
 
 describe('the run of an EDA-Probe, in a request (TR-ED-04)', () => {
   it('names an EDA-Probe by its key, its SQL, and whether the User approves what it reads', () => {
-    expect(parseProbeRun({ probe: 'nullsPerKeyField', sql: 'select 1' })).toEqual({ probe: 'nullsPerKeyField', sql: 'select 1', approve: false });
-    expect(parseProbeRun({ probe: 'grainHolds', sql: 'select 1', approve: true })).toEqual({ probe: 'grainHolds', sql: 'select 1', approve: true });
+    expect(parseProbeRun({ probe: 'nullsPerKeyField', sql: 'select 1' })).toEqual({ probe: 'nullsPerKeyField', sql: 'select 1', approve: false, resources: [] });
+    expect(parseProbeRun({ probe: 'grainHolds', sql: 'select 1', approve: true })).toEqual({ probe: 'grainHolds', sql: 'select 1', approve: true, resources: [] });
     expect(parseProbeRun({ probe: 'everything', sql: 'select 1' })).toMatch(/EDA-Probes/);
     expect(parseProbeRun({ probe: 'DigInto', sql: 'select 1' })).toMatch(/EDA-Probes/);
     expect(parseProbeRun({ probe: 'grainHolds', sql: '' })).toMatch(/SQL/);
@@ -14,10 +14,28 @@ describe('the run of an EDA-Probe, in a request (TR-ED-04)', () => {
   });
 });
 
+describe('the run of Relationships hold, in a request (TR-ED-16)', () => {
+  const LIST = 'D18B9C1F-5B8E-4DAF-8A97-8C9DAEBFC0D7';
+
+  it('names the lists it reads besides its Resource, by their IDs, at most 9 so that a query reads at most 10', () => {
+    expect(parseProbeRun({ probe: 'relationshipsHold', sql: 'select 1', resources: [LIST] })).toEqual({ probe: 'relationshipsHold', sql: 'select 1', approve: false, resources: [LIST.toLowerCase()] });
+    expect(parseProbeRun({ probe: 'relationshipsHold', sql: 'select 1' })).toMatchObject({ resources: [] });
+    const many = Array.from({ length: 10 }, (_, index) => `d18b9c1f-5b8e-4daf-8a97-8c9daebfc0${index.toString().padStart(2, '0')}`);
+    expect(parseProbeRun({ probe: 'relationshipsHold', sql: 'select 1', resources: many.slice(0, 9) })).toMatchObject({ resources: many.slice(0, 9) });
+    expect(parseProbeRun({ probe: 'relationshipsHold', sql: 'select 1', resources: many })).toBe('resources names at most 9 other Resources, each by its ID.');
+    expect(parseProbeRun({ probe: 'relationshipsHold', sql: 'select 1', resources: [LIST, LIST.toLowerCase()] })).toBe('resources names at most 9 other Resources, each by its ID.');
+    expect(parseProbeRun({ probe: 'relationshipsHold', sql: 'select 1', resources: ['lead_sources'] })).toBe('resources names at most 9 other Resources, each by its ID.');
+    expect(parseProbeRun({ probe: 'relationshipsHold', sql: 'select 1', resources: LIST })).toBe('resources names at most 9 other Resources, each by its ID.');
+    // Only Relationships hold reads other Resources.
+    expect(parseProbeRun({ probe: 'grainHolds', sql: 'select 1', resources: [LIST] })).toBe('Only Relationships hold reads other Resources.');
+    expect(parseProbeRun({ probe: 'grainHolds', sql: 'select 1', resources: [] })).toMatchObject({ resources: [] });
+  });
+});
+
 describe('a dig into a selection, in a request (TR-ED-12)', () => {
   it('is a run of its own kind, beside the EDA-Probes, checked as one', () => {
-    expect(parseProbeRun({ probe: 'digInto', sql: 'select 1' })).toEqual({ probe: 'digInto', sql: 'select 1', approve: false });
-    expect(parseProbeRun({ probe: 'digInto', sql: 'select 1', approve: true })).toEqual({ probe: 'digInto', sql: 'select 1', approve: true });
+    expect(parseProbeRun({ probe: 'digInto', sql: 'select 1' })).toEqual({ probe: 'digInto', sql: 'select 1', approve: false, resources: [] });
+    expect(parseProbeRun({ probe: 'digInto', sql: 'select 1', approve: true })).toEqual({ probe: 'digInto', sql: 'select 1', approve: true, resources: [] });
     expect(parseProbeRun({ probe: 'digInto', sql: ' ' })).toMatch(/SQL/);
     expect(parseProbeRun({ probe: 'digInto', sql: 'select 1', approve: 1 })).toBe('approve is true or false.');
   });
@@ -51,6 +69,11 @@ describe('why an EDA-Probe does not run', () => {
   it('says so in a sentence, from the first problem of its Pre-flight', () => {
     expect(reasonOf({ kind: 'tooLarge', bytes: 4_800_000_000, limit: 1_000_000_000 })).toBe('It reads 4.8 GB, more than one run of yours may read (1 GB), so it does not run.');
     expect(reasonOf({ kind: 'outside', name: 'p.d.leads', start: 0, end: 9 })).toMatch(/^It reads p\.d\.leads, which is not the table of this Resource/);
+    // With lists, Relationships hold reads those too (TR-ED-16).
+    expect(reasonOf({ kind: 'outside', name: 'p.d.leads', start: 0, end: 9 }, true)).toBe(
+      'It reads p.d.leads, which is neither the table of this Resource nor of a list it is matched against: Relationships hold reads only those.',
+    );
+    expect(reasonOf({ kind: 'notVisible', name: 'p.d.leads' } as never, true)).toBe('You may not see this Resource, or a list it is matched against.');
     expect(reasonOf({ kind: 'notSelect', statementType: 'DELETE' })).toMatch(/DELETE/);
     expect(reasonOf({ kind: 'invalid', message: 'Syntax error' })).toBe('BigQuery refused it: Syntax error');
     expect(reasonOf(undefined)).toBe('There is no SQL to run.');
@@ -69,6 +92,7 @@ describe('the query of an EDA-Probe, opened from the EDA, in a request (TR-ED-13
       question: 'How many rows leave lead_source empty?',
       sql: 'select 1',
       again: false,
+      resources: [],
     });
     expect(parseEdaQuery({ ...asked, again: true })).toMatchObject({ again: true });
     expect(parseEdaQuery({ ...asked, origin: { ...origin, field: null } })).toMatchObject({ origin: { field: null } });
@@ -94,6 +118,34 @@ describe('the query of an EDA-Probe, opened from the EDA, in a request (TR-ED-13
     expect(parsed({ selection: { where: [{ before: '2024-04-08', from: '2024-04-01', field: 'week_start', kind: 'range' }] }, label: 'another label' })).toBe(key);
     expect(parsed(null)).toBe(`${RESOURCE}:nullsPerKeyField:lead_source:`);
     expect(edaKeyOf({ resource: RESOURCE, probe: 'nullsPerKeyField', field: null, finding: null })).toBe(`${RESOURCE}:nullsPerKeyField::`);
+  });
+
+  it('takes a finding of Relationships hold by the part of the relationship it names, and the lists it reads (TR-ED-16)', () => {
+    const relation = { ...asked, origin: { ...origin, probe: 'relationshipsHold', finding: { label: 'Without a row', selection: { where: [] }, relation: { kind: 'none' } } }, resources: ['D18B9C1F-5B8E-4DAF-8A97-8C9DAEBFC0D7'] };
+    expect(parseEdaQuery(relation)).toMatchObject({
+      origin: { probe: 'relationshipsHold', finding: { label: 'Without a row', selection: { where: [] }, relation: { kind: 'none' } } },
+      resources: ['d18b9c1f-5b8e-4daf-8a97-8c9daebfc0d7'],
+    });
+    const finding = (value: unknown) => parseEdaQuery({ ...relation, origin: { ...relation.origin, finding: value } });
+    expect(finding({ label: 'Without a row', relation: { kind: 'none' } })).toBe('The selection of a finding of a relation is the whole table, { where: [] }.');
+    expect(finding({ label: 'Without a row', selection: { where: [{ kind: 'empty', field: 'x' }] }, relation: { kind: 'none' } })).toBe(
+      'The selection of a finding of a relation is the whole table, { where: [] }.',
+    );
+    expect(finding({ label: 'A group', selection: { where: [] }, relation: { kind: 'group', side: 'left', from: 2, to: 1 } })).toMatch(/^A group of a relation is/);
+    expect(parseEdaQuery({ ...asked, resources: ['d18b9c1f-5b8e-4daf-8a97-8c9daebfc0d7'] })).toBe('Only Relationships hold reads other Resources.');
+
+    // One query per part; a finding of another EDA-Probe keeps the key it had.
+    const keyOf = (value: unknown) => {
+      const parsed = finding(value);
+      if (typeof parsed === 'string') throw new Error(parsed);
+      return edaKeyOf(parsed.origin);
+    };
+    const none = keyOf({ label: 'Without a row', selection: { where: [] }, relation: { kind: 'none' } });
+    expect(keyOf({ selection: { where: [] }, label: 'None', relation: { kind: 'none' } })).toBe(none);
+    expect(keyOf({ label: 'Twice', selection: { where: [] }, relation: { kind: 'twice' } })).not.toBe(none);
+    expect(keyOf({ label: 'A band', selection: { where: [] }, relation: { right: null, kind: 'band', left: { to: 3, from: 1 } } })).toBe(
+      keyOf({ label: 'A band', selection: { where: [] }, relation: { kind: 'band', left: { from: 1, to: 3 }, right: null } }),
+    );
   });
 
   it('cuts a name to its most, never in the middle of a character', () => {

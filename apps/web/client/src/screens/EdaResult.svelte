@@ -13,6 +13,7 @@
     type NullsResult,
     type OwnerReading,
     type ProbeKey,
+    type RelationshipsResult,
     type ResultView,
     type RowCondition,
     type RunView,
@@ -29,6 +30,7 @@
   import { digFrom } from '../lib/dig.js';
   import { anyRecorded, BLOCKS, type BlockDays, breakingFinding, BREAKS_TEXTS, calmRange, emptyFinding, number, onlyValuesOf, percent, periodDay, type Recorded, waitsForReading } from '../lib/eda.js';
   import { breakingName, cardConclusion, conditionName, dayOfDate, impossibleAsk, isUpToDate, isWordOf, nothingName, nowWord, periodName, periodsOf, periodsSaid, saidNothingOf, saidText, selectionSaid, sinceWord, topOf } from '../lib/edaWords.js';
+  import { entityOf } from '../lib/edaRelations.js';
   import { scopeLine } from '../lib/gaps.js';
   import EdaCalmChart from './EdaCalmChart.svelte';
   import EdaCategoriesChart from './EdaCategoriesChart.svelte';
@@ -37,6 +39,8 @@
   import EdaGrainChart from './EdaGrainChart.svelte';
   import EdaImpossibleChart from './EdaImpossibleChart.svelte';
   import EdaReading from './EdaReading.svelte';
+  import EdaRelationsChart from './EdaRelationsChart.svelte';
+  import EdaRelationsKind from './EdaRelationsKind.svelte';
   import EdaSaid from './EdaSaid.svelte';
   import EdaVolumeChart from './EdaVolumeChart.svelte';
   import IssueChip from './IssueChip.svelte';
@@ -52,7 +56,8 @@
    * It is drawn from the run alone, so that it can stand anywhere, also on a selection of rows, said above it in words
    * (OP-ED-12). Given where Dig into leads, a finding has Dig into (FR-ED-20): a field with empty values, a field where
    * rows say nothing, a value of a text shown; a period without rows on the chart of Volume over time offers to open it
-   * in Query (DEC-ED-45).
+   * in Query (DEC-ED-45). Relationships hold says the kind of relationship on its first line, above a flow over the
+   * whole width and no numbers beside it (DEC-UX-407, DEC-ED-54).
    */
   let {
     probe,
@@ -68,6 +73,8 @@
     digHref,
     go,
     onfinding,
+    onfield,
+    onlist,
   }: {
     probe: ProbeKey;
     result: ResultView;
@@ -92,6 +99,10 @@
     go?: (path: string) => void;
     /** Opens a finding in Query (DEC-ED-45); without it, a finding offers nothing. */
     onfinding?: (finding: Finding) => void;
+    /** Relationships hold: opens the query of its field, for a part that is all of it and the name of the Resource. */
+    onfield?: () => void;
+    /** Relationships hold: a new query on the list it was matched against, for its name (DEC-UX-408). */
+    onlist?: () => void;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -139,8 +150,14 @@
   /** How many days or weeks lie from the first to the last of a date, both counted. */
   const periodsBetween = (first: string, last: string, unit: 'day' | 'week') =>
     Math.floor((Date.parse(`${last.slice(0, 10)}T00:00:00Z`) - Date.parse(`${first.slice(0, 10)}T00:00:00Z`)) / (86_400_000 * (unit === 'week' ? 7 : 1))) + 1;
-  /** The question a result asks of who reads it, where it has one of its own: what breaks a rule of Impossible values. */
-  const ask = $derived(probe === 'impossibleValues' ? impossibleAsk(result.data as ImpossibleResult, language) : null);
+  /**
+   * The question a result asks of who reads it, where it has one of its own: what breaks a rule of Impossible values,
+   * and whether every value finds exactly one row (FR-ED-26).
+   */
+  const ask = $derived(
+    probe === 'impossibleValues' ? impossibleAsk(result.data as ImpossibleResult, language) : probe === 'relationshipsHold' ? { key: 'eda.rel.card.ask', values: {}, names: {} } : null,
+  );
+  const relation = $derived(probe === 'relationshipsHold' ? (result.data as RelationshipsResult) : null);
   /** The condition of a rule in plain words, under its name in the numbers. */
   const conditionOf = (rule: ImpossibleResult['rules'][number]['rule']) =>
     rule.condition ? `${t('eda.rule.conditionWord', { kind: rule.condition.kind })} ${t('eda.rule.conditionIs', { field: rule.condition.field, value: conditionName(rule.condition.value) })}` : '';
@@ -166,8 +183,16 @@
       <span>{t('eda.selection.on')}{#each where as part, index (index)}{' '}{#if index > 0}{t('eda.selection.and')}{' '}{/if}<Sentence key={part.key} values={part.values} names={part.names} />{/each}</span>
     </p>
   {/if}
-  <div class="body">
-    {#if probe === 'grainHolds'}
+  {#if relation}
+    <EdaRelationsKind kind={relation.kind} relationType={relation.relationType} resource={resource.displayName} list={relation.list.displayName} entity={entityOf(relation.identity)} />
+  {/if}
+  <div class="body" class:full={relation !== null}>
+    {#if relation}
+      <!-- Relationships hold: the flow over the whole width, no numbers beside it (DEC-ED-52, DEC-ED-54). -->
+      <div class="chart flow">
+        <EdaRelationsChart result={relation} names={{ resource: resource.displayName, list: relation.list.displayName, field: subject }} {onfinding} {onfield} {onlist} />
+      </div>
+    {:else if probe === 'grainHolds'}
       {@const data = result.data as GrainResult}
       <div class="chart">
         <p class="caption"><Sentence key="eda.grain.chart.caption" names={{ grain: grain.join(', ') }} /></p>
@@ -535,8 +560,10 @@
   .selection { display: flex; gap: 6px; align-items: flex-start; margin: 0; padding: 12px 16px 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
   .selection :global(.icon) { margin-top: 3px; flex: none; color: var(--text-muted); }
   .body { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; align-items: center; padding: 14px 16px; }
+  .body.full { grid-template-columns: minmax(0, 1fr); }
   /* A chart never grows beyond the size it is drawn at (DEC-UX-332). */
   .chart { min-width: 0; max-width: 560px; }
+  .chart.flow { max-width: none; }
   .caption { margin: 0 0 4px; font-size: var(--text-small); font-weight: var(--weight-medium); }
   .ex { margin: 6px 0 0; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.5; }
   .ex .meta { margin-right: 8px; font-size: var(--text-meta); color: var(--text-muted); }

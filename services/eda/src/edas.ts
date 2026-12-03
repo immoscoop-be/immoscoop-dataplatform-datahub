@@ -74,7 +74,11 @@ export interface Edas {
    * who added it and when, and is set on what it last ran with (FR-ED-06, DEC-ED-17). A run on a selection of rows
    * changes nothing of its EDA-Probe, which it neither adds nor sets (OP-ED-12).
    */
-  keepRun(edaId: string, run: Omit<Run, 'id' | 'ranAt'>): Promise<Run>;
+  /**
+   * `setOn`, when given, is what the EDA-Probe stays set on, beyond the fields the run covers: Relationships hold leaves
+   * a field without a list out of a run and stays set on it (DEC-ED-60).
+   */
+  keepRun(edaId: string, run: Omit<Run, 'id' | 'ranAt'> & { setOn?: string[] }): Promise<Run>;
   /** Keeps the reading of a result by who works on the EDA, in place of an earlier one (FR-ED-11). */
   read(edaId: string, reading: Omit<Reading, 'at'>): Promise<Reading>;
   /**
@@ -198,15 +202,16 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
       return { probes, lastRuns, readings };
     },
 
-    async keepRun(edaId, run) {
+    async keepRun(edaId, { setOn, ...run }) {
       return db.transaction().execute(async (trx) => {
         const fields = JSON.stringify(run.fields);
         const params = JSON.stringify(run.params);
         if (run.selection.where.length === 0) {
+          const set = JSON.stringify(setOn ?? run.fields);
           await trx
             .insertInto('edaProbes')
-            .values({ edaId, probe: run.probe, fields, params, addedById: run.ranBy.id, addedByName: run.ranBy.name })
-            .onConflict((conflict) => conflict.columns(['edaId', 'probe']).doUpdateSet({ fields, params }))
+            .values({ edaId, probe: run.probe, fields: set, params, addedById: run.ranBy.id, addedByName: run.ranBy.name })
+            .onConflict((conflict) => conflict.columns(['edaId', 'probe']).doUpdateSet({ fields: set, params }))
             .execute();
         }
         const row = await trx

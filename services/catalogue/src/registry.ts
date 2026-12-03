@@ -43,8 +43,17 @@ export interface Registry {
   columns(address: TableAddress): Promise<{ name: string; dataType: string }[] | undefined>;
 }
 
+/** What else catalogue asks registry, for the Resources rather than the routes: the relation types. */
+export interface RelationTypeSource {
+  /**
+   * The cardinality of every relation type of the Domain Model, by name, `either` while it gives both (DEC-ED-62).
+   * Throws RegistryUnavailable when registry or the collector behind it does not answer.
+   */
+  relationTypes(): Promise<ReadonlyMap<string, 'one' | 'many' | 'either'>>;
+}
+
 /** Asks registry as the service account of catalogue, with a Google ID token for its address (DEC-AR-06). */
-export function createRegistry(url: string, idToken: IdTokenSource, request: typeof fetch = fetch): Registry {
+export function createRegistry(url: string, idToken: IdTokenSource, request: typeof fetch = fetch): Registry & RelationTypeSource {
   return {
     async lineage(nodeId, direction) {
       let response: Response;
@@ -84,6 +93,23 @@ export function createRegistry(url: string, idToken: IdTokenSource, request: typ
         throw new RegistryUnavailable(`registry answered ${response.status}`);
       }
       return ((await response.json()) as { columns: { name: string; dataType: string }[] }).columns;
+    },
+
+    async relationTypes() {
+      let response: Response;
+      try {
+        response = await request(new URL('/internal/relation-types', url), {
+          headers: { authorization: `Bearer ${await idToken(url)}` },
+          signal: AbortSignal.timeout(15_000),
+        });
+      } catch (error) {
+        throw new RegistryUnavailable('registry did not answer', { cause: error });
+      }
+      if (!response.ok) {
+        throw new RegistryUnavailable(`registry answered ${response.status}`);
+      }
+      const { relationTypes } = (await response.json()) as { relationTypes: { name: string; cardinality: 'one' | 'many' | 'either' }[] };
+      return new Map(relationTypes.map((type) => [type.name, type.cardinality]));
     },
   };
 }

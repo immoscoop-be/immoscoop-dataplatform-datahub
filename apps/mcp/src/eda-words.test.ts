@@ -1,4 +1,4 @@
-import { DISGUISED_NINES, type DisguisedResult, type ImpossibleResult, type ImpossibleRule, type ResultView } from '@datahub/contracts/eda';
+import { DISGUISED_NINES, type DisguisedResult, type ImpossibleResult, type ImpossibleRule, type RelationshipsResult, type ResultView } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import { compactData, conclusionOf, foundName, listItem, nextWhy, recordedText, resultTable, ruleWords } from './eda-words.js';
 
@@ -192,5 +192,103 @@ describe('a pitfall or a Known Gap as an item of a list (DEC-RC-36, FR-RC-36)', 
   it('keeps "Issue: " and where in the EDA it came from with a text of several lines', () => {
     const text = recordedText({ text: '- Fair leads have no source.\n- Partner leads count twice.', eda: { probe: 'nullsPerKeyField', field: 'lead_source' }, issue: true });
     expect(listItem(text)).toBe('- Issue: - Fair leads have no source.\n  - Partner leads count twice. (From the EDA: Nulls per Key Field · lead_source)');
+  });
+});
+
+describe('Relationships hold in words (FR-ED-26)', () => {
+  /** lead_source of Weekly lead volume against Lead sources: partner finds no lead source, two lead sources never come up. */
+  const SOURCE: RelationshipsResult = {
+    kind: 'manyToOne',
+    drawn: 'manyToOne',
+    relationType: 'references',
+    identity: 'leadSource.code',
+    list: { id: 'd18b9c1f-5b8e-4daf-8a97-8c9daebfc0d7', displayName: 'Lead sources', field: 'code' },
+    left: { rows: 312, values: 3 },
+    right: { rows: 4, values: 4 },
+    weight: 'left',
+    found: 300,
+    top: [
+      { value: 'website', rows: 200, finds: 1 },
+      { value: 'app', rows: 100, finds: 1 },
+    ],
+    tail: { values: 0, rows: 0, finds: 0, first: [] },
+    none: { values: 1, rows: 12, most: [{ value: 'partner', rows: 12 }] },
+    twice: { values: 0, rows: 0 },
+    never: { values: 2, rows: 2, first: ['fair', 'print'] },
+    everyOnce: false,
+    many: null,
+  };
+  /** loan_profile_id, recorded as many to one, in which every value occurs once. */
+  const PROFILE: RelationshipsResult = {
+    ...SOURCE,
+    drawn: 'oneToOne',
+    identity: 'loanProfile.id',
+    list: { id: 'e29cad20-6c9f-4eb0-9ba8-9daebfc0d1e8', displayName: 'Loan profiles', field: 'loan_profile_id' },
+    left: { rows: 280, values: 280 },
+    right: { rows: 280, values: 280 },
+    found: 280,
+    top: [],
+    tail: { values: 280, rows: 280, finds: 280, first: [{ value: 'lp-1', rows: 1 }] },
+    none: { values: 0, rows: 0, most: [] },
+    never: { values: 0, rows: 0, first: [] },
+    everyOnce: true,
+  };
+  const relation = (subject: string, data: RelationshipsResult, reading: ResultView['reading']): ResultView => ({ subject, data, reading, yours: null });
+  const results = [relation('lead_source', SOURCE, 'look'), relation('loan_profile_id', PROFILE, 'expected')];
+
+  it('says why it is next, and per field what does not find one row, without the values of the data', () => {
+    expect(nextWhy('relationshipsHold', ['lead_source'])).toBe('It checks that every value of `lead_source` finds exactly one row in the list of its Entity: a value without one points at nothing.');
+    expect(conclusionOf('relationshipsHold', results, [])).toBe(
+      '`lead_source` (many to one, references) against Lead sources on `code`: 3 values on 312 rows; 1 value finds no row, on 12 rows. 2 values of the other side are never pointed at. ' +
+        'Every value of `loan_profile_id` finds exactly one row.',
+    );
+    expect(conclusionOf('relationshipsHold', [results[1] as ResultView], [])).toBe('Every value of `loan_profile_id` finds exactly one row in its list.');
+  });
+
+  it('gives a row per field, names the values only when they may reach Claude, and says a many to one is drawn as one to one (DEC-ED-62)', () => {
+    const table = resultTable('relationshipsHold', results, [], true);
+    expect(table.columns).toEqual(['Field', 'Kind', 'Against', 'Finds one row', 'Finds none', 'Finds two or more', 'Never pointed at']);
+    expect(table.rows.map((row) => [row.subject, row.cells, row.why])).toEqual([
+      ['lead_source', ['many to one', 'Lead sources', '300 · 96%', '1 value · 12 rows', '0', '2 values'], 'a value that finds no row points at nothing'],
+      ['loan_profile_id', ['many to one', 'Loan profiles', '280 · 100%', '0', '0', '0'], null],
+    ]);
+    expect(table.rows[0]?.detail).toBe(
+      '`lead_source` (many to one, references) against Lead sources on `code`: 3 values on 312 rows; 1 value finds no row, on 12 rows ("partner" on 12). 2 values of the other side are never pointed at, such as "fair", "print".',
+    );
+    expect(table.rows[1]?.detail).toMatch(/every value finds exactly one row\. Recorded as many to one; in the data every value occurs once\.$/);
+    const hidden = resultTable('relationshipsHold', results, [], false);
+    expect(JSON.stringify(hidden.rows)).not.toMatch(/partner|fair|print/);
+    expect(JSON.stringify(compactData('relationshipsHold', SOURCE, false))).not.toMatch(/partner|fair|print|website/);
+    expect(compactData('relationshipsHold', SOURCE, false)).toMatchObject({ none: { values: 1, rows: 12, most: [{ rows: 12 }] }, never: { values: 2, rows: 2 } });
+    expect(compactData('relationshipsHold', SOURCE, true)).toEqual(SOURCE);
+  });
+
+  it('says how both sides of a many to many are grouped, and the rows of the list without a pair (DEC-ED-56, DEC-ED-66)', () => {
+    const banks: RelationshipsResult = {
+      ...SOURCE,
+      kind: 'manyToMany',
+      drawn: 'manyToMany',
+      relationType: 'relatesTo',
+      list: { id: 'f3adbe31-7da0-4fc1-8cb9-aebfc0d1e2f9', displayName: 'Banks', field: 'bank_id' },
+      none: { values: 0, rows: 0, most: [] },
+      never: { values: 0, rows: 0, first: [] },
+      many: {
+        entities: ['lead_id'],
+        bounds: { left: [1, 2], right: [1, 4], proposed: { left: true, right: true } },
+        left: [
+          { from: 1, to: 1, members: 4, rows: 4 },
+          { from: 2, to: 2, members: 1, rows: 2 },
+        ],
+        right: [
+          { from: 1, to: 1, members: 1, rows: 1 },
+          { from: 4, to: 7, members: 1, rows: 4 },
+        ],
+        links: [{ left: 0, right: 1, rows: 3 }],
+        unpaired: { list: { id: '04becf42-8eb1-40d2-9dca-bfc0d1e2f30a', displayName: 'Credit leads', field: 'lead_id' }, values: 2 },
+      },
+    };
+    expect(resultTable('relationshipsHold', [relation('bank_id', banks, 'expected')], [], false).rows[0]?.detail).toBe(
+      '`bank_id` (many to many, relatesTo) against Banks on `bank_id`: 3 values on 312 rows; every value finds exactly one row. Grouped by their links: here 1 and 2 links, in Banks 1 and 4–7 links. 2 rows of Credit leads have no pair here.',
+    );
   });
 });

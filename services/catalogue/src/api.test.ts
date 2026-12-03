@@ -1027,7 +1027,8 @@ describe.skipIf(!url)('the routes of Collections', () => {
           relationType: 'basedOn',
           identity: 'listing.listingId',
           inDomainModel: true,
-          resources: [{ id: decks, displayName: 'decks', level: 2, field: 'listing_id' }],
+          cardinality: null,
+          resources: [{ id: decks, displayName: 'decks', level: 2, field: 'listing_id', kind: 'relation', modelType: 'event', grain: [] }],
         },
       ]);
 

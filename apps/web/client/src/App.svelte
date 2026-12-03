@@ -15,7 +15,8 @@
   import { createCatalogue, type Collection, type LogEntry, type Resource, type ResourceDetail, type ToComplete } from './lib/catalogue.js';
   import { type ChartsOverview, createCharts } from './lib/charts.js';
   import type { EdaOrigin, EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
-  import { createEda, type EdaList, type EdaRecorder, type EdaTable, isNew, startPassed, tableFrom } from './lib/eda.js';
+  import { createEda, type EdaList, type EdaRecorder, type EdaTable, type EdaTalk, isNew, startPassed, tableFrom } from './lib/eda.js';
+  import { listSql } from './lib/edaRelations.js';
   import { dragging, type Mover } from './lib/dragging.svelte.js';
   import type { Config } from './lib/config.js';
   import { createIdentity, type GroupSummary, SignedOut, type Me } from './lib/identity.js';
@@ -667,6 +668,30 @@
     refreshProjects();
     await refreshQueries();
     router.go(queryPath(answer.queryId));
+  }
+  /**
+   * A new query on the list a field is matched against in Relationships hold (DEC-ED-50, DEC-UX-408): in the Project of
+   * the EDA once it has one, reading that list alone, its SQL prepared to play with; the guide of the EDA stays beside
+   * it, minimized, as for a query opened from the EDA.
+   */
+  async function openListQuery(resource: string, list: { id: string; displayName: string; field: string }): Promise<void> {
+    const found = await catalogue.resource(list.id);
+    const project = projectList?.find((one) => one.edaOf === resource);
+    const made = await queries.create({
+      name: t('eda.rel.listQuery.name', { list: list.displayName }),
+      question: '',
+      resources: [list.id],
+      sql: listSql(found.fullName ?? found.key, list.field, list.displayName),
+      ...(project ? { project: project.id } : {}),
+    });
+    if (project) {
+      placed = { ...placed, [made.id]: { id: project.id, name: project.name } };
+      refreshProjects();
+    }
+    if (flowBox.open?.flow !== 'eda' || flowBox.open.resource !== resource) flowBox.show(resource, 'eda');
+    flowBox.minimize(true);
+    await refreshQueries();
+    router.go(queryPath(made.id));
   }
   /**
    * What a query opened from the EDA asks of it, for a User who may explore Resources (DEC-ED-44): when its EDA-Probe
@@ -1408,6 +1433,14 @@
     const kinds = permissions['messages.write'].values.kinds;
     return can(permissions, 'messages.write') && Array.isArray(kinds) ? kinds : [];
   });
+  /** The Messages of the Resource of an EDA, for Ask the Data Team for a list on Relationships hold (DEC-ED-60). */
+  const edaTalk = $derived<EdaTalk>({
+    client: messages,
+    writes,
+    decides: can(permissions, 'requests.decide'),
+    ownerOf: (collection) => collections?.find((one) => one.id === collection)?.ownerUnit.name ?? null,
+    onchanged: () => readUnread(),
+  });
   /**
    * What the detail of an EDA-Probe records from a reading (DEC-ED-38, DEC-UX-388): the Known Gaps and pitfalls of the
    * Resource Card, and, for A problem, a Signal to the Data Team on the Resource, for a User who may write one.
@@ -1536,6 +1569,9 @@
           onquery={(probe, ask) => openEdaQuery(edaId, probe, ask)}
           recorder={edaRecorder}
           table={edaTableOf}
+          {summaryOf}
+          onlistquery={(list) => openListQuery(edaId, list)}
+          talk={edaTalk}
           queries={(() => {
             const project = projectList?.find((one) => one.edaOf === edaId);
             return project ? { id: project.id, count: project.queries } : null;

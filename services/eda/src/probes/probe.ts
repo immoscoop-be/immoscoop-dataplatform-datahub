@@ -1,4 +1,4 @@
-import type { DataHubReading, ProbeKey, ProbeResult } from '@datahub/contracts/eda';
+import type { DataHubReading, ProbeKey, ProbeResult, RelationFinding, RelationshipKind } from '@datahub/contracts/eda';
 import type { EdaSource } from '../catalogue.js';
 import type { Rows } from './sql.js';
 
@@ -16,6 +16,30 @@ export interface ProbeContext extends ProbeSetting, Rows {
   source: EdaSource;
   /** Today, `YYYY-MM-DD`, in the time zone of Immoscoop: what makes a period current (DEC-ED-23). */
   today: string;
+  /** Per field, what Relationships hold matches it against (TR-ED-16); only for that EDA-Probe. */
+  relations?: Readonly<Record<string, RelationField>>;
+  /** A finding of Relationships hold opened in Query: its SQL lists what the finding is about (TR-ED-16). */
+  relation?: RelationFinding;
+}
+
+/** A list, as Relationships hold reads it: the Resource as the User sees it, and its field that carries the identity. */
+export interface ListSource {
+  source: EdaSource;
+  field: string;
+}
+
+/** What Relationships hold matches a field against (DEC-ED-50, DEC-ED-62, TR-ED-16). */
+export interface RelationField {
+  field: string;
+  identity: string;
+  /** The kind as recorded, and the relation type of the mapping, if a relation. */
+  kind: RelationshipKind;
+  relationType: string | null;
+  list: ListSource;
+  /** For a many to many: the other fields of the Grain, which make the entities of the left side; empty otherwise. */
+  entities: string[];
+  /** For a many to many whose Grain has one other field: the list of that field, in which the entities without a pair are counted. */
+  other: ListSource | null;
 }
 
 /** The result of a run for one subject, the table as a whole ('') or a field, with Data Hub's reading (FR-ED-11). */
