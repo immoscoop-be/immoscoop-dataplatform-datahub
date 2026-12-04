@@ -315,7 +315,6 @@
             <a class="c2-go" href="${backHref}"><i class="ph ph-squares-four c2-goi"></i><span><span class="meta">Back to</span><b>The overview of the fields</b><span class="meta">${needsYou} results need you</span></span><i class="ph ph-arrow-right"></i></a>
           </div></section>`;
       return `<div class="c2-two ${entering ? 'enter' : ''}">
-          <div class="c2-main">${resultCard()}${next}</div>
           <aside class="c2-pane" aria-label="Settings for ${f.name}">
             <details class="c2-paned" ${formOpen ? 'open' : ''} data-pane>
               <summary><span><b>Settings</b> for ${code(f.name)}</span><span class="c2-more">${formOpen ? 'Fold' : 'Change'}<i class="ph ph-caret-down"></i></span></summary>
@@ -325,19 +324,17 @@
             <div class="c2-run">${changed ? '<p class="c2-changed"><i class="ph ph-arrow-clockwise"></i>Changed since its last run: run it again to see the result of the new settings.</p>' : ''}<button type="button" class="${changed ? 'btn-primary' : 'btn-quiet outline'} sm" data-run ${state === 'running' ? 'disabled' : ''}>Run again</button><span class="meta">Reads about ${READS[key]}</span></div>
             <button type="button" class="c2-off" data-off>Take it off ${code(f.name)}</button>
           </aside>
+          <div class="c2-main">${resultCard()}${next}</div>
         </div>`;
     }
 
     function draw() {
       const whyHere = lvl === 'M' && (f.key || f.grain) ? `Needed for an ${R.type} on its Key Fields, before 4 · Explored.` : `${LEVEL[lvl]} for an ${R.type}.`;
       root.innerHTML = `<div class="c2">
-        <div class="c2-top">
-          <a class="c2-back" href="${backHref}"><i class="ph ph-arrow-left"></i>Overview of the fields</a>
-          ${pager()}
-        </div>
         <div class="c2-head">
-          <div><h2>${p.name} <span class="c2-on">on ${code(f.name)}</span></h2><p class="meta">${p.step} · ${whyHere}</p></div>
-          <span class="c2-state">${icon(shown(state))}${state === 'running' ? 'Running' : STATES[state].label}</span>
+          <a class="c2-back" href="${backHref}" title="Overview of the fields" aria-label="Back to the overview of the fields"><i class="ph ph-arrow-left"></i></a>
+          <div class="c2-name"><h2>${p.name} <span class="c2-on">on ${code(f.name)}</span><span class="c2-state">${icon(shown(state))}${state === 'running' ? 'Running' : STATES[state].label}</span></h2><p class="meta">${p.step} · ${whyHere}</p></div>
+          ${pager()}
         </div>
         ${partners.length ? `<div class="c2-group"><i class="ph ph-link-simple"></i><p>One result with ${partners.map((n) => `<a href="${M.href(p, R.fields.find((x) => x.name === n))}">${code(n)}</a>`).reduce((a, b, i, all) => (i === all.length - 1 ? `${a} and ${b}` : `${a}, ${b}`))}: ${p.name} runs once on the ${['', '', 'two', 'three', 'four', 'five'][partners.length + 1] || partners.length + 1} fields, and its result and reading are the same on each of them.</p></div>` : ''}
         ${about()}

@@ -22,10 +22,12 @@
     this model type on a Key Field before 4 · Explored, suggested, or on request) and the state of the cell; for a
     group, a notice: one result with the other fields, named and linked, the same result and reading on each.
     Applying it is one screen in two steps (Max, 2026-12-04), reworked the same day (Max):
-    - On top, on the left, back to the overview of the fields, the grid, on the row of this field (?field=); on the
-      right, the previous and the next EDA-Probe on this field, in the order of the grid, with their states, and where
-      this one stands among them. The row of the field as in the grid is gone from this page.
-    - The panel of Collections is folded on this page, to give the result its width; the rail unfolds it again.
+    - One head line: the back arrow in front of its name, back to the overview of the fields, the grid, on the row of
+      this field (?field=), and the state of the cell after its name; on the right, the previous and the next
+      EDA-Probe on this field, in the order of the grid, with their states, and where this one stands among them. The
+      row of the field as in the grid is gone from this page.
+    - The page lies on the grey, as Query does: the tab turns grey, and the introduction, the form, the settings, the
+      result and the next steps are white frames on it (Max).
     - The introduction, as in the current EDA: its drawing, a small table that comes in row after row, with Replay,
       then Why, What and What you get. It folds to one line, open in the first step and folded in the second; its
       drawing plays again when it unfolds. Drawn by edav2-draw.js, after the drawing of the current EDA, for all 24
@@ -33,8 +35,8 @@
     - Step 1, before it has a result (not applied, or applied and not run yet): under the introduction the form with
       its settings for this field, its defaults chosen by Data Hub, and Apply and run (or Run) with what a run reads,
       and its query in Query.
-    - Step 2, once the settings are sent: the same screen, with the result in its place. The settings are a pane on
-      the right, folded to what was chosen, with Change to unfold them, Run again once a setting changed, and Take it
+    - Step 2, once the settings are sent: the same screen, with the result in its place. The form stays on the left
+      (Max): the settings are a pane on the left of the result, folded to what was chosen, with Change to unfold them, Run again once a setting changed, and Take it
       off the field. While it runs, the result shows that it runs. The result: a picture and its numbers with Data
       Hub's sentence under them.
     - Under the result, the next steps: the reading, Expected, Known or A problem, with what you read in it, asked for
@@ -178,8 +180,9 @@
   const eda = at ? EDAV2.model(which) : EDAV2.mount(document.getElementById('eda'), which);
   const R = eda.R;
   if (at) {
-    // Applying an EDA-Probe takes the width: the panel of Collections is folded; the rail unfolds it again.
-    document.querySelector('.app').classList.remove('panel-open');
+    // The page of a cell lies on the grey, its parts white frames on it, as Query does.
+    document.querySelector('.tabs').classList.add('c2-sub');
+    document.querySelector('.ed').classList.add('c2-sub');
     const c = EDAV2.cell(document.getElementById('eda'), which, at);
     document.getElementById('ed-head').hidden = true;
     document.title = `Data Hub — ${R.title} · ${c.p.name} on ${c.f.name}`;
