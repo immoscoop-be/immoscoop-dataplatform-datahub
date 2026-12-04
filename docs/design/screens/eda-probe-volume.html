@@ -32,12 +32,14 @@
   which carries no name of its own, as Drawn per above it already says what it counts (Max, 2026-12-03).
   Switches: Reading, Waits (the default), Known… or A problem…, the sheet open on week_start (?sheet=known, ?sheet=problem);
   Run, Its result (the default) or Added, not run yet (?run=none); Stretch, the whole history (the default) or zoomed in,
-  week_start on March and April 2024 and loaded_at on September 2025 per day (?stretch=on); ?theme=dark.
+  week_start on March and April 2024 and loaded_at on September 2025 per day (?stretch=on); Layout, the settings and
+  the numbers beside the chart (the default) or Wide (?layout=wide): the settings a line above the card, the numbers a
+  line of figures at its top and the chart over the whole width of the card, taller (OP-UX-155); ?theme=dark.
   The charts load Vega-Lite from cdn.jsdelivr.net, in the versions semgraph runs; the prototype takes their style from
   the tokens of the page, where the web app takes the config semgraph makes from the tokens of the chart language.
   Requirements: FR-ED-06, FR-ED-09, FR-ED-11, FR-ED-22, FR-ED-23, FR-ED-28
   Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-23, DEC-ED-59, DEC-ED-40, DEC-ED-42, DEC-CM-29, DEC-UX-332, DEC-UX-382, DEC-UX-383, DEC-UX-385, DEC-UX-386, DEC-UX-387, DEC-UX-388, DEC-ED-43, DEC-ED-44, DEC-ED-45, DEC-UX-410, DEC-UX-411, DEC-UX-412, DEC-ED-77, DEC-ED-78.
-  Open points: OP-ED-14, OP-ED-43, OP-ED-44, OP-UX-154.
+  Open points: OP-ED-14, OP-ED-43, OP-ED-44, OP-UX-154, OP-UX-155.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -294,6 +296,27 @@
   .vl-empty:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
   .vl-calm { margin-top: 8px; }
   .calm-read { margin: 4px 0 0; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+  /* The wide layout (OP-UX-155, ?layout=wide): the settings a line above the card, the numbers a line of figures
+     above the chart, and the chart over the whole width of the card, taller; no maximum width (DEC-UX-332). */
+  html[data-layout=wide] .rc-row.with-form .rc-row-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  html[data-layout=wide] .rc-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; padding: 0 4px; }
+  html[data-layout=wide] .rc-form .unit-line, html[data-layout=wide] .rc-form label { margin: 0; }
+  html[data-layout=wide] .rc-form .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+  html[data-layout=wide] .rc-form .group + .group, html[data-layout=wide] .rc-form .check + .check { margin-top: 0; }
+  html[data-layout=wide] .rc-form .lbl { margin: 0; }
+  html[data-layout=wide] .rc-form .group .hint { margin-top: 0 !important; }
+  html[data-layout=wide] .rc-form label { display: flex; align-items: center; gap: 8px; }
+  html[data-layout=wide] .rc-form label > span { margin: 0; }
+  html[data-layout=wide] .rc-form input[type=number] { width: 84px; }
+  html[data-layout=wide] .rc-card-body { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  html[data-layout=wide] .rc-chart { max-width: none; }
+  html[data-layout=wide] .vl { min-height: 350px; }
+  .rc-figs { display: flex; flex-wrap: wrap; gap: 8px 34px; margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--tint-hover); }
+  .rc-figs > div { display: flex; flex-direction: column-reverse; gap: 1px; }
+  .rc-figs dt { font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-figs dt small { display: block; }
+  .rc-figs dd { margin: 0; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .rc-figs dd.warn { color: var(--signal-warn); }
 </style>
 </head>
 <body>
@@ -404,6 +427,10 @@
  <a class="seg" id="sw-known" href="?sheet=known">Known…</a>
  <a class="seg" id="sw-problem" href="?sheet=problem">A problem…</a>
 </div>
+<div class="proto-switch" role="group" aria-label="Prototype: the layout" data-sw="layout" style="bottom:176px;left:110px;right:auto">Layout
+ <a class="seg" id="sw-beside" href="?">Beside</a>
+ <a class="seg" id="sw-wide" href="?layout=wide">Wide</a>
+</div>
 <div class="proto-switch" role="group" aria-label="Prototype: the stretch" style="bottom:124px;left:110px;right:auto">Stretch
  <a class="seg" id="sw-all" href="?">Whole history</a>
  <a class="seg" id="sw-zoom" href="?stretch=on">Zoomed in</a>
@@ -420,6 +447,9 @@
 
   const params = new URLSearchParams(location.search);
   if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  // The layout of a row (OP-UX-155): the settings and the numbers beside the chart, or the chart over the whole width.
+  const WIDE = params.get('layout') === 'wide';
+  if (WIDE) document.documentElement.dataset.layout = 'wide';
   const PROBES = ['daterange', 'grain', 'volume', 'distribution', 'disguised'];
   const NAMES = { daterange: 'Date range', grain: 'The Grain holds', volume: 'Volume over time, with empty periods', distribution: 'Distribution of numbers', disguised: 'Disguised nulls' };
   const probe = 'volume';
@@ -548,6 +578,8 @@
     const blocks = blocksOf(s, n).map((b) => ({ ...b, name: blockName(b, n, s) + (b.current ? ' · not complete' : '') }));
     const mid = (blocks[0].start + blocks[blocks.length - 1].end) / 2;
     const w = width - 46;
+    // The heights of the sum, the rows and the strip: taller where the chart has the whole width (OP-UX-155).
+    const [hSum, hRows, hStrip] = WIDE ? [190, 60, 36] : [104, 44, 28];
     const x = { field: 'start', type: 'temporal', title: null, scale: { domain: { param: 'brush', encoding: 'x' } } };
     const shown = 'brush && brush.start ? (+brush.start[0] + +brush.start[1]) / 2 : ' + mid;
     const panel = (name, field, title, colourOf, height, axis) => ({
@@ -572,10 +604,10 @@
       data: { values },
       params: [{ name: 'hover', select: { type: 'point', encodings: ['x'], nearest: true, on: 'pointermove', clear: 'pointerout' }, views: ['sumHover', 'rowsHover'] }],
       vconcat: [
-        panel('sumHover', 'sum', `Leads ${per}, the sum of lead_count`, C.teal, 104, null),
-        panel('rowsHover', 'rows', `Rows ${per}, the lead sources there`, C.slate, 44, { labelOverlap: true }),
+        panel('sumHover', 'sum', `Leads ${per}, the sum of lead_count`, C.teal, hSum, null),
+        panel('rowsHover', 'rows', `Rows ${per}, the lead sources there`, C.slate, hRows, { labelOverlap: true }),
         {
-          width: w, height: 28,
+          width: w, height: hStrip,
           title: { text: 'The whole history: drag a window to zoom', fontSize: 10.5, color: C.muted },
           encoding: { x: { field: 'start', type: 'temporal', title: null, axis: { format: '%Y', tickCount: 'year', labelColor: C.muted } } },
           layer: [
@@ -583,7 +615,7 @@
               params: [{ name: 'brush', select: { type: 'interval', encodings: ['x'], mark: { fill: C.text, fillOpacity: 0.07, stroke: C.secondary, strokeWidth: 1 } }, ...(c.zoom ? { value: { x: [dt(c.zoom[0]), dt(c.zoom[1])] } } : {}) }],
               mark: { type: 'area', color: C.teal, opacity: 0.32 }, encoding: { y: { field: 'sum', type: 'quantitative', axis: null } },
             },
-            { transform: [{ filter: 'datum.empty > 0' }], mark: { type: 'rect', color: C.warn, opacity: 0.8 }, encoding: { x2: { field: 'end' }, y: { value: 0 }, y2: { value: 28 } } },
+            { transform: [{ filter: 'datum.empty > 0' }], mark: { type: 'rect', color: C.warn, opacity: 0.8 }, encoding: { x2: { field: 'end' }, y: { value: 0 }, y2: { value: hStrip } } },
           ],
         },
       ],
@@ -980,7 +1012,9 @@
         return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${empty}</div></div>`;
       }
       return `<div class="rc-row ${form ? 'with-form' : ''} ${c.state === 'open' ? 'open' : ''}" data-row="${i}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}<section class="rc-card" aria-label="${keyOf(c)}">
-        <div class="rc-card-body"><div class="rc-chart">${chartShell(c, i)}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table></div>
+        <div class="rc-card-body">${WIDE
+          ? `<dl class="rc-figs">${c.nums.map(([k, v, w]) => `<div><dt>${k}</dt><dd class="${w || ''}">${v}</dd></div>`).join('')}</dl><div class="rc-chart">${chartShell(c, i)}</div>`
+          : `<div class="rc-chart">${chartShell(c, i)}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table>`}</div>
         <div class="rc-rule"></div>
         <p class="rc-card-conclusion">${c.conclusion}</p>
         <div class="rc-card-foot"><div class="rc-ask">${askOf(c)}</div>${buttons}</div>
@@ -1206,6 +1240,14 @@
   document.getElementById(q.get('run') === 'none' ? 'sw-none' : 'sw-ran').classList.add('on');
   document.getElementById(q.get('stretch') === 'on' ? 'sw-zoom' : 'sw-all').classList.add('on');
   document.getElementById(q.get('sheet') === 'known' ? 'sw-known' : q.get('sheet') === 'problem' ? 'sw-problem' : 'sw-wait').classList.add('on');
+  document.getElementById(q.get('layout') === 'wide' ? 'sw-wide' : 'sw-beside').classList.add('on');
+  // The layout switch keeps the other choices; the other switches keep the layout.
+  document.querySelectorAll('.proto-switch a.seg').forEach((a) => {
+    const to = new URL(a.href).searchParams;
+    const next = new URLSearchParams(location.search);
+    if (a.closest('[data-sw=layout]')) { next.delete('layout'); to.forEach((v, k) => next.set(k, v)); a.href = `?${next}`; }
+    else if (q.get('layout')) { to.set('layout', q.get('layout')); a.href = `?${to}`; }
+  });
 }
 </script>
 </body>
