@@ -1,4 +1,4 @@
-import { DISGUISED_DEFAULTS, type Finding, WHOLE_TABLE } from '@datahub/contracts/eda';
+import { DISGUISED_DEFAULTS, type Finding, type Segment, WHOLE_TABLE } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import { cut, dayIn, inComment, openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { RUNNERS } from './probes/index.js';
@@ -37,7 +37,7 @@ describe('what a User opens in Query from the EDA (DEC-ED-45)', () => {
     expect(parseOpen({ finding: { label: 'x'.repeat(201), selection: GAP.selection } })).toBe('The label of a finding has 1 to 200 characters.');
     expect(parseOpen({ finding: { label: 'the whole table', selection: { where: [] } } })).toBe('A finding takes a selection of at least one condition.');
     expect(parseOpen({ finding: { label: 'a gap' } })).toBe('A finding takes a selection of at least one condition.');
-    expect(parseOpen({ finding: { label: 'a gap', selection: { where: [{ kind: 'sql', field: 'week_start' }] } } })).toBe('Condition 1 is empty, saysNothing, equals or range, as its kind.');
+    expect(parseOpen({ finding: { label: 'a gap', selection: { where: [{ kind: 'sql', field: 'week_start' }] } } })).toBe('Condition 1 is empty, saysNothing, equals, range, oneOf, notOneOf or hasValue, as its kind.');
     expect(parseOpen({ finding: { ...GAP, rows: 3 } })).toBe('A finding has no rows.');
   });
 });
@@ -159,6 +159,22 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`);
     expect(readableSql({ probe: 'distributionOfNumbers', runner: RUNNERS.distributionOfNumbers!, context: weekly(['lead_count'], { width: 5 }), field: 'lead_count', finding: null, ranAt: RAN_AT })).toContain(
       '-- Its settings then: bins 5 wide; the tail from P95, in one open bin.',
     );
+  });
+
+  it('Distribution of numbers with segments: a segment narrowed to its filter, and the line of the run as one query with a column per row (DEC-ED-73)', () => {
+    const segment: Segment = { field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_channel', values: ['partner'] } };
+    const narrowed = weekly(['lead_count'], { width: 10, tailFrom: 120 }, { selection: { where: [segment.filter] } });
+    const one = readableSql({ probe: 'distributionOfNumbers', runner: RUNNERS.distributionOfNumbers!, context: narrowed, field: 'lead_count · lead_channel is partner', finding: null, ranAt: RAN_AT, segment });
+    expect(one.split('\n').slice(0, 3)).toEqual([
+      '-- From the EDA: Distribution of numbers · lead_count · lead_channel is partner, as it ran on 2 Dec 2026',
+      "-- A segment of lead_count: it reads only the rows where lead_channel is 'partner', on the bins of lead_count on all rows.",
+      '-- Its settings then: bins 10 wide; the tail from 120.',
+    ]);
+    expect(one).toContain("`lead_channel` in ('partner')");
+    const all = readableSql({ probe: 'distributionOfNumbers', runner: RUNNERS.distributionOfNumbers!, context: weekly(['lead_count'], { segments: [segment] }), field: null, finding: null, ranAt: RAN_AT });
+    expect(all).toContain('--   segment_1: the rows of lead_count where lead_channel is partner, on the bins of lead_count');
+    expect(all).toContain('as segment_1');
+    expect(all).not.toContain('-- EDA-Probe ');
   });
 
   it('keeps each comment on one line, whatever a label or a name holds, so that nothing of it becomes SQL', () => {

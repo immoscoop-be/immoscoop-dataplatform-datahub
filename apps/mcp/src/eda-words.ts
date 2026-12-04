@@ -23,7 +23,7 @@ import type {
   VolumeResult,
 } from '@datahub/contracts/eda';
 import type { TypeRole } from '@datahub/contracts/model-types';
-import { anyValueOf, asksReading, DISGUISED_NINES, headOf, PROBES } from '@datahub/contracts/eda';
+import { anyValueOf, asksReading, DISGUISED_NINES, filterWords, headOf, PROBES } from '@datahub/contracts/eda';
 
 /**
  * The EDA of a Resource in words (FR-ED-15, FR-ED-16): the result of each EDA-Probe Data Hub runs in a sentence, and its
@@ -256,11 +256,10 @@ export function shapeOf(result: Pick<DistributionResult, 'mean' | 'median'>): 'r
   return 'even';
 }
 
-/** The spread of one field in a sentence, with its tail. */
-function distributionDetail(result: DistributionResult): string {
+/** The spread of one field in a sentence, with its tail; `half` says where its middle lies, for a segment against all rows. */
+function distributionDetail(result: DistributionResult, half = `Half of the rows have up to ${number(result.median)}`): string {
   const base = Math.abs(result.median) > 1e-9 ? Math.abs(result.median) : 1;
   const apart = `${Math.round((Math.abs(result.mean - result.median) / base) * 100)}%`;
-  const half = `Half of the rows have up to ${number(result.median)}`;
   switch (shapeOf(result)) {
     case 'right':
       return `${half}; the mean is ${number(result.mean)}, ${apart} higher, as a few rows bring much: ${percent(result.tail, result.rows)} of them are ${number(result.tailFrom)} or more, up to ${number(result.high)}.`;
@@ -271,21 +270,56 @@ function distributionDetail(result: DistributionResult): string {
   }
 }
 
+/** Whether the middle of a segment lies close to that of all rows: within 15% of the larger median (DEC-ED-71). */
+const closeToAll = (segment: DistributionResult, all: DistributionResult): boolean =>
+  Math.abs(segment.median - all.median) / Math.max(Math.abs(all.median), Math.abs(segment.median), 1e-9) <= 0.15;
+
+/** The result of a number on all rows that a segment is said against (DEC-ED-71). */
+const allOf = (results: readonly ResultView[], segment: DistributionResult): DistributionResult | undefined =>
+  segment.segment ? (results.find((one) => one.subject === segment.segment?.field && !(one.data as DistributionResult).segment)?.data as DistributionResult | undefined) : undefined;
+
+/**
+ * A segment of a number in a sentence (FR-ED-27): where its middle lies against all rows, its own shape, and, where
+ * it differs, how much of the rows and of the tail it holds.
+ */
+function segmentDetail(result: DistributionResult, all: DistributionResult | undefined): string {
+  const filter = result.segment ? filterWords(result.segment.filter) : '';
+  const close = all ? closeToAll(result, all) : true;
+  const against = !all ? '' : close ? `, close to the ${number(all.median)} of all rows` : `, against ${number(all.median)} on all rows`;
+  const share = all && !close ? ` They are ${percent(result.rows, all.rows)} of the rows${all.tail > 0 ? `, and ${percent(result.tail, all.tail)} of the tail` : ''}.` : '';
+  return `${distributionDetail(result, `Half of the rows where ${filter} have up to ${number(result.median)}${against}`)}${share}`;
+}
+
 function distributionSentence(results: readonly ResultView[]): string {
-  const only = results[0];
-  if (results.length !== 1 || !only) {
-    const each = results.map((result) => `${code(result.subject)} median ${number((result.data as DistributionResult).median)}, mean ${number((result.data as DistributionResult).mean)}`);
-    return `${many(results.length, 'number', 'numbers')}, each with a shape of its own: ${each.join('; ')}.`;
+  const fields = results.filter((result) => !(result.data as DistributionResult).segment);
+  // With segments, the one whose middle lies furthest from all rows (DEC-ED-73).
+  const differing = results
+    .flatMap((result) => {
+      const data = result.data as DistributionResult;
+      const all = allOf(results, data);
+      if (!data.segment || !all || data.rows === 0 || closeToAll(data, all)) return [];
+      return [{ data, all, apart: Math.abs(data.median - all.median) / Math.max(Math.abs(all.median), Math.abs(data.median), 1e-9) }];
+    })
+    .sort((one, other) => other.apart - one.apart)[0];
+  const segments = differing?.data.segment
+    ? ` Its segments differ: half of the rows where ${filterWords(differing.data.segment.filter)} have up to ${number(differing.data.median)}, against ${number(differing.all.median)} on all rows${
+        differing.all.tail > 0 ? `; ${percent(differing.data.tail, differing.all.tail)} of the tail of ${code(differing.data.segment.field)} lies there.` : '.'
+      }`
+    : '';
+  const only = fields[0];
+  if (fields.length !== 1 || !only) {
+    const each = fields.map((result) => `${code(result.subject)} median ${number((result.data as DistributionResult).median)}, mean ${number((result.data as DistributionResult).mean)}`);
+    return `${many(fields.length, 'number', 'numbers')}, each with a shape of its own: ${each.join('; ')}.${segments}`;
   }
   const result = only.data as DistributionResult;
   const of = `the median of ${code(only.subject)} is ${number(result.median)}, the mean ${number(result.mean)}`;
   switch (shapeOf(result)) {
     case 'right':
-      return `Most rows bring little, a few bring much: ${of}.`;
+      return `Most rows bring little, a few bring much: ${of}.${segments}`;
     case 'left':
-      return `Most rows bring much, a few bring little: ${of}.`;
+      return `Most rows bring much, a few bring little: ${of}.${segments}`;
     default:
-      return `The values lie around the middle: ${of}.`;
+      return `The values lie around the middle: ${of}.${segments}`;
   }
 }
 
@@ -682,7 +716,8 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
         bar: false,
         rows: results.map((result) => {
           const data = result.data as DistributionResult;
-          return row(result, [number(data.median), number(data.mean), `${number(data.p25)} – ${number(data.p75)}`, `${number(data.low)} – ${number(data.high)}`], 'a shape is neither right nor wrong', distributionDetail(data));
+          const detail = data.segment ? segmentDetail(data, allOf(results, data)) : distributionDetail(data);
+          return row(result, [number(data.median), number(data.mean), `${number(data.p25)} – ${number(data.p75)}`, `${number(data.low)} – ${number(data.high)}`], 'a shape is neither right nor wrong', detail);
         }),
       };
     case 'dateRange':

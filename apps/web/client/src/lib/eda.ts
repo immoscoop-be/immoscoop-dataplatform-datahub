@@ -7,6 +7,7 @@ import {
   type DataHubReading,
   type DigAnswer,
   type DisguisedLists,
+  type DistributionResult,
   type EdaField,
   type Finding,
   type EdaListItem,
@@ -28,6 +29,7 @@ import {
   type RuleFieldKind,
   type RuleKind,
   type RunAnswer,
+  type SegmentFilter,
   type Selection,
   type ValuesAnswer,
   type VolumeResult,
@@ -996,6 +998,35 @@ export function proposedScope(probe: ProbeKey, result: ResultView): GapScope | n
       if (!data.last) return null;
       const after = data.unit === 'week' ? addDays(isoWeek(data.last).monday, 7) : addDays(data.last, 1);
       return { period: { from: after, to: null, dateField: field } };
+    }
+    case 'distributionOfNumbers':
+      return segmentScope((result.data as DistributionResult).segment?.filter);
+    default:
+      return null;
+  }
+}
+
+/**
+ * From a segment of Distribution of numbers, the rows of its filter (DEC-ED-72), where a Known Gap can hold them
+ * exactly: the values of a text it is, its empty rows, or the days of a range on a date, before counted out. Is not
+ * one of, has a value and a range of a number a Known Gap cannot hold: none is proposed for them.
+ */
+function segmentScope(filter: SegmentFilter | undefined): GapScope | null {
+  if (!filter) return null;
+  switch (filter.kind) {
+    case 'oneOf':
+      return filter.values.length <= 50 && filter.values.every((value) => value.trim() !== '' && value.trim().length <= 200) ? { rows: { field: filter.field, is: 'oneOf', values: [...filter.values] } } : null;
+    case 'empty':
+      return { rows: { field: filter.field, is: 'empty' } };
+    case 'range': {
+      const day = (bound: string | number | undefined) => (typeof bound === 'string' && /^\d{4}-\d{2}-\d{2}/.test(bound) ? bound.slice(0, 10) : null);
+      const from = day(filter.from);
+      const before = day(filter.before);
+      // A bound that is not a day is that of a number.
+      if ((filter.from !== undefined && from === null) || (filter.before !== undefined && before === null)) return null;
+      const to = before === null ? null : addDays(before, -1);
+      if (from === null && to === null) return null;
+      return from !== null && to !== null && from > to ? null : { period: { from, to, dateField: filter.field } };
     }
     default:
       return null;

@@ -83,6 +83,12 @@ export interface RunnableProbe {
    * a User opens from the EDA (DEC-ED-44).
    */
   legend?(context: ProbeContext): string[];
+  /**
+   * The query over every row of its page at once, for the line of its run opened in Query, with what each column holds
+   * (DEC-ED-73): such as Distribution of numbers with segments, a column per row. Left out, or null, for an EDA-Probe
+   * whose run is that query already.
+   */
+  whole?(context: ProbeContext): { sql: string; legend: string[] } | null;
 }
 
 /** Names in a list, as a sentence says them: `a`, `a and b`, `a, b and c`. */

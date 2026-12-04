@@ -191,8 +191,9 @@ export function saysNothingOf(field: EdaField, disguised: DisguisedLists = DISGU
 
 /**
  * One condition of a selection as SQL (OP-ED-12): the field is empty, without a value; says nothing; equals a value of
- * its kind; or lies in a range, from inclusive and before exclusive, of numbers or of days. A date is compared on its
- * day.
+ * its kind; or lies in a range, from inclusive and before exclusive, of numbers or of days. The filter of a segment adds
+ * one of several values, none of them, which keeps the rows without a value, and has a value (DEC-ED-69). A date is
+ * compared on its day.
  */
 export function conditionOf(condition: RowCondition, source: EdaSource, disguised: DisguisedLists = DISGUISED_DEFAULTS): string {
   const field = fieldOf(source, condition.field);
@@ -204,6 +205,16 @@ export function conditionOf(condition: RowCondition, source: EdaSource, disguise
       return saysNothingOf(field, disguised);
     case 'equals':
       return `${comparedOf(field, kind)} = ${literalOf(kind, condition.value)}`;
+    case 'oneOf':
+    case 'notOneOf': {
+      if (condition.values.length === 0) throw new UnsafeValue(`${condition.kind} has at least one value`);
+      const compared = comparedOf(field, kind);
+      const values = condition.values.map((value) => literalOf(kind, value)).join(', ');
+      // None of them keeps the rows without a value: they are none of these values (DEC-ED-69).
+      return condition.kind === 'oneOf' ? `${compared} in (${values})` : `(${compared} is null or ${compared} not in (${values}))`;
+    }
+    case 'hasValue':
+      return `${quote(field.name)} is not null`;
     case 'range': {
       if (kind !== 'number' && kind !== 'date') throw new UnsafeValue(`a range is on a number or a date, not on a ${kind}`);
       const bounds = [
@@ -214,7 +225,7 @@ export function conditionOf(condition: RowCondition, source: EdaSource, disguise
       return joined(bounds, 'and');
     }
     default:
-      throw new UnsafeValue('a condition is empty, saysNothing, equals or range');
+      throw new UnsafeValue('a condition is empty, saysNothing, equals, range, oneOf, notOneOf or hasValue');
   }
 }
 

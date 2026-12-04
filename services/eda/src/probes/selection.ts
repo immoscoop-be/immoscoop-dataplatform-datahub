@@ -12,7 +12,7 @@ import { conditionKind, isDay, isText, MAX_TEXT } from './sql.js';
 /** A selection holds at most this many conditions (TR-ED-11). */
 export const MAX_CONDITIONS = SELECTION_LIMITS.conditions;
 
-const KINDS = ['empty', 'saysNothing', 'equals', 'range'] as const;
+const KINDS = ['empty', 'saysNothing', 'equals', 'range', 'oneOf', 'notOneOf', 'hasValue'] as const;
 
 /** Whether a selection is the whole table: it holds no condition. */
 export const isWholeTable = (selection: Selection): boolean => selection.where.length === 0;
@@ -22,12 +22,20 @@ function conditionIn(value: unknown, place: number): RowCondition | string {
   const which = `Condition ${place + 1}`;
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return `${which} is a JSON object.`;
   const { kind, field, ...rest } = value as Record<string, unknown>;
-  if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind)) return `${which} is empty, saysNothing, equals or range, as its kind.`;
+  if (typeof kind !== 'string' || !(KINDS as readonly string[]).includes(kind)) return `${which} is empty, saysNothing, equals, range, oneOf, notOneOf or hasValue, as its kind.`;
   if (typeof field !== 'string' || field === '') return `${which} names its field.`;
-  const allowed = kind === 'equals' ? ['value'] : kind === 'range' ? ['from', 'before'] : [];
+  const allowed = kind === 'equals' ? ['value'] : kind === 'range' ? ['from', 'before'] : kind === 'oneOf' || kind === 'notOneOf' ? ['values'] : [];
   const unknown = Object.keys(rest).find((key) => !allowed.includes(key));
   if (unknown !== undefined) return `${which}, ${kind}, has no ${unknown}.`;
-  if (kind === 'empty' || kind === 'saysNothing') return { kind, field };
+  if (kind === 'empty' || kind === 'saysNothing' || kind === 'hasValue') return { kind, field };
+  if (kind === 'oneOf' || kind === 'notOneOf') {
+    const { values } = rest;
+    const value = (one: unknown) => typeof one === 'string' || typeof one === 'number' || typeof one === 'boolean';
+    if (!Array.isArray(values) || values.length === 0 || values.length > SELECTION_LIMITS.values || !values.every(value)) {
+      return `${which}, ${kind}, has values: 1 to ${SELECTION_LIMITS.values} texts, numbers, or true or false.`;
+    }
+    return { kind, field, values: values as (string | number | boolean)[] };
+  }
   if (kind === 'equals') {
     const { value: equal } = rest;
     if (typeof equal !== 'string' && typeof equal !== 'number' && typeof equal !== 'boolean') return `${which}, equals, has a value: a text, a number, true or false.`;
@@ -40,7 +48,7 @@ function conditionIn(value: unknown, place: number): RowCondition | string {
 }
 
 /**
- * A selection in a request, by its shape alone: `{ where: [...] }`, at most 10 conditions of the four kinds, each with
+ * A selection in a request, by its shape alone: `{ where: [...] }`, at most 10 conditions of the seven kinds, each with
  * only its own keys; a string says what does not fit (400).
  */
 export function parseSelection(value: unknown): Selection | string {
@@ -81,19 +89,24 @@ const EXPECTED = {
 } as const;
 
 /**
- * A selection against the Resource (OP-ED-12): every field one of its fields; empty and saysNothing on a field of any
- * kind; a value of equals of the kind of its field, a text, a number, a day or true or false; a range on a number or a
- * date, its bounds of that kind and from before before. A string says what does not fit (400); null when it fits.
+ * A selection against the Resource (OP-ED-12): every field one of its fields; empty, saysNothing and hasValue on a field
+ * of any kind; a value of equals, or each value of oneOf and notOneOf, of the kind of its field, a text, a number, a day
+ * or true or false; a range on a number or a date, its bounds of that kind and from before before. A string says what
+ * does not fit (400); null when it fits.
  */
 export function checkSelection(selection: Selection, source: EdaSource): string | null {
   for (const condition of selection.where) {
     const field = source.resource.fields.find((candidate) => candidate.name === condition.field);
     if (!field) return `${condition.field} is no field of this Resource.`;
     const kind = conditionKind(field.dataType);
-    if (condition.kind === 'empty' || condition.kind === 'saysNothing') continue;
-    if (kind === 'other') return `${field.name} is a ${field.dataType ?? 'field without a type'}: a selection on it is only empty or saysNothing.`;
+    if (condition.kind === 'empty' || condition.kind === 'saysNothing' || condition.kind === 'hasValue') continue;
+    if (kind === 'other') return `${field.name} is a ${field.dataType ?? 'field without a type'}: a selection on it is only empty, saysNothing or hasValue.`;
     if (condition.kind === 'equals') {
       if (!fits(kind, condition.value)) return `${field.name} equals ${EXPECTED[kind]}.`;
+      continue;
+    }
+    if (condition.kind === 'oneOf' || condition.kind === 'notOneOf') {
+      if (!condition.values.every((value) => fits(kind, value))) return `The values of ${field.name} are each ${EXPECTED[kind]}.`;
       continue;
     }
     if (kind !== 'number' && kind !== 'date') return `A range is on a number or a date; ${field.name} is a ${kind}.`;

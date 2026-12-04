@@ -1,4 +1,4 @@
-import { DISGUISED_NINES, type DisguisedResult, type ImpossibleResult, type ImpossibleRule, type RelationshipsResult, type ResultView } from '@datahub/contracts/eda';
+import { DISGUISED_NINES, type DisguisedResult, type DistributionResult, type ImpossibleResult, type ImpossibleRule, type RelationshipsResult, type ResultView } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import { compactData, conclusionOf, foundName, listItem, nextWhy, recordedText, resultTable, ruleWords } from './eda-words.js';
 
@@ -289,6 +289,34 @@ describe('Relationships hold in words (FR-ED-26)', () => {
     };
     expect(resultTable('relationshipsHold', [relation('bank_id', banks, 'expected')], [], false).rows[0]?.detail).toBe(
       '`bank_id` (many to many, relatesTo) against Banks on `bank_id`: 3 values on 312 rows; every value finds exactly one row. Grouped by their links: here 1 and 2 links, in Banks 1 and 4–7 links. 2 rows of Credit leads have no pair here.',
+    );
+  });
+});
+
+describe('segments of Distribution of numbers in words (FR-ED-27)', () => {
+  const ALL: DistributionResult = { rows: 16224, low: 1, p25: 17, median: 25, p75: 38, p95: 120, high: 412, mean: 38, width: 10, tailFrom: 120, start: 0, bins: [], tail: 773 };
+  const PARTNER: DistributionResult = {
+    ...ALL,
+    rows: 1947,
+    p25: 30,
+    median: 56,
+    p75: 110,
+    mean: 98,
+    tail: 549,
+    segment: { field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_channel', values: ['partner'] } },
+  };
+  const view = (subject: string, data: DistributionResult): ResultView => ({ subject, data, reading: 'judge', yours: null });
+  const results = [view('lead_count', ALL), view('lead_count · lead_channel is partner', PARTNER)];
+
+  it('names in the conclusion the segment that differs from all rows, and counts only the numbers (DEC-ED-73)', () => {
+    expect(conclusionOf('distributionOfNumbers', results, [])).toBe(
+      'Most rows bring little, a few bring much: the median of `lead_count` is 25, the mean 38. Its segments differ: half of the rows where lead_channel is partner have up to 56, against 25 on all rows; 71% of the tail of `lead_count` lies there.',
+    );
+  });
+
+  it('says a segment against all rows in its row (DEC-ED-71)', () => {
+    expect(resultTable('distributionOfNumbers', results, [], false).rows[1]?.detail).toBe(
+      'Half of the rows where lead_channel is partner have up to 56, against 25 on all rows; the mean is 98, 75% higher, as a few rows bring much: 28% of them are 120 or more, up to 412. They are 12% of the rows, and 71% of the tail.',
     );
   });
 });
