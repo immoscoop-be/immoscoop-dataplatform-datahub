@@ -26,8 +26,8 @@
       this field (?field=), and the state of the cell after its name; on the right, the previous and the next
       EDA-Probe on this field, in the order of the grid, with their states, and where this one stands among them. The
       row of the field as in the grid is gone from this page.
-    - The page lies on a darker grey, so that its frames stand out as on Query: the tab turns grey, and the
-      introduction, the form, the settings, the result and the next steps are white frames on it (Max).
+    - The tab stays white; the introduction, the form, the settings, the result and the next steps are grey frames
+      on it, and what lies inside a frame is white again, such as the table of the drawing (Max).
     - The introduction, as in the current EDA: its drawing, a small table that comes in row after row, with Replay,
       then Why, What and What you get. It folds to one line, open in the first step and folded in the second; its
       drawing plays again when it unfolds. Drawn by edav2-draw.js, after the drawing of the current EDA, for all 24
@@ -180,9 +180,6 @@
   const eda = at ? EDAV2.model(which) : EDAV2.mount(document.getElementById('eda'), which);
   const R = eda.R;
   if (at) {
-    // The page of a cell lies on the grey, its parts white frames on it, as Query does.
-    document.querySelector('.tabs').classList.add('c2-sub');
-    document.querySelector('.ed').classList.add('c2-sub');
     const c = EDAV2.cell(document.getElementById('eda'), which, at);
     document.getElementById('ed-head').hidden = true;
     document.title = `Data Hub — ${R.title} · ${c.p.name} on ${c.f.name}`;
