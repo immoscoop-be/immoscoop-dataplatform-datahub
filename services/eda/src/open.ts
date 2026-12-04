@@ -1,4 +1,4 @@
-import { type Finding, PROBES, type ProbeKey, parseRelationFinding, type RowCondition, WHOLE_TABLE } from '@datahub/contracts/eda';
+import { type Finding, PROBES, type ProbeKey, parseRelationFinding, type RowCondition, type Segment, WHOLE_TABLE } from '@datahub/contracts/eda';
 import { parseSelection, type ProbeContext, type RunnableProbe } from './probes/index.js';
 import { listed } from './probes/probe.js';
 import { conditionKind, TIME_ZONE } from './probes/sql.js';
@@ -100,6 +100,12 @@ export function conditionInWords(condition: RowCondition, textFields: ReadonlySe
       const before = condition.before === undefined ? null : `before ${valueOf(condition.before, kind)}`;
       return `${condition.field} is ${[from, before].filter(Boolean).join(' to ')}`;
     }
+    case 'oneOf':
+      return `${condition.field} is ${condition.values.map((value) => valueOf(value, kind)).join(' or ')}`;
+    case 'notOneOf':
+      return `${condition.field} is empty or none of ${condition.values.map((value) => valueOf(value, kind)).join(', ')}`;
+    case 'hasValue':
+      return `${condition.field} has a value`;
   }
 }
 
@@ -165,6 +171,8 @@ export interface Opened {
   finding: Finding | null;
   /** When the run ran whose settings it holds. */
   ranAt: Date;
+  /** The segment opened, its filter among the conditions of the rows it reads (DEC-ED-73); its field is `field`. */
+  segment?: Segment;
 }
 
 /**
@@ -174,10 +182,15 @@ export interface Opened {
  * Then the SQL the EDA-Probe writes for those fields, settings and rows, without its first line, which names it for the
  * Query Log. Every comment stays on one line, whatever a name or a label holds.
  */
-export function readableSql({ probe, runner, context, field, finding, ranAt }: Opened): string {
+export function readableSql({ probe, runner, context, field, finding, ranAt, segment }: Opened): string {
   const name = PROBES[probe].name;
   const texts = new Set(context.source.resource.fields.filter((one) => conditionKind(one.dataType) === 'text').map((one) => one.name));
+  // The line of the run opens one query over every row of the page, where the EDA-Probe writes one (DEC-ED-73).
+  const whole = field === null && finding === null ? (runner.whole?.(context) ?? null) : null;
   const header: string[] = [`From the EDA: ${name} · ${field ?? 'all its fields'}${finding ? `, ${labelIn(finding)}` : ''}, as it ran on ${dayIn(ranAt)}`];
+  if (segment) {
+    header.push(`A segment of ${segment.field}: it reads only the rows where ${conditionInWords(segment.filter, texts)}, on the bins of ${segment.field} on all rows.`);
+  }
   if (finding?.relation) {
     header.push(`The finding: ${labelIn(finding)}. It lists what the finding is about, with its rows here and in the list.`);
   } else if (finding) {
@@ -185,9 +198,9 @@ export function readableSql({ probe, runner, context, field, finding, ranAt }: O
   }
   const settings = runner.settings?.(context);
   if (settings) header.push(`Its settings then: ${settings}.`);
-  const legend = runner.legend?.(context) ?? [];
+  const legend = whole?.legend ?? runner.legend?.(context) ?? [];
   const lines = [...header.map((line) => `-- ${inComment(line)}`), ...(legend.length ? ['-- Its columns:', ...legend.map((line) => `--   ${inComment(line)}`)] : [])];
   // The first line of the SQL of an EDA-Probe names it for the Query Log; the comments above say more.
-  const sql = runner.sql(context).replace(/^-- EDA-Probe [^\n]*\n/, '');
+  const sql = (whole?.sql ?? runner.sql(context)).replace(/^-- EDA-Probe [^\n]*\n/, '');
   return `${lines.join('\n')}\n${sql}`;
 }

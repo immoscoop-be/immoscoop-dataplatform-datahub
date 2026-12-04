@@ -221,6 +221,15 @@ describe('the selection of rows an EDA-Probe runs on, as SQL (OP-ED-12)', () => 
     expect(conditionOf({ kind: 'saysNothing', field: 'payload' }, WIDER)).toBe('`payload` is null');
   });
 
+  it('writes one of and none of some values by the kind of the field, none of keeping the rows without a value (DEC-ED-69)', () => {
+    expect(conditionOf({ kind: 'oneOf', field: 'lead_channel', values: ['web', 'partner'] }, WIDER)).toBe("`lead_channel` in ('web', 'partner')");
+    expect(conditionOf({ kind: 'notOneOf', field: 'lead_channel', values: ['web'] }, WIDER)).toBe("(`lead_channel` is null or `lead_channel` not in ('web'))");
+    expect(conditionOf({ kind: 'oneOf', field: 'lead_count', values: [1, 2] }, WIDER)).toBe('`lead_count` in (1, 2)');
+    expect(conditionOf({ kind: 'hasValue', field: 'payload' }, WIDER)).toBe('`payload` is not null');
+    expect(() => conditionOf({ kind: 'oneOf', field: 'lead_channel', values: [] }, WIDER)).toThrow(UnsafeValue);
+    expect(() => conditionOf({ kind: 'oneOf', field: 'lead_count', values: ['1; drop'] }, WIDER)).toThrow(UnsafeValue);
+  });
+
   it('writes empty as the field without a value, whatever its kind, its name quoted', () => {
     expect(conditionOf({ kind: 'empty', field: 'lead_channel' }, WIDER)).toBe('`lead_channel` is null');
     expect(conditionOf({ kind: 'empty', field: 'lead_count' }, WIDER)).toBe('`lead_count` is null');

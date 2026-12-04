@@ -436,6 +436,11 @@ export interface DistributionResult {
   start: number;
   bins: number[];
   tail: number;
+  /**
+   * For a segment, its field and filter (DEC-ED-70): its numbers are those of the rows its filter keeps, on the bins of
+   * its field on all rows (DEC-ED-71). Absent for a field on all rows.
+   */
+  segment?: Segment;
 }
 
 /** One value of a text field and what it weighs: the sum of the number it is weighed by, or its rows (DEC-ED-33). */
@@ -903,13 +908,17 @@ export type ProbeResult = GrainResult | NullsResult | VolumeResult | Distributio
 /**
  * A condition on the rows of a table (OP-ED-12): the field holds no value (empty); says nothing (no value, or one of the
  * lists of Disguised nulls of its EDA); equals a value; or lies in a range, from inclusive and before exclusive; days as
- * YYYY-MM-DD.
+ * YYYY-MM-DD. The filter of a segment adds three (DEC-ED-69): one of several values; none of them, which keeps the rows
+ * without a value; and has a value.
  */
 export type RowCondition =
   | { kind: 'empty'; field: string }
   | { kind: 'saysNothing'; field: string }
   | { kind: 'equals'; field: string; value: string | number | boolean }
-  | { kind: 'range'; field: string; from?: string | number; before?: string | number };
+  | { kind: 'range'; field: string; from?: string | number; before?: string | number }
+  | { kind: 'oneOf'; field: string; values: (string | number | boolean)[] }
+  | { kind: 'notOneOf'; field: string; values: (string | number | boolean)[] }
+  | { kind: 'hasValue'; field: string };
 
 /**
  * The rows an EDA-Probe runs on (OP-ED-12): the whole table when it holds no condition, else the rows where every
@@ -922,8 +931,98 @@ export interface Selection {
 /** The whole table. */
 export const WHOLE_TABLE: Selection = { where: [] };
 
-/** A selection holds at most this many conditions, and a text in one at most this many characters (TR-ED-11). */
-export const SELECTION_LIMITS = { conditions: 10, text: 1000 } as const;
+/**
+ * A selection holds at most this many conditions, a text in one at most this many characters, and a condition on several
+ * values at most this many values (TR-ED-11, TR-ED-17).
+ */
+export const SELECTION_LIMITS = { conditions: 10, text: 1000, values: 100 } as const;
+
+// ----------------------------------------------------------------------------------------------------------------
+// Segments of Distribution of numbers (FR-ED-27, DEC-ED-68 to DEC-ED-73, TR-ED-17)
+
+/**
+ * The filter of a segment (DEC-ED-68, DEC-ED-69): one condition on another field of the Resource. A text is one of or
+ * none of some values, which keeps the rows without a value; a number or a date lies in a range, from counted in and
+ * before not; any field is empty or has a value. Says nothing is not offered: it belongs to Disguised nulls.
+ */
+export type SegmentFilter =
+  | { kind: 'oneOf' | 'notOneOf'; field: string; values: string[] }
+  | { kind: 'range'; field: string; from?: string | number; before?: string | number }
+  | { kind: 'empty' | 'hasValue'; field: string };
+
+/**
+ * A segment of Distribution of numbers (DEC-ED-70): a number it is set on already, again, on the rows its filter keeps.
+ * The EDA keeps it in the parameters of the EDA-Probe, `segments`, as it last ran.
+ */
+export interface Segment {
+  field: string;
+  filter: SegmentFilter;
+}
+
+/**
+ * At most this many segments per EDA-Probe, values in the filter of one, and characters in its subject, which the
+ * Resource Card and Query keep as the field of what came from it (TR-ED-17).
+ */
+export const SEGMENT_LIMITS = { segments: 20, values: 50, subject: 300 } as const;
+
+/** Values in a sentence: `a`, `a or b`, `a, b or c`. */
+function either(values: readonly (string | number)[], word: string): string {
+  const all = values.map(String);
+  return all.length <= 1 ? (all[0] ?? '') : `${all.slice(0, -1).join(', ')} ${word} ${all.at(-1)}`;
+}
+
+/**
+ * The filter of a segment in words, as the title of its row says it (DEC-ED-70): `lead_channel is partner`,
+ * `lead_channel is web or app`, `lead_channel is not tv`, `lead_channel is none of tv, app`, `week_start from
+ * 2026-01-05, before 2026-04-06`, `loaded_at is empty`, `lead_source has a value`. Days as YYYY-MM-DD.
+ */
+export function filterWords(filter: SegmentFilter): string {
+  switch (filter.kind) {
+    case 'oneOf':
+      return `${filter.field} is ${either(filter.values, 'or')}`;
+    case 'notOneOf':
+      return filter.values.length === 1 ? `${filter.field} is not ${filter.values[0]}` : `${filter.field} is none of ${filter.values.join(', ')}`;
+    case 'range': {
+      const parts = [...(filter.from === undefined ? [] : [`from ${filter.from}`]), ...(filter.before === undefined ? [] : [`before ${filter.before}`])];
+      return `${filter.field} ${parts.join(', ')}`;
+    }
+    case 'empty':
+      return `${filter.field} is empty`;
+    case 'hasValue':
+      return `${filter.field} has a value`;
+  }
+}
+
+/**
+ * The subject of the result of a segment, and of its reading (TR-ED-17): its field and its filter in words, such as
+ * `lead_count · lead_channel is partner`. A field name holds no space, so no subject of a segment is ever a field.
+ * Changed, its filter makes another subject: the segment waits for Run again and for a reading of its own (DEC-ED-72).
+ */
+export const segmentSubject = (segment: Segment): string => `${segment.field} · ${filterWords(segment.filter)}`;
+
+/** Whether a subject is that of a segment, rather than a field or the table as a whole. */
+export const isSegmentSubject = (subject: string): boolean => subject.includes(' · ');
+
+/** Whether a value is a filter of a segment by its shape alone; what it says is checked against the Resource by eda. */
+function isFilter(value: unknown): value is SegmentFilter {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const { kind, field, values, from, before } = value as Record<string, unknown>;
+  if (typeof field !== 'string' || field === '') return false;
+  if (kind === 'oneOf' || kind === 'notOneOf') return Array.isArray(values) && values.length > 0 && values.every((one) => typeof one === 'string');
+  if (kind === 'range') return [from, before].every((one) => one === undefined || typeof one === 'string' || typeof one === 'number') && (from !== undefined || before !== undefined);
+  return kind === 'empty' || kind === 'hasValue';
+}
+
+/** The segments in the parameters of Distribution of numbers, as kept; what does not have their shape is left out. */
+export function segmentsOf(params: Readonly<Record<string, unknown>> | undefined): Segment[] {
+  const set = params?.segments;
+  if (!Array.isArray(set)) return [];
+  return set.flatMap((one: unknown) => {
+    if (typeof one !== 'object' || one === null) return [];
+    const { field, filter } = one as Record<string, unknown>;
+    return typeof field === 'string' && isFilter(filter) ? [{ field, filter }] : [];
+  });
+}
 
 // ----------------------------------------------------------------------------------------------------------------
 // Dig into a selection against the rest (DEC-ED-36, FR-ED-20, TR-ED-12)

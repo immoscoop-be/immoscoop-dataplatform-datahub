@@ -1,4 +1,4 @@
-import type { DataHubReading, EdaStatus, OwnerReading, ProbeKey, ProbeResult, Selection, Who } from '@datahub/contracts/eda';
+import { type DataHubReading, type EdaStatus, type OwnerReading, type ProbeKey, type ProbeResult, type Selection, segmentsOf, segmentSubject, type Who } from '@datahub/contracts/eda';
 import { type Kysely, type Selectable, sql } from 'kysely';
 import type { EdaDatabase } from './database.js';
 
@@ -109,15 +109,19 @@ const probeOf = (row: Selectable<EdaDatabase['edaProbes']>): AddedProbe => ({
 
 /**
  * A last run as far as its EDA-Probe is still set on its fields (DEC-ED-40): the fields taken out of it left out, with
- * their results; a result for the table as a whole stays. Null when no field it ran on is left.
+ * their results; a result for the table as a whole stays. A segment taken out leaves its result out too, as does one of
+ * a field taken out (DEC-ED-71). Null when no field it ran on is left.
  */
 function keptOf(run: Run, probes: readonly AddedProbe[]): Run | null {
   const added = probes.find((probe) => probe.probe === run.probe);
   if (!added) return run;
   const fields = run.fields.filter((field) => added.fields.includes(field));
-  if (fields.length === run.fields.length) return run;
+  const segments = new Set(segmentsOf(added.params).map(segmentSubject));
+  const gone = new Set(segmentsOf(run.params).map(segmentSubject).filter((subject) => !segments.has(subject)));
+  if (fields.length === run.fields.length && gone.size === 0) return run;
   if (fields.length === 0) return null;
-  return { ...run, fields, results: run.results.filter((result) => result.subject === '' || fields.includes(result.subject)) };
+  const kept = (subject: string) => !gone.has(subject) && (fields.length === run.fields.length || subject === '' || fields.includes(subject) || segments.has(subject));
+  return { ...run, fields, results: run.results.filter((result) => kept(result.subject)) };
 }
 
 const edaOf = (row: EdaRow): Eda => ({
@@ -253,9 +257,13 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
       return db.transaction().execute(async (trx) => {
         const row = await trx.selectFrom('edaProbes').selectAll().where('edaId', '=', edaId).where('probe', '=', probe).forUpdate().executeTakeFirst();
         if (!row) return 'not_added' as const;
-        if (!row.fields.includes(field)) return 'not_set' as const;
+        // A field it is set on, or a segment of one (FR-ED-27).
+        const segments = segmentsOf(row.params).map(segmentSubject);
+        if (!row.fields.includes(field) && !segments.includes(field)) return 'not_set' as const;
         const fields = row.fields.filter((one) => one !== field);
         const params = paramsWithout(row.params);
+        const left = new Set(segmentsOf(params).map(segmentSubject));
+        const subjects = [field, ...segments.filter((subject) => subject !== field && !left.has(subject))];
         const changed = await trx
           .updateTable('edaProbes')
           .set({ fields: JSON.stringify(fields), params: JSON.stringify(params) })
@@ -263,8 +271,9 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
           .where('probe', '=', probe)
           .returningAll()
           .executeTakeFirstOrThrow();
-        // Its reading goes with it: a result of that field, run again later, waits for a reading of its own.
-        await trx.deleteFrom('edaReadings').where('edaId', '=', edaId).where('probe', '=', probe).where('subject', '=', field).execute();
+        // Its reading goes with it, and those of the segments that go with a field: a result of that field, run again
+        // later, waits for a reading of its own.
+        await trx.deleteFrom('edaReadings').where('edaId', '=', edaId).where('probe', '=', probe).where('subject', 'in', subjects).execute();
         return probeOf(changed);
       });
     },

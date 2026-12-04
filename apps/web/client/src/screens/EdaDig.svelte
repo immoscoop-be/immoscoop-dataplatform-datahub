@@ -89,7 +89,7 @@
 
   /** The address of the selection with a condition taken off: with none left, back where it started. */
   const withoutAt = (index: number) => (selection.where.length > 1 ? digPath(id, withoutCondition(selection, index), dig.from) : back.href);
-  const KIND_ICONS: Record<RowCondition['kind'], IconName> = { empty: 'circle-dashed', saysNothing: 'circle-dashed', equals: 'tag', range: 'calendar-blank' };
+  const KIND_ICONS: Record<RowCondition['kind'], IconName> = { empty: 'circle-dashed', saysNothing: 'circle-dashed', equals: 'tag', range: 'calendar-blank', oneOf: 'tag', notOneOf: 'tag', hasValue: 'check-circle' };
   /** What Narrow it offers, each leading to the selection with it added. */
   const narrowChoices: MenuChoice[] = $derived(
     narrowings(selection, found?.result ?? null, view.resource.fields).flatMap((condition) => {

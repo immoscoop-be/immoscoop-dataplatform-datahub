@@ -29,7 +29,7 @@
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
   import { digFrom } from '../lib/dig.js';
   import { anyRecorded, BLOCKS, type BlockDays, breakingFinding, BREAKS_TEXTS, calmRange, emptyFinding, number, onlyValuesOf, percent, periodDay, type Recorded, waitsForReading } from '../lib/eda.js';
-  import { breakingName, cardConclusion, conditionName, dayOfDate, impossibleAsk, isUpToDate, isWordOf, nothingName, nowWord, periodName, periodsOf, periodsSaid, saidNothingOf, saidText, selectionSaid, sinceWord, topOf } from '../lib/edaWords.js';
+  import { breakingName, cardConclusion, conditionName, dayOfDate, filterSaid, impossibleAsk, isUpToDate, isWordOf, nothingName, nowWord, periodName, periodsOf, periodsSaid, saidNothingOf, saidText, selectionSaid, sinceWord, topOf } from '../lib/edaWords.js';
   import { entityOf } from '../lib/edaRelations.js';
   import { scopeLine } from '../lib/gaps.js';
   import EdaCalmChart from './EdaCalmChart.svelte';
@@ -75,6 +75,8 @@
     onfinding,
     onfield,
     onlist,
+    all,
+    title,
   }: {
     probe: ProbeKey;
     result: ResultView;
@@ -103,6 +105,13 @@
     onfield?: () => void;
     /** Relationships hold: a new query on the list it was matched against, for its name (DEC-UX-408). */
     onlist?: () => void;
+    /**
+     * Distribution of numbers, for a segment: the result of its field on all rows, drawn behind its own and beside its
+     * numbers (DEC-ED-71).
+     */
+    all?: DistributionResult;
+    /** What its row is titled, for its reading, where that is not its subject: a segment, its field and filter in words. */
+    title?: string;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -119,7 +128,7 @@
   const digLabel = (condition: RowCondition) => t('eda.dig.into.of', { where: saidText(selectionSaid({ where: [condition] }, language)) });
 
   /** Its conclusion in a sentence, for this subject alone. */
-  const conclusion = $derived(cardConclusion(probe, result, resource, language));
+  const conclusion = $derived(cardConclusion(probe, result, resource, language, all));
 
   // Its foot: what is asked, or what was done, and the readings (DEC-UX-388, DEC-UX-397).
   const asks = $derived(asksReading(probe, result));
@@ -341,16 +350,26 @@
       {/if}
     {:else if probe === 'distributionOfNumbers'}
       {@const data = result.data as DistributionResult}
-      <div class="chart"><EdaDistributionChart result={data} field={subject} /></div>
+      {@const against = data.segment ? all : undefined}
+      {@const numbers = [
+        [t('eda.distribution.rows'), data.rows, against?.rows],
+        [t('eda.distribution.low'), data.low, against?.low],
+        ['P25', data.p25, against?.p25],
+        [t('eda.distribution.median'), data.median, against?.median],
+        ['P75', data.p75, against?.p75],
+        [t('eda.distribution.high'), data.high, against?.high],
+        [t('eda.distribution.mean'), data.mean, against?.mean],
+      ] as const}
+      <div class="chart"><EdaDistributionChart result={data} field={data.segment?.field ?? subject} all={against} filter={data.segment ? filterSaid(data.segment.filter, language) : undefined} /></div>
       <table class="numbers">
         <tbody>
-          <tr><th>{t('eda.distribution.rows')}</th><td>{number(data.rows, language)}</td></tr>
-          <tr><th>{t('eda.distribution.low')}</th><td>{number(data.low, language)}</td></tr>
-          <tr><th>P25</th><td>{number(data.p25, language)}</td></tr>
-          <tr><th>{t('eda.distribution.median')}</th><td>{number(data.median, language)}</td></tr>
-          <tr><th>P75</th><td>{number(data.p75, language)}</td></tr>
-          <tr><th>{t('eda.distribution.high')}</th><td>{number(data.high, language)}</td></tr>
-          <tr><th>{t('eda.distribution.mean')}</th><td>{number(data.mean, language)}</td></tr>
+          {#if against}
+            <!-- A segment: its numbers in two columns, these rows and all rows (DEC-ED-71). -->
+            <tr class="head"><th></th><td>{t('eda.distribution.these')}</td><td>{t('eda.distribution.all')}</td></tr>
+          {/if}
+          {#each numbers as [name, value, other] (name)}
+            <tr><th>{name}</th><td>{number(value, language)}</td>{#if against}<td class="all">{other === undefined ? '' : number(other, language)}</td>{/if}</tr>
+          {/each}
         </tbody>
       </table>
     {:else if probe === 'distributionOfCategories'}
@@ -530,7 +549,7 @@
           <span class="issue"><Icon name="flag-fill" /></span><b class="issue">{t('eda.yours.problem')}</b><span>{t('eda.card.issue', said)}</span>
         {/if}
       </div>
-      {#if asks}<EdaReading chosen={yours?.reading ?? null} {waiting} {busy} label={subject ? t('eda.yours.of', { field: subject }) : t('eda.yours.of.table')} {onchoose} />{/if}
+      {#if asks}<EdaReading chosen={yours?.reading ?? null} {waiting} {busy} label={subject ? t('eda.yours.of', { field: title ?? subject }) : t('eda.yours.of.table')} {onchoose} />{/if}
     </div>
     {#if recorded && anyRecorded(recorded)}
       <!-- What was recorded from it, the same items as on the Resource Card (DEC-UX-388). -->
@@ -576,6 +595,8 @@
   .numbers td.warn { color: var(--signal-warn); }
   .numbers td.unset { color: var(--text-muted); }
   .numbers td.mono { font-family: var(--font-mono); font-size: 12px; white-space: normal; }
+  .numbers tr.head td { padding-top: 0; font-size: var(--text-meta); font-weight: var(--weight-regular); color: var(--text-muted); }
+  .numbers td.all { font-weight: var(--weight-regular); color: var(--text-muted); }
   /* A field no rule limits: Any value can be true, with the why of the Owner (DEC-ED-57). */
   .free { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-sub); font-size: var(--text-small); color: var(--text-primary); }
   .free > :global(.icon) { font-size: 16px; margin-top: 2px; color: var(--text-muted); }

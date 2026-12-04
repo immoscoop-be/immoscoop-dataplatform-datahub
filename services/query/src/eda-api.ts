@@ -82,20 +82,27 @@ export function parseProbeRun(body: unknown): ProbeRun | string {
   if (others.length > 0 && probe !== 'relationshipsHold') return 'Only Relationships hold reads other Resources.';
   return { probe: probe as RunKind, sql, approve, resources: others };
 }
-const CONDITION_KINDS = ['empty', 'saysNothing', 'equals', 'range'] as const;
+const CONDITION_KINDS = ['empty', 'saysNothing', 'equals', 'range', 'oneOf', 'notOneOf', 'hasValue'] as const;
 
 /** One condition of the selection of a finding, by its shape, rebuilt in one order of its keys; a string says what does not fit. */
 function conditionIn(value: unknown, place: number): RowCondition | string {
   const which = `Condition ${place + 1} of the finding`;
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return `${which} is a JSON object.`;
   const { kind, field, ...rest } = value as Record<string, unknown>;
-  if (typeof kind !== 'string' || !(CONDITION_KINDS as readonly string[]).includes(kind)) return `${which} is empty, saysNothing, equals or range, as its kind.`;
+  if (typeof kind !== 'string' || !(CONDITION_KINDS as readonly string[]).includes(kind)) return `${which} is empty, saysNothing, equals, range, oneOf, notOneOf or hasValue, as its kind.`;
   if (typeof field !== 'string' || field === '' || field.length > 300) return `${which} names its field.`;
-  const allowed = kind === 'equals' ? ['value'] : kind === 'range' ? ['from', 'before'] : [];
+  const allowed = kind === 'equals' ? ['value'] : kind === 'range' ? ['from', 'before'] : kind === 'oneOf' || kind === 'notOneOf' ? ['values'] : [];
   const unknown = Object.keys(rest).find((key) => !allowed.includes(key));
   if (unknown !== undefined) return `${which}, ${kind}, has no ${unknown}.`;
   const fits = (one: unknown) => (typeof one === 'string' && one.length <= SELECTION_LIMITS.text) || (typeof one === 'number' && Number.isFinite(one));
-  if (kind === 'empty' || kind === 'saysNothing') return { kind, field };
+  if (kind === 'empty' || kind === 'saysNothing' || kind === 'hasValue') return { kind, field };
+  if (kind === 'oneOf' || kind === 'notOneOf') {
+    const { values } = rest;
+    if (!Array.isArray(values) || values.length === 0 || values.length > SELECTION_LIMITS.values || !values.every((one) => fits(one) || typeof one === 'boolean')) {
+      return `${which}, ${kind}, has 1 to ${SELECTION_LIMITS.values} values: texts, numbers, or true or false.`;
+    }
+    return { kind, field, values: values as (string | number | boolean)[] };
+  }
   if (kind === 'equals') {
     const { value: equal } = rest;
     if (!fits(equal) && typeof equal !== 'boolean') return `${which}, equals, has a value: a text, a number, true or false.`;

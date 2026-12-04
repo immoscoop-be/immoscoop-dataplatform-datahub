@@ -12,7 +12,7 @@
     whom and what it read, Open in Query over every row and Run again.
   - A row per number, as built (DEC-ED-24): lead_count, the number among its Key Fields, needed, so "needed: a Key
     Field" stands where Remove would. On the grey, its bins: a width, the tail from, chosen by Data Hub and changeable;
-    under them, Only rows where. For the row of a needed field on all rows it says that this row counts for complete,
+    under them, Only rows where. For the row of a number on all rows, needed or not (DEC-ED-76), it says that this row counts for complete,
     and how to make a segment. On the white card, its result as built: the rows per bin, the middle half shaded, the
     median and the mean, the tail apart; its numbers; its conclusion and its readings.
   - A segment: Add a field offers every number, also one set already, under "Set already: a segment". Chosen again,
@@ -39,8 +39,8 @@
   unique_applicants a number.
   Requirements: FR-ED-06, FR-ED-10, FR-ED-11, FR-ED-27.
   Decisions: DEC-ED-14, DEC-ED-17, DEC-ED-21, DEC-ED-24, DEC-ED-36, DEC-ED-45, DEC-ED-49, DEC-UX-325, DEC-UX-332,
-  DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-ED-68 to DEC-ED-73.
-  Open points: none open; OP-ED-34 to OP-ED-39 are decided.
+  DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397, DEC-ED-68 to DEC-ED-76.
+  Open points: none open; OP-ED-34 to OP-ED-42 are decided.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -637,7 +637,7 @@
   addrow.querySelector('span').textContent = INTRO.add;
 
   // The grey of a row: its bins, then Only rows where. A segment takes the bins of its field on all rows (DEC-ED-71).
-  // The row of a needed field on all rows has no filter: it counts for complete (DEC-ED-70, DEC-ED-72).
+  // The row of a number on all rows, needed or not, has no filter: it counts for complete (DEC-ED-70, DEC-ED-72, DEC-ED-76).
   const sw = document.getElementById('sw');
   let editing = null;
   function formOf(c, i) {
@@ -648,7 +648,7 @@
       : `<label><span>Width of a bin</span><input type="number" value="${w}"></label><label><span>The tail from</span><input type="number" value="${tail}"></label><p class="hint">The bins start at 0; the tail, from about P95, is one bin. Chosen by Data Hub, round, so that about twelve bins fit; change them where they hide what matters.</p>`;
     const lbl = '<span class="lbl">Only rows where</span>';
     let filter;
-    if (c.needed && !c.segment) {
+    if (!c.segment) {
       filter = `<p class="seg-hint">All rows: this row counts for complete. For a segment, choose <code>${f}</code> again with Add a field.</p>`;
     } else if (c.filter) {
       filter = `<button class="segf ${c.fresh ? 'new' : ''} ${editing === i ? 'on' : ''}" type="button" data-sw-open="${i}" title="Change the filter"><i class="ph ph-funnel"></i><span>${filterHtml(c.filter)}</span><i class="ph ph-pencil-simple"></i></button>${c.fresh ? `<small>Added by you, today. It runs with ${notRun ? 'Run' : 'Run again'}.</small>` : ''}`;
