@@ -210,6 +210,12 @@ import arrowLineLeft from '@phosphor-icons/core/assets/regular/arrow-line-left.s
 import arrowLineUp from '@phosphor-icons/core/assets/regular/arrow-line-up.svg?raw';
 import numberCircleOne from '@phosphor-icons/core/assets/regular/number-circle-one.svg?raw';
 import asterisk from '@phosphor-icons/core/assets/regular/asterisk.svg?raw';
+// The states of a cell of edaV2, the grid of an EDA on the page of its Resource.
+import bookmarkSimpleFill from '@phosphor-icons/core/assets/fill/bookmark-simple-fill.svg?raw';
+import dotOutlineFill from '@phosphor-icons/core/assets/fill/dot-outline-fill.svg?raw';
+import linkSimple from '@phosphor-icons/core/assets/regular/link-simple.svg?raw';
+import squaresFour from '@phosphor-icons/core/assets/regular/squares-four.svg?raw';
+import arrowClockwise from '@phosphor-icons/core/assets/regular/arrow-clockwise.svg?raw';
 
 export const ICONS = {
   'signpost-fill': signpostFill,
@@ -414,6 +420,11 @@ export const ICONS = {
   'arrow-line-up': arrowLineUp,
   'number-circle-one': numberCircleOne,
   asterisk,
+  'bookmark-simple-fill': bookmarkSimpleFill,
+  'dot-outline-fill': dotOutlineFill,
+  'link-simple': linkSimple,
+  'squares-four': squaresFour,
+  'arrow-clockwise': arrowClockwise,
 } as const;
 
 export type IconName = keyof typeof ICONS;

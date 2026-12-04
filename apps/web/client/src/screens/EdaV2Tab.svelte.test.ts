@@ -1,0 +1,150 @@
+import { appliesTo, bestNext, coverage, isComplete, isNeeded, levelOf, neededOf, PROBES, probesFor, type EdaResource, type EdaView, type ProbeKey, type ProbeResult, type ResultView, type RunAnswer, type RunView } from '@datahub/contracts/eda';
+import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { EdaClient } from '../lib/eda.js';
+import type { EdaCell } from '../lib/routes.js';
+import { TEXTS } from '../texts/index.js';
+import EdaV2Tab from './EdaV2Tab.svelte';
+
+beforeAll(() => {
+  addTexts(TEXTS);
+  setLanguage('en');
+});
+afterEach(cleanup);
+
+/** Weekly lead volume: an aggregate, one row per week and lead source. */
+const WEEKLY: EdaResource = {
+  id: 'r2',
+  displayName: 'Weekly lead volume',
+  modelType: 'aggregate',
+  level: 3,
+  fields: [
+    { name: 'week_start', dataType: 'DATE', keyField: true, role: 'period', grain: true, mapped: false },
+    { name: 'lead_source', dataType: 'STRING', keyField: true, role: 'groupedBy', grain: true, mapped: true },
+    { name: 'lead_count', dataType: 'INT64', keyField: true, role: 'addsUp', grain: false, mapped: false },
+    { name: 'lead_channel', dataType: 'STRING', keyField: true, role: null, grain: false, mapped: false },
+  ],
+};
+
+const AN = { id: '2', name: 'An Claes' };
+
+/** A run of an EDA-Probe, on its fields, with a result per subject and Data Hub's reading of each. */
+function ran(fields: string[], results: [string, ProbeResult, ResultView['reading']][]): RunView {
+  return { id: `run-${fields.join('-')}`, ranAt: '2026-11-21T10:42:00Z', ranBy: AN, bytes: 300_000, fields, params: {}, results: results.map(([subject, data, reading]) => ({ subject, data, reading, yours: null })) };
+}
+
+/** The EDA of a Resource as eda answers it, from the contracts' own rules. */
+function viewOf(runs: Partial<Record<ProbeKey, RunView>> = {}, resource: EdaResource = WEEKLY): EdaView {
+  const covers = Object.entries(runs).map(([probe, run]) => ({ probe: probe as ProbeKey, fields: run.fields }));
+  const needed = neededOf(resource, covers);
+  return {
+    resource: { ...resource, collection: { id: 'c1', name: 'Credit leads' } },
+    status: 'inProgress',
+    startedBy: AN,
+    startedAt: '2026-11-21T09:00:00Z',
+    exploredAt: null,
+    needed,
+    probes: probesFor(resource.modelType).map((key) => {
+      const run = runs[key] ?? null;
+      return {
+        key,
+        level: levelOf(key, resource.modelType) ?? 'could',
+        runs: PROBES[key].runs,
+        needed: isNeeded(key, resource),
+        added: run !== null,
+        complete: isNeeded(key, resource) && isComplete(key, resource, covers),
+        applies: appliesTo(key, resource),
+        fields: run?.fields ?? [],
+        params: run?.params ?? {},
+        lastRun: run,
+      };
+    }),
+    coverage: coverage(resource, covers),
+    next: bestNext(resource, covers),
+  };
+}
+
+const GRAIN = ran(['week_start', 'lead_source'], [['', { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, 'expected']]);
+const NULLS = ran(['week_start', 'lead_source'], [
+  ['week_start', { rows: 16224, empty: 0, role: 'period' }, 'expected'],
+  ['lead_source', { rows: 16224, empty: 130, role: 'groupedBy' }, 'look'],
+]);
+
+function show(view: EdaView | null, cell?: EdaCell, answers: RunAnswer[] = []) {
+  let now = view;
+  const client = {
+    get: vi.fn(async () => structuredClone(now)),
+    run: vi.fn(async () => structuredClone(answers.shift() ?? { state: 'refused', bytes: null, reason: 'nothing more' })),
+    lists: vi.fn(async () => ({ fields: [] })),
+    values: vi.fn(),
+    read: vi.fn(async (_id: string, probe: ProbeKey, subject: string, reading: 'expected' | 'known' | 'problem') => {
+      if (!now) throw new Error('no EDA');
+      now = {
+        ...now,
+        probes: now.probes.map((one) =>
+          one.key === probe && one.lastRun ? { ...one, lastRun: { ...one.lastRun, results: one.lastRun.results.map((result) => (result.subject === subject ? { ...result, yours: { reading, by: AN, at: '2026-11-21T11:00:00Z' } } : result)) } } : one,
+        ),
+      };
+      return structuredClone(now);
+    }),
+    removeField: vi.fn(),
+  };
+  const onview = vi.fn();
+  const onstart = vi.fn(async () => true);
+  render(EdaV2Tab, { id: 'r2', view, ...(cell ? { cell } : {}), client: client as unknown as EdaClient, onview, onstart });
+  return { client, onview, onstart };
+}
+
+describe('the tab EDA of a Resource (edaV2)', () => {
+  it('starts an EDA where there is none yet', async () => {
+    const { onstart } = show(null);
+    await fireEvent.click(screen.getByRole('button', { name: 'Start the EDA' }));
+    expect(onstart).toHaveBeenCalledOnce();
+  });
+
+  it('shows a cell per EDA-Probe and field, each a link to its page, and filters the rows on a state', async () => {
+    show(viewOf({ grainHolds: GRAIN, nullsPerKeyField: NULLS }));
+    const grid = screen.getByRole('table', { name: 'The EDA, a field per row and an EDA-Probe per column' });
+    expect(within(grid).getByRole('link', { name: 'Nulls per Key Field on lead_source: Ran, waits for your reading' }).getAttribute('href')).toBe('/resources/r2/eda/nullsPerKeyField/lead_source');
+    // The Grain holds: one result on the fields of the grain, read as nothing found here.
+    expect(within(grid).getByRole('link', { name: /^The Grain holds on week_start: .*, one result with lead_source$/i }).getAttribute('href')).toBe('/resources/r2/eda/grainHolds/week_start');
+    expect(within(grid).getAllByRole('row')).toHaveLength(2 + WEEKLY.fields.length);
+    await fireEvent.click(screen.getByRole('button', { name: /^To read/ }));
+    // The Grain holds waits for a reading on both fields of the grain, Nulls per Key Field on lead_source.
+    expect(within(grid).getAllByRole('row').flatMap((row) => (row.dataset.field ? [row.dataset.field] : []))).toEqual(['week_start', 'lead_source']);
+    await fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(within(grid).getAllByRole('row').filter((row) => row.dataset.field)).toHaveLength(WEEKLY.fields.length);
+  });
+
+  it('keeps a reading from the page of a cell', async () => {
+    const { client, onview } = show(viewOf({ grainHolds: GRAIN, nullsPerKeyField: NULLS }), { probe: 'nullsPerKeyField', field: 'lead_source' });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Nulls per Key Field');
+    expect(screen.getByRole('link', { name: 'Back to the overview of the fields' }).getAttribute('href')).toBe('/resources/r2/eda?field=lead_source');
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Read the result' })).getByRole('button', { name: /^Expected/ }));
+    expect(client.read).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', 'expected');
+    await waitFor(() => expect(onview).toHaveBeenCalledOnce());
+  });
+
+  it('runs an EDA-Probe on a field with the fields it is set on already, so that their results stay', async () => {
+    const view = viewOf({ grainHolds: GRAIN, nullsPerKeyField: NULLS });
+    const { client, onview } = show(view, { probe: 'nullsPerKeyField', field: 'lead_count' }, [{ state: 'ran', eda: view }]);
+    expect(screen.getByText('It runs again on the 2 other fields it is set on too, so that their results stay.', { exact: false })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Apply and run' }));
+    expect(client.run).toHaveBeenCalledWith('r2', 'nullsPerKeyField', expect.objectContaining({ fields: ['week_start', 'lead_source', 'lead_count'] }));
+    await waitFor(() => expect(onview).toHaveBeenCalledOnce());
+  });
+
+  it('applies an EDA-Probe to a field for the first time, and asks for approval above what runs freely', async () => {
+    const { client } = show(viewOf({ grainHolds: GRAIN }), { probe: 'distributionOfCategories', field: 'lead_channel' }, [{ state: 'approve', bytes: 840_000_000 }]);
+    await fireEvent.click(screen.getByRole('button', { name: 'Apply and run' }));
+    expect(client.run).toHaveBeenCalledWith('r2', 'distributionOfCategories', expect.objectContaining({ fields: ['lead_channel'] }));
+    expect((await screen.findAllByText(/840/)).length).toBeGreaterThan(0);
+  });
+
+  it('says of an EDA-Probe Data Hub does not run yet that it is coming', () => {
+    show(viewOf(), { probe: 'settling', field: 'week_start' });
+    expect(screen.getAllByText('Not run by Data Hub yet').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /run/i })).toBeNull();
+  });
+});

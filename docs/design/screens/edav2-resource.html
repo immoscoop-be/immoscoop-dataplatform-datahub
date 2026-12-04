@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<!--
+  Screen: edaV2 on the page of a Resource, drawn on 2026-12-04 for Max: the EDA of a Resource is a tab of its page, EDA,
+  with the grid of its fields and EDA-Probes, and a click on a cell opens the page of that cell in the same tab. edaV2
+  is an exercise next to the current EDA: it starts from zero and changes nothing of the EDA in prod, its screens or its
+  requirements. A first draft; what it was decided from, with Max on 2026-12-04, until it is written down:
+  - The EDA of a Resource is a tab of its page, EDA, after Columns: both go field by field. Its count is the number of
+    results that need you: needed, to read and a problem, a group counted once (Max: yes). There is no separate
+    overview of the EDA any more: the EDA in the rail becomes a list of the Resources whose EDA is in progress, not
+    drawn yet (Max: yes).
+  - Lineage leaves the tabs, and moves under the sub menu of the Overview, if the EDA tab works (Max). That sub menu is
+    not drawn again here: the Overview tab opens the current one, resource-overview.html.
+  - The grid: a row per field, a column per EDA-Probe that applies to at least one field, grouped by EDA-Step; every
+    EDA-Probe is applied to a field, or to a group of fields that share one result. The field and its type stay on the
+    left and the head on top; the names of the EDA-Probes are turned. Nine states per cell. The legend above it is the
+    filter on states, in three groups, Needs you, Fine and Not done yet, each with its count of results; there is no
+    filter on the EDA-Step (Max). The icons have no background, and the grid has no note under it (Max).
+  - Hovering a cell lights up that cell and the name of its EDA-Probe, without a border in the cell; the other cells of
+    the column stay white (Max). A cell of a group also lights up the other fields of that group.
+  - A click on a cell opens its page (?cell=probe.field), one EDA-Probe on one field: its own settings, its own query,
+    its own result and reading. Above both steps: its name on the field, its EDA-Step and why it is there (needed for
+    this model type on a Key Field before 4 · Explored, suggested, or on request) and the state of the cell; for a
+    group, a notice: one result with the other fields, named and linked, the same result and reading on each.
+    Applying it is one screen in two steps (Max, 2026-12-04), reworked the same day (Max):
+    - One head line: the back arrow in front of its name, back to the overview of the fields, the grid, on the row of
+      this field (?field=), and the state of the cell after its name; on the right, the previous and the next
+      EDA-Probe on this field, in the order of the grid, with their states, and where this one stands among them. The
+      row of the field as in the grid is gone from this page.
+    - The tab stays white; the introduction, the form, the settings, the result and the next steps are grey frames
+      on it, and what lies inside a frame is white again, such as the table of the drawing (Max).
+    - The introduction, as in the current EDA: its drawing, a small table that comes in row after row, with Replay,
+      then Why, What and What you get. It folds to one line, open in the first step and folded in the second; its
+      drawing plays again when it unfolds. Drawn by edav2-draw.js, after the drawing of the current EDA, for all 24
+      EDA-Probes: the nine of the current EDA as there, the others new.
+    - Step 1, before it has a result (not applied, or applied and not run yet): under the introduction the form with
+      its settings for this field, its defaults chosen by Data Hub, and Apply and run (or Run) with what a run reads,
+      and its query in Query.
+    - Step 2, once the settings are sent: the same screen, with the result in its place. The form stays on the left
+      (Max): the settings are a pane on the left of the result, folded to what was chosen, with Change to unfold them, Run again once a setting changed, and Take it
+      off the field. While it runs, the result shows that it runs. The result: a picture and its numbers with Data
+      Hub's sentence under them.
+    - Under the result, the next steps: the reading, Expected, Known or A problem, with what you read in it, asked for
+      Known and A problem, dashed and warm while it waits, once given who read it and when, with Change, and Nothing
+      found needs no reading; then where to go: the next EDA-Probe on this field that needs you, its query in Query to
+      dig further, and back to the overview of the fields with the count of results that need you.
+  The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
+  edav2-cell.css.
+  Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
+  fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
+  numbers.lead_count (to read), volume.week_start (a problem), nulls.lead_count (nothing found), nulls.office_id (not
+  run), grain.week_start (a group, Expected); on Credit leads, correlations.loan_amount (a group of three, to read).
+  Every cell of the grid opens its page; cells beyond these show the place of their result. ?theme=dark.
+  Requirements: none yet, as edaV2 starts from zero.
+  Rules: ../principles.md  ·  Placeholder content only.
+-->
+<html lang="en" data-role="owner">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="edav2-grid.css">
+<link rel="stylesheet" href="edav2-cell.css">
+<title>Data Hub — Weekly lead volume · EDA</title>
+<style>
+  .v2-tag { display: inline-flex; align-items: center; margin-left: 4px; font-size: var(--text-meta); font-weight: 500; padding: 1px 8px; border-radius: var(--radius-pill); color: var(--text-secondary); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
+  /* The head of the EDA tab: who started it, and what it still needs before 4 · Explored. */
+  .ed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 2px 2px 14px; }
+  .ed-head .meta { flex: 1 1 320px; line-height: 1.5; }
+  .ed-facts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ed-facts .need { color: var(--signal-warn); }
+  /* The page scrolls to the grid, and the grid then fills what is left of the window. */
+  .ed .v2-wrap { max-height: max(320px, calc(100vh - 150px)); }
+  .tab .count.need { background: color-mix(in srgb, var(--signal-warn) 18%, transparent); color: var(--text-primary); }
+</style>
+</head>
+<body>
+<div class="app panel-open">
+<nav class="rail" aria-label="Main navigation">
+  <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
+  <button class="nav-btn active" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></button>
+  <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
+  <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
+  <a class="nav-btn" href="#" data-label="EDA" aria-label="EDA, the Resources whose EDA is in progress (not drawn yet)"><i class="ph-fill ph-binoculars"></i></a>
+  <a class="nav-btn" href="monitoring-start.html" data-label="Monitoring" aria-label="Monitoring"><i class="ph-fill ph-pulse"></i></a>
+  <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
+  <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
+  <div class="spacer"></div>
+  <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
+</nav>
+<aside class="panel" aria-label="Collections">
+ <div class="panel-inner">
+  <div style="display:flex;align-items:center;gap:4px">
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Collections</h1>
+   <button class="icon-btn" aria-label="New Collection"><i class="ph-fill ph-plus-circle"></i></button>
+   <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
+  </div>
+  <label class="search card" style="margin:16px 0 4px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Resources and Lenses"></label>
+  <div class="tree-group card open">
+   <div class="tree-head"><a class="tree-link" href="collection-overview.html"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta">7 Resources · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res" id="nav-weekly" href="edav2-resource.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Weekly lead volume">Weekly lead volume</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" id="nav-leads" href="edav2-resource.html?resource=leads"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit leads">Credit leads</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit lead funnel">Credit lead funnel</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead sources">Lead sources</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead response time">Lead response time</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res unpublished" data-for="owner datateam" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Rejected leads · not published">Rejected leads<span class="hidden-label">, not published</span></span></span><span class="maturity" data-level="2"></span></a>
+     <a class="tree-res" href="lens.html"><i class="ph ph-aperture kind-icon" role="img" aria-label="Lens"></i><span class="tree-res-name"><span class="clip" title="Leads per source name">Leads per source name</span></span><span class="maturity" data-level="4"></span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-house-line"></i></span><span class="tree-name"><span class="item-title">Listing leads</span><span class="meta">15 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listing leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-buildings"></i></span><span class="tree-name"><span class="item-title">Listings</span><span class="meta">22 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listings holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+  </div>
+ </div>
+</aside>
+<main class="main">
+ <div class="breadcrumb">Collections / <span id="collection">Credit leads</span></div>
+ <div style="display:flex;align-items:flex-start;gap:14px;margin-top:8px">
+  <div style="flex:1;min-width:0"><h1 class="page-title" id="title">Weekly lead volume</h1><div class="meta mono" style="margin-top:4px"><span id="key">immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume</span> <button class="icon-btn" aria-label="Copy key" style="width:22px;height:22px;font-size:13px"><i class="ph-fill ph-copy"></i></button></div></div>
+  <a class="btn-quiet outline" href="query-new.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-terminal-window"></i>Query</a>
+  <a class="btn-quiet outline" href="resource-messages.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" title="Messages on this, and start one"><i class="ph-fill ph-chat-circle-text"></i>Messages<span class="count">5</span></a>
+  <a class="btn-primary" href="resource-messages.html" style="text-decoration:none"><i class="ph-fill ph-chat-circle-dots" style="font-size:15px"></i>Ask a question</a>
+ </div>
+ <div class="status-row">
+  <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
+  <span class="status"><i class="ph-fill ph-globe-simple"></i>Published</span>
+  <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Credit team</span>
+  <span class="status"><i class="ph-fill ph-warning-circle"></i>1 open signal</span>
+ </div>
+ <!-- The tabs: EDA is new, after Columns; Lineage moves under the sub menu of the Overview. -->
+ <div class="tabs" role="tablist">
+  <a class="tab" href="resource-overview.html" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
+  <a class="tab" href="resource-overview.html?tabs=columns" role="tab" aria-selected="false" style="text-decoration:none">Columns</a>
+  <button class="tab on" role="tab" aria-selected="true">EDA <span class="count need" id="tab-count" title="Results that need you"></span></button>
+  <a class="tab" data-for="owner datateam" href="resource-history.html" role="tab" aria-selected="false" style="text-decoration:none">History <span class="count">12</span></a>
+  <a class="tab" href="resource-preview.html" role="tab" aria-selected="false" style="text-decoration:none">Preview</a>
+  <a class="tab" href="resource-monitor.html" role="tab" aria-selected="false" style="text-decoration:none">Monitor</a>
+ </div>
+ <div class="tab-content card ed">
+  <div class="ed-head" id="ed-head">
+   <p class="meta" id="about"></p>
+   <div class="ed-facts"><span id="facts" style="display:contents"></span><span class="v2-tag" title="An exercise next to the current EDA">edaV2 · draft</span></div>
+  </div>
+  <section id="eda" aria-label="The EDA, a field per row and an EDA-Probe per column"></section>
+ </div>
+</main>
+</div>
+
+<div class="proto-switch" role="group" aria-label="Prototype: the Resource" style="left:110px;right:auto">Resource
+ <a class="seg" id="sw-weekly" href="?">Weekly lead volume · 6 fields</a>
+ <a class="seg" id="sw-leads" href="?resource=leads">Credit leads · 16 fields</a>
+</div>
+<div class="proto-switch" role="group" aria-label="Prototype: a cell" id="sw-cells" style="left:110px;right:auto;bottom:62px">Cell
+ <a class="seg" href="?cell=spread.lead_count">Needed</a>
+ <a class="seg" href="?cell=numbers.lead_count">To read</a>
+ <a class="seg" href="?cell=volume.week_start">A problem</a>
+ <a class="seg" href="?cell=nulls.lead_count">Nothing found</a>
+ <a class="seg" href="?cell=nulls.office_id">Not run</a>
+ <a class="seg" href="?cell=grain.week_start">Group of two</a>
+ <a class="seg" href="?resource=leads&amp;cell=correlations.loan_amount">Group of three</a>
+</div>
+<script src="app.js"></script>
+<script src="edav2-grid.js"></script>
+<script src="edav2-draw.js"></script>
+<script src="edav2-cell.js"></script>
+<script>
+{
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const which = params.get('resource') === 'leads' ? 'leads' : 'weekly';
+  // The EDA tab shows the grid, or the page of one cell when one is opened.
+  const at = params.get('cell');
+  const eda = at ? EDAV2.model(which) : EDAV2.mount(document.getElementById('eda'), which);
+  const R = eda.R;
+  if (at) {
+    const c = EDAV2.cell(document.getElementById('eda'), which, at);
+    document.getElementById('ed-head').hidden = true;
+    document.title = `Data Hub — ${R.title} · ${c.p.name} on ${c.f.name}`;
+    document.querySelectorAll('#sw-cells .seg').forEach((a) => {
+      const q = new URLSearchParams(a.getAttribute('href').slice(1));
+      if (q.get('cell') === at && (q.get('resource') || 'weekly') === which) a.classList.add('on');
+    });
+  } else {
+    document.title = `Data Hub — ${R.title} · EDA`;
+    // Back from the page of a cell, the grid marks the row of its field (?field=).
+    const row = params.get('field') && document.querySelector(`#eda td[data-field="${params.get('field')}"]`)?.closest('tr');
+    if (row) { row.classList.add('here'); row.scrollIntoView({ block: 'nearest' }); }
+  }
+  document.getElementById('title').textContent = R.title;
+  document.getElementById('key').textContent = R.key;
+  document.getElementById('collection').textContent = R.collection;
+  document.getElementById('about').textContent = R.about;
+  document.getElementById(`nav-${which}`).classList.add('current');
+  document.getElementById(`nav-${which}`).setAttribute('aria-current', 'page');
+  document.getElementById(`sw-${which}`).classList.add('on');
+
+  // The count of the tab: the results that need you, over all its columns.
+  const n = eda.counts();
+  const needsYou = n.needed + n.toread + n.problem;
+  const tabCount = document.getElementById('tab-count');
+  tabCount.textContent = needsYou;
+  tabCount.hidden = !needsYou;
+  document.getElementById('facts').innerHTML = (n.needed ? `<span class="status need"><i class="ph ph-circle-dashed"></i>${n.needed} needed EDA-Probe${n.needed > 1 ? 's' : ''} to apply before 4 · Explored</span>` : '<span class="status">Every needed EDA-Probe applied</span>')
+    + `<span class="status"><i class="ph ph-columns"></i>${R.fields.length} fields · ${eda.columns.length} EDA-Probes that apply</span>`;
+}
+</script>
+</body>
+</html>

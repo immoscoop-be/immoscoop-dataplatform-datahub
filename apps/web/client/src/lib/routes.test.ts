@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartPath, contextPath, digPath, edaPath, probePath, editLensPath, GROUPS, groupPath, learningPath, messagePath, messagesOnPath, NEW_GROUP, newLensForPath, objectPath, queryRunsPath, resourcePath, route, seePath, usersPath } from './routes.js';
+import { chartPath, contextPath, digPath, edaCellPath, edaPath, edaTabPath, probePath, editLensPath, GROUPS, groupPath, learningPath, messagePath, messagesOnPath, NEW_GROUP, newLensForPath, objectPath, queryRunsPath, resourcePath, route, seePath, usersPath } from './routes.js';
 
 describe('the addresses of the web app', () => {
   it('opens on the start screen of Collections', () => {
@@ -66,6 +66,21 @@ describe('the addresses of the web app', () => {
     expect(route('/resources/r1/columns')).toMatchObject({ kind: 'resource', id: 'r1', at: 'columns' });
     expect(route('/resources/r1/gaps/messages')).toMatchObject({ kind: 'resource', id: 'r1', at: 'gaps', messages: true });
     expect(resourcePath('r1', 'behaviour')).toBe('/resources/r1/behaviour');
+  });
+
+  it('has the tab EDA of a Resource (edaV2), with a page per cell and the row of a field marked back from one', () => {
+    expect(route('/resources/r1/eda')).toMatchObject({ kind: 'resource', id: 'r1', at: 'eda', section: { id: 'collections' } });
+    expect(route('/resources/r1/eda')).not.toHaveProperty('cell');
+    expect(route('/resources/r1/eda')).not.toHaveProperty('field');
+    expect(route(edaTabPath('r1', 'lead source'))).toMatchObject({ kind: 'resource', id: 'r1', at: 'eda', field: 'lead source' });
+    expect(edaTabPath('r1')).toBe('/resources/r1/eda');
+    expect(edaCellPath('r1', 'nullsPerKeyField', 'lead source')).toBe('/resources/r1/eda/nullsPerKeyField/lead%20source');
+    expect(route(edaCellPath('r1', 'nullsPerKeyField', 'lead source'))).toMatchObject({ kind: 'resource', id: 'r1', at: 'eda', cell: { probe: 'nullsPerKeyField', field: 'lead source' } });
+    // The field marks the grid of the tab EDA alone; an EDA-Probe that does not exist, or a cell without a field, is no page.
+    expect(route('/resources/r1/columns?field=x')).not.toHaveProperty('field');
+    expect(route('/resources/r1/eda/rowsAndMore/lead_id')).toEqual({ kind: 'notFound' });
+    expect(route('/resources/r1/eda/nullsPerKeyField')).toEqual({ kind: 'notFound' });
+    expect(route('/resources/r1/eda/nullsPerKeyField/%E0%A4%A')).toEqual({ kind: 'notFound' });
   });
 
   it('has a page per Collection, and an empty one to make a new Collection (FR-CO-12, FR-CO-25)', () => {

@@ -1832,6 +1832,8 @@
         <ResourcePage
           {resource}
           at={page.at}
+          cell={page.cell}
+          marked={page.field}
           messages={messagesButton}
           threads={onObject?.key === `resource:${resource.id}` ? onObject.messages : undefined}
           log={opened.log}
@@ -1860,6 +1862,8 @@
                   readEdas();
                   showEda(view);
                 },
+                ...(can(permissions, 'queries.make') ? { onquery: (probe: ProbeKey, ask: OpenInQueryAsk) => openEdaQuery(resource.id, probe, ask) } : {}),
+                recorder: edaRecorder,
               }
             : undefined}
         />

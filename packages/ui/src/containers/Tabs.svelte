@@ -11,6 +11,10 @@
     readonly muted?: boolean;
     /** Said on hover, such as when a greyed tab opens. */
     readonly title?: string;
+    /** A count after its label, such as the results of an EDA that need the User; none at 0. */
+    readonly count?: number;
+    /** A count that asks for the User, in the warm colour. */
+    readonly countNeeds?: boolean;
   }
 
   /**
@@ -38,6 +42,10 @@
   const currentLabel = $derived(tabs.find((tab) => tab.id === current)?.label);
 </script>
 
+{#snippet count(tab: Tab)}
+  {#if tab.count}<span class="count" class:needs={tab.countNeeds}>{tab.count}</span>{/if}
+{/snippet}
+
 <div class="tabs" role="tablist" aria-label={label} tabindex="-1" style:margin-top={top} onkeydown={(event) => moveFocus(event, '[role="tab"]')}>
   {#each tabs as tab (tab.id)}
     {#if tab.href}
@@ -50,7 +58,7 @@
         role="tab"
         aria-selected={tab.id === current}
         tabindex={tab.id === current ? 0 : -1}
-        onclick={() => onselect?.(tab.id)}>{tab.label}</a
+        onclick={() => onselect?.(tab.id)}>{tab.label}{@render count(tab)}</a
       >
     {:else}
       <button
@@ -62,7 +70,7 @@
         role="tab"
         aria-selected={tab.id === current}
         tabindex={tab.id === current ? 0 : -1}
-        onclick={() => onselect?.(tab.id)}>{tab.label}</button
+        onclick={() => onselect?.(tab.id)}>{tab.label}{@render count(tab)}</button
       >
     {/if}
   {/each}
@@ -81,5 +89,7 @@
   .tab.on::before, .tab.on::after { content: ''; position: absolute; bottom: 0; width: var(--flare-tab); height: var(--flare-tab); }
   .tab.on::before { left: calc(-1 * var(--flare-tab)); background: radial-gradient(circle at 0 0, transparent var(--flare-tab), var(--card) calc(var(--flare-tab) + .5px)); }
   .tab.on::after { right: calc(-1 * var(--flare-tab)); background: radial-gradient(circle at 100% 0, transparent var(--flare-tab), var(--card) calc(var(--flare-tab) + .5px)); }
+  .count { font-size: 10px; font-weight: var(--weight-medium); line-height: 16px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); }
+  .count.needs { background: color-mix(in srgb, var(--signal-warn) 18%, transparent); color: var(--text-primary); }
   .content { border-radius: var(--radius-surface); padding: 16px; position: relative; z-index: 1; }
 </style>
