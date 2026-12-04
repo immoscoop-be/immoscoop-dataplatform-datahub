@@ -31,32 +31,88 @@
 .c2-group a { color: inherit; }
 .c2-group code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 
-/* The body: on the left what it does, its settings and Run, on the grey; on the right its result and the reading. */
-.c2-body { display: grid; grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 1100px) { .c2-body { grid-template-columns: 1fr; } }
-.c2-side { padding: 16px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
-.c2-side h3 { margin: 0 0 6px; font-size: var(--text-meta); font-weight: 500; color: var(--text-secondary); text-transform: none; }
-.c2-side h3 + p { margin: 0 0 18px; }
-.c2-set { display: grid; gap: 6px; margin-bottom: 12px; }
+/* The settings, in the form of the first step and in the pane of the second. */
+.c2-set { display: grid; gap: 6px; align-content: start; }
 .c2-setl { font-size: var(--text-meta); color: var(--text-muted); }
 .c2-set select, .c2-set input[type=text] { width: 100%; font: var(--text-small)/1.5 var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: var(--radius-sm); padding: 6px 10px; box-shadow: inset 0 0 0 1px var(--tint-active); }
-.c2-check { display: flex; align-items: center; gap: 8px; }
+.c2-check { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); }
 .c2-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0; }
 .c2-chips .code-chip { background: var(--surface-solid); }
 .c2-chips .code-chip.this { color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-secondary); }
 .c2-add { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 6px; padding: 3px 8px; border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-secondary); cursor: pointer; border-radius: var(--radius-chip); }
 .c2-add:hover { background: var(--tint-hover); }
 .c2-setnote { display: block; }
-.c2-run { display: grid; justify-items: start; gap: 6px; margin-top: 16px; }
-.c2-pre { display: block; }
-.c2-changed { display: flex; gap: 6px; margin: 0; color: var(--signal-warn); }
-.c2-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
-.c2-links .text-link { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
-.c2-off { border: 0; background: none; font: inherit; font-size: var(--text-small); color: var(--text-muted); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
-.c2-off code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+.c2-none { margin: 0; }
+.c2 h3 { margin: 0 0 4px; font-size: var(--text-small); font-weight: 500; }
 
+/* The introduction: its drawing, then Why, What and What you get. Open in the first step, folded in the second. */
+.c2-intro { display: grid; grid-template-columns: 220px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+@media (max-width: 1100px) { .c2-intro { grid-template-columns: 180px 1fr 1fr; } .c2-intro > :last-child { grid-column: 2 / -1; } }
+.c2-intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+.c2-draw { border-radius: var(--radius-sm); background: var(--surface-sub); padding: 12px; }
+.c2-draw text, .c2-mini text { display: none; }
+
+/* The first step: the form with its settings under the introduction, Apply and run at its foot. */
+.c2-form { padding: 16px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); }
+.c2-formh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+.c2-formh h3 { margin: 0; }
+.c2-formh code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.c2-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 22px; }
+.c2-formf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tint-active); }
+.c2-q { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+
+/* The second step. On top the introduction folded into a bar, which unfolds. */
+.c2-about { border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+.c2-about > summary { display: flex; align-items: center; gap: 14px; padding: 8px 14px 8px 8px; cursor: pointer; list-style: none; }
+.c2-about > summary::-webkit-details-marker { display: none; }
+.c2-about > summary:hover { background: var(--tint-hover); border-radius: var(--radius-md); }
+.c2-mini { flex: none; width: 64px; padding: 4px 6px; border-radius: var(--radius-sm); background: var(--surface-sub); }
+.c2-abt { flex: 1; min-width: 0; display: grid; font-size: var(--text-small); }
+.c2-abt b { font-weight: 500; }
+.c2-abt .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c2-more { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-secondary); }
+.c2-more i { transition: transform .15s; }
+details[open] > summary .c2-more i { transform: rotate(180deg); }
+.c2-about[open] .c2-intro { box-shadow: none; padding-top: 4px; }
+.c2-about[open] > summary .c2-mini, .c2-about[open] > summary .c2-abt .meta { display: none; }
+
+/* The second step: the result in the middle with the next steps under it, the form folded in a pane on the right. */
+.c2-two { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .c2-two { grid-template-columns: 1fr; } }
+.c2-two.enter .c2-main { animation: c2-in .35s ease-out; }
+@keyframes c2-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.c2-pane { display: grid; gap: 12px; padding: 14px 16px 16px; border-radius: var(--radius-surface); background: var(--surface-sub); font-size: var(--text-small); }
+.c2-paned > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
+.c2-paned > summary::-webkit-details-marker { display: none; }
+.c2-paned > summary b { font-weight: 500; }
+.c2-paned > summary code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.c2-panebody { display: grid; gap: 12px; margin-top: 12px; }
+.c2-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.c2-sum li { display: grid; gap: 1px; }
+.c2-sum span { font-size: var(--text-meta); color: var(--text-muted); }
+.c2-sum b { font-weight: 400; }
+.c2-run { display: grid; justify-items: start; gap: 6px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
+.c2-changed { display: flex; gap: 6px; margin: 0; color: var(--signal-warn); }
+.c2-off { justify-self: start; border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.c2-off code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
+
+/* Under the result, the next steps: the reading first, then where to go. */
+.c2-next { display: grid; gap: 10px; margin-top: 4px; }
+.c2-next > h3 { margin: 6px 0 0; }
+.c2-then { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.c2-go { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); color: inherit; text-decoration: none; font-size: var(--text-small); }
+.c2-go:hover { background: var(--tint-hover); }
+.c2-go > .st, .c2-goi { font-size: 18px; flex: none; }
+.c2-goi { color: var(--text-secondary); }
+.c2-go > span { flex: 1; min-width: 0; display: grid; }
+.c2-go b { font-weight: 500; }
+.c2-go .meta { font-size: var(--text-meta); }
+.c2-go code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
+.c2-go > .ph-arrow-right { color: var(--text-muted); }
+
+/* The result in the middle. */
+.c2-main { display: grid; gap: 12px; min-width: 0; }
 /* The result: its picture on the left, its numbers on the right, and Data Hub's sentence under them. */
-.c2-main { display: grid; gap: 12px; }
 .c2-result { padding: 14px 18px 16px; border-radius: var(--radius-surface); box-shadow: inset 0 0 0 1px var(--tint-active); background: var(--surface-solid); }
 .c2-rhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; font-size: var(--text-small); }
 .c2-rhead b { font-weight: 500; }
@@ -68,6 +124,10 @@
 .c2-bar.soft { fill: color-mix(in srgb, var(--col-olive) 30%, transparent); }
 .c2-bar.urgent { fill: var(--signal-urgent); }
 .c2-heat { fill: var(--col-olive); }
+.c2-line { stroke: var(--col-olive); stroke-width: 3; stroke-linecap: round; }
+.c2-line.thin { stroke-width: 1.5; opacity: .6; }
+.c2-dotc { fill: var(--col-olive); }
+.c2-dotc.urgent { fill: var(--signal-urgent); }
 .c2-dot { fill: var(--text-secondary); }
 .c2-mark { stroke: var(--text-secondary); stroke-width: 1.5; }
 .c2-mark.dash { stroke-dasharray: 3 3; }
@@ -86,10 +146,9 @@
 .c2-nums td { text-align: right; font-variant-numeric: tabular-nums; padding: 3px 0; white-space: nowrap; }
 .c2-says { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--tint-hover); font-size: var(--text-small); line-height: 1.5; }
 
-/* Not run yet: the place of its result, with what it will look like, faint. */
-.c2-empty { display: grid; place-items: center; gap: 10px; min-height: 240px; text-align: center; box-shadow: inset 0 0 0 1.5px var(--tint-active); background: none; }
-.c2-empty p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
-.c2-ghost { width: 100%; max-width: 380px; opacity: .22; filter: grayscale(1); }
+/* While it runs, the place of its result. */
+.c2-running { display: grid; place-items: center; min-height: 260px; }
+.c2-running p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
 .c2-spin { display: inline-block; margin-right: 6px; animation: c2-spin 1s linear infinite; }
 @keyframes c2-spin { to { transform: rotate(360deg); } }
 .c2-placeholder { display: flex; align-items: center; gap: 12px; padding: 22px 16px; border-radius: var(--radius-md); background: var(--surface-sub); color: var(--text-muted); font-size: var(--text-small); }

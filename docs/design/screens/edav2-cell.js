@@ -130,10 +130,62 @@
       const colsL = f.map((n, j) => `<text x="${ox + j * s + (s - 4) / 2}" y="${oy + 3 * s + 10}" class="c2-ax">${n.split('_')[0]}</text>`).join('');
       return `<svg viewBox="0 0 340 178" class="c2-svg" role="img" aria-label="Correlations: asking_price and loan_amount 0.82, asking_price and surface_m2 0.61, loan_amount and surface_m2 0.48">${cells}${rows}${colsL}</svg>`;
     },
+    // Drawings for the introduction only, of what an EDA-Probe looks at.
+    range() {
+      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="From the first date to the last, against today">
+        <line x1="20" y1="80" x2="250" y2="80" class="c2-line"/><circle cx="20" cy="80" r="6" class="c2-dotc"/><circle cx="250" cy="80" r="6" class="c2-dotc"/>
+        <line x1="310" y1="50" x2="310" y2="110" class="c2-mark dash"/><line x1="250" y1="80" x2="310" y2="80" class="c2-mark dash"/>
+        <text x="20" y="108" class="c2-ax">first</text><text x="250" y="108" class="c2-ax">last</text><text x="310" y="124" class="c2-ax">today</text></svg>`;
+    },
+    flags() {
+      let c = '';
+      for (let r = 0; r < 5; r++) for (let k = 0; k < 10; k++) {
+        const odd = (r * 10 + k) % 13 === 4 || (r * 10 + k) % 17 === 9;
+        c += `<rect x="${k * 33 + 2}" y="${r * 30 + 8}" width="27" height="22" rx="4" class="c2-bar ${odd ? 'urgent' : 'soft'}"/>`;
+      }
+      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Rows of values, a few of which say nothing or cannot be true">${c}</svg>`;
+    },
+    cats() {
+      const v = [100, 72, 44, 30, 18, 11, 7];
+      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Values of a category, the most frequent first">${v.map((n, i) => `<rect x="0" y="${i * 22 + 6}" width="${n * 3.2}" height="15" rx="3" class="c2-bar"/>`).join('')}</svg>`;
+    },
+    match() {
+      const L = [30, 62, 94, 126]; const Rr = [40, 80, 120];
+      const lines = [[0, 0], [1, 1], [2, 1], [3, 2]].map(([a, b]) => `<line x1="70" y1="${L[a]}" x2="260" y2="${Rr[b]}" class="c2-line thin"/>`).join('');
+      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Values on the left matched to rows on the right, one without a match">${lines}
+        ${L.map((y) => `<circle cx="70" cy="${y}" r="7" class="c2-dotc"/>`).join('')}<circle cx="70" cy="152" r="7" class="c2-dotc urgent"/><line x1="78" y1="152" x2="140" y2="152" class="c2-mark dash"/>
+        ${Rr.map((y) => `<rect x="254" y="${y - 9}" width="44" height="18" rx="4" class="c2-bar soft"/>`).join('')}</svg>`;
+    },
   };
 
-  // What an empty cell shows where its result comes: the same picture, faint, as what it will look like.
-  const GHOST = { numbers: 'hist', volume: 'weeks', spread: 'box', nulls: 'filled', grain: 'grain', correlations: 'matrix' };
+  // The introduction of each EDA-Probe: its drawing, why it matters, what it does and what you get from it.
+  const DRAW = { grain: 'grain', daterange: 'range', volume: 'weeks', settling: 'range', changes: 'range', nulls: 'filled', disguised: 'flags', cluster: 'flags', numbers: 'hist', categories: 'cats', share: 'cats', outliers: 'box', mode: 'cats', spread: 'box', impossible: 'flags', astext: 'flags', variants: 'cats', relationships: 'match', datesorder: 'range', addsup: 'match', derived: 'match', differences: 'cats', correlations: 'matrix', chance: 'cats' };
+  const INTRO = {
+    grain: ['If a row is not one thing, every count and sum over the table doubles up where it repeats, and nobody sees it in a total.', 'It counts the combinations of the fields of the Grain, and how many of them stand on more than one row.', 'Whether one row is one thing: how many combinations repeat, and on how many rows.'],
+    daterange: ['A table that stopped three weeks ago looks just like one loaded this morning: every report on it shows a calm last month.', 'It finds the first and the last date of the field, and sets the last against today.', 'From when to when the table runs, and whether its last date is recent, or how far it is behind.'],
+    volume: ['A period without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm period, and every trend over it is wrong.', 'It counts the rows per period, from the first period to this one, and finds the periods that stand out.', 'The rows per period, which periods are empty or low, and how calm the rest is.'],
+    settling: ['A figure that still changes after it arrived makes last week\'s report disagree with this week\'s, and nobody knows which one holds.', 'It compares the field between two runs of the table, for the rows both runs hold.', 'How many rows changed since the earlier run, and how far back the changes reach.'],
+    changes: ['A state that changes often tells a different story on each day you look at it.', 'It counts how often a row was updated, from the date it was last updated.', 'How many rows change, how often, and how long after they arrived.'],
+    nulls: ['An empty field drops out of every average and every filter on it, without a word.', 'It counts the rows that leave the field empty.', 'How many rows are filled and how many empty, as a share of all rows.'],
+    disguised: ['An empty value you see as missing; "unknown" counts as a value. It becomes a lead source of its own in every report, and a date in 1900 skews every average.', 'It counts the rows with a value that fills the field but stands for nothing.', 'How many rows say nothing, and which values they hide behind.'],
+    cluster: ['Gaps spread evenly hurt little; gaps that gather in one period or segment change what that period or segment shows.', 'It counts the empty values per period or per segment, and finds where they gather.', 'Where the gaps lie, and whether some periods or segments are hit much harder than others.'],
+    numbers: ['An average alone hides the shape. When a few rows bring very much, the average lies far above what most rows bring.', 'It shows how the values spread: how many rows hold small values and how many large, where the middle lies, how long the tail runs.', 'Where most values lie, the median against the mean, and how long the tail is.'],
+    categories: ['When a few values make up most rows, a split over all of them hides that the rest barely counts.', 'It counts the rows per value of the field, the most frequent first.', 'The most frequent values with their share, and how few values make up most of the rows.'],
+    share: ['A share that shifts between segments or periods changes every total built on it.', 'It counts the share of each value of the field per segment.', 'Per segment, the share of each value, and where they differ most.'],
+    outliers: ['A handful of extreme values can move an average or a total more than all other rows together.', 'It finds the values far from the rest, by the rule you choose.', 'How many values lie far out, how far, and on which rows.'],
+    mode: ['A value that takes most of a field is often a default filled in, not a real answer.', 'It finds the most frequent value of the field and its share.', 'The most frequent value, and how much of the field it takes.'],
+    spread: ['Two fields with the same average can mean very different things when one lies close together and the other far apart.', 'It measures how far the values lie apart: the standard deviation, the range of the middle half, and the spread against the mean.', 'How wide the values spread, and whether the mean says much about a single row.'],
+    impossible: ['A negative count or a date in the future cannot be true, yet it counts along in every figure until someone sees it.', 'It counts the rows that break the rules you set for the field.', 'How many rows break each rule, with examples.'],
+    astext: ['Numbers kept as text sort and compare as text: 10 comes before 9, and nothing adds up.', 'It looks for text values that are numbers or dates.', 'How many values look like a number or a date, and which.'],
+    variants: ['Antwerp and Antwerpen are counted as two places, and each looks smaller than it is.', 'It groups values that differ only in case, spaces or accents.', 'The groups of values that likely mean the same, with their rows.'],
+    relationships: ['A value without its match drops out of every join, and its rows vanish from every report that joins it.', 'It matches each value of the field against the Resource it points to.', 'How many values find their match, and which do not.'],
+    datesorder: ['An update before its creation makes every duration negative and every timeline wrong.', 'It compares the dates of each row with the date that should come first.', 'How many rows have their dates out of order, and by how much.'],
+    addsup: ['An aggregate that does not add up to its source tells another story than the table it was made from.', 'It sums the figure and sets it against the same count in its source.', 'Per period, the figure against its source, and where they differ.'],
+    derived: ['A value computed from others that no longer agrees with them means one of them changed and the other did not.', 'It computes the value again from its fields and compares.', 'How many rows disagree, and by how much.'],
+    differences: ['A figure that differs between segments may be the story, or a sign that one segment is counted differently.', 'It compares the field between the segments of another field.', 'Per segment, the middle and the spread of the field, and where they differ most.'],
+    correlations: ['Fields that move together may say the same thing twice, or explain one another.', 'It measures how strongly numeric fields move together, two by two.', 'For each pair of fields, how strongly they move together.'],
+    chance: ['A yes that is far more likely in one segment than in another often explains a result, or a skew in the data.', 'It counts the share of yes per segment.', 'Per segment, the chance of yes, and where it differs most.'],
+  };
 
   const READINGS = [
     ['expected', 'Expected', 'As it should be.'],
@@ -150,25 +202,33 @@
     const g = M.groupOf(p, f);
     const partners = g && g.fields.length > 1 ? g.fields.filter((x) => x !== f.name) : [];
     const lvl = M.levelOf(p);
+    const [why, what, gets] = INTRO[p.id] || [p.about, p.about, ''];
+    const SETTINGS = settingsOf(p, f, R);
     let state = M.stateOf(p, f);
     let result = ['open', 'needed', 'notrun'].includes(state) ? null : (resultOf(key, p, f) || { generic: true, ran: 'Ran on 25 Nov 2026' });
     let note = result && result.read ? result.read : '';
     let readOn = result && result.on ? result.on : '25 Nov 2026';
     let changed = false;
     let choosing = null;
+    let aboutOpen = false;
+    let formOpen = false;
+    let entering = false;
     const who = WHO[key];
     const code = (n) => `<code>${n}</code>`;
     const list = (names) => names.map(code).reduce((a, b, i, all) => (i === all.length - 1 ? `${a} and ${b}` : `${a}, ${b}`));
     const backHref = `?resource=${key}`;
+    const shown = (s) => (s === 'running' ? 'notrun' : s);
+    // Before it runs, the page is the first step: its introduction and the form. Once submitted, the second: its result.
+    const second = () => state === 'running' || Boolean(result);
 
     // The row of the field, as in the grid: its other EDA-Probes, one click away.
     const strip = () => M.columns.filter((x) => M.applies(x, f)).map((x) => {
-      const s = x.id === p.id ? (state === 'running' ? 'notrun' : state) : M.stateOf(x, f);
+      const s = x.id === p.id ? shown(state) : M.stateOf(x, f);
       return `<a class="cell ${x.id === p.id ? 'here' : ''}" href="${M.href(x, f)}" title="${x.name}: ${STATES[s].title}" aria-label="${x.name}: ${STATES[s].title}"${x.id === p.id ? ' aria-current="page"' : ''}>${icon(s)}</a>`;
     }).join('');
 
-    function settings() {
-      const rows = settingsOf(p, f, R).map((st) => {
+    function controls() {
+      const rows = SETTINGS.map((st) => {
         let ctl = '';
         if (st.type === 'select') ctl = `<select data-set>${st.options.map((o) => `<option ${o === st.value ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
         if (st.type === 'text') ctl = `<input type="text" data-set placeholder="${st.placeholder}">`;
@@ -180,23 +240,62 @@
         }
         return `<div class="c2-set"><span class="c2-setl">${st.label}</span>${ctl}</div>`;
       }).join('');
-      return rows || '<p class="meta">No settings: it runs on the field as it is.</p>';
+      return rows || '<p class="meta c2-none">No settings: it runs on the field as it is.</p>';
+    }
+    // The settings in one line each, as the folded form shows them.
+    function summary() {
+      const lines = SETTINGS.map((st) => {
+        let v = st.value;
+        if (st.type === 'chips') v = st.values.length ? st.values.join(', ') : st.empty;
+        if (st.type === 'checks') v = st.options.filter(([, on]) => on).map(([l]) => l).join(', ');
+        if (st.type === 'fields') v = (g ? g.fields : [f.name]).join(', ');
+        if (st.type === 'text') v = 'Not set';
+        return `<li><span>${st.label}</span><b>${v}</b></li>`;
+      }).join('');
+      return lines ? `<ul class="c2-sum">${lines}</ul>` : '<p class="meta c2-none">No settings: it runs on the field as it is.</p>';
     }
 
-    function runBlock() {
-      const pre = `<span class="meta c2-pre">Reads about ${READS[key]}, under 100 MB: it runs at once.</span>`;
-      if (state === 'open' || state === 'needed') return `<button type="button" class="btn-primary" data-run>Apply and run</button>${pre}`;
-      if (state === 'notrun') return `<p class="meta c2-pre">Applied by ${who} on 3 Dec 2026, not run yet.</p><button type="button" class="btn-primary" data-run>Run</button>${pre}`;
-      return `${changed ? '<p class="c2-changed"><i class="ph ph-arrow-clockwise"></i>Changed since its last run: run it again to see the result of the new settings.</p>' : ''}<button type="button" class="${changed ? 'btn-primary' : 'btn-quiet outline'}" data-run>Run again</button>${pre}`;
+    const introBox = () => `<div class="c2-intro">
+        <div class="c2-draw" aria-hidden="true">${CHARTS[DRAW[p.id] || 'cats']()}</div>
+        <div><h3>Why</h3><p>${why}</p></div>
+        <div><h3>What</h3><p>${what}</p></div>
+        <div><h3>What you get</h3><p>${gets}</p></div>
+      </div>`;
+
+    // The first step: the introduction on top, the form with its settings under it, and Apply and run.
+    function first() {
+      const pre = `<span class="meta">Reads about ${READS[key]}, under 100 MB: it runs at once.</span>`;
+      const button = state === 'notrun' ? '<button type="submit" class="btn-primary">Run</button>' : '<button type="submit" class="btn-primary">Apply and run</button>';
+      return `<section class="c2-step1" aria-label="About ${p.name}">${introBox()}</section>
+        <form class="c2-form" data-form aria-label="Settings for ${f.name}">
+          <div class="c2-formh"><h3>Settings for ${code(f.name)}</h3>${state === 'notrun' ? `<span class="meta">Applied by ${who} on 3 Dec 2026, not run yet.</span>` : '<span class="meta">Its defaults, chosen by Data Hub; change what you need.</span>'}</div>
+          <div class="c2-sets">${controls()}</div>
+          <div class="c2-formf">${button}${pre}<a class="text-link c2-q" href="query.html"><i class="ph ph-terminal-window"></i>See its query in Query</a></div>
+        </form>`;
     }
 
-    function resultBlock() {
-      if (state === 'running') return '<div class="c2-result c2-empty"><p><i class="ph ph-spinner-gap c2-spin"></i>Running…</p></div>';
-      if (!result) {
-        const ghost = GHOST[p.id] ? `<div class="c2-ghost" aria-hidden="true">${CHARTS[GHOST[p.id]]()}</div>` : '';
-        const text = state === 'notrun' ? 'Applied, not run yet: its result comes here once it runs.' : `Its result comes here once it runs${ghost ? ', drawn as this' : ''}.`;
-        return `<div class="c2-result c2-empty">${ghost}<p>${text}</p></div>`;
+    // The next field-step after the result: what needs you next on this field.
+    function nextCell() {
+      const order = ['problem', 'toread', 'needed'];
+      const others = M.columns.filter((x) => x.id !== p.id && M.applies(x, f)).map((x) => ({ x, s: M.stateOf(x, f) }));
+      return others.find((o) => order.includes(o.s)) || others.find((o) => o.s === 'open');
+    }
+
+    function readingBlock() {
+      if (state === 'nothing') return `<div class="c2-read nothing">${icon('nothing')}<div><b>Nothing found</b><p class="meta">Data Hub checked it: no reading needed.</p></div></div>`;
+      if (state === 'toread' || choosing) {
+        const pick = choosing || '';
+        const asks = pick === 'known' || pick === 'problem';
+        return `<div class="c2-read wait"><div class="c2-readh"><b>Read the result</b><span class="meta">What does it mean for ${code(f.name)}${partners.length ? ` and ${list(partners)}` : ''}?</span></div>
+          <div class="c2-choices" role="radiogroup" aria-label="Your reading">${READINGS.map(([k, l, d]) => `<button type="button" class="c2-choice ${pick === k ? 'on' : ''}" role="radio" aria-checked="${pick === k}" data-pick="${k}">${icon(k)}<span><b>${l}</b><span class="meta">${d}</span></span></button>`).join('')}</div>
+          <label class="field c2-note"><span>What you read in it${asks ? '' : ', if you like'}</span><textarea rows="2" data-note placeholder="${asks ? 'Say what a reader should know' : 'Optional'}">${choosing ? note : ''}</textarea></label>
+          <div class="c2-readf">${choosing && state !== 'toread' ? '<button type="button" class="btn-quiet" data-cancel>Cancel</button>' : ''}<button type="button" class="btn-primary sm" data-save ${pick ? '' : 'disabled'}>Save the reading</button></div></div>`;
       }
+      return `<div class="c2-read done">${icon(state)}<div><b>Read as ${STATES[state].label}</b>${note ? `<p>${note}</p>` : ''}<p class="meta">${who} · ${readOn}${partners.length ? ` · for ${code(f.name)}, ${list(partners)}` : ''}</p></div><button type="button" class="btn-quiet sm" data-change>Change</button></div>`;
+    }
+
+    function resultCard() {
+      if (state === 'running') return '<div class="c2-result c2-running"><p><i class="ph ph-spinner-gap c2-spin"></i>Running ' + p.name + ' on ' + code(f.name) + '…</p></div>';
       if (result.generic) {
         return `<div class="c2-result"><div class="c2-rhead"><b>Result</b><span class="meta">${result.ran} by ${who} · read ${READS[key]}</span></div>
           <div class="c2-placeholder"><i class="ph ph-image-square"></i><p>The result of ${p.name} on ${code(f.name)}: its picture and numbers are drawn once this EDA-Probe is designed in edaV2.</p></div></div>`;
@@ -207,83 +306,96 @@
         <p class="c2-says">${result.says}</p></div>`;
     }
 
-    function readingBlock() {
-      if (!result || state === 'running') return '';
-      if (state === 'nothing') {
-        return `<div class="c2-read nothing">${icon('nothing')}<div><b>Nothing found</b><p class="meta">Data Hub checked it: no reading needed.</p></div></div>`;
-      }
-      if (state === 'toread' || choosing) {
-        const pick = choosing || '';
-        const asks = pick === 'known' || pick === 'problem';
-        return `<div class="c2-read wait"><div class="c2-readh"><b>Your reading</b><span class="meta">What does this result mean for ${code(f.name)}${partners.length ? ` and ${list(partners)}` : ''}?</span></div>
-          <div class="c2-choices" role="radiogroup" aria-label="Your reading">${READINGS.map(([k, l, d]) => `<button type="button" class="c2-choice ${pick === k ? 'on' : ''}" role="radio" aria-checked="${pick === k}" data-pick="${k}">${icon(k)}<span><b>${l}</b><span class="meta">${d}</span></span></button>`).join('')}</div>
-          <label class="field c2-note"><span>What you read in it${asks ? '' : ', if you like'}</span><textarea rows="2" data-note placeholder="${asks ? 'Say what a reader should know' : 'Optional'}">${choosing ? note : ''}</textarea></label>
-          <div class="c2-readf">${choosing && state !== 'toread' ? '<button type="button" class="btn-quiet" data-cancel>Cancel</button>' : ''}<button type="button" class="btn-primary sm" data-save ${pick ? '' : 'disabled'}>Save the reading</button></div></div>`;
-      }
-      return `<div class="c2-read done">${icon(state)}<div><b>Read as ${STATES[state].label}</b>${note ? `<p>${note}</p>` : ''}<p class="meta">${who} · ${readOn}${partners.length ? ` · for ${code(f.name)}, ${list(partners)}` : ''}</p></div><button type="button" class="btn-quiet sm" data-change>Change</button></div>`;
+    // The second step: the introduction folded in a bar on top, the result in the middle with the next steps under
+    // it, and the form folded in a pane on the right.
+    function secondStep() {
+      const nx = nextCell();
+      const needs = M.counts();
+      const needsYou = needs.needed + needs.toread + needs.problem;
+      const next = state === 'running' ? '' : `<section class="c2-next" aria-label="Next steps"><h3>Next steps</h3>
+          ${readingBlock()}
+          <div class="c2-then">
+            ${nx ? `<a class="c2-go" href="${M.href(nx.x, f)}">${icon(nx.s)}<span><span class="meta">Next on ${code(f.name)}</span><b>${nx.x.name}</b><span class="meta">${STATES[nx.s].label}</span></span><i class="ph ph-arrow-right"></i></a>` : ''}
+            <a class="c2-go" href="query.html"><i class="ph ph-terminal-window c2-goi"></i><span><span class="meta">Dig further</span><b>Open its query in Query</b><span class="meta">With these settings, on ${code(f.name)}</span></span><i class="ph ph-arrow-right"></i></a>
+            <a class="c2-go" href="${backHref}"><i class="ph ph-squares-four c2-goi"></i><span><span class="meta">Back to</span><b>The EDA of ${R.title}</b><span class="meta">${needsYou} results need you</span></span><i class="ph ph-arrow-right"></i></a>
+          </div></section>`;
+      return `<details class="c2-about" ${aboutOpen ? 'open' : ''} data-about>
+          <summary><span class="c2-mini" aria-hidden="true">${CHARTS[DRAW[p.id] || 'cats']()}</span><span class="c2-abt"><b>About ${p.name}</b><span class="meta">${what}</span></span><span class="c2-more">Why, what and what you get<i class="ph ph-caret-down"></i></span></summary>
+          ${introBox()}
+        </details>
+        <div class="c2-two ${entering ? 'enter' : ''}">
+          <div class="c2-main">${resultCard()}${next}</div>
+          <aside class="c2-pane" aria-label="Settings for ${f.name}">
+            <details class="c2-paned" ${formOpen ? 'open' : ''} data-pane>
+              <summary><span><b>Settings</b> for ${code(f.name)}</span><span class="c2-more">${formOpen ? 'Fold' : 'Change'}<i class="ph ph-caret-down"></i></span></summary>
+              <div class="c2-panebody">${controls()}</div>
+            </details>
+            ${formOpen ? '' : summary()}
+            <div class="c2-run">${changed ? '<p class="c2-changed"><i class="ph ph-arrow-clockwise"></i>Changed since its last run: run it again to see the result of the new settings.</p>' : ''}<button type="button" class="${changed ? 'btn-primary' : 'btn-quiet outline'} sm" data-run ${state === 'running' ? 'disabled' : ''}>Run again</button><span class="meta">Reads about ${READS[key]}</span></div>
+            <button type="button" class="c2-off" data-off>Take it off ${code(f.name)}</button>
+          </aside>
+        </div>`;
     }
 
     function draw() {
-      const why = lvl === 'M' && (f.key || f.grain)
-        ? `Needed for an ${R.type} on its Key Fields, before 4 · Explored.`
-        : `${LEVEL[lvl]} for an ${R.type}.`;
+      const whyHere = lvl === 'M' && (f.key || f.grain) ? `Needed for an ${R.type} on its Key Fields, before 4 · Explored.` : `${LEVEL[lvl]} for an ${R.type}.`;
       root.innerHTML = `<div class="c2">
         <div class="c2-top">
           <a class="c2-back" href="${backHref}"><i class="ph ph-arrow-left"></i>EDA</a>
           <div class="c2-strip" aria-label="The EDA-Probes of ${f.name}"><span class="c2-sf">${code(f.name)}${f.key ? '<i class="ph ph-key" title="Key Field"></i>' : ''}<span class="ftype">${KIND[f.kind]}</span></span>${strip()}</div>
         </div>
         <div class="c2-head">
-          <div><h2>${p.name} <span class="c2-on">on ${code(f.name)}</span></h2><p class="meta">${p.step} · ${why}</p></div>
-          <span class="c2-state">${icon(state === 'running' ? 'notrun' : state)}${state === 'running' ? 'Running' : STATES[state].label}</span>
+          <div><h2>${p.name} <span class="c2-on">on ${code(f.name)}</span></h2><p class="meta">${p.step} · ${whyHere}</p></div>
+          <span class="c2-state">${icon(shown(state))}${state === 'running' ? 'Running' : STATES[state].label}</span>
         </div>
         ${partners.length ? `<div class="c2-group"><i class="ph ph-link-simple"></i><p>One result with ${partners.map((n) => `<a href="${M.href(p, R.fields.find((x) => x.name === n))}">${code(n)}</a>`).reduce((a, b, i, all) => (i === all.length - 1 ? `${a} and ${b}` : `${a}, ${b}`))}: ${p.name} runs once on the ${['', '', 'two', 'three', 'four', 'five'][partners.length + 1] || partners.length + 1} fields, and its result and reading are the same on each of them.</p></div>` : ''}
-        <div class="c2-body">
-          <aside class="c2-side">
-            <h3>What it does</h3>
-            <p>${p.about}</p>
-            <h3>Settings for ${code(f.name)}</h3>
-            ${settings()}
-            <div class="c2-run">${runBlock()}</div>
-            <div class="c2-links"><a class="text-link" href="query.html"><i class="ph ph-terminal-window"></i>Open its query in Query</a>${['open', 'needed'].includes(state) ? '' : `<button type="button" class="c2-off" data-off>Take it off ${code(f.name)}</button>`}</div>
-          </aside>
-          <section class="c2-main" aria-label="Its result and reading">${resultBlock()}${readingBlock()}</section>
-        </div>
+        ${second() ? secondStep() : first()}
       </div>`;
+      entering = false;
     }
 
     function run() {
+      entering = !second();
       state = 'running';
+      formOpen = false;
       draw();
       setTimeout(() => {
         result = { ...(resultOf(key, p, f) || { generic: true }), ran: 'Ran just now' };
         state = result.chart === 'filled' ? 'nothing' : 'toread';
         changed = false; choosing = null; note = '';
+        entering = true;
         draw();
-      }, 900);
+      }, 1100);
     }
 
+    root.addEventListener('submit', (e) => { e.preventDefault(); run(); });
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-run]')) { run(); return; }
       const pick = e.target.closest('[data-pick]');
       if (pick) { const ta = root.querySelector('[data-note]'); note = ta ? ta.value : note; choosing = pick.dataset.pick; draw(); return; }
-      if (e.target.closest('[data-save]')) {
-        note = root.querySelector('[data-note]').value.trim();
-        state = choosing; choosing = null; readOn = 'today'; draw(); return;
-      }
+      if (e.target.closest('[data-save]')) { note = root.querySelector('[data-note]').value.trim(); state = choosing; choosing = null; readOn = 'today'; draw(); return; }
       if (e.target.closest('[data-change]')) { choosing = state; draw(); return; }
       if (e.target.closest('[data-cancel]')) { choosing = null; draw(); return; }
-      if (e.target.closest('[data-off]')) { result = null; note = ''; choosing = null; state = lvl === 'M' && (f.key || f.grain) ? 'needed' : 'open'; draw(); return; }
+      if (e.target.closest('[data-off]')) { result = null; note = ''; choosing = null; changed = false; state = lvl === 'M' && (f.key || f.grain) ? 'needed' : 'open'; draw(); return; }
       if (e.target.closest('button[data-set]')) settingChanged();
     });
+    // Folding: the introduction and the form keep how they were left while the page draws again.
+    root.addEventListener('toggle', (e) => {
+      if (e.target.matches('[data-about]')) aboutOpen = e.target.open;
+      if (e.target.matches('[data-pane]') && formOpen !== e.target.open) { formOpen = e.target.open; draw(); }
+    }, true);
     // A changed setting asks to run again, once it has run; the settings themselves stay as chosen.
     function settingChanged() {
       if (!result || changed) return;
       changed = true;
-      root.querySelector('.c2-run').innerHTML = runBlock();
+      const box = root.querySelector('.c2-run');
+      if (box) box.outerHTML = `<div class="c2-run"><p class="c2-changed"><i class="ph ph-arrow-clockwise"></i>Changed since its last run: run it again to see the result of the new settings.</p><button type="button" class="btn-primary sm" data-run>Run again</button><span class="meta">Reads about ${READS[key]}</span></div>`;
     }
     root.addEventListener('change', (e) => { if (e.target.matches('[data-set]')) settingChanged(); });
     root.addEventListener('input', (e) => { if (e.target.matches('input[type=text][data-set]')) settingChanged(); });
 
+    // Prototype: ?fold=open opens the folded introduction and form, to show them unfolded.
+    if (new URLSearchParams(location.search).get('fold') === 'open') { aboutOpen = true; formOpen = true; }
     draw();
     return { M, p, f };
   }
