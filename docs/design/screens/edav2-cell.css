@@ -2,9 +2,11 @@
    Placeholder content only. */
 .c2 { display: grid; gap: 14px; padding-bottom: 96px; } /* room to scroll clear of the switches of the prototype */
 
-/* The page of a cell lies on the grey, as Query does: the tab with its content turns grey, and the introduction, the
-   form, the settings, the result and the next steps are white frames on it. */
-.tabs.c2-sub, .tab-content.c2-sub { --card: var(--surface-sub); }
+/* The page of a cell lies on a darker grey, so that its frames stand out as on Query: the tab with its content turns
+   grey, and the introduction, the form, the settings, the result and the next steps are white frames on it. In the
+   dark, the grey is the darker ground of the app, under the frames. A value to settle as a token once it is built. */
+.tabs.c2-sub, .tab-content.c2-sub { --card: var(--tint-active); }
+[data-theme="dark"] .tabs.c2-sub, [data-theme="dark"] .tab-content.c2-sub { --card: var(--bg-1); }
 
 /* One head line: the back arrow in front of its name, with the state of the cell; on the right the previous and the
    next EDA-Probe on the field. Under it, its EDA-Step and why it is there. */
