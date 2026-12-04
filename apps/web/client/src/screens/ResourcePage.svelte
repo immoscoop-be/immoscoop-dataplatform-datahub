@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import type { EdaView } from '@datahub/contracts/eda';
+  import type { EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
   import type { GapScope } from '@datahub/contracts/gaps';
   import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
   import ObjectHeader from '@datahub/ui/components/ObjectHeader.svelte';
@@ -20,8 +20,9 @@
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
   import type { Registry } from '../lib/registry.js';
-  import { collectionPath, contextPath, edaPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
-  import type { EdaClient } from '../lib/eda.js';
+  import { collectionPath, contextPath, type EdaCell, edaPath, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
+  import type { EdaClient, EdaRecorder } from '../lib/eda.js';
+  import { countsOf, needsYou } from '../lib/edaV2.js';
   import { command, place, useScreenCommands, view } from '../lib/commands.svelte.js';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
   import type { QuickRow } from '../lib/quick.js';
@@ -42,6 +43,7 @@
   import ResourceOverview, { type OverviewPart } from './ResourceOverview.svelte';
   import type { LadderEda } from './OverviewMaturity.svelte';
   import ResourcePreview from './ResourcePreview.svelte';
+  import EdaV2Tab from './EdaV2Tab.svelte';
 
   /**
    * The page of a Resource (Detail page of a Resource): its name and Key, its state in a status row, and
@@ -71,6 +73,8 @@
     messages,
     threads,
     at,
+    cell,
+    marked,
     onguide,
     explore,
   }: {
@@ -104,6 +108,10 @@
     threads?: readonly Conversation[];
     /** The spot its address opens on: a tab, or a part of its Overview, as a link from Claude names it (DEC-CL-19). */
     at?: ResourceSpot;
+    /** On its tab EDA (edaV2), the cell its address opens: one EDA-Probe on one field. */
+    cell?: EdaCell;
+    /** On its tab EDA, the field whose row the grid marks, back from a cell of it. */
+    marked?: string;
     /** Opens the Flow Box on it, which takes whoever may describe it through the steps required to publish (FR-MR-20). */
     onguide?: () => void;
     /**
@@ -111,7 +119,15 @@
      * for its maturity ladder, where Start the EDA creates it and opens it in the section EDA, with its guide (FR-ED-02,
      * FR-ED-14).
      */
-    explore?: { client: EdaClient; go: (path: string) => void; onstarted?: (view: EdaView) => void };
+    explore?: {
+      client: EdaClient;
+      go: (path: string) => void;
+      onstarted?: (view: EdaView) => void;
+      /** Opens an EDA-Probe in Query, for a User who may make queries (DEC-ED-43 to DEC-ED-45), from the tab EDA. */
+      onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
+      /** The Resource Card and Messages, for what follows a reading on the tab EDA. */
+      recorder?: EdaRecorder;
+    };
   } = $props();
 
   /** Its EDA: undefined while it is read, null when it has none. */
@@ -150,11 +166,27 @@
     }
   }
   const ladder: LadderEda | undefined = $derived(explore && resource.level >= 3 ? { view: edaView, href: edaPath(resource.id), onstart: startEda } : undefined);
+  /** Starts its EDA on its tab EDA, and stays there (edaV2). */
+  async function startHere(): Promise<boolean> {
+    if (!explore) return false;
+    try {
+      edaView = await explore.client.start(resource.id);
+      return true;
+    } catch (error) {
+      console.error(`The EDA of ${resource.displayName} could not be started`, error);
+      return false;
+    }
+  }
+  /** Its tab EDA (edaV2): for who may explore Resources, once it is at 3 · Confirmed (FR-ED-01, FR-ED-02). */
+  const explores = $derived(explore !== undefined && resource.level >= 3);
+  /** The count of its tab EDA: the results that need the User, a group counted once. */
+  const edaCount = $derived(edaView ? needsYou(countsOf(edaView)) : 0);
 
   // The tabs of a Resource (DEC-UX-90).
   const TABS = [
     { id: 'overview', label: 'resource.tab.overview' },
     { id: 'columns', label: 'resource.tab.columns' },
+    { id: 'eda', label: 'resource.tab.eda' },
     { id: 'lineage', label: 'resource.tab.lineage' },
     { id: 'history', label: 'resource.tab.history' },
     { id: 'preview', label: 'resource.tab.preview' },
@@ -176,7 +208,7 @@
 
   /** Opens a spot: one of its tabs, or a part of its Overview; with none, the Overview on its Summary. */
   function goTo(spot: ResourceSpot | undefined) {
-    if (spot === 'columns' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
+    if (spot === 'columns' || spot === 'eda' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
       tab = spot;
       part = 'summary';
     } else {
@@ -187,7 +219,7 @@
   // Another spot on the same Resource, from a link: the page goes there.
   let spotFor: string | undefined;
   $effect(() => {
-    const key = `${resource.id}:${at ?? ''}`;
+    const key = `${resource.id}:${at ?? ''}:${cell ? `${cell.probe}/${cell.field}` : ''}:${marked ?? ''}`;
     if (spotFor !== undefined && spotFor !== key && untrack(() => readFor) === resource.id) {
       goTo(at);
     }
@@ -259,7 +291,7 @@
     };
   });
 
-  const tabs = $derived(TABS.filter(({ id }) => (id !== 'history' || seesQueries) && (id !== 'preview' || can(permissions, 'resources.preview'))));
+  const tabs = $derived(TABS.filter(({ id }) => (id !== 'history' || seesQueries) && (id !== 'preview' || can(permissions, 'resources.preview')) && (id !== 'eda' || explores)));
   /** Only its Owner publishes it: a member of the Owner Unit of its Collection, who may publish (FR-SR-16, DEC-PL-06). */
   const isOwner = $derived(collection !== undefined && (collection.owned ?? groups.includes(collection.ownerUnit.id)));
   const mayPublish = $derived(resource.canPublish ?? (isOwner && can(permissions, 'resources.publish')));
@@ -467,7 +499,7 @@
    * What can be done to it from the quick window (DEC-UX-240): the buttons of its head and callouts, as they show, and
    * its other tabs; the parts of its Overview come from the Overview.
    */
-  const TAB_ICONS: Record<string, IconName> = { overview: 'list-numbers', columns: 'columns', lineage: 'graph', history: 'clock-counter-clockwise', preview: 'table' };
+  const TAB_ICONS: Record<string, IconName> = { overview: 'list-numbers', columns: 'columns', eda: 'binoculars', lineage: 'graph', history: 'clock-counter-clockwise', preview: 'table' };
   useScreenCommands((go) => {
     const rows: QuickRow[] = [];
     if (can(permissions, 'queries.make')) rows.push(place('resource:query', 'terminal-window-fill', t('quick.resource.query'), () => go(newQueryPath(resource.id)), { meta: t('quick.resource.query.meta'), words: t('quick.resource.query.words') }));
@@ -634,7 +666,12 @@
   </Callout>
 {/if}
 
-<Tabs label={resource.displayName} current={tab} tabs={tabs.map(({ id, label }) => ({ id, label: t(label) }))} onselect={(id) => (tab = id)}>
+<Tabs
+  label={resource.displayName}
+  current={tab}
+  tabs={tabs.map(({ id, label }) => ({ id, label: t(label), ...(id === 'eda' ? { href: edaTabPath(resource.id), count: edaCount, countNeeds: true, title: t('resource.tab.eda.title') } : {}) }))}
+  onselect={(id) => (tab = id)}
+>
   {#if tab === 'overview'}
     <ResourceOverview
       {resource}
@@ -676,6 +713,19 @@
         tab = 'overview';
         part = 'gaps';
       }}
+    />
+  {:else if tab === 'eda' && explore && explores}
+    <EdaV2Tab
+      id={resource.id}
+      view={edaView}
+      {cell}
+      mark={marked}
+      client={explore.client}
+      onview={(view) => (edaView = view)}
+      onstart={startHere}
+      go={explore.go}
+      onquery={explore.onquery}
+      recorder={explore.recorder}
     />
   {:else if tab === 'lineage'}
     <ResourceLineage {resource} {catalogue} />

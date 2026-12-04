@@ -17,7 +17,7 @@ export type Talk = { readonly messages?: true; readonly message?: string };
  * A spot on the page of a Resource, at an address of its own after it (DEC-CL-19, DEC-UX-274): a tab, or a part of
  * its Overview. A link from Claude opens the part that a step of the Owner Journey writes, such as its Known Gaps.
  */
-export const RESOURCE_SPOTS = ['columns', 'lineage', 'history', 'preview', 'summary', 'description', 'behaviour', 'gaps', 'querying', 'entities', 'maturity', 'changes', 'danger'] as const;
+export const RESOURCE_SPOTS = ['columns', 'eda', 'lineage', 'history', 'preview', 'summary', 'description', 'behaviour', 'gaps', 'querying', 'entities', 'maturity', 'changes', 'danger'] as const;
 export type ResourceSpot = (typeof RESOURCE_SPOTS)[number];
 
 /** The tabs of the page of an EDA (DEC-UX-321): Steps is where it opens, at the address of the EDA itself. */
@@ -33,6 +33,12 @@ export interface DigAt {
   readonly from: ProbeKey | null;
 }
 
+/** A cell of edaV2 on the tab EDA of a Resource: one EDA-Probe on one field. */
+export interface EdaCell {
+  readonly probe: ProbeKey;
+  readonly field: string;
+}
+
 export type Route =
   | { readonly kind: 'start'; readonly section: Section }
   /** The Message Centre, with one Message opened on the right (FR-CV-06). */
@@ -43,8 +49,11 @@ export type Route =
    * the sheet of a new Group over the list (FR-UM-13, FR-UM-18).
    */
   | { readonly kind: 'groups'; readonly id: string | null; readonly making?: true }
-  /** The page of a Resource, in the section Collections. */
-  | ({ readonly kind: 'resource'; readonly id: string; readonly section: Section; readonly at?: ResourceSpot } & Talk)
+  /**
+   * The page of a Resource, in the section Collections; on its tab EDA (edaV2), the page of one cell, an EDA-Probe on a
+   * field, or the grid with the row of a field marked, back from its cell.
+   */
+  | ({ readonly kind: 'resource'; readonly id: string; readonly section: Section; readonly at?: ResourceSpot; readonly cell?: EdaCell; readonly field?: string } & Talk)
   /** The page of a Collection (FR-CO-25). */
   | ({ readonly kind: 'collection'; readonly id: string; readonly section: Section } & Talk)
   /** The page of a folder of a Collection (FR-CO-38). */
@@ -84,6 +93,10 @@ export type Route =
 export const HOME = '/collections';
 export const myPagePath = (tab: MyPageTab): string => (tab === 'profile' ? '/me' : `/me/${tab}`);
 export const resourcePath = (id: string, at?: ResourceSpot): string => `/resources/${encodeURIComponent(id)}${at ? `/${at}` : ''}`;
+/** The tab EDA of a Resource (edaV2): its grid, with the row of a field marked when it comes back from a cell of it. */
+export const edaTabPath = (id: string, field?: string): string => `${resourcePath(id, 'eda')}${field ? `?${new URLSearchParams({ field })}` : ''}`;
+/** A cell of edaV2 on the tab EDA of a Resource: one EDA-Probe on one field. */
+export const edaCellPath = (id: string, probe: ProbeKey, field: string): string => `${resourcePath(id, 'eda')}/${probe}/${encodeURIComponent(field)}`;
 /** Groups, and one Group opened in it (FR-UM-18). */
 export const GROUPS = '/groups';
 export const groupPath = (id: string): string => `${GROUPS}/${encodeURIComponent(id)}`;
@@ -159,7 +172,7 @@ export { contextPath } from '@datahub/contracts/messages';
  * the first of the tools the User may open, every tool when they are not given.
  */
 export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_TOOLS.map((tool) => tool.id)): Route {
-  // Which page it is follows from the path; only Dig into reads the query (FR-ED-20).
+  // Which page it is follows from the path; only Dig into, and the row the tab EDA marks, read the query (FR-ED-20).
   const mark = address.indexOf('?');
   const path = mark < 0 ? address : address.slice(0, mark);
   const asked = new URLSearchParams(mark < 0 ? '' : address.slice(mark + 1));
@@ -335,6 +348,19 @@ export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_
       return { kind: 'notFound' };
     }
   }
+  // A cell of edaV2 on the tab EDA of a Resource: one EDA-Probe on one field.
+  const [, celled, cellProbe, cellField] = /^\/resources\/([^/]+)\/eda\/([^/]+)\/([^/]+)$/.exec(clean) ?? [];
+  if (celled && cellProbe && cellField) {
+    const probe = PROBE_KEYS.find((one) => one === cellProbe);
+    if (!probe) {
+      return { kind: 'notFound' };
+    }
+    try {
+      return { kind: 'resource', id: decodeURIComponent(celled), section: collections, at: 'eda', cell: { probe, field: decodeURIComponent(cellField) } };
+    } catch {
+      return { kind: 'notFound' };
+    }
+  }
   // A spot on the page of a Resource: one of its tabs, or a part of its Overview (DEC-CL-19).
   const [, spotted, spot] = /^\/resources\/([^/]+)\/([^/]+)$/.exec(clean) ?? [];
   if (spotted && spot) {
@@ -343,7 +369,9 @@ export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_
       return { kind: 'notFound' };
     }
     try {
-      return { kind: 'resource', id: decodeURIComponent(spotted), section: collections, at };
+      // Back from a cell of edaV2, the grid marks the row of its field.
+      const field = at === 'eda' ? asked.get('field') : null;
+      return { kind: 'resource', id: decodeURIComponent(spotted), section: collections, at, ...(field ? { field } : {}) };
     } catch {
       return { kind: 'notFound' };
     }
