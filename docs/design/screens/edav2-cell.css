@@ -1,19 +1,24 @@
 /* edaV2, the page of one cell: one EDA-Probe on one field. Used by edav2-resource.html, with edav2-cell.js.
    Placeholder content only. */
-.c2 { display: grid; gap: 14px; }
+.c2 { display: grid; gap: 14px; padding-bottom: 96px; } /* room to scroll clear of the switches of the prototype */
 
-/* On top: back to the grid, and the row of the field as in the grid, its other EDA-Probes one click away. */
-.c2-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
-.c2-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; padding: 5px 10px 5px 8px; border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1px var(--tint-active); }
+/* On top: on the left back to the overview of the fields, on the right the previous and the next EDA-Probe on the field. */
+.c2-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.c2-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; padding: 5px 12px 5px 9px; border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1px var(--tint-active); }
 .c2-back:hover { background: var(--tint-hover); color: var(--text-primary); }
-.c2-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0; padding: 2px 6px 2px 12px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-hover); }
-.c2-sf { display: inline-flex; align-items: baseline; gap: 6px; margin-right: 8px; font-size: var(--text-small); }
-.c2-sf code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; color: var(--text-primary); }
-.c2-sf .ph-key { color: var(--text-muted); font-size: 12px; }
-.c2-sf .ftype { font-size: var(--text-meta); color: var(--text-muted); }
-.c2-strip .cell { width: 30px; height: 30px; font-size: 16px; }
-.c2-strip .cell:hover { background: var(--tint-hover); }
-.c2-strip .cell.here { box-shadow: inset 0 0 0 1.5px var(--text-primary); }
+.c2-pager { display: flex; align-items: center; gap: 4px; }
+.c2-pos { padding: 0 6px; white-space: nowrap; }
+.c2-pos code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+.c2-pg { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: var(--radius-md); color: var(--text-primary); text-decoration: none; font-size: var(--text-small); box-shadow: inset 0 0 0 1px var(--tint-active); }
+.c2-pg.next { flex-direction: row-reverse; text-align: right; }
+.c2-pg > span { display: grid; line-height: 1.3; }
+.c2-pg .meta { font-size: 11px; }
+.c2-pg b { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; white-space: nowrap; }
+.c2-pg.next b { justify-content: flex-end; }
+.c2-pg b .st { font-size: 14px; }
+.c2-pg > i { color: var(--text-secondary); }
+.c2-pg:hover { background: var(--tint-hover); }
+.c2-pg.off { visibility: hidden; }
 
 /* Its name, what it is for this model type, and the state of the cell. */
 .c2-head { display: flex; align-items: flex-start; gap: 16px; }
@@ -45,12 +50,79 @@
 .c2-none { margin: 0; }
 .c2 h3 { margin: 0 0 4px; font-size: var(--text-small); font-weight: 500; }
 
-/* The introduction: its drawing, then Why, What and What you get. Open in the first step, folded in the second. */
-.c2-intro { display: grid; grid-template-columns: 220px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
-@media (max-width: 1100px) { .c2-intro { grid-template-columns: 180px 1fr 1fr; } .c2-intro > :last-child { grid-column: 2 / -1; } }
+/* The introduction, as in the current EDA: its drawing with Replay, then Why, What and What you get. It folds to one
+   line: open in the first step, folded in the second. */
+.c2-about { border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+.c2-about > summary { display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 12px; cursor: pointer; list-style: none; border-radius: var(--radius-md); }
+.c2-about > summary::-webkit-details-marker { display: none; }
+.c2-about > summary:hover { background: var(--tint-hover); }
+.c2-abi { flex: none; font-size: 18px; color: var(--text-secondary); }
+.c2-abt { flex: 1; min-width: 0; display: grid; font-size: var(--text-small); }
+.c2-abt b { font-weight: 500; }
+.c2-abt .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c2-about[open] > summary .c2-abt .meta { display: none; }
+.c2-more { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-secondary); }
+.c2-more i { transition: transform .15s; }
+details[open] > summary .c2-more i { transform: rotate(180deg); }
+.c2-about .c2-more .open, .c2-about[open] .c2-more .shut { display: none; }
+.c2-about[open] .c2-more .open { display: inline; }
+.c2-intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 4px 16px 16px; }
+@media (max-width: 1100px) { .c2-intro { grid-template-columns: 200px 1fr 1fr; } .c2-intro > :last-child { grid-column: 2 / -1; } }
 .c2-intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
-.c2-draw { border-radius: var(--radius-sm); background: var(--surface-sub); padding: 12px; }
-.c2-draw text, .c2-mini text { display: none; }
+.c2-draw { margin: 0; padding: 26px 8px 8px; border-radius: var(--radius-sm); background: var(--surface-sub); position: relative; }
+.c2-replay { position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--text-meta); color: var(--text-secondary); padding: 2px 6px; border-radius: var(--radius-chip); }
+.c2-replay:hover { color: var(--text-primary); background: var(--tint-hover); }
+
+/* The drawing of edav2-draw.js, as the current EDA draws it (EdaDrawing.svelte). */
+.dw { --sk-line: color-mix(in srgb, var(--text-muted) 45%, transparent); --sk-head: color-mix(in srgb, var(--text-secondary) 70%, transparent); --sk-ink: color-mix(in srgb, var(--text-muted) 38%, transparent); width: 100%; height: auto; display: block; }
+.dw-paper { fill: var(--surface-solid); stroke: var(--sk-line); }
+.dw-line { stroke: var(--sk-line); }
+.dw-line.thin { stroke-width: .6; }
+.dw-head { stroke: var(--sk-head); stroke-width: 1.2; }
+.dw-split { stroke: var(--sk-head); stroke-width: 1; stroke-dasharray: 3 2; }
+.dw-kind { fill: var(--text-muted); }
+.dw-kind.on { fill: var(--text-primary); }
+.dw-name { font-family: var(--font-mono); font-size: 7px; fill: var(--text-muted); }
+.dw-name.on { fill: var(--text-primary); font-weight: var(--weight-medium); }
+.dw-ink { fill: var(--sk-ink); }
+.dw-c-magenta { fill: var(--col-magenta); } .dw-c-teal { fill: var(--col-teal); } .dw-c-slate { fill: var(--col-slate); }
+.dw-c-olive { fill: var(--col-olive); } .dw-c-ochre { fill: var(--col-ochre); } .dw-c-bordeaux { fill: var(--col-bordeaux); }
+.dw-c-warn { fill: var(--signal-warn); }
+.dw-period { font-family: var(--font-mono); font-size: 8px; fill: var(--text-primary); }
+.dw-period.strong { font-size: 6.8px; font-weight: var(--weight-semibold); }
+.dw-hatch { stroke: var(--signal-warn); stroke-width: 1.2; opacity: .5; }
+.dw-gap { font-size: 8px; font-weight: var(--weight-medium); fill: var(--signal-warn); }
+.dw-finding { fill: none; stroke: var(--signal-warn); stroke-width: 1.3; }
+.dw-found { fill: none; stroke: var(--col-teal-ink); stroke-width: 1.1; }
+.dw-empty { fill: none; stroke: var(--signal-warn); stroke-width: 1.2; stroke-dasharray: 2 2; }
+.dw-said { font-family: var(--font-mono); font-size: 6.5px; font-weight: var(--weight-semibold); fill: var(--text-primary); }
+.dw-disguised { fill: none; stroke: var(--signal-warn); stroke-width: 1.2; stroke-dasharray: 3 2; }
+.dw-written { font-family: var(--font-mono); font-size: 7.6px; fill: var(--text-primary); }
+.dw-written.small { font-size: 6.4px; }
+.dw-written.strong { font-weight: var(--weight-semibold); }
+.dw-written.warn { font-weight: var(--weight-semibold); fill: var(--signal-warn); }
+.dw-written.fine { font-weight: var(--weight-semibold); fill: var(--col-teal-ink); }
+.dw-median { stroke: var(--text-primary); stroke-width: 1.4; }
+.dw-mean { stroke: var(--col-teal-ink); stroke-width: 1.4; stroke-dasharray: 3 2; }
+.dw-band { fill: var(--col-slate); fill-opacity: .14; }
+.dw-side { font-size: 7px; font-weight: var(--weight-medium); fill: var(--text-primary); }
+.dw-value { font-family: var(--font-mono); font-size: 6.6px; fill: var(--text-primary); }
+.dw-value.other { fill: var(--text-secondary); }
+.dw-flow { fill: var(--col-teal); fill-opacity: .25; }
+.dw-flow.warn { fill: var(--signal-warn); fill-opacity: .3; }
+.dw-nowhere { fill: color-mix(in srgb, var(--signal-warn) 14%, var(--surface-solid)); stroke: var(--signal-warn); stroke-width: 1; stroke-dasharray: 2.5 1.8; }
+.dw-norow { font-size: 6.8px; font-weight: var(--weight-medium); fill: var(--text-primary); }
+.dw-finds { font-size: 5.8px; fill: var(--text-muted); }
+.dw-finds.warn { font-weight: var(--weight-medium); fill: var(--signal-warn); }
+.dw-pill.warn { fill: color-mix(in srgb, var(--signal-warn) 14%, var(--surface-solid)); }
+.dw-pill.fine { fill: color-mix(in srgb, var(--col-teal-ink) 14%, var(--surface-solid)); }
+.dw-pill.judge { fill: color-mix(in srgb, var(--col-slate) 14%, var(--surface-solid)); }
+.dw-pilltext { font-size: 8px; font-weight: var(--weight-semibold); }
+.dw-pilltext.warn { fill: var(--signal-warn); } .dw-pilltext.fine { fill: var(--col-teal-ink); } .dw-pilltext.judge { fill: var(--col-slate); }
+/* It comes in once, row after row, then the finding, then what it says; it stands still with reduced motion. */
+.dw-play .dw-a { animation: dw-in var(--motion-fade) ease-out both; animation-delay: calc(var(--o) * var(--motion-fade)); }
+@keyframes dw-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dw-play .dw-a { animation: none; } }
 
 /* The first step: the form with its settings under the introduction, Apply and run at its foot. */
 .c2-form { padding: 16px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); }
@@ -60,21 +132,6 @@
 .c2-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 22px; }
 .c2-formf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tint-active); }
 .c2-q { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
-
-/* The second step. On top the introduction folded into a bar, which unfolds. */
-.c2-about { border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
-.c2-about > summary { display: flex; align-items: center; gap: 14px; padding: 8px 14px 8px 8px; cursor: pointer; list-style: none; }
-.c2-about > summary::-webkit-details-marker { display: none; }
-.c2-about > summary:hover { background: var(--tint-hover); border-radius: var(--radius-md); }
-.c2-mini { flex: none; width: 64px; padding: 4px 6px; border-radius: var(--radius-sm); background: var(--surface-sub); }
-.c2-abt { flex: 1; min-width: 0; display: grid; font-size: var(--text-small); }
-.c2-abt b { font-weight: 500; }
-.c2-abt .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.c2-more { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-secondary); }
-.c2-more i { transition: transform .15s; }
-details[open] > summary .c2-more i { transform: rotate(180deg); }
-.c2-about[open] .c2-intro { box-shadow: none; padding-top: 4px; }
-.c2-about[open] > summary .c2-mini, .c2-about[open] > summary .c2-abt .meta { display: none; }
 
 /* The second step: the result in the middle with the next steps under it, the form folded in a pane on the right. */
 .c2-two { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }

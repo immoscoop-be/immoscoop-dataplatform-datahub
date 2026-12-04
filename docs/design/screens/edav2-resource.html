@@ -18,23 +18,31 @@
   - Hovering a cell lights up that cell and the name of its EDA-Probe, without a border in the cell; the other cells of
     the column stay white (Max). A cell of a group also lights up the other fields of that group.
   - A click on a cell opens its page (?cell=probe.field), one EDA-Probe on one field: its own settings, its own query,
-    its own result and reading. Above both steps: back to the grid, and the row of the field as in the grid, its other
-    EDA-Probes one click away; its name on the field, its EDA-Step and why it is there (needed for this model type on a
-    Key Field before 4 · Explored, suggested, or on request) and the state of the cell; for a group, a notice: one
-    result with the other fields, named and linked, the same result and reading on each.
-    Applying it is one screen in two steps (Max, 2026-12-04):
-    - Step 1, before it has a result (not applied, or applied and not run yet): on top the introduction, its drawing
-      with Why, What and What you get; under it the form with its settings for this field, its defaults chosen by Data
-      Hub, and Apply and run (or Run) with what a run reads, and its query in Query.
-    - Step 2, once the settings are sent: the same screen, with the result in its place. The introduction is a bar on
-      top, folded, that unfolds to the full introduction; the settings are a pane on the right, folded to what was
-      chosen, with Change to unfold them, Run again once a setting changed, and Take it off the field. While it runs,
-      the result shows that it runs. The result: a picture and its numbers with Data Hub's sentence under them.
+    its own result and reading. Above both steps: its name on the field, its EDA-Step and why it is there (needed for
+    this model type on a Key Field before 4 · Explored, suggested, or on request) and the state of the cell; for a
+    group, a notice: one result with the other fields, named and linked, the same result and reading on each.
+    Applying it is one screen in two steps (Max, 2026-12-04), reworked the same day (Max):
+    - On top, on the left, back to the overview of the fields, the grid, on the row of this field (?field=); on the
+      right, the previous and the next EDA-Probe on this field, in the order of the grid, with their states, and where
+      this one stands among them. The row of the field as in the grid is gone from this page.
+    - The panel of Collections is folded on this page, to give the result its width; the rail unfolds it again.
+    - The introduction, as in the current EDA: its drawing, a small table that comes in row after row, with Replay,
+      then Why, What and What you get. It folds to one line, open in the first step and folded in the second; its
+      drawing plays again when it unfolds. Drawn by edav2-draw.js, after the drawing of the current EDA, for all 24
+      EDA-Probes: the nine of the current EDA as there, the others new.
+    - Step 1, before it has a result (not applied, or applied and not run yet): under the introduction the form with
+      its settings for this field, its defaults chosen by Data Hub, and Apply and run (or Run) with what a run reads,
+      and its query in Query.
+    - Step 2, once the settings are sent: the same screen, with the result in its place. The settings are a pane on
+      the right, folded to what was chosen, with Change to unfold them, Run again once a setting changed, and Take it
+      off the field. While it runs, the result shows that it runs. The result: a picture and its numbers with Data
+      Hub's sentence under them.
     - Under the result, the next steps: the reading, Expected, Known or A problem, with what you read in it, asked for
       Known and A problem, dashed and warm while it waits, once given who read it and when, with Change, and Nothing
       found needs no reading; then where to go: the next EDA-Probe on this field that needs you, its query in Query to
-      dig further, and back to the EDA with the count of results that need you.
-  The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js with edav2-cell.css.
+      dig further, and back to the overview of the fields with the count of results that need you.
+  The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
+  edav2-cell.css.
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
   fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
   numbers.lead_count (to read), volume.week_start (a problem), nulls.lead_count (nothing found), nulls.office_id (not
@@ -158,6 +166,7 @@
 </div>
 <script src="app.js"></script>
 <script src="edav2-grid.js"></script>
+<script src="edav2-draw.js"></script>
 <script src="edav2-cell.js"></script>
 <script>
 {
@@ -169,6 +178,8 @@
   const eda = at ? EDAV2.model(which) : EDAV2.mount(document.getElementById('eda'), which);
   const R = eda.R;
   if (at) {
+    // Applying an EDA-Probe takes the width: the panel of Collections is folded; the rail unfolds it again.
+    document.querySelector('.app').classList.remove('panel-open');
     const c = EDAV2.cell(document.getElementById('eda'), which, at);
     document.getElementById('ed-head').hidden = true;
     document.title = `Data Hub — ${R.title} · ${c.p.name} on ${c.f.name}`;
@@ -178,6 +189,9 @@
     });
   } else {
     document.title = `Data Hub — ${R.title} · EDA`;
+    // Back from the page of a cell, the grid marks the row of its field (?field=).
+    const row = params.get('field') && document.querySelector(`#eda td[data-field="${params.get('field')}"]`)?.closest('tr');
+    if (row) { row.classList.add('here'); row.scrollIntoView({ block: 'nearest' }); }
   }
   document.getElementById('title').textContent = R.title;
   document.getElementById('key').textContent = R.key;

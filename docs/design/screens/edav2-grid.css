@@ -61,3 +61,5 @@
 .st-problem { color: var(--signal-urgent); }
 .cell.in-group { position: relative; }
 .cell.in-group::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .5; }
+/* Back from the page of a cell: the row of its field is marked. */
+.v2-grid tbody tr.here th.fcol { background: color-mix(in srgb, var(--text-primary) 6%, var(--surface-solid)); box-shadow: inset 3px 0 0 var(--text-primary), 1px 0 0 var(--tint-active), 6px 0 8px -6px color-mix(in srgb, var(--text-primary) 18%, transparent); }

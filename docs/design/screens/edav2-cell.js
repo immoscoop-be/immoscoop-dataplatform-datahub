@@ -2,7 +2,7 @@
 // Used by edav2-resource.html (?cell=probe.field), with edav2-cell.css and the data of edav2-grid.js.
 // Placeholder content only. EDAV2.cell(element, 'weekly' | 'leads', 'probe.field') draws it into the element.
 (() => {
-  const { model, PROBES, STATES, LEVEL, KIND, icon } = window.EDAV2;
+  const { model, PROBES, STATES, LEVEL, icon, drawing } = window.EDAV2;
 
   // Who works on the EDA of each Resource, and when; what one run of an EDA-Probe on a field reads.
   const WHO = { weekly: 'An Claes', leads: 'Dirk Vos' };
@@ -130,36 +130,10 @@
       const colsL = f.map((n, j) => `<text x="${ox + j * s + (s - 4) / 2}" y="${oy + 3 * s + 10}" class="c2-ax">${n.split('_')[0]}</text>`).join('');
       return `<svg viewBox="0 0 340 178" class="c2-svg" role="img" aria-label="Correlations: asking_price and loan_amount 0.82, asking_price and surface_m2 0.61, loan_amount and surface_m2 0.48">${cells}${rows}${colsL}</svg>`;
     },
-    // Drawings for the introduction only, of what an EDA-Probe looks at.
-    range() {
-      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="From the first date to the last, against today">
-        <line x1="20" y1="80" x2="250" y2="80" class="c2-line"/><circle cx="20" cy="80" r="6" class="c2-dotc"/><circle cx="250" cy="80" r="6" class="c2-dotc"/>
-        <line x1="310" y1="50" x2="310" y2="110" class="c2-mark dash"/><line x1="250" y1="80" x2="310" y2="80" class="c2-mark dash"/>
-        <text x="20" y="108" class="c2-ax">first</text><text x="250" y="108" class="c2-ax">last</text><text x="310" y="124" class="c2-ax">today</text></svg>`;
-    },
-    flags() {
-      let c = '';
-      for (let r = 0; r < 5; r++) for (let k = 0; k < 10; k++) {
-        const odd = (r * 10 + k) % 13 === 4 || (r * 10 + k) % 17 === 9;
-        c += `<rect x="${k * 33 + 2}" y="${r * 30 + 8}" width="27" height="22" rx="4" class="c2-bar ${odd ? 'urgent' : 'soft'}"/>`;
-      }
-      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Rows of values, a few of which say nothing or cannot be true">${c}</svg>`;
-    },
-    cats() {
-      const v = [100, 72, 44, 30, 18, 11, 7];
-      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Values of a category, the most frequent first">${v.map((n, i) => `<rect x="0" y="${i * 22 + 6}" width="${n * 3.2}" height="15" rx="3" class="c2-bar"/>`).join('')}</svg>`;
-    },
-    match() {
-      const L = [30, 62, 94, 126]; const Rr = [40, 80, 120];
-      const lines = [[0, 0], [1, 1], [2, 1], [3, 2]].map(([a, b]) => `<line x1="70" y1="${L[a]}" x2="260" y2="${Rr[b]}" class="c2-line thin"/>`).join('');
-      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Values on the left matched to rows on the right, one without a match">${lines}
-        ${L.map((y) => `<circle cx="70" cy="${y}" r="7" class="c2-dotc"/>`).join('')}<circle cx="70" cy="152" r="7" class="c2-dotc urgent"/><line x1="78" y1="152" x2="140" y2="152" class="c2-mark dash"/>
-        ${Rr.map((y) => `<rect x="254" y="${y - 9}" width="44" height="18" rx="4" class="c2-bar soft"/>`).join('')}</svg>`;
-    },
   };
 
-  // The introduction of each EDA-Probe: its drawing, why it matters, what it does and what you get from it.
-  const DRAW = { grain: 'grain', daterange: 'range', volume: 'weeks', settling: 'range', changes: 'range', nulls: 'filled', disguised: 'flags', cluster: 'flags', numbers: 'hist', categories: 'cats', share: 'cats', outliers: 'box', mode: 'cats', spread: 'box', impossible: 'flags', astext: 'flags', variants: 'cats', relationships: 'match', datesorder: 'range', addsup: 'match', derived: 'match', differences: 'cats', correlations: 'matrix', chance: 'cats' };
+  // The introduction of each EDA-Probe, as in the current EDA: why it matters, what it does and what you get from it;
+  // its drawing is the table of edav2-draw.js.
   const INTRO = {
     grain: ['If a row is not one thing, every count and sum over the table doubles up where it repeats, and nobody sees it in a total.', 'It counts the combinations of the fields of the Grain, and how many of them stand on more than one row.', 'Whether one row is one thing: how many combinations repeat, and on how many rows.'],
     daterange: ['A table that stopped three weeks ago looks just like one loaded this morning: every report on it shows a calm last month.', 'It finds the first and the last date of the field, and sets the last against today.', 'From when to when the table runs, and whether its last date is recent, or how far it is behind.'],
@@ -210,22 +184,31 @@
     let readOn = result && result.on ? result.on : '25 Nov 2026';
     let changed = false;
     let choosing = null;
-    let aboutOpen = false;
     let formOpen = false;
     let entering = false;
+    // The introduction is open in the first step and folded in the second; it plays its drawing when it opens.
+    let aboutOpen = !(state === 'running' || Boolean(result));
+    let play = aboutOpen;
     const who = WHO[key];
     const code = (n) => `<code>${n}</code>`;
     const list = (names) => names.map(code).reduce((a, b, i, all) => (i === all.length - 1 ? `${a} and ${b}` : `${a}, ${b}`));
-    const backHref = `?resource=${key}`;
+    // Back to the overview of the fields, the grid, on the row of this field.
+    const backHref = `?resource=${key}&field=${f.name}`;
     const shown = (s) => (s === 'running' ? 'notrun' : s);
     // Before it runs, the page is the first step: its introduction and the form. Once submitted, the second: its result.
     const second = () => state === 'running' || Boolean(result);
 
-    // The row of the field, as in the grid: its other EDA-Probes, one click away.
-    const strip = () => M.columns.filter((x) => M.applies(x, f)).map((x) => {
-      const s = x.id === p.id ? shown(state) : M.stateOf(x, f);
-      return `<a class="cell ${x.id === p.id ? 'here' : ''}" href="${M.href(x, f)}" title="${x.name}: ${STATES[s].title}" aria-label="${x.name}: ${STATES[s].title}"${x.id === p.id ? ' aria-current="page"' : ''}>${icon(s)}</a>`;
-    }).join('');
+    // The previous and the next EDA-Probe on this field, in the order of the grid.
+    function pager() {
+      const on = M.columns.filter((x) => M.applies(x, f));
+      const at = on.findIndex((x) => x.id === p.id);
+      const go = (x, dir) => {
+        if (!x) return `<span class="c2-pg off ${dir}" aria-hidden="true"><i class="ph ph-caret-${dir === 'prev' ? 'left' : 'right'}"></i><span><span class="meta">${dir === 'prev' ? 'Previous' : 'Next'}</span><b>None</b></span></span>`;
+        const s = M.stateOf(x, f);
+        return `<a class="c2-pg ${dir}" href="${M.href(x, f)}" rel="${dir}" title="${x.name}: ${STATES[s].title}"><i class="ph ph-caret-${dir === 'prev' ? 'left' : 'right'}"></i><span><span class="meta">${dir === 'prev' ? 'Previous' : 'Next'} EDA-Probe</span><b>${icon(s)}${x.name}</b></span></a>`;
+      };
+      return `<nav class="c2-pager" aria-label="The EDA-Probes on ${f.name}">${go(on[at - 1], 'prev')}<span class="meta c2-pos">${at + 1} of ${on.length} on ${code(f.name)}</span>${go(on[at + 1], 'next')}</nav>`;
+    }
 
     function controls() {
       const rows = SETTINGS.map((st) => {
@@ -255,19 +238,31 @@
       return lines ? `<ul class="c2-sum">${lines}</ul>` : '<p class="meta c2-none">No settings: it runs on the field as it is.</p>';
     }
 
-    const introBox = () => `<div class="c2-intro">
-        <div class="c2-draw" aria-hidden="true">${CHARTS[DRAW[p.id] || 'cats']()}</div>
-        <div><h3>Why</h3><p>${why}</p></div>
-        <div><h3>What</h3><p>${what}</p></div>
-        <div><h3>What you get</h3><p>${gets}</p></div>
-      </div>`;
+    // The introduction, as in the current EDA (DEC-UX-385): its drawing with Replay, Why, What and What you get. It
+    // folds to one line, open in the first step and folded in the second.
+    const about = () => `<details class="c2-about" ${aboutOpen ? 'open' : ''} data-about>
+        <summary><i class="ph ph-table c2-abi" aria-hidden="true"></i><span class="c2-abt"><b>About ${p.name}</b><span class="meta">${what}</span></span><span class="c2-more"><span class="shut">Why, what and what you get</span><span class="open">Fold</span><i class="ph ph-caret-down"></i></span></summary>
+        <div class="c2-intro">
+          <figure class="c2-draw">${drawing(p.id, `${p.name}, drawn on a small table`)}<button type="button" class="c2-replay" data-replay><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
+          <div><h3>Why</h3><p>${why}</p></div>
+          <div><h3>What</h3><p>${what}</p></div>
+          <div><h3>What you get</h3><p>${gets}</p></div>
+        </div>
+      </details>`;
+    // The drawing comes in once, row after row: when the page opens on it, when it unfolds, and on Replay.
+    function playDrawing() {
+      const svg = root.querySelector('.c2-draw .dw');
+      if (!svg) return;
+      svg.classList.remove('dw-play');
+      void svg.getBoundingClientRect();
+      svg.classList.add('dw-play');
+    }
 
     // The first step: the introduction on top, the form with its settings under it, and Apply and run.
     function first() {
       const pre = `<span class="meta">Reads about ${READS[key]}, under 100 MB: it runs at once.</span>`;
       const button = state === 'notrun' ? '<button type="submit" class="btn-primary">Run</button>' : '<button type="submit" class="btn-primary">Apply and run</button>';
-      return `<section class="c2-step1" aria-label="About ${p.name}">${introBox()}</section>
-        <form class="c2-form" data-form aria-label="Settings for ${f.name}">
+      return `<form class="c2-form" data-form aria-label="Settings for ${f.name}">
           <div class="c2-formh"><h3>Settings for ${code(f.name)}</h3>${state === 'notrun' ? `<span class="meta">Applied by ${who} on 3 Dec 2026, not run yet.</span>` : '<span class="meta">Its defaults, chosen by Data Hub; change what you need.</span>'}</div>
           <div class="c2-sets">${controls()}</div>
           <div class="c2-formf">${button}${pre}<a class="text-link c2-q" href="query.html"><i class="ph ph-terminal-window"></i>See its query in Query</a></div>
@@ -317,13 +312,9 @@
           <div class="c2-then">
             ${nx ? `<a class="c2-go" href="${M.href(nx.x, f)}">${icon(nx.s)}<span><span class="meta">Next on ${code(f.name)}</span><b>${nx.x.name}</b><span class="meta">${STATES[nx.s].label}</span></span><i class="ph ph-arrow-right"></i></a>` : ''}
             <a class="c2-go" href="query.html"><i class="ph ph-terminal-window c2-goi"></i><span><span class="meta">Dig further</span><b>Open its query in Query</b><span class="meta">With these settings, on ${code(f.name)}</span></span><i class="ph ph-arrow-right"></i></a>
-            <a class="c2-go" href="${backHref}"><i class="ph ph-squares-four c2-goi"></i><span><span class="meta">Back to</span><b>The EDA of ${R.title}</b><span class="meta">${needsYou} results need you</span></span><i class="ph ph-arrow-right"></i></a>
+            <a class="c2-go" href="${backHref}"><i class="ph ph-squares-four c2-goi"></i><span><span class="meta">Back to</span><b>The overview of the fields</b><span class="meta">${needsYou} results need you</span></span><i class="ph ph-arrow-right"></i></a>
           </div></section>`;
-      return `<details class="c2-about" ${aboutOpen ? 'open' : ''} data-about>
-          <summary><span class="c2-mini" aria-hidden="true">${CHARTS[DRAW[p.id] || 'cats']()}</span><span class="c2-abt"><b>About ${p.name}</b><span class="meta">${what}</span></span><span class="c2-more">Why, what and what you get<i class="ph ph-caret-down"></i></span></summary>
-          ${introBox()}
-        </details>
-        <div class="c2-two ${entering ? 'enter' : ''}">
+      return `<div class="c2-two ${entering ? 'enter' : ''}">
           <div class="c2-main">${resultCard()}${next}</div>
           <aside class="c2-pane" aria-label="Settings for ${f.name}">
             <details class="c2-paned" ${formOpen ? 'open' : ''} data-pane>
@@ -341,23 +332,27 @@
       const whyHere = lvl === 'M' && (f.key || f.grain) ? `Needed for an ${R.type} on its Key Fields, before 4 · Explored.` : `${LEVEL[lvl]} for an ${R.type}.`;
       root.innerHTML = `<div class="c2">
         <div class="c2-top">
-          <a class="c2-back" href="${backHref}"><i class="ph ph-arrow-left"></i>EDA</a>
-          <div class="c2-strip" aria-label="The EDA-Probes of ${f.name}"><span class="c2-sf">${code(f.name)}${f.key ? '<i class="ph ph-key" title="Key Field"></i>' : ''}<span class="ftype">${KIND[f.kind]}</span></span>${strip()}</div>
+          <a class="c2-back" href="${backHref}"><i class="ph ph-arrow-left"></i>Overview of the fields</a>
+          ${pager()}
         </div>
         <div class="c2-head">
           <div><h2>${p.name} <span class="c2-on">on ${code(f.name)}</span></h2><p class="meta">${p.step} · ${whyHere}</p></div>
           <span class="c2-state">${icon(shown(state))}${state === 'running' ? 'Running' : STATES[state].label}</span>
         </div>
         ${partners.length ? `<div class="c2-group"><i class="ph ph-link-simple"></i><p>One result with ${partners.map((n) => `<a href="${M.href(p, R.fields.find((x) => x.name === n))}">${code(n)}</a>`).reduce((a, b, i, all) => (i === all.length - 1 ? `${a} and ${b}` : `${a}, ${b}`))}: ${p.name} runs once on the ${['', '', 'two', 'three', 'four', 'five'][partners.length + 1] || partners.length + 1} fields, and its result and reading are the same on each of them.</p></div>` : ''}
+        ${about()}
         ${second() ? secondStep() : first()}
       </div>`;
       entering = false;
+      if (play && aboutOpen) playDrawing();
+      play = false;
     }
 
     function run() {
       entering = !second();
       state = 'running';
       formOpen = false;
+      aboutOpen = false;
       draw();
       setTimeout(() => {
         result = { ...(resultOf(key, p, f) || { generic: true }), ran: 'Ran just now' };
@@ -371,6 +366,7 @@
     root.addEventListener('submit', (e) => { e.preventDefault(); run(); });
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-run]')) { run(); return; }
+      if (e.target.closest('[data-replay]')) { playDrawing(); return; }
       const pick = e.target.closest('[data-pick]');
       if (pick) { const ta = root.querySelector('[data-note]'); note = ta ? ta.value : note; choosing = pick.dataset.pick; draw(); return; }
       if (e.target.closest('[data-save]')) { note = root.querySelector('[data-note]').value.trim(); state = choosing; choosing = null; readOn = 'today'; draw(); return; }
@@ -381,7 +377,7 @@
     });
     // Folding: the introduction and the form keep how they were left while the page draws again.
     root.addEventListener('toggle', (e) => {
-      if (e.target.matches('[data-about]')) aboutOpen = e.target.open;
+      if (e.target.matches('[data-about]')) { if (e.target.open && !aboutOpen) playDrawing(); aboutOpen = e.target.open; }
       if (e.target.matches('[data-pane]') && formOpen !== e.target.open) { formOpen = e.target.open; draw(); }
     }, true);
     // A changed setting asks to run again, once it has run; the settings themselves stay as chosen.
@@ -395,7 +391,7 @@
     root.addEventListener('input', (e) => { if (e.target.matches('input[type=text][data-set]')) settingChanged(); });
 
     // Prototype: ?fold=open opens the folded introduction and form, to show them unfolded.
-    if (new URLSearchParams(location.search).get('fold') === 'open') { aboutOpen = true; formOpen = true; }
+    if (new URLSearchParams(location.search).get('fold') === 'open') { aboutOpen = true; formOpen = true; play = true; }
     draw();
     return { M, p, f };
   }
