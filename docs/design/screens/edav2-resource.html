@@ -1,20 +1,40 @@
 <!DOCTYPE html>
 <!--
-  Screen: edaV2 on the page of a Resource, drawn on 2026-12-04 for Max: the grid of edav2-overview.html is slim enough to
-  be part of the Resource page itself, as a tab of its own, EDA. edaV2 is an exercise next to the current EDA: it starts
-  from zero and changes nothing of the EDA in prod, its screens or its requirements. A first draft; what it was decided
-  from, with Max on 2026-12-04, until it is written down:
+  Screen: edaV2 on the page of a Resource, drawn on 2026-12-04 for Max: the EDA of a Resource is a tab of its page, EDA,
+  with the grid of its fields and EDA-Probes, and a click on a cell opens the page of that cell in the same tab. edaV2
+  is an exercise next to the current EDA: it starts from zero and changes nothing of the EDA in prod, its screens or its
+  requirements. A first draft; what it was decided from, with Max on 2026-12-04, until it is written down:
   - The EDA of a Resource is a tab of its page, EDA, after Columns: both go field by field. Its count is the number of
-    results that need you: needed, to read and a problem, a group counted once.
+    results that need you: needed, to read and a problem, a group counted once (Max: yes). There is no separate
+    overview of the EDA any more: the EDA in the rail becomes a list of the Resources whose EDA is in progress, not
+    drawn yet (Max: yes).
   - Lineage leaves the tabs, and moves under the sub menu of the Overview, if the EDA tab works (Max). That sub menu is
     not drawn again here: the Overview tab opens the current one, resource-overview.html.
-  - The tab holds who started the EDA and what it still needs before 4 · Explored, then the grid, exactly as on
-    edav2-overview.html: a row per field, a column per EDA-Probe that applies, the legend as the filter on states, the
-    filter on the EDA-Step, and a click on a cell that opens its page, not drawn yet. The Level is in the status row
-    of the page, so the tab does not repeat it.
-  The grid is drawn by edav2-grid.js with edav2-grid.css, shared with edav2-overview.html.
+  - The grid: a row per field, a column per EDA-Probe that applies to at least one field, grouped by EDA-Step; every
+    EDA-Probe is applied to a field, or to a group of fields that share one result. The field and its type stay on the
+    left and the head on top; the names of the EDA-Probes are turned. Nine states per cell. The legend above it is the
+    filter on states, in three groups, Needs you, Fine and Not done yet, each with its count of results; there is no
+    filter on the EDA-Step (Max). The icons have no background, and the grid has no note under it (Max).
+  - Hovering a cell lights up that cell and the name of its EDA-Probe, without a border in the cell; the other cells of
+    the column stay white (Max). A cell of a group also lights up the other fields of that group.
+  - A click on a cell opens its page (?cell=probe.field), one EDA-Probe on one field: its own settings, its own query,
+    its own result and reading. Its parts, a proposal of 2026-12-04 to review with Max:
+    - on top, back to the grid, and the row of the field as in the grid, its other EDA-Probes one click away;
+    - its name on the field, its EDA-Step and why it is there: needed for this model type on a Key Field before
+      4 · Explored, suggested, or on request; and the state of the cell;
+    - for a group, a notice: one result with the other fields, named and linked, the same result and reading on each;
+    - on the left, on the grey: what it does, its settings for this field, and Apply and run, Run or Run again with what
+      a run reads; Open its query in Query; and Take it off the field once applied. A changed setting asks to run again;
+    - on the right: its result, a picture and its numbers with Data Hub's sentence under them; before it runs, the place
+      of its result with what it will look like, faint. Under the result the reading: Expected, Known or A problem, with
+      what you read in it, asked for Known and A problem, dashed and warm while it waits; once given, who read it and
+      when, with Change; Nothing found needs no reading.
+  The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js with edav2-cell.css.
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
-  fields (?resource=leads); also from the panel. ?theme=dark.
+  fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
+  numbers.lead_count (to read), volume.week_start (a problem), nulls.lead_count (nothing found), nulls.office_id (not
+  run), grain.week_start (a group, Expected); on Credit leads, correlations.loan_amount (a group of three, to read).
+  Every cell of the grid opens its page; cells beyond these show the place of their result. ?theme=dark.
   Requirements: none yet, as edaV2 starts from zero.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -28,6 +48,7 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="edav2-grid.css">
+<link rel="stylesheet" href="edav2-cell.css">
 <title>Data Hub — Weekly lead volume · EDA</title>
 <style>
   .v2-tag { display: inline-flex; align-items: center; margin-left: 4px; font-size: var(--text-meta); font-weight: 500; padding: 1px 8px; border-radius: var(--radius-pill); color: var(--text-secondary); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
@@ -48,7 +69,7 @@
   <button class="nav-btn active" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></button>
   <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
   <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
-  <a class="nav-btn" href="edav2-overview.html" data-label="EDA" aria-label="EDA"><i class="ph-fill ph-binoculars"></i></a>
+  <a class="nav-btn" href="#" data-label="EDA" aria-label="EDA, the Resources whose EDA is in progress (not drawn yet)"><i class="ph-fill ph-binoculars"></i></a>
   <a class="nav-btn" href="monitoring-start.html" data-label="Monitoring" aria-label="Monitoring"><i class="ph-fill ph-pulse"></i></a>
   <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
@@ -108,7 +129,7 @@
   <a class="tab" href="resource-monitor.html" role="tab" aria-selected="false" style="text-decoration:none">Monitor</a>
  </div>
  <div class="tab-content card ed">
-  <div class="ed-head">
+  <div class="ed-head" id="ed-head">
    <p class="meta" id="about"></p>
    <div class="ed-facts"><span id="facts" style="display:contents"></span><span class="v2-tag" title="An exercise next to the current EDA">edaV2 · draft</span></div>
   </div>
@@ -121,17 +142,38 @@
  <a class="seg" id="sw-weekly" href="?">Weekly lead volume · 6 fields</a>
  <a class="seg" id="sw-leads" href="?resource=leads">Credit leads · 16 fields</a>
 </div>
+<div class="proto-switch" role="group" aria-label="Prototype: a cell" id="sw-cells" style="left:110px;right:auto;bottom:62px">Cell
+ <a class="seg" href="?cell=spread.lead_count">Needed</a>
+ <a class="seg" href="?cell=numbers.lead_count">To read</a>
+ <a class="seg" href="?cell=volume.week_start">A problem</a>
+ <a class="seg" href="?cell=nulls.lead_count">Nothing found</a>
+ <a class="seg" href="?cell=nulls.office_id">Not run</a>
+ <a class="seg" href="?cell=grain.week_start">Group of two</a>
+ <a class="seg" href="?resource=leads&amp;cell=correlations.loan_amount">Group of three</a>
+</div>
 <script src="app.js"></script>
 <script src="edav2-grid.js"></script>
+<script src="edav2-cell.js"></script>
 <script>
 {
   const params = new URLSearchParams(location.search);
   if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
   const which = params.get('resource') === 'leads' ? 'leads' : 'weekly';
-  const eda = EDAV2.mount(document.getElementById('eda'), which);
+  // The EDA tab shows the grid, or the page of one cell when one is opened.
+  const at = params.get('cell');
+  const eda = at ? EDAV2.model(which) : EDAV2.mount(document.getElementById('eda'), which);
   const R = eda.R;
-
-  document.title = `Data Hub — ${R.title} · EDA`;
+  if (at) {
+    const c = EDAV2.cell(document.getElementById('eda'), which, at);
+    document.getElementById('ed-head').hidden = true;
+    document.title = `Data Hub — ${R.title} · ${c.p.name} on ${c.f.name}`;
+    document.querySelectorAll('#sw-cells .seg').forEach((a) => {
+      const q = new URLSearchParams(a.getAttribute('href').slice(1));
+      if (q.get('cell') === at && (q.get('resource') || 'weekly') === which) a.classList.add('on');
+    });
+  } else {
+    document.title = `Data Hub — ${R.title} · EDA`;
+  }
   document.getElementById('title').textContent = R.title;
   document.getElementById('key').textContent = R.key;
   document.getElementById('collection').textContent = R.collection;

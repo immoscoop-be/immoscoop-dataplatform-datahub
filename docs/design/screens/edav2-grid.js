@@ -1,7 +1,9 @@
-// edaV2, the grid of the EDA of a Resource: a row per field, a column per EDA-Probe that applies, grouped by EDA-Step.
-// Shared by edav2-overview.html and edav2-resource.html, with edav2-grid.css. Placeholder content only.
-// EDAV2.mount(element, 'weekly' | 'leads') draws the filter on the EDA-Step, the legend, the grid and its foot into the
-// element, and returns the Resource, the count of each state and a way to hear when it draws again.
+// edaV2, the EDA of a Resource: its data, and the grid of it, a row per field and a column per EDA-Probe that applies,
+// grouped by EDA-Step. Used by edav2-resource.html, with edav2-grid.css; edav2-cell.js draws the page of one cell.
+// Placeholder content only.
+// EDAV2.model('weekly' | 'leads') gives a Resource with what applies where and the state of each cell.
+// EDAV2.mount(element, 'weekly' | 'leads') draws the legend and the grid into the element, and returns the Resource and
+// the count of each state.
 window.EDAV2 = (() => {
   // The catalogue of EDA-Probes, per EDA-Step, with for each model type whether it is Must (M), Should (S), Could (C)
   // or not offered (-), in the order event, state, fact, dimension, aggregate, other; and the fields it applies to.
@@ -11,30 +13,54 @@ window.EDAV2 = (() => {
   const isNum = (f) => f.kind === 'number';
   const isText = (f) => f.kind === 'text';
   const PROBES = [
-    { id: 'grain', name: 'The Grain holds', step: 'Basis', level: 'MMMMMM', on: (f) => f.grain },
-    { id: 'daterange', name: 'Date range', step: 'Basis', level: 'MMM-M-', on: isDate },
-    { id: 'volume', name: 'Volume over time', step: 'Basis', level: 'MCM-M-', on: isDate },
-    { id: 'settling', name: 'Settling between reruns', step: 'Basis', level: 'S-S-C-', on: (f) => isDate(f) || f.key },
-    { id: 'changes', name: 'How often things change', step: 'Basis', level: '-C----', on: (f) => f.updated },
-    { id: 'nulls', name: 'Nulls', step: 'Gaps', level: 'MMMMMM', on: () => true },
-    { id: 'disguised', name: 'Disguised nulls', step: 'Gaps', level: 'MMMMMM', on: (f) => f.kind !== 'boolean' },
-    { id: 'cluster', name: 'Where gaps cluster', step: 'Gaps', level: 'SSSCSC', on: () => true },
-    { id: 'numbers', name: 'Distribution of numbers', step: 'Weight', level: 'MMMMMM', on: isNum },
-    { id: 'categories', name: 'Distribution of categories', step: 'Weight', level: 'MMMMMM', on: isText },
-    { id: 'share', name: 'Share per segment', step: 'Weight', level: 'SSSSSC', on: isText },
-    { id: 'outliers', name: 'Outliers', step: 'Weight', level: 'SSSCSC', on: isNum },
-    { id: 'mode', name: 'The mode', step: 'Weight', level: 'SSSSSS', on: (f) => isText(f) || isNum(f) },
-    { id: 'spread', name: 'Spread', step: 'Weight', level: 'SSMSMS', on: isNum },
-    { id: 'impossible', name: 'Impossible values', step: 'Correctness', level: 'MMMMMM', on: () => true },
-    { id: 'astext', name: 'Numbers or dates as text', step: 'Correctness', level: 'SSSSSS', on: (f) => f.kind === 'text' || f.kind === 'id' },
-    { id: 'variants', name: 'Variants of a category', step: 'Correctness', level: 'SSSMCS', on: isText },
-    { id: 'relationships', name: 'Relationships hold', step: 'Correctness', level: 'MMMMMM', on: (f) => f.mapped },
-    { id: 'datesorder', name: 'Dates in order', step: 'Correctness', level: '-M----', on: (f) => f.created || f.updated },
-    { id: 'addsup', name: 'Adds up to its source', step: 'Correctness', level: '----S-', on: isNum },
-    { id: 'derived', name: 'Derived values agree', step: 'Relations between fields', level: 'CCCCCC', on: isNum },
-    { id: 'differences', name: 'Differences between segments', step: 'Relations between fields', level: 'SCSCSC', on: isNum },
-    { id: 'correlations', name: 'Correlations', step: 'Relations between fields', level: 'CCCCCC', on: isNum },
-    { id: 'chance', name: 'Chance per segment', step: 'Relations between fields', level: 'CCCCCC', on: (f) => f.kind === 'boolean' },
+    { id: 'grain', name: 'The Grain holds', step: 'Basis', level: 'MMMMMM', on: (f) => f.grain,
+      about: 'Checks that the fields of the Grain point at one row only: no two rows share their values.' },
+    { id: 'daterange', name: 'Date range', step: 'Basis', level: 'MMM-M-', on: isDate,
+      about: 'The first and the last date of the field, and how far the last one lies behind today.' },
+    { id: 'volume', name: 'Volume over time', step: 'Basis', level: 'MCM-M-', on: isDate,
+      about: 'How many rows fall in each period of the date, to see gaps, dips and jumps over time.' },
+    { id: 'settling', name: 'Settling between reruns', step: 'Basis', level: 'S-S-C-', on: (f) => isDate(f) || f.key,
+      about: 'Compares the field between two runs of the table, to see whether rows that arrived still change.' },
+    { id: 'changes', name: 'How often things change', step: 'Basis', level: '-C----', on: (f) => f.updated,
+      about: 'How often a row changes over its life, from the date it was last updated.' },
+    { id: 'nulls', name: 'Nulls', step: 'Gaps', level: 'MMMMMM', on: () => true,
+      about: 'How many rows leave the field empty.' },
+    { id: 'disguised', name: 'Disguised nulls', step: 'Gaps', level: 'MMMMMM', on: (f) => f.kind !== 'boolean',
+      about: 'Values that look filled but stand for nothing, such as unknown, n/a, 0 or an empty text.' },
+    { id: 'cluster', name: 'Where gaps cluster', step: 'Gaps', level: 'SSSCSC', on: () => true,
+      about: 'Where the empty values of the field gather: in some periods or segments, rather than spread evenly.' },
+    { id: 'numbers', name: 'Distribution of numbers', step: 'Weight', level: 'MMMMMM', on: isNum,
+      about: 'How the numbers of the field spread: in bins, with the median, the mean and the tail.' },
+    { id: 'categories', name: 'Distribution of categories', step: 'Weight', level: 'MMMMMM', on: isText,
+      about: 'How often each value of the field occurs, and how few values make up most of the rows.' },
+    { id: 'share', name: 'Share per segment', step: 'Weight', level: 'SSSSSC', on: isText,
+      about: 'The share of each value of the field per segment, such as per period or per source.' },
+    { id: 'outliers', name: 'Outliers', step: 'Weight', level: 'SSSCSC', on: isNum,
+      about: 'Values far from the rest, by a rule you choose.' },
+    { id: 'mode', name: 'The mode', step: 'Weight', level: 'SSSSSS', on: (f) => isText(f) || isNum(f),
+      about: 'The most frequent value of the field, and how much of it that value takes.' },
+    { id: 'spread', name: 'Spread', step: 'Weight', level: 'SSMSMS', on: isNum,
+      about: 'How far the values lie apart: the standard deviation, the range of the middle half, and the spread against the mean.' },
+    { id: 'impossible', name: 'Impossible values', step: 'Correctness', level: 'MMMMMM', on: () => true,
+      about: 'Values that cannot be true, by rules you set, such as a negative count or a date in the future.' },
+    { id: 'astext', name: 'Numbers or dates as text', step: 'Correctness', level: 'SSSSSS', on: (f) => f.kind === 'text' || f.kind === 'id',
+      about: 'Text that holds numbers or dates, which would rather have a type of their own.' },
+    { id: 'variants', name: 'Variants of a category', step: 'Correctness', level: 'SSSMCS', on: isText,
+      about: 'Values of a category written in different ways that mean the same, such as Antwerp and Antwerpen.' },
+    { id: 'relationships', name: 'Relationships hold', step: 'Correctness', level: 'MMMMMM', on: (f) => f.mapped,
+      about: 'Whether each value of the field finds its match in the Resource it points to.' },
+    { id: 'datesorder', name: 'Dates in order', step: 'Correctness', level: '-M----', on: (f) => f.created || f.updated,
+      about: 'Whether the dates of a row come in the order they should, such as created before updated.' },
+    { id: 'addsup', name: 'Adds up to its source', step: 'Correctness', level: '----S-', on: isNum,
+      about: 'Whether the figure adds up to what it counts in the table it comes from.' },
+    { id: 'derived', name: 'Derived values agree', step: 'Relations between fields', level: 'CCCCCC', on: isNum,
+      about: 'Whether a value computed from other fields agrees with them.' },
+    { id: 'differences', name: 'Differences between segments', step: 'Relations between fields', level: 'SCSCSC', on: isNum,
+      about: 'How the field differs between segments, such as per source or per region.' },
+    { id: 'correlations', name: 'Correlations', step: 'Relations between fields', level: 'CCCCCC', on: isNum,
+      about: 'How strongly numeric fields move together.' },
+    { id: 'chance', name: 'Chance per segment', step: 'Relations between fields', level: 'CCCCCC', on: (f) => f.kind === 'boolean',
+      about: 'The chance of yes per segment.' },
   ];
   const LEVEL = { M: 'Needed', S: 'Suggested', C: 'On request' };
 
@@ -122,22 +148,11 @@ window.EDAV2 = (() => {
     },
   };
 
-  // A toast says what a click would open: the page of a cell is not drawn yet.
-  function toastEl() {
-    let el = document.querySelector('.v2-toast');
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'v2-toast';
-      el.setAttribute('role', 'status');
-      el.setAttribute('aria-live', 'polite');
-      el.hidden = true;
-      document.body.append(el);
-    }
-    return el;
-  }
-
-  function mount(root, which) {
-    const R = RESOURCES[which] || RESOURCES.weekly;
+  // A Resource with what applies where: the level of an EDA-Probe for its model type, the group a cell is part of, and
+  // the state of each cell.
+  function model(which) {
+    const key = RESOURCES[which] ? which : 'weekly';
+    const R = RESOURCES[key];
     const levelOf = (p) => p.level[TYPES.indexOf(R.type)];
     const groupOf = (p, f) => R.groups.find((g) => g.probe === p.id && g.fields.includes(f.name));
     const applies = (p, f) => levelOf(p) !== '-' && p.on(f);
@@ -150,16 +165,12 @@ window.EDAV2 = (() => {
       return levelOf(p) === 'M' && (f.key || f.grain) ? 'needed' : 'open';
     }
     // Only the EDA-Probes that apply to at least one field get a column.
-    const COLUMNS = PROBES.filter((p) => R.fields.some((f) => applies(p, f)));
-    let step = 'all';
-    const chosen = new Set();
-    const shown = () => COLUMNS.filter((p) => step === 'all' || p.step === step);
-
-    // The count of a state over the columns given: a group counts once, as one result.
-    function counts(cols) {
+    const columns = PROBES.filter((p) => R.fields.some((f) => applies(p, f)));
+    // The count of a state over all columns: a group counts once, as one result.
+    function counts() {
       const n = Object.fromEntries(Object.keys(STATES).map((k) => [k, 0]));
       const seen = new Set();
-      for (const p of cols) for (const f of R.fields) {
+      for (const p of columns) for (const f of R.fields) {
         const s = stateOf(p, f);
         if (s === 'na') continue;
         const g = groupOf(p, f);
@@ -168,29 +179,29 @@ window.EDAV2 = (() => {
       }
       return n;
     }
+    const href = (p, f) => `?resource=${key}&cell=${p.id}.${f.name}`;
+    return { key, R, levelOf, groupOf, applies, stateOf, columns, counts, href };
+  }
 
-    root.innerHTML = `<div class="v2-bar">
-        <span class="lbl">Step</span><div class="v2-steps" data-v2="steps" role="group" aria-label="Show the columns of one EDA-Step"></div>
-        <span class="lbl">States</span><div class="v2-legend" data-v2="legend" role="group" aria-label="The states, each a filter"></div>
-      </div>
-      <div class="v2-wrap" data-v2="wrap"><table class="v2-grid" data-v2="grid"></table></div>
-      <div class="v2-foot"><span><span class="dot"></span>A dot in the corner of a cell: one result shared with other fields; hover it to see them.</span><span>Click a cell to open it.</span></div>`;
-    const stepsEl = root.querySelector('[data-v2=steps]');
+  function mount(root, which) {
+    const M = model(which);
+    const { R, stateOf, groupOf, levelOf } = M;
+    const cols = M.columns;
+    const chosen = new Set();
+
+    root.innerHTML = `<div class="v2-legend" data-v2="legend" role="group" aria-label="The states, each a filter"></div>
+      <div class="v2-wrap" data-v2="wrap"><table class="v2-grid" data-v2="grid"></table></div>`;
     const legendEl = root.querySelector('[data-v2=legend]');
     const grid = root.querySelector('[data-v2=grid]');
-    const listeners = [];
 
-    function drawBar() {
-      const steps = ['all', ...STEPS.filter((s) => COLUMNS.some((p) => p.step === s))];
-      stepsEl.innerHTML = steps.map((s) => `<button type="button" class="seg ${s === step ? 'on' : ''}" data-step="${s}" aria-pressed="${s === step}">${s === 'all' ? 'All' : s}</button>`).join('');
-      const n = counts(shown());
+    function drawLegend() {
+      const n = M.counts();
       legendEl.innerHTML = GROUPS.map(([name, list]) => `<span class="v2-group"><b>${name}</b>${list.map((s) => `<button type="button" class="v2-chip" data-state="${s}" aria-pressed="${chosen.has(s)}" title="${STATES[s].title}" ${n[s] || chosen.has(s) ? '' : 'disabled'}>${icon(s)}${STATES[s].label}<span class="n">${n[s]}</span></button>`).join('')}</span>`).join('')
         + `<span class="v2-na">${icon('na')}Does not apply</span>`
         + (chosen.size ? '<button type="button" class="v2-clear" data-clear>Show all</button>' : '');
     }
 
     function drawGrid() {
-      const cols = shown();
       const spans = [];
       for (const p of cols) { const last = spans[spans.length - 1]; if (last && last.step === p.step) last.n += 1; else spans.push({ step: p.step, n: 1 }); }
       // The first column of each EDA-Step has a line on its left.
@@ -204,23 +215,20 @@ window.EDAV2 = (() => {
           const shared = g && g.fields.length > 1 ? `, one result with ${g.fields.filter((x) => x !== f.name).join(', ')}` : '';
           const fade = chosen.size && !chosen.has(s) ? 'fade' : '';
           const label = s === 'na' ? `${p.name} does not apply to ${f.name}` : `${p.name} on ${f.name}: ${STATES[s].title}`;
-          const btn = s === 'na'
+          // A cell that applies is a link to its page; one that does not apply is no link.
+          const cell = s === 'na'
             ? `<span class="cell na" title="${label}">${icon('na')}</span>`
-            : `<button type="button" class="cell t-${s} ${shared ? 'in-group' : ''}" data-cell="${p.id}|${f.name}" aria-label="${label}${shared}" title="${label}${shared}">${icon(s)}</button>`;
-          return `<td class="${firsts.has(p.id) ? 'first' : ''} ${fade}" data-col="${p.id}" data-field="${f.name}">${btn}</td>`;
+            : `<a class="cell ${shared ? 'in-group' : ''}" href="${M.href(p, f)}" data-cell="${p.id}|${f.name}" aria-label="${label}${shared}" title="${label}${shared}">${icon(s)}</a>`;
+          return `<td class="${firsts.has(p.id) ? 'first' : ''} ${fade}" data-col="${p.id}" data-field="${f.name}">${cell}</td>`;
         }).join('');
         return `<tr><th class="fcol" scope="row"><span class="fk"><span><code>${f.name}</code>${f.key ? '<i class="ph ph-key key" title="Key Field" aria-label="Key Field"></i>' : ''}</span><span class="ftype">${KIND[f.kind]}</span></span></th>${cells}</tr>`;
       });
-      const none = `<tr><th class="fcol"></th><td class="v2-none" colspan="${cols.length}">No field has these states in these columns.</td></tr>`;
+      const none = `<tr><th class="fcol"></th><td class="v2-none" colspan="${cols.length}">No field has these states.</td></tr>`;
       grid.innerHTML = `${head}<tbody>${rows.length ? rows.join('') : none}</tbody>`;
     }
 
-    function draw() { drawBar(); drawGrid(); listeners.forEach((fn) => fn()); }
+    function draw() { drawLegend(); drawGrid(); }
 
-    stepsEl.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-step]');
-      if (b) { step = b.dataset.step; draw(); }
-    });
     legendEl.addEventListener('click', (e) => {
       const b = e.target.closest('[data-state]');
       if (b) { const s = b.dataset.state; if (chosen.has(s)) chosen.delete(s); else chosen.add(s); draw(); }
@@ -230,17 +238,13 @@ window.EDAV2 = (() => {
     // Hovering a cell lights up that cell and the name of its EDA-Probe; the other cells of the column stay white. A cell
     // of a group also lights up the other fields of that group, which share its result.
     const unlit = () => grid.querySelectorAll('.lit').forEach((el) => el.classList.remove('lit'));
-    const at = (b) => {
-      const [pid, fname] = b.dataset.cell.split('|');
-      const p = PROBES.find((x) => x.id === pid);
-      const f = R.fields.find((x) => x.name === fname);
-      return { p, f, s: stateOf(p, f), g: groupOf(p, f) };
-    };
     grid.addEventListener('pointerover', (e) => {
       const b = e.target.closest('[data-cell]');
       unlit();
       if (!b) return;
-      const { p, g } = at(b);
+      const [pid, fname] = b.dataset.cell.split('|');
+      const p = PROBES.find((x) => x.id === pid);
+      const g = groupOf(p, R.fields.find((x) => x.name === fname));
       b.closest('td').classList.add('lit');
       grid.querySelector(`th[data-col="${p.id}"]`)?.classList.add('lit');
       if (g && g.fields.length > 1) {
@@ -249,25 +253,9 @@ window.EDAV2 = (() => {
     });
     grid.addEventListener('pointerleave', unlit);
 
-    // A click opens the page of the cell; that page is not drawn yet, so here a click only says what comes.
-    const toast = toastEl();
-    let hide;
-    grid.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-cell]');
-      if (!b) return;
-      const { p, f, s, g } = at(b);
-      const shared = g && g.fields.length > 1 ? `, one result with ${g.fields.filter((x) => x !== f.name).map((x) => `<code>${x}</code>`).join(', ')}` : '';
-      toast.innerHTML = s === 'open' || s === 'needed'
-        ? `<b>${p.name}</b> on <code>${f.name}</code>: here opens its page, with what the EDA-Probe is, its settings for this field and Apply and run. Not drawn yet.`
-        : `<b>${p.name}</b> on <code>${f.name}</code>${shared}: here opens its page, with its result and the reading. Not drawn yet.`;
-      toast.hidden = false;
-      clearTimeout(hide);
-      hide = setTimeout(() => { toast.hidden = true; }, 4200);
-    });
-
     draw();
-    return { R, columns: COLUMNS, counts: () => counts(COLUMNS), onDraw: (fn) => { listeners.push(fn); fn(); } };
+    return M;
   }
 
-  return { mount, RESOURCES };
+  return { mount, model, RESOURCES, PROBES, STATES, LEVEL, KIND, icon };
 })();

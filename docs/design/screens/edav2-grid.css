@@ -1,10 +1,7 @@
-/* edaV2, the grid of the EDA of a Resource: a row per field, a column per EDA-Probe. Shared by edav2-overview.html
-   and edav2-resource.html, with edav2-grid.js. Placeholder content only. */
-/* The bar above the grid: the filter on the EDA-Step and the legend, which filters on states. */
-.v2-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; align-items: center; padding-bottom: 12px; }
-.v2-bar > .lbl { font-size: var(--text-meta); color: var(--text-muted); }
-.v2-steps { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-sub); justify-self: start; }
-.v2-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+/* edaV2, the grid of the EDA of a Resource: a row per field, a column per EDA-Probe. Used by edav2-resource.html,
+   with edav2-grid.js. Placeholder content only. */
+/* The legend above the grid, which filters on states. */
+.v2-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding-bottom: 12px; }
 .v2-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .v2-group > b { font-size: var(--text-meta); font-weight: 500; color: var(--text-secondary); margin-right: 4px; }
 .v2-chip { display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: var(--text-small); padding: 3px 10px 3px 8px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-secondary); box-shadow: inset 0 0 0 1px var(--tint-active); cursor: pointer; }
@@ -48,8 +45,8 @@
 .v2-grid td.fade .cell { opacity: .22; }
 .v2-grid td.v2-none { height: 64px; text-align: left; padding-left: 14px; color: var(--text-muted); }
 
-/* A cell: its state as an icon, in the colour of its group; a cell that needs you has a tint. */
-.cell { display: inline-grid; place-items: center; width: 34px; height: 28px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font-size: 17px; cursor: pointer; padding: 0; }
+/* A cell: its state as an icon, in the colour of its group, without a background. */
+.cell { display: inline-grid; place-items: center; width: 34px; height: 28px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font-size: 17px; cursor: pointer; padding: 0; text-decoration: none; }
 .cell:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 1px; }
 .cell.na { cursor: default; }
 .st { line-height: 1; }
@@ -62,14 +59,5 @@
 .st-expected { color: var(--col-teal-ink); }
 .st-known { color: var(--col-slate); }
 .st-problem { color: var(--signal-urgent); }
-.cell.t-needed, .cell.t-toread { background: color-mix(in srgb, var(--signal-warn) 13%, transparent); }
-.cell.t-problem { background: color-mix(in srgb, var(--signal-urgent) 12%, transparent); }
 .cell.in-group { position: relative; }
 .cell.in-group::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .5; }
-
-.v2-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
-.v2-foot .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--text-muted); margin-right: 5px; vertical-align: 1px; }
-
-/* A click says what comes; the page of a cell is not drawn yet. */
-.v2-toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 40; max-width: min(560px, calc(100vw - 32px)); padding: 10px 16px; border-radius: var(--radius-md); background: var(--text-primary); color: var(--surface-solid); font-size: var(--text-small); line-height: 1.45; box-shadow: var(--sheet-shadow); }
-.v2-toast b { font-weight: 500; }

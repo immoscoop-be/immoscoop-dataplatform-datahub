@@ -1,0 +1,119 @@
+/* edaV2, the page of one cell: one EDA-Probe on one field. Used by edav2-resource.html, with edav2-cell.js.
+   Placeholder content only. */
+.c2 { display: grid; gap: 14px; }
+
+/* On top: back to the grid, and the row of the field as in the grid, its other EDA-Probes one click away. */
+.c2-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.c2-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; padding: 5px 10px 5px 8px; border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1px var(--tint-active); }
+.c2-back:hover { background: var(--tint-hover); color: var(--text-primary); }
+.c2-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 0; padding: 2px 6px 2px 12px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-hover); }
+.c2-sf { display: inline-flex; align-items: baseline; gap: 6px; margin-right: 8px; font-size: var(--text-small); }
+.c2-sf code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; color: var(--text-primary); }
+.c2-sf .ph-key { color: var(--text-muted); font-size: 12px; }
+.c2-sf .ftype { font-size: var(--text-meta); color: var(--text-muted); }
+.c2-strip .cell { width: 30px; height: 30px; font-size: 16px; }
+.c2-strip .cell:hover { background: var(--tint-hover); }
+.c2-strip .cell.here { box-shadow: inset 0 0 0 1.5px var(--text-primary); }
+
+/* Its name, what it is for this model type, and the state of the cell. */
+.c2-head { display: flex; align-items: flex-start; gap: 16px; }
+.c2-head > div { flex: 1; min-width: 0; }
+.c2-head h2 { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -.01em; }
+.c2-on { font-weight: 400; color: var(--text-secondary); }
+.c2-on code, .c2 h3 code { font-family: var(--font-mono, ui-monospace, monospace); font-size: .88em; }
+.c2-head .meta { display: block; margin-top: 3px; }
+.c2-state { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--text-small); padding: 4px 12px 4px 9px; border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1px var(--tint-active); }
+
+/* A group: one result on several fields. */
+.c2-group { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+.c2-group > i { font-size: 16px; margin-top: 2px; color: var(--text-secondary); }
+.c2-group p { margin: 0; }
+.c2-group a { color: inherit; }
+.c2-group code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+
+/* The body: on the left what it does, its settings and Run, on the grey; on the right its result and the reading. */
+.c2-body { display: grid; grid-template-columns: minmax(260px, 330px) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 1100px) { .c2-body { grid-template-columns: 1fr; } }
+.c2-side { padding: 16px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+.c2-side h3 { margin: 0 0 6px; font-size: var(--text-meta); font-weight: 500; color: var(--text-secondary); text-transform: none; }
+.c2-side h3 + p { margin: 0 0 18px; }
+.c2-set { display: grid; gap: 6px; margin-bottom: 12px; }
+.c2-setl { font-size: var(--text-meta); color: var(--text-muted); }
+.c2-set select, .c2-set input[type=text] { width: 100%; font: var(--text-small)/1.5 var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: var(--radius-sm); padding: 6px 10px; box-shadow: inset 0 0 0 1px var(--tint-active); }
+.c2-check { display: flex; align-items: center; gap: 8px; }
+.c2-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0; }
+.c2-chips .code-chip { background: var(--surface-solid); }
+.c2-chips .code-chip.this { color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-secondary); }
+.c2-add { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 6px; padding: 3px 8px; border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-secondary); cursor: pointer; border-radius: var(--radius-chip); }
+.c2-add:hover { background: var(--tint-hover); }
+.c2-setnote { display: block; }
+.c2-run { display: grid; justify-items: start; gap: 6px; margin-top: 16px; }
+.c2-pre { display: block; }
+.c2-changed { display: flex; gap: 6px; margin: 0; color: var(--signal-warn); }
+.c2-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
+.c2-links .text-link { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.c2-off { border: 0; background: none; font: inherit; font-size: var(--text-small); color: var(--text-muted); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.c2-off code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+
+/* The result: its picture on the left, its numbers on the right, and Data Hub's sentence under them. */
+.c2-main { display: grid; gap: 12px; }
+.c2-result { padding: 14px 18px 16px; border-radius: var(--radius-surface); box-shadow: inset 0 0 0 1px var(--tint-active); background: var(--surface-solid); }
+.c2-rhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; font-size: var(--text-small); }
+.c2-rhead b { font-weight: 500; }
+.c2-rbody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 28px; }
+.c2-chart { flex: 0 1 340px; min-width: 240px; }
+.c2-svg { display: block; width: 100%; max-width: 380px; height: auto; overflow: visible; }
+/* The data in olive, apart from the colours of the states; what is wrong in the colour of A problem. */
+.c2-bar { fill: var(--col-olive); }
+.c2-bar.soft { fill: color-mix(in srgb, var(--col-olive) 30%, transparent); }
+.c2-bar.urgent { fill: var(--signal-urgent); }
+.c2-heat { fill: var(--col-olive); }
+.c2-dot { fill: var(--text-secondary); }
+.c2-mark { stroke: var(--text-secondary); stroke-width: 1.5; }
+.c2-mark.dash { stroke-dasharray: 3 3; }
+.c2-mark.strong { stroke: var(--text-primary); stroke-width: 2.5; }
+.c2-ax { font: 10px var(--font-family); fill: var(--text-muted); text-anchor: middle; }
+.c2-ax.start { text-anchor: start; }
+.c2-ax.end { text-anchor: end; }
+.c2-lab { font: 10px var(--font-family); fill: var(--text-secondary); }
+.c2-lab.mid { text-anchor: middle; }
+.c2-num { font: 500 11px var(--font-family); fill: var(--text-primary); text-anchor: middle; }
+.c2-num.on { fill: var(--surface-solid); }
+.c2-nums { border-collapse: collapse; font-size: var(--text-small); flex: 1 1 180px; }
+.c2-nums th, .c2-nums td { border: 0; border-bottom: 1px solid var(--tint-hover); }
+.c2-nums tr:last-child th, .c2-nums tr:last-child td { border-bottom: 0; }
+.c2-nums th { font-weight: 400; color: var(--text-secondary); text-align: left; padding: 3px 18px 3px 0; }
+.c2-nums td { text-align: right; font-variant-numeric: tabular-nums; padding: 3px 0; white-space: nowrap; }
+.c2-says { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--tint-hover); font-size: var(--text-small); line-height: 1.5; }
+
+/* Not run yet: the place of its result, with what it will look like, faint. */
+.c2-empty { display: grid; place-items: center; gap: 10px; min-height: 240px; text-align: center; box-shadow: inset 0 0 0 1.5px var(--tint-active); background: none; }
+.c2-empty p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+.c2-ghost { width: 100%; max-width: 380px; opacity: .22; filter: grayscale(1); }
+.c2-spin { display: inline-block; margin-right: 6px; animation: c2-spin 1s linear infinite; }
+@keyframes c2-spin { to { transform: rotate(360deg); } }
+.c2-placeholder { display: flex; align-items: center; gap: 12px; padding: 22px 16px; border-radius: var(--radius-md); background: var(--surface-sub); color: var(--text-muted); font-size: var(--text-small); }
+.c2-placeholder i { font-size: 22px; }
+.c2-placeholder p { margin: 0; }
+
+/* The reading: waiting, with a dashed edge and the warm colour; given; or not needed. */
+.c2-read { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px; border-radius: var(--radius-surface); box-shadow: inset 0 0 0 1px var(--tint-active); font-size: var(--text-small); line-height: 1.5; }
+.c2-read > .st { font-size: 20px; margin-top: 1px; }
+.c2-read > div { flex: 1; min-width: 0; }
+.c2-read p { margin: 2px 0 0; }
+.c2-read b { font-weight: 500; }
+.c2-read.wait { display: grid; gap: 12px; box-shadow: none; outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; background: color-mix(in srgb, var(--signal-warn) 5%, transparent); }
+.c2-readh { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.c2-readh code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.c2-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 900px) { .c2-choices { grid-template-columns: 1fr; } }
+.c2-choice { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border: 0; border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.c2-choice:hover { box-shadow: inset 0 0 0 1px var(--text-secondary); }
+.c2-choice.on { box-shadow: inset 0 0 0 2px var(--text-primary); }
+.c2-choice .st { font-size: 18px; margin-top: 1px; }
+.c2-choice b { display: block; font-weight: 500; }
+.c2-choice .meta { display: block; font-size: var(--text-meta); line-height: 1.4; }
+.c2-note { margin: 0; }
+.c2-readf { display: flex; justify-content: flex-end; gap: 8px; }
+.c2-read.done code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+.c2-read.nothing { box-shadow: none; background: var(--surface-sub); }
