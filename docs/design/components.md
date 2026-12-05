@@ -92,6 +92,7 @@ These are the behaviours the prototypes repeat across screens. Each belongs to o
 | Copy button | an icon button next to what it copies | **Copy** | object header, results, Excel key | [FR-LN-06](../requirements/functional/07-log-and-notifications.md#fr-ln-06) |
 | Gauge | a bar with the two thresholds and what a run reads | – | Pre-flight, size check | [DEC-SR-29](../requirements/functional/04-stacks-and-resources.md#dec-sr-29) |
 | Date field | a day written as Data Hub writes it, 1 Apr 2024; empty, what that means, such as from the start; a period's days between shaded | A calendar on a click, from Monday, with the empty side and Today; a day typed day first, 1/4/2024 or 1 apr 2024 | the period of a Known Gap, a Parameter of a Lens, Reliable since | [DEC-UX-393](principles.md#dec-ux-393), [DEC-UX-399](principles.md#dec-ux-399) |
+| Chart | a chart drawn with Apache ECharts, as SVG, in the theme made from the tokens: lines and bars, with its tooltip, zoom, brush and marks; as wide as its frame, as high as the chart needs | Turns with the theme of the page and is drawn again when its frame changes size; tells a click, a pointer on a part, a brush and a zoom; a screen reader reads its description, and its parts take no keyboard focus; loads ECharts when it is first shown | the charts of the EDA, once drawn with ECharts | [DEC-UX-417](principles.md#dec-ux-417), [DEC-UX-418](principles.md#dec-ux-418), [DEC-UX-424](principles.md#dec-ux-424) |
 
 ## 3 · Data Hub marks
 

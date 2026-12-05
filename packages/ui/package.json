@@ -32,6 +32,7 @@
     "@lezer/highlight": "1.2.5",
     "@phosphor-icons/core": "2.1.1",
     "@xyflow/svelte": "1.7.0",
+    "echarts": "6.1.0",
     "sql-formatter": "15.9.0"
   },
   "peerDependencies": {
