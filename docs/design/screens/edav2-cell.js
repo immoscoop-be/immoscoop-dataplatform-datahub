@@ -2,7 +2,7 @@
 // Used by edav2-resource.html (?cell=probe.field), with edav2-cell.css and the data of edav2-grid.js.
 // Placeholder content only. EDAV2.cell(element, 'weekly' | 'leads', 'probe.field') draws it into the element.
 (() => {
-  const { model, PROBES, STATES, LEVEL, icon, drawing } = window.EDAV2;
+  const { model, PROBES, STATES, NOTE_STATES, LEVEL, icon, drawing } = window.EDAV2;
 
   // Who works on the EDA of each Resource, and when; what one run of an EDA-Probe on a field reads.
   const WHO = { weekly: 'An Claes', leads: 'Dirk Vos' };
@@ -50,7 +50,7 @@
       ran: 'Ran on 28 Oct 2026', chart: 'weeks',
       numbers: [['Weeks', '98'], ['Rows a week, usually', '30 to 34'], ['Lowest', '21, week of 26 Oct'], ['Empty weeks', '0']],
       says: 'The week of 26 Oct 2026 has 21 rows, against 30 to 34 in the other weeks: 9 sources have no row that week.',
-      read: 'The partner feeds were late that week; the Data Team loads it again.', on: '28 Oct 2026',
+      on: '28 Oct 2026',
     },
     'weekly|spread|lead_count': {
       ran: 'Ran just now', chart: 'box',
@@ -66,7 +66,7 @@
       ran: 'Ran on 22 Nov 2026', chart: 'grain',
       numbers: [['Combinations', '9,840'], ['On one row', '9,840'], ['On two rows or more', '0']],
       says: 'Every week and lead source has exactly one row.',
-      read: 'One row per week and source, as it should be.', on: '22 Nov 2026',
+      on: '22 Nov 2026',
     },
     'leads|correlations': {
       ran: 'Ran on 3 Dec 2026', chart: 'matrix',
@@ -176,7 +176,9 @@
     let result = ['open', 'needed', 'notrun'].includes(state) ? null : (resultOf(key, p, f) || { generic: true, ran: 'Ran on 25 Nov 2026' });
     // Seen (DEC-ED-78): the result was looked at; what is known about it is in its Notes. A result read before counts
     // as seen, by who read it and when.
-    let seen = result && state !== 'toread' && state !== 'changed' ? { by: WHO[key], on: (result && result.on) || '25 Nov 2026' } : null;
+    let seen = result && M.runOf(p, f) === 'seen' ? { by: WHO[key], on: (result && result.on) || '25 Nov 2026' } : null;
+    // What the cell shows once it ran: its strongest Note in force, else To read, Seen or Nothing found (DEC-ED-78).
+    const ranAs = (run) => { const notes = M.notesOf(p, f); return notes.length ? notes[0].type : run; };
     let changed = false;
     let entering = false;
     // The block of the explanation and the settings is open in the first step and folded in the second; it plays its
@@ -277,10 +279,11 @@
     // In the head of the result, once its settings changed since it ran: Run again, whether the block is folded or not.
     const staleNote = () => `<span class="c2-stale" ${stale() && state !== 'running' ? '' : 'hidden'}><i class="ph ph-arrow-clockwise"></i>Its settings changed since this run<button type="button" class="btn-primary sm" data-run>Run again</button></span>`;
 
-    // Seen, in the head of the result pane: the result was looked at. Without a Note it says the result is fine.
+    // Seen, in the head of the result pane: the result was looked at. Without a Note it says the result is fine. Nothing
+    // found is Data Hub's own check and needs no look.
     const seenBox = () => (seen
-      ? `<span class="c2-seen on">${icon('expected')}Seen by ${seen.by} · ${seen.on}<button type="button" class="c2-undo" data-unseen>Undo</button></span>`
-      : '<button type="button" class="btn-quiet outline sm c2-seen" data-seen><i class="ph ph-eye"></i>Mark as seen</button>');
+      ? `<span class="c2-seen on">${icon('seen')}Seen by ${seen.by} · ${seen.on}<button type="button" class="c2-undo" data-unseen>Undo</button></span>`
+      : state === 'nothing' ? '' : '<button type="button" class="btn-quiet outline sm c2-seen" data-seen><i class="ph ph-eye"></i>Mark as seen</button>');
 
     // The result pane, over the whole width, in two parts (Max, 2026-12-05). On top, what the EDA-Probe found on this
     // field: its picture and numbers with Data Hub's sentence, different per EDA-Probe and to be designed one by one;
@@ -302,12 +305,19 @@
         </section>`;
     }
 
+    // The state of the cell after its name: for a Note, its kind and how many Notes are in force on this result.
+    function headState() {
+      if (state === 'running') return `${icon('notrun')}Running`;
+      if (NOTE_STATES.includes(state)) { const n = M.notesOf(p, f).length; return `${icon(state)}${STATES[state].label}${n > 1 ? ` · ${n} Notes` : ''}`; }
+      return `${icon(shown(state))}${STATES[state].label}`;
+    }
+
     function draw() {
       const whyHere = lvl === 'M' && (f.key || f.grain) ? `Needed for an ${R.type} on its Key Fields, before 4 · Explored.` : `${LEVEL[lvl]} for an ${R.type}.`;
       root.innerHTML = `<div class="c2">
         <div class="c2-head">
           <a class="c2-back" href="${backHref}" title="Overview of the fields" aria-label="Back to the overview of the fields"><i class="ph ph-arrow-left"></i></a>
-          <div class="c2-name"><h2>${p.name} <span class="c2-on">on ${code(f.name)}</span><span class="c2-state">${state === 'seen' ? `${icon('expected')}Seen` : `${icon(shown(state))}${state === 'running' ? 'Running' : STATES[state].label}`}</span></h2><p class="meta">${p.step} · ${whyHere}</p></div>
+          <div class="c2-name"><h2>${p.name} <span class="c2-on">on ${code(f.name)}</span><span class="c2-state">${headState()}</span></h2><p class="meta">${p.step} · ${whyHere}</p></div>
           ${pager()}
         </div>
         ${partners.length ? `<div class="c2-group"><i class="ph ph-link-simple"></i><p>One result with ${partners.map((n) => `<a href="${M.href(p, R.fields.find((x) => x.name === n))}">${code(n)}</a>`).reduce((a, b, i, all) => (i === all.length - 1 ? `${a} and ${b}` : `${a}, ${b}`))}: ${p.name} runs once on the ${['', '', 'two', 'three', 'four', 'five'][partners.length + 1] || partners.length + 1} fields, and its result, its Notes and whether it was seen are the same on each of them.</p></div>` : ''}
@@ -315,7 +325,7 @@
         ${second() ? `<div class="c2-out ${entering ? 'enter' : ''}">${resultPane()}</div>` : ''}
       </div>`;
       const host = root.querySelector('[data-notes]');
-      if (host) window.EDAV2.notes(host, { which: key, fields: R.fields, field: f, probe: p });
+      if (host) window.EDAV2.notes(host, { which: key, fields: R.fields, field: f, probe: p, group: partners.length > 0 });
       entering = false;
       if (play && blockOpen) playDrawing();
       play = false;
@@ -328,7 +338,7 @@
       draw();
       setTimeout(() => {
         result = { ...(resultOf(key, p, f) || { generic: true }), ran: 'Ran just now' };
-        state = result.chart === 'filled' ? 'nothing' : 'toread';
+        state = ranAs(result.chart === 'filled' ? 'nothing' : 'toread');
         changed = false; seen = null;
         entering = true;
         draw();
@@ -338,8 +348,8 @@
     root.addEventListener('submit', (e) => { e.preventDefault(); run(); });
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-run]')) { run(); return; }
-      if (e.target.closest('[data-seen]')) { seen = { by: who, on: 'today' }; if (state === 'toread') state = 'seen'; draw(); return; }
-      if (e.target.closest('[data-unseen]')) { seen = null; if (state === 'seen') state = 'toread'; draw(); return; }
+      if (e.target.closest('[data-seen]')) { seen = { by: who, on: 'today' }; state = ranAs('seen'); draw(); return; }
+      if (e.target.closest('[data-unseen]')) { seen = null; state = ranAs('toread'); draw(); return; }
       if (e.target.closest('[data-off]')) { result = null; seen = null; changed = false; state = lvl === 'M' && (f.key || f.grain) ? 'needed' : 'open'; blockOpen = true; play = true; draw(); return; }
       if (e.target.closest('button[data-set]')) settingChanged();
     });

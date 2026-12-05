@@ -5,15 +5,15 @@
   is an exercise next to the current EDA: it starts from zero and changes nothing of the EDA in prod, its screens or its
   requirements. A first draft; what it was decided from, with Max on 2026-12-04, until it is written down:
   - The EDA of a Resource is a tab of its page, EDA, after Columns: both go field by field. Its count is the number of
-    results that need you: needed, to read and a problem, a group counted once (Max: yes). There is no separate
+    results that need you: needed, to read and an Issue (A problem until DEC-ED-78), a group counted once (Max: yes). There is no separate
     overview of the EDA any more: the EDA in the rail becomes a list of the Resources whose EDA is in progress, not
     drawn yet (Max: yes).
   - Lineage leaves the tabs, and moves under the sub menu of the Overview, if the EDA tab works (Max). That sub menu is
     not drawn again here: the Overview tab opens the current one, resource-overview.html.
   - The grid: a row per field, a column per EDA-Probe that applies to at least one field, grouped by EDA-Step; every
     EDA-Probe is applied to a field, or to a group of fields that share one result. The field and its type stay on the
-    left and the head on top; the names of the EDA-Probes are turned. Ten states per cell. The legend above it is the
-    filter on states, in three groups, Needs you, Fine and Not done yet, each with its count of results; there is no
+    left and the head on top; the names of the EDA-Probes are turned. Eleven states per cell. The legend above it is the
+    filter on states, in three groups, Needs you, Done and Not done yet, each with its count of results; there is no
     filter on the EDA-Step (Max). The icons have no background, and the grid has no note under it (Max).
   - A run from a cell runs on that field alone; the other fields keep the result of their own last run (DEC-ED-77).
     A setting that holds for every field, the measure of Volume over time, what Distribution of categories weighs by
@@ -23,9 +23,9 @@
   - Hovering a cell lights up that cell and the name of its EDA-Probe, without a border in the cell; the other cells of
     the column stay white (Max). A cell of a group also lights up the other fields of that group.
   - A click on a cell opens its page (?cell=probe.field), one EDA-Probe on one field: its own settings, its own query,
-    its own result and reading. Above both steps: its name on the field, its EDA-Step and why it is there (needed for
+    its own result and its Notes. Above both steps: its name on the field, its EDA-Step and why it is there (needed for
     this model type on a Key Field before 4 · Explored, suggested, or on request) and the state of the cell; for a
-    group, a notice: one result with the other fields, named and linked, the same result and reading on each.
+    group, a notice: one result with the other fields, named and linked, the same result and Notes on each.
     Applying it is one screen in two steps (Max, 2026-12-04), reworked the same day (Max):
     - One head line: the back arrow in front of its name, back to the overview of the fields, the grid, on the row of
       this field (?field=), and the state of the cell after its name; on the right, the previous and the next
@@ -73,14 +73,26 @@
     - Drawn as a proposal, to confirm with Max: the folded block shows the settings in short; once a setting changed
       since the result, the head of the result says so with Run again, so that it shows with the block folded; Seen
       as a button in the head of the result, Mark as seen, then who saw it and when, with Undo.
-    - Not redrawn yet: the states of the grid and of the head line still follow the readings; with DEC-ED-78 a cell
-      takes the colour of its strongest Note in force, and Seen.
+    - The states of the grid and of the head line, redrawn to DEC-ED-78 (Max, 2026-12-05: "redraw pls"): a cell that
+      ran shows its strongest Note in force written on it, from this EDA-Probe on this field (or on a field of its
+      group): an Issue, then a Gap, then an Observation, with the icon and colour of the chip of a Note (OP-UX-156);
+      without one, To read until it is looked at, then Seen; Nothing found stays Data Hub's own check, with no Mark as
+      seen. Needs you holds Needed, To read and Issue, as A problem was; Done holds Gap, Observation, Seen and
+      Nothing found, as Known and Expected were; Not done yet is unchanged. Needed became a circle with a plus and To
+      read a dot, as an unread item, so that neither looks like a Gap or an Observation. The title of a cell names
+      its Notes. After the name on the page of a cell, the kind of its strongest Note and how many are in force.
+      Proposed, to confirm with Max: a Note in force wins over Changed since its run, as a changed setting does not
+      take an Issue away; the Notes table on the page of a cell may list more than the cell counts, a Note from this
+      EDA-Probe written on another field whose rows name this one (nulls.week_start shows ISS-212). On a field of a
+      group the table starts from the EDA-Probe alone, as the group shares its Notes.
   The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
   edav2-cell.css.
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
   fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
-  numbers.lead_count (to read), volume.week_start (a problem), nulls.lead_count (nothing found), nulls.office_id (not
-  run), grain.week_start (a group, Expected); on Credit leads, correlations.loan_amount (a group of three, to read).
+  numbers.lead_count (an Issue and an Observation), volume.week_start (a Gap, and a closed one in its history),
+  categories.lead_source (an Observation), impossible.lead_count (Seen), nulls.lead_count (nothing found),
+  nulls.office_id (not run), grain.week_start (a group, Seen); on Credit leads, numbers.surface_m2 (to read),
+  correlations.loan_amount (a group of three, an Observation) and relationships.applicant_id (an Issue).
   Every cell of the grid opens its page; cells beyond these show the place of their result. ?filter=open opens the
   filter form of the Notes table. ?theme=dark.
   Requirements: none yet, as edaV2 starts from zero.
@@ -194,8 +206,11 @@
 </div>
 <div class="proto-switch" role="group" aria-label="Prototype: a cell" id="sw-cells" style="left:110px;right:auto;bottom:62px">Cell
  <a class="seg" href="?cell=spread.lead_count">Needed</a>
- <a class="seg" href="?cell=numbers.lead_count">To read</a>
- <a class="seg" href="?cell=volume.week_start">A problem</a>
+ <a class="seg" href="?resource=leads&amp;cell=numbers.surface_m2">To read</a>
+ <a class="seg" href="?cell=numbers.lead_count">Issue</a>
+ <a class="seg" href="?cell=volume.week_start">Gap</a>
+ <a class="seg" href="?cell=categories.lead_source">Observation</a>
+ <a class="seg" href="?cell=impossible.lead_count">Seen</a>
  <a class="seg" href="?cell=nulls.lead_count">Nothing found</a>
  <a class="seg" href="?cell=nulls.office_id">Not run</a>
  <a class="seg" href="?cell=volume.loaded_at">Changed since its run</a>
@@ -242,11 +257,11 @@
 
   // The count of the tab: the results that need you, over all its columns.
   const n = eda.counts();
-  const needsYou = n.needed + n.toread + n.problem;
+  const needsYou = n.needed + n.toread + n.iss;
   const tabCount = document.getElementById('tab-count');
   tabCount.textContent = needsYou;
   tabCount.hidden = !needsYou;
-  document.getElementById('facts').innerHTML = (n.needed ? `<span class="status need"><i class="ph ph-circle-dashed"></i>${n.needed} needed EDA-Probe${n.needed > 1 ? 's' : ''} to apply before 4 · Explored</span>` : '<span class="status">Every needed EDA-Probe applied</span>')
+  document.getElementById('facts').innerHTML = (n.needed ? `<span class="status need"><i class="ph ph-plus-circle"></i>${n.needed} needed EDA-Probe${n.needed > 1 ? 's' : ''} to apply before 4 · Explored</span>` : '<span class="status">Every needed EDA-Probe applied</span>')
     + `<span class="status"><i class="ph ph-columns"></i>${R.fields.length} fields · ${eda.columns.length} EDA-Probes that apply</span>`;
 }
 </script>
