@@ -11,7 +11,7 @@
 
 ## Responsibilities
 
-- Drawing every chart of Data Hub, for the web app and for Claude, and for other users such as dashboards and documents ([DEC-PF-23](../../requirements/technical/00-platform.md#dec-pf-23))
+- Drawing the charts of the business: those of Reports and the like, in the web app, for dashboards, documents and Claude ([DEC-PF-23](../../requirements/technical/00-platform.md#dec-pf-23), [DEC-PF-35](../../requirements/technical/00-platform.md#dec-pf-35)). The interactive charts of the web app, those a User works with and moves forward from, such as the charts of the EDA, are drawn in the web app with ECharts, not by semgraph; the rules of its chart language holding for them too is proposed in [OP-PF-22](../../requirements/technical/00-platform.md#op-pf-22)
 - Checking a request against the chart language before drawing: what would mislead is refused, what only informs the reader less well is drawn with a warning
 - Telling which question each chart answers, with its contract and examples, so a person or Claude can choose
 
@@ -54,3 +54,4 @@ The version on AWS keeps running, through the internal-tools platform and the fo
 - Its requirements, translated into `docs/requirements`: [OP-PF-16](../../requirements/technical/00-platform.md#op-pf-16)
 - Where its MCP tools live, now that everyone may call it: [OP-PF-17](../../requirements/technical/00-platform.md#op-pf-17)
 - The switch from AWS for its current users: [OP-PF-18](../../requirements/technical/00-platform.md#op-pf-18)
+- Where the line falls between semgraph and ECharts for a chart that is both, such as one on a Lens that a User could brush: [OP-PF-21](../../requirements/technical/00-platform.md#op-pf-21)

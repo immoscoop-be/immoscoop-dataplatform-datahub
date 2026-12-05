@@ -46,12 +46,10 @@
       numbers: [['Rows', '9,840'], ['Empty', '0'], ['Smallest', '1'], ['Median', '6'], ['Mean', '22.4'], ['95th percentile', '96'], ['Largest', '412']],
       says: 'Most weeks a source brings a handful of leads, and a few bring hundreds: the mean, 22.4, lies far above the median, 6.',
     },
-    'weekly|volume|week_start': {
-      ran: 'Ran on 28 Oct 2026', chart: 'weeks',
-      numbers: [['Weeks', '98'], ['Rows a week, usually', '30 to 34'], ['Lowest', '21, week of 26 Oct'], ['Empty weeks', '0']],
-      says: 'The week of 26 Oct 2026 has 21 rows, against 30 to 34 in the other weeks: 9 sources have no row that week.',
-      on: '28 Oct 2026',
-    },
+    // Volume over time: its sentence and numbers come with its chart, from edav2-volume.js.
+    'weekly|volume|week_start': { ran: 'Ran on 2 Dec 2026', chart: 'volume', on: '2 Dec 2026' },
+    'weekly|volume|loaded_at': { ran: 'Ran on 2 Dec 2026', chart: 'volume' },
+    'leads|volume|created_at': { ran: 'Ran today at 06:40', chart: 'volume' },
     'weekly|spread|lead_count': {
       ran: 'Ran just now', chart: 'box',
       numbers: [['Standard deviation', '41.8'], ['Middle half', '2 to 21'], ['Spread against the mean', '1.87']],
@@ -76,7 +74,8 @@
   };
   const resultOf = (key, p, f) => RESULTS[`${key}|${p.id}|${f.name}`] || RESULTS[`${key}|${p.id}`];
 
-  // The pictures of a result: illustrations drawn for the EDA, not charts of semgraph (DEC-UX-325).
+  // The pictures of the results not designed in ECharts yet: illustrations, which give way to real charts once each
+  // is designed (DEC-UX-417).
   const CHARTS = {
     hist() {
       const bins = [['1', 2140], ['2–5', 2610], ['6–10', 1520], ['11–25', 1380], ['26–50', 940], ['51–100', 730], ['101–250', 420], ['251+', 100]];
@@ -86,14 +85,6 @@
         <line x1="${2 * w + w / 2}" y1="8" x2="${2 * w + w / 2}" y2="126" class="c2-mark"/><text x="${2 * w + w / 2 + 4}" y="14" class="c2-lab">median 6</text>
         <line x1="${3 * w + w / 2 + 4}" y1="30" x2="${3 * w + w / 2 + 4}" y2="126" class="c2-mark dash"/><text x="${3 * w + w / 2 + 8}" y="36" class="c2-lab">mean 22.4</text>
         <text x="0" y="162" class="c2-ax start">leads a week, per source</text></svg>`;
-    },
-    weeks() {
-      const v = [32, 33, 31, 34, 32, 33, 30, 32, 33, 34, 31, 32, 33, 32, 31, 33, 34, 32, 33, 31, 32, 33, 21, 32, 33, 32];
-      const w = 13;
-      const bars = v.map((n, i) => { const h = Math.round((n / 36) * 110); return `<rect x="${i * w + 2}" y="${126 - h}" width="${w - 4}" height="${h}" rx="2" class="c2-bar ${n < 25 ? 'urgent' : ''}"/>`; }).join('');
-      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Rows per week over 26 weeks: 30 to 34, and 21 in the week of 26 Oct">${bars}
-        <text x="2" y="142" class="c2-ax start">4 May</text><text x="${8 * w + 2}" y="142" class="c2-ax start">29 Jun</text><text x="${16 * w + 2}" y="142" class="c2-ax start">24 Aug</text><text x="${22 * w + 8}" y="142" class="c2-ax">26 Oct</text>
-        <text x="0" y="162" class="c2-ax start">rows a week, the last 26 weeks</text></svg>`;
     },
     box() {
       const x = (v) => 10 + (Math.log10(v) / Math.log10(412)) * 320;
@@ -181,6 +172,11 @@
     const ranAs = (run) => { const notes = M.notesOf(p, f); return notes.length ? notes[0].type : run; };
     let changed = false;
     let entering = false;
+    // The chart of the result, once drawn, and what is selected on it.
+    let chart = null;
+    let sel = null;
+    const codeOf = (n) => { const x = R.notes.find((y) => y.n === n); return `${{ obs: 'OBS', gap: 'GAP', iss: 'ISS' }[x.type]}-${n}`; };
+    function toast(text) { const t = document.createElement('div'); t.className = 'c2-toast'; t.textContent = text; document.body.append(t); setTimeout(() => t.remove(), 2200); }
     // The block of the explanation and the settings is open in the first step and folded in the second; it plays its
     // drawing when it opens.
     let blockOpen = !(state === 'running' || Boolean(result));
@@ -286,15 +282,21 @@
       : state === 'nothing' ? '' : '<button type="button" class="btn-quiet outline sm c2-seen" data-seen><i class="ph ph-eye"></i>Mark as seen</button>');
 
     // The result pane, over the whole width, in two parts (Max, 2026-12-05). On top, what the EDA-Probe found on this
-    // field: its picture and numbers with Data Hub's sentence, different per EDA-Probe and to be designed one by one;
-    // investigating its query is part of it. Under it, what is documented on this field: the Notes table, set on this
-    // field and from this EDA-Probe.
+    // field, in the same skeleton for every EDA-Probe (Max, 2026-12-05: "a to d yes"): Data Hub's sentence first, its chart
+    // over the whole width, its numbers in a strip under it. Under it, what is documented on this field: the Notes table,
+    // set on this field and from this EDA-Probe, whose Notes the chart draws as well.
+    const factsOf = () => (result.chart === 'volume' ? window.EDAV2.volume.facts(key, f.name) : result);
+    const strip = (numbers) => `<dl class="c2-strip">${numbers.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
     function resultPane() {
       if (state === 'running') return '<section class="c2-result c2-running" aria-label="Result"><p><i class="ph ph-spinner-gap c2-spin"></i>Running ' + p.name + ' on ' + code(f.name) + '…</p></section>';
+      const facts = result.generic ? null : factsOf();
       const found = result.generic
-        ? `<div class="c2-placeholder"><i class="ph ph-image-square"></i><p>The result of ${p.name} on ${code(f.name)}: its picture and numbers are drawn once this EDA-Probe is designed in edaV2.</p></div>`
-        : `<div class="c2-rbody"><div class="c2-chart">${CHARTS[result.chart]()}</div><table class="c2-nums"><tbody>${result.numbers.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table></div>
-          <p class="c2-says">${result.says}</p>`;
+        ? `<div class="c2-placeholder"><i class="ph ph-image-square"></i><p>The result of ${p.name} on ${code(f.name)}: its sentence, chart and numbers are drawn once this EDA-Probe is designed in edaV2.</p></div>`
+        : `<p class="c2-says">${facts.says}</p>
+          <div class="c2-chartbox">${result.chart === 'volume'
+    ? '<div class="c2-ec" data-ec></div><div class="c2-sel" data-sel></div>'
+    : `<div class="c2-chart">${CHARTS[result.chart]()}</div>`}</div>
+          ${strip(facts.numbers)}`;
       return `<section class="c2-result" aria-label="Result">
           <div class="c2-part">
             <div class="c2-rhead"><b>Result</b><span class="meta">${result.ran} by ${who} · read ${READS[key]}${result.generic ? '' : ` · ${ROWS[key]} rows`}</span>${staleNote()}
@@ -304,6 +306,27 @@
           <div class="c2-part c2-notes" data-notes></div>
         </section>`;
     }
+
+    // What is selected on the chart, as a condition of the Row filter read as a sentence (DEC-ED-79), with what to do
+    // next on it: investigate it in Query, write a Note on it with its Scope filled in, or dig into it. Before anything is
+    // selected, how to select.
+    function selBar() {
+      const one = window.EDAV2.volume.noun(key, f.name);
+      if (!sel) return `<p class="c2-selhint"><i class="ph ph-cursor-click" aria-hidden="true"></i>Click a ${one[0]}, or drag over a stretch of ${one[1]}, to select it: then investigate it in Query, write a Note on it or dig into it.</p>`;
+      const fields = R.fields.map((x) => ({ name: x.name, type: x.kind === 'date' ? (/_at$/.test(x.name) ? 'TIMESTAMP' : 'DATE') : x.kind === 'number' ? 'INT64' : 'STRING' }));
+      const n = (x, w) => `${x.toLocaleString('en-GB')} ${x === 1 ? w[0] : w[1]}`;
+      const counts = [n(sel.periods, sel.noun), n(sel.rows, ['row', 'rows']), ...(sel.sum === null ? [] : [n(sel.sum, ['lead', 'leads'])])].join(' · ');
+      return `<div class="c2-selon">
+          <div class="c2-selt"><b>Selected:</b> ${window.RowFilter.sentence(sel.conds, fields)}<span class="meta">${counts}${sel.current ? ` · the current ${sel.noun[0]} is not complete` : ''}</span></div>
+          <div class="c2-selacts">
+            <a class="btn-quiet outline sm" href="query.html" title="Its query, narrowed to what is selected"><i class="ph ph-terminal-window"></i>Investigate in Query</a>
+            <button type="button" class="btn-quiet outline sm" data-selnote><i class="ph ph-note-pencil"></i>Write a Note</button>
+            <a class="btn-quiet outline sm" href="eda-dig.html" title="Dig into the rows selected"><i class="ph ph-magnifying-glass-plus"></i>Dig into it</a>
+            <button type="button" class="icon-btn c2-selx" data-selclear aria-label="Clear the selection" title="Clear the selection"><i class="ph ph-x"></i></button>
+          </div>
+        </div>`;
+    }
+    const drawSel = () => { const el = root.querySelector('[data-sel]'); if (el) el.innerHTML = selBar(); };
 
     // The state of the cell after its name: for a Note, its kind and how many Notes are in force on this result.
     function headState() {
@@ -324,8 +347,18 @@
         ${block()}
         ${second() ? `<div class="c2-out ${entering ? 'enter' : ''}">${resultPane()}</div>` : ''}
       </div>`;
+      // The chart of the result, drawn again with the page; it keeps what was selected.
+      if (chart) { chart.dispose(); chart = null; }
+      const ec = root.querySelector('[data-ec]');
+      if (ec) {
+        chart = window.EDAV2.volume.mount(ec, { which: key, field: f.name, fields: R.fields,
+          onSelect: (x) => { sel = x; drawSel(); },
+          onOpenNote: (n) => toast(`${codeOf(n)} opens in the sheet of a Note, as drawn in notes-components`) });
+        if (sel) chart.select(sel.range);
+        drawSel();
+      }
       const host = root.querySelector('[data-notes]');
-      if (host) window.EDAV2.notes(host, { which: key, fields: R.fields, field: f, probe: p, group: partners.length > 0 });
+      if (host) window.EDAV2.notes(host, { which: key, fields: R.fields, field: f, probe: p, group: partners.length > 0, onRows: (rows) => chart && chart.setNotes(rows) });
       entering = false;
       if (play && blockOpen) playDrawing();
       play = false;
@@ -339,7 +372,7 @@
       setTimeout(() => {
         result = { ...(resultOf(key, p, f) || { generic: true }), ran: 'Ran just now' };
         state = ranAs(result.chart === 'filled' ? 'nothing' : 'toread');
-        changed = false; seen = null;
+        changed = false; seen = null; sel = null;
         entering = true;
         draw();
       }, 1100);
@@ -348,6 +381,8 @@
     root.addEventListener('submit', (e) => { e.preventDefault(); run(); });
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-run]')) { run(); return; }
+      if (e.target.closest('[data-selclear]')) { sel = null; chart && chart.select(null); drawSel(); return; }
+      if (e.target.closest('[data-selnote]')) { toast(`Write a Note: the sheet of a Note, its Scope filled in with what is selected on ${f.name}, from ${p.name}`); return; }
       if (e.target.closest('[data-seen]')) { seen = { by: who, on: 'today' }; state = ranAs('seen'); draw(); return; }
       if (e.target.closest('[data-unseen]')) { seen = null; state = ranAs('toread'); draw(); return; }
       if (e.target.closest('[data-off]')) { result = null; seen = null; changed = false; state = lvl === 'M' && (f.key || f.grain) ? 'needed' : 'open'; blockOpen = true; play = true; draw(); return; }

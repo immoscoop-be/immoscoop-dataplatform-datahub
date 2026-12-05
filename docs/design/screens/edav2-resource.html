@@ -54,9 +54,30 @@
       get from the probe on the field (to be filled in later per probe) / the second part is everything that has been
       documented on this field so the table we designed eralier. on this table, by default the filter apply of this
       specific field and this probe as it's source"):
-      - On top, the result: what the EDA-Probe found on this field, to be designed EDA-Probe by EDA-Probe; drawn here
-        as before, a picture and its numbers with Data Hub's sentence under them. In its head, when and by whom it
-        ran, Investigate in Query, a place for investigating its query that is still to be designed, and Seen.
+      - On top, the result: what the EDA-Probe found on this field, in one skeleton for every EDA-Probe (DEC-UX-420;
+        Max, 2026-12-05: "1 keep it, a to d yes, start with volume"): Data Hub's sentence first, its chart on a white
+        frame over the whole width, its numbers in a strip under it. In its head, when and by whom it ran,
+        Investigate in Query and Mark as seen, which stays. Designed one EDA-Probe at a time, the needed ones first;
+        the others keep their illustration in the skeleton until theirs is designed (DEC-UX-417).
+      - Volume over time is the first, drawn by edav2-volume.js with ECharts, vendored as vendor/echarts-6.1.0.js
+        (DEC-PF-35, DEC-UX-417), in a theme made from the tokens as the page has them, light or dark (DEC-UX-418).
+        From the top: a lane with the Notes the table under it lists that hold on a period of the date, each over
+        that period in the colour of its type, its code where it fits; pointed at, its period lights up over the
+        chart and its tooltip says what it is; a click opens it. Then, for an aggregate, the sum of the field that
+        adds up per period, and the rows per period; for an event, the rows. A period without rows in the warning
+        colour; the current period, not complete, dashed. Under them ECharts' slider, the whole history at a glance.
+        ECharts' own tooltip, on the axis, linked over both charts (OP-UX-161 asks whether the bubble of the info
+        button replaces it). A click on a period, or a stretch dragged over the chart, is a selection: it snaps to
+        whole periods (OP-PF-22) and is read under the chart as a condition of the Row filter, "the rows where
+        week_start is from … until …", with its periods, rows and leads, Investigate in Query, Write a Note with its
+        Scope filled in, Dig into it and a cross to clear it (DEC-ED-79). A date that holds the start of its period,
+        as week_start does, is selected by those starts; any other date by every day of its periods.
+        Drawn as proposals, to confirm with Max: the lane draws what the Notes table lists, so the filter of the
+        table filters the chart too, and its title counts the Notes listed that hold on no period of the date;
+        Write a Note sits beside Investigate in Query and Dig into it; a history of more than 400 periods, such as
+        a day over years, opens the chart on the last year, the slider showing the rest; the sentence names the
+        periods without rows, the usual range of rows (5th to 95th percentile) and the fewest only when it is below
+        that range.
       - Under it, the Notes: the shared Notes table (notes-table.js, OP-UX-156), filled by edav2-notes.js. Its toolbar
         stands on the grey as the head of the result, with its two icons on the right, Add a Note and Filter (Max,
         2026-12-05: "this is a component on it's own that will be reused on different places. I want a table as seen
@@ -86,16 +107,18 @@
       EDA-Probe written on another field whose rows name this one (nulls.week_start shows ISS-212). On a field of a
       group the table starts from the EDA-Probe alone, as the group shares its Notes.
   The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
-  edav2-cell.css.
+  edav2-cell.css, the result of Volume over time by edav2-volume.js.
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
   fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
-  numbers.lead_count (an Issue and an Observation), volume.week_start (a Gap, and a closed one in its history),
+  numbers.lead_count (an Issue and an Observation), volume.week_start (a Gap, and a closed one in its history; its
+  result in ECharts), volume.loaded_at (changed since its run, a week without rows),
   categories.lead_source (an Observation), impossible.lead_count (Seen), nulls.lead_count (nothing found),
   nulls.office_id (not run), grain.week_start (a group, Seen); on Credit leads, numbers.surface_m2 (to read),
-  correlations.loan_amount (a group of three, an Observation) and relationships.applicant_id (an Issue).
+  correlations.loan_amount (a group of three, an Observation), relationships.applicant_id (an Issue) and
+  volume.created_at (to read, a day over almost four years).
   Every cell of the grid opens its page; cells beyond these show the place of their result. ?filter=open opens the
   filter form of the Notes table. ?theme=dark.
-  Requirements: none yet, as edaV2 starts from zero.
+  Requirements: none yet, as edaV2 starts from zero; its decisions are named above.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -223,6 +246,8 @@
 <script src="row-filter.js"></script>
 <script src="notes-table.js"></script>
 <script src="edav2-notes.js"></script>
+<script src="vendor/echarts-6.1.0.js"></script>
+<script src="edav2-volume.js"></script>
 <script src="edav2-cell.js"></script>
 <script>
 {

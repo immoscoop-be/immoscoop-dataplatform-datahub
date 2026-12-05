@@ -150,9 +150,10 @@ details[open] > summary .c2-more i { transform: rotate(180deg); }
 .c2-out.enter { animation: c2-in .35s ease-out; }
 @keyframes c2-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* The result pane over the whole width, in two parts (Max, 2026-12-05). On top, what the EDA-Probe found on this field:
-   its picture on the left, its numbers on the right, Data Hub's sentence under them, with Investigate in Query and Seen
-   in its head. Under it, what is documented on this field: the Notes table, on a white frame. */
+/* The result pane over the whole width, in two parts (Max, 2026-12-05). On top, what the EDA-Probe found on this field,
+   in the skeleton of every result (Max, 2026-12-05: "a to d yes"): Data Hub's sentence first, the chart on a white frame
+   over the whole width, the numbers in a strip under it; Investigate in Query and Seen in its head. Under it, what is
+   documented on this field: the Notes table, on a white frame. */
 .c2-result { padding: 14px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); }
 .c2-part + .c2-part { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--tint-active); }
 .c2-acts { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
@@ -167,9 +168,30 @@ details[open] > summary .c2-more i { transform: rotate(180deg); }
 /* Once its settings changed since it ran: Run again in the head of the result. */
 .c2-stale { display: inline-flex; align-items: center; gap: 6px 10px; margin-left: auto; color: var(--signal-warn); }
 .c2-stale[hidden] { display: none; }
-.c2-rbody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 40px; }
-.c2-chart { flex: 1 1 420px; min-width: 260px; }
-.c2-svg { display: block; width: 100%; max-width: 460px; height: auto; overflow: visible; }
+/* The sentence, the chart and the strip of numbers. */
+.c2-says { margin: 0 0 12px; max-width: 78ch; font-size: var(--text-body, 14px); line-height: 1.55; }
+.c2-says b { font-weight: var(--weight-medium); }
+.c2-chartbox { padding: 6px 8px 0; border-radius: var(--radius-md); background: var(--surface-solid); min-width: 0; }
+.c2-ec { width: 100%; height: 340px; }
+.c2-chart { padding: 14px 10px 12px; }
+.c2-strip { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 14px 2px 0; }
+.c2-strip div { min-width: 0; }
+.c2-strip dt { font-size: var(--text-meta); color: var(--text-muted); }
+.c2-strip dd { margin: 2px 0 0; font-size: var(--text-small); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+/* What is selected on the chart, under it in its frame: how to select, or the selection read as a sentence with what to
+   do next on it (DEC-ED-79). */
+.c2-sel { border-top: 1px solid var(--tint-hover); margin: 0 -8px; padding: 10px 14px 12px; font-size: var(--text-small); }
+.c2-selhint { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-muted); font-size: var(--text-meta); }
+.c2-selhint i { font-size: 15px; }
+.c2-selon { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.c2-selt { flex: 1 1 320px; min-width: 0; line-height: 1.5; }
+.c2-selt b { font-weight: var(--weight-medium); }
+.c2-selt .meta { display: block; color: var(--text-muted); font-size: var(--text-meta); }
+.c2-selacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.c2-selacts a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--text-primary); }
+.c2-selacts .btn-quiet { display: inline-flex; align-items: center; gap: 6px; }
+.c2-selx { width: 32px; height: 32px; color: var(--text-secondary); }
+.c2-svg { display: block; width: 100%; max-width: 520px; margin: 0 auto; height: auto; overflow: visible; }
 /* The data in olive, apart from the colours of the states; what is wrong in the colour of A problem. */
 .c2-bar { fill: var(--col-olive); }
 .c2-bar.soft { fill: color-mix(in srgb, var(--col-olive) 30%, transparent); }
@@ -190,12 +212,6 @@ details[open] > summary .c2-more i { transform: rotate(180deg); }
 .c2-lab.mid { text-anchor: middle; }
 .c2-num { font: 500 11px var(--font-family); fill: var(--text-primary); text-anchor: middle; }
 .c2-num.on { fill: var(--surface-solid); }
-.c2-nums { border-collapse: collapse; font-size: var(--text-small); flex: 0 1 320px; }
-.c2-nums th, .c2-nums td { border: 0; border-bottom: 1px solid var(--tint-active); }
-.c2-nums tr:last-child th, .c2-nums tr:last-child td { border-bottom: 0; }
-.c2-nums th { font-weight: 400; color: var(--text-secondary); text-align: left; padding: 3px 18px 3px 0; }
-.c2-nums td { text-align: right; font-variant-numeric: tabular-nums; padding: 3px 0; white-space: nowrap; }
-.c2-says { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--tint-active); font-size: var(--text-small); line-height: 1.5; }
 
 /* While it runs, the place of its result. */
 .c2-running { display: grid; place-items: center; min-height: 260px; }

@@ -5,9 +5,10 @@
    them. It works as the filter of a panel does (DEC-UX-150): the form folds open under the icons and the table follows
    each choice at once. Uses row-filter.js for the rows a Note holds on.
 
-   window.NotesTable.mount(host, { notes, fields, probes, start, title, canWrite, onOpen, onNew, emptyText }) draws it:
+   window.NotesTable.mount(host, { notes, fields, probes, start, title, canWrite, onOpen, onNew, onChange }) draws it:
    notes as in notes-components; fields [{ name, type }]; probes { key: name }; start { field, probe }, the filters it
-   starts with, such as on the page of an EDA cell. It returns { redraw }. */
+   starts with, such as on the page of an EDA cell; onChange(notes) gets the Notes it lists after each change, so that a
+   chart beside it can draw the same Notes. It returns { redraw }. */
 (() => {
   const RF = window.RowFilter;
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -33,7 +34,7 @@
   }
 
   let uid = 0;
-  function mount(host, { notes, fields, probes = {}, start = {}, title = 'Notes', canWrite = true, onOpen = () => {}, onNew = () => {} }) {
+  function mount(host, { notes, fields, probes = {}, start = {}, title = 'Notes', canWrite = true, onOpen = () => {}, onNew = () => {}, onChange = () => {} }) {
     const id = `ntab-${++uid}`;
     const probeName = (k) => probes[k] || k;
     // The filters: the words, the kinds, in force or history, a field, and where it came from (anywhere, the EDA,
@@ -105,6 +106,7 @@
         <div class="ntab-body">${rows.length ? `<table class="nt"><thead><tr><th style="width:96px">Code</th><th>Note and the rows it holds on</th><th style="width:130px">About</th><th style="width:190px">From</th><th style="width:76px">Status</th></tr></thead><tbody>${body}</tbody></table>` : empty}
         ${canWrite ? '' : '<p class="nt-foot">Something to add or correct? Write a Remark or a Signal on this Resource: its Owner can turn it into a Note.</p>'}</div>
       </div>`;
+      onChange(rows);
     }
 
     host.addEventListener('click', (e) => {
