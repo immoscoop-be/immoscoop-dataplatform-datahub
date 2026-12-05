@@ -1,4 +1,6 @@
 import { addDays, type DateRangeV2, type VolumeV2 } from '@datahub/contracts/eda';
+import type { Note } from '@datahub/contracts/notes';
+import type { Condition } from '@datahub/contracts/row-filter';
 import { describe, expect, it } from 'vitest';
 import {
   caseWindow,
@@ -7,12 +9,15 @@ import {
   datesOf,
   drawnBlocks,
   firstWindow,
+  laneOf,
   lengthOf,
   limitOf,
   missingSteps,
   monthSpanWords,
   msOf,
   nextStep,
+  noteOn,
+  notePeriod,
   recentSteps,
   selectionOf,
   spanWords,
@@ -138,6 +143,63 @@ const WEEKS: DateRangeV2 = {
   ],
   limit: 'twoWeeks',
 };
+
+describe('the lane of Notes over the chart of Volume over time (DEC-UX-420)', () => {
+  type Lane = Parameters<typeof laneOf>[0][number] & { code: string; origin: Note['origin'] };
+  const note = (code: string, conditions: Condition[], origin: Note['origin'] = { kind: 'web' }): Lane => ({ code, conditions, origin });
+
+  it('reads the days a Note holds on from its conditions on the date, within the days of the result', () => {
+    const on = (conditions: Condition[]) => notePeriod(conditions, 'created_at', '2023-12-04', TODAY);
+    expect(on([{ field: 'created_at', operator: 'eq', values: ['2026-06-06'] }])).toEqual({ from: '2026-06-06', to: '2026-06-06' });
+    expect(on([{ field: 'created_at', operator: 'between', values: ['2026-10-26', '2026-10-30'] }])).toEqual({ from: '2026-10-26', to: '2026-10-30' });
+    expect(on([{ field: 'created_at', operator: 'lt', values: ['2024-03-01'] }])).toEqual({ from: '2023-12-04', to: '2024-02-29' });
+    expect(on([{ field: 'created_at', operator: 'gt', values: ['2026-12-01'] }])).toEqual({ from: '2026-12-02', to: TODAY });
+    // Two conditions on the date hold together; a timestamp counts by its day.
+    expect(on([{ field: 'created_at', operator: 'ge', values: ['2026-03-01T10:00:00'] }, { field: 'created_at', operator: 'le', values: ['2026-03-31'] }])).toEqual({ from: '2026-03-01', to: '2026-03-31' });
+    // No period: on another field, empty dates, or outside the days of the result.
+    expect(on([{ field: 'lead_source', operator: 'eq', values: ['app'] }])).toBeNull();
+    expect(on([{ field: 'created_at', operator: 'isNull', values: [] }])).toBeNull();
+    expect(on([{ field: 'created_at', operator: 'lt', values: ['2020-01-01'] }])).toBeNull();
+  });
+
+  it('lays each Note on the first row where it overlaps no other, three rows at most, and counts those on no period', () => {
+    const notes = [
+      note('OBS-236', [{ field: 'created_at', operator: 'between', values: ['2026-10-26', '2026-10-30'] }]),
+      note('GAP-235', [{ field: 'created_at', operator: 'eq', values: ['2026-06-06'] }]),
+      note('GAP-1', [{ field: 'created_at', operator: 'between', values: ['2026-06-01', '2026-06-30'] }]),
+      note('GAP-2', [{ field: 'created_at', operator: 'ge', values: ['2026-06-03'] }]),
+      note('ISS-3', [{ field: 'created_at', operator: 'eq', values: ['2026-06-04'] }]),
+      note('GAP-237', [{ field: 'lead_source', operator: 'eq', values: ['app'] }]),
+    ];
+    const lane = laneOf(notes, 'created_at', '2023-12-04', TODAY);
+    expect(lane.drawn.map((one) => [one.note.code, one.row])).toEqual([
+      ['GAP-1', 0],
+      ['GAP-2', 1],
+      ['ISS-3', 2],
+      ['GAP-235', 2],
+      ['OBS-236', 0],
+    ]);
+    expect(lane.rows).toBe(3);
+    expect(lane.other).toBe(1);
+    expect(laneOf([], 'created_at', '2023-12-04', TODAY)).toEqual({ drawn: [], rows: 1, other: 0 });
+  });
+
+  it('finds the Note of Volume over time on this date that holds on a strange case', () => {
+    const fromHere: Note['origin'] = { kind: 'eda', probe: 'volumeOverTime', field: 'created_at', run: null };
+    const lane = laneOf(
+      [
+        note('GAP-235', [{ field: 'created_at', operator: 'eq', values: ['2026-06-06'] }], fromHere),
+        note('OBS-9', [{ field: 'created_at', operator: 'between', values: ['2026-06-01', '2026-06-30'] }]),
+      ],
+      'created_at',
+      '2023-12-04',
+      TODAY,
+    ).drawn;
+    expect(noteOn(lane, { from: '2026-06-06', to: '2026-06-06' }, 'volumeOverTime', 'created_at')?.code).toBe('GAP-235');
+    expect(noteOn(lane, { from: '2026-06-10', to: '2026-06-11' }, 'volumeOverTime', 'created_at')).toBeNull();
+    expect(noteOn(lane, { from: '2026-06-06', to: '2026-06-06' }, 'dateRange', 'created_at')).toBeNull();
+  });
+});
 
 describe('the last 8 weeks of Date range (DEC-ED-89, DEC-ED-90, DEC-ED-92)', () => {
   it('draws a bar a step, up to the current step, its rows counted on its step', () => {

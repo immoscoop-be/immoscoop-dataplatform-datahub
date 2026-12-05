@@ -1,13 +1,24 @@
 <script lang="ts">
   import { addDays, type Selection, type StrangeCase, VOLUME_BLOCKS, type VolumeBlock, type VolumeV2 } from '@datahub/contracts/eda';
-  import type { FilterField } from '@datahub/contracts/row-filter';
+  import type { Note, NoteType } from '@datahub/contracts/notes';
+  import type { Condition, FilterField } from '@datahub/contracts/row-filter';
+  import { withOpacity } from '@datahub/ui/foundations/chartTheme.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
+  import { token } from '@datahub/ui/foundations/tokens.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Chart from '@datahub/ui/primitives/Chart.svelte';
   import { chartTip } from '@datahub/ui/primitives/chartTip.js';
-  import type { BrushEndEvent, ChartInstance, ChartOption } from '@datahub/ui/primitives/echarts.js';
-  import { type Snippet, tick, untrack } from 'svelte';
+  import type {
+    BrushEndEvent,
+    ChartElementEvent,
+    ChartInstance,
+    ChartOption,
+    CustomSeriesRenderItemAPI,
+    CustomSeriesRenderItemParams,
+    CustomSeriesRenderItemReturn,
+  } from '@datahub/ui/primitives/echarts.js';
+  import { onMount, type Snippet, tick, untrack } from 'svelte';
   import {
     type CaseFilter,
     casesOf,
@@ -18,7 +29,9 @@
     dayWords,
     drawnBlocks,
     firstWindow,
+    laneOf,
     msOf,
+    noteOn,
     selectionOf,
     shownDays,
     spanWords,
@@ -37,7 +50,9 @@
    * chosen, at most 365 points at a time with the zoom chart of the whole history under it; Zoom into this on what the
    * chart shows; a click or a drag selects whole blocks, read as a condition of the Row filter with what to do next
    * (DEC-ED-79); under it two halves, the common numbers per block size and the strange cases, each with Zoom in. The
-   * figures are eda's (TR-ED-20); the Notes lane over the chart is phase B.
+   * figures are eda's (TR-ED-20). Given the Notes the Notes table under it lists, it draws them in a lane over the chart
+   * (DEC-UX-420), each over its days: pointed at, its days light up on the chart, and a click opens it; a strange case a
+   * Note of this EDA-Probe on this date holds on shows its code.
    */
   let {
     result,
@@ -47,6 +62,8 @@
     digHref,
     onzoom,
     note,
+    notes,
+    onopennote,
   }: {
     result: VolumeV2;
     field: string;
@@ -57,8 +74,12 @@
     digHref?: (selection: Selection) => string;
     /** Opens the query of a part of the result in the query sheet: on a click it runs, from the address it shows its last run. */
     onzoom?: (finding: { label: string; selection: Selection }, part: EdaPart, run: boolean) => void;
-    /** The place of Write a Note on a selection (phase B). */
-    note?: Snippet<[ChartSelection]>;
+    /** Write a Note on what is selected, in the selection bar. */
+    note?: Snippet<[ChartSelection, Condition[]]>;
+    /** The Notes the Notes table lists, drawn in the lane over the chart (DEC-UX-420); without them, no lane. */
+    notes?: readonly Note[];
+    /** Opens a Note of the lane, by its code. */
+    onopennote?: (code: string) => void;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -124,6 +145,121 @@
     });
   }
 
+  // ----------------------------------------------------------------------------------------------------------------
+  // The lane of Notes (DEC-UX-420, edav2-volume.js): the Notes the Notes table lists that hold on a period of this date,
+  // each over its days in the colour of its type, on the first of at most three rows where it overlaps no other, with its
+  // code inside it where it fits, else beside it where its row leaves room, else only in its tooltip.
+
+  const lane = $derived(laneOf(notes ?? [], field, firstDay, result.today));
+  const NOTE_TOKENS: Readonly<Record<NoteType, `--${string}`>> = { issue: '--signal-urgent', gap: '--col-slate', observation: '--text-secondary' };
+  /** The colours of the types and the font, read from the tokens of the page, again when it turns light or dark. */
+  let themed = $state(0);
+  onMount(() => {
+    const observer = new MutationObserver(() => (themed += 1));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  });
+  const look = $derived.by(() => {
+    void themed;
+    const read = (name: `--${string}`, fallback: string) => (typeof document === 'undefined' ? fallback : token(name) || fallback);
+    return {
+      font: read('--font-family', 'sans-serif'),
+      weight: Number(read('--weight-medium', '500')),
+      types: { issue: read(NOTE_TOKENS.issue, '#C4432F'), gap: read(NOTE_TOKENS.gap, '#4A7698'), observation: read(NOTE_TOKENS.observation, '#5E5852') } as Record<NoteType, string>,
+    };
+  });
+  const faint = (colour: string, opacity: number): string => {
+    try {
+      return withOpacity(colour, opacity);
+    } catch {
+      return colour;
+    }
+  };
+  /** Its title, the rows of the lane and its data, as the chart takes them: a Note from its first day to the end of its last. */
+  const laneParts = $derived({
+    title: t('edaV2.vt.lane', { field, drawn: lane.drawn.length > 0 ? 'some' : 'none', other: lane.other }),
+    max: Math.max(1.5, lane.rows - 0.5),
+    data: lane.drawn.map((one) => [msOf(one.from), msOf(one.to) + DAY_MS, one.row]),
+    look,
+  });
+
+  /** Where the codes stand in the lane as it is drawn, so that two never overlap. */
+  let placed: { row: number; from: number; to: number }[] = [];
+  function noteBar(params: CustomSeriesRenderItemParams, api: CustomSeriesRenderItemAPI): CustomSeriesRenderItemReturn {
+    const index = params.dataIndex;
+    const one = lane.drawn[index];
+    if (!one) return null;
+    if (index === 0) placed = [];
+    const box = params.coordSys as unknown as { x: number; width: number; height: number };
+    const [low, high] = [box.x, box.x + box.width];
+    const at = (time: number): [number, number] => api.coord([time, one.row]) as [number, number];
+    const [start, y] = at(msOf(one.from));
+    const [end] = at(msOf(one.to) + DAY_MS);
+    if (end < low || start > high) return null;
+    let [x0, x1] = [Math.max(low, start), Math.min(high, end)];
+    if (x1 - x0 < 6) {
+      const middle = (x0 + x1) / 2;
+      x0 = Math.max(low, middle - 3);
+      x1 = x0 + 6;
+    }
+    const height = Math.min(11, box.height / lane.rows - 3);
+    const colour = look.types[one.note.type];
+    const code = one.note.code;
+    const width = code.length * 6.4;
+    // Its code inside it where it fits, else beside it where its row leaves room, else only in its tooltip.
+    const others = lane.drawn.filter((other, place) => place !== index && other.row === one.row);
+    const next = Math.min(high, ...others.filter((other) => other.from > one.to).map((other) => Math.max(low, at(msOf(other.from))[0])));
+    const previous = Math.max(low, ...others.filter((other) => other.to < one.from).map((other) => Math.min(high, at(msOf(other.to) + DAY_MS)[0])));
+    const free = (from: number, to: number) => !placed.some((other) => other.row === one.row && other.from < to && from < other.to);
+    let x: number | null = null;
+    if (x1 - x0 >= width + 12) x = x0 + 6;
+    else if (next - x1 >= width + 10 && free(x1, x1 + width + 10)) x = x1 + 5;
+    else if (x0 - previous >= width + 10 && free(x0 - width - 10, x0)) x = x0 - 5 - width;
+    if (x !== null) placed.push({ row: one.row, from: x - 4, to: x + width + 4 });
+    return {
+      type: 'group',
+      children: [
+        { type: 'rect', shape: { x: x0, y: y - height / 2, width: x1 - x0, height, r: 3 }, style: { fill: faint(colour, 0.18), stroke: colour, lineWidth: 1 } },
+        ...(x === null ? [] : [{ type: 'text' as const, silent: true, style: { text: code, x, y, verticalAlign: 'middle' as const, fontSize: 10.5, fontWeight: look.weight, fontFamily: look.font, fill: colour } }]),
+      ],
+    };
+  }
+
+  /** A Note of the lane in its tooltip: its code and title, its days, and that a click opens it. */
+  function noteTip(params: unknown): string {
+    const one = lane.drawn[(params as { dataIndex: number }).dataIndex];
+    if (!one) return '';
+    return chartTip({ head: `${one.note.code} · ${one.note.title}`, lines: [spanWords(one.from, one.to, language)], hint: t('edaV2.vt.lane.tip') });
+  }
+
+  /** The lane as it is now, into the chart drawn, without drawing the rest again. */
+  function drawLane(): void {
+    if (!notes) return;
+    const parts = laneParts;
+    chart?.setOption({ title: [{ id: 'lane', text: parts.title }], yAxis: [{ id: 'lane', max: parts.max }], series: [{ id: 'notes', data: parts.data }] });
+  }
+  $effect(() => {
+    void laneParts;
+    untrack(drawLane);
+  });
+
+  /** A Note of the lane pointed at lights up its days over the chart; left, they go out. */
+  function pointed(event: ChartElementEvent): void {
+    if (event.seriesId !== 'notes') return;
+    const one = lane.drawn[event.dataIndex];
+    if (!one) return;
+    const colour = look.types[one.note.type];
+    chart?.setOption({ series: [{ id: 'band', markArea: { silent: true, itemStyle: { color: faint(colour, 0.16) }, data: [[{ xAxis: msOf(one.from) }, { xAxis: msOf(one.to) + DAY_MS }]] } }] });
+  }
+  function left(event: ChartElementEvent): void {
+    if (event.seriesId === 'notes') chart?.setOption({ series: [{ id: 'band', markArea: { data: [] } }] });
+  }
+  function clicked(event: ChartElementEvent): void {
+    if (event.seriesId !== 'notes') return;
+    const one = lane.drawn[event.dataIndex];
+    if (one) onopennote?.(one.note.code);
+  }
+
   const option = $derived.by((): ChartOption => {
     const last = blocks.at(-1);
     const first = blocks[0];
@@ -131,16 +267,31 @@
     const done = last.complete ? blocks : blocks.slice(0, -1);
     const tail = last.complete ? [] : blocks.slice(-2);
     const opening = untrack(() => windowAt) ?? firstWindow(blocks);
+    // The lane of Notes over it, given the Notes: its title and the rows of the chart's own under it, as the prototype.
+    const withLane = notes !== undefined;
+    const now = untrack(() => laneParts);
+    const [min, max] = [msOf(first.start), msOf(last.end)];
     return {
       animation: false,
-      grid: [{ left: 52, right: 18, top: 16, bottom: 90 }],
-      xAxis: [{ type: 'time', min: msOf(first.start), max: msOf(last.end), axisLabel: { hideOverlap: true }, axisPointer: { label: { show: false } } }],
-      yAxis: [{ type: 'value', min: 0, splitNumber: 4 }],
+      ...(withLane
+        ? {
+            title: [
+              { id: 'lane', text: now.title, left: 52, top: 8 },
+              { id: 'rows', text: t('edaV2.vt.chart.title', { days: size }), left: 52, top: 74 },
+            ],
+          }
+        : {}),
+      grid: withLane ? [{ left: 52, right: 18, top: 94, bottom: 90 }, { left: 52, right: 18, top: 26, height: 36 }] : [{ left: 52, right: 18, top: 16, bottom: 90 }],
+      xAxis: [
+        { type: 'time', min, max, axisLabel: { hideOverlap: true }, axisPointer: { label: { show: false } } },
+        ...(withLane ? [{ type: 'time' as const, gridIndex: 1, min, max, show: false, axisPointer: { show: false } }] : []),
+      ],
+      yAxis: [{ type: 'value', min: 0, splitNumber: 4 }, ...(withLane ? [{ id: 'lane', type: 'value' as const, gridIndex: 1, min: -0.5, max: now.max, inverse: true, show: false }] : [])],
       tooltip: { trigger: 'axis', confine: true, axisPointer: { type: 'line' }, formatter: tip },
       dataZoom: [
         {
           type: 'slider',
-          xAxisIndex: [0],
+          xAxisIndex: withLane ? [0, 1] : [0],
           bottom: 12,
           height: 40,
           showDetail: true,
@@ -155,6 +306,13 @@
       series: [
         { id: 'rows', type: 'line', showSymbol: size > 7, symbolSize: 4, sampling: 'lttb', lineStyle: { width: 1.5 }, emphasis: { disabled: true }, data: done.map((block) => [msOf(block.start), block.rows]) },
         { id: 'tail', type: 'line', showSymbol: true, symbol: 'emptyCircle', symbolSize: 5, lineStyle: { width: 1.5, type: [2, 3] }, emphasis: { disabled: true }, tooltip: { show: false }, data: tail.map((block) => [msOf(block.start), block.rows]) },
+        ...(withLane
+          ? [
+              { id: 'band', type: 'line' as const, data: [], silent: true, tooltip: { show: false }, markArea: { silent: true, data: [] } },
+              // Its zlevel given: a custom series has none of its own, and a Note drawn anew after a zoom would lack one.
+              { id: 'notes', type: 'custom' as const, xAxisIndex: 1, yAxisIndex: 1, zlevel: 0, clip: false, renderItem: noteBar, encode: { x: [0, 1], y: 2 }, data: now.data, tooltip: { trigger: 'item' as const, formatter: noteTip } },
+            ]
+          : []),
       ],
     };
   });
@@ -206,6 +364,7 @@
     if (shown) showDays(shown);
     else shown = windowAt ?? firstWindow(blocks);
     if (selected) select(selected.range);
+    drawLane();
     if (!restored) {
       restored = true;
       restore();
@@ -287,13 +446,17 @@
         {/if}
       </span>
     </div>
-    <span class="ctitle">{t('edaV2.vt.chart.title', { days: size })}</span>
-    <Chart {option} {description} height={330} onready={ready} onbrushend={brushed} ondatazoom={zoomed} />
+    {#if notes}
+      <Chart {option} {description} height={400} onready={ready} onbrushend={brushed} ondatazoom={zoomed} onclick={clicked} onmouseover={pointed} onmouseout={left} />
+    {:else}
+      <span class="ctitle">{t('edaV2.vt.chart.title', { days: size })}</span>
+      <Chart {option} {description} height={330} onready={ready} onbrushend={brushed} ondatazoom={zoomed} />
+    {/if}
     <EdaSelectionBar
       {field}
       {fields}
       selection={selected}
-      hint={t('edaV2.sel.hint.volume')}
+      hint={t('edaV2.sel.hint.volume', { note: note ? 'yes' : 'no' })}
       zoom={onzoom && selected ? () => selected && zoomInto('sel', selected) : undefined}
       digHref={selected && digHref ? digHref(selectionOf(field, selected)) : undefined}
       onclear={() => select(null)}
@@ -349,11 +512,13 @@
           {@const index = result.strange.indexOf(one)}
           {@const words = caseWords(one)}
           {@const outside = view !== null && (one.until < view.from || one.from > view.to)}
+          {@const looked = noteOn(lane.drawn, { from: one.from, to: one.until }, 'volumeOverTime', field)}
           <li class="case" class:on={zoomedOn === index}>
             <div class="caset">
               <b>{words.title}</b>
               <span>{words.value}</span>
               <span class="pill"><Icon name={KIND_ICON[one.kind]} />{t('edaV2.vt.kind', { kind: one.kind })}</span>
+              {#if looked}<span class="pill code" title={looked.title}>{looked.code}</span>{/if}
               <span class="meta">{words.why}{#if outside}{' · '}{t('edaV2.vt.case.outside')}{/if}</span>
             </div>
             <button type="button" class="zoomin" class:on={zoomedOn === index} aria-pressed={zoomedOn === index} onclick={() => zoomIn(index)}><Icon name="magnifying-glass-plus" />{t('edaV2.vt.case.zoom')}</button>
@@ -418,6 +583,8 @@
   .caset b { font-weight: var(--weight-medium); }
   .caset .meta { flex-basis: 100%; color: var(--text-muted); font-size: var(--text-meta); }
   .pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--text-meta); font-weight: var(--weight-medium); color: var(--signal-warn); background: color-mix(in srgb, var(--signal-warn) 14%, var(--surface-solid)); }
+  /* The code of a Note of this EDA-Probe that holds on the case: someone looked at it already. */
+  .pill.code { color: var(--text-secondary); background: var(--tint-hover); }
   /* A quiet button, as the prototype's small outline button: no border, its ground on hover. */
   .zoomin { flex: none; display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: var(--text-small); font-weight: var(--weight-medium); padding: 6px 12px; border-radius: var(--radius-pill); border: 0; background: var(--surface-solid); color: var(--text-primary); cursor: pointer; }
   .zoomin:hover { background: var(--tint-active); }

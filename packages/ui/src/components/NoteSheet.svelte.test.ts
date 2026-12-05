@@ -89,6 +89,25 @@ describe('the Note sheet (DEC-UX-423)', () => {
     });
   });
 
+  it('starts a Note Data Hub proposes with its kind and title, both still to be changed (DEC-ED-104)', async () => {
+    setLanguage('en');
+    const { onsave } = sheet({
+      note: null,
+      start: {
+        type: 'issue',
+        title: 'Empty in 12 rows, while it holds the role period of its model type and may never be empty.',
+        conditions: [{ field: 'week_start', operator: 'isNull', values: [] }],
+        about: ['week_start'],
+        origin: { kind: 'eda', probe: 'nullsPerKeyField', field: 'week_start', run: null },
+      },
+    });
+    const dialog = within(screen.getByRole('dialog', { name: 'Add a Note' }));
+    expect(dialog.getByRole('radio', { name: /^Issue/ }).getAttribute('aria-checked')).toBe('true');
+    expect((dialog.getByRole('textbox', { name: 'Title' }) as HTMLInputElement).value).toBe('Empty in 12 rows, while it holds the role period of its model type and may never be empty.');
+    await fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(onsave).toHaveBeenCalledWith(expect.objectContaining({ type: 'issue', status: 'open', conditions: [{ field: 'week_start', operator: 'isNull', values: [] }], about: ['week_start'] }));
+  });
+
   it('writes an Observation without a status, and closes on Cancel', async () => {
     setLanguage('en');
     const { onsave } = sheet({ note: null });

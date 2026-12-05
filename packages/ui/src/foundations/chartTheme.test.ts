@@ -27,6 +27,7 @@ describe('the theme of the charts, from the tokens (DEC-UX-418)', () => {
     const theme = chartTheme(tokensOf(DAY));
     expect(theme.color).toEqual([DAY['--col-olive']]);
     expect(theme.textStyle).toEqual({ fontFamily: DAY['--font-family'], color: DAY['--text-primary'] });
+    expect(theme.title.textStyle).toEqual({ fontFamily: DAY['--font-family'], fontSize: 11, fontWeight: 400, color: DAY['--text-secondary'] });
     expect(theme.timeAxis.axisLabel).toEqual({ color: DAY['--text-muted'], fontSize: 11 });
     expect(theme.timeAxis.axisLine.lineStyle.color).toBe(DAY['--tint-active']);
     expect(theme.valueAxis.splitLine.lineStyle.color).toBe(DAY['--tint-hover']);

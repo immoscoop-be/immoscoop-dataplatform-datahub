@@ -1,6 +1,6 @@
 <script lang="ts">
   import { addDays, BEHIND_DEFAULT, BEHIND_LIMIT_KEYS, type BehindLimit, type DateRangeV2, type Selection, stepStart } from '@datahub/contracts/eda';
-  import type { FilterField } from '@datahub/contracts/row-filter';
+  import type { Condition, FilterField } from '@datahub/contracts/row-filter';
   import { withOpacity } from '@datahub/ui/foundations/chartTheme.js';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
@@ -81,8 +81,8 @@
     digHref?: (selection: Selection) => string;
     /** Opens the query of a part of the result in the query sheet: on a click it runs, from the address it shows its last run. */
     onzoom?: (finding: { label: string; selection: Selection }, part: EdaPart, run: boolean) => void;
-    /** The place of Write a Note on a selection (phase B). */
-    note?: Snippet<[ChartSelection]>;
+    /** Write a Note on what is selected, in the selection bar. */
+    note?: Snippet<[ChartSelection, Condition[]]>;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -436,7 +436,7 @@
       {field}
       {fields}
       selection={selected}
-      hint={t('edaV2.sel.hint.steps', { unit: step })}
+      hint={t('edaV2.sel.hint.steps', { unit: step, note: note ? 'yes' : 'no' })}
       weeks={selected ? weeksOf(selected) : ''}
       zoom={onzoom && selected && selected.rows > 0 ? () => selected && zoomInto('sel', selected) : undefined}
       digHref={selected && digHref ? digHref(selectionOf(field, selected)) : undefined}

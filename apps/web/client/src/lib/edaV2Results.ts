@@ -14,11 +14,13 @@ import {
   type BehindLimit,
   type DateRangeV2,
   type DateStep,
+  type ProbeKey,
   type Selection,
   type StrangeCase,
   type VolumeBlock,
   type VolumeV2,
 } from '@datahub/contracts/eda';
+import type { Note } from '@datahub/contracts/notes';
 import type { Condition } from '@datahub/contracts/row-filter';
 
 export const DAY_MS = 86_400_000;
@@ -145,6 +147,71 @@ export function caseWindow(strange: StrangeCase, first: string, lastDay: string)
 /** The strange cases of one kind, or all, in the order eda gives them: the most strange first (DEC-ED-84). */
 export type CaseFilter = 'all' | StrangeCase['kind'];
 export const casesOf = (cases: readonly StrangeCase[], filter: CaseFilter): StrangeCase[] => cases.filter((one) => filter === 'all' || one.kind === filter);
+
+// ----------------------------------------------------------------------------------------------------------------
+// The lane of Notes over the chart of Volume over time (DEC-UX-420, edav2-volume.js)
+
+/**
+ * The days of a date a Note holds on: what its conditions on that field leave of the days from `first` to `last`, on a
+ * day, between two days, from or up to a day. Null when it names no condition on that field, when one of them holds on
+ * no period, such as is empty, or when no day is left.
+ */
+export function notePeriod(conditions: readonly Condition[], field: string, first: string, last: string): Stretch | null {
+  const on = conditions.filter((one) => one.field === field);
+  if (on.length === 0) return null;
+  let from = first;
+  let to = last;
+  for (const one of on) {
+    const [a, b] = one.values.map((value) => String(value).slice(0, 10));
+    if (!a) return null;
+    if (one.operator === 'eq') [from, to] = [later(from, a), earlier(to, a)];
+    else if (one.operator === 'between' && b) [from, to] = [later(from, a), earlier(to, b)];
+    else if (one.operator === 'ge') from = later(from, a);
+    else if (one.operator === 'gt') from = later(from, addDays(a, 1));
+    else if (one.operator === 'le') to = earlier(to, a);
+    else if (one.operator === 'lt') to = earlier(to, addDays(a, -1));
+    else return null;
+  }
+  return from <= to ? { from, to } : null;
+}
+
+/** A Note in the lane: its days, and the row of the lane it is drawn on. */
+export interface LaneNote<N> extends Stretch {
+  readonly note: N;
+  readonly row: number;
+}
+
+/** At most this many rows in the lane: a Note that overlaps one on each of them goes on the last. */
+export const LANE_ROWS = 3;
+
+/**
+ * The lane of Notes over a chart of a date (DEC-UX-420): the Notes given, the Notes table's, that hold on a period of
+ * that date, in the order of their first day, each on the first row where it overlaps no other; and how many hold on no
+ * period of it, which the table lists all the same.
+ */
+export function laneOf<N extends Pick<Note, 'conditions'>>(notes: readonly N[], field: string, first: string, last: string): { drawn: LaneNote<N>[]; rows: number; other: number } {
+  const placed = notes
+    .map((note) => ({ note, period: notePeriod(note.conditions, field, first, last) }))
+    .filter((one): one is { note: N; period: Stretch } => one.period !== null)
+    .sort((a, b) => a.period.from.localeCompare(b.period.from));
+  const ends: string[] = [];
+  const drawn = placed.map(({ note, period }) => {
+    let row = ends.findIndex((end) => end < period.from);
+    if (row < 0) row = Math.min(ends.length, LANE_ROWS - 1);
+    ends[row] = later(ends[row] ?? period.to, period.to);
+    return { note, from: period.from, to: period.to, row };
+  });
+  return { drawn, rows: Math.max(1, ends.length), other: notes.length - drawn.length };
+}
+
+/**
+ * The Note of this EDA-Probe on this date in the lane that holds on a stretch of days, such as a strange case: someone
+ * looked at it already. A Note from elsewhere over a longer period, such as a month, says nothing about the case.
+ */
+export function noteOn<N extends Pick<Note, 'origin'>>(drawn: readonly LaneNote<N>[], stretch: Stretch, probe: ProbeKey, field: string): N | null {
+  const found = drawn.find((one) => one.from <= stretch.to && stretch.from <= one.to && one.note.origin.kind === 'eda' && one.note.origin.probe === probe && one.note.origin.field === field);
+  return found?.note ?? null;
+}
 
 // ----------------------------------------------------------------------------------------------------------------
 // Date range (DEC-ED-87 to DEC-ED-94)
