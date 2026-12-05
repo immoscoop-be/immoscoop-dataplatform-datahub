@@ -30,7 +30,7 @@ import {
 import type { Language } from '@datahub/contracts/messages';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { day } from '@datahub/ui/foundations/when.js';
-import { conditionOfValue, sharesOf, splitAt, strongestIn, strongestOf } from './dig.js';
+import { sharesOf, splitAt, strongestIn } from './dig.js';
 import { isoWeek, number, percent, periodDay, RULE_TEXTS, stillMissing } from './eda.js';
 import { roleWords } from './typeFields.js';
 
@@ -1154,28 +1154,6 @@ export function digCommon(result: DigResult, language: Language): Said[] {
     );
   }
   return parts.length > 0 ? parts : [{ key: 'eda.dig.common.none' }];
-}
-
-/**
- * The text of the Known Gap a dig proposes (FR-ED-20), plain, as the User reads and changes it in the form of the
- * Resource Card: the fields of the selection that are empty or say nothing are not filled, where its other conditions
- * hold and the value its first text sets most apart, before or from the break, as its scope proposes it.
- */
-export function digGapText(selection: Selection, result: DigResult, language: Language): string {
-  const blank = selection.where.flatMap((condition) => (condition.kind === 'empty' || condition.kind === 'saysNothing' ? [condition.field] : []));
-  const fields = [...new Set(blank)];
-  const first = result.fields.find((field) => field.kind === 'text');
-  const value = first?.kind === 'text' ? strongestOf(first, result.rows) : null;
-  const others = selection.where.filter((condition) => condition.kind !== 'empty' && condition.kind !== 'saysNothing');
-  const where = [...others, ...(first && value ? [conditionOfValue(first.field, value.value)] : [])].flatMap((condition) => conditionSaid(condition, language) ?? []);
-  const time = result.overTime;
-  return t('eda.dig.gap.text', {
-    subject: fields.length > 0 ? t('eda.dig.gap.notFilled', { fields: fields.join(', '), count: fields.length }) : t('eda.dig.gap.rows'),
-    hasWhere: where.length > 0 ? 'yes' : 'no',
-    where: where.map((part) => t(part.key, { ...part.values, ...part.names })).join(` ${t('eda.selection.and')} `),
-    when: time?.breakAt && time.before ? (time.before === 'more' ? 'before' : 'from') : 'none',
-    day: time?.breakAt ? dayOfDate(time.breakAt, language) : '',
-  });
 }
 
 /** Whether a part of a sentence follows the one before without a space, as one that starts with a comma or a colon. */

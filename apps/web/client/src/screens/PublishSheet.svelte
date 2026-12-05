@@ -1,6 +1,8 @@
 <script lang="ts">
   import { dateFieldOf } from '@datahub/contracts/reliable';
   import DescriptionPair from '@datahub/ui/components/DescriptionPair.svelte';
+  import NoteCodeChip from '@datahub/ui/components/NoteCodeChip.svelte';
+  import { markOf } from '@datahub/ui/components/notes.js';
   import ConfirmBar from '@datahub/ui/containers/ConfirmBar.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
@@ -120,7 +122,8 @@
             {#if card.reliableSince.from === 'day'}<p class="read">{card.reliableSince.why || t('reliable.whyMissing')}</p>{/if}
           {/if}
           <div class="label">{t('resource.gaps')}</div>
-          <p class="read">{card.notes.length > 0 ? card.notes.map((note) => `${note.code} ${note.title}`).join(' ') : t('publish.gapsNone')}</p>
+          <!-- Each Note in force with its chip and title; read back here, opened from the Resource Card (DEC-UX-423). -->
+          {#each card.notes as note (note.code)}<p class="read"><NoteCodeChip note={markOf(note)} /> {note.title}</p>{:else}<p class="read">{t('publish.gapsNone')}</p>{/each}
           <div class="label">{t('resource.keyFields')}</div>
           <p class="read">{card.keyFields.join(', ') || t('publish.none')}</p>
           <button type="button" class="text-link" onclick={onfields}>{t('publish.fields', { count: resource.fields.length, described: dbtFields })}<Icon name="arrow-right" /></button>

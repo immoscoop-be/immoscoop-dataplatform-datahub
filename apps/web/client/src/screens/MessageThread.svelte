@@ -41,6 +41,7 @@
   import { ago } from '@datahub/ui/foundations/when.js';
   import Avatar from '@datahub/ui/primitives/Avatar.svelte';
   import Button from '@datahub/ui/primitives/Button.svelte';
+  import NoteCodeText from '@datahub/ui/components/NoteCodeText.svelte';
   import { initialsOf } from '../lib/initials.js';
   import { cardOfType, type Conversation, joinersOf, LIST_ASKED, type MessageMark, messageText, REPORT, STATE_TEXTS, SUBJECT_TITLES } from '../lib/messages.js';
   import MarksButton from './MarksButton.svelte';
@@ -170,17 +171,17 @@
     {#if report}
       <p class="meta about">{message.params.field ? t('messages.report.aboutField', { field: message.params.field }) : t('messages.report.about')}</p>
       <blockquote class="quoted">{message.params.quoted}</blockquote>
-      <p class="words"><b class="label">{t('messages.report.wrong')}</b>{message.params.text}</p>
+      <p class="words"><b class="label">{t('messages.report.wrong')}</b><NoteCodeText text={message.params.text ?? ''} /></p>
       {#if message.params.should}<p class="words"><b class="label">{t('messages.report.should')}</b>{message.params.should}</p>{/if}
       {#each joiners as joiner (joiner.id)}
         <p class="joined"><Icon name="users" /><span>{t('messages.report.joined', { name: joiner.name })}{#if joiner.text}: “{joiner.text}”{/if}</span></p>
       {/each}
     {:else if listAsk}
       <p class="meta about">{t('messages.listAsk.about', { entity: message.params.entity ?? '' })}</p>
-      {#if message.params.text}<p class="words">{message.params.text}</p>{/if}
+      {#if message.params.text}<p class="words"><NoteCodeText text={message.params.text} /></p>{/if}
       {#if listOpen && message.mine}<p class="meta about">{t('messages.listAsk.answers')}</p>{/if}
     {:else if person && message.params.text}
-      <p class="words">{message.params.text}</p>
+      <p class="words"><NoteCodeText text={message.params.text} /></p>
     {:else if rich}
       <div class="rich"><MessageText text={rich} /></div>
     {/if}
@@ -207,7 +208,7 @@
             <!-- What Data Hub replies, such as a description corrected in dbt (MSG-RES-11), in the texts of the Message Catalogue. -->
             {@const said = messageText({ ...reply, subject: message.subject }, language, 'rich')}
             {#if said}<div class="rich"><MessageText text={said} /></div>{/if}
-          {:else if reply.params.text}<p class="words">{reply.params.text}</p>{/if}
+          {:else if reply.params.text}<p class="words"><NoteCodeText text={reply.params.text} /></p>{/if}
           {#if deleting === reply.id}{@render confirm(reply.id, t('messages.delete.reply'))}{/if}
         </div>
       </div>

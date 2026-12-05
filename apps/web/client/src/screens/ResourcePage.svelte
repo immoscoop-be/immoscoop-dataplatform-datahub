@@ -14,7 +14,9 @@
   import MessagesButton from './MessagesButton.svelte';
   import { cardsOf } from '../lib/learning.js';
   import { useLearning } from '../lib/learning-context.js';
+  import type { Note } from '@datahub/contracts/notes';
   import type { CardChanges, Catalogue, Collection, DescribeAttribute, LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
+  import { noteDesk } from '../lib/notes.svelte.js';
   import { can, canWith, reach, removable, type Permissions } from '../lib/permissions.js';
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
@@ -202,6 +204,8 @@
   /** The sheet that adds it to a Collection, while it waits (DEC-UX-131). */
   let adding = $state(false);
   let failed = $state(false);
+  /** Its Notes, in force and history alike, for the Notes table of its Overview (FR-RC-42); undefined while they are read. */
+  let notes: Note[] | undefined = $state();
 
   /**
    * Opens a spot: one of its tabs, or a part of its Overview; with none, the Overview on its Summary. The tab EDA opens
@@ -244,6 +248,8 @@
     sheet = undefined;
     adding = false;
     failed = false;
+    notes = undefined;
+    readNotes(id);
     catalogue.related(id).then(
       (found) => resource.id === id && (related = found),
       (error: unknown) => console.error(`What ${resource.displayName} relates to could not be read`, error),
@@ -254,6 +260,32 @@
         if (resource.id === id) storage = null;
         console.error(`The size of ${resource.displayName} could not be read`, error);
       },
+    );
+  });
+
+  /** Reads its Notes, all of them, which the Notes table filters as the User asks (DEC-UX-423). */
+  function readNotes(id: string) {
+    catalogue.notes(id, { show: 'all' }).then(
+      (found) => {
+        if (resource.id !== id) return;
+        notes = found.notes;
+        noteDesk.learn(found.notes);
+      },
+      (error: unknown) => console.error(`The Notes of ${resource.displayName} could not be read`, error),
+    );
+  }
+  // A Note written on it, in the Note sheet: its Notes and its Resource Card are read again, with its Log.
+  let notesWritten = untrack(() => noteDesk.written?.count ?? 0);
+  $effect(() => {
+    const written = noteDesk.written;
+    if (!written || written.count === notesWritten) return;
+    notesWritten = written.count;
+    const id = untrack(() => resource.id);
+    if (written.resourceId !== id) return;
+    readNotes(id);
+    catalogue.resource(id).then(
+      (updated) => resource.id === id && void changed(updated),
+      (error: unknown) => console.error(`${resource.displayName} could not be read again`, error),
     );
   });
 
@@ -668,6 +700,7 @@
     <ResourceOverview
       {resource}
       log={entries}
+      {notes}
       {related}
       {storage}
       {threads}
@@ -699,10 +732,6 @@
       relate={(assigns || describes('entityMapping')) && resource.collectionId !== null}
       onsave={saveFields}
       onrelate={() => (relating = assigns && resource.details.modelType ? 'grain' : 'type')}
-      ongaps={() => {
-        tab = 'overview';
-        part = 'gaps';
-      }}
     />
   {:else if tab === 'eda' && explore && explores}
     <EdaV2Tab

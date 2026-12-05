@@ -1,5 +1,6 @@
 import type { ReliableSince, ReliableSinceInput } from '@datahub/contracts/reliable';
-import type { Note } from '@datahub/contracts/notes';
+import type { Note, NoteFilter, NoteOrigin, NoteStep, NoteType } from '@datahub/contracts/notes';
+import type { Condition } from '@datahub/contracts/row-filter';
 import type { Journey, JourneyAnswer, JourneyStepId } from '@datahub/contracts/journey';
 import type { MissingOfType, ModelType, TypeField, TypeRole } from '@datahub/contracts/model-types';
 import { createCall, NotFound, Refused } from './api.js';
@@ -103,7 +104,7 @@ export interface Card {
   intendedUse: string;
   /** One text in Markdown, as the intended use (FR-RC-23, DEC-RC-43). */
   pitfalls: string;
-  /** Its Notes in force, in the order of the Notes table (FR-RC-40, DEC-RC-42); the web app shows them, and writes none yet. */
+  /** Its Notes in force, in the order of the Notes table (FR-RC-40, DEC-RC-42); written one at a time, in the Note sheet (FR-RC-41). */
   notes: Note[];
   /**
    * From which day the whole table can be relied on, or from its first row, with why not earlier and who set it
@@ -146,6 +147,27 @@ export interface ResourceDetail extends Resource {
   /** May take it out of its Collection (`resources.remove`, DEC-PL-08); left out by an older catalogue. */
   canRemove?: boolean;
 }
+
+/** A Note as it opens by its Note Code (FR-RC-42): with its history from the Log, the newest first, its Resource, and whether the User may write it. */
+export interface OpenedNote {
+  note: Note & { history: LogEntry[] };
+  resource: { id: string; displayName: string };
+  canWrite: boolean;
+}
+
+/** A new Note, as it is sent (FR-RC-40): its type, title, body and scope, where it came from, and the Signal it is linked to. */
+export interface NoteInput {
+  type: NoteType;
+  title: string;
+  body: string;
+  conditions: Condition[];
+  about: string[];
+  origin: NoteOrigin;
+  signal: string | null;
+}
+
+/** What changes of a Note: its title, body and scope; its type and where it came from stay (FR-RC-41). */
+export type NoteChange = Partial<Pick<NoteInput, 'title' | 'body' | 'conditions' | 'about'>>;
 
 /** The attributes of a Resource that are described one by one (DEC-PL-03). */
 export type DescribeAttribute = 'description' | 'behaviour' | 'pitfalls' | 'availableSince' | 'gaps' | 'keyFields' | 'entityMapping';
@@ -379,6 +401,37 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     },
     async log(id: string): Promise<LogEntry[]> {
       return ((await (await call(`${resource(id)}/log`)).json()) as { entries: LogEntry[] }).entries;
+    },
+    /** Its Notes that pass the filters of the Notes table, in its order, with how many of each type pass the others (FR-RC-42). */
+    async notes(id: string, filter: NoteFilter = {}): Promise<{ notes: Note[]; counts: Record<NoteType, number> }> {
+      const query = new URLSearchParams();
+      if (filter.q) query.set('q', filter.q);
+      if (filter.types) query.set('types', filter.types.join(','));
+      if (filter.show) query.set('show', filter.show);
+      if (filter.field) query.set('field', filter.field);
+      if (filter.from) query.set('from', filter.from);
+      const search = query.toString();
+      return (await (await call(`${resource(id)}/notes${search ? `?${search}` : ''}`)).json()) as { notes: Note[]; counts: Record<NoteType, number> };
+    },
+    /** A Note by its Note Code, in any case, as it is now (FR-RC-42); NotFound when it does not exist or the User may not see it. */
+    async note(code: string): Promise<OpenedNote> {
+      return (await (await call(`/notes/${encodeURIComponent(code)}`)).json()) as OpenedNote;
+    },
+    /** Adds a Note, which starts open, an Observation without a status (FR-RC-41). */
+    async addNote(id: string, input: NoteInput): Promise<Note> {
+      return ((await (await call(`${resource(id)}/notes`, { method: 'POST', body: input })).json()) as { note: Note }).note;
+    },
+    /** Changes its title, body or scope (FR-RC-41). */
+    async changeNote(id: string, code: string, change: NoteChange): Promise<Note> {
+      return ((await (await call(`${resource(id)}/notes/${encodeURIComponent(code)}`, { method: 'PATCH', body: change })).json()) as { note: Note }).note;
+    },
+    /** Takes a step of its status: Mark fixed, Won't fix, Close it or Open again (FR-RC-43). */
+    async stepNote(id: string, code: string, step: NoteStep): Promise<Note> {
+      return ((await (await call(`${resource(id)}/notes/${encodeURIComponent(code)}/status`, { method: 'POST', body: { step } })).json()) as { note: Note }).note;
+    },
+    /** Removes it: it stays in the history, its code taken for good (FR-RC-44). */
+    async removeNote(id: string, code: string): Promise<Note> {
+      return ((await (await call(`${resource(id)}/notes/${encodeURIComponent(code)}`, { method: 'DELETE' })).json()) as { note: Note }).note;
     },
     /** Changes what is sent of the Resource Card; catalogue logs every change (FR-RC-15). */
     async editResource(id: string, changes: CardChanges): Promise<ResourceDetail> {

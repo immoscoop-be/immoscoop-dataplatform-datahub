@@ -1,10 +1,12 @@
 <script lang="ts">
   import { type Inline, parseMarkdown } from '../foundations/markdown.js';
+  import NoteCodeText from './NoteCodeText.svelte';
 
   /**
    * A text in Markdown, as its writer meant it (Markdown text, DEC-UX-158): headings, paragraphs, lists,
    * bold, italic, code and links. The page is built from its pieces, never from HTML: HTML in it shows as
-   * the text it is (TR-CO-08). A link to another site opens in a new tab.
+   * the text it is (TR-CO-08). A link to another site opens in a new tab. A Note Code in its words shows as its chip,
+   * once it is read (DEC-UX-416).
    */
   let { source }: { source: string } = $props();
 
@@ -12,7 +14,7 @@
   const outside = (href: string) => /^(https?:)?\/\//i.test(href);
 </script>
 
-{#snippet pieces(content: readonly Inline[])}{#each content as piece, index (index)}{#if piece.kind === 'text'}{piece.text}{:else if piece.kind === 'code'}<code>{piece.text}</code>{:else if piece.kind === 'strong'}<strong>{@render pieces(piece.children)}</strong>{:else if piece.kind === 'em'}<em>{@render pieces(piece.children)}</em>{:else if outside(piece.href)}<a href={piece.href} target="_blank" rel="noopener noreferrer">{@render pieces(piece.children)}</a>{:else}<a href={piece.href}>{@render pieces(piece.children)}</a>{/if}{/each}{/snippet}
+{#snippet pieces(content: readonly Inline[])}{#each content as piece, index (index)}{#if piece.kind === 'text'}<NoteCodeText text={piece.text} />{:else if piece.kind === 'code'}<code>{piece.text}</code>{:else if piece.kind === 'strong'}<strong>{@render pieces(piece.children)}</strong>{:else if piece.kind === 'em'}<em>{@render pieces(piece.children)}</em>{:else if outside(piece.href)}<a href={piece.href} target="_blank" rel="noopener noreferrer">{@render pieces(piece.children)}</a>{:else}<a href={piece.href}>{@render pieces(piece.children)}</a>{/if}{/each}{/snippet}
 
 <div class="md">
   {#each blocks as block, index (index)}

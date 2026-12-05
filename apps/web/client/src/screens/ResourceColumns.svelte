@@ -7,8 +7,11 @@
   import OriginTag from '@datahub/ui/marks/OriginTag.svelte';
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
   import { type Note, onField } from '@datahub/contracts/notes';
+  import NoteCodeChip from '@datahub/ui/components/NoteCodeChip.svelte';
+  import { markOf } from '@datahub/ui/components/notes.js';
   import type { Field, ResourceDetail } from '../lib/catalogue.js';
   import { flowBox, markPlace } from '../lib/flowBox.svelte.js';
+  import { noteDesk } from '../lib/notes.svelte.js';
   import LearningRef from './LearningRef.svelte';
   import ReportedLine from './ReportedLine.svelte';
   import SeemsWrong from './SeemsWrong.svelte';
@@ -19,8 +22,8 @@
    * to its description from dbt, its Entity, and what it serves as, the partition, a cluster column with
    * its place, a Parameter. Its Owner Unit and the Data Team edit the Business Descriptions in place
    * (FR-RC-16), from 2 · Described on (DEC-MR-10); a Data Admin opens step 2 of adding with Edit relations
-   * (DEC-UX-107). A Key Field carries "Key Field" with a key, first (DEC-UX-266). A field a Note in force is on carries "Note", with its code and title on hover and the
-   * way to the Notes (FR-RC-45).
+   * (DEC-UX-107). A Key Field carries "Key Field" with a key, first (DEC-UX-266). A field a Note in force is on carries the Note Code chip of each, with its type, status
+   * and title on hover, which opens the Note (FR-RC-45, DEC-UX-423).
    */
   let {
     resource,
@@ -28,7 +31,6 @@
     relate,
     onsave,
     onrelate,
-    ongaps,
     reporting,
   }: {
     resource: ResourceDetail;
@@ -39,8 +41,6 @@
     relate: boolean;
     onsave: (fields: { name: string; businessDescription: string }[]) => Promise<boolean>;
     onrelate: () => void;
-    /** Opens the Notes of its Overview. */
-    ongaps: () => void;
   } = $props();
 
   const details = $derived(resource.details);
@@ -61,7 +61,6 @@
     }
     return by;
   });
-  const gapTitle = (notes: readonly Note[]) => notes.map((note) => `${note.code}: ${note.title}`).join('\n');
   let show = $state<'all' | 'changed'>('all');
   const listed = $derived(show === 'changed' ? resource.fields.filter((field) => changedInDbt.has(field.name)) : resource.fields);
 
@@ -131,7 +130,7 @@
 {#snippet pills(field: Field)}
   {#each roles(field) as role (role.label)}<span class="pill" class:strong={role.strong} class:warn={role.warn}>{#if role.key}<Icon name="key" />{/if}{role.label}</span>{/each}
   {#if gapsOf.has(field.name)}
-    <button type="button" class="pill gap" title={gapTitle(gapsOf.get(field.name) ?? [])} onclick={ongaps}><Icon name="circle-dashed-fill" />{t('notes.marker')}</button>
+    {#each gapsOf.get(field.name) ?? [] as note (note.code)}<NoteCodeChip note={markOf(note)} onopen={() => noteDesk.open(note.code, resource)} />{/each}
   {/if}
 {/snippet}
 
@@ -225,8 +224,6 @@
   .none { color: var(--text-muted); }
   .code { display: inline-flex; font: var(--text-meta) var(--font-mono); color: var(--text-secondary); background: var(--surface-sub); padding: 3px 8px; border-radius: var(--radius-chip); }
   .roles { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-  .gap { display: inline-flex; align-items: center; gap: 4px; border: 0; font: inherit; cursor: pointer; }
-  .gap :global(.icon) { font-size: 12px; color: var(--text-muted); }
   .pill { font-size: 10px; color: var(--text-secondary); background: var(--tint-hover); padding: 2px 7px; border-radius: var(--radius-pill); white-space: nowrap; }
   .pill.strong { color: var(--text-primary); background: var(--tint-active); }
   .pill :global(.icon) { font-size: 11px; margin-right: 3px; vertical-align: -1px; }
