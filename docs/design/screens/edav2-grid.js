@@ -7,6 +7,7 @@
 window.EDAV2 = (() => {
   // The catalogue of EDA-Probes, per EDA-Step, with for each model type whether it is Must (M), Should (S), Could (C)
   // or not offered (-), in the order event, state, fact, dimension, aggregate, other; and the fields it applies to.
+  // Where gaps cluster is gone: Nulls shows where the empty rows of a field gather (DEC-ED-95).
   const STEPS = ['Basis', 'Gaps', 'Weight', 'Correctness', 'Relations between fields'];
   const TYPES = ['event', 'state', 'fact', 'dimension', 'aggregate', 'other'];
   const isDate = (f) => f.kind === 'date';
@@ -24,11 +25,9 @@ window.EDAV2 = (() => {
     { id: 'changes', name: 'How often things change', step: 'Basis', level: '-C----', on: (f) => f.updated,
       about: 'How often a row changes over its life, from the date it was last updated.' },
     { id: 'nulls', name: 'Nulls', step: 'Gaps', level: 'MMMMMM', on: () => true,
-      about: 'How many rows leave the field empty.' },
+      about: 'How many rows leave the field empty, and what those rows have in common: a source, a period, a product.' },
     { id: 'disguised', name: 'Disguised nulls', step: 'Gaps', level: 'MMMMMM', on: (f) => f.kind !== 'boolean',
       about: 'Values that look filled but stand for nothing, such as unknown, n/a, 0 or an empty text.' },
-    { id: 'cluster', name: 'Where gaps cluster', step: 'Gaps', level: 'SSSCSC', on: () => true,
-      about: 'Where the empty values of the field gather: in some periods or segments, rather than spread evenly.' },
     { id: 'numbers', name: 'Distribution of numbers', step: 'Weight', level: 'MMMMMM', on: isNum,
       about: 'How the numbers of the field spread: in bins, with the median, the mean and the tail.' },
     { id: 'categories', name: 'Distribution of categories', step: 'Weight', level: 'MMMMMM', on: isText,
@@ -176,7 +175,7 @@ window.EDAV2 = (() => {
         applicant_id: { relationships: 'seen' },
         property_type: { nulls: 'seen', disguised: 'nothing', categories: 'nothing' },
         status: { nulls: 'nothing', categories: 'seen', impossible: 'nothing' },
-        asking_price: { nulls: 'nothing', disguised: 'nothing', numbers: 'seen', outliers: 'seen', spread: 'nothing', impossible: 'seen' },
+        asking_price: { nulls: 'toread', disguised: 'nothing', numbers: 'seen', outliers: 'seen', spread: 'nothing', impossible: 'seen' },
         loan_amount: { nulls: 'nothing', disguised: 'nothing', impossible: 'seen' },
         surface_m2: { numbers: 'toread' },
       },
