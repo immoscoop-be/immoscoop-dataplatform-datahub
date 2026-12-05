@@ -508,7 +508,6 @@ export default {
   'pitfalls.text': 'How it is easily misread, and what to do instead',
   'pitfalls.rule': 'A pitfall is about how the data is read, never about which rows: rows that are missing or wrong are a Known Gap.',
   'pitfalls.text.hint': 'A lead counted in week_start is counted when it came in, not when it was qualified: a week can still grow on Monday.',
-  'pitfalls.markdown': 'Markdown within a line: **bold**, *italic*, `code` and [links](https://…).',
   'pitfalls.new': 'A new pitfall',
   'pitfalls.change': 'Change this pitfall',
   'pitfalls.remove': 'Remove this pitfall',

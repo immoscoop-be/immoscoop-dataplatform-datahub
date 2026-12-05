@@ -24,6 +24,7 @@ import {
   type ValuesAnswer,
 } from '@datahub/contracts/eda';
 import type { GapScope } from '@datahub/contracts/gaps';
+import { writeIn } from '@datahub/ui/components/markdownEditor.testing.js';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -1318,7 +1319,7 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     expect(sheet.getByText(/The Data Team gets a Signal\./)).toBeTruthy();
     await fireEvent.click(sheet.getByRole('checkbox', { name: /Pitfall/ }));
     await fireEvent.input(sheet.getByRole('textbox', { name: 'Why, and what you know about it' }), { target: { value: 'The CRM import writes unknown.' } });
-    await fireEvent.input(sheet.getByRole('textbox', { name: /How it is easily misread/ }), { target: { value: 'Count unknown as no source.' } });
+    await writeIn(await sheet.findByRole('textbox', { name: /How it is easily misread/ }), 'Count unknown as no source.');
     await fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
     const from = { eda: { probe: 'disguisedNulls', field: 'lead_source' }, issue: true };
     await waitFor(() => expect(recorder.signal).toHaveBeenCalledWith('r2', 'A problem found in the EDA, Disguised nulls · lead_source: The CRM import writes unknown. Count unknown as no source.'));

@@ -1,3 +1,4 @@
+import { cursorAtEnd, writeIn } from '@datahub/ui/components/markdownEditor.testing.js';
 import { formatBigQuery } from '@datahub/ui/components/sqlFormat.js';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
@@ -2624,7 +2625,7 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     const sheet = within(await screen.findByRole('dialog', { name: 'Leg het probleem vast, als issue' }));
     // The Grain holds fits a Pitfall: it is ticked.
     expect((sheet.getByRole('checkbox', { name: /Pitfall/ }) as HTMLInputElement).checked).toBe(true);
-    await fireEvent.input(sheet.getByRole('textbox', { name: /Hoe het makkelijk verkeerd gelezen wordt/ }), { target: { value: 'Neem per week en bron de laatste rij.' } });
+    await writeIn(await sheet.findByRole('textbox', { name: /Hoe het makkelijk verkeerd gelezen wordt/ }), 'Neem per week en bron de laatste rij.');
     await fireEvent.click(sheet.getByRole('button', { name: 'Bewaren' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/pitfalls', body: { text: 'Neem per week en bron de laatste rij.', eda: { probe: 'grainHolds', field: null }, issue: true } }));
     await vi.waitFor(() =>
@@ -3300,16 +3301,18 @@ describe('the page of a Resource', () => {
     await fireEvent.click(main.getByRole('tab', { name: 'Beschrijving' }));
     await fireEvent.click(main.getByRole('button', { name: 'Voeg een Business Description toe' }));
     expect(main.getByRole('toolbar', { name: /Business Description/ })).toBeTruthy();
-    await fireEvent.input(main.getByRole('textbox', { name: 'Business Description' }), { target: { value: 'The credit leads **we send** to KBC.' } });
+    await writeIn(await main.findByRole('textbox', { name: 'Business Description' }), 'The credit leads **we send** to KBC.');
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { businessDescription: 'The credit leads **we send** to KBC.' } }));
     expect((await main.findByText('we send')).tagName).toBe('STRONG');
+    // The page has loaded again after the save, its related Resources last, before the next part is edited.
+    await vi.waitFor(() => expect(calls.at(-1)).toEqual({ method: 'GET', path: '/resources/r2/related' }));
     await fireEvent.click(main.getByRole('tab', { name: 'Known Behaviour' }));
     await fireEvent.click(main.getByRole('button', { name: /Bewerken/ }));
     // Intended use is Markdown too, in the Markdown editor (FR-RC-23); the pitfalls are items of their own (FR-RC-36).
     expect(main.getByRole('toolbar', { name: /Beoogd gebruik/ })).toBeTruthy();
     expect(main.queryByRole('toolbar', { name: /Pitfalls/ })).toBeNull();
-    await fireEvent.input(main.getByRole('textbox', { name: 'Beoogd gebruik' }), { target: { value: 'Weekly **trends**.' } });
+    await writeIn(await main.findByRole('textbox', { name: 'Beoogd gebruik' }), 'Weekly **trends**.');
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { intendedUse: 'Weekly **trends**.' } }));
     expect((await main.findByText('trends')).tagName).toBe('STRONG');
@@ -3392,7 +3395,11 @@ describe('the page of a Resource', () => {
     const adding = within(await main.findByRole('form', { name: 'Een nieuwe Known Gap' }));
     await vi.waitFor(() => expect(document.activeElement).toBe(adding.getByRole('textbox', { name: WHY })));
     await quickDo('het beoogde gebruik bijwerken');
-    await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.id).toBe('intended-use'));
+    // The cursor in the text of the Markdown editor whose field is intended-use (TR-CO-11).
+    await vi.waitFor(() => {
+      expect(document.activeElement?.closest('#intended-use')).toBeTruthy();
+      expect(document.activeElement?.getAttribute('role')).toBe('textbox');
+    });
     await fireEvent.click(main.getByRole('button', { name: 'Annuleren' }));
     await quickDo('een Key Field toevoegen');
     await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.getAttribute('data-pick')).toBe('keyFields'));
@@ -3416,17 +3423,20 @@ describe('the page of a Resource', () => {
     // A new one, from the line at the bottom, in Markdown.
     await fireEvent.click(list.getByRole('button', { name: /^Voeg een Pitfall toe/ }));
     const adding = within(list.getByRole('form', { name: 'Een nieuwe Pitfall' }));
-    await fireEvent.input(adding.getByRole('textbox'), { target: { value: 'Compare **whole** weeks only.' } });
+    await writeIn(await adding.findByRole('textbox'), 'Compare **whole** weeks only.');
     await fireEvent.click(adding.getByRole('button', { name: 'Voeg toe' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/pitfalls', body: { text: 'Compare **whole** weeks only.' } }));
+    // The form closes once it is saved, and the pitfall shows as it reads.
+    await vi.waitFor(() => expect(list.queryByRole('form', { name: 'Een nieuwe Pitfall' })).toBeNull());
     const added = (await list.findByText('whole', { selector: 'strong' })).closest('li') as HTMLElement;
     expect(added.textContent).toContain('Toegevoegd door Max Verstraete · 4 nov 2026');
     // Changed and removed on its own line.
     await fireEvent.click(within(added).getByRole('button', { name: 'Wijzig deze Pitfall' }));
     const changing = within(list.getByRole('form', { name: 'Wijzig deze Pitfall' }));
-    await fireEvent.input(changing.getByRole('textbox'), { target: { value: 'Compare whole weeks only, never the current one.' } });
+    await writeIn(await changing.findByRole('textbox'), 'Compare whole weeks only, never the current one.');
     await fireEvent.click(changing.getByRole('button', { name: 'Bewaren' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2/pitfalls/pitfall-2', body: { text: 'Compare whole weeks only, never the current one.' } }));
+    await vi.waitFor(() => expect(list.queryByRole('form', { name: 'Wijzig deze Pitfall' })).toBeNull());
     const changed = (await list.findByText('Compare whole weeks only, never the current one.')).closest('li') as HTMLElement;
     await fireEvent.click(within(changed).getByRole('button', { name: 'Verwijder deze Pitfall' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/resources/r2/pitfalls/pitfall-2' }));
@@ -6105,15 +6115,18 @@ describe('Folders', () => {
     // No link of its own on the page: Edit more, or the quick window (OP-UX-116).
     expect(about.queryByRole('button')).toBeNull();
     await quickDo('bewerk de intro');
-    const field = (await main.findByRole('textbox', { name: 'Intro' })) as HTMLTextAreaElement;
-    expect(field.value).toBe(intro);
-    field.setSelectionRange(field.value.length, field.value.length);
-    await fireEvent.click(main.getByRole('button', { name: 'Lijst' }));
-    expect(field.value.endsWith('- <b>not bold</b>')).toBe(true);
-    await fireEvent.click(main.getByRole('radio', { name: 'Voorbeeld' }));
-    expect(main.getByRole('listitem').textContent).toBe('<b>not bold</b>');
+    // Shown as it will read, in the Markdown editor (DEC-UX-415): the HTML as the text it is, the cursor in the text.
+    const field = await main.findByRole('textbox', { name: 'Intro' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(field));
+    expect(field.querySelector('h3')?.textContent).toBe('Start here');
+    expect(field.querySelector('p:last-child')?.textContent).toBe('<b>not bold</b>');
+    await cursorAtEnd(field, field.querySelector('p:last-child')!);
+    await fireEvent.click(main.getByRole('button', { name: 'Een lijst' }));
+    expect(field.querySelector('li')?.textContent).toBe('<b>not bold</b>');
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { intro: intro.replace('<b>not bold</b>', '- <b>not bold</b>') } }));
+    // Kept in Milkdown's way of writing it, the HTML behind a backslash; read as it was, the HTML still as its text (TR-CO-12).
+    const written = '### Start here\n\n**Weekly** volumes first; see [Leads in](/collections/c1/folders/f1).\n\n* \\<b>not bold\\</b>';
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { intro: written } }));
   });
 });
 
