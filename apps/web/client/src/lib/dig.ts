@@ -1,4 +1,3 @@
-import { hasScope, type GapScope } from '@datahub/contracts/gaps';
 import { SELECTION_LIMITS, type DigField, type DigPeriod, type DigResult, type DigValue, type EdaField, type RowCondition, type Selection } from '@datahub/contracts/eda';
 
 /**
@@ -141,41 +140,6 @@ export function splitAt(periods: readonly DigPeriod[], breakAt: string): { befor
 
 /** The share of a period that is selected, from 0 to 1. */
 export const periodShare = (period: Pick<DigPeriod, 'selected' | 'total'>): number => (period.total > 0 ? period.selected / period.total : 0);
-
-/** The day before a day, as YYYY-MM-DD. */
-export function dayBefore(day: string): string {
-  return new Date(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-}
-
-/** A value as the rows of a Known Gap take it: a text of 1 to 200 characters, trimmed (FR-RC-24). */
-const gapValue = (value: string): string | null => {
-  const trimmed = value.trim();
-  return trimmed.length > 0 && trimmed.length <= 200 ? trimmed : null;
-};
-
-/**
- * The scope of the Known Gap a dig proposes (FR-ED-20): until the day before the break when the selection was more of
- * the rows before it, from the break on when it was less, on the date the break is read on; the fields of its conditions that are empty or say nothing;
- * and the rows of the value that sets the selection most apart in its first text, when there is one. Null when it
- * narrows nothing down.
- */
-export function gapScopeOf(selection: Selection, result: Pick<DigResult, 'overTime' | 'fields' | 'rows'>): GapScope | null {
-  const scope: GapScope = {};
-  const time = result.overTime;
-  // The break is read on the date the role names, which need not be the Date Field of the Resource: the period says so.
-  if (time?.breakAt && time.before === 'more') scope.period = { from: null, to: dayBefore(time.breakAt), dateField: time.field };
-  else if (time?.breakAt && time.before === 'less') scope.period = { from: time.breakAt.slice(0, 10), to: null, dateField: time.field };
-  const fields = [...new Set(selection.where.flatMap((condition) => (condition.kind === 'empty' || condition.kind === 'saysNothing' ? [condition.field] : [])))];
-  if (fields.length > 0) scope.fields = fields;
-  const first = result.fields.find((field): field is Extract<DigField, { kind: 'text' }> => field.kind === 'text');
-  const value = first ? strongestOf(first, result.rows) : null;
-  if (first && value) {
-    const kept = value.value === null ? null : gapValue(value.value);
-    if (value.value === null) scope.rows = { field: first.field, is: 'empty' };
-    else if (kept) scope.rows = { field: first.field, is: 'oneOf', values: [kept] };
-  }
-  return hasScope(scope) ? scope : null;
-}
 
 /** The condition that keeps the rows of a value of a text: equal to it, or empty for no value. */
 export const conditionOfValue = (field: string, value: string | null): RowCondition => (value === null ? { kind: 'empty', field } : { kind: 'equals', field, value });

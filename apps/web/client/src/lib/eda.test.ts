@@ -33,7 +33,6 @@ import {
   niceTicks,
   overallReading,
   percent,
-  proposedScope,
   resultsIn,
   resultState,
   ruleless,
@@ -755,20 +754,5 @@ describe('segments of Distribution of numbers (FR-ED-27)', () => {
     expect(saidText(said.slice(2))).toBe('Its segments differ: half of the rows where lead_channel is partner have up to 56, against 25 on all rows; 71% of the tail of lead_count lies there.');
     // Segments close to all rows are not named.
     expect(distributionConclusion([view('lead_count', ALL), view('lead_count · lead_channel is web', WEB)], 'en').map((part) => part.key)).toEqual(['eda.distribution.shape.right', 'eda.distribution.shape.rest']);
-  });
-
-  it('proposes as the scope of a Known Gap the rows of the filter of a segment, where a Known Gap can hold them (DEC-ED-72)', () => {
-    expect(proposedScope('distributionOfNumbers', view('lead_count · lead_channel is partner', PARTNER))).toEqual({ rows: { field: 'lead_channel', is: 'oneOf', values: ['partner'] } });
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'empty', field: 'lead_channel' }, {})))).toEqual({ rows: { field: 'lead_channel', is: 'empty' } });
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'week_start', from: '2026-01-05', before: '2026-04-06' }, {})))).toEqual({
-      period: { from: '2026-01-05', to: '2026-04-05', dateField: 'week_start' },
-    });
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'week_start', before: '2026-04-06' }, {})))).toEqual({
-      period: { from: null, to: '2026-04-05', dateField: 'week_start' },
-    });
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'notOneOf', field: 'lead_channel', values: ['tv'] }, {})))).toBeNull();
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'hasValue', field: 'lead_channel' }, {})))).toBeNull();
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'lead_count', from: 10 }, {})))).toBeNull();
-    expect(proposedScope('distributionOfNumbers', view('lead_count', ALL))).toBeNull();
   });
 });

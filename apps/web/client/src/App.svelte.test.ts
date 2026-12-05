@@ -5,6 +5,7 @@ import { setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appliesTo, bestNext, coverage, isComplete, isNeeded, levelOf, neededOf, PROBES, probesFor, type EdaResource, type EdaView, type ProbeKey, type RunView } from '@datahub/contracts/eda';
 import { journeyOf, type JourneyFacts } from '@datahub/contracts/journey';
+import { filterNotes, isInForce, type Note, type NoteShow, type NoteStep, noteCode, STEP_TO } from '@datahub/contracts/notes';
 import { NO_PERMISSIONS, STARTING_GROUPS, type Permissions, type StartingGroup } from '@datahub/contracts/permissions';
 import { passStart } from './lib/eda.js';
 import { flowBox } from './lib/flowBox.svelte.js';
@@ -686,6 +687,8 @@ function serve({
   presence = { others: [], sqlChanged: null } as Record<string, unknown>,
   /** eda, by what it answers a call; without it, eda knows no EDA (TR-ED-01). */
   edaService = undefined as ((method: string, path: string, body?: unknown) => Response | undefined) | undefined,
+  /** Every Note of Weekly lead volume, in force or not; without it, those of its Resource Card. */
+  notes = undefined as Note[] | undefined,
 } = {}): Saved[] {
   const calls: Saved[] = [];
   // The Users and Permission groups as identity keeps them, changed by what the page asks (TR-PL-07).
@@ -704,6 +707,17 @@ function serve({
   let sourceJob = { ...SOURCE_JOB_TILE };
   // Weekly lead volume as catalogue keeps it, changed by what the page asks.
   let resource: Record<string, unknown> = { ...WEEKLY_DETAIL, ...weekly };
+  // Its Notes as catalogue keeps them, changed by what the page asks; its Resource Card lists those in force (FR-RC-40 to FR-RC-44).
+  let noteList = structuredClone(notes ?? ((resource.card as { notes?: Note[] }).notes ?? []));
+  const changedNote = (code: string, change: (note: Note) => Note): Note | undefined => {
+    const found = noteList.find((note) => note.code === code);
+    if (!found) return undefined;
+    const changed = change(found);
+    const now = { ...changed, inForce: isInForce(changed), changedBy: 'Max Verstraete', changedAt: '2026-12-05T09:00:00Z' };
+    noteList = noteList.map((note) => (note.code === code ? now : note));
+    resource = { ...resource, card: { ...(resource.card as object), notes: filterNotes(noteList, {}).notes } };
+    return now;
+  };
   // Its Owner Journey, from the same facts catalogue reads (DEC-MR-16).
   let facts = journey;
   if (facts) resource = { ...resource, journey: journeyOf(facts) };
@@ -883,6 +897,47 @@ function serve({
     }
     if (path === '/resources/r1' && dataTeam) {
       return json({ resource: SAVED_SEARCHES });
+    }
+    if (path.startsWith('/resources/r2/notes?') && method === 'GET') {
+      return json(filterNotes(noteList, { show: (new URLSearchParams(path.slice(path.indexOf('?') + 1)).get('show') ?? 'inForce') as NoteShow }));
+    }
+    if (path === '/resources/r2/notes' && method === 'POST') {
+      const body = JSON.parse(init.body as string) as Pick<Note, 'type' | 'title' | 'body' | 'conditions' | 'about' | 'origin' | 'signal'>;
+      const number = 10 + noteList.length;
+      const note: Note = {
+        ...body,
+        code: noteCode(body.type, number),
+        number,
+        resourceId: 'r2',
+        status: body.type === 'observation' ? null : 'open',
+        addedBy: 'Max Verstraete',
+        addedAt: '2026-12-05T09:00:00Z',
+        changedBy: null,
+        changedAt: null,
+        removed: null,
+        inForce: true,
+      };
+      noteList = [...noteList, note];
+      resource = { ...resource, card: { ...(resource.card as object), notes: filterNotes(noteList, {}).notes } };
+      return json({ note }, 201);
+    }
+    const [, noteAt, noteStep] = /^\/resources\/r2\/notes\/([A-Z]+-\d+)(\/status)?$/.exec(path) ?? [];
+    if (noteAt) {
+      const body = init.body ? (JSON.parse(init.body as string) as Partial<Note> & { step?: NoteStep }) : {};
+      const note =
+        method === 'DELETE'
+          ? changedNote(noteAt, (one) => ({ ...one, removed: { by: 'Max Verstraete', at: '2026-12-05T09:00:00Z' } }))
+          : noteStep
+            ? changedNote(noteAt, (one) => ({ ...one, status: STEP_TO[body.step as NoteStep] }))
+            : changedNote(noteAt, (one) => ({ ...one, ...body }));
+      return note ? json({ note }) : json({ error: 'not_found' }, 404);
+    }
+    const [, openedNote] = /^\/notes\/([A-Za-z]+-\d+)$/.exec(path) ?? [];
+    if (openedNote) {
+      const note = noteList.find((one) => one.code === openedNote.toUpperCase());
+      return note
+        ? json({ note: { ...note, query: null, history: [] }, resource: { id: 'r2', displayName: (resource as { displayName: string }).displayName }, canWrite: groups.includes('g1') || dataTeam })
+        : json({ error: 'not_found' }, 404);
     }
     if (path === '/resources/r2') {
       const changes = method === 'PATCH' ? (JSON.parse(init.body as string) as Record<string, unknown>) : {};
@@ -3389,31 +3444,96 @@ describe('the page of a Resource', () => {
     expect(await pitfalls.findByText('Compare whole weeks only, never the current one.')).toBeTruthy();
   });
 
-  it('lists the Notes in force where the Known Gaps were, read-only with their Note Code, in the Summary and on the fields they name (DEC-RC-42)', async () => {
-    const gap = { code: 'GAP-1', number: 1, resourceId: 'r2', type: 'gap', status: 'open', title: 'No partner leads before March 2024.', body: '', conditions: [{ field: 'week_start', operator: 'lt', values: ['2024-03-01'] }], about: ['lead_source'], origin: { kind: 'web' }, signal: null, addedBy: 'An Claes', addedAt: '2026-11-25T10:00:00Z', changedBy: null, changedAt: null, removed: null, inForce: true };
-    serve({ groups: ['g1'], weekly: { card: { ...WEEKLY_DETAIL.card, notes: [gap] } } });
+  it('lists its Notes in the Notes table where the Known Gaps were, and opens, adds and changes them in the Note sheet (DEC-RC-42, DEC-UX-423)', async () => {
+    const gap: Note = {
+      code: 'GAP-1',
+      number: 1,
+      resourceId: 'r2',
+      type: 'gap',
+      status: 'open',
+      title: 'No partner leads before March 2024.',
+      body: 'The partner feed started in March 2024.',
+      conditions: [{ field: 'week_start', operator: 'lt', values: ['2024-03-01'] }],
+      about: ['lead_source'],
+      origin: { kind: 'web' },
+      signal: null,
+      addedBy: 'An Claes',
+      addedAt: '2026-11-25T10:00:00Z',
+      changedBy: null,
+      changedAt: null,
+      removed: null,
+      inForce: true,
+    };
+    const fixed: Note = { ...gap, code: 'ISS-2', number: 2, type: 'issue', status: 'fixed', title: 'lead_source empty in week 3.', body: '', conditions: [], inForce: false, addedBy: 'Dirk Vos' };
+    const calls = serve({ groups: ['g1'], weekly: { card: { ...WEEKLY_DETAIL.card, notes: [gap] } }, notes: [gap, fixed] });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
     const tab = await main.findByRole('tab', { name: /^Notes/ });
     expect(tab.textContent).toContain('1');
     await fireEvent.click(tab);
-    const notes = within(main.getByRole('list', { name: 'De Notes van kracht, één per regel' }));
-    expect(notes.getAllByRole('listitem').map((item) => [...item.querySelectorAll('p')].map((line) => line.textContent))).toEqual([['GAP-1 · Gap: No partner leads before March 2024.', 'Over lead_source']]);
-    // Read-only, until the table of the Notes and its sheet are built (DEC-RC-42).
-    expect(notes.queryAllByRole('button')).toHaveLength(0);
-    expect(main.queryByRole('button', { name: /^Voeg een/ })).toBeNull();
-    // In the Summary, with its Note Code.
+    // The Notes table, without a filter on every Note in force, read with those in its history.
+    const rows = () => main.getAllByRole('row').slice(1).map((row) => row.querySelector('.ncode')?.textContent);
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'GET', path: '/resources/r2/notes?show=all' }));
+    expect(rows()).toEqual(['GAP-1']);
+    const filter = main.getByRole('button', { name: /^Filter de Notes/ });
+    expect(filter.querySelector('.badge')).toBeNull();
+    await fireEvent.click(filter);
+    await fireEvent.click(main.getByRole('radio', { name: /^Alle/ }));
+    expect(rows()).toEqual(['GAP-1', 'ISS-2']);
+    expect(filter.querySelector('.badge')?.textContent).toBe('1');
+    // A row opens the Note in its sheet, over the page.
+    await fireEvent.click(main.getByText('No partner leads before March 2024.'));
+    const sheet = within(await screen.findByRole('dialog', { name: 'No partner leads before March 2024.' }));
+    expect(calls).toContainEqual({ method: 'GET', path: '/notes/GAP-1' });
+    expect(sheet.getByText('The partner feed started in March 2024.')).toBeTruthy();
+    await fireEvent.click(sheet.getByRole('button', { name: 'Sluit ze' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/notes/GAP-1/status', body: { step: 'close' } }));
+    // Closed, it leaves the Notes in force: the table and the Resource Card follow.
+    expect(await sheet.findByText('Gesloten', { selector: '.marks .status' })).toBeTruthy();
+    await vi.waitFor(() => expect(main.getByRole('tab', { name: /^Notes/ }).textContent).not.toContain('1'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Sluiten' }));
+    // Add a Note: its kind, a title, then Save; it opens to be read, and the table lists it.
+    await fireEvent.click(main.getByRole('button', { name: 'Voeg een Note toe' }));
+    const adding = within(await screen.findByRole('dialog', { name: 'Een Note toevoegen' }));
+    await fireEvent.click(adding.getByRole('radio', { name: /^Observation/ }));
+    await fireEvent.input(adding.getByRole('textbox', { name: 'Titel' }), { target: { value: 'Fairs bring leads in waves.' } });
+    await fireEvent.click(adding.getByRole('button', { name: 'Bewaren' }));
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual({
+        method: 'POST',
+        path: '/resources/r2/notes',
+        body: { type: 'observation', title: 'Fairs bring leads in waves.', body: '', conditions: [], about: [], origin: { kind: 'web' }, signal: null },
+      }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'Fairs bring leads in waves.' })).toBeTruthy();
+    // In force first, then Issues, Gaps and Observations.
+    await vi.waitFor(() => expect(rows()).toEqual(['OBS-12', 'ISS-2', 'GAP-1']));
+    // In the Summary, as its chip, which opens it.
+    await fireEvent.click(screen.getByRole('button', { name: 'Sluiten' }));
     await fireEvent.click(main.getByRole('tab', { name: /^Samenvatting/ }));
     const summary = within(main.getByRole('tabpanel', { name: 'Samenvatting' }));
-    expect(await summary.findByText('No partner leads before March 2024.', { exact: false })).toHaveProperty('textContent', 'GAP-1 · Gap: No partner leads before March 2024.');
-    // On the fields it names, by what it is about and by its conditions, with the way back to it.
+    expect(summary.getByRole('button', { name: 'OBS-12' }).closest('li')?.textContent).toBe('OBS-12 Fairs bring leads in waves.');
+    // Its Columns name the Notes in force on each field: the closed Gap no longer.
     await fireEvent.click(main.getByRole('tab', { name: 'Kolommen' }));
-    const markers = main.getAllByRole('button', { name: 'Note' });
-    expect(markers.map((marker) => marker.closest('tr')?.textContent)).toEqual([expect.stringContaining('week_start'), expect.stringContaining('lead_source')]);
-    expect(markers[0]?.getAttribute('title')).toBe('GAP-1: No partner leads before March 2024.');
-    await fireEvent.click(markers[0]!);
-    expect(main.getByRole('tab', { name: /^Notes/ }).getAttribute('aria-selected')).toBe('true');
+    expect(main.queryAllByRole('button', { name: 'GAP-1' })).toHaveLength(0);
+  });
+
+  it('shows a Note on the fields it names in its Columns, as its chip that opens it (DEC-RC-42)', async () => {
+    const gap = { code: 'GAP-1', number: 1, resourceId: 'r2', type: 'gap', status: 'open', title: 'No partner leads before March 2024.', body: '', conditions: [{ field: 'week_start', operator: 'lt', values: ['2024-03-01'] }], about: ['lead_source'], origin: { kind: 'web' }, signal: null, addedBy: 'An Claes', addedAt: '2026-11-25T10:00:00Z', changedBy: null, changedAt: null, removed: null, inForce: true } as Note;
+    const calls = serve({ groups: ['g1'], weekly: { card: { ...WEEKLY_DETAIL.card, notes: [gap] } } });
+    open('/resources/r2');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('tab', { name: 'Kolommen' }));
+    const chips = main.getAllByRole('button', { name: 'GAP-1' });
+    expect(chips.map((chip) => chip.closest('tr')?.textContent)).toEqual([expect.stringContaining('week_start'), expect.stringContaining('lead_source')]);
+    expect(chips[0]?.getAttribute('title')).toBe('Gap · Open: No partner leads before March 2024.');
+    await fireEvent.click(chips[0]!);
+    expect(await screen.findByRole('dialog', { name: 'No partner leads before March 2024.' })).toBeTruthy();
+    expect(calls).toContainEqual({ method: 'GET', path: '/notes/GAP-1' });
+    // Read from the Resource it is on: not read a second time.
+    expect(calls.filter((call) => call.method === 'GET' && call.path === '/resources/r2')).toHaveLength(1);
   });
 
   it('asks for Reliable since on top of the Notes, nothing chosen, and keeps a later day with why on its Date Field (FR-RC-31, FR-RC-32, DEC-UX-297)', async () => {

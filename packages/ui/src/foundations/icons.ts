@@ -217,6 +217,8 @@ import dotOutlineFill from '@phosphor-icons/core/assets/fill/dot-outline-fill.sv
 import linkSimple from '@phosphor-icons/core/assets/regular/link-simple.svg?raw';
 import squaresFour from '@phosphor-icons/core/assets/regular/squares-four.svg?raw';
 import arrowClockwise from '@phosphor-icons/core/assets/regular/arrow-clockwise.svg?raw';
+// A Note written by Claude, where it came from (DEC-UX-423).
+import sparkle from '@phosphor-icons/core/assets/regular/sparkle.svg?raw';
 
 export const ICONS = {
   'signpost-fill': signpostFill,
@@ -427,6 +429,7 @@ export const ICONS = {
   'link-simple': linkSimple,
   'squares-four': squaresFour,
   'arrow-clockwise': arrowClockwise,
+  sparkle,
 } as const;
 
 export type IconName = keyof typeof ICONS;

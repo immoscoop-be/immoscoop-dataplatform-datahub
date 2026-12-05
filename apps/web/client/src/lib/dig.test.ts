@@ -2,8 +2,8 @@ import type { DigResult, Selection } from '@datahub/contracts/eda';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TEXTS } from '../texts/index.js';
-import { dayBefore, digFrom, gapScopeOf, narrowings, selectionFrom, sharesOf, splitAt, strongestIn, withCondition, withoutCondition } from './dig.js';
-import { conditionSaid, digCommon, digGapText, ratioWord, saidText, selectionSaid } from './edaWords.js';
+import { digFrom, narrowings, selectionFrom, sharesOf, splitAt, strongestIn, withCondition, withoutCondition } from './dig.js';
+import { conditionSaid, digCommon, ratioWord, saidText, selectionSaid } from './edaWords.js';
 
 beforeAll(() => {
   addTexts(TEXTS);
@@ -109,34 +109,20 @@ describe('what a dig found (FR-ED-20, TR-ED-12)', () => {
     expect(strongestIn(fewer)).toBeNull();
   });
 
-  it('splits the periods at the break, and proposes the scope of a Known Gap from it', () => {
+  it('splits the periods at the break', () => {
     expect(splitAt(FOUND.overTime?.periods ?? [], '2025-01-06')).toEqual({ before: { selected: 22, total: 24 }, after: { selected: 1, total: 171 } });
-    expect(dayBefore('2025-01-06')).toBe('2025-01-05');
-    expect(dayBefore('2025-03-01')).toBe('2025-02-28');
-    // More of the rows before the break: until the day before it; the fields that say nothing; the value of the first text.
-    expect(gapScopeOf(SAYS_NOTHING, FOUND)).toEqual({ period: { from: null, to: '2025-01-05', dateField: 'week_start' }, fields: ['lead_channel'], rows: { field: 'lead_source', is: 'oneOf', values: ['app'] } });
-    // Less of the rows before it: from the break on.
-    const later = { ...FOUND, overTime: { ...(FOUND.overTime as NonNullable<DigResult['overTime']>), before: 'less' as const } };
-    expect(gapScopeOf({ where: [{ kind: 'empty', field: 'lead_channel' }, { kind: 'empty', field: 'lead_channel' }] }, later)).toMatchObject({ period: { from: '2025-01-06', to: null, dateField: 'week_start' }, fields: ['lead_channel'] });
-    // No value: its rows are empty; nothing found and no field: no scope.
-    const none: DigResult = { ...FOUND, overTime: null, fields: [{ field: 'lead_source', kind: 'text', values: [{ value: null, selected: 30, rest: 0, ratio: null, real: true }] }] };
-    expect(gapScopeOf({ where: [{ kind: 'equals', field: 'lead_channel', value: 'web' }] }, none)).toEqual({ rows: { field: 'lead_source', is: 'empty' } });
-    expect(gapScopeOf({ where: [{ kind: 'equals', field: 'lead_channel', value: 'web' }] }, { ...FOUND, overTime: null, fields: [] })).toBeNull();
   });
 
-  it('says what the selected rows have in common, and what the Known Gap would say, in English and Dutch', () => {
+  it('says what the selected rows have in common, in English and Dutch', () => {
     expect(saidText(digCommon(FOUND, 'en'))).toBe(
       '96% of these rows come from before 6 Jan 2025, and for 75% lead_source is app. Before that week 92% of the rows are among them, since then 0.6%. lead_source is app 10 times as often as in the other rows.',
     );
-    expect(digGapText(SAYS_NOTHING, FOUND, 'en')).toBe('lead_channel is not filled where lead_source is app before 6 Jan 2025.');
     expect(saidText(digCommon({ ...FOUND, overTime: null }, 'en'))).toBe('For 75% of these rows lead_source is app. lead_source is app 10 times as often as in the other rows.');
     expect(saidText(digCommon({ ...FOUND, overTime: null, fields: [] }, 'en'))).toBe('Nothing found sets these rows apart from the other rows.');
-    expect(digGapText({ where: [{ kind: 'equals', field: 'lead_source', value: 'partner' }] }, { ...FOUND, fields: [] }, 'en')).toBe('The rows where lead_source is partner before 6 Jan 2025.');
     setLanguage('nl');
     expect(saidText(digCommon(FOUND, 'nl'))).toBe(
       '96% van deze rijen komt van vóór 6 jan 2025, en bij 75% is lead_source app. Vóór die week hoort 92% van de rijen erbij, sindsdien 0,6%. lead_source is 10 keer zo vaak app als in de andere rijen.',
     );
-    expect(digGapText(SAYS_NOTHING, FOUND, 'nl')).toBe('lead_channel is niet ingevuld waar lead_source app is vóór 6 jan 2025.');
     setLanguage('en');
   });
 

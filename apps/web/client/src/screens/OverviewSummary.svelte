@@ -3,6 +3,8 @@
   import { dateFieldOf } from '@datahub/contracts/reliable';
   import { curate, SUMMARY, type SummaryPart, type SummarySource, type Weight, WEIGHTS } from '@datahub/contracts/summary';
   import MarkdownText from '@datahub/ui/components/MarkdownText.svelte';
+  import NoteCodeChip from '@datahub/ui/components/NoteCodeChip.svelte';
+  import { markOf } from '@datahub/ui/components/notes.js';
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -12,6 +14,7 @@
   import OriginTag from '@datahub/ui/marks/OriginTag.svelte';
   import type { LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
   import { carriersOf } from '../lib/grain.js';
+  import { noteDesk } from '../lib/notes.svelte.js';
   import type { Conversation, Reporting } from '../lib/messages.js';
   import { STATE_TEXTS } from '../lib/messages.js';
   import { resourcePath } from '../lib/routes.js';
@@ -89,7 +92,6 @@
     changes: 'summary.part.changes',
   };
   const CHANGE_KEYS = { added: 'resource.change.added', removed: 'resource.change.removed', retyped: 'resource.change.retyped' } as const;
-  const NOTE_TYPE_TEXTS = { issue: 'notes.type.issue', gap: 'notes.type.gap', observation: 'notes.type.observation' } as const;
 
   const curated = $derived(curate(threads ?? []));
   const joins = $derived((related ?? []).filter((mapping) => mapping.resources.length > 0));
@@ -205,10 +207,10 @@
         {:else if part === 'notes'}
           <!-- Reliable since first, with its Date Field and why not earlier (DEC-UX-296). -->
           {#if reliableLine}<p class="line">{reliableLine}</p>{/if}
-          <!-- The Notes in force, each its Note Code, type and title (DEC-RC-42). -->
+          <!-- The Notes in force, each its Note Code chip, which opens it, and its title (DEC-RC-42, DEC-UX-423). -->
           {#if card.notes.length > 0}
             <ul class="gaps">
-              {#each card.notes as note (note.code)}<li><span class="code">{note.code}</span> · {t(NOTE_TYPE_TEXTS[note.type])}: {note.title}</li>{/each}
+              {#each card.notes as note (note.code)}<li><NoteCodeChip note={markOf(note)} onopen={() => noteDesk.open(note.code, resource)} /> {note.title}</li>{/each}
             </ul>
           {/if}
         {:else if part === 'qa'}
@@ -263,7 +265,7 @@
   .dbt { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
   .dbt.alone { margin-top: 0; }
   .code { display: inline-block; font: var(--text-meta) var(--font-mono); color: var(--text-secondary); background: var(--surface-solid); padding: 1px 7px; border-radius: var(--radius-chip); }
-  .gaps { margin: 0; padding-left: 18px; font-size: var(--text-small); line-height: 1.6; color: var(--text-secondary); }
+  .gaps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--text-small); line-height: 1.6; color: var(--text-secondary); }
   .gaps li { white-space: pre-line; }
   .threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--text-small); line-height: 1.6; color: var(--text-secondary); }
   .threads li { display: flex; align-items: baseline; gap: 8px; }

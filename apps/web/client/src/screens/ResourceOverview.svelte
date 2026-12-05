@@ -5,11 +5,13 @@
 
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import type { Note } from '@datahub/contracts/notes';
   import type { SummarySource } from '@datahub/contracts/summary';
   import FactsList from '@datahub/ui/components/FactsList.svelte';
   import LogList from '@datahub/ui/components/LogList.svelte';
   import MarkdownEditor from '@datahub/ui/components/MarkdownEditor.svelte';
   import MarkdownText from '@datahub/ui/components/MarkdownText.svelte';
+  import NotesTable from '@datahub/ui/components/NotesTable.svelte';
   import EditBar from '@datahub/ui/containers/EditBar.svelte';
   import Grid from '@datahub/ui/containers/Grid.svelte';
   import SubTile from '@datahub/ui/containers/SubTile.svelte';
@@ -24,6 +26,8 @@
   import { flowBox, markPlace } from '../lib/flowBox.svelte.js';
   import type { CardChanges, DescribeAttribute, LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
   import { carriersOf, nounOf } from '../lib/grain.js';
+  import { filterFieldsOf, probeName } from '../lib/notes.js';
+  import { noteDesk } from '../lib/notes.svelte.js';
   import type { MarkerPlace } from '../lib/learning.js';
   import type { Conversation, Reporting } from '../lib/messages.js';
   import type { FirstRow, Storage } from '../lib/query.js';
@@ -32,7 +36,6 @@
   import type { QuickRow } from '../lib/quick.js';
   import LearningRef from './LearningRef.svelte';
   import OverviewDanger from './OverviewDanger.svelte';
-  import OverviewGaps from './OverviewGaps.svelte';
   import OverviewPitfalls from './OverviewPitfalls.svelte';
   import OverviewMaturity, { type LadderEda } from './OverviewMaturity.svelte';
   import OverviewReliable from './OverviewReliable.svelte';
@@ -44,7 +47,7 @@
   /**
    * The Overview of a Resource, in parts, each a page of its own, with a navigation on the left under the tabs
    * (DEC-UX-168): the Summary first, which it opens on (FR-RC-19); then its Description, with the Business Description
-   * in Markdown (FR-RC-20); its Known behaviour; its Notes in force, read-only here until their screens are built (DEC-RC-42); how to query it, with its size
+   * in Markdown (FR-RC-20); its Known behaviour; its Notes, in the Notes table under Reliable since, starting on every Note in force (DEC-RC-42, DEC-UX-423); how to query it, with its size
    * and partitions from BigQuery (FR-SR-39), and its Key Fields; the Entities it relates to; its maturity and
    * Publication; and its recent history. Who may describe it edits each part in place, on its own page, attribute by
    * attribute as their Permission group allows (FR-RC-15, DEC-PL-03); what comes from dbt, and what the Data Team gave when adding it, stands next to it, read-only.
@@ -76,6 +79,7 @@
     onrelate,
     firstRowOf,
     eda,
+    notes,
     part = $bindable('summary'),
   }: {
     resource: ResourceDetail;
@@ -118,6 +122,8 @@
     firstRowOf?: (field: string) => Promise<FirstRow | null>;
     /** Its EDA on the maturity ladder, for a User who may explore Resources (FR-ED-02). */
     eda?: LadderEda;
+    /** Every Note of it, in force or not, for the Notes table; its Notes in force until they are read. */
+    notes?: readonly Note[] | undefined;
     /** The part on screen, which the page can open, such as the Danger zone from a deprecation. */
     part?: Part;
   } = $props();
@@ -476,7 +482,17 @@
         {onsave}
         {firstRowOf}
       />
-      <OverviewGaps notes={card.notes} />
+      <!-- The Notes table in the place of the Known Gaps, starting without a filter, on every Note in force (DEC-UX-423). -->
+      <section class="notes" aria-label={t('resource.gaps')}>
+        <NotesTable
+          notes={notes ?? card.notes}
+          fields={filterFieldsOf(resource)}
+          canWrite={describes('gaps')}
+          {probeName}
+          onopen={(code) => noteDesk.open(code, resource)}
+          onnew={() => noteDesk.add(resource, describes('gaps'))}
+        />
+      </section>
     {:else if part === 'querying'}
       {@render head(t('overview.querying'), t('overview.querying.lead'), 'querying')}
       {#if editing === 'querying'}
@@ -627,6 +643,7 @@
   .said { display: flex; align-items: center; gap: 6px; font-size: var(--text-small); font-weight: var(--weight-medium); margin-bottom: 6px; }
   .said :global(.icon) { color: var(--text-secondary); }
   /* The pitfalls across the width of Known Behaviour, under the intended use (DEC-UX-384). */
+  .notes { margin-top: 16px; }
   .pitfall-list { margin-top: 12px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface-sub); }
   .text { margin: 0; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; white-space: pre-line; }
   .empty { margin: 0; font-size: var(--text-small); color: var(--text-muted); line-height: 1.5; }

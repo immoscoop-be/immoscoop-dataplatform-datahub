@@ -11,6 +11,9 @@
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { NotFound as Missing, onPermissionRefused, onSignedOut } from './lib/api.js';
+  import { markOf as noteMarkOf, provideNotes } from '@datahub/ui/components/notes.js';
+  import { noteDesk } from './lib/notes.svelte.js';
+  import NoteSheetHost from './screens/NoteSheetHost.svelte';
   import { Backgrounds } from './lib/background.svelte.js';
   import { createCatalogue, type Collection, type LogEntry, type Resource, type ResourceDetail, type ToComplete } from './lib/catalogue.js';
   import { type ChartsOverview, createCharts } from './lib/charts.js';
@@ -187,6 +190,18 @@
   let learningWanted = $state(false);
   /** The card open in the floating window, over the page, and where it was opened from (FR-LR-12). */
   let windowCard: { card: string; from: OpenedFrom } | undefined = $state();
+  // A Note Code in a text that is read shows as its chip and opens the Note, for whoever may see it (DEC-UX-416, DEC-UX-423).
+  provideNotes({
+    find: (code) => noteDesk.find(code),
+    want: (codes) =>
+      noteDesk.want(codes, (code) =>
+        catalogue.note(code).then(
+          ({ note }) => noteMarkOf(note),
+          (error: unknown) => (error instanceof Missing ? null : Promise.reject(error)),
+        ),
+      ),
+    open: (code) => noteDesk.open(code),
+  });
   provideLearning({
     get shown() {
       return shownCards;
@@ -2075,6 +2090,8 @@
   </Toast>
   <!-- A service refused for a Permission the User no longer has: the page follows what they may do now (EC-PL-01). -->
   <Toast key={lost.key} tone="failed">{t('permissions.changed', { permission: lost.name })}</Toast>
+  <!-- A Note, opened from any page by its code or added on a Resource (DEC-UX-423). -->
+  <NoteSheetHost {catalogue} />
 {/if}
 
 {#snippet flowSide()}
