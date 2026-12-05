@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<!--
+  Screen: the components of Notes, drawn on 2026-12-05 for Max as a proposal (OP-UX-156), before they are put into the
+  screens. A Note is what the Owner Unit or the Data Team know about specific rows or fields of a Resource: an
+  Observation, a Gap or an Issue, with a scope a query can use, a Note Code, a title and a body (DEC-RC-37 to DEC-RC-42,
+  DEC-ED-78). The page shows each component on its own, in its states, with the data of Weekly lead volume:
+  1 · Note Code: the chip of a Note, by type, in force or not; a code with an old prefix leads to the Note as it is now.
+  2 · Scope: the builder, which rows as an AND of conditions per field and which fields it is about, and the scope as a
+      sentence, with the condition of a query it becomes, folded.
+  3 · Notes table: the one table that lists Notes, with its filters; the same component on the Resource Card and on
+      the page of an EDA cell, where it starts on that EDA-Probe on that field and widens to the field and the Resource.
+  4 · Note sheet: one sheet from the right to read, write and change a Note, opened from a row or from Add a Note.
+  The switches: ?sheet=new, ?sheet=read&note=212, ?sheet=edit&note=188, ?code=OBS-212 (a code with an old prefix),
+  ?context=eda, ?as=reader (who may not write Notes), ?theme=dark.
+  Requirements: none yet: they follow the screens.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<title>Data Hub — Notes · the components</title>
+<style>
+  .nc-main { padding: 28px 34px 60px; }
+  .nc-main a, .nsheet a { color: var(--text-primary); text-underline-offset: 2px; }
+  .nsheet:focus { outline: none; }
+  .nc-head { max-width: 980px; margin-bottom: 22px; }
+  .nc-head h1 { font-size: var(--text-page-title); font-weight: var(--weight-medium); margin: 0 0 8px; }
+  .nc-head p { margin: 0 0 6px; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; }
+  .nc-sec { border-radius: var(--radius-surface); padding: 22px 24px 24px; margin-bottom: 18px; }
+  .nc-sec > h2 { font-size: var(--text-section); font-weight: var(--weight-medium); margin: 0 0 4px; display: flex; align-items: baseline; gap: 10px; }
+  .nc-sec > h2 .n { color: var(--text-muted); font-weight: 400; }
+  .nc-sec > p.lead { margin: 0 0 16px; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; max-width: 90ch; }
+  .frame { background: var(--surface-sub); border-radius: var(--radius-lg); padding: 16px 18px; }
+  .frame + .frame { margin-top: 12px; }
+  .frame-title { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 10px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+
+  /* 1 · Note Code: the chip of a Note. Its type gives its icon and colour; a Note not in force is muted. */
+  .ncode { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: var(--radius-pill);
+    font: var(--weight-medium) var(--text-meta) var(--font-family); white-space: nowrap; border: 0; cursor: pointer; line-height: 1.6; }
+  .ncode i { font-size: 12px; }
+  .ncode .mono { font-size: 11px; letter-spacing: .02em; }
+  .ncode.t-obs { color: var(--text-secondary); background: var(--tint-hover); }
+  .ncode.t-gap { color: var(--col-slate); background: color-mix(in srgb, var(--col-slate) 12%, var(--surface-solid)); }
+  .ncode.t-iss { color: var(--signal-urgent); background: color-mix(in srgb, var(--signal-urgent) 11%, var(--surface-solid)); }
+  .ncode.past { color: var(--text-muted); background: var(--tint-hover); }
+  .ncode.past .mono { text-decoration: line-through; text-decoration-thickness: 1px; }
+  .ncode:hover { outline: 1px solid currentColor; outline-offset: -1px; }
+  .nstatus { font-size: var(--text-meta); color: var(--text-secondary); white-space: nowrap; }
+  .nstatus.open { color: var(--text-primary); }
+  .nstatus.none { color: var(--text-muted); }
+  .spec { display: grid; grid-template-columns: 150px 1fr; gap: 8px 16px; font-size: var(--text-small); align-items: center; }
+  .spec > .k { color: var(--text-muted); font-size: var(--text-meta); }
+  .callout { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-callout); background: var(--surface-sub);
+    font-size: var(--text-small); color: var(--text-secondary); line-height: 1.5; }
+  .callout > i { font-size: 16px; color: var(--text-muted); }
+  .callout b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .inline-text { font-size: var(--text-small); color: var(--text-secondary); line-height: 1.9; }
+
+  /* 2 · Scope: the builder and the sentence. */
+  .sc { display: flex; flex-direction: column; gap: 14px; }
+  .sc-part > .sc-label { font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0 0 2px; }
+  .sc-part > .sc-hint { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 8px; }
+  .cond { display: grid; grid-template-columns: 40px minmax(110px, 1fr) minmax(110px, 1fr) minmax(0, 1.6fr) 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .cond.wide .val { grid-column: 2 / 5; grid-row: 2; }
+  .cond.wide .x { grid-row: 1; grid-column: 5; }
+  .cond .val input.day { flex: 0 1 150px; }
+  .cond .and { font-size: var(--text-meta); color: var(--text-muted); text-align: right; padding-right: 4px; }
+  .cond select, .cond input, .about-add select { width: 100%; font: var(--text-small) var(--font-family); color: var(--text-primary); background: var(--surface-solid);
+    border: 1px solid var(--tint-active); border-radius: var(--radius-sm); padding: 6px 8px; min-width: 0; }
+  .cond select.mono, .about-add select { font-family: var(--font-mono); font-size: 12px; }
+  .cond .val { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+  .cond .val input { flex: 1 1 90px; }
+  .cond .val .sep { font-size: var(--text-meta); color: var(--text-muted); }
+  .cond .val .seg { padding: 3px 7px; }
+  .cond .val .none { font-size: var(--text-meta); color: var(--text-muted); }
+  .x { width: 28px; height: 28px; border-radius: 50%; border: 0; background: none; color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
+  .x:hover { background: var(--tint-active); color: var(--text-primary); }
+  .add { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 6px 8px; border-radius: var(--radius-pill);
+    font: var(--weight-medium) var(--text-small) var(--font-family); color: var(--text-secondary); cursor: pointer; }
+  .add:hover { background: var(--tint-active); color: var(--text-primary); }
+  .every { font-size: var(--text-small); color: var(--text-muted); margin: 0 0 6px; }
+  .about { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .fchip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: var(--radius-pill); background: var(--surface-solid);
+    font: 12px var(--font-mono); color: var(--text-primary); }
+  .fchip .x { width: 20px; height: 20px; font-size: 11px; }
+  .about-add select { width: auto; padding: 4px 8px; }
+  .sentence { font-size: var(--text-small); line-height: 1.7; color: var(--text-secondary); margin: 0; }
+  .sentence .mono, .sentence b { color: var(--text-primary); font-weight: 400; }
+  .sentence b { font-weight: var(--weight-medium); }
+  .schips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .schip { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); color: var(--text-secondary); background: var(--surface-solid);
+    border-radius: var(--radius-pill); padding: 2px 9px; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .schip .mono { color: var(--text-primary); font-size: 11px; }
+  .schip i { font-size: 11px; color: var(--text-muted); }
+  tr .schip, .frame .schip { background: var(--surface-sub); }
+  .frame .schip { background: var(--surface-solid); }
+  details.sql { margin-top: 10px; }
+  details.sql summary { font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 5px; }
+  details.sql summary::-webkit-details-marker { display: none; }
+  details.sql summary i { transition: transform var(--motion-fold); }
+  details.sql[open] summary i { transform: rotate(90deg); }
+  details.sql pre { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-solid); font: 12px/1.6 var(--font-mono);
+    color: var(--text-primary); white-space: pre-wrap; }
+  details.sql pre .c { color: var(--text-muted); }
+
+  /* 3 · Notes table: its filters, then the table. */
+  .nt-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: var(--text-small); }
+  .nt-ctx .k { color: var(--text-muted); font-size: var(--text-meta); }
+  .segs { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-sub); }
+  .segs .seg.on { background: var(--surface-solid); }
+  .nt-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .nt-search { flex: 0 1 220px; display: flex; align-items: center; gap: 6px; background: var(--surface-sub); border-radius: var(--radius-field); padding: 6px 10px; }
+  .nt-search input { border: 0; background: none; font: var(--text-small) var(--font-family); color: var(--text-primary); width: 100%; outline: none; }
+  .nt-search i { color: var(--text-muted); }
+  .tf { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 5px 10px; border-radius: var(--radius-pill); background: var(--surface-sub);
+    font: var(--text-meta) var(--font-family); color: var(--text-muted); cursor: pointer; }
+  .tf i { font-size: 12px; }
+  .tf .cnt { font-variant-numeric: tabular-nums; }
+  .tf[aria-pressed="true"] { color: var(--text-primary); background: var(--tint-active); }
+  .tf[aria-pressed="true"].t-iss i { color: var(--signal-urgent); }
+  .tf[aria-pressed="true"].t-gap i { color: var(--col-slate); }
+  .nt-filters select { font: var(--text-meta) var(--font-family); color: var(--text-primary); background: var(--surface-sub); border: 0; border-radius: var(--radius-pill); padding: 6px 10px; }
+  .nt-filters .grow { flex: 1; }
+  .nt-active { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 22px; margin-bottom: 8px; font-size: var(--text-meta); color: var(--text-muted); }
+  .fpill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
+  .fpill .x { width: 18px; height: 18px; font-size: 10px; }
+  .linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  table.nt { font-size: var(--text-small); }
+  table.nt th { text-align: left; font: var(--text-meta) var(--font-family); color: var(--text-muted); padding: 6px 10px; border-bottom: 1px solid var(--tint-hover); white-space: nowrap; }
+  table.nt td { padding: 10px; border-bottom: 1px solid var(--tint-hover); vertical-align: top; }
+  table.nt tbody tr { cursor: pointer; }
+  table.nt tbody tr:hover td { background: var(--tint-hover); }
+  table.nt tbody tr:hover td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+  table.nt tbody tr:hover td:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+  table.nt tr.past td { color: var(--text-muted); }
+  table.nt tr.past .t-title { color: var(--text-secondary); }
+  .t-title { font-weight: var(--weight-medium); margin-bottom: 5px; line-height: 1.4; }
+  .t-about .mono { font-size: 12px; display: block; line-height: 1.6; }
+  .t-about .whole { font-size: var(--text-meta); color: var(--text-muted); }
+  .t-origin { font-size: var(--text-meta); color: var(--text-secondary); line-height: 1.5; }
+  .t-origin i { font-size: 12px; color: var(--text-muted); margin-right: 3px; vertical-align: -1px; }
+  .t-origin .by { color: var(--text-muted); display: block; }
+  .nt-empty { padding: 26px 10px; text-align: center; color: var(--text-muted); font-size: var(--text-small); }
+  .nt-empty b { display: block; color: var(--text-primary); font-weight: var(--weight-medium); margin-bottom: 4px; }
+  .nt-foot { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
+
+  /* 4 · Note sheet. */
+  .nsheet { padding: 22px 24px 18px; }
+  .nsheet .crumb { font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .nsheet .top { display: flex; align-items: flex-start; gap: 10px; }
+  .nsheet .top h2 { flex: 1; line-height: 1.35; }
+  .nsheet .body { flex: 1; overflow: auto; margin: 14px -8px 0; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 16px; }
+  .nsheet .marks { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: var(--text-meta); color: var(--text-muted); }
+  .part > .p-label { font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0 0 2px; }
+  .part > .p-hint { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 8px; }
+  .types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tcard { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--radius-md); background: var(--surface-sub); cursor: pointer; border: 0;
+    text-align: left; font: inherit; color: inherit; outline: 1.5px solid transparent; outline-offset: -1.5px; }
+  .tcard:hover { background: var(--tint-hover); }
+  .tcard[aria-checked="true"] { outline-color: var(--text-primary); background: var(--surface-solid); }
+  .tcard i { font-size: 18px; margin-top: 1px; }
+  .tcard.t-iss i { color: var(--signal-urgent); }
+  .tcard.t-gap i { color: var(--col-slate); }
+  .tcard.t-obs i { color: var(--text-secondary); }
+  .tcard b { display: block; font-weight: var(--weight-medium); font-size: var(--text-small); margin-bottom: 2px; }
+  .tcard span { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.45; }
+  .nsheet input.title { width: 100%; font: var(--weight-medium) var(--text-body) var(--font-family); color: var(--text-primary); background: var(--surface-solid);
+    border: 1px solid var(--tint-active); border-radius: var(--radius-sm); padding: 9px 11px; }
+  .mdbox { border: 1px solid var(--tint-active); border-radius: var(--radius-sm); background: var(--surface-solid); }
+  .mdbar { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--tint-hover); }
+  .mdbar .ib { width: 26px; height: 26px; border: 0; background: none; border-radius: 6px; color: var(--text-secondary); cursor: pointer; display: grid; place-items: center; }
+  .mdbar .ib:hover { background: var(--tint-hover); }
+  .mdbar .grow { flex: 1; }
+  .mdbox textarea { width: 100%; min-height: 96px; border: 0; resize: vertical; padding: 10px 11px; font: var(--text-small)/1.6 var(--font-family); color: var(--text-primary);
+    background: none; outline: none; display: block; }
+  .mdbox .md { padding: 10px 11px; min-height: 96px; max-width: none; }
+  .md code { font: 12px var(--font-mono); background: var(--tint-hover); padding: 0 4px; border-radius: 4px; color: var(--text-primary); }
+  .md ul { margin: 0 0 8px; padding-left: 18px; }
+  .md a { color: var(--text-primary); }
+  .stat { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .origin-line { font-size: var(--text-small); color: var(--text-secondary); display: flex; align-items: center; gap: 8px; line-height: 1.5; }
+  .origin-line i { color: var(--text-muted); font-size: 15px; }
+  .origin-line a { color: var(--text-primary); }
+  .hist { list-style: none; margin: 0; padding: 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.9; }
+  .hist b { color: var(--text-secondary); font-weight: 400; }
+  .sheet-foot .grow { flex: 1; }
+  .btn-quiet.remove { color: var(--signal-urgent); }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--text-primary); color: var(--surface-solid); font-size: var(--text-small);
+    padding: 8px 14px; border-radius: var(--radius-pill); z-index: 40; }
+</style>
+</head>
+<body>
+<div class="app">
+<main class="main nc-main" id="main">
+  <header class="nc-head">
+    <h1>Notes, the components</h1>
+    <p>A proposal (<a href="../principles.md#op-ux-156">OP-UX-156</a>), before they go into the screens. A Note is what the Owner Unit or the Data Team know about specific rows or fields of a Resource: an Observation, a Gap or an Issue, with a scope that a query can use, a Note Code, a title and a body (<a href="../../requirements/functional/05-resource-card.md#dec-rc-37">DEC-RC-37</a> to <a href="../../requirements/functional/05-resource-card.md#dec-rc-42">DEC-RC-42</a>). Drawn on the data of <b>Weekly lead volume</b>: <span class="mono">week_start</span>, its Date Field, <span class="mono">lead_source</span>, <span class="mono">lead_channel</span>, <span class="mono">lead_count</span> and <span class="mono">loaded_at</span>.</p>
+  </header>
+
+  <!-- ───────────── 1 · Note Code ───────────── -->
+  <section class="nc-sec card" aria-labelledby="h-code">
+    <h2 id="h-code"><span class="n">1</span>Note Code</h2>
+    <p class="lead">The chip of a Note wherever it is named: its type as icon and colour, and its code. A click opens the Note in its sheet; its menu copies the code. A Note that is no longer in force, a fixed Issue or a closed Gap, is muted and struck through. Its number never changes; its prefix follows its type (<a href="../../requirements/functional/05-resource-card.md#dec-rc-39">DEC-RC-39</a>).</p>
+    <div class="frame">
+      <div class="spec" id="code-spec"></div>
+    </div>
+    <div class="frame">
+      <p class="frame-title">A code with an old prefix, opened from an old result or message</p>
+      <div class="callout"><i class="ph ph-arrow-bend-down-right" aria-hidden="true"></i><span><b class="mono">OBS-212</b> is now <b class="mono">ISS-212</b>: an Issue since 23 Nov 2026, made one by Dirk Vos. It opens as it is now.</span><button class="btn-quiet outline" type="button" data-open-code="OBS-212">Open ISS-212</button></div>
+    </div>
+    <div class="frame">
+      <p class="frame-title">In a text, such as a Message or the body of another Note: a code becomes its chip</p>
+      <p class="inline-text">The weeks of the CRM migration miss their source (<span data-chip="212"></span>); use <span class="mono">lead_channel</span> for them. The partner feed started in March 2025 (<span data-chip="187"></span>), and the duplicates of August are gone (<span data-chip="176"></span>).</p>
+    </div>
+  </section>
+
+  <!-- ───────────── 2 · Scope ───────────── -->
+  <section class="nc-sec card" aria-labelledby="h-scope">
+    <h2 id="h-scope"><span class="n">2</span>Scope</h2>
+    <p class="lead">Which rows a Note holds on, as an AND of conditions, each on one field of the Resource, and which fields it is about (<a href="../../requirements/functional/05-resource-card.md#dec-rc-38">DEC-RC-38</a>). Structured, never free SQL: what can be chosen depends on the type of the field, and the scope always becomes a condition of a query. The same builder sits in the sheet of a Note; the sentence is how the scope reads everywhere else.</p>
+    <div class="cols">
+      <div class="frame"><p class="frame-title">The builder</p><div id="demo-builder"></div></div>
+      <div>
+        <div class="frame"><p class="frame-title">The sentence</p><div id="demo-sentence"></div></div>
+        <div class="frame"><p class="frame-title">The short form, in a row of the table</p><div id="demo-chips"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 3 · Notes table ───────────── -->
+  <section class="nc-sec card" aria-labelledby="h-table">
+    <h2 id="h-table"><span class="n">3</span>Notes table</h2>
+    <p class="lead">The one table that lists Notes, with its filters (<a href="../../requirements/functional/05-resource-card.md#dec-rc-42">DEC-RC-42</a>). On the Resource Card it takes the place of the Known Gaps and shows every Note in force. On the page of an EDA cell it starts on the Notes of that EDA-Probe on that field, and widens to every Note on the field, then on the Resource. A row opens the Note in its sheet.</p>
+    <div class="nt-ctx">
+      <span class="k">Drawn as it is</span>
+      <span class="segs" role="radiogroup" aria-label="Where the table is" id="ctx">
+        <button class="seg" type="button" role="radio" data-ctx="card">on the Resource Card</button>
+        <button class="seg" type="button" role="radio" data-ctx="eda">on an EDA cell: Nulls per Key Field · lead_source</button>
+        <button class="seg" type="button" role="radio" data-ctx="eda-empty">on an EDA cell without Notes</button>
+      </span>
+    </div>
+    <div id="table"></div>
+  </section>
+</main>
+</div>
+
+<div class="sheet-backdrop" id="back" hidden></div>
+<aside class="sheet nsheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden></aside>
+
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const READER = params.get('as') === 'reader';
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+  // ── The Resource: its fields and their types ──
+  const FIELDS = [
+    { name: 'week_start', type: 'DATE', note: 'the Date Field' },
+    { name: 'lead_source', type: 'STRING' },
+    { name: 'lead_channel', type: 'STRING' },
+    { name: 'lead_count', type: 'INT64' },
+    { name: 'loaded_at', type: 'TIMESTAMP' },
+  ];
+  const fieldOf = (n) => FIELDS.find((f) => f.name === n);
+  const kindOf = (n) => { const t = fieldOf(n)?.type; return t === 'DATE' || t === 'TIMESTAMP' ? 'date' : t === 'INT64' || t === 'NUMERIC' || t === 'FLOAT64' ? 'number' : 'text'; };
+
+  // ── Types and statuses (DEC-RC-37, DEC-RC-40) ──
+  const TYPES = {
+    obs: { prefix: 'OBS', name: 'Observation', icon: 'ph-fill ph-eye', says: 'How the data is, without saying it is wrong.', statuses: null },
+    gap: { prefix: 'GAP', name: 'Gap', icon: 'ph ph-circle-dashed', says: 'Data is missing or incomplete: it would go away if the data were repaired.', statuses: ['open', 'closed'] },
+    iss: { prefix: 'ISS', name: 'Issue', icon: 'ph-fill ph-warning', says: 'The data is wrong and needs fixing.', statuses: ['open', 'fixed', 'wontfix'] },
+  };
+  const STATUS = { open: 'Open', closed: 'Closed', fixed: 'Fixed', wontfix: "Won't fix" };
+  const RANK = { iss: 0, gap: 1, obs: 2 };
+  const inForce = (n) => n.type === 'obs' || n.status === 'open' || n.status === 'wontfix';
+  const codeOf = (n) => `${TYPES[n.type].prefix}-${n.n}`;
+
+  // ── Operators per kind of field (DEC-RC-38) ──
+  const OPS = {
+    date: [['period', 'in a period'], ['empty', 'is empty'], ['notEmpty', 'is not empty']],
+    text: [['eq', 'is'], ['in', 'is one of'], ['notIn', 'is none of'], ['empty', 'is empty'], ['notEmpty', 'is not empty']],
+    number: [['eq', 'is'], ['between', 'is between'], ['empty', 'is empty'], ['notEmpty', 'is not empty']],
+  };
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const day = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${+dd} ${MONTHS[+m - 1]} ${y}`; };
+  // Data Hub's own date field reads and takes a day as 2 Mar 2026 (DEC-UX-393); the prototype also takes 2026-03-02.
+  const iso = (t) => { t = t.trim(); if (!t) return ''; if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+    const m = t.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})$/); if (!m) return '';
+    const mo = MONTHS.findIndex((x) => x.toLowerCase() === m[2].toLowerCase()); return mo < 0 ? '' : `${m[3]}-${String(mo + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`; };
+
+  // ── The Notes of Weekly lead volume ──
+  const NOTES = [
+    { n: 212, type: 'iss', status: 'open', title: 'lead_source is empty during the CRM migration',
+      body: 'The CRM sent no source between **2 and 15 March 2026**, while it moved to its new export. The leads are there; only their source is missing.\n\nUse `lead_channel` for those weeks. The Data Team asked the CRM team to send them again.',
+      where: [{ field: 'week_start', op: 'period', from: '2026-03-02', to: '2026-03-15' }, { field: 'lead_source', op: 'empty' }], about: ['lead_source'],
+      origin: { kind: 'eda', probe: 'Nulls per Key Field', field: 'lead_source', run: '2026-11-21' },
+      history: [['Added by An Claes', '21 Nov 2026', 'as an Observation, from the EDA'], ['Made an Issue by Dirk Vos', '23 Nov 2026', 'OBS-212 became ISS-212'], ['Linked to the Signal of Karel Leys', '23 Nov 2026', '']], by: 'An Claes', at: '2026-11-21' },
+    { n: 187, type: 'gap', status: 'open', title: 'No leads from the source partner before March 2025',
+      body: 'The partner feed started on 1 March 2025; before that, no partner leads were loaded.',
+      where: [{ field: 'week_start', op: 'period', from: '', to: '2025-02-28' }, { field: 'lead_source', op: 'in', values: ['partner'] }], about: [],
+      origin: { kind: 'web' }, history: [['Added by Dirk Vos', '14 Oct 2026', 'as a Known Gap'], ['Became a Gap', '8 Dec 2026', 'with the move to Notes']], by: 'Dirk Vos', at: '2026-10-14' },
+    { n: 188, type: 'gap', status: 'open', title: 'App leads of iOS miss their channel for one week',
+      body: 'A broken release of the iOS app sent no channel from 2 to 8 September 2025.',
+      where: [{ field: 'week_start', op: 'period', from: '2025-09-01', to: '2025-09-08' }, { field: 'lead_source', op: 'eq', value: 'app' }], about: ['lead_channel'],
+      origin: { kind: 'claude' }, history: [['Added by Claude for Karel Leys', '20 Oct 2026', 'through the MCP']], by: 'Karel Leys', at: '2026-10-20' },
+    { n: 203, type: 'obs', status: null, title: 'Leads from fairs count in the week they were entered',
+      body: 'Leads from a fair are entered by hand, often a week late. They count in the week they were entered, not the week of the fair.',
+      where: [{ field: 'lead_channel', op: 'in', values: ['fair'] }], about: ['week_start', 'lead_count'],
+      origin: { kind: 'web' }, history: [['Added by An Claes', '2 Nov 2026', '']], by: 'An Claes', at: '2026-11-02' },
+    { n: 214, type: 'obs', status: null, title: 'Sources are written in lower case since 2026',
+      body: 'Since January 2026 the source is written in lower case, `partner` where it was `Partner`. Compare without case across the change.',
+      where: [{ field: 'week_start', op: 'period', from: '2026-01-05', to: '' }], about: ['lead_source'],
+      origin: { kind: 'eda', probe: 'Distribution of categories', field: 'lead_source', run: '2026-11-25' }, history: [['Added by An Claes', '25 Nov 2026', 'from the EDA']], by: 'An Claes', at: '2026-11-25' },
+    { n: 176, type: 'iss', status: 'fixed', title: 'Duplicate weeks after the reload of 3 August 2026',
+      body: 'The reload of 3 August loaded two weeks twice. Fixed by the Data Team on 6 August: the rows were reloaded once.',
+      where: [{ field: 'week_start', op: 'period', from: '2026-07-27', to: '2026-08-03' }], about: ['lead_count'],
+      origin: { kind: 'web' }, history: [['Added by Dirk Vos', '4 Aug 2026', 'from the Signal of Karel Leys'], ['Fixed by Dirk Vos', '6 Aug 2026', '']], by: 'Dirk Vos', at: '2026-08-04' },
+    { n: 150, type: 'gap', status: 'closed', title: 'No data for the week of 22 December 2025',
+      body: 'The export failed over Christmas. Closed on 5 January 2026: the week was loaded again.',
+      where: [{ field: 'week_start', op: 'period', from: '2025-12-22', to: '2025-12-22' }], about: [],
+      origin: { kind: 'web' }, history: [['Added by Karel Leys', '23 Dec 2025', 'as a Known Gap'], ['Closed by Dirk Vos', '5 Jan 2026', '']], by: 'Karel Leys', at: '2025-12-23' },
+  ];
+  const noteOf = (n) => NOTES.find((x) => x.n === n);
+
+  // ── 1 · The chip of a Note ──
+  function chip(n) {
+    const t = TYPES[n.type];
+    const past = !inForce(n);
+    const title = `${t.name}${n.status ? ` · ${STATUS[n.status]}` : ''}: ${n.title}`;
+    return `<button type="button" class="ncode t-${n.type}${past ? ' past' : ''}" data-open="${n.n}" title="${esc(title)}"><i class="${past ? t.icon.replace('ph-fill', 'ph') : t.icon}" aria-hidden="true"></i><span class="mono">${codeOf(n)}</span></button>`;
+  }
+  $('#code-spec').innerHTML = [
+    ['Issue, open', { n: 212, type: 'iss', status: 'open', title: 'lead_source is empty during the CRM migration' }, 'The data is wrong and needs fixing.'],
+    ["Issue, won't fix", { n: 219, type: 'iss', status: 'wontfix', title: 'Test leads of 2024 stay in the data' }, 'Still true of the data, so still in force.'],
+    ['Gap, open', { n: 187, type: 'gap', status: 'open', title: 'No leads from the source partner before March 2025' }, 'Data is missing or incomplete.'],
+    ['Observation', { n: 214, type: 'obs', title: 'Sources are written in lower case since 2026' }, 'How the data is, without saying it is wrong. No status.'],
+    ['Issue, fixed', { n: 176, type: 'iss', status: 'fixed', title: 'Duplicate weeks after the reload of 3 August 2026' }, 'No longer in force: kept as history.'],
+    ['Gap, closed', { n: 150, type: 'gap', status: 'closed', title: 'No data for the week of 22 December 2025' }, 'No longer in force: kept as history.'],
+  ].map(([k, n, s]) => `<span class="k">${k}</span><span class="row">${chip(n)}<span class="meta">${s}</span></span>`).join('');
+  document.querySelectorAll('[data-chip]').forEach((el) => { el.outerHTML = chip(noteOf(+el.dataset.chip)); });
+
+  // ── 2 · Scope: the sentence, the short form, the condition of a query ──
+  function condText(c, { html = true } = {}) {
+    const f = html ? `<span class="mono">${esc(c.field)}</span>` : c.field;
+    const v = (x) => (html ? `<span class="mono">${esc(x)}</span>` : x);
+    switch (c.op) {
+      case 'period':
+        if (c.from && c.to && c.from === c.to) return `${f} on ${day(c.from)}`;
+        if (c.from && c.to) return `${f} from ${day(c.from)} until ${day(c.to)}`;
+        if (c.from) return `${f} from ${day(c.from)}`;
+        if (c.to) return `${f} until ${day(c.to)}`;
+        return `${f} in a period not chosen yet`;
+      case 'eq': return `${f} is ${v(c.value ?? '…')}`;
+      case 'in': return `${f} is one of ${(c.values?.length ? c.values : ['…']).map(v).join(', ')}`;
+      case 'notIn': return `${f} is none of ${(c.values?.length ? c.values : ['…']).map(v).join(', ')}`;
+      case 'between': return `${f} is between ${v(c.from ?? '…')} and ${v(c.to ?? '…')}`;
+      case 'empty': return `${f} is empty`;
+      case 'notEmpty': return `${f} is not empty`;
+      default: return f;
+    }
+  }
+  function sentence(scope) {
+    const rows = scope.where.length ? `the rows where ${scope.where.map((c) => condText(c)).join(' <b>and</b> ')}` : 'every row';
+    const about = scope.about.length ? `about ${scope.about.map((a) => `<span class="mono">${esc(a)}</span>`).join(', ')}` : 'about those rows as a whole';
+    return `<p class="sentence">Holds on ${rows}; ${about}.</p>`;
+  }
+  function shortChips(scope) {
+    if (!scope.where.length) return `<span class="schip">Every row</span>`;
+    return scope.where.map((c) => `<span class="schip">${kindOf(c.field) === 'date' && c.op === 'period' ? '<i class="ph ph-calendar-blank" aria-hidden="true"></i>' : ''}${condText(c)}</span>`).join('');
+  }
+  function sqlOf(scope) {
+    const ps = [];
+    const p = (val, type) => { ps.push([val, type]); return `@p${ps.length}`; };
+    const parts = scope.where.map((c) => {
+      const ts = fieldOf(c.field)?.type === 'TIMESTAMP';
+      const col = ts ? `date(${c.field}, 'Europe/Brussels')` : c.field;
+      switch (c.op) {
+        case 'period':
+          if (c.from && c.to) return `${col} between ${p(c.from, 'DATE')} and ${p(c.to, 'DATE')}`;
+          if (c.from) return `${col} >= ${p(c.from, 'DATE')}`;
+          if (c.to) return `${col} <= ${p(c.to, 'DATE')}`;
+          return `true`;
+        case 'eq': return `${c.field} = ${p(c.value ?? '', fieldOf(c.field).type)}`;
+        case 'in': return `${c.field} in unnest(${p(JSON.stringify(c.values ?? []), `ARRAY<${fieldOf(c.field).type}>`)})`;
+        case 'notIn': return `${c.field} not in unnest(${p(JSON.stringify(c.values ?? []), `ARRAY<${fieldOf(c.field).type}>`)})`;
+        case 'between': return `${c.field} between ${p(c.from ?? '', fieldOf(c.field).type)} and ${p(c.to ?? '', fieldOf(c.field).type)}`;
+        case 'empty': return `${c.field} is null`;
+        case 'notEmpty': return `${c.field} is not null`;
+        default: return 'true';
+      }
+    });
+    const where = parts.length ? `where ${parts.join('\n  and ')}` : 'where true';
+    const params = ps.map(([v, t], i) => `<span class="c">-- @p${i + 1} ${t} = ${esc(v || "''")}</span>`).join('\n');
+    return `${esc(where)}${params ? `\n${params}` : ''}`;
+  }
+  const sqlFold = (scope, open = false) => `<details class="sql"${open ? ' open' : ''}><summary><i class="ph ph-caret-right" aria-hidden="true"></i>As the condition of a query</summary><pre>${sqlOf(scope)}</pre></details>`;
+
+  // ── 2 · Scope: the builder, which the sheet uses too ──
+  function builder(host, scope, onChange) {
+    const render = () => {
+      const conds = scope.where.map((c, i) => {
+        const kind = kindOf(c.field);
+        const ops = OPS[kind].map(([k, l]) => `<option value="${k}"${k === c.op ? ' selected' : ''}>${l}</option>`).join('');
+        const fields = FIELDS.map((f) => `<option value="${f.name}"${f.name === c.field ? ' selected' : ''}>${f.name}</option>`).join('');
+        let val = '';
+        if (c.op === 'period') {
+          const one = c.from && c.from === c.to;
+          val = `<span class="segs" role="radiogroup" aria-label="One day or a period"><button type="button" class="seg${one ? ' on' : ''}" data-i="${i}" data-oneday="1">One day</button><button type="button" class="seg${one ? '' : ' on'}" data-i="${i}" data-oneday="0">A period</button></span>`
+            + (one ? `<input class="day" data-i="${i}" data-k="day" value="${day(c.from)}" aria-label="The day" placeholder="a day">`
+              : `<input class="day" data-i="${i}" data-k="from" value="${day(c.from)}" aria-label="From" placeholder="from its first row"><span class="sep">until</span><input class="day" data-i="${i}" data-k="to" value="${day(c.to)}" aria-label="Until" placeholder="until now">`);
+        } else if (c.op === 'eq') val = `<input type="${kind === 'number' ? 'number' : 'text'}" class="mono" data-i="${i}" data-k="value" value="${esc(c.value ?? '')}" placeholder="a value" aria-label="The value">`;
+        else if (c.op === 'in' || c.op === 'notIn') val = `<input type="text" class="mono" data-i="${i}" data-k="values" value="${esc((c.values || []).join(', '))}" placeholder="values, separated by commas" aria-label="The values">`;
+        else if (c.op === 'between') val = `<input type="number" data-i="${i}" data-k="from" value="${c.from ?? ''}" aria-label="From"><span class="sep">and</span><input type="number" data-i="${i}" data-k="to" value="${c.to ?? ''}" aria-label="To">`;
+        else val = `<span class="none">no value to give</span>`;
+        const wide = c.op === 'period' || c.op === 'between';
+        return `<div class="cond${wide ? ' wide' : ''}"><span class="and">${i ? 'and' : 'where'}</span><select class="mono" data-i="${i}" data-k="field" aria-label="Field">${fields}</select><select data-i="${i}" data-k="op" aria-label="Condition">${ops}</select><span class="val">${val}</span><button type="button" class="x" data-i="${i}" data-del="1" aria-label="Remove this condition"><i class="ph ph-x" aria-hidden="true"></i></button></div>`;
+      }).join('');
+      const about = scope.about.map((a) => `<span class="fchip">${esc(a)}<button type="button" class="x" data-unabout="${a}" aria-label="Not about ${a}"><i class="ph ph-x" aria-hidden="true"></i></button></span>`).join('');
+      const left = FIELDS.filter((f) => !scope.about.includes(f.name));
+      host.innerHTML = `<div class="sc">
+        <div class="sc-part"><p class="sc-label">Which rows</p><p class="sc-hint">Each condition is on one field; a row is in when all of them hold. Without a condition, every row.</p>
+          ${conds || '<p class="every">Every row of the Resource.</p>'}
+          <button type="button" class="add" data-addcond="1"><i class="ph ph-plus" aria-hidden="true"></i>A condition</button></div>
+        <div class="sc-part"><p class="sc-label">About which fields</p><p class="sc-hint">The fields the Note is about. None: it is about those rows as a whole, such as rows that are missing.</p>
+          <div class="about">${about || '<span class="every" style="margin:0 6px 0 0">Those rows as a whole</span>'}${left.length ? `<span class="about-add"><select data-about="1" aria-label="Add a field"><option value="">+ a field</option>${left.map((f) => `<option>${f.name}</option>`).join('')}</select></span>` : ''}</div></div>
+      </div>`;
+    };
+    host.addEventListener('change', (e) => {
+      const t = e.target; const i = +t.dataset.i; const c = scope.where[i];
+      if (t.dataset.about) { if (t.value) scope.about.push(t.value); }
+      else if (t.dataset.k === 'field') { c.field = t.value; const k = kindOf(t.value); c.op = OPS[k][0][0]; delete c.value; delete c.values; c.from = ''; c.to = ''; }
+      else if (t.dataset.k === 'op') { c.op = t.value; if (t.value !== 'period' && t.value !== 'between') { delete c.from; delete c.to; } }
+      else if (t.dataset.k === 'day') { c.from = iso(t.value); c.to = c.from; }
+      else if (c.op === 'period' && (t.dataset.k === 'from' || t.dataset.k === 'to')) c[t.dataset.k] = iso(t.value);
+      else if (t.dataset.k === 'values') c.values = t.value.split(',').map((x) => x.trim()).filter(Boolean);
+      else if (t.dataset.k) c[t.dataset.k] = t.value;
+      render(); onChange();
+    });
+    host.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.addcond) { const used = new Set(scope.where.map((c) => c.field)); const f = FIELDS.find((x) => !used.has(x.name)) || FIELDS[0]; scope.where.push({ field: f.name, op: OPS[kindOf(f.name)][0][0], from: '', to: '' }); }
+      else if (b.dataset.del) scope.where.splice(+b.dataset.i, 1);
+      else if (b.dataset.unabout) scope.about = scope.about.filter((a) => a !== b.dataset.unabout);
+      else if (b.dataset.oneday) { const c = scope.where[+b.dataset.i]; if (b.dataset.oneday === '1') c.to = c.from; else if (c.from === c.to) c.to = ''; }
+      else return;
+      render(); onChange();
+    });
+    render();
+  }
+  const demo = structuredClone({ where: NOTES[0].where, about: NOTES[0].about });
+  const drawDemo = () => { $('#demo-sentence').innerHTML = sentence(demo) + sqlFold(demo, true); $('#demo-chips').innerHTML = `<div class="schips">${shortChips(demo)}</div>`; };
+  builder($('#demo-builder'), demo, drawDemo); drawDemo();
+
+  // ── 3 · Notes table ──
+  const EDA = { probe: 'Nulls per Key Field', field: 'lead_source', run: '2026-11-21' };
+  const EMPTY = { probe: 'Disguised nulls', field: 'lead_channel', run: '2026-11-25' };
+  let ctx = ['card', 'eda', 'eda-empty'].includes(params.get('context')) ? params.get('context') : 'card';
+  let reach = 'cell'; // on an EDA cell: 'cell' (that EDA-Probe on that field), 'field', 'resource'
+  const F = { types: new Set(['iss', 'gap', 'obs']), status: 'force', field: '', origin: '', q: '' };
+  const onField = (n, f) => n.about.includes(f) || n.where.some((c) => c.field === f);
+  function cellOf() { return ctx === 'eda' ? EDA : ctx === 'eda-empty' ? EMPTY : null; }
+  function passes(n, skip) {
+    const cell = cellOf();
+    if (cell && reach === 'cell' && !(n.origin.kind === 'eda' && n.origin.probe === cell.probe && n.origin.field === cell.field)) return false;
+    if (cell && reach === 'field' && !onField(n, cell.field)) return false;
+    if (skip !== 'type' && !F.types.has(n.type)) return false;
+    if (F.status === 'force' && !inForce(n)) return false;
+    if (F.status === 'history' && inForce(n)) return false;
+    if (F.field && !onField(n, F.field)) return false;
+    if (F.origin && n.origin.kind !== F.origin) return false;
+    if (F.q && !`${codeOf(n)} ${n.title} ${n.body}`.toLowerCase().includes(F.q.toLowerCase())) return false;
+    return true;
+  }
+  function originCell(n) {
+    const o = n.origin;
+    const where = o.kind === 'eda' ? `<i class="ph ph-magnifying-glass" aria-hidden="true"></i>${esc(o.probe)}` : o.kind === 'claude' ? '<i class="ph ph-sparkle" aria-hidden="true"></i>Claude' : '<i class="ph ph-pencil-simple-line" aria-hidden="true"></i>Written here';
+    return `<div class="t-origin">${where}<span class="by">${esc(n.by)} · ${day(n.at)}</span></div>`;
+  }
+  function drawTable() {
+    document.querySelectorAll('#ctx .seg').forEach((b) => { const on = b.dataset.ctx === ctx; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    const cell = cellOf();
+    const rows = NOTES.filter((n) => passes(n)).sort((a, b) => (inForce(b) - inForce(a)) || (RANK[a.type] - RANK[b.type]) || b.at.localeCompare(a.at));
+    const count = (t) => NOTES.filter((n) => n.type === t && passes(n, 'type')).length;
+    const reachBar = cell ? `<div class="nt-ctx"><span class="k">Show the Notes</span><span class="segs" role="radiogroup" aria-label="Which Notes">
+        <button type="button" class="seg${reach === 'cell' ? ' on' : ''}" data-reach="cell">of ${esc(cell.probe)} on <span class="mono">${cell.field}</span></button>
+        <button type="button" class="seg${reach === 'field' ? ' on' : ''}" data-reach="field">on <span class="mono">${cell.field}</span></button>
+        <button type="button" class="seg${reach === 'resource' ? ' on' : ''}" data-reach="resource">on the Resource</button></span></div>` : '';
+    const fieldOpts = FIELDS.map((f) => `<option value="${f.name}"${F.field === f.name ? ' selected' : ''}>${f.name}</option>`).join('');
+    const active = [];
+    if (F.status !== 'force') active.push(['status', F.status === 'history' ? 'Fixed and closed' : 'In force and history']);
+    if (F.field) active.push(['field', `On ${F.field}`]);
+    if (F.origin) active.push(['origin', { eda: 'From the EDA', web: 'Written here', claude: 'From Claude' }[F.origin]]);
+    if (F.q) active.push(['q', `“${F.q}”`]);
+    ['iss', 'gap', 'obs'].forEach((t) => { if (!F.types.has(t)) active.push([`type-${t}`, `No ${TYPES[t].name}s`]); });
+    const body = rows.map((n) => `<tr class="${inForce(n) ? '' : 'past'}" data-row="${n.n}">
+        <td>${chip(n)}</td>
+        <td><div class="t-title">${esc(n.title)}</div><div class="schips">${shortChips(n)}</div></td>
+        <td class="t-about">${n.about.length ? n.about.map((a) => `<span class="mono">${esc(a)}</span>`).join('') : '<span class="whole">the rows as a whole</span>'}</td>
+        <td>${originCell(n)}</td>
+        <td><span class="nstatus ${n.status || 'none'}">${n.status ? STATUS[n.status] : '–'}</span></td></tr>`).join('');
+    const empty = cell && reach === 'cell'
+      ? `<div class="nt-empty"><b>No Notes of ${esc(cell.probe)} on <span class="mono">${cell.field}</span> yet</b>What you see in its result, write it as a Note: an Observation, a Gap or an Issue.${READER ? '' : '<br><br><button type="button" class="btn-primary" data-new="1">Add a Note</button>'}</div>`
+      : '<div class="nt-empty"><b>No Notes match</b><button type="button" class="linkish" data-clear="1">Clear the filters</button></div>';
+    $('#table').innerHTML = `${reachBar}
+      <div class="nt-filters">
+        <label class="nt-search"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search the Notes or a code" value="${esc(F.q)}" data-f="q" aria-label="Search the Notes"></label>
+        ${['iss', 'gap', 'obs'].map((t) => `<button type="button" class="tf t-${t}" aria-pressed="${F.types.has(t)}" data-type="${t}"><i class="${TYPES[t].icon}" aria-hidden="true"></i>${TYPES[t].name}s <span class="cnt">${count(t)}</span></button>`).join('')}
+        <span class="segs" role="radiogroup" aria-label="Status"><button type="button" class="seg${F.status === 'force' ? ' on' : ''}" data-status="force" title="Every Observation, every open Gap, every open Issue and those that won't be fixed">In force</button><button type="button" class="seg${F.status === 'history' ? ' on' : ''}" data-status="history" title="Fixed Issues and closed Gaps">History</button><button type="button" class="seg${F.status === 'all' ? ' on' : ''}" data-status="all">All</button></span>
+        ${cell && reach !== 'resource' ? '' : `<select data-f="field" aria-label="On a field"><option value="">On any field</option>${fieldOpts}</select>`}
+        <select data-f="origin" aria-label="Where it came from"><option value="">From anywhere</option><option value="eda"${F.origin === 'eda' ? ' selected' : ''}>From the EDA</option><option value="web"${F.origin === 'web' ? ' selected' : ''}>Written here</option><option value="claude"${F.origin === 'claude' ? ' selected' : ''}>From Claude</option></select>
+        <span class="grow"></span>
+        ${READER ? '' : '<button type="button" class="btn-primary" data-new="1"><i class="ph ph-plus" aria-hidden="true"></i> Add a Note</button>'}
+      </div>
+      <div class="nt-active">${active.length ? `${active.map(([k, l]) => `<span class="fpill">${esc(l)}<button type="button" class="x" data-unset="${k}" aria-label="Remove this filter"><i class="ph ph-x" aria-hidden="true"></i></button></span>`).join('')}<button type="button" class="linkish" data-clear="1">Clear all</button>` : `${rows.length} ${rows.length === 1 ? 'Note' : 'Notes'} in force, Issues first`}</div>
+      ${rows.length ? `<table class="nt"><caption class="sr-only" style="position:absolute;left:-9999px">Notes</caption><thead><tr><th style="width:96px">Code</th><th>Note and the rows it holds on</th><th style="width:130px">About</th><th style="width:170px">From</th><th style="width:80px">Status</th></tr></thead><tbody>${body}</tbody></table>` : empty}
+      ${READER ? '<p class="nt-foot">Something to add or correct? Write a Remark or a Signal on this Resource: its Owner can turn it into a Note.</p>' : ''}`;
+  }
+  $('#ctx').addEventListener('click', (e) => { const b = e.target.closest('[data-ctx]'); if (!b) return; ctx = b.dataset.ctx; reach = 'cell'; F.field = ''; drawTable(); });
+  $('#table').addEventListener('click', (e) => {
+    const b = e.target.closest('button, tr[data-row]'); if (!b) return;
+    if (b.dataset.open) return openSheet('read', +b.dataset.open);
+    if (b.dataset.row) return openSheet('read', +b.dataset.row);
+    if (b.dataset.type) { F.types.has(b.dataset.type) ? F.types.delete(b.dataset.type) : F.types.add(b.dataset.type); }
+    else if (b.dataset.status) F.status = b.dataset.status;
+    else if (b.dataset.reach) { reach = b.dataset.reach; F.field = ''; }
+    else if (b.dataset.unset) { const k = b.dataset.unset; if (k === 'status') F.status = 'force'; else if (k.startsWith('type-')) F.types.add(k.slice(5)); else F[k] = ''; }
+    else if (b.dataset.clear) { F.types = new Set(['iss', 'gap', 'obs']); F.status = 'force'; F.field = ''; F.origin = ''; F.q = ''; }
+    else if (b.dataset.new) return openSheet('new');
+    else return;
+    drawTable();
+  });
+  $('#table').addEventListener('change', (e) => { const k = e.target.dataset.f; if (k && k !== 'q') { F[k] = e.target.value; drawTable(); } });
+  $('#table').addEventListener('input', (e) => { if (e.target.dataset.f === 'q') { F.q = e.target.value; const pos = e.target.selectionStart; drawTable(); const i = $('#table [data-f="q"]'); i.focus(); i.setSelectionRange(pos, pos); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-open], [data-open-code]'); if (!b || b.closest('#table') || b.closest('#sheet')) return;
+    if (b.dataset.openCode) openSheet('read', +b.dataset.openCode.split('-')[1], b.dataset.openCode); else openSheet('read', +b.dataset.open); });
+
+  // ── 4 · Note sheet ──
+  const sheet = $('#sheet'); const back = $('#back');
+  let draft = null; let mode = 'read'; let mdView = 'write'; let lastFocus = null;
+  function md(text) {
+    const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>').replace(/`(.+?)`/g, '<code>$1</code>')
+      .replace(/\b(OBS|GAP|ISS)-(\d+)\b/g, (m, p, d) => (noteOf(+d) ? chip(noteOf(+d)) : m));
+    return text.split(/\n{2,}/).map((blk) => (/^\s*- /.test(blk) ? `<ul>${blk.split('\n').map((l) => `<li>${inline(l.replace(/^\s*- /, ''))}</li>`).join('')}</ul>` : `<p>${inline(blk)}</p>`)).join('');
+  }
+  function originLine(o, n) {
+    if (o.kind === 'eda') return `<p class="origin-line"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><span>From the EDA: <a href="edav2-resource.html">${esc(o.probe)} on <span class="mono">${esc(o.field)}</span></a>, its run of ${day(o.run)}</span></p>`;
+    if (o.kind === 'claude') return '<p class="origin-line"><i class="ph ph-sparkle" aria-hidden="true"></i><span>Written by Claude, through the MCP</span></p>';
+    return `<p class="origin-line"><i class="ph ph-pencil-simple-line" aria-hidden="true"></i><span>${n ? 'Written here' : 'Written here, by you'}</span></p>`;
+  }
+  function openSheet(m, n, asked) {
+    lastFocus = document.activeElement; mode = m; mdView = 'write';
+    if (m === 'new') {
+      const cell = cellOf();
+      draft = { n: 221, type: '', status: 'open', title: '', body: '', where: [], about: cell ? [cell.field] : [], origin: cell ? { kind: 'eda', probe: cell.probe, field: cell.field, run: cell.run } : { kind: 'web' }, isNew: true };
+    } else draft = structuredClone(noteOf(n));
+    if (m === 'read' && asked && asked !== codeOf(draft)) draft.asked = asked;
+    drawSheet(); sheet.hidden = false; back.hidden = false; sheet.focus();
+  }
+  function closeSheet() { sheet.hidden = true; back.hidden = true; draft = null; if (lastFocus) lastFocus.focus(); }
+  function drawSheet() {
+    const d = draft; const t = TYPES[d.type];
+    if (mode === 'read') {
+      const actions = READER ? '' : [
+        d.type === 'iss' && d.status === 'open' ? '<button type="button" class="btn-quiet" data-act="fixed">Mark fixed</button><button type="button" class="btn-quiet" data-act="wontfix">Won\'t fix</button>' : '',
+        d.type === 'gap' && d.status === 'open' ? '<button type="button" class="btn-quiet" data-act="closed">Close it</button>' : '',
+        d.status && !inForce(d) ? '<button type="button" class="btn-quiet" data-act="open">Open again</button>' : '',
+        '<button type="button" class="btn-primary" data-act="edit">Change</button>'].join('');
+      sheet.innerHTML = `
+        <div class="crumb">Weekly lead volume <i class="ph ph-caret-right" aria-hidden="true"></i> Note</div>
+        <div class="top"><h2 id="sheet-title">${esc(d.title)}</h2><button type="button" class="x" data-act="close" aria-label="Close"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+        <div class="marks">${chip(d)}<span>${t.name}${d.status ? ` · <span class="nstatus ${d.status}">${STATUS[d.status]}</span>` : ''}</span><button type="button" class="linkish" data-act="copy">Copy the code</button></div>
+        <div class="body">
+          ${d.asked ? `<div class="callout"><i class="ph ph-arrow-bend-down-right" aria-hidden="true"></i><span><b class="mono">${esc(d.asked)}</b> is now <b class="mono">${codeOf(d)}</b>: an ${t.name} since 23 Nov 2026.</span></div>` : ''}
+          ${d.body ? `<div class="md">${md(d.body)}</div>` : ''}
+          <div class="frame"><p class="frame-title">Where it holds</p>${sentence(d)}${sqlFold(d)}</div>
+          ${originLine(d.origin, d)}
+          <div class="part"><p class="p-label">History</p><ul class="hist">${d.history.map(([w, at, x]) => `<li><b>${esc(w)}</b> · ${esc(at)}${x ? ` · ${esc(x)}` : ''}</li>`).join('')}</ul></div>
+        </div>
+        <div class="sheet-foot">${READER ? '<p class="meta">Something to add? Write a Remark or a Signal on this Resource.</p>' : `<button type="button" class="btn-quiet remove" data-act="remove">Remove</button><span class="grow"></span>${actions}`}</div>`;
+      return;
+    }
+    const statusPart = d.isNew || !t?.statuses ? '' : `<div class="part"><p class="p-label">Status</p><span class="segs" role="radiogroup" aria-label="Status">${t.statuses.map((s) => `<button type="button" class="seg${d.status === s ? ' on' : ''}" data-st="${s}">${STATUS[s]}</button>`).join('')}</span></div>`;
+    const before = noteOf(d.n);
+    const typeChanged = !d.isNew && before && d.type && before.type !== d.type;
+    const ready = d.type && d.title.trim();
+    sheet.innerHTML = `
+      <div class="crumb">Weekly lead volume <i class="ph ph-caret-right" aria-hidden="true"></i> ${d.isNew ? 'A new Note' : `Change ${codeOf(before)}`}</div>
+      <div class="top"><h2 id="sheet-title">${d.isNew ? 'Add a Note' : 'Change the Note'}</h2><button type="button" class="x" data-act="close" aria-label="Close"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+      <div class="body">
+        <div class="part"><p class="p-label">What kind of Note</p><p class="p-hint">From what simply is, to what needs fixing.</p>
+          <div class="types" role="radiogroup" aria-label="Type">${Object.entries(TYPES).map(([k, x]) => `<button type="button" role="radio" class="tcard t-${k}" aria-checked="${d.type === k}" data-type="${k}"><i class="${x.icon}" aria-hidden="true"></i><span><b>${x.name}</b><span>${x.says}</span></span></button>`).join('')}</div>
+          ${typeChanged ? `<div class="callout" style="margin-top:8px"><i class="ph ph-info" aria-hidden="true"></i><span>Its code becomes <b class="mono">${TYPES[d.type].prefix}-${d.n}</b>; <span class="mono">${codeOf(before)}</span> keeps leading here.</span></div>` : ''}</div>
+        ${statusPart}
+        <div class="part"><p class="p-label">Title</p><p class="p-hint">One line, shown with its code wherever Notes are listed.</p><input class="title" data-k="title" value="${esc(d.title)}" placeholder="What is it, in one line?" maxlength="120"></div>
+        <div class="part"><p class="p-label">Explanation <span class="meta" style="display:inline">· optional, in Markdown</span></p>
+          <div class="mdbox"><div class="mdbar"><button type="button" class="ib" title="Bold" data-md="**"><i class="ph ph-text-b" aria-hidden="true"></i></button><button type="button" class="ib" title="Italic" data-md="*"><i class="ph ph-text-italic" aria-hidden="true"></i></button><button type="button" class="ib" title="Code" data-md="\`"><i class="ph ph-code" aria-hidden="true"></i></button><button type="button" class="ib" title="A list" data-md="- "><i class="ph ph-list-bullets" aria-hidden="true"></i></button><button type="button" class="ib" title="A link"><i class="ph ph-link" aria-hidden="true"></i></button><span class="grow"></span>
+            <span class="segs"><button type="button" class="seg${mdView === 'write' ? ' on' : ''}" data-mdview="write">Write</button><button type="button" class="seg${mdView === 'preview' ? ' on' : ''}" data-mdview="preview">Preview</button></span></div>
+            ${mdView === 'write' ? `<textarea data-k="body" placeholder="Why it is so, since when, what to do about it. A code such as GAP-187 becomes a link.">${esc(d.body)}</textarea>` : `<div class="md">${d.body ? md(d.body) : '<p class="meta">Nothing written yet.</p>'}</div>`}</div></div>
+        <div class="part"><p class="p-label">Where it holds</p><div class="frame" id="sheet-builder"></div><div id="sheet-sentence" style="margin-top:8px"></div></div>
+        ${originLine(d.origin)}
+      </div>
+      <div class="sheet-foot"><p class="meta">${ready ? 'Goes into the history, with your name.' : `Choose ${d.type ? '' : 'its kind'}${!d.type && !d.title.trim() ? ' and ' : ''}${d.title.trim() ? '' : 'a title'}, then Save.`}</p><button type="button" class="btn-quiet" data-act="cancel">Cancel</button><button type="button" class="btn-primary" data-act="save"${ready ? '' : ' disabled'}>Save</button></div>`;
+    const drawSentence = () => { $('#sheet-sentence').innerHTML = sentence(d) + sqlFold(d); };
+    builder($('#sheet-builder'), d, drawSentence); drawSentence();
+  }
+  function toast(text) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.append(t); setTimeout(() => t.remove(), 1800); }
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || b.closest('#sheet-builder')) return;
+    const d = draft; const a = b.dataset.act;
+    if (b.dataset.open) { openSheet('read', +b.dataset.open); return; }
+    if (a === 'close' || a === 'cancel') { if (a === 'cancel' && !d.isNew) { mode = 'read'; draft = structuredClone(noteOf(d.n)); drawSheet(); } else closeSheet(); return; }
+    if (a === 'copy') { toast(`${codeOf(d)} copied`); return; }
+    if (a === 'edit') { mode = 'edit'; drawSheet(); return; }
+    if (a === 'remove') { toast('Asks first, in the alert box: Remove ' + codeOf(d) + '?'); return; }
+    if (['fixed', 'wontfix', 'closed', 'open'].includes(a)) { const n = noteOf(d.n); n.status = a; n.history.push([`${STATUS[a] === 'Open' ? 'Opened again' : STATUS[a]} by you`, '5 Dec 2026', '']); draft = structuredClone(n); drawSheet(); drawTable(); return; }
+    if (a === 'save') {
+      if (d.isNew) { delete d.isNew; d.by = 'you'; d.at = '2026-12-05'; d.history = [['Added by you', '5 Dec 2026', d.origin.kind === 'eda' ? 'from the EDA' : '']]; NOTES.push(d); }
+      else { const n = noteOf(d.n); const was = codeOf(n); Object.assign(n, d, { history: [...n.history, ['Changed by you', '5 Dec 2026', was !== codeOf(d) ? `${was} became ${codeOf(d)}` : '']] }); }
+      mode = 'read'; draft = structuredClone(noteOf(d.n)); drawSheet(); drawTable(); toast(`${codeOf(draft)} saved`); return;
+    }
+    if (b.dataset.type) { d.type = b.dataset.type; if (!d.isNew) { const st = TYPES[d.type].statuses; d.status = st ? (st.includes(d.status) ? d.status : 'open') : null; } else d.status = TYPES[d.type].statuses ? 'open' : null; drawSheet(); return; }
+    if (b.dataset.st) { d.status = b.dataset.st; drawSheet(); return; }
+    if (b.dataset.mdview) { mdView = b.dataset.mdview; drawSheet(); return; }
+    if (b.dataset.md) { const ta = $('textarea', sheet); if (!ta) return; const s = ta.selectionStart; const e2 = ta.selectionEnd; const m = b.dataset.md; const sel = ta.value.slice(s, e2) || 'text';
+      ta.value = m === '- ' ? `${ta.value.slice(0, s)}- ${sel}${ta.value.slice(e2)}` : `${ta.value.slice(0, s)}${m}${sel}${m}${ta.value.slice(e2)}`; d.body = ta.value; ta.focus(); }
+  });
+  sheet.addEventListener('input', (e) => { const k = e.target.dataset.k; if (k === 'title' || k === 'body') { draft[k] = e.target.value; const foot = $('.sheet-foot', sheet); const ready = draft.type && draft.title.trim();
+    foot.querySelector('[data-act="save"]').disabled = !ready; foot.querySelector('p').textContent = ready ? 'Goes into the history, with your name.' : 'Choose its kind and a title, then Save.'; } });
+  back.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  sheet.tabIndex = -1;
+
+  // The switches
+  drawTable();
+  const asked = params.get('sheet'); const code = params.get('code');
+  if (code) openSheet('read', +code.split('-')[1], code);
+  else if (asked === 'new') openSheet('new');
+  else if (asked === 'read' || asked === 'edit') openSheet(asked === 'edit' ? 'edit' : 'read', +(params.get('note') || 212));
+})();
+</script>
+</body>
+</html>
