@@ -89,6 +89,12 @@ export interface RunnableProbe {
    * whose run is that query already.
    */
   whole?(context: ProbeContext): { sql: string; legend: string[] } | null;
+  /**
+   * The query a finding of it opens, for an EDA-Probe whose finding lists the rows it is about rather than its own SQL
+   * narrowed to them (DEC-ED-98): such as the empty rows of a tile of Nulls. Its rows are those of the finding, through
+   * `whereOf`; a query of the User's own in Query, never a run. Left out, a finding opens its SQL narrowed to its rows.
+   */
+  rows?(context: ProbeContext): { sql: string; legend: string[] };
 }
 
 /** Names in a list, as a sentence says them: `a`, `a and b`, `a, b and c`. */

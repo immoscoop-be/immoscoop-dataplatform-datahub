@@ -300,6 +300,9 @@ export const dayMonthWords = (day: string, language: Language): string => format
 export const weekdayMonthWords = (day: string, language: Language): string => format(language, { weekday: 'short', day: 'numeric', month: 'short' }).format(msOf(day));
 /** A month: Nov 2026. */
 export const monthWords = (day: string, language: Language): string => format(language, { month: 'short', year: 'numeric' }).format(msOf(day));
+/** Two months as a period, as short as the language writes it: Jul – Dec 2024, Dec 2023 – Jun 2024; one month as that month. */
+export const monthSpanWords = (from: string, to: string, language: Language): string =>
+  from.slice(0, 7) === to.slice(0, 7) ? monthWords(from, language) : format(language, { month: 'short', year: 'numeric' }).formatRange(msOf(from), msOf(to));
 /** The name of the weekday of a day: Monday. */
 export const weekdayName = (day: string, language: Language): string => format(language, { weekday: 'long' }).format(msOf(day));
 /** Two days as a period, as short as the language writes it: 26–30 Oct 2026; one day as that day. */

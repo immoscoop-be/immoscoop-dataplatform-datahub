@@ -14,7 +14,11 @@
     type ImpossibleResult,
     type ImpossibleRule,
     isDateRangeV2,
+    isNullsV2,
     isVolumeV2,
+    nullsGroupedBy,
+    nullsGroupings,
+    type NullsResult,
     type DateRangeResult,
     type OpenInQueryAsk,
     type ProbeKey,
@@ -62,6 +66,7 @@
   import EdaDisguisedLists from './EdaDisguisedLists.svelte';
   import EdaDrawing from './EdaDrawing.svelte';
   import EdaImpossibleRules from './EdaImpossibleRules.svelte';
+  import EdaNullsV2 from './EdaNullsV2.svelte';
   import EdaRelationsBounds from './EdaRelationsBounds.svelte';
   import EdaRelationsMatch from './EdaRelationsMatch.svelte';
   import EdaResult from './EdaResult.svelte';
@@ -184,6 +189,25 @@
     return probe === 'dateRange' && data && isDateRangeV2(data) ? data : null;
   });
   const filterFields = $derived(view.resource.fields.map((one) => ({ name: one.name, type: one.dataType ?? 'STRING' })));
+  // Nulls of edaV2 (DEC-ED-95 to DEC-ED-105): its result drawn on this page. Group the empty rows by is a setting of each
+  // field (DEC-ED-101, DEC-ED-112): the Key Fields it can group by, all ticked but those left out for this field, so that
+  // a Key Field marked later is ticked; as ticked here, until the next run keeps it.
+  const nullsV2 = $derived.by(() => {
+    const data = result?.data as NullsResult | undefined;
+    return probe === 'nullsPerKeyField' && data && isNullsV2(data) ? data : null;
+  });
+  const groupings = $derived(probe === 'nullsPerKeyField' ? nullsGroupings(view.resource, name) : []);
+  const groupedKept = $derived(probe === 'nullsPerKeyField' ? nullsGroupedBy(view.resource, shown?.params, name) : []);
+  let groupedChoice = $state<string[] | null>(null);
+  const groupedNow = $derived(groupedChoice ?? groupedKept);
+  const groupedChanged = $derived(groupedChoice !== null && (groupedChoice.length !== groupedKept.length || groupedChoice.some((one) => !groupedKept.includes(one))));
+  /** Ticks a Key Field or leaves it out, in the order of the Resource Card. */
+  function groupBy(key: string, on: boolean): void {
+    const now = new Set(groupedNow);
+    if (on) now.add(key);
+    else now.delete(key);
+    groupedChoice = groupings.filter((one) => now.has(one));
+  }
   /** Date range: Behind when older than as chosen at the head of its chart, until the next run keeps it (DEC-ED-90). */
   let limitChoice = $state<BehindLimit | null>(null);
   const limitRan = $derived(dateRangeV2?.limit ?? null);
@@ -283,6 +307,8 @@
     if (probe === 'disguisedNulls') return shown?.params.lists !== undefined || !sameLists(lists, DISGUISED_DEFAULTS) ? { lists: $state.snapshot(lists) } : undefined;
     // Date range: Behind when older than of this field, once chosen at the head of its chart (DEC-ED-90); eda keeps the rest.
     if (probe === 'dateRange') return limitChanged && limitChoice ? { behind: { [name]: limitChoice } } : undefined;
+    // Nulls: the Key Fields left out for this field, once its ticks changed; none left out ticks them all again (DEC-ED-112).
+    if (probe === 'nullsPerKeyField') return groupedChanged ? { leftOut: { [name]: groupings.filter((one) => !groupedNow.includes(one)) } } : undefined;
     if (probe === 'distributionOfCategories') return shown?.params.weighedBy !== undefined || weighed !== weighedNow ? { weighedBy: weighed } : undefined;
     if (probe === 'impossibleValues') return { rules: Object.fromEntries(runFields.map((one) => [one, $state.snapshot(rulesOf(one))])) };
     if (probe === 'relationshipsHold') {
@@ -316,6 +342,7 @@
     if (!result) return false;
     if (probe === 'disguisedNulls') return !sameLists(lists, disguisedListsOf(shown?.params));
     if (probe === 'dateRange') return limitChanged;
+    if (probe === 'nullsPerKeyField') return groupedChanged;
     if (probe === 'distributionOfCategories') return weighed !== weighedNow;
     if (probe === 'impossibleValues') return ruled !== null && !sameRules(ruled, startOf(name));
     if (probe === 'relationshipsHold') return listChanged || bounds !== null;
@@ -327,6 +354,7 @@
   const summary = $derived.by((): { label: string; value: string }[] => {
     if (probe === 'grainHolds') return [{ label: t('edaV2.set.grain'), value: grain.join(', ') }];
     if (probe === 'dateRange') return [{ label: t('edaV2.dr.behindWhen'), value: behindWords }];
+    if (probe === 'nullsPerKeyField') return groupings.length > 0 ? [{ label: t('edaV2.set.groupBy'), value: groupedNow.length > 0 ? groupedNow.join(', ') : t('edaV2.set.groupBy.nothing') }] : [];
     if (probe === 'distributionOfNumbers')
       return [
         { label: t('eda.params.bins.width'), value: binsNow.width || t('eda.params.bins.auto') },
@@ -373,6 +401,7 @@
         approve = null;
         ruled = null;
         limitChoice = null;
+        groupedChoice = null;
         picked = null;
         bounds = null;
         bins = {};
@@ -496,6 +525,17 @@
         <b>{behindWords}</b>
         <small>{t('edaV2.set.behind.note')}</small>
       </div>
+    {:else if probe === 'nullsPerKeyField' && groupings.length > 0}
+      <!-- Group the empty rows by: every Key Field it can group by, ticked by default (DEC-ED-101, DEC-ED-112). -->
+      <fieldset class="set wide checks">
+        <legend class="setl">{t('edaV2.set.groupBy')}</legend>
+        <span class="chips">
+          {#each groupings as one (one)}
+            <label class="check"><input type="checkbox" checked={groupedNow.includes(one)} onchange={(event) => groupBy(one, event.currentTarget.checked)} /><code>{one}</code></label>
+          {/each}
+        </span>
+        <small>{t('edaV2.set.groupBy.note')}</small>
+      </fieldset>
     {:else if probe === 'distributionOfNumbers'}
       <label class="set">
         <span class="setl">{t('eda.params.bins.width')}</span>
@@ -729,6 +769,17 @@
                 <!-- Write a Note on a selection (phase B) goes in as their `note`, which the selection bar shows beside Zoom into this. -->
                 {#if volumeV2}
                   <EdaVolumeV2 result={volumeV2} field={name} fields={filterFields} {part} digHref={digOf} onzoom={onquery ? zoomPart : undefined} />
+                {:else if nullsV2}
+                  <EdaNullsV2
+                    result={nullsV2}
+                    field={name}
+                    fields={filterFields}
+                    groupings={groupings.length}
+                    {part}
+                    digHref={digOf}
+                    onzoom={onquery ? zoomPart : undefined}
+                    onsettings={() => (paneOpen = true)}
+                  />
                 {:else if dateRangeV2 && limitNow}
                   <EdaDateRangeV2
                     result={dateRangeV2}
@@ -920,6 +971,12 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-solid); color: var(--text-secondary); font-size: 12px; }
   .chip.this { color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-secondary); }
+  /* Group the empty rows by of Nulls: a box to tick per Key Field, as the prototype has them (edav2-cell.css). */
+  fieldset.set { margin: 0; padding: 0; border: 0; min-inline-size: 0; }
+  fieldset.set > legend { float: left; width: 100%; padding: 0; margin-bottom: 6px; }
+  .checks .chips { flex-direction: column; gap: 6px; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); color: var(--text-primary); cursor: pointer; }
+  .check input { margin: 0; accent-color: var(--text-primary); }
   .none { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
 
   /* The first step: the form with its settings under the introduction, Apply and run at its foot. */

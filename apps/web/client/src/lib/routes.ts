@@ -48,26 +48,32 @@ export interface EdaCell {
    */
   readonly query?: string;
   /**
-   * The part of its result a query of the query sheet is on, in place of `query` (DEC-ED-86, DEC-ED-92): what the chart
-   * shows (`view`), what is selected on it (`sel`), a period between two dates of Date range (`period`) or a value off
-   * its step (`off`), each from a day to a day. Back from Query, the cell shows that part again and opens its query
-   * without running it.
+   * The part of its result a query of the query sheet is on, in place of `query` (DEC-ED-86, DEC-ED-92, DEC-ED-98): what
+   * the chart shows (`view`), what is selected on it (`sel`), a period between two dates of Date range (`period`) or a
+   * value off its step (`off`), each from a day to a day; a tile of Nulls, the empty rows of a value of a Key Field
+   * (`tile`), or its few empty rows (`few`). Back from Query, the cell shows that part again and opens its query without
+   * running it.
    */
   readonly part?: EdaPart;
 }
 
-/** A part of the result of a cell its query is on, from its first day to its last (DEC-ED-86, DEC-ED-92). */
-export interface EdaPart {
-  readonly kind: 'view' | 'sel' | 'period' | 'off';
-  readonly from: string;
-  readonly to: string;
-}
+/**
+ * A part of the result of a cell its query is on (DEC-ED-86, DEC-ED-92, DEC-ED-98): from its first day to its last; a
+ * tile of Nulls, by its Key Field and the key of the tile in it; or the few empty rows of Nulls.
+ */
+export type EdaPart =
+  | { readonly kind: 'view' | 'sel' | 'period' | 'off'; readonly from: string; readonly to: string }
+  | { readonly kind: 'tile'; readonly key: string; readonly tile: string }
+  | { readonly kind: 'few' };
 
-/** A part as the address holds it: `view:2026-01-01~2026-03-31`. */
-export const partTag = (part: EdaPart): string => `${part.kind}:${part.from}~${part.to}`;
+/** A part as the address holds it: `view:2026-01-01~2026-03-31`, `tile:lead_source~value:app` or `few`. */
+export const partTag = (part: EdaPart): string => (part.kind === 'few' ? 'few' : part.kind === 'tile' ? `tile:${part.key}~${part.tile}` : `${part.kind}:${part.from}~${part.to}`);
 
 /** A part from the address, or undefined when it is none. */
 export function partOf(tag: string): EdaPart | undefined {
+  if (tag === 'few') return { kind: 'few' };
+  const [, key, tile] = /^tile:([^~]+)~(.+)$/s.exec(tag) ?? [];
+  if (key && tile) return { kind: 'tile', key, tile };
   const [, kind, from, to] = /^(view|sel|period|off):(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/.exec(tag) ?? [];
   return (kind === 'view' || kind === 'sel' || kind === 'period' || kind === 'off') && from && to && from <= to ? { kind, from, to } : undefined;
 }

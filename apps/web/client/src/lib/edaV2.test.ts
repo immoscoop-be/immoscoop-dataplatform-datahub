@@ -56,7 +56,7 @@ describe('the grid of edaV2: a field per row, an EDA-Probe per column', () => {
     expect(columns.slice(0, 5)).toEqual(['grainHolds', 'dateRange', 'volumeOverTime', 'settling', 'nullsPerKeyField']);
     expect(stepsOf(columns)).toEqual([
       { step: 'basis', count: 4 },
-      { step: 'gaps', count: 3 },
+      { step: 'gaps', count: 2 },
       { step: 'weight', count: 6 },
       { step: 'correctness', count: 3 },
       { step: 'relations', count: 3 },
@@ -132,7 +132,7 @@ describe('the grid of edaV2: a field per row, an EDA-Probe per column', () => {
   });
 
   it('pages through the EDA-Probes on a field, and says what to do next on it', () => {
-    expect(pagerOf(view, 'distributionOfNumbers', COUNT)).toMatchObject({ at: 3, previous: 'whereGapsCluster', next: 'outliers' });
+    expect(pagerOf(view, 'distributionOfNumbers', COUNT)).toMatchObject({ at: 2, previous: 'disguisedNulls', next: 'outliers' });
     expect(pagerOf(view, 'grainHolds', LEAD_ID)).toMatchObject({ at: 0, previous: null, next: 'nullsPerKeyField' });
     // What needs the User comes first, else the first one not applied yet.
     expect(nextOn(view, 'disguisedNulls', LEAD_ID)).toEqual({ probe: 'grainHolds', state: 'toread' });

@@ -209,6 +209,17 @@ window.EDAV2 = (() => {
     },
   };
 
+  // Prototype: &notes=nulls gives Credit leads two Notes written from Nulls on asking_price, each holding on one value of
+  // a Key Field, to show their sign on the tiles of its treemap (DEC-ED-113). The Gap makes that cell a Gap.
+  if (new URLSearchParams(location.search).get('notes') === 'nulls') {
+    RESOURCES.leads.notes.unshift(
+      { n: 238, type: 'obs', title: 'Leads without a property type are entered by hand, mostly without an asking price',
+        where: [{ field: 'property_type', op: 'isNull', values: [] }], about: ['asking_price'], origin: { kind: 'eda', probe: 'nulls', field: 'asking_price' }, by: 'Dirk Vos', at: '2026-12-05' },
+      { n: 237, type: 'gap', status: 'open', title: 'The app does not ask for the asking price',
+        where: [{ field: 'lead_source', op: 'eq', values: ['app'] }], about: ['asking_price'], origin: { kind: 'eda', probe: 'nulls', field: 'asking_price' }, by: 'Dirk Vos', at: '2026-12-05' },
+    );
+  }
+
   // A Resource with what applies where: the level of an EDA-Probe for its model type, the group a cell is part of, and
   // the state of each cell.
   function model(which) {

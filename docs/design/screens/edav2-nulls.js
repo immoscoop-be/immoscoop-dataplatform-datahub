@@ -36,6 +36,14 @@
 
   // The hue of each Key Field, the same wherever it is grouped by. A field is never one of its own Key Fields, so
   // asking_price and created_at, never in one treemap, share theirs.
+  // The sign of a Note on a tile (DEC-ED-113): its Note Code as a small chip on paper, in the colour of its kind, so that
+  // it reads on the hue of any Key Field; the strongest first when several hold on one value, the others counted. On a
+  // tile too small to name, the chip holds its kind alone, and its tooltip the code and the title. A Note marks a tile
+  // when its Scope is that value alone: its conditions are those of the tile.
+  const KIND = { iss: ['ISS', '--signal-urgent'], gap: ['GAP', '--col-slate'], obs: ['OBS', '--text-secondary'] };
+  const RANK = ['iss', 'gap', 'obs'];
+  const sameScope = (a, b) => a.length === b.length && a.every((c, i) => c.field === b[i].field && c.op === b[i].op
+    && c.values.length === b[i].values.length && c.values.every((x, j) => String(x) === String(b[i].values[j])));
   const HUE = { lead_source: '--col-slate', created_at: '--col-olive', asking_price: '--col-olive', property_type: '--col-bordeaux',
     loan_amount: '--col-ochre', status: '--col-teal', lead_id: '--col-magenta', week_start: '--col-olive' };
   const HUES = ['--col-slate', '--col-olive', '--col-bordeaux', '--col-ochre', '--col-teal', '--col-magenta'];
@@ -241,6 +249,9 @@
     const D = dataOf(which, field); const st = stOf(which, field);
     const stub = { select() {}, selection: () => null, setNotes() {}, hint: '', dispose() {} };
     let chart = null; let C = null; let ro = null;
+    // The Notes the Notes table under the result lists (DEC-UX-420): those whose Scope is a value of a Key Field mark it.
+    let notes = [];
+    const notesOn = (v) => notes.filter((n) => sameScope(n.where, v.cond)).sort((a, b) => RANK.indexOf(a.type) - RANK.indexOf(b.type));
     let faces = !document.fonts || FACES.every((f) => document.fonts.check(f));
     const boxes = () => ranked(which, field);
     const all = D.boxes.filter((k) => k.values.length);
@@ -320,14 +331,20 @@
             : { f: { color: C.text, fontWeight: 600, fontSize: 13, padding: [0, 10, 0, 0] }, m: { color: C.muted, fontSize: 11.5 } } },
         children: ordered.map((v) => {
           const op = shade(v.es, v.fs); const on = st.zoom === k.name && st.sel === v.label;
+          const marks = notesOn(v);
+          const sign = marks.length ? `{${marks[0].type}|${KIND[marks[0].type][0]}-${marks[0].n}${marks.length > 1 ? ` +${marks.length - 1}` : ''}}  ` : '';
+          const named = v.es >= (big ? LABEL_FROM.zoom : LABEL_FROM.overview);
           return {
             id: `${k.name}|${v.label}`, name: v.label, value: Math.max(v.es, 0.01), es: v.es, fs: v.fs, e: v.e, key: k.name, isValue: true,
+            notes: marks.map((n) => ({ code: `${KIND[n.type][0]}-${n.n}`, title: n.title, type: n.type })),
             itemStyle: { color: alpha(k.c, op), borderColor: on ? C.text : C.paper, borderWidth: on ? 3 : 1,
               decal: v.none ? { symbol: 'rect', symbolSize: 1, dashArrayX: [1, 0], dashArrayY: [3, 5], rotation: -Math.PI / 4, color: alpha(C.paper, 0.6) } : undefined },
-            // In the overview a tile too small to read keeps its shade and its tooltip, without a label (OP-ED-55).
-            label: { show: v.es >= (big ? LABEL_FROM.zoom : LABEL_FROM.overview), color: op > 0.5 && !v.none ? '#ffffff' : C.text,
-              ...(v.none ? { backgroundColor: alpha(C.paper, 0.92), borderRadius: 4, padding: [5, 8] } : {}),
-              formatter: () => (big ? `{n|${v.label}}\n{s|${pct(v.es)} of the empty rows}\n{s|${pct(v.fs)} of the filled}` : `{n|${v.label}}\n{s|${pct(v.es)} · ${pct(v.fs)} filled}`) },
+            // In the overview a tile too small to read keeps its shade and its tooltip, without a label (OP-ED-55); the
+            // sign of a Note shows on it all the same, in the overview as in the zoom (DEC-ED-113).
+            label: { show: named || Boolean(sign), color: op > 0.5 && !v.none ? '#ffffff' : C.text,
+              ...(v.none && named ? { backgroundColor: alpha(C.paper, 0.92), borderRadius: 4, padding: [5, 8] } : {}),
+              ...(named ? {} : { padding: [6, 6] }),
+              formatter: () => (!named ? (marks.length ? `{${marks[0].type}|${KIND[marks[0].type][0]}}` : '') : big ? `${sign}{n|${v.label}}\n{s|${pct(v.es)} of the empty rows}\n{s|${pct(v.fs)} of the filled}` : `${sign}{n|${v.label}}\n{s|${pct(v.es)} · ${pct(v.fs)} filled}`) },
           };
         }),
       };
@@ -336,7 +353,8 @@
       const d = p.data; if (!d) return '';
       if (!d.isValue) return `<b>${d.name}</b><br>its empty rows differ ${pct(d.diff)} from the filled ones<br><span style="opacity:.6">${st.zoom ? '' : 'A click zooms into it'}</span>`;
       const more = d.es - d.fs;
-      return `<b>${d.key} · ${esc(d.name)}</b><br>${fmt(d.e)} empty ${d.e === 1 ? 'row' : 'rows'}: ${pct(d.es)} of them<br>${pct(d.fs)} of the filled rows · ${more > 0 ? `+${num(more)} points` : 'no more than among the filled'}<br><span style="opacity:.6">${st.zoom ? 'A click selects it' : `A click zooms into ${d.key}`}</span>`;
+      const said = (d.notes || []).map((n) => `<br><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${colour(KIND[n.type][1])}"></span><b>${n.code}</b> ${esc(n.title)}`).join('');
+      return `<b>${d.key} · ${esc(d.name)}</b><br>${fmt(d.e)} empty ${d.e === 1 ? 'row' : 'rows'}: ${pct(d.es)} of them<br>${pct(d.fs)} of the filled rows · ${more > 0 ? `+${num(more)} points` : 'no more than among the filled'}${said}<br><span style="opacity:.6">${st.zoom ? 'A click selects it' : `A click zooms into ${d.key}`}</span>`;
     }
     function option() {
       const big = Boolean(st.zoom);
@@ -347,7 +365,9 @@
         tooltip: { confine: true, formatter: tip },
         series: [{ id: 'tm', type: 'treemap', roam: false, nodeClick: false, breadcrumb: { show: false }, sort: false, left: 0, right: 0, top: 0, bottom: 0, squareRatio: 1.25,
           label: { show: true, position: 'insideTopLeft', padding: [7, 9], overflow: 'truncate', ellipsis: '…',
-            rich: { n: { fontSize: big ? 14 : 12.5, fontWeight: 600, lineHeight: big ? 20 : 17 }, s: { fontSize: big ? 12 : 11, lineHeight: 15 } } },
+            rich: { n: { fontSize: big ? 14 : 12.5, fontWeight: 600, lineHeight: big ? 20 : 17 }, s: { fontSize: big ? 12 : 11, lineHeight: 15 },
+              ...Object.fromEntries(RANK.map((t) => [t, { backgroundColor: C.paper, color: colour(KIND[t][1]), borderColor: colour(KIND[t][1]), borderWidth: 1,
+                borderRadius: 4, padding: [2, 5], fontSize: 10.5, fontWeight: 600, lineHeight: 16 }])) } },
           levels: [{ itemStyle: { color: C.paper, borderColor: C.paper, borderWidth: 0, gapWidth: 8 } }, { itemStyle: { borderWidth: 1.5, gapWidth: 2 } }, { itemStyle: { gapWidth: 0 } }],
           data }],
       };
@@ -371,7 +391,7 @@
     }
     function render() {
       drawTools(); drawTable();
-      if (faces) chart.setOption(option(), { replaceMerge: ['series'] });
+      if (faces && chart) chart.setOption(option(), { replaceMerge: ['series'] });
     }
 
     // ---- the selection, read by the page of the cell as a condition of the Row filter (DEC-ED-79, DEC-ED-98): the field
@@ -430,8 +450,8 @@
           ? 'A click on a value selects it: then zoom into its empty rows in Query, write a Note on them or dig into them. All Key Fields goes back to every box.'
           : 'A click on a box, or on a value in it, zooms into that Key Field; there a click on a value selects it. A row of the table zooms into its Key Field and selects the value its empty rows lean to most.';
       },
-      // The Notes on the treemap are open (OP-ED-58): the Notes table under the result lists them.
-      setNotes() {},
+      // The Notes the Notes table under the result lists: each whose Scope is a value of a Key Field marks its tile.
+      setNotes(list) { notes = list || []; render(); },
       dispose: () => { ro.disconnect(); chart.dispose(); },
     };
   }

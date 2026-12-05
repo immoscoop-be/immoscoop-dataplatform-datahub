@@ -1,0 +1,101 @@
+import type { NullsBox, NullsTile } from '@datahub/contracts/eda';
+import type { FilterField } from '@datahub/contracts/row-filter';
+import { describe, expect, it } from 'vitest';
+import { emptyConditions, emptySelection, hueOf, leanOf, loudOf, monthsOf, opacityOf, shareDigits, tileConditions, tileKey, tileOf, tileSelection } from './edaNulls.js';
+
+const shares = { empty: 10, filled: 90, emptyShare: 0.1, filledShare: 0.01, shade: 0.3 };
+const FIELDS: FilterField[] = [
+  { name: 'asking_price', type: 'INT64' },
+  { name: 'lead_source', type: 'STRING' },
+  { name: 'created_at', type: 'TIMESTAMP' },
+  { name: 'loan_amount', type: 'NUMERIC(12, 2)' },
+  { name: 'score', type: 'FLOAT64' },
+  { name: 'is_first_home', type: 'BOOL' },
+  { name: 'office_id', type: 'INT64' },
+];
+
+describe('the treemap of Nulls (DEC-ED-96, DEC-ED-97, DEC-ED-99)', () => {
+  it('gives each box the hue of its place among the Key Fields it groups by, as the prototype colours Credit leads', () => {
+    const by = ['lead_id', 'created_at', 'lead_source', 'property_type', 'status', 'loan_amount', 'channel'];
+    expect(by.map((key) => hueOf(by, key))).toEqual(['--col-magenta', '--col-olive', '--col-slate', '--col-bordeaux', '--col-teal', '--col-ochre', '--col-magenta']);
+  });
+
+  it('colours a tile a tenth at least and in full from its shade, a band loud from half its colour', () => {
+    expect(opacityOf(0)).toBeCloseTo(0.1);
+    expect(opacityOf(1)).toBeCloseTo(0.95);
+    expect(opacityOf(2)).toBeCloseTo(0.95);
+    expect(loudOf(0.1)).toBe(false);
+    expect(loudOf(0.2)).toBe(true);
+  });
+
+  it('shows a share whole from 1%, finer under it, so that one row still shows', () => {
+    expect([0.4, 0.0095, 0.005, 0.00095, 0.0001, 0].map(shareDigits)).toEqual([0, 0, 1, 1, 2, 0]);
+  });
+
+  it('keys each tile in its box, for the address, and finds it again', () => {
+    const tiles: NullsTile[] = [
+      { kind: 'value', value: 'web', ...shares },
+      { kind: 'value', value: true, ...shares },
+      { kind: 'empty', ...shares },
+      { kind: 'rest', values: 23, shown: ['web'], ...shares },
+      { kind: 'fork', from: '2023-12-01', before: '2024-07-01', ...shares },
+      { kind: 'bin', from: null, before: 200000, ...shares },
+      { kind: 'bin', from: 200000, before: null, ...shares },
+    ];
+    expect(tiles.map(tileKey)).toEqual(['value:web', 'value:true', 'empty', 'rest', 'fork:2023-12-01', 'bin:low', 'bin:200000']);
+    const box: NullsBox = { field: 'lead_source', cut: 'values', differ: 0.4, lean: 3, tiles };
+    expect(tileOf(box, 'rest')).toBe(tiles[3]);
+    expect(tileOf(box, 'value:app')).toBeUndefined();
+    expect(leanOf(box)).toBe(tiles[3]);
+    expect(monthsOf(tiles[4] as Extract<NullsTile, { kind: 'fork' }>)).toEqual({ first: '2023-12', last: '2024-06' });
+  });
+});
+
+describe('a selection on the treemap of Nulls (DEC-ED-79, DEC-ED-98)', () => {
+  it('reads as conditions of the Row filter: the field empty, and the tile, each value as the Row filter keeps it', () => {
+    const empty = { field: 'asking_price', operator: 'isNull', values: [] };
+    expect(tileConditions('asking_price', 'lead_source', { kind: 'value', value: 'app', ...shares }, FIELDS)).toEqual([empty, { field: 'lead_source', operator: 'eq', values: ['app'] }]);
+    expect(tileConditions('asking_price', 'is_first_home', { kind: 'value', value: true, ...shares }, FIELDS)).toEqual([empty, { field: 'is_first_home', operator: 'eq', values: [true] }]);
+    expect(tileConditions('asking_price', 'office_id', { kind: 'value', value: '42', ...shares }, FIELDS)).toEqual([empty, { field: 'office_id', operator: 'eq', values: ['42'] }]);
+    // A float is never equal: between the value and itself.
+    expect(tileConditions('asking_price', 'score', { kind: 'value', value: '0.5', ...shares }, FIELDS)).toEqual([empty, { field: 'score', operator: 'between', values: [0.5, 0.5] }]);
+    expect(tileConditions('asking_price', 'lead_source', { kind: 'empty', ...shares }, FIELDS)).toEqual([empty, { field: 'lead_source', operator: 'isNull', values: [] }]);
+    expect(tileConditions('asking_price', 'lead_source', { kind: 'rest', values: 23, shown: ['web', 'app'], ...shares }, FIELDS)).toEqual([
+      empty,
+      { field: 'lead_source', operator: 'notIn', values: ['web', 'app'] },
+    ]);
+    // An exact decimal takes no list: not each value shown.
+    expect(tileConditions('asking_price', 'loan_amount', { kind: 'rest', values: 4, shown: ['100.5'], ...shares }, FIELDS)).toEqual([empty, { field: 'loan_amount', operator: 'ne', values: ['100.5'] }]);
+    expect(tileConditions('asking_price', 'created_at', { kind: 'fork', from: '2023-12-01', before: '2024-07-01', ...shares }, FIELDS)).toEqual([
+      empty,
+      { field: 'created_at', operator: 'between', values: ['2023-12-01', '2024-06-30'] },
+    ]);
+    expect(tileConditions('asking_price', 'loan_amount', { kind: 'bin', from: 100000, before: 200000, ...shares }, FIELDS)).toEqual([
+      empty,
+      { field: 'loan_amount', operator: 'ge', values: ['100000'] },
+      { field: 'loan_amount', operator: 'lt', values: ['200000'] },
+    ]);
+    expect(tileConditions('asking_price', 'loan_amount', { kind: 'bin', from: null, before: 0.05, ...shares }, FIELDS)).toEqual([empty, { field: 'loan_amount', operator: 'lt', values: ['0.05'] }]);
+    expect(tileConditions('asking_price', 'score', { kind: 'bin', from: 0.5, before: null, ...shares }, FIELDS)).toEqual([empty, { field: 'score', operator: 'ge', values: [0.5] }]);
+    // One bin, as no cut separates the empty rows from the filled ones: any value.
+    expect(tileConditions('asking_price', 'loan_amount', { kind: 'bin', from: null, before: null, ...shares }, FIELDS)).toEqual([empty, { field: 'loan_amount', operator: 'notNull', values: [] }]);
+    expect(emptyConditions('asking_price')).toEqual([empty]);
+  });
+
+  it('is the same rows as a selection of eda, for its query and for Dig into', () => {
+    const empty = { kind: 'empty', field: 'asking_price' };
+    expect(tileSelection('asking_price', 'lead_source', { kind: 'value', value: 'app', ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'equals', field: 'lead_source', value: 'app' }] });
+    expect(tileSelection('asking_price', 'office_id', { kind: 'value', value: '42', ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'equals', field: 'office_id', value: 42 }] });
+    expect(tileSelection('asking_price', 'is_first_home', { kind: 'value', value: false, ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'equals', field: 'is_first_home', value: false }] });
+    expect(tileSelection('asking_price', 'lead_source', { kind: 'empty', ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'empty', field: 'lead_source' }] });
+    expect(tileSelection('asking_price', 'lead_source', { kind: 'rest', values: 23, shown: ['web'], ...shares }, FIELDS)).toEqual({
+      where: [empty, { kind: 'hasValue', field: 'lead_source' }, { kind: 'notOneOf', field: 'lead_source', values: ['web'] }],
+    });
+    expect(tileSelection('asking_price', 'created_at', { kind: 'fork', from: '2023-12-01', before: '2024-07-01', ...shares }, FIELDS)).toEqual({
+      where: [empty, { kind: 'range', field: 'created_at', from: '2023-12-01', before: '2024-07-01' }],
+    });
+    expect(tileSelection('asking_price', 'loan_amount', { kind: 'bin', from: null, before: 100000, ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'range', field: 'loan_amount', before: 100000 }] });
+    expect(tileSelection('asking_price', 'loan_amount', { kind: 'bin', from: null, before: null, ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'hasValue', field: 'loan_amount' }] });
+    expect(emptySelection('asking_price')).toEqual({ where: [empty] });
+  });
+});

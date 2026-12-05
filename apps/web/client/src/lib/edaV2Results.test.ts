@@ -10,6 +10,7 @@ import {
   lengthOf,
   limitOf,
   missingSteps,
+  monthSpanWords,
   msOf,
   nextStep,
   recentSteps,
@@ -221,5 +222,9 @@ describe('the dates of Date range (DEC-ED-88)', () => {
     expect(weekOf('2021-01-01')).toEqual({ week: 53, year: 2020 });
     expect(spanWords('2026-10-26', '2026-10-30', 'en').replace(/\s/g, ' ')).toBe('26 – 30 Oct 2026');
     expect(spanWords('2026-10-26', '2026-10-26', 'nl')).toBe('26 okt 2026');
+    // The months of a fork of Nulls (DEC-ED-99).
+    expect(monthSpanWords('2024-07-01', '2024-12-31', 'en').replace(/\s/g, ' ')).toBe('Jul – Dec 2024');
+    expect(monthSpanWords('2023-12-01', '2024-06-30', 'en').replace(/\s/g, ' ')).toBe('Dec 2023 – Jun 2024');
+    expect(monthSpanWords('2025-03-01', '2025-03-31', 'nl')).toBe('mrt 2025');
   });
 });

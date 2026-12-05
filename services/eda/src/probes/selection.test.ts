@@ -173,12 +173,8 @@ describe('every EDA-Probe runs on a selection of rows (OP-ED-12)', () => {
 
   it('on a table without a filter on its partitions, the conditions are its where', () => {
     const nulls = RUNNERS.nullsPerKeyField?.sql({ source: LEADS, fields: ['channel'], params: {}, today: '2026-11-21', selection: { where: [{ kind: 'equals', field: 'channel', value: 'web' }] } });
-    expect(nulls).toBe(`-- EDA-Probe nullsPerKeyField on Leads: aggregates only (TR-ED-03)
-select
-  count(*) as row_count,
-  countif(\`channel\` is null) as empty_0
-from \`immoscoop-dataplatform.dbt_prod_stacks.leads\`
-where \`channel\` = 'web'`);
+    expect(nulls).toContain("  ]) as eda_key\n  where `channel` = 'web'\n  group by 1, 2\n");
+    expect(nulls?.match(/where `channel` = 'web'/g)).toHaveLength(1);
   });
 
   it('says nothing by the lists of its EDA when given, else by what Data Hub proposes', () => {
