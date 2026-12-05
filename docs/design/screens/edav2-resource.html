@@ -57,11 +57,15 @@
       - On top, the result: what the EDA-Probe found on this field, to be designed EDA-Probe by EDA-Probe; drawn here
         as before, a picture and its numbers with Data Hub's sentence under them. In its head, when and by whom it
         ran, Investigate in Query, a place for investigating its query that is still to be designed, and Seen.
-      - Under it, the Notes: the Notes table of notes-components (OP-UX-156) on a white frame, drawn by
-        edav2-notes.js, with its two filters set, on this field and from this EDA-Probe, as pills that are taken off as
-        any other filter: without the second, every Note on the field; without both, every Note on the Resource. Add a
-        Note starts about this field, from this EDA-Probe and its run; a row and Add a Note open the sheet of a Note,
-        as drawn in notes-components.
+      - Under it, the Notes: the shared Notes table (notes-table.js, OP-UX-156), filled by edav2-notes.js. Its toolbar
+        stands on the grey as the head of the result, with its two icons on the right, Add a Note and Filter (Max,
+        2026-12-05: "this is a component on it's own that will be reused on different places. I want a table as seen
+        today, above the table right hand side, 2 icons; add note and filter. if a filter is applied you see a badge
+        with the amount of filters. openning the filter you get a form with all the fields you can filter on"); the
+        table on a white frame. It starts with two filters set, on this field and from this EDA-Probe, so Filter shows
+        2; in the form each is taken off as any other filter: without the second, every Note on the field; without
+        both, every Note on the Resource. Add a Note starts about this field, from this EDA-Probe and its run; a row
+        and Add a Note open the sheet of a Note, as drawn in notes-components.
     - The reading, Expected, Known or A problem, is gone: the result is the Notes written on it, and Seen says it was
       looked at, fine without a Note (DEC-ED-78). The blocks of where to go under it, to the next EDA-Probe, to its
       query and back to the overview of the fields, are gone too (Max, 2026-12-05: "also the next step below,
@@ -77,7 +81,8 @@
   fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
   numbers.lead_count (to read), volume.week_start (a problem), nulls.lead_count (nothing found), nulls.office_id (not
   run), grain.week_start (a group, Expected); on Credit leads, correlations.loan_amount (a group of three, to read).
-  Every cell of the grid opens its page; cells beyond these show the place of their result. ?theme=dark.
+  Every cell of the grid opens its page; cells beyond these show the place of their result. ?filter=open opens the
+  filter form of the Notes table. ?theme=dark.
   Requirements: none yet, as edaV2 starts from zero.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -92,6 +97,7 @@
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="edav2-grid.css">
 <link rel="stylesheet" href="row-filter.css">
+<link rel="stylesheet" href="notes-table.css">
 <link rel="stylesheet" href="edav2-cell.css">
 <title>Data Hub — Weekly lead volume · EDA</title>
 <style>
@@ -200,6 +206,7 @@
 <script src="edav2-grid.js"></script>
 <script src="edav2-draw.js"></script>
 <script src="row-filter.js"></script>
+<script src="notes-table.js"></script>
 <script src="edav2-notes.js"></script>
 <script src="edav2-cell.js"></script>
 <script>

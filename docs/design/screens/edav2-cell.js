@@ -298,10 +298,7 @@
               <span class="c2-acts"><a class="btn-quiet outline sm c2-inq" href="query.html" title="Its query, with these settings, on ${f.name}"><i class="ph ph-terminal-window"></i>Investigate in Query</a>${seenBox()}</span></div>
             ${found}
           </div>
-          <div class="c2-part c2-notes">
-            <div class="c2-nhead"><b>Notes</b><span class="meta">Observations, Gaps and Issues: what is documented on ${code(f.name)}</span></div>
-            <div class="c2-ntable" data-notes></div>
-          </div>
+          <div class="c2-part c2-notes" data-notes></div>
         </section>`;
     }
 

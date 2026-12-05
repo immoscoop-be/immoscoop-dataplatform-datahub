@@ -7,11 +7,14 @@
   1 · Note Code: the chip of a Note, by type, in force or not; a code with an old prefix leads to the Note as it is now.
   2 · Scope: which rows, with the Row filter (row-filter.html, DEC-RC-44), and which fields it is about; and the scope
       as a sentence, with the condition of a query it becomes, folded.
-  3 · Notes table: the one table that lists Notes, with its filters; the same component on the Resource Card and on
-      the page of an EDA cell, where it starts on that EDA-Probe on that field and widens to the field and the Resource.
+  3 · Notes table: the one table that lists Notes, a component of its own (notes-table.js and notes-table.css): above
+      the table on the right two icons, Add a Note and Filter, which shows in a badge how many filters are set and
+      folds open a form with everything to filter on (Max, 2026-12-05). The same component on the Resource Card, where
+      it starts without a filter, and on the page of an EDA cell, where it starts on that field and from that
+      EDA-Probe.
   4 · Note sheet: one sheet from the right to read, write and change a Note, opened from a row or from Add a Note.
   The switches: ?sheet=new, ?sheet=read&note=212, ?sheet=edit&note=188, ?code=OBS-212 (a code with an old prefix),
-  ?context=eda, ?as=reader (who may not write Notes), ?theme=dark.
+  ?context=eda, ?as=reader (who may not write Notes), ?filter=open (the filter form of the table open), ?theme=dark.
   Requirements: none yet: they follow the screens.
 -->
 <html lang="en">
@@ -24,6 +27,7 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
 <link rel="stylesheet" href="row-filter.css">
+<link rel="stylesheet" href="notes-table.css">
 <title>Data Hub — Notes · the components</title>
 <style>
   .nc-main { padding: 28px 34px 60px; }
@@ -43,20 +47,7 @@
   .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
 
-  /* 1 · Note Code: the chip of a Note. Its type gives its icon and colour; a Note not in force is muted. */
-  .ncode { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: var(--radius-pill);
-    font: var(--weight-medium) var(--text-meta) var(--font-family); white-space: nowrap; border: 0; cursor: pointer; line-height: 1.6; }
-  .ncode i { font-size: 12px; }
-  .ncode .mono { font-size: 11px; letter-spacing: .02em; }
-  .ncode.t-obs { color: var(--text-secondary); background: var(--tint-hover); }
-  .ncode.t-gap { color: var(--col-slate); background: color-mix(in srgb, var(--col-slate) 12%, var(--surface-solid)); }
-  .ncode.t-iss { color: var(--signal-urgent); background: color-mix(in srgb, var(--signal-urgent) 11%, var(--surface-solid)); }
-  .ncode.past { color: var(--text-muted); background: var(--tint-hover); }
-  .ncode.past .mono { text-decoration: line-through; text-decoration-thickness: 1px; }
-  .ncode:hover { outline: 1px solid currentColor; outline-offset: -1px; }
-  .nstatus { font-size: var(--text-meta); color: var(--text-secondary); white-space: nowrap; }
-  .nstatus.open { color: var(--text-primary); }
-  .nstatus.none { color: var(--text-muted); }
+  /* 1 · Note Code: the chip of a Note is in notes-table.css, with the table that shows it. */
   .spec { display: grid; grid-template-columns: 150px 1fr; gap: 8px 16px; font-size: var(--text-small); align-items: center; }
   .spec > .k { color: var(--text-muted); font-size: var(--text-meta); }
   .callout { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-callout); background: var(--surface-sub);
@@ -91,46 +82,12 @@
     color: var(--text-primary); white-space: pre-wrap; }
   details.sql pre .c { color: var(--text-muted); }
 
-  /* 3 · Notes table: its filters, then the table. */
+  /* 3 · Notes table: the shared component (notes-table.css); here only the switch of where it is drawn. */
   .nt-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; font-size: var(--text-small); }
   .nt-ctx .k { color: var(--text-muted); font-size: var(--text-meta); }
   .segs { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-sub); }
   .segs .seg.on { background: var(--surface-solid); }
-  .nt-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
-  .nt-search { flex: 0 1 220px; display: flex; align-items: center; gap: 6px; background: var(--surface-sub); border-radius: var(--radius-field); padding: 6px 10px; }
-  .nt-search input { border: 0; background: none; font: var(--text-small) var(--font-family); color: var(--text-primary); width: 100%; outline: none; }
-  .nt-search i { color: var(--text-muted); }
-  .tf { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 5px 10px; border-radius: var(--radius-pill); background: var(--surface-sub);
-    font: var(--text-meta) var(--font-family); color: var(--text-muted); cursor: pointer; }
-  .tf i { font-size: 12px; }
-  .tf .cnt { font-variant-numeric: tabular-nums; }
-  .tf[aria-pressed="true"] { color: var(--text-primary); background: var(--tint-active); }
-  .tf[aria-pressed="true"].t-iss i { color: var(--signal-urgent); }
-  .tf[aria-pressed="true"].t-gap i { color: var(--col-slate); }
-  .nt-filters select { font: var(--text-meta) var(--font-family); color: var(--text-primary); background: var(--surface-sub); border: 0; border-radius: var(--radius-pill); padding: 6px 10px; }
-  .nt-filters .grow { flex: 1; }
-  .nt-active { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 22px; margin-bottom: 8px; font-size: var(--text-meta); color: var(--text-muted); }
-  .fpill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
-  .fpill .x { width: 18px; height: 18px; font-size: 10px; }
   .linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-  table.nt { font-size: var(--text-small); }
-  table.nt th { text-align: left; font: var(--text-meta) var(--font-family); color: var(--text-muted); padding: 6px 10px; border-bottom: 1px solid var(--tint-hover); white-space: nowrap; }
-  table.nt td { padding: 10px; border-bottom: 1px solid var(--tint-hover); vertical-align: top; }
-  table.nt tbody tr { cursor: pointer; }
-  table.nt tbody tr:hover td { background: var(--tint-hover); }
-  table.nt tbody tr:hover td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
-  table.nt tbody tr:hover td:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-  table.nt tr.past td { color: var(--text-muted); }
-  table.nt tr.past .t-title { color: var(--text-secondary); }
-  .t-title { font-weight: var(--weight-medium); margin-bottom: 5px; line-height: 1.4; }
-  .t-about .mono { font-size: 12px; display: block; line-height: 1.6; }
-  .t-about .whole { font-size: var(--text-meta); color: var(--text-muted); }
-  .t-origin { font-size: var(--text-meta); color: var(--text-secondary); line-height: 1.5; }
-  .t-origin i { font-size: 12px; color: var(--text-muted); margin-right: 3px; vertical-align: -1px; }
-  .t-origin .by { color: var(--text-muted); display: block; }
-  .nt-empty { padding: 26px 10px; text-align: center; color: var(--text-muted); font-size: var(--text-small); }
-  .nt-empty b { display: block; color: var(--text-primary); font-weight: var(--weight-medium); margin-bottom: 4px; }
-  .nt-foot { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
 
   /* 4 · Note sheet. */
   /* The wide sheet, as that of Fields and relations (DEC-UX-174, DEC-UX-414): a condition of the Row filter stays on one line */
@@ -219,7 +176,7 @@
   <!-- ───────────── 3 · Notes table ───────────── -->
   <section class="nc-sec card" aria-labelledby="h-table">
     <h2 id="h-table"><span class="n">3</span>Notes table</h2>
-    <p class="lead">The one table that lists Notes, with its filters (<a href="../../requirements/functional/05-resource-card.md#dec-rc-42">DEC-RC-42</a>). On the Resource Card it takes the place of the Known Gaps and shows every Note in force. On the page of an EDA cell it starts on the Notes of that EDA-Probe on that field, and widens to every Note on the field, then on the Resource. A row opens the Note in its sheet.</p>
+    <p class="lead">The one table that lists Notes, a component of its own wherever Notes are listed (<a href="../../requirements/functional/05-resource-card.md#dec-rc-42">DEC-RC-42</a>): the table, and above it on the right two icons, Add a Note and Filter. Filter shows in a badge how many filters are set, and folds open a form with everything a Note can be filtered on: words or a code, its kinds, in force or history, a field, and where it came from. On the Resource Card it starts without a filter, on every Note in force, in the place of the Known Gaps. On the page of an EDA cell it starts with two, on that field and from that EDA-Probe; taken off in the form, it shows every Note on the field, then on the Resource. A row opens the Note in its sheet.</p>
     <div class="nt-ctx">
       <span class="k">Drawn as it is</span>
       <span class="segs" role="radiogroup" aria-label="Where the table is" id="ctx">
@@ -237,6 +194,7 @@
 <aside class="sheet nsheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden></aside>
 
 <script src="row-filter.js"></script>
+<script src="notes-table.js"></script>
 <script>
 (() => {
   const params = new URLSearchParams(location.search);
@@ -351,86 +309,25 @@
   const drawDemo = () => { $('#demo-sentence').innerHTML = sentence(demo) + sqlFold(demo, true); $('#demo-chips').innerHTML = `<div class="rf-chips">${shortChips(demo)}</div>`; };
   builder($('#demo-builder'), demo, drawDemo); drawDemo();
 
-  // ── 3 · Notes table ──
+  // ── 3 · Notes table: the shared component (notes-table.js), as it is drawn in each place ──
+  // On the Resource Card it starts without a filter; on the page of an EDA cell with two, on that field and from that
+  // EDA-Probe (Max, 2026-12-05), so its Filter icon shows 2.
   const EDA = { probe: 'Nulls per Key Field', field: 'lead_source', run: '2026-11-21' };
   const EMPTY = { probe: 'Disguised nulls', field: 'lead_channel', run: '2026-11-25' };
   let ctx = ['card', 'eda', 'eda-empty'].includes(params.get('context')) ? params.get('context') : 'card';
-  let reach = 'cell'; // on an EDA cell: 'cell' (that EDA-Probe on that field), 'field', 'resource'
-  const F = { types: new Set(['iss', 'gap', 'obs']), status: 'force', field: '', origin: '', q: '' };
-  const onField = (n, f) => n.about.includes(f) || n.where.some((c) => c.field === f);
   function cellOf() { return ctx === 'eda' ? EDA : ctx === 'eda-empty' ? EMPTY : null; }
-  function passes(n, skip) {
-    const cell = cellOf();
-    if (cell && reach === 'cell' && !(n.origin.kind === 'eda' && n.origin.probe === cell.probe && n.origin.field === cell.field)) return false;
-    if (cell && reach === 'field' && !onField(n, cell.field)) return false;
-    if (skip !== 'type' && !F.types.has(n.type)) return false;
-    if (F.status === 'force' && !inForce(n)) return false;
-    if (F.status === 'history' && inForce(n)) return false;
-    if (F.field && !onField(n, F.field)) return false;
-    if (F.origin && n.origin.kind !== F.origin) return false;
-    if (F.q && !`${codeOf(n)} ${n.title} ${n.body}`.toLowerCase().includes(F.q.toLowerCase())) return false;
-    return true;
-  }
-  function originCell(n) {
-    const o = n.origin;
-    const where = o.kind === 'eda' ? `<i class="ph ph-magnifying-glass" aria-hidden="true"></i>${esc(o.probe)}` : o.kind === 'claude' ? '<i class="ph ph-sparkle" aria-hidden="true"></i>Claude' : '<i class="ph ph-pencil-simple-line" aria-hidden="true"></i>Written here';
-    return `<div class="t-origin">${where}<span class="by">${esc(n.by)} · ${day(n.at)}</span></div>`;
-  }
-  function drawTable() {
+  let table = null;
+  function mountTable() {
     document.querySelectorAll('#ctx .seg').forEach((b) => { const on = b.dataset.ctx === ctx; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    const old = $('#table'); const host = old.cloneNode(false); old.replaceWith(host);
     const cell = cellOf();
-    const rows = NOTES.filter((n) => passes(n)).sort((a, b) => (inForce(b) - inForce(a)) || (RANK[a.type] - RANK[b.type]) || b.at.localeCompare(a.at));
-    const count = (t) => NOTES.filter((n) => n.type === t && passes(n, 'type')).length;
-    const reachBar = cell ? `<div class="nt-ctx"><span class="k">Show the Notes</span><span class="segs" role="radiogroup" aria-label="Which Notes">
-        <button type="button" class="seg${reach === 'cell' ? ' on' : ''}" data-reach="cell">of ${esc(cell.probe)} on <span class="mono">${cell.field}</span></button>
-        <button type="button" class="seg${reach === 'field' ? ' on' : ''}" data-reach="field">on <span class="mono">${cell.field}</span></button>
-        <button type="button" class="seg${reach === 'resource' ? ' on' : ''}" data-reach="resource">on the Resource</button></span></div>` : '';
-    const fieldOpts = FIELDS.map((f) => `<option value="${f.name}"${F.field === f.name ? ' selected' : ''}>${f.name}</option>`).join('');
-    const active = [];
-    if (F.status !== 'force') active.push(['status', F.status === 'history' ? 'Fixed and closed' : 'In force and history']);
-    if (F.field) active.push(['field', `On ${F.field}`]);
-    if (F.origin) active.push(['origin', { eda: 'From the EDA', web: 'Written here', claude: 'From Claude' }[F.origin]]);
-    if (F.q) active.push(['q', `“${F.q}”`]);
-    ['iss', 'gap', 'obs'].forEach((t) => { if (!F.types.has(t)) active.push([`type-${t}`, `No ${TYPES[t].name}s`]); });
-    const body = rows.map((n) => `<tr class="${inForce(n) ? '' : 'past'}" data-row="${n.n}">
-        <td>${chip(n)}</td>
-        <td><div class="t-title">${esc(n.title)}</div><div class="rf-chips">${shortChips(n)}</div></td>
-        <td class="t-about">${n.about.length ? n.about.map((a) => `<span class="mono">${esc(a)}</span>`).join('') : '<span class="whole">the rows as a whole</span>'}</td>
-        <td>${originCell(n)}</td>
-        <td><span class="nstatus ${n.status || 'none'}">${n.status ? STATUS[n.status] : '–'}</span></td></tr>`).join('');
-    const empty = cell && reach === 'cell'
-      ? `<div class="nt-empty"><b>No Notes of ${esc(cell.probe)} on <span class="mono">${cell.field}</span> yet</b>What you see in its result, write it as a Note: an Observation, a Gap or an Issue.${READER ? '' : '<br><br><button type="button" class="btn-primary" data-new="1">Add a Note</button>'}</div>`
-      : '<div class="nt-empty"><b>No Notes match</b><button type="button" class="linkish" data-clear="1">Clear the filters</button></div>';
-    $('#table').innerHTML = `${reachBar}
-      <div class="nt-filters">
-        <label class="nt-search"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input type="search" placeholder="Search the Notes or a code" value="${esc(F.q)}" data-f="q" aria-label="Search the Notes"></label>
-        ${['iss', 'gap', 'obs'].map((t) => `<button type="button" class="tf t-${t}" aria-pressed="${F.types.has(t)}" data-type="${t}"><i class="${TYPES[t].icon}" aria-hidden="true"></i>${TYPES[t].name}s <span class="cnt">${count(t)}</span></button>`).join('')}
-        <span class="segs" role="radiogroup" aria-label="Status"><button type="button" class="seg${F.status === 'force' ? ' on' : ''}" data-status="force" title="Every Observation, every open Gap, every open Issue and those that won't be fixed">In force</button><button type="button" class="seg${F.status === 'history' ? ' on' : ''}" data-status="history" title="Fixed Issues and closed Gaps">History</button><button type="button" class="seg${F.status === 'all' ? ' on' : ''}" data-status="all">All</button></span>
-        ${cell && reach !== 'resource' ? '' : `<select data-f="field" aria-label="On a field"><option value="">On any field</option>${fieldOpts}</select>`}
-        <select data-f="origin" aria-label="Where it came from"><option value="">From anywhere</option><option value="eda"${F.origin === 'eda' ? ' selected' : ''}>From the EDA</option><option value="web"${F.origin === 'web' ? ' selected' : ''}>Written here</option><option value="claude"${F.origin === 'claude' ? ' selected' : ''}>From Claude</option></select>
-        <span class="grow"></span>
-        ${READER ? '' : '<button type="button" class="btn-primary" data-new="1"><i class="ph ph-plus" aria-hidden="true"></i> Add a Note</button>'}
-      </div>
-      <div class="nt-active">${active.length ? `${active.map(([k, l]) => `<span class="fpill">${esc(l)}<button type="button" class="x" data-unset="${k}" aria-label="Remove this filter"><i class="ph ph-x" aria-hidden="true"></i></button></span>`).join('')}<button type="button" class="linkish" data-clear="1">Clear all</button>` : `${rows.length} ${rows.length === 1 ? 'Note' : 'Notes'} in force, Issues first`}</div>
-      ${rows.length ? `<table class="nt"><caption class="sr-only" style="position:absolute;left:-9999px">Notes</caption><thead><tr><th style="width:96px">Code</th><th>Note and the rows it holds on</th><th style="width:130px">About</th><th style="width:170px">From</th><th style="width:80px">Status</th></tr></thead><tbody>${body}</tbody></table>` : empty}
-      ${READER ? '<p class="nt-foot">Something to add or correct? Write a Remark or a Signal on this Resource: its Owner can turn it into a Note.</p>' : ''}`;
+    table = window.NotesTable.mount(host, {
+      notes: NOTES, fields: FIELDS, start: cell ? { field: cell.field, probe: cell.probe } : {}, title: 'Notes', canWrite: !READER,
+      onOpen: (n) => openSheet('read', n), onNew: () => openSheet('new'),
+    });
   }
-  $('#ctx').addEventListener('click', (e) => { const b = e.target.closest('[data-ctx]'); if (!b) return; ctx = b.dataset.ctx; reach = 'cell'; F.field = ''; drawTable(); });
-  $('#table').addEventListener('click', (e) => {
-    const b = e.target.closest('button, tr[data-row]'); if (!b) return;
-    if (b.dataset.open) return openSheet('read', +b.dataset.open);
-    if (b.dataset.row) return openSheet('read', +b.dataset.row);
-    if (b.dataset.type) { F.types.has(b.dataset.type) ? F.types.delete(b.dataset.type) : F.types.add(b.dataset.type); }
-    else if (b.dataset.status) F.status = b.dataset.status;
-    else if (b.dataset.reach) { reach = b.dataset.reach; F.field = ''; }
-    else if (b.dataset.unset) { const k = b.dataset.unset; if (k === 'status') F.status = 'force'; else if (k.startsWith('type-')) F.types.add(k.slice(5)); else F[k] = ''; }
-    else if (b.dataset.clear) { F.types = new Set(['iss', 'gap', 'obs']); F.status = 'force'; F.field = ''; F.origin = ''; F.q = ''; }
-    else if (b.dataset.new) return openSheet('new');
-    else return;
-    drawTable();
-  });
-  $('#table').addEventListener('change', (e) => { const k = e.target.dataset.f; if (k && k !== 'q') { F[k] = e.target.value; drawTable(); } });
-  $('#table').addEventListener('input', (e) => { if (e.target.dataset.f === 'q') { F.q = e.target.value; const pos = e.target.selectionStart; drawTable(); const i = $('#table [data-f="q"]'); i.focus(); i.setSelectionRange(pos, pos); } });
+  const drawTable = () => table.redraw();
+  $('#ctx').addEventListener('click', (e) => { const b = e.target.closest('[data-ctx]'); if (!b) return; ctx = b.dataset.ctx; mountTable(); });
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-open], [data-open-code]'); if (!b || b.closest('#table') || b.closest('#sheet')) return;
     if (b.dataset.openCode) openSheet('read', +b.dataset.openCode.split('-')[1], b.dataset.openCode); else openSheet('read', +b.dataset.open); });
 
@@ -539,7 +436,7 @@
   sheet.tabIndex = -1;
 
   // The switches
-  drawTable();
+  mountTable();
   const asked = params.get('sheet'); const code = params.get('code');
   if (code) openSheet('read', +code.split('-')[1], code);
   else if (asked === 'new') openSheet('new');
