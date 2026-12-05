@@ -9,7 +9,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 
 | File | Requirements | Edge cases | Decisions | Open points |
 | --- | --- | --- | --- | --- |
-| [Data Hub design principles](../design/principles.md) | – | – | 402 | 153 (29 open, 124 done) |
+| [Data Hub design principles](../design/principles.md) | – | – | 402 | 154 (30 open, 124 done) |
 | [Backlog](../overview/backlog.md) | – | – | – | 7 (5 open, 2 done) |
 | [Data Hub](../overview/data-hub.md) | – | – | 78 | – |
 | [Open themes](../overview/open-themes.md) | – | – | 6 | 47 (7 open, 40 done) |
@@ -17,7 +17,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [User management](functional/02-user-management.md) | 21 (14 implemented, 7 withdrawn) | 5 (1 implemented, 4 withdrawn) | 12 | 8 (1 open, 7 done) |
 | [Collections](functional/03-collections.md) | 46 (1 proposed, 41 implemented, 4 withdrawn) | 2 (2 specified) | 28 | 19 (1 open, 18 done) |
 | [Resources](functional/04-stacks-and-resources.md) | 78 (5 specified, 65 implemented, 8 withdrawn) | 5 (1 specified, 1 implemented, 3 withdrawn) | 50 | 25 (4 open, 21 done) |
-| [Resource card](functional/05-resource-card.md) | 36 (4 proposed, 2 specified, 28 implemented, 2 withdrawn) | 1 (1 implemented) | 43 | 32 (4 open, 28 done) |
+| [Resource card](functional/05-resource-card.md) | 36 (4 proposed, 2 specified, 28 implemented, 2 withdrawn) | 1 (1 implemented) | 44 | 32 (4 open, 28 done) |
 | [Maturity and release](functional/06-maturity-and-release.md) | 22 (3 specified, 13 implemented, 6 withdrawn) | – | 22 | 9 (2 open, 7 done) |
 | [Log and notifications](functional/07-log-and-notifications.md) | 7 (3 proposed, 4 implemented) | 1 (1 implemented) | 8 | 8 (8 done) |
 | [Checks and monitoring](functional/08-checks-and-monitoring.md) | 39 (39 specified) | 4 (4 proposed) | 30 | 15 (15 open) |

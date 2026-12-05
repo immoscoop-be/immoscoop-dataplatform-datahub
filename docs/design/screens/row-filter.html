@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<!--
+  Screen: the Row filter, drawn on 2026-12-05 for Max as a proposal (OP-UX-157), after his decision on how rows are
+  picked (DEC-RC-44): conditions joined by and, without grouping, each a field chosen from every field of the Resource,
+  an operator its data type allows, and the value to match on, which the checks on null do without. One component,
+  in row-filter.js and row-filter.css: the scope of a Note uses it for "Which rows" (notes-components), and anything
+  else that picks rows may. The page shows it on the fields of Weekly lead volume, with a few fields added to show
+  every data type:
+  1 · The filter, live, and how it reads back: in words, short, as the condition of a query, and as it is kept.
+  2 · Its states: none yet, the list of fields, the operators of a date and of a text, a list of values, a moment and
+      true or false, the calendar, incomplete or wrong, and narrow, as in the sheet of a Note.
+  3 · The operators per data type.
+  The switch: ?theme=dark.
+  Requirements: none yet: they follow the screens.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="row-filter.css">
+<title>Data Hub — Row filter</title>
+<style>
+  .rp-main { padding: 28px 34px 60px; }
+  .rp-main a { color: var(--text-primary); text-underline-offset: 2px; }
+  .rp-head { max-width: 980px; margin-bottom: 22px; }
+  .rp-head h1 { font-size: var(--text-page-title); font-weight: var(--weight-medium); margin: 0 0 8px; }
+  .rp-head p { margin: 0 0 6px; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; }
+  .rp-sec { border-radius: var(--radius-surface); padding: 22px 24px 24px; margin-bottom: 18px; }
+  .rp-sec > h2 { font-size: var(--text-section); font-weight: var(--weight-medium); margin: 0 0 4px; display: flex; align-items: baseline; gap: 10px; }
+  .rp-sec > h2 .n { color: var(--text-muted); font-weight: 400; }
+  .rp-sec > p.lead { margin: 0 0 16px; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; max-width: 92ch; }
+  .frame { background: var(--surface-sub); border-radius: var(--radius-lg); padding: 16px 18px; min-width: 0; }
+  .frame-title { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 10px; line-height: 1.5; }
+  .live { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .live .stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  @media (max-width: 1150px) { .live { grid-template-columns: 1fr; } }
+  .label { font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0 0 2px; }
+  .hint { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 10px; }
+  .sentence { font-size: var(--text-small); line-height: 1.7; color: var(--text-secondary); margin: 0; }
+  .sentence .mono { color: var(--text-primary); }
+  .sentence b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  pre.code { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-solid); font: 12px/1.6 var(--font-mono); color: var(--text-primary);
+    white-space: pre-wrap; overflow-wrap: break-word; }
+  pre.code .c { color: var(--text-muted); }
+  #live-stored { white-space: pre; overflow-x: auto; }
+  .states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  @media (max-width: 1150px) { .states { grid-template-columns: 1fr; } }
+  .states .full { grid-column: 1 / -1; }
+  .narrow { max-width: 440px; background: var(--surface-solid); border-radius: var(--radius-md); padding: 14px; }
+  .foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--tint-hover); }
+  .foot p { flex: 1; margin: 0; font-size: var(--text-meta); color: var(--text-muted); }
+  table.ops { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
+  table.ops th { text-align: left; font: var(--text-meta) var(--font-family); color: var(--text-muted); padding: 6px 8px; border-bottom: 1px solid var(--tint-active); white-space: nowrap; vertical-align: bottom; }
+  table.ops th .mono { font-size: 11px; color: var(--text-secondary); }
+  table.ops td { padding: 7px 8px; border-bottom: 1px solid var(--tint-hover); vertical-align: top; }
+  table.ops td.sym { font: 13px var(--font-mono); white-space: nowrap; }
+  table.ops td.sql { font: 12px var(--font-mono); color: var(--text-secondary); white-space: nowrap; }
+  table.ops td.no { color: var(--text-muted); }
+  table.ops td.know { font-size: var(--text-meta); color: var(--text-muted); }
+  table.ops tr.not td { color: var(--text-muted); font-size: var(--text-meta); }
+  .tablewrap { overflow-x: auto; }
+</style>
+</head>
+<body>
+<div class="app">
+<main class="main rp-main">
+  <header class="rp-head">
+    <h1>Row filter</h1>
+    <p>Which rows, as conditions joined by <b>and</b>, without grouping. Each condition has three parts: first a field, chosen from every field of the Resource; then an operator, of those its data type allows; then the value to match on, which the checks on null do without (<a href="../../requirements/functional/05-resource-card.md#dec-rc-44">DEC-RC-44</a>). A proposal, to decide in <a href="../principles.md#op-ux-157">OP-UX-157</a>.</p>
+    <p>One component. A Note uses it for the rows it holds on (<a href="notes-components.html">Notes, the components</a>); whatever else picks rows later can use the same. It always becomes the condition of a query, with its values as parameters, never as free SQL. Drawn on the fields of <b>Weekly lead volume</b>, with a few fields added to show every data type.</p>
+  </header>
+
+  <!-- ───────────── 1 · The filter, live ───────────── -->
+  <section class="rp-sec card" aria-labelledby="h-live">
+    <h2 id="h-live"><span class="n">1</span>The filter, and how it reads back</h2>
+    <p class="lead">Try it: change a field, an operator or a value, add a condition or remove one. What it holds reads back in four ways: in words, where a scope is read; short, in a row of a table; as the condition of a query, for whoever wants to see it; and as Data Hub keeps it.</p>
+    <div class="live">
+      <div class="frame">
+        <p class="label">Which rows</p>
+        <p class="hint">A row is in when every condition holds. Without a condition, every row.</p>
+        <div id="live"></div>
+      </div>
+      <div class="stack">
+        <div class="frame"><p class="frame-title">In words</p><p class="sentence" id="live-sentence"></p></div>
+        <div class="frame"><p class="frame-title">Short, in a row of a table</p><div class="rf-chips" id="live-chips"></div></div>
+        <div class="frame"><p class="frame-title">As the condition of a query, with its parameters</p><pre class="code" id="live-sql"></pre></div>
+        <div class="frame"><p class="frame-title">As it is kept: a field, an operator and its values</p><pre class="code" id="live-stored"></pre></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 2 · States ───────────── -->
+  <section class="rp-sec card" aria-labelledby="h-states">
+    <h2 id="h-states"><span class="n">2</span>Its states</h2>
+    <p class="lead">Each drawn as it is, and live as well. A list opens under its button and closes with Escape or a click beside it; the arrows move through it, Enter picks. In the list of operators, typing one picks it too: <span class="mono">!=</span>, <span class="mono">&lt;=</span>, <span class="mono">in</span>, <span class="mono">between</span>, <span class="mono">null</span>.</p>
+    <div class="states">
+      <div class="frame"><p class="frame-title">No condition yet: every row</p><div id="s-empty"></div></div>
+      <div class="frame"><p class="frame-title">One condition, the operator <b>is null</b>: no value to give</p><div id="s-null"></div></div>
+      <div class="frame" style="min-height: 560px"><p class="frame-title">A new condition opens the list of fields: found by name or description, each with its type; the Date Field marked; a field with no one value to compare greyed, with why</p><div id="s-fields"></div></div>
+      <div class="frame" style="min-height: 560px"><p class="frame-title">The operators of a date: in words of days; between includes both days</p><div id="s-opdate"></div></div>
+      <div class="frame" style="min-height: 450px"><p class="frame-title">The operators of a text: no less or more than; contains as an addition</p><div id="s-optext"></div></div>
+      <div class="frame" style="min-height: 450px"><p class="frame-title">The calendar of Data Hub's date field (DEC-UX-399): the days between shaded; a day can also be typed, day first</p><div id="s-cal"></div></div>
+      <div class="frame"><p class="frame-title">A list of values, for <b>in</b> and <b>not in</b>: Enter or a comma after each; ≠ and not in say that rows without a value are left out</p><div id="s-list"></div></div>
+      <div class="frame"><p class="frame-title">A moment is compared on its day; true or false is a choice of two</p><div id="s-moment"></div></div>
+      <div class="frame full"><p class="frame-title">Incomplete or wrong: each condition says, in one line, what it still needs; Save waits until every condition is complete</p><div id="s-bad"></div>
+        <div class="foot"><p id="s-bad-foot"></p><button type="button" class="btn-quiet">Cancel</button><button type="button" class="btn-primary" disabled>Save</button></div></div>
+      <div class="frame full"><p class="frame-title">Narrow, as in the sheet of a Note: the value goes under its field and operator</p><div class="narrow"><div id="s-narrow"></div></div></div>
+    </div>
+  </section>
+
+  <!-- ───────────── 3 · Operators per data type ───────────── -->
+  <section class="rp-sec card" aria-labelledby="h-ops">
+    <h2 id="h-ops"><span class="n">3</span>The operators per data type</h2>
+    <p class="lead">The data type of the field limits the operators, and names them in its own words: before and after for a day, less and more for a number. A float is never compared as equal, as its last digits are not to be trusted; a text has no less or more. A field with no one value to compare, such as a list or a record, cannot be chosen.</p>
+    <div class="tablewrap"><table class="ops" id="ops"></table></div>
+  </section>
+</main>
+</div>
+
+<script src="row-filter.js"></script>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const $ = (s) => document.querySelector(s);
+  const RF = window.RowFilter;
+
+  // The fields of Weekly lead volume, and a few added to show every data type.
+  const FIELDS = [
+    { name: 'week_start', type: 'DATE', role: 'date', description: 'The Monday of the week of the leads' },
+    { name: 'lead_source', type: 'STRING', description: 'Where the lead came from, such as app or partner' },
+    { name: 'lead_channel', type: 'STRING', description: 'How the lead reached us, such as web or fair' },
+    { name: 'lead_count', type: 'INT64', description: 'The number of leads in that week' },
+    { name: 'conversion_rate', type: 'FLOAT64', description: 'The share of leads that became a visit' },
+    { name: 'loaded_at', type: 'TIMESTAMP', description: 'When the row was loaded' },
+    { name: 'is_test', type: 'BOOL', description: 'A test lead, not a real one' },
+    { name: 'campaign_tags', type: 'ARRAY<STRING>', description: 'The labels of the campaign' },
+  ];
+
+  // 1 · Live
+  const live = [
+    { field: 'week_start', op: 'between', values: ['2026-03-02', '2026-03-15'] },
+    { field: 'lead_source', op: 'isNull', values: [] },
+    { field: 'lead_channel', op: 'ne', values: ['fair'] },
+  ];
+  const readBack = () => {
+    const s = RF.sentence(live, FIELDS);
+    $('#live-sentence').innerHTML = `Holds on ${s}.`;
+    $('#live-chips').innerHTML = RF.chips(live, FIELDS);
+    $('#live-sql').innerHTML = RF.sqlHtml(live, FIELDS);
+    $('#live-stored').textContent = RF.storedText(live);
+  };
+  RF.mount($('#live'), { fields: FIELDS, conditions: live, onChange: readBack });
+  readBack();
+
+  // 2 · States
+  const state = (id, conditions, extra = {}) => RF.mount($(id), { fields: FIELDS, conditions, ...extra });
+  state('#s-empty', []);
+  state('#s-null', [{ field: 'lead_source', op: 'isNull', values: [] }]);
+  state('#s-fields', [{ field: '', op: '', values: [] }], { open: { i: 0, menu: 'field', q: '', active: 0 } });
+  state('#s-opdate', [{ field: 'week_start', op: 'le', values: ['2025-02-28'] }], { open: { i: 0, menu: 'op', active: 3 } });
+  state('#s-optext', [{ field: 'lead_source', op: 'eq', values: ['partner'] }], { open: { i: 0, menu: 'op', active: 0 } });
+  state('#s-cal', [{ field: 'week_start', op: 'between', values: ['2026-03-02', '2026-03-15'] }], { open: { i: 0, menu: 'cal', side: 1 } });
+  state('#s-list', [{ field: 'lead_channel', op: 'in', values: ['web', 'app'], _pending: 'fair' }, { field: 'lead_source', op: 'notIn', values: ['test'] }], { strict: true });
+  state('#s-moment', [{ field: 'loaded_at', op: 'gt', values: ['2026-08-03'] }, { field: 'is_test', op: 'eq', values: [false] }]);
+  const bad = [
+    { field: 'week_start', op: 'eq', values: [] },
+    { field: 'lead_count', op: 'between', values: [20, 10] },
+    { field: 'conversion_rate', op: 'ge', values: [null], _raw: ['high'] },
+    { field: 'lead_count', op: 'in', values: [], _pending: '12.5' },
+    { field: '', op: '', values: [] },
+  ];
+  const badFoot = () => { const n = bad.filter((c) => RF.problem(c, FIELDS)).length; $('#s-bad-foot').textContent = n ? `${n} ${n === 1 ? 'condition' : 'conditions'} to complete, then Save.` : 'Goes into the history, with your name.'; };
+  state('#s-bad', bad, { strict: true, onChange: badFoot }); badFoot();
+  state('#s-narrow', [{ field: 'week_start', op: 'between', values: ['2026-03-02', '2026-03-15'] }, { field: 'lead_source', op: 'in', values: ['app', 'partner'] }]);
+
+  // 3 · Operators per data type
+  const COLS = [['STRING', 'text'], ['INT64', 'int'], ['NUMERIC', 'decimal'], ['FLOAT64', 'float'], ['BOOL', 'bool'], ['DATE', 'date'], ['DATETIME · TIMESTAMP', 'moment']];
+  const ORDER = ['eq', 'ne', 'lt', 'le', 'gt', 'ge', 'between', 'in', 'notIn', 'contains', 'isNull', 'notNull'];
+  const SQL = { eq: '=', ne: '!=', lt: '<', le: '<=', gt: '>', ge: '>=', between: 'between … and …', in: 'in unnest(…)', notIn: 'not in unnest(…)', contains: 'contains_substr(…)', isNull: 'is null', notNull: 'is not null' };
+  const KNOW = { ne: 'Leaves out the rows without a value.', notIn: 'Leaves out the rows without a value.', between: 'Both ends included.', contains: 'Upper and lower case alike.', isNull: 'No value to give.', notNull: 'No value to give.' };
+  $('#ops').innerHTML = `<thead><tr><th>Operator</th><th>In a query</th>${COLS.map(([t]) => `<th><span class="mono">${t}</span></th>`).join('')}<th>To know</th></tr></thead><tbody>${ORDER.map((k) => `<tr><td class="sym">${RF.OPS[k].sym}</td><td class="sql">${SQL[k]}</td>${COLS.map(([, kind]) => (RF.ALLOWED[kind].includes(k) ? `<td>${RF.wordsOf(k, kind) || RF.OPS[k].sym}</td>` : '<td class="no">–</td>')).join('')}<td class="know">${KNOW[k] || ''}</td></tr>`).join('')}
+    <tr class="not"><td colspan="${COLS.length + 3}"><span class="mono">ARRAY</span>, <span class="mono">STRUCT</span>, <span class="mono">JSON</span>, <span class="mono">BYTES</span>, <span class="mono">GEOGRAPHY</span>: no operator, as they have no one value to compare. A day of a <span class="mono">TIMESTAMP</span> is its day in Brussels time.</td></tr></tbody>`;
+})();
+</script>
+</body>
+</html>
