@@ -1,7 +1,6 @@
 import {
   anyValueOf,
   headOf,
-  roleDate,
   type CategoriesResult,
   type DateRangeResult,
   type DigResult,
@@ -9,7 +8,6 @@ import {
   type DistributionResult,
   type EdaField,
   type EdaResource,
-  type EdaView,
   type GrainResult,
   type ImpossibleResult,
   type ImpossibleRule,
@@ -18,11 +16,9 @@ import {
   type ManyToManyResult,
   type NullsResult,
   type ProbeKey,
-  type ProbeView,
   type RelationshipsResult,
   type ResultView,
   type RowCondition,
-  type Segment,
   type SegmentFilter,
   type Selection,
   type VolumeResult,
@@ -31,7 +27,7 @@ import type { Language } from '@datahub/contracts/messages';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { day } from '@datahub/ui/foundations/when.js';
 import { sharesOf, splitAt, strongestIn } from './dig.js';
-import { isoWeek, number, percent, periodDay, RULE_TEXTS, stillMissing } from './eda.js';
+import { isoWeek, number, percent, periodDay, RULE_TEXTS } from './eda.js';
 import { roleWords } from './typeFields.js';
 
 /**
@@ -74,28 +70,7 @@ export function grainConclusion(result: GrainResult, grain: readonly string[]): 
   return parts;
 }
 
-function grainCard(result: GrainResult, grain: readonly string[]): Said[] {
-  if (result.onMoreThanOne === 0 && result.emptyGrain === 0) {
-    return [
-      { key: 'eda.card.grain.holds', names: { grain: listed(grain) } },
-      { key: 'eda.card.grain.holds.rest', values: { rows: result.rows } },
-    ];
-  }
-  return result.onMoreThanOne > 0
-    ? [
-        { key: 'eda.grain.twice', values: { count: result.onMoreThanOne } },
-        { key: 'eda.card.grain.twice.rest', values: { covered: result.rowsCovered, rows: result.rows } },
-      ]
-    : [{ key: 'eda.grain.empty', values: { count: result.emptyGrain } }];
-}
-
 // Nulls per Key Field (FR-ED-08)
-
-/** Why Data Hub reads a field as it does (DEC-ED-22): always filled, no role needs it, or its role needs it. */
-export function nullsWhy(result: NullsResult, role: string | null): Said {
-  if (result.empty === 0) return { key: 'eda.nulls.why.filled' };
-  return role ? { key: 'eda.nulls.why.role', values: { role } } : { key: 'eda.nulls.why.free' };
-}
 
 export function nullsConclusion(results: readonly ResultView[], language: Language, roleOf: (result: ResultView) => string | null): Said[] {
   const data = (result: ResultView) => result.data as NullsResult;
@@ -114,19 +89,6 @@ export function nullsConclusion(results: readonly ResultView[], language: Langua
   } else if (filled.length > 0) {
     parts.push({ key: 'eda.nulls.alwaysFilled', values: { count: filled.length }, names: { fields: listed(filled) } });
   }
-  return parts;
-}
-
-function nullsCard(probe: ProbeView, language: Language): Said[] {
-  const results = probe.lastRun?.results ?? [];
-  const empty = results.filter((result) => (result.data as NullsResult).empty > 0);
-  const worst = [...empty].sort((a, b) => (b.data as NullsResult).empty / (b.data as NullsResult).rows - (a.data as NullsResult).empty / (a.data as NullsResult).rows)[0];
-  const parts: Said[] = worst
-    ? [
-        { key: 'eda.card.nulls.some', values: { count: empty.length } },
-        { key: 'eda.card.nulls.worst', values: { share: percent((worst.data as NullsResult).empty, (worst.data as NullsResult).rows, language) }, names: { field: worst.subject } },
-      ]
-    : [{ key: 'eda.card.nulls.none' }, { key: 'eda.card.nulls.none.rest', values: { count: results.length } }];
   return parts;
 }
 
@@ -160,12 +122,6 @@ function mostOf(result: DisguisedResult): string | null {
   return most ? nothingName(most.value, true) : null;
 }
 
-/** Why Data Hub reads a field as it does, as Nulls per Key Field (DEC-ED-22): every row says something, no role needs it, or its role needs it. */
-export function disguisedWhy(result: DisguisedResult, role: string | null): Said {
-  if (result.saysNothing === 0) return { key: 'eda.disguised.why.none' };
-  return role ? { key: 'eda.disguised.why.role', values: { role } } : { key: 'eda.nulls.why.free' };
-}
-
 export function disguisedConclusion(results: readonly ResultView[], language: Language, roleOf: (result: ResultView) => string | null): Said[] {
   const data = (result: ResultView) => result.data as DisguisedResult;
   const parts: Said[] = [];
@@ -184,19 +140,6 @@ export function disguisedConclusion(results: readonly ResultView[], language: La
     parts.push({ key: 'eda.disguised.alwaysSays', values: { count: saying.length }, names: { fields: listed(saying) } });
   }
   return parts;
-}
-
-function disguisedCard(probe: ProbeView, language: Language): Said[] {
-  const results = probe.lastRun?.results ?? [];
-  const share = (result: ResultView) => (result.data as DisguisedResult).saysNothing / Math.max((result.data as DisguisedResult).rows, 1);
-  const some = results.filter((result) => (result.data as DisguisedResult).saysNothing > 0);
-  const worst = [...some].sort((a, b) => share(b) - share(a))[0];
-  return worst
-    ? [
-        { key: 'eda.card.disguised.some', values: { count: some.length } },
-        { key: 'eda.card.disguised.worst', values: { share: percent((worst.data as DisguisedResult).saysNothing, (worst.data as DisguisedResult).rows, language) }, names: { field: worst.subject } },
-      ]
-    : [{ key: 'eda.card.disguised.none' }, { key: 'eda.card.disguised.none.rest', values: { count: results.length } }];
 }
 
 // Volume over time, with empty periods (FR-ED-09)
@@ -229,31 +172,6 @@ export function volumeSentence(result: VolumeResult, language: Language): Said[]
   return parts;
 }
 
-export function volumeConclusion(results: readonly ResultView[], language: Language): Said[] {
-  const only = results[0];
-  if (results.length === 1 && only) return volumeSentence(only.data as VolumeResult, language);
-  const empties = results.reduce((sum, result) => sum + (result.data as VolumeResult).empty.length, 0);
-  const dates = results.map((result) => result.subject);
-  if (empties === 0) return [{ key: 'eda.volume.summary.none' }, { key: 'eda.volume.summary.dates', names: { fields: listed(dates) } }];
-  // Per date, so that a date without any empty period is not taken for one that has them.
-  const some = results.filter((result) => (result.data as VolumeResult).empty.length > 0);
-  const none = results.filter((result) => (result.data as VolumeResult).empty.length === 0).map((result) => result.subject);
-  return [
-    { key: 'eda.volume.summary.some', values: { count: empties } },
-    ...some.map((result, index): Said => ({ key: index === 0 ? 'eda.volume.summary.by' : 'eda.volume.summary.byMore', values: { count: (result.data as VolumeResult).empty.length }, names: { field: result.subject } })),
-    none.length > 0 ? { key: 'eda.volume.summary.without', values: { count: none.length }, names: { fields: listed(none) } } : { key: 'eda.volume.summary.end' },
-  ];
-}
-
-function volumeCard(probe: ProbeView, language: Language): Said[] {
-  const results = (probe.lastRun?.results ?? []).map((result) => result.data as VolumeResult);
-  const empties = results.reduce((sum, result) => sum + result.empty.length, 0);
-  const first = results[0]?.periods[0]?.start;
-  const last = results[0]?.periods.at(-1)?.start;
-  const span: Said[] = first && last ? [{ key: 'eda.card.volume.span', values: { first: periodDay(first, language), last: periodDay(last, language) } }] : [];
-  return [empties > 0 ? { key: 'eda.card.volume.some', values: { count: empties } } : { key: 'eda.card.volume.none' }, ...span];
-}
-
 // Distribution of numbers (FR-ED-10)
 
 /** The shape of a distribution, from how far its mean lies from its median. */
@@ -282,56 +200,6 @@ export function distributionSentence(result: DistributionResult, language: Langu
     { key: 'eda.distribution.half', values },
     { key: shape === 'right' ? 'eda.distribution.right' : shape === 'left' ? 'eda.distribution.left' : 'eda.distribution.even', values },
   ];
-}
-
-/** Whether a result of Distribution of numbers is that of a segment (DEC-ED-70). */
-const isSegment = (result: ResultView): boolean => (result.data as DistributionResult).segment !== undefined;
-
-/**
- * The conclusion over the rows of Distribution of numbers: the shape of its one number, or how many numbers it read;
- * then, with segments, the one that differs most from all rows (DEC-ED-73), such as "Its segments differ: half of the
- * rows where lead_channel is partner have up to 56, against 25 on all rows; 71% of the tail of lead_count lies there."
- */
-export function distributionConclusion(results: readonly ResultView[], language: Language): Said[] {
-  const fields = results.filter((result) => !isSegment(result));
-  const only = fields[0];
-  const base: Said[] =
-    fields.length !== 1 || !only
-      ? [{ key: 'eda.distribution.several', values: { count: fields.length } }, { key: 'eda.distribution.several.rest' }]
-      : (() => {
-          const result = only.data as DistributionResult;
-          const shape = shapeOf(result);
-          const values = { median: number(result.median, language), mean: number(result.mean, language) };
-          return shape === 'even'
-            ? [{ key: 'eda.distribution.shape.even' }, { key: 'eda.distribution.shape.even.rest', values }]
-            : [{ key: shape === 'right' ? 'eda.distribution.shape.right' : 'eda.distribution.shape.left' }, { key: 'eda.distribution.shape.rest', values }];
-        })();
-  const differing = results
-    .flatMap((result) => {
-      const data = result.data as DistributionResult;
-      const all = data.segment ? (fields.find((one) => one.subject === data.segment?.field)?.data as DistributionResult | undefined) : undefined;
-      if (!data.segment || !all || data.rows === 0 || closeToAll(data, all)) return [];
-      return [{ data, all, apart: Math.abs(data.median - all.median) / Math.max(Math.abs(all.median), Math.abs(data.median), 1e-9) }];
-    })
-    .sort((one, other) => other.apart - one.apart)[0];
-  if (!differing) return base;
-  const { data, all } = differing;
-  const values = { median: number(data.median, language), all: number(all.median, language), filter: data.segment ? filterSaid(data.segment.filter, language) : '' };
-  return [
-    ...base,
-    { key: 'eda.distribution.segments.differ', values },
-    ...(all.tail > 0 ? [{ key: 'eda.distribution.segments.tail', values: { tail: percent(data.tail, all.tail, language) }, names: { field: data.segment?.field ?? '' } }] : [{ key: 'eda.distribution.segments.end' }]),
-  ];
-}
-
-function distributionCard(probe: ProbeView, language: Language): Said[] {
-  const results = (probe.lastRun?.results ?? []).filter((result) => !isSegment(result));
-  const only = results[0];
-  if (results.length === 1 && only) {
-    const result = only.data as DistributionResult;
-    return [{ key: 'eda.card.distribution', values: { median: number(result.median, language), mean: number(result.mean, language) } }, { key: 'eda.card.distribution.of', names: { field: only.subject } }];
-  }
-  return [{ key: 'eda.distribution.several', values: { count: results.length } }];
 }
 
 // Distribution of categories (FR-ED-17)
@@ -382,22 +250,6 @@ export function categoriesSentence(result: CategoriesResult, language: Language)
     parts.push({ key: 'eda.categories.emptyShare', values: { share: percent(result.empty.share, 1, language), by: result.weighedBy === null ? 'rows' : 'sum' }, names: { weighed: result.weighedBy ?? '' } });
   }
   return parts;
-}
-
-/** The conclusion of Distribution of categories: the sentence of its one field, or where the weight lies in each, three at most. */
-export function categoriesConclusion(results: readonly ResultView[], language: Language): Said[] {
-  const only = results[0];
-  if (results.length === 1 && only) return categoriesSentence(only.data as CategoriesResult, language);
-  const said = results.slice(0, 3).map((result) => categoriesLead(result.data as CategoriesResult, language, result.subject));
-  return results.length > 3 ? [...said, { key: 'eda.categories.more', values: { count: results.length - 3 } }] : said;
-}
-
-function categoriesCard(probe: ProbeView, language: Language): Said[] {
-  const results = probe.lastRun?.results ?? [];
-  const first = results[0];
-  if (!first) return [];
-  const lead = categoriesLead(first.data as CategoriesResult, language, first.subject);
-  return results.length > 1 ? [lead, { key: 'eda.card.categories.more', values: { count: results.length - 1 } }] : [lead];
 }
 
 // Date range (FR-ED-18)
@@ -473,26 +325,6 @@ export function dateRangeSentence(result: DateRangeResult, language: Language, f
     parts.push(before >= result.periods ? { key: 'eda.dateRange.reliable.all', values } : { key: 'eda.dateRange.reliable', values });
   }
   return parts;
-}
-
-/** The conclusion of Date range: the sentence of its one date, or which of its dates are not up to date. */
-export function dateRangeConclusion(results: readonly ResultView[], language: Language): Said[] {
-  const only = results[0];
-  if (results.length === 1 && only) return dateRangeSentence(only.data as DateRangeResult, language, only.subject);
-  const late = results.filter((result) => !isUpToDate(result.data as DateRangeResult)).map((result) => result.subject);
-  return late.length > 0
-    ? [{ key: 'eda.dateRange.summary.late', values: { count: late.length } }, { key: 'eda.dateRange.summary.dates', names: { fields: listed(late) } }]
-    : [{ key: 'eda.dateRange.summary.upToDate' }, { key: 'eda.dateRange.summary.dates', names: { fields: listed(results.map((result) => result.subject)) } }];
-}
-
-function dateRangeCard(probe: ProbeView, language: Language): Said[] {
-  const results = probe.lastRun?.results ?? [];
-  // The date that is not up to date says the most; else the first.
-  const shown = results.find((result) => !isUpToDate(result.data as DateRangeResult)) ?? results[0];
-  if (!shown) return [];
-  const result = shown.data as DateRangeResult;
-  if (result.first === null || result.last === null || !isUpToDate(result)) return dateRangeSentence(result, language, shown.subject).slice(0, 1);
-  return [spanOf({ ...result, first: result.first, last: result.last }, language), { key: 'eda.card.dateRange.rest', values: { periods: periodsOf(result.unit, result.periods) } }];
 }
 
 // Impossible values (FR-ED-25)
@@ -729,61 +561,6 @@ export function impossibleAsk(result: ImpossibleResult, language: Language): Sai
 /** Whether a result is of a field no rule limits: it holds Any value can be true (DEC-ED-57). */
 export const isFree = (result: ImpossibleResult): boolean => anyValueOf(result.rules.map((one) => one.rule)) !== undefined;
 
-/** What a field has that is impossible, in a few words with its name, as the conclusion of a run lists it. */
-function impossibleIn(result: ResultView, language: Language): Said {
-  const data = result.data as ImpossibleResult;
-  const lead = leadingRule(data);
-  if (!lead) return { key: 'eda.impossible.run.rows', values: { count: data.broken, what: '' }, names: { field: result.subject } };
-  const { rule } = lead;
-  if (rule.kind === 'notInFuture') return { key: 'eda.impossible.run.notInFuture', values: { unit: data.dates?.unit ?? 'day', count: breakingCount(data, rule) }, names: { field: result.subject } };
-  if (rule.kind === 'onlyValues') {
-    const values = valuesBreaking(data, rule);
-    const [only] = values;
-    return values.length === 1 && only !== undefined
-      ? { key: 'eda.impossible.run.onlyValues.one', names: { value: only, field: result.subject } }
-      : { key: 'eda.impossible.run.onlyValues', values: { count: values.length }, names: { field: result.subject } };
-  }
-  return { key: 'eda.impossible.run.rows', values: { count: lead.broken, what: whatOf(rule, language) }, names: { field: result.subject } };
-}
-
-/**
- * The conclusion over the fields of a run of Impossible values, as the prototype words it: "2 of its 3 fields have
- * impossible values: a week that has not begun yet in week_start, and tv in lead_channel. lead_count is as
- * expected."; the fields no rule limits named apart (DEC-ED-57).
- */
-export function impossibleConclusion(results: readonly ResultView[], language: Language): Said[] {
-  const data = (result: ResultView) => result.data as ImpossibleResult;
-  const broken = results.filter((result) => data(result).broken > 0);
-  const kept = results.filter((result) => data(result).broken === 0 && !isFree(data(result))).map((result) => result.subject);
-  const free = results.filter((result) => isFree(data(result))).map((result) => result.subject);
-  const freeSaid: Said[] = free.length > 0 ? [{ key: 'eda.impossible.run.free', values: { count: free.length }, names: { fields: listed(free) } }] : [];
-  if (broken.length === 0) {
-    return [{ key: 'eda.impossible.run.none' }, { key: 'eda.impossible.run.none.rest', values: { count: results.length, rows: data(results[0] as ResultView).rows } }, ...freeSaid];
-  }
-  return [
-    { key: 'eda.impossible.run.some', values: { count: broken.length, total: results.length } },
-    ...broken.flatMap((result, index): Said[] => [
-      { key: 'eda.impossible.run.join', values: { at: index === 0 ? 'first' : index === broken.length - 1 ? 'last' : 'middle' } },
-      impossibleIn(result, language),
-    ]),
-    { key: 'eda.impossible.end' },
-    ...(kept.length > 0 ? [{ key: 'eda.impossible.run.kept', values: { count: kept.length }, names: { fields: listed(kept) } }] : []),
-    ...freeSaid,
-  ];
-}
-
-function impossibleCard(probe: ProbeView): Said[] {
-  const results = probe.lastRun?.results ?? [];
-  const broken = results.filter((result) => (result.data as ImpossibleResult).broken > 0);
-  const worst = [...broken].sort((a, b) => (b.data as ImpossibleResult).broken - (a.data as ImpossibleResult).broken)[0];
-  return worst
-    ? [
-        { key: 'eda.card.impossible.some', values: { count: broken.length } },
-        { key: 'eda.card.impossible.worst', values: { count: (worst.data as ImpossibleResult).broken }, names: { field: worst.subject } },
-      ]
-    : [{ key: 'eda.card.impossible.none' }, { key: 'eda.card.impossible.none.rest', values: { count: results.length } }];
-}
-
 // Relationships hold (FR-ED-26)
 
 /**
@@ -830,111 +607,6 @@ function manySpread(many: ManyToManyResult, list: string): Said[] {
   return said;
 }
 
-/** Whether a relationship holds: no value finds no row on the other side, nor two. */
-const holds = (data: RelationshipsResult) => data.none.values === 0 && data.twice.values === 0;
-
-/** What Relationships hold found over the fields of a run (DEC-UX-397): the fields whose values do not all find one row. */
-function relationConclusion(results: readonly ResultView[], resource: string, language: Language): Said[] {
-  const only = results.length === 1 ? results[0] : undefined;
-  if (only) return relationSentence(only.data as RelationshipsResult, resource, language);
-  const off = results.filter((result) => !holds(result.data as RelationshipsResult)).map((result) => result.subject);
-  if (off.length === 0) return [{ key: 'eda.rel.run.all', values: { count: results.length } }, { key: 'eda.rel.run.all.rest' }];
-  const kept = results.filter((result) => holds(result.data as RelationshipsResult)).map((result) => result.subject);
-  return [
-    { key: 'eda.rel.run.some', values: { count: off.length, total: results.length } },
-    { key: 'eda.rel.run.which', names: { fields: listed(off) } },
-    ...(kept.length > 0 ? [{ key: 'eda.rel.run.kept', values: { count: kept.length }, names: { fields: listed(kept) } }] : []),
-  ];
-}
-
-/** Relationships hold on its card (DEC-UX-322): how many fields have values without their one row, the most rows first. */
-function relationCard(probe: ProbeView): Said[] {
-  const results = probe.lastRun?.results ?? [];
-  const off = results.filter((result) => !holds(result.data as RelationshipsResult));
-  const rowsOff = (result: ResultView) => (result.data as RelationshipsResult).none.rows + (result.data as RelationshipsResult).twice.rows;
-  const worst = [...off].sort((a, b) => rowsOff(b) - rowsOff(a))[0];
-  return worst
-    ? [{ key: 'eda.card.rel.some', values: { count: off.length, total: results.length } }, { key: 'eda.card.rel.worst', values: { count: rowsOff(worst) }, names: { field: worst.subject } }]
-    : [{ key: 'eda.card.rel.none' }, { key: 'eda.card.rel.none.rest', values: { count: results.length } }];
-}
-
-// A card (DEC-UX-322)
-
-/** The result of the last run of an EDA-Probe on its card, in a sentence; and what a needed one still misses. */
-export function cardSentence(probe: ProbeView, view: Pick<EdaView, 'resource'>, language: Language): Said[] {
-  const results = probe.lastRun?.results ?? [];
-  if (!probe.lastRun || results.length === 0) return [{ key: 'eda.card.notRun' }];
-  const grain = view.resource.fields.filter((field) => field.grain).map((field) => field.name);
-  const said = ((key: ProbeKey): Said[] => {
-    switch (key) {
-      case 'grainHolds':
-        return grainCard((results.find((result) => result.subject === '') ?? results[0] as ResultView).data as GrainResult, grain);
-      case 'nullsPerKeyField':
-        return nullsCard(probe, language);
-      case 'volumeOverTime':
-        return volumeCard(probe, language);
-      case 'distributionOfNumbers':
-        return distributionCard(probe, language);
-      case 'distributionOfCategories':
-        return categoriesCard(probe, language);
-      case 'dateRange':
-        return dateRangeCard(probe, language);
-      case 'disguisedNulls':
-        return disguisedCard(probe, language);
-      case 'impossibleValues':
-        return impossibleCard(probe);
-      case 'relationshipsHold':
-        return relationCard(probe);
-      default:
-        return [];
-    }
-  })(probe.key);
-  const missing = probe.needed ? stillMissing(probe) : [];
-  return missing.length > 0 ? [...said, { key: 'eda.card.missing', names: { fields: listed(missing) }, warn: true }] : said;
-}
-
-// One result on Overview (DEC-UX-403)
-
-/**
- * The result of an EDA-Probe on one subject in a sentence, as the detail of the EDA-Probe concludes it, for a line of
- * For you and what a field holds on Overview. Empty for an EDA-Probe Data Hub does not run.
- */
-export function resultSaid(probe: ProbeKey, result: ResultView, view: Pick<EdaView, 'resource'>, language: Language): Said[] {
-  const roleOf = (one: ResultView) => {
-    const role = (one.data as NullsResult | DisguisedResult).role;
-    return role ? roleWords(role) : null;
-  };
-  switch (probe) {
-    case 'grainHolds':
-      return grainConclusion(result.data as GrainResult, view.resource.fields.filter((field) => field.grain).map((field) => field.name));
-    case 'nullsPerKeyField':
-      // One field always filled says so by its name, not as "every field it is set on".
-      return (result.data as NullsResult).empty === 0
-        ? [{ key: 'eda.nulls.alwaysFilled', values: { count: 1 }, names: { fields: result.subject } }]
-        : nullsConclusion([result], language, roleOf);
-    case 'volumeOverTime':
-      return volumeConclusion([result], language);
-    case 'distributionOfNumbers':
-      // A segment says where its middle lies (DEC-ED-71); without the result of its field on all rows, on its own.
-      return isSegment(result) ? segmentSentence(result.data as DistributionResult, undefined, language) : distributionConclusion([result], language);
-    case 'distributionOfCategories':
-      return categoriesConclusion([result], language);
-    case 'dateRange':
-      return dateRangeConclusion([result], language);
-    case 'disguisedNulls':
-      return (result.data as DisguisedResult).saysNothing === 0
-        ? [{ key: 'eda.disguised.alwaysSays', values: { count: 1 }, names: { fields: result.subject } }]
-        : disguisedConclusion([result], language, roleOf);
-    case 'impossibleValues':
-      if (isFree(result.data as ImpossibleResult)) return [{ key: 'eda.impossible.anyValue.field', names: { field: result.subject } }];
-      return (result.data as ImpossibleResult).broken === 0 ? [{ key: 'eda.impossible.keeps', names: { field: result.subject } }] : impossibleSentence(result.data as ImpossibleResult, language, view.resource.fields);
-    case 'relationshipsHold':
-      return relationSentence(result.data as RelationshipsResult, view.resource.displayName, language);
-    default:
-      return [];
-  }
-}
-
 /**
  * The conclusion of the card of a result (DEC-UX-382): the result of an EDA-Probe on one subject in a sentence, as its
  * card says it under its body and the sheet of a reading repeats it (DEC-UX-388): the sentence of a field of its own,
@@ -971,41 +643,6 @@ export function cardConclusion(
       return impossibleSentence(result.data as ImpossibleResult, language, resource.fields);
     case 'relationshipsHold':
       return relationSentence(result.data as RelationshipsResult, resource.displayName ?? '', language);
-    default:
-      return [];
-  }
-}
-
-/**
- * The conclusion over all the fields of a run, as the line of the run says it (DEC-UX-397): the sentence of its one
- * field, or what its fields found together.
- */
-export function runConclusion(probe: ProbeKey, results: readonly ResultView[], resource: Pick<EdaResource, 'fields'> & Partial<Pick<EdaResource, 'displayName'>>, language: Language): Said[] {
-  const roleOf = (one: ResultView) => {
-    const role = (one.data as NullsResult | DisguisedResult).role;
-    return role ? roleWords(role) : null;
-  };
-  const first = results[0];
-  if (!first) return [];
-  switch (probe) {
-    case 'grainHolds':
-      return grainConclusion(first.data as GrainResult, resource.fields.filter((field) => field.grain).map((field) => field.name));
-    case 'nullsPerKeyField':
-      return nullsConclusion(results, language, roleOf);
-    case 'volumeOverTime':
-      return volumeConclusion(results, language);
-    case 'distributionOfNumbers':
-      return distributionConclusion(results, language);
-    case 'distributionOfCategories':
-      return categoriesConclusion(results, language);
-    case 'dateRange':
-      return dateRangeConclusion(results, language);
-    case 'disguisedNulls':
-      return disguisedConclusion(results, language, roleOf);
-    case 'impossibleValues':
-      return impossibleConclusion(results, language);
-    case 'relationshipsHold':
-      return relationConclusion(results, resource.displayName ?? '', language);
     default:
       return [];
   }
@@ -1074,9 +711,6 @@ export function criteriaSaid(filter: SegmentFilter, language: Language): string 
 
 /** The filter of a segment in one line, its field and its criteria: `lead_channel is partner`. */
 export const filterSaid = (filter: SegmentFilter, language: Language): string => `${filter.field} ${criteriaSaid(filter, language)}`;
-
-/** A segment in one line, as its row is titled: `lead_count · lead_channel is partner`. */
-export const segmentSaid = (segment: Segment, language: Language): string => `${segment.field} · ${filterSaid(segment.filter, language)}`;
 
 /** Whether the median of a segment lies close to that of all rows: within 15%, as a mean close to its median (shapeOf). */
 export function closeToAll(segment: Pick<DistributionResult, 'median'>, all: Pick<DistributionResult, 'median'>): boolean {
@@ -1167,75 +801,4 @@ export function saidText(parts: readonly Said[]): string {
     const said = t(part.key, { ...part.values, ...part.names });
     return index === 0 ? said : joins(said) ? `${text}${said}` : `${text} ${said}`;
   }, '');
-}
-
-// The question each EDA-Probe asks of a Resource (FR-ED-13)
-
-/** The question of each EDA-Probe, and the one it asks where the fields it names are not there. */
-const ASKS: Readonly<Record<ProbeKey, { key: string; without?: string }>> = {
-  grainHolds: { key: 'eda.ask.grainHolds', without: 'eda.ask.grainHolds.without' },
-  dateRange: { key: 'eda.ask.dateRange', without: 'eda.ask.dateRange.without' },
-  volumeOverTime: { key: 'eda.ask.volumeOverTime.day' },
-  settling: { key: 'eda.ask.settling.day' },
-  howOftenThingsChange: { key: 'eda.ask.howOftenThingsChange', without: 'eda.ask.howOftenThingsChange.without' },
-  nullsPerKeyField: { key: 'eda.ask.nullsPerKeyField' },
-  disguisedNulls: { key: 'eda.ask.disguisedNulls' },
-  distributionOfNumbers: { key: 'eda.ask.distributionOfNumbers' },
-  distributionOfCategories: { key: 'eda.ask.distributionOfCategories' },
-  sharePerSegment: { key: 'eda.ask.sharePerSegment' },
-  outliers: { key: 'eda.ask.outliers' },
-  mode: { key: 'eda.ask.mode' },
-  spread: { key: 'eda.ask.spread' },
-  impossibleValues: { key: 'eda.ask.impossibleValues' },
-  storedAsText: { key: 'eda.ask.storedAsText' },
-  variants: { key: 'eda.ask.variants' },
-  relationshipsHold: { key: 'eda.ask.relationshipsHold', without: 'eda.ask.relationshipsHold.without' },
-  datesInOrder: { key: 'eda.ask.datesInOrder', without: 'eda.ask.datesInOrder.without' },
-  addsUpToSource: { key: 'eda.ask.addsUpToSource' },
-  derivedValuesAgree: { key: 'eda.ask.derivedValuesAgree' },
-  differencesBetweenSegments: { key: 'eda.ask.differencesBetweenSegments' },
-  correlations: { key: 'eda.ask.correlations' },
-  chancePerSegment: { key: 'eda.ask.chancePerSegment' },
-};
-
-/** Counted per week for the period of an aggregate, per day otherwise, as Volume over time counts (DEC-ED-23). */
-const WEEKLY_ASKS: Partial<Record<ProbeKey, string>> = { volumeOverTime: 'eda.ask.volumeOverTime.week', settling: 'eda.ask.settling.week' };
-
-/**
- * The question an EDA-Probe asks of this Resource, with the names of its fields filled in where it names them, such as
- * its grain or the date it counts by (FR-ED-13, TR-ED-09).
- */
-export function askOf(probe: ProbeKey, resource: EdaResource): Said {
-  const ask = ASKS[probe];
-  const fields = resource.fields;
-  const named = (names: Record<string, string> | null): Said => (names ? { key: ask.key, names } : { key: ask.without ?? ask.key });
-  const date = roleDate(resource);
-  switch (probe) {
-    case 'grainHolds': {
-      const grain = fields.filter((field) => field.grain).map((field) => field.name);
-      return named(grain.length > 0 ? { grain: listed(grain) } : null);
-    }
-    case 'dateRange':
-      return named(date ? { date } : null);
-    case 'volumeOverTime':
-    case 'settling': {
-      const weekly = date !== null && fields.find((field) => field.name === date)?.role === 'period';
-      return { key: weekly ? (WEEKLY_ASKS[probe] as string) : ask.key };
-    }
-    case 'howOftenThingsChange': {
-      const updated = fields.find((field) => field.role === 'updatedAt');
-      return named(updated ? { field: updated.name } : null);
-    }
-    case 'relationshipsHold': {
-      const mapped = fields.filter((field) => field.mapped).map((field) => field.name);
-      return named(mapped.length > 0 ? { fields: listed(mapped) } : null);
-    }
-    case 'datesInOrder': {
-      const created = fields.find((field) => field.role === 'createdAt');
-      const updated = fields.find((field) => field.role === 'updatedAt');
-      return named(created && updated ? { created: created.name, updated: updated.name } : null);
-    }
-    default:
-      return { key: ask.key };
-  }
 }

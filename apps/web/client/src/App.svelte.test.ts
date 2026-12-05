@@ -2601,17 +2601,6 @@ describe('a query opened from the EDA (DEC-ED-43 to DEC-ED-47, DEC-ED-114)', () 
     expect(plain.closest('a')).toBeNull();
     expect(calls.some((call) => call.path.startsWith('eda '))).toBe(false);
   });
-
-  it('opens no guide of an EDA in the Flow Box, which holds the publication alone', async () => {
-    serve({ as: 'admin', weekly: CONFIRMED, edaService: (method, path) => (path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
-    flowBox.show('r2', 'eda');
-    open('/resources/r2/eda');
-    render(App, { config: CONFIG });
-    expect(await within(await screen.findByRole('main')).findByRole('table', { name: 'De EDA, een veld per rij en een EDA-Probe per kolom' })).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
-    flowBox.show('r2');
-    expect(await screen.findByRole('complementary', { name: 'Beschrijven en publiceren · Weekly lead volume' })).toBeTruthy();
-  });
 });
 
 describe('the flags the services send per object (FR-PL-14, DEC-PL-03)', () => {

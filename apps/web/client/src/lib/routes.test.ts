@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartPath, contextPath, digPath, edaCellPath, edaPath, edaPlacePath, edaTabPath, probePath, editLensPath, GROUPS, groupPath, learningPath, messagePath, messagesOnPath, NEW_GROUP, newLensForPath, objectPath, queryRunsPath, resourcePath, route, seePath, usersPath } from './routes.js';
+import { chartPath, contextPath, digPath, edaCellPath, edaPlacePath, edaTabPath, editLensPath, GROUPS, groupPath, learningPath, messagePath, messagesOnPath, NEW_GROUP, newLensForPath, objectPath, queryRunsPath, resourcePath, route, seePath, usersPath } from './routes.js';
 
 describe('the addresses of the web app', () => {
   it('opens on the start screen of Collections', () => {
@@ -40,9 +40,6 @@ describe('the addresses of the web app', () => {
     expect(route('/eda/r-1/probes/rowsAndMore')).toEqual({ kind: 'notFound' });
     expect(route('/eda/r-1/probes')).toEqual({ kind: 'notFound' });
     expect(route('/eda/%E0%A4%A')).toEqual({ kind: 'notFound' });
-    // The old addresses are only made by the screens that are turned off.
-    expect(edaPath('r-1')).toBe('/eda/r-1');
-    expect(probePath('r-1', 'grainHolds')).toBe('/eda/r-1/probes/grainHolds');
   });
 
   it('leads something of the EDA to the cell of its EDA-Probe on its field, or to the tab EDA without one (DEC-ED-114)', () => {
