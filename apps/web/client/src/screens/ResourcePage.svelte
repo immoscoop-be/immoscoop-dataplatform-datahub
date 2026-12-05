@@ -19,7 +19,7 @@
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
   import type { Registry } from '../lib/registry.js';
-  import { collectionPath, contextPath, type EdaCell, edaPath, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
+  import { collectionPath, contextPath, type EdaCell, edaPath, type EdaSheetHow, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
   import type { EdaClient } from '../lib/eda.js';
   import { countsOf, needsYou } from '../lib/edaV2.js';
   import { command, place, useScreenCommands, view } from '../lib/commands.svelte.js';
@@ -122,8 +122,8 @@
       client: EdaClient;
       go: (path: string) => void;
       onstarted?: (view: EdaView) => void;
-      /** Opens an EDA-Probe in Query, for a User who may make queries (DEC-ED-43 to DEC-ED-45), from the tab EDA. */
-      onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
+      /** Opens an EDA-Probe in Query, for a User who may make queries (DEC-ED-43 to DEC-ED-45), from the tab EDA; on a part of its result, kept in the address. */
+      onquery?: (probe: ProbeKey, ask: OpenInQueryAsk, how?: EdaSheetHow) => Promise<void>;
     };
   } = $props();
 

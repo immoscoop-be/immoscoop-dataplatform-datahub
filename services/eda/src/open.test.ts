@@ -98,32 +98,29 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`);
     expect(sql).not.toContain('Its settings then');
   });
 
-  it('Volume over time for all its fields: its settings then in words, and what each column holds', () => {
+  it('Volume over time for all its fields: no settings, and what each column holds', () => {
     const sql = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context: weekly(['week_start', 'loaded_at']), field: null, finding: null, ranAt: RAN_AT });
-    expect(sql.split('\n').slice(0, 7)).toEqual([
+    expect(sql.split('\n').slice(0, 5)).toEqual([
       '-- From the EDA: Volume over time, with empty periods · all its fields, as it ran on 2 Dec 2026',
-      '-- Its settings then: counted per week for week_start and per day for loaded_at; rows and the sum of lead_count.',
       '-- Its columns:',
       '--   date_index: the date, 0 for week_start, 1 for loaded_at',
-      '--   period_start: the first day of a period with rows, counted per week for week_start and per day for loaded_at; a period without rows has no row',
-      '--   row_count: the rows in that period',
-      '--   measure_sum: the sum of lead_count in that period',
+      '--   day: a day with rows, a moment on its day in Brussels; a day without rows has no row',
+      '--   row_count: the rows on that day',
     ]);
-    expect(sql.split('\n')[7]).toBe('select');
-    expect(sql).toContain('sum(`lead_count`) as measure_sum');
+    expect(sql.split('\n')[5]).toBe('select');
+    expect(sql).not.toContain('sum(');
     expect(sql).not.toContain('-- EDA-Probe volumeOverTime');
   });
 
-  it('Volume over time narrowed to a finding: the finding and its rows in words, and the SQL on those rows only (DEC-ED-45)', () => {
-    const context = weekly(['week_start'], { measure: null }, { selection: GAP.selection });
+  it('Volume over time narrowed to a finding: the finding and its rows in words, and the SQL on those rows only (DEC-ED-45, DEC-ED-86)', () => {
+    const context = weekly(['week_start'], {}, { selection: GAP.selection });
     const sql = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context, field: 'week_start', finding: GAP, ranAt: RAN_AT });
     expect(sql.split('\n').slice(0, 3)).toEqual([
       '-- From the EDA: Volume over time, with empty periods · week_start, the week of 1 Apr 2024, as it ran on 2 Dec 2026',
       '-- The finding: the week of 1 Apr 2024. It reads only the rows where week_start is from 2024-04-01 to before 2024-04-08.',
-      '-- Its settings then: counted per week; rows only.',
+      '-- Its columns:',
     ]);
-    expect(sql).not.toContain('measure_sum');
-    expect(sql).toContain("where (`week_start` is null or `week_start` >= date '0001-01-01')\n  and (`week_start` >= date '2024-04-01' and `week_start` < date '2024-04-08')\n  and eda_dated.period is not null");
+    expect(sql).toContain("where (`week_start` is null or `week_start` >= date '0001-01-01')\n  and (`week_start` >= date '2024-04-01' and `week_start` < date '2024-04-08')\n  and eda_dated.day is not null");
   });
 
   it('Disguised nulls: the lists of values that say nothing as they were, and per field each value apart', () => {

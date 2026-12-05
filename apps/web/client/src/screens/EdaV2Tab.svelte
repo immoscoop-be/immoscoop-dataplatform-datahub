@@ -7,7 +7,7 @@
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import type { EdaClient } from '../lib/eda.js';
   import { columnsOf } from '../lib/edaV2.js';
-  import { edaCellPath, type EdaCell, edaPath, edaTabPath } from '../lib/routes.js';
+  import { edaCellPath, type EdaCell, edaPath, type EdaSheetHow, edaTabPath } from '../lib/routes.js';
   import EdaV2Cell from './EdaV2Cell.svelte';
   import EdaV2Grid from './EdaV2Grid.svelte';
 
@@ -40,7 +40,7 @@
     /** Starts its EDA; whether it started. */
     onstart: () => Promise<boolean>;
     go?: (path: string) => void;
-    onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
+    onquery?: (probe: ProbeKey, ask: OpenInQueryAsk, how?: EdaSheetHow) => Promise<void>;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -74,7 +74,8 @@
       {client}
       {onview}
       {go}
-      onquery={onquery ? (ask) => onquery(cell.probe, ask) : undefined}
+      onquery={onquery ? (ask, how) => (how ? onquery(cell.probe, ask, how) : onquery(cell.probe, ask)) : undefined}
+      part={cell.part}
       gridHref={edaTabPath(id, cell.field)}
       {hrefOf}
     />

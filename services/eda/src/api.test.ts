@@ -112,14 +112,34 @@ const ROWS: Partial<Record<RunKind, Record<string, unknown>[]>> = {
   nullsPerKeyField: [{ row_count: '1000', empty_0: '0', empty_1: '12', empty_2: '0', empty_3: '7' }],
   disguisedNulls: [{ row_count: '1000', says_0: '0', null_0: '0', says_1: '12', null_1: '12', says_2: '0', null_2: '0', says_3: '19', null_3: '7', found_3_0: '4', found_3_1: '8' }],
   volumeOverTime: [
-    { date_index: '0', period_start: '2026-11-02', row_count: '2', measure_sum: '90' },
-    { date_index: '0', period_start: '2026-11-09', row_count: '2', measure_sum: '110' },
-    { date_index: '0', period_start: '2026-11-16', row_count: '1', measure_sum: '40' },
+    { date_index: '0', day: '2026-11-19', row_count: '2' },
+    { date_index: '0', day: '2026-11-20', row_count: '2' },
+    { date_index: '0', day: '2026-11-21', row_count: '1' },
   ],
   distributionOfNumbers: [
     { field_index: '0', value_count: '310', low: '0', p25: '12', median: '20', p75: '41', p95: '108', high: '400', mean: '35', width: '10', tail_from: '110', start: '0', bins: '[{"bin":"0","bin_rows":"300"},{"bin":"-1","bin_rows":"10"}]' },
   ],
-  dateRange: [{ first_0: '2021-01-04', last_0: '2026-11-16' }],
+  dateRange: [
+    {
+      date_index: '0',
+      first_at: '2021-01-04T00:00',
+      last_at: '2026-11-16T00:00',
+      last_day: '2026-11-16',
+      row_count: '9500',
+      timed_count: '0',
+      value_count: '307',
+      weekday_values: '[307,0,0,0,0,0,0]',
+      weekday: '2',
+      first_of_month: '9',
+      after_count: '0',
+      before_count: '6200',
+      recent: '[{"day":"2026-11-09","row_count":31},{"day":"2026-11-16","row_count":32}]',
+      off_week_rows: '0',
+      off_week: '[]',
+      off_month_rows: '9200',
+      off_month: '[{"day":"2026-11-16","row_count":32}]',
+    },
+  ],
   // One row per part and field: lead_source (0) a text and lead_count (1) a number, against the rows where lead_channel says nothing.
   digInto: [
     { part: 'number', field_index: '1', selected_rows: '40', rest_rows: '272', selected_median: '18', selected_mean: '24', rest_median: '26', rest_mean: '38', entries: 'null' },
@@ -422,23 +442,24 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
   });
 
   it('runs again with other fields and parameters, which the EDA-Probe is then set on (DEC-ED-17)', async () => {
+    // The measure an EDA kept from before is dropped: Volume over time has no setting (DEC-ED-81).
     const first = (await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { fields: ['loaded_at', 'week_start'], params: { measure: null } })).json<RunAnswer>();
-    expect(asked.at(-1)?.run.sql).not.toContain('measure_sum');
+    expect(asked.at(-1)?.run.sql).not.toContain('sum(');
     const volume = first.state === 'ran' ? first.eda.probes.find((probe) => probe.key === 'volumeOverTime') : undefined;
-    expect(volume).toMatchObject({ fields: ['week_start', 'loaded_at'], params: { measure: null }, complete: true });
+    expect(volume).toMatchObject({ fields: ['week_start', 'loaded_at'], params: {}, complete: true });
     expect(volume?.lastRun?.results.map((result) => result.subject)).toEqual(['week_start', 'loaded_at']);
 
     // Without fields or parameters, it runs again as it is set (FR-ED-06), as Claude asks it (FR-ED-16).
     const same = (await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'volumeOverTime'))).json<RunAnswer>();
-    expect(asked.at(-1)?.run.sql).not.toContain('measure_sum');
+    expect(asked.at(-1)?.run.sql).toContain('count(*) as row_count');
     const kept = same.state === 'ran' ? same.eda.probes.find((probe) => probe.key === 'volumeOverTime') : undefined;
-    expect(kept).toMatchObject({ fields: ['week_start', 'loaded_at'], params: { measure: null } });
+    expect(kept).toMatchObject({ fields: ['week_start', 'loaded_at'], params: {} });
 
     const again = (await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { fields: ['week_start'], params: {} })).json<RunAnswer>();
     const rerun = again.state === 'ran' ? again.eda.probes.find((probe) => probe.key === 'volumeOverTime') : undefined;
     expect(rerun).toMatchObject({ fields: ['week_start'], params: {} });
     expect(rerun?.lastRun?.results).toEqual([
-      expect.objectContaining({ subject: 'week_start', reading: 'expected', data: expect.objectContaining({ unit: 'week', measure: 'lead_count', current: '2026-11-16', empty: [] }) }),
+      expect.objectContaining({ subject: 'week_start', reading: 'expected', data: expect.objectContaining({ unit: 'day', current: '2026-11-21', empty: [], today: '2026-11-21' }) }),
     ]);
     expect(await database.db.selectFrom('edaRuns').select('probe').where('probe', '=', 'volumeOverTime').execute()).toHaveLength(3);
   });
@@ -492,12 +513,12 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     const volume = (
       await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'volumeOverTime'), {
         fields: ['loaded_at'],
-        params: { measure: null },
+        params: {},
         selection: { where: [{ kind: 'equals', field: 'lead_count', value: 0 }] },
       })
     ).json<RanOnSelection>();
-    expect(sqlOf()).toContain('  and `lead_count` = 0\n  and eda_dated.period is not null');
-    expect(volume.run).toMatchObject({ fields: ['loaded_at'], params: { measure: null }, selection: { where: [{ kind: 'equals', field: 'lead_count', value: 0 }] } });
+    expect(sqlOf()).toContain('  and `lead_count` = 0\n  and eda_dated.day is not null');
+    expect(volume.run).toMatchObject({ fields: ['loaded_at'], params: {}, selection: { where: [{ kind: 'equals', field: 'lead_count', value: 0 }] } });
     expect(probeOf(volume.eda, 'volumeOverTime')).toMatchObject({ fields: ['week_start'], params: {}, lastRun: probeOf(before, 'volumeOverTime')?.lastRun });
 
     // A selection of the whole table is a run as any other: the last run of its EDA-Probe.
@@ -773,17 +794,47 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     expect(rerun?.lastRun?.results[0]?.data).toMatchObject({ weighedBy: null, values: 3 });
 
     const range = (await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'dateRange'))).json<RunAnswer>();
-    expect(asked.at(-1)?.run.sql).toContain("format_date('%F', max(`week_start`)) as last_0");
+    expect(asked.at(-1)?.run.sql).toContain("format_date('%F', max(eda_days.eda_day)) as last_day");
     const dates = range.state === 'ran' ? range.eda.probes.find((probe) => probe.key === 'dateRange') : undefined;
     expect(dates).toMatchObject({ added: true, complete: true, fields: ['week_start'] });
-    // Today in Brussels is Saturday 21 November 2026: the week of 16 November is current, and up to date.
+    // Today in Brussels is Saturday 21 November 2026: the week of 16 November is current, and up to date under the
+    // default of a week, two weeks (DEC-ED-90).
     expect(dates?.lastRun?.results).toEqual([
       {
         subject: 'week_start',
         reading: 'expected',
         seen: null,
         notes: { strongest: null, inForce: 0 },
-        data: { unit: 'week', first: '2021-01-04', last: '2026-11-16', periods: 307, current: '2026-11-16', behind: 0, reliableSince: '2025-01-01', beforeReliable: 208 },
+        data: {
+          unit: 'week',
+          first: '2021-01-04',
+          last: '2026-11-16',
+          periods: 307,
+          current: '2026-11-16',
+          behind: 0,
+          reliableSince: '2025-01-01',
+          beforeReliable: 208,
+          today: '2026-11-21',
+          step: 'week',
+          timed: false,
+          firstAt: '2021-01-04T00:00',
+          lastAt: '2026-11-16T00:00',
+          rows: 9500,
+          timedRows: 0,
+          values: 307,
+          weekdays: 1,
+          weekday: 1,
+          onStep: 307,
+          off: { values: 0, rows: 0, top: [] },
+          after: 0,
+          beforeRows: 6200,
+          recentFrom: '2026-09-01',
+          recent: [
+            { day: '2026-11-09', rows: 31 },
+            { day: '2026-11-16', rows: 32 },
+          ],
+          limit: 'twoWeeks',
+        },
         ran: { at: expect.any(String), by: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000 },
       },
     ]);
@@ -895,9 +946,10 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(sent?.question).toBe(`How many rows come in per period of ${last.fields.length === 1 ? last.fields[0] : `each of ${last.fields.join(', ')}`}, and which periods have none?`);
       expect(sent?.sql.split('\n').slice(0, 2)).toEqual([
         `-- From the EDA: Volume over time, with empty periods · all its fields, as it ran on ${dayIn(new Date(last.ranAt))}`,
-        '-- Its settings then: counted per week; rows and the sum of lead_count.',
+        '-- Its columns:',
       ]);
-      expect(sent?.sql).toContain('sum(`lead_count`) as measure_sum');
+      expect(sent?.sql).toContain('count(*) as row_count');
+      expect(sent?.sql).not.toContain('sum(');
     });
 
     it('opens a finding: narrowed to its rows, a query of its own (DEC-ED-45)', async () => {
@@ -908,7 +960,7 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(sent?.name).toBe('Volume over time, with empty periods · week_start · the week of 2 Nov 2026');
       expect(sent?.question).toBe('How many rows come in per period of week_start, and which periods have none? The finding: the week of 2 Nov 2026.');
       expect(sent?.sql.split('\n')[1]).toBe('-- The finding: the week of 2 Nov 2026. It reads only the rows where week_start is from 2026-11-02 to before 2026-11-09.');
-      expect(sent?.sql).toContain("  and (`week_start` >= date '2026-11-02' and `week_start` < date '2026-11-09')\n  and eda_dated.period is not null");
+      expect(sent?.sql).toContain("  and (`week_start` >= date '2026-11-02' and `week_start` < date '2026-11-09')\n  and eda_dated.day is not null");
       // The same field without the finding is another query.
       expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { field: 'week_start' })).json()).toMatchObject({ created: true });
     });
@@ -1034,30 +1086,36 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
     });
 
     it('marks the result of another field outdated once a setting for every field changed, and opens each field in Query as it ran', async () => {
-      const first = await call(dirk, 'POST', runOf(SPLIT.id, 'volumeOverTime'), { fields: ['week_start', 'loaded_at'], params: { measure: null } });
+      const fields = ['lead_source', 'lead_channel'];
+      const first = await call(dirk, 'POST', runOf(SPLIT.id, 'distributionOfCategories'), { fields, params: { weighedBy: null } });
       expect(first.statusCode).toBe(200);
-      expect(asked.at(-1)?.run.sql).not.toContain('measure_sum');
-      // Summed by the field that adds up again, run on week_start alone.
-      const summed = await call(dirk, 'POST', runOf(SPLIT.id, 'volumeOverTime'), { fields: ['week_start', 'loaded_at'], runOn: ['week_start'], params: {} });
-      expect(summed.statusCode).toBe(200);
-      expect(asked.at(-1)?.run.sql).toContain('measure_sum');
-      const volume = probeIn(summed.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'volumeOverTime');
-      expect(volume).toMatchObject({ params: {}, fields: ['week_start', 'loaded_at'], complete: true });
-      expect(resultIn(volume, 'week_start')?.outdated).toBeUndefined();
-      expect(resultIn(volume, 'loaded_at')?.outdated).toBe(true);
+      expect(asked.at(-1)?.run.sql).toContain('count(*) as weight');
+      // Weighed by the field that adds up again, run on lead_source alone.
+      const weighed = await call(dirk, 'POST', runOf(SPLIT.id, 'distributionOfCategories'), { fields, runOn: ['lead_source'], params: { weighedBy: 'lead_count' } });
+      expect(weighed.statusCode).toBe(200);
+      expect(asked.at(-1)?.run.sql).toContain('coalesce(sum(`lead_count`), 0) as weight');
+      const categories = probeIn(weighed.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'distributionOfCategories');
+      expect(categories).toMatchObject({ params: { weighedBy: 'lead_count' }, fields, complete: true });
+      expect(resultIn(categories, 'lead_source')?.outdated).toBeUndefined();
+      expect(resultIn(categories, 'lead_channel')?.outdated).toBe(true);
 
-      // Each field opens as its own last run ran it, with its measure then.
-      expect((await call(dirk, 'POST', openOf(SPLIT.id, 'volumeOverTime'), { field: 'loaded_at' })).statusCode).toBe(201);
-      expect(opened.at(-1)?.open.sql).not.toContain('measure_sum');
-      expect(opened.at(-1)?.open.origin.ranAt).toBe(resultIn(volume, 'loaded_at')?.ran?.at);
-      expect((await call(dirk, 'POST', openOf(SPLIT.id, 'volumeOverTime'), { field: 'week_start' })).statusCode).toBe(201);
-      expect(opened.at(-1)?.open.sql).toContain('measure_sum');
-      expect(opened.at(-1)?.open.origin.ranAt).toBe(volume.lastRun?.ranAt);
+      // Each field opens as its own last run ran it, with what it weighed by then.
+      expect((await call(dirk, 'POST', openOf(SPLIT.id, 'distributionOfCategories'), { field: 'lead_channel' })).statusCode).toBe(201);
+      expect(opened.at(-1)?.open.sql).toContain('count(*) as weight');
+      expect(opened.at(-1)?.open.origin.ranAt).toBe(resultIn(categories, 'lead_channel')?.ran?.at);
+      expect((await call(dirk, 'POST', openOf(SPLIT.id, 'distributionOfCategories'), { field: 'lead_source' })).statusCode).toBe(201);
+      expect(opened.at(-1)?.open.sql).toContain('coalesce(sum(`lead_count`), 0) as weight');
+      expect(opened.at(-1)?.open.origin.ranAt).toBe(categories.lastRun?.ranAt);
 
       // Run again on that field, it is no longer outdated.
-      const again = await call(dirk, 'POST', runOf(SPLIT.id, 'volumeOverTime'), { fields: ['week_start', 'loaded_at'], runOn: ['loaded_at'], params: {} });
-      const after = probeIn(again.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'volumeOverTime');
+      const again = await call(dirk, 'POST', runOf(SPLIT.id, 'distributionOfCategories'), { fields, runOn: ['lead_channel'], params: { weighedBy: 'lead_count' } });
+      const after = probeIn(again.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'distributionOfCategories');
       expect(after.lastRun?.results.some((result) => result.outdated)).toBe(false);
+
+      // Volume over time has no setting any more (DEC-ED-81): a measure kept from before leaves no result outdated.
+      expect((await call(dirk, 'POST', runOf(SPLIT.id, 'volumeOverTime'), { fields: ['week_start', 'loaded_at'], params: { measure: null } })).statusCode).toBe(200);
+      const volume = await call(dirk, 'POST', runOf(SPLIT.id, 'volumeOverTime'), { fields: ['week_start', 'loaded_at'], runOn: ['week_start'], params: {} });
+      expect(probeIn(volume.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'volumeOverTime').lastRun?.results.some((result) => result.outdated)).toBe(false);
     });
   });
 

@@ -1,37 +1,39 @@
-import type { VolumeResult, VolumeUnit } from '@datahub/contracts/eda';
+import { addDays, isoWeekday, type StrangeCase, type StrangeKind, VOLUME_BLOCKS, type VolumeBlock, type VolumeNumbers, type VolumeResult, type VolumeUnit } from '@datahub/contracts/eda';
 import type { EdaSource } from '../catalogue.js';
-import { indexed, listed, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
-import { AnswerMismatch, countOf, dayOf, heading, numberOf, quote, whereOf } from './sql.js';
+import { indexed, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
+import { AnswerMismatch, countOf, dayOf, heading, quote, whereOf } from './sql.js';
 
 /**
- * Volume over time, with empty periods (FR-ED-09, DEC-ED-23, TR-ED-03): set on the date its role names and any other
- * date, each with its own result. It counts per period of the unit of its date, a day, or the week from a Monday for
- * the period of an aggregate, the rows and, for an aggregate or a fact, the sum of the field that adds up.
- *
- * Its parameter: `measure`, the field that adds up, when it has more than one, or null to count rows only. A weekend
- * without rows is a period without rows like any other day (DEC-ED-59).
+ * Volume over time (FR-ED-09, DEC-ED-81, TR-ED-03): set on the date its role names and any other date, each with its
+ * own result. It counts the rows per day of its date, never the sum of a field, and has no setting (DEC-ED-81). Its
+ * result per date: every day from the first to the last; the common numbers per block size (DEC-ED-83); and the strange
+ * cases, the days and periods outside the days around them, found with the weekly rhythm taken out (DEC-ED-84,
+ * DEC-ED-93). A setting an EDA kept from before, the measure (DEC-ED-23) or the empty weekends (DEC-ED-59), is dropped.
  */
 
-/** The blocks of days the volume is judged over, from a Monday: the same weekdays in each (DEC-ED-23, DEC-CM-29). */
+/** The blocks of days the current EDA judges how calm it is over, from a Monday (DEC-ED-23, DEC-CM-29). */
 export const BLOCKS = [7, 14, 21, 28] as const;
 
 type Unit = VolumeResult['unit'];
 
-/** The unit of a date: the week from a Monday for the period of an aggregate, a day otherwise. */
+/**
+ * The unit of a date as the current EDA counted it, and Impossible values and Dig into still count it: the week from a
+ * Monday for the period of an aggregate, a day otherwise. Volume over time counts per day (DEC-ED-81).
+ */
 export function unitOf(source: EdaSource, field: string): Unit {
   const role = source.resource.fields.find((candidate) => candidate.name === field)?.role;
   return role === 'period' ? 'week' : 'day';
 }
 
-/** The role of the field that adds up, for the model types that have one: the volume business means. */
+/** The role of the field that adds up, for the model types that have one: what Distribution of categories weighs by. */
 export function addingRole(source: EdaSource): 'addsUp' | 'measure' | null {
   const type = source.resource.modelType;
   return type === 'aggregate' ? 'addsUp' : type === 'fact' ? 'measure' : null;
 }
 
 /**
- * The field that adds up a Resource starts from (DEC-ED-23, DEC-ED-33): the first Key Field that adds up, else the
- * first field that does; null for a model type without one. A unique count never adds up.
+ * The field that adds up a Resource starts from (DEC-ED-33): the first Key Field that adds up, else the first field
+ * that does; null for a model type without one. A unique count never adds up.
  */
 export function addingField(source: EdaSource): string | null {
   const role = addingRole(source);
@@ -40,33 +42,12 @@ export function addingField(source: EdaSource): string | null {
   return (adding.find((field) => field.keyField) ?? adding[0])?.name ?? null;
 }
 
-/** The field whose sum is the volume (DEC-ED-23): the one chosen, else the field that adds up; null for rows only. */
-export function measureOf(source: EdaSource, params: Record<string, unknown>): string | null {
-  return params.measure !== undefined ? (params.measure as string | null) : addingField(source);
-}
+/** The settings an EDA kept from before, which a run drops: the measure (DEC-ED-81) and the empty weekends (DEC-ED-59). */
+const GONE = new Set(['measure', 'mayBeEmpty']);
 
-function volumeParams(given: Record<string, unknown>, source: EdaSource): Record<string, unknown> | string {
-  const params: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(given)) {
-    if (name === 'measure') {
-      if (value === null) {
-        params.measure = null;
-        continue;
-      }
-      const role = addingRole(source);
-      const field = source.resource.fields.find((candidate) => candidate.name === value);
-      if (!role || !field || field.role !== role) {
-        return role ? `The measure is a field that holds the role ${role}, or null to count rows only.` : 'Only an aggregate or a fact has a field that adds up.';
-      }
-      params.measure = field.name;
-    } else if (name === 'mayBeEmpty') {
-      // Saturdays and Sundays may be empty is gone (DEC-ED-59): a setting an EDA kept from before is dropped.
-      continue;
-    } else {
-      return `Volume over time has no parameter ${name}.`;
-    }
-  }
-  return params;
+function volumeParams(given: Record<string, unknown>): Record<string, unknown> | string {
+  const other = Object.keys(given).find((name) => !GONE.has(name));
+  return other === undefined ? {} : `Volume over time has no parameter ${other}.`;
 }
 
 /** The period a value of a date falls in, as SQL: its day, or the week from a Monday for the period of an aggregate. */
@@ -76,23 +57,27 @@ export function periodSql(source: EdaSource, field: string): string {
   return unitOf(source, field) === 'week' ? `date_trunc(${day}, week(monday))` : day;
 }
 
+/** The day a value of a date falls on, as SQL: a moment on its day in Brussels. */
+function daySql(source: EdaSource, field: string): string {
+  return dayOf(field, source.resource.fields.find((candidate) => candidate.name === field)?.dataType ?? null);
+}
+
 /**
- * One scan of the table, each date it is set on beside the others: per date and period the rows and the sum of the
- * field that adds up. Rows without a value for a date are left out of that date.
+ * One scan of the table, each date it is set on beside the others: per date and day its rows (DEC-ED-81). Rows without
+ * a value for a date are left out of that date.
  */
 export function volumeSql(context: ProbeContext): string {
-  const { source, fields, params } = context;
-  const measure = measureOf(source, params);
-  const periods = fields.map((field, index) => `struct(${index} as date_index, ${periodSql(source, field)} as period)`);
+  const { source, fields } = context;
+  const days = fields.map((field, index) => `struct(${index} as date_index, ${daySql(source, field)} as day)`);
   return `${heading('volumeOverTime', source)}
 select
   eda_dated.date_index,
-  format_date('%F', eda_dated.period) as period_start,
-  count(*) as row_count${measure ? `,\n  sum(${quote(measure)}) as measure_sum` : ''}
+  format_date('%F', eda_dated.day) as day,
+  count(*) as row_count
 from ${quote(source.fullName)}
 cross join unnest([
-  ${periods.join(',\n  ')}
-]) as eda_dated${whereOf(context, ['eda_dated.period is not null'])}
+  ${days.join(',\n  ')}
+]) as eda_dated${whereOf(context, ['eda_dated.day is not null'])}
 group by 1, 2
 order by 1, 2`;
 }
@@ -102,10 +87,8 @@ order by 1, 2`;
 
 const DAY = 86_400_000;
 const timeOf = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const dayAt = (time: number) => new Date(time).toISOString().slice(0, 10);
-const addDays = (day: string, days: number) => dayAt(timeOf(day) + days * DAY);
 /** The Monday of the week a day is in. */
-export const mondayOf = (day: string) => addDays(day, -((new Date(timeOf(day)).getUTCDay() + 6) % 7));
+export const mondayOf = (day: string) => addDays(day, 1 - isoWeekday(day));
 
 /** A value and the start of the period or block it is of. */
 interface Valued {
@@ -113,8 +96,8 @@ interface Valued {
   start: string;
 }
 
-/** A share between 0 and 1 of sorted numbers, between the two nearest where it falls between them. */
-function quantile(sorted: readonly number[], share: number): number {
+/** A share between 0 and 1 of sorted numbers, between the two nearest where it falls between them; 0 without any. */
+export function quantile(sorted: readonly number[], share: number): number {
   const position = (sorted.length - 1) * share;
   const below = Math.floor(position);
   const low = sorted[below] ?? 0;
@@ -122,20 +105,27 @@ function quantile(sorted: readonly number[], share: number): number {
   return low + (high - low) * (position - below);
 }
 
-/** How calm the volume is in one unit (DEC-ED-23): the standard deviation of a sample, over n − 1. */
+const ascending = (values: readonly number[]) => [...values].sort((a, b) => a - b);
+const meanOf = (values: readonly number[]) => (values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : 0);
+/** The standard deviation of a sample, over n − 1; 0 for fewer than two values. */
+const sdOf = (values: readonly number[]) => {
+  if (values.length < 2) return 0;
+  const average = meanOf(values);
+  return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / (values.length - 1));
+};
+
+/** How calm the volume is in one unit (DEC-ED-23), as the current EDA shows it: the standard deviation of a sample. */
 export function calm(days: VolumeUnit['days'], values: readonly Valued[]): VolumeUnit | null {
   const first = values[0];
   if (!first) return null;
   const numbers = values.map((entry) => entry.value);
-  const average = numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
-  const variance = numbers.length > 1 ? numbers.reduce((sum, value) => sum + (value - average) ** 2, 0) / (numbers.length - 1) : 0;
-  const sorted = [...numbers].sort((a, b) => a - b);
+  const sorted = ascending(numbers);
   const lowest = values.reduce((low, entry) => (entry.value < low.value ? entry : low), first);
   const highest = values.reduce((high, entry) => (entry.value > high.value ? entry : high), first);
   return {
     days,
-    average,
-    sd: Math.sqrt(variance),
+    average: meanOf(numbers),
+    sd: sdOf(numbers),
     p25: quantile(sorted, 0.25),
     median: quantile(sorted, 0.5),
     p75: quantile(sorted, 0.75),
@@ -144,108 +134,228 @@ export function calm(days: VolumeUnit['days'], values: readonly Valued[]): Volum
   };
 }
 
-/** The periods of one date as the answer gives them: only those with rows. */
+/** The days of one date as the answer gives them: only those with rows. */
 export interface Counted {
   start: string;
   rows: number;
-  sum: number | null;
+}
+
+type Day = VolumeResult['periods'][number];
+
+/**
+ * How calm it is per unit as the current EDA shows it (DEC-ED-23): a day, and 7, 14, 21 and 28 days back from the
+ * Monday on or after the last complete day, leaving out a block with a day without rows.
+ */
+function unitsOf(periods: readonly Day[], complete: readonly Day[]): VolumeUnit[] {
+  const units: VolumeUnit[] = [];
+  const day = calm(1, complete.filter((period) => period.rows > 0).map((period) => ({ value: period.rows, start: period.start })));
+  if (day) units.push(day);
+  const lastComplete = complete.at(-1);
+  const first = periods[0]?.start;
+  if (!lastComplete || first === undefined) return units;
+  const anchor = mondayOf(addDays(lastComplete.start, 1));
+  const indexOf = (start: string) => Math.round((timeOf(start) - timeOf(first)) / DAY);
+  for (const days of BLOCKS) {
+    const blocks: Valued[] = [];
+    for (let back = 1; ; back += 1) {
+      const start = addDays(anchor, -back * days);
+      if (start < first) break;
+      const inside = periods.slice(indexOf(start), indexOf(start) + days);
+      if (inside.some((period) => period.rows === 0)) continue;
+      blocks.push({ value: inside.reduce((sum, period) => sum + period.rows, 0), start });
+    }
+    const block = calm(days, blocks.reverse());
+    if (block) units.push(block);
+  }
+  return units;
 }
 
 /**
- * The volume of one date (DEC-ED-23): every period from the first to the last, the empty ones among them; the current
- * one, not complete yet, which never counts as empty; and per unit, 7, 14, 21 and 28 days from a Monday and a day for
- * a daily unit, how calm it is, leaving out a block with a period without rows and the current, incomplete one.
+ * The common numbers per block size (DEC-ED-83): blocks of a day, or of 7, 14, 21 or 28 days from the Monday on or
+ * before the first day; a block counts when all its days lie between the first and the last and its last day before
+ * today. A day without rows counts with 0.
  */
-export function volumeOf(counted: readonly Counted[], options: { unit: Unit; measure: string | null; today: string }): VolumeResult {
-  const { unit, measure, today } = options;
-  const step = unit === 'day' ? 1 : 7;
-  const sorted = [...counted].sort((a, b) => a.start.localeCompare(b.start));
-  const firstPeriod = sorted[0];
-  const lastPeriod = sorted.at(-1);
-  if (!firstPeriod || !lastPeriod) return { unit, measure, periods: [], empty: [], current: null, units: [] };
-  const first = firstPeriod.start;
-  const last = lastPeriod.start;
-
-  const byStart = new Map(sorted.map((period) => [period.start, period]));
-  const periods: VolumeResult['periods'] = [];
-  for (let start = first; start <= last; start = addDays(start, step)) {
-    const period = byStart.get(start);
-    periods.push({ start, rows: period?.rows ?? 0, sum: measure ? (period?.sum ?? 0) : null });
-  }
-
-  const currentStart = unit === 'day' ? today : mondayOf(today);
-  const current = first <= currentStart && currentStart <= last ? currentStart : null;
-  const empty = periods.filter((period) => period.rows === 0 && period.start !== currentStart).map((period) => period.start);
-
-  // Only complete periods count: those before the current one.
-  const complete = periods.filter((period) => period.start < currentStart);
-  const valueOf = (period: VolumeResult['periods'][number]) => (measure ? (period.sum ?? 0) : period.rows);
-  const units: VolumeUnit[] = [];
-  if (unit === 'day') {
-    const day = calm(1, complete.filter((period) => period.rows > 0).map((period) => ({ value: valueOf(period), start: period.start })));
-    if (day) units.push(day);
-  }
-  const lastComplete = complete.at(-1);
-  if (lastComplete) {
-    // The blocks end on the Monday on or before the end of the last complete period, and go back from there.
-    const anchor = mondayOf(addDays(lastComplete.start, step));
-    const indexOf = (start: string) => Math.round((timeOf(start) - timeOf(first)) / (step * DAY));
-    for (const days of BLOCKS) {
-      const blocks: Valued[] = [];
-      for (let back = 1; ; back += 1) {
-        const start = addDays(anchor, -back * days);
-        if (start < first) break;
-        const inside = periods.slice(indexOf(start), indexOf(start) + days / step);
-        if (inside.some((period) => period.rows === 0)) continue;
-        blocks.push({ value: inside.reduce((sum, period) => sum + valueOf(period), 0), start });
-      }
-      const block = calm(days, blocks.reverse());
-      if (block) units.push(block);
+export function numbersOf(periods: readonly Day[], today: string): VolumeNumbers[] {
+  const first = periods[0]?.start;
+  const last = periods.at(-1)?.start;
+  if (first === undefined || last === undefined) return [];
+  const rowsOn = new Map(periods.map((period) => [period.start, period.rows]));
+  const numbers: VolumeNumbers[] = [];
+  for (const days of VOLUME_BLOCKS) {
+    const sums: number[] = [];
+    for (let start = days === 1 ? first : mondayOf(first); start <= last; start = addDays(start, days)) {
+      const end = addDays(start, days - 1);
+      if (start < first || end > last || end >= today) continue;
+      let sum = 0;
+      for (let day = start; day <= end; day = addDays(day, 1)) sum += rowsOn.get(day) ?? 0;
+      sums.push(sum);
     }
+    if (sums.length === 0) continue;
+    const sorted = ascending(sums);
+    numbers.push({ days, blocks: sums.length, average: meanOf(sums), sd: sdOf(sums), p25: quantile(sorted, 0.25), median: quantile(sorted, 0.5), p75: quantile(sorted, 0.75) });
   }
-  return { unit, measure, periods, empty, current, units };
+  return numbers;
 }
 
-/** Its answer, a row per date and period with rows, as a result per date: look at this with a period without rows. */
-export function volumeResults(rows: readonly Record<string, unknown>[], { source, fields, params, today }: ProbeContext): Outcome[] {
-  const measure = measureOf(source, params);
+/** The days around a day that its weekly rhythm is measured over: 45 before it and 45 after it, 13 weeks (DEC-ED-93). */
+export const RHYTHM_DAYS = 45;
+/** The days before and after a day it is judged against: 14 each, 28 days (DEC-ED-84). */
+export const AROUND_DAYS = 14;
+/** The width of the band outside which a day is strange, in IQRs beyond P25 and P75 (DEC-ED-84, OP-ED-47). */
+export const BAND = 1.5;
+
+/**
+ * The mean of numbers without the days without rows, and without the `cut` lowest and the `cut` highest when more than
+ * 2 × `cut` + 1 remain; 0 without any (DEC-ED-93 (1)).
+ */
+export function trimmedMean(values: readonly number[], cut: number): number {
+  const sorted = ascending(values.filter((value) => value > 0));
+  const kept = sorted.length > 2 * cut + 1 ? sorted.slice(cut, sorted.length - cut) : sorted;
+  return meanOf(kept);
+}
+
+/**
+ * How busy the weekday of each day usually is (DEC-ED-93 (1)): over the days 45 before it to 45 after it, the mean of
+ * those on its weekday, itself among them, without their lowest and highest, against the mean of all of them, without
+ * their three lowest and three highest; the days without rows left out of both. 1 where either is 0.
+ */
+export function weekdayFactors(rows: readonly number[]): number[] {
+  return rows.map((_, index) => {
+    const all: number[] = [];
+    const same: number[] = [];
+    for (let other = Math.max(0, index - RHYTHM_DAYS); other <= Math.min(rows.length - 1, index + RHYTHM_DAYS); other += 1) {
+      all.push(rows[other] ?? 0);
+      if ((other - index) % 7 === 0) same.push(rows[other] ?? 0);
+    }
+    const everyDay = trimmedMean(all, 3);
+    const weekday = trimmedMean(same, 1);
+    return everyDay && weekday ? weekday / everyDay : 1;
+  });
+}
+
+/** The band of the days around a case: their P25, median and P75, its IQR, and its edges (DEC-ED-84). */
+export interface Band {
+  p25: number;
+  median: number;
+  p75: number;
+  iqr: number;
+  low: number;
+  high: number;
+}
+
+/** The band of the 14 days before the days `from` to `until` and the 14 after them, of the numbers given; null without any. */
+export function bandOf(adjusted: readonly number[], from: number, until: number): Band | null {
+  const around: number[] = [];
+  for (let other = Math.max(0, from - AROUND_DAYS); other <= Math.min(adjusted.length - 1, until + AROUND_DAYS); other += 1) {
+    if (other < from || other > until) around.push(adjusted[other] ?? 0);
+  }
+  if (around.length === 0) return null;
+  const sorted = ascending(around);
+  const p25 = quantile(sorted, 0.25);
+  const p75 = quantile(sorted, 0.75);
+  const iqr = p75 - p25;
+  return { p25, median: quantile(sorted, 0.5), p75, iqr, low: p25 - BAND * iqr, high: p75 + BAND * iqr };
+}
+
+/**
+ * The strange cases of complete days in a row (DEC-ED-84, DEC-ED-93): each day divided by how busy its weekday usually
+ * is, then strange outside the band of the 28 days around it, Higher above it, Lower below it, and Without rows always
+ * without rows. Strange days of one kind in a row join into one case, judged against the 14 days before it and the 14
+ * after it. What it says is turned back into rows a day on its weekdays: the band times the mean of their factors.
+ * Most strange first: how far it lies outside the middle half of its band, in IQRs (OP-ED-47).
+ */
+export function strangeOf(days: readonly Day[]): StrangeCase[] {
+  const rows = days.map((day) => day.rows);
+  const factors = weekdayFactors(rows);
+  const adjusted = rows.map((value, index) => value / (factors[index] ?? 1));
+  const kindOf = (index: number): StrangeKind | null => {
+    if (rows[index] === 0) return 'none';
+    const band = bandOf(adjusted, index, index);
+    const value = adjusted[index] ?? 0;
+    return band === null ? null : value > band.high ? 'higher' : value < band.low ? 'lower' : null;
+  };
+  const runs: { kind: StrangeKind; from: number; until: number }[] = [];
+  for (let index = 0; index < days.length; index += 1) {
+    const kind = kindOf(index);
+    if (!kind) continue;
+    const before = runs.at(-1);
+    if (before && before.kind === kind && before.until === index - 1) before.until = index;
+    else runs.push({ kind, from: index, until: index });
+  }
+  const cases = runs.map(({ kind, from, until }): StrangeCase => {
+    const band = bandOf(adjusted, from, until) ?? { p25: 0, median: 0, p75: 0, iqr: 0, low: 0, high: 0 };
+    const count = until - from + 1;
+    const span = (values: readonly number[]) => values.slice(from, until + 1);
+    const factor = meanOf(span(factors));
+    const level = meanOf(span(adjusted));
+    const score = kind === 'higher' ? (level - band.p75) / Math.max(1e-9, band.iqr) : (band.p25 - level) / Math.max(1e-9, band.iqr);
+    return {
+      kind,
+      from: days[from]?.start ?? '',
+      until: days[until]?.start ?? '',
+      days: count,
+      rows: span(rows).reduce((sum, value) => sum + value, 0),
+      usual: { p25: band.p25 * factor, median: band.median * factor, p75: band.p75 * factor },
+      score,
+    };
+  });
+  return cases.sort((a, b) => b.score - a.score);
+}
+
+/**
+ * The volume of one date (DEC-ED-81): every day from the first to the last, the days without rows among them; today,
+ * not complete yet, which never counts as empty; how calm it is per unit as the current EDA shows it; and for edaV2 the
+ * usual rows of a day, the common numbers per block size and the strange cases, of the complete days, those before today.
+ */
+export function volumeOf(counted: readonly Counted[], today: string): VolumeResult {
+  const sorted = [...counted].sort((a, b) => a.start.localeCompare(b.start));
+  const first = sorted[0]?.start;
+  const last = sorted.at(-1)?.start;
+  if (first === undefined || last === undefined) return { unit: 'day', periods: [], empty: [], current: null, units: [], today, usual: null, numbers: [], strange: [] };
+
+  const byStart = new Map(sorted.map((period) => [period.start, period.rows]));
+  const periods: Day[] = [];
+  for (let start = first; start <= last; start = addDays(start, 1)) periods.push({ start, rows: byStart.get(start) ?? 0 });
+
+  const current = first <= today && today <= last ? today : null;
+  const empty = periods.filter((period) => period.rows === 0 && period.start !== today).map((period) => period.start);
+  // Only complete days count: those before today.
+  const complete = periods.filter((period) => period.start < today);
+  const withRows = ascending(complete.filter((period) => period.rows > 0).map((period) => period.rows));
+  return {
+    unit: 'day',
+    periods,
+    empty,
+    current,
+    units: unitsOf(periods, complete),
+    today,
+    usual: withRows.length > 0 ? { p25: quantile(withRows, 0.25), p75: quantile(withRows, 0.75) } : null,
+    numbers: numbersOf(periods, today),
+    strange: strangeOf(complete),
+  };
+}
+
+/** Its answer, a row per date and day with rows, as a result per date: look at this with a day without rows. */
+export function volumeResults(rows: readonly Record<string, unknown>[], { fields, today }: ProbeContext): Outcome[] {
   const perDate = fields.map((): Counted[] => []);
   for (const row of rows) {
     const index = countOf(row.date_index);
-    const start = typeof row.period_start === 'string' ? row.period_start.slice(0, 10) : null;
-    if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !perDate[index]) throw new AnswerMismatch('a period of the volume has no date or no field');
-    perDate[index].push({ start, rows: countOf(row.row_count), sum: measure ? numberOf(row.measure_sum) : null });
+    const start = typeof row.day === 'string' ? row.day.slice(0, 10) : null;
+    if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !perDate[index]) throw new AnswerMismatch('a day of the volume has no date or no field');
+    perDate[index].push({ start, rows: countOf(row.row_count) });
   }
   return fields.map((field, index) => {
-    const data = volumeOf(perDate[index] ?? [], { unit: unitOf(source, field), measure, today });
+    const data = volumeOf(perDate[index] ?? [], today);
     return { subject: field, data, reading: data.empty.length > 0 ? 'look' : 'expected' };
   });
 }
 
-/** How each date is counted, in words: per week or per day, named per date when there is more than one. */
-function countedPer({ source, fields }: ProbeContext): string {
-  if (fields.length === 1) return `counted per ${unitOf(source, fields[0] ?? '')}`;
-  return `counted ${listed(fields.map((field) => `per ${unitOf(source, field)} for ${field}`))}`;
-}
-
-/** Its settings in words (DEC-ED-44): the unit of each date and what it counts. */
-export function volumeSettings(context: ProbeContext): string {
-  const measure = measureOf(context.source, context.params);
-  return [
-    countedPer(context),
-    measure ? `rows and the sum of ${measure}` : 'rows only',
-  ].join('; ');
-}
-
-/** What each column of its answer holds: a row per date and period with rows (DEC-ED-44). */
-export function volumeLegend(context: ProbeContext): string[] {
-  const { source, fields, params } = context;
-  const measure = measureOf(source, params);
+/** What each column of its answer holds: a row per date and day with rows (DEC-ED-44). */
+export function volumeLegend({ fields }: ProbeContext): string[] {
   return [
     `date_index: the date, ${indexed(fields)}`,
-    `period_start: the first day of a period with rows, ${countedPer(context)}; a period without rows has no row`,
-    'row_count: the rows in that period',
-    ...(measure ? [`measure_sum: the sum of ${measure} in that period`] : []),
+    'day: a day with rows, a moment on its day in Brussels; a day without rows has no row',
+    'row_count: the rows on that day',
   ];
 }
 
@@ -254,6 +364,5 @@ export const volumeOverTime: RunnableProbe = {
   params: volumeParams,
   sql: volumeSql,
   results: volumeResults,
-  settings: volumeSettings,
   legend: volumeLegend,
 };

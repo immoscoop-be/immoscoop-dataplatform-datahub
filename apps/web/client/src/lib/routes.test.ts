@@ -80,6 +80,16 @@ describe('the addresses of the web app', () => {
     // A query of the cell open over it in the query sheet, kept in the address for the back of the browser (DEC-ED-80).
     expect(edaCellPath('r1', 'nullsPerKeyField', 'lead source', 'q 1')).toBe('/resources/r1/eda/nullsPerKeyField/lead%20source?query=q%201');
     expect(route(edaCellPath('r1', 'nullsPerKeyField', 'lead source', 'q 1'))).toMatchObject({ cell: { probe: 'nullsPerKeyField', field: 'lead source', query: 'q 1' } });
+    // A query on a part of the result: what the chart shows, a selection, a period or a value off the step (DEC-ED-86, DEC-ED-92).
+    const view = { kind: 'view', from: '2025-12-06', to: '2026-12-05' } as const;
+    expect(edaCellPath('r1', 'volumeOverTime', 'created_at', view)).toBe('/resources/r1/eda/volumeOverTime/created_at?query=view%3A2025-12-06~2026-12-05');
+    expect(route(edaCellPath('r1', 'volumeOverTime', 'created_at', view))).toMatchObject({ cell: { probe: 'volumeOverTime', field: 'created_at', part: view } });
+    for (const kind of ['sel', 'period', 'off'] as const) {
+      expect((route(`/resources/r1/eda/dateRange/week_start?query=${kind}:2026-11-09~2026-11-23`) as { cell: object }).cell).toEqual({ probe: 'dateRange', field: 'week_start', part: { kind, from: '2026-11-09', to: '2026-11-23' } });
+    }
+    // Not a part: a query ID as before; a part whose days are reversed or not days is no part.
+    expect((route('/resources/r1/eda/dateRange/week_start?query=sel:2026-11-23~2026-11-09') as { cell: object }).cell).toEqual({ probe: 'dateRange', field: 'week_start', query: 'sel:2026-11-23~2026-11-09' });
+    expect((route('/resources/r1/eda/dateRange/week_start?query=zoom:2026-11-09~2026-11-23') as { cell: object }).cell).toMatchObject({ query: 'zoom:2026-11-09~2026-11-23' });
     // The field marks the grid of the tab EDA alone; an EDA-Probe that does not exist, or a cell without a field, is no page.
     expect(route('/resources/r1/columns?field=x')).not.toHaveProperty('field');
     expect(route('/resources/r1/eda/rowsAndMore/lead_id')).toEqual({ kind: 'notFound' });

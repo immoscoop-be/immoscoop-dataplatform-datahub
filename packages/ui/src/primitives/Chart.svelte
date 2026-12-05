@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { CHART_TOKENS, chartTheme, type ChartTokens } from '../foundations/chartTheme.js';
+  import { currentLanguage } from '../foundations/texts.svelte.js';
   import { token } from '../foundations/tokens.js';
+  import { standardTip } from './chartTip.js';
   import type { BrushEndEvent, BrushSelectedEvent, ChartElementEvent, ChartInstance, ChartOption, DataZoomEvent } from './echarts.js';
 
   /**
@@ -11,6 +13,12 @@
    * the default: its tooltip on hover, its brush, its zoom (DEC-UX-424). A screen reader reads the description, in words;
    * the parts of the chart take no keyboard focus, as the keyboard path to them is the Row filter (DEC-UX-424). ECharts
    * loads with the first chart shown, not with the page (OP-PF-22 (2)).
+   *
+   * It speaks the language of the page: the words ECharts writes itself, such as the months on a time axis, are Dutch
+   * or English, and as ECharts takes its language only when a chart starts, a change of language draws the chart anew
+   * and tells `onready` again, with the new chart. Its tooltip writes no inline style, which the Content-Security-Policy
+   * refuses (OP-PF-22): a formatter of the chart writes its content with `chartTip`, and a tooltip without one gets
+   * `standardTip`; either is styled here, by class, and the tooltip is confined to the chart, which leaves out its arrow.
    *
    * A new option is merged into the chart, as ECharts merges: by `id`. Anything more, such as a brush or a zoom set from
    * outside, the parent does on the chart it gets with `onready`. `onbrushselected` is told whenever the chart is drawn;
@@ -33,7 +41,7 @@
     description: string;
     /** In pixels. */
     height: number;
-    /** The chart is drawn, with its first option. */
+    /** The chart is drawn, with its first option; again when it is drawn anew in another language. */
     onready?: (chart: ChartInstance) => void;
     onclick?: (event: ChartElementEvent) => void;
     onmouseover?: (event: ChartElementEvent) => void;
@@ -52,42 +60,69 @@
 
   /** The ECharts theme of the page as it is now, read from its tokens. */
   const themeOfPage = () => chartTheme(Object.fromEntries(CHART_TOKENS.map((name) => [name, token(name)])) as ChartTokens);
+  /** What the chart needs of ECharts, once it has loaded. */
+  let echarts: Pick<typeof import('./echarts.js'), 'init' | 'localeOf'> | undefined = $state.raw();
+  const language = $derived(currentLanguage());
 
   onMount(() => {
     let shown = true;
-    let drawn: ChartInstance | undefined;
-    const sized = new ResizeObserver(() => drawn?.resize());
+    const sized = new ResizeObserver(() => chart?.resize());
     // The page turns light or dark by `data-theme` on its root (DEC-UX-172); its tokens follow, and the chart with them.
-    const themed = new MutationObserver(() => drawn?.setTheme(themeOfPage()));
-    void import('./echarts.js').then(({ init }) => {
+    const themed = new MutationObserver(() => chart?.setTheme(themeOfPage()));
+    void import('./echarts.js').then(({ init, localeOf }) => {
       if (!shown) {
         return;
       }
-      drawn = init(host, themeOfPage(), { renderer: 'svg' });
-      drawn.on('click', (event) => onclick?.(event));
-      drawn.on('mouseover', (event) => onmouseover?.(event));
-      drawn.on('mouseout', (event) => onmouseout?.(event));
-      drawn.on('brushselected', (event) => onbrushselected?.(event as BrushSelectedEvent));
-      drawn.on('brushend', (event) => onbrushend?.(event as BrushEndEvent));
-      drawn.on('datazoom', (event) => ondatazoom?.(event as DataZoomEvent));
       sized.observe(host);
       themed.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-      chart = drawn;
+      echarts = { init, localeOf };
     });
     return () => {
       shown = false;
       sized.disconnect();
       themed.disconnect();
-      drawn?.dispose();
+    };
+  });
+
+  // Drawn once ECharts has loaded, in the language of the page, and anew when the language changes.
+  $effect(() => {
+    if (!echarts) {
+      return;
+    }
+    const locale = echarts.localeOf(language);
+    const drawn = untrack(() => echarts?.init(host, themeOfPage(), { renderer: 'svg', locale }));
+    if (!drawn) {
+      return;
+    }
+    drawn.on('click', (event) => onclick?.(event));
+    drawn.on('mouseover', (event) => onmouseover?.(event));
+    drawn.on('mouseout', (event) => onmouseout?.(event));
+    drawn.on('brushselected', (event) => onbrushselected?.(event as BrushSelectedEvent));
+    drawn.on('brushend', (event) => onbrushend?.(event as BrushEndEvent));
+    drawn.on('datazoom', (event) => ondatazoom?.(event as DataZoomEvent));
+    told = false;
+    chart = drawn;
+    return () => {
+      drawn.dispose();
       chart = undefined;
     };
   });
+
+  /** Its tooltip confined to the chart, with the standard content of `standardTip` where it gives no formatter. */
+  const tooltipOf = (tooltip: ChartOption['tooltip']): ChartOption['tooltip'] => {
+    if (!tooltip || Array.isArray(tooltip)) {
+      return tooltip;
+    }
+    const formatter = tooltip.formatter ?? ((params: unknown) => standardTip(params as Parameters<typeof standardTip>[0], language === 'nl' ? 'nl-BE' : 'en-GB'));
+    return { confine: true, ...tooltip, formatter } as ChartOption['tooltip'];
+  };
 
   $effect(() => {
     if (!chart) {
       return;
     }
-    chart.setOption({ ...option, ...(still ? { animation: false } : {}), aria: { enabled: true, label: { description } } });
+    const tooltip = tooltipOf(option.tooltip);
+    chart.setOption({ ...option, ...(tooltip ? { tooltip } : {}), ...(still ? { animation: false } : {}), aria: { enabled: true, label: { description } } });
     if (!told) {
       told = true;
       const drawn = chart;
@@ -100,4 +135,10 @@
 
 <style>
   .chart { display: block; width: 100%; min-width: 0; }
+  /* The content of its tooltip (chartTip): written by ECharts into the chart, so styled by class from here. */
+  .chart :global(.dh-tip) { display: block; max-width: 300px; white-space: normal; line-height: 1.45; }
+  .chart :global(.dh-tip-head) { font-weight: var(--weight-medium); }
+  .chart :global(.dh-tip-note) { color: var(--text-secondary); }
+  .chart :global(.dh-tip-line) { display: block; font-variant-numeric: tabular-nums; }
+  .chart :global(.dh-tip-hint) { display: block; margin-top: 2px; color: var(--text-muted); font-size: var(--text-meta); }
 </style>
