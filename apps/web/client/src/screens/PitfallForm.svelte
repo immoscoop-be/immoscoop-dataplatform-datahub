@@ -16,8 +16,6 @@
     saveLabel = '',
     onsave = () => {},
     oncancel = () => {},
-    bare = false,
-    onchange,
     id,
   }: {
     text?: string;
@@ -26,10 +24,6 @@
     saveLabel?: string;
     onsave?: (text: string) => void;
     oncancel?: () => void;
-    /** Without its frame and buttons, in a sheet that has one Save. */
-    bare?: boolean;
-    /** Each change of its text, for a form that saves elsewhere. */
-    onchange?: (text: string) => void;
     /** The id of its field, for whoever leads to it. */
     id?: string;
   } = $props();
@@ -38,9 +32,6 @@
   const PITFALLS_MAX = 4000;
   // The text it starts from; what the User types is its own from then on.
   let value = $state(untrack(() => text));
-  $effect(() => {
-    onchange?.(value);
-  });
   const empty = $derived(value.trim() === '');
 
   function save(event: SubmitEvent) {
@@ -49,7 +40,7 @@
   }
 </script>
 
-<form class="form" class:bare aria-label={label} onsubmit={save}>
+<form class="form" aria-label={label} onsubmit={save}>
   <div class="field">
     <span><b class="hint" title={t('pitfalls.rule')}>{t('pitfalls.text')}</b></span>
     <MarkdownEditor
@@ -57,23 +48,20 @@
       bind:value
       label={t('pitfalls.text')}
       maxlength={PITFALLS_MAX}
-      autofocus={!bare}
+      autofocus
       placeholder={t('pitfalls.text.hint')}
-      onkeydown={(event) => event.key === 'Escape' && !bare && oncancel()}
+      onkeydown={(event) => event.key === 'Escape' && oncancel()}
     />
   </div>
-  {#if !bare}
-    <div class="foot">
-      <span class="meta">{t('gaps.history')}</span>
-      <Button variant="quiet" onclick={oncancel}>{t('collection.cancel')}</Button>
-      <Button type="submit" disabled={busy || empty}>{saveLabel}</Button>
-    </div>
-  {/if}
+  <div class="foot">
+    <span class="meta">{t('gaps.history')}</span>
+    <Button variant="quiet" onclick={oncancel}>{t('collection.cancel')}</Button>
+    <Button type="submit" disabled={busy || empty}>{saveLabel}</Button>
+  </div>
 </form>
 
 <style>
   .form { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: var(--radius-md); outline: 1.5px solid var(--text-secondary); outline-offset: -1.5px; background: var(--surface-solid); }
-  .form.bare { padding: 0; outline: 0; background: none; }
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .field > span { font-size: var(--text-meta); color: var(--text-muted); }
   .hint { font-weight: var(--weight-regular); cursor: help; text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }

@@ -481,9 +481,9 @@ A [Note](../../definitions.md#note) of a Resource has a type, an Observation, a 
 <a id="fr-rc-41"></a>
 ### FR-RC-41 · Notes are written one at a time, by the Owner Unit and the Data Team
 
-**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-41](#dec-rc-41), [DEC-UX-423](../../design/principles.md#dec-ux-423))
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-41](#dec-rc-41), [DEC-UX-423](../../design/principles.md#dec-ux-423)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
 
-Who may describe the Notes of a Resource, its Owner Unit and the Data Team, adds a Note, changes its title, body and scope, and takes a step of its status, one Note at a time, without touching the others; Claude does the same for them ([FR-RC-47](#fr-rc-47)). A new Note starts open, an Observation without a status. Its type, where it came from and who wrote it stay as they were written: a Note that turns out to be of another kind is closed or removed, and a new one is added. Any other User who sees the Resource writes a Signal or a Remark, as before. The web app shows the Notes and writes none yet: the table of the Notes and the sheet in which a Note is written are built from their design ([DEC-RC-42](#dec-rc-42)).
+Who may describe the Notes of a Resource, its Owner Unit and the Data Team, adds a Note, changes its title, body and scope, and takes a step of its status, one Note at a time, without touching the others; Claude does the same for them ([FR-RC-47](#fr-rc-47)). A new Note starts open, an Observation without a status. Its type, where it came from and who wrote it stay as they were written: a Note that turns out to be of another kind is closed or removed, and a new one is added. Any other User who sees the Resource writes a Signal or a Remark, as before. In the web app a Note is written in its sheet ([FR-RC-52](#fr-rc-52)), which shows who may not write Notes no action and points them to a Remark or a Signal.
 
 **Makes easy:** writing one Note without rewriting the others. **Makes hard:** a Note that changes kind under its code, and a Note written by someone who does not answer for the Resource.
 
@@ -517,9 +517,9 @@ A removed Note stays as it was, with who removed it and when, in the history; it
 <a id="fr-rc-45"></a>
 ### FR-RC-45 · The Resource Card carries its Notes in force
 
-**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-42](#dec-rc-42))
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-42](#dec-rc-42), [DEC-UX-423](../../design/principles.md#dec-ux-423)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
 
-The Resource Card gives its Notes in force, in the order of the Notes table ([FR-RC-42](#fr-rc-42)). [Known Behaviour](../../definitions.md#known-behaviour) is the intended use, the pitfalls and the Notes. In the web app, the part of the Overview where the Known Gaps were is named Notes, with how many are in force on its tab: under Reliable Since it lists them read-only, one per line, with their Note Code, type and title and the fields they are about. The Summary lists them with their Note Code in its part "Reliable since, Notes"; Columns marks each field a Note is on, with its code and title on a hover and the way to Notes; the Publish sheet reads them back. The Owner Journey counts them for its advised step ([DEC-MR-22](06-maturity-and-release.md#dec-mr-22)), and a cell of the EDA takes its colour from them ([FR-ED-33](15-eda.md#fr-ed-33)).
+The Resource Card gives its Notes in force, in the order of the Notes table ([FR-RC-42](#fr-rc-42)). [Known Behaviour](../../definitions.md#known-behaviour) is the intended use, the pitfalls and the Notes. In the web app, the part of the Overview where the Known Gaps were is named Notes, with how many are in force on its tab: under Reliable Since it holds the Notes table ([FR-RC-51](#fr-rc-51)), which starts without a filter on every Note in force and finds the others in its history. The Summary lists them in its part "Reliable since, Notes", each as its Note Code chip with its title; Columns shows on each field the chip of every Note in force on it; a chip opens the Note in its sheet ([FR-RC-50](#fr-rc-50)). The Publish sheet reads them back with their chips, which open nothing there, as it is a sheet itself. The Owner Journey counts them for its advised step ([DEC-MR-22](06-maturity-and-release.md#dec-mr-22)), and a cell of the EDA takes its colour from them ([FR-ED-33](15-eda.md#fr-ed-33)).
 
 **Makes easy:** reading what is known about its rows before trusting a result, wherever the Resource is read. **Makes hard:** a Note that only shows where it was written.
 
@@ -558,6 +558,42 @@ The pitfalls of a Resource are one text in Markdown, of at most 4000 characters,
 The move to Notes runs once, on every Resource. Its pitfall items not recorded from the EDA become its one text, in the order they were added, joined by a blank line, each as written. Each Known Gap becomes a Gap, open, written in the web app, with who added it and when: its first line its title, cut at 200 characters, and the whole text its body when it holds more; its period a condition on the date field it names, else on the Date Field of the Resource, between both days or from or until one; its rows a condition is, is one of, or is null; its fields the fields it is about. A period without any date field to hold on stays in its body, in words. A Known Gap or a pitfall recorded from the EDA keeps that EDA-Probe and field as its origin, without a run, which was not kept: one recorded as an issue becomes an Issue, open, linked to the Signal sent with it; a Known Gap otherwise a Gap, and a pitfall otherwise an Observation. Each Note made goes into the Log as `NTE-008`. Of the readings of the EDA, Expected becomes Seen and Known and A problem go ([FR-ED-32](15-eda.md#fr-ed-32)).
 
 **Makes easy:** starting with Notes without losing a Known Gap, its scope or who wrote it. **Makes hard:** a move that changes what was written, or loses where it came from.
+
+<a id="fr-rc-50"></a>
+### FR-RC-50 · A Note Code shows as its chip, which opens the Note
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-UX-423](../../design/principles.md#dec-ux-423), [DEC-UX-416](../../design/principles.md#dec-ux-416)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
+
+Wherever the web app names a Note, it shows its Note Code as a chip, in the look of its type: an Issue red with a filled warning, a Gap slate with a dashed circle, an Observation grey with an eye. A Note no longer in force, a fixed Issue, a closed Gap or a removed Note, is muted and struck through. On a hover the chip says the type, the status and the title of the Note; a click opens the Note in its sheet ([FR-RC-52](#fr-rc-52)) over whatever page is open, and the sheet copies its code. A Note Code written in a text that is read, the body of a Note or another text in Markdown, and a Message written by a User, shows as the same chip once the Note is read; a code of a Note that does not exist, or that the User may not see, stays the text it is, the same for both ([DEC-UX-32](../../design/principles.md#dec-ux-32)). While a text is written, a code stays its code ([DEC-UX-416](../../design/principles.md#dec-ux-416)).
+
+**Makes easy:** seeing at a glance what a Note is and whether it still holds, and opening it from wherever it is named. **Makes hard:** a closed Note that looks as if it still holds, and a code that tells whether a Note the User may not see exists.
+
+<a id="fr-rc-51"></a>
+### FR-RC-51 · One Notes table lists Notes, with its filters folded under one button
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-42](#dec-rc-42), [DEC-UX-423](../../design/principles.md#dec-ux-423), [OP-UX-156](../../design/principles.md#op-ux-156)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
+
+The web app lists Notes in one Notes table, the same component wherever they are listed. Above it, on the left, what it lists and how many; on the right Add a Note, for who may write Notes ([FR-RC-41](#fr-rc-41)), and Filter, with a badge of how many filters are set. Filter folds open a form with everything a Note is filtered on ([FR-RC-42](#fr-rc-42)): words or a code; its kinds, each with how many pass the other filters; In force, History or All; a field; and where it came from, the web app, Claude, the EDA or one EDA-Probe. Each choice applies at once; at its foot, Clear the filters, Back to the start where it started with filters of its own, and how many of its Notes it shows. In force, where it starts, counts as no filter. Its columns are the Note Code chip ([FR-RC-50](#fr-rc-50)); the title, with one short chip per condition of its rows ([FR-RC-39](#fr-rc-39)); what it is about; where it came from, with who and when; and the status. A row opens the Note in its sheet ([FR-RC-52](#fr-rc-52)). It starts without a filter, on every Note in force, as on the Resource Card ([FR-RC-45](#fr-rc-45)), or with the filters it is given, such as the field and the EDA-Probe of an EDA cell; with nothing to show it says so, with Add a Note. Who may not write Notes is pointed under it to a Remark or a Signal.
+
+**Makes easy:** finding a Note by what it says, where it holds or where it came from, the same way on every page. **Makes hard:** a filter that stays set without showing it, and a list of Notes that orders or counts them otherwise.
+
+<a id="fr-rc-52"></a>
+### FR-RC-52 · A Note is read, written and changed in its sheet
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-UX-423](../../design/principles.md#dec-ux-423), [DEC-UX-414](../../design/principles.md#dec-ux-414), [DEC-UX-415](../../design/principles.md#dec-ux-415), [DEC-UX-386](../../design/principles.md#dec-ux-386)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
+
+A Note opens in its sheet, the wide one, over whatever page is open. Read, it shows its title; its chip with its type and status, and Copy the code; its explanation, with every Note Code in it as its chip ([FR-RC-50](#fr-rc-50)); where it holds, as its sentence ([FR-RC-53](#fr-rc-53)); where it came from, with the result of the EDA it was written on as a link; and its history from the Log ([FR-RC-46](#fr-rc-46)). At its foot, for who may write Notes ([FR-RC-41](#fr-rc-41)): Remove, the steps its status takes now ([FR-RC-43](#fr-rc-43)) and Change. Anyone else is pointed to a Remark or a Signal, and a removed Note shows no action. Written, the kind comes first, as three cards with none chosen, and is fixed once the Note is saved; the status shows only when a Note is changed, as a new Note starts open; then a title of one line, the explanation in the Markdown editor, where it holds with the scope builder ([FR-RC-53](#fr-rc-53)), and where it came from. Save waits for a kind, a title and conditions that are complete, and says what it still waits for. Remove asks first, in the alert box, and says that the Note stays in the history and its code is taken for good ([FR-RC-44](#fr-rc-44)). A code that opens no Note says so in one line, the same whether the Note does not exist or is not shared with the User ([DEC-UX-32](../../design/principles.md#dec-ux-32)).
+
+**Makes easy:** reading a Note as a whole, and writing one with its kind, its rows and its fields in one place. **Makes hard:** a Note saved without a kind or a title, a Note that changes kind, and a Note removed by a slip.
+
+<a id="fr-rc-53"></a>
+### FR-RC-53 · Where a Note holds is built with the Row filter and read as one sentence
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-38](#dec-rc-38), [DEC-RC-44](#dec-rc-44), [DEC-UX-423](../../design/principles.md#dec-ux-423)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
+
+Where a Note holds is written in two parts: which rows, with the Row filter ([FR-RC-37](#fr-rc-37)), every row without a condition; and about which fields, as chips, each taken off with its ×, and added with "+ a field", those rows as a whole without one. It is read as one sentence, "Holds on the rows where … and …; about …", from the read-back in words of the Row filter ([FR-RC-39](#fr-rc-39)), with the condition of a query it becomes folded under it, "As the condition of a query", for everyone. A condition the Note held before on a field that has left the Resource is kept, and the rest of the Note can still be saved ([FR-RC-40](#fr-rc-40)); what then happens to it is to decide in [OP-UX-164](../../design/principles.md#op-ux-164).
+
+**Makes easy:** saying which rows and fields a Note is about without writing SQL, and reading it back in one sentence. **Makes hard:** a scope that reads otherwise than it picks rows, and a Note that cannot be saved because a field left the Resource.
 
 ## Edge cases
 
