@@ -46,6 +46,10 @@ describe('the requests of eda', () => {
     expect(parseRun(undefined)).toEqual({ approve: false });
     expect(parseRun({ fields: ['a'], params: { width: 5 }, approve: true })).toEqual({ fields: ['a'], params: { width: 5 }, approve: true });
     expect(parseRun({ fields: 'a' })).toBe('fields is a list of the names of fields.');
+    // The fields of those it is set on that it runs on now (DEC-ED-77).
+    expect(parseRun({ fields: ['a', 'b'], runOn: ['b'] })).toEqual({ fields: ['a', 'b'], runOn: ['b'], approve: false });
+    expect(parseRun({ runOn: [] })).toBe('runOn is a list of the names of the fields to run on, at least one.');
+    expect(parseRun({ runOn: 'b' })).toBe('runOn is a list of the names of the fields to run on, at least one.');
     expect(parseRun({ params: [1] })).toBe('params is a JSON object.');
     expect(parseRun({ approve: 'yes' })).toBe('approve is true or false.');
     expect(parseRun({ sql: 'select 1' })).toBe('A run has no field sql.');
@@ -415,7 +419,14 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     expect(asked.at(-1)?.run).toMatchObject({ probe: 'grainHolds', approve: true });
     expect(asked.at(-1)?.run.sql).toContain('group by 1, 2');
     expect(ran.state === 'ran' && ran.eda.probes.find((probe) => probe.key === 'grainHolds')?.lastRun?.results).toEqual([
-      { subject: '', reading: 'expected', yours: null, data: { rows: 312, values: 312, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [312, 0, 0, 0], examples: [] } },
+      {
+        subject: '',
+        reading: 'expected',
+        yours: null,
+        data: { rows: 312, values: 312, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [312, 0, 0, 0], examples: [] },
+        // The run it comes from (DEC-ED-77).
+        ran: { at: expect.any(String), by: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000 },
+      },
     ]);
     // With The grain holds complete, Disguised nulls is still open on all four Key Fields, the most of what is missing (DEC-ED-16).
     expect(ran.state === 'ran' && ran.eda.next).toBe('disguisedNulls');
@@ -834,6 +845,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
         reading: 'expected',
         yours: null,
         data: { unit: 'week', first: '2021-01-04', last: '2026-11-16', periods: 307, current: '2026-11-16', behind: 0, reliableSince: '2025-01-01', beforeReliable: 208 },
+        ran: { at: expect.any(String), by: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000 },
       },
     ]);
     expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'dateRange'), { fields: ['lead_source'] })).statusCode).toBe(400);
@@ -1005,6 +1017,108 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'))).statusCode).toBe(404);
       openNext = 'down';
       expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'))).statusCode).toBe(503);
+    });
+  });
+
+  describe('a run on some of the fields of an EDA-Probe (DEC-ED-77)', () => {
+    /** A Resource of its own, so that what the tests before hold stays as it is. */
+    const SPLIT: CatalogueResource = { ...WEEKLY_ANSWER, id: 'b7c8d9e0-3f4a-4b5c-8d6e-7f8a9b0c1d2e', displayName: 'Split leads' };
+    const KEY_FIELDS = ['week_start', 'lead_source', 'lead_count', 'lead_channel'];
+    const probeIn = (view: EdaView, key: ProbeKey) => view.probes.find((one) => one.key === key) as EdaView['probes'][number];
+    const viewNow = async () => (await call(dirk, 'GET', edaOf(SPLIT.id))).json<EdaView>();
+    const resultIn = (probe: EdaView['probes'][number], subject: string) => probe.lastRun?.results.find((result) => result.subject === subject);
+    /** The fields the newest run of an EDA-Probe of Split leads ran on, as eda keeps it. */
+    const newestRun = async (probe: ProbeKey) =>
+      (
+        await database.db
+          .selectFrom('edaRuns')
+          .innerJoin('edas', 'edas.id', 'edaRuns.edaId')
+          .select(['edaRuns.fields'])
+          .where('edas.resourceId', '=', SPLIT.id)
+          .where('edaRuns.probe', '=', probe)
+          .orderBy('edaRuns.ranAt', 'desc')
+          .executeTakeFirstOrThrow()
+      ).fields;
+
+    beforeAll(async () => {
+      answers.set(SPLIT.id, SPLIT);
+      visible.get(dirk)?.push(SPLIT.id);
+      expect((await call(dirk, 'POST', edaOf(SPLIT.id))).statusCode).toBe(201);
+      expect((await call(dirk, 'POST', runOf(SPLIT.id, 'nullsPerKeyField'))).statusCode).toBe(200);
+    });
+
+    it('runs only on the fields asked, stays set on all, and the others keep the result of their own last run', async () => {
+      const before = probeIn(await viewNow(), 'nullsPerKeyField');
+      expect(resultIn(before, 'lead_channel')?.data).toMatchObject({ empty: 7 });
+      const answer = await call(dirk, 'POST', runOf(SPLIT.id, 'nullsPerKeyField'), { fields: KEY_FIELDS, runOn: ['lead_channel'] });
+      expect(answer.statusCode).toBe(200);
+      const sql = asked.at(-1)?.run.sql ?? '';
+      expect(sql).toContain('countif(`lead_channel` is null) as empty_0');
+      for (const field of ['lead_source', 'lead_count']) expect(sql).not.toContain(field);
+      expect(await newestRun('nullsPerKeyField')).toEqual(['lead_channel']);
+
+      const nulls = probeIn(answer.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'nullsPerKeyField');
+      expect(nulls).toMatchObject({ added: true, complete: true, fields: KEY_FIELDS });
+      expect(nulls.lastRun).toMatchObject({ fields: KEY_FIELDS, ranBy: { id: '103', name: 'Dirk Vos' } });
+      expect(nulls.lastRun?.results.map((result) => result.subject)).toEqual(KEY_FIELDS);
+      // The field asked has the result of this run; the others keep theirs, of the run before.
+      expect(resultIn(nulls, 'lead_channel')).toMatchObject({ data: { empty: 0 }, ran: { at: nulls.lastRun?.ranAt } });
+      expect(nulls.lastRun?.ranAt).not.toBe(before.lastRun?.ranAt);
+      for (const field of ['week_start', 'lead_source', 'lead_count']) {
+        expect(resultIn(nulls, field), field).toEqual({ ...resultIn(before, field), ran: { at: before.lastRun?.ranAt, by: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000 } });
+      }
+      // A reading of a result kept from the run before is taken as for any result of the last run.
+      expect((await call(dirk, 'PUT', readingOf(SPLIT.id, 'nullsPerKeyField'), { subject: 'lead_source', reading: 'expected' })).statusCode).toBe(200);
+    });
+
+    it('runs on a field it was not set on yet, asked or not, and refuses to run on a field it is not set on', async () => {
+      expect((await call(dirk, 'DELETE', fieldOf(SPLIT.id, 'nullsPerKeyField', 'lead_count'))).statusCode).toBe(200);
+      const answer = await call(dirk, 'POST', runOf(SPLIT.id, 'nullsPerKeyField'), { fields: KEY_FIELDS, runOn: ['lead_channel'] });
+      expect(answer.statusCode).toBe(200);
+      // lead_count runs too, so that its result is not one of before it was taken out (DEC-ED-40).
+      expect(await newestRun('nullsPerKeyField')).toEqual(['lead_count', 'lead_channel']);
+      const nulls = probeIn(answer.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'nullsPerKeyField');
+      expect(nulls.fields).toEqual(KEY_FIELDS);
+      expect(resultIn(nulls, 'lead_count')?.ran?.at).toBe(nulls.lastRun?.ranAt);
+
+      const runs = await database.db.selectFrom('edaRuns').select('id').execute();
+      const stranger = await call(dirk, 'POST', runOf(SPLIT.id, 'nullsPerKeyField'), { fields: ['week_start', 'lead_channel'], runOn: ['lead_source'] });
+      expect(stranger.statusCode).toBe(400);
+      expect(stranger.json()).toEqual({ error: 'invalid_request', message: 'runOn names lead_source, which this run of Nulls per Key Field is not set on.' });
+      expect(await database.db.selectFrom('edaRuns').select('id').execute()).toHaveLength(runs.length);
+      expect((await call(dirk, 'POST', runOf(SPLIT.id, 'nullsPerKeyField'), { runOn: [] })).statusCode).toBe(400);
+    });
+
+    it('runs The grain holds on the whole grain, whatever runOn names', async () => {
+      expect((await call(dirk, 'POST', runOf(SPLIT.id, 'grainHolds'), { runOn: ['lead_source'] })).statusCode).toBe(200);
+      expect(await newestRun('grainHolds')).toEqual(['week_start', 'lead_source']);
+    });
+
+    it('marks the result of another field outdated once a setting for every field changed, and opens each field in Query as it ran', async () => {
+      const first = await call(dirk, 'POST', runOf(SPLIT.id, 'volumeOverTime'), { fields: ['week_start', 'loaded_at'], params: { measure: null } });
+      expect(first.statusCode).toBe(200);
+      expect(asked.at(-1)?.run.sql).not.toContain('measure_sum');
+      // Summed by the field that adds up again, run on week_start alone.
+      const summed = await call(dirk, 'POST', runOf(SPLIT.id, 'volumeOverTime'), { fields: ['week_start', 'loaded_at'], runOn: ['week_start'], params: {} });
+      expect(summed.statusCode).toBe(200);
+      expect(asked.at(-1)?.run.sql).toContain('measure_sum');
+      const volume = probeIn(summed.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'volumeOverTime');
+      expect(volume).toMatchObject({ params: {}, fields: ['week_start', 'loaded_at'], complete: true });
+      expect(resultIn(volume, 'week_start')?.outdated).toBeUndefined();
+      expect(resultIn(volume, 'loaded_at')?.outdated).toBe(true);
+
+      // Each field opens as its own last run ran it, with its measure then.
+      expect((await call(dirk, 'POST', openOf(SPLIT.id, 'volumeOverTime'), { field: 'loaded_at' })).statusCode).toBe(201);
+      expect(opened.at(-1)?.open.sql).not.toContain('measure_sum');
+      expect(opened.at(-1)?.open.origin.ranAt).toBe(resultIn(volume, 'loaded_at')?.ran?.at);
+      expect((await call(dirk, 'POST', openOf(SPLIT.id, 'volumeOverTime'), { field: 'week_start' })).statusCode).toBe(201);
+      expect(opened.at(-1)?.open.sql).toContain('measure_sum');
+      expect(opened.at(-1)?.open.origin.ranAt).toBe(volume.lastRun?.ranAt);
+
+      // Run again on that field, it is no longer outdated.
+      const again = await call(dirk, 'POST', runOf(SPLIT.id, 'volumeOverTime'), { fields: ['week_start', 'loaded_at'], runOn: ['loaded_at'], params: {} });
+      const after = probeIn(again.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'volumeOverTime');
+      expect(after.lastRun?.results.some((result) => result.outdated)).toBe(false);
     });
   });
 

@@ -25,6 +25,18 @@ export interface AddedProbe {
   addedAt: Date;
 }
 
+/**
+ * The run a result comes from, as a last run of its EDA-Probe holds it: each subject keeps the result of the last run on
+ * it (DEC-ED-77), so the results of one last run can come from several runs, each with its own time and parameters.
+ */
+export interface RanOf {
+  runId: string;
+  at: Date;
+  by: Who;
+  bytes: number;
+  params: Record<string, unknown>;
+}
+
 /** A run of an EDA-Probe, with its result per subject (FR-ED-06, TR-ED-03). */
 export interface Run {
   id: string;
@@ -37,7 +49,8 @@ export interface Run {
   ranAt: Date;
   bytes: number;
   queryRunId: string;
-  results: { subject: string; data: ProbeResult; reading: DataHubReading }[];
+  /** Its results; in a last run, each with the run it comes from (DEC-ED-77). */
+  results: { subject: string; data: ProbeResult; reading: DataHubReading; ran?: RanOf }[];
 }
 
 /** The reading of who works on the EDA of a result, per EDA-Probe and subject (FR-ED-11). */
@@ -51,9 +64,11 @@ export interface Reading {
 
 /**
  * What an EDA holds: its EDA-Probes, the last run of each on the whole table, and the readings of who works on it. A
- * run on a selection of rows is never the last run of its EDA-Probe (OP-ED-12). A last run holds only the fields its
- * EDA-Probe is still set on, with their results: a field taken out of it no longer counts or shows, though its run
- * stays kept (DEC-ED-40).
+ * run on a selection of rows is never the last run of its EDA-Probe (OP-ED-12). The last run of an EDA-Probe is made of
+ * the last result of each subject it is set on, as a run may run on some of its fields only (DEC-ED-77): its fields are
+ * those a run of it covered since, its parameters those it is set on, its time, who ran it and what it read those of
+ * the newest run among them. It holds only the fields its EDA-Probe is still set on, with their results: a field taken
+ * out of it no longer counts or shows, though its run stays kept (DEC-ED-40).
  */
 export interface EdaState {
   probes: AddedProbe[];
@@ -108,20 +123,49 @@ const probeOf = (row: Selectable<EdaDatabase['edaProbes']>): AddedProbe => ({
 });
 
 /**
- * A last run as far as its EDA-Probe is still set on its fields (DEC-ED-40): the fields taken out of it left out, with
- * their results; a result for the table as a whole stays. A segment taken out leaves its result out too, as does one of
- * a field taken out (DEC-ED-71). Null when no field it ran on is left.
+ * The last run of an EDA-Probe, from its runs on the whole table, newest first (DEC-ED-77): per subject the result of
+ * the newest run that gave one, as far as its EDA-Probe is still set on it (DEC-ED-40). A result for the table as a
+ * whole comes from a run on a field it is still set on; that of a field, while it is set on it; that of a segment,
+ * while it is set (DEC-ED-71). Its fields are those of the runs it takes a result from that it is still set on, in the
+ * order it is set on them; its parameters those it is set on. Null when no result is left. An EDA-Probe that is not
+ * added keeps its newest run as it is.
  */
-function keptOf(run: Run, probes: readonly AddedProbe[]): Run | null {
-  const added = probes.find((probe) => probe.probe === run.probe);
-  if (!added) return run;
-  const fields = run.fields.filter((field) => added.fields.includes(field));
-  const segments = new Set(segmentsOf(added.params).map(segmentSubject));
-  const gone = new Set(segmentsOf(run.params).map(segmentSubject).filter((subject) => !segments.has(subject)));
-  if (fields.length === run.fields.length && gone.size === 0) return run;
-  if (fields.length === 0) return null;
-  const kept = (subject: string) => !gone.has(subject) && (fields.length === run.fields.length || subject === '' || fields.includes(subject) || segments.has(subject));
-  return { ...run, fields, results: run.results.filter((result) => kept(result.subject)) };
+export function lastOf(runs: readonly Run[], added: AddedProbe | undefined): Run | null {
+  const newest = runs[0];
+  if (!newest) return null;
+  const ranOf = (run: Run): RanOf => ({ runId: run.id, at: run.ranAt, by: run.ranBy, bytes: run.bytes, params: run.params });
+  if (!added) return { ...newest, results: newest.results.map((result) => ({ ...result, ran: ranOf(newest) })) };
+  const segments = segmentsOf(added.params).map(segmentSubject);
+  const taken = new Map<string, { run: Run; result: Run['results'][number] }>();
+  for (const run of runs) {
+    if (!run.fields.some((field) => added.fields.includes(field))) continue;
+    const ranSegments = new Set(segmentsOf(run.params).map(segmentSubject));
+    for (const result of run.results) {
+      if (taken.has(result.subject)) continue;
+      const kept =
+        result.subject === '' ||
+        (ranSegments.has(result.subject) ? segments.includes(result.subject) : added.fields.includes(result.subject) && run.fields.includes(result.subject));
+      if (kept) taken.set(result.subject, { run, result });
+    }
+  }
+  if (taken.size === 0) return null;
+  const from = runs.filter((run) => [...taken.values()].some((one) => one.run === run));
+  const last = from[0] ?? newest;
+  // The table as a whole first, then the fields in the order it is set on them, then its segments.
+  const order = ['', ...added.fields, ...segments];
+  const place = (subject: string) => {
+    const at = order.indexOf(subject);
+    return at === -1 ? order.length : at;
+  };
+  const results = [...taken.entries()]
+    .sort(([one], [other]) => place(one) - place(other))
+    .map(([, { run, result }]) => ({ subject: result.subject, data: result.data, reading: result.reading, ran: ranOf(run) }));
+  return {
+    ...last,
+    fields: added.fields.filter((field) => from.some((run) => run.fields.includes(field))),
+    params: added.params,
+    results,
+  };
 }
 
 const edaOf = (row: EdaRow): Eda => ({
@@ -160,21 +204,20 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
 
     async state(edaId) {
       const probes = (await db.selectFrom('edaProbes').selectAll().where('edaId', '=', edaId).execute()).map(probeOf);
-      // The last run of each EDA-Probe on the whole table (OP-ED-12).
+      // Every run on the whole table, newest first (OP-ED-12): the last run of each EDA-Probe takes per subject the
+      // result of the newest run that gave one (DEC-ED-77). The data is read only of the runs a result is taken from.
       const runs = await db
         .selectFrom('edaRuns')
         .selectAll()
-        .distinctOn('probe')
         .where('edaId', '=', edaId)
         .where(sql<boolean>`selection -> 'where' = '[]'::jsonb`)
-        .orderBy('probe')
         .orderBy('ranAt', 'desc')
         .orderBy('id')
         .execute();
-      const results = runs.length
+      const subjects = runs.length
         ? await db
             .selectFrom('edaResults')
-            .select(['runId', 'subject', 'data', 'reading'])
+            .select(['runId', 'subject', 'reading'])
             .where(
               'runId',
               'in',
@@ -195,11 +238,29 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
           ranAt: row.ranAt,
           bytes: Number(row.bytes),
           queryRunId: row.queryRunId,
-          results: results.filter((result) => result.runId === row.id).map(({ subject, data, reading }) => ({ subject, data, reading })),
+          // The data follows once it is known which results are taken.
+          results: subjects.filter((result) => result.runId === row.id).map(({ subject, reading }) => ({ subject, data: null as unknown as ProbeResult, reading })),
         }),
       );
       // Only the fields each EDA-Probe is still set on (DEC-ED-40).
-      const lastRuns = ran.map((run) => keptOf(run, probes)).filter((run): run is Run => run !== null);
+      const lasts = [...new Set(ran.map((run) => run.probe))]
+        .map((probe) =>
+          lastOf(
+            ran.filter((run) => run.probe === probe),
+            probes.find((one) => one.probe === probe),
+          ),
+        )
+        .filter((run): run is Run => run !== null);
+      const taken = [...new Set(lasts.flatMap((run) => run.results.flatMap((result) => (result.ran ? [result.ran.runId] : []))))];
+      const data = taken.length
+        ? await db
+            .selectFrom('edaResults')
+            .select(['runId', 'subject', 'data'])
+            .where('runId', 'in', taken)
+            .execute()
+        : [];
+      const dataOf = new Map(data.map((row) => [`${row.runId} ${row.subject}`, row.data]));
+      const lastRuns = lasts.map((run) => ({ ...run, results: run.results.map((result) => ({ ...result, data: dataOf.get(`${result.ran?.runId} ${result.subject}`) as ProbeResult })) }));
       const readings = (await db.selectFrom('edaReadings').selectAll().where('edaId', '=', edaId).execute()).map(
         (row): Reading => ({ probe: row.probe, subject: row.subject, reading: row.reading, by: { id: row.byId, name: row.byName }, at: row.at }),
       );

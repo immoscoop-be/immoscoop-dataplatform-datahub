@@ -52,9 +52,14 @@ import type { Session } from './session.js';
  * model type needs and what an EDA covers, are those of `@datahub/contracts/eda`, the same for eda and the page.
  */
 
-/** What a run of an EDA-Probe is asked with: the fields it is set on, its own parameters, and the approval. */
+/**
+ * What a run of an EDA-Probe is asked with: the fields it is set on, those of them it runs on now, its own parameters,
+ * and the approval. Without runOn it runs on every field it is set on; with it, the other fields keep the result of
+ * their own last run (DEC-ED-77).
+ */
 export interface RunAsk {
   fields?: readonly string[];
+  runOn?: readonly string[];
   params?: Readonly<Record<string, unknown>>;
   approve?: boolean;
 }

@@ -206,9 +206,15 @@
   let adding = $state(false);
   let failed = $state(false);
 
-  /** Opens a spot: one of its tabs, or a part of its Overview; with none, the Overview on its Summary. */
+  /**
+   * Opens a spot: one of its tabs, or a part of its Overview; with none, the Overview on its Summary. The tab EDA opens
+   * only for who may explore it, as it shows (FR-ED-01): a link to it opens the Overview for anyone else.
+   */
   function goTo(spot: ResourceSpot | undefined) {
-    if (spot === 'columns' || spot === 'eda' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
+    if (spot === 'eda' && !explores) {
+      tab = 'overview';
+      part = 'summary';
+    } else if (spot === 'columns' || spot === 'eda' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
       tab = spot;
       part = 'summary';
     } else {

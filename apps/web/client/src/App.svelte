@@ -695,12 +695,18 @@
   }
   /**
    * What a query opened from the EDA asks of it, for a User who may explore Resources (DEC-ED-44): when its EDA-Probe
-   * last ran, to say that it ran again since; and its SQL as it is now, taken again into the query.
+   * last ran, on its field when it has one (DEC-ED-77), to say that it ran again since; and its SQL as it is now, taken
+   * again into the query.
    */
   const edaOfQuery = $derived(
     can(permissions, 'eda.use')
       ? {
-          ranAt: async (origin: EdaOrigin) => (await edaClient.get(origin.resource))?.probes.find((one) => one.key === origin.probe)?.lastRun?.ranAt ?? null,
+          ranAt: async (origin: EdaOrigin) => {
+            const last = (await edaClient.get(origin.resource))?.probes.find((one) => one.key === origin.probe)?.lastRun;
+            if (!last) return null;
+            const own = origin.field === null ? undefined : last.results.find((result) => result.subject === origin.field)?.ran;
+            return own?.at ?? last.ranAt;
+          },
           again: async (origin: EdaOrigin) => {
             await edaClient.openInQuery(origin.resource, origin.probe, { field: origin.field, finding: origin.finding, again: true });
             void refreshQueries();
