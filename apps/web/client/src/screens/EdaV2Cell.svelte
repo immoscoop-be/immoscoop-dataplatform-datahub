@@ -459,7 +459,8 @@
     }
   }
 
-  // Open in Query: this field, a finding, or the whole EDA-Probe for The Grain holds (DEC-ED-43 to DEC-ED-45).
+  // Its query in the query sheet over this page (DEC-ED-80, DEC-UX-421): Investigate in Query on this field, or the whole
+  // EDA-Probe for The Grain holds; or a finding. The User's own query in the Project of the EDA (DEC-ED-43, DEC-ED-44).
   let querying = $state(false);
   let queryProblem = $state('');
   async function openInQuery(ask: OpenInQueryAsk): Promise<void> {
@@ -470,7 +471,7 @@
       await onquery(ask);
     } catch (error) {
       console.error('The query could not be opened', error);
-      queryProblem = error instanceof Refused && error.detail ? error.detail : t('eda.query.failed');
+      queryProblem = error instanceof Refused && error.detail ? error.detail : t('edaV2.query.failed');
     } finally {
       querying = false;
     }
@@ -733,6 +734,18 @@
               <div class="frame running"><p><Loading inline /> {t('edaV2.running', { probe: probeName, field: name })}</p></div>
             {:else if result && ownRun}
               <div class="frame result">
+                <!-- Investigate in Query, in the head of the result (DEC-UX-424): its query, in the query sheet over this page (DEC-ED-80). -->
+                <div class="rhead">
+                  <b>{t('edaV2.result')}</b>
+                  {#if onquery}
+                    <Button
+                      variant="outline"
+                      disabled={querying}
+                      title={probe === 'grainHolds' ? t('edaV2.investigate.grain') : t('edaV2.investigate.field', { field: name })}
+                      onclick={() => openInQuery(ownQuery)}><Icon name="terminal-window" />{t('edaV2.investigate')}</Button
+                    >
+                  {/if}
+                </div>
                 <EdaResult
                   {probe}
                   {result}
@@ -744,6 +757,7 @@
                   {go}
                   onfinding={onquery && probe !== 'grainHolds' ? (finding) => openInQuery({ field: name, finding }) : undefined}
                   onfield={onquery ? () => openInQuery({ field: name }) : undefined}
+                  zoom
                 />
               </div>
 
@@ -799,13 +813,6 @@
                       <span><span class="meta">{t('edaV2.next.on')} <code>{name}</code></span><b>{t(PROBE_TEXTS[next.probe])}</b><span class="meta">{t(CELL_LOOK[next.state].text)}</span></span>
                       <Icon name="arrow-right" />
                     </a>
-                  {/if}
-                  {#if onquery}
-                    <button type="button" class="go" disabled={querying} onclick={() => openInQuery(ownQuery)}>
-                      <span class="goi"><Icon name="terminal-window" /></span>
-                      <span><span class="meta">{t('edaV2.next.dig')}</span><b>{t('eda.query.open')}</b><span class="meta">{probe === 'grainHolds' ? t('edaV2.next.dig.grain') : t('edaV2.next.dig.field', { field: name })}</span></span>
-                      <Icon name="arrow-right" />
-                    </button>
                   {/if}
                   <a class="go" href={gridHref}>
                     <span class="goi"><Icon name="squares-four" /></span>
@@ -983,6 +990,9 @@
   .off { justify-self: start; border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
   .main { display: grid; gap: 12px; min-width: 0; }
   .result { padding: 14px; }
+  .rhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .rhead b { font-weight: var(--weight-medium); }
+  .rhead > :global(.button) { margin-left: auto; }
   .running { display: grid; place-items: center; min-height: 260px; color: var(--text-muted); }
   .running p { margin: 0; }
 
@@ -1015,7 +1025,6 @@
   .then { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
   .go { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--radius-md); background: var(--surface-sub); color: inherit; text-decoration: none; font: inherit; font-size: var(--text-small); text-align: left; cursor: pointer; }
   .go:hover { background: var(--tint-hover); }
-  .go:disabled { cursor: progress; opacity: 0.7; }
   .go > .st, .goi { display: inline-flex; font-size: 18px; flex: none; }
   .goi { color: var(--text-secondary); }
   .go > span:not(.st):not(.goi) { flex: 1; min-width: 0; display: grid; }

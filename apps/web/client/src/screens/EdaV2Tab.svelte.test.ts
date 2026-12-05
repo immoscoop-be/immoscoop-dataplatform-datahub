@@ -71,7 +71,7 @@ const NULLS = ran(['week_start', 'lead_source'], [
   ['lead_source', { rows: 16224, empty: 130, role: 'groupedBy' }, 'look'],
 ]);
 
-function show(view: EdaView | null, cell?: EdaCell, answers: RunAnswer[] = []) {
+function show(view: EdaView | null, cell?: EdaCell, answers: RunAnswer[] = [], onquery?: (probe: ProbeKey, ask: object) => Promise<void>) {
   let now = view;
   const client = {
     get: vi.fn(async () => structuredClone(now)),
@@ -92,7 +92,7 @@ function show(view: EdaView | null, cell?: EdaCell, answers: RunAnswer[] = []) {
   };
   const onview = vi.fn();
   const onstart = vi.fn(async () => true);
-  render(EdaV2Tab, { id: 'r2', view, ...(cell ? { cell } : {}), client: client as unknown as EdaClient, onview, onstart });
+  render(EdaV2Tab, { id: 'r2', view, ...(cell ? { cell } : {}), ...(onquery ? { onquery } : {}), client: client as unknown as EdaClient, onview, onstart });
   return { client, onview, onstart };
 }
 
@@ -150,6 +150,57 @@ describe('the tab EDA of a Resource (edaV2)', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'Apply and run' }));
     expect(client.run).toHaveBeenCalledWith('r2', 'distributionOfCategories', expect.objectContaining({ fields: ['lead_channel'] }));
     expect((await screen.findAllByText(/840/)).length).toBeGreaterThan(0);
+  });
+
+  it('opens its query from Investigate in Query, in the head of its result, in the query sheet (DEC-UX-424, DEC-ED-80)', async () => {
+    const onquery = vi.fn(async () => {});
+    show(viewOf({ grainHolds: GRAIN, nullsPerKeyField: NULLS }), { probe: 'nullsPerKeyField', field: 'lead_source' }, [], onquery);
+    const investigate = screen.getByRole('button', { name: 'Investigate in Query' });
+    expect(investigate.getAttribute('title')).toBe('Its query, with these settings, on lead_source: made in the Project of the EDA, it runs as its sheet opens');
+    await fireEvent.click(investigate);
+    expect(onquery).toHaveBeenCalledWith('nullsPerKeyField', { field: 'lead_source' });
+    // One way to its query: the next steps no longer go to Query.
+    expect(within(screen.getByRole('region', { name: 'Next steps' })).queryByRole('button', { name: /Query/ })).toBeNull();
+    cleanup();
+    show(viewOf({ grainHolds: GRAIN, nullsPerKeyField: NULLS }), { probe: 'grainHolds', field: 'week_start' }, [], onquery);
+    await fireEvent.click(screen.getByRole('button', { name: 'Investigate in Query' }));
+    expect(onquery).toHaveBeenLastCalledWith('grainHolds', { field: null });
+  });
+
+  it('opens the query on a part of its result from Zoom into this, in the query sheet, never Open in Query (DEC-UX-424)', async () => {
+    const onquery = vi.fn(async () => {});
+    const impossible = ran(
+      ['lead_channel'],
+      [
+        [
+          'lead_channel',
+          {
+            kind: 'text',
+            rows: 16224,
+            filled: 14277,
+            broken: 4,
+            rules: [{ rule: { by: 'owner', kind: 'onlyValues', values: ['web', 'app', 'partner'] }, broken: 4 }],
+            breaking: [{ value: 'tv', rows: 4 }],
+            dates: null,
+            numbers: null,
+            texts: { values: 4, top: [{ value: 'web', rows: 9000 }, { value: 'app', rows: 4000 }, { value: 'partner', rows: 1273 }, { value: 'tv', rows: 4 }] },
+            where: null,
+            role: null,
+          },
+          'look',
+        ],
+      ],
+    );
+    show(viewOf({ grainHolds: GRAIN, impossibleValues: impossible }), { probe: 'impossibleValues', field: 'lead_channel' }, [], onquery);
+    await fireEvent.click(screen.getByRole('button', { name: 'tv · 4 rows' }));
+    const pop = within(screen.getByRole('dialog', { name: 'tv · 4 rows' }));
+    expect(pop.getByText('Zoom into the rows of lead_channel with this value: what they have in common, and since when.')).toBeTruthy();
+    const zoom = pop.getByRole('button', { name: 'Zoom into this' });
+    expect(zoom.querySelector('svg')).toBeTruthy();
+    // Open in Query is only in the head of the query sheet, where it goes to the Query page.
+    expect(screen.queryByRole('button', { name: /Open in Query/ })).toBeNull();
+    await fireEvent.click(zoom);
+    expect(onquery).toHaveBeenCalledWith('impossibleValues', { field: 'lead_channel', finding: { label: 'lead_channel is tv', selection: { where: [{ kind: 'equals', field: 'lead_channel', value: 'tv' }] } } });
   });
 
   it('says of an EDA-Probe Data Hub does not run yet that it is coming', () => {
