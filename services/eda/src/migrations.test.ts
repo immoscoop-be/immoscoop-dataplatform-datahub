@@ -41,7 +41,7 @@ describe.skipIf(!url)('eda migrations', () => {
              (${other}, 'dateRange', 'created_at', 'expected', '105', 'An Claes', '2026-11-21T10:00:00Z'),
              (${other}, 'nullsPerKeyField', 'channel', 'problem', '105', 'An Claes', '2026-11-21T10:01:00Z')`.execute(admin.db);
 
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0005'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0004-seen', 'Success']]);
 
     const marks = await sql<Record<string, unknown>>`select * from eda_seen order by at`.execute(admin.db);
@@ -70,5 +70,19 @@ describe.skipIf(!url)('eda migrations', () => {
     );
     await seen.up(admin.db);
     expect((await sql`select subject from eda_seen`.execute(admin.db)).rows).toHaveLength(2);
+  });
+
+  it('remove what is stored under Where gaps cluster, now part of Nulls per Key Field (DEC-ED-95), and keep the rest', async () => {
+    const eda = '5b8c4d3e-6f70-4b82-8c93-1d4e5f6a7b82';
+    await sql`insert into edas (id, resource_id, started_by_id, started_by_name) values (${eda}, '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', '103', 'Dirk Vos')`.execute(admin.db);
+    await sql`insert into eda_probes (eda_id, probe, fields, added_by_id, added_by_name) values (${eda}, 'whereGapsCluster', '[]', '103', 'Dirk Vos'), (${eda}, 'nullsPerKeyField', '[]', '103', 'Dirk Vos')`.execute(admin.db);
+    await sql`insert into eda_seen (eda_id, probe, subject, by_id, by_name) values (${eda}, 'whereGapsCluster', 'lead_source', '103', 'Dirk Vos'), (${eda}, 'nullsPerKeyField', 'lead_source', '103', 'Dirk Vos')`.execute(
+      admin.db,
+    );
+
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0005-where-gaps-cluster', 'Success']]);
+    expect((await sql`select probe from eda_probes where eda_id = ${eda}`.execute(admin.db)).rows).toEqual([{ probe: 'nullsPerKeyField' }]);
+    expect((await sql`select probe from eda_seen where eda_id = ${eda}`.execute(admin.db)).rows).toEqual([{ probe: 'nullsPerKeyField' }]);
   });
 });

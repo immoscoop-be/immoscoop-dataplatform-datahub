@@ -187,6 +187,8 @@ export function readableSql({ probe, runner, context, field, finding, ranAt, seg
   const texts = new Set(context.source.resource.fields.filter((one) => conditionKind(one.dataType) === 'text').map((one) => one.name));
   // The line of the run opens one query over every row of the page, where the EDA-Probe writes one (DEC-ED-73).
   const whole = field === null && finding === null ? (runner.whole?.(context) ?? null) : null;
+  // A finding of an EDA-Probe that lists its rows opens those rows (DEC-ED-98).
+  const rowsQuery = finding && !finding.relation ? (runner.rows?.(context) ?? null) : null;
   const header: string[] = [`From the EDA: ${name} · ${field ?? 'all its fields'}${finding ? `, ${labelIn(finding)}` : ''}, as it ran on ${dayIn(ranAt)}`];
   if (segment) {
     header.push(`A segment of ${segment.field}: it reads only the rows where ${conditionInWords(segment.filter, texts)}, on the bins of ${segment.field} on all rows.`);
@@ -194,13 +196,14 @@ export function readableSql({ probe, runner, context, field, finding, ranAt, seg
   if (finding?.relation) {
     header.push(`The finding: ${labelIn(finding)}. It lists what the finding is about, with its rows here and in the list.`);
   } else if (finding) {
-    header.push(`The finding: ${labelIn(finding)}. It reads only the rows where ${finding.selection.where.map((condition) => conditionInWords(condition, texts)).join(', and ')}.`);
+    const where = finding.selection.where.map((condition) => conditionInWords(condition, texts)).join(', and ');
+    header.push(rowsQuery ? `The finding: ${labelIn(finding)}. It lists the rows where ${where}.` : `The finding: ${labelIn(finding)}. It reads only the rows where ${where}.`);
   }
   const settings = runner.settings?.(context);
   if (settings) header.push(`Its settings then: ${settings}.`);
-  const legend = whole?.legend ?? runner.legend?.(context) ?? [];
+  const legend = rowsQuery?.legend ?? whole?.legend ?? runner.legend?.(context) ?? [];
   const lines = [...header.map((line) => `-- ${inComment(line)}`), ...(legend.length ? ['-- Its columns:', ...legend.map((line) => `--   ${inComment(line)}`)] : [])];
   // The first line of the SQL of an EDA-Probe names it for the Query Log; the comments above say more.
-  const sql = (whole?.sql ?? runner.sql(context)).replace(/^-- EDA-Probe [^\n]*\n/, '');
+  const sql = (rowsQuery?.sql ?? whole?.sql ?? runner.sql(context)).replace(/^-- EDA-Probe [^\n]*\n/, '');
   return `${lines.join('\n')}\n${sql}`;
 }

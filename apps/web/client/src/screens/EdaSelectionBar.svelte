@@ -1,5 +1,5 @@
-<script lang="ts">
-  import type { FilterField } from '@datahub/contracts/row-filter';
+<script lang="ts" generics="S extends object = ChartSelection">
+  import type { Condition, FilterField } from '@datahub/contracts/row-filter';
   import RowFilterSentence from '@datahub/ui/components/RowFilterSentence.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -16,6 +16,9 @@
    *
    * Write a Note on the selection, with its Scope filled in, is phase B of edaV2: `note` is the place for its button,
    * between Zoom into this and Dig into it, given the selection and its conditions.
+   *
+   * A selection is a stretch of days or steps by default (Volume over time, Date range); a chart that selects something
+   * else, such as a tile of the treemap of Nulls, says what it selected as conditions and in words itself.
    */
   let {
     field,
@@ -23,6 +26,8 @@
     selection,
     hint,
     weeks = '',
+    conditions,
+    counts,
     zoom,
     digHref,
     onclear,
@@ -31,33 +36,42 @@
     field: string;
     /** The fields of the Resource, for the sentence of the Row filter. */
     fields: readonly FilterField[];
-    selection: ChartSelection | null;
+    selection: S | null;
     /** How to select, before anything is selected. */
     hint: string;
     /** The ISO weeks a selection of weeks covers, such as `w46 – w48 2026`. */
     weeks?: string;
+    /** The selection as conditions of the Row filter; by default the day, or between its first and its last day. */
+    conditions?: (selection: S) => Condition[];
+    /** What the selection holds, in words; by default its days or steps and its rows. */
+    counts?: (selection: S) => string;
     /** Opens the query of the selection in the query sheet; left out, there is no Zoom into this. */
     zoom?: () => void;
     digHref?: string;
     onclear: () => void;
     /** The place of Write a Note (phase B): its button, given the selection. */
-    note?: Snippet<[ChartSelection]>;
+    note?: Snippet<[S]>;
   } = $props();
 
-  const counts = $derived.by(() => {
+  /** A stretch of days or steps, the selection of a chart over time. */
+  const stretchOf = (one: S) => one as unknown as ChartSelection;
+  const held = $derived.by(() => {
     if (!selection) return '';
-    const steps = t('edaV2.sel.steps', { unit: selection.unit, count: selection.count });
-    const rows = selection.rows > 0 ? t('edaV2.sel.rows', { count: selection.rows }) : t('edaV2.sel.noRows');
-    return [`${steps}${weeks ? ` (${weeks})` : ''}`, rows, ...(selection.current ? [t('edaV2.sel.current', { unit: selection.unit })] : [])].join(' · ');
+    if (counts) return counts(selection);
+    const stretch = stretchOf(selection);
+    const steps = t('edaV2.sel.steps', { unit: stretch.unit, count: stretch.count });
+    const rows = stretch.rows > 0 ? t('edaV2.sel.rows', { count: stretch.rows }) : t('edaV2.sel.noRows');
+    return [`${steps}${weeks ? ` (${weeks})` : ''}`, rows, ...(stretch.current ? [t('edaV2.sel.current', { unit: stretch.unit })] : [])].join(' · ');
   });
+  const conditionsNow = $derived(selection ? (conditions ? conditions(selection) : conditionsOf(field, stretchOf(selection))) : []);
 </script>
 
 {#if selection}
   <div class="selon" aria-live="polite">
     <div class="selt">
       <b>{t('edaV2.sel.title')}</b>
-      <RowFilterSentence conditions={conditionsOf(field, selection)} {fields} />
-      <span class="meta">{counts}</span>
+      <RowFilterSentence conditions={conditionsNow} {fields} />
+      <span class="meta">{held}</span>
     </div>
     <div class="acts">
       {#if zoom}

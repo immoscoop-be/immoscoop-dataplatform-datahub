@@ -3,6 +3,7 @@ import * as edas from './0001-edas.js';
 import * as selection from './0002-selection.js';
 import * as valuesWithoutAMatch from './0003-values-without-a-match.js';
 import * as seen from './0004-seen.js';
+import * as gapsInNulls from './0005-where-gaps-cluster.js';
 
 /** The migrations of eda, by name; they run in the order of their names (TR-PF-09). */
 export const migrations: Record<string, Migration> = {
@@ -10,4 +11,5 @@ export const migrations: Record<string, Migration> = {
   '0002-selection': selection,
   '0003-values-without-a-match': valuesWithoutAMatch,
   '0004-seen': seen,
+  '0005-where-gaps-cluster': gapsInNulls,
 };

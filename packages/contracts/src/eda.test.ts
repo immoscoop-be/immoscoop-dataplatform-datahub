@@ -10,8 +10,13 @@ import {
   impossibleDefaults,
   isComplete,
   isNeeded,
+  isNullsV2,
   levelOf,
   neededOf,
+  nullsCutOf,
+  nullsGroupedBy,
+  nullsGroupings,
+  nullsLeftOut,
   PROBE_KEYS,
   parseRelationFinding,
   PROBES,
@@ -45,8 +50,8 @@ const weekly: EdaResource = {
 };
 
 describe('the catalogue of EDA-Probes (TR-ED-02)', () => {
-  it('holds the 24 EDA-Probes of the table (DEC-ED-32), Values without a match in Relationships hold (DEC-ED-53), nine of which Data Hub runs', () => {
-    expect(PROBE_KEYS).toHaveLength(24);
+  it('holds the 23 EDA-Probes of the table (DEC-ED-32), Values without a match in Relationships hold (DEC-ED-53) and the clusters of gaps in Nulls per Key Field (DEC-ED-95), nine of which Data Hub runs', () => {
+    expect(PROBE_KEYS).toHaveLength(23);
     expect(RUNNABLE_PROBES).toEqual([
       'grainHolds',
       'dateRange',
@@ -250,5 +255,43 @@ describe('the relationships of Relationships hold (FR-ED-26, DEC-ED-62)', () => 
     expect(parseRelationFinding({ kind: 'group', side: 'left', from: 1.5, to: 2 })).toBe('A group of a relation is { from, to }, whole numbers from 1, from at most to.');
     expect(parseRelationFinding({ kind: 'band', left: { from: 1, to: 2 } })).toBe('The right of a band is { from, to }.');
     expect(parseRelationFinding({ kind: 'band', left: { from: 1, to: '2' }, right: null })).toBe('The left of a band is { from, to }, whole numbers from 1, from at most to.');
+  });
+});
+
+describe('Nulls of edaV2 (DEC-ED-99, DEC-ED-101, DEC-ED-112)', () => {
+  /** Credit leads, as edaV2 draws them: an id, a date, texts, numbers and a list no condition compares. */
+  const leads: Pick<EdaResource, 'fields'> = {
+    fields: [
+      { name: 'lead_id', dataType: 'INT64', keyField: true, role: null, grain: true, mapped: false },
+      { name: 'created_at', dataType: 'TIMESTAMP', keyField: true, role: 'happenedAt', grain: false, mapped: false },
+      { name: 'lead_source', dataType: 'STRING', keyField: true, role: null, grain: false, mapped: true },
+      { name: 'is_first_home', dataType: 'BOOL', keyField: true, role: null, grain: false, mapped: false },
+      { name: 'asking_price', dataType: 'NUMERIC(12, 2)', keyField: true, role: null, grain: false, mapped: false },
+      { name: 'tags', dataType: 'ARRAY<STRING>', keyField: true, role: null, grain: false, mapped: false },
+      { name: 'channel', dataType: 'STRING', keyField: false, role: null, grain: false, mapped: false },
+    ],
+  };
+
+  it('groups by every Key Field a condition compares, the field itself left out, in the order of the Resource Card', () => {
+    expect(nullsGroupings(leads, 'asking_price')).toEqual(['lead_id', 'created_at', 'lead_source', 'is_first_home']);
+    expect(nullsGroupings(leads, 'channel')).toEqual(['lead_id', 'created_at', 'lead_source', 'is_first_home', 'asking_price']);
+  });
+
+  it('cuts a date in forks, a number in bins, and a text, true or false and an id by their values', () => {
+    const cut = (name: string) => nullsCutOf(leads.fields.find((one) => one.name === name) ?? leads.fields[0]!);
+    expect(['lead_id', 'created_at', 'lead_source', 'is_first_home', 'asking_price'].map(cut)).toEqual(['values', 'forks', 'values', 'values', 'bins']);
+  });
+
+  it('keeps per field the Key Fields left out; one marked later is ticked, as it is not left out', () => {
+    const params = { leftOut: { asking_price: ['lead_id', 'lead_id', 'is_first_home'], channel: [], other: 'x' } };
+    expect(nullsLeftOut(params)).toEqual({ asking_price: ['lead_id', 'is_first_home'] });
+    expect(nullsLeftOut({ leftOut: ['lead_id'] })).toEqual({});
+    expect(nullsGroupedBy(leads, params, 'asking_price')).toEqual(['created_at', 'lead_source']);
+    expect(nullsGroupedBy(leads, {}, 'asking_price')).toEqual(['lead_id', 'created_at', 'lead_source', 'is_first_home']);
+  });
+
+  it('tells a result of edaV2 from one made before it', () => {
+    expect(isNullsV2({ rows: 10, empty: 2, role: null })).toBe(false);
+    expect(isNullsV2({ rows: 10, empty: 2, role: null, by: [], boxes: [], few: { fields: ['lead_id'], rows: [['1'], ['2']] }, issue: false })).toBe(true);
   });
 });

@@ -5,8 +5,8 @@
 // Its Dutch locale is registered here too, as `NL`: a chart is drawn in the language of the page (Chart.svelte).
 // The types of the Dutch locale are declared beside this module, for every project that compiles it.
 /// <reference path="./echarts-i18n.d.ts" />
-import type { BarSeriesOption, LineSeriesOption } from 'echarts/charts';
-import { BarChart, LineChart } from 'echarts/charts';
+import type { BarSeriesOption, LineSeriesOption, TreemapSeriesOption } from 'echarts/charts';
+import { BarChart, LineChart, TreemapChart } from 'echarts/charts';
 import type {
   AriaComponentOption,
   BrushComponentOption,
@@ -41,6 +41,7 @@ import type { Language } from '@datahub/contracts/messages';
 use([
   LineChart,
   BarChart,
+  TreemapChart,
   GridComponent,
   TooltipComponent,
   DataZoomComponent,
@@ -64,6 +65,7 @@ export const localeOf = (language: Language): 'NL' | 'EN' => (language === 'nl' 
 export type ChartOption = ComposeOption<
   | LineSeriesOption
   | BarSeriesOption
+  | TreemapSeriesOption
   | GridComponentOption
   | TooltipComponentOption
   | DataZoomComponentOption

@@ -1,4 +1,4 @@
-import { DISGUISED_NINES, type DisguisedResult, type DistributionResult, type ImpossibleResult, type ImpossibleRule, type RelationshipsResult, type ResultView } from '@datahub/contracts/eda';
+import { DISGUISED_NINES, type DisguisedResult, type DistributionResult, type ImpossibleResult, type ImpossibleRule, type NullsV2, type RelationshipsResult, type ResultView } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import { compactData, conclusionOf, foundName, listItem, nextWhy, notesText, resultTable, ruleWords } from './eda-words.js';
 
@@ -340,5 +340,45 @@ describe('segments of Distribution of numbers in words (FR-ED-27)', () => {
     expect(resultTable('distributionOfNumbers', results, [], false).rows[1]?.detail).toBe(
       'Half of the rows where lead_channel is partner have up to 56, against 25 on all rows; the mean is 98, 75% higher, as a few rows bring much: 28% of them are 120 or more, up to 412. They are 12% of the rows, and 71% of the tail.',
     );
+  });
+});
+
+describe('Nulls per Key Field for Claude (DEC-ED-99, DEC-ED-102, FR-CL-28)', () => {
+  const shares = { emptyShare: 0.5, filledShare: 0.25, shade: 0.8 };
+  const asking: NullsV2 = {
+    rows: 1000,
+    empty: 100,
+    role: null,
+    by: ['lead_source', 'created_at'],
+    boxes: [
+      {
+        field: 'lead_source',
+        cut: 'values',
+        differ: 0.25,
+        lean: 0,
+        tiles: [
+          { kind: 'value', value: 'partner', empty: 50, filled: 225, ...shares },
+          { kind: 'rest', values: 12, shown: ['partner'], empty: 40, filled: 600, ...shares },
+          { kind: 'empty', empty: 10, filled: 75, ...shares },
+        ],
+      },
+      { field: 'created_at', cut: 'forks', differ: 0.1, lean: 0, tiles: [{ kind: 'fork', from: '2026-01-01', before: '2026-03-01', empty: 100, filled: 900, ...shares }] },
+    ],
+    few: null,
+    issue: false,
+  };
+  const few: NullsV2 = { ...asking, empty: 2, boxes: [], few: { fields: ['lead_id', 'asking_price'], rows: [['lead-7', null], ['lead-9', null]] } };
+
+  it('keeps the values and the few empty rows only when results reach Claude', () => {
+    expect(compactData('nullsPerKeyField', asking, true)).toEqual(asking);
+    expect(compactData('nullsPerKeyField', few, true)).toEqual(few);
+  });
+
+  it('without them: each tile its rows, shares and shade, a fork its bounds, and how many empty rows there are', () => {
+    const hidden = compactData('nullsPerKeyField', asking, false);
+    expect(JSON.stringify(hidden)).not.toContain('partner');
+    expect(hidden).toMatchObject({ boxes: [{ field: 'lead_source', tiles: [{ kind: 'value', empty: 50 }, { kind: 'rest', values: 12, empty: 40 }, { kind: 'empty' }] }, { tiles: [{ from: '2026-01-01', before: '2026-03-01' }] }] });
+    expect(compactData('nullsPerKeyField', few, false)).toMatchObject({ few: { fields: ['lead_id', 'asking_price'], rows: 2 } });
+    expect(JSON.stringify(compactData('nullsPerKeyField', few, false))).not.toContain('lead-7');
   });
 });

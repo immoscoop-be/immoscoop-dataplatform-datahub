@@ -899,7 +899,7 @@ describe('the list to add an EDA-Probe (FR-ED-13, DEC-UX-328)', () => {
     await fireEvent.click(sheet.getByRole('radio', { name: 'All' }));
     await fireEvent.input(sheet.getByRole('searchbox'), { target: { value: 'empty' } });
     expect(sheet.getAllByRole('region').map((region) => region.getAttribute('aria-label'))).toEqual(['Basis', 'Gaps']);
-    expect(rows(sheet, 'Gaps')).toEqual(['Nulls per Key Field', 'Where gaps cluster']);
+    expect(rows(sheet, 'Gaps')).toEqual(['Nulls per Key Field']);
     await fireEvent.input(sheet.getByRole('searchbox'), { target: { value: 'week_start' } });
     expect(rows(sheet, 'Basis')).toEqual(['The Grain holds', 'Date range']);
     await fireEvent.input(sheet.getByRole('searchbox'), { target: { value: 'nothing like this' } });

@@ -1180,7 +1180,6 @@ const ASKS: Readonly<Record<ProbeKey, { key: string; without?: string }>> = {
   howOftenThingsChange: { key: 'eda.ask.howOftenThingsChange', without: 'eda.ask.howOftenThingsChange.without' },
   nullsPerKeyField: { key: 'eda.ask.nullsPerKeyField' },
   disguisedNulls: { key: 'eda.ask.disguisedNulls' },
-  whereGapsCluster: { key: 'eda.ask.whereGapsCluster' },
   distributionOfNumbers: { key: 'eda.ask.distributionOfNumbers' },
   distributionOfCategories: { key: 'eda.ask.distributionOfCategories' },
   sharePerSegment: { key: 'eda.ask.sharePerSegment' },

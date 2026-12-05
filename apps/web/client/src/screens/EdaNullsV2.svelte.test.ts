@@ -1,0 +1,189 @@
+import type { NullsBox, NullsTile, NullsV2 } from '@datahub/contracts/eda';
+import { TOKENS_CSS } from '@datahub/ui/foundations/testing.js';
+import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { tick } from 'svelte';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TEXTS } from '../texts/index.js';
+import EdaNullsV2 from './EdaNullsV2.svelte';
+
+// The result of Nulls on the page of a cell in edaV2 (DEC-ED-95 to DEC-ED-105), as drawn in
+// docs/design/screens/edav2-nulls.js. ECharts is stood in for, as jsdom lays out nothing: the tests read the option the
+// treemap is given and play a click on it.
+
+type Handler = (event: unknown) => void;
+const { charts, init } = vi.hoisted(() => {
+  class StandIn {
+    readonly options: Record<string, unknown>[] = [];
+    readonly handlers = new Map<string, Handler>();
+    setOption(option: Record<string, unknown>) {
+      this.options.push(option);
+    }
+    setTheme() {}
+    on(name: string, handler: Handler) {
+      this.handlers.set(name, handler);
+    }
+    getZr() {
+      return { on() {} };
+    }
+    dispatchAction() {}
+    resize() {}
+    dispose() {}
+  }
+  const charts: StandIn[] = [];
+  return { charts, init: () => charts[charts.push(new StandIn()) - 1] };
+});
+vi.mock('@datahub/ui/primitives/echarts.js', () => ({ init, localeOf: (language: string) => (language === 'nl' ? 'NL' : 'EN') }));
+
+let style: HTMLStyleElement;
+beforeAll(() => addTexts(TEXTS));
+beforeEach(() => {
+  charts.length = 0;
+  setLanguage('en');
+  style = document.head.appendChild(document.createElement('style'));
+  style.textContent = TOKENS_CSS;
+});
+afterEach(() => {
+  cleanup();
+  style.remove();
+  setLanguage('en');
+});
+
+const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
+/** A tile with its rows and shares among 1,412 empty and 40,454 filled rows. */
+const tile = <T extends object>(kind: T, empty: number, filled: number): NullsTile =>
+  ({ ...kind, empty, filled, emptyShare: empty / 1412, filledShare: filled / 40454, shade: Math.min(1, Math.max(0, empty / 1412 - filled / 40454) / 0.3) }) as unknown as NullsTile;
+const box = (field: string, cut: NullsBox['cut'], tiles: NullsTile[]): NullsBox => {
+  const differs = tiles.map((one) => one.emptyShare - one.filledShare);
+  return { field, cut, differ: differs.reduce((sum, one) => sum + Math.max(0, one), 0), lean: differs.indexOf(Math.max(...differs)), tiles };
+};
+const FIELDS = [
+  { name: 'lead_id', type: 'STRING' },
+  { name: 'created_at', type: 'TIMESTAMP' },
+  { name: 'lead_source', type: 'STRING' },
+  { name: 'asking_price', type: 'INT64' },
+  { name: 'loan_amount', type: 'INT64' },
+];
+// asking_price of Credit leads, empty in 1,412 of its 41,866 rows, as the prototype has it.
+const SOURCE = box('lead_source', 'values', [tile({ kind: 'value', value: 'app' }, 904, 6076), tile({ kind: 'value', value: 'web' }, 170, 12390), tile({ kind: 'rest', values: 30, shown: ['app', 'web'] }, 338, 21988)]);
+const CREATED = box('created_at', 'forks', [tile({ kind: 'fork', from: '2023-12-01', before: '2024-07-01' }, 760, 7240), tile({ kind: 'fork', from: '2024-07-01', before: '2027-01-01' }, 652, 33214)]);
+const LOAN = box('loan_amount', 'bins', [tile({ kind: 'bin', from: null, before: null }, 1412, 40454)]);
+const RESULT: NullsV2 = { rows: 41866, empty: 1412, role: null, by: ['lead_id', 'created_at', 'lead_source', 'loan_amount'], boxes: [SOURCE, CREATED, LOAN], few: null, issue: false };
+
+/** The treemap drawn, once ECharts has loaded and its first option is set. */
+async function drawn() {
+  await waitFor(() => expect(charts.at(-1)?.options.length).toBeGreaterThan(0));
+  return charts.at(-1)!;
+}
+type Node = { id: string; name: string; value: number; children?: Node[]; label?: { show: boolean } };
+const nodesOf = (option: Record<string, unknown>) => (option.series as { data: Node[] }[])[0]!.data;
+
+describe('Nulls on the page of its cell (DEC-ED-95 to DEC-ED-105)', () => {
+  it('says how often the field is empty and what its empty rows differ most by, a box per Key Field, the one that differs most first (DEC-ED-96, DEC-ED-97)', async () => {
+    const onsettings = vi.fn();
+    render(EdaNullsV2, { result: RESULT, field: 'asking_price', fields: FIELDS, groupings: 6, onsettings });
+    expect(text(document.querySelector('.says'))).toBe(
+      'asking_price is empty in 1,412 of 41,866 rows (3.4%). By lead_source its empty rows differ most from the filled ones, 49%: app holds 64% of them, against 15% of the filled rows.',
+    );
+    const chart = await drawn();
+    const boxes = nodesOf(chart.options.at(-1)!);
+    expect(boxes.map((one) => [one.name, one.value])).toEqual([
+      ['lead_source', 100],
+      ['created_at', 100],
+      ['loan_amount', 100],
+    ]);
+    // Each tile its share of the empty rows; in the overview words only from 14% of them.
+    expect(boxes[0]?.children?.map((one) => [one.name, Math.round(one.value), one.label?.show])).toEqual([
+      ['app', 64, true],
+      ['web', 12, false],
+      ['the rest of the 30 values', 24, true],
+    ]);
+    expect(boxes[1]?.children?.map((one) => one.name.replace(/\s+/g, ' '))).toEqual(['Dec 2023 – Jun 2024', 'Jul 2024 – Dec 2026']);
+    // A number without a cut: one bin, any value.
+    expect(boxes[2]?.children?.map((one) => one.name)).toEqual(['any value']);
+    // What it is grouped by opens the settings.
+    await fireEvent.click(screen.getByRole('button', { name: 'Grouped by 4 of 6 Key Fields · in the settings' }));
+    expect(onsettings).toHaveBeenCalled();
+    // The table Per Key Field: how much each differs, and the value its empty rows lean to most.
+    const table = within(screen.getByRole('region', { name: 'Per Key Field' }));
+    expect(table.getAllByRole('row').map((row) => [...row.children].map((cell) => text(cell)).join(' | '))).toEqual([
+      'Key Field | Its empty rows differ | The value they lean to most | Share of the empty rows | Share of the filled rows',
+      'lead_source | 49% | app | 64% | 15%',
+      'created_at | 36% | Dec 2023 – Jun 2024 | 54% | 18%',
+      'loan_amount | 0% | any value | 100% | 100%',
+    ]);
+  });
+
+  it('zooms into a Key Field on a click, selects a tile there, read as the Row filter, with Zoom into this and Dig into it (DEC-ED-79, DEC-ED-98)', async () => {
+    const onzoom = vi.fn();
+    render(EdaNullsV2, { result: RESULT, field: 'asking_price', fields: FIELDS, onzoom, digHref: () => '/dig' });
+    const chart = await drawn();
+    const click = chart.handlers.get('click')!;
+    click({ data: { id: JSON.stringify(['created_at']) } });
+    await tick();
+    expect(nodesOf(chart.options.at(-1)!).map((one) => one.name)).toEqual(['created_at']);
+    expect(screen.getByRole('button', { name: 'All Key Fields' })).toBeTruthy();
+    click({ data: { id: JSON.stringify(['created_at', 'fork:2023-12-01']) } });
+    await tick();
+    const bar = document.querySelector('.selon');
+    expect(text(bar)).toContain('Selected: the rows where asking_price is null and the day of created_at is from 1 Dec 2023 until 30 Jun 2024');
+    expect(text(bar?.querySelector('.meta') ?? null)).toBe('760 rows · 54% of the empty rows, against 18% of the filled rows');
+    expect(screen.getByRole('link', { name: 'Dig into it' }).getAttribute('href')).toBe('/dig');
+    await fireEvent.click(screen.getByRole('button', { name: 'Zoom into this' }));
+    expect(onzoom).toHaveBeenLastCalledWith(
+      {
+        label: expect.stringMatching(/^its empty rows with created_at Dec 2023\s–\sJun 2024$/),
+        selection: {
+          where: [
+            { kind: 'empty', field: 'asking_price' },
+            { kind: 'range', field: 'created_at', from: '2023-12-01', before: '2024-07-01' },
+          ],
+        },
+      },
+      { kind: 'tile', key: 'created_at', tile: 'fork:2023-12-01' },
+      true,
+    );
+    // A row of the table zooms into its Key Field and selects the value its empty rows lean to most.
+    await fireEvent.click(screen.getByTitle('Zoom into lead_source and select app'));
+    expect(nodesOf(chart.options.at(-1)!).map((one) => one.name)).toEqual(['lead_source']);
+    expect(text(document.querySelector('.selon .meta'))).toBe('904 rows · 64% of the empty rows, against 15% of the filled rows');
+    await fireEvent.click(screen.getByRole('button', { name: 'All Key Fields' }));
+    expect(document.querySelector('.selon')).toBeNull();
+  });
+
+  it('shows again the tile the address names, its query opened without running it', async () => {
+    const onzoom = vi.fn();
+    render(EdaNullsV2, { result: RESULT, field: 'asking_price', fields: FIELDS, onzoom, part: { kind: 'tile', key: 'lead_source', tile: 'rest' } });
+    await waitFor(() => expect(onzoom).toHaveBeenCalledWith(expect.objectContaining({ label: 'its empty rows with lead_source the rest of the 30 values' }), { kind: 'tile', key: 'lead_source', tile: 'rest' }, false));
+    expect(text(document.querySelector('.selon'))).toContain('Selected: the rows where asking_price is null and lead_source is none of app, web');
+  });
+
+  it('shows the rows themselves under 30 empty rows, only the sentence without any, and proposes an Issue on a field that holds a role (DEC-ED-102, DEC-ED-104)', async () => {
+    const onzoom = vi.fn();
+    const few: NullsV2 = {
+      rows: 41866,
+      empty: 2,
+      role: 'happenedAt',
+      by: ['lead_id', 'lead_source'],
+      boxes: [],
+      few: { fields: ['lead_id', 'created_at', 'lead_source'], rows: [['lead-1', null, 'web'], ['lead-2', null, null]] },
+      issue: true,
+    };
+    render(EdaNullsV2, { result: few, field: 'created_at', fields: FIELDS, onzoom });
+    expect(text(document.querySelector('.says'))).toBe(
+      'created_at is empty in 2 of 41,866 rows (0.00%). It holds the role When it happened of its model type, so it may never be empty. Too few to tell what they have in common: here are the rows themselves.',
+    );
+    expect(text(screen.getByRole('status'))).toContain('Data Hub proposes an Issue on created_at: “Empty in 2 rows, while it holds the role When it happened of its model type and may never be empty.”');
+    const rows = within(screen.getByRole('region', { name: 'The empty rows' }));
+    expect(rows.getAllByRole('row').map((row) => [...row.children].map((cell) => text(cell)).join(' '))).toEqual(['lead_id created_at lead_source', 'lead-1 empty web', 'lead-2 empty empty']);
+    await fireEvent.click(rows.getByRole('button', { name: 'Zoom into this' }));
+    expect(onzoom).toHaveBeenLastCalledWith({ label: 'its 2 empty rows', selection: { where: [{ kind: 'empty', field: 'created_at' }] } }, { kind: 'few' }, true);
+    await fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(charts).toHaveLength(0);
+    cleanup();
+
+    render(EdaNullsV2, { result: { ...RESULT, empty: 0, boxes: [] }, field: 'asking_price', fields: FIELDS });
+    expect(text(document.querySelector('.nl'))).toBe('asking_price is never empty: in none of its 41,866 rows.');
+  });
+});
