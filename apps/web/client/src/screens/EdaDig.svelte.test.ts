@@ -113,7 +113,7 @@ const RAN: DigAnswer = { state: 'ran', selection: SAYS_NOTHING, result: FOUND, r
 /** A fake eda, its dig answering one answer after the other, the last one again. */
 function clientWith(...answers: DigAnswer[]) {
   const dig = vi.fn(async (_id: string, _selection: Selection, _approve?: boolean) => answers.length > 1 ? (answers.shift() as DigAnswer) : (answers[0] as DigAnswer));
-  const client = { get: vi.fn(async () => viewOf()), dig, run: vi.fn(), read: vi.fn(), list: vi.fn(), start: vi.fn() } as unknown as EdaClient;
+  const client = { get: vi.fn(async () => viewOf()), dig, run: vi.fn(), read: vi.fn(), start: vi.fn() } as unknown as EdaClient;
   return { client, dig };
 }
 

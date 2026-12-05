@@ -2,7 +2,7 @@ import type { RelationshipsResult } from '@datahub/contracts/eda';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { TEXTS } from '../texts/index.js';
-import { boundsFrom, entityOf, flowOf, listSql, rangeName, relationFinding, valueName } from './edaRelations.js';
+import { boundsFrom, entityOf, flowOf, rangeName, relationFinding, valueName } from './edaRelations.js';
 import { relationSentence, saidText } from './edaWords.js';
 
 beforeAll(() => {
@@ -120,27 +120,6 @@ describe('the words around a relationship', () => {
   it('keeps a finding on the whole table, its label at most 200 characters (TR-ED-16)', () => {
     expect(relationFinding('the values without a row', { kind: 'none' })).toEqual({ label: 'the values without a row', selection: { where: [] }, relation: { kind: 'none' } });
     expect(relationFinding('x'.repeat(250), { kind: 'value', value: 'web' }).label).toHaveLength(200);
-  });
-
-  it('prepares a new query on a list: its whole rows, and its rows per identifier, the names between backticks (DEC-ED-50)', () => {
-    expect(listSql('immo-prod.mart.lead_sources', 'source_code', 'Lead sources')).toBe(
-      [
-        '-- Lead sources: its whole rows, and its rows per source_code.',
-        'with whole_rows as (',
-        '  select *',
-        '  from `immo-prod.mart.lead_sources`',
-        '),',
-        'rows_per_identifier as (',
-        '  select `source_code`, count(*) as row_count',
-        '  from whole_rows',
-        '  group by `source_code`',
-        ')',
-        'select *',
-        'from whole_rows',
-      ].join('\n'),
-    );
-    expect(listSql('p.d.t', 'a`b', 'Two\nlines')).toContain('-- Two lines:');
-    expect(listSql('p.d.t', 'a`b', 'x')).toContain('group by `a\\`b`');
   });
 });
 

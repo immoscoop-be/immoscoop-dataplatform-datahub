@@ -867,24 +867,3 @@ export function boundsFrom(typed: readonly string[]): number[] | null {
   return bounds;
 }
 
-/** A name for BigQuery between backticks, a backtick in it escaped. */
-const quoted = (name: string): string => `\`${name.replaceAll('`', '\\`')}\``;
-
-/**
- * The SQL of a new query on a list (DEC-ED-50, DEC-UX-408), prepared to play with: a CTE of its whole rows and one of
- * its rows per identifier, the field that carries the identity, its whole rows as the result.
- */
-export function listSql(key: string, field: string, name: string): string {
-  return `-- ${name.replaceAll('\n', ' ')}: its whole rows, and its rows per ${field}.
-with whole_rows as (
-  select *
-  from ${quoted(key)}
-),
-rows_per_identifier as (
-  select ${quoted(field)}, count(*) as row_count
-  from whole_rows
-  group by ${quoted(field)}
-)
-select *
-from whole_rows`;
-}
