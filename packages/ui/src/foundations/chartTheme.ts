@@ -9,6 +9,7 @@ export const CHART_TOKENS = [
   '--font-family',
   '--text-small',
   '--text-meta',
+  '--weight-regular',
   '--radius-chip',
   '--col-olive',
   '--text-primary',
@@ -33,6 +34,15 @@ function pixels(tokens: ChartTokens, name: ChartToken): number {
   return Number.parseFloat(value);
 }
 
+/** A weight of the font, such as `400`, as the number ECharts takes. */
+function weight(tokens: ChartTokens, name: ChartToken): number {
+  const value = tokens[name].trim();
+  if (!/^\d+$/.test(value)) {
+    throw new Error(`${name} is not a weight: "${value}"`);
+  }
+  return Number(value);
+}
+
 /**
  * A colour at an opacity, as `rgba()`: ECharts reads no `color-mix()`. A colour token is a hex colour, or `rgb()` or
  * `rgba()`, whose own opacity gives way to this one.
@@ -54,7 +64,8 @@ export function withOpacity(colour: string, opacity: number): string {
 
 /**
  * The ECharts theme of one theme of the page, from its tokens: the series in olive, the words in the font of the page,
- * the axes and grid lines in its tints, the labels muted, the tooltip on the reading surface, and the zoom chart and the
+ * the title of a part of a chart, such as the lane of Notes, in its secondary words at the size of a meta line, the axes
+ * and grid lines in its tints, the labels muted, the tooltip on the reading surface, and the zoom chart and the
  * brush in the colours of the prototypes. A brush adds the toolbox of ECharts to a chart, which stays hidden: a click or a
  * drag on the chart selects (DEC-UX-424).
  */
@@ -86,6 +97,7 @@ export function chartTheme(tokens: ChartTokens) {
     color: [series],
     backgroundColor: 'transparent',
     textStyle: { fontFamily: font, color: text },
+    title: { textStyle: { fontFamily: font, fontSize: meta, fontWeight: weight(tokens, '--weight-regular'), color: secondary } },
     timeAxis: along(),
     categoryAxis: along(),
     valueAxis: values(),

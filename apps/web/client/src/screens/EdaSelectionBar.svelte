@@ -14,8 +14,9 @@
    * selection of Date range without rows has no Zoom into this, as its query would return nothing (DEC-ED-94 (5)).
    * Before anything is selected, how to select.
    *
-   * Write a Note on the selection, with its Scope filled in, is phase B of edaV2: `note` is the place for its button,
-   * between Zoom into this and Dig into it, given the selection and its conditions.
+   * Write a Note on the selection, its Scope filled in with it (DEC-UX-420): `note` is its button, between Zoom into this
+   * and Dig into it, given the selection and its conditions, as the sentence reads them; the cell gives it to whoever may
+   * write Notes.
    *
    * A selection is a stretch of days or steps by default (Volume over time, Date range); a chart that selects something
    * else, such as a tile of the treemap of Nulls, says what it selected as conditions and in words itself.
@@ -49,8 +50,8 @@
     zoom?: () => void;
     digHref?: string;
     onclear: () => void;
-    /** The place of Write a Note (phase B): its button, given the selection. */
-    note?: Snippet<[S]>;
+    /** Write a Note on the selection: its button, given the selection and its conditions. */
+    note?: Snippet<[S, Condition[]]>;
   } = $props();
 
   /** A stretch of days or steps, the selection of a chart over time. */
@@ -77,7 +78,7 @@
       {#if zoom}
         <Button title={t('edaV2.sel.zoom.title')} onclick={zoom}><Icon name="magnifying-glass-plus" />{t('edaV2.zoom')}</Button>
       {/if}
-      {@render note?.(selection)}
+      {@render note?.(selection, conditionsNow)}
       {#if digHref}
         <Button variant="outline" href={digHref} title={t('edaV2.sel.dig.title')}><Icon name="shovel" />{t('edaV2.sel.dig')}</Button>
       {/if}

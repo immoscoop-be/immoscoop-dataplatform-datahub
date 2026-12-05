@@ -1,4 +1,5 @@
 import { addDays, type DateRangeV2, type VolumeV2 } from '@datahub/contracts/eda';
+import type { Note } from '@datahub/contracts/notes';
 import { TOKENS_CSS } from '@datahub/ui/foundations/testing.js';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
@@ -187,6 +188,64 @@ describe('Volume over time on the page of its cell (DEC-ED-81 to DEC-ED-86)', ()
     expect(screen.getByRole('button', { name: 'Per day' }).getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(screen.getByRole('button', { name: 'Back to 365 days' }));
     expect(chart.actions.at(-1)).toEqual({ type: 'brush', areas: [] });
+  });
+
+  it('draws the Notes the table lists in a lane over the chart, each over its days, and opens one on a click (DEC-UX-420)', async () => {
+    const NOTE: Pick<Note, 'resourceId' | 'body' | 'about' | 'signal' | 'addedBy' | 'addedAt' | 'changedBy' | 'changedAt' | 'removed' | 'status' | 'inForce'> = {
+      resourceId: 'r1',
+      body: '',
+      about: [],
+      signal: null,
+      addedBy: 'An Claes',
+      addedAt: '2026-11-22T10:00:00Z',
+      changedBy: null,
+      changedAt: null,
+      removed: null,
+      status: 'open',
+      inForce: true,
+    };
+    const notes: Note[] = [
+      { ...NOTE, code: 'GAP-7', number: 7, type: 'gap', title: 'The fair of 20 November.', conditions: [{ field: 'created_at', operator: 'between', values: ['2026-11-20', '2026-11-21'] }], origin: { kind: 'eda', probe: 'volumeOverTime', field: 'created_at', run: null } },
+      { ...NOTE, code: 'OBS-8', number: 8, type: 'observation', status: null, title: 'A new form since 25 November.', conditions: [{ field: 'created_at', operator: 'ge', values: ['2026-11-25'] }], origin: { kind: 'web' } },
+      { ...NOTE, code: 'ISS-9', number: 9, type: 'issue', title: 'Test leads in the app.', conditions: [], origin: { kind: 'web' } },
+    ];
+    const onopennote = vi.fn();
+    const { rerender } = render(EdaVolumeV2, { result: VOLUME, field: 'created_at', fields: FIELDS, notes, onopennote });
+    const chart = await drawn();
+    const option = chart.options[0] as { title: { id?: string; text: string }[]; grid: unknown[]; series: (Series & { renderItem?: (params: unknown, api: unknown) => { children: { type: string; style: { text?: string } }[] } | null })[] };
+    // Its title says what it draws and what it does not; the chart's own title goes under it, on a grid of its own.
+    expect(option.title.map((one) => one.text)).toEqual(['Notes on a period of created_at  ·  1 more listed below holds on no period of it', 'Rows a day']);
+    expect(option.grid).toHaveLength(2);
+    const lane = option.series.find((one) => one.id === 'notes')!;
+    expect(lane.data).toEqual([
+      [msOf('2026-11-20'), msOf('2026-11-22'), 0],
+      [msOf('2026-11-25'), msOf('2026-12-06'), 0],
+    ]);
+    // Each a bar over its days, its code inside it where it fits.
+    const api = { coord: ([time, row]: [number, number]) => [52 + ((time - msOf('2026-11-02')) / 86_400_000) * 30, 10 + row * 12] };
+    const bar = lane.renderItem?.({ dataIndex: 0, coordSys: { x: 52, width: 1020, height: 36 } }, api);
+    expect(bar?.children.map((one) => one.type)).toEqual(['rect', 'text']);
+    expect(bar?.children[1]?.style.text).toBe('GAP-7');
+    // A strange case a Note of this EDA-Probe holds on carries its code: someone looked at it already.
+    const cases = within(screen.getByRole('region', { name: 'Strange cases' })).getAllByRole('listitem');
+    expect(cases.map((one) => one.querySelector('.pill.code')?.textContent ?? null)).toEqual([null, 'GAP-7']);
+    // Pointed at, its days light up on the chart; a click opens it.
+    chart.handlers.get('mouseover')?.({ seriesId: 'notes', dataIndex: 1 });
+    expect((chart.options.at(-1) as { series: { id: string; markArea: { data: unknown[] } }[] }).series[0]).toMatchObject({ id: 'band', markArea: { data: [[{ xAxis: msOf('2026-11-25') }, { xAxis: msOf('2026-12-06') }]] } });
+    chart.handlers.get('mouseout')?.({ seriesId: 'notes', dataIndex: 1 });
+    expect(chart.options.at(-1)).toEqual({ series: [{ id: 'band', markArea: { data: [] } }] });
+    chart.handlers.get('click')?.({ seriesId: 'notes', dataIndex: 0 });
+    expect(onopennote).toHaveBeenCalledWith('GAP-7');
+    // Other Notes listed: only the lane is drawn again, the zoom of the chart kept.
+    await rerender({ notes: [] });
+    await waitFor(() => expect(chart.options.at(-1)).toEqual({ title: [{ id: 'lane', text: 'Notes on a period of created_at: none' }], yAxis: [{ id: 'lane', max: 1.5 }], series: [{ id: 'notes', data: [] }] }));
+    cleanup();
+    charts.length = 0;
+    // Without the Notes, no lane.
+    render(EdaVolumeV2, { result: VOLUME, field: 'created_at', fields: FIELDS });
+    const plain = (await drawn()).options[0] as { title?: unknown; series: Series[] };
+    expect(plain.title).toBeUndefined();
+    expect(plain.series.some((one) => one.id === 'notes')).toBe(false);
   });
 
   it('shows again what the address names, its query opened without running it (DEC-ED-86)', async () => {

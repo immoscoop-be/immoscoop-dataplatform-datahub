@@ -88,8 +88,11 @@
     canWrite: boolean;
     /** Opens a Note to change it at once, rather than to read it. */
     editing?: boolean;
-    /** What a new Note starts with, such as the field and the EDA-Probe of an EDA cell. */
-    start?: { conditions?: Condition[]; about?: string[]; origin?: NoteOrigin };
+    /**
+     * What a new Note starts with, such as the field and the EDA-Probe of an EDA cell; its kind and title too where Data
+     * Hub proposes the Note, such as the Issue Nulls proposes (DEC-ED-104). Each can still be changed before it is saved.
+     */
+    start?: { type?: NoteType; title?: string; conditions?: Condition[]; about?: string[]; origin?: NoteOrigin };
     probeName: (probe: ProbeKey) => string;
     /** Where the result of the EDA a Note came from opens; none where it does not. */
     originHref?: (origin: Extract<NoteOrigin, { kind: 'eda' }>) => string | undefined;
@@ -118,11 +121,11 @@
   let saved = $state(0);
   let savedCode = $state('');
 
-  /** Starts writing: a new Note empty, but for where it came from; a Note as it is. */
+  /** Starts writing: a new Note empty, but for what it starts with; a Note as it is. */
   function write() {
-    kind = note?.type ?? null;
+    kind = note?.type ?? start.type ?? null;
     status = note?.status ?? 'open';
-    title = note?.title ?? '';
+    title = note?.title ?? start.title ?? '';
     body = note?.body ?? '';
     conditions = structuredClone($state.snapshot(note?.conditions ?? start.conditions ?? []));
     about = [...(note?.about ?? start.about ?? [])];

@@ -1,10 +1,15 @@
-import type { Note, NoteOrigin } from '@datahub/contracts/notes';
+import type { Note, NoteOrigin, NoteType } from '@datahub/contracts/notes';
 import type { Condition } from '@datahub/contracts/row-filter';
 import { markOf, type NoteMark } from '@datahub/ui/components/notes.js';
 import type { ResourceDetail } from './catalogue.js';
 
-/** What a new Note starts with, such as the field and the EDA-Probe of an EDA cell. */
+/**
+ * What a new Note starts with, such as the field and the EDA-Probe of an EDA cell; its kind and title where Data Hub
+ * proposes the Note, such as the Issue Nulls proposes (DEC-ED-104).
+ */
 export interface NoteStart {
+  type?: NoteType;
+  title?: string;
   conditions?: Condition[];
   about?: string[];
   origin?: NoteOrigin;

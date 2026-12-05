@@ -16,6 +16,7 @@
   import { useLearning } from '../lib/learning-context.js';
   import type { Note } from '@datahub/contracts/notes';
   import type { CardChanges, Catalogue, Collection, DescribeAttribute, LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
+  import { filterFieldsOf } from '../lib/notes.js';
   import { noteDesk } from '../lib/notes.svelte.js';
   import { can, canWith, reach, removable, type Permissions } from '../lib/permissions.js';
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
@@ -287,6 +288,13 @@
       (updated) => resource.id === id && void changed(updated),
       (error: unknown) => console.error(`${resource.displayName} could not be read again`, error),
     );
+    // Its EDA too, as a Note written from a result gives its cell its colour (DEC-ED-78).
+    if (explore && edaFor === id) {
+      explore.client.get(id).then(
+        (found) => resource.id === id && found && (edaView = found),
+        (error: unknown) => console.error(`The EDA of ${resource.displayName} could not be read again`, error),
+      );
+    }
   });
 
   /** Who manages its Collection, once it is in one and has an Owner (FR-RC-15). */
@@ -746,6 +754,13 @@
       onstart={startHere}
       go={explore.go}
       onquery={explore.onquery}
+      notes={{
+        list: notes,
+        fields: filterFieldsOf(resource),
+        canWrite: describes('gaps'),
+        open: (code) => noteDesk.open(code, resource),
+        write: (start) => noteDesk.add(resource, describes('gaps'), start),
+      }}
     />
   {:else if tab === 'lineage'}
     <ResourceLineage {resource} {catalogue} />
