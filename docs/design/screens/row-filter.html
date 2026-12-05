@@ -5,10 +5,11 @@
   an operator its data type allows, and the value to match on, which the checks on null do without. One component,
   in row-filter.js and row-filter.css: the scope of a Note uses it for "Which rows" (notes-components), and anything
   else that picks rows may. The page shows it on the fields of Weekly lead volume, with a few fields added to show
-  every data type:
+  every data type. A condition reads as a sentence, on one line (DEC-UX-413): no where or and in front; a word with an
+  arrow opens a list (the field, how, true or false); a day keeps the icon of its calendar; a text or number is typed.
   1 · The filter, live, and how it reads back: in words, short, as the condition of a query, and as it is kept.
   2 · Its states: none yet, the list of fields, the operators of a date and of a text, a list of values, a moment and
-      true or false, the calendar, incomplete or wrong, and narrow, as in the sheet of a Note.
+      true or false, the calendar, incomplete or wrong, and in the sheet of a Note.
   3 · The operators per data type.
   The switch: ?theme=dark.
   Requirements: none yet: they follow the screens.
@@ -51,7 +52,8 @@
   .states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
   @media (max-width: 1150px) { .states { grid-template-columns: 1fr; } }
   .states .full { grid-column: 1 / -1; }
-  .narrow { max-width: 440px; background: var(--surface-solid); border-radius: var(--radius-md); padding: 14px; }
+  .narrow { max-width: 560px; background: var(--surface-solid); border-radius: var(--radius-lg); padding: 16px; }
+  .narrow .frame { padding: 12px 14px; }
   .foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--tint-hover); }
   .foot p { flex: 1; margin: 0; font-size: var(--text-meta); color: var(--text-muted); }
   table.ops { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
@@ -71,7 +73,7 @@
 <main class="main rp-main">
   <header class="rp-head">
     <h1>Row filter</h1>
-    <p>Which rows, as conditions joined by <b>and</b>, without grouping. Each condition has three parts: first a field, chosen from every field of the Resource; then an operator, of those its data type allows; then the value to match on, which the checks on null do without (<a href="../../requirements/functional/05-resource-card.md#dec-rc-44">DEC-RC-44</a>). A proposal, to decide in <a href="../principles.md#op-ux-157">OP-UX-157</a>.</p>
+    <p>Which rows, as conditions joined by <b>and</b>, without grouping. Each condition has three parts: first a field, chosen from every field of the Resource; then an operator, of those its data type allows; then the value to match on, which the checks on null do without (<a href="../../requirements/functional/05-resource-card.md#dec-rc-44">DEC-RC-44</a>). A condition reads as a sentence, on one line: a word with an arrow opens a list, a day keeps the icon of its calendar, a text or a number is typed where it stands (<a href="../principles.md#dec-ux-413">DEC-UX-413</a>). A proposal, to decide in <a href="../principles.md#op-ux-157">OP-UX-157</a>.</p>
     <p>One component. A Note uses it for the rows it holds on (<a href="notes-components.html">Notes, the components</a>); whatever else picks rows later can use the same. It always becomes the condition of a query, with its values as parameters, never as free SQL. Drawn on the fields of <b>Weekly lead volume</b>, with a few fields added to show every data type.</p>
   </header>
 
@@ -97,19 +99,19 @@
   <!-- ───────────── 2 · States ───────────── -->
   <section class="rp-sec card" aria-labelledby="h-states">
     <h2 id="h-states"><span class="n">2</span>Its states</h2>
-    <p class="lead">Each drawn as it is, and live as well. A list opens under its button and closes with Escape or a click beside it; the arrows move through it, Enter picks. In the list of operators, typing one picks it too: <span class="mono">!=</span>, <span class="mono">&lt;=</span>, <span class="mono">in</span>, <span class="mono">between</span>, <span class="mono">null</span>.</p>
+    <p class="lead">Each drawn as it is, and live as well. A new condition is filled in the order it reads: its field, then how, which opens by itself once the field is chosen, then the value, which takes the focus. A list opens under its word and closes with Escape or a click beside it; the arrows move through it, Enter picks. In the list of operators, typing one picks it too: <span class="mono">!=</span>, <span class="mono">&lt;=</span>, <span class="mono">in</span>, <span class="mono">between</span>, <span class="mono">null</span>.</p>
     <div class="states">
       <div class="frame"><p class="frame-title">No condition yet: every row</p><div id="s-empty"></div></div>
-      <div class="frame"><p class="frame-title">One condition, the operator <b>is null</b>: no value to give</p><div id="s-null"></div></div>
+      <div class="frame"><p class="frame-title">One condition, <b>is null</b>: no value to give</p><div id="s-null"></div></div>
       <div class="frame" style="min-height: 560px"><p class="frame-title">A new condition opens the list of fields: found by name or description, each with its type; the Date Field marked; a field with no one value to compare greyed, with why</p><div id="s-fields"></div></div>
-      <div class="frame" style="min-height: 560px"><p class="frame-title">The operators of a date: in words of days; between includes both days</p><div id="s-opdate"></div></div>
-      <div class="frame" style="min-height: 450px"><p class="frame-title">The operators of a text: no less or more than; contains as an addition</p><div id="s-optext"></div></div>
-      <div class="frame" style="min-height: 450px"><p class="frame-title">The calendar of Data Hub's date field (DEC-UX-399): the days between shaded; a day can also be typed, day first</p><div id="s-cal"></div></div>
-      <div class="frame"><p class="frame-title">A list of values, for <b>in</b> and <b>not in</b>: Enter or a comma after each; ≠ and not in say that rows without a value are left out</p><div id="s-list"></div></div>
-      <div class="frame"><p class="frame-title">A moment is compared on its day; true or false is a choice of two</p><div id="s-moment"></div></div>
-      <div class="frame full"><p class="frame-title">Incomplete or wrong: each condition says, in one line, what it still needs; Save waits until every condition is complete</p><div id="s-bad"></div>
+      <div class="frame" style="min-height: 560px"><p class="frame-title">How, for a date: in words of days; the symbol in front, as a query writes it</p><div id="s-opdate"></div></div>
+      <div class="frame" style="min-height: 450px"><p class="frame-title">How, for a text: no less or more than; contains as an addition</p><div id="s-optext"></div></div>
+      <div class="frame" style="min-height: 450px"><p class="frame-title">A day is typed, day first, or chosen in the calendar of Data Hub's date field (DEC-UX-399), the days between shaded</p><div id="s-cal"></div></div>
+      <div class="frame"><p class="frame-title">A list of values, for <b>is one of</b> and <b>is none of</b>, as chips on the line: Enter or a comma after each; the ⓘ says that rows without a value are left out</p><div id="s-list"></div></div>
+      <div class="frame"><p class="frame-title">A moment is compared on its day, as its ⓘ says; true or false is a word with a list of two</p><div id="s-moment"></div></div>
+      <div class="frame full"><p class="frame-title">Incomplete or wrong: the part is marked and one line under it says what it still needs; Save waits until every condition is complete</p><div id="s-bad"></div>
         <div class="foot"><p id="s-bad-foot"></p><button type="button" class="btn-quiet">Cancel</button><button type="button" class="btn-primary" disabled>Save</button></div></div>
-      <div class="frame full"><p class="frame-title">Narrow, as in the sheet of a Note: the value goes under its field and operator</p><div class="narrow"><div id="s-narrow"></div></div></div>
+      <div class="frame full"><p class="frame-title">In the sheet of a Note, the wide one: still one line per condition</p><div class="narrow"><div class="frame"><div id="s-narrow"></div></div></div></div>
     </div>
   </section>
 
@@ -177,7 +179,7 @@
   ];
   const badFoot = () => { const n = bad.filter((c) => RF.problem(c, FIELDS)).length; $('#s-bad-foot').textContent = n ? `${n} ${n === 1 ? 'condition' : 'conditions'} to complete, then Save.` : 'Goes into the history, with your name.'; };
   state('#s-bad', bad, { strict: true, onChange: badFoot }); badFoot();
-  state('#s-narrow', [{ field: 'week_start', op: 'between', values: ['2026-03-02', '2026-03-15'] }, { field: 'lead_source', op: 'in', values: ['app', 'partner'] }]);
+  state('#s-narrow', [{ field: 'week_start', op: 'between', values: ['2026-03-02', '2026-03-15'] }, { field: 'lead_source', op: 'in', values: ['app', 'partner'] }, { field: 'lead_count', op: 'ge', values: [10] }]);
 
   // 3 · Operators per data type
   const COLS = [['STRING', 'text'], ['INT64', 'int'], ['NUMERIC', 'decimal'], ['FLOAT64', 'float'], ['BOOL', 'bool'], ['DATE', 'date'], ['DATETIME · TIMESTAMP', 'moment']];

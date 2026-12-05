@@ -133,7 +133,8 @@
   .nt-foot { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
 
   /* 4 · Note sheet. */
-  .nsheet { padding: 22px 24px 18px; }
+  /* The wide sheet, as that of Fields and relations (DEC-UX-174, DEC-UX-414): a condition of the Row filter stays on one line */
+  .nsheet { padding: 22px 24px 18px; width: max(840px, var(--sheet-width)); }
   .nsheet .crumb { font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
   .nsheet .top { display: flex; align-items: flex-start; gap: 10px; }
   .nsheet .top h2 { flex: 1; line-height: 1.35; }

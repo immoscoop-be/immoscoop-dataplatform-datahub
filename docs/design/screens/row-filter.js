@@ -20,20 +20,20 @@
     : /^STRUCT/i.test(type) ? 'A record of fields: it has no one value to compare'
       : /^JSON/i.test(type) ? 'JSON: it has no one value to compare' : 'Its type has no value to compare');
 
-  // ── Operators: the symbol, as written in a query, in words per family, and what to know ──
+  // ── Operators: the symbol, as written in a query, and the words that read as a sentence, per family ──
   const OPS = {
-    eq: { sym: '=', sql: '=', n: 1, keys: ['='], words: { text: 'is', num: 'is', date: 'on', bool: 'is' } },
-    ne: { sym: '≠', sql: '!=', n: 1, keys: ['!=', '<>'], words: { text: 'is not', num: 'is not', date: 'not on' }, hint: 'leaves out the rows without a value', nullsOut: true },
-    lt: { sym: '<', sql: '<', n: 1, keys: ['<'], words: { num: 'less than', date: 'before' } },
-    le: { sym: '≤', sql: '<=', n: 1, keys: ['<='], words: { num: 'at most', date: 'on or before' } },
-    gt: { sym: '>', sql: '>', n: 1, keys: ['>'], words: { num: 'more than', date: 'after' } },
-    ge: { sym: '≥', sql: '>=', n: 1, keys: ['>='], words: { num: 'at least', date: 'on or after' } },
-    between: { sym: 'between', n: 2, keys: ['between'], words: { num: 'from … to', date: 'from … until' }, hint: 'both ends included' },
-    in: { sym: 'in', n: 'list', keys: ['in'], words: { text: 'is one of', num: 'is one of' } },
-    notIn: { sym: 'not in', n: 'list', keys: ['not in'], words: { text: 'is none of', num: 'is none of' }, hint: 'leaves out the rows without a value', nullsOut: true },
-    contains: { sym: 'contains', n: 1, keys: ['contains', 'like'], words: { text: 'has this text in it' }, hint: 'upper and lower case alike' },
-    isNull: { sym: 'is null', n: 0, keys: ['is null', 'null'], words: { any: 'has no value' } },
-    notNull: { sym: 'is not null', n: 0, keys: ['is not null', 'not null'], words: { any: 'has a value' } },
+    eq: { sym: '=', sql: '=', n: 1, keys: ['='], words: { any: 'is', date: 'is on' } },
+    ne: { sym: '≠', sql: '!=', n: 1, keys: ['!=', '<>'], words: { any: 'is not', date: 'is not on' }, hint: 'leaves out the rows without a value', nullsOut: true },
+    lt: { sym: '<', sql: '<', n: 1, keys: ['<'], words: { num: 'is less than', date: 'is before' } },
+    le: { sym: '≤', sql: '<=', n: 1, keys: ['<='], words: { num: 'is at most', date: 'is on or before' } },
+    gt: { sym: '>', sql: '>', n: 1, keys: ['>'], words: { num: 'is more than', date: 'is after' } },
+    ge: { sym: '≥', sql: '>=', n: 1, keys: ['>='], words: { num: 'is at least', date: 'is on or after' } },
+    between: { sym: 'between', n: 2, keys: ['between'], words: { num: 'is between … and …', date: 'is from … until …' }, hint: 'both ends included' },
+    in: { sym: 'in', n: 'list', keys: ['in'], words: { any: 'is one of' } },
+    notIn: { sym: 'not in', n: 'list', keys: ['not in'], words: { any: 'is none of' }, hint: 'leaves out the rows without a value', nullsOut: true },
+    contains: { sym: 'contains', n: 1, keys: ['contains', 'like'], words: { any: 'contains' }, hint: 'upper and lower case alike' },
+    isNull: { sym: 'is null', n: 0, keys: ['is null', 'null'], words: { any: 'is null' }, hint: 'has no value' },
+    notNull: { sym: 'is not null', n: 0, keys: ['is not null', 'not null'], words: { any: 'is not null' }, hint: 'has a value' },
   };
   const DATE_OPS = ['eq', 'ne', 'lt', 'le', 'gt', 'ge', 'between', 'isNull', 'notNull'];
   const ALLOWED = {
@@ -46,17 +46,10 @@
     moment: DATE_OPS,
   };
   const DEFAULT = { text: 'eq', int: 'eq', decimal: 'eq', float: 'ge', bool: 'eq', date: 'between', moment: 'between' };
-  const SYMBOLIC = new Set(['eq', 'ne', 'lt', 'le', 'gt', 'ge']);
-  const wordsOf = (op, kind) => { const w = OPS[op].words; return w.any || w[family(kind)] || ''; };
-  // In a sentence: "week_start is from 2 Mar 2026 until 15 Mar 2026".
-  const SAY = {
-    eq: { any: 'is {0}', date: 'is on {0}' }, ne: { any: 'is not {0}', date: 'is not on {0}' },
-    lt: { num: 'is less than {0}', date: 'is before {0}' }, le: { num: 'is at most {0}', date: 'is on or before {0}' },
-    gt: { num: 'is more than {0}', date: 'is after {0}' }, ge: { num: 'is at least {0}', date: 'is on or after {0}' },
-    between: { num: 'is from {0} to {1}', date: 'is from {0} until {1}' },
-    in: { any: 'is one of {list}' }, notIn: { any: 'is none of {list}' }, contains: { any: 'contains {0}' },
-    isNull: { any: 'is null' }, notNull: { any: 'is not null' },
-  };
+  // "is from … until …": the whole phrase in the list of operators; in the row its first words, and the word between the ends.
+  const wordsOf = (op, kind) => { const w = OPS[op].words; return w[family(kind)] || w.any || ''; };
+  const headOf = (op, kind) => wordsOf(op, kind).split(' … ')[0];
+  const joinOf = (op, kind) => (wordsOf(op, kind).split(' … ')[1] || '').replace(/\s*…$/, '');
 
   // ── Values: typed as a person writes them, kept as the data type has them ──
   const day = (d) => { if (!d) return ''; const [y, m, dd] = d.split('-'); return `${+dd} ${MONTHS[+m - 1]} ${y}`; };
@@ -120,8 +113,11 @@
     const m = (x) => `<span class="mono">${esc(x)}</span>`;
     const val = (v) => (empty(v) || v === null ? '…' : family(kind) === 'date' ? day(v) : m(show(v, kind)));
     const name = kind === 'moment' ? `the day of ${m(c.field)}` : m(c.field);
-    const t = SAY[c.op]; const tpl = t[family(kind)] || t.any;
-    return `${name} ${tpl.replace('{0}', val(c.values[0])).replace('{1}', val(c.values[1])).replace('{list}', (c.values.length ? c.values : ['']).map(val).join(', '))}`;
+    const n = OPS[c.op].n; const head = headOf(c.op, kind);
+    if (n === 0) return `${name} ${head}`;
+    if (n === 2) return `${name} ${head} ${val(c.values[0])} ${joinOf(c.op, kind)} ${val(c.values[1])}`;
+    if (n === 'list') return `${name} ${head} ${(c.values.length ? c.values : ['']).map(val).join(', ')}`;
+    return `${name} ${head} ${val(c.values[0])}`;
   }
   const range = (a, b) => {
     if (!a || !b) return `${day(a) || '…'} – ${day(b) || '…'}`;
@@ -172,34 +168,39 @@
   const stored = (conds) => conds.map((c) => ({ field: c.field, op: c.op, values: OPS[c.op]?.n === 0 ? [] : [...(c.values || [])] }));
   const storedText = (conds) => (conds.length ? `[\n${stored(conds).map((c) => `  { "field": ${JSON.stringify(c.field)}, "op": ${JSON.stringify(c.op)}, "values": [${c.values.map((v) => JSON.stringify(v)).join(', ')}] }`).join(',\n')}\n]` : '[]');
 
-  // ── The component ──
+  // ── The component: a condition reads as a sentence, on one line ──
+  // A word with an arrow opens a list: the field, the operator, true or false. A day keeps the icon of its calendar.
+  // A text or a number is typed where it stands, in a field as wide as what it holds.
   function mount(host, opts) {
     const o = { emptyText: 'No condition: every row.', addText: 'A condition', strict: false, today: '2026-12-05', onChange: () => {}, ...opts };
     const { fields } = o; const conds = o.conditions;
-    let open = o.open ? { q: '', ...o.open } : null; // { i, menu: 'field' | 'op' | 'cal', side, q, active, month }
+    let open = o.open ? { q: '', ...o.open } : null; // { i, menu: 'field' | 'op' | 'bool' | 'cal', side, q, active, month }
     let typed = ''; let typedAt = 0;
     host.classList.add('rf');
     const kindAt = (i) => kindOf(fieldOf(fields, conds[i].field)?.type);
     const prep = (c) => {
       c.values = c.values || [];
-      if (!c._raw) { const k = kindOf(fieldOf(fields, c.field)?.type); c._raw = OPS[c.op]?.n === 'list' || k === 'bool' ? [] : c.values.map((v) => show(v, k)); }
+      if (!c._raw) { const k = kindOf(fieldOf(fields, c.field)?.type); c._raw = OPS[c.op]?.n === 'list' || k === 'bool' ? [] : c.values.map((v) => (v === null ? '' : show(v, k))); }
       if (c._pending === undefined) c._pending = '';
     };
     conds.forEach(prep);
     if (open?.menu === 'cal' && !open.month) open.month = monthOf(open.i, open.side);
     const isOpen = (i, menu, side) => !!open && open.i === i && open.menu === menu && (side === undefined || open.side === side);
     const shown = (c) => c._touched || o.strict;
-    const badAt = (c, side) => { const k = kindOf(fieldOf(fields, c.field)?.type); return shown(c) && family(k) !== 'text' && c.values[side] === null; };
+    const badAt = (c, side) => { const k = kindOf(fieldOf(fields, c.field)?.type); return shown(c) && family(k) !== 'text' && (c.values[side] === null || (OPS[c.op]?.n === 2 && problem(c, fields).startsWith('The first'))); };
+    const missing = (c, part) => shown(c) && !!problem(c, fields) && part;
+    const caret = '<i class="ph ph-caret-down caret" aria-hidden="true"></i>';
 
-    function fieldButton(c, i) {
+    function fieldToken(c, i) {
       const f = fieldOf(fields, c.field);
-      return `<button type="button" class="rf-pick rf-field${f ? '' : ' empty'}" data-i="${i}" data-menu="field" aria-haspopup="listbox" aria-expanded="${isOpen(i, 'field')}" aria-label="Field${f ? `: ${esc(f.name)}` : ''}">`
-        + `${f ? `<span class="rf-name">${esc(f.name)}</span><span class="rf-type">${esc(f.type)}</span>` : '<span class="rf-name">Choose a field</span>'}<i class="ph ph-caret-down caret" aria-hidden="true"></i></button>`;
+      return `<span class="rf-slot"><button type="button" class="rf-tok rf-tok-field${f ? '' : ' empty'}${!f && missing(c, true) ? ' bad' : ''}" data-i="${i}" data-menu="field" aria-haspopup="listbox" aria-expanded="${isOpen(i, 'field')}" ${f ? `title="${esc(f.name)} · ${esc(f.type)}"` : ''} aria-label="Field${f ? `: ${esc(f.name)}, ${esc(f.type)}` : ''}">`
+        + `<span class="rf-t">${f ? esc(f.name) : 'a field'}</span>${caret}</button>${isOpen(i, 'field') ? fieldMenu(c, i) : ''}</span>`;
     }
-    function opButton(c, i, kind) {
-      const op = kind && OPS[c.op];
-      const label = !op ? '<span class="rf-name">operator</span>' : SYMBOLIC.has(c.op) ? `<span class="rf-sym">${op.sym}</span><span class="rf-w">${esc(wordsOf(c.op, kind))}</span>` : `<span class="rf-sym">${op.sym}</span>`;
-      return `<button type="button" class="rf-pick rf-op${op ? '' : ' empty'}" data-i="${i}" data-menu="op" aria-haspopup="listbox" aria-expanded="${isOpen(i, 'op')}"${kind ? '' : ' disabled'} aria-label="Operator${op ? `: ${esc(op.sym)} ${esc(wordsOf(c.op, kind))}` : ''}">${label}<i class="ph ph-caret-down caret" aria-hidden="true"></i></button>`;
+    function opToken(c, i, kind) {
+      if (!kind) return '';
+      const ok = OPS[c.op] && ALLOWED[kind].includes(c.op);
+      return `<span class="rf-slot"><button type="button" class="rf-tok rf-tok-op${ok ? '' : ' empty'}" data-i="${i}" data-menu="op" aria-haspopup="listbox" aria-expanded="${isOpen(i, 'op')}" aria-label="Operator${ok ? `: ${esc(OPS[c.op].sym)}, ${esc(wordsOf(c.op, kind))}` : ''}">`
+        + `<span class="rf-t">${ok ? esc(headOf(c.op, kind)) : 'how'}</span>${caret}</button>${isOpen(i, 'op') ? opMenu(c, i, kind) : ''}</span>`;
     }
     function fieldMenu(c, i) {
       const search = fields.length > 6 ? `<label class="rf-search"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input data-i="${i}" data-search="1" value="${esc(open.q || '')}" placeholder="Find a field" aria-label="Find a field" autocomplete="off"></label>` : '';
@@ -219,16 +220,19 @@
     function opMenu(c, i, kind) {
       const f = fieldOf(fields, c.field);
       return `<div class="rf-pop rf-omenu" role="listbox" aria-label="Operators"><p class="menu-label">What a ${esc(f.type)} allows</p>${ALLOWED[kind].map((k, n) => {
-        const op = OPS[k]; const w = wordsOf(k, kind);
-        return `<button type="button" role="option" class="rf-opt rf-oopt${n === open.active ? ' active' : ''}" aria-selected="${k === c.op}" data-i="${i}" data-pick-op="${k}"><span class="rf-sym">${esc(op.sym)}</span><span>${esc(w)}</span>${k === c.op ? '<i class="ph ph-check" aria-hidden="true"></i>' : ''}${op.hint ? `<span class="rf-d">${esc(op.hint)}</span>` : ''}</button>`;
+        const op = OPS[k]; const w = wordsOf(k, kind); const same = w === op.sym;
+        return `<button type="button" role="option" class="rf-opt rf-oopt${n === open.active ? ' active' : ''}" aria-selected="${k === c.op}" data-i="${i}" data-pick-op="${k}"><span class="rf-sym">${esc(op.sym)}</span><span>${esc(same ? op.hint : w)}</span>${k === c.op ? '<i class="ph ph-check" aria-hidden="true"></i>' : ''}${op.hint && !same ? `<span class="rf-d">${esc(op.hint)}</span>` : ''}</button>`;
       }).join('')}</div>`;
+    }
+    function boolMenu(c, i) {
+      return `<div class="rf-pop rf-omenu" role="listbox" aria-label="The value">${[true, false].map((b, n) => `<button type="button" role="option" class="rf-opt rf-bopt${n === open.active ? ' active' : ''}" aria-selected="${c.values[0] === b}" data-i="${i}" data-bool="${b}"><span class="rf-sym">${b}</span>${c.values[0] === b ? '<i class="ph ph-check" aria-hidden="true"></i>' : ''}</button>`).join('')}</div>`;
     }
     function monthOf(i, side) {
       const c = conds[i]; const v = c.values[side] || c.values[side ? 0 : 1] || o.today;
       return new Date(`${typeof v === 'string' && /^\d{4}-/.test(v) ? v.slice(0, 7) : o.today.slice(0, 7)}-01T00:00:00Z`);
     }
-    function calendar(c, side) {
-      const first = open.month;
+    function calendar(c) {
+      const first = open.month; const { side } = open;
       const start = new Date(first); start.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));
       const days = Array.from({ length: 42 }, (_, n) => { const d = new Date(start); d.setUTCDate(start.getUTCDate() + n); return d; });
       const [a, b] = c.op === 'between' ? [c.values[0], c.values[1]] : [null, null];
@@ -239,54 +243,56 @@
           return `<button type="button" class="${cls}" data-cal-day="${v}">${d.getUTCDate()}</button>`;
         }).join('')}</div><div class="cal-foot"><button type="button" class="end" data-cal="today">Today</button></div></div>`;
     }
-    function valueCell(c, i, kind) {
+    function valueParts(c, i, kind) {
       const op = kind && OPS[c.op];
       if (!op || !ALLOWED[kind].includes(c.op) || op.n === 0) return '';
-      if (kind === 'bool') return `<span class="segs rf-bool" role="radiogroup" aria-label="The value">${[true, false].map((b) => `<button type="button" role="radio" class="seg${c.values[0] === b ? ' on' : ''}" aria-checked="${c.values[0] === b}" data-i="${i}" data-bool="${b}">${b}</button>`).join('')}</span>`;
+      if (kind === 'bool') {
+        const set = typeof c.values[0] === 'boolean';
+        return `<span class="rf-slot"><button type="button" class="rf-tok rf-tok-val${set ? '' : ' empty'}${!set && missing(c, true) ? ' bad' : ''}" data-i="${i}" data-menu="bool" aria-haspopup="listbox" aria-expanded="${isOpen(i, 'bool')}" aria-label="The value${set ? `: ${c.values[0]}` : ''}"><span class="rf-t">${set ? c.values[0] : 'true or false'}</span>${caret}</button>${isOpen(i, 'bool') ? boolMenu(c, i) : ''}</span>`;
+      }
       const fam = family(kind);
+      const blank = (side) => missing(c, empty(c.values[side]));
       const one = (side, label) => (fam === 'date'
-        ? `<span class="rf-date${badAt(c, side) ? ' bad' : ''}" data-side="${side}"><input data-i="${i}" data-side="${side}" value="${esc(c._raw[side] ?? '')}" placeholder="a day" aria-label="${label}" autocomplete="off"${badAt(c, side) ? ' aria-invalid="true"' : ''}><button type="button" class="rf-calbtn" data-i="${i}" data-side="${side}" data-menu="cal" aria-label="Choose the day" aria-expanded="${isOpen(i, 'cal', side)}"><i class="ph ph-calendar-blank" aria-hidden="true"></i></button>${isOpen(i, 'cal', side) ? calendar(c, side) : ''}</span>`
-        : `<input class="rf-in${fam === 'text' ? ' mono' : ''}${badAt(c, side) ? ' bad' : ''}" data-i="${i}" data-side="${side}" value="${esc(c._raw[side] ?? '')}"${fam === 'num' ? ' inputmode="decimal"' : ''} placeholder="${fam === 'num' ? 'a number' : 'a value'}" aria-label="${label}" autocomplete="off"${badAt(c, side) ? ' aria-invalid="true"' : ''}>`);
+        ? `<span class="rf-slot rf-day${badAt(c, side) || blank(side) ? ' bad' : ''}" data-side="${side}"><input data-i="${i}" data-side="${side}" value="${esc(c._raw[side] ?? '')}" placeholder="a day" aria-label="${label}" autocomplete="off"${badAt(c, side) ? ' aria-invalid="true"' : ''}><button type="button" class="rf-calbtn" data-i="${i}" data-side="${side}" data-menu="cal" aria-label="Choose the day in a calendar" aria-expanded="${isOpen(i, 'cal', side)}"><i class="ph ph-calendar-blank" aria-hidden="true"></i></button>${isOpen(i, 'cal', side) ? calendar(c) : ''}</span>`
+        : `<input class="rf-vin${fam === 'text' ? ' mono' : ''}${badAt(c, side) || blank(side) ? ' bad' : ''}" data-i="${i}" data-side="${side}" value="${esc(c._raw[side] ?? '')}"${fam === 'num' ? ' inputmode="decimal"' : ''} placeholder="${fam === 'num' ? 'a number' : 'a value'}" aria-label="${label}" autocomplete="off"${badAt(c, side) ? ' aria-invalid="true"' : ''}>`);
       if (op.n === 1) return one(0, 'The value');
-      if (op.n === 2) return `${one(0, fam === 'date' ? 'The first day' : 'From')}<span class="rf-sep">${fam === 'date' ? 'until' : 'to'}</span>${one(1, fam === 'date' ? 'The last day' : 'To')}`;
-      const bad = shown(c) && c._pending.trim() && parse(c._pending, kind) === null;
-      return `<span class="rf-list${bad ? ' bad' : ''}" data-i="${i}">${c.values.map((v, k) => `<span class="rf-tag">${esc(show(v, kind))}<button type="button" class="rf-x" data-i="${i}" data-untag="${k}" aria-label="Remove ${esc(show(v, kind))}"><i class="ph ph-x" aria-hidden="true"></i></button></span>`).join('')}`
-        + `<input data-i="${i}" data-list="1" value="${esc(c._pending)}" placeholder="${c.values.length ? 'another' : 'a value, Enter after each'}" aria-label="Add a value" autocomplete="off"></span>`;
+      if (op.n === 2) return `${one(0, fam === 'date' ? 'The first day' : 'From')}<span class="rf-word">${esc(joinOf(c.op, kind))}</span>${one(1, fam === 'date' ? 'The last day' : 'To')}`;
+      const bad = missing(c, !c.values.length || (c._pending.trim() && parse(c._pending, kind) === null));
+      return `<span class="rf-chipsin${bad ? ' bad' : ''}" data-i="${i}">${c.values.map((v, k) => `<span class="rf-tag">${esc(show(v, kind))}<button type="button" class="rf-x" data-i="${i}" data-untag="${k}" aria-label="Remove ${esc(show(v, kind))}"><i class="ph ph-x" aria-hidden="true"></i></button></span>`).join('')}`
+        + `<input data-i="${i}" data-list="1" value="${esc(c._pending)}" placeholder="${c.values.length ? 'another' : 'values'}" aria-label="Add a value, Enter or a comma after each" autocomplete="off"></span>`;
     }
     function hintOf(c, kind) {
       const op = kind && OPS[c.op];
       if (!op || !ALLOWED[kind].includes(c.op)) return '';
-      if (op.nullsOut) return `Rows where <span class="mono">${esc(c.field)}</span> is null are left out, as in a query.`;
-      if (kind === 'moment' && op.n !== 0) return `On the day of <span class="mono">${esc(c.field)}</span>${/TIMESTAMP/i.test(fieldOf(fields, c.field).type) ? ', in Brussels time' : ''}.`;
+      if (op.nullsOut) return `Rows where ${c.field} is null are left out, as in a query.`;
+      if (kind === 'moment' && op.n !== 0) return `Compared on the day of ${c.field}${/TIMESTAMP/i.test(fieldOf(fields, c.field).type) ? ', in Brussels time' : ''}.`;
       return '';
     }
     function row(c, i) {
       const kind = kindAt(i); const msg = shown(c) ? problem(c, fields) : ''; const hint = hintOf(c, kind);
-      const two = kind && OPS[c.op]?.n === 2 && ALLOWED[kind].includes(c.op);
-      return `<div class="rf-row${two ? ' rf-two' : ''}" data-row="${i}"><span class="rf-and">${i ? 'and' : 'where'}</span>`
-        + `<div class="rf-cell">${fieldButton(c, i)}${isOpen(i, 'field') ? fieldMenu(c, i) : ''}</div>`
-        + `<div class="rf-cell">${opButton(c, i, kind)}${isOpen(i, 'op') && kind ? opMenu(c, i, kind) : ''}</div>`
-        + `<div class="rf-cell rf-val">${valueCell(c, i, kind)}</div>`
-        + `<button type="button" class="rf-x" data-del="${i}" aria-label="Remove this condition"><i class="ph ph-x" aria-hidden="true"></i></button>`
-        + `<p class="rf-msg" data-msg="${i}"${msg ? '' : ' hidden'}><i class="ph ph-warning-circle" aria-hidden="true"></i><span>${esc(msg)}</span></p>`
-        + `${hint ? `<p class="rf-hint"><i class="ph ph-info" aria-hidden="true"></i><span>${hint}</span></p>` : ''}</div>`;
+      return `<div class="rf-cond" data-row="${i}"><div class="rf-row">${fieldToken(c, i)}${opToken(c, i, kind)}${valueParts(c, i, kind)}`
+        + `${hint ? `<span class="rf-info" tabindex="0" title="${esc(hint)}" aria-label="${esc(hint)}"><i class="ph ph-info" aria-hidden="true"></i></span>` : ''}`
+        + `<button type="button" class="rf-x" data-del="${i}" aria-label="Remove this condition"><i class="ph ph-x" aria-hidden="true"></i></button></div>`
+        + `<p class="rf-msg" data-msg="${i}"${msg ? '' : ' hidden'}><i class="ph ph-warning-circle" aria-hidden="true"></i><span>${esc(msg)}</span></p></div>`;
     }
     function draw(focus) {
       host.innerHTML = `${conds.length ? conds.map(row).join('') : `<p class="rf-empty">${esc(o.emptyText)}</p>`}<button type="button" class="rf-add" data-add="1"><i class="ph ph-plus" aria-hidden="true"></i>${esc(o.addText)}</button>`;
       if (focus) { const el = host.querySelector(focus); if (el) { el.focus(); if (el.setSelectionRange && el.value) el.setSelectionRange(el.value.length, el.value.length); } }
     }
-    // Only the line under a row, while a value is typed: the field keeps its focus.
+    // While a value is typed only the marks of its row change, so the field keeps its focus.
     function patch(i) {
       const c = conds[i]; const msg = shown(c) ? problem(c, fields) : '';
       const p = host.querySelector(`[data-msg="${i}"]`);
       if (p) { p.hidden = !msg; p.querySelector('span').textContent = msg; }
       host.querySelectorAll(`[data-row="${i}"] input[data-side]`).forEach((el) => {
-        const bad = badAt(c, +el.dataset.side); const box = el.closest('.rf-date') || el;
-        box.classList.toggle('bad', bad); el.toggleAttribute('aria-invalid', bad);
+        const side = +el.dataset.side; const bad = badAt(c, side) || missing(c, empty(c.values[side]));
+        (el.closest('.rf-day') || el).classList.toggle('bad', bad); el.toggleAttribute('aria-invalid', badAt(c, side));
       });
+      const list = host.querySelector(`[data-row="${i}"] .rf-chipsin`);
+      if (list) list.classList.toggle('bad', missing(c, !c.values.length || (c._pending.trim() && parse(c._pending, kindAt(i)) === null)));
     }
     const changed = () => o.onChange(conds);
-    const valueFocus = (i) => `[data-row="${i}"] input[data-side="0"], [data-row="${i}"] input[data-list], [data-row="${i}"] [data-bool]`;
+    const valueFocus = (i) => `[data-row="${i}"] input[data-side="0"], [data-row="${i}"] input[data-list]`;
 
     function setField(c, name) {
       const was = kindOf(fieldOf(fields, c.field)?.type); const now = kindOf(fieldOf(fields, name)?.type);
@@ -302,13 +308,13 @@
       if (now.n === 'list' && was?.n !== 'list') { c.values = c.values.filter((v) => !empty(v) && v !== null).slice(0, 1); c._pending = ''; }
       else if (now.n !== 'list' && was?.n === 'list') { c._raw = c.values.slice(0, 1).map((v) => show(v, kind)); }
       c.op = k;
-      if (now.n === 1 || now.n === 2) c.values = c._raw.slice(0, now.n).map((r) => parse(r, kind));
+      if (kind === 'bool') c.values = k === 'eq' ? c.values.filter((v) => typeof v === 'boolean') : [];
+      else if (now.n === 1 || now.n === 2) c.values = c._raw.slice(0, now.n).map((r) => parse(r, kind));
       else if (now.n === 0) c.values = [];
-      if (kind === 'bool' && k === 'eq') c.values = c.values.filter((v) => typeof v === 'boolean');
     }
     function addTokens(c, text, kind) {
       const rest = [];
-      text.split(',').map((s) => s.trim()).filter(Boolean).forEach((t) => {
+      text.split(',').map((x) => x.trim()).filter(Boolean).forEach((t) => {
         const v = parse(t, kind);
         if (v === null) rest.push(t); else if (!c.values.includes(v)) c.values.push(v);
       });
@@ -318,28 +324,38 @@
       const c = conds[i];
       if (menu === 'field') open = { i, menu, q: '', active: Math.max(0, fields.findIndex((f) => f.name === c.field)) };
       else if (menu === 'op') open = { i, menu, active: Math.max(0, ALLOWED[kindAt(i)].indexOf(c.op)) };
+      else if (menu === 'bool') open = { i, menu, active: c.values[0] === false ? 1 : 0 };
       else open = { i, menu, side, month: monthOf(i, side) };
-      draw(menu === 'field' && fields.length > 6 ? `[data-row="${i}"] [data-search]` : menu === 'op' ? `[data-row="${i}"] .rf-oopt.active` : null);
+      const at = `[data-row="${i}"]`;
+      draw(menu === 'field' ? (fields.length > 6 ? `${at} [data-search]` : `${at} .rf-fopt.active, ${at} .rf-fopt`) : menu === 'cal' ? null : `${at} .rf-opt.active`);
     }
     function close(refocus) {
       if (!open) return;
       const { i, menu, side } = open; open = null; draw(refocus ? `[data-row="${i}"] [data-menu="${menu}"]${menu === 'cal' ? `[data-side="${side}"]` : ''}` : null);
     }
+    // After a field, its operators open; after an operator, its value is next.
+    function next(i) {
+      const c = conds[i]; const kind = kindAt(i); const n = OPS[c.op].n;
+      if (n === 0) { open = null; draw(); return; }
+      if (kind === 'bool') { openMenu(i, 'bool'); return; }
+      open = null; draw(valueFocus(i));
+    }
 
     host.addEventListener('click', (e) => {
       const b = e.target.closest('button');
-      if (!b) { const list = e.target.closest('.rf-list'); if (list) list.querySelector('input').focus(); return; }
+      if (!b) { const list = e.target.closest('.rf-chipsin, .rf-day'); if (list && e.target.tagName !== 'INPUT') list.querySelector('input').focus(); return; }
       const i = +b.dataset.i; const c = conds[i];
       if (b.dataset.menu) { if (isOpen(i, b.dataset.menu, b.dataset.menu === 'cal' ? +b.dataset.side : undefined)) close(); else openMenu(i, b.dataset.menu, +b.dataset.side); return; }
-      if (b.dataset.pickField !== undefined) { if (b.getAttribute('aria-disabled')) return; setField(c, b.dataset.pickField); open = null; draw(valueFocus(i)); changed(); return; }
-      if (b.dataset.pickOp) { setOp(c, b.dataset.pickOp, kindAt(i)); open = null; draw(valueFocus(i)); changed(); return; }
-      if (b.dataset.bool) { c.values = [b.dataset.bool === 'true']; c._touched = true; draw(); changed(); return; }
+      if (b.dataset.pickField !== undefined) { if (b.getAttribute('aria-disabled')) return; setField(c, b.dataset.pickField); changed(); openMenu(i, 'op'); return; }
+      if (b.dataset.pickOp) { setOp(c, b.dataset.pickOp, kindAt(i)); changed(); next(i); return; }
+      if (b.dataset.bool) { c.values = [b.dataset.bool === 'true']; c._touched = true; open = null; draw(); changed(); return; }
       if (b.dataset.del) { conds.splice(+b.dataset.del, 1); open = null; draw(); changed(); return; }
       if (b.dataset.untag) { c.values.splice(+b.dataset.untag, 1); draw(`[data-row="${i}"] input[data-list]`); changed(); return; }
-      if (b.dataset.add) { conds.push({ field: '', op: '', values: [], _raw: [], _pending: '' }); open = { i: conds.length - 1, menu: 'field', q: '', active: 0 }; draw(fields.length > 6 ? `[data-row="${conds.length - 1}"] [data-search]` : `[data-row="${conds.length - 1}"] .rf-fopt`); changed(); return; }
+      if (b.dataset.add) { conds.push({ field: '', op: '', values: [], _raw: [], _pending: '' }); changed(); openMenu(conds.length - 1, 'field'); return; }
       if (b.dataset.calDay || b.dataset.cal === 'today') {
-        const { i: at, side } = open; const v = b.dataset.calDay || o.today; const k = kindAt(at);
-        conds[at].values[side] = v; conds[at]._raw[side] = show(v, k); open = null; draw(); changed(); return;
+        const { i: at, side } = open; const v = b.dataset.calDay || o.today; const cc = conds[at];
+        cc.values[side] = v; cc._raw[side] = show(v, kindAt(at)); open = null;
+        draw(OPS[cc.op].n === 2 && side === 0 && empty(cc.values[1]) ? `[data-row="${at}"] input[data-side="1"]` : null); changed(); return;
       }
       if (b.dataset.cal) { open.month.setUTCMonth(open.month.getUTCMonth() + (b.dataset.cal === 'prev' ? -1 : 1)); draw(); }
     });
@@ -358,7 +374,6 @@
       const t = e.target; if (t.dataset.side === undefined && !t.dataset.list) return;
       const c = conds[+t.dataset.i]; if (!c || c._touched) return;
       c._touched = true; patch(+t.dataset.i);
-      if (t.dataset.list) { const list = t.closest('.rf-list'); const k = kindAt(+t.dataset.i); list.classList.toggle('bad', !!c._pending.trim() && parse(c._pending, k) === null); }
     });
     host.addEventListener('keydown', (e) => {
       const t = e.target; const i = +t.dataset.i;
@@ -369,8 +384,12 @@
         else if (e.key === 'Backspace' && !t.value && c.values.length) { c.values.pop(); draw(`[data-row="${i}"] input[data-list]`); changed(); }
         return;
       }
-      if (t.dataset.side !== undefined && e.key === 'Enter') { e.preventDefault(); conds[i]._touched = true; patch(i); return; }
-      if (!open || (open.menu !== 'field' && open.menu !== 'op')) return;
+      if (t.dataset.side !== undefined && e.key === 'Enter') {
+        e.preventDefault(); conds[i]._touched = true; patch(i);
+        if (t.dataset.side === '0') host.querySelector(`[data-row="${i}"] input[data-side="1"]`)?.focus();
+        return;
+      }
+      if (!open || open.menu === 'cal') return;
       const opts = [...host.querySelectorAll(`[data-row="${open.i}"] .rf-opt:not([aria-disabled])`)];
       const at = opts.findIndex((x) => x.classList.contains('active'));
       const go = (n) => { opts.forEach((x) => x.classList.remove('active')); const x = opts[(n + opts.length) % opts.length]; if (!x) return; x.classList.add('active'); x.scrollIntoView({ block: 'nearest' }); if (!t.dataset.search) x.focus(); };
@@ -380,7 +399,8 @@
       else if (open.menu === 'op' && e.key.length === 1) {
         // Typing an operator picks it: =, !=, <=, in, between, null, …
         const now = Date.now(); typed = (now - typedAt < 900 ? typed : '') + e.key.toLowerCase(); typedAt = now;
-        const k = ALLOWED[kindAt(open.i)].find((x) => OPS[x].keys.some((y) => y === typed)) || ALLOWED[kindAt(open.i)].find((x) => OPS[x].keys.some((y) => y.startsWith(typed)));
+        const allowed = ALLOWED[kindAt(open.i)];
+        const k = allowed.find((x) => OPS[x].keys.some((y) => y === typed)) || allowed.find((x) => OPS[x].keys.some((y) => y.startsWith(typed)));
         if (k) go(opts.findIndex((x) => x.dataset.pickOp === k));
       }
     });
@@ -390,5 +410,5 @@
     return { redraw: () => draw(), conditions: conds, set strict(v) { o.strict = v; draw(); } };
   }
 
-  window.RowFilter = { mount, sentence, chips, sql, sqlHtml, stored, storedText, problem, complete, kindOf, family, wordsOf, OPS, ALLOWED, day };
+  window.RowFilter = { mount, sentence, chips, sql, sqlHtml, stored, storedText, problem, complete, kindOf, family, wordsOf, headOf, joinOf, OPS, ALLOWED, day };
 })();
