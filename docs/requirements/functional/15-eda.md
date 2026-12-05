@@ -201,6 +201,8 @@ The section EDA, Start the EDA on a Resource, and every change and run on an EDA
 
 **Makes easy:** trying the EDA with the Data Admins before business works with it. **Makes hard:** an EDA started by someone who may not explore Resources.
 
+*Note of 2026-12-05: the section EDA is turned off ([DEC-ED-114](#dec-ed-114)). `eda.use` gates the tab EDA of a Resource instead, with Start the EDA on its maturity ladder: a User without it sees neither, and an address of the first EDA leads them to the Overview of the Resource ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-02"></a>
 ### FR-ED-02 · Start the EDA of a Resource from its maturity ladder
 
@@ -209,6 +211,8 @@ The section EDA, Start the EDA on a Resource, and every change and run on an EDA
 On the Maturity part of the Overview of a Resource at 3 · Confirmed without an EDA, a User with `eda.use` sees Start the EDA at 4 · Explored. It creates the EDA of the Resource, In progress, and opens it in the section EDA. A Resource has at most one EDA. While its EDA is in progress, the ladder says how many of its needed EDA-Probes are complete, with a bar, and offers Open its EDA ([DEC-UX-320](../../design/principles.md#dec-ux-320)).
 
 **Makes easy:** starting the EDA where the next Level is read. **Makes hard:** a second EDA on the same Resource, or an EDA on a Resource that is not confirmed yet.
+
+*Note of 2026-12-05: Start the EDA opens the EDA on the tab EDA of the Resource, and Open its EDA leads there, as the section EDA is turned off ([DEC-ED-114](#dec-ed-114), [TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
 <a id="fr-ed-03"></a>
 ### FR-ED-03 · The section EDA lists the EDAs and the Resources ready for one
@@ -219,6 +223,8 @@ The section EDA stands in the rail after Charts, with the binoculars icon, for a
 
 **Makes easy:** seeing where each EDA stands, and which Resources are ready for one. **Makes hard:** losing an EDA that was started and not finished.
 
+*Note of 2026-12-05: the section EDA, with its panel, is turned off ([DEC-ED-114](#dec-ed-114)). Its address leads to Collections, and the list of the EDAs and of the Resources ready for one is shown nowhere else ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-04"></a>
 ### FR-ED-04 · The tab Steps shows the EDA-Setup per EDA-Step and its state
 
@@ -227,6 +233,8 @@ The section EDA stands in the rail after Charts, with the binoculars icon, for a
 Under the title of the page of an EDA stand its status, the Level of its Resource and the rows of its table, as the last run that counted them says ([DEC-ED-32](#dec-ed-32)). The page has the tabs Overview, Steps and Profile: Overview shows where the EDA stands and what waits for the User ([FR-ED-21](#fr-ed-21)), and Profile, greyed while the EDA-Setup is not complete, says what will come there ([DEC-UX-321](../../design/principles.md#dec-ux-321)). Steps runs over the whole width ([DEC-UX-402](../../design/principles.md#dec-ux-402)): on top a thin line with how many needed EDA-Probes are complete, as a bar and a sentence, and the way to the whole picture on Overview; then a row per EDA-Step ([DEC-ED-11](#dec-ed-11)), each with how many of its needed EDA-Probes are complete, a card per EDA-Probe added, with its result in a sentence, Data Hub's reading and the fields it is set on, and, while the EDA-Step has EDA-Probes not added yet, one empty tile, Add probe, which opens the list to add an EDA-Probe at that EDA-Step ([FR-ED-13](#fr-ed-13)). What its right column held, the state of the EDA-Setup, is on Overview ([DEC-UX-391](../../design/principles.md#dec-ux-391), [DEC-UX-322](../../design/principles.md#dec-ux-322)).
 
 **Makes easy:** seeing what the EDA-Setup still needs, and where. **Makes hard:** taking an EDA for done while a Key Field is not covered.
+
+*Note of 2026-12-05: the page of an EDA, with its tabs Overview, Steps and Profile, is turned off ([DEC-ED-114](#dec-ed-114)). Its addresses lead to the tab EDA of the Resource, whose head says what the EDA still needs before 4 · Explored ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
 <a id="fr-ed-05"></a>
 ### FR-ED-05 · Data Hub knows which EDA-Probes each model type needs
@@ -237,6 +245,8 @@ For every model type Data Hub keeps the EDA-Probes of [the table](#eda-steps-and
 
 **Makes easy:** knowing, for any Resource, which EDA-Probes its kind of table needs. **Makes hard:** an EDA-Setup that skips an EDA-Probe its model type needs.
 
+*Note of 2026-12-05: the screens of the first EDA are turned off ([DEC-ED-114](#dec-ed-114)); the grid of the tab EDA takes its columns from the same EDA-Probes per model type ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-06"></a>
 ### FR-ED-06 · The detail of an EDA-Probe adds it and runs it
 
@@ -246,6 +256,8 @@ The detail of an EDA-Probe opens in the tab Steps, in one column, as [FR-ED-23](
 
 **Makes easy:** seeing what an EDA-Probe does before it runs, and its result where it was asked. **Makes hard:** an EDA-Probe that reads more than its User may, or a result without who ran it.
 
+*Note of 2026-12-05: the detail of an EDA-Probe is turned off ([DEC-ED-114](#dec-ed-114)). Its address leads to the tab EDA of the Resource, where an EDA-Probe runs and is read per field, in its cell ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-07"></a>
 ### FR-ED-07 · The Grain holds
 
@@ -254,6 +266,8 @@ The detail of an EDA-Probe opens in the tab Steps, in one column, as [FR-ED-23](
 The Grain holds is set on the fields of the Grain of the Resource, as the Data Team recorded it, and has no parameters of its own. A Resource without recorded Grain fields cannot run it: it says that the Data Team records its Grain first. Its result: the rows, the Grain values, how many Grain values are on more than one row and how many rows they cover, the rows with an empty Grain field, and up to 5 Grain values on more than one row with their rows; drawn as how many Grain values are on one row, two, three, or more, the wrong side shaded. Data Hub reads it as expected when no Grain value is on more than one row and none is empty, and look at this otherwise.
 
 **Makes easy:** knowing that every row is one thing before reading any other result. **Makes hard:** counts and sums that double up unseen.
+
+*Note of 2026-12-05: the page drawn in [eda-probe](../../design/screens/eda-probe.html) is turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)); what edaV2 shows of a result of it inside a cell stays ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
 <a id="fr-ed-08"></a>
 ### FR-ED-08 · Nulls per Key Field
@@ -286,6 +300,8 @@ Distribution of numbers is set on the numbers among the Key Fields, which it nee
 
 **Makes easy:** seeing where the weight of a number lies. **Makes hard:** reporting an average that describes almost no row.
 
+*Note of 2026-12-05: the page drawn in [eda-probe-distribution](../../design/screens/eda-probe-distribution.html) is turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)); what edaV2 shows of a result of it inside a cell stays ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-11"></a>
 ### FR-ED-11 · Each result is read, by Data Hub and by who works on the EDA
 
@@ -315,6 +331,8 @@ Add probe opens a sheet with every EDA-Probe the model type of the Resource is o
 
 **Makes easy:** finding the EDA-Probe that asks the question one has about the data. **Makes hard:** adding an EDA-Probe that does not fit the kind of table.
 
+*Note of 2026-12-05: the list to add an EDA-Probe, a sheet of the tab Steps, is turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)); the grid of the tab EDA shows the EDA-Probes offered for the model type as its columns ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-14"></a>
 ### FR-ED-14 · The guide of an EDA, in the Flow Box
 
@@ -325,6 +343,8 @@ Starting an EDA opens its guide: the [Flow Box](../../design/principles.md#flow-
 **Makes easy:** keeping the next EDA-Probe in view while looking at the data elsewhere. **Makes hard:** losing track of what the EDA-Setup still needs.
 
 *Note of 2026-12-02: starting an EDA no longer opens its guide at once. The EDA opens on its start, whose box Set up the guide, ticked by default, opens the guide with Next, open, as Guide me does; unticked, the guide stays away until Guide me, which is offered once the User is past the start ([DEC-UX-405](../../design/principles.md#dec-ux-405), [FR-ED-24](#fr-ed-24)). As nothing opens it folded any more, it no longer shows folded to its strip on the tab Steps.*
+
+*Note of 2026-12-05: the guide of an EDA is turned off ([DEC-ED-114](#dec-ed-114)). The Flow Box holds the flow of publishing alone, and what the EDA still needs before 4 · Explored stands in the head of its tab EDA ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
 <a id="fr-ed-15"></a>
 ### FR-ED-15 · Claude shows the EDA of a Resource
@@ -353,6 +373,8 @@ Distribution of categories is set on the text fields among the Key Fields, which
 
 **Makes easy:** seeing which few values carry most of the weight. **Makes hard:** comparing by a category one of whose values carries nearly everything, without knowing it.
 
+*Note of 2026-12-05: the page drawn in [eda-probe-categories](../../design/screens/eda-probe-categories.html) is turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)); what edaV2 shows of a result of it inside a cell stays ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-18"></a>
 ### FR-ED-18 · Date range
 
@@ -373,6 +395,8 @@ Disguised nulls is set on every Key Field and on any other field added, each wit
 
 **Makes easy:** finding the Gaps that a count of empty values cannot see, such as a field full of n/a or 1900-01-01. **Makes hard:** taking a field for complete because every cell holds something.
 
+*Note of 2026-12-05: the page drawn in [eda-probe-disguised](../../design/screens/eda-probe-disguised.html) is turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)); what edaV2 shows of a result of it inside a cell stays ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-20"></a>
 ### FR-ED-20 · Dig into what a result found
 
@@ -383,6 +407,8 @@ A row of a result with something to read has Dig into: a field with empty values
 **Makes easy:** finding out why rows are empty or say nothing, such as a source that started filling a field only from a date. **Makes hard:** recording a Known Gap without knowing which rows it holds for.
 
 *Note of 2026-12-05: Dig into no longer proposes a Known Gap, as Notes took their place; a Note is written from a result once the sheet of a Note is built ([DEC-RC-42](05-resource-card.md#dec-rc-42)).*
+
+*Note of 2026-12-05: Dig into stays, on the tab EDA of the Resource in place of its grid, without the tabs of the first EDA, which are turned off ([DEC-ED-114](#dec-ed-114)). Its way back leads to the cell it started from, or to the grid when it did not start from a cell, and its old address leads there ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
 <a id="fr-ed-21"></a>
 ### FR-ED-21 · The tab Overview shows where the EDA stands and what waits for the User
@@ -395,6 +421,8 @@ The tab Overview of an EDA holds what the right column of Steps held, with room.
 
 *Note of 2026-12-05: the issues are the results with an Issue in force, and a chip takes the colour of the strongest Note written from its result, else Seen or waiting ([FR-ED-33](#fr-ed-33)).*
 
+*Note of 2026-12-05: the tab Overview of an EDA is turned off with the page of an EDA ([DEC-ED-114](#dec-ed-114)); its address leads to the tab EDA of the Resource ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-22"></a>
 ### FR-ED-22 · An EDA-Probe opens in Query as the User's own query
 
@@ -403,6 +431,8 @@ The tab Overview of an EDA holds what the right column of Steps held, with room.
 A User who may make queries opens an EDA-Probe in Query: one field of it, all its fields, or a finding of its result, such as a period without rows, narrowed to the rows it is about. It opens as the User's own query in the one Project of Query of the EDA, "EDA · " and the name of the Resource, which Data Hub makes the first time and to which whoever opens a query from the EDA is added; each EDA-Probe, field and finding is one query there, opened again rather than made twice. The query holds the SQL the EDA-Probe ran, with its settings as they were, commented, reading the same Resource; under its question it says where it came from, as plain text, without a link back. When the EDA-Probe ran again since, it says so, with Take its SQL again, and never takes it by itself. Opening a query from the EDA goes to Query and opens the guide of the EDA in the Flow Box minimized, as its strip, also when it was open ([DEC-ED-67](#dec-ed-67)). The page of the EDA links to its Project, Its queries with how many, once there is one. The SQL of an EDA-Probe is not shown on its page ([DEC-ED-46](#dec-ed-46)).
 
 **Makes easy:** looking further than an EDA-Probe shows, in SQL that is the User's own, without losing the way back. **Makes hard:** a query that silently drifts from the EDA-Probe it came from, or a second copy of the same query.
+
+*Note of 2026-12-05: the guide of an EDA, the way back from such a query, is turned off ([DEC-ED-114](#dec-ed-114)). The line From the EDA of the query stays plain text, without a link back ([DEC-ED-47](#dec-ed-47)); the way back is the back of the browser ([DEC-ED-80](#dec-ed-80), [TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
 <a id="fr-ed-23"></a>
 ### FR-ED-23 · The detail of an EDA-Probe in rows, and the sheet of a reading
@@ -417,6 +447,8 @@ The detail of an EDA-Probe is one column. On top its introduction box: its drawi
 
 *Note of 2026-12-05: Known…, A problem… and the sheet of a reading are gone: the foot of a result has one button, Seen ([FR-ED-32](#fr-ed-32)), and Remove names only its result, as the Notes written from it stay ([FR-RC-44](05-resource-card.md#fr-rc-44)).*
 
+*Note of 2026-12-05: the detail of an EDA-Probe is turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)). Its address leads to the tab EDA of the Resource, and what edaV2 shows of a result of the first EDA inside a cell stays ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-24"></a>
 ### FR-ED-24 · A new EDA starts in two steps, before its first EDA-Probe
 
@@ -426,6 +458,8 @@ While an EDA has no EDA-Probe added, its page opens on its start, in place of it
 
 **Makes easy:** knowing what an EDA asks of this table, and taking its first EDA-Probe, before facing its tabs. **Makes hard:** starting an EDA without knowing what it is for, or on an EDA-Probe whose results lean on a Grain that was never checked.
 
+*Note of 2026-12-05: the start of a new EDA, in place of its tabs, is turned off with the page of an EDA ([DEC-ED-114](#dec-ed-114)). Start the EDA opens the tab EDA of the Resource, and a Resource without an EDA starts one there ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-25"></a>
 ### FR-ED-25 · Impossible values
 
@@ -434,6 +468,8 @@ While an EDA has no EDA-Probe added, its page opens on its start, in place of it
 Impossible values is set on every Key Field that is not mapped to an Entity, and on any other field added; a mapped field is left to Relationships hold ([DEC-ED-31](#dec-ed-31), [DEC-ED-53](#dec-ed-53)). Each field has its rules, on the grey of its row. Data Hub fills in, ticked, the rules it knows from the type and the role of a field, each saying why: a date is not in the future; the period of an aggregate starts on a Monday; a number that adds up, or a unique count, is not negative. It never invents a highest number or a first date ([DEC-ED-28](#dec-ed-28)). Add a rule opens the window of a rule, with the rules a field of its kind can have, those it has marked: not before a date, not below or above a number, not zero, a whole number, and, for a text, only these values, ticked from the values Data Hub finds in the field, the most first. For a text and for a field that is neither a date nor a number, the Owner can also give Any value can be true, with a why, so that a field such as an identifier is covered without a list ([DEC-ED-57](#dec-ed-57)); its result says only that no rule limits it. A rule may hold a condition on another field of the Resource: unless it is a value, or only when it is ([DEC-ED-49](#dec-ed-49)); a row the condition leaves out does not count against the rule. A rule of one's own in SQL is not offered ([DEC-ED-48](#dec-ed-48)). A field without a rule is not covered, and Run waits, saying which field needs one, until every field it is set on has a rule ([DEC-ED-30](#dec-ed-30)). Each field gets its own result: per rule the rows that break it, and the values that break it most, each with its rows, and where they lie: the value another Key Field holds on all of them and the periods they fall in, with the rows as an example; a date its first and last value, drawn as its rows per period with the days after today shaded; a number its lowest, median and highest, drawn as its spread with the zones a rule forbids shaded; a text the values found against those it may have, those it may not have set apart; an empty value is left to Nulls per Key Field. Data Hub reads a field where no row breaks a rule as expected and asks no reading for it, and one where a row does as look at this. A rule added or changed runs with Run again, and the EDA-Probe stays complete.
 
 **Makes easy:** finding the values that cannot be true, with rules Data Hub knows filled in and those only the Owner knows given in a sentence. **Makes hard:** calling a field checked while nothing says what it may hold, or a rule that fails on rows that are right.
+
+*Note of 2026-12-05: the page drawn in [eda-probe-impossible](../../design/screens/eda-probe-impossible.html) is turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)); what edaV2 shows of a result of it inside a cell stays ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
 <a id="fr-ed-26"></a>
 ### FR-ED-26 · Relationships hold
@@ -452,6 +488,8 @@ Every value, row, group and band explains itself in a bubble with Open in Query,
 
 **Makes easy:** seeing at a glance whether a join holds, how the weight of the data spreads over what it points to, and digging into any part with a query. **Makes hard:** trusting a join whose values point nowhere or twice, or calling a relationship checked against a list nobody may see.
 
+*Note of 2026-12-05: the pages drawn in [eda-probe-relationships](../../design/screens/eda-probe-relationships.html) and [eda-probe-relationships-many](../../design/screens/eda-probe-relationships-many.html) are turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)); what edaV2 shows of a result of it inside a cell stays ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
+
 <a id="fr-ed-27"></a>
 ### FR-ED-27 · Segments on Distribution of numbers
 
@@ -460,6 +498,8 @@ Every value, row, group and band explains itself in a bubble with Open in Query,
 The Owner can set Distribution of numbers on a number more than once, each time with a filter: a segment ([FR-ED-10](#fr-ed-10), [DEC-ED-70](#dec-ed-70)). Add a field offers a number set already as a segment of it; the segment stands right under the rows of its field, titled by the field and its filter, such as `lead_count` · `lead_channel` is partner. Its filter is one field of the Resource and its criteria, by the kind of that field: values of a text it is or is not, a range of a number or a date, empty or a value ([DEC-ED-68](#dec-ed-68), [DEC-ED-69](#dec-ed-69)). A segment draws the share of its own rows on the bins of its field on all rows, with the shape of all rows behind it, and its numbers beside those of all rows, so that it shows where these rows differ ([DEC-ED-71](#dec-ed-71)). Once added, it counts as the row of its field does: the EDA-Probe is complete when it has run, and it is read like any row ([DEC-ED-72](#dec-ed-72)). Open in Query opens it narrowed to its filter, and the run names a segment that differs from all rows ([DEC-ED-73](#dec-ed-73)).
 
 **Makes easy:** seeing whether one part of the rows, such as one channel, behaves differently from the whole, without writing a query. **Makes hard:** reading a cut against a shape it is not drawn on, or leaving a segment the Owner set unrun.
+
+*Note of 2026-12-05: the rows of a segment, drawn in [eda-probe-distribution](../../design/screens/eda-probe-distribution.html), are turned off with the screens of the first EDA ([DEC-ED-114](#dec-ed-114)); what edaV2 shows of a result of it inside a cell stays ([TR-ED-25](../technical/15-eda.md#tr-ed-25)).*
 
 <a id="fr-ed-29"></a>
 ### FR-ED-29 · A query of edaV2 opens in the query sheet, run by the click that asked for it
@@ -565,6 +605,7 @@ Raised on 2026-11-15, in the review of the EDA proposal:
 - [x] <a id="op-ed-59"></a>**OP-ED-59** · **How Date range reads a time, and what its shares count** ([DEC-ED-94](#dec-ed-94)). Found while building Date range. (1) A `TIMESTAMP` is read in Brussels, as every day of the EDA is. A feed that loads a date as midnight in UTC then reads 01:00 or 02:00 in Brussels, so each of its values counts as one with a time, and a date without a time reads as a day with a time. As built, only midnight in Brussels counts as no time. (2) The 95% of [DEC-ED-94](#dec-ed-94) (1) counts the rows, as built; the 99% of (2) counts the days with a value, as built, so that a busy day off the step weighs as one day. Proposal: (1) midnight in Brussels and midnight in UTC both count as no time; (2) as built. To decide: whether so. *Raised on 2026-12-05, while building Date range.* *Decided on 2026-12-05 in [DEC-ED-106](#dec-ed-106), as proposed.*
 - [x] <a id="op-ed-60"></a>**OP-ED-60** · **The cases of Date range that were not drawn** ([DEC-ED-88](#dec-ed-88), [DEC-ED-91](#dec-ed-91), [DEC-ED-92](#dec-ed-92)). The design conversation drew a date with a time and a date that holds weeks. Built without a drawing, in the words and the shape of those two: (1) a date that holds months: its step reads "A month, on the 1st", its range and its first tile name months, and the chart has a bar a month; (2) a date that holds days without a time: its step reads "A day", with no time, on how many weekdays, and on how many of its days it has a value; (3) a date without any value up to today: "`created_at` has no value up to today: behind, look at this.", with no tiles; (4) a selection on a date with a time is a condition on whole days, from its first day to the day after its last, in Brussels. Proposal: as built. To decide: whether so, or to draw them first. *Raised on 2026-12-05, while building Date range.* *Decided on 2026-12-05 in [DEC-ED-107](#dec-ed-107), as proposed.*
 - [x] <a id="op-ed-61"></a>**OP-ED-61** · **Edges of the results of Volume over time and Date range** ([DEC-ED-85](#dec-ed-85), [DEC-ED-86](#dec-ed-86), [DEC-ED-91](#dec-ed-91), [DEC-ED-92](#dec-ed-92)). Found while building them. (1) Values off the step that fall on several days: Zoom into this opens the query of the day with the most rows, the one the line names. (2) Volume over time names at most 5 of the days without rows in its sentence, then how many more, such as "and 12 more"; a day without rows that is a strange case is in the list of [DEC-ED-85](#dec-ed-85), the others are not listed. (3) An address that names a part of a result, as the back of the browser gives after Open in Query, selects it again and opens its query without running it; when that query is no longer in the Project of the EDA, it is made again. (4) Zoom into this makes its query as a finding of the EDA is made, so that it is found again rather than made twice. Proposal: as built. To decide: whether so. *Raised on 2026-12-05, while building Volume over time and Date range.* *Decided on 2026-12-05 in [DEC-ED-108](#dec-ed-108), as proposed.*
+- [ ] <a id="op-ed-62"></a>**OP-ED-62** · **Where the screens of the first EDA lead, now that they are turned off** ([DEC-ED-114](#dec-ed-114), [TR-ED-25](../technical/15-eda.md#tr-ed-25)). Found while turning them off. (1) `/eda`, the section that is gone, leads to Collections. (2) The list of the EDAs and of the Resources ready for one ([FR-ED-03](#fr-ed-03)) is shown nowhere any more; eda still answers `GET /edas`, which nothing reads. (3) Dig into a selection is at `/resources/<id>/eda/dig`, on the tab EDA in place of the grid, with its way back and its title as before, while [eda-dig](../../design/screens/eda-dig.html) still draws it inside the tab Steps. (4) The way back from Dig into leads to the cell it came from, or to the grid when it came from an old address, which names no field. (5) The line From the EDA of a query stays plain text, without a link back, as [DEC-ED-47](#dec-ed-47) has it; its way back was the guide of the EDA, which is gone, and in edaV2 it is the back of the browser ([DEC-ED-80](#dec-ed-80)). (6) The address of an EDA-Probe, `/eda/<id>/probes/<probe>`, leads to the tab EDA, not to a column of it. (7) The tab EDA shows from 3 · Confirmed, so the EDA of a Resource that is now below 3 · Confirmed can no longer be reached, which the section EDA still showed. (8) The title of the tab EDA and of the tag "edaV2 · draft" still call it an exercise next to the current EDA, as [edav2-resource](../../design/screens/edav2-resource.html) draws it. (9) The design screens of the first EDA are unchanged; only the requirements say they are turned off. (10) The EDA step of the Owner Journey is read as the rung 4 · Explored of the maturity ladder, whose Start the EDA and Open its EDA now lead to the tab EDA; step 9 of the Owner Journey already led to the Overview. Proposal: (1), (4), (5), (6) and (10) as built; (2) leave the list gone, and remove `GET /edas` with the files of the first EDA; (3) keep it so, and redraw Dig into on the tab EDA; (7) show the tab EDA whenever a Resource has an EDA, whatever its Level; (8) change the drawing first, then the texts; (9) mark those screens as turned off in `docs/design`. To decide: whether so. *Raised on 2026-12-05, while turning off the screens of the first EDA.*
 
 ## Builds on
 

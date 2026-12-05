@@ -191,7 +191,7 @@
   const limitChanged = $derived(limitChoice !== null && limitChoice !== limitRan);
   /** The setting in words, as the settings pane says it: as it holds once it ran, else that it follows the step. */
   const behindWords = $derived(limitNow ? t('edaV2.dr.limit', { limit: limitNow }) : t('edaV2.set.behind.default'));
-  const digOf = (selection: Selection) => digPath(id, selection, probe);
+  const digOf = (selection: Selection) => digPath(id, selection, probe, name);
   /** Zoom into this on a part of a result of edaV2: its query in the query sheet, the part kept in the address (DEC-ED-86). */
   const zoomPart = (finding: { label: string; selection: Selection }, at: EdaPart, run: boolean) => void openInQuery({ field: name, finding }, { part: at, run });
 

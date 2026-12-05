@@ -5,9 +5,9 @@
   export interface LadderEda {
     /** Its EDA: undefined while it is read, null when it has none. */
     view: EdaView | null | undefined;
-    /** Starts it, and opens it in the section EDA; answers whether it started. */
+    /** Starts it, and opens it on the tab EDA of the Resource (DEC-ED-114); answers whether it started. */
     onstart: () => Promise<boolean>;
-    /** The address of its EDA. */
+    /** The address of its EDA: the tab EDA of the Resource (DEC-ED-114). */
     href: string;
   }
 </script>
