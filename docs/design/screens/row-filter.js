@@ -1,4 +1,4 @@
-/* The Row filter (DEC-RC-44, proposed in OP-UX-157). Prototype only.
+/* The Row filter (DEC-RC-44, decided as drawn in DEC-UX-422). Prototype only.
    Which rows, as conditions joined by and, without grouping. Each condition has three parts: a field, chosen from every
    field of the Resource; an operator, of those its data type allows; and the value to match on, which the checks on null
    do without. A condition is kept as { field, op, values }, and always becomes a condition of a query with parameters.
