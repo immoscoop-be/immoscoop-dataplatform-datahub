@@ -9,8 +9,8 @@
   2 · In its places: the Business Description beside the description from dbt; the explanation of a Note in the wide
       Note sheet, written and empty.
   3 · What it takes over from Milkdown, and what it leaves out.
-  4 · Found while drawing: where Milkdown as it comes does more than Data Hub shows, and the small step of our own
-      proposed for it (OP-UX-159), the two side by side on an older text.
+  4 · Found while drawing: where Milkdown as it comes does more than Data Hub shows, and the small steps of our own
+      decided for it (DEC-UX-416), the two side by side on an older text.
   The switch: ?theme=dark.
   Requirements: none yet: they follow the screens.
 -->
@@ -70,7 +70,7 @@
   .mde-note { margin: 6px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.6; }
   .ProseMirror-hideselection *::selection { background: transparent; }
 
-  /* The Note Code chip, as proposed in OP-UX-156 (notes-components), for the text as Data Hub shows it */
+  /* The Note Code chip, as proposed in OP-UX-156 (notes-components), once read (DEC-UX-416), for the text as Data Hub shows it */
   .ncode { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 7px; border-radius: var(--radius-pill); font: var(--weight-medium) var(--text-meta) var(--font-family); white-space: nowrap; vertical-align: 1px; line-height: 1.6; }
   .ncode i { font-size: 12px; }
   .ncode .mono { font-size: 11px; letter-spacing: .02em; }
@@ -135,7 +135,7 @@
   <!-- ───────────── 2 · In its places ───────────── -->
   <section class="rp-sec card" aria-labelledby="h-places">
     <h2 id="h-places"><span class="n">2</span>In its places</h2>
-    <p class="lead">The same editor wherever a text in Markdown is written; only the note under it says where the text is shown. The Business Description is still written beside the description from dbt, never over it. The explanation of a Note is written in the wide Note sheet; a Note Code in it stays its code while it is written, and shows as its chip once it is read (to decide in <a href="../principles.md#op-ux-156">OP-UX-156</a>). The intro of a Collection and intended use and pitfalls look the same.</p>
+    <p class="lead">The same editor wherever a text in Markdown is written; only the note under it says where the text is shown. The Business Description is still written beside the description from dbt, never over it. The explanation of a Note is written in the wide Note sheet; a Note Code in it stays its code while it is written, and shows as its chip once it is read (<a href="../principles.md#dec-ux-416">DEC-UX-416</a>). The intro of a Collection and intended use and pitfalls look the same.</p>
     <div class="frame solid">
       <p class="frame-title">The Business Description, being changed on the Overview of a Resource</p>
       <div class="edit-bar"><i class="ph-fill ph-pencil-simple" style="color:var(--text-secondary)" aria-hidden="true"></i><p>Editing the Business Description. Every change you save goes into the history, with your name.</p><button class="btn-quiet" type="button">Cancel</button><button class="btn-primary" type="button">Save</button></div>
@@ -214,7 +214,7 @@
   <!-- ───────────── 4 · Found while drawing ───────────── -->
   <section class="rp-sec card" aria-labelledby="h-found">
     <h2 id="h-found"><span class="n">4</span>Found while drawing: where Milkdown does more than Data Hub shows</h2>
-    <p class="lead">Milkdown as it comes knows quotes, rules, images, HTML and lists in lists: it shows them as such in an older text, and brings them in from a paste and from <kbd>Tab</kbd>. Left out of it alone, it refuses to open an older text that holds one. And in any text it writes <code>&amp;</code>, and <code>&lt;</code> before a letter, with a backslash in front, <code>R\&amp;D</code>, which the Markdown text of the app then shows. Keeping the two to what Data Hub shows takes two small steps of our own, proposed in <a href="../principles.md#op-ux-159">OP-UX-159</a>. In the editor, some 40 lines: what Data Hub does not show becomes what Data Hub shows of it, a quote, a rule or HTML its text, an image an exclamation mark and a link, a list in a list items of the one list, a line break within a paragraph a space; a pasted link keeps only its text; <kbd>Tab</kbd> in a list does nothing. In the Markdown text of the app, one line: a backslash keeps any punctuation mark after it, as CommonMark has it. Both are live below, on the same older text: paste into them, or press <kbd>Tab</kbd> in a list.</p>
+    <p class="lead">Milkdown as it comes knows quotes, rules, images, HTML and lists in lists: it shows them as such in an older text, and brings them in from a paste and from <kbd>Tab</kbd>. Left out of it alone, it refuses to open an older text that holds one. And in any text it writes <code>&amp;</code>, and <code>&lt;</code> before a letter, with a backslash in front, <code>R\&amp;D</code>, which the Markdown text of the app then shows. Keeping the two to what Data Hub shows takes two small steps of our own, decided in <a href="../principles.md#dec-ux-416">DEC-UX-416</a>. In the editor, some 40 lines: what Data Hub does not show becomes what Data Hub shows of it, a quote, a rule or HTML its text, an image an exclamation mark and a link, a list in a list items of the one list, a line break within a paragraph a space; a pasted link keeps only its text; <kbd>Tab</kbd> in a list does nothing. In the Markdown text of the app, one line: a backslash keeps any punctuation mark after it, as CommonMark has it. Both are live below, on the same older text: paste into them, or press <kbd>Tab</kbd> in a list.</p>
     <div class="pair">
       <div class="stack">
         <div class="frame"><p class="frame-title"><b>Milkdown as it comes</b>, on an older text</p><div id="found-asis"></div></div>
@@ -222,7 +222,7 @@
         <div class="frame"><p class="frame-title">As Data Hub then shows it</p><div class="shows" id="found-asis-shows"></div></div>
       </div>
       <div class="stack">
-        <div class="frame"><p class="frame-title"><b>With the two steps of our own</b>, proposed, on the same text</p><div id="found-step"></div></div>
+        <div class="frame"><p class="frame-title"><b>With the two steps of our own</b>, as decided, on the same text</p><div id="found-step"></div></div>
         <div class="frame"><p class="frame-title">As it is kept once saved</p><pre class="code" id="found-step-kept"></pre></div>
         <div class="frame"><p class="frame-title">As Data Hub then shows it</p><div class="shows" id="found-step-shows"></div></div>
       </div>
@@ -247,7 +247,7 @@
   const params = new URLSearchParams(location.search);
   if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
   const $ = (s) => document.querySelector(s);
-  // The proposal reads with every escape of CommonMark (OP-UX-159); Milkdown as it comes is read by the app as it is.
+  // With the steps, the app reads every escape of CommonMark (DEC-UX-416); Milkdown as it comes is read by the app as it is.
   const show = (kept, shows, md, allEscapes = true) => { $(kept).textContent = md; $(shows).innerHTML = MarkdownText.html(md, { allEscapes }); };
 
   const DESCRIPTION = `### What it counts

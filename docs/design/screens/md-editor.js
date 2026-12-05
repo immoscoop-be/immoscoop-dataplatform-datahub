@@ -6,8 +6,8 @@
    HTML, a line break within a paragraph, and the commands that add a link.
 
    Left out alone, Milkdown would refuse an older text that holds one of those, and pasting or Tab would still bring
-   in what Data Hub does not show. The small step of Data Hub's own that keeps it to what Data Hub shows is drawn as
-   a proposal (OP-UX-159), marked "the step of our own" below: what Data Hub does not show becomes what Data Hub
+   in what Data Hub does not show. The small step of Data Hub's own that keeps it to what Data Hub shows is decided
+   in DEC-UX-416, marked "the step of our own" below: what Data Hub does not show becomes what Data Hub
    shows of it, a quote, a rule or HTML the text it was written as, an image an exclamation mark and a link, a list
    in a list items of the one list, a line break within a paragraph a space; a pasted link keeps only its text; Tab
    in a list does nothing. With { asIs: true } the editor is Milkdown as it comes, to compare.
@@ -28,7 +28,7 @@
   ].flat());
   const shown = cm.commonmark.filter((plugin) => !LEFT_OUT.has(plugin));
 
-  // The step of our own (OP-UX-159), 1: what Data Hub does not show becomes what Data Hub shows of it.
+  // The step of our own (DEC-UX-416), 1: what Data Hub does not show becomes what Data Hub shows of it.
   const BLOCK = new Set(['root', 'listItem']);
   const oneList = (item) => {
     const inner = (item.children ?? []).filter((c) => c.type === 'list');
