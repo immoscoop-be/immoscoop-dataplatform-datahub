@@ -853,6 +853,17 @@ describe('Resources through Claude', () => {
     expect(read.content[0]?.text).toContain('the query leaves them out: gone = x');
     answers[`GET ${CATALOGUE}/notes/GAP-9`] = () => [404, { error: 'not_found', message: 'No such Note.' }];
     expect((await tool('get_note', { code: 'GAP-9' }, reader)).content[0]?.text).toContain('Data Hub found nothing you may see there');
+
+    // A Note Data Hub removed says so, and why: a field of its conditions left the Resource (DEC-UX-425).
+    const gone = noteOf({ code: 'GAP-3', number: 3, conditions: [{ field: 'lead_source', operator: 'isNull', values: [] }], removed: { by: 'Data Hub', at: '2026-12-05T06:00:00Z', goneFields: ['lead_source'] }, inForce: false });
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}/notes`] = () => [200, { notes: [gone], counts: { issue: 0, gap: 1, observation: 0 } }];
+    expect((await tool('list_notes', { id: RESOURCE_ID, show: 'history' }, reader)).structuredContent).toMatchObject({
+      notes: [{ code: 'GAP-3', line: 'GAP-3 · Gap, removed by Data Hub, as lead_source left the Resource: No partner leads before March. (on the rows where lead_source is null)', removed: { by: 'Data Hub', goneFields: ['lead_source'] } }],
+    });
+    answers[`GET ${CATALOGUE}/notes/GAP-3`] = () => [200, { note: { ...gone, query: { sql: '', parameters: [], left: gone.conditions }, history: [] }, resource: { id: RESOURCE_ID, displayName: 'Weekly lead volume' }, canWrite: true }];
+    const removed = await tool('get_note', { code: 'GAP-3' }, reader);
+    expect(removed.structuredContent).toMatchObject({ note: { removed: { by: 'Data Hub', goneFields: ['lead_source'] }, steps: [] } });
+    expect(removed.content[0]?.text).toContain('Data Hub removed it, as lead_source left the Resource; it is never opened again');
   });
 
   it('writes a Note one at a time as Claude, shown first, and never over a colleague (DEC-RC-41, FR-RC-47, EC-CL-03)', async () => {

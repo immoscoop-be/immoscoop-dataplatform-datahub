@@ -184,6 +184,27 @@ describe('the Note sheet (DEC-UX-423)', () => {
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open again' })).toBeNull();
   });
+
+  it('says in its history that Data Hub removed a Note, as a field of its conditions left the Resource (DEC-UX-425)', () => {
+    const removed = (fields: string): NoteRead => ({
+      ...GAP,
+      removed: { by: 'Data Hub', at: '2026-12-05T06:00:00Z', goneFields: fields.split(', ') },
+      inForce: false,
+      history: [{ logId: 'NTE-009', params: { code: 'GAP-1', fields, title: GAP.title }, at: '2026-12-05T06:00:00Z' }, ...GAP.history],
+    });
+    setLanguage('en');
+    sheet({ note: removed('lead_source') });
+    const lines = screen.getAllByRole('listitem');
+    expect(lines.at(-1)?.textContent).toBe('Removed by Data Hub, as lead_source left the Resource · 5 Dec 2026');
+    // The field shows as a name.
+    expect(lines.at(-1)?.querySelector('.mono')?.textContent).toBe('lead_source');
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    setLanguage('nl');
+    sheet({ note: removed('lead_source, lead_channel') });
+    const dutch = within(screen.getAllByRole('dialog').at(-1)!).getAllByRole('listitem').at(-1)!;
+    expect(dutch.textContent).toBe('Verwijderd door Data Hub, omdat de Resource lead_source, lead_channel verloor · 5 dec 2026');
+    expect([...dutch.querySelectorAll('.mono')].map((name) => name.textContent)).toEqual(['lead_source', 'lead_channel']);
+  });
 });
 
 describe('what the Note sheet works out', () => {
@@ -206,5 +227,13 @@ describe('what the Note sheet works out', () => {
       ['note.history.became', { type: 'gap' }, '2026-11-15T10:00:00Z', 'note.history.move'],
       ['note.history.closed', { actor: 'An Claes' }, '2026-11-22T10:00:00Z', null],
     ]);
+  });
+
+  it('reads a removal by Data Hub with the fields that left the Resource (DEC-UX-425)', () => {
+    const lines = historyOf({ type: 'gap', addedBy: 'An Claes', addedAt: '2026-11-20T10:00:00Z' }, [
+      { logId: 'NTE-009', params: { code: 'GAP-1', fields: 'lead_source, lead_channel', title: 'X.' }, at: '2026-12-05T06:00:00Z' },
+      { logId: 'NTE-001', params: { code: 'GAP-1', actor: 'An Claes', title: 'X.', origin: 'web' }, at: '2026-11-20T10:00:00Z' },
+    ]);
+    expect(lines.at(-1)).toEqual({ what: { key: 'note.history.removedByDataHub', values: {}, fields: ['lead_source', 'lead_channel'] }, at: '2026-12-05T06:00:00Z', how: null });
   });
 });

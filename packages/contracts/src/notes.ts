@@ -95,8 +95,11 @@ export interface Note {
   /** Who changed it last, by name, and when, its status included; null while it is as it was written. */
   changedBy: string | null;
   changedAt: string | null;
-  /** Removed, by name, and when: kept in the history, its code taken for good (DEC-UX-423); null while it is not. */
-  removed: { by: string; at: string } | null;
+  /**
+   * Removed, by name, and when: kept in the history, its code taken for good (DEC-UX-423); null while it is not. Removed
+   * by Data Hub, `by` is Data Hub and `goneFields` the fields of its conditions that had left the Resource (DEC-UX-425).
+   */
+  removed: { by: string; at: string; goneFields?: string[] } | null;
   /** In force: every Observation, every open Gap and every Issue open or won't be fixed, and not removed (DEC-RC-40). */
   inForce: boolean;
 }
@@ -238,8 +241,9 @@ const sameCondition = (a: Condition, b: Condition) => JSON.stringify(a) === JSON
 /**
  * Checks the scope of a Note against the fields of its Resource (DEC-RC-38, DEC-RC-44): every condition complete, and
  * every field it is about a field of the Resource. A condition or a field it held before stays allowed when its field
- * has left the Resource since, so that the rest of the Note can still be changed; nothing is changed by itself
- * (OP-UX-164). Returns the problem as a sentence; null when there is none.
+ * has left the Resource since, so that the rest of the Note can still be changed: a field it is about stays as it is,
+ * and a Note in force with a condition on such a field is removed by Data Hub at the next sync (DEC-UX-425). Returns the
+ * problem as a sentence; null when there is none.
  */
 export function scopeProblem(
   conditions: readonly Condition[],

@@ -282,6 +282,7 @@ export default {
   'note.history.closed': 'Gesloten door {actor}',
   'note.history.reopened': 'Opnieuw geopend door {actor}',
   'note.history.removed': 'Verwijderd door {actor}',
+  'note.history.removedByDataHub': 'Verwijderd door Data Hub, omdat de Resource {fields} verloor',
   'note.history.wasBefore': '{from, select, knownGap {als Known Gap} pitfall {als pitfall} other {}}',
   'note.history.became': 'Werd {type, select, issue {een Issue} gap {een Gap} other {een Observation}}',
   'note.history.move': 'bij de overgang naar Notes',
