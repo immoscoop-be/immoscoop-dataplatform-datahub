@@ -1,7 +1,9 @@
 /* The Row filter (DEC-RC-44, proposed in OP-UX-157): which rows, as conditions joined by and. A condition reads as a
    sentence on one line (DEC-UX-413): the field, then how, then the value. A word with an arrow opens a list; a day keeps
-   the icon of its calendar; a text or a number is typed where it stands. One component: the scope of a Note uses it,
-   and so may anything else that picks rows. Drawn in row-filter.html; it sits on grey, as in a frame or a sheet. */
+   the icon of its calendar; a text or a number is typed where it stands. The parts have no background of their own: the
+   white box shows on hover, while a list is open and while a value is typed in; a part still to fill in has a dashed
+   outline. One component: the scope of a Note uses it, and so may anything else that picks rows. Drawn in
+   row-filter.html; it sits on grey, as in a frame or a sheet. */
 .rf { display: flex; flex-direction: column; gap: 6px; }
 .rf-cond { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rf-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; min-height: 32px; }
@@ -9,33 +11,36 @@
 
 /* A word that opens a list: the field, how, true or false */
 .rf-tok { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 6px 0 8px;
-  border: 0; border-radius: 7px; background: var(--surface-solid); font: var(--text-small) var(--font-family); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+  border: 0; border-radius: 7px; background: none; font: var(--text-small) var(--font-family); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
 .rf-tok .rf-t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .rf-tok .caret { font-size: 10px; color: var(--text-muted); flex: none; }
-.rf-tok:hover { background: color-mix(in srgb, var(--tint-active) 35%, var(--surface-solid)); }
+/* The white box only on hover, while its list is open, or while it is typed in */
+.rf-tok:hover, .rf-tok[aria-expanded="true"], .rf-vin:hover, .rf-vin:focus, .rf-day:hover, .rf-day:focus-within,
+.rf-chipsin:hover, .rf-chipsin:focus-within { background: var(--surface-solid); }
 .rf-tok[aria-expanded="true"], .rf-tok:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
 .rf-tok-field .rf-t, .rf-tok-val .rf-t { font: 12.5px var(--font-mono); }
-/* How reads as the verb of the sentence: plain words, a box only on hover */
-.rf-tok-op { background: none; color: var(--text-secondary); padding: 0 4px 0 5px; }
-.rf-tok-op:hover { background: var(--tint-hover); color: var(--text-primary); }
+/* How reads as the verb of the sentence: plain words in the colour of the text around them */
+.rf-tok-op { color: var(--text-secondary); padding: 0 4px 0 5px; }
+.rf-tok-op:hover, .rf-tok-op[aria-expanded="true"] { color: var(--text-primary); }
+/* A part still to fill in: a dashed outline, the placeholder in italics */
 .rf-tok.empty .rf-t { font: italic var(--text-small) var(--font-family); color: var(--text-muted); }
-.rf-tok.empty { outline: 1px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); outline-offset: -1px; }
-.rf-tok-op.empty { background: var(--surface-solid); }
+.rf-tok.empty:not([aria-expanded="true"]), .rf-vin:placeholder-shown:not(:focus), .rf-day:has(input:placeholder-shown):not(:focus-within),
+.rf-chipsin:not(:has(.rf-tag)):not(:focus-within) { outline: 1px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); outline-offset: -1px; }
 
 /* A value typed where it stands, as wide as what it holds */
 .rf-vin { field-sizing: content; min-width: 6ch; max-width: 240px; height: 28px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 7px;
-  background: var(--surface-solid); font: var(--text-small) var(--font-family); color: var(--text-primary); flex: 0 1 auto; }
+  background: none; font: var(--text-small) var(--font-family); color: var(--text-primary); flex: 0 1 auto; }
 .rf-vin.mono, .rf-chipsin input { font: 12.5px var(--font-mono); }
 .rf-vin:focus, .rf-day:focus-within, .rf-chipsin:focus-within { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
 .rf-vin::placeholder, .rf-day input::placeholder, .rf-chipsin input::placeholder { color: var(--text-muted); font: italic var(--text-small) var(--font-family); }
 /* A day: typed day first, or chosen in its calendar */
-.rf-day { height: 28px; box-sizing: border-box; padding-right: 2px; border-radius: 7px; background: var(--surface-solid); flex: none; }
+.rf-day { height: 28px; box-sizing: border-box; padding-right: 2px; border-radius: 7px; background: none; flex: none; }
 .rf-day input { field-sizing: content; min-width: 7ch; max-width: 130px; border: 0; background: none; outline: none; padding: 0 2px 0 8px; font: var(--text-small) var(--font-family); color: var(--text-primary); }
 .rf-calbtn { flex: none; width: 24px; height: 24px; border: 0; background: none; border-radius: 5px; color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
 .rf-calbtn:hover, .rf-calbtn[aria-expanded="true"] { color: var(--text-primary); background: var(--tint-hover); }
 /* A list of values, for is one of and is none of: chips on the same line, Enter or a comma after each */
 .rf-chipsin { display: inline-flex; align-items: center; gap: 3px; flex-wrap: nowrap; min-width: 0; max-width: 340px; height: 28px; box-sizing: border-box; padding: 0 3px;
-  border-radius: 7px; background: var(--surface-solid); overflow-x: auto; scrollbar-width: none; cursor: text; flex: 0 1 auto; }
+  border-radius: 7px; background: none; overflow-x: auto; scrollbar-width: none; cursor: text; flex: 0 1 auto; }
 .rf-chipsin input { field-sizing: content; min-width: 5ch; border: 0; background: none; outline: none; padding: 0 4px; color: var(--text-primary); }
 .rf-tag { flex: none; display: inline-flex; align-items: center; gap: 1px; height: 22px; box-sizing: border-box; padding: 0 1px 0 7px; border-radius: 5px;
   background: var(--tint-hover); font: 12px var(--font-mono); color: var(--text-primary); }
