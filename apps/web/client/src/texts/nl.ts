@@ -2259,7 +2259,7 @@ export default {
   'permission.lenses.manage': 'Lenses beheren',
   'permission.lenses.manage.about': 'Een Lens wijzigen, bijwerken en verwijderen. Wie een Lens ziet, voert hem uit: daarvoor is geen Permission nodig.',
   'permission.eda.use': 'Resources verkennen',
-  'permission.eda.use.about': 'De sectie EDA zien, de EDA van een Resource vanaf 3 · Bekrachtigd starten, en er EDA-Probes aan toevoegen, ze uitvoeren en lezen. Eerst voor de Data Admins, tot de EDA voor de business opengaat.',
+  'permission.eda.use.about': 'Het tabblad EDA van een Resource zien, de EDA van een Resource vanaf 3 · Bekrachtigd starten, en er EDA-Probes aan toevoegen, ze uitvoeren en lezen. Eerst voor de Data Admins, tot de EDA voor de business opengaat.',
   'permission.lenses.manage.reach': 'Welke Lenses',
   'permission.lenses.manage.reach.theirs': 'Die in de Collections van hun Owner Units',
   'permission.lenses.manage.reach.every': 'Elke Lens',
@@ -2650,7 +2650,6 @@ export default {
   'quick.projects.all.meta': 'ook de gearchiveerde',
   'quick.projects.all.words': 'alle projecten gearchiveerd archief overzicht lijst archive',
   // The section EDA (TR-ED-07): its panel, the page of an EDA, its EDA-Steps, the detail of its EDA-Probes, and the maturity ladder.
-  'eda.start.text': 'Kies een Resource in het paneel: zijn EDA opent hier. Onder Klaar voor een EDA staan de Resources vanaf 3 · Confirmed zonder EDA; elk opent zijn Maturity, waar zijn EDA start.',
   'eda.panel.search': 'Zoek Resources',
   'eda.panel.failed': 'De EDA\'s konden niet gelezen worden.',
   'eda.panel.noCollection': 'Zonder Collection',
@@ -3820,7 +3819,6 @@ export default {
   'eda.rel.nolist.text': 'Niets om naast te leggen: geen Resource die je mag zien lijst {entity} op.',
   'eda.rel.nolist.after': 'Niet gedekt onder Correctheid. Het loopt zodra er een lijst voor je is.',
   'eda.rel.nolist.asked': 'Je Request voor een lijst wacht bij het Data Team.',
-  'eda.rel.listQuery.name': '{list}, zoals naast gelegd in de EDA',
   // edaV2: het tabblad EDA van een Resource, het rooster van velden en EDA-Probes en de pagina van één cel.
   'resource.tab.eda': 'EDA',
   'resource.tab.eda.title': 'Zijn EDA, veld per veld: edaV2, een oefening naast de huidige EDA',
@@ -3868,8 +3866,6 @@ export default {
   'edaV2.head.needed': 'Nog {count} van {total} nodige EDA-Probes te doen voor 4 · Explored',
   'edaV2.head.allNeeded': 'Elke nodige EDA-Probe gedaan',
   'edaV2.head.size': '{fields} velden · {probes} EDA-Probes die van toepassing zijn',
-  'edaV2.head.current': 'De huidige EDA',
-  'edaV2.head.current.title': 'Dezelfde EDA in de sectie EDA, met alles wat ze doet',
   'edaV2.head.tag': 'edaV2 · ontwerp',
   'edaV2.head.tag.title': 'Een oefening naast de huidige EDA, op dezelfde EDA',
   'edaV2.noType': 'Zijn modeltype is nog niet ingesteld: de EDA-Probes volgen eruit. Het Data Team stelt het in bij Relaties bewerken.',

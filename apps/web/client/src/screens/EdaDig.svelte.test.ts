@@ -25,8 +25,14 @@ import { selectionFrom } from '../lib/dig.js';
 import type { EdaClient } from '../lib/eda.js';
 import { route } from '../lib/routes.js';
 import { TEXTS } from '../texts/index.js';
-import EdaPage from './EdaPage.svelte';
 import EdaResult from './EdaResult.svelte';
+import EdaV2Tab from './EdaV2Tab.svelte';
+
+// The tab EDA draws its cells with ECharts, stood in for here as jsdom lays out nothing (EdaV2Tab.svelte.test.ts).
+vi.mock('@datahub/ui/primitives/echarts.js', () => {
+  const chart = { setOption() {}, setTheme() {}, on() {}, getZr: () => ({ on() {} }), dispatchAction() {}, getOption: () => ({ dataZoom: [{}] }), resize() {}, dispose() {} };
+  return { init: () => chart, localeOf: () => 'EN' };
+});
 
 beforeAll(() => {
   addTexts(TEXTS);
@@ -111,8 +117,12 @@ function clientWith(...answers: DigAnswer[]) {
   return { client, dig };
 }
 
-async function openDig(selection: Selection, client: EdaClient, go = vi.fn(), canQuery = true) {
-  render(EdaPage, { id: 'r2', tab: 'steps', probe: null, dig: { selection, from: 'disguisedNulls' }, client, onchanged: () => {}, go, canQuery });
+/**
+ * Dig into on the tab EDA of Weekly lead volume (DEC-ED-114), from the cell of Disguised nulls on lead_channel unless
+ * another start is given.
+ */
+async function openDig(selection: Selection, client: EdaClient, go = vi.fn(), canQuery = true, from: { from: ProbeKey | null; field?: string } = { from: 'disguisedNulls', field: 'lead_channel' }) {
+  render(EdaV2Tab, { id: 'r2', view: viewOf(), dig: { selection, ...from }, client, onview: () => {}, onstart: async () => true, go, canQuery });
   const main = within(document.body);
   await main.findByRole('heading', { level: 2 });
   return { main, go };
@@ -121,16 +131,17 @@ async function openDig(selection: Selection, client: EdaClient, go = vi.fn(), ca
 /** The selection an address of the app holds. */
 const selectionOf = (href: string | null) => {
   const found = route(href ?? '');
-  return found.kind === 'eda' ? (found.dig?.selection ?? null) : null;
+  return found.kind === 'resource' ? (found.dig?.selection ?? null) : null;
 };
 
-describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
+describe('Dig into what a result found, on the tab EDA (FR-ED-20, DEC-ED-36, DEC-ED-114)', () => {
   it('sets the selection against the rest: conditions in words, its rows, a sentence, over time, and per other Key Field', async () => {
     setLanguage('en');
     const { client, dig } = clientWith(RAN);
     const { main } = await openDig(SAYS_NOTHING, client);
     expect(main.getByRole('heading', { level: 2 }).textContent).toBe('The rows where lead_channel says nothing');
-    expect(main.getByRole('link', { name: 'Disguised nulls' }).getAttribute('href')).toBe('/eda/r2/probes/disguisedNulls');
+    // Its way back leads to the cell it started from.
+    expect(main.getByRole('link', { name: 'Disguised nulls on lead_channel' }).getAttribute('href')).toBe('/resources/r2/eda/disguisedNulls/lead_channel');
     await main.findByRole('region', { name: 'What these rows have in common' });
     // It runs as the page opens, on the selection of its address.
     expect(dig).toHaveBeenCalledWith('r2', SAYS_NOTHING, false);
@@ -168,6 +179,8 @@ describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
     expect(menu.queryByRole('menuitem', { name: /week_start is before 6 Jan 2025/ })).toBeNull();
     await fireEvent.click(menu.getByRole('menuitem', { name: 'lead_source is app' }));
     expect(selectionOf(go.mock.calls[0]?.[0] as string)).toEqual({ where: [...two.where, { kind: 'equals', field: 'lead_source', value: 'app' }] });
+    // What it leads to keeps the cell it started from.
+    expect(route(go.mock.calls[0]?.[0] as string)).toMatchObject({ kind: 'resource', id: 'r2', at: 'eda', dig: { from: 'disguisedNulls', field: 'lead_channel' } });
     // Dig further on the value that sets it most apart.
     expect(selectionOf(main.getByRole('link', { name: /Dig further: app only/ }).getAttribute('href'))).toEqual({ where: [...two.where, { kind: 'equals', field: 'lead_source', value: 'app' }] });
     // Query these rows opens a new query on the Resource.
@@ -179,8 +192,20 @@ describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
     const { client } = clientWith(RAN);
     const { main } = await openDig(SAYS_NOTHING, client, vi.fn(), false);
     await main.findByRole('region', { name: 'What these rows have in common' });
-    expect(main.getByRole('link', { name: 'Take this condition off: lead_channel says nothing' }).getAttribute('href')).toBe('/eda/r2/probes/disguisedNulls');
+    expect(main.getByRole('link', { name: 'Take this condition off: lead_channel says nothing' }).getAttribute('href')).toBe('/resources/r2/eda/disguisedNulls/lead_channel');
     expect(main.queryByRole('link', { name: /Query these rows/ })).toBeNull();
+  });
+
+  it('leads back to the overview of the fields when it did not start from a cell (DEC-ED-114)', async () => {
+    setLanguage('en');
+    const { client } = clientWith(RAN);
+    const { main } = await openDig(SAYS_NOTHING, client, vi.fn(), true, { from: 'disguisedNulls' });
+    await main.findByRole('region', { name: 'What these rows have in common' });
+    expect(main.getByRole('link', { name: 'The overview of the fields' }).getAttribute('href')).toBe('/resources/r2/eda');
+    expect(main.getByRole('link', { name: 'Take this condition off: lead_channel says nothing' }).getAttribute('href')).toBe('/resources/r2/eda');
+    // Neither the tabs nor the guide of the first EDA, which are turned off.
+    expect(main.queryByRole('tab')).toBeNull();
+    expect(main.queryByRole('link', { name: 'Steps' })).toBeNull();
   });
 
   it('proposes no Known Gap any more: they went with the Notes, and nothing of the rows is saved (DEC-RC-42)', async () => {
@@ -214,7 +239,7 @@ describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
     const { main } = await openDig(SAYS_NOTHING, client);
     await main.findByRole('region', { name: 'Wat deze rijen gemeen hebben' });
     expect(main.getByRole('heading', { level: 2 }).textContent).toBe('De rijen waar lead_channel niets zegt');
-    expect(main.getByRole('link', { name: 'Verkapte lege waarden' })).toBeTruthy();
+    expect(main.getByRole('link', { name: 'Verkapte lege waarden op lead_channel' })).toBeTruthy();
     expect(document.querySelector('.count')?.textContent).toBe('40 rijen, 13% van de tabel · tegenover de andere 272');
     expect(document.querySelector('.conclusion')?.textContent).toBe(
       '96% van deze rijen komt van vóór 6 jan 2025, en bij 75% is lead_source app. Vóór die week hoort 92% van de rijen erbij, sindsdien 0,6%. lead_source is 10 keer zo vaak app als in de andere rijen.',
@@ -230,7 +255,7 @@ describe('where Dig into starts: the card of a result with something to read (FR
   function ran(probe: string, results: [string, ProbeResult, ResultView['reading']][], selection: Selection = { where: [] }): RunView {
     return { id: `run-${probe}`, ranAt: '2026-11-22T10:00:00Z', ranBy: AN, bytes: 1000, fields: results.map(([subject]) => subject), params: {}, selection, results: results.map(([subject, data, reading]) => ({ subject, data, reading, seen: null })) };
   }
-  const digHref = (selection: Selection) => `/eda/r2/dig?${new URLSearchParams({ selection: JSON.stringify(selection) })}`;
+  const digHref = (selection: Selection) => `/resources/r2/eda/dig?${new URLSearchParams({ selection: JSON.stringify(selection) })}`;
   /** The card of each result of a run, as the detail of its EDA-Probe shows them, one per row. */
   const cards = (probe: ProbeKey, run: RunView, more: { digHref?: typeof digHref; go?: (path: string) => void } = {}) => {
     for (const result of run.results) render(EdaResult, { probe, result, run, resource: WEEKLY, ...more });

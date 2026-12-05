@@ -103,6 +103,8 @@ When every needed EDA-Probe of an EDA is complete, eda sets it to `explored` and
 
 The web app calls eda at its address (`DATAHUB_EDA_URL`) with the Access Token of the User, as it calls the other services. The section EDA, after Charts in the rail with the binoculars icon, its panel, the page of an EDA with its tabs, the tab Steps and the detail of the four EDA-Probes follow the screens [eda](../../design/screens/eda.html), [eda-probe](../../design/screens/eda-probe.html), [eda-probe-nulls](../../design/screens/eda-probe-nulls.html), [eda-probe-volume](../../design/screens/eda-probe-volume.html) and [eda-probe-distribution](../../design/screens/eda-probe-distribution.html); the Maturity of a Resource gets Start the EDA and its progress, as in [resource-overview](../../design/screens/resource-overview.html). The drawings of the EDA-Probes and their charts are Svelte components of their own, not charts of semgraph ([DEC-UX-325](../../design/principles.md#dec-ux-325)); a drawing comes in once, again on Replay, and stands still for whoever asks for reduced motion. Every text is in English and in Dutch.
 
+*Note of 2026-12-05: the section EDA, its panel, the page of an EDA with its tabs and its start, and the detail of an EDA-Probe are turned off, and their addresses lead to the tab EDA of the Resource ([TR-ED-25](#tr-ed-25), [DEC-ED-114](../functional/15-eda.md#dec-ed-114)). The drawings and results of the first EDA that a cell of edaV2 shows stay.*
+
 <a id="tr-ed-08"></a>
 ### TR-ED-08 · eda runs on Cloud Run, without access to data
 
@@ -117,6 +119,8 @@ eda is one of `local.services` in `infra/main.tf`, with its own service account 
 
 The list to add an EDA-Probe is a sheet of the web app, as [eda](../../design/screens/eda.html) with `?list=open` draws it, read from `GET /resources/{id}/eda` and the catalogue of EDA-Probes in `@datahub/contracts/eda` ([TR-ED-02](#tr-ed-02)): what an EDA-Probe asks of a Resource is a text of the app per EDA-Probe, with the names of its fields filled in. The guide is a second flow of the one Flow Box component (`packages/ui`, `FlowBox.svelte`), beside the flow of publishing: the app keeps which flow is open, of which object, and whether it is minimized, nothing of it stored ([DEC-UX-306](../../design/principles.md#dec-ux-306)); one Flow Box at a time. Its steps are read from the EDA each time it changes; the step to do now is `next` of the EDA. On the tab Steps of its EDA the app shows it folded, as long as the User has not opened it there; elsewhere it shows it as the User left it. Every text is in English and in Dutch.
 
+*Note of 2026-12-05: the list to add an EDA-Probe and the guide of an EDA are turned off: the Flow Box holds the flow of publishing alone ([TR-ED-25](#tr-ed-25), [DEC-ED-114](../functional/15-eda.md#dec-ed-114)).*
+
 <a id="tr-ed-10"></a>
 ### TR-ED-10 · The MCP server reads and runs the EDA
 
@@ -125,6 +129,8 @@ The list to add an EDA-Probe is a sheet of the web app, as [eda](../../design/sc
 mcp calls eda at its address (`DATAHUB_EDA_URL`) with the token of the User, as it calls the other services, and lists the EDA tools only for a User with `eda.use`. `get_eda` answers the EDA of a Resource in words for Claude; `show_eda` shows it in the MCP App, a kind of its own in its one page, or, with `probe`, the last result of one EDA-Probe with the buttons of the User's reading, without running it; `run_eda_probe` runs an EDA-Probe through `POST /resources/{id}/eda/probes/{probe}/runs`, on its own fields and parameters unless others are given, and shows its result, or, when the Pre-flight asks for approval, a frame in which the User approves it, which runs it with `approve` through `run_eda_probe_approved`, a tool only the frame calls, as `run_query_approved` is. The reading of the User is given from the frame, through `PUT …/readings`, by `give_eda_reading`, a tool only the frame calls. The sentences of a result are made once by mcp, for Claude and the frame alike; examples of Grain values, which are values of the data, reach Claude only when the Permission group of the User lets results reach Claude. Infrastructure gives mcp `DATAHUB_EDA_URL`.
 
 *Note of 2026-12-05: the button of the frame marks a result Seen, or no longer, through `PUT …/seen`, by `mark_eda_seen`, a tool only the frame calls; `give_eda_reading` is gone. `get_eda` says per result who marked it Seen and when, and the Notes in force written from it ([FR-ED-32](../functional/15-eda.md#fr-ed-32), [FR-ED-33](../functional/15-eda.md#fr-ed-33)).*
+
+*Note of 2026-12-05: the link to the EDA, and to each of its EDA-Probes, leads to the tab EDA of the Resource, `/resources/{id}/eda` ([TR-ED-25](#tr-ed-25), [DEC-ED-114](../functional/15-eda.md#dec-ed-114)).*
 
 <a id="tr-ed-11"></a>
 ### TR-ED-11 · Every EDA-Probe runs on a selection of rows
@@ -305,3 +311,26 @@ Zoom into this, on what the chart shows, on a selection, on a period between two
 `Chart` of `@datahub/ui` draws in the language of the page: `primitives/echarts.ts` registers the Dutch locale of ECharts as `NL`, and the chart starts with `NL` or `EN` by the language of the page, so that the words ECharts writes itself, such as the months on a time axis, follow it. As ECharts takes its language only when a chart starts, a change of language draws the chart anew and tells `onready` again, with the new chart.
 
 The Content-Security-Policy of the page stays as it is: it refuses inline `style` attributes, which the standard tooltip of ECharts writes ([OP-PF-22](00-platform.md#op-pf-22)). Every tooltip writes its content with `chartTip` of `primitives/chartTip.ts`: plain elements with a class, `dh-tip`, every word escaped, styled by `Chart` by class; a chart that gives no formatter of its own gets `standardTip`, the value of its axis and a line per series. ECharts styles the frame of the tooltip itself through the CSSOM, which the policy allows; its arrow, an element with a `style` attribute, is left out by confining the tooltip to the chart.
+
+<a id="tr-ed-25"></a>
+### TR-ED-25 · The web app turns off the screens of the first EDA, and leads their addresses and links to the tab EDA
+
+**Status:** Implemented · **Realises:** [DEC-ED-114](../functional/15-eda.md#dec-ed-114) · **Refs:** [TR-ED-07](#tr-ed-07), [TR-ED-09](#tr-ed-09), [TR-ED-10](#tr-ed-10), [TR-ED-12](#tr-ed-12), [TR-ED-22](#tr-ed-22), [FR-ED-01](../functional/15-eda.md#fr-ed-01), [FR-ED-20](../functional/15-eda.md#fr-ed-20)
+
+What is turned off: the section EDA leaves the sections of the rail (`lib/sections.ts`), so its panel, the list of EDAs of `GET /edas`, is no longer read. The routes of the web app (`lib/routes.ts`) have no page of kind `eda` any more: the app no longer shows the page of an EDA, with its tabs Overview, Steps and Profile and its start (`EdaPage.svelte`), nor the detail of an EDA-Probe, nor the guide of an EDA in the Flow Box (`EdaFlow.svelte`), which holds the flow of publishing alone. The files of these screens stay in the repository, unused, until they are deleted; nothing in the app links to them. eda and its API are unchanged.
+
+Where each address of the first EDA leads, replacing it in the history of the browser:
+
+| Address | Leads to |
+| --- | --- |
+| `/eda` | `/collections`, where the Resources are |
+| `/eda/{id}`, `/eda/{id}/overview`, `/eda/{id}/profile` | `/resources/{id}/eda`, the tab EDA |
+| `/eda/{id}/probes/{probe}` | `/resources/{id}/eda`: the detail of an EDA-Probe names no field, so no cell |
+| `/eda/{id}/dig?from={probe}&selection={selection}` | `/resources/{id}/eda/dig?from={probe}&selection={selection}`, Dig into on the tab EDA |
+| Any other address under `/eda/{id}`, such as an EDA-Probe that does not exist | Not found, as before |
+
+A User without `eda.use` who follows one of them lands on the Overview of the Resource, as for any link to its tab EDA ([FR-ED-01](../functional/15-eda.md#fr-ed-01)), and the app reads nothing of eda for them.
+
+Every link to the EDA leads to the tab EDA, or to a cell of it. Start the EDA on the maturity ladder starts the EDA and opens its tab EDA, and Open its EDA leads there; the steps of the Owner Journey marked for the EDA lead to the Overview of the Resource, as before. A Note leads to the cell it was written from, or to the tab EDA (`originPath` of `lib/notes.ts`). The line From the EDA of a query stays plain text, without a link back ([DEC-ED-47](../functional/15-eda.md#dec-ed-47)). In the MCP, `pages.eda` gives `/resources/{id}/eda`, for the EDA as for each of its EDA-Probes, and `pages.edaProbe` is gone.
+
+What stays: the results of the first EDA that a cell of edaV2 shows until its EDA-Probe has a result of its own, drawn by `EdaResult.svelte` and the components it uses ([TR-ED-22](#tr-ed-22)), and Dig into ([TR-ED-12](#tr-ed-12)), which moves to the tab EDA. `/resources/{id}/eda/dig?from={probe}&field={field}&selection={selection}` shows `EdaDig.svelte` in place of the grid, under the head of the Resource and its tabs, without the tabs of the first EDA. A cell digs with its EDA-Probe as `from` and its field as `field`; Take this condition off, Narrow it and Dig further keep both. Its way back leads to the cell of `from` on `field`, or to the grid when the address names no field, as an old address does. A selection eda would not dig into is no page ([TR-ED-11](#tr-ed-11)).

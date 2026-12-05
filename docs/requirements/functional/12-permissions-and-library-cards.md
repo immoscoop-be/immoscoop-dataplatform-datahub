@@ -238,7 +238,7 @@ Who sees a Lens runs it, with its Parameters, on its page, in Claude and in Exce
 
 | Key | Permission: what it allows | Values | Today | Admin | Business analyst | Lens user |
 | --- | --- | --- | --- | --- | --- | --- |
-| `eda.use` | Explore Resources: see the section EDA, start the EDA of a Resource they see at 3 · Confirmed or above, and add, run and read its EDA-Probes ([FR-ED-01](15-eda.md#fr-ed-01)) | – | Nobody | yes | no | no |
+| `eda.use` | Explore Resources: see the tab EDA of a Resource, which took the place of the section EDA ([DEC-ED-114](15-eda.md#dec-ed-114)), start the EDA of a Resource they see at 3 · Confirmed or above, and add, run and read its EDA-Probes ([FR-ED-01](15-eda.md#fr-ed-01)) | – | Nobody | yes | no | no |
 
 ### Monitoring
 

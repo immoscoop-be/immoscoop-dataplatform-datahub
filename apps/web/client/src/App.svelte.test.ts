@@ -7,7 +7,6 @@ import { appliesTo, bestNext, coverage, isComplete, isNeeded, levelOf, neededOf,
 import { journeyOf, type JourneyFacts } from '@datahub/contracts/journey';
 import { filterNotes, isInForce, type Note, type NoteShow, type NoteStep, noteCode, STEP_TO } from '@datahub/contracts/notes';
 import { NO_PERMISSIONS, STARTING_GROUPS, type Permissions, type StartingGroup } from '@datahub/contracts/permissions';
-import { passStart } from './lib/eda.js';
 import { flowBox } from './lib/flowBox.svelte.js';
 import App from './App.svelte';
 import type { Config } from './lib/config.js';
@@ -2382,47 +2381,87 @@ const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body
 /** Weekly lead volume, published: 3 · Confirmed. */
 const CONFIRMED = { level: 3, published: true, publication: { publishedAt: '2026-11-02T09:00:00Z', publishedBy: 'An Claes', confirmedAt: '2026-11-02T09:00:00Z', confirmedBy: 'An Claes' } };
 
-describe('the section EDA (FR-ED-01 to FR-ED-04, TR-ED-07)', () => {
-  it('is in the rail after Charts only for who may explore Resources; to anyone else it is what may not be seen (FR-ED-01)', async () => {
-    const calls = serve();
-    open('/eda');
+describe('the EDA of a Resource, on its tab EDA, the screens of the first EDA turned off (DEC-ED-114, TR-ED-25)', () => {
+  const GRID = 'De EDA, een veld per rij en een EDA-Probe per kolom';
+  /** eda with the EDA of Weekly lead volume, and Dig into waiting for the approval of the User. */
+  function serveEda() {
+    return serve({
+      as: 'admin',
+      weekly: CONFIRMED,
+      edaService: (method, path) => {
+        if (method === 'GET' && path === '/resources/r2/eda') return answer(edaWith());
+        if (method === 'POST' && path === '/resources/r2/eda/dig') return answer({ state: 'approve', bytes: 340_000_000 });
+        return undefined;
+      },
+    });
+  }
+
+  it('has no section EDA in the rail, and leads its address to Collections, for who may explore Resources and anyone else (FR-ED-01)', async () => {
+    for (const as of ['admin', undefined] as const) {
+      const calls = serve(as ? { as } : {});
+      open('/eda');
+      const { unmount } = render(App, { config: CONFIG });
+      await vi.waitFor(() => expect(location.pathname).toBe('/collections'));
+      const rail = within(await screen.findByRole('navigation', { name: 'Hoofdnavigatie' }));
+      expect(rail.queryByRole('link', { name: 'EDA' })).toBeNull();
+      expect(rail.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).not.toContain('EDA');
+      // Its panel, the list of EDAs, is not read any more (FR-ED-03).
+      expect(calls.some((call) => call.path === 'eda /edas')).toBe(false);
+      unmount();
+      cleanup();
+    }
+  });
+
+  it('leads the page of an EDA, its tabs Overview and Profile and the detail of an EDA-Probe to the tab EDA of its Resource, without the guide', async () => {
+    for (const path of ['/eda/r2', '/eda/r2/overview', '/eda/r2/profile', '/eda/r2/probes/grainHolds']) {
+      serveEda();
+      open(path);
+      const { unmount } = render(App, { config: CONFIG });
+      await vi.waitFor(() => expect(location.pathname).toBe('/resources/r2/eda'));
+      const main = within(await screen.findByRole('main'));
+      expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+      expect(await main.findByRole('table', { name: GRID })).toBeTruthy();
+      // Neither the start of the first EDA, nor its tabs, nor its guide in the Flow Box.
+      expect(main.queryByRole('heading', { level: 2, name: 'Wat een EDA is, en waarom' })).toBeNull();
+      expect(main.queryByRole('link', { name: 'Stappen' })).toBeNull();
+      expect(main.queryByRole('button', { name: 'Begeleid me' })).toBeNull();
+      expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
+      expect(document.title).not.toContain('— EDA');
+      unmount();
+      cleanup();
+    }
+  });
+
+  it('leads there to the Overview for who may not explore Resources, as the tab EDA does, and reads nothing of eda (FR-ED-01)', async () => {
+    const calls = serve({ weekly: CONFIRMED });
+    open('/eda/r2/probes/grainHolds');
     render(App, { config: CONFIG });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hier is niets voor jou' })).toBeTruthy();
-    expect(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).queryByRole('link', { name: 'EDA' })).toBeNull();
+    await vi.waitFor(() => expect(location.pathname).toBe('/resources/r2/eda'));
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+    expect(main.queryByRole('table', { name: GRID })).toBeNull();
     expect(calls.some((call) => call.path.startsWith('eda '))).toBe(false);
   });
 
-  it('lists the EDAs by Collection, with where each stands and how many needed EDA-Probes it still has to go, and the Resources ready for one (FR-ED-03)', async () => {
-    serve({
-      as: 'admin',
-      edaService: (method, path) =>
-        method === 'GET' && path === '/edas'
-          ? answer({
-              edas: [{ resource: { id: 'r2', displayName: 'Weekly lead volume', collection: { id: 'c1', name: 'Credit leads' } }, status: 'inProgress', needed: { total: 10, complete: 4 } }],
-              ready: [{ resource: { id: 'r7', displayName: 'Listing states', collection: { id: 'c2', name: 'Listings' } }, level: 3 }],
-            })
-          : undefined,
-    });
-    open('/eda');
+  it('leads Dig into at its old address to Dig into on the tab EDA, without the tabs of the first EDA, its way back to the grid (FR-ED-20)', async () => {
+    const calls = serveEda();
+    const selection = { where: [{ kind: 'saysNothing', field: 'lead_channel' }] };
+    open(`/eda/r2/dig?${new URLSearchParams({ from: 'disguisedNulls', selection: JSON.stringify(selection) })}`);
     render(App, { config: CONFIG });
-    const rail = within(await screen.findByRole('navigation', { name: 'Hoofdnavigatie' }));
-    const eda = await rail.findByRole('link', { name: 'EDA' });
-    expect(eda.getAttribute('aria-current')).toBe('page');
-    const links = rail.getAllByRole('link').map((link) => link.getAttribute('aria-label'));
-    expect(links.indexOf('EDA')).toBe(links.indexOf('Grafieken') + 1);
-    const panel = within(screen.getByRole('complementary', { name: 'EDA' }));
-    const weekly = await panel.findByRole('link', { name: /Weekly lead volume/ });
-    expect(weekly.getAttribute('href')).toBe('/eda/r2');
-    expect(weekly.textContent).toContain('nog 6');
-    expect(within(weekly).getByRole('img', { name: 'Bezig' })).toBeTruthy();
-    expect(panel.getByText('Credit leads')).toBeTruthy();
-    expect(panel.getByText('Klaar voor een EDA')).toBeTruthy();
-    expect(panel.getByRole('link', { name: /Listing states/ }).getAttribute('href')).toBe('/resources/r7/maturity');
-    expect(within(screen.getByRole('main')).getByRole('heading', { level: 1, name: 'EDA' })).toBeTruthy();
-    expect(document.title).toBe('local · Data Hub — EDA');
+    await vi.waitFor(() => expect(location.pathname).toBe('/resources/r2/eda/dig'));
+    expect(new URLSearchParams(location.search).get('from')).toBe('disguisedNulls');
+    expect(JSON.parse(new URLSearchParams(location.search).get('selection') ?? '')).toEqual(selection);
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 2, name: 'De rijen waar lead_channel niets zegt' })).toBeTruthy();
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/dig', body: { selection } }));
+    expect(await main.findByText(/Hij leest 340 MB/)).toBeTruthy();
+    // The old address named no field, so its way back is the grid of the tab EDA.
+    expect(main.getByRole('link', { name: 'Het overzicht van de velden' }).getAttribute('href')).toBe('/resources/r2/eda');
+    expect(main.queryByRole('link', { name: 'Stappen' })).toBeNull();
+    expect(main.queryByRole('table', { name: GRID })).toBeNull();
   });
 
-  it('starts the EDA from the maturity ladder at 3 · Confirmed, and opens it in the section EDA, on its start (FR-ED-02, DEC-UX-320, DEC-UX-405)', async () => {
+  it('starts the EDA from the maturity ladder at 3 · Confirmed, the EDA step of the Owner Journey, and opens it on its tab EDA (FR-ED-02, DEC-UX-320)', async () => {
     let started = false;
     const calls = serve({
       as: 'admin',
@@ -2430,10 +2469,9 @@ describe('the section EDA (FR-ED-01 to FR-ED-04, TR-ED-07)', () => {
       edaService: (method, path) => {
         if (path === '/resources/r2/eda' && method === 'POST') {
           started = true;
-          return answer(edaOf(), 201);
+          return answer(edaWith(), 201);
         }
-        if (path === '/resources/r2/eda') return started ? answer(edaOf()) : answer({ error: 'not_found' }, 404);
-        if (path === '/edas') return answer({ edas: [], ready: [] });
+        if (path === '/resources/r2/eda') return started ? answer(edaWith()) : answer({ error: 'not_found' }, 404);
         return undefined;
       },
     });
@@ -2443,23 +2481,23 @@ describe('the section EDA (FR-ED-01 to FR-ED-04, TR-ED-07)', () => {
     const start = await main.findByRole('button', { name: 'Start de EDA' });
     expect(main.getByText(/Vraagt een EDA: Data Hub neemt de Resource door zijn EDA-Steps/)).toBeTruthy();
     await fireEvent.click(start);
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2'));
+    await vi.waitFor(() => expect(location.pathname).toBe('/resources/r2/eda'));
     expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda' });
-    expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
-    // A new EDA opens on its start, in place of its tabs, and its guide waits for the box of the start.
-    expect(await main.findByRole('heading', { level: 2, name: 'Wat een EDA is, en waarom' })).toBeTruthy();
-    expect(main.queryByRole('tab', { name: 'Stappen' })).toBeNull();
+    expect(await main.findByRole('table', { name: GRID })).toBeTruthy();
+    // Not the start of the first EDA, and no guide waiting in the Flow Box.
+    expect(main.queryByRole('heading', { level: 2, name: 'Wat een EDA is, en waarom' })).toBeNull();
     expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
+    expect(flowBox.open).toBeNull();
   });
 
-  it('shows on the ladder how far its EDA is, with a bar and Open its EDA; without eda.use the Levels read as before (FR-ED-01, FR-ED-02)', async () => {
+  it('shows on the ladder how far its EDA is, with a bar and Open its EDA on its tab EDA; without eda.use the Levels read as before (FR-ED-01, FR-ED-02)', async () => {
     serve({ as: 'admin', weekly: CONFIRMED, edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaOf(4)) : undefined) });
     open('/resources/r2/maturity');
     const { unmount } = render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
     expect(await main.findByText(/Zijn EDA, gestart op .* door An Claes: 4 van 10 nodige EDA-Probes af\./)).toBeTruthy();
     expect(main.getByRole('img', { name: '4 van 10 nodige EDA-Probes af' }).querySelectorAll('span.on')).toHaveLength(4);
-    expect(main.getByRole('link', { name: /Open zijn EDA/ }).getAttribute('href')).toBe('/eda/r2');
+    expect(main.getByRole('link', { name: /Open zijn EDA/ }).getAttribute('href')).toBe('/resources/r2/eda');
     expect(main.queryByRole('button', { name: 'Start de EDA' })).toBeNull();
     unmount();
     cleanup();
@@ -2507,76 +2545,8 @@ const GRAIN_RUN: RunView = {
   results: [{ subject: '', data: { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, reading: 'expected', seen: null }],
 };
 
-describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)', () => {
-  /** eda with the EDA of Weekly lead volume, which a run of The Grain holds changes. */
-  function serveEda(options: { started?: boolean } = {}) {
-    let view = edaWith();
-    let started = options.started ?? true;
-    const calls = serve({
-      as: 'admin',
-      weekly: CONFIRMED,
-      edaService: (method, path) => {
-        if (path === '/resources/r2/eda' && method === 'POST') {
-          started = true;
-          return answer(view, 201);
-        }
-        if (path === '/resources/r2/eda') return started ? answer(view) : answer({ error: 'not_found' }, 404);
-        if (path === '/resources/r2/eda/probes/grainHolds/runs' && method === 'POST') {
-          view = edaWith({ grainHolds: GRAIN_RUN });
-          return answer({ state: 'ran', eda: view });
-        }
-        if (path === '/edas') return answer({ edas: [], ready: [] });
-        return undefined;
-      },
-    });
-    return calls;
-  }
-  const box = () => screen.findByRole('complementary', { name: 'Zijn EDA opzetten · Weekly lead volume' });
-
-  it('opens with Next on the start of the EDA, its box Set up the guide ticked, open beside the table (DEC-UX-405)', async () => {
-    serveEda({ started: false });
-    open('/resources/r2/maturity');
-    render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    await fireEvent.click(await main.findByRole('button', { name: 'Start de EDA' }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2'));
-    // Starting the EDA lands on its start: the guide waits for its box, and Guide me is not offered there.
-    expect(await main.findByRole('heading', { level: 2, name: 'Wat een EDA is, en waarom' })).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
-    expect(main.queryByRole('button', { name: 'Begeleid me' })).toBeNull();
-    expect((main.getByRole('checkbox', { name: /Zet de gids klaar/ }) as HTMLInputElement).checked).toBe(true);
-    await fireEvent.click(main.getByRole('button', { name: /Volgende: de tabel/ }));
-    expect(await main.findByRole('heading', { level: 2, name: 'Weekly lead volume, in het kort' })).toBeTruthy();
-    // The table in short reads what BigQuery keeps about it, through query, before any run.
-    await vi.waitFor(() => expect(document.querySelector('.fact')?.textContent).toContain('41.000'));
-    // Ticked, Next opens the guide, open beside the table; on the tab Steps it folds to its strip later (DEC-UX-402).
-    const guide = within(await box());
-    // One step per needed EDA-Probe, grouped under its EDA-Step, the coming ones counted.
-    expect([...document.querySelectorAll('.box li.group')].map((group) => group.textContent)).toEqual(['Basis', 'Hiaten', 'Gewicht', 'Juistheid']);
-    expect(guide.getByText('0 van 10 nodige EDA-Probes af')).toBeTruthy();
-    // Date range, Disguised nulls and Relationships hold run now (FR-ED-18, FR-ED-19, FR-ED-26).
-    expect(guide.getByRole('button', { name: /^Datumbereik/ }).textContent).toContain('Nog niet toegevoegd');
-    expect(guide.getByRole('button', { name: /^Verkapte lege waarden/ }).textContent).toContain('Nog niet toegevoegd');
-    expect(guide.getByRole('button', { name: /^De relaties kloppen/ }).textContent).toContain('Nog niet toegevoegd');
-    expect(guide.getByRole('button', { name: /^De Grain klopt/ }).textContent).toContain('Nog niet toegevoegd');
-    // The step to do now is the best next step, as the page proposes it, unfolded: The grain holds, while it is open,
-    // whatever else misses more (DEC-ED-37).
-    expect(guide.getByRole('button', { name: /^De Grain klopt/ }).getAttribute('aria-expanded')).toBe('true');
-    expect(guide.getByRole('button', { name: /^Lege waarden per Key Field/ }).getAttribute('aria-expanded')).toBe('false');
-    expect(guide.getByText(/Nog 10 te gaan, waarvan 1 eraan komt: ze tellen toch mee/)).toBeTruthy();
-    // It stays open on every other page; its Resource leads back to its EDA, where, opened there, it stays open.
-    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Query' }));
-    const away = within(await box());
-    await fireEvent.click(away.getByRole('button', { name: 'Weekly lead volume' }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2'));
-    expect(await box()).toBeTruthy();
-    // Minimized there, it stays so elsewhere, as the User left it.
-    await fireEvent.click(within(await box()).getByRole('button', { name: 'Minimaliseren' }));
-    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Query' }));
-    expect(await screen.findByRole('complementary', { name: /^Zijn EDA opzetten · Weekly lead volume · 0 van 10/ })).toBeTruthy();
-  });
-
-  it('opens an EDA-Probe in Query as the User\'s own query, opens its guide there minimized, says where it came from as plain text, and takes its SQL again after a new run (DEC-ED-43 to DEC-ED-47, DEC-ED-67)', async () => {
+describe('a query opened from the EDA (DEC-ED-43 to DEC-ED-47, DEC-ED-114)', () => {
+  it('says where it came from as plain text, opens no guide, and takes its SQL again after a new run', async () => {
     const fromEda = { resource: 'r2', probe: 'grainHolds', field: null, finding: null, ranAt: GRAIN_RUN.ranAt };
     let view = edaWith({ grainHolds: GRAIN_RUN });
     const calls = serve({
@@ -2587,29 +2557,20 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
       edaService: (method, path) => {
         if (path === '/resources/r2/eda') return answer(view);
         if (path === '/resources/r2/eda/probes/grainHolds/query' && method === 'POST') return answer({ queryId: 'q9', projectId: 'p9', created: false });
-        if (path === '/edas') return answer({ edas: [], ready: [] });
         return undefined;
       },
     });
-    open('/eda/r2/probes/grainHolds');
-    render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    // Its queries: the Project of the EDA, in the head of its page.
-    expect((await main.findByRole('link', { name: /Zijn query · 1/ })).getAttribute('href')).toBe('/query/projects/p9');
-    // Open in Query, for the whole EDA-Probe, in the line of the run.
-    await fireEvent.click(await main.findByRole('button', { name: /Openen in Query/ }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null } }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/query/q9'), { timeout: 3000 });
-    // The guide of the EDA opens in the Flow Box, the way back (DEC-ED-47), minimized to its strip, so that the query
-    // keeps the width of the main area (DEC-ED-67).
-    const strip = within(await screen.findByRole('complementary', { name: /^Zijn EDA opzetten · Weekly lead volume · / }));
-    expect(strip.getByRole('button', { name: 'Maximaliseren' })).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: 'Zijn EDA opzetten · Weekly lead volume' })).toBeNull();
-    // Under its question, where it came from, as plain text, without a link back. Query loads as its own part of the
-    // page, and the query is read after it: longer than the default wait on a busy machine.
+    open('/query/q9');
+    const { unmount } = render(App, { config: CONFIG });
+    // Under its question, where it came from, as plain text without a link back (DEC-ED-47). Query loads as its own part
+    // of the page, and the query is read after it: longer than the default wait on a busy machine.
     const origin = await screen.findByText(/^Uit de EDA: De Grain klopt, zoals hij liep op 21 nov/, {}, { timeout: 3000 });
     expect(origin.closest('a')).toBeNull();
+    // The guide of the EDA, its way back before, is turned off.
+    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
+    expect(flowBox.open).toBeNull();
     expect(screen.queryByRole('button', { name: 'Zijn SQL opnieuw overnemen' })).toBeNull();
+    unmount();
     cleanup();
 
     // The EDA-Probe ran again since: the query says so, and takes its SQL again only when the User asks.
@@ -2622,122 +2583,34 @@ describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)'
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null, finding: null, again: true } }));
   });
 
-  it('marks a result Seen through eda, as the User, and writes nothing on the Resource Card nor a Signal (FR-ED-32, DEC-ED-78)', async () => {
-    const twice: RunView = { ...GRAIN_RUN, results: [{ subject: '', data: { rows: 16260, values: 16224, onMoreThanOne: 34, rowsCovered: 70, emptyGrain: 0, buckets: [16190, 32, 2, 0], examples: [] }, reading: 'look', seen: null }] };
-    let view = edaWith({ grainHolds: twice });
-    const calls = serve({
-      as: 'admin',
-      weekly: CONFIRMED,
-      edaService: (method, path, body) => {
-        if (path === '/resources/r2/eda') return answer(view);
-        if (path === '/resources/r2/eda/probes/grainHolds/seen' && method === 'PUT') {
-          const seen = (body as { seen: boolean }).seen;
-          view = edaWith({ grainHolds: { ...twice, results: twice.results.map((result) => ({ ...result, seen: seen ? { by: { id: '1', name: 'Max Verstraete' }, at: '2026-12-02T10:00:00Z' } : null })) } });
-          return answer(view);
-        }
-        if (path === '/edas') return answer({ edas: [], ready: [] });
-        return undefined;
-      },
-    });
-    open('/eda/r2/probes/grainHolds');
+  it('names its EDA-Probe on its field as plain text, also to who may not explore Resources, without reading eda', async () => {
+    const fromEda = { resource: 'r2', probe: 'nullsPerKeyField', field: 'lead_channel', finding: null, ranAt: GRAIN_RUN.ranAt };
+    const query = { ...QUERY, id: 'q9', name: 'Nulls per Key Field', fromEda };
+    serve({ as: 'admin', weekly: CONFIRMED, queries: [query], edaService: (method, path) => (path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
+    open('/query/q9');
+    const { unmount } = render(App, { config: CONFIG });
+    const origin = await screen.findByText(/^Uit de EDA: /, {}, { timeout: 3000 });
+    expect(origin.closest('a')).toBeNull();
+    unmount();
+    cleanup();
+
+    const calls = serve({ weekly: CONFIRMED, queries: [query] });
+    open('/query/q9');
     render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    await fireEvent.click(await main.findByRole('button', { name: 'Gezien' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: 'eda /resources/r2/eda/probes/grainHolds/seen', body: { subject: '', seen: true } }));
-    await vi.waitFor(() => expect(main.getByRole('button', { name: 'Gezien' }).getAttribute('aria-pressed')).toBe('true'));
-    // Seen asks nothing more: no sheet, nothing on the Resource Card, no Signal (DEC-RC-45).
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(calls.some((call) => call.method === 'POST' && (call.path === '/messages' || call.path.startsWith('/resources/r2/')))).toBe(false);
+    const plain = await screen.findByText(/^Uit de EDA: /, {}, { timeout: 3000 });
+    expect(plain.closest('a')).toBeNull();
+    expect(calls.some((call) => call.path.startsWith('eda '))).toBe(false);
   });
 
-  it('leaves its guide away with the box of the start unticked, until Guide me past the start (DEC-UX-405)', async () => {
-    serveEda();
-    open('/eda/r2');
-    render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    await fireEvent.click(await main.findByRole('checkbox', { name: /Zet de gids klaar/ }));
-    await fireEvent.click(main.getByRole('button', { name: /Volgende: de tabel/ }));
-    expect(await main.findByRole('heading', { level: 2, name: 'Weekly lead volume, in het kort' })).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
-    // Past the start, on Steps, Guide me brings it.
-    await fireEvent.click(main.getByRole('button', { name: 'Of bekijk eerst alle EDA-Steps' }));
-    expect(await main.findByRole('region', { name: 'Basis' })).toBeTruthy();
-    await fireEvent.click(await main.findByRole('button', { name: 'Begeleid me' }));
-    expect(await box()).toBeTruthy();
-  });
-
-  it('leads to the detail of the EDA-Probe, says there that it is open on the page, and follows its run', async () => {
-    const calls = serveEda();
-    passStart('r2');
-    open('/eda/r2');
-    render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    // Closed, Guide me beside the title brings it back, open.
-    await fireEvent.click(await main.findByRole('button', { name: 'Begeleid me' }));
-    const guide = within(await box());
-    expect(main.queryByRole('button', { name: 'Begeleid me' })).toBeNull();
-    // The step to do now is The grain holds, while it is open (DEC-ED-37).
-    await fireEvent.click(guide.getByRole('button', { name: /Open de EDA-Probe/ }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2/probes/grainHolds'));
-    // On the detail it is open as the User left it, its step open on the page, without a way there.
-    const here = within(await box());
-    const grain = here.getByRole('button', { name: /^De Grain klopt/ });
-    expect(grain.getAttribute('aria-expanded')).toBe('true');
-    expect(here.getByText('Open op de pagina')).toBeTruthy();
-    expect(within(document.getElementById('flow-step-grainHolds') as HTMLElement).queryByRole('button', { name: /Open de EDA-Probe/ })).toBeNull();
-    // A run changes the EDA: the step ticks with Data Hub's reading, and the next step unfolds: Nulls per Key Field,
-    // which misses all four Key Fields, first of those that miss as much (DEC-ED-16).
-    await fireEvent.click(await main.findByRole('button', { name: /^Uitvoeren$/ }));
-    await vi.waitFor(() => expect(calls).toContainEqual(expect.objectContaining({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/runs' })));
-    await vi.waitFor(() => expect(here.getByText('1 van 10 nodige EDA-Probes af')).toBeTruthy());
-    expect(here.getByRole('button', { name: /^De Grain klopt/ }).textContent).toContain('Zoals verwacht');
-    expect(here.getByRole('button', { name: /^Lege waarden per Key Field/ }).getAttribute('aria-expanded')).toBe('true');
-    // Close takes it away; Guide me brings it back.
-    await fireEvent.click(here.getByRole('button', { name: 'Sluiten' }));
-    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
-    await fireEvent.click(main.getByRole('link', { name: /Alle EDA-Steps/ }));
-    expect(await main.findByRole('button', { name: 'Begeleid me' })).toBeTruthy();
-  });
-
-  it('opens the detail of an EDA-Probe from the list to add one, which then closes (FR-ED-13)', async () => {
-    serveEda();
-    passStart('r2');
-    open('/eda/r2');
-    render(App, { config: CONFIG });
-    const gaps = within(await screen.findByRole('region', { name: 'Hiaten' }));
-    await fireEvent.click(gaps.getByRole('button', { name: /Probe toevoegen/ }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Een EDA-Probe toevoegen' }));
-    await fireEvent.click(sheet.getByRole('link', { name: /Lege waarden per Key Field/ }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2/probes/nullsPerKeyField'));
-    expect(screen.queryByRole('dialog', { name: 'Een EDA-Probe toevoegen' })).toBeNull();
-    expect(await within(screen.getByRole('main')).findByRole('heading', { level: 2, name: /^Lege waarden per Key Field/ })).toBeTruthy();
-  });
-
-  it('is there only while the EDA is in progress', async () => {
-    serve({ as: 'admin', edaService: (method, path) => (path === '/resources/r2/eda' ? answer({ ...edaWith(), status: 'explored', exploredAt: '2026-11-21T12:00:00Z' }) : undefined) });
+  it('opens no guide of an EDA in the Flow Box, which holds the publication alone', async () => {
+    serve({ as: 'admin', weekly: CONFIRMED, edaService: (method, path) => (path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
     flowBox.show('r2', 'eda');
-    open('/eda/r2');
+    open('/resources/r2/eda');
     render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
-    await vi.waitFor(() => expect(flowBox.open).toBeNull());
-    expect(main.queryByRole('button', { name: 'Begeleid me' })).toBeNull();
+    expect(await within(await screen.findByRole('main')).findByRole('table', { name: 'De EDA, een veld per rij en een EDA-Probe per kolom' })).toBeTruthy();
     expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
-  });
-
-  it('is one Flow Box at a time: the guide of an EDA takes the place of the publication, and back', async () => {
-    serveEda();
-    passStart('r2');
-    flowBox.show('r2');
-    open('/eda/r2');
-    render(App, { config: CONFIG });
-    expect(await screen.findByRole('complementary', { name: 'Beschrijven en publiceren · Weekly lead volume' })).toBeTruthy();
-    await fireEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: 'Begeleid me' }));
-    expect(await box()).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: /Beschrijven en publiceren/ })).toBeNull();
     flowBox.show('r2');
     expect(await screen.findByRole('complementary', { name: 'Beschrijven en publiceren · Weekly lead volume' })).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
   });
 });
 

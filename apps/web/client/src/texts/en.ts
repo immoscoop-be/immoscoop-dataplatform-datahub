@@ -2260,7 +2260,7 @@ export default {
   'permission.lenses.manage': 'Manage Lenses',
   'permission.lenses.manage.about': 'Change, update and delete a Lens. Who sees a Lens runs it: that needs no Permission.',
   'permission.eda.use': 'Explore Resources',
-  'permission.eda.use.about': 'See the section EDA, start the EDA of a Resource at 3 · Confirmed or above, and add, run and read its EDA-Probes. For the Data Admins first, until the EDA is opened up to business.',
+  'permission.eda.use.about': 'See the tab EDA of a Resource, start the EDA of a Resource at 3 · Confirmed or above, and add, run and read its EDA-Probes. For the Data Admins first, until the EDA is opened up to business.',
   'permission.lenses.manage.reach': 'Which Lenses',
   'permission.lenses.manage.reach.theirs': 'Those in the Collections of their Owner Units',
   'permission.lenses.manage.reach.every': 'Every Lens',
@@ -2651,7 +2651,6 @@ export default {
   'quick.projects.all.meta': 'the archived ones too',
   'quick.projects.all.words': 'all projects archived overview list archive',
   // The section EDA (TR-ED-07): its panel, the page of an EDA, its EDA-Steps, the detail of its EDA-Probes, and the maturity ladder.
-  'eda.start.text': 'Choose a Resource in the panel: its EDA opens here. Under Ready for an EDA are the Resources at 3 · Confirmed or above without one; each opens its Maturity, where its EDA starts.',
   'eda.panel.search': 'Search Resources',
   'eda.panel.failed': 'The EDAs could not be read.',
   'eda.panel.noCollection': 'Without a Collection',
@@ -3821,7 +3820,6 @@ export default {
   'eda.rel.nolist.text': 'Nothing to match against: no Resource you may see lists {entity}.',
   'eda.rel.nolist.after': 'Not covered under Correctness. It runs once a list is there for you.',
   'eda.rel.nolist.asked': 'Your Request for one waits with the Data Team.',
-  'eda.rel.listQuery.name': '{list}, as matched against in the EDA',
   // edaV2: the tab EDA of a Resource, its grid of fields and EDA-Probes and the page of one cell.
   'resource.tab.eda': 'EDA',
   'resource.tab.eda.title': 'Its EDA, field by field: edaV2, an exercise next to the current EDA',
@@ -3869,8 +3867,6 @@ export default {
   'edaV2.head.needed': '{count} of {total} needed EDA-Probes still to do before 4 · Explored',
   'edaV2.head.allNeeded': 'Every needed EDA-Probe done',
   'edaV2.head.size': '{fields} fields · {probes} EDA-Probes that apply',
-  'edaV2.head.current': 'The current EDA',
-  'edaV2.head.current.title': 'The same EDA in the section EDA, with all it does',
   'edaV2.head.tag': 'edaV2 · draft',
   'edaV2.head.tag.title': 'An exercise next to the current EDA, on the same EDA',
   'edaV2.noType': 'Its model type is not set yet: the EDA-Probes follow from it. The Data Team sets it in Edit relations.',
