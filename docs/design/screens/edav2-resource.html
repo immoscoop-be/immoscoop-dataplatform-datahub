@@ -31,23 +31,30 @@
       this field (?field=), and the state of the cell after its name; on the right, the previous and the next
       EDA-Probe on this field, in the order of the grid, with their states, and where this one stands among them. The
       row of the field as in the grid is gone from this page.
-    - The tab stays white; the introduction, the form, the settings, the result and the next steps are grey frames
-      on it, and what lies inside a frame is white again, such as the table of the drawing (Max).
-    - The introduction, as in the current EDA: its drawing, a small table that comes in row after row, with Replay,
-      then Why, What and What you get. It folds to one line, open in the first step and folded in the second; its
+    - The tab stays white; the block, the result and the reading are grey frames on it, and what lies inside a frame
+      is white again, such as the table of the drawing (Max).
+    - One block that folds, reworked on 2026-12-05 (Max: "move te form next to header row with explenation. this then
+      should be 1 block that folds unfolds, this one block is split up right, the explanation (icon + why + what +
+      what you get) right side the form / the result takes up 100% witdh"): on the left the explanation, as in the
+      current EDA, its drawing, a small table that comes in row after row, with Replay, then Why, What and What you
+      get; on the right, apart by a line, the form with its settings for this field. Folded, it is one line: about the
+      EDA-Probe and its settings, with the settings in short. Open in the first step and folded in the second; its
       drawing plays again when it unfolds. Drawn by edav2-draw.js, after the drawing of the current EDA, for all 24
       EDA-Probes: the nine of the current EDA as there, the others new.
-    - Step 1, before it has a result (not applied, or applied and not run yet): under the introduction the form with
-      its settings for this field, its defaults chosen by Data Hub, and Apply and run (or Run) with what a run reads,
-      and its query in Query.
-    - Step 2, once the settings are sent: the same screen, with the result in its place. The form stays on the left
-      (Max): the settings are a pane on the left of the result, folded to what was chosen, with Change to unfold them, Run again once a setting changed, and Take it
-      off the field. While it runs, the result shows that it runs. The result: a picture and its numbers with Data
-      Hub's sentence under them.
-    - Under the result, the next steps: the reading, Expected, Known or A problem, with what you read in it, asked for
-      Known and A problem, dashed and warm while it waits, once given who read it and when, with Change, and Nothing
-      found needs no reading; then where to go: the next EDA-Probe on this field that needs you, its query in Query to
-      dig further, and back to the overview of the fields with the count of results that need you.
+    - Step 1, before it has a result (not applied, or applied and not run yet): the block open, the form with its
+      defaults chosen by Data Hub, Apply and run (or Run) with what a run reads, and its query in Query.
+    - Step 2, once the settings are sent: the block folded, and under it the result over the whole width of the tab,
+      as the result is what matters and a complex EDA-Probe needs the room (Max). Unfolded, the form has Run again,
+      its query in Query and Take it off the field. While it runs, the result shows that it runs. The result: a
+      picture and its numbers, with Data Hub's sentence under them; the pictures are as before, their design is still
+      to discuss with Max.
+    - Under the result, the reading: Expected, Known or A problem, with what you read in it, asked for Known and A
+      problem, dashed and warm while it waits, once given who read it and when, with Change; Nothing found needs no
+      reading. The blocks under it, to the next EDA-Probe, to its query and back to the overview of the fields, are
+      gone (Max, 2026-12-05: "also the next step below, underneath the 3 blocks, you may remove them"): the head line
+      and the form hold all three.
+    - Drawn as a proposal, to confirm with Max: the folded block shows the settings in short; once a setting changed
+      since the result, the head of the result says so with Run again, so that it shows with the block folded.
   The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
   edav2-cell.css.
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16

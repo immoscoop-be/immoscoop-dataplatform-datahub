@@ -184,18 +184,19 @@
     let readOn = result && result.on ? result.on : '25 Nov 2026';
     let changed = false;
     let choosing = null;
-    let formOpen = false;
     let entering = false;
-    // The introduction is open in the first step and folded in the second; it plays its drawing when it opens.
-    let aboutOpen = !(state === 'running' || Boolean(result));
-    let play = aboutOpen;
+    // The block of the explanation and the settings is open in the first step and folded in the second; it plays its
+    // drawing when it opens.
+    let blockOpen = !(state === 'running' || Boolean(result));
+    let play = blockOpen;
     const who = WHO[key];
     const code = (n) => `<code>${n}</code>`;
     const list = (names) => names.map(code).reduce((a, b, i, all) => (i === all.length - 1 ? `${a} and ${b}` : `${a}, ${b}`));
     // Back to the overview of the fields, the grid, on the row of this field.
     const backHref = `?resource=${key}&field=${f.name}`;
     const shown = (s) => (s === 'running' ? 'notrun' : s);
-    // Before it runs, the page is the first step: its introduction and the form. Once submitted, the second: its result.
+    // Before it runs, the page is the first step: the block open, with the settings. Once submitted, the second: the block
+    // folded, and its result under it over the whole width.
     const second = () => state === 'running' || Boolean(result);
 
     // The previous and the next EDA-Probe on this field, in the order of the grid.
@@ -225,31 +226,20 @@
       }).join('');
       return rows || '<p class="meta c2-none">No settings: it runs on the field as it is.</p>';
     }
-    // The settings in one line each, as the folded form shows them.
-    function summary() {
-      const lines = SETTINGS.map((st) => {
+    // The settings in one line, as the folded block shows them.
+    function inShort() {
+      const parts = SETTINGS.map((st) => {
         let v = st.value;
         if (st.type === 'chips') v = st.values.length ? st.values.join(', ') : st.empty;
         if (st.type === 'checks') v = st.options.filter(([, on]) => on).map(([l]) => l).join(', ');
         if (st.type === 'fields') v = (g ? g.fields : [f.name]).join(', ');
-        if (st.type === 'text') v = 'Not set';
-        return `<li><span>${st.label}</span><b>${v}</b></li>`;
-      }).join('');
-      return lines ? `<ul class="c2-sum">${lines}</ul>` : '<p class="meta c2-none">No settings: it runs on the field as it is.</p>';
+        if (st.type === 'text') v = 'not set';
+        return `${st.label}: ${v}`;
+      });
+      return parts.length ? parts.join(' · ') : 'No settings: it runs on the field as it is';
     }
 
-    // The introduction, as in the current EDA (DEC-UX-385): its drawing with Replay, Why, What and What you get. It
-    // folds to one line, open in the first step and folded in the second.
-    const about = () => `<details class="c2-about" ${aboutOpen ? 'open' : ''} data-about>
-        <summary><i class="ph ph-table c2-abi" aria-hidden="true"></i><span class="c2-abt"><b>About ${p.name}</b><span class="meta">${what}</span></span><span class="c2-more"><span class="shut">Why, what and what you get</span><span class="open">Fold</span><i class="ph ph-caret-down"></i></span></summary>
-        <div class="c2-intro">
-          <figure class="c2-draw">${drawing(p.id, `${p.name}, drawn on a small table`)}<button type="button" class="c2-replay" data-replay><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
-          <div><h3>Why</h3><p>${why}</p></div>
-          <div><h3>What</h3><p>${what}</p></div>
-          <div><h3>What you get</h3><p>${gets}</p></div>
-        </div>
-      </details>`;
-    // The drawing comes in once, row after row: when the page opens on it, when it unfolds, and on Replay.
+    // The drawing comes in once, row after row: when the page opens on it, when the block unfolds, and on Replay.
     function playDrawing() {
       const svg = root.querySelector('.c2-draw .dw');
       if (!svg) return;
@@ -258,24 +248,38 @@
       svg.classList.add('dw-play');
     }
 
-    // The first step: the introduction on top, the form with its settings under it, and Apply and run.
-    function first() {
-      const pre = `<span class="meta">Reads about ${READS[key]}, under 100 MB: it runs at once.</span>`;
-      const button = state === 'notrun' ? '<button type="submit" class="btn-primary">Run</button>' : '<button type="submit" class="btn-primary">Apply and run</button>';
+    // Run again: the main button once a setting changed since the result, or a setting for every field did.
+    const stale = () => changed || state === 'changed';
+    const runAgain = () => `<button type="button" class="c2-runb ${stale() ? 'btn-primary' : 'btn-quiet outline'} sm" data-run ${state === 'running' ? 'disabled' : ''}>Run again</button>`;
+
+    // The settings, on the right of the block: Apply and run before it has a result, Run again after.
+    function form() {
+      const two = second();
+      const sub = two ? 'Change a setting, then run it again.' : state === 'notrun' ? `Applied by ${who} on 3 Dec 2026, not run yet.` : 'Its defaults, chosen by Data Hub; change what you need.';
+      const button = two ? runAgain() : `<button type="submit" class="btn-primary">${state === 'notrun' ? 'Run' : 'Apply and run'}</button>`;
       return `<form class="c2-form" data-form aria-label="Settings for ${f.name}">
-          <div class="c2-formh"><h3>Settings for ${code(f.name)}</h3>${state === 'notrun' ? `<span class="meta">Applied by ${who} on 3 Dec 2026, not run yet.</span>` : '<span class="meta">Its defaults, chosen by Data Hub; change what you need.</span>'}</div>
+          <div class="c2-formh"><h3>Settings for ${code(f.name)}</h3><span class="meta">${sub}</span></div>
           <div class="c2-sets">${controls()}</div>
-          <div class="c2-formf">${button}${pre}<a class="text-link c2-q" href="query.html"><i class="ph ph-terminal-window"></i>See its query in Query</a></div>
+          <div class="c2-formf">${button}<span class="meta">Reads about ${READS[key]}, under 100 MB: it runs at once.</span></div>
+          <div class="c2-formx"><a class="text-link c2-q" href="query.html"><i class="ph ph-terminal-window"></i>See its query in Query</a>${two ? `<button type="button" class="c2-off" data-off>Take it off ${code(f.name)}</button>` : ''}</div>
         </form>`;
     }
 
-    // The next field-step after the result: what needs you next on this field.
-    function nextCell() {
-      const order = ['problem', 'toread', 'needed'];
-      const others = M.columns.filter((x) => x.id !== p.id && M.applies(x, f)).map((x) => ({ x, s: M.stateOf(x, f) }));
-      return others.find((o) => order.includes(o.s)) || others.find((o) => o.s === 'open');
-    }
+    // One block that folds: the explanation on the left (its drawing with Replay, Why, What and What you get, as in the
+    // current EDA, DEC-UX-385), the settings on the right. Open in the first step, folded in the second; folded, it
+    // shows the settings in one line.
+    const block = () => `<details class="c2-block" ${blockOpen ? 'open' : ''} data-block>
+        <summary><i class="ph ph-table c2-abi" aria-hidden="true"></i><span class="c2-abt"><b>About ${p.name} and its settings</b><span class="meta">${inShort()}</span></span><span class="c2-more"><span class="shut">Unfold</span><span class="open">Fold</span><i class="ph ph-caret-down"></i></span></summary>
+        <div class="c2-blockbody">
+          <div class="c2-explain">
+            <figure class="c2-draw">${drawing(p.id, `${p.name}, drawn on a small table`)}<button type="button" class="c2-replay" data-replay><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
+            <div class="c2-wwg"><div><h3>Why</h3><p>${why}</p></div><div><h3>What</h3><p>${what}</p></div><div><h3>What you get</h3><p>${gets}</p></div></div>
+          </div>
+          ${form()}
+        </div>
+      </details>`;
 
+    // The reading, under the result.
     function readingBlock() {
       if (state === 'nothing') return `<div class="c2-read nothing">${icon('nothing')}<div><b>Nothing found</b><p class="meta">Data Hub checked it: no reading needed.</p></div></div>`;
       if (state === 'toread' || choosing) {
@@ -289,43 +293,20 @@
       return `<div class="c2-read done">${icon(state)}<div><b>Read as ${STATES[state].label}</b>${note ? `<p>${note}</p>` : ''}<p class="meta">${who} · ${readOn}${partners.length ? ` · for ${code(f.name)}, ${list(partners)}` : ''}</p></div><button type="button" class="btn-quiet sm" data-change>Change</button></div>`;
     }
 
+    // In the head of the result, once its settings changed since it ran: Run again, whether the block is folded or not.
+    const staleNote = () => `<span class="c2-stale" ${stale() && state !== 'running' ? '' : 'hidden'}><i class="ph ph-arrow-clockwise"></i>Its settings changed since this run<button type="button" class="btn-primary sm" data-run>Run again</button></span>`;
+
+    // The result over the whole width: its picture and its numbers, Data Hub's sentence under them.
     function resultCard() {
       if (state === 'running') return '<div class="c2-result c2-running"><p><i class="ph ph-spinner-gap c2-spin"></i>Running ' + p.name + ' on ' + code(f.name) + '…</p></div>';
       if (result.generic) {
-        return `<div class="c2-result"><div class="c2-rhead"><b>Result</b><span class="meta">${result.ran} by ${who} · read ${READS[key]}</span></div>
+        return `<div class="c2-result"><div class="c2-rhead"><b>Result</b><span class="meta">${result.ran} by ${who} · read ${READS[key]}</span>${staleNote()}</div>
           <div class="c2-placeholder"><i class="ph ph-image-square"></i><p>The result of ${p.name} on ${code(f.name)}: its picture and numbers are drawn once this EDA-Probe is designed in edaV2.</p></div></div>`;
       }
       const nums = result.numbers.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('');
-      return `<div class="c2-result"><div class="c2-rhead"><b>Result</b><span class="meta">${result.ran} by ${who} · read ${READS[key]} · ${ROWS[key]} rows</span></div>
+      return `<div class="c2-result"><div class="c2-rhead"><b>Result</b><span class="meta">${result.ran} by ${who} · read ${READS[key]} · ${ROWS[key]} rows</span>${staleNote()}</div>
         <div class="c2-rbody"><div class="c2-chart">${CHARTS[result.chart]()}</div><table class="c2-nums"><tbody>${nums}</tbody></table></div>
         <p class="c2-says">${result.says}</p></div>`;
-    }
-
-    // The second step: the introduction folded in a bar on top, the result in the middle with the next steps under
-    // it, and the form folded in a pane on the right.
-    function secondStep() {
-      const nx = nextCell();
-      const needs = M.counts();
-      const needsYou = needs.needed + needs.toread + needs.problem;
-      const next = state === 'running' ? '' : `<section class="c2-next" aria-label="Next steps"><h3>Next steps</h3>
-          ${readingBlock()}
-          <div class="c2-then">
-            ${nx ? `<a class="c2-go" href="${M.href(nx.x, f)}">${icon(nx.s)}<span><span class="meta">Next on ${code(f.name)}</span><b>${nx.x.name}</b><span class="meta">${STATES[nx.s].label}</span></span><i class="ph ph-arrow-right"></i></a>` : ''}
-            <a class="c2-go" href="query.html"><i class="ph ph-terminal-window c2-goi"></i><span><span class="meta">Dig further</span><b>Open its query in Query</b><span class="meta">With these settings, on ${code(f.name)}</span></span><i class="ph ph-arrow-right"></i></a>
-            <a class="c2-go" href="${backHref}"><i class="ph ph-squares-four c2-goi"></i><span><span class="meta">Back to</span><b>The overview of the fields</b><span class="meta">${needsYou} results need you</span></span><i class="ph ph-arrow-right"></i></a>
-          </div></section>`;
-      return `<div class="c2-two ${entering ? 'enter' : ''}">
-          <aside class="c2-pane" aria-label="Settings for ${f.name}">
-            <details class="c2-paned" ${formOpen ? 'open' : ''} data-pane>
-              <summary><span><b>Settings</b> for ${code(f.name)}</span><span class="c2-more">${formOpen ? 'Fold' : 'Change'}<i class="ph ph-caret-down"></i></span></summary>
-              <div class="c2-panebody">${controls()}</div>
-            </details>
-            ${formOpen ? '' : summary()}
-            <div class="c2-run">${changed ? '<p class="c2-changed"><i class="ph ph-arrow-clockwise"></i>Changed since its last run: run it again to see the result of the new settings.</p>' : ''}<button type="button" class="${changed || state === 'changed' ? 'btn-primary' : 'btn-quiet outline'} sm" data-run ${state === 'running' ? 'disabled' : ''}>Run again</button><span class="meta">Reads about ${READS[key]}</span></div>
-            <button type="button" class="c2-off" data-off>Take it off ${code(f.name)}</button>
-          </aside>
-          <div class="c2-main">${resultCard()}${next}</div>
-        </div>`;
     }
 
     function draw() {
@@ -337,19 +318,18 @@
           ${pager()}
         </div>
         ${partners.length ? `<div class="c2-group"><i class="ph ph-link-simple"></i><p>One result with ${partners.map((n) => `<a href="${M.href(p, R.fields.find((x) => x.name === n))}">${code(n)}</a>`).reduce((a, b, i, all) => (i === all.length - 1 ? `${a} and ${b}` : `${a}, ${b}`))}: ${p.name} runs once on the ${['', '', 'two', 'three', 'four', 'five'][partners.length + 1] || partners.length + 1} fields, and its result and reading are the same on each of them.</p></div>` : ''}
-        ${about()}
-        ${second() ? secondStep() : first()}
+        ${block()}
+        ${second() ? `<div class="c2-out ${entering ? 'enter' : ''}">${resultCard()}${state === 'running' ? '' : readingBlock()}</div>` : ''}
       </div>`;
       entering = false;
-      if (play && aboutOpen) playDrawing();
+      if (play && blockOpen) playDrawing();
       play = false;
     }
 
     function run() {
       entering = !second();
       state = 'running';
-      formOpen = false;
-      aboutOpen = false;
+      blockOpen = false;
       draw();
       setTimeout(() => {
         result = { ...(resultOf(key, p, f) || { generic: true }), ran: 'Ran just now' };
@@ -369,26 +349,26 @@
       if (e.target.closest('[data-save]')) { note = root.querySelector('[data-note]').value.trim(); state = choosing; choosing = null; readOn = 'today'; draw(); return; }
       if (e.target.closest('[data-change]')) { choosing = state; draw(); return; }
       if (e.target.closest('[data-cancel]')) { choosing = null; draw(); return; }
-      if (e.target.closest('[data-off]')) { result = null; note = ''; choosing = null; changed = false; state = lvl === 'M' && (f.key || f.grain) ? 'needed' : 'open'; draw(); return; }
+      if (e.target.closest('[data-off]')) { result = null; note = ''; choosing = null; changed = false; state = lvl === 'M' && (f.key || f.grain) ? 'needed' : 'open'; blockOpen = true; play = true; draw(); return; }
       if (e.target.closest('button[data-set]')) settingChanged();
     });
-    // Folding: the introduction and the form keep how they were left while the page draws again.
+    // Folding: the block keeps how it was left while the page draws again, and plays its drawing when it unfolds.
     root.addEventListener('toggle', (e) => {
-      if (e.target.matches('[data-about]')) { if (e.target.open && !aboutOpen) playDrawing(); aboutOpen = e.target.open; }
-      if (e.target.matches('[data-pane]') && formOpen !== e.target.open) { formOpen = e.target.open; draw(); }
+      if (e.target.matches('[data-block]')) { if (e.target.open && !blockOpen) playDrawing(); blockOpen = e.target.open; }
     }, true);
-    // A changed setting asks to run again, once it has run; the settings themselves stay as chosen.
+    // A changed setting asks to run again, once it has run; the settings themselves stay as chosen, so only Run again
+    // and the head of the result are drawn again.
     function settingChanged() {
       if (!result || changed) return;
       changed = true;
-      const box = root.querySelector('.c2-run');
-      if (box) box.outerHTML = `<div class="c2-run"><p class="c2-changed"><i class="ph ph-arrow-clockwise"></i>Changed since its last run: run it again to see the result of the new settings.</p><button type="button" class="btn-primary sm" data-run>Run again</button><span class="meta">Reads about ${READS[key]}</span></div>`;
+      root.querySelector('.c2-runb')?.replaceWith(...new DOMParser().parseFromString(runAgain(), 'text/html').body.childNodes);
+      root.querySelector('.c2-stale')?.replaceWith(...new DOMParser().parseFromString(staleNote(), 'text/html').body.childNodes);
     }
     root.addEventListener('change', (e) => { if (e.target.matches('[data-set]')) settingChanged(); });
     root.addEventListener('input', (e) => { if (e.target.matches('input[type=text][data-set]')) settingChanged(); });
 
-    // Prototype: ?fold=open opens the folded introduction and form, to show them unfolded.
-    if (new URLSearchParams(location.search).get('fold') === 'open') { aboutOpen = true; formOpen = true; play = true; }
+    // Prototype: ?fold=open opens the folded block, to show it unfolded in the second step.
+    if (new URLSearchParams(location.search).get('fold') === 'open') { blockOpen = true; play = true; }
     draw();
     return { M, p, f };
   }

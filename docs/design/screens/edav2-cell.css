@@ -2,9 +2,9 @@
    Placeholder content only. */
 .c2 { display: grid; gap: 14px; padding-bottom: 96px; } /* room to scroll clear of the switches of the prototype */
 
-/* The tab stays white; the introduction, the form, the settings, the result and the next steps are grey frames on it
-   (Max), and what lies inside a frame is white again: the table of the drawing, the fields of a setting, the choices
-   of a reading. */
+/* The tab stays white; the block of the explanation and the settings, the result and the reading are grey frames on
+   it (Max), and what lies inside a frame is white again: the table of the drawing, the fields of a setting, the
+   choices of a reading. */
 
 /* One head line: the back arrow in front of its name, with the state of the cell; on the right the previous and the
    next EDA-Probe on the field. Under it, its EDA-Step and why it is there. */
@@ -38,7 +38,7 @@
 .c2-group a { color: inherit; }
 .c2-group code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
 
-/* The settings, in the form of the first step and in the pane of the second. */
+/* The settings, on the right of the block. */
 .c2-set { display: grid; gap: 6px; align-content: start; }
 .c2-setl { font-size: var(--text-meta); color: var(--text-muted); }
 .c2-set select, .c2-set input[type=text] { width: 100%; font: var(--text-small)/1.5 var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: var(--radius-sm); padding: 6px 10px; box-shadow: inset 0 0 0 1px var(--tint-active); }
@@ -52,28 +52,35 @@
 .c2-none { margin: 0; }
 .c2 h3 { margin: 0 0 4px; font-size: var(--text-small); font-weight: 500; }
 
-/* The introduction, as in the current EDA: its drawing with Replay, then Why, What and What you get. It folds to one
-   line: open in the first step, folded in the second. */
-.c2-about { border-radius: var(--radius-surface); background: var(--surface-sub); }
-.c2-about > summary { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 14px; cursor: pointer; list-style: none; border-radius: var(--radius-surface); }
-.c2-about > summary::-webkit-details-marker { display: none; }
-.c2-about > summary:hover { background: var(--tint-hover); }
+/* One block that folds (Max, 2026-12-05): the explanation on the left, its drawing with Replay, then Why, What and
+   What you get, as in the current EDA; the settings on the right. Open in the first step, folded in the second to one
+   line with the settings in short; its drawing plays again when it unfolds. */
+.c2-block { border-radius: var(--radius-surface); background: var(--surface-sub); }
+.c2-block > summary { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 14px; cursor: pointer; list-style: none; border-radius: var(--radius-surface); }
+.c2-block > summary::-webkit-details-marker { display: none; }
+.c2-block > summary:hover { background: var(--tint-hover); }
 .c2-abi { flex: none; font-size: 18px; color: var(--text-secondary); }
 .c2-abt { flex: 1; min-width: 0; display: grid; font-size: var(--text-small); }
 .c2-abt b { font-weight: 500; }
 .c2-abt .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.c2-about[open] > summary .c2-abt .meta { display: none; }
+.c2-block[open] > summary .c2-abt .meta { display: none; }
 .c2-more { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-secondary); }
 .c2-more i { transition: transform .15s; }
 details[open] > summary .c2-more i { transform: rotate(180deg); }
-.c2-about .c2-more .open, .c2-about[open] .c2-more .shut { display: none; }
-.c2-about[open] .c2-more .open { display: inline; }
-.c2-intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 4px 16px 16px; }
-@media (max-width: 1100px) { .c2-intro { grid-template-columns: 200px 1fr 1fr; } .c2-intro > :last-child { grid-column: 2 / -1; } }
-.c2-intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+.c2-block .c2-more .open, .c2-block[open] .c2-more .shut { display: none; }
+.c2-block[open] .c2-more .open { display: inline; }
+.c2-blockbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: stretch; padding: 4px 0 18px; }
+.c2-explain { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: start; padding: 0 22px 0 16px; }
+.c2-wwg { display: grid; gap: 12px; }
+.c2-wwg p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
 .c2-draw { margin: 0; padding: 26px 8px 8px; border-radius: var(--radius-sm); position: relative; }
 .c2-replay { position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--text-meta); color: var(--text-secondary); padding: 2px 6px; border-radius: var(--radius-chip); }
 .c2-replay:hover { color: var(--text-primary); background: var(--tint-hover); }
+@media (max-width: 1100px) {
+  .c2-blockbody { grid-template-columns: 1fr; }
+  .c2-form { border-left: 0; border-top: 1px solid var(--tint-active); margin: 18px 16px 0; padding: 16px 0 0; }
+}
+@media (max-width: 640px) { .c2-explain { grid-template-columns: 1fr; } }
 
 /* The drawing of edav2-draw.js, as the current EDA draws it (EdaDrawing.svelte). */
 .dw { --sk-line: color-mix(in srgb, var(--text-muted) 45%, transparent); --sk-head: color-mix(in srgb, var(--text-secondary) 70%, transparent); --sk-ink: color-mix(in srgb, var(--text-muted) 38%, transparent); width: 100%; height: auto; display: block; }
@@ -126,58 +133,35 @@ details[open] > summary .c2-more i { transform: rotate(180deg); }
 @keyframes dw-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .dw-play .dw-a { animation: none; } }
 
-/* The first step: the form with its settings under the introduction, Apply and run at its foot. */
-.c2-form { padding: 16px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); }
-.c2-formh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+/* The settings on the right of the block, apart from the explanation by a line: Apply and run (or Run) at its foot
+   before it has a result, Run again after; then its query, and once applied Take it off. */
+.c2-form { padding: 0 18px 0 22px; border-left: 1px solid var(--tint-active); }
+.c2-formh { display: grid; gap: 2px; margin-bottom: 12px; }
 .c2-formh h3 { margin: 0; }
 .c2-formh code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
-.c2-sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 22px; }
-.c2-formf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tint-active); }
-.c2-q { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
-
-/* The second step: the result in the middle with the next steps under it, the form folded in a pane on the right. */
-.c2-two { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 1100px) { .c2-two { grid-template-columns: 1fr; } }
-.c2-two.enter .c2-main { animation: c2-in .35s ease-out; }
-@keyframes c2-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.c2-pane { display: grid; gap: 12px; padding: 14px 16px 16px; border-radius: var(--radius-surface); background: var(--surface-sub); font-size: var(--text-small); }
-.c2-paned > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
-.c2-paned > summary::-webkit-details-marker { display: none; }
-.c2-paned > summary b { font-weight: 500; }
-.c2-paned > summary code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
-.c2-panebody { display: grid; gap: 12px; margin-top: 12px; }
-.c2-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.c2-sum li { display: grid; gap: 1px; }
-.c2-sum span { font-size: var(--text-meta); color: var(--text-muted); }
-.c2-sum b { font-weight: 400; }
-.c2-run { display: grid; justify-items: start; gap: 6px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
-.c2-changed { display: flex; gap: 6px; margin: 0; color: var(--signal-warn); }
-.c2-off { justify-self: start; border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.c2-sets { display: grid; gap: 14px; }
+.c2-formf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tint-active); }
+.c2-formx { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 12px; }
+.c2-q { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: var(--text-small); }
+.c2-off { border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .c2-off code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
 
-/* Under the result, the next steps: the reading first, then where to go. */
-.c2-next { display: grid; gap: 10px; margin-top: 4px; }
-.c2-next > h3 { margin: 6px 0 0; }
-.c2-then { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
-.c2-go { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); color: inherit; text-decoration: none; font-size: var(--text-small); }
-.c2-go:hover { background: var(--tint-hover); }
-.c2-go > .st, .c2-goi { font-size: 18px; flex: none; }
-.c2-goi { color: var(--text-secondary); }
-.c2-go > span { flex: 1; min-width: 0; display: grid; }
-.c2-go b { font-weight: 500; }
-.c2-go .meta { font-size: var(--text-meta); }
-.c2-go code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; }
-.c2-go > .ph-arrow-right { color: var(--text-muted); }
+/* The second step: under the folded block, the result over the whole width, the reading under it. */
+.c2-out { display: grid; gap: 12px; min-width: 0; }
+.c2-out.enter { animation: c2-in .35s ease-out; }
+@keyframes c2-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* The result in the middle. */
-.c2-main { display: grid; gap: 12px; min-width: 0; }
-/* The result: its picture on the left, its numbers on the right, and Data Hub's sentence under them. */
+/* The result over the whole width: its picture on the left, its numbers on the right, and Data Hub's sentence under
+   them. */
 .c2-result { padding: 14px 18px 16px; border-radius: var(--radius-surface); background: var(--surface-sub); }
-.c2-rhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 10px; font-size: var(--text-small); }
+.c2-rhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 10px; font-size: var(--text-small); min-height: 30px; }
 .c2-rhead b { font-weight: 500; }
-.c2-rbody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 28px; }
-.c2-chart { flex: 0 1 340px; min-width: 240px; }
-.c2-svg { display: block; width: 100%; max-width: 380px; height: auto; overflow: visible; }
+/* Once its settings changed since it ran: Run again in the head of the result. */
+.c2-stale { display: inline-flex; align-items: center; gap: 6px 10px; margin-left: auto; color: var(--signal-warn); }
+.c2-stale[hidden] { display: none; }
+.c2-rbody { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 18px 40px; }
+.c2-chart { flex: 1 1 420px; min-width: 260px; }
+.c2-svg { display: block; width: 100%; max-width: 460px; height: auto; overflow: visible; }
 /* The data in olive, apart from the colours of the states; what is wrong in the colour of A problem. */
 .c2-bar { fill: var(--col-olive); }
 .c2-bar.soft { fill: color-mix(in srgb, var(--col-olive) 30%, transparent); }
@@ -198,7 +182,7 @@ details[open] > summary .c2-more i { transform: rotate(180deg); }
 .c2-lab.mid { text-anchor: middle; }
 .c2-num { font: 500 11px var(--font-family); fill: var(--text-primary); text-anchor: middle; }
 .c2-num.on { fill: var(--surface-solid); }
-.c2-nums { border-collapse: collapse; font-size: var(--text-small); flex: 1 1 180px; }
+.c2-nums { border-collapse: collapse; font-size: var(--text-small); flex: 0 1 320px; }
 .c2-nums th, .c2-nums td { border: 0; border-bottom: 1px solid var(--tint-active); }
 .c2-nums tr:last-child th, .c2-nums tr:last-child td { border-bottom: 0; }
 .c2-nums th { font-weight: 400; color: var(--text-secondary); text-align: left; padding: 3px 18px 3px 0; }
