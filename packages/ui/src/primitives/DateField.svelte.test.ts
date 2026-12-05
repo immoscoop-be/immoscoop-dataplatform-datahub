@@ -48,4 +48,23 @@ describe('the date field of Data Hub (DEC-UX-393, DEC-UX-399)', () => {
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(onchange).not.toHaveBeenCalled();
   });
+
+  it('inline in a line of text, keeps its calendar behind its icon and closes it with a click beside it', async () => {
+    setLanguage('en');
+    const onchange = vi.fn();
+    render(DateField, { value: '', label: 'The first day', inline: true, today: '2026-12-02', onchange });
+    const input = screen.getByRole('textbox', { name: 'The first day' });
+    await fireEvent.focus(input);
+    await fireEvent.click(input);
+    expect(screen.queryByRole('dialog', { name: 'Choose a day' })).toBeNull();
+    const icon = screen.getByRole('button', { name: 'Choose a day' });
+    await fireEvent.click(icon);
+    expect(icon.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('December 2026')).toBeTruthy();
+    await fireEvent.click(document.body);
+    expect(screen.queryByRole('dialog', { name: 'Choose a day' })).toBeNull();
+    await fireEvent.click(icon);
+    await fireEvent.click(screen.getByRole('button', { name: '7 Dec 2026' }));
+    expect(onchange).toHaveBeenCalledWith('2026-12-07');
+  });
 });
