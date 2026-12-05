@@ -108,9 +108,9 @@ window.EDAV2 = (() => {
       // in force decide what it shows once it ran.
       cells: {
         week_start: { daterange: 'seen', volume: 'seen', nulls: 'seen', disguised: 'nothing', impossible: 'nothing' },
-        loaded_at: { daterange: 'nothing', volume: 'changed' },
+        loaded_at: { daterange: 'nothing' },
         lead_source: { nulls: 'seen', disguised: 'toread', categories: 'seen', impossible: 'needed', relationships: 'seen' },
-        office_id: { nulls: 'notrun', relationships: 'seen' },
+        office_id: { nulls: 'notrun', disguised: 'changed', relationships: 'seen' },
         lead_count: { nulls: 'nothing', disguised: 'nothing', numbers: 'seen', impossible: 'seen', spread: 'needed' },
         unique_applicants: { numbers: 'seen' },
       },
@@ -185,6 +185,10 @@ window.EDAV2 = (() => {
         { probe: 'correlations', fields: ['asking_price', 'loan_amount', 'surface_m2'], state: 'seen' },
       ],
       notes: [
+        { n: 236, type: 'obs', title: 'The autumn campaign of the bank partners doubled the leads for five days',
+          where: [{ field: 'created_at', op: 'between', values: ['2026-10-26', '2026-10-30'] }], about: [], origin: { kind: 'eda', probe: 'volume', field: 'created_at' }, by: 'Dirk Vos', at: '2026-11-03' },
+        { n: 235, type: 'gap', status: 'open', title: 'The partner feed was paused for a day',
+          where: [{ field: 'created_at', op: 'eq', values: ['2026-06-06'] }], about: [], origin: { kind: 'eda', probe: 'volume', field: 'created_at' }, by: 'Dirk Vos', at: '2026-06-08' },
         { n: 234, type: 'iss', status: 'open', title: 'Twelve leads of March 2026 have a negative asking price',
           where: [{ field: 'created_at', op: 'between', values: ['2026-03-01', '2026-03-31'] }, { field: 'asking_price', op: 'lt', values: ['0'] }], about: ['asking_price'],
           origin: { kind: 'eda', probe: 'impossible', field: 'asking_price' }, by: 'Dirk Vos', at: '2026-12-03' },

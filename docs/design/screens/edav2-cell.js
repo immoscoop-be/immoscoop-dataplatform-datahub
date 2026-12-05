@@ -7,7 +7,7 @@
   // Who works on the EDA of each Resource, and when; what one run of an EDA-Probe on a field reads.
   const WHO = { weekly: 'An Claes', leads: 'Dirk Vos' };
   const READS = { weekly: '4 MB', leads: '36 MB' };
-  const ROWS = { weekly: '9,840', leads: '48,210' };
+  const ROWS = { weekly: '9,840', leads: '41,866' };
 
   // The settings of an EDA-Probe on one field. A select, values as chips, boxes to tick, or the fields of a group.
   const MATCHED = { lead_source: 'Lead sources', office_id: 'Offices', applicant_id: 'Applicants', postal_code: 'Postal codes' };
@@ -18,7 +18,8 @@
     return ({
       grain: [{ label: 'Fields of the Grain', type: 'fields', note: 'The Grain is the Resource\'s own: it changes in Edit Grain and relations.' }],
       daterange: [{ label: 'Behind when the last date is older than', type: 'select', options: ['a day', 'two days', 'a week', 'two weeks'], value: R.type === 'aggregate' ? 'two weeks' : 'two days' }],
-      volume: [{ label: 'Count the rows per', type: 'select', options: ['day', 'week', 'month'], value: R.type === 'aggregate' ? 'week' : 'day' }, { label: 'Periods that may be empty', type: 'chips', values: [], add: 'Add a period', empty: 'None' }],
+      // Volume over time has no settings: it counts the rows per day of the date (DEC-ED-81).
+      volume: [],
       settling: [{ label: 'Compare with the run of', type: 'select', options: ['yesterday', 'a week ago'], value: 'yesterday' }],
       disguised: [{ label: 'Values that stand for nothing', type: 'chips', values: ['unknown', 'n/a', '-', '(empty text)'], add: 'Add a value' }],
       cluster: [{ label: 'Look where they gather per', type: 'select', options: ['period', 'segment'], value: 'period' }],
@@ -46,10 +47,13 @@
       numbers: [['Rows', '9,840'], ['Empty', '0'], ['Smallest', '1'], ['Median', '6'], ['Mean', '22.4'], ['95th percentile', '96'], ['Largest', '412']],
       says: 'Most weeks a source brings a handful of leads, and a few bring hundreds: the mean, 22.4, lies far above the median, 6.',
     },
-    // Volume over time: its sentence and numbers come with its chart, from edav2-volume.js.
-    'weekly|volume|week_start': { ran: 'Ran on 2 Dec 2026', chart: 'volume', on: '2 Dec 2026' },
-    'weekly|volume|loaded_at': { ran: 'Ran on 2 Dec 2026', chart: 'volume' },
+    // Volume over time: its sentence, its chart, its common numbers and its strange cases come from edav2-volume.js. On
+    // a date whose rows come once a week, its result waits for a decision (OP-ED-50).
     'leads|volume|created_at': { ran: 'Ran today at 06:40', chart: 'volume' },
+    'weekly|volume|week_start': { ran: 'Ran on 2 Dec 2026', generic: true, on: '2 Dec 2026',
+      waits: 'week_start holds Mondays only: its rows come once a week, so counted per day six days in seven would look strange. Its result waits for a decision on such a date.' },
+    'weekly|volume|loaded_at': { generic: true,
+      waits: 'loaded_at is set once a week, when the week is loaded: its rows come once a week, so counted per day six days in seven would look strange. Its result waits for a decision on such a date.' },
     'weekly|spread|lead_count': {
       ran: 'Ran just now', chart: 'box',
       numbers: [['Standard deviation', '41.8'], ['Middle half', '2 to 21'], ['Spread against the mean', '1.87']],
@@ -68,7 +72,7 @@
     },
     'leads|correlations': {
       ran: 'Ran on 3 Dec 2026', chart: 'matrix',
-      numbers: [['Rows', '48,210'], ['With all three filled', '31,904'], ['Strongest', 'asking_price and loan_amount, 0.82'], ['Weakest', 'loan_amount and surface_m2, 0.48']],
+      numbers: [['Rows', '41,866'], ['With all three filled', '31,904'], ['Strongest', 'asking_price and loan_amount, 0.82'], ['Weakest', 'loan_amount and surface_m2, 0.48']],
       says: 'asking_price and loan_amount move closely together, 0.82; surface_m2 follows them less.',
     },
   };
@@ -128,7 +132,7 @@
   const INTRO = {
     grain: ['If a row is not one thing, every count and sum over the table doubles up where it repeats, and nobody sees it in a total.', 'It counts the combinations of the fields of the Grain, and how many of them stand on more than one row.', 'Whether one row is one thing: how many combinations repeat, and on how many rows.'],
     daterange: ['A table that stopped three weeks ago looks just like one loaded this morning: every report on it shows a calm last month.', 'It finds the first and the last date of the field, and sets the last against today.', 'From when to when the table runs, and whether its last date is recent, or how far it is behind.'],
-    volume: ['A period without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm period, and every trend over it is wrong.', 'It counts the rows per period, from the first period to this one, and finds the periods that stand out.', 'The rows per period, which periods are empty or low, and how calm the rest is.'],
+    volume: ['A day without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm day, and every trend over it is wrong; a day far busier than the days around it may count something twice.', 'It counts the rows per day of the date, from its first day to today, and finds the days and periods that fall outside the 28 days around them.', 'The rows per day, drawn per day or per 7 to 28 days, the common numbers per block, and the strange cases: higher, lower or without rows.'],
     settling: ['A figure that still changes after it arrived makes last week\'s report disagree with this week\'s, and nobody knows which one holds.', 'It compares the field between two runs of the table, for the rows both runs hold.', 'How many rows changed since the earlier run, and how far back the changes reach.'],
     changes: ['A state that changes often tells a different story on each day you look at it.', 'It counts how often a row was updated, from the date it was last updated.', 'How many rows change, how often, and how long after they arrived.'],
     nulls: ['An empty field drops out of every average and every filter on it, without a word.', 'It counts the rows that leave the field empty.', 'How many rows are filled and how many empty, as a share of all rows.'],
@@ -283,19 +287,22 @@
 
     // The result pane, over the whole width, in two parts (Max, 2026-12-05). On top, what the EDA-Probe found on this
     // field, in the same skeleton for every EDA-Probe (Max, 2026-12-05: "a to d yes"): Data Hub's sentence first, its chart
-    // over the whole width, its numbers in a strip under it. Under it, what is documented on this field: the Notes table,
-    // set on this field and from this EDA-Probe, whose Notes the chart draws as well.
+    // over the whole width, its numbers in a strip under it; for Volume over time two halves under its chart instead, the
+    // common numbers and the strange cases (DEC-ED-83). Under it, what is documented on this field: the Notes table, set
+    // on this field and from this EDA-Probe, whose Notes the chart draws as well.
     const factsOf = () => (result.chart === 'volume' ? window.EDAV2.volume.facts(key, f.name) : result);
     const strip = (numbers) => `<dl class="c2-strip">${numbers.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
     function resultPane() {
       if (state === 'running') return '<section class="c2-result c2-running" aria-label="Result"><p><i class="ph ph-spinner-gap c2-spin"></i>Running ' + p.name + ' on ' + code(f.name) + '…</p></section>';
       const facts = result.generic ? null : factsOf();
       const found = result.generic
-        ? `<div class="c2-placeholder"><i class="ph ph-image-square"></i><p>The result of ${p.name} on ${code(f.name)}: its sentence, chart and numbers are drawn once this EDA-Probe is designed in edaV2.</p></div>`
-        : `<p class="c2-says">${facts.says}</p>
-          <div class="c2-chartbox">${result.chart === 'volume'
-    ? '<div class="c2-ec" data-ec></div><div class="c2-sel" data-sel></div>'
-    : `<div class="c2-chart">${CHARTS[result.chart]()}</div>`}</div>
+        ? `<div class="c2-placeholder"><i class="ph ph-${result.waits ? 'hourglass-medium' : 'image-square'}"></i><p>${result.waits
+          ? `The result of ${p.name} on ${code(f.name)}. ${result.waits.replace(f.name, code(f.name))}`
+          : `The result of ${p.name} on ${code(f.name)}: its sentence, chart and numbers are drawn once this EDA-Probe is designed in edaV2.`}</p></div>`
+        : result.chart === 'volume'
+          ? `<p class="c2-says">${facts.says}</p><div class="vt" data-volume></div>`
+          : `<p class="c2-says">${facts.says}</p>
+          <div class="c2-chartbox"><div class="c2-chart">${CHARTS[result.chart]()}</div></div>
           ${strip(facts.numbers)}`;
       return `<section class="c2-result" aria-label="Result">
           <div class="c2-part">
@@ -307,32 +314,33 @@
         </section>`;
     }
 
-    // What is selected on the chart, as a condition of the Row filter read as a sentence (DEC-ED-79), with what to do
-    // next on it: investigate it in Query, write a Note on it with its Scope filled in, or dig into it. Before anything is
-    // selected, how to select.
+    // What is selected on the chart, as a condition of the Row filter read as a sentence (DEC-ED-79), with its days and
+    // rows, never a sum (DEC-ED-81), and what to do next on it: Zoom into this, its query in the query sheet (DEC-ED-86),
+    // write a Note on it with its Scope filled in, or dig into it. Before anything is selected, how to select, and how to
+    // see another period.
     function selBar() {
-      const one = window.EDAV2.volume.noun(key, f.name);
-      if (!sel) return `<p class="c2-selhint"><i class="ph ph-cursor-click" aria-hidden="true"></i>Click a ${one[0]}, or drag over a stretch of ${one[1]}, to select it: then investigate it in Query, write a Note on it or dig into it.</p>`;
+      if (!sel) return '<p class="c2-selhint"><i class="ph ph-cursor-click" aria-hidden="true"></i>Click a day, or drag over a stretch of days, to select it: then zoom into it in Query, write a Note on it or dig into it. Drag the handles of the zoom chart to see a shorter period, or drag its window to move it: at most 365 points at a time.</p>';
       const fields = R.fields.map((x) => ({ name: x.name, type: x.kind === 'date' ? (/_at$/.test(x.name) ? 'TIMESTAMP' : 'DATE') : x.kind === 'number' ? 'INT64' : 'STRING' }));
       const n = (x, w) => `${x.toLocaleString('en-GB')} ${x === 1 ? w[0] : w[1]}`;
-      const counts = [n(sel.periods, sel.noun), n(sel.rows, ['row', 'rows']), ...(sel.sum === null ? [] : [n(sel.sum, ['lead', 'leads'])])].join(' · ');
+      const counts = `${n(sel.days, ['day', 'days'])} · ${n(sel.rows, ['row', 'rows'])}${sel.current ? ' · with today, not complete' : ''}`;
       return `<div class="c2-selon">
-          <div class="c2-selt"><b>Selected:</b> ${window.RowFilter.sentence(sel.conds, fields)}<span class="meta">${counts}${sel.current ? ` · the current ${sel.noun[0]} is not complete` : ''}</span></div>
+          <div class="c2-selt"><b>Selected:</b> ${window.RowFilter.sentence(sel.conds, fields)}<span class="meta">${counts}</span></div>
           <div class="c2-selacts">
-            <button type="button" class="btn-quiet outline sm" data-query="sel" title="Its query, narrowed to what is selected: made in the Project of the EDA, it runs as its sheet opens"><i class="ph ph-terminal-window"></i>Investigate in Query</button>
+            <button type="button" class="btn-primary sm" data-query="sel" title="The rows of what is selected, per day and per lead source, in the query sheet"><i class="ph ph-magnifying-glass-plus"></i>Zoom into this</button>
             <button type="button" class="btn-quiet outline sm" data-selnote><i class="ph ph-note-pencil"></i>Write a Note</button>
-            <a class="btn-quiet outline sm" href="eda-dig.html" title="Dig into the rows selected"><i class="ph ph-magnifying-glass-plus"></i>Dig into it</a>
+            <a class="btn-quiet outline sm" href="eda-dig.html" title="Dig into the rows selected"><i class="ph ph-shovel"></i>Dig into it</a>
             <button type="button" class="icon-btn c2-selx" data-selclear aria-label="Clear the selection" title="Clear the selection"><i class="ph ph-x"></i></button>
           </div>
         </div>`;
     }
     const drawSel = () => { const el = root.querySelector('[data-sel]'); if (el) el.innerHTML = selBar(); };
 
-    // Its query in the query sheet (DEC-ED-80, DEC-UX-421): the query of the EDA-Probe on this field, or of what is
-    // selected on its chart. Data Hub makes it in the Project of the EDA when its button is clicked, and that click runs
-    // it as the sheet opens, never before; the same selection opens the same query again, with a run more. The address
-    // keeps the sheet open (&query=field, or &query=sel:<from>~<to>), so that the back of the browser, after Open in
-    // Query, comes back to it, showing its last run without running it again. Prototype: the queries made and the number
+    // Its query in the query sheet (DEC-ED-80, DEC-UX-421): the query of the EDA-Probe on this field, or Zoom into this
+    // on what its chart shows or on what is selected on it (DEC-ED-86). Data Hub makes it in the Project of the EDA when
+    // its button is clicked, and that click runs it as the sheet opens, never before; the same period opens the same
+    // query again, with a run more. The address keeps the sheet open (&query=field, &query=view:<from>~<to> or
+    // &query=sel:<from>~<to>), so that the back of the browser, after Open in Query, comes back to it, showing its last
+    // run without running it again. Prototype: the queries made and the number
     // of their last run are kept for the session; &big=1 makes the query read 840 MB, to show the approval of a run.
     const QKEY = 'edav2-queries';
     const madeAll = () => { try { return JSON.parse(sessionStorage.getItem(QKEY) || '{}'); } catch { return {}; } };
@@ -345,7 +353,10 @@
     }
     function openQuery(what, how = 'now') {
       if (what === 'sel' && !sel) return;
-      const tag = what === 'sel' ? `sel:${sel.conds[0].values[0]}~${sel.conds[0].values[sel.conds[0].values.length - 1]}` : 'field';
+      if (what === 'view' && !chart) return;
+      const [from, to] = what === 'sel' ? [sel.from, sel.to] : what === 'view' ? chart.view() : [];
+      const part = what === 'field' ? null : { kind: what, from, to };
+      const tag = part ? `${what}:${from}~${to}` : 'field';
       const id = `${key}.${p.id}.${f.name}.${tag}`;
       const all = madeAll();
       const was = all[id];
@@ -355,9 +366,9 @@
       const last = all[id];
       setAddress(tag);
       window.QuerySheet.open({
-        query: window.EDAV2.queryOf(key, p, f, what === 'sel' ? sel : null, { big }),
+        query: window.EDAV2.queryOf(key, p, f, part, { big }),
         run: how, n: how === 'now' ? last.n + 1 : last.n, when: last.at ? `Today at ${last.at}` : 'Earlier today', made,
-        jump: `query.html?from=eda&q=${what === 'sel' ? 'gap' : 'field'}`,
+        jump: `query.html?from=eda&q=${part ? 'gap' : 'field'}`,
         onRan: (n) => { const x = madeAll(); x[id] = { n, at: new Date().toTimeString().slice(0, 5) }; keepAll(x); },
         onClose: () => setAddress(null),
       });
@@ -382,14 +393,14 @@
         ${block()}
         ${second() ? `<div class="c2-out ${entering ? 'enter' : ''}">${resultPane()}</div>` : ''}
       </div>`;
-      // The chart of the result, drawn again with the page; it keeps what was selected.
+      // The result of Volume over time, drawn again with the page; it keeps how it was drawn and what was selected.
       if (chart) { chart.dispose(); chart = null; }
-      const ec = root.querySelector('[data-ec]');
-      if (ec) {
-        chart = window.EDAV2.volume.mount(ec, { which: key, field: f.name, fields: R.fields,
+      const vt = root.querySelector('[data-volume]');
+      if (vt) {
+        chart = window.EDAV2.volume.mount(vt, { which: key, field: f.name,
           onSelect: (x) => { sel = x; drawSel(); },
           onOpenNote: (n) => toast(`${codeOf(n)} opens in the sheet of a Note, as drawn in notes-components`) });
-        if (sel) chart.select(sel.range);
+        if (sel) chart.select(sel.range, true);
         drawSel();
       }
       const host = root.querySelector('[data-notes]');
@@ -443,13 +454,20 @@
     // Prototype: ?fold=open opens the folded block, to show it unfolded in the second step.
     if (new URLSearchParams(location.search).get('fold') === 'open') { blockOpen = true; play = true; }
     draw();
-    // Back from Query: the sheet open again on its query, showing its last run; a selection is selected again first.
+    // Back from Query: the sheet open again on its query, showing its last run; the chart shows that period again first,
+    // or selects it again.
     const back = new URLSearchParams(location.search).get('query');
     if (back && result && state !== 'running') {
-      const [, from, to] = back.match(/^sel:(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/) || [];
-      sel = from && chart ? window.EDAV2.selectionOf(key, f.name, from, to) : null;
-      if (sel) { chart.select(sel.range); drawSel(); openQuery('sel', 'shown'); }
-      else if (back === 'field') openQuery('field', 'shown');
+      const [, kind, from, to] = back.match(/^(view|sel):(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/) || [];
+      if (kind && chart) {
+        if (kind === 'view') chart.show(from, to);
+        else {
+          const [a, b] = chart.view();
+          if (to < a || from > b) chart.show(from, to);
+          chart.select([Date.parse(`${from}T00:00:00Z`), Date.parse(`${to}T00:00:00Z`) + 86400000]);
+        }
+        if (kind === 'view' || sel) openQuery(kind, 'shown');
+      } else if (back === 'field') openQuery('field', 'shown');
     }
     return { M, p, f };
   }
