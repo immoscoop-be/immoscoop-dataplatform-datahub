@@ -1615,7 +1615,7 @@
     const guide = $('eda-guide'), strip = $('eda-guide-strip'), box = $('eda-guide-box');
     const show = (open) => { strip.hidden = open; box.hidden = !open; };
     guide.hidden = false;
-    show(FROM.get('guide') === 'open');
+    show(new URLSearchParams(location.search).get('guide') === 'open');
     guide.querySelectorAll('[data-guide-open]').forEach((b) => b.addEventListener('click', () => show(true)));
     guide.querySelectorAll('[data-guide-min]').forEach((b) => b.addEventListener('click', () => show(false)));
     guide.querySelectorAll('[data-guide-close]').forEach((b) => b.addEventListener('click', () => { guide.hidden = true; }));

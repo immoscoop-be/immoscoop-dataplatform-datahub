@@ -1,0 +1,49 @@
+/* The query sheet (DEC-UX-421), with query-sheet.js, and the part of a query and its result it shares with the Query page
+   (query-part.js). A sheet over 70% of the window, its head the name of the query, its question and where it came from;
+   two real tabs, Result and Query, on a grey frame; inside it the same query and result as on the Query page, white
+   again. On a narrow screen it takes the full width. Prototype only. */
+.qs { --card: var(--surface-solid); width: max(640px, var(--sheet-width-query)); padding: 20px 22px 18px; }
+
+/* The head: the name and its question; Open in Query and Close on the right; under it where it came from */
+.qs-head { display: flex; align-items: flex-start; gap: 10px; }
+.qs-titles { flex: 1; min-width: 0; }
+.qs-titles h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-question { margin: 4px 0 0; font-size: var(--text-small); color: var(--text-secondary); }
+.qs-jump { flex: none; margin-top: 1px; }
+.qs-close { flex: none; }
+.qs-origin { flex-wrap: wrap; margin-top: 8px; }
+.qs-origin > .ph { font-size: 13px; }
+.qs-origin .when { color: var(--text-muted); }
+.qs-origin .dot { color: var(--tint-active); }
+.qs-project { display: inline-flex; align-items: center; gap: 5px; }
+
+/* The tabs, on the grey frame they open into */
+.qs-tabs { --card: var(--surface-sub); margin-top: 14px; padding: 0 18px; }
+.qs-panel { flex: 1; min-height: 0; overflow: auto; padding: 12px; border-radius: var(--radius-surface); background: var(--surface-sub); }
+.qs-frame { --card: var(--surface-solid); min-height: 100%; box-sizing: border-box; padding: 14px; border-radius: var(--radius-lg); background: var(--surface-solid); }
+
+/* The query: what it reads, the editor, the Pre-flight and Run, in one column; the bar of Run closes the frame */
+.qp-query { display: grid; gap: 12px; }
+.qs .run-bar { position: static; margin: 0 -14px -14px; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+
+/* The result: the grid fills the sheet, its foot stays in view */
+.qs .qp-grid { max-height: max(240px, calc(100vh - 340px)); }
+.qp-copy .qp-copymenu { z-index: 6; }
+.qp-running { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 260px; font-size: var(--text-small); color: var(--text-secondary); }
+.qp-spin { font-size: 20px; animation: qp-spin 1s linear infinite; }
+@keyframes qp-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .qp-spin { animation: none; } }
+.qs .run-outcome { margin: 0; }
+
+/* What it did, for a moment at the foot of the window, over the sheet */
+.qs-toast { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 40; padding: 8px 14px; border-radius: var(--radius-pill); background: var(--text-primary); color: var(--surface-solid); font-size: var(--text-small); }
+
+@media (max-width: 760px) {
+  .qs { top: 8px; right: 8px; bottom: 8px; left: 8px; width: auto; max-width: none; padding: 16px 14px 14px; }
+  .qs-head { flex-wrap: wrap; }
+  .qs-titles { flex-basis: calc(100% - 50px); }
+  .qs-jump { order: 3; }
+  .qs-tabs { padding: 0 10px; }
+  .qs-panel { padding: 8px; }
+  .qs .run-bar { flex-wrap: wrap; }
+}

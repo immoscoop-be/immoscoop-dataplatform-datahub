@@ -300,7 +300,7 @@
       return `<section class="c2-result" aria-label="Result">
           <div class="c2-part">
             <div class="c2-rhead"><b>Result</b><span class="meta">${result.ran} by ${who} · read ${READS[key]}${result.generic ? '' : ` · ${ROWS[key]} rows`}</span>${staleNote()}
-              <span class="c2-acts"><a class="btn-quiet outline sm c2-inq" href="query.html" title="Its query, with these settings, on ${f.name}"><i class="ph ph-terminal-window"></i>Investigate in Query</a>${seenBox()}</span></div>
+              <span class="c2-acts"><button type="button" class="btn-quiet outline sm c2-inq" data-query="field" title="Its query, with these settings, on ${f.name}: made in the Project of the EDA, it runs as its sheet opens"><i class="ph ph-terminal-window"></i>Investigate in Query</button>${seenBox()}</span></div>
             ${found}
           </div>
           <div class="c2-part c2-notes" data-notes></div>
@@ -319,7 +319,7 @@
       return `<div class="c2-selon">
           <div class="c2-selt"><b>Selected:</b> ${window.RowFilter.sentence(sel.conds, fields)}<span class="meta">${counts}${sel.current ? ` · the current ${sel.noun[0]} is not complete` : ''}</span></div>
           <div class="c2-selacts">
-            <a class="btn-quiet outline sm" href="query.html" title="Its query, narrowed to what is selected"><i class="ph ph-terminal-window"></i>Investigate in Query</a>
+            <button type="button" class="btn-quiet outline sm" data-query="sel" title="Its query, narrowed to what is selected: made in the Project of the EDA, it runs as its sheet opens"><i class="ph ph-terminal-window"></i>Investigate in Query</button>
             <button type="button" class="btn-quiet outline sm" data-selnote><i class="ph ph-note-pencil"></i>Write a Note</button>
             <a class="btn-quiet outline sm" href="eda-dig.html" title="Dig into the rows selected"><i class="ph ph-magnifying-glass-plus"></i>Dig into it</a>
             <button type="button" class="icon-btn c2-selx" data-selclear aria-label="Clear the selection" title="Clear the selection"><i class="ph ph-x"></i></button>
@@ -327,6 +327,41 @@
         </div>`;
     }
     const drawSel = () => { const el = root.querySelector('[data-sel]'); if (el) el.innerHTML = selBar(); };
+
+    // Its query in the query sheet (DEC-ED-80, DEC-UX-421): the query of the EDA-Probe on this field, or of what is
+    // selected on its chart. Data Hub makes it in the Project of the EDA when its button is clicked, and that click runs
+    // it as the sheet opens, never before; the same selection opens the same query again, with a run more. The address
+    // keeps the sheet open (&query=field, or &query=sel:<from>~<to>), so that the back of the browser, after Open in
+    // Query, comes back to it, showing its last run without running it again. Prototype: the queries made and the number
+    // of their last run are kept for the session; &big=1 makes the query read 840 MB, to show the approval of a run.
+    const QKEY = 'edav2-queries';
+    const madeAll = () => { try { return JSON.parse(sessionStorage.getItem(QKEY) || '{}'); } catch { return {}; } };
+    const keepAll = (all) => { try { sessionStorage.setItem(QKEY, JSON.stringify(all)); } catch { /* the prototype runs on without it */ } };
+    const big = new URLSearchParams(location.search).get('big') === '1';
+    function setAddress(v) {
+      const u = new URL(location.href);
+      if (v) u.searchParams.set('query', v); else u.searchParams.delete('query');
+      history.replaceState(history.state, '', u);
+    }
+    function openQuery(what, how = 'now') {
+      if (what === 'sel' && !sel) return;
+      const tag = what === 'sel' ? `sel:${sel.conds[0].values[0]}~${sel.conds[0].values[sel.conds[0].values.length - 1]}` : 'field';
+      const id = `${key}.${p.id}.${f.name}.${tag}`;
+      const all = madeAll();
+      const was = all[id];
+      const made = !was && how === 'now';
+      // Prototype: opened from the address in a fresh session, the query is taken to have run once before.
+      if (!was) { all[id] = { n: how === 'now' ? 0 : 1, at: '' }; keepAll(all); }
+      const last = all[id];
+      setAddress(tag);
+      window.QuerySheet.open({
+        query: window.EDAV2.queryOf(key, p, f, what === 'sel' ? sel : null, { big }),
+        run: how, n: how === 'now' ? last.n + 1 : last.n, when: last.at ? `Today at ${last.at}` : 'Earlier today', made,
+        jump: `query.html?from=eda&q=${what === 'sel' ? 'gap' : 'field'}`,
+        onRan: (n) => { const x = madeAll(); x[id] = { n, at: new Date().toTimeString().slice(0, 5) }; keepAll(x); },
+        onClose: () => setAddress(null),
+      });
+    }
 
     // The state of the cell after its name: for a Note, its kind and how many Notes are in force on this result.
     function headState() {
@@ -381,6 +416,8 @@
     root.addEventListener('submit', (e) => { e.preventDefault(); run(); });
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-run]')) { run(); return; }
+      const qb = e.target.closest('[data-query]');
+      if (qb) { openQuery(qb.dataset.query); return; }
       if (e.target.closest('[data-selclear]')) { sel = null; chart && chart.select(null); drawSel(); return; }
       if (e.target.closest('[data-selnote]')) { toast(`Write a Note: the sheet of a Note, its Scope filled in with what is selected on ${f.name}, from ${p.name}`); return; }
       if (e.target.closest('[data-seen]')) { seen = { by: who, on: 'today' }; state = ranAs('seen'); draw(); return; }
@@ -406,6 +443,14 @@
     // Prototype: ?fold=open opens the folded block, to show it unfolded in the second step.
     if (new URLSearchParams(location.search).get('fold') === 'open') { blockOpen = true; play = true; }
     draw();
+    // Back from Query: the sheet open again on its query, showing its last run; a selection is selected again first.
+    const back = new URLSearchParams(location.search).get('query');
+    if (back && result && state !== 'running') {
+      const [, from, to] = back.match(/^sel:(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/) || [];
+      sel = from && chart ? window.EDAV2.selectionOf(key, f.name, from, to) : null;
+      if (sel) { chart.select(sel.range); drawSel(); openQuery('sel', 'shown'); }
+      else if (back === 'field') openQuery('field', 'shown');
+    }
     return { M, p, f };
   }
 

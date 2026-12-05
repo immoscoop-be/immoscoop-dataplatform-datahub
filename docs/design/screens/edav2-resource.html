@@ -106,8 +106,26 @@
       take an Issue away; the Notes table on the page of a cell may list more than the cell counts, a Note from this
       EDA-Probe written on another field whose rows name this one (nulls.week_start shows ISS-212). On a field of a
       group the table starts from the EDA-Probe alone, as the group shares its Notes.
+    - Its query opens in the query sheet, over the page of the cell, no longer on the Query page (DEC-ED-80,
+      DEC-UX-421; Max, 2026-12-05: "each of the 'query's' in the eda are opennend in a slide in at 70%. this window has
+      a title and 2 tabs; query and result the result is open by default and contains the result table. the query
+      holds the query editor. these are the same as the query page and also create queryes in the proper eda project
+      for you. the user has the possibilty to jump to the query"): Investigate in Query in the head of the result, the
+      query of the EDA-Probe on this field with its settings as they are; and Investigate in Query in the bar of a
+      selection, a finding, the same count narrowed to what is selected, per lead source. Data Hub makes the query in
+      the Project of the EDA when the button is clicked, and that click runs it as the sheet opens, never before (Max:
+      "it only runs when you click on the query-button so when the slide in opens"); above 100 MB the sheet waits
+      for Approve and run, as Query does. The sheet takes 70% of the window: in its head the name of the query, its
+      question, where it came from and in which Project, Open in Query and Close; two tabs, Result, open, and Query,
+      the same query and result as on the Query page (query-part.js), the result of 100 rows a page with Copy, the
+      query with what it reads, its SQL, the Pre-flight and Run. Run in Query runs it again and shows Result. The same
+      selection opens the same query again, with a run more. Open in Query goes to the query on the Query page; the
+      back of the browser comes back to this page with the sheet open on its last run, without running it again.
+      Drawn as a reading of Max's answers, to confirm: each click on the button runs the query again, as a run more
+      of the same query; the way back shows the last run, without running.
   The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
-  edav2-cell.css, the result of Volume over time by edav2-volume.js.
+  edav2-cell.css, the result of Volume over time by edav2-volume.js, the query sheet by query-sheet.js and
+  query-part.js with query-sheet.css, the queries of the EDA by edav2-queries.js.
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
   fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
   numbers.lead_count (an Issue and an Observation), volume.week_start (a Gap, and a closed one in its history; its
@@ -117,7 +135,10 @@
   correlations.loan_amount (a group of three, an Observation), relationships.applicant_id (an Issue) and
   volume.created_at (to read, a day over almost four years).
   Every cell of the grid opens its page; cells beyond these show the place of their result. ?filter=open opens the
-  filter form of the Notes table. ?theme=dark.
+  filter form of the Notes table. &query=field opens the query sheet on the query of the cell, showing its last run,
+  as the back of the browser does after Open in Query; on volume.week_start, &query=sel:2026-10-26~2026-10-26 selects
+  the week of 26 Oct 2026 and opens its query. &big=1 makes a query read 840 MB, so that it waits for Approve and run.
+  ?theme=dark.
   Requirements: none yet, as edaV2 starts from zero; its decisions are named above.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -134,6 +155,7 @@
 <link rel="stylesheet" href="row-filter.css">
 <link rel="stylesheet" href="notes-table.css">
 <link rel="stylesheet" href="edav2-cell.css">
+<link rel="stylesheet" href="query-sheet.css">
 <title>Data Hub — Weekly lead volume · EDA</title>
 <style>
   .v2-tag { display: inline-flex; align-items: center; margin-left: 4px; font-size: var(--text-meta); font-weight: 500; padding: 1px 8px; border-radius: var(--radius-pill); color: var(--text-secondary); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
@@ -248,6 +270,9 @@
 <script src="edav2-notes.js"></script>
 <script src="vendor/echarts-6.1.0.js"></script>
 <script src="edav2-volume.js"></script>
+<script src="query-part.js"></script>
+<script src="query-sheet.js"></script>
+<script src="edav2-queries.js"></script>
 <script src="edav2-cell.js"></script>
 <script>
 {
