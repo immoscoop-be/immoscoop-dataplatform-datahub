@@ -42,7 +42,7 @@
       Replay and without what it says under it (Max: "can we make it width 100% so dynamic and also can we lsoe the
       'opnieuw'? alo the text underneath may be gone"). Folded, it is one line: about the EDA-Probe and its settings,
       with the settings in short. Open in the first step and folded in the second; its drawing plays again when it
-      unfolds. Drawn by edav2-draw.js, after the drawing of the current EDA, for all 24 EDA-Probes: the nine of the
+      unfolds. Drawn by edav2-draw.js, after the drawing of the current EDA, for all 23 EDA-Probes: the nine of the
       current EDA as there, the others new.
     - Step 1, before it has a result (not applied, or applied and not run yet): the block open, the form with its
       defaults chosen by Data Hub, and Apply and run (or Run) with what a run reads. Its query is no longer in the
@@ -132,6 +132,49 @@
           holds. The step in figures, a value after today and a selection without rows, which has no Zoom into this,
           are decided in DEC-ED-94; Zoom into this beside Investigate in Query in DEC-UX-424.
         - updated_at of Credit leads and loaded_at of Weekly lead volume say where Date range is drawn instead.
+      - Nulls is the third, as agreed with Max on 2026-12-05 in the design conversation (DEC-ED-95 to DEC-ED-105,
+        FR-ED-08), drawn by edav2-nulls.js with edav2-nulls.css and ECharts, in the same theme. On Credit leads,
+        asking_price, empty in 1,412 of its 41,866 rows (?resource=leads&cell=nulls.asking_price):
+        - Not only how often the field is empty, but what its empty rows have in common; Where gaps cluster is gone
+          (DEC-ED-95). The sentence names the share empty and the Key Field whose empty rows differ most, with the
+          value they lean to most: lead_source, 51%, app holding 64% of the empty rows against 15% of the filled.
+        - A treemap of the empty rows in a white frame: a box per Key Field ticked, all equally big, each in its own
+          hue, the box that differs most first (DEC-ED-97); in each box its values as tiles, at most 10, sized by
+          their share of the empty rows and shaded by how much more that is than their share of the filled rows, full
+          from +30 points (DEC-ED-96): created_at in five forks rounded to months, their rows those of Volume over
+          time; loan_amount in bins with round bounds; lead_source in its 9 values with the most empty rows and the
+          rest of its 23; an empty property_type a value of its own, hatched (DEC-ED-99). In the overview a label only
+          on a tile of at least 14% of the empty rows.
+        - A click on a box or a value zooms into its Key Field, the breadcrumb naming it beside All Key Fields; there
+          a click on a value selects it, read under the chart as a condition of the Row filter with its rows and both
+          shares: Zoom into this, Write a Note with its Scope filled in, Dig into it and a cross (DEC-ED-98).
+          &zoom=lead_source zooms in and &sel=app selects; both are kept in the address.
+        - Under it the table Per Key Field: how much its empty rows differ, the value they lean to most, and its share
+          of the empty and of the filled rows; a row zooms into its Key Field and selects that value (DEC-ED-100).
+        - The setting Group the empty rows by, in the form of the cell, every other Key Field ticked (DEC-ED-101);
+          "Grouped by all 6 Key Fields · in the settings" above the treemap unfolds the form. None ticked, after Run
+          again: the sentence asks to tick one, without treemap or table.
+        - &case=few: 23 empty rows, no treemap, the first 8 rows with Zoom into this on all 23; &case=none: only the
+          sentence, never empty, as on a field the grid has as Nothing found, such as nulls.lead_count (DEC-ED-102).
+          No chart of the share empty over time (DEC-ED-103).
+        - On created_at, &case=role, were it empty in 1,400 rows, one batch of the partner feed: it holds the role
+          When it happened, so Data Hub proposes an Issue in a band under the sentence, with Write this Issue and Not
+          now; it writes no Note itself (DEC-ED-104). Its Key Fields hold asking_price in bins, with an empty value of
+          its own. Real NULL only (DEC-ED-105).
+        - Its queries open in the query sheet (DEC-ED-98): Investigate in Query, its empty and filled rows per value
+          of each Key Field ticked, all in one read; Zoom into this on a selection, its empty rows where the value
+          holds, with the grain and every Key Field ticked, the oldest first; on the few rows, all of them.
+        - Drawn as proposals, to confirm with Max: the band of a box as loud as it differs, never paler than a light
+          tint; the breadcrumb; the tooltip with the difference in points; the conditions of a selection as the Row
+          filter reads them, a fork as from … until …, a bin as at least … and less than …, an empty value as is
+          null, the rest as none of the values shown; under it its rows and both shares; a row of the table selecting
+          the value its empty rows lean to most; the sentence; the first 8 of the few rows; the band of the proposed
+          Issue; no Key Field ticked; the field never one of its own Key Fields; the grain lead_id grouped by as any
+          id with many values, its 9 leads of one empty row each and the rest, last and pale, as every Key Field is
+          ticked by default, where it might rather be left out by default; a change of the setting asking Run again,
+          as any setting; a Key Field keeping its hue in every treemap; a share under 1% with a decimal; what each
+          query holds; Write a Note and Write this Issue as a toast, as elsewhere in edaV2. Its open points are
+          OP-ED-54 to OP-ED-58; Zoom into this beside Investigate in Query is decided in DEC-UX-424.
       - Under it, the Notes: the shared Notes table (notes-table.js, OP-UX-156), filled by edav2-notes.js. Its toolbar
         stands on the grey as the head of the result, with its two icons on the right, Add a Note and Filter (Max,
         2026-12-05: "this is a component on it's own that will be reused on different places. I want a table as seen
@@ -179,7 +222,8 @@
       Each click on the button runs the query again, as a run more of the same query (DEC-ED-80; Max: "a"); the way
       back shows the last run, without running.
   The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
-  edav2-cell.css, the result of Volume over time by edav2-volume.js, that of Date range by edav2-daterange.js, the query sheet by query-sheet.js and
+  edav2-cell.css, the result of Volume over time by edav2-volume.js, that of Date range by edav2-daterange.js, that of Nulls by
+  edav2-nulls.js, the query sheet by query-sheet.js and
   query-part.js with query-sheet.css, the queries of the EDA by edav2-queries.js.
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
   fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
@@ -190,17 +234,20 @@
   Observation), relationships.applicant_id (an Issue) and volume.created_at (a Gap and an Observation; the result of
   Volume over time over three years, 1,098 days and 41,866 rows), daterange.created_at (Date range, up to date) and,
   on Weekly lead volume, daterange.week_start (Date range, three weeks behind; &case=almost a value on a Tuesday,
-  &rs=none no Reliable Since).
+  &rs=none no Reliable Since); on Credit leads, nulls.asking_price (Nulls, to read; &zoom=lead_source&sel=app zooms in
+  and selects, &case=few 23 empty rows, &case=none never empty) and nulls.created_at&case=role (empty while it holds a
+  role, an Issue proposed).
   Every cell of the grid opens its page; cells beyond these show the place of their result. ?filter=open opens the
   filter form of the Notes table. &query=field opens the query sheet on the query of the cell, showing its last run,
   as the back of the browser does after Open in Query; on volume.created_at of Credit leads,
   &query=view:2026-09-01~2026-12-05 shows that period and opens its Zoom into this, and
   &query=sel:2026-10-26~2026-10-30 selects the five busy days and opens theirs; on daterange.week_start,
   &query=sel:2026-11-09~2026-11-23 selects the three weeks behind and &query=period:2020-10-26~2026-12-05 opens the query of
-  its whole period. &big=1 makes a query read 840 MB, so
+  its whole period; on nulls.asking_price, &zoom=lead_source&sel=app&query=sel opens the query of that selection, and
+  &case=few&query=few that of its few rows. &big=1 makes a query read 840 MB, so
   that it waits for Approve and run.
   ?theme=dark.
-  Requirements: FR-ED-09, FR-ED-18
+  Requirements: FR-ED-08, FR-ED-09, FR-ED-18
   The rest of edaV2 starts from zero; its decisions are named above.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -219,6 +266,7 @@
 <link rel="stylesheet" href="edav2-cell.css">
 <link rel="stylesheet" href="edav2-volume.css">
 <link rel="stylesheet" href="edav2-daterange.css">
+<link rel="stylesheet" href="edav2-nulls.css">
 <link rel="stylesheet" href="query-sheet.css">
 <title>Data Hub — Weekly lead volume · EDA</title>
 <style>
@@ -336,6 +384,7 @@
 <script src="vendor/echarts-6.1.0.js"></script>
 <script src="edav2-volume.js"></script>
 <script src="edav2-daterange.js"></script>
+<script src="edav2-nulls.js"></script>
 <script src="query-part.js"></script>
 <script src="query-sheet.js"></script>
 <script src="edav2-queries.js"></script>
