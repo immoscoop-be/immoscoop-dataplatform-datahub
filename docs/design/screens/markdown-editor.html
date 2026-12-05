@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<!--
+  Screen: the Markdown editor that shows a text as it will read (WYSIWYG), drawn on 2026-12-05 for Max after his
+  decision (DEC-UX-415, on OP-UX-158). It runs the real Milkdown 7.23.1 (vendor/milkdown-7.23.1.js, bundled for the
+  prototypes only), in md-editor.js; what Data Hub shows is read by a copy of the app's own Markdown reader
+  (markdown-text.js). No Write and Preview, no link to add, no switch to the Markdown.
+  1 · The editor, live: four buttons, Markdown as it is typed, Milkdown's keys; beside it, for this drawing only, the
+      Markdown that is kept and the text as Data Hub shows it.
+  2 · In its places: the Business Description beside the description from dbt; the explanation of a Note in the wide
+      Note sheet, written and empty.
+  3 · What it takes over from Milkdown, and what it leaves out.
+  4 · Found while drawing: where Milkdown as it comes does more than Data Hub shows, and the small step of our own
+      proposed for it (OP-UX-159), the two side by side on an older text.
+  The switch: ?theme=dark.
+  Requirements: none yet: they follow the screens.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<title>Data Hub — Markdown editor</title>
+<style>
+  .rp-main { padding: 28px 34px 60px; }
+  .rp-main a { color: var(--text-primary); text-underline-offset: 2px; }
+  .rp-head { max-width: 980px; margin-bottom: 22px; }
+  .rp-head h1 { font-size: var(--text-page-title); font-weight: var(--weight-medium); margin: 0 0 8px; }
+  .rp-head p { margin: 0 0 6px; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; }
+  .rp-sec { border-radius: var(--radius-surface); padding: 22px 24px 24px; margin-bottom: 18px; }
+  .rp-sec > h2 { font-size: var(--text-section); font-weight: var(--weight-medium); margin: 0 0 4px; display: flex; align-items: baseline; gap: 10px; }
+  .rp-sec > h2 .n { color: var(--text-muted); font-weight: 400; }
+  .rp-sec > p.lead { margin: 0 0 16px; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; max-width: 92ch; }
+  .frame { background: var(--surface-sub); border-radius: var(--radius-lg); padding: 16px 18px; min-width: 0; }
+  .frame-title { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 10px; line-height: 1.5; }
+  .frame-title b { color: var(--text-secondary); font-weight: var(--weight-medium); }
+  .live { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .live .stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  @media (max-width: 1150px) { .live, .pair { grid-template-columns: 1fr; } }
+  .label { font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0 0 6px; }
+  pre.code { margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-solid); font: 12px/1.6 var(--font-mono); color: var(--text-primary);
+    white-space: pre-wrap; overflow-wrap: anywhere; }
+  .shows { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-solid); }
+  .try { margin: 10px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.7; }
+  .try kbd, .keys kbd { font: 11px var(--font-mono); padding: 1px 5px; border-radius: 4px; background: var(--surface-solid); color: var(--text-secondary); box-shadow: inset 0 -1px 0 var(--tint-active); white-space: nowrap; }
+  .try code, .keys code { font: 11.5px var(--font-mono); color: var(--text-secondary); }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .pair .stack { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+  /* The editor: the frame of the Markdown editor (base.css) without Write and Preview, the text in the look of the Markdown text */
+  .mde { border-radius: var(--radius-field); background: var(--surface-solid); outline: 1px solid var(--tint-active); }
+  .mde:focus-within { outline: 1.5px solid var(--text-muted); }
+  .mde .md-bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--tint-hover); }
+  .mde .md-bar .icon-btn { width: 28px; height: 28px; font-size: 15px; }
+  .mde-body { min-height: 150px; padding: 10px 12px; box-sizing: border-box; cursor: text; }
+  .mde-doc { max-width: none; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 128px; }
+  .mde-doc h1, .mde-doc h2, .mde-doc h3, .mde-doc h4, .mde-doc h5, .mde-doc h6 { font-size: var(--text-body); font-weight: var(--weight-medium); color: var(--text-primary); margin: 12px 0 4px; }
+  .mde-doc > :first-child { margin-top: 0; }
+  .mde-doc li > p { margin: 0; }
+  .mde-doc li { margin: 0; }
+  .mde-doc pre { margin: 0 0 8px; padding: 8px 12px; background: var(--surface-sub); border-radius: var(--radius-sm); white-space: pre-wrap; }
+  .mde-doc pre code { background: none; padding: 0; }
+  .mde-doc em { font-style: italic; }
+  /* Its placeholder, while the text is empty: style only, no code */
+  .mde-doc:has(> p:only-child > br.ProseMirror-trailingBreak:only-child)::before { content: attr(data-placeholder); position: absolute; color: var(--text-muted); font-style: italic; pointer-events: none; }
+  .mde-doc:has(> p:only-child > br.ProseMirror-trailingBreak:only-child) { position: relative; }
+  .mde-note { margin: 6px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.6; }
+  .ProseMirror-hideselection *::selection { background: transparent; }
+
+  /* The Note Code chip, as proposed in OP-UX-156 (notes-components), for the text as Data Hub shows it */
+  .ncode { display: inline-flex; align-items: center; gap: 5px; padding: 0 8px 0 7px; border-radius: var(--radius-pill); font: var(--weight-medium) var(--text-meta) var(--font-family); white-space: nowrap; vertical-align: 1px; line-height: 1.6; }
+  .ncode i { font-size: 12px; }
+  .ncode .mono { font-size: 11px; letter-spacing: .02em; }
+  .ncode.t-obs { color: var(--text-secondary); background: var(--tint-hover); }
+  .ncode.t-gap { color: var(--col-slate); background: color-mix(in srgb, var(--col-slate) 12%, var(--surface-solid)); }
+  .ncode.t-iss { color: var(--signal-urgent); background: color-mix(in srgb, var(--signal-urgent) 11%, var(--surface-solid)); }
+
+  /* The sheet of a Note, the wide one (DEC-UX-414), as far as the explanation */
+  .nsheet { max-width: 840px; padding: 20px 22px 16px; border-radius: var(--radius-lg); background: var(--surface-solid); box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+  .nsheet .crumb { font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .nsheet h3 { margin: 0 0 14px; font-size: var(--text-section); font-weight: var(--weight-medium); line-height: 1.35; }
+  .nsheet .p-label { font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0 0 2px; }
+  .nsheet .p-label .meta { display: inline; font-weight: var(--weight-regular); }
+  .nsheet .p-hint { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 8px; }
+  .nsheet .sfoot { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--tint-hover); }
+  .nsheet .sfoot p { flex: 1; margin: 0; font-size: var(--text-meta); color: var(--text-muted); }
+
+  /* 3 · What it takes over and leaves out */
+  .keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 1000px) { .keys { grid-template-columns: 1fr; } }
+  .keys ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  .keys li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
+  .keys li > i { font-size: 15px; margin-top: 3px; color: var(--text-muted); }
+  .keys li b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .size { margin: 14px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.6; }
+
+  /* 4 · Found while drawing */
+  .found { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font: var(--text-small)/1.6 var(--font-family); color: var(--text-secondary); }
+  .found li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 6px; }
+  .found li > i { font-size: 14px; margin-top: 3px; color: var(--text-muted); }
+  .found li.f-warn > i { color: var(--signal-warn); }
+  .found code { font: 12px var(--font-mono); color: var(--text-primary); }
+  .frame.solid { background: var(--surface-solid); outline: 1px solid var(--tint-hover); }
+</style>
+</head>
+<body>
+<div class="app">
+<main class="main rp-main">
+  <header class="rp-head">
+    <h1>Markdown editor</h1>
+    <p>A text in Markdown is formatted while it is written, as it will read: a heading as a heading, bold as bold, a list as a list. So there is no Write and Preview any more (<a href="../principles.md#dec-ux-415">DEC-UX-415</a>). It is the one editor for every text in Markdown: the intro of a Collection, the Business Description, intended use and pitfalls, and the explanation of a Note.</p>
+    <p>What is saved stays Markdown, never HTML, and the Markdown text of Data Hub stays the one that shows it (<a href="../../requirements/technical/03-collections.md#tr-co-08">TR-CO-08</a>). The editor takes over what Milkdown offers, and offers only what Data Hub shows: headings, paragraphs, lists, bold, italic and code. No link can be added. This page runs the real Milkdown, so everything on it can be tried.</p>
+  </header>
+
+  <!-- ───────────── 1 · The editor, live ───────────── -->
+  <section class="rp-sec card" aria-labelledby="h-live">
+    <h2 id="h-live"><span class="n">1</span>The editor, live</h2>
+    <p class="lead">Write in it as in any text: type Markdown and it takes its form as you type, or use the four buttons and Milkdown's keys. Beside it, for this drawing only: the Markdown that is kept, and the text as Data Hub shows it, read by the app's own Markdown text. In the app there is no switch to the Markdown.</p>
+    <div class="live">
+      <div class="frame">
+        <p class="label">Business Description</p>
+        <div id="live"></div>
+        <p class="try">Try: <code>##</code> and a space, <code>**bold**</code>, <code>_italic_</code>, <code>`code`</code>, <code>-</code> or <code>1.</code> and a space, <code>```</code> and a space for a block of code. Or <kbd>Ctrl/⌘ B</kbd> <kbd>Ctrl/⌘ I</kbd> <kbd>Ctrl/⌘ E</kbd> on what is selected, <kbd>Ctrl/⌘ Alt 1</kbd> for a heading and <kbd>Ctrl/⌘ Alt 0</kbd> back to text, <kbd>Ctrl/⌘ Alt 8</kbd> for a list, <kbd>Ctrl/⌘ Z</kbd> to undo.</p>
+      </div>
+      <div class="stack">
+        <div class="frame"><p class="frame-title"><b>As it is kept</b>, the Markdown once saved; for this drawing only</p><pre class="code" id="live-kept"></pre></div>
+        <div class="frame"><p class="frame-title"><b>As Data Hub shows it</b>, with the Markdown text of the app</p><div class="shows" id="live-shows"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 2 · In its places ───────────── -->
+  <section class="rp-sec card" aria-labelledby="h-places">
+    <h2 id="h-places"><span class="n">2</span>In its places</h2>
+    <p class="lead">The same editor wherever a text in Markdown is written; only the note under it says where the text is shown. The Business Description is still written beside the description from dbt, never over it. The explanation of a Note is written in the wide Note sheet; a Note Code in it stays its code while it is written, and shows as its chip once it is read (to decide in <a href="../principles.md#op-ux-156">OP-UX-156</a>). The intro of a Collection and intended use and pitfalls look the same.</p>
+    <div class="frame solid">
+      <p class="frame-title">The Business Description, being changed on the Overview of a Resource</p>
+      <div class="edit-bar"><i class="ph-fill ph-pencil-simple" style="color:var(--text-secondary)" aria-hidden="true"></i><p>Editing the Business Description. Every change you save goes into the history, with your name.</p><button class="btn-quiet" type="button">Cancel</button><button class="btn-primary" type="button">Save</button></div>
+      <div class="ov-edit">
+        <div>
+          <div class="desc-head"><span class="label">Business Description</span><span class="origin">From the Owner Unit</span></div>
+          <div id="place-desc"></div>
+        </div>
+        <div class="sub-tile">
+          <div class="desc-head"><span class="label">Description</span><span class="origin">From dbt</span></div>
+          <p class="prose">One row per week and lead source with the number of credit leads sent to KBC. A lead counts in the week it was first submitted, not when it was followed up. Test and duplicate requests are excluded.</p>
+          <p class="meta" style="margin-top:10px">Changed in dbt, not here.</p>
+        </div>
+      </div>
+    </div>
+    <div class="pair" style="margin-top:14px">
+      <div class="frame">
+        <p class="frame-title">The explanation of a Note, in the wide Note sheet</p>
+        <div class="nsheet">
+          <div class="crumb"><i class="ph ph-note" aria-hidden="true"></i>Weekly lead volume · Notes · GAP-187</div>
+          <h3>No leads from the source partner before March 2025</h3>
+          <p class="p-label">Explanation <span class="meta">· optional</span></p>
+          <p class="p-hint">Why it is so, since when, what to do about it.</p>
+          <div id="place-note"></div>
+          <div class="sfoot"><p>Goes into the history, with your name.</p><button type="button" class="btn-quiet">Cancel</button><button type="button" class="btn-primary">Save</button></div>
+        </div>
+      </div>
+      <div class="frame">
+        <p class="frame-title">Empty: its placeholder says what to write</p>
+        <div class="nsheet">
+          <div class="crumb"><i class="ph ph-note" aria-hidden="true"></i>Weekly lead volume · Notes · a new Note</div>
+          <h3>App leads of iOS miss their channel for one week</h3>
+          <p class="p-label">Explanation <span class="meta">· optional</span></p>
+          <p class="p-hint">Why it is so, since when, what to do about it.</p>
+          <div id="place-empty"></div>
+          <div class="sfoot"><p>Goes into the history, with your name.</p><button type="button" class="btn-quiet">Cancel</button><button type="button" class="btn-primary">Save</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="frame" style="margin-top:14px">
+      <p class="frame-title">The same explanation, as it is read: the Note Code as its chip</p>
+      <div class="shows" id="place-note-read"></div>
+    </div>
+  </section>
+
+  <!-- ───────────── 3 · What it takes over, what it leaves out ───────────── -->
+  <section class="rp-sec card" aria-labelledby="h-keys">
+    <h2 id="h-keys"><span class="n">3</span>What it takes over from Milkdown, and what it leaves out</h2>
+    <p class="lead">Nothing of Data Hub's own is added to write with: what the editor does is what Milkdown does, for what Data Hub shows. Where Data Hub would show something else than the editor, the editor leaves it out.</p>
+    <div class="keys">
+      <div class="frame">
+        <p class="frame-title"><b>Takes over</b>, as Milkdown offers it</p>
+        <ul>
+          <li><i class="ph ph-keyboard" aria-hidden="true"></i><span><b>Markdown as it is typed</b>: <code>#</code> to <code>######</code> and a space make a heading, <code>-</code> <code>*</code> or <code>+</code> and a space a list, <code>1.</code> and a space a numbered list, <code>**…**</code> bold, <code>*…*</code> or <code>_…_</code> italic, <code>`…`</code> code, <code>```</code> and a space a block of code.</span></li>
+          <li><i class="ph ph-command" aria-hidden="true"></i><span><b>Its keys</b>: <kbd>Ctrl/⌘ B</kbd> bold, <kbd>Ctrl/⌘ I</kbd> italic, <kbd>Ctrl/⌘ E</kbd> code, each on what is selected; <kbd>Ctrl/⌘ Alt 1</kbd> to <kbd>6</kbd> a heading and <kbd>Ctrl/⌘ Alt 0</kbd> back to text; <kbd>Ctrl/⌘ Alt 7</kbd> a numbered list, <kbd>Ctrl/⌘ Alt 8</kbd> a list, <kbd>Shift Tab</kbd> out of it; <kbd>Ctrl/⌘ Alt C</kbd> a block of code; <kbd>Ctrl/⌘ Z</kbd> and <kbd>Ctrl/⌘ Shift Z</kbd> undo and redo.</span></li>
+          <li><i class="ph ph-text-b" aria-hidden="true"></i><span><b>Four buttons</b>, a heading, bold, italic and a list, each Milkdown's own command, around what is selected. Every heading looks as Data Hub shows it: one kind of heading.</span></li>
+          <li><i class="ph ph-clipboard-text" aria-hidden="true"></i><span><b>Pasting</b> Markdown or a part of a web page, which takes its form, as far as Data Hub shows it.</span></li>
+          <li><i class="ph ph-floppy-disk" aria-hidden="true"></i><span><b>Markdown is what is kept</b>, in Milkdown's way of writing it, keeping the marks of the writer: <code>*</code> or <code>_</code> for italic stay as they were written.</span></li>
+        </ul>
+      </div>
+      <div class="frame">
+        <p class="frame-title"><b>Leaves out</b></p>
+        <ul>
+          <li><i class="ph ph-eye-slash" aria-hidden="true"></i><span><b>Write and Preview</b>, and the line under the editor with what Markdown it takes; the line says only where the text is shown.</span></li>
+          <li><i class="ph ph-link-break" aria-hidden="true"></i><span><b>Adding a link</b>: no button, no window, no key; a link pasted keeps only its text. A link already in a text stays and works.</span></li>
+          <li><i class="ph ph-quotes" aria-hidden="true"></i><span><b>Quotes, rules, images, HTML and a line break within a paragraph</b>: Data Hub does not show them, so the editor does not make them.</span></li>
+          <li><i class="ph ph-list-dashes" aria-hidden="true"></i><span><b>A list in a list</b>: Data Hub shows one list, so <kbd>Tab</kbd> in a list does nothing.</span></li>
+          <li><i class="ph ph-code" aria-hidden="true"></i><span><b>A switch to the Markdown</b>: it would bring in what Data Hub does not show.</span></li>
+          <li><i class="ph ph-tag" aria-hidden="true"></i><span><b>A Note Code as its chip while it is written</b>: Milkdown has no such thing; the code shows as its chip once it is read.</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="size">What it weighs: Milkdown as drawn here, its core, the commonmark preset, history, clipboard and listener, is 400 kB, 123 kB as it is sent compressed (gzip), measured on the bundle of this page; without Milkdown's link window, so without the Vue that comes with it. In the app the figure is measured again before the build.</p>
+  </section>
+
+  <!-- ───────────── 4 · Found while drawing ───────────── -->
+  <section class="rp-sec card" aria-labelledby="h-found">
+    <h2 id="h-found"><span class="n">4</span>Found while drawing: where Milkdown does more than Data Hub shows</h2>
+    <p class="lead">Milkdown as it comes knows quotes, rules, images, HTML and lists in lists: it shows them as such in an older text, and brings them in from a paste and from <kbd>Tab</kbd>. Left out of it alone, it refuses to open an older text that holds one. And in any text it writes <code>&amp;</code>, and <code>&lt;</code> before a letter, with a backslash in front, <code>R\&amp;D</code>, which the Markdown text of the app then shows. Keeping the two to what Data Hub shows takes two small steps of our own, proposed in <a href="../principles.md#op-ux-159">OP-UX-159</a>. In the editor, some 40 lines: what Data Hub does not show becomes what Data Hub shows of it, a quote, a rule or HTML its text, an image an exclamation mark and a link, a list in a list items of the one list, a line break within a paragraph a space; a pasted link keeps only its text; <kbd>Tab</kbd> in a list does nothing. In the Markdown text of the app, one line: a backslash keeps any punctuation mark after it, as CommonMark has it. Both are live below, on the same older text: paste into them, or press <kbd>Tab</kbd> in a list.</p>
+    <div class="pair">
+      <div class="stack">
+        <div class="frame"><p class="frame-title"><b>Milkdown as it comes</b>, on an older text</p><div id="found-asis"></div></div>
+        <div class="frame"><p class="frame-title">As it is kept once saved</p><pre class="code" id="found-asis-kept"></pre></div>
+        <div class="frame"><p class="frame-title">As Data Hub then shows it</p><div class="shows" id="found-asis-shows"></div></div>
+      </div>
+      <div class="stack">
+        <div class="frame"><p class="frame-title"><b>With the two steps of our own</b>, proposed, on the same text</p><div id="found-step"></div></div>
+        <div class="frame"><p class="frame-title">As it is kept once saved</p><pre class="code" id="found-step-kept"></pre></div>
+        <div class="frame"><p class="frame-title">As Data Hub then shows it</p><div class="shows" id="found-step-shows"></div></div>
+      </div>
+    </div>
+    <div class="frame" style="margin-top:14px">
+      <p class="frame-title">What changes in the older text at its first save</p>
+      <ul class="found">
+        <li><i class="ph ph-check" aria-hidden="true"></i><span>Both: headings, lists, bold, italic, code and the link come back as they were written, <code>*star*</code> and <code>__under__</code> included; a list written with <code>-</code> is kept with <code>*</code>, which reads the same.</span></li>
+        <li class="f-warn"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>As it comes: the quote, the image, the HTML and the list in a list show as such in the editor, where Data Hub shows the quote and the HTML as text, the image as an exclamation mark and a link, and the list as one list; the line of dashes is written anew as <code>***</code>, and <code>R&amp;D</code> as <code>R\&amp;D</code>, which Data Hub then shows.</span></li>
+        <li><i class="ph ph-check" aria-hidden="true"></i><span>With the two steps: the editor shows what Data Hub shows, and Data Hub shows the text as it did before. What it does not show is kept with a backslash in front, <code>\---</code>, <code>\&gt;</code>, so that it stays text; a line break by two spaces becomes a space, as Data Hub read it already.</span></li>
+      </ul>
+    </div>
+  </section>
+</main>
+</div>
+
+<script src="vendor/milkdown-7.23.1.js"></script>
+<script src="markdown-text.js"></script>
+<script src="md-editor.js"></script>
+<script>
+(async () => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const $ = (s) => document.querySelector(s);
+  // The proposal reads with every escape of CommonMark (OP-UX-159); Milkdown as it comes is read by the app as it is.
+  const show = (kept, shows, md, allEscapes = true) => { $(kept).textContent = md; $(shows).innerHTML = MarkdownText.html(md, { allEscapes }); };
+
+  const DESCRIPTION = `### What it counts
+The number of **credit leads** we send to KBC each week, per lead source. Use it to follow the trend and to compare sources.
+
+- It counts **leads, not people**: someone who applies twice counts twice.
+- A lead counts in the week it came in, not when KBC followed it up.
+
+### Where the sources come from
+The lead source is set by the form the visitor used: website, app, partner or mailing. See [Lead sources](/collections/leads/lead-sources) for what each one covers; the field is \`lead_source\`.`;
+
+  const NOTE = `The source **partner** was only added on 3 March 2025: before that, partner leads were counted as *website*.
+
+- Compare partner with the other sources from March 2025 on.
+- The same move hides in the channel: see GAP-188.`;
+
+  const OLDER = `## An older text
+A *star* and __under__ for italic and bold, and a line
+that goes on in the next.
+
+* one
+* two
+  * a list in a list
+
+> A quote, written by hand.
+
+---
+
+![A picture](https://example.org/picture.png) and <b>HTML</b>, for R&D.
+
+A line break
+by two spaces, and [a link](https://example.org).`;
+
+  // 1 · Live
+  const live = await MdEditor.mount($('#live'), { value: DESCRIPTION, label: 'the Business Description', note: 'Shown on this page and in the Summary. Left empty, Readers see the description from dbt alone.', onChange: (md) => show('#live-kept', '#live-shows', md) });
+  show('#live-kept', '#live-shows', live.markdown());
+
+  // 2 · In its places
+  await MdEditor.mount($('#place-desc'), { value: DESCRIPTION, label: 'the Business Description', note: 'Shown on this page and in the Summary. Left empty, Readers see the description from dbt alone.' });
+  const note = await MdEditor.mount($('#place-note'), { value: NOTE, label: 'the explanation', note: 'Shown in the sheet of the Note and wherever its code is named.', onChange: (md) => { $('#place-note-read').innerHTML = MarkdownText.html(md, { notes: true, allEscapes: true }); } });
+  $('#place-note-read').innerHTML = MarkdownText.html(note.markdown(), { notes: true, allEscapes: true });
+  await MdEditor.mount($('#place-empty'), { value: '', label: 'the explanation', placeholder: 'Why it is so, since when, what to do about it', note: 'Shown in the sheet of the Note and wherever its code is named.' });
+
+  // 4 · Found while drawing
+  const asIs = await MdEditor.mount($('#found-asis'), { value: OLDER, label: 'the older text, Milkdown as it comes', asIs: true, onChange: (md) => show('#found-asis-kept', '#found-asis-shows', md, false) });
+  show('#found-asis-kept', '#found-asis-shows', asIs.markdown(), false);
+  const step = await MdEditor.mount($('#found-step'), { value: OLDER, label: 'the older text, with the step of our own', onChange: (md) => show('#found-step-kept', '#found-step-shows', md) });
+  show('#found-step-kept', '#found-step-shows', step.markdown());
+  window.drawn = true;
+})();
+</script>
+</body>
+</html>
