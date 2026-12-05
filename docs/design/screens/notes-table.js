@@ -53,7 +53,8 @@
       if (F.q && !`${codeOf(n)} ${n.title} ${n.body || ''}`.toLowerCase().includes(F.q.toLowerCase())) return false;
       return true;
     }
-    // How many filters are set: each field of the form that differs from every Note in force counts as one.
+    // How many filters are set: each field of the form that differs from every Note in force counts as one; In force
+    // itself is no filter. The badge alone says it: no line of the filters set under the icons (Max, 2026-12-05).
     const setCount = () => [F.q, F.types.size < 3, F.status !== 'force', F.field, F.from].filter(Boolean).length;
     const atStart = () => { const s = startF(); return F.q === s.q && F.types.size === 3 && F.status === s.status && F.field === s.field && F.from === s.from; };
 
