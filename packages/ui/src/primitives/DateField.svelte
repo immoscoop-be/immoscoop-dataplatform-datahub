@@ -11,6 +11,8 @@
    * start"; a click opens a calendar under it, the days from Monday, today ringed, the chosen day filled and the days of
    * a period between shaded, with in its foot the empty side and Today. A day can be typed too, day first: 1/4/2024 or
    * 1 apr 2024. Escape or a click beside it closes the calendar. Its value is the day as YYYY-MM-DD, or '' when empty.
+   * Inline, in a sentence such as a condition of the Row filter (DEC-UX-413, DEC-UX-422), it has no box of its own: the
+   * white box shows on hover and while it is typed in, and the calendar opens behind its icon rather than on a click.
    */
   let {
     value = $bindable(''),
@@ -19,6 +21,10 @@
     clear,
     between = null,
     today = todayOf(new Date()),
+    inline = false,
+    invalid = $bindable(false),
+    marked = false,
+    describedby,
     onchange,
   }: {
     value?: string;
@@ -32,6 +38,14 @@
     between?: { from: string; to: string } | null;
     /** Today, as YYYY-MM-DD. */
     today?: string;
+    /** In a sentence: no box of its own, and the calendar behind its icon. */
+    inline?: boolean;
+    /** Whether what was typed is no day; the field keeps the day it had. */
+    invalid?: boolean;
+    /** Marked from outside as missing or wrong, in the colour of what needs action. */
+    marked?: boolean;
+    /** The id of what says more about it, such as what it still needs. */
+    describedby?: string;
     onchange?: (value: string) => void;
   } = $props();
 
@@ -46,7 +60,7 @@
   let field: HTMLElement | undefined = $state();
   let input: HTMLInputElement | undefined = $state();
   let typing = $state<string | null>(null);
-  let invalid = $state(false);
+  let calendar: HTMLDivElement | undefined = $state();
   let open = $state(false);
   let at = $state({ left: 0, top: 0 });
   /** The first day of the month the calendar shows. */
@@ -115,26 +129,32 @@
       open = false;
     }
   }}
+  onclick={(event) => {
+    // Inline, the calendar is not tied to the focus of the field: a click beside both closes it.
+    const path = event.composedPath();
+    if (inline && open && !(field && path.includes(field)) && !(calendar && path.includes(calendar))) open = false;
+  }}
 />
 
-<span class="date-field" class:invalid bind:this={field}>
+<span class="date-field" class:inline class:invalid class:marked bind:this={field}>
   <input
     {...NO_PASSWORD_MANAGER}
     bind:this={input}
     type="text"
-    role="combobox"
+    role={inline ? undefined : 'combobox'}
     inputmode="numeric"
     autocomplete="off"
     aria-label={label}
     aria-invalid={invalid}
-    aria-haspopup="dialog"
-    aria-controls="{uid}-cal"
-    aria-expanded={open}
+    aria-describedby={describedby}
+    aria-haspopup={inline ? undefined : 'dialog'}
+    aria-controls={inline ? undefined : `${uid}-cal`}
+    aria-expanded={inline ? undefined : open}
     placeholder={empty}
     title={invalid ? t('date.invalid') : undefined}
     value={shown}
-    onfocus={show}
-    onclick={show}
+    onfocus={inline ? undefined : show}
+    onclick={inline ? undefined : show}
     oninput={(event) => {
       typing = event.currentTarget.value;
       invalid = false;
@@ -147,15 +167,30 @@
     }}
     onblur={() => {
       commit();
-      open = false;
+      if (!inline) open = false;
     }}
   />
-  <Icon name="calendar-blank" />
+  {#if inline}
+    <button
+      type="button"
+      class="cal-button"
+      aria-label={t('date.open')}
+      aria-haspopup="dialog"
+      aria-controls="{uid}-cal"
+      aria-expanded={open}
+      onclick={() => (open ? (open = false) : show())}
+      onblur={(event) => {
+        if (!(calendar && event.relatedTarget instanceof Node && calendar.contains(event.relatedTarget))) open = false;
+      }}><Icon name="calendar-blank" /></button
+    >
+  {:else}
+    <Icon name="calendar-blank" />
+  {/if}
 </span>
 
 {#if open}
   <!-- The calendar keeps the focus in the field: a press inside it does not blur it. -->
-  <div class="cal" id="{uid}-cal" data-calendar role="dialog" tabindex="-1" aria-label={t('date.open')} style:left="{at.left}px" style:top="{at.top}px" {@attach portal} onmousedown={(event) => event.preventDefault()}>
+  <div class="cal" id="{uid}-cal" data-calendar role="dialog" tabindex="-1" aria-label={t('date.open')} bind:this={calendar} style:left="{at.left}px" style:top="{at.top}px" {@attach portal} onmousedown={(event) => event.preventDefault()}>
     <div class="cal-head">
       <button type="button" aria-label={t('date.before')} onclick={() => step(-1)}><Icon name="caret-left" /></button>
       <b>{title}</b>
@@ -182,6 +217,16 @@
   .date-field:focus-within { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
   .date-field.invalid { border-color: var(--signal-warn); }
   .date-field :global(.icon) { margin: 0 10px 0 6px; color: var(--text-muted); pointer-events: none; }
+  /* Inline, in a sentence: no box of its own; the white box on hover and while it is typed in; empty, a dashed outline. */
+  .date-field.inline { min-width: 0; height: 28px; box-sizing: border-box; padding-right: 2px; border: 0; border-radius: var(--radius-chip); background: none; flex: none; }
+  .date-field.inline:hover, .date-field.inline:focus-within { background: var(--surface-solid); }
+  .date-field.inline:has(input:placeholder-shown):not(:focus-within) { outline: 1px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); outline-offset: -1px; }
+  .date-field.inline input { field-sizing: content; width: auto; min-width: 7ch; max-width: 130px; padding: 0 2px 0 8px; }
+  .date-field.inline.invalid, .date-field.marked { box-shadow: inset 0 0 0 1px var(--signal-warn); }
+  .cal-button { flex: none; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-chip); background: none;
+    color: var(--text-muted); cursor: pointer; }
+  .cal-button:hover, .cal-button[aria-expanded='true'] { color: var(--text-primary); background: var(--tint-hover); }
+  .cal-button :global(.icon) { margin: 0; color: inherit; }
   .cal { position: fixed; z-index: 60; width: 272px; padding: 12px; border-radius: var(--radius-lg); background: var(--surface-solid);
     box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font: var(--text-small) var(--font-family); color: var(--text-primary); }
   .cal button { border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }

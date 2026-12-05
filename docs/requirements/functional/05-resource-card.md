@@ -420,6 +420,33 @@ The Owner Unit and the Data Team add, change and remove the pitfalls of a Resour
 
 **Makes easy:** adding one pitfall without rewriting the others, and seeing which came from the EDA and which are issues. **Makes hard:** an issue found by the EDA that quietly disappears, or a pitfall that holds rows.
 
+<a id="fr-rc-37"></a>
+### FR-RC-37 · The Row filter picks rows with conditions on one line each
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-44](#dec-rc-44), [DEC-UX-422](../../design/principles.md#dec-ux-422)) · **Screens:** [row-filter](../../design/screens/row-filter.html)
+
+The Row filter is the one component that picks the rows of a Resource, for the scope of a Note and anything else that picks rows ([DEC-RC-44](#dec-rc-44)). Each condition reads as a sentence on one line: a field, how, and the value, then an ⓘ where there is something to know and a × at its end; the conditions are joined by and, without grouping, and without a condition it holds on every row. A new condition is filled in the order it reads: the list of fields opens, then the list of how, then the value takes the focus, or its list opens for true or false. The list of fields holds every field of the Resource in its order, with its type and Business Description, the [Date Field](../../definitions.md#date-field) marked, and a search from seven fields on; a field with no one value to compare, an `ARRAY`, `STRUCT`, `JSON`, `BYTES` or `GEOGRAPHY`, is greyed with why. A day is typed day first or chosen in the calendar behind its icon; a text or number is typed, a number with a point or a comma; a list is typed as chips on the line, Enter or a comma after each and Backspace taking the last off. Changing the field keeps the operator its new type allows, or else takes the first that fits it, and keeps the value only when it is of the same kind. What is missing or wrong is marked on its part, with one line under the condition that says what it still needs, once it was left or at Save; the filter is complete only when every condition is.
+
+**Makes easy:** picking rows the way the condition is read aloud, and seeing at once what a condition still needs. **Makes hard:** a condition on a field that cannot be compared, a value of the wrong kind, and saving a condition that is half filled in.
+
+<a id="fr-rc-38"></a>
+### FR-RC-38 · The operators of a field follow its data type
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-44](#dec-rc-44), [DEC-UX-422](../../design/principles.md#dec-ux-422)) · **Screens:** [row-filter](../../design/screens/row-filter.html)
+
+The data type of a field limits its operators, as in the table of the screen: a `STRING` has is, is not, is one of, is none of, contains, is null and is not null; an `INT64` every comparison, between, is one of and is none of; a `NUMERIC` or `BIGNUMERIC` the same without the lists; a `FLOAT64` less, more and between, without is, is not or lists, as its last digits are not to be trusted; a `BOOL` is true or false; a `DATE`, `DATETIME` or `TIMESTAMP` every comparison and between, without lists; each of them also has is null and is not null. In the line an operator reads as words in the language of its type, such as is before or is from … until; in its list with its symbol in front, as a query writes it. Contains reads upper and lower case alike; between includes both ends; is not and is none of leave out the rows without a value, as a query does, and their ⓘ says so. A `DATETIME` or `TIMESTAMP` is compared on its day, a `TIMESTAMP` in Brussels time, and its ⓘ says so.
+
+**Makes easy:** a comparison that means the same in the filter as in a query. **Makes hard:** a comparison that cannot be trusted, such as is on a `FLOAT64`, and rows without a value that drop out unnoticed.
+
+<a id="fr-rc-39"></a>
+### FR-RC-39 · The Row filter is read back in words, short and as a query, and kept as it was given
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-44](#dec-rc-44), [DEC-UX-422](../../design/principles.md#dec-ux-422)) · **Screens:** [row-filter](../../design/screens/row-filter.html)
+
+A Row filter is read back in four forms, each from the same conditions: in words, "the rows where `week_start` is from 2 Mar 2026 until 15 Mar 2026 and `lead_source` is null", built from parts in the language of the User, with names and values as they are; short, as one chip per condition with its symbol, for a row of a table; as the condition of a query, with every value as a named parameter of BigQuery and never written into the SQL; and as it is kept, a field, an operator and its values per condition. A condition that is not complete is read as far as it goes, and is left out of the query. A condition on a field that is no longer in the Resource says so, "… is no longer a field of this Resource", and keeps what it holds; what then happens to it is to decide in [OP-UX-164](../../design/principles.md#op-ux-164).
+
+**Makes easy:** reading what a filter picks without knowing SQL, and running the very same condition in a query. **Makes hard:** a value pasted into SQL, and a read-back that says something else than what is kept.
+
 ## Edge cases
 
 <a id="ec-rc-01"></a>
