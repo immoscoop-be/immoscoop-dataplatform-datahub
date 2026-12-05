@@ -100,7 +100,9 @@ export function noteOf(row: Row): Note {
           run: row.edaRunId !== null && row.edaRunAt !== null ? { id: row.edaRunId, at: row.edaRunAt.toISOString() } : null,
         }
       : { kind: row.origin };
-  const removed = row.removedAt ? { by: row.removedByName ?? '', at: row.removedAt.toISOString() } : null;
+  const removed = row.removedAt
+    ? { by: row.removedByName ?? '', at: row.removedAt.toISOString(), ...(row.goneFields && row.goneFields.length > 0 ? { goneFields: row.goneFields } : {}) }
+    : null;
   const note = {
     code: noteCode(row.type, Number(row.number)),
     number: Number(row.number),
@@ -133,6 +135,50 @@ const numberOf = (code: string): string | null => {
   const parsed = parseNoteCode(code);
   return parsed ? String(parsed.number) : null;
 };
+
+/** Data Hub as the remover of a Note, by the fixed ID and the name it is kept with (DEC-UX-425). */
+const DATA_HUB = { id: 'datahub', name: 'Data Hub' } as const;
+
+/** A Note Data Hub removed, and the fields of its conditions that had left its Resource (DEC-UX-425). */
+export interface GoneNote {
+  code: string;
+  title: string;
+  fields: string[];
+}
+
+/** The fields the conditions of a Note name that have left its Resource, as `gone` tells, each once in their order. */
+export function goneFieldsOf(conditions: readonly Condition[], gone: (field: string) => boolean): string[] {
+  return [...new Set(conditions.map((condition) => condition.field).filter(gone))];
+}
+
+/**
+ * Removes every Note in force of a Resource whose conditions name a field that `gone` tells has left it (DEC-UX-425,
+ * FR-RC-54), within the transaction of the sync that reads its fields. It is removed as a person removes one, kept in
+ * the history and its code taken for good, but by Data Hub, with the fields that left, and `NTE-009` in the Log. A field
+ * a Note is only about stays as it is, and so does a Note no longer in force. Gives the Notes it removed, by number.
+ */
+export async function removeOnGoneFields(trx: Database, resourceId: string, gone: (field: string) => boolean): Promise<GoneNote[]> {
+  const rows = await trx
+    .selectFrom('notes')
+    .selectAll()
+    .where('resourceId', '=', resourceId)
+    .where('removedAt', 'is', null)
+    .where(sql<boolean>`jsonb_array_length(conditions) > 0`)
+    .orderBy('number')
+    .forUpdate()
+    .execute();
+  const removed: GoneNote[] = [];
+  for (const row of rows) {
+    const note = noteOf(row);
+    const fields = note.inForce ? goneFieldsOf(note.conditions, gone) : [];
+    if (fields.length === 0) continue;
+    // Removing is no change of what it says: who changed it last stays, as when a person removes it.
+    await trx.updateTable('notes').set({ removedBy: DATA_HUB.id, removedByName: DATA_HUB.name, removedAt: new Date(), goneFields: fields }).where('number', '=', row.number).execute();
+    await trx.insertInto('resourceLog').values({ resourceId, logId: 'NTE-009', params: { code: note.code, fields: fields.join(', '), title: note.title }, actorId: null }).execute();
+    removed.push({ code: note.code, title: note.title, fields });
+  }
+  return removed;
+}
 
 /** Notes in Postgres (TR-SR-46). Who may do what is decided by the routes (DEC-RC-41). */
 export function createNotes(db: Kysely<CatalogueDatabase>): Notes {

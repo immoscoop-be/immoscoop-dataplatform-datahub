@@ -140,8 +140,8 @@
 
   function conditionOf(draft: Draft): Condition {
     const base = { field: draft.field, operator: draft.operator };
-    // TODO(OP-UX-164): a condition on a field that is no longer in the Resource keeps its values as they came, and
-    // says so; what then happens to what holds it is still to decide.
+    // A condition on a field that is no longer in the Resource keeps its values as they came, and says so; a Note in
+    // force that holds it is removed by Data Hub at the next sync (DEC-UX-425).
     if (!kindAt(draft)) return { ...base, values: [...draft.kept] };
     if (!fits(draft)) return { ...base, values: [] };
     const arity = OPERATOR[draft.operator as Operator].arity;
@@ -166,7 +166,7 @@
   /** What a condition still needs, the first in the order it reads (point 12 of OP-UX-157); null when it is complete. */
   function problemAt(draft: Draft): DraftProblem | null {
     if (!draft.field) return 'chooseField';
-    // TODO(OP-UX-164): what happens to a condition on a field that is gone is still to decide; it only says so.
+    // A condition on a field that is gone only says so here; a Note in force that holds it is removed by Data Hub (DEC-UX-425).
     if (!fieldOf(fields, draft.field)) return 'fieldGone';
     const kind = kindAt(draft);
     if (!kind) return 'notComparable';

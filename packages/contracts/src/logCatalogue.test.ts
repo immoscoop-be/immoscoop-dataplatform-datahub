@@ -40,6 +40,10 @@ describe('the Log Catalogue', () => {
     expect(renderLog('ART-010', { field: 'lead_channel', direction: 'removed', sourceNode: 'stg_leads', distance: '2' }, 'en')).toBe('Structural change: field lead_channel removed in stg_leads');
     expect(renderLog('ART-010', { field: 'lead_channel', direction: 'added', sourceNode: 'leads', distance: '0' }, 'en')).toBe('Structural change: field lead_channel added');
     expect(renderLog('ART-012', { field: 'amount', old: 'INT64', new: 'NUMERIC', sourceNode: 'stg_leads', distance: '1' }, 'nl')).toBe('Type van amount gewijzigd van INT64 naar NUMERIC in stg_leads');
+    // A Note removed by Data Hub names the fields that left the Resource (DEC-UX-425).
+    const gone = { code: 'GAP-142', fields: 'lead_source', title: 'No partner leads before March.' };
+    expect(renderLog('NTE-009', gone, 'en')).toBe('GAP-142 removed by Data Hub, as lead_source left the Resource: No partner leads before March.');
+    expect(renderLog('NTE-009', gone, 'nl')).toBe('GAP-142 verwijderd door Data Hub, omdat de Resource lead_source verloor: No partner leads before March.');
   });
 
   it('gives a field name a capital, and keeps the spelling of a name', () => {

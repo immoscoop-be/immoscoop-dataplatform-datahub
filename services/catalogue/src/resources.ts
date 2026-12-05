@@ -17,7 +17,7 @@ import type { CatalogueDatabase, MappingKind, MappingOrigin, Origin, Origins, Pa
 import { type Column, CONFIRMED, EXPLORED, fingerprint, type LeftOut, levelAtRegistration, retyped, splitColumns, withEda } from './fields.js';
 import { logText, type ResourceLogId } from './log.js';
 import { closeCorrected, REPORT } from './messages.js';
-import { noteOf } from './notes.js';
+import { noteOf, removeOnGoneFields } from './notes.js';
 import { filterNotes } from '@datahub/contracts/notes';
 import { seesAll, seesPublic, theirs } from './viewer.js';
 
@@ -589,6 +589,20 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
           gone: JSON.stringify(gone.map(({ field, role }) => ({ field, role }))),
         });
       }
+    }
+
+    // A Note in force whose conditions name a field the Resource no longer has is removed by Data Hub, and its Owner
+    // Unit is told, once per Artifact Set; a Resource without a Collection has none (DEC-UX-425, FR-RC-54). A field
+    // counts as gone when the Resource lacks it now, whether it left in this run or before, so that a Note that already
+    // held such a condition goes too. To count only the fields that left in this run, test `removed.includes(field)`.
+    const lacks = (field: string) => !now.has(field);
+    const goneNotes = await removeOnGoneFields(trx, row.id, lacks);
+    if (row.collectionId && goneNotes.length > 0) {
+      await tell(trx, row.id, 'MSG-RES-14', {
+        run: runDay,
+        count: String(goneNotes.length),
+        notes: JSON.stringify(goneNotes.map(({ code, title, fields }) => ({ code, title, fields: fields.join(', ') }))),
+      });
     }
 
     const descriptions = [

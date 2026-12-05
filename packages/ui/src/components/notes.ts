@@ -153,9 +153,13 @@ export interface NoteRead extends Note {
   history: readonly NoteLogEntry[];
 }
 
-/** A line of the history: who did what, when, and how, each as the key of its words with its values. */
+/**
+ * A line of the history: who did what, when, and how, each as the key of its words with its values. The fields a line
+ * names, such as those that left the Resource when Data Hub removed the Note, stand for `{fields}` in its words, each
+ * shown as a name.
+ */
 export interface HistoryLine {
-  what: { key: string; values: Record<string, string> };
+  what: { key: string; values: Record<string, string>; fields?: string[] };
   at: string | null;
   how: { key: string; values?: Record<string, string> } | null;
 }
@@ -193,6 +197,10 @@ export function historyOf(note: Pick<Note, 'type' | 'addedBy' | 'addedAt'>, entr
         });
       }
       lines.push({ what: { key: 'note.history.became', values: { type: note.type } }, at: entry.at, how: { key: 'note.history.move' } });
+    } else if (entry.logId === 'NTE-009') {
+      // Removed by Data Hub, as fields of its conditions left the Resource (DEC-UX-425): kept joined by a comma.
+      const fields = (entry.params.fields ?? '').split(', ').filter(Boolean);
+      lines.push({ what: { key: 'note.history.removedByDataHub', values: {}, fields }, at: entry.at, how: null });
     } else {
       const key = DID[entry.logId];
       if (key) lines.push({ what: { key, values: { actor } }, at: entry.at, how: null });

@@ -72,6 +72,7 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `NTE-006` | {code} opened again by {actor}: {title} | {code} opnieuw geopend door {actor}: {title} | code, actor, title |
 | `NTE-007` | {code} removed by {actor}: {title} | {code} verwijderd door {actor}: {title} | code, actor, title |
 | `NTE-008` | {code} made from {from, select, knownGap {a Known Gap} pitfall {a pitfall} other {{from}}} with the move to Notes: {title} | {code} gemaakt van {from, select, knownGap {een Known Gap} pitfall {een pitfall} other {{from}}} bij de overgang naar Notes: {title} | code, from, title |
+| `NTE-009` | {code} removed by Data Hub, as {fields} left the Resource: {title} | {code} verwijderd door Data Hub, omdat de Resource {fields} verloor: {title} | code, fields, title |
 | `COL-001` | Collection created by {actor} | Collection aangemaakt door {actor} | actor, name, ownerUnit, visibility |
 | `COL-002` | {field, select, name {Name} description {Description} icon {Icon} other {{field}}} changed by {actor} | {field, select, name {Naam} description {Beschrijving} icon {Icoon} other {{field}}} gewijzigd door {actor} | field, old, new, actor |
 | `COL-003` | Owner Unit changed from {old} to {new} by {actor} | Owner Unit gewijzigd van {old} naar {new} door {actor} | old, new, actor |

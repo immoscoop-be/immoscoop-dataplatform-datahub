@@ -242,6 +242,15 @@ export const LOG_CATALOGUE = {
       nl: '{code} gemaakt van {from, select, knownGap {een Known Gap} pitfall {een pitfall} other {{from}}} bij de overgang naar Notes: {title}',
     },
   },
+  'NTE-009': {
+    about: 'resource',
+    // The fields of its conditions that left the Resource, joined by a comma (DEC-UX-425).
+    parameters: ['code', 'fields', 'title'],
+    text: {
+      en: '{code} removed by Data Hub, as {fields} left the Resource: {title}',
+      nl: '{code} verwijderd door Data Hub, omdat de Resource {fields} verloor: {title}',
+    },
+  },
   'COL-001': {
     about: 'collection',
     parameters: ['actor', 'name', 'ownerUnit', 'visibility'],

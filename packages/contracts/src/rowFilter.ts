@@ -158,7 +158,7 @@ export function allows(type: string, operator: Operator | ''): boolean {
   return Boolean(kind && operator && ALLOWED[kind].includes(operator));
 }
 
-/** The field of a condition among the fields of the Resource; undefined when it is not one of them (OP-UX-164). */
+/** The field of a condition among the fields of the Resource; undefined when it is not one of them (OP-UX-164, DEC-UX-425). */
 export function fieldOf(fields: readonly FilterField[], name: string): FilterField | undefined {
   return fields.find((field) => field.name === name);
 }
@@ -256,8 +256,8 @@ export function compareValues(a: ConditionValue, b: ConditionValue): number {
 
 /**
  * What a condition still needs or has wrong, the first in the order it reads (point 12 of OP-UX-157); null when it is
- * complete. `fieldGone` is a condition on a field that is no longer in the Resource: what then happens to what holds
- * it is still to decide (OP-UX-164).
+ * complete. `fieldGone` is a condition on a field that is no longer in the Resource: a Note in force that holds it is
+ * removed by Data Hub at the next sync (DEC-UX-425).
  */
 export type Problem =
   | 'chooseField'

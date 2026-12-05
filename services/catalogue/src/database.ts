@@ -176,9 +176,12 @@ export interface CatalogueDatabase {
     changedBy: string | null;
     changedByName: string | null;
     changedAt: Date | null;
+    /** Who removed it, by fixed ID and name, and when; `datahub` and Data Hub when Data Hub removed it (DEC-UX-425). */
     removedBy: string | null;
     removedByName: string | null;
     removedAt: Date | null;
+    /** The fields of its conditions that had left the Resource when Data Hub removed it; null when a person did (DEC-UX-425). */
+    goneFields: ColumnType<string[] | null, string[] | null | undefined, string[] | null>;
   };
   /** Each Confirmation, with the Fingerprint and the fields of that moment (FR-MR-08). */
   resourceConfirmations: {
