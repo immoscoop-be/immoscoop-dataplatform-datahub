@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import type { EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
-  import type { GapScope } from '@datahub/contracts/gaps';
   import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
   import ObjectHeader from '@datahub/ui/components/ObjectHeader.svelte';
   import StatusRow from '@datahub/ui/components/StatusRow.svelte';
@@ -15,13 +14,13 @@
   import MessagesButton from './MessagesButton.svelte';
   import { cardsOf } from '../lib/learning.js';
   import { useLearning } from '../lib/learning-context.js';
-  import type { CardChanges, Catalogue, Collection, DescribeAttribute, KnownGap, LogEntry, Pitfall, Related, ResourceDetail } from '../lib/catalogue.js';
+  import type { CardChanges, Catalogue, Collection, DescribeAttribute, LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
   import { can, canWith, reach, removable, type Permissions } from '../lib/permissions.js';
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
   import type { Registry } from '../lib/registry.js';
   import { collectionPath, contextPath, type EdaCell, edaPath, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
-  import type { EdaClient, EdaRecorder } from '../lib/eda.js';
+  import type { EdaClient } from '../lib/eda.js';
   import { countsOf, needsYou } from '../lib/edaV2.js';
   import { command, place, useScreenCommands, view } from '../lib/commands.svelte.js';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
@@ -125,8 +124,6 @@
       onstarted?: (view: EdaView) => void;
       /** Opens an EDA-Probe in Query, for a User who may make queries (DEC-ED-43 to DEC-ED-45), from the tab EDA. */
       onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
-      /** The Resource Card and Messages, for what follows a reading on the tab EDA. */
-      recorder?: EdaRecorder;
     };
   } = $props();
 
@@ -410,29 +407,18 @@
     }
   }
 
-  /** Adds, changes or removes one Known Gap, then shows the Resource as it is now; its Log follows (FR-RC-21). */
+  /** Records a step of the Owner Journey, then shows the Resource as it is now; its Log follows (DEC-MR-16). */
   async function gap(step: () => Promise<unknown>): Promise<boolean> {
     try {
       await step();
       void changed(await catalogue.resource(resource.id));
       return true;
     } catch (error) {
-      console.error(`A Known Gap of ${resource.displayName} could not be changed`, error);
+      console.error(`A step of ${resource.displayName} could not be recorded`, error);
       return false;
     }
   }
-  const gaps = {
-    add: (text: string, scope: GapScope | null) => gap(() => catalogue.addGap(resource.id, text, scope)),
-    change: (known: KnownGap, text: string, scope: GapScope | null) => gap(() => catalogue.changeGap(resource.id, known.id, text, scope)),
-    remove: (known: KnownGap) => gap(() => catalogue.removeGap(resource.id, known.id)),
-  };
-  /** One pitfall at a time, as the Known Gaps; the Resource is read again after each (FR-RC-36). */
-  const pitfalls = {
-    add: (text: string) => gap(() => catalogue.addPitfall(resource.id, text)),
-    change: (pitfall: Pitfall, text: string) => gap(() => catalogue.changePitfall(resource.id, pitfall.id, text)),
-    remove: (pitfall: Pitfall) => gap(() => catalogue.removePitfall(resource.id, pitfall.id)),
-  };
-  /** Nothing to add to its pitfalls, kept with who and when (DEC-MR-16); the Known Gaps have none (DEC-MR-22). The Resource is read again. */
+  /** Nothing to add to its pitfalls, kept with who and when (DEC-MR-16); the Notes have none (DEC-MR-22). The Resource is read again. */
   const nothing = (step: 'pitfalls') => gap(() => catalogue.recordStep(resource.id, step, 'nothing'));
 
   async function saveFields(fields: { name: string; businessDescription: string }[]): Promise<boolean> {
@@ -690,8 +676,6 @@
       {describes}
       {canDeprecate}
       onsave={saveCard}
-      {gaps}
-      {pitfalls}
       {nothing}
       oncolumns={() => (tab = 'columns')}
       onpublish={!resource.published && mayPublish && collection ? publish : undefined}
@@ -731,7 +715,6 @@
       onstart={startHere}
       go={explore.go}
       onquery={explore.onquery}
-      recorder={explore.recorder}
     />
   {:else if tab === 'lineage'}
     <ResourceLineage {resource} {catalogue} />

@@ -1,4 +1,4 @@
-import type { DataHubReading, EdaStatus, OwnerReading, ProbeKey, ProbeResult, Selection } from '@datahub/contracts/eda';
+import type { DataHubReading, EdaStatus, ProbeKey, ProbeResult, Selection } from '@datahub/contracts/eda';
 import type { ColumnType, Generated } from 'kysely';
 
 /** A timestamp: read as a Date, written as a Date or left to the database. */
@@ -63,12 +63,11 @@ export interface EdaDatabase {
     data: Json<ProbeResult>;
     reading: DataHubReading;
   };
-  /** The reading of who works on the EDA, per EDA, EDA-Probe and subject (FR-ED-11). */
-  edaReadings: {
+  /** The results marked as seen by who works on the EDA, per EDA, EDA-Probe and subject (DEC-ED-78, FR-ED-32). */
+  edaSeen: {
     edaId: string;
     probe: ProbeKey;
     subject: string;
-    reading: OwnerReading;
     byId: string;
     byName: string;
     at: Timestamp;

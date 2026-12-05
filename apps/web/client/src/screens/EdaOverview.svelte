@@ -189,7 +189,6 @@
                 <b><span class="mono">{subjectOf(one)}</span> · {t(PROBE_TEXTS[one.probe])}</b>
                 <p>
                   <EdaSaid parts={leadOf(one)} />
-                  {#if one.result.yours}{' '}{t('eda.overview.issue.since', { date: day(one.result.yours.at, language), name: one.result.yours.by.name })}{/if}
                 </p>
               </div>
               <a href={probePath(id, one.probe)} aria-label={t('eda.overview.open.label', { probe: t(PROBE_TEXTS[one.probe]), subject: subjectOf(one) })}>{t('eda.overview.open')}<Icon name="arrow-right" /></a>

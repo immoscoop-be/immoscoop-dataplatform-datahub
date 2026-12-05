@@ -13,7 +13,6 @@
     type ImpossibleResult,
     type ImpossibleRule,
     type OpenInQueryAsk,
-    type OwnerReading,
     type ProbeKey,
     type RelationshipListsAnswer,
     type RelationshipsResult,
@@ -31,20 +30,15 @@
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { untrack } from 'svelte';
   import { Refused } from '../lib/api.js';
-  import type { Field, ResourceDetail } from '../lib/catalogue.js';
   import {
     disguisedListsOf,
     type EdaClient,
-    type EdaRecorder,
-    fitsRecord,
     type FoundValues,
     number,
     OWNER_READINGS,
+    type OwnerReading,
     PROBE_ABOUT,
     PROBE_TEXTS,
-    proposedScope,
-    type Recorded,
-    recordedFrom,
     RULE_TEXTS,
     ruleless,
     rulesStart,
@@ -56,13 +50,11 @@
     withRule,
   } from '../lib/eda.js';
   import { CELL_LOOK, type CellState, cellState, countsOf, groupOf, needsYou, neededOn, nextOn, pagerOf, probeOf, resultOf, subjectOf } from '../lib/edaV2.js';
-  import { cardConclusion } from '../lib/edaWords.js';
   import { when } from '../lib/moment.js';
-  import { digPath, resourcePath } from '../lib/routes.js';
+  import { digPath } from '../lib/routes.js';
   import EdaDisguisedLists from './EdaDisguisedLists.svelte';
   import EdaDrawing from './EdaDrawing.svelte';
   import EdaImpossibleRules from './EdaImpossibleRules.svelte';
-  import EdaReadingSheet from './EdaReadingSheet.svelte';
   import EdaRelationsBounds from './EdaRelationsBounds.svelte';
   import EdaRelationsMatch from './EdaRelationsMatch.svelte';
   import EdaResult from './EdaResult.svelte';
@@ -76,10 +68,10 @@
    * Replay, Why, What and What you get, folds; open in the first step, folded in the second. The first step is the form
    * of its settings for this field; once it ran, the second: the settings in a pane on the left, folded to what was
    * chosen, with Run again and Take it off; the result as the current EDA draws it in the middle (the charts of v1, to be
-   * redesigned probe by probe), and under it the next steps: the reading, and where to go.
+   * redesigned probe by probe), and under it the next steps: Seen, and where to go.
    *
    * eda keeps an EDA-Probe on the fields of its last run: a run of this cell runs the EDA-Probe on every field it is set
-   * on, this one added, with their own settings, so that no other cell loses its result. A reading stays with its field.
+   * on, this one added, with their own settings, so that no other cell loses its result. Seen stays with its field.
    */
   let {
     view,
@@ -89,7 +81,6 @@
     onview,
     go,
     onquery,
-    recorder,
     gridHref,
     hrefOf,
   }: {
@@ -98,14 +89,12 @@
     /** The name of the field of the cell. */
     field: string;
     client: EdaClient;
-    /** The EDA as eda answers it after a run, a reading or a field taken off. */
+    /** The EDA as eda answers it after a run, a mark of Seen or a field taken off. */
     onview: (view: EdaView) => void;
     /** Goes to an address of the app, for Dig into a value chosen from a menu. */
     go?: (path: string) => void;
     /** Opens the EDA-Probe in Query as the User's own query (DEC-ED-43 to DEC-ED-45), for a User who may make queries. */
     onquery?: (ask: OpenInQueryAsk) => Promise<void>;
-    /** The Resource Card and Messages, for what follows a reading. */
-    recorder?: EdaRecorder;
     /** The grid, on the row of this field. */
     gridHref: string;
     /** The page of another cell. */
@@ -380,61 +369,30 @@
   }
 
   // ----------------------------------------------------------------------------------------------------------------
-  // The Resource Card: what was recorded from the result (DEC-ED-38), read when the page opens and after a change.
-  let card = $state<ResourceDetail | null | undefined>(undefined);
-  function readCard(): void {
-    if (!recorder) return;
-    recorder.card(id).then(
-      (answer) => (card = answer),
-      (error: unknown) => {
-        console.error(`The Resource Card of ${id} could not be read`, error);
-        card = null;
-      },
-    );
-  }
-  $effect(() => untrack(readCard));
-  const recorded = $derived<Recorded | undefined>(card ? recordedFrom(card.card, probe, subject) : undefined);
-  const cardFields = $derived<readonly Field[]>(
-    card?.fields ?? view.resource.fields.map((one, position) => ({ name: one.name, position, dataType: one.dataType, description: '', businessDescription: '' })),
-  );
-
-  // A reading: Expected is kept at once; Known and A problem are kept, then open the sheet of a reading (DEC-UX-388).
+  // Seen: kept at once, and chosen again taken away (FR-ED-32, DEC-ED-78); the Notes written from it stay as they are.
   let reading = $state(false);
   let readFailed = $state(false);
-  /** Choosing again, after a reading was given. */
+  /** Choosing again, after it was marked Seen. */
   let changing = $state(false);
-  let sheet = $state<{ reading: 'known' | 'problem'; fresh: boolean } | null>(null);
-  async function choose(chosen: OwnerReading): Promise<void> {
+  async function choose(_chosen: OwnerReading): Promise<void> {
     if (!result || reading) return;
-    const before = result.yours?.reading ?? null;
-    let kept = false;
-    if (before !== chosen) {
-      reading = true;
-      readFailed = false;
-      try {
-        onview(await client.read(id, probe, subject, chosen));
-        kept = true;
-        readCard();
-      } catch (error) {
-        console.error(`The reading of ${subject || 'the table'} could not be kept`, error);
-        readFailed = true;
-        return;
-      } finally {
-        reading = false;
-      }
+    reading = true;
+    readFailed = false;
+    try {
+      onview(await client.see(id, probe, subject, result.seen === null));
+      changing = false;
+    } catch (error) {
+      console.error(`The mark Seen of ${subject || 'the table'} could not be kept`, error);
+      readFailed = true;
+    } finally {
+      reading = false;
     }
-    changing = false;
-    if (chosen !== 'expected' && recorder) sheet = { reading: chosen, fresh: kept };
   }
-  const waits = $derived(result ? waitsForReading(probe, result, recorded) : false);
-  const recordedItems = $derived([
-    ...(recorded?.gaps ?? []).map((gap) => ({ id: gap.id, kind: 'gap' as const, text: gap.text })),
-    ...(recorded?.pitfalls ?? []).map((pitfall) => ({ id: pitfall.id, kind: 'pitfall' as const, text: pitfall.text })),
-  ]);
+  const waits = $derived(result ? waitsForReading(probe, result) : false);
 
   // ----------------------------------------------------------------------------------------------------------------
-  // Take it off this field (DEC-UX-386, DEC-ED-40): its result goes, and what was recorded from it; never the Grain,
-  // nor a field the EDA-Probe needs where the current EDA keeps it.
+  // Take it off this field (DEC-UX-386): its result goes, and the Notes written from it stay (DEC-ED-78); never the
+  // Grain, nor a field the EDA-Probe needs where the current EDA keeps it.
   const removable = $derived(
     probe !== 'grainHolds' && shown?.added === true && shown.fields.includes(name) && !(shown.applies.needs.includes(name) && (impossible || relations || probe === 'dateRange' || probe === 'volumeOverTime')),
   );
@@ -450,7 +408,6 @@
       removing = false;
       ruled = null;
       aboutOpen = true;
-      readCard();
     } catch (error) {
       console.error(`${name} could not be taken off ${probe}`, error);
       removeFailed = true;
@@ -751,8 +708,6 @@
                   {result}
                   run={ownRun}
                   resource={view.resource}
-                  {recorded}
-                  cardHref={(part) => resourcePath(id, part)}
                   digHref={(selection) => digPath(id, selection, probe)}
                   {go}
                   onfinding={onquery && probe !== 'grainHolds' ? (finding) => openInQuery({ field: name, finding }) : undefined}
@@ -761,27 +716,19 @@
                 />
               </div>
 
-              <!-- Under the result, the next steps: the reading first, then where to go. -->
+              <!-- Under the result, the next steps: Seen first, then where to go. -->
               <section class="next" aria-label={t('edaV2.next')}>
                 <h3>{t('edaV2.next')}</h3>
-                {#if result.yours && !changing}
-                  {@const given = OWNER_READINGS.find((one) => one.reading === result.yours?.reading)}
-                  <div class="read done" class:wait={waits}>
-                    {@render stateIcon(result.yours.reading)}
+                {#if result.seen && !changing}
+                  <div class="read done">
+                    {@render stateIcon('expected')}
                     <div>
-                      <b>{t('edaV2.read.as', { reading: given ? t(given.text) : '' })}</b>
-                      {#each recordedItems as item (item.id)}<p class="recorded"><span class="badge">{t(item.kind === 'gap' ? 'eda.recorded.gap' : 'eda.recorded.pitfall')}</span>{item.text}</p>{/each}
-                      {#if waits}<p class="meta">{t('edaV2.read.record')}</p>{/if}
-                      <p class="meta">{t('edaV2.read.by', { name: result.yours.by.name, date: day(result.yours.at, language) })}{#if partners.length > 0}{' '}{t('edaV2.read.group', { fields: group.join(', ') })}{/if}</p>
+                      <b>{t('edaV2.read.as', { reading: t('eda.yours.seen') })}</b>
+                      <p class="meta">{t('edaV2.read.by', { name: result.seen.by.name, date: day(result.seen.at, language) })}{#if partners.length > 0}{' '}{t('edaV2.read.group', { fields: group.join(', ') })}{/if}</p>
                     </div>
-                    <span class="acts">
-                      {#if result.yours.reading !== 'expected' && recorder}
-                        <Button variant={waits ? 'primary' : 'outline'} onclick={() => (sheet = { reading: result.yours?.reading === 'problem' ? 'problem' : 'known', fresh: false })}>{t(waits ? 'edaV2.read.recordIt' : 'edaV2.read.recorded')}</Button>
-                      {/if}
-                      <Button variant="outline" onclick={() => (changing = true)}>{t('edaV2.read.change')}</Button>
-                    </span>
+                    <span class="acts"><Button variant="outline" onclick={() => (changing = true)}>{t('edaV2.read.change')}</Button></span>
                   </div>
-                {:else if !waits && !result.yours && !changing}
+                {:else if !waits && !result.seen && !changing}
                   <div class="read nothing">
                     {@render stateIcon('nothing')}
                     <div>
@@ -795,8 +742,8 @@
                     <div class="readh"><b>{t('edaV2.read.title')}</b><span class="meta">{t('edaV2.read.ask')} <code>{partners.length > 0 ? group.join(', ') : name}</code>?</span></div>
                     <div class="choices" role="group" aria-label={t('edaV2.read.title')}>
                       {#each OWNER_READINGS as one (one.reading)}
-                        <button type="button" class="choice" class:on={result.yours?.reading === one.reading} disabled={reading} onclick={() => choose(one.reading)}>
-                          {@render stateIcon(one.reading)}
+                        <button type="button" class="choice" class:on={result.seen !== null} aria-pressed={result.seen !== null} disabled={reading} onclick={() => choose(one.reading)}>
+                          {@render stateIcon('expected')}
                           <span><b>{t(one.button)}</b><span class="meta">{t(one.means)}</span></span>
                         </button>
                       {/each}
@@ -829,30 +776,6 @@
   </div>
 {/if}
 
-{#if sheet && recorder && result}
-  <EdaReadingSheet
-    {id}
-    resourceName={view.resource.displayName}
-    {probe}
-    {subject}
-    name={probe === 'grainHolds' ? grain.join(' + ') : name}
-    reading={sheet.reading}
-    conclusion={cardConclusion(probe, result, view.resource, language)}
-    fields={cardFields}
-    dateField={card?.card.dateField ?? null}
-    recorded={recorded ?? { gaps: [], pitfalls: [] }}
-    scope={proposedScope(probe, result)}
-    fits={fitsRecord(probe)}
-    fresh={sheet.fresh}
-    {recorder}
-    onsaved={(close) => {
-      readCard();
-      if (close) sheet = null;
-    }}
-    onclose={() => (sheet = null)}
-  />
-{/if}
-
 {#if ruleOpen && impossible && field}
   <EdaRuleWindow
     {field}
@@ -870,16 +793,11 @@
 {/if}
 
 {#if removing}
-  <AlertBox title={t('eda.remove.title', { field: name, probe: probeName })} action={t('eda.remove.action')} busy={removingBusy} onaction={remove} oncancel={() => (removing = false)} what={recordedItems.length > 0 ? goneWhat : undefined} after={removeFailed ? goneAfter : undefined}>
-    <p>{t(!result ? 'eda.remove.notRun' : recordedItems.length > 0 ? 'eda.remove.recorded' : 'eda.remove.result')}</p>
+  <AlertBox title={t('eda.remove.title', { field: name, probe: probeName })} action={t('eda.remove.action')} busy={removingBusy} onaction={remove} oncancel={() => (removing = false)} after={removeFailed ? goneAfter : undefined}>
+    <p>{t(!result ? 'eda.remove.notRun' : 'eda.remove.result')}</p>
   </AlertBox>
 {/if}
 
-{#snippet goneWhat()}
-  {#each recordedItems as item (item.id)}
-    <div class="gone"><span class="badge">{t(item.kind === 'gap' ? 'eda.recorded.gap' : 'eda.recorded.pitfall')}</span><span>{item.text}</span></div>
-  {/each}
-{/snippet}
 {#snippet goneAfter()}
   <p class="failed" role="alert">{t('eda.remove.failed')}</p>
 {/snippet}
@@ -1018,9 +936,6 @@
   .choice b { display: block; font-weight: var(--weight-medium); }
   .choice .meta { display: block; line-height: 1.4; }
   .readf { display: flex; justify-content: flex-end; }
-  .recorded { display: flex; gap: 8px; align-items: baseline; }
-  .badge, .gone .badge { flex: none; font-size: var(--text-meta); padding: 0 6px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); }
-  .gone { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-small); }
   .failed { margin: 0; color: var(--signal-urgent); font-size: var(--text-small); }
   .then { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
   .go { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--radius-md); background: var(--surface-sub); color: inherit; text-decoration: none; font: inherit; font-size: var(--text-small); text-align: left; cursor: pointer; }

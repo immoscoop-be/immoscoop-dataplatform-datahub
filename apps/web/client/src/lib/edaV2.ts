@@ -114,8 +114,12 @@ export function cellState(view: Pick<EdaView, 'probes'>, probe: ProbeKey, field:
   const result = resultOf(view, probe, field.name);
   if (result) {
     if (result.outdated) return 'changed';
-    const yours = result.yours?.reading;
-    if (yours) return yours;
+    // The colour comes from its strongest Note in force, an Issue as a problem, a Gap or an Observation as known; else
+    // Seen as expected (DEC-ED-78).
+    const strongest = result.notes?.strongest ?? null;
+    if (strongest === 'issue') return 'problem';
+    if (strongest) return 'known';
+    if (result.seen) return 'expected';
     return asksReading(probe, result) ? 'toread' : 'nothing';
   }
   if (isSetOn(shown, field.name)) return 'notrun';

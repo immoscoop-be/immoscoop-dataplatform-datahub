@@ -4,7 +4,6 @@ import type {
   DateRangeResult,
   DisguisedResult,
   DistributionResult,
-  EdaLink,
   EdaStatus,
   EdaStep,
   GrainResult,
@@ -13,7 +12,6 @@ import type {
   ImpossibleWhere,
   LinkGroup,
   NullsResult,
-  OwnerReading,
   ProbeKey,
   ProbeResult,
   ProbeView,
@@ -23,6 +21,7 @@ import type {
   VolumeResult,
 } from '@datahub/contracts/eda';
 import type { TypeRole } from '@datahub/contracts/model-types';
+import type { NoteType } from '@datahub/contracts/notes';
 import { anyValueOf, asksReading, DISGUISED_NINES, filterWords, headOf, PROBES } from '@datahub/contracts/eda';
 
 /**
@@ -45,8 +44,14 @@ export const STEP_NAMES: Readonly<Record<EdaStep, string>> = {
 /** Data Hub's reading of a result (FR-ED-11). */
 export const READINGS: Readonly<Record<DataHubReading, string>> = { expected: 'As expected', look: 'Look at this', judge: 'For you to judge' };
 
-/** The reading of the User, given in the MCP App or in Data Hub, never by Claude (DEC-ED-29). */
-export const YOURS: Readonly<Record<OwnerReading, string>> = { expected: 'Expected', known: 'Known', problem: 'A problem' };
+/** The types of a Note as a cell of the EDA names its strongest Note in force (DEC-ED-78). */
+const NOTE_TYPE_NAMES: Readonly<Record<NoteType, string>> = { issue: 'an Issue', gap: 'a Gap', observation: 'an Observation' };
+
+/** The Notes in force written from a result, in words: "2 Notes in force, the strongest an Issue"; '' without one. */
+export function notesText(notes: { strongest: NoteType | null; inForce: number } | null | undefined): string {
+  if (!notes || notes.inForce === 0 || !notes.strongest) return '';
+  return notes.inForce === 1 ? `1 Note in force, ${NOTE_TYPE_NAMES[notes.strongest]}` : `${notes.inForce} Notes in force, the strongest ${NOTE_TYPE_NAMES[notes.strongest]}`;
+}
 
 /** Where an EDA stands (DEC-ED-20). */
 export const STATUS_NAMES: Readonly<Record<EdaStatus, string>> = { inProgress: 'In progress', explored: 'Explored' };
@@ -637,7 +642,10 @@ export function stillMissing(probe: Pick<ProbeView, 'applies' | 'lastRun'>): str
   return probe.applies.needs.filter((field) => !ran.includes(field));
 }
 
-/** A result per subject as a row of the card: its numbers, Data Hub's reading with why, and the reading of the User. */
+/**
+ * A result per subject as a row of the card: its numbers, Data Hub's reading with why, whether the User marked it Seen,
+ * and the Notes in force written from it (DEC-ED-78).
+ */
 export interface ResultRow {
   /** '' for the table as a whole, else the field. */
   subject: string;
@@ -653,7 +661,10 @@ export interface ResultRow {
   /** The result in a sentence, for Claude. */
   detail: string;
   asks: boolean;
-  yours: { reading: OwnerReading; readingName: string; by: string; at: string } | null;
+  seen: { by: string; at: string } | null;
+  notes: { strongest: NoteType | null; inForce: number } | null;
+  /** The Notes in force in words, '' without one. */
+  notesText: string;
 }
 
 /**
@@ -672,7 +683,9 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
     why,
     detail,
     asks: asksReading(probe, result),
-    yours: result.yours ? { reading: result.yours.reading, readingName: YOURS[result.yours.reading], by: result.yours.by.name, at: result.yours.at } : null,
+    seen: result.seen ? { by: result.seen.by.name, at: result.seen.at } : null,
+    notes: result.notes ?? null,
+    notesText: notesText(result.notes),
   });
   switch (probe) {
     case 'grainHolds':
@@ -862,33 +875,9 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
 }
 
 /**
- * A Known Gap or a pitfall as the card gives it: its text, and, when it was recorded from a result of the EDA, where it
- * came from and whether it is an issue (DEC-ED-38, DEC-ED-40).
- */
-export interface Recorded {
-  text: string;
-  eda?: EdaLink | null;
-  issue?: boolean;
-}
-
-/** Where in the EDA it came from, as Data Hub names it: the EDA-Probe, and the field when it is not the table (DEC-UX-384). */
-export function fromEdaText(link: EdaLink): string {
-  return `${PROBES[link.probe]?.name ?? link.probe}${link.field ? ` · ${link.field}` : ''}`;
-}
-
-/**
- * A Known Gap or a pitfall as Claude reads it (FR-RC-36): "Issue" before the text of an issue, then its text and what
- * narrows it down, and where in the EDA it came from, when it did.
- */
-export function recordedText(item: Recorded, narrowed = ''): string {
-  return `${item.issue ? 'Issue: ' : ''}${item.text}${narrowed}${item.eda ? ` (From the EDA: ${fromEdaText(item.eda)})` : ''}`;
-}
-
-/**
- * An item of a list in Markdown, as Claude reads the pitfalls and the Known Gaps one per line: "- " and its first line,
- * every further line indented by two spaces under it, so that a text of several lines, such as one written before as a
- * list of its own, stays one item with its list nested in it, rather than one item followed by loose ones. `depth`
- * nests it under the item above, as a reply is.
+ * An item of a list in Markdown, as Claude reads the Notes one per line: "- " and its first line, every further line
+ * indented by two spaces under it, so that a text of several lines, such as the body of a Note, stays one item with its
+ * lines nested in it, rather than one item followed by loose ones. `depth` nests it under the item above, as a reply is.
  */
 export function listItem(text: string, depth = 0): string {
   const pad = '  '.repeat(depth);

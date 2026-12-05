@@ -23,12 +23,10 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/sve
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { selectionFrom } from '../lib/dig.js';
 import type { EdaClient } from '../lib/eda.js';
-import { takeProposal } from '../lib/gaps.js';
 import { route } from '../lib/routes.js';
 import { TEXTS } from '../texts/index.js';
 import EdaPage from './EdaPage.svelte';
 import EdaResult from './EdaResult.svelte';
-import OverviewGaps from './OverviewGaps.svelte';
 
 beforeAll(() => {
   addTexts(TEXTS);
@@ -185,32 +183,13 @@ describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
     expect(main.queryByRole('link', { name: /Query these rows/ })).toBeNull();
   });
 
-  it('proposes a Known Gap, its text and scope, which the Resource Card opens filled in, never saving it itself', async () => {
+  it('proposes no Known Gap any more: they went with the Notes, and nothing of the rows is saved (DEC-RC-42)', async () => {
     setLanguage('en');
     const { client } = clientWith(RAN);
     const { main } = await openDig(SAYS_NOTHING, client);
     await main.findByRole('region', { name: 'What these rows have in common' });
-    expect(main.getByText('Make it a Known Gap?')).toBeTruthy();
-    const gap = document.querySelector('.gap p')?.textContent;
-    expect(gap).toBe('“lead_channel is not filled where lead_source is app before 6 Jan 2025.”until 5 Jan 2025, on week_start · fields lead_channel · lead_source is app');
-    const propose = main.getByRole('link', { name: /Propose it/ });
-    expect(propose.getAttribute('href')).toBe('/resources/r2/gaps');
-    await fireEvent.click(propose);
-    const proposal = takeProposal('r2');
-    expect(proposal).toEqual({
-      text: 'lead_channel is not filled where lead_source is app before 6 Jan 2025.',
-      scope: { period: { from: null, to: '2025-01-05', dateField: 'week_start' }, fields: ['lead_channel'], rows: { field: 'lead_source', is: 'oneOf', values: ['app'] } },
-    });
-    expect(takeProposal('r2')).toBeNull();
-
-    // The form of a new Known Gap opens filled in with it, for the User to save.
-    const onadd = vi.fn(async () => true);
-    render(OverviewGaps, { resource: 'r2', gaps: [], fields: WEEKLY.fields.map((field) => ({ name: field.name, dataType: field.dataType })) as never, canEdit: true, adding: true, proposal, onadd, onchange: vi.fn(), onremove: vi.fn() });
-    const form = within(screen.getByRole('form', { name: 'A new Known Gap' }));
-    expect((form.getByRole('textbox', { name: 'Why, and what you know about it' }) as HTMLTextAreaElement).value).toBe(proposal?.text);
-    expect((form.getByLabelText('To') as HTMLInputElement).value).toBe('5 Jan 2025');
-    await fireEvent.click(form.getByRole('button', { name: 'Add' }));
-    expect(onadd).toHaveBeenCalledWith(proposal?.text, proposal?.scope);
+    expect(main.queryByText(/Known Gap/)).toBeNull();
+    expect(main.queryByRole('link', { name: /Propose it/ })).toBeNull();
   });
 
   it('asks the User to approve what reads more than runs freely, and says why one does not run', async () => {
@@ -240,8 +219,6 @@ describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
     expect(document.querySelector('.conclusion')?.textContent).toBe(
       '96% van deze rijen komt van vóór 6 jan 2025, en bij 75% is lead_source app. Vóór die week hoort 92% van de rijen erbij, sindsdien 0,6%. lead_source is 10 keer zo vaak app als in de andere rijen.',
     );
-    expect(main.getByText('Een Known Gap van maken?')).toBeTruthy();
-    expect(main.getByRole('link', { name: /Stel hem voor/ })).toBeTruthy();
     expect(main.getByRole('link', { name: /Graaf verder: enkel app/ })).toBeTruthy();
     expect(main.getByRole('link', { name: /Bevraag deze rijen/ })).toBeTruthy();
     expect(main.getByRole('button', { name: 'Verfijn' })).toBeTruthy();
@@ -251,7 +228,7 @@ describe('Dig into what a result found (FR-ED-20, DEC-ED-36)', () => {
 
 describe('where Dig into starts: the card of a result with something to read (FR-ED-20)', () => {
   function ran(probe: string, results: [string, ProbeResult, ResultView['reading']][], selection: Selection = { where: [] }): RunView {
-    return { id: `run-${probe}`, ranAt: '2026-11-22T10:00:00Z', ranBy: AN, bytes: 1000, fields: results.map(([subject]) => subject), params: {}, selection, results: results.map(([subject, data, reading]) => ({ subject, data, reading, yours: null })) };
+    return { id: `run-${probe}`, ranAt: '2026-11-22T10:00:00Z', ranBy: AN, bytes: 1000, fields: results.map(([subject]) => subject), params: {}, selection, results: results.map(([subject, data, reading]) => ({ subject, data, reading, seen: null })) };
   }
   const digHref = (selection: Selection) => `/eda/r2/dig?${new URLSearchParams({ selection: JSON.stringify(selection) })}`;
   /** The card of each result of a run, as the detail of its EDA-Probe shows them, one per row. */

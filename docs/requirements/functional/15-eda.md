@@ -280,7 +280,9 @@ Distribution of numbers is set on the numbers among the Key Fields, which it nee
 <a id="fr-ed-11"></a>
 ### FR-ED-11 · Each result is read, by Data Hub and by who works on the EDA
 
-**Status:** Implemented · **Source:** Max, 2026-11-16 · **Screens:** [eda-probe](../../design/screens/eda-probe.html), [eda-probe-nulls](../../design/screens/eda-probe-nulls.html), [eda-probe-volume](../../design/screens/eda-probe-volume.html), [eda-probe-distribution](../../design/screens/eda-probe-distribution.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-16
+
+*Withdrawn on 2026-12-05: the readings Expected, Known and A problem become one, Seen ([FR-ED-32](#fr-ed-32), [DEC-ED-78](#dec-ed-78)); what is known about a result is a Note ([FR-RC-41](05-resource-card.md#fr-rc-41)).*
 
 Every result of an EDA-Probe, per field where it is set on several, carries Data Hub's reading: as expected, look at this, or for you to judge. Who works on the EDA reads each result with something to read as Expected, Known or A problem; the reading is kept with who gave it and when, and can be changed. The EDA-Setup does not wait for it ([DEC-ED-21](#dec-ed-21)). What follows Known and A problem, a Known Gap or a pitfall on the Resource Card, and for A problem an issue with a Signal to the Data Team, is written in the sheet of a reading ([FR-ED-23](#fr-ed-23), [DEC-ED-38](#dec-ed-38)).
 
@@ -371,6 +373,8 @@ A row of a result with something to read has Dig into: a field with empty values
 
 **Makes easy:** finding out why rows are empty or say nothing, such as a source that started filling a field only from a date. **Makes hard:** recording a Known Gap without knowing which rows it holds for.
 
+*Note of 2026-12-05: Dig into no longer proposes a Known Gap, as Notes took their place; a Note is written from a result once the sheet of a Note is built ([DEC-RC-42](05-resource-card.md#dec-rc-42)).*
+
 <a id="fr-ed-21"></a>
 ### FR-ED-21 · The tab Overview shows where the EDA stands and what waits for the User
 
@@ -379,6 +383,8 @@ A row of a result with something to read has Dig into: a field with empty values
 The tab Overview of an EDA holds what the right column of Steps held, with room. On top, where the EDA-Setup stands: how many needed EDA-Probes are complete, per EDA-Step as a bar of its own, what is still needed in a sentence, what the EDA covers in its four places ([DEC-ED-16](#dec-ed-16)), and when an EDA-Probe last ran and by whom. Beside it, For you: the results that wait for a reading and the issues, the results read as A problem, each a line with its field and EDA-Probe, what it found and the way to it; and the best next step with Add this EDA-Probe. Then the table as a whole, a line per EDA-Probe on its rows with its result in a sentence and its reading, or how much it is asked for with Add. Then Per field, in the order of the Resource Card, a Key Field marked: a cell per EDA-Step with its EDA-Probes on that field as chips by their short name, in the colour of their reading (expected, waiting for a reading, Known, an issue, needed, or coming while Data Hub does not run it), the full name and state on a hover, and what the field holds, from their results ([DEC-UX-401](../../design/principles.md#dec-ux-401)). A field does not unfold there; its detail opens later in a sheet ([OP-UX-150](../../design/principles.md#op-ux-150)).
 
 **Makes easy:** seeing in one place what the EDA found, what still waits for a reading and what is still needed, per field. **Makes hard:** leaving a result unread, or an issue out of sight.
+
+*Note of 2026-12-05: the issues are the results with an Issue in force, and a chip takes the colour of the strongest Note written from its result, else Seen or waiting ([FR-ED-33](#fr-ed-33)).*
 
 <a id="fr-ed-22"></a>
 ### FR-ED-22 · An EDA-Probe opens in Query as the User's own query
@@ -399,6 +405,8 @@ The detail of an EDA-Probe is one column. On top its introduction box: its drawi
 **Makes easy:** reading each result where it stands, and recording what follows from it in the same place, as the same items as on the Resource Card. **Makes hard:** a result read as Known or A problem with nothing recorded going unseen, or a field taken out without seeing what goes with it.
 
 *Note of 2026-12-05: what this says of Volume over time, its numbers per unit, How calm and a period without rows on its chart, holds for the EDA as built; its result is changed by [DEC-ED-81](#dec-ed-81) to [DEC-ED-86](#dec-ed-86) ([FR-ED-09](#fr-ed-09)).*
+
+*Note of 2026-12-05: Known…, A problem… and the sheet of a reading are gone: the foot of a result has one button, Seen ([FR-ED-32](#fr-ed-32)), and Remove names only its result, as the Notes written from it stay ([FR-RC-44](05-resource-card.md#fr-rc-44)).*
 
 <a id="fr-ed-24"></a>
 ### FR-ED-24 · A new EDA starts in two steps, before its first EDA-Probe
@@ -461,6 +469,24 @@ In edaV2, a query of the EDA opens in the query sheet over the page of the cell 
 The query sheet takes 70% of the window, and the whole width on a narrow screen ([DEC-UX-421](../../design/principles.md#dec-ux-421)). Its head holds the name of the query, its question, Open in Query and Close; under it where the query came from, as plain text ([DEC-ED-47](#dec-ed-47)), and its Project. It has two tabs, Result, open, and Query. Result holds the result as on the Query page: the result of its run with its pages and Copy, or why it did not run, such as above 100 MB with Approve and run, the run of before one click away. Query holds the query as on the Query page: its Resources, the SQL editor, its Parameters, the Pre-flight and Run; Run shows Result, and going to the line of an error shows Query. Both are the same part as on the Query page, which the page splits over its height and the sheet over its two tabs, so that a query behaves the same in both. What belongs to the query as a thing, its name, its Project, its History, another set of Resources and Make it a lens, stays on the Query page, one click away with Open in Query. A window opened in the sheet, such as that of a Parameter, stands over it, and Escape in it closes that window alone. A query that is not there for the User says so in the sheet.
 
 **Makes easy:** reading and changing a query and its result where it was asked, with the same tools as on the Query page. **Makes hard:** a query that behaves differently in the sheet than on the Query page, or managing a query as a thing outside the Query page.
+
+<a id="fr-ed-32"></a>
+### FR-ED-32 · Who works on the EDA marks a result Seen
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-ED-78](#dec-ed-78), [DEC-RC-45](05-resource-card.md#dec-rc-45), [DEC-ED-29](#dec-ed-29))
+
+Every result of an EDA-Probe, per field where it is set on several, carries Data Hub's reading: as expected, look at this, or for you to judge. A result with something to read waits for who works on the EDA until they mark it Seen, with the one button in its foot, in the web app or in the window of Claude; chosen again, the button takes the mark away. The mark is kept with who gave it and when, and the foot says so. Seen asks nothing more and changes no Note: what is known about the result is written as a Note on its field ([FR-RC-41](05-resource-card.md#fr-rc-41)). Taking a field out of an EDA-Probe takes its mark with its result. Claude never marks a result Seen; the User does. The EDA-Setup does not wait for it ([DEC-ED-21](#dec-ed-21)).
+
+**Makes easy:** saying a result was looked at with one click, and seeing who did. **Makes hard:** a result that looks wrong and that nobody looked at, and a mark that hides what is known about it.
+
+<a id="fr-ed-33"></a>
+### FR-ED-33 · A result takes its colour from the Notes written from it
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-ED-78](#dec-ed-78))
+
+A result of an EDA-Probe on a field, or on the table as a whole, shows the Notes in force written from it, those whose origin is that EDA-Probe and that field: how many, and the strongest, an Issue, then a Gap, then an Observation. Its colour, on the tab Steps, on Overview and in its cell, comes from the strongest: an Issue is a problem, a Gap or an Observation is known; without a Note in force, a result marked Seen is as expected, and one that waits asks for a reading. The issues of an EDA are its results with an Issue in force, which Overview lists for the User. Claude reads the same, in words.
+
+**Makes easy:** seeing at a glance which results hold an Issue, with what is known about each. **Makes hard:** an Issue that looks fine because someone marked its result Seen.
 
 ## Out of scope
 

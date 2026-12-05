@@ -112,7 +112,7 @@
           <DescriptionPair business={card.businessDescription} dbt={resource.description} none={t('resource.noDescription')} />
           <!-- The rest of the card, read back as a colleague will see it (DEC-MR-17). -->
           {#if card.intendedUse}<div class="label">{t('resource.intendedUse')}</div><p class="read">{card.intendedUse}</p>{/if}
-          {#if card.pitfalls.length > 0}<div class="label">{t('resource.pitfalls')}</div>{#each card.pitfalls as pitfall (pitfall.id)}<p class="read">{pitfall.text}</p>{/each}{/if}
+          {#if card.pitfalls.trim() !== ''}<div class="label">{t('resource.pitfalls')}</div><p class="read">{card.pitfalls}</p>{/if}
           <!-- Reliable since on a line of its own, with its Date Field and why not earlier (FR-RC-31). -->
           {#if card.reliableSince}
             {@const on = dateFieldOf(card.dateField, resource.details.modelType, resource.details.typeFields ?? [], resource.fields).field}
@@ -120,7 +120,7 @@
             {#if card.reliableSince.from === 'day'}<p class="read">{card.reliableSince.why || t('reliable.whyMissing')}</p>{/if}
           {/if}
           <div class="label">{t('resource.gaps')}</div>
-          <p class="read">{card.knownGaps.length > 0 ? card.knownGaps.map((gap) => gap.text).join(' ') : t('publish.gapsNone')}</p>
+          <p class="read">{card.notes.length > 0 ? card.notes.map((note) => `${note.code} ${note.title}`).join(' ') : t('publish.gapsNone')}</p>
           <div class="label">{t('resource.keyFields')}</div>
           <p class="read">{card.keyFields.join(', ') || t('publish.none')}</p>
           <button type="button" class="text-link" onclick={onfields}>{t('publish.fields', { count: resource.fields.length, described: dbtFields })}<Icon name="arrow-right" /></button>

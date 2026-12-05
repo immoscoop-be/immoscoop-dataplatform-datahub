@@ -5,8 +5,6 @@
 
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import type { GapScope } from '@datahub/contracts/gaps';
-  import { dateFieldOf } from '@datahub/contracts/reliable';
   import type { SummarySource } from '@datahub/contracts/summary';
   import FactsList from '@datahub/ui/components/FactsList.svelte';
   import LogList from '@datahub/ui/components/LogList.svelte';
@@ -24,8 +22,7 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { flowBox, markPlace } from '../lib/flowBox.svelte.js';
-  import { takeProposal } from '../lib/gaps.js';
-  import type { CardChanges, DescribeAttribute, KnownGap, LogEntry, Pitfall, Related, ResourceDetail } from '../lib/catalogue.js';
+  import type { CardChanges, DescribeAttribute, LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
   import { carriersOf, nounOf } from '../lib/grain.js';
   import type { MarkerPlace } from '../lib/learning.js';
   import type { Conversation, Reporting } from '../lib/messages.js';
@@ -47,13 +44,13 @@
   /**
    * The Overview of a Resource, in parts, each a page of its own, with a navigation on the left under the tabs
    * (DEC-UX-168): the Summary first, which it opens on (FR-RC-19); then its Description, with the Business Description
-   * in Markdown (FR-RC-20); its Known behaviour; its Known Gaps, one by one (FR-RC-21); how to query it, with its size
+   * in Markdown (FR-RC-20); its Known behaviour; its Notes in force, read-only here until their screens are built (DEC-RC-42); how to query it, with its size
    * and partitions from BigQuery (FR-SR-39), and its Key Fields; the Entities it relates to; its maturity and
    * Publication; and its recent history. Who may describe it edits each part in place, on its own page, attribute by
    * attribute as their Permission group allows (FR-RC-15, DEC-PL-03); what comes from dbt, and what the Data Team gave when adding it, stands next to it, read-only.
    * The Messages are no part of their own: "Messages" in the header opens them, and the Summary takes them (FR-RC-22).
    * Maturity explains every Level, passed or what it takes (FR-MR-16). Apart at the end, for who may deprecate it,
-   * the Danger zone, where it is deprecated (DEC-UX-176). Intended use is Markdown (FR-RC-23); the pitfalls are items, each in Markdown (FR-RC-36).
+   * the Danger zone, where it is deprecated (DEC-UX-176). Intended use and the pitfalls are each one text in Markdown (FR-RC-23, DEC-RC-43).
    */
   let {
     resource,
@@ -66,8 +63,6 @@
     describes,
     canDeprecate,
     onsave,
-    gaps,
-    pitfalls,
     nothing,
     oncolumns,
     onpublish,
@@ -99,19 +94,7 @@
     /** Whether the User may deprecate it, and undo that (`resources.deprecate`). */
     canDeprecate: boolean;
     onsave: (changes: CardChanges) => Promise<boolean>;
-    /** Adds, changes and removes one Known Gap; each answers whether it worked. */
-    gaps: {
-      add: (text: string, scope: GapScope | null) => Promise<boolean>;
-      change: (gap: KnownGap, text: string, scope: GapScope | null) => Promise<boolean>;
-      remove: (gap: KnownGap) => Promise<boolean>;
-    };
-    /** Adds, changes and removes one pitfall (FR-RC-36); each answers whether it worked. */
-    pitfalls: {
-      add: (text: string) => Promise<boolean>;
-      change: (pitfall: Pitfall, text: string) => Promise<boolean>;
-      remove: (pitfall: Pitfall) => Promise<boolean>;
-    };
-    /** Says there is nothing to add to its pitfalls or Known Gaps (DEC-MR-16); answers whether it worked. */
+    /** Says there is nothing to add to its pitfalls (DEC-MR-16); answers whether it worked. */
     nothing?: (step: 'pitfalls') => Promise<boolean>;
     /** Opens the tab Columns, from its Summary. */
     oncolumns: () => void;
@@ -157,7 +140,7 @@
   /** The Danger zone shows for whoever may deprecate it, or take it out of its Collection (DEC-UX-176, DEC-UX-212). */
   const dangers = $derived(canDeprecate || (removeFrom !== null && onremove !== undefined) || removeLater !== null);
   const shown = $derived(PARTS.filter((one) => one.id !== 'danger' || dangers));
-  /** Which attributes each part edits: Known Behaviour holds the intended use and the pitfalls; Reliable since is on Known Gaps (DEC-UX-296). */
+  /** Which attributes each part edits: Known Behaviour holds the intended use and the pitfalls; Reliable since is on Notes (DEC-UX-296). */
   /** Whether a field is one of the Grain, marked so where Key Fields are chosen (DEC-UX-343). */
   const inGrain = (name: string): boolean => details.grain.includes(name);
   const EDITS: Record<Editable, readonly DescribeAttribute[]> = { description: ['description'], behaviour: ['behaviour'], querying: ['keyFields'] };
@@ -188,19 +171,7 @@
     await tick();
     document.querySelector<HTMLElement>(field)?.focus();
   }
-  /**
-   * A Known Gap proposed elsewhere, such as by Dig into (FR-ED-20): Known Gaps open on it, filled in, in the form of a new
-   * gap, for who may add one; the User saves it there, or not.
-   */
-  // svelte-ignore state_referenced_locally
-  const offered = takeProposal(resource.id);
-  // svelte-ignore state_referenced_locally
-  const allowed = offered && describes('gaps') ? offered : null;
-  let proposal = $state(allowed);
-  if (allowed) part = 'gaps';
-  /** Known Gaps opened on a new gap, the cursor in its text (DEC-UX-258). */
-  let addingGap = $state(allowed !== null);
-  /** A new pitfall being written, from its line, the quick window or the Flow Box. */
+  /** The pitfalls being written, from their line, the quick window or the Flow Box. */
   let addingPitfall = $state(false);
 
   // The Flow Box led here (DEC-UX-303): the part of the step opens for editing, its field in focus and marked.
@@ -214,7 +185,7 @@
   async function aimAt(step: 'businessDescription' | 'keyFields' | 'intendedUse' | 'pitfalls' | 'since'): Promise<void> {
     const fields = { businessDescription: ['description', '#business-description'], keyFields: ['querying', 'select[data-pick="keyFields"]'], intendedUse: ['behaviour', '#intended-use'] } as const;
     if (step === 'pitfalls') {
-      // A pitfall is added one at a time: the form of a new one opens (FR-RC-36).
+      // The pitfalls are one text: its form opens (FR-RC-23, DEC-RC-43).
       open('behaviour');
       if (!describes('pitfalls')) return;
       addingPitfall = true;
@@ -343,14 +314,6 @@
     if (describes('keyFields')) {
       rows.push(command('overview:keyField', 'key', t('quick.overview.keyField'), () => void editAt('querying', 'select[data-pick="keyFields"]'), { words: t('quick.overview.keyField.words') }));
     }
-    if (describes('gaps')) {
-      rows.push(
-        command('overview:gap', 'circle-dashed', t('quick.overview.gap'), () => {
-          open('gaps');
-          addingGap = true;
-        }, { words: t('quick.overview.gap.words') }),
-      );
-    }
     for (const one of shown) if (one.id !== part) rows.push(view(`overview:${one.id}`, one.icon, t(one.label), () => open(one.id), { meta: t('quick.overview.meta'), words: t('quick.tab.words') }));
     return { group: t('quick.group.resource'), rows };
   });
@@ -429,7 +392,7 @@
       <button type="button" role="tab" class="item" class:on={part === id} aria-selected={part === id} tabindex={part === id ? 0 : -1} onclick={() => open(id)}>
         <Icon name={icon} /><span class="name">{t(label)}</span>
         {#if id === 'summary'}<span class="note">{t('overview.startHere')}</span>{/if}
-        {#if id === 'gaps' && card.knownGaps.length > 0}<span class="note">{card.knownGaps.length}</span>{/if}
+        {#if id === 'gaps' && card.notes.length > 0}<span class="note">{card.notes.length}</span>{/if}
         {#if id === 'maturity' && resource.changes.length > 0}<span class="dot" role="img" aria-label={t('overview.changedSince')}></span>{/if}
       </button>
       {#if id === 'summary'}<div class="separator" role="presentation"></div>{/if}
@@ -485,19 +448,16 @@
           </SubTile>
         </Grid>
       {/if}
-      <!-- The pitfalls as a list across the width of Known Behaviour, one item each, as Known Gaps are (DEC-UX-384). -->
+      <!-- The pitfalls across the width of Known Behaviour, one text in Markdown (DEC-UX-384, DEC-RC-43). -->
       <section class="pitfall-list" id="pitfall-list" aria-label={t('resource.pitfalls')}>
         <div class="said"><Icon name="warning-fill" />{@render term('pitfall', t('resource.pitfalls'))}</div>
         {#key resource.id}
           {@const said = saidNothing('pitfalls')}
           <OverviewPitfalls
             bind:adding={addingPitfall}
-            resource={resource.id}
             pitfalls={card.pitfalls}
             canEdit={describes('pitfalls')}
-            onadd={pitfalls.add}
-            onchange={pitfalls.change}
-            onremove={pitfalls.remove}
+            onsave={(text) => onsave({ pitfalls: text })}
             said={said ? { by: said.by, at: said.at } : null}
             onnothing={nothing && !resource.published ? () => nothing('pitfalls') : undefined}
           />
@@ -505,7 +465,7 @@
       </section>
     {:else if part === 'gaps'}
       {@render head(t('resource.gaps'), t('overview.gaps.lead'), undefined, 'knownGap')}
-      <!-- Reliable since, a tile of its own on top of the Known Gaps (DEC-UX-296). -->
+      <!-- Reliable since, a tile of its own on top of the Notes (DEC-UX-296). -->
       <OverviewReliable
         reliable={card.reliableSince}
         chosen={card.dateField}
@@ -516,18 +476,7 @@
         {onsave}
         {firstRowOf}
       />
-      <OverviewGaps
-        resource={resource.id}
-        bind:adding={addingGap}
-        bind:proposal
-        gaps={card.knownGaps}
-        fields={resource.fields}
-        dateField={dateFieldOf(card.dateField, details.modelType, details.typeFields ?? [], resource.fields).field}
-        canEdit={describes('gaps')}
-        onadd={gaps.add}
-        onchange={gaps.change}
-        onremove={gaps.remove}
-      />
+      <OverviewGaps notes={card.notes} />
     {:else if part === 'querying'}
       {@render head(t('overview.querying'), t('overview.querying.lead'), 'querying')}
       {#if editing === 'querying'}

@@ -196,6 +196,52 @@ export const LOG_CATALOGUE = {
       nl: 'Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall}',
     },
   },
+  'NTE-001': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title', 'origin'],
+    text: {
+      en: '{code} added by {actor}{origin, select, claude { through Claude} eda { from the EDA} other {}}: {title}',
+      nl: '{code} toegevoegd door {actor}{origin, select, claude { via Claude} eda { vanuit de EDA} other {}}: {title}',
+    },
+  },
+  'NTE-002': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} changed by {actor}: {title}', nl: '{code} gewijzigd door {actor}: {title}' },
+  },
+  'NTE-003': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} marked fixed by {actor}: {title}', nl: '{code} als opgelost gemarkeerd door {actor}: {title}' },
+  },
+  'NTE-004': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: "{code} marked won't fix by {actor}: {title}", nl: '{code} als niet op te lossen gemarkeerd door {actor}: {title}' },
+  },
+  'NTE-005': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} closed by {actor}: {title}', nl: '{code} gesloten door {actor}: {title}' },
+  },
+  'NTE-006': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} opened again by {actor}: {title}', nl: '{code} opnieuw geopend door {actor}: {title}' },
+  },
+  'NTE-007': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} removed by {actor}: {title}', nl: '{code} verwijderd door {actor}: {title}' },
+  },
+  'NTE-008': {
+    about: 'resource',
+    parameters: ['code', 'from', 'title'],
+    text: {
+      en: '{code} made from {from, select, knownGap {a Known Gap} pitfall {a pitfall} other {{from}}} with the move to Notes: {title}',
+      nl: '{code} gemaakt van {from, select, knownGap {een Known Gap} pitfall {een pitfall} other {{from}}} bij de overgang naar Notes: {title}',
+    },
+  },
   'COL-001': {
     about: 'collection',
     parameters: ['actor', 'name', 'ownerUnit', 'visibility'],

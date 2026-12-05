@@ -15,7 +15,7 @@ IDs: TR-ED-NN. Every TR links what it realises.
 <a id="tr-ed-01"></a>
 ### TR-ED-01 · A service eda keeps the EDAs in its own schema
 
-**Status:** Implemented · **Realises:** [DEC-ED-26](../functional/15-eda.md#dec-ed-26), [FR-ED-02](../functional/15-eda.md#fr-ed-02), [FR-ED-06](../functional/15-eda.md#fr-ed-06), [FR-ED-11](../functional/15-eda.md#fr-ed-11)
+**Status:** Implemented · **Realises:** [DEC-ED-26](../functional/15-eda.md#dec-ed-26), [FR-ED-02](../functional/15-eda.md#fr-ed-02), [FR-ED-06](../functional/15-eda.md#fr-ed-06), [FR-ED-32](../functional/15-eda.md#fr-ed-32), [FR-ED-33](../functional/15-eda.md#fr-ed-33)
 
 `services/eda` is a backend service like the others ([TR-PF-11](00-platform.md#tr-pf-11)), with its own schema `eda` in the Postgres of Data Hub ([DEC-PF-29](00-platform.md#dec-pf-29)) and its own migrations. It has no access to BigQuery. Its tables:
 
@@ -23,7 +23,7 @@ IDs: TR-ED-NN. Every TR links what it realises.
 - `eda_probes`: the EDA-Probes added to an EDA, one row per EDA and EDA-Probe: the fields it is set on and its parameters, who added it and when.
 - `eda_runs`: one row per run of an EDA-Probe: the fields and parameters it ran with, who ran it and when, the bytes it read and the ID of its run in the Query Log of query.
 - `eda_results`: the result of a run per subject, the table as a whole (an empty subject) or a field: its numbers as JSON and Data Hub's reading, `expected`, `look` or `judge`.
-- `eda_readings`: the reading of who works on the EDA per EDA, EDA-Probe and subject, `expected`, `known` or `problem`, with who gave it and when; it can be changed.
+- `eda_seen`: per EDA, EDA-Probe and subject, that who works on the EDA marked the result Seen, with who and when; taken away when it is unmarked ([FR-ED-32](../functional/15-eda.md#fr-ed-32)). It was `eda_readings` until the migration `0004-seen`, which kept every reading `expected` as Seen, with who gave it and when, and removed `known` and `problem` ([DEC-RC-45](../functional/05-resource-card.md#dec-rc-45)).
 
 Every route needs the Access Token of a User whose Permission group holds `eda.use` ([TR-ED-06](#tr-ed-06)):
 
@@ -31,11 +31,11 @@ Every route needs the Access Token of a User whose Permission group holds `eda.u
 | --- | --- |
 | `GET /edas` | The EDAs of the Resources the User sees, each with its Resource, status and how many needed EDA-Probes are complete, for the panel ([FR-ED-03](../functional/15-eda.md#fr-ed-03)) |
 | `POST /resources/{id}/eda` | Starts the EDA of a Resource the User sees at 3 · Confirmed or above: 409 when it has one, 422 below 3 ([FR-ED-02](../functional/15-eda.md#fr-ed-02)) |
-| `GET /resources/{id}/eda` | The EDA with everything the tab Steps and the ladder show: its status, the EDA-Probes of its model type with their level, whether Data Hub runs them, added and complete, their last result and readings, what it covers per field and in its four places, and the best next step ([FR-ED-04](../functional/15-eda.md#fr-ed-04)); 404 without an EDA |
+| `GET /resources/{id}/eda` | The EDA with everything the tab Steps and the ladder show: its status, the EDA-Probes of its model type with their level, whether Data Hub runs them, added and complete, their last result, each with whether it is Seen and the Notes in force written from it (`seen`, `notes`: the strongest and how many, [FR-ED-33](../functional/15-eda.md#fr-ed-33)), what it covers per field and in its four places, and the best next step ([FR-ED-04](../functional/15-eda.md#fr-ed-04)); 404 without an EDA |
 | `POST /resources/{id}/eda/probes/{probe}/runs` | Adds an EDA-Probe if it is not yet, with its fields and parameters, and runs it through query ([TR-ED-04](#tr-ed-04)); without fields, an EDA-Probe added runs again on the fields it is set on, and on its parameters unless others are given, so that a field taken out does not come back by itself ([TR-ED-14](#tr-ed-14)); with `runOn`, it runs on those of its fields only ([TR-ED-18](#tr-ed-18)); answers the EDA as `GET`, or what the Pre-flight asks: to approve, or that it cannot run |
 | `POST /resources/{id}/eda/probes/{probe}/query` | Opens the SQL of an EDA-Probe in Query, as the User's own query in the Project of the EDA, for a field, all its fields or a finding ([TR-ED-13](#tr-ed-13)) |
-| `PUT /resources/{id}/eda/probes/{probe}/readings` | The reading of a subject: `{ subject, reading }` ([FR-ED-11](../functional/15-eda.md#fr-ed-11)); after it, catalogue drops what was recorded from that result (Expected) or marks it as an issue or no longer (A problem, Known) ([TR-SR-45](04-stacks-and-resources.md#tr-sr-45)) |
-| `DELETE /resources/{id}/eda/probes/{probe}/fields/{field}` | Takes a field out of an EDA-Probe added, and has catalogue drop what was recorded from its result ([TR-ED-14](#tr-ed-14)) |
+| `PUT /resources/{id}/eda/probes/{probe}/seen` | Marks a result of its last run Seen, or no longer: `{ subject, seen }` ([FR-ED-32](../functional/15-eda.md#fr-ed-32)); 404 for a subject without a result. It changes nothing in catalogue. It took the place of `PUT …/readings` on 2026-12-05 |
+| `DELETE /resources/{id}/eda/probes/{probe}/fields/{field}` | Takes a field out of an EDA-Probe added, with its mark Seen; the Notes written from its result stay ([TR-ED-14](#tr-ed-14)) |
 
 For a Resource, eda asks catalogue with the token of the User whether the User sees it, and its Level, model type, fields with their types, Key Fields, the roles of its model type, its Grain fields, and the partition column of its table.
 
@@ -85,7 +85,7 @@ query, the only service that reads data, gets `POST /resources/{id}/eda/runs` wi
 
 When every needed EDA-Probe of an EDA is complete, eda sets it to `explored` and calls `POST /internal/resources/{id}/eda` of catalogue with `{ explored: true }`, with its Google ID token for catalogue's address, which catalogue checks against `DATAHUB_EDA_SERVICE_ACCOUNT`. catalogue keeps on the Resource that it is explored (a migration), so that a Resource at 3 · Confirmed becomes 4 · Explored and stays so whenever it recomputes the Level, and writes it in its Log (`RES-002`). `{ explored: false }`, when an EDA goes, takes it back to 3 · Confirmed with `MAT-021` and the Message of a Level that drops, cause `eda` ([MSG-RES-05](../functional/message-catalogue.md#msg-res-05)); in the first build no EDA goes.
 
-*Note of 2026-12-02: eda asks catalogue in the same way, after a reading of Expected, to drop what was recorded on the Resource Card from that result, `POST /internal/resources/{id}/eda-drops` ([TR-SR-45](04-stacks-and-resources.md#tr-sr-45)).*
+*Note of 2026-12-02: eda asks catalogue in the same way, after a reading of Expected, to drop what was recorded on the Resource Card from that result, `POST /internal/resources/{id}/eda-drops` ([TR-SR-45](04-stacks-and-resources.md#tr-sr-45)).* *Note of 2026-12-05: no longer: Seen changes nothing in catalogue, and `eda-drops` is gone ([TR-SR-48](04-stacks-and-resources.md#tr-sr-48)).*
 
 <a id="tr-ed-06"></a>
 ### TR-ED-06 · The Permission eda.use, on for Admin only
@@ -99,7 +99,7 @@ When every needed EDA-Probe of an EDA is complete, eda sets it to `explored` and
 <a id="tr-ed-07"></a>
 ### TR-ED-07 · The web app has the section EDA
 
-**Status:** Implemented · **Realises:** [FR-ED-02](../functional/15-eda.md#fr-ed-02), [FR-ED-03](../functional/15-eda.md#fr-ed-03), [FR-ED-04](../functional/15-eda.md#fr-ed-04), [FR-ED-06](../functional/15-eda.md#fr-ed-06), [FR-ED-07](../functional/15-eda.md#fr-ed-07), [FR-ED-08](../functional/15-eda.md#fr-ed-08), [FR-ED-09](../functional/15-eda.md#fr-ed-09), [FR-ED-10](../functional/15-eda.md#fr-ed-10), [FR-ED-11](../functional/15-eda.md#fr-ed-11), [DEC-UX-325](../../design/principles.md#dec-ux-325)
+**Status:** Implemented · **Realises:** [FR-ED-02](../functional/15-eda.md#fr-ed-02), [FR-ED-03](../functional/15-eda.md#fr-ed-03), [FR-ED-04](../functional/15-eda.md#fr-ed-04), [FR-ED-06](../functional/15-eda.md#fr-ed-06), [FR-ED-07](../functional/15-eda.md#fr-ed-07), [FR-ED-08](../functional/15-eda.md#fr-ed-08), [FR-ED-09](../functional/15-eda.md#fr-ed-09), [FR-ED-10](../functional/15-eda.md#fr-ed-10), [FR-ED-32](../functional/15-eda.md#fr-ed-32), [FR-ED-33](../functional/15-eda.md#fr-ed-33), [DEC-UX-325](../../design/principles.md#dec-ux-325)
 
 The web app calls eda at its address (`DATAHUB_EDA_URL`) with the Access Token of the User, as it calls the other services. The section EDA, after Charts in the rail with the binoculars icon, its panel, the page of an EDA with its tabs, the tab Steps and the detail of the four EDA-Probes follow the screens [eda](../../design/screens/eda.html), [eda-probe](../../design/screens/eda-probe.html), [eda-probe-nulls](../../design/screens/eda-probe-nulls.html), [eda-probe-volume](../../design/screens/eda-probe-volume.html) and [eda-probe-distribution](../../design/screens/eda-probe-distribution.html); the Maturity of a Resource gets Start the EDA and its progress, as in [resource-overview](../../design/screens/resource-overview.html). The drawings of the EDA-Probes and their charts are Svelte components of their own, not charts of semgraph ([DEC-UX-325](../../design/principles.md#dec-ux-325)); a drawing comes in once, again on Replay, and stands still for whoever asks for reduced motion. Every text is in English and in Dutch.
 
@@ -123,6 +123,8 @@ The list to add an EDA-Probe is a sheet of the web app, as [eda](../../design/sc
 **Status:** Implemented · **Realises:** [FR-ED-15](../functional/15-eda.md#fr-ed-15), [FR-ED-16](../functional/15-eda.md#fr-ed-16), [DEC-ED-29](../functional/15-eda.md#dec-ed-29), [DEC-UX-329](../../design/principles.md#dec-ux-329)
 
 mcp calls eda at its address (`DATAHUB_EDA_URL`) with the token of the User, as it calls the other services, and lists the EDA tools only for a User with `eda.use`. `get_eda` answers the EDA of a Resource in words for Claude; `show_eda` shows it in the MCP App, a kind of its own in its one page, or, with `probe`, the last result of one EDA-Probe with the buttons of the User's reading, without running it; `run_eda_probe` runs an EDA-Probe through `POST /resources/{id}/eda/probes/{probe}/runs`, on its own fields and parameters unless others are given, and shows its result, or, when the Pre-flight asks for approval, a frame in which the User approves it, which runs it with `approve` through `run_eda_probe_approved`, a tool only the frame calls, as `run_query_approved` is. The reading of the User is given from the frame, through `PUT …/readings`, by `give_eda_reading`, a tool only the frame calls. The sentences of a result are made once by mcp, for Claude and the frame alike; examples of Grain values, which are values of the data, reach Claude only when the Permission group of the User lets results reach Claude. Infrastructure gives mcp `DATAHUB_EDA_URL`.
+
+*Note of 2026-12-05: the button of the frame marks a result Seen, or no longer, through `PUT …/seen`, by `mark_eda_seen`, a tool only the frame calls; `give_eda_reading` is gone. `get_eda` says per result who marked it Seen and when, and the Notes in force written from it ([FR-ED-32](../functional/15-eda.md#fr-ed-32), [FR-ED-33](../functional/15-eda.md#fr-ed-33)).*
 
 <a id="tr-ed-11"></a>
 ### TR-ED-11 · Every EDA-Probe runs on a selection of rows
@@ -220,6 +222,8 @@ eda first asks catalogue, as itself, to drop what was recorded from the result o
 A last run counts and shows only the fields its EDA-Probe is still set on, with their results ([TR-ED-18](#tr-ed-18)); a result for the table as a whole stays, and a last run with no such field left is none. eda applies this when it reads the state of an EDA, so that the EDA it answers, as `GET` does, computes what it derives anew from it: whether each EDA-Probe is complete, the needed EDA-Probes, what it covers, the best next step, and the count kept for the panel; an EDA that is Explored stays Explored ([FR-ED-12](../functional/15-eda.md#fr-ed-12)). A reading of that field and Open in Query on it are refused as for a field the EDA-Probe did not run on ([TR-ED-13](#tr-ed-13)).
 
 A run without fields runs on the fields the EDA-Probe is set on, also when parameters are given, so that a field taken out does not come back by itself; named again in `fields`, it comes back with a result of its own. An EDA-Probe left with no field runs again only on a field chosen: without one, eda answers 400, "Choose at least one field."
+
+*Note of 2026-12-05: eda no longer asks catalogue to drop anything: the Notes written from a result stay ([FR-RC-44](../functional/05-resource-card.md#fr-rc-44)), so taking a field out never answers 503 for catalogue; its mark Seen goes from `eda_seen` in the same transaction ([FR-ED-32](../functional/15-eda.md#fr-ed-32), [TR-SR-48](04-stacks-and-resources.md#tr-sr-48)).*
 
 <a id="tr-ed-15"></a>
 ### TR-ED-15 · eda runs Impossible values on the rules of each field

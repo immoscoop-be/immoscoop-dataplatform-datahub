@@ -2,8 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { createTestIssuer, type TestIssuer } from '@datahub/auth/testing';
 import {
   type DigAnswer,
-  type EdaDrop,
-  type EdaIssue,
   type EdaQueryRequest,
   type EdaView,
   isComplete,
@@ -16,13 +14,12 @@ import {
   type RunAnswer,
   type RunKind,
   type RunView,
-  type Who,
 } from '@datahub/contracts/eda';
 import { createDatabase, type Database, migrate } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { parseDig, parseReading, parseRun, parseValues, todayAt } from './api.js';
+import { parseDig, parseRun, parseSeen, parseValues, todayAt } from './api.js';
 
 /** What a run on a selection answers: the EDA, and the run itself (OP-ED-12). */
 type RanOnSelection = Extract<RunAnswer, { state: 'ran' }> & { run: RunView };
@@ -80,11 +77,13 @@ describe('the requests of eda', () => {
     expect(parseDig([])).toBe('Send a JSON object.');
   });
 
-  it('take a reading of a subject as expected, known or a problem (FR-ED-11)', () => {
-    expect(parseReading({ subject: '', reading: 'known' })).toEqual({ subject: '', reading: 'known' });
-    expect(parseReading({ subject: 'lead_channel', reading: 'fine' })).toBe('reading is expected, known or problem.');
-    expect(parseReading({ reading: 'known' })).toMatch(/subject is/);
-    expect(parseReading({ subject: '', reading: 'known', by: 'me' })).toBe('A reading has no field by.');
+  it('take Seen on a subject, or no longer (FR-ED-32)', () => {
+    expect(parseSeen({ subject: '', seen: true })).toEqual({ subject: '', seen: true });
+    expect(parseSeen({ subject: 'lead_channel', seen: false })).toEqual({ subject: 'lead_channel', seen: false });
+    expect(parseSeen({ subject: 'lead_channel', seen: 'yes' })).toBe('seen is true or false.');
+    expect(parseSeen({ subject: 'lead_channel', reading: 'known' })).toBe('Seen has no field reading.');
+    expect(parseSeen({ seen: true })).toMatch(/subject is/);
+    expect(parseSeen([])).toBe('Send a JSON object.');
   });
 
   it('take the field of a look at the values of a text, and its approval (TR-ED-15)', () => {
@@ -219,10 +218,6 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
   /** The Resources catalogue was told are Explored; while deaf, it does not take it (TR-ED-05). */
   const told: string[] = [];
   let catalogueDeaf = false;
-  /** What catalogue was asked to drop, from a result read as Expected (DEC-ED-40); while deaf, it does not take it. */
-  const drops: { resourceId: string; drop: EdaDrop; by: Who }[] = [];
-  /** What catalogue was asked to mark as an issue, or no longer (DEC-UX-397); while deaf, it does not take it. */
-  const issues: { resourceId: string; mark: EdaIssue; by: Who }[] = [];
   const catalogue: Catalogue = {
     async resource(id, authorization) {
       if (catalogueDown) throw new CatalogueUnavailable('down');
@@ -247,16 +242,6 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     async explored(resourceId) {
       if (catalogueDeaf) throw new CatalogueUnavailable('down');
       told.push(resourceId);
-    },
-    async drop(resourceId, drop, by) {
-      if (catalogueDeaf) throw new CatalogueUnavailable('down');
-      drops.push({ resourceId, drop, by });
-      return { gaps: 1, pitfalls: 0 };
-    },
-    async issue(resourceId, mark, by) {
-      if (catalogueDeaf) throw new CatalogueUnavailable('down');
-      issues.push({ resourceId, mark, by });
-      return { gaps: 0, pitfalls: 1 };
     },
   };
 
@@ -328,7 +313,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     on.inject({ method, url: path, headers: { authorization }, ...(payload === undefined ? {} : { payload: payload as object }) });
   const edaOf = (id: string) => `/resources/${id}/eda`;
   const runOf = (id: string, probe: string) => `/resources/${id}/eda/probes/${probe}/runs`;
-  const readingOf = (id: string, probe: string) => `/resources/${id}/eda/probes/${probe}/readings`;
+  const seenOf = (id: string, probe: string) => `/resources/${id}/eda/probes/${probe}/seen`;
   const digOf = (id: string) => `/resources/${id}/eda/dig`;
   const openOf = (id: string, probe: string) => `/resources/${id}/eda/probes/${probe}/query`;
   const fieldOf = (id: string, probe: string, field: string) => `/resources/${id}/eda/probes/${probe}/fields/${encodeURIComponent(field)}`;
@@ -339,7 +324,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       ['POST', edaOf(WEEKLY_ANSWER.id)],
       ['GET', edaOf(WEEKLY_ANSWER.id)],
       ['POST', runOf(WEEKLY_ANSWER.id, 'grainHolds'), {}],
-      ['PUT', readingOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', reading: 'known' }],
+      ['PUT', seenOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', seen: true }],
       ['POST', digOf(WEEKLY_ANSWER.id), { selection: { where: [{ kind: 'empty', field: 'lead_channel' }] } }],
       ['POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'lead_source' }],
       ['DELETE', fieldOf(WEEKLY_ANSWER.id, 'nullsPerKeyField', 'lead_source')],
@@ -394,11 +379,14 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     const nulls = eda.probes.find((probe) => probe.key === 'nullsPerKeyField');
     expect(nulls).toMatchObject({ added: true, complete: true, fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'], params: {} });
     expect(nulls?.lastRun).toMatchObject({ ranBy: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000, fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'] });
-    expect(nulls?.lastRun?.results.map((result) => [result.subject, result.reading, result.yours])).toEqual([
-      ['week_start', 'expected', null],
-      ['lead_source', 'look', null],
-      ['lead_count', 'expected', null],
-      ['lead_channel', 'judge', null],
+    // Not seen yet; the Notes in force written from each result, by the strongest (DEC-ED-78): an Issue and an
+    // Observation from the empty values of lead_channel, none from the others.
+    const none = { strongest: null, inForce: 0 };
+    expect(nulls?.lastRun?.results.map((result) => [result.subject, result.reading, result.seen, result.notes])).toEqual([
+      ['week_start', 'expected', null, none],
+      ['lead_source', 'look', null, none],
+      ['lead_count', 'expected', null, none],
+      ['lead_channel', 'judge', null, { strongest: 'issue', inForce: 2 }],
     ]);
     expect(eda.needed).toEqual({ total: 10, complete: 1 });
     // The grain holds is still open, so it stays the best next step (DEC-ED-37).
@@ -422,7 +410,8 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       {
         subject: '',
         reading: 'expected',
-        yours: null,
+        seen: null,
+        notes: { strongest: null, inForce: 0 },
         data: { rows: 312, values: 312, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [312, 0, 0, 0], examples: [] },
         // The run it comes from (DEC-ED-77).
         ran: { at: expect.any(String), by: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000 },
@@ -467,11 +456,12 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     const ran = answer.json<RanOnSelection>();
     expect(ran.state).toBe('ran');
     expect(ran.run).toMatchObject({ ranBy: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000, fields: nullsBefore?.fields, params: {}, selection });
-    expect(ran.run.results.map((result) => [result.subject, result.reading, result.yours])).toEqual([
-      ['week_start', 'expected', null],
-      ['lead_source', 'look', null],
-      ['lead_count', 'expected', null],
-      ['lead_channel', 'judge', null],
+    // A run on a selection is shown without what was seen or the Notes of the results on the whole table.
+    expect(ran.run.results.map((result) => [result.subject, result.reading, result.seen, result.notes])).toEqual([
+      ['week_start', 'expected', null, undefined],
+      ['lead_source', 'look', null, undefined],
+      ['lead_count', 'expected', null, undefined],
+      ['lead_channel', 'judge', null, undefined],
     ]);
     // On those rows only, every partition kept, aggregates only.
     const sqlOf = () => asked.at(-1)?.run.sql ?? '';
@@ -703,87 +693,35 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     }
   });
 
-  it('keeps the reading of a result by who works on the EDA, which can be changed (FR-ED-11)', async () => {
-    const path = readingOf(WEEKLY_ANSWER.id, 'nullsPerKeyField');
-    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'fine' })).statusCode).toBe(400);
-    expect((await call(dirk, 'PUT', path, { subject: 'lead_origin', reading: 'known' })).statusCode).toBe(404);
-    expect((await call(dirk, 'PUT', readingOf(WEEKLY_ANSWER.id, 'distributionOfNumbers'), { subject: 'lead_count', reading: 'known' })).statusCode).toBe(404);
+  it('marks a result Seen by who works on the EDA, or no longer, and keeps the Notes as they are (FR-ED-32, DEC-RC-45)', async () => {
+    const path = seenOf(WEEKLY_ANSWER.id, 'nullsPerKeyField');
+    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', seen: 'yes' })).statusCode).toBe(400);
+    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'known' })).statusCode).toBe(400);
+    expect((await call(dirk, 'PUT', path, { subject: 'lead_origin', seen: true })).statusCode).toBe(404);
+    expect((await call(dirk, 'PUT', seenOf(WEEKLY_ANSWER.id, 'distributionOfNumbers'), { subject: 'lead_count', seen: true })).statusCode).toBe(404);
+    expect((await call(dirk, 'PUT', seenOf(WEEKLY_ANSWER.id, 'nothing'), { subject: '', seen: true })).statusCode).toBe(404);
 
-    const known = await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'known' });
-    expect(known.statusCode).toBe(200);
+    const seen = await call(dirk, 'PUT', path, { subject: 'lead_channel', seen: true });
+    expect(seen.statusCode).toBe(200);
     const result = (view: EdaView, subject: string) => view.probes.find((probe) => probe.key === 'nullsPerKeyField')?.lastRun?.results.find((one) => one.subject === subject);
-    expect(result(known.json<EdaView>(), 'lead_channel')?.yours).toEqual({ reading: 'known', by: { id: '103', name: 'Dirk Vos' }, at: expect.any(String) });
-    expect(result(known.json<EdaView>(), 'lead_source')?.yours).toBeNull();
+    expect(result(seen.json<EdaView>(), 'lead_channel')?.seen).toEqual({ by: { id: '103', name: 'Dirk Vos' }, at: expect.any(String) });
+    // Seen changes nothing of the Notes written from it: the cell keeps its colour (DEC-ED-78).
+    expect(result(seen.json<EdaView>(), 'lead_channel')?.notes).toEqual({ strongest: 'issue', inForce: 2 });
+    expect(result(seen.json<EdaView>(), 'lead_source')?.seen).toBeNull();
 
-    const changed = await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'problem' });
-    expect(result(changed.json<EdaView>(), 'lead_channel')?.yours?.reading).toBe('problem');
-    expect(await database.db.selectFrom('edaReadings').selectAll().execute()).toHaveLength(1);
-    // Known and A problem drop nothing (DEC-ED-40): they mark what was recorded as an issue, or no longer (DEC-UX-397).
-    expect(drops).toEqual([]);
-    expect(issues.map((one) => one.mark)).toEqual([
-      { probe: 'nullsPerKeyField', field: 'lead_channel', issue: false },
-      { probe: 'nullsPerKeyField', field: 'lead_channel', issue: true },
-    ]);
+    // Seen again: kept once, as last seen.
+    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', seen: true })).statusCode).toBe(200);
+    expect(await database.db.selectFrom('edaSeen').selectAll().execute()).toHaveLength(1);
+
+    // No longer seen: the mark goes.
+    const unseen = await call(dirk, 'PUT', path, { subject: 'lead_channel', seen: false });
+    expect(result(unseen.json<EdaView>(), 'lead_channel')?.seen).toBeNull();
+    expect(await database.db.selectFrom('edaSeen').selectAll().execute()).toEqual([]);
+    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', seen: false })).statusCode).toBe(200);
+
     // On the table as a whole, the subject is empty.
-    const grain = await call(dirk, 'PUT', readingOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', reading: 'expected' });
-    expect(grain.json<EdaView>().probes.find((probe) => probe.key === 'grainHolds')?.lastRun?.results[0]?.yours?.reading).toBe('expected');
-  });
-
-  it('asks catalogue to drop what was recorded from a result read as Expected, and keeps the reading when catalogue does not take it (DEC-ED-40)', async () => {
-    drops.length = 0;
-    const path = readingOf(WEEKLY_ANSWER.id, 'nullsPerKeyField');
-    // A problem before, read as Expected after a new run: what was recorded from it drops, by whoever read it.
-    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'expected' })).statusCode).toBe(200);
-    expect(drops).toEqual([{ resourceId: WEEKLY_ANSWER.id, drop: { probe: 'nullsPerKeyField', field: 'lead_channel' }, by: { id: '103', name: 'Dirk Vos' } }]);
-    // The table as a whole is no field: null.
-    expect((await call(dirk, 'PUT', readingOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', reading: 'expected' })).statusCode).toBe(200);
-    expect(drops.at(-1)?.drop).toEqual({ probe: 'grainHolds', field: null });
-
-    // catalogue not taking it: the reading is kept all the same, and the next Expected asks again.
-    catalogueDeaf = true;
-    try {
-      const kept = await call(dirk, 'PUT', path, { subject: 'lead_source', reading: 'expected' });
-      expect(kept.statusCode).toBe(200);
-      const reading = await database.db.selectFrom('edaReadings').select(['subject', 'reading']).where('subject', '=', 'lead_source').executeTakeFirst();
-      expect(reading).toEqual({ subject: 'lead_source', reading: 'expected' });
-      expect(drops).toHaveLength(2);
-    } finally {
-      catalogueDeaf = false;
-    }
-    expect((await call(dirk, 'PUT', path, { subject: 'lead_source', reading: 'expected' })).statusCode).toBe(200);
-    expect(drops.at(-1)).toMatchObject({ drop: { probe: 'nullsPerKeyField', field: 'lead_source' } });
-  });
-
-  it('tells catalogue at once that what was recorded from a result read as A problem is an issue, and read as Known no longer, keeping the reading when catalogue does not take it (DEC-UX-397)', async () => {
-    issues.length = 0;
-    drops.length = 0;
-    const path = readingOf(WEEKLY_ANSWER.id, 'nullsPerKeyField');
-    const dirkVos = { id: '103', name: 'Dirk Vos' };
-    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'problem' })).statusCode).toBe(200);
-    expect(issues).toEqual([{ resourceId: WEEKLY_ANSWER.id, mark: { probe: 'nullsPerKeyField', field: 'lead_channel', issue: true }, by: dirkVos }]);
-    // Switched to Known: no longer an issue, at once.
-    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'known' })).statusCode).toBe(200);
-    expect(issues.at(-1)).toEqual({ resourceId: WEEKLY_ANSWER.id, mark: { probe: 'nullsPerKeyField', field: 'lead_channel', issue: false }, by: dirkVos });
-    // The table as a whole is no field: null.
-    expect((await call(dirk, 'PUT', readingOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', reading: 'problem' })).statusCode).toBe(200);
-    expect(issues.at(-1)?.mark).toEqual({ probe: 'grainHolds', field: null, issue: true });
-    // Expected drops what was recorded instead, and marks nothing.
-    expect((await call(dirk, 'PUT', readingOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', reading: 'expected' })).statusCode).toBe(200);
-    expect(issues).toHaveLength(3);
-    expect(drops.map((one) => one.drop)).toEqual([{ probe: 'grainHolds', field: null }]);
-
-    // catalogue not taking it: the reading is kept all the same, and the next Known or A problem asks again.
-    catalogueDeaf = true;
-    try {
-      const kept = await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'problem' });
-      expect(kept.statusCode).toBe(200);
-      expect(kept.json<EdaView>().probes.find((probe) => probe.key === 'nullsPerKeyField')?.lastRun?.results.find((one) => one.subject === 'lead_channel')?.yours?.reading).toBe('problem');
-      expect(issues).toHaveLength(3);
-    } finally {
-      catalogueDeaf = false;
-    }
-    expect((await call(dirk, 'PUT', path, { subject: 'lead_channel', reading: 'problem' })).statusCode).toBe(200);
-    expect(issues).toHaveLength(4);
+    const grain = await call(dirk, 'PUT', seenOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', seen: true });
+    expect(grain.json<EdaView>().probes.find((probe) => probe.key === 'grainHolds')?.lastRun?.results[0]?.seen?.by).toEqual({ id: '103', name: 'Dirk Vos' });
   });
 
   it('lists the EDAs of the Resources the User sees, and those ready for one (FR-ED-03)', async () => {
@@ -843,7 +781,8 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       {
         subject: 'week_start',
         reading: 'expected',
-        yours: null,
+        seen: null,
+        notes: { strongest: null, inForce: 0 },
         data: { unit: 'week', first: '2021-01-04', last: '2026-11-16', periods: 307, current: '2026-11-16', behind: 0, reliableSince: '2025-01-01', beforeReliable: 208 },
         ran: { at: expect.any(String), by: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000 },
       },
@@ -1067,8 +1006,8 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       for (const field of ['week_start', 'lead_source', 'lead_count']) {
         expect(resultIn(nulls, field), field).toEqual({ ...resultIn(before, field), ran: { at: before.lastRun?.ranAt, by: { id: '103', name: 'Dirk Vos' }, bytes: 1_200_000 } });
       }
-      // A reading of a result kept from the run before is taken as for any result of the last run.
-      expect((await call(dirk, 'PUT', readingOf(SPLIT.id, 'nullsPerKeyField'), { subject: 'lead_source', reading: 'expected' })).statusCode).toBe(200);
+      // A result kept from the run before is marked Seen as any result of the last run.
+      expect((await call(dirk, 'PUT', seenOf(SPLIT.id, 'nullsPerKeyField'), { subject: 'lead_source', seen: true })).statusCode).toBe(200);
     });
 
     it('runs on a field it was not set on yet, asked or not, and refuses to run on a field it is not set on', async () => {
@@ -1136,9 +1075,8 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       for (const probe of ['grainHolds', 'nullsPerKeyField']) expect((await call(dirk, 'POST', runOf(TRIMMED.id, probe))).statusCode, probe).toBe(200);
     });
 
-    it('takes it out: its result no longer shows or counts, what the view derives computed anew, its run kept, and what was recorded from it dropped by the User', async () => {
-      drops.length = 0;
-      expect((await call(dirk, 'PUT', readingOf(TRIMMED.id, 'nullsPerKeyField'), { subject: 'lead_channel', reading: 'problem' })).statusCode).toBe(200);
+    it('takes it out: its result no longer shows or counts, what the view derives computed anew, its run kept, and the Notes written from it kept', async () => {
+      expect((await call(dirk, 'PUT', seenOf(TRIMMED.id, 'nullsPerKeyField'), { subject: 'lead_channel', seen: true })).statusCode).toBe(200);
       const before = await viewNow();
       expect(probeIn(before, 'nullsPerKeyField')).toMatchObject({ added: true, complete: true, fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'] });
       expect(before.coverage.fields.find((one) => one.name === 'lead_channel')?.steps.gaps).toBe('covered');
@@ -1168,18 +1106,16 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       // Its run stays kept, with the result of that field.
       expect(await runs()).toHaveLength(runsBefore.length);
       expect(await results()).toHaveLength(resultsBefore.length);
-      // Its reading goes with it, and there is no result of it left to read or open.
-      expect(await database.db.selectFrom('edaReadings').select('subject').where('edaId', '=', id).where('subject', '=', 'lead_channel').execute()).toEqual([]);
-      expect((await call(dirk, 'PUT', readingOf(TRIMMED.id, 'nullsPerKeyField'), { subject: 'lead_channel', reading: 'known' })).statusCode).toBe(404);
+      // Its mark of Seen goes with it, and there is no result of it left to mark or open. The Notes written from it stay
+      // on the Resource, in catalogue (DEC-RC-45): eda asks catalogue nothing.
+      expect(await database.db.selectFrom('edaSeen').select('subject').where('edaId', '=', id).where('subject', '=', 'lead_channel').execute()).toEqual([]);
+      expect((await call(dirk, 'PUT', seenOf(TRIMMED.id, 'nullsPerKeyField'), { subject: 'lead_channel', seen: true })).statusCode).toBe(404);
       expect((await call(dirk, 'POST', openOf(TRIMMED.id, 'nullsPerKeyField'), { field: 'lead_channel' })).json()).toMatchObject({ error: 'not_run' });
-      // What was recorded from its result drops from the Resource Card, issues too, by the User, as taken out.
-      expect(drops).toEqual([{ resourceId: TRIMMED.id, drop: { probe: 'nullsPerKeyField', field: 'lead_channel', reason: 'removed' }, by: { id: '103', name: 'Dirk Vos' } }]);
       // Taken out once, it is no longer there to take out.
       expect((await call(dirk, 'DELETE', fieldOf(TRIMMED.id, 'nullsPerKeyField', 'lead_channel'))).json()).toEqual({ error: 'not_found', message: 'Nulls per Key Field is not set on lead_channel.' });
     });
 
-    it('refuses an unknown EDA-Probe, Resource, EDA or field, an EDA-Probe not added and The Grain holds, and changes nothing when catalogue does not take the drop', async () => {
-      drops.length = 0;
+    it('refuses an unknown EDA-Probe, Resource, EDA or field, an EDA-Probe not added and The Grain holds', async () => {
       expect((await call(dirk, 'DELETE', fieldOf(TRIMMED.id, 'guesswork', 'lead_source'))).json()).toEqual({ error: 'not_found', message: 'There is no such EDA-Probe.' });
       expect((await call(dirk, 'DELETE', fieldOf('not-an-id', 'nullsPerKeyField', 'lead_source'))).statusCode).toBe(404);
       expect((await call(mia, 'DELETE', fieldOf(TRIMMED.id, 'nullsPerKeyField', 'lead_source'))).statusCode).toBe(404);
@@ -1195,15 +1131,6 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(grain.statusCode).toBe(409);
       expect(grain.json()).toMatchObject({ error: 'grain' });
       expect(probeIn(await viewNow(), 'grainHolds')).toMatchObject({ fields: ['week_start', 'lead_source'], complete: true });
-      expect(drops).toEqual([]);
-
-      // catalogue not taking the drop: the field stays, and the User tries again.
-      catalogueDeaf = true;
-      try {
-        expect((await call(dirk, 'DELETE', fieldOf(TRIMMED.id, 'nullsPerKeyField', 'lead_count'))).statusCode).toBe(503);
-      } finally {
-        catalogueDeaf = false;
-      }
       expect(probeIn(await viewNow(), 'nullsPerKeyField').fields).toContain('lead_count');
     });
 
@@ -1214,11 +1141,11 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       // With parameters but no fields, on its own fields too.
       expect((await call(dirk, 'POST', runOf(TRIMMED.id, 'nullsPerKeyField'), { params: {} })).statusCode).toBe(200);
       expect(asked.at(-1)?.run.sql).not.toContain('lead_channel');
-      // Named again, it comes back, with a result of its own that waits for a reading.
+      // Named again, it comes back, with a result of its own, not seen yet.
       const back = (await call(dirk, 'POST', runOf(TRIMMED.id, 'nullsPerKeyField'), { fields: ['lead_source', 'lead_channel'] })).json<RunAnswer>();
       const nulls = back.state === 'ran' ? probeIn(back.eda, 'nullsPerKeyField') : undefined;
       expect(nulls?.fields).toEqual(['lead_source', 'lead_channel']);
-      expect(nulls?.lastRun?.results.find((result) => result.subject === 'lead_channel')?.yours).toBeNull();
+      expect(nulls?.lastRun?.results.find((result) => result.subject === 'lead_channel')?.seen).toBeNull();
     });
 
     it('keeps an EDA-Probe left with no field added, which runs again only on a field chosen', async () => {
@@ -1259,7 +1186,7 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       ROWS.distributionOfNumbers = ALL_ROWS;
     });
 
-    it('runs a field with a segment, reading the table once, and gives the segment a result of its own to read', async () => {
+    it('runs a field with a segment, reading the table once, and gives the segment a result of its own to mark Seen', async () => {
       const ran = await call(dirk, 'POST', runOf(SEGMENTED.id, 'distributionOfNumbers'), { fields: ['lead_count'], params: { segments: [partner] } });
       expect(ran.statusCode).toBe(200);
       expect(asked.at(-1)?.run.sql).toContain("if(`lead_channel` in ('partner'), cast(`lead_count` as float64), null) as v");
@@ -1267,7 +1194,7 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(numbers).toMatchObject({ added: true, complete: true, fields: ['lead_count'], params: { segments: [partner] } });
       expect(numbers.lastRun?.results.map((result) => result.subject)).toEqual(['lead_count', subject]);
       expect(numbers.lastRun?.results[1]?.data).toMatchObject({ rows: 40, median: 56, segment: partner });
-      expect((await call(dirk, 'PUT', readingOf(SEGMENTED.id, 'distributionOfNumbers'), { subject, reading: 'known' })).statusCode).toBe(200);
+      expect((await call(dirk, 'PUT', seenOf(SEGMENTED.id, 'distributionOfNumbers'), { subject, seen: true })).statusCode).toBe(200);
       // A segment of a field it is not set on, or with a filter on its own field, does not run.
       expect((await call(dirk, 'POST', runOf(SEGMENTED.id, 'distributionOfNumbers'), { fields: ['unique_applicants'], params: { segments: [partner] } })).statusCode).toBe(400);
     });
@@ -1290,22 +1217,21 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(stranger.json()).toMatchObject({ error: 'not_run' });
     });
 
-    it('takes a segment out alone, its reading and what was recorded from it with it; its field with its segments', async () => {
-      drops.length = 0;
+    it('takes a segment out alone, its mark of Seen with it; its field with its segments', async () => {
+      expect(await database.db.selectFrom('edaSeen').select('subject').where('subject', '=', subject).execute()).toEqual([{ subject }]);
       const out = await call(dirk, 'DELETE', fieldOf(SEGMENTED.id, 'distributionOfNumbers', subject));
       expect(out.statusCode).toBe(200);
       const numbers = probeIn(out.json<EdaView>());
       expect(numbers).toMatchObject({ fields: ['lead_count'], params: {}, complete: true });
       expect(numbers.lastRun?.results.map((result) => result.subject)).toEqual(['lead_count']);
-      expect(drops.map((drop) => drop.drop.field)).toEqual([subject]);
-      expect(await database.db.selectFrom('edaReadings').select('subject').where('subject', '=', subject).execute()).toEqual([]);
+      expect(await database.db.selectFrom('edaSeen').select('subject').where('subject', '=', subject).execute()).toEqual([]);
       expect((await call(dirk, 'DELETE', fieldOf(SEGMENTED.id, 'distributionOfNumbers', subject))).statusCode).toBe(404);
 
       expect((await call(dirk, 'POST', runOf(SEGMENTED.id, 'distributionOfNumbers'), { fields: ['lead_count'], params: { segments: [partner] } })).statusCode).toBe(200);
-      drops.length = 0;
+      for (const one of ['lead_count', subject]) expect((await call(dirk, 'PUT', seenOf(SEGMENTED.id, 'distributionOfNumbers'), { subject: one, seen: true })).statusCode, one).toBe(200);
       const field = probeIn((await call(dirk, 'DELETE', fieldOf(SEGMENTED.id, 'distributionOfNumbers', 'lead_count'))).json<EdaView>());
       expect(field).toMatchObject({ fields: [], params: {}, lastRun: null });
-      expect(drops.map((drop) => drop.drop.field)).toEqual(['lead_count', subject]);
+      expect(await database.db.selectFrom('edaSeen').select('subject').where('probe', '=', 'distributionOfNumbers').where('edaId', '=', (await database.db.selectFrom('edas').select('id').where('resourceId', '=', SEGMENTED.id).executeTakeFirstOrThrow()).id).execute()).toEqual([]);
     });
   });
 
