@@ -507,7 +507,6 @@ export default {
   'pitfalls.text': 'Hoe het makkelijk verkeerd gelezen wordt, en wat je beter doet',
   'pitfalls.rule': 'Een Pitfall gaat over hoe de data gelezen wordt, nooit over welke rijen: rijen die ontbreken of fout zijn, zijn een Known Gap.',
   'pitfalls.text.hint': 'Een lead in week_start telt wanneer hij binnenkwam, niet wanneer hij gekwalificeerd werd: een week kan op maandag nog groeien.',
-  'pitfalls.markdown': 'Markdown binnen een regel: **vet**, *schuin*, `code` en [links](https://…).',
   'pitfalls.new': 'Een nieuwe Pitfall',
   'pitfalls.change': 'Wijzig deze Pitfall',
   'pitfalls.remove': 'Verwijder deze Pitfall',

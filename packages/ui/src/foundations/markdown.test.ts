@@ -39,6 +39,18 @@ describe('Markdown, read into pieces (TR-CO-08)', () => {
     expect(parseInline('\\*not italic\\*')).toEqual([{ kind: 'text', text: '*not italic*' }]);
   });
 
+  it('keeps any punctuation mark after a backslash, as CommonMark has it, and a backslash before anything else (TR-CO-12)', () => {
+    // As the Markdown editor writes what Data Hub shows as text (DEC-UX-416).
+    expect(parseMarkdown('R\\&D, \\<b>bold\\</b>, a\\|b, 1\\:2 and \\~ or \\{x\\}')).toEqual([{ kind: 'paragraph', content: [{ kind: 'text', text: 'R&D, <b>bold</b>, a|b, 1:2 and ~ or {x}' }] }]);
+    expect(parseMarkdown('\\> A quote\n\n\\---\n\n\\![A picture](https://example.org/a.png)')).toEqual([
+      { kind: 'paragraph', content: [{ kind: 'text', text: '> A quote' }] },
+      { kind: 'paragraph', content: [{ kind: 'text', text: '---' }] },
+      { kind: 'paragraph', content: [{ kind: 'text', text: '!' }, { kind: 'link', href: 'https://example.org/a.png', children: [{ kind: 'text', text: 'A picture' }] }] },
+    ]);
+    // A backslash before a letter, a digit or a space stays, as in a path.
+    expect(parseInline('C:\\Users\\max, \\1 and \\ here')).toEqual([{ kind: 'text', text: 'C:\\Users\\max, \\1 and \\ here' }]);
+  });
+
   it('never makes HTML, and opens only safe addresses', () => {
     expect(parseMarkdown('<script>alert(1)</script> <b>bold</b>')).toEqual([{ kind: 'paragraph', content: [{ kind: 'text', text: '<script>alert(1)</script> <b>bold</b>' }] }]);
     expect(parseInline('[click](javascript:alert(1))')).toEqual([{ kind: 'text', text: 'click' }]);
