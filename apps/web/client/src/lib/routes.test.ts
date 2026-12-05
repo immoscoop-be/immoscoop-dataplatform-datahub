@@ -87,6 +87,12 @@ describe('the addresses of the web app', () => {
     for (const kind of ['sel', 'period', 'off'] as const) {
       expect((route(`/resources/r1/eda/dateRange/week_start?query=${kind}:2026-11-09~2026-11-23`) as { cell: object }).cell).toEqual({ probe: 'dateRange', field: 'week_start', part: { kind, from: '2026-11-09', to: '2026-11-23' } });
     }
+    // A tile of Nulls, by its Key Field and its key, and its few empty rows (DEC-ED-98).
+    const tile = { kind: 'tile', key: 'lead_source', tile: 'value:web~app' } as const;
+    expect(edaCellPath('r1', 'nullsPerKeyField', 'asking_price', tile)).toBe('/resources/r1/eda/nullsPerKeyField/asking_price?query=tile%3Alead_source~value%3Aweb~app');
+    expect(route(edaCellPath('r1', 'nullsPerKeyField', 'asking_price', tile))).toMatchObject({ cell: { probe: 'nullsPerKeyField', field: 'asking_price', part: tile } });
+    expect((route(edaCellPath('r1', 'nullsPerKeyField', 'asking_price', { kind: 'few' })) as { cell: object }).cell).toEqual({ probe: 'nullsPerKeyField', field: 'asking_price', part: { kind: 'few' } });
+    expect((route('/resources/r1/eda/nullsPerKeyField/asking_price?query=tile:~empty') as { cell: object }).cell).toMatchObject({ query: 'tile:~empty' });
     // Not a part: a query ID as before; a part whose days are reversed or not days is no part.
     expect((route('/resources/r1/eda/dateRange/week_start?query=sel:2026-11-23~2026-11-09') as { cell: object }).cell).toEqual({ probe: 'dateRange', field: 'week_start', query: 'sel:2026-11-23~2026-11-09' });
     expect((route('/resources/r1/eda/dateRange/week_start?query=zoom:2026-11-09~2026-11-23') as { cell: object }).cell).toMatchObject({ query: 'zoom:2026-11-09~2026-11-23' });

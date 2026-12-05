@@ -262,7 +262,7 @@ describe('what the tab Overview reads from an EDA (DEC-UX-401, DEC-UX-403)', () 
       probes: [
         probe('nullsPerKeyField', { added: true, applies: applies(['a', 'b']), lastRun: run('2026-11-21T10:00:00Z', ['a', 'b'], [result('a', 0), result('b', 2)]) }),
         probe('disguisedNulls', { applies: applies(['a']) }),
-        probe('whereGapsCluster', { needed: false, runs: false, applies: applies(['a']) }),
+        probe('outliers', { needed: false, runs: false, applies: applies(['a']) }),
         probe('relationshipsHold', { runs: false, applies: applies(['b']) }),
       ],
     };

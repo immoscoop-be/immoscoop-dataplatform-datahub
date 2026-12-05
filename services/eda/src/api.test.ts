@@ -106,10 +106,23 @@ const DRAFT: CatalogueResource = { ...WEEKLY_ANSWER, id: '8b3e4d6a-0c3f-4e5a-9b4
 /** A Resource at 3 · Confirmed whose grain is not recorded. */
 const BARE: CatalogueResource = { ...WEEKLY_ANSWER, id: '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', displayName: 'Lead sources', details: { ...WEEKLY_ANSWER.details, grain: [] } };
 
+/**
+ * The answer of BigQuery to Nulls per Key Field on the fields of Weekly lead volume, as the totals of each field: 12
+ * rows without a lead source and 7 without a lead channel, too few to group, so the rows themselves (DEC-ED-102), with
+ * the Grain, the field and the Key Fields. Of the fields a run asks, by their place in it; a run on fewer fields gets the
+ * first of them.
+ */
+const NULLS_TOTALS = [
+  { field_index: '0', key_index: '-1', row_count: '1000', empty_count: '0', eda_values: null },
+  { field_index: '1', key_index: '-1', row_count: '1000', empty_count: '12', eda_values: '["[\\"2026-11-16\\",null,\\"4\\",\\"web\\"]","[\\"2026-11-16\\",null,\\"2\\",null]"]' },
+  { field_index: '2', key_index: '-1', row_count: '1000', empty_count: '0', eda_values: null },
+  { field_index: '3', key_index: '-1', row_count: '1000', empty_count: '7', eda_values: '["[\\"2026-11-09\\",\\"website\\",null,\\"6\\"]"]' },
+];
+const nullsAnswer = (sql: string) => NULLS_TOTALS.filter((row) => sql.includes(` is null) as empty_${row.field_index},`));
+
 /** The answer of BigQuery to each EDA-Probe and to a dig, every value as text, as query passes it on (TR-ED-04). */
 const ROWS: Partial<Record<RunKind, Record<string, unknown>[]>> = {
   grainHolds: [{ row_count: '312', empty_grain: '0', grain_values: '312', on_one: '312', on_two: '0', on_three: '0', on_four_or_more: '0', rows_covered: '0', examples: 'null' }],
-  nullsPerKeyField: [{ row_count: '1000', empty_0: '0', empty_1: '12', empty_2: '0', empty_3: '7' }],
   disguisedNulls: [{ row_count: '1000', says_0: '0', null_0: '0', says_1: '12', null_1: '12', says_2: '0', null_2: '0', says_3: '19', null_3: '7', found_3_0: '4', found_3_1: '8' }],
   volumeOverTime: [
     { date_index: '0', day: '2026-11-19', row_count: '2' },
@@ -282,7 +295,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       if (instead === 'down') throw new QueryUnavailable('down');
       if (instead === 'hidden') throw new QueryRefused(404, 'There is no such Resource, or you may not see it.');
       if (instead) return instead;
-      return { state: 'ran', rows: ROWS[run.probe] ?? [], bytes: 1_200_000, runId: `q-20261121-${asked.length.toString(16).padStart(6, '0')}` };
+      return { state: 'ran', rows: run.probe === 'nullsPerKeyField' ? nullsAnswer(run.sql) : (ROWS[run.probe] ?? []), bytes: 1_200_000, runId: `q-20261121-${asked.length.toString(16).padStart(6, '0')}` };
     },
     async open(resourceId, open, authorization) {
       opened.push({ resourceId, open, authorization });
@@ -487,7 +500,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     // On those rows only, every partition kept, aggregates only.
     const sqlOf = () => asked.at(-1)?.run.sql ?? '';
     expect(sqlOf()).toContain(
-      "where (`week_start` is null or `week_start` >= date '0001-01-01')\n  and (`lead_channel` is null or lower(trim(`lead_channel`)) in ('', 'n/a', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd'))",
+      "  where (`week_start` is null or `week_start` >= date '0001-01-01')\n    and (`lead_channel` is null or lower(trim(`lead_channel`)) in ('', 'n/a', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd'))",
     );
     expect(sqlOf()).toContain('countif(`lead_channel` is null) as empty_3');
     // Not its last run, nor counted for complete: the EDA is as it was.
@@ -702,7 +715,8 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'distributionOfNumbers'))).statusCode).toBe(503);
     next = 'hidden';
     expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'distributionOfNumbers'))).statusCode).toBe(404);
-    next = { state: 'ran', rows: [], bytes: 10, runId: 'q-20261121-ffffff' };
+    // An answer of another shape than the SQL asks: a field it did not run on.
+    next = { state: 'ran', rows: [{ field_index: '9', key_index: '-1', row_count: '10', empty_count: '0', eda_values: null }], bytes: 10, runId: 'q-20261121-ffffff' };
     expect((await call(dirk, 'POST', runOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'))).statusCode).toBe(502);
     expect(await database.db.selectFrom('edaRuns').select('id').execute()).toHaveLength(before.length);
     catalogueDown = true;
@@ -916,17 +930,20 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
         origin: { resource: WEEKLY_ANSWER.id, probe: 'nullsPerKeyField', field: 'lead_source', finding: null, ranAt: last.ranAt },
         name: 'Nulls per Key Field · lead_source',
         question: 'How many rows leave lead_source empty?',
-        sql: `-- From the EDA: Nulls per Key Field · lead_source, as it ran on ${dayIn(new Date(last.ranAt))}
--- Its columns:
---   row_count: the rows it reads
---   empty_0: the rows where lead_source is empty
-select
-  count(*) as row_count,
-  countif(\`lead_source\` is null) as empty_0
-from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
-where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
+        sql: expect.any(String),
         again: false,
       });
+      // Where it came from and what its columns hold, then the SQL it ran, without the line for the Query Log.
+      const lines = sent?.open.sql.split('\n') ?? [];
+      expect(lines.slice(0, 3)).toEqual([
+        `-- From the EDA: Nulls per Key Field · lead_source, as it ran on ${dayIn(new Date(last.ranAt))}`,
+        '-- Its columns:',
+        '--   field_index: the field, 0 for lead_source',
+      ]);
+      expect(lines[6]).toBe('with eda_groups as (');
+      expect(sent?.open.sql).toContain('    countif(`lead_source` is null) as empty_0,');
+      expect(sent?.open.sql).toContain("  where (`week_start` is null or `week_start` >= date '0001-01-01')\n  group by 1, 2");
+      expect(sent?.open.sql).not.toContain('-- EDA-Probe');
       // It runs nothing and changes nothing of the EDA.
       expect(await database.db.selectFrom('edaRuns').select('id').execute()).toHaveLength(before.length);
 
@@ -1045,7 +1062,8 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
       expect(answer.statusCode).toBe(200);
       const sql = asked.at(-1)?.run.sql ?? '';
       expect(sql).toContain('countif(`lead_channel` is null) as empty_0');
-      for (const field of ['lead_source', 'lead_count']) expect(sql).not.toContain(field);
+      // The other fields are no field it runs on; they are Key Fields its empty rows are grouped by (DEC-ED-101).
+      for (const field of ['lead_source', 'lead_count']) expect(sql).not.toContain(`countif(\`${field}\` is null)`);
       expect(await newestRun('nullsPerKeyField')).toEqual(['lead_channel']);
 
       const nulls = probeIn(answer.json<Extract<RunAnswer, { state: 'ran' }>>().eda, 'nullsPerKeyField');
@@ -1194,11 +1212,12 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`,
 
     it('runs again on the fields it is still set on, so that a field taken out does not come back by itself; asked by name, it does', async () => {
       const again = (await call(dirk, 'POST', runOf(TRIMMED.id, 'nullsPerKeyField'))).json<RunAnswer>();
-      expect(asked.at(-1)?.run.sql).not.toContain('lead_channel');
+      // lead_channel is no field it runs on; as a Key Field, its empty rows are still grouped by it (DEC-ED-101).
+      expect(asked.at(-1)?.run.sql).not.toContain('countif(`lead_channel` is null)');
       expect(again.state === 'ran' && probeIn(again.eda, 'nullsPerKeyField')).toMatchObject({ fields: ['week_start', 'lead_source', 'lead_count'], complete: false });
       // With parameters but no fields, on its own fields too.
       expect((await call(dirk, 'POST', runOf(TRIMMED.id, 'nullsPerKeyField'), { params: {} })).statusCode).toBe(200);
-      expect(asked.at(-1)?.run.sql).not.toContain('lead_channel');
+      expect(asked.at(-1)?.run.sql).not.toContain('countif(`lead_channel` is null)');
       // Named again, it comes back, with a result of its own, not seen yet.
       const back = (await call(dirk, 'POST', runOf(TRIMMED.id, 'nullsPerKeyField'), { fields: ['lead_source', 'lead_channel'] })).json<RunAnswer>();
       const nulls = back.state === 'ran' ? probeIn(back.eda, 'nullsPerKeyField') : undefined;

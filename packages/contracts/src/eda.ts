@@ -4,7 +4,8 @@
  * eda and the web app (TR-ED-02).
  *
  * The EDA-Probes and their level per model type are the table of DEC-ED-11 and DEC-ED-12, with the three of DEC-ED-14,
- * Values without a match taken into Relationships hold (DEC-ED-53);
+ * Values without a match taken into Relationships hold (DEC-ED-53), and the clusters of gaps into the Key Fields of
+ * Nulls per Key Field (DEC-ED-95);
  * the rows of the table are a fact of the EDA, counted by The grain holds and Nulls per Key Field (DEC-ED-32).
  * An EDA-Probe is set on its fields and gives a result per field, or per pair or group, or for the table as a whole
  * (DEC-ED-17); a needed one is complete once it has run, set on every field it applies to (DEC-ED-21). Data Hub runs
@@ -33,7 +34,6 @@ export const PROBE_KEYS = [
   'howOftenThingsChange',
   'nullsPerKeyField',
   'disguisedNulls',
-  'whereGapsCluster',
   'distributionOfNumbers',
   'distributionOfCategories',
   'sharePerSegment',
@@ -99,7 +99,6 @@ export const PROBES: Readonly<Record<ProbeKey, ProbeSpec>> = {
   howOftenThingsChange: { key: 'howOftenThingsChange', name: 'How often things change', step: 'basis', place: 'rows', target: 'updatedAt', levels: levels(null, C, null, null, null, null), runs: false },
   nullsPerKeyField: { key: 'nullsPerKeyField', name: 'Nulls per Key Field', step: 'gaps', place: 'column', target: 'any', levels: levels(M, M, M, M, M, M), runs: true },
   disguisedNulls: { key: 'disguisedNulls', name: 'Disguised nulls', step: 'gaps', place: 'column', target: 'any', levels: levels(M, M, M, M, M, M), runs: true },
-  whereGapsCluster: { key: 'whereGapsCluster', name: 'Where gaps cluster', step: 'gaps', place: 'column', target: 'any', levels: levels(S, S, S, C, S, C), runs: false },
   distributionOfNumbers: { key: 'distributionOfNumbers', name: 'Distribution of numbers', step: 'weight', place: 'column', target: 'numbers', levels: levels(M, M, M, M, M, M), runs: true },
   distributionOfCategories: { key: 'distributionOfCategories', name: 'Distribution of categories', step: 'weight', place: 'column', target: 'texts', levels: levels(M, M, M, M, M, M), runs: true },
   sharePerSegment: { key: 'sharePerSegment', name: 'Share per segment', step: 'weight', place: 'column', target: 'texts', levels: levels(S, S, S, S, S, C), runs: false },
@@ -398,12 +397,129 @@ export interface GrainResult {
   examples: { values: Record<string, string | null>; rows: number }[];
 }
 
-/** Nulls per Key Field, per field. */
+/**
+ * Nulls per Key Field, per field. The parts from `by` on are those of edaV2 (DEC-ED-95 to DEC-ED-105, DEC-ED-109 to
+ * DEC-ED-112); a result made before 5 Dec 2026 does not have them.
+ */
 export interface NullsResult {
   rows: number;
   empty: number;
   /** The role the field holds, which makes an empty value look at this (DEC-ED-22). */
   role: TypeRole | null;
+  /** The Key Fields it grouped the empty rows by, as set in Group the empty rows by (DEC-ED-101), in the order of the Resource Card. */
+  by?: string[];
+  /**
+   * The boxes of its treemap, a box per Key Field it grouped by, the one whose empty rows differ most first
+   * (DEC-ED-97); none without empty rows or under 30 of them (DEC-ED-102).
+   */
+  boxes?: NullsBox[];
+  /** Under 30 empty rows, the rows themselves (DEC-ED-102), the oldest first; null otherwise. */
+  few?: NullsRows | null;
+  /** Whether Data Hub proposes an Issue on it (DEC-ED-104): it holds a role of its model type, and is empty. */
+  issue?: boolean;
+}
+
+/** Under this many empty rows, Nulls draws no treemap but the rows themselves (DEC-ED-102, DEC-ED-110). */
+export const NULLS_FEW = 30;
+/** A box of the treemap of Nulls holds at most this many tiles, everywhere (DEC-ED-99). */
+export const NULLS_TILES = 10;
+/** A tile glows in full from this difference between its share of the empty rows and of the filled rows (DEC-ED-97). */
+export const NULLS_FULL = 0.3;
+
+/**
+ * How Nulls cuts a Key Field into tiles (DEC-ED-99): a date in forks of whole months, a number in bins, a text, true or
+ * false and an identifier, a number of the Grain or mapped, by their values.
+ */
+export type NullsCut = 'values' | 'forks' | 'bins';
+
+/** What every tile holds: its rows where the field is empty and filled, their shares and its shade (DEC-ED-96). */
+interface NullsTileRows {
+  empty: number;
+  filled: number;
+  /** Its share of the empty rows and of the filled rows of the field, from 0 to 1. */
+  emptyShare: number;
+  filledShare: number;
+  /** How much more its share of the empty rows is, from 0 to 1, full from +30 points (DEC-ED-97); 0 when it is less. */
+  shade: number;
+}
+
+/**
+ * A tile of a box of Nulls (DEC-ED-99): a value of the Key Field; its empty value, a value of its own; the rest of its
+ * values beside the 9 shown, how many and which were shown; a fork of a date, from its first day to before the 1st of
+ * the month after its last; or a bin of a number, from its lower bound to before its upper bound, open at either end.
+ */
+export type NullsTile = NullsTileRows &
+  (
+    | { kind: 'value'; value: string | boolean }
+    | { kind: 'empty' }
+    | { kind: 'rest'; values: number; shown: (string | boolean)[] }
+    | { kind: 'fork'; from: string; before: string }
+    | { kind: 'bin'; from: number | null; before: number | null }
+  );
+
+/** A box of the treemap of Nulls: a Key Field, how it is cut, how much its empty rows differ, and its tiles (DEC-ED-97). */
+export interface NullsBox {
+  field: string;
+  cut: NullsCut;
+  /** The sum of the positive differences of its tiles, from 0, the same mix as the filled rows, to 1. */
+  differ: number;
+  /** The index of the tile its empty rows lean to most: the largest difference (DEC-ED-100). */
+  lean: number;
+  /** Forks and bins in their order, the empty value last; values by their empty rows, the most first. */
+  tiles: NullsTile[];
+}
+
+/** The rows where a field is empty, when they are few: its columns, the Grain, the field and the Key Fields grouped by, and their values as text. */
+export interface NullsRows {
+  fields: string[];
+  rows: (string | null)[][];
+}
+
+/** A result of Nulls per Key Field with what edaV2 shows. */
+export type NullsV2 = NullsResult & Required<Pick<NullsResult, 'by' | 'boxes' | 'few' | 'issue'>>;
+
+/** Whether a result of Nulls per Key Field holds what edaV2 shows, made on or after 5 Dec 2026. */
+export const isNullsV2 = (result: NullsResult): result is NullsV2 => result.by !== undefined && result.boxes !== undefined && result.few !== undefined;
+
+/** Whether a field can be a Key Field Nulls groups by: a text, a number, a date or true or false, which a condition compares. */
+export function isGrouping(field: Pick<EdaField, 'dataType'>): boolean {
+  const type = (field.dataType ?? '').trim().toUpperCase().replace(/\(.*$/, '');
+  return type === 'BOOL' || type === 'BOOLEAN' || kindOf(field.dataType) !== 'other';
+}
+
+/** How Nulls cuts a Key Field into tiles (DEC-ED-99). */
+export function nullsCutOf(field: Pick<EdaField, 'dataType' | 'grain' | 'mapped'>): NullsCut {
+  const kind = kindOf(field.dataType);
+  if (kind === 'date') return 'forks';
+  return kind === 'number' && !field.grain && !field.mapped ? 'bins' : 'values';
+}
+
+/** The Key Fields left out of Group the empty rows by, per field, as its parameters keep them (`{ leftOut }`); anything else left out. */
+export function nullsLeftOut(params: Record<string, unknown> | undefined): Record<string, string[]> {
+  const leftOut = params?.leftOut;
+  if (typeof leftOut !== 'object' || leftOut === null || Array.isArray(leftOut)) return {};
+  return Object.fromEntries(
+    Object.entries(leftOut).flatMap(([field, names]) =>
+      Array.isArray(names) && names.every((name) => typeof name === 'string') && names.length > 0 ? [[field, [...new Set(names as string[])]] as const] : [],
+    ),
+  );
+}
+
+/**
+ * The Key Fields Nulls can group the empty rows of a field by (DEC-ED-101): every Key Field of the Resource but the
+ * field itself that a condition compares, in the order of the Resource Card.
+ */
+export function nullsGroupings(resource: Pick<EdaResource, 'fields'>, field: string): string[] {
+  return resource.fields.filter((one) => one.keyField && one.name !== field && isGrouping(one)).map((one) => one.name);
+}
+
+/**
+ * The Key Fields Nulls groups the empty rows of a field by (DEC-ED-101, DEC-ED-112): every one it can, but those left out
+ * for that field; a Key Field marked later is not left out, so it is ticked.
+ */
+export function nullsGroupedBy(resource: Pick<EdaResource, 'fields'>, params: Record<string, unknown> | undefined, field: string): string[] {
+  const out = new Set(nullsLeftOut(params)[field] ?? []);
+  return nullsGroupings(resource, field).filter((name) => !out.has(name));
 }
 
 /** How calm the volume is in one unit (DEC-ED-23), as the current EDA shows it. */

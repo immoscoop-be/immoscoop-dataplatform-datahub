@@ -12,6 +12,7 @@ import type {
   ImpossibleWhere,
   LinkGroup,
   NullsResult,
+  NullsTile,
   ProbeKey,
   ProbeResult,
   ProbeView,
@@ -811,11 +812,25 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
   }
 }
 
+/** A tile of Nulls per Key Field without the values of its Key Field: a value without its value, the rest without those it shows. */
+function tileWithoutValue(tile: NullsTile): Record<string, unknown> {
+  if (tile.kind === 'value') {
+    const { value: _value, ...rest } = tile;
+    return rest;
+  }
+  if (tile.kind === 'rest') {
+    const { shown: _shown, ...rest } = tile;
+    return rest;
+  }
+  return { ...tile };
+}
+
 /**
  * The data of a result as Claude and the MCP App read it: without the long lists a chart draws, such as every period
  * of Volume over time or the bins of a distribution, which stay in Data Hub. The examples of The grain holds and the
- * heaviest values of Distribution of categories are values of the data, so they reach Claude only when results do
- * (FR-CL-28); without them, the weight and share of each of those values stay.
+ * heaviest values of Distribution of categories, and the values and few empty rows of Nulls per Key Field, are values
+ * of the data, so they reach Claude only when results do (FR-CL-28); without them, the weight and share of each of
+ * those values stay.
  */
 export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean): Record<string, unknown> {
   switch (probe) {
@@ -859,6 +874,17 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
         breaking: result.breaking.map(({ rows }) => ({ rows })),
         texts: result.texts ? { values: result.texts.values, top: result.texts.top.map(({ rows }) => ({ rows })) } : null,
         where,
+      };
+    }
+    case 'nullsPerKeyField': {
+      const result = data as NullsResult;
+      if (values) return { ...result };
+      // Without values: each tile keeps its rows, its shares and its shade, a fork or a bin its bounds; never a value
+      // of a Key Field, the values a rest shows, or the few empty rows themselves (DEC-ED-99, DEC-ED-102).
+      return {
+        ...result,
+        ...(result.boxes ? { boxes: result.boxes.map((box) => ({ ...box, tiles: box.tiles.map(tileWithoutValue) })) } : {}),
+        ...(result.few ? { few: { fields: result.few.fields, rows: result.few.rows.length } } : {}),
       };
     }
     case 'relationshipsHold': {
