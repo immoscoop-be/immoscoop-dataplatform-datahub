@@ -96,6 +96,38 @@
         - A date whose rows come once a period, such as week_start of Weekly lead volume, which holds Mondays only, or
           loaded_at of an aggregate loaded once a week, has no result yet: counted per day, six days in seven would be
           strange. Its page says that its result waits (OP-ED-50).
+      - Date range is the second, as agreed with Max on 2026-12-05 in the design conversation (DEC-ED-87 to DEC-ED-92,
+        FR-ED-18), drawn by edav2-daterange.js with edav2-daterange.css and ECharts, in the same theme. On Credit
+        leads, created_at, up to date (?resource=leads&cell=daterange.created_at), and on Weekly lead volume,
+        week_start, three weeks behind (?cell=daterange.week_start):
+        - Three questions on one field: is it still loaded, since when can it be trusted, what step does it take; the
+          shape of its history is for Volume over time (DEC-ED-87). The sentence gives the three answers in one line.
+        - The dates, not a chart, in a white frame (DEC-ED-88): three tiles, the first value, the Reliable Since of
+          the Resource Card and today, in the order they come; between two tiles the period with its length, its
+          rows and its share of the rows, and Zoom into this on it. The Today tile names the last value and the rows
+          so far. Reliable Since before the first value: "nothing before the first value". Under them the step the
+          date takes in one line, with its evidence and what follows from it, the default of the setting (DEC-ED-91);
+          a value off the step is a finding of its own with Zoom into this (&case=almost, 3 rows on Tue 2 Apr 2024).
+        - The last 8 weeks in a second white frame (DEC-ED-89): a bar a step, a day or a week, the limit of the
+          setting and today; what is behind in orange, naming the weeks missing; the current step, not complete,
+          dashed. At its head the verdict, Up to date · expected or Behind · 3 weeks · look at this, counted in whole
+          steps, and the setting Behind when older than beside it, its default following the step: two days for a
+          day, two weeks for a week (DEC-ED-90). The form of the settings only says where it is; folded, the block
+          names its value.
+        - A click or a drag selects whole steps, read under the chart as a condition of the Row filter with its
+          steps and rows, a week naming its ISO weeks: Zoom into this, Write a Note, Dig into it and a cross
+          (DEC-ED-92). There is no zoom chart and no strip of numbers (DEC-UX-420).
+        - Its queries open in the query sheet (DEC-ED-92): Investigate in Query, its first and last value, its rows
+          before Reliable Since and what its values show of its step; Zoom into this on a period, its rows per month;
+          on a value off the step, its rows; on a selection, on a day per day and lead source as Volume over time
+          does, on a week per week, a week without rows included.
+        - Drawn as proposals, to confirm with Max: no Reliable Since on the Resource Card gives one period, "no
+          Reliable Since on its Resource Card" (&rs=none); a length in months under two years, in years and months
+          from two years; the share of a period is that of the rows; a week names its ISO week; the current step
+          dashed, a week without rows yet drawing nothing, its tooltip saying "no rows yet"; no lane of Notes on this
+          chart; the setting changes the verdict at once, from the result as it is, without Run again; what each query
+          holds. Its open questions are OP-ED-51 to OP-ED-53; Zoom into this beside Investigate in Query is OP-UX-163.
+        - updated_at of Credit leads and loaded_at of Weekly lead volume say where Date range is drawn instead.
       - Under it, the Notes: the shared Notes table (notes-table.js, OP-UX-156), filled by edav2-notes.js. Its toolbar
         stands on the grey as the head of the result, with its two icons on the right, Add a Note and Filter (Max,
         2026-12-05: "this is a component on it's own that will be reused on different places. I want a table as seen
@@ -143,7 +175,7 @@
       Drawn as a reading of Max's answers, to confirm: each click on the button runs the query again, as a run more
       of the same query; the way back shows the last run, without running.
   The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
-  edav2-cell.css, the result of Volume over time by edav2-volume.js, the query sheet by query-sheet.js and
+  edav2-cell.css, the result of Volume over time by edav2-volume.js, that of Date range by edav2-daterange.js, the query sheet by query-sheet.js and
   query-part.js with query-sheet.css, the queries of the EDA by edav2-queries.js.
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
   fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
@@ -152,15 +184,19 @@
   impossible.lead_count (Seen), nulls.lead_count (nothing found), nulls.office_id (not run), grain.week_start (a
   group, Seen); on Credit leads, numbers.surface_m2 (to read), correlations.loan_amount (a group of three, an
   Observation), relationships.applicant_id (an Issue) and volume.created_at (a Gap and an Observation; the result of
-  Volume over time over three years, 1,098 days and 41,866 rows).
+  Volume over time over three years, 1,098 days and 41,866 rows), daterange.created_at (Date range, up to date) and,
+  on Weekly lead volume, daterange.week_start (Date range, three weeks behind; &case=almost a value on a Tuesday,
+  &rs=none no Reliable Since).
   Every cell of the grid opens its page; cells beyond these show the place of their result. ?filter=open opens the
   filter form of the Notes table. &query=field opens the query sheet on the query of the cell, showing its last run,
   as the back of the browser does after Open in Query; on volume.created_at of Credit leads,
   &query=view:2026-09-01~2026-12-05 shows that period and opens its Zoom into this, and
-  &query=sel:2026-10-26~2026-10-30 selects the five busy days and opens theirs. &big=1 makes a query read 840 MB, so
+  &query=sel:2026-10-26~2026-10-30 selects the five busy days and opens theirs; on daterange.week_start,
+  &query=sel:2026-11-09~2026-11-23 selects the three weeks behind and &query=period:2020-10-26~2026-12-05 opens the query of
+  its whole period. &big=1 makes a query read 840 MB, so
   that it waits for Approve and run.
   ?theme=dark.
-  Requirements: FR-ED-09
+  Requirements: FR-ED-09, FR-ED-18
   The rest of edaV2 starts from zero; its decisions are named above.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -178,6 +214,7 @@
 <link rel="stylesheet" href="notes-table.css">
 <link rel="stylesheet" href="edav2-cell.css">
 <link rel="stylesheet" href="edav2-volume.css">
+<link rel="stylesheet" href="edav2-daterange.css">
 <link rel="stylesheet" href="query-sheet.css">
 <title>Data Hub — Weekly lead volume · EDA</title>
 <style>
@@ -277,6 +314,7 @@
  <a class="seg" href="?resource=leads&amp;cell=numbers.surface_m2">To read</a>
  <a class="seg" href="?cell=numbers.lead_count">Issue</a>
  <a class="seg" href="?resource=leads&amp;cell=volume.created_at">Gap</a>
+ <a class="seg" href="?cell=daterange.week_start">Behind</a>
  <a class="seg" href="?cell=categories.lead_source">Observation</a>
  <a class="seg" href="?cell=impossible.lead_count">Seen</a>
  <a class="seg" href="?cell=nulls.lead_count">Nothing found</a>
@@ -293,6 +331,7 @@
 <script src="edav2-notes.js"></script>
 <script src="vendor/echarts-6.1.0.js"></script>
 <script src="edav2-volume.js"></script>
+<script src="edav2-daterange.js"></script>
 <script src="query-part.js"></script>
 <script src="query-sheet.js"></script>
 <script src="edav2-queries.js"></script>

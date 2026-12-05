@@ -48,6 +48,9 @@
 .c2-add { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 6px; padding: 3px 8px; border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-secondary); cursor: pointer; border-radius: var(--radius-chip); }
 .c2-add:hover { background: var(--tint-hover); }
 .c2-setnote { display: block; }
+/* A setting kept elsewhere on the page, such as the one of Date range at the head of its chart: its value and where it is. */
+.c2-elsewhere { display: grid; gap: 2px; }
+.c2-elsewhere b { font-weight: var(--weight-medium); }
 .c2-none { margin: 0; }
 .c2 h3 { margin: 0 0 4px; font-size: var(--text-small); font-weight: 500; }
 

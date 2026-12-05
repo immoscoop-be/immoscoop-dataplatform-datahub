@@ -1,4 +1,6 @@
-// edaV2, the queries of the EDA (DEC-ED-80): what the query sheet opens from the page of a cell. The query of an EDA-Probe
+// edaV2, the queries of the EDA (DEC-ED-80): what the query sheet opens from the page of a cell. On Date range
+// (DEC-ED-92) the query of a period, of a value off its step and of a selection as well; its numbers those of
+// EDAV2.daterange.info. The query of an EDA-Probe
 // on a field, in the head of its result: its SQL with its settings as they are, over the whole history. On the chart of
 // Volume over time, Zoom into this (DEC-ED-86): the same count narrowed to what the chart shows, or to what is selected
 // on it, one step finer, per lead source, so that the User sees which sources make the rows of those days. Each is the
@@ -6,7 +8,7 @@
 // Volume over time are the days of its chart (EDAV2.volume.days), so that the query and the chart agree; another
 // EDA-Probe, not designed in edaV2 yet, counts the values of its field.
 // EDAV2.queryOf(which, probe, field, part, { big }) gives a query for QueryPart and QuerySheet; part is null for the query
-// of the EDA-Probe, or { kind: 'view' | 'sel', from, to } for Zoom into this on what the chart shows or on a selection;
+// of the EDA-Probe, or { kind: 'view' | 'sel' | 'period' | 'off', from, to } for Zoom into this on what the chart shows or on a selection;
 // big makes it read 840 MB, to show the approval of a run above 100 MB.
 (() => {
   const DAY = 86400000;
@@ -115,8 +117,95 @@
     };
   }
 
+  // Date range on a date (DEC-ED-92): its first and last value, its rows before and from Reliable Since and what its
+  // values show of its step; Zoom into this on a period, per month; on a value off its step, its rows; on a selection,
+  // per step, a step without rows included, and on a day per lead source as Volume over time does.
+  function daterange(which, R, p, f, part) {
+    const D = window.EDAV2.daterange;
+    if (!D.has(which, f.name)) return null;
+    const I = D.info(which, f.name);
+    const ts = /_at$/.test(f.name);
+    const col = ts ? f.name.replace(/_at$/, '_on') : f.name;
+    const rs = I.rs && iso(I.rs);
+    const stamp = (t) => new Date(t).toISOString().slice(0, 19).replace('T', ' ');
+    const lower = (d) => (ts ? `timestamp('${d}', 'Europe/Brussels')` : `'${d}'`);
+    const upper = (d) => (ts ? `timestamp('${iso(ms(d) + DAY)}', 'Europe/Brussels')` : `'${d}'`);
+    const within = (a, b) => (ts ? `${f.name} >= ${lower(a)} and ${f.name} < ${upper(b)}` : `${f.name} between '${a}' and '${b}'`);
+    if (!part) {
+      const before = rs ? I.steps.filter((x) => x.start < rs).reduce((x, y) => x + y.rows, 0) : null;
+      const values = I.steps.filter((x) => x.rows).length + (I.off ? 1 : 0);
+      const sql = [
+        `-- ${p.name} on ${f.name}: its first and its last value, its rows${rs ? ` before and from Reliable Since, ${day(rs)},` : ''}`,
+        '-- and what its values show of the step it takes.',
+        'select',
+        `  min(${f.name}) as first_value,`,
+        `  max(${f.name}) as last_value,`,
+        '  count(*) as row_count,',
+        ...(rs ? [`  countif(${f.name} < ${lower(rs)}) as rows_before_reliable_since,`] : []),
+        ...(ts ? [`  countif(time(${f.name}, 'Europe/Brussels') != '00:00:00') as rows_with_a_time,`, `  count(distinct extract(dayofweek from ${f.name} at time zone 'Europe/Brussels')) as weekdays`]
+          : [`  count(distinct ${f.name}) as value_count,`, `  countif(extract(dayofweek from ${f.name}) = 2) as values_on_a_monday`]),
+        `from ${TABLE(R)}`,
+      ];
+      const cols = [{ name: 'first_value', type: ts ? 'TIMESTAMP' : 'DATE' }, { name: 'last_value', type: ts ? 'TIMESTAMP' : 'DATE' }, { name: 'row_count', type: 'INT64' },
+        ...(rs ? [{ name: 'rows_before_reliable_since', type: 'INT64' }] : []),
+        ...(ts ? [{ name: 'rows_with_a_time', type: 'INT64' }, { name: 'weekdays', type: 'INT64' }] : [{ name: 'value_count', type: 'INT64' }, { name: 'values_on_a_monday', type: 'INT64' }])];
+      const row = [ts ? stamp(I.first) : iso(I.first), ts ? stamp(I.last) : iso(I.last), I.total, ...(rs ? [before] : []),
+        ...(ts ? [Math.round(I.total * 0.998), 7] : [values, values - (I.off ? 1 : 0)])];
+      return { sql, cols, rows: [row], partitions: `the whole of ${R.title}` };
+    }
+    const [a, b] = [part.from, part.to];
+    const inside = I.steps.filter((x) => x.start >= (I.step === 'week' ? iso(ms(a) - ((new Date(ms(a)).getUTCDay() + 6) % 7) * DAY) : a) && x.start <= b);
+    if (part.kind === 'period') {
+      const what = rs && b < rs ? 'before Reliable Since' : rs && a >= rs ? 'from Reliable Since' : 'all of it';
+      const months = new Map();
+      inside.forEach((x) => { const m = `${x.start.slice(0, 7)}-01`; months.set(m, (months.get(m) || 0) + x.rows); });
+      return {
+        sql: [`-- ${p.name} on ${f.name}, zoomed into a period, ${what}: its rows of ${span(a, b)}, per month.`,
+          'select', `  date_trunc(${ts ? dayOf(f.name, ts) : f.name}, month) as month,`, '  count(*) as row_count', `from ${TABLE(R)}`, `where ${within(a, b)}`, 'group by month', 'order by month'],
+        cols: [{ name: 'month', type: 'DATE' }, { name: 'row_count', type: 'INT64' }],
+        rows: [...months].map(([m, n]) => [m, n]),
+        what: `${span(a, b)}, ${what}`, whose: 'a period',
+        question: `The rows of ${f.name}, ${span(a, b)}, ${what}, per month.`,
+        partitions: `${months.size} months of ${R.title}, through ${f.name}`,
+      };
+    }
+    if (part.kind === 'off') {
+      const names = R.fields.map((x) => x.name);
+      const sources = [['app', 4, 4, 'office-1043'], ['web', 2, 2, 'office-1078'], ['phone', 1, 1, 'office-1043']];
+      return {
+        sql: [`-- ${p.name} on ${f.name}, zoomed into a value off its step: its rows of ${day(a)}, which is not a Monday.`,
+          'select', ...names.map((n, i) => `  ${n}${i === names.length - 1 ? '' : ','}`), `from ${TABLE(R)}`, `where ${f.name} = '${a}'`, 'order by lead_source'],
+        cols: R.fields.map((x) => ({ name: x.name, type: x.kind === 'date' ? (/_at$/.test(x.name) ? 'TIMESTAMP' : 'DATE') : x.kind === 'number' ? 'INT64' : 'STRING' })),
+        rows: sources.slice(0, I.off ? I.off.rows : 0).map(([src, leads, uniq, office]) => names.map((n) => ({ week_start: a, loaded_at: `${a} 06:10:00`, lead_source: src, office_id: office, lead_count: leads, unique_applicants: uniq })[n] ?? null)),
+        what: day(a), whose: 'a value off its step',
+        question: `Which rows of ${f.name} lie on ${day(a)}, off its step?`,
+        partitions: `${R.title}, through ${f.name}`,
+      };
+    }
+    // A selection: per step, a step without rows included; on a day per lead source, as Volume over time does.
+    if (I.step === 'day' && window.EDAV2.volume.has(which, f.name)) {
+      const v = volume(which, R, p, f, part);
+      return { ...v, whose: 'the selection', question: `Which lead sources make the rows of ${v.what} on ${f.name}?` };
+    }
+    const sql = [
+      `-- ${p.name} on ${f.name}, zoomed into what is selected on its chart: the rows of the weeks of ${span(a, b)},`,
+      '-- per week, a week without rows included.',
+      'with weeks as (', `  select ${f.name}`, `  from unnest(generate_date_array('${inside[0].start}', '${inside[inside.length - 1].start}', interval 1 week)) as ${f.name}`, '),',
+      'counted as (', '  select', `    ${f.name},`, '    count(*) as row_count', `  from ${TABLE(R)}`, `  where ${f.name} between '${inside[0].start}' and '${inside[inside.length - 1].start}'`, `  group by ${f.name}`, ')',
+      'select', `  ${f.name},`, '  coalesce(counted.row_count, 0) as row_count', 'from weeks', `left join counted using (${f.name})`, `order by ${f.name}`,
+    ];
+    return {
+      sql, cols: [{ name: f.name, type: 'DATE' }, { name: 'row_count', type: 'INT64' }],
+      rows: inside.map((x) => [x.start, x.rows]),
+      what: span(inside[0].start, inside[inside.length - 1].start), whose: 'the selection',
+      question: `The rows of ${f.name} per week, the weeks of ${span(inside[0].start, inside[inside.length - 1].start)}.`,
+      partitions: `${inside.length} weeks of ${R.title}, through ${f.name}`,
+    };
+  }
+
   // Another EDA-Probe, not designed in edaV2 yet: the values of its field counted, as a stand-in for its SQL. A date of
-  // the aggregate holds Mondays only, a row per week; Volume over time on it waits for a decision (OP-ED-50).
+  // the aggregate holds Mondays only, a row per week, its weeks as Date range has them; Volume over time on it waits for a
+  // decision (OP-ED-50).
   function generic(which, R, p, f) {
     const r = rng(f.name.length * 31 + p.id.length);
     const total = RES[which].rows;
@@ -131,7 +220,7 @@
       sql = ['select', `  ${dayOf(f.name, /_at$/.test(f.name))} as on_day,`, '  count(*) as row_count', `from ${TABLE(R)}`, 'group by on_day', 'order by on_day'];
       cols = [{ name: 'on_day', type: 'DATE' }, { name: 'row_count', type: 'INT64' }];
       rows = weekly
-        ? Array.from({ length: 52 }, (_, i) => [iso(ms('2025-12-08') + i * 7 * DAY), 32 - (r() < 0.12 ? 1 : 0)])
+        ? window.EDAV2.daterange.info(which, 'week_start').steps.filter((x) => x.rows).slice(-52).map((x) => [x.start, x.rows])
         : Array.from({ length: 365 }, (_, i) => [iso(ms('2025-12-05') + i * DAY), Math.round((total / 1100) * (0.7 + 0.6 * r()))]);
     } else {
       sql = ['select', `  ${f.name},`, '  count(*) as row_count', `from ${TABLE(R)}`, `group by ${f.name}`, 'order by row_count desc'];
@@ -149,16 +238,16 @@
 
   function queryOf(which, p, f, part, { big = false } = {}) {
     const R = window.EDAV2.model(which).R;
-    const v = p.id === 'volume' ? volume(which, R, p, f, part) : null;
+    const v = p.id === 'volume' ? volume(which, R, p, f, part) : p.id === 'daterange' ? daterange(which, R, p, f, part) : null;
     const x = v || generic(which, R, p, f);
     const on = v && part;
     return {
       name: on ? `${p.name} · ${x.what}` : `${p.name} · ${f.name}`,
-      question: !on ? `${p.name} on ${f.name}${v ? ': its rows per day.' : ', with its settings as they are.'}`
+      question: x.question || (!on ? `${p.name} on ${f.name}${p.id === 'volume' && v ? ': its rows per day.' : p.id === 'daterange' && v ? ': its first and last value, against today.' : ', with its settings as they are.'}`
         : part.kind === 'sel' ? `Which lead sources make the rows of ${x.what} on ${f.name}?`
-          : `The rows per day of ${f.name}, ${x.what}, as its chart shows them.`,
+          : `The rows per day of ${f.name}, ${x.what}, as its chart shows them.`),
       project: RES[which].project,
-      origin: `From the EDA: ${p.name} · ${f.name}${on ? `, ${part.kind === 'sel' ? 'the selection' : 'what the chart shows'}, ${x.what}` : ''},`,
+      origin: `From the EDA: ${p.name} · ${f.name}${on ? `, ${x.whose || (part.kind === 'sel' ? 'the selection' : 'what the chart shows')}, ${x.what}` : ''},`,
       ran: RES[which].ran,
       resources: resourcesOf(R),
       sql: x.sql, cols: x.cols, rows: x.rows,

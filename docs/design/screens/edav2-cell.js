@@ -17,7 +17,9 @@
     const dates = R.fields.filter((x) => x.kind === 'date' && x.name !== f.name).map((x) => x.name);
     return ({
       grain: [{ label: 'Fields of the Grain', type: 'fields', note: 'The Grain is the Resource\'s own: it changes in Edit Grain and relations.' }],
-      daterange: [{ label: 'Behind when the last date is older than', type: 'select', options: ['a day', 'two days', 'a week', 'two weeks'], value: R.type === 'aggregate' ? 'two weeks' : 'two days' }],
+      // Date range has one setting, at the head of its chart of the last 8 weeks, its default following the step the date
+      // takes (DEC-ED-90): the form only says where it is.
+      daterange: [{ label: 'Behind when older than', type: 'elsewhere', note: 'At the head of the chart of the last 8 weeks, beside its verdict. Its default follows the step the date takes: two days for a day, two weeks for a week, two months for a month.' }],
       // Volume over time has no settings: it counts the rows per day of the date (DEC-ED-81).
       volume: [],
       settling: [{ label: 'Compare with the run of', type: 'select', options: ['yesterday', 'a week ago'], value: 'yesterday' }],
@@ -50,6 +52,12 @@
     // Volume over time: its sentence, its chart, its common numbers and its strange cases come from edav2-volume.js. On
     // a date whose rows come once a week, its result waits for a decision (OP-ED-50).
     'leads|volume|created_at': { ran: 'Ran today at 06:40', chart: 'volume' },
+    // Date range: its sentence, its dates, its step and its last 8 weeks come from edav2-daterange.js (DEC-ED-87 to
+    // DEC-ED-92); drawn on created_at of Credit leads, up to date, and on week_start of Weekly lead volume, behind.
+    'leads|daterange|created_at': { ran: 'Ran today at 06:40', chart: 'daterange' },
+    'weekly|daterange|week_start': { ran: 'Ran today at 06:40', chart: 'daterange', on: '5 Dec 2026' },
+    'leads|daterange|updated_at': { generic: true, elsewhere: 'In this prototype Date range is drawn on created_at of Credit leads and on week_start of Weekly lead volume; on updated_at it is the same, with its own dates.' },
+    'weekly|daterange|loaded_at': { generic: true, elsewhere: 'In this prototype Date range is drawn on created_at of Credit leads and on week_start of Weekly lead volume; on loaded_at it is the same, with its own dates.' },
     'weekly|volume|week_start': { ran: 'Ran on 2 Dec 2026', generic: true, on: '2 Dec 2026',
       waits: 'week_start holds Mondays only: its rows come once a week, so counted per day six days in seven would look strange. Its result waits for a decision on such a date.' },
     'weekly|volume|loaded_at': { generic: true,
@@ -131,7 +139,7 @@
   // its drawing is the table of edav2-draw.js.
   const INTRO = {
     grain: ['If a row is not one thing, every count and sum over the table doubles up where it repeats, and nobody sees it in a total.', 'It counts the combinations of the fields of the Grain, and how many of them stand on more than one row.', 'Whether one row is one thing: how many combinations repeat, and on how many rows.'],
-    daterange: ['A table that stopped three weeks ago looks just like one loaded this morning: every report on it shows a calm last month.', 'It finds the first and the last date of the field, and sets the last against today.', 'From when to when the table runs, and whether its last date is recent, or how far it is behind.'],
+    daterange: ['A table that stopped three weeks ago looks just like one loaded this morning: every report on it shows a calm last month. And the months before Reliable Since look as solid as the rest.', 'It finds the first and the last value of the date, counts the rows before and from Reliable Since, finds the step the date takes, a day or a week, and sets its last value against today.', 'Whether the date is still loaded, since when it can be trusted and what step it takes, with its last 8 weeks.'],
     volume: ['A day without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm day, and every trend over it is wrong; a day far busier than the days around it may count something twice.', 'It counts the rows per day of the date, from its first day to today, and finds the days and periods that fall outside the 28 days around them.', 'The rows per day, drawn per day or per 7 to 28 days, the common numbers per block, and the strange cases: higher, lower or without rows.'],
     settling: ['A figure that still changes after it arrived makes last week\'s report disagree with this week\'s, and nobody knows which one holds.', 'It compares the field between two runs of the table, for the rows both runs hold.', 'How many rows changed since the earlier run, and how far back the changes reach.'],
     changes: ['A state that changes often tells a different story on each day you look at it.', 'It counts how often a row was updated, from the date it was last updated.', 'How many rows change, how often, and how long after they arrived.'],
@@ -207,11 +215,14 @@
       return `<nav class="c2-pager" aria-label="The EDA-Probes on ${f.name}">${go(on[at - 1], 'prev')}<span class="meta c2-pos">${at + 1} of ${on.length} on ${code(f.name)}</span>${go(on[at + 1], 'next')}</nav>`;
     }
 
+    // The setting of Date range, kept at the head of its chart: as chosen there once it ran, else its default to come.
+    const elsewhereValue = () => (result && !result.generic && window.EDAV2.daterange.has(key, f.name) ? window.EDAV2.daterange.limitOf(key, f.name) : 'follows the step of the date');
     function controls() {
       const rows = SETTINGS.map((st) => {
         let ctl = '';
         if (st.type === 'select') ctl = `<select data-set>${st.options.map((o) => `<option ${o === st.value ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
         if (st.type === 'text') ctl = `<input type="text" data-set placeholder="${st.placeholder}">`;
+        if (st.type === 'elsewhere') ctl = `<span class="c2-elsewhere"><b>${elsewhereValue()}</b><span class="meta c2-setnote">${st.note}</span></span>`;
         if (st.type === 'checks') ctl = st.options.map(([l, on]) => `<label class="c2-check"><input type="checkbox" data-set ${on ? 'checked' : ''}>${l}</label>`).join('');
         if (st.type === 'chips') ctl = `<span class="c2-chips">${st.values.length ? st.values.map((v) => `<span class="code-chip">${v}<button type="button" aria-label="Remove ${v}" data-set>×</button></span>`).join('') : `<span class="meta">${st.empty}</span>`}<button type="button" class="c2-add" data-set><i class="ph ph-plus"></i>${st.add}</button></span>`;
         if (st.type === 'fields') {
@@ -230,6 +241,7 @@
         if (st.type === 'checks') v = st.options.filter(([, on]) => on).map(([l]) => l).join(', ');
         if (st.type === 'fields') v = (g ? g.fields : [f.name]).join(', ');
         if (st.type === 'text') v = 'not set';
+        if (st.type === 'elsewhere') v = elsewhereValue();
         return `${st.label}: ${v}`;
       });
       return parts.length ? parts.join(' · ') : 'No settings: it runs on the field as it is';
@@ -290,7 +302,8 @@
     // over the whole width, its numbers in a strip under it; for Volume over time two halves under its chart instead, the
     // common numbers and the strange cases (DEC-ED-83). Under it, what is documented on this field: the Notes table, set
     // on this field and from this EDA-Probe, whose Notes the chart draws as well.
-    const factsOf = () => (result.chart === 'volume' ? window.EDAV2.volume.facts(key, f.name) : result);
+    const factsOf = () => (result.chart === 'volume' ? window.EDAV2.volume.facts(key, f.name)
+      : result.chart === 'daterange' ? window.EDAV2.daterange.facts(key, f.name) : result);
     const strip = (numbers) => `<dl class="c2-strip">${numbers.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
     function resultPane() {
       if (state === 'running') return '<section class="c2-result c2-running" aria-label="Result"><p><i class="ph ph-spinner-gap c2-spin"></i>Running ' + p.name + ' on ' + code(f.name) + '…</p></section>';
@@ -298,9 +311,12 @@
       const found = result.generic
         ? `<div class="c2-placeholder"><i class="ph ph-${result.waits ? 'hourglass-medium' : 'image-square'}"></i><p>${result.waits
           ? `The result of ${p.name} on ${code(f.name)}. ${result.waits.replace(f.name, code(f.name))}`
-          : `The result of ${p.name} on ${code(f.name)}: its sentence, chart and numbers are drawn once this EDA-Probe is designed in edaV2.`}</p></div>`
+          : result.elsewhere ? `The result of ${p.name} on ${code(f.name)}. ${result.elsewhere.replace(/\b(created_at|week_start|updated_at|loaded_at)\b/g, (n) => code(n))}`
+            : `The result of ${p.name} on ${code(f.name)}: its sentence, chart and numbers are drawn once this EDA-Probe is designed in edaV2.`}</p></div>`
         : result.chart === 'volume'
           ? `<p class="c2-says">${facts.says}</p><div class="vt" data-volume></div>`
+          : result.chart === 'daterange'
+            ? `<p class="c2-says" data-says>${facts.says}</p><div class="dr" data-daterange></div>`
           : `<p class="c2-says">${facts.says}</p>
           <div class="c2-chartbox"><div class="c2-chart">${CHARTS[result.chart]()}</div></div>
           ${strip(facts.numbers)}`;
@@ -319,14 +335,16 @@
     // write a Note on it with its Scope filled in, or dig into it. Before anything is selected, how to select, and how to
     // see another period.
     function selBar() {
-      if (!sel) return '<p class="c2-selhint"><i class="ph ph-cursor-click" aria-hidden="true"></i>Click a day, or drag over a stretch of days, to select it: then zoom into it in Query, write a Note on it or dig into it. Drag the handles of the zoom chart to see a shorter period, or drag its window to move it: at most 365 points at a time.</p>';
+      if (!sel) return `<p class="c2-selhint"><i class="ph ph-cursor-click" aria-hidden="true"></i>${chart && chart.hint ? chart.hint : 'Click a day, or drag over a stretch of days, to select it: then zoom into it in Query, write a Note on it or dig into it. Drag the handles of the zoom chart to see a shorter period, or drag its window to move it: at most 365 points at a time.'}</p>`;
       const fields = R.fields.map((x) => ({ name: x.name, type: x.kind === 'date' ? (/_at$/.test(x.name) ? 'TIMESTAMP' : 'DATE') : x.kind === 'number' ? 'INT64' : 'STRING' }));
       const n = (x, w) => `${x.toLocaleString('en-GB')} ${x === 1 ? w[0] : w[1]}`;
-      const counts = `${n(sel.days, ['day', 'days'])} · ${n(sel.rows, ['row', 'rows'])}${sel.current ? ' · with today, not complete' : ''}`;
+      // Volume over time counts days; Date range counts its steps, days or weeks, a week naming its ISO weeks.
+      const unit = sel.unit || 'day';
+      const counts = `${n(sel.unit ? sel.steps : sel.days, [unit, `${unit}s`])}${sel.weeks ? ` (${sel.weeks})` : ''} · ${sel.unit && !sel.rows ? 'no rows' : n(sel.rows, ['row', 'rows'])}${sel.current ? ` · with ${unit === 'week' ? 'this week' : 'today'}, not complete` : ''}`;
       return `<div class="c2-selon">
           <div class="c2-selt"><b>Selected:</b> ${window.RowFilter.sentence(sel.conds, fields)}<span class="meta">${counts}</span></div>
           <div class="c2-selacts">
-            <button type="button" class="btn-primary sm" data-query="sel" title="The rows of what is selected, per day and per lead source, in the query sheet"><i class="ph ph-magnifying-glass-plus"></i>Zoom into this</button>
+            <button type="button" class="btn-primary sm" data-query="sel" title="${sel.unit === 'week' ? 'The rows of what is selected, per week' : 'The rows of what is selected, per day and per lead source'}, in the query sheet"><i class="ph ph-magnifying-glass-plus"></i>Zoom into this</button>
             <button type="button" class="btn-quiet outline sm" data-selnote><i class="ph ph-note-pencil"></i>Write a Note</button>
             <a class="btn-quiet outline sm" href="eda-dig.html" title="Dig into the rows selected"><i class="ph ph-shovel"></i>Dig into it</a>
             <button type="button" class="icon-btn c2-selx" data-selclear aria-label="Clear the selection" title="Clear the selection"><i class="ph ph-x"></i></button>
@@ -351,10 +369,11 @@
       if (v) u.searchParams.set('query', v); else u.searchParams.delete('query');
       history.replaceState(history.state, '', u);
     }
-    function openQuery(what, how = 'now') {
+    function openQuery(what, how = 'now', at = null) {
       if (what === 'sel' && !sel) return;
-      if (what === 'view' && !chart) return;
-      const [from, to] = what === 'sel' ? [sel.from, sel.to] : what === 'view' ? chart.view() : [];
+      if (what === 'view' && !(chart && chart.view)) return;
+      if ((what === 'period' || what === 'off') && !at) return;
+      const [from, to] = what === 'sel' ? [sel.from, sel.to] : what === 'view' ? chart.view() : at || [];
       const part = what === 'field' ? null : { kind: what, from, to };
       const tag = part ? `${what}:${from}~${to}` : 'field';
       const id = `${key}.${p.id}.${f.name}.${tag}`;
@@ -403,6 +422,20 @@
         if (sel) chart.select(sel.range, true);
         drawSel();
       }
+      // The result of Date range, drawn again with the page; it keeps its setting and what was selected. Its setting
+      // changes the sentence and the folded block at once.
+      const dr = root.querySelector('[data-daterange]');
+      if (dr) {
+        chart = window.EDAV2.daterange.mount(dr, { which: key, field: f.name,
+          onSelect: (x) => { sel = x; drawSel(); },
+          onLimit: () => {
+            root.querySelector('[data-says]').innerHTML = factsOf().says;
+            root.querySelector('.c2-abt .meta').textContent = inShort();
+            const el = root.querySelector('.c2-elsewhere b'); if (el) el.textContent = elsewhereValue();
+          } });
+        if (sel) chart.select(sel.range, true);
+        drawSel();
+      }
       const host = root.querySelector('[data-notes]');
       if (host) window.EDAV2.notes(host, { which: key, fields: R.fields, field: f, probe: p, group: partners.length > 0, onRows: (rows) => chart && chart.setNotes(rows) });
       entering = false;
@@ -428,7 +461,7 @@
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-run]')) { run(); return; }
       const qb = e.target.closest('[data-query]');
-      if (qb) { openQuery(qb.dataset.query); return; }
+      if (qb) { openQuery(qb.dataset.query, 'now', qb.dataset.from ? [qb.dataset.from, qb.dataset.to] : null); return; }
       if (e.target.closest('[data-selclear]')) { sel = null; chart && chart.select(null); drawSel(); return; }
       if (e.target.closest('[data-selnote]')) { toast(`Write a Note: the sheet of a Note, its Scope filled in with what is selected on ${f.name}, from ${p.name}`); return; }
       if (e.target.closest('[data-seen]')) { seen = { by: who, on: 'today' }; state = ranAs('seen'); draw(); return; }
@@ -458,12 +491,12 @@
     // or selects it again.
     const back = new URLSearchParams(location.search).get('query');
     if (back && result && state !== 'running') {
-      const [, kind, from, to] = back.match(/^(view|sel):(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/) || [];
-      if (kind && chart) {
+      const [, kind, from, to] = back.match(/^(view|sel|period|off):(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/) || [];
+      if ((kind === 'period' || kind === 'off') && chart) openQuery(kind, 'shown', [from, to]);
+      else if (kind && chart) {
         if (kind === 'view') chart.show(from, to);
         else {
-          const [a, b] = chart.view();
-          if (to < a || from > b) chart.show(from, to);
+          if (chart.view) { const [a, b] = chart.view(); if (to < a || from > b) chart.show(from, to); }
           chart.select([Date.parse(`${from}T00:00:00Z`), Date.parse(`${to}T00:00:00Z`) + 86400000]);
         }
         if (kind === 'view' || sel) openQuery(kind, 'shown');

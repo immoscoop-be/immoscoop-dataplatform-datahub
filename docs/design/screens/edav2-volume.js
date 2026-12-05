@@ -444,6 +444,8 @@
     };
   }
 
+  // The theme of the charts of the EDA, shared with the other results drawn in ECharts, such as Date range.
+  window.EDAV2.chartTheme = themeOf;
   window.EDAV2.volume = {
     has: (which, field) => Boolean(seriesOf(which, field)),
     days: (which, field) => seriesOf(which, field).days.map((d) => ({ start: iso(d.t), rows: d.rows })),
