@@ -401,7 +401,7 @@
       {@const late = !isUpToDate(data)}
       {@const before = data.beforeReliable ?? 0}
       <div class="chart">
-        {#if data.first !== null && data.last !== null}<EdaDateRangeChart result={data} field={subject} ranAt={run.ranAt} />{/if}
+        {#if data.first !== null && data.last !== null}<EdaDateRangeChart result={data} field={subject} ranAt={result.ran?.at ?? run.ranAt} />{/if}
       </div>
       {#if data.first !== null && data.last !== null}
         <table class="numbers">
@@ -449,7 +449,7 @@
       {@const data = result.data as ImpossibleResult}
       {@const allowed = onlyValuesOf(data.rules.map((one) => one.rule))}
       <div class="chart">
-        <EdaImpossibleChart result={data} field={subject} ranAt={run.ranAt} onfinding={onfinding ? (value, at) => (breaking = { value, ...placed(at) }) : undefined} />
+        <EdaImpossibleChart result={data} field={subject} ranAt={result.ran?.at ?? run.ranAt} onfinding={onfinding ? (value, at) => (breaking = { value, ...placed(at) }) : undefined} />
         {#if data.where && data.where.date === null && data.where.combinations[0]}
           <!-- The rows as an example: the combination on the most rows of the value and the other Key Fields (TR-ED-15). -->
           {@const top = data.where.combinations[0]}

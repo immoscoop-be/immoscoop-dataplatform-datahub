@@ -27,7 +27,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 17 (1 proposed, 16 implemented) | 4 (4 implemented) | 13 | 2 (1 open, 1 done) |
 | [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 8 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
-| [EDA](functional/15-eda.md) | 27 (27 implemented) | – | 76 | 42 (9 open, 33 done) |
+| [EDA](functional/15-eda.md) | 27 (27 implemented) | – | 77 | 42 (9 open, 33 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
 | [Claude](functional/17-claude.md) | 43 (1 proposed, 42 implemented) | 5 (5 implemented) | 24 | 12 (7 open, 5 done) |
 | [Localisation](non-functional/localisation.md) | 12 (8 specified, 3 implemented, 1 withdrawn) | – | – | – |
@@ -41,7 +41,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Lenses: technical requirements](technical/09-lenses.md) | 11 (11 implemented) | – | – | – |
 | [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md) | 10 (10 implemented) | – | – | – |
 | [Conversations: technical requirements](technical/14-conversations.md) | 5 (5 implemented) | – | – | – |
-| [EDA: technical requirements](technical/15-eda.md) | 17 (17 implemented) | – | – | – |
+| [EDA: technical requirements](technical/15-eda.md) | 18 (18 implemented) | – | – | – |
 | [Learning: technical requirements](technical/16-learning.md) | 10 (10 implemented) | – | – | – |
 
 ## Functional requirements
@@ -864,6 +864,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-ED-17](technical/15-eda.md#tr-ed-17) | eda runs a segment of Distribution of numbers on the bins of its number | Implemented | [FR-ED-27](functional/15-eda.md#fr-ed-27), [DEC-ED-68](functional/15-eda.md#dec-ed-68), [DEC-ED-69](functional/15-eda.md#dec-ed-69), [DEC-ED-70](functional/15-eda.md#dec-ed-70), [DEC-ED-71](functional/15-eda.md#dec-ed-71), [DEC-ED-72](functional/15-eda.md#dec-ed-72), [DEC-ED-73](functional/15-eda.md#dec-ed-73), [DEC-ED-75](functional/15-eda.md#dec-ed-75) | [7adef50](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/7adef501a0acb7d24fa95a4a531a24fd5c260533) refs, 2026-12-04<br>[0b82e7e](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/0b82e7ef93687cf9b08fe80db0eaa10f7479058f) implements, 2026-12-03 |
 | [TR-ED-14](technical/15-eda.md#tr-ed-14) | eda takes a field out of an EDA-Probe, and what was recorded from it drops | Implemented | [DEC-ED-40](functional/15-eda.md#dec-ed-40), [DEC-UX-386](../design/principles.md#dec-ux-386), [DEC-UX-397](../design/principles.md#dec-ux-397) | [2595946](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/2595946d775359a9b9be01576241f783675b23b7) implements, 2026-12-02 |
 | [TR-ED-15](technical/15-eda.md#tr-ed-15) | eda runs Impossible values on the rules of each field | Implemented | [FR-ED-25](functional/15-eda.md#fr-ed-25), [DEC-ED-28](functional/15-eda.md#dec-ed-28), [DEC-ED-30](functional/15-eda.md#dec-ed-30), [DEC-ED-48](functional/15-eda.md#dec-ed-48), [DEC-ED-49](functional/15-eda.md#dec-ed-49), [DEC-ED-57](functional/15-eda.md#dec-ed-57) | [b370414](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/b370414a935917582267b9173cf3dfdef5246e35) implements, 2026-12-03<br>[b6d32f5](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/b6d32f54dd20dd667149d77ea8bddbfd78aed401) refs, 2026-12-03<br>[39aed68](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/39aed68bf90f2199752100aa1b12625039283e19) implements, 2026-12-03<br>[d72b775](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/d72b77533bfae536fd3eb15ba986f803c593a863) refs, 2026-12-03 |
+| [TR-ED-18](technical/15-eda.md#tr-ed-18) | eda runs an EDA-Probe on some of its fields, and keeps the last result of each | Implemented | [DEC-ED-77](functional/15-eda.md#dec-ed-77) | – |
 
 ### [Learning: technical requirements](technical/16-learning.md)
 

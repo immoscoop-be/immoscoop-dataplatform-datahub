@@ -321,7 +321,7 @@
               <div class="c2-panebody">${controls()}</div>
             </details>
             ${formOpen ? '' : summary()}
-            <div class="c2-run">${changed ? '<p class="c2-changed"><i class="ph ph-arrow-clockwise"></i>Changed since its last run: run it again to see the result of the new settings.</p>' : ''}<button type="button" class="${changed ? 'btn-primary' : 'btn-quiet outline'} sm" data-run ${state === 'running' ? 'disabled' : ''}>Run again</button><span class="meta">Reads about ${READS[key]}</span></div>
+            <div class="c2-run">${changed ? '<p class="c2-changed"><i class="ph ph-arrow-clockwise"></i>Changed since its last run: run it again to see the result of the new settings.</p>' : ''}<button type="button" class="${changed || state === 'changed' ? 'btn-primary' : 'btn-quiet outline'} sm" data-run ${state === 'running' ? 'disabled' : ''}>Run again</button><span class="meta">Reads about ${READS[key]}</span></div>
             <button type="button" class="c2-off" data-off>Take it off ${code(f.name)}</button>
           </aside>
           <div class="c2-main">${resultCard()}${next}</div>

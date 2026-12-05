@@ -125,6 +125,8 @@
   const cellNow = $derived<CellState>(field ? cellState(view, probe, field) : 'na');
   const result = $derived(resultOf(view, probe, name));
   const lastRun = $derived(shown?.lastRun ?? null);
+  /** The last run as it ran on this field: each field keeps the result of its own last run (DEC-ED-77). */
+  const ownRun = $derived(lastRun && result?.ran ? { ...lastRun, ranAt: result.ran.at, ranBy: result.ran.by, bytes: result.ran.bytes } : lastRun);
   const subject = $derived(subjectOf(probe, name));
   /** The fields that share its result: the Grain on The Grain holds. */
   const group = $derived(groupOf(view, probe, name));
@@ -140,8 +142,10 @@
   const stateOf = (other: ProbeKey): CellState => (field ? cellState(view, other, field) : 'na');
 
   // ----------------------------------------------------------------------------------------------------------------
-  // The fields a run is set on: those the EDA-Probe is set on, this one added; the Grain for The Grain holds.
+  // The fields a run is set on: those the EDA-Probe is set on, this one added; the Grain for The Grain holds. It runs
+  // on this field alone, the Grain for The Grain holds: the other fields keep their results (DEC-ED-77).
   const runFields = $derived(probe === 'grainHolds' ? grain : [...new Set([...(shown?.added ? shown.fields : []), name])]);
+  const runOn = $derived(probe === 'grainHolds' ? grain : [name]);
   const fresh = $derived(!(shown?.added && (probe === 'grainHolds' || shown.fields.includes(name))));
   /** Date range and Volume over time on a Resource whose model type names no date: they wait, or run on dates added. */
   const blocked = $derived(shown?.applies.block && !(shown.applies.block === 'noRoleDate' && (probe === 'dateRange' || probe === 'volumeOverTime')) ? shown.applies.block : null);
@@ -162,7 +166,7 @@
   const weighedNow = $derived.by((): string | null => {
     const set = shown?.params.weighedBy;
     if (typeof set === 'string' || set === null) return set;
-    const ran = (lastRun?.results[0]?.data as CategoriesResult | undefined)?.weighedBy;
+    const ran = ((result ?? lastRun?.results[0])?.data as CategoriesResult | undefined)?.weighedBy;
     if (ran !== undefined) return ran;
     return (adding.find((one) => one.keyField) ?? adding[0])?.name ?? null;
   });
@@ -198,7 +202,8 @@
     return known ? rulesStart(known, shown?.params) : [];
   };
   const rulesOf = (one: string): ImpossibleRule[] => (one === name && ruled ? ruled : startOf(one));
-  const unruled = $derived(impossible ? ruleless(runFields, rulesOf) : []);
+  /** A field it runs on without a rule: the run waits for one (DEC-ED-30), as eda waits only for the fields it runs on. */
+  const unruled = $derived(impossible ? ruleless(runOn, rulesOf) : []);
   let needsRule = $state<string[]>([]);
   let ruleOpen = $state(false);
   let found = $state<Record<string, FoundValues>>({});
@@ -345,7 +350,7 @@
     failed = false;
     needsRule = [];
     aboutOpen = false;
-    const ask: RunAsk = { fields: [...runFields], ...(params ? { params } : {}), ...(approved ? { approve: true } : {}) };
+    const ask: RunAsk = { fields: [...runFields], runOn: [...runOn], ...(params ? { params } : {}), ...(approved ? { approve: true } : {}) };
     try {
       const answer = await client.run(id, probe, ask);
       if (answer.state === 'ran') {
@@ -695,7 +700,7 @@
           {@render settings()}
           <div class="formf">
             {@render runButton(t(fresh ? 'edaV2.run.apply' : 'eda.run'), true)}
-            <span class="meta">{runFields.length > 1 ? t('edaV2.run.others', { count: runFields.length - 1 }) : t('edaV2.run.reads')}</span>
+            <span class="meta">{t('edaV2.run.reads')}</span>
           </div>
           {@render notes()}
         </form>
@@ -716,8 +721,8 @@
             {/if}
             <div class="run">
               {#if changed}<p class="changed"><Icon name="arrow-clockwise" />{t('edaV2.run.changed')}</p>{/if}
-              {@render runButton(t('eda.run.again'), changed)}
-              {#if lastRun}<span class="meta">{t('eda.result.ran', { when: when(lastRun.ranAt, language), name: lastRun.ranBy.name, bytes: formatBytes(lastRun.bytes, language) })}</span>{/if}
+              {@render runButton(t('eda.run.again'), changed || cellNow === 'changed')}
+              {#if ownRun}<span class="meta">{t('eda.result.ran', { when: when(ownRun.ranAt, language), name: ownRun.ranBy.name, bytes: formatBytes(ownRun.bytes, language) })}</span>{/if}
               {@render notes()}
             </div>
             {#if removable}<button type="button" class="off" onclick={() => ((removeFailed = false), (removing = true))}>{t('edaV2.off')} <code>{name}</code></button>{/if}
@@ -726,12 +731,12 @@
           <div class="main">
             {#if running}
               <div class="frame running"><p><Loading inline /> {t('edaV2.running', { probe: probeName, field: name })}</p></div>
-            {:else if result && lastRun}
+            {:else if result && ownRun}
               <div class="frame result">
                 <EdaResult
                   {probe}
                   {result}
-                  run={lastRun}
+                  run={ownRun}
                   resource={view.resource}
                   {recorded}
                   cardHref={(part) => resourcePath(id, part)}
@@ -1021,7 +1026,7 @@
   .st { display: inline-flex; line-height: 1; }
   .st-open, .st-coming { color: color-mix(in srgb, var(--text-muted) 75%, transparent); }
   .st-needed, .st-toread { color: var(--signal-warn); }
-  .st-notrun { color: var(--text-secondary); }
+  .st-notrun, .st-changed { color: var(--text-secondary); }
   .st-nothing { color: var(--text-muted); }
   .st-expected { color: var(--col-teal-ink); }
   .st-known { color: var(--col-slate); }

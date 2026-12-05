@@ -88,6 +88,19 @@ describe('the grid of edaV2: a field per row, an EDA-Probe per column', () => {
     expect(cellState(view, 'grainHolds', WEEK)).toBe('toread');
   });
 
+  it('says of a result made with other settings for every field than it is set on now that it changed since its run, and does not count it (DEC-ED-77)', () => {
+    const outdated = { ...result('lead_source', 'judge', 'problem'), outdated: true } as ResultView;
+    const changed = {
+      ...view,
+      probes: view.probes.map((one) => (one.key === 'distributionOfCategories' ? { ...one, lastRun: ran(['lead_source'], [outdated]) } : one)),
+    } as Pick<EdaView, 'resource' | 'probes'>;
+    // Before its reading: the result it was read on is no longer one of the settings now.
+    expect(cellState(changed, 'distributionOfCategories', SOURCE)).toBe('changed');
+    const counts = countsOf(changed);
+    expect(counts).toMatchObject({ changed: 1, problem: 0 });
+    expect(needsYou(counts)).toBe(needsYou(countsOf(view)) - 1);
+  });
+
   it('reads the result of a field only from a last run that covered it', () => {
     expect(subjectOf('grainHolds', 'lead_id')).toBe('');
     expect(subjectOf('nullsPerKeyField', 'lead_id')).toBe('lead_id');

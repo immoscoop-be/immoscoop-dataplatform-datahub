@@ -12,9 +12,14 @@
     not drawn again here: the Overview tab opens the current one, resource-overview.html.
   - The grid: a row per field, a column per EDA-Probe that applies to at least one field, grouped by EDA-Step; every
     EDA-Probe is applied to a field, or to a group of fields that share one result. The field and its type stay on the
-    left and the head on top; the names of the EDA-Probes are turned. Nine states per cell. The legend above it is the
+    left and the head on top; the names of the EDA-Probes are turned. Ten states per cell. The legend above it is the
     filter on states, in three groups, Needs you, Fine and Not done yet, each with its count of results; there is no
     filter on the EDA-Step (Max). The icons have no background, and the grid has no note under it (Max).
+  - A run from a cell runs on that field alone; the other fields keep the result of their own last run (DEC-ED-77).
+    A setting that holds for every field, the measure of Volume over time, what Distribution of categories weighs by
+    and the lists of Disguised nulls, changed on one field, leaves the result of another field made with the old one
+    Changed since its run, in Not done yet, with Run again as the main button on its page; it is not in the count of
+    the tab (loaded_at on Volume over time here).
   - Hovering a cell lights up that cell and the name of its EDA-Probe, without a border in the cell; the other cells of
     the column stay white (Max). A cell of a group also lights up the other fields of that group.
   - A click on a cell opens its page (?cell=probe.field), one EDA-Probe on one field: its own settings, its own query,
@@ -163,6 +168,7 @@
  <a class="seg" href="?cell=volume.week_start">A problem</a>
  <a class="seg" href="?cell=nulls.lead_count">Nothing found</a>
  <a class="seg" href="?cell=nulls.office_id">Not run</a>
+ <a class="seg" href="?cell=volume.loaded_at">Changed since its run</a>
  <a class="seg" href="?cell=grain.week_start">Group of two</a>
  <a class="seg" href="?resource=leads&amp;cell=correlations.loan_amount">Group of three</a>
 </div>
