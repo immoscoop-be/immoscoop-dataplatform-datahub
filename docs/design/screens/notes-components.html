@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  Screen: the components of Notes, drawn on 2026-12-05 for Max as a proposal (OP-UX-156), before they are put into the
-  screens. A Note is what the Owner Unit or the Data Team know about specific rows or fields of a Resource: an
+  Screen: the components of Notes, drawn on 2026-12-05 for Max as a proposal (OP-UX-156) and decided as drawn
+  (DEC-UX-423), before they are put into the screens. A Note is what the Owner Unit or the Data Team know about specific rows or fields of a Resource: an
   Observation, a Gap or an Issue, with a scope a query can use, a Note Code, a title and a body (DEC-RC-37 to DEC-RC-42,
   DEC-ED-78). The page shows each component on its own, in its states, with the data of Weekly lead volume:
-  1 · Note Code: the chip of a Note, by type, in force or not; a code with an old prefix leads to the Note as it is now.
+  1 · Note Code: the chip of a Note, by type, in force or not. A Note keeps its kind and so its code (DEC-UX-423).
   2 · Scope: which rows, with the Row filter (row-filter.html, DEC-RC-44), and which fields it is about; and the scope
       as a sentence, with the condition of a query it becomes, folded.
   3 · Notes table: the one table that lists Notes, a component of its own (notes-table.js and notes-table.css): above
@@ -13,8 +13,8 @@
       it starts without a filter, and on the page of an EDA cell, where it starts on that field and from that
       EDA-Probe.
   4 · Note sheet: one sheet from the right to read, write and change a Note, opened from a row or from Add a Note.
-  The switches: ?sheet=new, ?sheet=read&note=212, ?sheet=edit&note=188, ?code=OBS-212 (a code with an old prefix),
-  ?context=eda, ?as=reader (who may not write Notes), ?filter=open (the filter form of the table open), ?theme=dark.
+  The switches: ?sheet=new, ?sheet=read&note=212, ?sheet=edit&note=188, ?context=eda,
+  ?as=reader (who may not write Notes), ?filter=open (the filter form of the table open), ?theme=dark.
   Requirements: none yet: they follow the screens.
 -->
 <html lang="en">
@@ -146,13 +146,9 @@
   <!-- ───────────── 1 · Note Code ───────────── -->
   <section class="nc-sec card" aria-labelledby="h-code">
     <h2 id="h-code"><span class="n">1</span>Note Code</h2>
-    <p class="lead">The chip of a Note wherever it is named: its type as icon and colour, and its code. A click opens the Note in its sheet; its menu copies the code. A Note that is no longer in force, a fixed Issue or a closed Gap, is muted and struck through. Its number never changes; its prefix follows its type (<a href="../../requirements/functional/05-resource-card.md#dec-rc-39">DEC-RC-39</a>).</p>
+    <p class="lead">The chip of a Note wherever it is named: its type as icon and colour, and its code. A click opens the Note in its sheet; its menu copies the code. A Note that is no longer in force, a fixed Issue or a closed Gap, is muted and struck through. A Note keeps its kind, so its code never changes: a Note of another kind after all is closed or removed, and a new Note is added (<a href="../principles.md#dec-ux-423">DEC-UX-423</a>).</p>
     <div class="frame">
       <div class="spec" id="code-spec"></div>
-    </div>
-    <div class="frame">
-      <p class="frame-title">A code with an old prefix, opened from an old result or message</p>
-      <div class="callout"><i class="ph ph-arrow-bend-down-right" aria-hidden="true"></i><span><b class="mono">OBS-212</b> is now <b class="mono">ISS-212</b>: an Issue since 23 Nov 2026, made one by Dirk Vos. It opens as it is now.</span><button class="btn-quiet outline" type="button" data-open-code="OBS-212">Open ISS-212</button></div>
     </div>
     <div class="frame">
       <p class="frame-title">In a text, such as a Message or the body of another Note: a code becomes its chip</p>
@@ -233,7 +229,7 @@
       body: 'The CRM sent no source between **2 and 15 March 2026**, while it moved to its new export. The leads are there; only their source is missing.\n\nUse `lead_channel` for those weeks. The Data Team asked the CRM team to send them again.',
       where: [{ field: 'week_start', op: 'between', values: ['2026-03-02', '2026-03-15'] }, { field: 'lead_source', op: 'isNull', values: [] }], about: ['lead_source'],
       origin: { kind: 'eda', probe: 'Nulls per Key Field', field: 'lead_source', run: '2026-11-21' },
-      history: [['Added by An Claes', '21 Nov 2026', 'as an Observation, from the EDA'], ['Made an Issue by Dirk Vos', '23 Nov 2026', 'OBS-212 became ISS-212'], ['Linked to the Signal of Karel Leys', '23 Nov 2026', '']], by: 'An Claes', at: '2026-11-21' },
+      history: [['Added by An Claes', '21 Nov 2026', 'from the EDA'], ['Linked to the Signal of Karel Leys', '23 Nov 2026', '']], by: 'An Claes', at: '2026-11-21' },
     { n: 187, type: 'gap', status: 'open', title: 'No leads from the source partner before March 2025',
       body: 'The partner feed started on 1 March 2025; before that, no partner leads were loaded.',
       where: [{ field: 'week_start', op: 'le', values: ['2025-02-28'] }, { field: 'lead_source', op: 'eq', values: ['partner'] }], about: [],
@@ -328,8 +324,8 @@
   }
   const drawTable = () => table.redraw();
   $('#ctx').addEventListener('click', (e) => { const b = e.target.closest('[data-ctx]'); if (!b) return; ctx = b.dataset.ctx; mountTable(); });
-  document.addEventListener('click', (e) => { const b = e.target.closest('[data-open], [data-open-code]'); if (!b || b.closest('#table') || b.closest('#sheet')) return;
-    if (b.dataset.openCode) openSheet('read', +b.dataset.openCode.split('-')[1], b.dataset.openCode); else openSheet('read', +b.dataset.open); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-open]'); if (!b || b.closest('#table') || b.closest('#sheet')) return;
+    openSheet('read', +b.dataset.open); });
 
   // ── 4 · Note sheet ──
   const sheet = $('#sheet'); const back = $('#back');
@@ -344,13 +340,12 @@
     if (o.kind === 'claude') return '<p class="origin-line"><i class="ph ph-sparkle" aria-hidden="true"></i><span>Written by Claude, through the MCP</span></p>';
     return `<p class="origin-line"><i class="ph ph-pencil-simple-line" aria-hidden="true"></i><span>${n ? 'Written here' : 'Written here, by you'}</span></p>`;
   }
-  function openSheet(m, n, asked) {
+  function openSheet(m, n) {
     lastFocus = document.activeElement; mode = m; mdView = 'write';
     if (m === 'new') {
       const cell = cellOf();
       draft = { n: 221, type: '', status: 'open', title: '', body: '', where: [], about: cell ? [cell.field] : [], origin: cell ? { kind: 'eda', probe: cell.probe, field: cell.field, run: cell.run } : { kind: 'web' }, isNew: true };
     } else draft = structuredClone(noteOf(n));
-    if (m === 'read' && asked && asked !== codeOf(draft)) draft.asked = asked;
     drawSheet(); sheet.hidden = false; back.hidden = false; sheet.focus();
   }
   function closeSheet() { sheet.hidden = true; back.hidden = true; draft = null; if (lastFocus) lastFocus.focus(); }
@@ -367,7 +362,6 @@
         <div class="top"><h2 id="sheet-title">${esc(d.title)}</h2><button type="button" class="x" data-act="close" aria-label="Close"><i class="ph ph-x" aria-hidden="true"></i></button></div>
         <div class="marks">${chip(d)}<span>${t.name}${d.status ? ` · <span class="nstatus ${d.status}">${STATUS[d.status]}</span>` : ''}</span><button type="button" class="linkish" data-act="copy">Copy the code</button></div>
         <div class="body">
-          ${d.asked ? `<div class="callout"><i class="ph ph-arrow-bend-down-right" aria-hidden="true"></i><span><b class="mono">${esc(d.asked)}</b> is now <b class="mono">${codeOf(d)}</b>: an ${t.name} since 23 Nov 2026.</span></div>` : ''}
           ${d.body ? `<div class="md">${md(d.body)}</div>` : ''}
           <div class="frame"><p class="frame-title">Where it holds</p>${sentence(d)}${sqlFold(d)}</div>
           ${originLine(d.origin, d)}
@@ -378,15 +372,14 @@
     }
     const statusPart = d.isNew || !t?.statuses ? '' : `<div class="part"><p class="p-label">Status</p><span class="segs" role="radiogroup" aria-label="Status">${t.statuses.map((s) => `<button type="button" class="seg${d.status === s ? ' on' : ''}" data-st="${s}">${STATUS[s]}</button>`).join('')}</span></div>`;
     const before = noteOf(d.n);
-    const typeChanged = !d.isNew && before && d.type && before.type !== d.type;
     const ready = readyOf(d);
     sheet.innerHTML = `
       <div class="crumb">Weekly lead volume <i class="ph ph-caret-right" aria-hidden="true"></i> ${d.isNew ? 'A new Note' : `Change ${codeOf(before)}`}</div>
       <div class="top"><h2 id="sheet-title">${d.isNew ? 'Add a Note' : 'Change the Note'}</h2><button type="button" class="x" data-act="close" aria-label="Close"><i class="ph ph-x" aria-hidden="true"></i></button></div>
       <div class="body">
-        <div class="part"><p class="p-label">What kind of Note</p><p class="p-hint">From what simply is, to what needs fixing.</p>
-          <div class="types" role="radiogroup" aria-label="Type">${Object.entries(TYPES).map(([k, x]) => `<button type="button" role="radio" class="tcard t-${k}" aria-checked="${d.type === k}" data-type="${k}"><i class="${x.icon}" aria-hidden="true"></i><span><b>${x.name}</b><span>${x.says}</span></span></button>`).join('')}</div>
-          ${typeChanged ? `<div class="callout" style="margin-top:8px"><i class="ph ph-info" aria-hidden="true"></i><span>Its code becomes <b class="mono">${TYPES[d.type].prefix}-${d.n}</b>; <span class="mono">${codeOf(before)}</span> keeps leading here.</span></div>` : ''}</div>
+        ${d.isNew ? `<div class="part"><p class="p-label">What kind of Note</p><p class="p-hint">From what simply is, to what needs fixing.</p>
+          <div class="types" role="radiogroup" aria-label="Type">${Object.entries(TYPES).map(([k, x]) => `<button type="button" role="radio" class="tcard t-${k}" aria-checked="${d.type === k}" data-type="${k}"><i class="${x.icon}" aria-hidden="true"></i><span><b>${x.name}</b><span>${x.says}</span></span></button>`).join('')}</div></div>`
+          : `<div class="part"><p class="p-label">What kind of Note</p><div class="marks">${chip(d)}<span>${t.name}</span></div><p class="p-hint" style="margin-top:6px">A Note keeps its kind. Of another kind after all? Close or remove this one, and add a new Note.</p></div>`}
         ${statusPart}
         <div class="part"><p class="p-label">Title</p><p class="p-hint">One line, shown with its code wherever Notes are listed.</p><input class="title" data-k="title" value="${esc(d.title)}" placeholder="What is it, in one line?" maxlength="120"></div>
         <div class="part"><p class="p-label">Explanation <span class="meta" style="display:inline">· optional, in Markdown</span></p>
@@ -420,11 +413,11 @@
     if (['fixed', 'wontfix', 'closed', 'open'].includes(a)) { const n = noteOf(d.n); n.status = a; n.history.push([`${STATUS[a] === 'Open' ? 'Opened again' : STATUS[a]} by you`, '5 Dec 2026', '']); draft = structuredClone(n); drawSheet(); drawTable(); return; }
     if (a === 'save') {
       if (d.isNew) { delete d.isNew; d.by = 'you'; d.at = '2026-12-05'; d.history = [['Added by you', '5 Dec 2026', d.origin.kind === 'eda' ? 'from the EDA' : '']]; NOTES.push(d); }
-      else { const n = noteOf(d.n); const was = codeOf(n); Object.assign(n, d, { history: [...n.history, ['Changed by you', '5 Dec 2026', was !== codeOf(d) ? `${was} became ${codeOf(d)}` : '']] }); }
+      else { const n = noteOf(d.n); Object.assign(n, d, { history: [...n.history, ['Changed by you', '5 Dec 2026', '']] }); }
       noteOf(d.n).where = RF.stored(d.where);
       mode = 'read'; draft = structuredClone(noteOf(d.n)); drawSheet(); drawTable(); toast(`${codeOf(draft)} saved`); return;
     }
-    if (b.dataset.type) { d.type = b.dataset.type; if (!d.isNew) { const st = TYPES[d.type].statuses; d.status = st ? (st.includes(d.status) ? d.status : 'open') : null; } else d.status = TYPES[d.type].statuses ? 'open' : null; drawSheet(); return; }
+    if (b.dataset.type && d.isNew) { d.type = b.dataset.type; d.status = TYPES[d.type].statuses ? 'open' : null; drawSheet(); return; }
     if (b.dataset.st) { d.status = b.dataset.st; drawSheet(); return; }
     if (b.dataset.mdview) { mdView = b.dataset.mdview; drawSheet(); return; }
     if (b.dataset.md) { const ta = $('textarea', sheet); if (!ta) return; const s = ta.selectionStart; const e2 = ta.selectionEnd; const m = b.dataset.md; const sel = ta.value.slice(s, e2) || 'text';
@@ -437,9 +430,8 @@
 
   // The switches
   mountTable();
-  const asked = params.get('sheet'); const code = params.get('code');
-  if (code) openSheet('read', +code.split('-')[1], code);
-  else if (asked === 'new') openSheet('new');
+  const asked = params.get('sheet');
+  if (asked === 'new') openSheet('new');
   else if (asked === 'read' || asked === 'edit') openSheet(asked === 'edit' ? 'edit' : 'read', +(params.get('note') || 212));
 })();
 </script>
