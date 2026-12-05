@@ -57,6 +57,8 @@
       cell: (r, i) => (i === 1 ? txt(1, r, ['2 Nov', '4 Nov', '9 Nov', '3 Dec', '3 Dec', '4 Dec'][r], r > 2 ? 'dw-written warn small' : 'dw-written small') : i === 2 ? pill(2, r, ['slate', 'olive', 'slate', 'magenta', 'teal', 'magenta'][r]) : null),
       after: () => bracket(3, 5),
       says: ['when each row last changed, and how often', 'judge'] },
+    // Nulls as the current EDA draws it, empty cells counted per field. It gives way to the design of DEC-ED-95 to
+    // DEC-ED-105, the empty rows grouped by the Key Fields; a drawing of that is not made yet.
     nulls: { cols: ['id', 'date', 'number', 'text'], on: [2, 3], empties: ['3:2', '1:3', '4:3'],
       cell: (r, i) => (i >= 2 ? pill(i, r, on2(i)) : null),
       says: ['empty cells, counted per field', 'warn'] },
@@ -64,10 +66,6 @@
       cells: { '1:3': 'n/a', '3:1': '9999-12-31', '4:3': 'unknown' },
       cell: (r, i) => (i === 1 || i === 3 ? pill(i, r, on2(i)) : null),
       says: ['filled, but with nothing in it', 'warn'] },
-    cluster: { cols: ['id', 'date', 'number', 'text'], on: [2, 3], empties: ['2:2', '3:2', '2:3', '3:3'],
-      cell: (r, i) => (i === 1 ? txt(1, r, PERIOD(r), 'dw-period') : i >= 2 ? pill(i, r, on2(i)) : null),
-      after: () => bracket(2, 3),
-      says: ['the gaps gather in one period', 'warn'] },
     numbers: { cols: ['id', 'date', 'number', 'text'], on: [2],
       cell: (r, i) => (i === 2 ? bar(2, r, r === 3 ? 'bordeaux' : 'slate', [10, 14, 8, 44, 12, 18][r]) : null),
       after: () => `<line class="dw-median" x1="${cx(2) - 10}" y1="52" x2="${cx(2) - 10}" y2="160"/><line class="dw-mean" x1="${cx(2) - 6}" y1="52" x2="${cx(2) - 6}" y2="160"/>`,

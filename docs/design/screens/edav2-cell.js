@@ -11,7 +11,10 @@
 
   // The settings of an EDA-Probe on one field. A select, values as chips, boxes to tick, or the fields of a group.
   const MATCHED = { lead_source: 'Lead sources', office_id: 'Offices', applicant_id: 'Applicants', postal_code: 'Postal codes' };
-  function settingsOf(p, f, R) {
+  function settingsOf(p, f, R, which) {
+    // Nulls groups the empty rows of the field by every other Key Field, each ticked by default (DEC-ED-101); the field
+    // is never one of its own Key Fields. Whether it is a setting of each field is OP-ED-57.
+    const keys = p.id === 'nulls' ? window.EDAV2.nulls.keysOf(which, f.name) : [];
     const texts = R.fields.filter((x) => x.kind === 'text' && x.name !== f.name).map((x) => x.name);
     const segment = (label) => ({ label, type: 'select', options: ['None', ...texts], value: 'None' });
     const dates = R.fields.filter((x) => x.kind === 'date' && x.name !== f.name).map((x) => x.name);
@@ -24,7 +27,7 @@
       volume: [],
       settling: [{ label: 'Compare with the run of', type: 'select', options: ['yesterday', 'a week ago'], value: 'yesterday' }],
       disguised: [{ label: 'Values that stand for nothing', type: 'chips', values: ['unknown', 'n/a', '-', '(empty text)'], add: 'Add a value' }],
-      cluster: [{ label: 'Look where they gather per', type: 'select', options: ['period', 'segment'], value: 'period' }],
+      nulls: keys.length ? [{ label: 'Group the empty rows by', type: 'checks', code: true, options: keys, note: 'Every Key Field by default; one left out leaves the treemap and the table.' }] : [],
       numbers: [{ label: 'Bins', type: 'select', options: ['Automatic', 'A width of 10', 'A width of 50'], value: 'Automatic' }, segment('Per segment')],
       categories: [{ label: 'Show', type: 'select', options: ['The 20 most frequent values', 'The 50 most frequent values', 'Every value'], value: 'The 20 most frequent values' }],
       share: [segment('Per segment')],
@@ -67,11 +70,12 @@
       numbers: [['Standard deviation', '41.8'], ['Middle half', '2 to 21'], ['Spread against the mean', '1.87']],
       says: 'The values lie far apart: the standard deviation, 41.8, is almost twice the mean, and the middle half runs from 2 to 21 only.',
     },
-    'weekly|nulls|lead_count': {
-      ran: 'Ran today at 06:40', chart: 'filled',
-      numbers: [['Rows', '9,840'], ['Filled', '9,840'], ['Empty', '0']],
-      says: 'No row leaves lead_count empty.',
-    },
+    // Nulls: its sentence, its treemap of the empty rows and its table Per Key Field come from edav2-nulls.js (DEC-ED-95 to
+    // DEC-ED-105); drawn on asking_price of Credit leads, and on created_at with &case=role. A field never empty, such as
+    // lead_count, shows only the sentence.
+    'leads|nulls|asking_price': { ran: 'Ran today at 06:40', chart: 'nulls' },
+    'leads|nulls|created_at': { ran: 'Ran today at 06:40', chart: 'nulls' },
+    'weekly|nulls|lead_count': { ran: 'Ran today at 06:40', chart: 'nulls' },
     'weekly|grain': {
       ran: 'Ran on 22 Nov 2026', chart: 'grain',
       numbers: [['Combinations', '9,840'], ['On one row', '9,840'], ['On two rows or more', '0']],
@@ -84,7 +88,10 @@
       says: 'asking_price and loan_amount move closely together, 0.82; surface_m2 follows them less.',
     },
   };
-  const resultOf = (key, p, f) => RESULTS[`${key}|${p.id}|${f.name}`] || RESULTS[`${key}|${p.id}`];
+  // Nulls on another field: never empty, it says so; with empty rows, where it is drawn instead.
+  const nullsOf = (key, f) => (window.EDAV2.nulls.has(key, f.name) ? { ran: 'Ran today at 06:40', chart: 'nulls' }
+    : { generic: true, elsewhere: `In this prototype Nulls is drawn on asking_price of Credit leads; on ${f.name} it is the same, with its own empty rows.` });
+  const resultOf = (key, p, f) => RESULTS[`${key}|${p.id}|${f.name}`] || RESULTS[`${key}|${p.id}`] || (p.id === 'nulls' ? nullsOf(key, f) : undefined);
 
   // The pictures of the results not designed in ECharts yet: illustrations, which give way to real charts once each
   // is designed (DEC-UX-417).
@@ -109,11 +116,7 @@
         <text x="${x(6)}" y="36" class="c2-lab mid">median</text><text x="${x(21) + 6}" y="56" class="c2-lab">middle half</text>
         <text x="0" y="162" class="c2-ax start">leads a week, per source, on a log scale</text></svg>`;
     },
-    filled() {
-      return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Every row of lead_count is filled">
-        <rect x="0" y="56" width="330" height="28" rx="6" class="c2-bar"/>
-        <text x="0" y="104" class="c2-ax start">filled, 100%</text><text x="330" y="104" class="c2-ax end">empty, 0%</text></svg>`;
-    },
+    // The bar of Nulls, filled against empty, gave way to the treemap of its empty rows, edav2-nulls.js (DEC-ED-95).
     grain() {
       return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Every combination of the Grain is on one row">
         <rect x="0" y="40" width="330" height="26" rx="6" class="c2-bar"/><text x="0" y="84" class="c2-ax start">on one row, 9,840</text>
@@ -143,9 +146,8 @@
     volume: ['A day without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm day, and every trend over it is wrong; a day far busier than the days around it may count something twice.', 'It counts the rows per day of the date, from its first day to today, and finds the days and periods that fall outside the 28 days around them.', 'The rows per day, drawn per day or per 7 to 28 days, the common numbers per block, and the strange cases: higher, lower or without rows.'],
     settling: ['A figure that still changes after it arrived makes last week\'s report disagree with this week\'s, and nobody knows which one holds.', 'It compares the field between two runs of the table, for the rows both runs hold.', 'How many rows changed since the earlier run, and how far back the changes reach.'],
     changes: ['A state that changes often tells a different story on each day you look at it.', 'It counts how often a row was updated, from the date it was last updated.', 'How many rows change, how often, and how long after they arrived.'],
-    nulls: ['An empty field drops out of every average and every filter on it, without a word.', 'It counts the rows that leave the field empty.', 'How many rows are filled and how many empty, as a share of all rows.'],
+    nulls: ['An empty field drops out of every average and every filter on it, without a word. When its empty rows share a source, a period or a product, that is where the field goes missing.', 'It counts the rows that leave the field empty, and groups them by the Key Fields: per value, its share of the empty rows against its share of the filled rows.', 'How many rows leave the field empty and what they have in common: the empty rows grouped by the Key Fields, the value they lean to most, and the rows themselves when they are few.'],
     disguised: ['An empty value you see as missing; "unknown" counts as a value. It becomes a lead source of its own in every report, and a date in 1900 skews every average.', 'It counts the rows with a value that fills the field but stands for nothing.', 'How many rows say nothing, and which values they hide behind.'],
-    cluster: ['Gaps spread evenly hurt little; gaps that gather in one period or segment change what that period or segment shows.', 'It counts the empty values per period or per segment, and finds where they gather.', 'Where the gaps lie, and whether some periods or segments are hit much harder than others.'],
     numbers: ['An average alone hides the shape. When a few rows bring very much, the average lies far above what most rows bring.', 'It shows how the values spread: how many rows hold small values and how many large, where the middle lies, how long the tail runs.', 'Where most values lie, the median against the mean, and how long the tail is.'],
     categories: ['When a few values make up most rows, a split over all of them hides that the rest barely counts.', 'It counts the rows per value of the field, the most frequent first.', 'The most frequent values with their share, and how few values make up most of the rows.'],
     share: ['A share that shifts between segments or periods changes every total built on it.', 'It counts the share of each value of the field per segment.', 'Per segment, the share of each value, and where they differ most.'],
@@ -174,8 +176,10 @@
     const partners = g && g.fields.length > 1 ? g.fields.filter((x) => x !== f.name) : [];
     const lvl = M.levelOf(p);
     const [why, what, gets] = INTRO[p.id] || [p.about, p.about, ''];
-    const SETTINGS = settingsOf(p, f, R);
+    const SETTINGS = settingsOf(p, f, R, key);
     let state = M.stateOf(p, f);
+    // Nulls: a case of the prototype shows its own state, never empty, or a field that holds a role, empty.
+    if (p.id === 'nulls' && window.EDAV2.nulls.stateOf(key, f.name)) state = window.EDAV2.nulls.stateOf(key, f.name);
     let result = ['open', 'needed', 'notrun'].includes(state) ? null : (resultOf(key, p, f) || { generic: true, ran: 'Ran on 25 Nov 2026' });
     // Seen (DEC-ED-78): the result was looked at; what is known about it is in its Notes. A result read before counts
     // as seen, by who read it and when.
@@ -218,18 +222,18 @@
     // The setting of Date range, kept at the head of its chart: as chosen there once it ran, else its default to come.
     const elsewhereValue = () => (result && !result.generic && window.EDAV2.daterange.has(key, f.name) ? window.EDAV2.daterange.limitOf(key, f.name) : 'follows the step of the date');
     function controls() {
-      const rows = SETTINGS.map((st) => {
+      const rows = SETTINGS.map((st, si) => {
         let ctl = '';
         if (st.type === 'select') ctl = `<select data-set>${st.options.map((o) => `<option ${o === st.value ? 'selected' : ''}>${o}</option>`).join('')}</select>`;
         if (st.type === 'text') ctl = `<input type="text" data-set placeholder="${st.placeholder}">`;
         if (st.type === 'elsewhere') ctl = `<span class="c2-elsewhere"><b>${elsewhereValue()}</b><span class="meta c2-setnote">${st.note}</span></span>`;
-        if (st.type === 'checks') ctl = st.options.map(([l, on]) => `<label class="c2-check"><input type="checkbox" data-set ${on ? 'checked' : ''}>${l}</label>`).join('');
+        if (st.type === 'checks') ctl = `${st.options.map(([l, on], i) => `<label class="c2-check"><input type="checkbox" data-set data-i="${i}" ${on ? 'checked' : ''}>${st.code ? code(l) : l}</label>`).join('')}${st.note ? `<span class="meta c2-setnote">${st.note}</span>` : ''}`;
         if (st.type === 'chips') ctl = `<span class="c2-chips">${st.values.length ? st.values.map((v) => `<span class="code-chip">${v}<button type="button" aria-label="Remove ${v}" data-set>×</button></span>`).join('') : `<span class="meta">${st.empty}</span>`}<button type="button" class="c2-add" data-set><i class="ph ph-plus"></i>${st.add}</button></span>`;
         if (st.type === 'fields') {
           const names = g ? g.fields : [f.name];
           ctl = `<span class="c2-chips">${names.map((n) => `<span class="code-chip ${n === f.name ? 'this' : ''}">${n}</span>`).join('')}${st.add ? `<button type="button" class="c2-add" data-set><i class="ph ph-plus"></i>${st.add}</button>` : ''}</span>${st.note ? `<span class="meta c2-setnote">${st.note}</span>` : ''}`;
         }
-        return `<div class="c2-set"><span class="c2-setl">${st.label}</span>${ctl}</div>`;
+        return `<div class="c2-set" data-st="${si}"><span class="c2-setl">${st.label}</span>${ctl}</div>`;
       }).join('');
       return rows || '<p class="meta c2-none">No settings: it runs on the field as it is.</p>';
     }
@@ -238,7 +242,7 @@
       const parts = SETTINGS.map((st) => {
         let v = st.value;
         if (st.type === 'chips') v = st.values.length ? st.values.join(', ') : st.empty;
-        if (st.type === 'checks') v = st.options.filter(([, on]) => on).map(([l]) => l).join(', ');
+        if (st.type === 'checks') v = st.options.filter(([, on]) => on).map(([l]) => l).join(', ') || 'none';
         if (st.type === 'fields') v = (g ? g.fields : [f.name]).join(', ');
         if (st.type === 'text') v = 'not set';
         if (st.type === 'elsewhere') v = elsewhereValue();
@@ -303,7 +307,8 @@
     // common numbers and the strange cases (DEC-ED-83). Under it, what is documented on this field: the Notes table, set
     // on this field and from this EDA-Probe, whose Notes the chart draws as well.
     const factsOf = () => (result.chart === 'volume' ? window.EDAV2.volume.facts(key, f.name)
-      : result.chart === 'daterange' ? window.EDAV2.daterange.facts(key, f.name) : result);
+      : result.chart === 'daterange' ? window.EDAV2.daterange.facts(key, f.name)
+        : result.chart === 'nulls' ? window.EDAV2.nulls.facts(key, f.name) : result);
     const strip = (numbers) => `<dl class="c2-strip">${numbers.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
     function resultPane() {
       if (state === 'running') return '<section class="c2-result c2-running" aria-label="Result"><p><i class="ph ph-spinner-gap c2-spin"></i>Running ' + p.name + ' on ' + code(f.name) + '…</p></section>';
@@ -311,12 +316,14 @@
       const found = result.generic
         ? `<div class="c2-placeholder"><i class="ph ph-${result.waits ? 'hourglass-medium' : 'image-square'}"></i><p>${result.waits
           ? `The result of ${p.name} on ${code(f.name)}. ${result.waits.replace(f.name, code(f.name))}`
-          : result.elsewhere ? `The result of ${p.name} on ${code(f.name)}. ${result.elsewhere.replace(/\b(created_at|week_start|updated_at|loaded_at)\b/g, (n) => code(n))}`
+          : result.elsewhere ? `The result of ${p.name} on ${code(f.name)}. ${result.elsewhere.replace(new RegExp(`\\b(created_at|week_start|updated_at|loaded_at|asking_price|${f.name})\\b`, 'g'), (n) => code(n))}`
             : `The result of ${p.name} on ${code(f.name)}: its sentence, chart and numbers are drawn once this EDA-Probe is designed in edaV2.`}</p></div>`
         : result.chart === 'volume'
           ? `<p class="c2-says">${facts.says}</p><div class="vt" data-volume></div>`
           : result.chart === 'daterange'
             ? `<p class="c2-says" data-says>${facts.says}</p><div class="dr" data-daterange></div>`
+          : result.chart === 'nulls'
+            ? `<p class="c2-says" data-says>${facts.says}</p><div class="nl" data-nulls></div>`
           : `<p class="c2-says">${facts.says}</p>
           <div class="c2-chartbox"><div class="c2-chart">${CHARTS[result.chart]()}</div></div>
           ${strip(facts.numbers)}`;
@@ -336,21 +343,24 @@
     // see another period.
     function selBar() {
       if (!sel) return `<p class="c2-selhint"><i class="ph ph-cursor-click" aria-hidden="true"></i>${chart && chart.hint ? chart.hint : 'Click a day, or drag over a stretch of days, to select it: then zoom into it in Query, write a Note on it or dig into it. Drag the handles of the zoom chart to see a shorter period, or drag its window to move it: at most 365 points at a time.'}</p>`;
-      const fields = R.fields.map((x) => ({ name: x.name, type: x.kind === 'date' ? (/_at$/.test(x.name) ? 'TIMESTAMP' : 'DATE') : x.kind === 'number' ? 'INT64' : 'STRING' }));
+      const fields = rfFields();
       const n = (x, w) => `${x.toLocaleString('en-GB')} ${x === 1 ? w[0] : w[1]}`;
       // Volume over time counts days; Date range counts its steps, days or weeks, a week naming its ISO weeks.
       const unit = sel.unit || 'day';
-      const counts = `${n(sel.unit ? sel.steps : sel.days, [unit, `${unit}s`])}${sel.weeks ? ` (${sel.weeks})` : ''} · ${sel.unit && !sel.rows ? 'no rows' : n(sel.rows, ['row', 'rows'])}${sel.current ? ` · with ${unit === 'week' ? 'this week' : 'today'}, not complete` : ''}`;
+      // Nulls counts the rows of a value, and its shares of the empty and the filled rows.
+      const counts = sel.counts || `${n(sel.unit ? sel.steps : sel.days, [unit, `${unit}s`])}${sel.weeks ? ` (${sel.weeks})` : ''} · ${sel.unit && !sel.rows ? 'no rows' : n(sel.rows, ['row', 'rows'])}${sel.current ? ` · with ${unit === 'week' ? 'this week' : 'today'}, not complete` : ''}`;
       return `<div class="c2-selon">
           <div class="c2-selt"><b>Selected:</b> ${window.RowFilter.sentence(sel.conds, fields)}<span class="meta">${counts}</span></div>
           <div class="c2-selacts">
-            ${sel.unit && !sel.rows ? '' : `<button type="button" class="btn-primary sm" data-query="sel" title="${sel.unit === 'week' ? 'The rows of what is selected, per week' : 'The rows of what is selected, per day and per lead source'}, in the query sheet"><i class="ph ph-magnifying-glass-plus"></i>Zoom into this</button>`}
+            ${sel.unit && !sel.rows ? '' : `<button type="button" class="btn-primary sm" data-query="sel" title="${sel.title || (sel.unit === 'week' ? 'The rows of what is selected, per week' : 'The rows of what is selected, per day and per lead source')}, in the query sheet"><i class="ph ph-magnifying-glass-plus"></i>Zoom into this</button>`}
             <button type="button" class="btn-quiet outline sm" data-selnote><i class="ph ph-note-pencil"></i>Write a Note</button>
             <a class="btn-quiet outline sm" href="eda-dig.html" title="Dig into the rows selected"><i class="ph ph-shovel"></i>Dig into it</a>
             <button type="button" class="icon-btn c2-selx" data-selclear aria-label="Clear the selection" title="Clear the selection"><i class="ph ph-x"></i></button>
           </div>
         </div>`;
     }
+    // The fields of the Resource as the Row filter reads them.
+    function rfFields() { return R.fields.map((x) => ({ name: x.name, type: x.kind === 'date' ? (/_at$/.test(x.name) ? 'TIMESTAMP' : 'DATE') : x.kind === 'number' ? 'INT64' : 'STRING' })); }
     const drawSel = () => { const el = root.querySelector('[data-sel]'); if (el) el.innerHTML = selBar(); };
 
     // Its query in the query sheet (DEC-ED-80, DEC-UX-421): the query of the EDA-Probe on this field, or Zoom into this
@@ -373,10 +383,21 @@
       if (what === 'sel' && !sel) return;
       if (what === 'view' && !(chart && chart.view)) return;
       if ((what === 'period' || what === 'off') && !at) return;
-      const [from, to] = what === 'sel' ? [sel.from, sel.to] : what === 'view' ? chart.view() : at || [];
-      const part = what === 'field' ? null : { kind: what, from, to };
-      const tag = part ? `${what}:${from}~${to}` : 'field';
-      const id = `${key}.${p.id}.${f.name}.${tag}`;
+      // Nulls: a selection is a value of a Key Field, kept in the address as &zoom= and &sel= (&query=sel); its few empty
+      // rows are &query=few.
+      const nl = p.id === 'nulls';
+      if (what === 'few' && !nl) return;
+      let part = null; let tag = 'field'; let id;
+      if (nl && what !== 'field') {
+        part = what === 'sel' ? { kind: 'sel', key: sel.key, value: sel.value } : { kind: what };
+        tag = what;
+        id = `${key}.${p.id}.${f.name}.${what === 'sel' ? `sel:${sel.key}=${sel.value}` : what}`;
+      } else {
+        const [from, to] = what === 'sel' ? [sel.from, sel.to] : what === 'view' ? chart.view() : at || [];
+        part = what === 'field' ? null : { kind: what, from, to };
+        tag = part ? `${what}:${from}~${to}` : 'field';
+        id = `${key}.${p.id}.${f.name}.${tag}`;
+      }
       const all = madeAll();
       const was = all[id];
       const made = !was && how === 'now';
@@ -436,6 +457,16 @@
         if (sel) chart.select(sel.range, true);
         drawSel();
       }
+      // The result of Nulls, drawn again with the page; it keeps where it is zoomed into and what is selected, at first
+      // from the address. "Grouped by … · in the settings" unfolds the block with its form.
+      const nl = root.querySelector('[data-nulls]');
+      if (nl) {
+        chart = window.EDAV2.nulls.mount(nl, { which: key, field: f.name,
+          onSelect: (x) => { sel = x; drawSel(); },
+          onSettings: () => { const b = root.querySelector('[data-block]'); if (b) { b.open = true; b.scrollIntoView({ behavior: 'smooth', block: 'start' }); } } });
+        sel = chart.selection();
+        drawSel();
+      }
       const host = root.querySelector('[data-notes]');
       if (host) window.EDAV2.notes(host, { which: key, fields: R.fields, field: f, probe: p, group: partners.length > 0, onRows: (rows) => chart && chart.setNotes(rows) });
       entering = false;
@@ -449,8 +480,13 @@
       blockOpen = false;
       draw();
       setTimeout(() => {
+        if (p.id === 'nulls') {
+          const st = SETTINGS.find((x) => x.type === 'checks');
+          window.EDAV2.nulls.group(key, f.name, st ? st.options.filter(([, on]) => on).map(([n]) => n) : []);
+          window.EDAV2.nulls.reset(key, f.name);
+        }
         result = { ...(resultOf(key, p, f) || { generic: true }), ran: 'Ran just now' };
-        state = ranAs(result.chart === 'filled' ? 'nothing' : 'toread');
+        state = ranAs(result.chart === 'nulls' && window.EDAV2.nulls.never(key, f.name) ? 'nothing' : 'toread');
         changed = false; seen = null; sel = null;
         entering = true;
         draw();
@@ -463,7 +499,11 @@
       const qb = e.target.closest('[data-query]');
       if (qb) { openQuery(qb.dataset.query, 'now', qb.dataset.from ? [qb.dataset.from, qb.dataset.to] : null); return; }
       if (e.target.closest('[data-selclear]')) { sel = null; chart && chart.select(null); drawSel(); return; }
-      if (e.target.closest('[data-selnote]')) { toast(`Write a Note: the sheet of a Note, its Scope filled in with what is selected on ${f.name}, from ${p.name}`); return; }
+      if (e.target.closest('[data-selnote]')) {
+        const scope = sel ? window.RowFilter.sentence(sel.conds, rfFields()).replace(/<[^>]+>/g, '') : `what is selected on ${f.name}`;
+        toast(`Write a Note: the sheet of a Note, its Scope filled in with ${scope}, from ${p.name}`);
+        return;
+      }
       if (e.target.closest('[data-seen]')) { seen = { by: who, on: 'today' }; state = ranAs('seen'); draw(); return; }
       if (e.target.closest('[data-unseen]')) { seen = null; state = ranAs('toread'); draw(); return; }
       if (e.target.closest('[data-off]')) { result = null; seen = null; changed = false; state = lvl === 'M' && (f.key || f.grain) ? 'needed' : 'open'; blockOpen = true; play = true; draw(); return; }
@@ -481,7 +521,10 @@
       root.querySelector('.c2-runb')?.replaceWith(...new DOMParser().parseFromString(runAgain(), 'text/html').body.childNodes);
       root.querySelector('.c2-stale')?.replaceWith(...new DOMParser().parseFromString(staleNote(), 'text/html').body.childNodes);
     }
-    root.addEventListener('change', (e) => { if (e.target.matches('[data-set]')) settingChanged(); });
+    root.addEventListener('change', (e) => {
+      if (e.target.matches('input[type=checkbox][data-i]')) { const st = SETTINGS[+e.target.closest('[data-st]').dataset.st]; st.options[+e.target.dataset.i][1] = e.target.checked; }
+      if (e.target.matches('[data-set]')) settingChanged();
+    });
     root.addEventListener('input', (e) => { if (e.target.matches('input[type=text][data-set]')) settingChanged(); });
 
     // Prototype: ?fold=open opens the folded block, to show it unfolded in the second step.
@@ -490,7 +533,9 @@
     // Back from Query: the sheet open again on its query, showing its last run; the chart shows that period again first,
     // or selects it again.
     const back = new URLSearchParams(location.search).get('query');
-    if (back && result && state !== 'running') {
+    if (back && result && state !== 'running' && p.id === 'nulls') {
+      if ((back === 'sel' && sel) || back === 'few' || back === 'field') openQuery(back, 'shown');
+    } else if (back && result && state !== 'running') {
       const [, kind, from, to] = back.match(/^(view|sel|period|off):(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/) || [];
       if ((kind === 'period' || kind === 'off') && chart) openQuery(kind, 'shown', [from, to]);
       else if (kind && chart) {

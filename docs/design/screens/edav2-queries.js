@@ -1,6 +1,7 @@
 // edaV2, the queries of the EDA (DEC-ED-80): what the query sheet opens from the page of a cell. On Date range
 // (DEC-ED-92) the query of a period, of a value off its step and of a selection as well; its numbers those of
-// EDAV2.daterange.info. The query of an EDA-Probe
+// EDAV2.daterange.info. On Nulls (DEC-ED-98) its empty and filled rows per value of each Key Field ticked, and the empty
+// rows of a selection or its few empty rows; its numbers those of EDAV2.nulls. The query of an EDA-Probe
 // on a field, in the head of its result: its SQL with its settings as they are, over the whole history. On the chart of
 // Volume over time, Zoom into this (DEC-ED-86): the same count narrowed to what the chart shows, or to what is selected
 // on it, one step finer, per lead source, so that the User sees which sources make the rows of those days. Each is the
@@ -8,7 +9,8 @@
 // Volume over time are the days of its chart (EDAV2.volume.days), so that the query and the chart agree; another
 // EDA-Probe, not designed in edaV2 yet, counts the values of its field.
 // EDAV2.queryOf(which, probe, field, part, { big }) gives a query for QueryPart and QuerySheet; part is null for the query
-// of the EDA-Probe, or { kind: 'view' | 'sel' | 'period' | 'off', from, to } for Zoom into this on what the chart shows or on a selection;
+// of the EDA-Probe, or { kind: 'view' | 'sel' | 'period' | 'off', from, to } for Zoom into this on what the chart shows or on a selection,
+// on Nulls { kind: 'sel', key, value } or { kind: 'few' };
 // big makes it read 840 MB, to show the approval of a run above 100 MB.
 (() => {
   const DAY = 86400000;
@@ -203,6 +205,109 @@
     };
   }
 
+  // Nulls on a field (DEC-ED-98). The query of the EDA-Probe: its empty and its filled rows per value of each Key Field
+  // ticked, all groupings in one read (OP-ED-56), a date in its forks and a number in its bins as Data Hub cut them, an
+  // id or a text with many values in its 9 values with the most empty rows and the rest. Zoom into this on a selection:
+  // its empty rows where the value selected holds; on its few empty rows: the rows themselves. Both give the grain, the
+  // field and every Key Field ticked, the oldest first. Its numbers are those of EDAV2.nulls, so that the query and the
+  // treemap agree.
+  function nulls(which, R, p, f, part) {
+    const N = window.EDAV2.nulls;
+    if (!N.has(which, f.name)) return null;
+    const I = N.info(which, f.name);
+    const lit = (x) => (typeof x === 'number' ? String(x) : `'${String(x).replace(/'/g, "\\'")}'`);
+    const colOf = (n) => (/_at$/.test(n) ? `date(${n}, 'Europe/Brussels')` : n);
+    const cond = (c) => ({
+      isNull: () => `${c.field} is null`, eq: () => `${c.field} = ${lit(c.values[0])}`, ge: () => `${c.field} >= ${lit(c.values[0])}`,
+      lt: () => `${c.field} < ${lit(c.values[0])}`, between: () => `${colOf(c.field)} between '${c.values[0]}' and '${c.values[1]}'`,
+      notIn: () => `${c.field} not in (${c.values.map(lit).join(', ')})`,
+    })[c.op]();
+    if (!part) {
+      if (!I.empty || I.few || !I.boxes.length) {
+        return {
+          sql: [`-- ${p.name} on ${f.name}: its empty and its filled rows.`, 'select', `  countif(${f.name} is null) as empty_rows,`, `  countif(${f.name} is not null) as filled_rows`, `from ${TABLE(R)}`],
+          cols: [{ name: 'empty_rows', type: 'INT64' }, { name: 'filled_rows', type: 'INT64' }],
+          rows: [[I.empty, I.total - I.empty]],
+          question: `${p.name} on ${f.name}: its empty and its filled rows.`,
+          partitions: `the whole of ${R.title}`,
+        };
+      }
+      // The value of each row in a Key Field, as the treemap groups it.
+      const valueOf = (k) => {
+        const cut = k.values.filter((v) => !v.none);
+        if (k.kind === 'date') return [`case when ${k.name} is null then '(empty)'`, ...cut.slice(0, -1).map((v) => `        when ${colOf(k.name)} <= '${v.to}' then '${v.label}'`), `        else '${cut[cut.length - 1].label}' end`].join('\n');
+        if (k.kind === 'number') return [`case when ${k.name} is null then '(empty)'`, ...cut.slice(0, -1).map((v) => `        when ${k.name} < ${v.hi} then '${v.label}'`), `        else '${cut[cut.length - 1].label}' end`].join('\n');
+        return `coalesce(${k.name}, '(empty)')`;
+      };
+      const sql = [
+        `-- ${p.name} on ${f.name}: its empty and its filled rows per value of each Key Field ticked, all in one read.`,
+        '-- A date in forks and a number in bins, as Data Hub cut them; an id or a text with many values keeps its 9 values',
+        '-- with the most empty rows, the others counted as the rest.',
+        'with grouped as (',
+        '  select',
+        `    ${f.name} is null as is_empty,`,
+        '    [',
+        ...I.boxes.map((k, i) => `      struct('${k.name}'${i === 0 ? ' as key_field' : ''}, ${valueOf(k)}${i === 0 ? ' as value' : ''})${i === I.boxes.length - 1 ? '' : ','}`),
+        '    ] as key_fields',
+        `  from ${TABLE(R)}`,
+        '),',
+        'counted as (',
+        '  select k.key_field, k.value, countif(is_empty) as empty_rows, countif(not is_empty) as filled_rows',
+        '  from grouped, unnest(key_fields) as k',
+        '  group by 1, 2',
+        '),',
+        'ranked as (',
+        '  select',
+        '    *,',
+        '    row_number() over (partition by key_field order by empty_rows desc, filled_rows desc) as place,',
+        '    count(*) over (partition by key_field) as value_count',
+        '  from counted',
+        ')',
+        'select',
+        '  key_field,',
+        `  if(value_count <= 10 or place <= 9, value, concat('the rest of the ', format("%'d", value_count - 9), ' values')) as value,`,
+        '  sum(empty_rows) as empty_rows,',
+        '  sum(filled_rows) as filled_rows',
+        'from ranked',
+        'group by 1, 2',
+        'order by 1, 3 desc',
+      ];
+      const rows = [...I.boxes].sort((a, b) => a.name.localeCompare(b.name))
+        .flatMap((k) => [...k.values].sort((a, b) => b.e - a.e || (b.n - b.e) - (a.n - a.e)).map((v) => [k.name, v.label, v.e, v.n - v.e]));
+      return {
+        sql, rows,
+        cols: [{ name: 'key_field', type: 'STRING' }, { name: 'value', type: 'STRING' }, { name: 'empty_rows', type: 'INT64' }, { name: 'filled_rows', type: 'INT64' }],
+        question: `${p.name} on ${f.name}: its empty and its filled rows per value of each Key Field ticked.`,
+        partitions: `the whole of ${R.title}`,
+      };
+    }
+    // The empty rows of a selection, or the few empty rows, as the result shows them.
+    const { cols, rows } = N.rowsOf(which, f.name, part);
+    const box = part.kind === 'sel' ? I.boxes.find((k) => k.name === part.key) : null;
+    const v = box && box.values.find((x) => x.label === part.value);
+    if (part.kind === 'sel' && !v) return null;
+    const by = cols.some((c) => c.name === 'created_at') && f.name !== 'created_at' ? 'created_at' : cols[0].name;
+    const is = v && (v.none ? 'is empty as well' : v.rest ? `is one of the other ${v.count.toLocaleString('en-GB')} values` : `is ${v.label}`);
+    const sql = [
+      v ? `-- ${p.name} on ${f.name}, zoomed into what is selected: its empty rows where ${box.name} ${is},`
+        : `-- ${p.name} on ${f.name}: its ${I.empty} empty rows, too few for the treemap, the rows themselves,`,
+      '-- with the grain and every Key Field ticked, the oldest first.',
+      'select',
+      ...cols.map((c, i) => `  ${c.name}${i === cols.length - 1 ? '' : ','}`),
+      `from ${TABLE(R)}`,
+      `where ${f.name} is null`,
+      ...(v ? v.cond.map((c) => `  and ${cond(c)}`) : []),
+      `order by ${by}`,
+    ];
+    return {
+      sql, cols, rows,
+      what: v ? `${box.name} ${v.label}` : `its ${I.empty} empty rows`,
+      whose: v ? 'the selection' : 'its few empty rows',
+      question: v ? `Which rows leave ${f.name} empty, where ${box.name} ${is}?` : `The ${I.empty} rows that leave ${f.name} empty.`,
+      partitions: `the whole of ${R.title}`,
+    };
+  }
+
   // Another EDA-Probe, not designed in edaV2 yet: the values of its field counted, as a stand-in for its SQL. A date of
   // the aggregate holds Mondays only, a row per week, its weeks as Date range has them; Volume over time on it waits for a
   // decision (OP-ED-50).
@@ -238,7 +343,8 @@
 
   function queryOf(which, p, f, part, { big = false } = {}) {
     const R = window.EDAV2.model(which).R;
-    const v = p.id === 'volume' ? volume(which, R, p, f, part) : p.id === 'daterange' ? daterange(which, R, p, f, part) : null;
+    const v = p.id === 'volume' ? volume(which, R, p, f, part) : p.id === 'daterange' ? daterange(which, R, p, f, part)
+      : p.id === 'nulls' ? nulls(which, R, p, f, part) : null;
     const x = v || generic(which, R, p, f);
     const on = v && part;
     return {
