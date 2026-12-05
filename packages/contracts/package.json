@@ -75,6 +75,10 @@
     "./search-terms": {
       "types": "./dist/searchTerms.d.ts",
       "default": "./dist/searchTerms.js"
+    },
+    "./row-filter": {
+      "types": "./dist/rowFilter.d.ts",
+      "default": "./dist/rowFilter.js"
     }
   },
   "files": [

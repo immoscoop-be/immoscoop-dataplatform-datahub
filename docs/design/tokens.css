@@ -162,6 +162,7 @@
      window wide (Sheets, DEC-UX-174) */
   --sheet-backdrop: rgba(40,34,30,.5);
   --sheet-width: 50vw;
+  --sheet-width-query: 70vw; /* the query sheet, a query and its result (DEC-UX-421) */
   --sheet-shadow: 0 20px 60px rgba(0,0,0,.18);
   /* The quick window, Cmd+Shift+P: the page behind it only lightly dimmed, as it is a moment (DEC-UX-237) */
   --quick-backdrop: rgba(40,34,30,.18);

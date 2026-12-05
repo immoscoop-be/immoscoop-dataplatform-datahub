@@ -45,7 +45,7 @@
   import { type QuickRow, used } from './lib/quick.js';
   import { quickSearchOf } from './lib/quickSearch.js';
   import { provideScreenCommands } from './lib/commands.svelte.js';
-  import { collectionPath, edaPath, GROUPS, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, probePath, queryPath, resourcePath, route } from './lib/routes.js';
+  import { collectionPath, edaCellPath, edaPath, GROUPS, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, probePath, queryPath, resourcePath, route } from './lib/routes.js';
   import { Router } from './lib/router.svelte.js';
   import { can, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, permissionValue, rangesOf, reach, sees } from './lib/permissions.js';
   import { ADMIN_TOOLS, type AdminTool, SECTIONS, sectionFor, sectionLabel, toolsFor } from './lib/sections.js';
@@ -668,6 +668,25 @@
     refreshProjects();
     await refreshQueries();
     router.go(queryPath(answer.queryId));
+  }
+  /**
+   * The query the query sheet runs as it opens: the one a click in edaV2 asked for, and whether eda made it just now
+   * (DEC-ED-80). Opened again from the address, as the back of the browser does, the sheet shows its last run instead.
+   */
+  let sheetRun = $state<{ id: string; made: boolean } | null>(null);
+  /**
+   * Opens a query of edaV2 in the query sheet over the page of its cell (DEC-ED-80, DEC-UX-421): eda makes the User's
+   * own query in the Project of the EDA, or answers the one there is, and the address keeps the sheet open, so that the
+   * back of the browser, after Open in Query, comes back to it. Every query the EDA makes opens this way, a finding too.
+   */
+  async function openEdaSheet(resource: string, probe: ProbeKey, ask: OpenInQueryAsk): Promise<void> {
+    const answer = await edaClient.openInQuery(resource, probe, ask);
+    refreshProjects();
+    void refreshQueries();
+    const cell = page.kind === 'resource' && page.id === resource ? page.cell : undefined;
+    // Gone elsewhere meanwhile: the click opens nothing, and runs nothing later.
+    sheetRun = cell ? { id: answer.queryId, made: answer.created } : null;
+    if (cell) router.go(edaCellPath(resource, cell.probe, cell.field, answer.queryId), { replace: true });
   }
   /**
    * A new query on the list a field is matched against in Relationships hold (DEC-ED-50, DEC-UX-408): in the Project of
@@ -1868,11 +1887,32 @@
                   readEdas();
                   showEda(view);
                 },
-                ...(can(permissions, 'queries.make') ? { onquery: (probe: ProbeKey, ask: OpenInQueryAsk) => openEdaQuery(resource.id, probe, ask) } : {}),
+                ...(can(permissions, 'queries.make') ? { onquery: (probe: ProbeKey, ask: OpenInQueryAsk) => openEdaSheet(resource.id, probe, ask) } : {}),
                 recorder: edaRecorder,
               }
             : undefined}
         />
+        {#if page.cell?.query && mayQuery(permissions)}
+          {@const cell = page.cell}
+          {@const sheet = page.cell.query}
+          <!-- A query of edaV2 in the query sheet over the page of its cell (DEC-ED-80, DEC-UX-421); the editor comes with it. -->
+          {#await import('./screens/QuerySheet.svelte') then { default: QuerySheet }}
+            {#key sheet}
+              <QuerySheet
+                id={sheet}
+                client={queries}
+                {collections}
+                nonce={config.styleNonce}
+                {summaryOf}
+                run={sheetRun?.id === sheet}
+                made={sheetRun?.id === sheet && sheetRun.made}
+                onrun={() => (sheetRun = null)}
+                onran={refreshQueries}
+                onclose={() => router.go(edaCellPath(resource.id, cell.probe, cell.field), { replace: true })}
+              />
+            {/key}
+          {/await}
+        {/if}
       {:else if opened?.resource === null}
         <NotFound />
       {:else}

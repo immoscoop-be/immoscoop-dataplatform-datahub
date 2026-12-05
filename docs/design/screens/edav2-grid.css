@@ -54,11 +54,13 @@
 .st-open { color: color-mix(in srgb, var(--text-muted) 75%, transparent); }
 .st-needed { color: var(--signal-warn); }
 .st-notrun, .st-changed { color: var(--text-secondary); }
-.st-toread { color: var(--signal-warn); }
+/* To read is a dot, as an unread item; the three kinds of Note in the colours of their chip (OP-UX-156). */
+.st-toread { color: var(--signal-warn); font-size: 10px; }
 .st-nothing { color: var(--text-muted); }
-.st-expected { color: var(--col-teal-ink); }
-.st-known { color: var(--col-slate); }
-.st-problem { color: var(--signal-urgent); }
+.st-seen { color: var(--col-teal-ink); }
+.st-iss { color: var(--signal-urgent); }
+.st-gap { color: var(--col-slate); }
+.st-obs { color: var(--text-secondary); }
 .cell.in-group { position: relative; }
 .cell.in-group::after { content: ''; position: absolute; right: 3px; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .5; }
 /* Back from the page of a cell: the row of its field is marked. */

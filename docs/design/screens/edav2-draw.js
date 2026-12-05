@@ -44,8 +44,8 @@
       after: () => [1, 3].map((r) => box(0, r) + box(1, r)).join('') + bracket(1, 3),
       says: ['two rows, one Grain value', 'warn'] },
     daterange: { cols: ['id', 'date', 'count', 'text'], on: [1],
-      cell: (r, i) => (i === 1 ? (r === 0 || r === 5 ? txt(1, r, r === 0 ? 'w01 2021' : 'w47 2026', 'dw-period strong') : pill(1, r, 'teal', 22)) : null),
-      says: ['the first, the last, and today', 'fine'] },
+      cell: (r, i) => (i === 1 ? (r === 0 || r === 5 ? txt(1, r, r === 0 ? 'w44 2020' : 'w45 2026', 'dw-period strong') : pill(1, r, 'teal', 22)) : null),
+      says: ['the first, the last and its step, against today', 'fine'] },
     volume: { cols: ['id', 'date', 'count', 'text'], on: [1], gap: 3,
       cell: (r, i) => (i === 1 ? txt(1, r, PERIOD(r), 'dw-period') : null),
       says: ['a period without rows: a break', 'warn'] },
@@ -181,10 +181,11 @@
       <text class="dw-pilltext ${tone}" x="126" y="176.5" text-anchor="middle">${lines.map((l, i) => `<tspan x="126" dy="${i ? 10 : 0}">${l}</tspan>`).join('')}</text></g>` };
   }
 
-  function drawing(pid, label) {
+  // With { says: false } the drawing is the table alone, without what it says under it (the page of a cell, Max).
+  function drawing(pid, label, { says: withSays = true } = {}) {
     const d = DRAWN[pid] || DRAWN.categories;
-    const s = says(d.says);
-    const height = 190 + Math.max(0, s.lines - 1) * 10;
+    const s = withSays ? says(d.says) : { lines: 0, svg: '' };
+    const height = withSays ? 190 + Math.max(0, s.lines - 1) * 10 : 162;
     return `<svg class="dw" viewBox="0 0 252 ${height}" role="img" aria-label="${label}">
       <defs><pattern id="dw-hatch-${pid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="dw-hatch" x1="0" y1="0" x2="0" y2="5"/></pattern></defs>
       ${d.flow ? flow() : table(d, pid)}${s.svg}</svg>`;
