@@ -21,7 +21,7 @@
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
   import type { Registry } from '../lib/registry.js';
-  import { collectionPath, contextPath, type EdaCell, edaPath, type EdaSheetHow, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
+  import { collectionPath, contextPath, type DigAt, type EdaCell, type EdaSheetHow, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
   import type { EdaClient } from '../lib/eda.js';
   import { countsOf, needsYou } from '../lib/edaV2.js';
   import { command, place, useScreenCommands, view } from '../lib/commands.svelte.js';
@@ -75,6 +75,7 @@
     threads,
     at,
     cell,
+    dig,
     marked,
     onguide,
     explore,
@@ -111,19 +112,20 @@
     at?: ResourceSpot;
     /** On its tab EDA (edaV2), the cell its address opens: one EDA-Probe on one field. */
     cell?: EdaCell;
+    /** On its tab EDA, Dig into a selection of its rows, as its address holds it (FR-ED-20). */
+    dig?: DigAt;
     /** On its tab EDA, the field whose row the grid marks, back from a cell of it. */
     marked?: string;
     /** Opens the Flow Box on it, which takes whoever may describe it through the steps required to publish (FR-MR-20). */
     onguide?: () => void;
     /**
      * Its EDA, for a User who may explore Resources (`eda.use`, FR-ED-01): read from eda once it is at 3 · Confirmed,
-     * for its maturity ladder, where Start the EDA creates it and opens it in the section EDA, with its guide (FR-ED-02,
-     * FR-ED-14).
+     * for its maturity ladder, where Start the EDA creates it and opens its tab EDA (FR-ED-02, DEC-ED-114), and for that
+     * tab.
      */
     explore?: {
       client: EdaClient;
       go: (path: string) => void;
-      onstarted?: (view: EdaView) => void;
       /** Opens an EDA-Probe in Query, for a User who may make queries (DEC-ED-43 to DEC-ED-45), from the tab EDA; on a part of its result, kept in the address. */
       onquery?: (probe: ProbeKey, ask: OpenInQueryAsk, how?: EdaSheetHow) => Promise<void>;
     };
@@ -150,21 +152,19 @@
       },
     );
   });
-  /** Starts its EDA, In progress, and opens it in the section EDA (DEC-UX-320). */
+  /** Starts its EDA, In progress, and opens it on its tab EDA (DEC-UX-320, DEC-ED-114). */
   async function startEda(): Promise<boolean> {
     if (!explore) return false;
     try {
-      const started = await explore.client.start(resource.id);
-      edaView = started;
-      explore.onstarted?.(started);
-      explore.go(edaPath(resource.id));
+      edaView = await explore.client.start(resource.id);
+      explore.go(edaTabPath(resource.id));
       return true;
     } catch (error) {
       console.error(`The EDA of ${resource.displayName} could not be started`, error);
       return false;
     }
   }
-  const ladder: LadderEda | undefined = $derived(explore && resource.level >= 3 ? { view: edaView, href: edaPath(resource.id), onstart: startEda } : undefined);
+  const ladder: LadderEda | undefined = $derived(explore && resource.level >= 3 ? { view: edaView, href: edaTabPath(resource.id), onstart: startEda } : undefined);
   /** Starts its EDA on its tab EDA, and stays there (edaV2). */
   async function startHere(): Promise<boolean> {
     if (!explore) return false;
@@ -226,7 +226,7 @@
   // Another spot on the same Resource, from a link: the page goes there.
   let spotFor: string | undefined;
   $effect(() => {
-    const key = `${resource.id}:${at ?? ''}:${cell ? `${cell.probe}/${cell.field}` : ''}:${marked ?? ''}`;
+    const key = `${resource.id}:${at ?? ''}:${cell ? `${cell.probe}/${cell.field}` : ''}:${marked ?? ''}:${dig ? JSON.stringify(dig) : ''}`;
     if (spotFor !== undefined && spotFor !== key && untrack(() => readFor) === resource.id) {
       goTo(at);
     }
@@ -738,8 +738,10 @@
       id={resource.id}
       view={edaView}
       {cell}
+      {dig}
       mark={marked}
       client={explore.client}
+      canQuery={can(permissions, 'queries.make')}
       onview={(view) => (edaView = view)}
       onstart={startHere}
       go={explore.go}

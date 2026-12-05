@@ -27,7 +27,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Permissions and Excel keys](functional/12-permissions-and-library-cards.md) | 17 (1 proposed, 16 implemented) | 4 (4 implemented) | 13 | 2 (1 open, 1 done) |
 | [Channels](functional/13-channels.md) | 7 (5 proposed, 2 implemented) | – | 8 | 4 (2 open, 2 done) |
 | [Conversations](functional/14-conversations.md) | 19 (19 implemented) | 2 (2 implemented) | 17 | 11 (11 done) |
-| [EDA](functional/15-eda.md) | 31 (1 specified, 29 implemented, 1 withdrawn) | – | 114 | 59 (14 open, 45 done) |
+| [EDA](functional/15-eda.md) | 31 (1 specified, 29 implemented, 1 withdrawn) | – | 114 | 60 (15 open, 45 done) |
 | [Learning](functional/16-learning.md) | 44 (13 proposed, 15 implemented, 16 withdrawn) | – | 39 | 40 (9 open, 31 done) |
 | [Claude](functional/17-claude.md) | 43 (1 proposed, 41 implemented, 1 withdrawn) | 5 (5 implemented) | 24 | 12 (7 open, 5 done) |
 | [Localisation](non-functional/localisation.md) | 12 (8 specified, 3 implemented, 1 withdrawn) | – | – | – |
@@ -41,7 +41,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Lenses: technical requirements](technical/09-lenses.md) | 11 (11 implemented) | – | – | – |
 | [Permissions and Excel keys: technical requirements](technical/12-permissions-and-library-cards.md) | 10 (10 implemented) | – | – | – |
 | [Conversations: technical requirements](technical/14-conversations.md) | 5 (5 implemented) | – | – | – |
-| [EDA: technical requirements](technical/15-eda.md) | 23 (23 implemented) | – | – | – |
+| [EDA: technical requirements](technical/15-eda.md) | 24 (24 implemented) | – | – | – |
 | [Learning: technical requirements](technical/16-learning.md) | 10 (10 implemented) | – | – | – |
 
 ## Functional requirements
@@ -897,6 +897,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [TR-ED-21](technical/15-eda.md#tr-ed-21) | eda runs Date range with its step, its time, its last 8 weeks and the setting Behind when older than | Implemented | [FR-ED-18](functional/15-eda.md#fr-ed-18), [DEC-ED-87](functional/15-eda.md#dec-ed-87), [DEC-ED-88](functional/15-eda.md#dec-ed-88), [DEC-ED-89](functional/15-eda.md#dec-ed-89), [DEC-ED-90](functional/15-eda.md#dec-ed-90), [DEC-ED-91](functional/15-eda.md#dec-ed-91), [DEC-ED-94](functional/15-eda.md#dec-ed-94), [DEC-ED-106](functional/15-eda.md#dec-ed-106), [DEC-ED-107](functional/15-eda.md#dec-ed-107) | [12403013](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/1240301368edbb0f5509d92c5a7b2185fee57830) implements, 2026-12-05<br>[27bc650d](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/27bc650dcac6e9403f587e1d8a04f1b395952f76) implements, 2026-12-05<br>[1b10a53e](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/1b10a53e7610a0047f67af6ccf5bd535e11d577b) implements, 2026-12-05 |
 | [TR-ED-22](technical/15-eda.md#tr-ed-22) | The web app draws Volume over time and Date range of edaV2 on the page of a cell, a selection read as the Row filter and each part opened in the query sheet | Implemented | [DEC-ED-79](functional/15-eda.md#dec-ed-79), [DEC-ED-82](functional/15-eda.md#dec-ed-82), [DEC-ED-83](functional/15-eda.md#dec-ed-83), [DEC-ED-85](functional/15-eda.md#dec-ed-85), [DEC-ED-86](functional/15-eda.md#dec-ed-86), [DEC-ED-88](functional/15-eda.md#dec-ed-88), [DEC-ED-89](functional/15-eda.md#dec-ed-89), [DEC-ED-90](functional/15-eda.md#dec-ed-90), [DEC-ED-91](functional/15-eda.md#dec-ed-91), [DEC-ED-92](functional/15-eda.md#dec-ed-92), [DEC-ED-94](functional/15-eda.md#dec-ed-94), [DEC-ED-108](functional/15-eda.md#dec-ed-108) | [27bc650d](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/27bc650dcac6e9403f587e1d8a04f1b395952f76) implements, 2026-12-05<br>[1b10a53e](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/1b10a53e7610a0047f67af6ccf5bd535e11d577b) implements, 2026-12-05 |
 | [TR-ED-23](technical/15-eda.md#tr-ed-23) | A chart drawn with ECharts speaks the language of the page, and its tooltip writes no inline style | Implemented | [DEC-UX-424](../design/principles.md#dec-ux-424), [DEC-PF-36](technical/00-platform.md#dec-pf-36) | [27bc650d](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/27bc650dcac6e9403f587e1d8a04f1b395952f76) implements, 2026-12-05<br>[1b10a53e](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/1b10a53e7610a0047f67af6ccf5bd535e11d577b) implements, 2026-12-05 |
+| [TR-ED-25](technical/15-eda.md#tr-ed-25) | The web app turns off the screens of the first EDA, and leads their addresses and links to the tab EDA | Implemented | [DEC-ED-114](functional/15-eda.md#dec-ed-114) | – |
 
 ### [Learning: technical requirements](technical/16-learning.md)
 

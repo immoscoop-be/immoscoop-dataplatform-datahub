@@ -1,4 +1,4 @@
-import { PROBE_KEYS, type ProbeKey, type Selection } from '@datahub/contracts/eda';
+import { isSegmentSubject, PROBE_KEYS, type ProbeKey, type Selection } from '@datahub/contracts/eda';
 import { FIRST_CHART } from './charts.js';
 import { selectionFrom } from './dig.js';
 import { ADMIN_TOOLS, type AdminTool, SECTIONS, type Section } from './sections.js';
@@ -20,17 +20,22 @@ export type Talk = { readonly messages?: true; readonly message?: string };
 export const RESOURCE_SPOTS = ['columns', 'eda', 'lineage', 'history', 'preview', 'summary', 'description', 'behaviour', 'gaps', 'querying', 'entities', 'maturity', 'changes', 'danger'] as const;
 export type ResourceSpot = (typeof RESOURCE_SPOTS)[number];
 
-/** The tabs of the page of an EDA (DEC-UX-321): Steps is where it opens, at the address of the EDA itself. */
+/**
+ * The tabs of the page of the first EDA (DEC-UX-321), whose screens are turned off (DEC-ED-114): only those screens use
+ * it still, and it goes with them.
+ */
 export const EDA_TABS = ['overview', 'steps', 'profile'] as const;
 export type EdaTab = (typeof EDA_TABS)[number];
 
 /**
- * Dig into what a result found (FR-ED-20), on a page of its own in the tab Steps: the selection of rows, kept in the
- * query of its address as JSON, and the EDA-Probe whose result it started from, which it leads back to.
+ * Dig into what a result found (FR-ED-20), on the tab EDA of a Resource in place of its grid (DEC-ED-114): the selection
+ * of rows, kept in the query of its address as JSON, and the cell whose result it started from, its EDA-Probe and its
+ * field, which it leads back to; without its field, it leads back to the tab EDA.
  */
 export interface DigAt {
   readonly selection: Selection;
   readonly from: ProbeKey | null;
+  readonly field?: string;
 }
 
 /** A cell of edaV2 on the tab EDA of a Resource: one EDA-Probe on one field. */
@@ -85,9 +90,9 @@ export type Route =
   | { readonly kind: 'groups'; readonly id: string | null; readonly making?: true }
   /**
    * The page of a Resource, in the section Collections; on its tab EDA (edaV2), the page of one cell, an EDA-Probe on a
-   * field, or the grid with the row of a field marked, back from its cell.
+   * field, the grid with the row of a field marked, back from its cell, or Dig into a selection of its rows (FR-ED-20).
    */
-  | ({ readonly kind: 'resource'; readonly id: string; readonly section: Section; readonly at?: ResourceSpot; readonly cell?: EdaCell; readonly field?: string } & Talk)
+  | ({ readonly kind: 'resource'; readonly id: string; readonly section: Section; readonly at?: ResourceSpot; readonly cell?: EdaCell; readonly field?: string; readonly dig?: DigAt } & Talk)
   /** The page of a Collection (FR-CO-25). */
   | ({ readonly kind: 'collection'; readonly id: string; readonly section: Section } & Talk)
   /** The page of a folder of a Collection (FR-CO-38). */
@@ -116,11 +121,6 @@ export type Route =
   | { readonly kind: 'admin'; readonly tool: AdminTool; readonly section: Section; readonly user?: string }
   /** A chart of semgraph, in Charts, its gallery (FR-CH-06). */
   | { readonly kind: 'chart'; readonly id: string; readonly section: Section }
-  /**
-   * The EDA of a Resource, in the section EDA, by the ID of its Resource, on one of its tabs; on Steps, the detail of one
-   * of its EDA-Probes in place of its rows (DEC-UX-321, DEC-UX-324), or Dig into a selection of its rows (FR-ED-20).
-   */
-  | { readonly kind: 'eda'; readonly id: string; readonly tab: EdaTab; readonly probe: ProbeKey | null; readonly dig?: DigAt; readonly section: Section }
   | { readonly kind: 'redirect'; readonly to: string }
   | { readonly kind: 'notFound' };
 
@@ -161,13 +161,32 @@ export const learningPath = (number: string): string => `/learning/${encodeURICo
 /** See it of a Learning Card, on its own (FR-LR-29). */
 export const seePath = (number: string): string => `${learningPath(number)}/see`;
 export const MESSAGES = '/messages';
-/** The EDA of a Resource, on a tab; Steps at the address of the EDA itself (DEC-UX-321). */
+/**
+ * The page of the first EDA of a Resource, on a tab (DEC-UX-321), and the detail of one of its EDA-Probes (DEC-UX-324):
+ * their screens are turned off and their addresses lead to the tab EDA (DEC-ED-114). Only those screens use them still,
+ * and they go with them.
+ */
 export const edaPath = (id: string, tab: EdaTab = 'steps'): string => `/eda/${encodeURIComponent(id)}${tab === 'steps' ? '' : `/${tab}`}`;
-/** The detail of an EDA-Probe of the EDA of a Resource, in its tab Steps (DEC-UX-324). */
 export const probePath = (id: string, probe: ProbeKey): string => `/eda/${encodeURIComponent(id)}/probes/${probe}`;
-/** Dig into a selection of the rows of a Resource, from the result of an EDA-Probe, in the tab Steps of its EDA (FR-ED-20). */
-export const digPath = (id: string, selection: Selection, from?: ProbeKey | null): string =>
-  `/eda/${encodeURIComponent(id)}/dig?${new URLSearchParams({ ...(from ? { from } : {}), selection: JSON.stringify(selection) })}`;
+/**
+ * Where something of the EDA leads (DEC-ED-114): the cell of its EDA-Probe on its field, or the tab EDA when it has no
+ * field, such as The Grain holds, or a segment, whose subject is no field.
+ */
+export const edaPlacePath = (id: string, probe: ProbeKey | null, field?: string | null): string =>
+  probe && field && !isSegmentSubject(field) ? edaCellPath(id, probe, field) : edaTabPath(id);
+/**
+ * Dig into a selection of the rows of a Resource (FR-ED-20), on its tab EDA: from the result of an EDA-Probe on a field,
+ * the cell it leads back to.
+ */
+export const digPath = (id: string, selection: Selection, from?: ProbeKey | null, field?: string | null): string =>
+  `${resourcePath(id, 'eda')}/dig?${new URLSearchParams({ ...(from ? { from } : {}), ...(from && field ? { field } : {}), selection: JSON.stringify(selection) })}`;
+/** The Dig into an address holds, its selection checked as eda checks it (TR-ED-11); null when it holds none eda could dig into. */
+function digOf(asked: URLSearchParams): DigAt | null {
+  const selection = selectionFrom(asked.get('selection'));
+  const from = PROBE_KEYS.find((key) => key === asked.get('from')) ?? null;
+  const field = from ? asked.get('field') : null;
+  return selection ? { selection, from, ...(field ? { field } : {}) } : null;
+}
 /** A chart in Charts, by the id semgraph gives it (FR-CH-06). */
 export const chartPath = (id: string): string => `/charts/${encodeURIComponent(id)}`;
 /** A Message opened in the Message Centre. */
@@ -210,7 +229,7 @@ export { contextPath } from '@datahub/contracts/messages';
  * the first of the tools the User may open, every tool when they are not given.
  */
 export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_TOOLS.map((tool) => tool.id)): Route {
-  // Which page it is follows from the path; only Dig into, and the row the tab EDA marks, read the query (FR-ED-20).
+  // Which page it is follows from the path; only Dig into, the row the tab EDA marks and the query of a cell read the query.
   const mark = address.indexOf('?');
   const path = mark < 0 ? address : address.slice(0, mark);
   const asked = new URLSearchParams(mark < 0 ? '' : address.slice(mark + 1));
@@ -248,31 +267,26 @@ export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_
       return { kind: 'notFound' };
     }
   }
-  // The EDA of a Resource: a tab of it, or on Steps the detail of one of its EDA-Probes (DEC-UX-321, DEC-UX-324).
-  const eda = SECTIONS.find((candidate) => candidate.id === 'eda');
+  // The addresses of the first EDA, whose screens are turned off (DEC-ED-114), lead to the tab EDA of its Resource, so
+  // that bookmarks and links keep working: the section, which has no place in the rail any more, to Collections, where
+  // the Resources are; its page, Overview, Profile and the detail of an EDA-Probe, which has no field and so no cell,
+  // to the tab EDA; and Dig into to Dig into on the tab EDA. What was no page there stays none.
+  if (clean === '/eda') {
+    return { kind: 'redirect', to: HOME };
+  }
   const [, edaOf, edaAt] = /^\/eda\/([^/]+)(?:\/(.+))?$/.exec(clean) ?? [];
-  if (eda && edaOf) {
+  if (edaOf) {
     let id: string;
     try {
       id = decodeURIComponent(edaOf);
     } catch {
       return { kind: 'notFound' };
     }
-    if (edaAt === undefined) {
-      return { kind: 'eda', id, tab: 'steps', probe: null, section: eda };
+    if (edaAt === undefined || EDA_TABS.some((one) => one === edaAt && one !== 'steps') || PROBE_KEYS.some((key) => edaAt === `probes/${key}`)) {
+      return { kind: 'redirect', to: edaTabPath(id) };
     }
-    const tab = EDA_TABS.find((one) => one === edaAt && one !== 'steps');
-    if (tab) {
-      return { kind: 'eda', id, tab, probe: null, section: eda };
-    }
-    // Dig into: a selection that is no selection eda could dig into is no page (TR-ED-11).
-    if (edaAt === 'dig') {
-      const selection = selectionFrom(asked.get('selection'));
-      const from = PROBE_KEYS.find((key) => key === asked.get('from')) ?? null;
-      return selection ? { kind: 'eda', id, tab: 'steps', probe: null, dig: { selection, from }, section: eda } : { kind: 'notFound' };
-    }
-    const probe = PROBE_KEYS.find((key) => edaAt === `probes/${key}`);
-    return probe ? { kind: 'eda', id, tab: 'steps', probe, section: eda } : { kind: 'notFound' };
+    const dig = edaAt === 'dig' ? digOf(asked) : null;
+    return dig ? { kind: 'redirect', to: digPath(id, dig.selection, dig.from, dig.field) } : { kind: 'notFound' };
   }
   const section = SECTIONS.find((candidate) => candidate.path === clean);
   if (section) {
@@ -382,6 +396,20 @@ export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_
   if (inCollection && folder) {
     try {
       return { kind: 'folder', collection: decodeURIComponent(inCollection), id: decodeURIComponent(folder), section: collections };
+    } catch {
+      return { kind: 'notFound' };
+    }
+  }
+  // Dig into a selection of the rows of a Resource, on its tab EDA (FR-ED-20): a selection that is no selection eda could
+  // dig into is no page (TR-ED-11).
+  const [, digged] = /^\/resources\/([^/]+)\/eda\/dig$/.exec(clean) ?? [];
+  if (digged) {
+    const dig = digOf(asked);
+    if (!dig) {
+      return { kind: 'notFound' };
+    }
+    try {
+      return { kind: 'resource', id: decodeURIComponent(digged), section: collections, at: 'eda', dig };
     } catch {
       return { kind: 'notFound' };
     }

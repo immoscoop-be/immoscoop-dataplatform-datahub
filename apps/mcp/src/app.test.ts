@@ -1879,7 +1879,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(text).toContain('Most rows bring little, a few bring much: the median of `lead_count` is 25, the mean 38.');
     expect(text).toContain('- The grain holds: As expected. One row per `week_start` and `lead_source`: none twice in 16,224 rows. Set on `week_start` and `lead_source`; ran 2026-11-21.');
     expect(text).toContain('Never mark one yourself');
-    expect(text).toContain(`${WEB}/eda/${RESOURCE_ID}`);
+    expect(text).toContain(`${WEB}/resources/${RESOURCE_ID}/eda`);
     expect(read.structuredContent).not.toHaveProperty('view');
     // The periods of Volume over time stay in Data Hub, with its chart.
     expect(JSON.stringify(read.structuredContent)).not.toContain('"sum":2100');
@@ -1895,7 +1895,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
         startedBy: 'An Claes',
         needed: { total: 9, complete: 4 },
         rows: { count: 16224, probe: 'grainHolds', probeName: 'The grain holds', text: '16,224 rows, counted by The grain holds' },
-        page: `${WEB}/eda/${RESOURCE_ID}`,
+        page: `${WEB}/resources/${RESOURCE_ID}/eda`,
       },
       attention: { ran: 7, look: 2, judge: 2, seen: 0 },
       coming: { count: 1 },
@@ -1921,7 +1921,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(html).toContain('Basis<small class="ed-open">2 of 3 needed complete</small>');
     expect(html).toContain('Coming<small>1 needed, which count already</small>');
     expect(html).toContain('Needed, not added yet: Date range.');
-    expect(html).toContain(`data-open="${WEB}/eda/${RESOURCE_ID}"`);
+    expect(html).toContain(`data-open="${WEB}/resources/${RESOURCE_ID}/eda"`);
     expect(html).not.toContain('data-reading');
     expect(html).not.toMatch(/<canvas|<svg class="chart/);
   });
@@ -2019,7 +2019,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const ran = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'nullsPerKeyField' }, token);
     // Run again, it keeps the fields it is set on, and it runs with the token of the User.
     expect(asked.find((one) => one.method === 'POST')).toMatchObject({ authorization: `Bearer ${token}`, body: { fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'], approve: false } });
-    expect(ran.structuredContent).toMatchObject({ view: 'eda', mode: 'run', run: { probe: 'nullsPerKeyField', name: 'Nulls per Key Field', readingName: 'Look at this', reads: '300 KB', page: `${WEB}/eda/${RESOURCE_ID}/probes/nullsPerKeyField` } });
+    expect(ran.structuredContent).toMatchObject({ view: 'eda', mode: 'run', run: { probe: 'nullsPerKeyField', name: 'Nulls per Key Field', readingName: 'Look at this', reads: '300 KB', page: `${WEB}/resources/${RESOURCE_ID}/eda` } });
     const rows = (ran.structuredContent?.run as { rows: { subject: string; cells: string[]; readingName: string; asks: boolean }[] }).rows;
     expect(rows.map((row) => [row.subject, row.cells[0], row.readingName, row.asks])).toEqual([
       ['week_start', '0', 'As expected', false],
@@ -2037,7 +2037,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(html).toContain('<span class="ed-of"><code>lead_source</code></span><button class="quiet" type="button" data-seen="true" data-subject="lead_source" aria-pressed="false">');
     expect(html.match(/data-seen="true"/g)).toHaveLength(4);
     expect(html).toContain('You mark it here, or in Data Hub; Claude does not mark it for you.');
-    expect(html).toContain(`data-open="${WEB}/eda/${RESOURCE_ID}/probes/nullsPerKeyField"`);
+    expect(html).toContain(`data-open="${WEB}/resources/${RESOURCE_ID}/eda"`);
 
     // Other fields named are what it runs on, without the parameters it kept.
     asked = [];

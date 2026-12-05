@@ -17,9 +17,8 @@
   import { Backgrounds } from './lib/background.svelte.js';
   import { createCatalogue, type Collection, type LogEntry, type Resource, type ResourceDetail, type ToComplete } from './lib/catalogue.js';
   import { type ChartsOverview, createCharts } from './lib/charts.js';
-  import type { EdaOrigin, EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
-  import { createEda, type EdaList, type EdaTable, type EdaTalk, isNew, startPassed, tableFrom } from './lib/eda.js';
-  import { listSql } from './lib/edaRelations.js';
+  import type { EdaOrigin, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
+  import { createEda } from './lib/eda.js';
   import { dragging, type Mover } from './lib/dragging.svelte.js';
   import type { Config } from './lib/config.js';
   import { createIdentity, type GroupSummary, SignedOut, type Me } from './lib/identity.js';
@@ -48,7 +47,7 @@
   import { type QuickRow, used } from './lib/quick.js';
   import { quickSearchOf } from './lib/quickSearch.js';
   import { provideScreenCommands } from './lib/commands.svelte.js';
-  import { collectionPath, edaCellPath, type EdaSheetHow, edaPath, GROUPS, partTag, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, probePath, queryPath, resourcePath, route } from './lib/routes.js';
+  import { collectionPath, edaCellPath, type EdaSheetHow, GROUPS, partTag, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, queryPath, resourcePath, route } from './lib/routes.js';
   import { Router } from './lib/router.svelte.js';
   import { can, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, permissionValue, rangesOf, reach, sees } from './lib/permissions.js';
   import { ADMIN_TOOLS, type AdminTool, SECTIONS, sectionFor, sectionLabel, toolsFor } from './lib/sections.js';
@@ -64,9 +63,6 @@
   import AdminWithdrawn from './screens/AdminWithdrawn.svelte';
   import ChartPage from './screens/ChartPage.svelte';
   import ChartsPanel from './screens/ChartsPanel.svelte';
-  import EdaFlow from './screens/EdaFlow.svelte';
-  import EdaPage from './screens/EdaPage.svelte';
-  import EdaPanel from './screens/EdaPanel.svelte';
   import CollectionPage from './screens/CollectionPage.svelte';
   import CollectionsPanel from './screens/CollectionsPanel.svelte';
   import CollectionsStart from './screens/CollectionsStart.svelte';
@@ -331,24 +327,11 @@
   }
   /** Who sees all of the catalogue sees the Resources without a Collection too (DEC-PL-02, FR-SR-35). */
   const seesAll = $derived(sees(permissions) === 'all');
-  /** Who may explore Resources sees the section EDA and Start the EDA (`eda.use`, FR-ED-01). */
+  /**
+   * Who may explore Resources sees the tab EDA of a Resource and Start the EDA (`eda.use`, FR-ED-01); the section EDA is
+   * turned off (DEC-ED-114).
+   */
   const mayExplore = $derived(can(permissions, 'eda.use'));
-  /** The EDAs of the Resources the User sees, for the panel of EDA: undefined until read, null when eda did not answer (FR-ED-03). */
-  let edas: EdaList | null | undefined = $state();
-  /** Reads the EDAs again, after one started, ran or was read. */
-  function readEdas(): void {
-    edaClient.list().then(
-      (found) => (edas = found),
-      (error: unknown) => {
-        console.error('The EDAs could not be read', error);
-        edas = null;
-      },
-    );
-  }
-  // The panel of EDA reads the EDAs when the section opens.
-  $effect(() => {
-    if (status.kind === 'signedIn' && mayExplore && section?.id === 'eda' && untrack(() => edas) === undefined) readEdas();
-  });
 
   /** The Permission a service last refused for, by its name, for the line on screen (EC-PL-01); a new key shows it again. */
   let lost = $state({ key: 0, name: '' });
@@ -599,92 +582,6 @@
   }
 
   /**
-   * The EDA of the guide in the Flow Box (FR-ED-14): read afresh each time it opens and each time the User goes
-   * elsewhere, and taken from the page of its EDA while that is open, so that its steps follow each run and reading
-   * (TR-ED-09). Nothing of it is stored (DEC-UX-306).
-   */
-  let flowEda: { id: string; view: EdaView } | undefined = $state();
-  /** The EDA as the page of an EDA last had it; `edaShownAt` counts them, so that a slower read never overtakes one. */
-  let edaShown: { id: string; view: EdaView } | undefined = $state();
-  let edaShownAt = 0;
-  function showEda(view: EdaView): void {
-    edaShownAt += 1;
-    edaShown = { id: view.resource.id, view };
-  }
-  /** The Resource whose EDA the Flow Box guides through its EDA-Setup, while that is the flow open. */
-  const exploring = $derived(flowBox.open?.flow === 'eda' ? flowBox.open.resource : undefined);
-  $effect(() => {
-    const id = exploring;
-    void router.path;
-    if (!id) {
-      flowEda = undefined;
-      return;
-    }
-    if (status.kind !== 'signedIn') return;
-    // Only for a User who may explore Resources (FR-ED-01).
-    if (!mayExplore) {
-      flowBox.close();
-      return;
-    }
-    const shown = untrack(() => edaShown);
-    if (shown?.id === id && untrack(() => page.kind === 'eda' && page.id === id)) {
-      flowEda = shown;
-      return;
-    }
-    const since = edaShownAt;
-    edaClient.get(id).then(
-      (found) => {
-        if (exploring !== id) return;
-        if (!found) flowBox.close();
-        else if (edaShownAt === since || edaShown?.id !== id) flowEda = { id, view: found };
-      },
-      (error: unknown) => console.error(`The EDA of ${id} of the Flow Box could not be read`, error),
-    );
-  });
-  $effect(() => {
-    if (edaShown && edaShown.id === exploring) flowEda = edaShown;
-  });
-  // The guide is there while the EDA is in progress (FR-ED-14).
-  $effect(() => {
-    if (flowEda && flowEda.id === exploring && flowEda.view.status !== 'inProgress') flowBox.close();
-  });
-
-  /**
-   * Opens the guide of the EDA of a Resource in the Flow Box (FR-ED-14), in place of the one open (DEC-UX-308): by Guide
-   * me, or by Next on the start of a new EDA with its box Set up the guide ticked (DEC-UX-405). It shows open, and in a
-   * narrow window the panel folds (DEC-UX-307); set up from the start, it folds to its strip on the tab Steps until it is
-   * opened there (DEC-UX-402), while Guide me shows it open there too.
-   */
-  function guideEda(id: string, fromStart = false): void {
-    flowBox.show(id, 'eda', { foldsOnSteps: fromStart });
-    foldPanel();
-  }
-
-  /**
-   * What the start of a new EDA says of its table besides the EDA (DEC-UX-405): its Resource from catalogue, for its
-   * partition and descriptions, and its storage from query, as the page of the Resource shows it; a part that does not
-   * come is left out.
-   */
-  async function edaTableOf(id: string): Promise<EdaTable> {
-    const [detail, storage] = await Promise.all([catalogue.resource(id).catch(() => null), queries.storage(id).catch(() => null)]);
-    return tableFrom(detail, storage);
-  }
-
-  /**
-   * Opens an EDA-Probe in Query (DEC-ED-43 to DEC-ED-45): eda makes the User's own query in the Project of the EDA, or
-   * answers the one there is; the guide of the EDA opens in the Flow Box, the way back to the EDA (DEC-ED-47), minimized
-   * to its strip, also when it was open, so that the query keeps the width of the main area (DEC-ED-67); and the page
-   * goes to the query.
-   */
-  async function openEdaQuery(resource: string, probe: ProbeKey, ask: OpenInQueryAsk): Promise<void> {
-    const answer = await edaClient.openInQuery(resource, probe, ask);
-    if (flowBox.open?.flow !== 'eda' || flowBox.open.resource !== resource) flowBox.show(resource, 'eda');
-    flowBox.minimize(true);
-    refreshProjects();
-    await refreshQueries();
-    router.go(queryPath(answer.queryId));
-  }
-  /**
    * The query the query sheet runs as it opens: the one a click in edaV2 asked for, and whether eda made it just now
    * (DEC-ED-80). Opened again from the address, as the back of the browser does, the sheet shows its last run instead.
    */
@@ -716,30 +613,6 @@
     if (cell) router.go(edaCellPath(resource, cell.probe, cell.field, how.part ?? answer?.queryId), { replace: true });
   }
   /**
-   * A new query on the list a field is matched against in Relationships hold (DEC-ED-50, DEC-UX-408): in the Project of
-   * the EDA once it has one, reading that list alone, its SQL prepared to play with; the guide of the EDA stays beside
-   * it, minimized, as for a query opened from the EDA.
-   */
-  async function openListQuery(resource: string, list: { id: string; displayName: string; field: string }): Promise<void> {
-    const found = await catalogue.resource(list.id);
-    const project = projectList?.find((one) => one.edaOf === resource);
-    const made = await queries.create({
-      name: t('eda.rel.listQuery.name', { list: list.displayName }),
-      question: '',
-      resources: [list.id],
-      sql: listSql(found.fullName ?? found.key, list.field, list.displayName),
-      ...(project ? { project: project.id } : {}),
-    });
-    if (project) {
-      placed = { ...placed, [made.id]: { id: project.id, name: project.name } };
-      refreshProjects();
-    }
-    if (flowBox.open?.flow !== 'eda' || flowBox.open.resource !== resource) flowBox.show(resource, 'eda');
-    flowBox.minimize(true);
-    await refreshQueries();
-    router.go(queryPath(made.id));
-  }
-  /**
    * What a query opened from the EDA asks of it, for a User who may explore Resources (DEC-ED-44): when its EDA-Probe
    * last ran, on its field when it has one (DEC-ED-77), to say that it ran again since; and its SQL as it is now, taken
    * again into the query.
@@ -760,22 +633,6 @@
         }
       : undefined,
   );
-
-  /**
-   * On the tab Steps of the EDA it guides, the guide shows folded until the User opens it there (DEC-UX-327); not on the
-   * start of a new EDA, which holds that address while it shows, the guide open beside it (DEC-UX-405).
-   */
-  const onStart = $derived(page.kind === 'eda' && flowEda?.id === page.id && isNew(flowEda.view) && !startPassed(page.id));
-  const onGuidedSteps = $derived(
-    flowBox.open?.flow === 'eda' && page.kind === 'eda' && page.id === flowBox.open.resource && page.tab === 'steps' && page.probe === null && !page.dig && !onStart,
-  );
-  /** Whether the Flow Box shows as its strip. */
-  const flowFolded = $derived(flowBox.folded(onGuidedSteps));
-  /** Minimizes or maximizes the Flow Box; the guide of an EDA opened in a narrow window folds the panel (DEC-UX-307). */
-  function minimizeFlow(minimized: boolean): void {
-    flowBox.minimize(minimized, onGuidedSteps);
-    if (!minimized && flowBox.open?.flow === 'eda') foldPanel();
-  }
 
   /** A step of the Flow Box: its place on the page of its Resource, opened for editing (DEC-UX-303). */
   function toStep(step: FlowStepId): void {
@@ -1062,9 +919,7 @@
                             ? cardTitle(page.id)
                             : page.kind === 'chart'
                               ? (chartsShown?.charts.find((chart) => chart.id === page.id)?.title ?? sectionLabel(page.section))
-                              : page.kind === 'eda'
-                                ? [sectionLabel(page.section), edas?.edas.find((one) => one.resource.id === page.id)?.resource.displayName].filter(Boolean).join(' · ')
-                                : undefined;
+                              : undefined;
     // The title of the tab begins with the environment, as its ribbon does; prod wears nothing (DEC-UX-203).
     const environment = config.environment ?? 'local';
     const named = title ? `Data Hub — ${title}` : 'Data Hub';
@@ -1099,8 +954,7 @@
       page.kind === 'learningCard' ||
       page.kind === 'learningSee' ||
       page.kind === 'admin' ||
-      page.kind === 'chart' ||
-      page.kind === 'eda'
+      page.kind === 'chart'
       ? page.section
       : undefined,
   );
@@ -1371,8 +1225,8 @@
       }
     }
     if (flowBox.open) {
-      const minimized = flowFolded;
-      rows.push({ key: 'flowbox:size', group: 'commands', icon: minimized ? 'arrows-out-simple' : 'arrows-in-simple', title: t(minimized ? 'quick.flow.maximize' : 'quick.flow.minimize'), kind: command, words: t('quick.flow.words'), does: 'do', run: () => minimizeFlow(!minimized) });
+      const minimized = flowBox.folded();
+      rows.push({ key: 'flowbox:size', group: 'commands', icon: minimized ? 'arrows-out-simple' : 'arrows-in-simple', title: t(minimized ? 'quick.flow.maximize' : 'quick.flow.minimize'), kind: command, words: t('quick.flow.words'), does: 'do', run: () => flowBox.minimize(!minimized) });
       rows.push({ key: 'flowbox:close', group: 'commands', icon: 'x', title: t('quick.flow.close'), kind: command, words: t('quick.flow.words'), does: 'do', run: () => flowBox.close() });
     }
     rows.push({ key: 'theme', group: 'commands', icon: theme === 'dark' ? 'sun-fill' : 'moon-fill', title: t('quick.theme'), kind: command, words: t('quick.theme.words'), does: 'do', run: () => themeOnScreen.switch() });
@@ -1485,14 +1339,6 @@
     const kinds = permissions['messages.write'].values.kinds;
     return can(permissions, 'messages.write') && Array.isArray(kinds) ? kinds : [];
   });
-  /** The Messages of the Resource of an EDA, for Ask the Data Team for a list on Relationships hold (DEC-ED-60). */
-  const edaTalk = $derived<EdaTalk>({
-    client: messages,
-    writes,
-    decides: can(permissions, 'requests.decide'),
-    ownerOf: (collection) => collections?.find((one) => one.id === collection)?.ownerUnit.name ?? null,
-    onchanged: () => readUnread(),
-  });
 
   /** The panel is open unless the User shut it; that is remembered (navigation rule 5). */
   const panelOpen = $derived(settings?.values['panel.open'] ?? true);
@@ -1538,7 +1384,7 @@
     oncollapse={() => signedIn.settings.set('panel.open', false)}
     panel={section ? panel : undefined}
     panelActions={section?.id === 'collections' && can(permissions, 'collections.make') ? newCollection : section?.id === 'query' && can(permissions, 'queries.make') ? newQuery : undefined}
-    side={(flowBox.open?.flow === 'publish' && flowResource) || (flowBox.open?.flow === 'eda' && flowEda?.id === flowBox.open.resource) ? flowSide : undefined}
+    side={flowBox.open?.flow === 'publish' && flowResource ? flowSide : undefined}
   >
     {#if inQuery && page.kind !== 'query'}
       <!-- The row of the active Project on top of every screen of Query (DEC-UX-317). -->
@@ -1575,40 +1421,6 @@
       />
     {:else if queryPage && !mayQuery(permissions)}
       <NotFound />
-    {:else if (page.kind === 'eda' || (page.kind === 'start' && page.section.id === 'eda')) && !mayExplore}
-      <!-- The section EDA is for who may explore Resources; to anyone else it is what may not be seen (FR-ED-01). -->
-      <NotFound />
-    {:else if page.kind === 'start' && page.section.id === 'eda'}
-      <div class="eda-start">
-        <h1 class="page-title">EDA</h1>
-        <p>{t('eda.start.text')}</p>
-      </div>
-    {:else if page.kind === 'eda'}
-      {#key page.id}
-        {@const edaId = page.id}
-        <EdaPage
-          id={page.id}
-          tab={page.tab}
-          probe={page.probe}
-          dig={page.dig ?? null}
-          client={edaClient}
-          onchanged={readEdas}
-          onview={showEda}
-          guided={exploring === page.id}
-          onguide={(from) => page.kind === 'eda' && guideEda(page.id, from === 'start')}
-          go={(path) => router.go(path)}
-          canQuery={can(permissions, 'queries.make')}
-          onquery={(probe, ask) => openEdaQuery(edaId, probe, ask)}
-          table={edaTableOf}
-          {summaryOf}
-          onlistquery={(list) => openListQuery(edaId, list)}
-          talk={edaTalk}
-          queries={(() => {
-            const project = projectList?.find((one) => one.edaOf === edaId);
-            return project ? { id: project.id, count: project.queries } : null;
-          })()}
-        />
-      {/key}
     {:else if page.kind === 'start' && page.section.id === 'learning'}
       <LearningStart
         shown={shownCards}
@@ -1864,6 +1676,7 @@
           {resource}
           at={page.at}
           cell={page.cell}
+          dig={page.dig}
           marked={page.field}
           messages={messagesButton}
           threads={onObject?.key === `resource:${resource.id}` ? onObject.messages : undefined}
@@ -1888,11 +1701,6 @@
             ? {
                 client: edaClient,
                 go: (path) => router.go(path),
-                // The EDA opens on its start, whose box sets up its guide (DEC-UX-405).
-                onstarted: (view) => {
-                  readEdas();
-                  showEda(view);
-                },
                 ...(can(permissions, 'queries.make') ? { onquery: (probe: ProbeKey, ask: OpenInQueryAsk, how?: EdaSheetHow) => openEdaSheet(resource.id, probe, ask, how) } : {}),
               }
             : undefined}
@@ -2122,19 +1930,6 @@
       onminimize={(minimized) => flowBox.minimize(minimized)}
       onclose={() => flowBox.close()}
     />
-  {:else if flowBox.open?.flow === 'eda' && flowEda && flowEda.id === flowBox.open.resource}
-    {@const eda = flowEda.view}
-    <EdaFlow
-      view={eda}
-      minimized={flowFolded}
-      here={page.kind === 'eda' && page.id === eda.resource.id ? page.probe : null}
-      cardTitle={(card) => (localCards.has(card) ? topicOf(card)?.title[currentLanguage()] : undefined)}
-      onstep={(probe) => router.go(probePath(eda.resource.id, probe))}
-      oncard={(card) => (windowCard = { card, from: 'flow' })}
-      onobject={() => router.go(edaPath(eda.resource.id))}
-      onminimize={minimizeFlow}
-      onclose={() => flowBox.close()}
-    />
   {/if}
 {/snippet}
 
@@ -2186,8 +1981,6 @@
       onnewproject={can(permissions, 'queries.make') ? () => (projectSheet = { mode: 'new', query: null }) : undefined}
       onarchive={archiveProject}
     />
-  {:else if section?.id === 'eda' && status.kind === 'signedIn' && mayExplore}
-    <EdaPanel list={edas} {collections} current={page.kind === 'eda' ? page.id : undefined} />
   {:else if section?.id === 'charts' && status.kind === 'signedIn'}
     <ChartsPanel overview={chartsShown} current={page.kind === 'chart' ? page.id : undefined} iconUrl={(id) => charts.iconUrl(id)} />
   {/if}
@@ -2236,6 +2029,4 @@
   .query-screen { height: 100%; min-height: 0; display: flex; flex-direction: column; }
   .query-pages { flex: 1; min-height: 0; }
   .query-kept { height: 100%; }
-  .eda-start { margin-top: 8px; max-width: 640px; }
-  .eda-start p { margin: 10px 0 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
 </style>

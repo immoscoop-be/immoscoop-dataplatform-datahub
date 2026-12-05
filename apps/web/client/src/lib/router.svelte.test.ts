@@ -44,14 +44,14 @@ describe('the router', () => {
   });
 
   it('keeps the query of the address, which Dig into reads (FR-ED-20)', () => {
-    history.replaceState(null, '', '/eda/r2/dig?selection=%7B%7D');
+    history.replaceState(null, '', '/resources/r2/eda/dig?selection=%7B%7D');
     const router = new Router();
-    expect(router.path).toBe('/eda/r2/dig?selection=%7B%7D');
-    router.go('/eda/r2/dig?selection=%5B%5D');
+    expect(router.path).toBe('/resources/r2/eda/dig?selection=%7B%7D');
+    router.go('/resources/r2/eda/dig?selection=%5B%5D');
     expect(location.search).toBe('?selection=%5B%5D');
-    history.replaceState(null, '', '/eda/r2?x=1');
+    history.replaceState(null, '', '/resources/r2/eda?x=1');
     dispatchEvent(new PopStateEvent('popstate'));
-    expect(router.path).toBe('/eda/r2?x=1');
+    expect(router.path).toBe('/resources/r2/eda?x=1');
   });
 
   it('goes back with the browser', () => {

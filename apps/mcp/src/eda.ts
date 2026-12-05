@@ -163,7 +163,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
       ranAt: one.lastRun?.ranAt ?? null,
       reads: bytes(one.lastRun?.bytes),
       results: results.map((result, index) => ({ subject: result.subject, reading: result.reading, seen: rows[index]?.seen ?? null, notes: rows[index]?.notes ?? null, data: compactData(one.key, result.data, values) })),
-      page: hub.page(pages.edaProbe(eda.resource.id, one.key)),
+      page: hub.page(pages.eda(eda.resource.id)),
     };
   }
 
@@ -269,7 +269,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
         bar: table.bar,
         rows: table.rows,
         results: results.map((result) => ({ subject: result.subject, data: compactData(one.key, result.data, values) })),
-        page: hub.page(pages.edaProbe(eda.resource.id, one.key)),
+        page: hub.page(pages.eda(eda.resource.id)),
       },
     };
   }
@@ -349,7 +349,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
       return said(runText(eda, shown, `${name} ran${approve ? ', approved by the User,' : ''} and its result is shown to the User:`), shown);
     }
     const head = headOf(eda, collection);
-    const probeOf = { probe: key, name: PROBES[key].name, setOn: setOn ?? current.applies.fields, page: hub.page(pages.edaProbe(eda.resource.id, key)) };
+    const probeOf = { probe: key, name: PROBES[key].name, setOn: setOn ?? current.applies.fields, page: hub.page(pages.eda(eda.resource.id)) };
     if (ran.state === 'approve') {
       const shown = {
         ...head,
