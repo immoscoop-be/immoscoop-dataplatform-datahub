@@ -5,7 +5,7 @@
   import { day } from '@datahub/ui/foundations/when.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import type { EdaClient, EdaRecorder } from '../lib/eda.js';
+  import type { EdaClient } from '../lib/eda.js';
   import { columnsOf } from '../lib/edaV2.js';
   import { edaCellPath, type EdaCell, edaPath, edaTabPath } from '../lib/routes.js';
   import EdaV2Cell from './EdaV2Cell.svelte';
@@ -26,7 +26,6 @@
     onstart,
     go,
     onquery,
-    recorder,
   }: {
     /** The ID of the Resource. */
     id: string;
@@ -42,7 +41,6 @@
     onstart: () => Promise<boolean>;
     go?: (path: string) => void;
     onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
-    recorder?: EdaRecorder;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -77,7 +75,6 @@
       {onview}
       {go}
       onquery={onquery ? (ask) => onquery(cell.probe, ask) : undefined}
-      {recorder}
       gridHref={edaTabPath(id, cell.field)}
       {hrefOf}
     />

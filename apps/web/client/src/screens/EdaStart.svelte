@@ -110,7 +110,7 @@
     <h2>{t('eda.begin.what.title')}</h2>
     <p class="lead">{@render strong('eda.begin.what', {}, { eda: 'EDA', probe: 'EDA-Probe' })}</p>
     <p class="lead">
-      {@render strong('eda.begin.why', { name }, { expected: t('eda.yours.expected'), known: t('eda.yours.known'), problem: t('eda.yours.problem'), explored: levelName(4) })}
+      {@render strong('eda.begin.why', { name }, { seen: t('eda.yours.seen'), explored: levelName(4) })}
     </p>
     {#if learning?.shown.has(EDA_CARD)}
       <a class="card-link" href={learningPath(EDA_CARD)}><Icon name="graduation-cap-fill" />{t('eda.begin.card')}</a>

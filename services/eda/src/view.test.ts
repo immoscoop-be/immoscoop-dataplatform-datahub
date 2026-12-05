@@ -19,7 +19,7 @@ const ranAt = new Date('2026-11-21T09:30:00Z');
 
 describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
   it('lists the EDA-Probes of its model type, what is needed, and the best next step, before anything ran', () => {
-    const view = viewOf(WEEKLY, CREDIT, eda, { probes: [], lastRuns: [], readings: [] });
+    const view = viewOf(WEEKLY, CREDIT, eda, { probes: [], lastRuns: [], seen: [] });
     expect(view.resource).toMatchObject({ id: WEEKLY.resource.id, collection: CREDIT, modelType: 'aggregate' });
     // The grain holds is the best next step while it is open, whatever else misses more (DEC-ED-37).
     expect(view).toMatchObject({ status: 'inProgress', startedBy: AN, startedAt: '2026-11-21T09:00:00.000Z', exploredAt: null, needed: { total: 10, complete: 0 }, next: 'grainHolds' });
@@ -34,7 +34,7 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
     expect(view.probes.some((probe) => probe.key === 'datesInOrder')).toBe(false);
   });
 
-  it('shows the last run of each with its results and the readings given, and counts what is complete', () => {
+  it('shows the last run of each with its results, whether each was seen, and the Notes in force written from it, and counts what is complete (FR-ED-32, FR-ED-33)', () => {
     const state: EdaState = {
       probes: [{ probe: 'nullsPerKeyField', fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'], params: {}, addedBy: AN, addedAt: ranAt }],
       lastRuns: [
@@ -54,7 +54,7 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
           ],
         },
       ],
-      readings: [{ probe: 'nullsPerKeyField', subject: 'lead_channel', reading: 'known', by: AN, at: ranAt }],
+      seen: [{ probe: 'nullsPerKeyField', subject: 'lead_channel', by: AN, at: ranAt }],
     };
     const view = viewOf(WEEKLY, CREDIT, eda, state);
     const nulls = view.probes.find((probe) => probe.key === 'nullsPerKeyField');
@@ -69,8 +69,9 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
       // Every run says what it ran on, the whole table too (OP-ED-12).
       selection: { where: [] },
       results: [
-        { subject: 'week_start', data: { rows: 10, empty: 0, role: 'period' }, reading: 'expected', yours: null },
-        { subject: 'lead_channel', data: { rows: 10, empty: 2, role: null }, reading: 'judge', yours: { reading: 'known', by: AN, at: '2026-11-21T09:30:00.000Z' } },
+        { subject: 'week_start', data: { rows: 10, empty: 0, role: 'period' }, reading: 'expected', seen: null, notes: { strongest: null, inForce: 0 } },
+        // An Issue and an Observation were written from it: the cell shows the Issue (DEC-ED-78).
+        { subject: 'lead_channel', data: { rows: 10, empty: 2, role: null }, reading: 'judge', seen: { by: AN, at: '2026-11-21T09:30:00.000Z' }, notes: { strongest: 'issue', inForce: 2 } },
       ],
     });
     expect(view.needed).toEqual({ total: 10, complete: 1 });
@@ -80,9 +81,16 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
     // Once it is complete, Disguised nulls is still open on all four Key Fields, the most of what is missing (DEC-ED-16).
     const grain: Run = { ...(state.lastRuns[0] as Run), id: 'run-0', probe: 'grainHolds', fields: ['week_start', 'lead_source'], results: [] };
     expect(viewOf(WEEKLY, CREDIT, eda, { ...state, lastRuns: [grain, ...state.lastRuns] }).next).toBe('disguisedNulls');
+    // Only the Notes in force count: an Issue fixed leaves the Observation; from a catalogue that does not tell them, no
+    // Notes at all.
+    const notes = (WEEKLY.notes ?? []).map((note) => (note.type === 'issue' ? { ...note, status: 'fixed' as const } : note));
+    const fixed = viewOf({ ...WEEKLY, notes }, CREDIT, eda, state).probes.find((probe) => probe.key === 'nullsPerKeyField');
+    expect(fixed?.lastRun?.results[1]?.notes).toEqual({ strongest: 'observation', inForce: 1 });
+    const unknown = viewOf({ ...WEEKLY, notes: null }, CREDIT, eda, state).probes.find((probe) => probe.key === 'nullsPerKeyField');
+    expect(unknown?.lastRun?.results[1]).not.toHaveProperty('notes');
   });
 
-  it('shows a run on a selection with what it ran on, without the readings of the results of the whole table (OP-ED-12)', () => {
+  it('shows a run on a selection with what it ran on, without the marks of seen or the Notes of the results of the whole table (OP-ED-12)', () => {
     const run: Run = {
       id: 'run-2',
       probe: 'nullsPerKeyField',
@@ -95,8 +103,8 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
       queryRunId: 'q-20261121-4c2e1b',
       results: [{ subject: 'lead_source', data: { rows: 2, empty: 1, role: 'groupedBy' }, reading: 'look' }],
     };
-    const readings = [{ probe: 'nullsPerKeyField' as const, subject: 'lead_source', reading: 'known' as const, by: AN, at: ranAt }];
-    expect(runView(run, readings)).toEqual({
+    const seen = [{ probe: 'nullsPerKeyField' as const, subject: 'lead_source', by: AN, at: ranAt }];
+    expect(runView(run, seen, WEEKLY.notes)).toEqual({
       id: 'run-2',
       ranAt: '2026-11-21T09:30:00.000Z',
       ranBy: AN,
@@ -104,7 +112,7 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
       fields: ['lead_source'],
       params: {},
       selection: { where: [{ kind: 'saysNothing', field: 'lead_channel' }] },
-      results: [{ subject: 'lead_source', data: { rows: 2, empty: 1, role: 'groupedBy' }, reading: 'look', yours: null }],
+      results: [{ subject: 'lead_source', data: { rows: 2, empty: 1, role: 'groupedBy' }, reading: 'look', seen: null }],
     });
   });
 
@@ -130,7 +138,7 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
           ],
         },
       ],
-      readings: [],
+      seen: [],
     };
     const volume = viewOf(WEEKLY, CREDIT, eda, state).probes.find((probe) => probe.key === 'volumeOverTime');
     expect(volume?.complete).toBe(true);

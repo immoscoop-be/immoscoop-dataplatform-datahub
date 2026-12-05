@@ -4,39 +4,28 @@
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import IconButton from '@datahub/ui/primitives/IconButton.svelte';
-  import type { Pitfall } from '../lib/catalogue.js';
-  import IssueChip from './IssueChip.svelte';
   import PitfallForm from './PitfallForm.svelte';
-  import RecordedMeta from './RecordedMeta.svelte';
 
   /**
-   * The pitfalls of a Resource in Known Behaviour (FR-RC-36, DEC-RC-36, DEC-UX-384): a list, one item each as Known
-   * Gaps are, each its text in Markdown, who added it and when, and, recorded from the EDA, a link to its EDA-Probe on
-   * that same line; an issue carries the chip Issue before its text. Its Owner Unit and the Data Team add one from the
-   * line at the bottom and change or remove one on its own line; an issue is not removed by hand, as it ends once its
-   * EDA-Probe is read as Expected after a new run (DEC-ED-40). Required to publish: some pitfalls, or "Nothing to
-   * add", kept with who said it (DEC-MR-16).
+   * The pitfalls of a Resource in Known Behaviour (FR-RC-23, DEC-RC-43, DEC-UX-384): one text in Markdown again, as the
+   * intended use, as the items of before were moved into one text each. Its Owner Unit and the Data Team write it in one
+   * form, from the line at the bottom or the pencil on it; what is known about specific rows or fields is a Note. Required
+   * to publish: the pitfalls, or "Nothing to add", kept with who said it (DEC-MR-16).
    */
   let {
-    resource,
     pitfalls,
     canEdit,
-    onadd,
-    onchange,
-    onremove,
+    onsave,
     adding = $bindable(false),
     said = null,
     onnothing,
   }: {
-    /** The Resource, for the link to the EDA. */
-    resource: string;
-    pitfalls: readonly Pitfall[];
+    /** Its pitfalls, one text in Markdown; empty while none are written. */
+    pitfalls: string;
     canEdit: boolean;
-    /** Each answers whether it worked. */
-    onadd: (text: string) => Promise<boolean>;
-    onchange: (pitfall: Pitfall, text: string) => Promise<boolean>;
-    onremove: (pitfall: Pitfall) => Promise<boolean>;
-    /** A new pitfall being written; the quick window and the Flow Box open it too (DEC-UX-258). */
+    /** Saves the text; answers whether it worked. */
+    onsave: (text: string) => Promise<boolean>;
+    /** The pitfalls being written; the quick window and the Flow Box open it too (DEC-UX-258). */
     adding?: boolean;
     /** Who said there are none, and when (DEC-MR-16). */
     said?: { by: string; at: string } | null;
@@ -44,12 +33,12 @@
     onnothing?: () => Promise<boolean>;
   } = $props();
 
-  let changing: string | undefined = $state();
   let busy = $state(false);
   let failed = $state(false);
 
   const LOCALES = { nl: 'nl-BE', en: 'en-GB' } as const;
   const day = (at: string) => new Intl.DateTimeFormat(LOCALES[currentLanguage()], { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(at));
+  const written = $derived(pitfalls.trim() !== '');
 
   async function attempt(work: () => Promise<boolean>): Promise<boolean> {
     busy = true;
@@ -60,46 +49,21 @@
     return done;
   }
 
-  async function add(text: string) {
-    if (await attempt(() => onadd(text))) adding = false;
-  }
-
-  async function save(pitfall: Pitfall, text: string) {
-    if (text === pitfall.text || (await attempt(() => onchange(pitfall, text)))) changing = undefined;
+  async function save(text: string) {
+    if (text === pitfalls || (await attempt(() => onsave(text)))) adding = false;
   }
 </script>
 
-{#if pitfalls.length > 0}
-  <ul class="pitfalls">
-    {#each pitfalls as pitfall (pitfall.id)}
-      <li class="pitfall" class:open={changing === pitfall.id}>
-        {#if changing === pitfall.id}
-          <div class="body">
-            <PitfallForm text={pitfall.text} {busy} label={t('pitfalls.change')} saveLabel={t('collection.save')} onsave={(text) => save(pitfall, text)} oncancel={() => (changing = undefined)} />
-          </div>
-        {:else}
-          <Icon name="warning-fill" />
-          <div class="body">
-            <div class="text">{#if pitfall.issue}<IssueChip />{/if}<MarkdownText source={pitfall.text} /></div>
-            <RecordedMeta {resource} addedBy={pitfall.addedBy} addedAt={pitfall.addedAt} eda={pitfall.eda} />
-          </div>
-          {#if canEdit}
-            <span class="tools">
-              <IconButton
-                icon="pencil-simple-line"
-                label={t('pitfalls.change')}
-                onclick={() => {
-                  adding = false;
-                  changing = pitfall.id;
-                }}
-              />
-              {#if !pitfall.issue}<IconButton icon="trash" label={t('pitfalls.remove')} disabled={busy} onclick={() => attempt(() => onremove(pitfall))} />{/if}
-            </span>
-          {/if}
-        {/if}
-      </li>
-    {/each}
-  </ul>
+{#if adding && canEdit}
+  <div class="adding"><PitfallForm id="pitfalls" text={pitfalls} {busy} label={t(written ? 'pitfalls.change' : 'pitfalls.new')} saveLabel={t('collection.save')} onsave={save} oncancel={() => (adding = false)} /></div>
+{:else if written}
+  <div class="pitfall">
+    <Icon name="warning-fill" />
+    <div class="body"><div class="text"><MarkdownText source={pitfalls} /></div></div>
+    {#if canEdit}
+      <span class="tools"><IconButton icon="pencil-simple-line" label={t('pitfalls.change')} onclick={() => (adding = true)} /></span>
+    {/if}
+  </div>
 {:else if said}
   <p class="empty">{t('overview.nothing.said', { by: said.by, date: day(said.at) })}</p>
 {:else}
@@ -112,32 +76,19 @@
 {/if}
 
 {#if canEdit}
-  {#if adding}
-    <div class="adding"><PitfallForm id="pitfalls" {busy} label={t('pitfalls.new')} saveLabel={t('gaps.add')} onsave={add} oncancel={() => (adding = false)} /></div>
-  {:else}
-    <button
-      type="button"
-      class="add"
-      onclick={() => {
-        changing = undefined;
-        adding = true;
-      }}><Icon name="plus" /><span>{t('pitfalls.placeholder')}</span><span class="add-word">{t('gaps.add')}</span></button
-    >
+  {#if !adding && !written}
+    <button type="button" class="add" onclick={() => (adding = true)}><Icon name="plus" /><span>{t('pitfalls.placeholder')}</span><span class="add-word">{t('gaps.add')}</span></button>
   {/if}
   {#if failed}<p class="failed" role="alert">{t('pitfalls.failed')}</p>{/if}
   <p class="help">{t('pitfalls.help')}</p>
 {/if}
 
 <style>
-  .pitfalls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
   .pitfall { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .pitfall.open { padding: 0; background: none; }
   .pitfall > :global(.icon) { color: var(--signal-warn); margin-top: 3px; flex: none; }
   .body { flex: 1; min-width: 0; }
-  .text { margin: 0 0 4px; }
+  .text { margin: 0; }
   .text :global(.md) { color: var(--text-primary); max-width: none; }
-  /* The chip stands before the first line of the text. */
-  .text :global(.md > :first-child) { display: inline; }
   .tools { display: flex; gap: 2px; flex: none; opacity: 0; }
   .pitfall:hover .tools, .pitfall:focus-within .tools { opacity: 1; }
   .adding { margin-top: 6px; }

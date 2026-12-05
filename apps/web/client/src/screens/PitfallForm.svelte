@@ -1,15 +1,13 @@
 <script lang="ts">
-  import { PITFALL_MAX } from '@datahub/contracts/eda';
   import { untrack } from 'svelte';
   import MarkdownEditor from '@datahub/ui/components/MarkdownEditor.svelte';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
 
   /**
-   * The form of one pitfall (DEC-RC-36, DEC-UX-390): its text alone, how the data is easily misread and what to do
-   * instead, in inline Markdown, never which rows (DEC-ED-41); the rule shows on a hover over its label (DEC-UX-394).
-   * Its text is written in the Markdown editor, as every text in Markdown is (DEC-UX-415). The same form on the
-   * Resource Card and, bare, in the sheet of a reading of the EDA, which has one Save (DEC-UX-388).
+   * The form of the pitfalls (DEC-RC-43, DEC-UX-390): one text, how the data is easily misread and what to do instead,
+   * in Markdown, never which rows, which a Note holds; the rule shows on a hover over its label (DEC-UX-394). Its text
+   * is written in the Markdown editor, as every text in Markdown is (DEC-UX-415).
    */
   let {
     text = '',
@@ -36,6 +34,8 @@
     id?: string;
   } = $props();
 
+  /** At most this many characters, as catalogue takes them (FR-RC-23). */
+  const PITFALLS_MAX = 4000;
   // The text it starts from; what the User types is its own from then on.
   let value = $state(untrack(() => text));
   $effect(() => {
@@ -56,7 +56,7 @@
       {id}
       bind:value
       label={t('pitfalls.text')}
-      maxlength={PITFALL_MAX}
+      maxlength={PITFALLS_MAX}
       autofocus={!bare}
       placeholder={t('pitfalls.text.hint')}
       onkeydown={(event) => event.key === 'Escape' && !bare && oncancel()}

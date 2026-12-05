@@ -15,6 +15,7 @@ Concepts
 - Level: how far a Resource is documented and confirmed: 0 · Beta, 1 · Available, 2 · Described, 3 · Confirmed, 4 · Explored, 5 · Monitored. It informs and restricts nothing.
 - Publication: its Owner makes a Resource visible to everyone who sees its Collection. It is also the first Confirmation, and it cannot be undone.
 - Deprecated: its use is discouraged, with a reason and what to use instead; it still works. Withdrawn: dbt no longer exposes it; only its Owner Unit and the Data Team still see it.
+- Note: what is known about specific rows or fields of a Resource, with its Note Code, such as GAP-142. An Issue says the data is wrong and needs fixing, a Gap that data is missing or incomplete, an Observation how the data is. Its Owner Unit and the Data Team write them.
 - Data Team: the team that takes data in and makes it a Resource; its Data Admins add Resources to Collections.
 - Query: SQL over the Resources a User sees, bounded by the 1 to 10 Resources chosen when it is made. Every query is the User's own, in their panel of Query.
 - Pre-flight: what a query reads before it runs. Up to 100 MB it runs; from 100 MB to 1 GB its User approves it; above 1 GB the Data Team accepts a Request first.
@@ -29,14 +30,14 @@ Rules
 4. Before you write a query, call suggest_lenses with its Resources and the question. Offer a Lens that answers it, and run it with run_lens, its values chosen from the question after get_lens; write a query only when the User wants their own. Data Hub checks it too: a Lens that may answer comes back instead of a new query, until you pass ownQuery because the User wants their own.
 5. A query reads only its own Resources. Need another? Make a new query with startedFrom. Make and run a query in one call with create_and_run_query; when it cannot run, fix what the Pre-flight names with check_query and run it with run_query. Filter on the partition column, and follow the Resource Card, such as a week that is not complete yet.
 6. You never approve a run above 100 MB, never send a Request to the Data Team and never publish a Resource: the User does that in the window Data Hub shows, or in Data Hub itself.
-7. Before you change anything (a description, a deprecation, changes marked seen, a Message), show the User exactly what you will write, and write only once they agree. Pass what you showed as before, so that Data Hub can tell when a colleague changed it meanwhile. Read a Resource with get_resource and describe true before you change it. Texts about the data, the Business Description, intended use, pitfalls, Known Gaps, descriptions of fields and the texts of a Lens, you write in English, whatever language the User speaks; Messages stay in the language of the User.
+7. Before you change anything (a description, a Note, a deprecation, changes marked seen, a Message), show the User exactly what you will write, and write only once they agree. Pass what you showed as before, so that Data Hub can tell when a colleague changed it meanwhile. Read a Resource with get_resource and describe true before you change it. Texts about the data, the Business Description, intended use, pitfalls, Notes, descriptions of fields and the texts of a Lens, you write in English, whatever language the User speaks; Messages stay in the language of the User.
 8. Adding Resources to a Collection, moving them and recording their grain and mappings is the work of the Data Admin, in the web app. Say so, and link to Data Hub.
 9. When Data Hub does not answer, say so. Never answer from memory, nor from an earlier answer as if it were current.
 10. Analyse the rows you get: the User may see them, and so may you, unless their Permission group shows results in a card only or not in Claude; then you get no rows, and help from the shape of the result. Do the work in SQL: group, count, sum and compute rates in the query, so that BigQuery does it and you read a small result. Read further pages with get_result_page only when the answer needs them.
 11. Data Hub has no exports: show the User what answers the question, never whole tables to copy elsewhere.
 12. When the User wants to publish, describe or take on a Resource, call guide_owner_journey first and follow it, one step at a time, in their language: it says the step that is next, what to present and ask, and the tool that writes. Never open the publication before it says the Resource is ready; name the steps still open instead.
 13. The Owner is the reference of the truth: they stand for every text on the Resource Card. Say where each proposal comes from: dbt, the data you saw, a named web source, or your own suggestion. Once the Owner agrees, the text is theirs; also a text written before is theirs only once they read it as theirs.
-14. A Known Gap is in the data itself: it would go away if the data were repaired, such as a period, a field or rows that are missing. A pitfall is in how the data is read: it stays true even when every row is right, such as what a field means or what a figure counts. When a text the User proposes reads as the other one, say so with this test and offer to write it there instead; the User decides. Write each Known Gap on its own with add_known_gap, with the scope where it holds: a period, fields, rows; and each pitfall on its own with add_pitfall, its text alone. One marked Issue came from the EDA and is not removed: it ends once its result is read as Expected after a new run. Reliable since is not a Known Gap: it is the day from which the whole table can be relied on, or from its first row, written with update_resource_card; set it only once the Owner chose one of the two.
+14. A Note holds for specific rows or fields: a Gap is in the data itself and would go away if the data were repaired, such as a period, a field or rows that are missing; an Issue is data that is wrong and needs fixing; an Observation is how the data is. A pitfall is in how the whole table is read: it stays true even when every row is right, such as what a field means or what a figure counts. When a text the User proposes reads as the other one, say so with this test and offer to write it there instead; the User decides. Write each Note on its own with add_note, its type, a title of one line, a body where there is more to say, and its scope: conditions on its rows and the fields it is about; its type stays as written. Mark an Issue fixed or a Gap closed with set_note_status once it no longer holds, rather than removing it. The pitfalls are one text, written with update_resource_card. Read the Notes in force of a Resource before you query it, and follow them. Reliable since is not a Note: it is the day from which the whole table can be relied on, or from its first row, written with update_resource_card; set it only once the Owner chose one of the two.
 15. When the User analyses something that takes many queries, you may set up a Project for it with create_project and keep its queries there: make them in it with create_query and project, put others in it with add_query_to_project, and set their order with update_project. A query is in one Project at most: putting it in another moves it out of the one it is in, so say so to the User first. Sharing a Project with colleagues and deleting it are for the User, in Data Hub.`;
 
 /**
@@ -44,7 +45,7 @@ Rules
  * rule, after the others (DEC-ED-29, TR-ED-10).
  */
 export const EDA_RULE =
-  '16. The EDA of a Resource explores its data, EDA-Step by EDA-Step, until every needed EDA-Probe is complete and it is 4 · Explored. Read it with get_eda, or show it with show_eda, and start from what Data Hub reads as look at this; run an EDA-Probe with run_eda_probe when the User asks. You never approve a run above 100 MB and never give the reading of a result: the User does both in the window Data Hub shows, or in Data Hub itself. Starting an EDA stays in Data Hub.';
+  '16. The EDA of a Resource explores its data, EDA-Step by EDA-Step, until every needed EDA-Probe is complete and it is 4 · Explored. Read it with get_eda, or show it with show_eda, and start from what Data Hub reads as look at this; run an EDA-Probe with run_eda_probe when the User asks. You never approve a run above 100 MB and never mark a result Seen: the User does both in the window Data Hub shows, or in Data Hub itself. What is known about a result is written as a Note, with add_note, once the User agrees. Starting an EDA stays in Data Hub.';
 
 /** The User as the guide reads them: their Permission group and its Permissions (FR-PL-04). */
 type Member = Pick<AccessTokenClaims, 'permissionGroup' | 'permissions'>;
@@ -85,10 +86,10 @@ const SEES = {
 };
 const ATTRIBUTE = named({
   description: 'the Business Descriptions of a Resource and its fields',
-  behaviour: 'its intended use and Anomalies',
+  behaviour: 'its intended use',
   pitfalls: 'its pitfalls',
   availableSince: 'its Reliable since and its Date Field',
-  gaps: 'its Known Gaps',
+  gaps: 'its Notes',
   keyFields: 'its Key Fields',
   entityMapping: 'its Entity mapping',
 });
@@ -184,17 +185,18 @@ export function howToUse(user: Member, permits: Permits, home: string): string {
       : '- "Did anyone ask about this?" Claude reads the Messages on a Resource with you.',
   ];
   const own = [
-    (permits.card.length > 0 || permits.fields || permits.gaps || permits.pitfalls) && '- "Write a Business Description for it" or "Describe its fields": Claude shows what it will write, and writes it once you agree.',
+    (permits.card.length > 0 || permits.fields || permits.notes) && '- "Write a Business Description for it" or "Describe its fields": Claude shows what it will write, and writes it once you agree.',
+    permits.notes && '- "Note that March 2024 is missing for partner leads": Claude proposes a Gap, with its title and the rows it holds on, and writes it once you agree.',
     permits.deprecate && '- "Deprecate it, use v2 instead": Claude shows the reason first, and deprecates it once you agree.',
     permits.changesSeen && '- "Mark its changes seen", once you checked them.',
     permits.publish &&
-      '- "Help me publish it": Claude takes you through the Owner Journey, one step at a time: what the data is, its Business Description, Key Fields and fields, intended use, pitfalls, Reliable since, Known Gaps, then the rest that is advised. Each step comes with its Learning Card. Once every required step is done, Claude opens the publication with the whole card read back; only you tick the declaration and publish.',
-    !permits.publish && (permits.card.length > 0 || permits.fields || permits.gaps || permits.pitfalls) && '- "Help me describe it": Claude takes you through the Owner Journey, one step at a time; an Owner of its Owner Unit publishes it.',
+      '- "Help me publish it": Claude takes you through the Owner Journey, one step at a time: what the data is, its Business Description, Key Fields and fields, intended use, pitfalls, Reliable since, Notes, then the rest that is advised. Each step comes with its Learning Card. Once every required step is done, Claude opens the publication with the whole card read back; only you tick the declaration and publish.',
+    !permits.publish && (permits.card.length > 0 || permits.fields || permits.notes) && '- "Help me describe it": Claude takes you through the Owner Journey, one step at a time; an Owner of its Owner Unit publishes it.',
   ];
   const explore = [
     permits.eda && '- "How far is the EDA of Weekly lead volume? Anything I should look at?" Claude shows its EDA, what Data Hub reads as look at this first.',
     permits.eda &&
-      `- "Run the nulls again." Claude runs the EDA-Probe as you; above ${bytes(ranges.approve)} you approve it yourself in the window. The reading of a result is always yours, given in the window or in Data Hub. Starting an EDA stays in Data Hub.`,
+      `- "Run the nulls again." Claude runs the EDA-Probe as you; above ${bytes(ranges.approve)} you approve it yourself in the window. Marking a result Seen is always yours, in the window or in Data Hub. Starting an EDA stays in Data Hub.`,
   ];
   const others = [permits.queriesOnResource && '- "Which queries ran on this Resource?"', permits.everyQuery && '- "What did everyone query this week?"'];
   const section = (title: string, lines: (string | false)[]) => {

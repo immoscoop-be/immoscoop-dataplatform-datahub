@@ -11,7 +11,7 @@
   import Chip from '@datahub/ui/primitives/Chip.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { untrack } from 'svelte';
-  import { type EdaClient, type EdaRecorder, type EdaTable, type EdaTalk, isNew, passStart, PROBE_TEXTS, startPassed } from '../lib/eda.js';
+  import { type EdaClient, type EdaTable, type EdaTalk, isNew, passStart, PROBE_TEXTS, startPassed } from '../lib/eda.js';
   import { projectPath } from '../lib/projects.js';
   import { type DigAt, edaPath, type EdaTab, probePath, resourcePath } from '../lib/routes.js';
   import { shortOf } from '../lib/typeFields.js';
@@ -48,7 +48,6 @@
     canQuery = false,
     onquery,
     queries = null,
-    recorder,
     table,
     summaryOf,
     onlistquery,
@@ -78,8 +77,6 @@
     onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
     /** The Project of the queries behind the EDA and how many it holds, once there is one (DEC-ED-43, DEC-ED-45). */
     queries?: { id: string; count: number } | null;
-    /** The Resource Card and Messages, for what follows a reading on the detail of an EDA-Probe (DEC-ED-38, DEC-UX-388). */
-    recorder?: EdaRecorder;
     /** What the start of a new EDA says of its table besides the EDA: its storage, partition and descriptions (DEC-UX-405). */
     table?: (id: string) => Promise<EdaTable>;
     /** The Summary of a Resource, for Details of what a field is matched against in Relationships hold (DEC-ED-50). */
@@ -213,7 +210,7 @@
           {/key}
         {:else if probe}
           {#key probe}
-            <EdaProbeDetail view={eda} {probe} {client} onview={changed} {go} onquery={onquery && canQuery ? (ask) => onquery(probe as ProbeKey, ask) : undefined} {recorder} runNow={arriving === probe} onarrived={() => (arriving = null)} {summaryOf} onlistquery={onlistquery && canQuery ? onlistquery : undefined} {talk} />
+            <EdaProbeDetail view={eda} {probe} {client} onview={changed} {go} onquery={onquery && canQuery ? (ask) => onquery(probe as ProbeKey, ask) : undefined} runNow={arriving === probe} onarrived={() => (arriving = null)} {summaryOf} onlistquery={onlistquery && canQuery ? onlistquery : undefined} {talk} />
           {/key}
         {:else}
           <EdaSteps view={eda} />

@@ -149,9 +149,9 @@ describe('the rows of the table, a fact of the EDA (DEC-ED-32)', () => {
   const run = (ranAt: string, results: RunView['results']): RunView => ({ id: ranAt, ranAt, ranBy: { id: '1', name: 'An' }, bytes: 0, fields: [], params: {}, results });
   const probe = (key: 'grainHolds' | 'nullsPerKeyField' | 'volumeOverTime', lastRun: RunView | null) => ({ key, lastRun }) as EdaView['probes'][number];
   const grain = run('2026-11-21T10:00:00Z', [
-    { subject: '', data: { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, reading: 'expected', yours: null },
+    { subject: '', data: { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, reading: 'expected', seen: null },
   ]);
-  const nulls = run('2026-11-21T11:00:00Z', [{ subject: 'week_start', data: { rows: 16300, empty: 0, role: 'period' }, reading: 'expected', yours: null }]);
+  const nulls = run('2026-11-21T11:00:00Z', [{ subject: 'week_start', data: { rows: 16300, empty: 0, role: 'period' }, reading: 'expected', seen: null }]);
 
   it('takes them from the last run of The grain holds or of Nulls per Key Field, whichever ran last', () => {
     expect(rowsOf({ probes: [probe('grainHolds', grain)] })).toEqual({ rows: 16224, probe: 'grainHolds', at: '2026-11-21T10:00:00Z' });

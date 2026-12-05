@@ -120,7 +120,9 @@ Every Resource shows the control figures that were run to confirm it, as metadat
 <a id="fr-rc-04"></a>
 ### FR-RC-04 · Known Gaps
 
-**Status:** Implemented · **Source:** [REQ-DH-META](../../workshops/2026-10-22-data-agents-and-governance.md#req-dh-meta) · **Screens:** [resource-detail](../../design/screens/resource-detail.html), [resource-edit](../../design/screens/resource-edit.html)
+**Status:** Withdrawn · **Source:** [REQ-DH-META](../../workshops/2026-10-22-data-agents-and-governance.md#req-dh-meta)
+
+*Withdrawn on 2026-12-05: the Known Gaps are replaced by Notes, a Known Gap of before becoming a Gap ([DEC-RC-42](#dec-rc-42), [FR-RC-40](#fr-rc-40), [FR-RC-49](#fr-rc-49)).*
 
 Every Resource records its Known Gaps, as metadata of their own: structural gaps in its data, such as the visitorId that is missing for credit leads that come from MySQL rather than from website events.
 
@@ -134,6 +136,8 @@ Every Resource records its Known Gaps, as metadata of their own: structural gaps
 The errors, import problems and changes in the data of a Resource are kept in chronological order, readable by people in Data Hub and by Claude through the MCP. This builds on the Log ([DEC-DH-28](../../overview/data-hub.md#dec-dh-28)) and the Anomalies of the Known Behaviour ([DEC-DH-18](../../overview/data-hub.md#dec-dh-18)).
 
 *Note of 2026-10-28: the part for Claude comes in version 2 ([DEC-CH-02](13-channels.md#dec-ch-02)).*
+
+*Note of 2026-12-05: Notes take the place of the Anomalies ([DEC-RC-42](#dec-rc-42), [FR-RC-40](#fr-rc-40)).*
 
 <a id="fr-rc-06"></a>
 ### FR-RC-06 · Stability
@@ -271,7 +275,9 @@ The Owner and the Data Team write the Business Description of a Resource in Mark
 <a id="fr-rc-21"></a>
 ### FR-RC-21 · Known Gaps one by one, with who added them
 
-**Status:** Implemented · **Source:** Max, 2026-11-04 · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-04
+
+*Withdrawn on 2026-12-05: Notes are written one at a time in their place ([FR-RC-41](#fr-rc-41)).*
 
 Every Known Gap of a Resource ([FR-RC-04](#fr-rc-04)) is an item of its own, in plain text, with who added it and when. The Owner and the Data Team add one, change one or remove one at a time, without editing the others; each change goes into the Log. A Known Gap recorded before keeps its text, without anyone who added it.
 
@@ -289,10 +295,14 @@ The Summary of a Resource ([FR-RC-19](#fr-rc-19)) takes from its Messages ([FR-S
 
 The Owner and the Data Team write the intended use and the pitfalls of a Resource in Markdown, in the Markdown editor of Data Hub, as its Business Description ([FR-RC-20](#fr-rc-20), [DEC-RC-19](#dec-rc-19)). Known behaviour and the Summary show them rendered; Claude reads them as written, in Markdown.
 
+*Note of 2026-12-05: the pitfalls are one text in Markdown again, written in a text box of their own rather than in the Markdown editor ([DEC-RC-37](#dec-rc-37), [FR-RC-48](#fr-rc-48)).*
+
 <a id="fr-rc-24"></a>
 ### FR-RC-24 · A Known Gap may be narrowed down by a period, fields and rows
 
-**Status:** Implemented · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20), [DEC-UX-178](../../design/principles.md#dec-ux-178)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20), [DEC-UX-178](../../design/principles.md#dec-ux-178))
+
+*Withdrawn on 2026-12-05: the scope of a Note takes its place: conditions of the Row filter and the fields it is about ([FR-RC-40](#fr-rc-40), [DEC-RC-44](#dec-rc-44)).*
 
 The Owner Unit and the Data Team can narrow a Known Gap down ([FR-RC-21](#fr-rc-21)), with any of these, combined:
 
@@ -307,21 +317,27 @@ Without any of them a gap is free text, as every gap before. Adding or changing 
 <a id="fr-rc-25"></a>
 ### FR-RC-25 · The Summary and Claude read the scope of a Known Gap
 
-**Status:** Implemented · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20))
+
+*Withdrawn on 2026-12-05: the Summary and Claude read the Notes in force with their Note Code ([FR-RC-45](#fr-rc-45), [FR-RC-47](#fr-rc-47)).*
 
 The Summary of a Resource ([FR-RC-19](#fr-rc-19)) writes the scope of each Known Gap on a line under it: the period, the fields, and the rows. Claude reads it in the Summary as data, such as `[period: until 2025-02-28; rows: lead_source = partner]`, and in the card with the gap ([FR-CL-25](17-claude.md#fr-cl-25)).
 
 <a id="fr-rc-26"></a>
 ### FR-RC-26 · Columns marks a field a Known Gap names
 
-**Status:** Implemented · **Source:** Max, 2026-11-04 ([DEC-UX-177](../../design/principles.md#dec-ux-177)) · **Screens:** [resource-detail](../../design/screens/resource-detail.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-04 ([DEC-UX-177](../../design/principles.md#dec-ux-177))
+
+*Withdrawn on 2026-12-05: Columns marks each field a Note is on ([FR-RC-45](#fr-rc-45)).*
 
 On the tab Columns, a field that a Known Gap names under Fields ([FR-RC-24](#fr-rc-24)) carries "Known Gap", with the text and scope of the gap on hover and a way to Known Gaps. A field named only by its rows is not marked: they say where the gap holds, not that the field is wanting.
 
 <a id="fr-rc-27"></a>
 ### FR-RC-27 · A query that reads a Known Gap gets a warning
 
-**Status:** Proposed · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20))
+**Status:** Withdrawn · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20))
+
+*Withdrawn on 2026-12-05: there are no Known Gaps any more; what a query does with the rows of a Note comes later, with flags on the rows ([DEC-RC-38](#dec-rc-38)).*
 
 When a query, a Lens or a Preview reads the period or the rows of a Known Gap of one of its Resources, its Pre-flight says so, with the gap.
 
@@ -385,7 +401,9 @@ A Resource has one [Date Field](../../definitions.md#date-field), a field of typ
 <a id="fr-rc-33"></a>
 ### FR-RC-33 · A Known Gap of one day
 
-**Status:** Implemented · **Source:** Max, 2026-11-20 ([DEC-RC-30](#dec-rc-30)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-20 ([DEC-RC-30](#dec-rc-30))
+
+*Withdrawn on 2026-12-05: a Note of one day has the condition is on a date field ([FR-RC-38](#fr-rc-38), [FR-RC-40](#fr-rc-40)).*
 
 The period of a Known Gap ([FR-RC-24](#fr-rc-24)) is one day or a period. One day is entered as one date, right behind the choice, and reads "on 14 Sep 2025" on the chip, in the Summary and in Claude; a period has From and until right behind it; it is kept as a period whose from and to are that day, so that everything that reads a period reads it unchanged. A period keeps its two sides, one of them open if need be. Claude's `add_known_gap` and `change_known_gap` take one day as a period with both sides the same.
 
@@ -394,7 +412,9 @@ The period of a Known Gap ([FR-RC-24](#fr-rc-24)) is one day or a period. One da
 <a id="fr-rc-34"></a>
 ### FR-RC-34 · The period of a Known Gap names its date field
 
-**Status:** Implemented · **Source:** Max, 2026-11-20 ([DEC-RC-31](#dec-rc-31)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-20 ([DEC-RC-31](#dec-rc-31))
+
+*Withdrawn on 2026-12-05: every condition of a Note names its field, a date field included ([FR-RC-40](#fr-rc-40)).*
 
 The period of a Known Gap ([FR-RC-24](#fr-rc-24)) may name one date field of the Resource it holds on, a field of type DATE, DATETIME or TIMESTAMP. It is optional: the form offers "The Date Field of the Resource" first, which names none, and the gap then follows the [Date Field](../../definitions.md#date-field), also when it changes; every gap written before keeps following it. A gap that names another field says so on its chip, "on `loaded_at`", in the Summary and in Claude, as `[period: 2026-10-21 on loaded_at]`; one that follows the Date Field adds nothing. Claude's `add_known_gap` and `change_known_gap` take the field as an optional `dateField`. When the field leaves the Resource, the gap shows so, as for a field it names ([EC-RC-01](#ec-rc-01)).
 
@@ -414,7 +434,9 @@ Who may set the Grain and the model type of a Resource, a Data Admin today ([DEC
 <a id="fr-rc-36"></a>
 ### FR-RC-36 · Pitfalls are items, each with who added it
 
-**Status:** Implemented · **Source:** Max, 2026-12-02 ([DEC-RC-36](#dec-rc-36), [DEC-ED-38](15-eda.md#dec-ed-38)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Withdrawn · **Source:** Max, 2026-12-02 ([DEC-RC-36](#dec-rc-36), [DEC-ED-38](15-eda.md#dec-ed-38))
+
+*Withdrawn on 2026-12-05: the pitfalls are one text in Markdown again ([FR-RC-48](#fr-rc-48)); what the EDA recorded is a Note ([FR-RC-49](#fr-rc-49)).*
 
 The Owner Unit and the Data Team add, change and remove the pitfalls of a Resource one at a time, as its Known Gaps ([FR-RC-21](#fr-rc-21)). A pitfall is a text in inline Markdown, without a period, fields or rows ([DEC-ED-41](15-eda.md#dec-ed-41)), with who added it and when. Known Behaviour shows them as a list across its width, each item with its text rendered and who added it; the Summary and Claude read them as a list. A Known Gap or a pitfall recorded from a result of the EDA keeps the EDA-Probe and the field it came from and says so on the line of who added it, "From the EDA: " with the EDA-Probe and the field, a link to it; one recorded as A problem carries the chip Issue before its text ([DEC-UX-384](../../design/principles.md#dec-ux-384)). It drops from the Resource Card when its result is read as Expected afterwards; what was recorded without the EDA never does ([DEC-ED-40](15-eda.md#dec-ed-40)). Publication asks for at least one pitfall, or who said there are none, as before ([DEC-MR-16](06-maturity-and-release.md#dec-mr-16)).
 
@@ -447,12 +469,104 @@ A Row filter is read back in four forms, each from the same conditions: in words
 
 **Makes easy:** reading what a filter picks without knowing SQL, and running the very same condition in a query. **Makes hard:** a value pasted into SQL, and a read-back that says something else than what is kept.
 
+<a id="fr-rc-40"></a>
+### FR-RC-40 · A Note holds a type, a title, a scope and where it came from
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-37](#dec-rc-37) to [DEC-RC-39](#dec-rc-39), [DEC-RC-41](#dec-rc-41), [DEC-RC-44](#dec-rc-44), [DEC-UX-423](../../design/principles.md#dec-ux-423))
+
+A [Note](../../definitions.md#note) of a Resource has a type, an Observation, a Gap or an Issue, which it keeps for good; a title of one line, of 1 to 200 characters; a body in Markdown of at most 10,000 characters, which may be left out; and a scope: the conditions of the Row filter on the rows it holds on ([FR-RC-37](#fr-rc-37)), at most 20, joined by and, and the fields it is about, at most 50. Every field it names is a field of the Resource; one it named before stays allowed once its field has left the Resource, so that the rest of the Note can still be changed, and nothing is changed by itself ([OP-UX-164](../../design/principles.md#op-ux-164)). It keeps where it came from: the web app, Claude, or the EDA with the EDA-Probe, the field or the table as a whole, and the run; the Signal on the same Resource it is linked to, if any; who wrote it and when; and who changed it last. Its [Note Code](../../definitions.md#note-code) is the prefix of its type and a number counted across Data Hub, given once and never reused ([DEC-RC-39](#dec-rc-39)).
+
+**Makes easy:** a Note whose rows a query can pick, found again by its code. **Makes hard:** a scope in free SQL or on a field the Resource does not have, and a code that points at something else tomorrow.
+
+<a id="fr-rc-41"></a>
+### FR-RC-41 · Notes are written one at a time, by the Owner Unit and the Data Team
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-41](#dec-rc-41), [DEC-UX-423](../../design/principles.md#dec-ux-423))
+
+Who may describe the Notes of a Resource, its Owner Unit and the Data Team, adds a Note, changes its title, body and scope, and takes a step of its status, one Note at a time, without touching the others; Claude does the same for them ([FR-RC-47](#fr-rc-47)). A new Note starts open, an Observation without a status. Its type, where it came from and who wrote it stay as they were written: a Note that turns out to be of another kind is closed or removed, and a new one is added. Any other User who sees the Resource writes a Signal or a Remark, as before. The web app shows the Notes and writes none yet: the table of the Notes and the sheet in which a Note is written are built from their design ([DEC-RC-42](#dec-rc-42)).
+
+**Makes easy:** writing one Note without rewriting the others. **Makes hard:** a Note that changes kind under its code, and a Note written by someone who does not answer for the Resource.
+
+<a id="fr-rc-42"></a>
+### FR-RC-42 · Notes are listed with the filters of the Notes table, and one opens by its Note Code
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-39](#dec-rc-39), [DEC-RC-42](#dec-rc-42), [DEC-UX-423](../../design/principles.md#dec-ux-423))
+
+Whoever sees a Resource lists its Notes with the filters of the Notes table: words of their code, title or body, upper and lower case alike; their types; in force, the history (fixed, closed and removed) or all, in force when left out; a field, which a Note is on when it is about it or one of its conditions names it; and where they came from, the web app, Claude, the EDA or one EDA-Probe. They come in force first, then Issues, Gaps and Observations, the newest first, with how many of each type pass the other filters. A Note opens by its Note Code, in any case and with any prefix, as it is now ([DEC-RC-39](#dec-rc-39)): with the Resource it is on, the condition of a query of its rows, every value a parameter, its history from the Log, and whether the User may write it.
+
+**Makes easy:** the same Notes in the same order wherever they are listed, and a code in an old message that opens the Note as it is today. **Makes hard:** a Note out of sight because it is on a field through one of its conditions only.
+
+<a id="fr-rc-43"></a>
+### FR-RC-43 · The status of a Note moves by its steps
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-40](#dec-rc-40), [DEC-UX-423](../../design/principles.md#dec-ux-423))
+
+The status of a Note follows its type ([DEC-RC-40](#dec-rc-40)) and moves only by a step that fits it now: an open Issue, Mark fixed or Won't fix; an open Gap, Close it; a fixed or won't fix Issue and a closed Gap, Open again; an Observation and a removed Note, none. A step that does not fit is refused, saying why. In force are every Observation, every open Gap and every Issue that is open or won't be fixed, unless it was removed.
+
+**Makes easy:** ending an Issue once it is fixed, and keeping it as history. **Makes hard:** a Gap marked fixed, an Observation closed, and an Issue that quietly stops counting.
+
+<a id="fr-rc-44"></a>
+### FR-RC-44 · A Note is removed, never deleted
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-39](#dec-rc-39), [DEC-RC-45](#dec-rc-45), [DEC-UX-423](../../design/principles.md#dec-ux-423))
+
+A removed Note stays as it was, with who removed it and when, in the history; its code stays taken for good. It is no longer in force, and takes no change and no step. Notes never drop by themselves: not when a result of the EDA is marked Seen, not when a field is taken out of an EDA-Probe, and not when a field leaves the Resource.
+
+**Makes easy:** finding out later what was known, and since when. **Makes hard:** knowledge that disappears without anyone deciding so.
+
+<a id="fr-rc-45"></a>
+### FR-RC-45 · The Resource Card carries its Notes in force
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-42](#dec-rc-42))
+
+The Resource Card gives its Notes in force, in the order of the Notes table ([FR-RC-42](#fr-rc-42)). [Known Behaviour](../../definitions.md#known-behaviour) is the intended use, the pitfalls and the Notes. In the web app, the part of the Overview where the Known Gaps were is named Notes, with how many are in force on its tab: under Reliable Since it lists them read-only, one per line, with their Note Code, type and title and the fields they are about. The Summary lists them with their Note Code in its part "Reliable since, Notes"; Columns marks each field a Note is on, with its code and title on a hover and the way to Notes; the Publish sheet reads them back. The Owner Journey counts them for its advised step ([DEC-MR-22](06-maturity-and-release.md#dec-mr-22)), and a cell of the EDA takes its colour from them ([FR-ED-33](15-eda.md#fr-ed-33)).
+
+**Makes easy:** reading what is known about its rows before trusting a result, wherever the Resource is read. **Makes hard:** a Note that only shows where it was written.
+
+<a id="fr-rc-46"></a>
+### FR-RC-46 · Every write of a Note goes into the Log of its Resource
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-37](#dec-rc-37), [DEC-UX-423](../../design/principles.md#dec-ux-423))
+
+Adding a Note, changing it, each step of its status and removing it go into the Log of its Resource by whoever did it, with its Note Code and title ([Log catalogue](log-catalogue.md)): `NTE-001` added, saying when it was written through Claude or from the EDA; `NTE-002` changed; `NTE-003` marked fixed; `NTE-004` won't fix; `NTE-005` closed; `NTE-006` opened again; `NTE-007` removed; and `NTE-008`, made with the move to Notes ([FR-RC-49](#fr-rc-49)). The history of a Note is its entries. A change that changes nothing is not logged.
+
+**Makes easy:** seeing who wrote and changed what is known. **Makes hard:** a Note changed without a trace.
+
+<a id="fr-rc-47"></a>
+### FR-RC-47 · Claude reads and writes Notes for its User
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-41](#dec-rc-41), [DEC-CL-20](17-claude.md#dec-cl-20))
+
+Through the MCP, Claude lists the Notes of a Resource with the filters of the table and opens one by its Note Code, for whoever sees it ([FR-RC-42](#fr-rc-42)); and for who may write them it adds one, changes one, takes a step of its status and removes one, one Note at a time, as Claude, in English, through the same routes as the web app ([FR-CL-43](17-claude.md#fr-cl-43)). It shows the User what it will write first and writes once they agree, passing what it showed, so that a change a colleague made meanwhile is refused ([EC-CL-03](17-claude.md#ec-cl-03)). `get_resource` and the Summary give the Notes in force, one line each with their Note Code; the pitfalls are written as one text with the rest of the card ([FR-RC-48](#fr-rc-48)). The tools for Known Gaps and pitfalls one at a time are gone ([FR-CL-34](17-claude.md#fr-cl-34)).
+
+**Makes easy:** asking Claude what is known about a field, and having it written down as a Note with its scope. **Makes hard:** Claude writing a Note the User did not see, or over a colleague's change.
+
+<a id="fr-rc-48"></a>
+### FR-RC-48 · The pitfalls are one text in Markdown again
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-37](#dec-rc-37), [DEC-RC-45](#dec-rc-45))
+
+The pitfalls of a Resource are one text in Markdown, of at most 4000 characters, as before they became items ([FR-RC-36](#fr-rc-36)). Known Behaviour shows it rendered across its width, with a pencil for who may describe the pitfalls; they write it in a text box, from the line at the bottom or the pencil, and save it with the card, each change in the Log as `RES-005`. The Summary, the Publish sheet and Claude read it as written. Publication asks for it, or for who said there are none ([DEC-MR-16](06-maturity-and-release.md#dec-mr-16)). What holds for some rows or fields only is a Note.
+
+**Makes easy:** writing the pitfalls as a reader needs them, in one go. **Makes hard:** a pitfall that names rows, which is a Note.
+
+<a id="fr-rc-49"></a>
+### FR-RC-49 · The move to Notes keeps what was known
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-43](#dec-rc-43), [DEC-RC-45](#dec-rc-45))
+
+The move to Notes runs once, on every Resource. Its pitfall items not recorded from the EDA become its one text, in the order they were added, joined by a blank line, each as written. Each Known Gap becomes a Gap, open, written in the web app, with who added it and when: its first line its title, cut at 200 characters, and the whole text its body when it holds more; its period a condition on the date field it names, else on the Date Field of the Resource, between both days or from or until one; its rows a condition is, is one of, or is null; its fields the fields it is about. A period without any date field to hold on stays in its body, in words. A Known Gap or a pitfall recorded from the EDA keeps that EDA-Probe and field as its origin, without a run, which was not kept: one recorded as an issue becomes an Issue, open, linked to the Signal sent with it; a Known Gap otherwise a Gap, and a pitfall otherwise an Observation. Each Note made goes into the Log as `NTE-008`. Of the readings of the EDA, Expected becomes Seen and Known and A problem go ([FR-ED-32](15-eda.md#fr-ed-32)).
+
+**Makes easy:** starting with Notes without losing a Known Gap, its scope or who wrote it. **Makes hard:** a move that changes what was written, or loses where it came from.
+
 ## Edge cases
 
 <a id="ec-rc-01"></a>
 ### EC-RC-01 · A field that a Known Gap names leaves the Resource
 
-**Status:** Implemented · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20))
+**Status:** Withdrawn · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20))
+
+*Withdrawn on 2026-12-05: a Note keeps a condition or a field whose field left the Resource ([FR-RC-40](#fr-rc-40), [OP-UX-164](../../design/principles.md#op-ux-164)).*
 
 When a field that the scope of a Known Gap names is removed or renamed in dbt, the gap keeps its scope as it was: the field is shown as no longer in the Resource, and the Owner Unit and the Data Team can change or remove the gap. Nothing is changed or removed by itself.
 

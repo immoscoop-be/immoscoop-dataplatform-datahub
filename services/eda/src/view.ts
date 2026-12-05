@@ -16,8 +16,9 @@ import {
   type RunCover,
   type RunView,
 } from '@datahub/contracts/eda';
-import type { EdaSource } from './catalogue.js';
-import type { Eda, EdaState, RanOf, Reading, Run } from './edas.js';
+import { isInForce, strongestOf, writtenOn } from '@datahub/contracts/notes';
+import type { EdaSource, SourceNote } from './catalogue.js';
+import type { Eda, EdaState, RanOf, Run, SeenMark } from './edas.js';
 import { weighedByOf } from './probes/categories.js';
 import { disguisedOf } from './probes/selection.js';
 import { measureOf } from './probes/volume.js';
@@ -62,15 +63,18 @@ export function outdatedOf(source: EdaSource, probe: ProbeKey, params: Record<st
 }
 
 /**
- * A result as the tab Steps shows it, with the reading of who works on the EDA, if given (FR-ED-11), and in a last run
- * the run it comes from, and whether it is outdated (DEC-ED-77).
+ * A result as the tab Steps shows it: whether it was marked as seen, by whom and when, and the Notes in force written on
+ * it, by the strongest (DEC-ED-78, FR-ED-32, FR-ED-33); in a last run, the run it comes from, and whether it is
+ * outdated (DEC-ED-77).
  */
-function resultView(run: Run, readings: readonly Reading[], outdated: (ran: RanOf) => boolean): ResultView[] {
+function resultView(run: Run, seen: readonly SeenMark[], notes: readonly SourceNote[] | null, outdated: (ran: RanOf) => boolean): ResultView[] {
   return run.results.map(({ ran, ...result }) => {
-    const yours = readings.find((reading) => reading.probe === run.probe && reading.subject === result.subject);
+    const mark = seen.find((one) => one.probe === run.probe && one.subject === result.subject);
+    const written = notes?.filter((note) => isInForce(note) && writtenOn(note, run.probe, result.subject));
     return {
       ...result,
-      yours: yours ? { reading: yours.reading, by: yours.by, at: yours.at.toISOString() } : null,
+      seen: mark ? { by: mark.by, at: mark.at.toISOString() } : null,
+      ...(written ? { notes: { strongest: strongestOf(written), inForce: written.length } } : {}),
       ...(ran ? { ran: { at: ran.at.toISOString(), by: ran.by, bytes: ran.bytes } } : {}),
       ...(ran && outdated(ran) ? { outdated: true } : {}),
     };
@@ -78,11 +82,11 @@ function resultView(run: Run, readings: readonly Reading[], outdated: (ran: RanO
 }
 
 /**
- * A run as the tab Steps shows it, with the rows it ran on, the whole table too (OP-ED-12). The readings given are of
- * the results of the last run on the whole table: a run on a selection is shown without them. Given, `outdated` says of
- * a result of a last run whether it is to run again (DEC-ED-77).
+ * A run as the tab Steps shows it, with the rows it ran on, the whole table too (OP-ED-12). The marks of seen and the
+ * Notes given are of the results of the last run on the whole table: a run on a selection is shown without them. Given,
+ * `outdated` says of a result of a last run whether it is to run again (DEC-ED-77).
  */
-export function runView(run: Run, readings: readonly Reading[], outdated: (ran: RanOf) => boolean = () => false): RunView {
+export function runView(run: Run, seen: readonly SeenMark[], notes: readonly SourceNote[] | null = null, outdated: (ran: RanOf) => boolean = () => false): RunView {
   return {
     id: run.id,
     ranAt: run.ranAt.toISOString(),
@@ -91,14 +95,14 @@ export function runView(run: Run, readings: readonly Reading[], outdated: (ran: 
     fields: run.fields,
     params: run.params,
     selection: run.selection,
-    results: resultView(run, run.selection.where.length === 0 ? readings : [], outdated),
+    results: resultView(run, run.selection.where.length === 0 ? seen : [], run.selection.where.length === 0 ? notes : null, outdated),
   };
 }
 
 /**
  * The EDA as the tab Steps and the Maturity of its Resource show it (FR-ED-04, TR-ED-01): its status, the EDA-Probes
- * of its model type with their level, whether Data Hub runs them, added and complete, their last run with its results
- * and readings, what it covers per field and in its four places, and the best next step (DEC-ED-16).
+ * of its model type with their level, whether Data Hub runs them, added and complete, their last run with its results,
+ * marked as seen or not and with their Notes, what it covers per field and in its four places, and the best next step (DEC-ED-16).
  */
 export function viewOf(source: EdaSource, collection: { id: string; name: string } | null, eda: Eda, state: EdaState, needed: NeededOf = NEEDED): EdaView {
   const resource = source.resource;
@@ -116,7 +120,7 @@ export function viewOf(source: EdaSource, collection: { id: string; name: string
       applies: appliesTo(key, resource),
       fields: added?.fields ?? [],
       params: added?.params ?? {},
-      lastRun: last ? runView(last, state.readings, outdatedOf(source, key, added?.params ?? last.params)) : null,
+      lastRun: last ? runView(last, state.seen, source.notes, outdatedOf(source, key, added?.params ?? last.params)) : null,
     };
   });
   return {

@@ -12,6 +12,7 @@
  * Impossible values and Relationships hold; the others are listed as coming and, needed, still count (OP-ED-09).
  */
 import { kindOf, type ModelType, type TypeRole } from './modelTypes.js';
+import type { NoteType } from './notes.js';
 
 /** The EDA-Steps, in their order (DEC-ED-11). */
 export const EDA_STEPS = ['basis', 'gaps', 'weight', 'correctness', 'relations'] as const;
@@ -252,8 +253,22 @@ function covers(probe: ProbeKey, field: EdaField): boolean {
 
 /** Data Hub's reading of a result (FR-ED-11): as expected, look at this, or for you to judge. */
 export type DataHubReading = 'expected' | 'look' | 'judge';
-/** The reading of who works on the EDA (FR-ED-11). */
-export type OwnerReading = 'expected' | 'known' | 'problem';
+/**
+ * Who works on the EDA looked at a result, and when (DEC-ED-78): Seen without a Note says it is fine; what is known about
+ * it is written as Notes. The readings Expected, Known and A problem are gone (DEC-RC-45).
+ */
+export interface Seen {
+  by: Who;
+  at: string;
+}
+/**
+ * The Notes in force written on a result (DEC-ED-78): from its EDA-Probe on its field, or on the table as a whole. The
+ * colour of its cell comes from the strongest of them, an Issue, then a Gap, then an Observation.
+ */
+export interface CellNotes {
+  strongest: NoteType | null;
+  inForce: number;
+}
 /** Where an EDA stands (DEC-ED-20). */
 export type EdaStatus = 'inProgress' | 'explored';
 
@@ -1081,8 +1096,8 @@ export type DigAnswer =
   | { state: 'refused'; bytes: number | null; reason: string };
 
 /**
- * Whether a result asks for the reading of who works on the EDA, the same for the web app and Claude (FR-ED-11): not
- * when there is nothing to read, a field without empty values, one where nothing says nothing, a date that is up to
+ * Whether a result asks to be looked at by who works on the EDA, and so to be marked as seen, the same for the web app
+ * and Claude (FR-ED-32): not when there is nothing to read, a field without empty values, one where nothing says nothing, a date that is up to
  * date, or a field where no row breaks a rule of Impossible values (FR-ED-25).
  */
 export function asksReading(probe: ProbeKey, result: { reading: DataHubReading }): boolean {
@@ -1121,8 +1136,10 @@ export interface ResultView {
   subject: string;
   data: ProbeResult;
   reading: DataHubReading;
-  /** The reading of who works on the EDA, if given. */
-  yours: { reading: OwnerReading; by: Who; at: string } | null;
+  /** Who looked at it and when, once it is marked as seen (DEC-ED-78); null while it is not. */
+  seen: Seen | null;
+  /** The Notes in force written on it (DEC-ED-78); absent from an eda that does not tell them. */
+  notes?: CellNotes;
   /**
    * The run it comes from, in a last run (DEC-ED-77): a run may run on some of the fields of its EDA-Probe only, so the
    * results of a last run can each come from another run.
@@ -1314,49 +1331,3 @@ export function neededOf(resource: EdaResource, runs: readonly RunCover[]): { to
   const needed = probesFor(resource.modelType).filter((probe) => isNeeded(probe, resource));
   return { total: needed.length, complete: needed.filter((probe) => isComplete(probe, resource, runs)).length };
 }
-
-// ----------------------------------------------------------------------------------------------------------------
-// What the Resource Card keeps from the EDA (DEC-ED-38 to DEC-ED-41, DEC-RC-36)
-
-/**
- * Where a Known Gap or a pitfall recorded from a result of the EDA came from (DEC-ED-38): the EDA-Probe and the field
- * of the result, or null for the table as a whole. It drops from the Resource Card when that result is read as
- * Expected afterwards, or its field leaves the EDA-Probe (DEC-ED-40); read as A problem it is an issue, read as Known
- * no longer one (DEC-UX-397).
- */
-export interface EdaLink {
-  probe: ProbeKey;
-  field: string | null;
-}
-
-/**
- * Why what was recorded from a result drops (DEC-ED-40): the result was read as Expected, or its field was taken out of
- * the EDA-Probe.
- */
-export type EdaDropReason = 'expected' | 'removed';
-
-/**
- * What eda asks catalogue to drop when a result is read as Expected, or its field is taken out of the EDA-Probe
- * (DEC-ED-40): what was recorded from it, and why.
- */
-export interface EdaDrop {
-  probe: ProbeKey;
-  /** The field of the result; null for the table as a whole. */
-  field: string | null;
-  /** Why it drops; read as Expected when not given. */
-  reason?: EdaDropReason;
-}
-
-/**
- * What eda asks catalogue to mark when a result is read as Known or A problem (DEC-UX-397): what was recorded from it
- * is an issue after A problem, and no longer one after Known.
- */
-export interface EdaIssue {
-  probe: ProbeKey;
-  /** The field of the result; null for the table as a whole. */
-  field: string | null;
-  issue: boolean;
-}
-
-/** At most this many characters in the text of a pitfall (DEC-RC-36). */
-export const PITFALL_MAX = 2000;

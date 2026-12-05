@@ -545,7 +545,9 @@ The window of the Start step says what the Owner is about to do and why, what th
 <a id="fr-cl-34"></a>
 ### FR-CL-34 · Claude writes a Known Gap with its scope
 
-**Status:** Implemented · **Source:** Max, 2026-11-17 ([DEC-CL-20](#dec-cl-20)) · **Screens:** [owner-journey](../../design/screens/owner-journey.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-17 ([DEC-CL-20](#dec-cl-20))
+
+*Withdrawn on 2026-12-05: Claude writes Notes one at a time in place of Known Gaps, each with the conditions of its rows and the fields it is about ([FR-RC-47](05-resource-card.md#fr-rc-47)).*
 
 The MCP server has tools to add, change and remove one Known Gap of a Resource, each with its scope: a period, the fields that are empty or unreliable in it, and the rows it holds for ([FR-RC-24](05-resource-card.md#fr-rc-24)). They write through the same routes as the web app, check the same rules, and keep who added a gap when its text or scope changes. `update_resource_card` no longer takes the Known Gaps. At the step Known Gaps of the Owner Journey, Claude proposes a scope for every gap it proposes, from what it found in the data, and the window shows the scope of each gap next to its text, as the Summary does ([FR-RC-25](05-resource-card.md#fr-rc-25)).
 
@@ -559,6 +561,8 @@ The MCP server has tools to add, change and remove one Known Gap of a Resource, 
 At the steps Pitfalls and Known Gaps of the Owner Journey, the ⓘ after the title of the window gives the definitions of both terms, which hold the test that tells them apart ([FR-LR-44](16-learning.md#fr-lr-44)): a Known Gap would go away if the data were repaired; a Pitfall stays true even when every row is right. When the Owner proposes a text that reads as the other one, Claude says so, with the test, and offers to write it there instead; the Owner decides.
 
 **Makes easy:** a card where the gaps are in the data and the pitfalls in how it is read. **Makes hard:** a misreading filed as a gap, which nobody will ever repair, and a hole in the data filed as a pitfall, which nobody looks for in the data.
+
+*Note of 2026-12-05: the test now tells a Gap, a Note, from a Pitfall; Claude offers to write a misplaced pitfall as a Note with `add_note`, and a Note that is a pitfall into the one text of the pitfalls ([FR-RC-47](05-resource-card.md#fr-rc-47), [FR-RC-48](05-resource-card.md#fr-rc-48)).*
 
 <a id="fr-cl-36"></a>
 ### FR-CL-36 · Claude runs a Lens, with its result in an MCP App

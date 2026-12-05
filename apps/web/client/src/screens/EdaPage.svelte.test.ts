@@ -23,13 +23,11 @@ import {
   type RunView,
   type ValuesAnswer,
 } from '@datahub/contracts/eda';
-import type { GapScope } from '@datahub/contracts/gaps';
-import { writeIn } from '@datahub/ui/components/markdownEditor.testing.js';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { KnownGap, Pitfall, ResourceDetail } from '../lib/catalogue.js';
-import type { EdaClient, EdaRecorder, EdaTable, EdaTalk } from '../lib/eda.js';
+import type { ResourceDetail } from '../lib/catalogue.js';
+import type { EdaClient, EdaTable, EdaTalk } from '../lib/eda.js';
 import type { MessagesClient } from '../lib/messages.js';
 import type { EdaTab } from '../lib/routes.js';
 import { TEXTS } from '../texts/index.js';
@@ -68,7 +66,7 @@ function ran(fields: string[], results: [string, ProbeResult, ResultView['readin
     bytes: 300_000,
     fields,
     params: {},
-    results: results.map(([subject, data, reading]) => ({ subject, data, reading, yours: null })),
+    results: results.map(([subject, data, reading]) => ({ subject, data, reading, seen: null })),
     ...more,
   };
 }
@@ -372,13 +370,14 @@ function fakeEda(view: EdaView | null, answers: (RunAnswer | { state: 'needsRule
     lists: vi.fn(async (): Promise<RelationshipListsAnswer> => structuredClone(lists)),
     // The values of a text, for only these values of Impossible values (FR-ED-25).
     values: vi.fn(async (): Promise<ValuesAnswer> => structuredClone(values.shift() ?? { state: 'refused', bytes: null, reason: 'nothing more' })),
-    read: vi.fn(async (_id: string, probe: ProbeKey, subject: string, reading: 'expected' | 'known' | 'problem') => {
+    // Seen on a result, or no longer (FR-ED-32).
+    see: vi.fn(async (_id: string, probe: ProbeKey, subject: string, seen: boolean) => {
       if (!now) throw new Error('no EDA');
       now = {
         ...now,
         probes: now.probes.map((one) =>
           one.key === probe && one.lastRun
-            ? { ...one, lastRun: { ...one.lastRun, results: one.lastRun.results.map((result) => (result.subject === subject ? { ...result, yours: { reading, by: AN, at: '2026-11-21T11:00:00Z' } } : result)) } }
+            ? { ...one, lastRun: { ...one.lastRun, results: one.lastRun.results.map((result) => (result.subject === subject ? { ...result, seen: seen ? { by: AN, at: '2026-11-21T11:00:00Z' } : null } : result)) } }
             : one,
         ),
       };
@@ -405,33 +404,6 @@ function fakeEda(view: EdaView | null, answers: (RunAnswer | { state: 'needsRule
   return client;
 }
 
-/** The Resource Card and Messages as the detail of an EDA-Probe meets them: what was recorded, kept as catalogue keeps it. */
-function fakeRecorder(gaps: KnownGap[] = [], pitfalls: Pitfall[] = []) {
-  const card = { knownGaps: gaps, pitfalls, dateField: 'week_start' };
-  return {
-    card: vi.fn(async () => JSON.parse(JSON.stringify({ id: 'r2', fields: WEEKLY.fields.map((field, position) => ({ name: field.name, position, dataType: field.dataType, description: '', businessDescription: '' })), card })) as ResourceDetail),
-    addGap: vi.fn(async (_id: string, text: string, scope: GapScope | null, from?: { eda: KnownGap['eda']; issue: boolean }) => {
-      const gap = { id: `gap-${card.knownGaps.length + 1}`, text, scope: scope ? (JSON.parse(JSON.stringify(scope)) as GapScope) : null, addedBy: 'An Claes', addedAt: '2026-12-02T10:00:00Z', eda: from?.eda ?? null, issue: from?.issue ?? false };
-      card.knownGaps.push(gap);
-      return gap;
-    }),
-    changeGap: vi.fn(async (_id: string, gapId: string, text: string, scope: GapScope | null) => {
-      const gap = card.knownGaps.find((one) => one.id === gapId) as KnownGap;
-      Object.assign(gap, { text, scope: scope ? (JSON.parse(JSON.stringify(scope)) as GapScope) : null });
-      return gap;
-    }),
-    removeGap: vi.fn(async () => {}),
-    addPitfall: vi.fn(async (_id: string, text: string, from?: { eda: Pitfall['eda']; issue: boolean }) => {
-      const pitfall = { id: `pitfall-${card.pitfalls.length + 1}`, text, addedBy: 'An Claes', addedAt: '2026-12-02T10:00:00Z', eda: from?.eda ?? null, issue: from?.issue ?? false };
-      card.pitfalls.push(pitfall);
-      return pitfall;
-    }),
-    changePitfall: vi.fn(async (_id: string, pitfallId: string, text: string) => ({ ...(card.pitfalls.find((one) => one.id === pitfallId) as Pitfall), text })),
-    removePitfall: vi.fn(async () => {}),
-    signal: vi.fn(async () => {}),
-  };
-}
-
 function show(
   view: EdaView | null,
   options: {
@@ -441,7 +413,6 @@ function show(
     values?: ValuesAnswer[];
     lists?: RelationshipListsAnswer;
     talk?: EdaTalk;
-    recorder?: ReturnType<typeof fakeRecorder>;
     onquery?: (probe: ProbeKey, ask: OpenInQueryAsk) => Promise<void>;
     table?: (id: string) => Promise<EdaTable>;
     onguide?: () => void;
@@ -457,7 +428,6 @@ function show(
     client: client as unknown as EdaClient,
     onchanged,
     go,
-    ...(options.recorder ? { recorder: options.recorder as unknown as EdaRecorder } : {}),
     ...(options.onquery ? { canQuery: true, onquery: options.onquery } : {}),
     ...(options.table ? { table: options.table } : {}),
     ...(options.onguide ? { onguide: options.onguide } : {}),
@@ -555,10 +525,10 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
 
   it('shows on Overview where the EDA-Setup stands per EDA-Step, the four places, what waits for the User, the best next step, the table as a whole and every field (DEC-UX-391, DEC-UX-401, DEC-UX-403)', async () => {
     const view = structuredClone(viewOf({ grainHolds: GRAIN_HOLDS, nullsPerKeyField: NULLS }));
-    // lead_channel was read as A problem: an issue.
+    // lead_channel has an Issue in force written from it (DEC-ED-78).
     const nulls = view.probes.find((probe) => probe.key === 'nullsPerKeyField') as ProbeView;
     (nulls.lastRun as RunView).results = (nulls.lastRun as RunView).results.map((result) =>
-      result.subject === 'lead_channel' ? { ...result, yours: { reading: 'problem', by: AN, at: '2026-11-25T10:00:00Z' } } : result,
+      result.subject === 'lead_channel' ? { ...result, notes: { strongest: 'issue' as const, inForce: 1 } } : result,
     );
     show(view, { tab: 'overview' });
     const setup = within(await screen.findByRole('region', { name: 'EDA-Setup' }));
@@ -577,10 +547,9 @@ describe('the page of an EDA (FR-ED-04, DEC-UX-321, DEC-UX-322)', () => {
     expect(you.getByText('2 results wait for your reading')).toBeTruthy();
     expect(you.getByRole('link', { name: 'Read The Grain holds on The table as a whole' }).getAttribute('href')).toBe('/eda/r2/probes/grainHolds');
     expect(you.getByRole('link', { name: 'Read Nulls per Key Field on lead_source' }).getAttribute('href')).toBe('/eda/r2/probes/nullsPerKeyField');
-    expect(you.getByText('1 issue, read as A problem')).toBeTruthy();
+    expect(you.getByText('1 result with an Issue in force')).toBeTruthy();
     const issue = you.getByRole('link', { name: 'Open Nulls per Key Field on lead_channel' }).closest('li') as HTMLElement;
     expect(issue.textContent).toContain('lead_channel is empty on 12% of rows.');
-    expect(issue.textContent).toContain('Read as A problem on 25 Nov by An Claes; it ends once a new run is read as Expected.');
     expect(you.getByText('Disguised nulls')).toBeTruthy();
     expect(you.getByRole('link', { name: /Add this EDA-Probe/ }).getAttribute('href')).toBe('/eda/r2/probes/disguisedNulls');
 
@@ -701,7 +670,7 @@ describe('the start of a new EDA (FR-ED-24, DEC-UX-404, DEC-UX-405)', () => {
     expect([...(what?.querySelectorAll('b') ?? [])].map((bold) => bold.textContent)).toEqual(['EDA', 'EDA-Probe']);
     expect(why?.textContent).toMatch(/^Why: a table can look fine and still mislead\./);
     expect(why?.textContent).toContain('for everyone who uses Weekly lead volume. Once every needed EDA-Probe is complete, it is 4 · Explored.');
-    expect([...(why?.querySelectorAll('b') ?? [])].map((bold) => bold.textContent)).toEqual(['Expected', 'Known', 'A problem', '4 · Explored']);
+    expect([...(why?.querySelectorAll('b') ?? [])].map((bold) => bold.textContent)).toEqual(['Seen', '4 · Explored']);
     // The five EDA-Steps in their order, each with what it asks and how many of its EDA-Probes this table needs.
     const cells = within(screen.getByRole('list', { name: 'The five EDA-Steps' })).getAllByRole('listitem');
     expect(cells.map((cell) => cell.querySelector('b')?.textContent)).toEqual(['Basis', 'Gaps', 'Weight', 'Correctness', 'Relations between fields']);
@@ -1012,17 +981,17 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     expect(within(screen.getByRole('article', { name: 'week_start' })).queryByRole('group')).toBeNull();
   });
 
-  it('draws a row that waits for a reading with the dashed edge around it, and a row that is read without it', async () => {
+  it('draws a row that waits for a reading with the dashed edge around it, and a row that is Seen without it', async () => {
     const view = structuredClone(viewOf({ nullsPerKeyField: NULLS }));
     const nulls = view.probes.find((probe) => probe.key === 'nullsPerKeyField') as ProbeView;
-    (nulls.lastRun as RunView).results = (nulls.lastRun as RunView).results.map((result) => (result.subject === 'lead_channel' ? { ...result, yours: { reading: 'expected', by: AN, at: '2026-11-25T10:00:00Z' } } : result));
+    (nulls.lastRun as RunView).results = (nulls.lastRun as RunView).results.map((result) => (result.subject === 'lead_channel' ? { ...result, seen: { by: AN, at: '2026-11-25T10:00:00Z' } } : result));
     show(view, { probe: 'nullsPerKeyField' });
     await screen.findAllByRole('article');
     expect(row('lead_source').classList.contains('open')).toBe(true);
     expect(row('lead_channel').classList.contains('open')).toBe(false);
     expect(row('week_start').classList.contains('open')).toBe(false);
     expect(row('lead_source').querySelector('.foot')?.textContent).toContain('Your readingIs this as it should be?');
-    expect(row('lead_channel').querySelector('.foot')?.textContent).toContain('Expected· read by An Claes on 25 Nov');
+    expect(row('lead_channel').querySelector('.foot')?.textContent).toContain('Seen· by An Claes on 25 Nov');
     expect(within(line()).getByText('1 result waits for your reading.')).toBeTruthy();
   });
 
@@ -1252,134 +1221,30 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     expect(row('week_start').classList.contains('open')).toBe(true);
   });
 
-  it('keeps a reading of who works on the EDA, with who gave it, also without the sheet (FR-ED-11)', async () => {
+  it('marks a result Seen, with who saw it, and unmarks it with the same button (FR-ED-32, DEC-ED-78)', async () => {
     const { client, onchanged } = show(viewOf({ nullsPerKeyField: NULLS }), { probe: 'nullsPerKeyField' });
     const reading = within(await screen.findByRole('group', { name: 'Your reading of lead_source' }));
-    await fireEvent.click(reading.getByRole('button', { name: 'Expected' }));
-    expect(client.read).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', 'expected');
-    await waitFor(() => expect(reading.getByRole('button', { name: 'Expected' }).getAttribute('aria-pressed')).toBe('true'));
-    expect(row('lead_source').querySelector('.foot')?.textContent).toContain('Expected· read by An Claes on 21 Nov');
+    // Seen is the one button left: the readings Expected, Known… and A problem… are gone (DEC-RC-45).
+    expect(reading.getAllByRole('button').map((button) => button.textContent)).toEqual(['Seen']);
+    await fireEvent.click(reading.getByRole('button', { name: 'Seen' }));
+    expect(client.see).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', true);
+    await waitFor(() => expect(reading.getByRole('button', { name: 'Seen' }).getAttribute('aria-pressed')).toBe('true'));
+    expect(row('lead_source').querySelector('.foot')?.textContent).toContain('Seen· by An Claes on 21 Nov');
     expect(row('lead_source').classList.contains('open')).toBe(false);
     expect(onchanged).toHaveBeenCalled();
-    // Expected chosen already asks nothing more.
-    await fireEvent.click(reading.getByRole('button', { name: 'Expected' }));
-    expect(client.read).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
+    // Chosen again, it takes the mark away.
+    await fireEvent.click(reading.getByRole('button', { name: 'Seen' }));
+    expect(client.see).toHaveBeenLastCalledWith('r2', 'nullsPerKeyField', 'lead_source', false);
+    await waitFor(() => expect(reading.getByRole('button', { name: 'Seen' }).getAttribute('aria-pressed')).toBe('false'));
   });
 
-  it('opens the sheet with Known…, the reading set, a Known Gap ticked and filled in from the result, and records it with its EdaLink (DEC-UX-388, DEC-ED-38)', async () => {
-    const recorder = fakeRecorder();
-    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', recorder });
+  it('removes a field through the alert box, its result going with it, then calls eda (DEC-UX-386, DEC-ED-40, DEC-ED-78)', async () => {
+    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls' });
     await screen.findAllByRole('article');
-    await waitFor(() => expect(recorder.card).toHaveBeenCalledWith('r2'));
-    const reading = within(screen.getByRole('group', { name: 'Your reading of lead_channel' }));
-    expect(reading.getAllByRole('button').map((button) => button.textContent)).toEqual(['Expected', 'Known…', 'A problem…']);
-    await fireEvent.click(reading.getByRole('button', { name: 'Known…' }));
-    expect(client.read).toHaveBeenCalledWith('r2', 'disguisedNulls', 'lead_channel', 'known');
-    const sheet = within(await screen.findByRole('dialog', { name: 'Record what is known' }));
-    expect(sheet.getByText(/^Known · /).textContent).toBe('Known · lead_channel · Disguised nulls');
-    expect(sheet.getByText(/16% of rows say nothing, null the most/)).toBeTruthy();
-    // The one that fits Disguised nulls is ticked: a Known Gap, its field filled in from the result; no Issue.
-    const gap = sheet.getByRole('checkbox', { name: /Known Gap/ }) as HTMLInputElement;
-    expect(gap.checked).toBe(true);
-    expect(gap.closest('label')?.textContent).toContain('fits this EDA-Probe');
-    expect((sheet.getByRole('checkbox', { name: /Pitfall/ }) as HTMLInputElement).checked).toBe(false);
-    expect(sheet.queryByText('Issue')).toBeNull();
-    const form = within(sheet.getByRole('form', { name: 'The Known Gap' }));
-    expect(form.getByRole('region', { name: 'Fields' }).textContent).toContain('lead_channel');
-    // Save waits for the why.
-    const save = sheet.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
-    expect(save.disabled).toBe(true);
-    expect(sheet.getByText('Write why it is so, then Save.')).toBeTruthy();
-    await fireEvent.input(form.getByRole('textbox', { name: 'Why, and what you know about it' }), { target: { value: 'The app sends no channel for partner leads.' } });
-    expect(save.disabled).toBe(false);
-    await fireEvent.click(save);
-    await waitFor(() => expect(recorder.addGap).toHaveBeenCalledWith('r2', 'The app sends no channel for partner leads.', { fields: ['lead_channel'] }, { eda: { probe: 'disguisedNulls', field: 'lead_channel' }, issue: false }));
-    expect(recorder.addPitfall).not.toHaveBeenCalled();
-    expect(recorder.signal).not.toHaveBeenCalled();
-    // Saved, the sheet closes and the card shows what was recorded, linked to the Resource Card.
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const made = within(await screen.findByRole('list', { name: 'Recorded from this result' }));
-    expect(made.getByText('Known Gap')).toBeTruthy();
-    expect(made.getByText(/The app sends no channel for partner leads\./)).toBeTruthy();
-    expect(made.getByRole('link', { name: 'On the Resource Card' }).getAttribute('href')).toBe('/resources/r2/gaps');
-    expect(row('lead_channel').classList.contains('open')).toBe(false);
-    expect(row('lead_channel').querySelector('.foot')?.textContent).toContain('Known· recorded by An Claes on 21 Nov');
-  });
-
-  it('records A problem… as an issue, and sends a Signal to the Data Team with its why (DEC-UX-396, DEC-ED-38)', async () => {
-    const recorder = fakeRecorder();
-    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', recorder });
-    await screen.findAllByRole('article');
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_source' })).getByRole('button', { name: 'A problem…' }));
-    expect(client.read).toHaveBeenCalledWith('r2', 'disguisedNulls', 'lead_source', 'problem');
-    const sheet = within(await screen.findByRole('dialog', { name: 'Record the problem, as an issue' }));
-    // Each marked Issue; it asks nothing more than Known… does.
-    expect(sheet.getAllByText('Issue')).toHaveLength(2);
-    expect(sheet.getByText(/The Data Team gets a Signal\./)).toBeTruthy();
-    await fireEvent.click(sheet.getByRole('checkbox', { name: /Pitfall/ }));
-    await fireEvent.input(sheet.getByRole('textbox', { name: 'Why, and what you know about it' }), { target: { value: 'The CRM import writes unknown.' } });
-    await writeIn(await sheet.findByRole('textbox', { name: /How it is easily misread/ }), 'Count unknown as no source.');
-    await fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
-    const from = { eda: { probe: 'disguisedNulls', field: 'lead_source' }, issue: true };
-    await waitFor(() => expect(recorder.signal).toHaveBeenCalledWith('r2', 'A problem found in the EDA, Disguised nulls · lead_source: The CRM import writes unknown. Count unknown as no source.'));
-    expect(recorder.addGap).toHaveBeenCalledWith('r2', 'The CRM import writes unknown.', { fields: ['lead_source'] }, from);
-    expect(recorder.addPitfall).toHaveBeenCalledWith('r2', 'Count unknown as no source.', from);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const made = within(await screen.findByRole('list', { name: 'Recorded from this result' }));
-    expect(made.getAllByText('Issue')).toHaveLength(2);
-    expect(made.getAllByRole('link', { name: 'On the Resource Card' }).map((link) => link.getAttribute('href'))).toEqual(['/resources/r2/gaps', '/resources/r2/behaviour']);
-    expect(within(line()).getByText('1 issue with the Data Team.')).toBeTruthy();
-  });
-
-  it('leaves the reading chosen and the row waiting when the sheet closes without Save, and only opens it the next time (DEC-UX-397)', async () => {
-    const recorder = fakeRecorder();
-    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', recorder });
-    await screen.findAllByRole('article');
-    await waitFor(() => expect(recorder.card).toHaveBeenCalled());
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'Known…' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Record what is known' }));
-    await fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(row('lead_channel').classList.contains('open')).toBe(true);
-    expect(row('lead_channel').querySelector('.foot')?.textContent).toContain('Known· nothing recorded yet: Known… opens it again.');
-    expect(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'Known…' }).getAttribute('aria-pressed')).toBe('true');
-    // Chosen already, Known… only opens the sheet.
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'Known…' }));
-    expect(await screen.findByRole('dialog', { name: 'Record what is known' })).toBeTruthy();
-    expect(client.read).toHaveBeenCalledTimes(1);
-  });
-
-  it('opens the sheet on what was recorded, and switching to A problem leaves eda to mark it an issue', async () => {
-    const recorder = fakeRecorder([{ id: 'gap-1', text: 'Partner leads came without a source.', scope: { fields: ['lead_source'] }, addedBy: 'An Claes', addedAt: '2026-11-25T10:00:00Z', eda: { probe: 'nullsPerKeyField', field: 'lead_source' }, issue: false }]);
-    const view = structuredClone(viewOf({ nullsPerKeyField: NULLS }));
-    const nulls = view.probes.find((probe) => probe.key === 'nullsPerKeyField') as ProbeView;
-    (nulls.lastRun as RunView).results = (nulls.lastRun as RunView).results.map((result) => (result.subject === 'lead_source' ? { ...result, yours: { reading: 'known', by: AN, at: '2026-11-25T10:00:00Z' } } : result));
-    const { client } = show(view, { probe: 'nullsPerKeyField', recorder });
-    expect(await screen.findByText('Partner leads came without a source.')).toBeTruthy();
-    expect(row('lead_source').classList.contains('open')).toBe(false);
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_source' })).getByRole('button', { name: 'A problem…' }));
-    expect(client.read).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', 'problem');
-    const sheet = within(await screen.findByRole('dialog', { name: 'Record the problem, as an issue' }));
-    expect((sheet.getByRole('textbox', { name: 'Why, and what you know about it' }) as HTMLTextAreaElement).value).toBe('Partner leads came without a source.');
-    await fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(recorder.changeGap).toHaveBeenCalledWith('r2', 'gap-1', 'Partner leads came without a source.', { fields: ['lead_source'] }));
-    expect(recorder.addGap).not.toHaveBeenCalled();
-    // The reading became A problem with this click: the Data Team gets its Signal.
-    expect(recorder.signal).toHaveBeenCalledWith('r2', 'A problem found in the EDA, Nulls per Key Field · lead_source: Partner leads came without a source.');
-  });
-
-  it('removes a field through the alert box, naming what goes with it, issues marked, then calls eda (DEC-UX-386, DEC-ED-40)', async () => {
-    const recorder = fakeRecorder([{ id: 'gap-1', text: 'The CRM import writes unknown.', scope: { fields: ['lead_source'] }, addedBy: 'An Claes', addedAt: '2026-11-25T10:00:00Z', eda: { probe: 'disguisedNulls', field: 'lead_source' }, issue: true }]);
-    const { client } = show(viewOf({ disguisedNulls: DISGUISED }), { probe: 'disguisedNulls', recorder });
-    expect(await screen.findByText('The CRM import writes unknown.')).toBeTruthy();
     await fireEvent.click(within(row('lead_source')).getByRole('button', { name: 'Remove lead_source from this EDA-Probe' }));
     const alert = within(screen.getByRole('alertdialog', { name: 'Remove lead_source from Disguised nulls?' }));
-    expect(alert.getByText('Its result goes with it, and so does what was recorded from it, on the Resource Card too:')).toBeTruthy();
-    expect(alert.getByText('Issue')).toBeTruthy();
-    expect(alert.getByText('Known Gap')).toBeTruthy();
-    expect(alert.getAllByText('The CRM import writes unknown.')).toHaveLength(1);
-    expect(alert.getByText('The issue ends with it. Keep the field if the issue still matters.')).toBeTruthy();
+    expect(alert.getByText('Its result goes with it.')).toBeTruthy();
     // Cancel keeps it.
     await fireEvent.click(alert.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -1606,8 +1471,8 @@ describe('the card of a result, on its own (DEC-UX-382, OP-ED-12)', () => {
   it('gives a reading chosen in its foot to whoever shows it', async () => {
     const onchoose = vi.fn();
     render(EdaResult, { probe: 'nullsPerKeyField', result: resultOf(NULLS, 'lead_channel'), run: NULLS, resource: WEEKLY, onchoose });
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'A problem…' }));
-    expect(onchoose).toHaveBeenCalledWith('problem');
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Your reading of lead_channel' })).getByRole('button', { name: 'Seen' }));
+    expect(onchoose).toHaveBeenCalledWith('seen');
     cleanup();
     render(EdaResult, { probe: 'nullsPerKeyField', result: resultOf(NULLS, 'week_start'), run: NULLS, resource: WEEKLY, onchoose });
     expect(screen.getByText('Nothing to read.')).toBeTruthy();
@@ -1771,8 +1636,8 @@ describe('Disguised nulls (DEC-ED-35)', () => {
     expect(card('week_start').textContent).toContain('Nothing to read.');
     expect(within(card('week_start')).queryByRole('group')).toBeNull();
     const reading = within(within(card('lead_channel')).getByRole('group', { name: 'Your reading of lead_channel' }));
-    await fireEvent.click(reading.getByRole('button', { name: 'Known…' }));
-    expect(client.read).toHaveBeenCalledWith('r2', 'disguisedNulls', 'lead_channel', 'known');
+    await fireEvent.click(reading.getByRole('button', { name: 'Seen' }));
+    expect(client.see).toHaveBeenCalledWith('r2', 'disguisedNulls', 'lead_channel', true);
     cleanup();
 
     setLanguage('nl');

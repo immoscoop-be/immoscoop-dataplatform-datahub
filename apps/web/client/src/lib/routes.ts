@@ -15,7 +15,7 @@ export type Talk = { readonly messages?: true; readonly message?: string };
 
 /**
  * A spot on the page of a Resource, at an address of its own after it (DEC-CL-19, DEC-UX-274): a tab, or a part of
- * its Overview. A link from Claude opens the part that a step of the Owner Journey writes, such as its Known Gaps.
+ * its Overview. A link from Claude opens the part that a step of the Owner Journey writes, such as its Notes.
  */
 export const RESOURCE_SPOTS = ['columns', 'eda', 'lineage', 'history', 'preview', 'summary', 'description', 'behaviour', 'gaps', 'querying', 'entities', 'maturity', 'changes', 'danger'] as const;
 export type ResourceSpot = (typeof RESOURCE_SPOTS)[number];

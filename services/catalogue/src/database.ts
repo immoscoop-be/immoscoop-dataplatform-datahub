@@ -1,7 +1,8 @@
 import type { CollectionIcon, CollectionVisibility } from '@datahub/contracts';
 import type { SubjectKind } from '@datahub/contracts/messages';
-import type { EdaLink } from '@datahub/contracts/eda';
-import type { GapScope } from '@datahub/contracts/gaps';
+import type { ProbeKey } from '@datahub/contracts/eda';
+import type { NoteOriginKind, NoteStatus, NoteType } from '@datahub/contracts/notes';
+import type { Condition } from '@datahub/contracts/row-filter';
 import type { JourneyAnswer, JourneyStepId } from '@datahub/contracts/journey';
 import type { ModelType, TypeRole } from '@datahub/contracts/model-types';
 import type { ColumnType, Generated } from 'kysely';
@@ -122,6 +123,8 @@ export interface CatalogueDatabase {
     /** What the Owner and the Data Team keep about it in Data Hub (FR-RC-15). */
     businessDescription: ColumnType<string, string | undefined, string>;
     intendedUse: ColumnType<string, string | undefined, string>;
+    /** One text in Markdown (FR-RC-23, DEC-RC-43). */
+    pitfalls: ColumnType<string, string | undefined, string>;
     /** Reliable Since (FR-RC-31): its day, as `YYYY-MM-DD`, from a later day; null from its first row or not set. */
     reliableSince: ColumnType<Date | null, string | null | undefined, string | null>;
     /** From its first row or a later day; null while not set, which is never either. */
@@ -142,35 +145,40 @@ export interface CatalogueDatabase {
     deprecationReason: string | null;
     insteadOf: string | null;
   };
-  /** The Known Gaps of a Resource, one item each, in the order they were added (FR-RC-21). */
-  knownGaps: {
-    id: Generated<string>;
+  /**
+   * The Notes of every Resource (DEC-RC-37, TR-SR-46): one row each, numbered from the sequence `note_numbers` across
+   * Data Hub. Its number, Resource, type, origin and who wrote it never change, and a Note is never deleted: removed,
+   * it stays as it was, its code taken for good.
+   */
+  notes: {
+    number: ColumnType<string, string | undefined, never>;
     resourceId: string;
-    text: string;
-    /** The fixed Google ID and the name of whoever added it, and when; null for a gap of before. */
+    type: NoteType;
+    /** Null for an Observation; open, fixed or won't fix for an Issue; open or closed for a Gap (DEC-RC-40). */
+    status: NoteStatus | null;
+    title: string;
+    body: ColumnType<string, string | undefined, string>;
+    /** The conditions of the Row filter on the rows it holds on, as it keeps them (DEC-RC-44). */
+    conditions: ColumnType<Condition[], string | undefined, string>;
+    about: ColumnType<string[], string[] | undefined, string[]>;
+    origin: NoteOriginKind;
+    /** From the EDA: its EDA-Probe, its field or null for the table, and its run, by its ID in eda and when it ran. */
+    edaProbe: ProbeKey | null;
+    edaField: string | null;
+    edaRunId: string | null;
+    edaRunAt: Date | null;
+    /** The Signal it is linked to; null once that is deleted. */
+    signalId: string | null;
+    /** The fixed Google ID and the name of whoever wrote it, and when; null for a Known Gap of before that kept neither. */
     addedBy: string | null;
     addedByName: string | null;
     addedAt: Date | null;
-    /** Where it holds: a period, fields and rows; null for a gap of free text (FR-RC-24). */
-    scope: ColumnType<GapScope | null, GapScope | null | undefined, GapScope | null>;
-    /** The EDA-Probe and field of the result it was recorded from; null when it was not (DEC-ED-38). */
-    eda: ColumnType<EdaLink | null, EdaLink | null | undefined, EdaLink | null>;
-    /** Recorded as A problem: it ends only when its result is read as Expected (DEC-ED-40); only with `eda`. */
-    issue: ColumnType<boolean, boolean | undefined, boolean>;
-  };
-  /** The pitfalls of a Resource, one item each in inline Markdown, in the order they were added (DEC-RC-36, FR-RC-36). */
-  pitfalls: {
-    id: Generated<string>;
-    resourceId: string;
-    text: string;
-    /** The fixed Google ID and the name of whoever added it, and when; null for the text of before without a Log Entry. */
-    addedBy: string | null;
-    addedByName: string | null;
-    addedAt: Date | null;
-    /** The EDA-Probe and field of the result it was recorded from; null when it was not (DEC-ED-38). */
-    eda: ColumnType<EdaLink | null, EdaLink | null | undefined, EdaLink | null>;
-    /** Recorded as A problem: it ends only when its result is read as Expected (DEC-ED-40); only with `eda`. */
-    issue: ColumnType<boolean, boolean | undefined, boolean>;
+    changedBy: string | null;
+    changedByName: string | null;
+    changedAt: Date | null;
+    removedBy: string | null;
+    removedByName: string | null;
+    removedAt: Date | null;
   };
   /** Each Confirmation, with the Fingerprint and the fields of that moment (FR-MR-08). */
   resourceConfirmations: {

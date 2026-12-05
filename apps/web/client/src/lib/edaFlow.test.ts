@@ -45,12 +45,12 @@ function run(fields: string[], results: RunView['results']): RunView {
   return { id: `run-${fields.join('-')}`, ranAt: '2026-11-21T10:42:00Z', ranBy: AN, bytes: 1000, fields, params: {}, results };
 }
 const GRAIN = run(['week_start', 'lead_source'], [
-  { subject: '', data: { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, reading: 'expected', yours: null },
+  { subject: '', data: { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, reading: 'expected', seen: null },
 ]);
 const NULLS_PART = run(['week_start', 'lead_source', 'lead_count'], [
-  { subject: 'week_start', data: { rows: 16224, empty: 0, role: 'period' }, reading: 'expected', yours: null },
-  { subject: 'lead_source', data: { rows: 16224, empty: 0, role: 'groupedBy' }, reading: 'expected', yours: null },
-  { subject: 'lead_count', data: { rows: 16224, empty: 0, role: 'addsUp' }, reading: 'expected', yours: null },
+  { subject: 'week_start', data: { rows: 16224, empty: 0, role: 'period' }, reading: 'expected', seen: null },
+  { subject: 'lead_source', data: { rows: 16224, empty: 0, role: 'groupedBy' }, reading: 'expected', seen: null },
+  { subject: 'lead_count', data: { rows: 16224, empty: 0, role: 'addsUp' }, reading: 'expected', seen: null },
 ]);
 
 /** The EDA as eda answers it, from the rules of the contracts. */
@@ -165,7 +165,7 @@ describe('the steps of the two EDA-Probes built next, done (FR-ED-17, FR-ED-18)'
         subject: 'week_start',
         data: { unit: 'week', first: '2021-01-04', last: '2026-10-26', periods: 303, current: '2026-11-16', behind: 3, reliableSince: '2025-01-01', beforeReliable: 208 },
         reading: 'look',
-        yours: null,
+        seen: null,
       },
     ]);
     const categories = run(['lead_source', 'lead_channel'], [
@@ -186,9 +186,9 @@ describe('the steps of the two EDA-Probes built next, done (FR-ED-17, FR-ED-18)'
           small: 31,
         },
         reading: 'judge',
-        yours: null,
+        seen: null,
       },
-      { subject: 'lead_channel', data: { weighedBy: 'lead_count', total: 1000, values: 1, top: [{ value: 'web', weight: 1000, share: 1 }], others: { values: 0, weight: 0, share: 0 }, empty: { weight: 0, share: 0 }, small: 0 }, reading: 'judge', yours: null },
+      { subject: 'lead_channel', data: { weighedBy: 'lead_count', total: 1000, values: 1, top: [{ value: 'web', weight: 1000, share: 1 }], others: { values: 0, weight: 0, share: 0 }, empty: { weight: 0, share: 0 }, small: 0 }, reading: 'judge', seen: null },
     ]);
     const flow = edaFlowOf(viewOf({ dateRange: range, distributionOfCategories: categories }));
     expect(flow.steps.find((step) => step.id === 'dateRange')).toMatchObject({
@@ -230,10 +230,10 @@ describe('the step of Disguised nulls, which Data Hub runs (DEC-ED-35, FR-ED-19)
 
   it('says its result in a few words once it is complete, as its card does', () => {
     const disguised = run(['week_start', 'lead_source', 'lead_count', 'lead_channel'], [
-      { subject: 'week_start', data: { rows: 16224, saysNothing: 0, nulls: 0, found: [], role: 'period' }, reading: 'expected', yours: null },
-      { subject: 'lead_source', data: { rows: 16224, saysNothing: 0, nulls: 0, found: [], role: 'groupedBy' }, reading: 'expected', yours: null },
-      { subject: 'lead_count', data: { rows: 16224, saysNothing: 0, nulls: 0, found: [], role: 'addsUp' }, reading: 'expected', yours: null },
-      { subject: 'lead_channel', data: { rows: 16224, saysNothing: 2608, nulls: 1947, found: [{ value: 'unknown', rows: 661 }], role: null }, reading: 'judge', yours: null },
+      { subject: 'week_start', data: { rows: 16224, saysNothing: 0, nulls: 0, found: [], role: 'period' }, reading: 'expected', seen: null },
+      { subject: 'lead_source', data: { rows: 16224, saysNothing: 0, nulls: 0, found: [], role: 'groupedBy' }, reading: 'expected', seen: null },
+      { subject: 'lead_count', data: { rows: 16224, saysNothing: 0, nulls: 0, found: [], role: 'addsUp' }, reading: 'expected', seen: null },
+      { subject: 'lead_channel', data: { rows: 16224, saysNothing: 2608, nulls: 1947, found: [{ value: 'unknown', rows: 661 }], role: null }, reading: 'judge', seen: null },
     ]);
     const step = edaFlowOf(viewOf({ disguisedNulls: disguised })).steps.find((one) => one.id === 'disguisedNulls');
     expect(step).toMatchObject({ done: true, tag: { text: 'For you to judge', tone: 'informative' }, said: '1 field says nothing on some rows: lead_channel the most, 16% of its rows.' });
