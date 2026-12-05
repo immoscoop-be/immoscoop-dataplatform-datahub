@@ -77,17 +77,29 @@
       const sd = Math.sqrt(v.reduce((a, b) => a + (b - avg) ** 2, 0) / (v.length - 1));
       return { k, avg, sd, p25: quantile(v, 0.25), p50: quantile(v, 0.5), p75: quantile(v, 0.75) };
     });
-    // The strange cases, on the days themselves (DEC-ED-84): outside P25 − 1.5 × IQR to P75 + 1.5 × IQR of the 28 days
-    // around them, the 14 before and the 14 after; a day without rows always; strange days of one kind in a row join into
-    // one period, compared with the 14 days before it and the 14 after it.
+    // The strange cases, on the days themselves (DEC-ED-84), with the weekly rhythm taken out first (DEC-ED-93): each
+    // day is divided by how busy its weekday usually is over the 13 weeks around it, the average of that weekday against
+    // the average of all days, leaving out the most extreme values; data without a rhythm gets 1 and stays as it is.
+    // Then a day is strange outside P25 − 1.5 × IQR to P75 + 1.5 × IQR of the 28 days around it, the 14 before and the
+    // 14 after; a day without rows always; strange days of one kind in a row join into one period, compared with the 14
+    // days before it and the 14 after it. What it says is turned back into rows, per weekday.
+    const trimmed = (v, cut) => { const x = v.filter((r) => r > 0).sort((a, b) => a - b); const y = x.length > 2 * cut + 1 ? x.slice(cut, x.length - cut) : x; return y.length ? y.reduce((a, b) => a + b, 0) / y.length : 0; };
+    const factor = done.map((_, i) => {
+      const same = []; const all = [];
+      for (let j = i - 45; j <= i + 45; j++) if (j >= 0 && j < done.length) { all.push(done[j].rows); if ((j - i) % 7 === 0) same.push(done[j].rows); }
+      const a = trimmed(all, 3); const w = trimmed(same, 1);
+      return a && w ? w / a : 1;
+    });
+    const adj = done.map((d, i) => d.rows / factor[i]);
+    const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     function windowOf(i0, i1) {
       const w = [];
-      for (let j = i0 - 14; j <= i1 + 14; j++) if (j >= 0 && j < done.length && (j < i0 || j > i1)) w.push(done[j].rows);
+      for (let j = i0 - 14; j <= i1 + 14; j++) if (j >= 0 && j < done.length && (j < i0 || j > i1)) w.push(adj[j]);
       w.sort((a, b) => a - b);
       const p25 = quantile(w, 0.25); const p75 = quantile(w, 0.75); const iqr = p75 - p25;
       return { p25, p50: quantile(w, 0.5), p75, iqr, lo: p25 - 1.5 * iqr, hi: p75 + 1.5 * iqr };
     }
-    const kindOf = (i) => { const r = done[i].rows; const w = windowOf(i, i); return r === 0 ? 'none' : r > w.hi ? 'higher' : r < w.lo ? 'lower' : null; };
+    const kindOf = (i) => { const r = done[i].rows; const w = windowOf(i, i); return r === 0 ? 'none' : adj[i] > w.hi ? 'higher' : adj[i] < w.lo ? 'lower' : null; };
     const cases = [];
     for (let i = 0; i < done.length; i++) {
       const kind = kindOf(i);
@@ -97,16 +109,20 @@
     }
     cases.forEach((c) => {
       const w = windowOf(c.i0, c.i1);
-      const part = done.slice(c.i0, c.i1 + 1); const n = part.length;
-      const avg = part.reduce((a, d) => a + d.rows, 0) / n;
+      const idx = []; for (let j = c.i0; j <= c.i1; j++) idx.push(j);
+      const n = idx.length;
+      const avg = idx.reduce((a, j) => a + done[j].rows, 0) / n;
+      const f = idx.reduce((a, j) => a + factor[j], 0) / n; // the usual level of these days, back in rows
       c.from = done[c.i0].t; c.to = done[c.i1].t; c.n = n;
       c.value = n === 1 ? `${fmt(avg)} rows` : `${fmt(avg)} a day`;
-      const ratio = (avg / w.p50).toFixed(1);
-      c.why = c.kind === 'none' ? `No rows, while the days around it usually have ${fmt(w.p25)} to ${fmt(w.p75)}`
-        : n === 1 ? `${ratio} × the median of the 28 days around it, ${fmt(w.p50)}`
-          : `${n} days in a row ${c.kind === 'higher' ? 'above' : 'below'} the days around them; ${ratio} × their median, ${fmt(w.p50)}`;
+      const ratio = (avg / (w.p50 * f)).toFixed(1);
+      const usual = n === 1 ? `a usual ${WEEKDAY[new Date(done[c.i0].t).getDay()]} around then` : 'those days usually';
+      c.why = c.kind === 'none' ? `No rows, while ${usual} ${n === 1 ? 'has' : 'have'} ${fmt(w.p25 * f)} to ${fmt(w.p75 * f)}`
+        : n === 1 ? `${usual[0].toUpperCase()}${usual.slice(1)} has ${fmt(w.p25 * f)} to ${fmt(w.p75 * f)}; ${ratio} × its median, ${fmt(w.p50 * f)}`
+          : `${n} days in a row ${c.kind === 'higher' ? 'above' : 'below'} the days around them; ${ratio} × what ${usual} have, ${fmt(w.p50 * f)} a day`;
       // Most strange first: how far it lies outside the middle half of its window, counted in IQRs (a proposal, OP-ED-47).
-      c.score = c.kind === 'higher' ? (avg - w.p75) / Math.max(1, w.iqr) : (w.p25 - avg) / Math.max(1, w.iqr);
+      const avgAdj = idx.reduce((a, j) => a + adj[j], 0) / n;
+      c.score = c.kind === 'higher' ? (avgAdj - w.p75) / Math.max(1e-9, w.iqr) : (w.p25 - avgAdj) / Math.max(1e-9, w.iqr);
     });
     cases.sort((a, b) => b.score - a.score);
     s.m = { done, numbers, cases };
