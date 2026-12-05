@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<!--
+  Staging: the result of Volume over time on a date, as agreed with Max on 2026-12-05, in docs/design/staging so that the
+  builder turns it into decisions and screens (README.md next to this file). Not a screen of docs/design/screens yet.
+  The result pane of the page of a cell (edav2-resource.html ?cell=volume.created_at), on Credit leads, created_at:
+  - The head of the result as on the page of a cell: when and by whom it ran, Investigate in Query, Mark as seen.
+  - Data Hub's sentence.
+  - The chart over the whole width, drawn with ECharts (the build of docs/design/screens/vendor): the volume of the date,
+    its rows, never the sum of a field. Per day by default; 7, 14, 21 or 28 days from a Monday only change the drawing,
+    a block a point on its first day on an axis in calendar days. At most 365 points at a time; the zoom chart under it,
+    the slider of ECharts, always shows the whole history, with the window of what the chart shows. Zoom into this for what the chart shows now, naming its period. A
+    click or a drag selects whole blocks, read as a condition of the Row filter, with Zoom into this, Write a Note and
+    Dig into it. The Notes the Notes table lists drawn over their periods, in a lane on top (DEC-UX-420). The current
+    day, not complete, dashed. A day without rows is not marked: the line falls to 0.
+  - Under it, two halves. On the left the common numbers per block size over the whole history: average, standard
+    deviation, P25, median and P75; the block drawn now marked. On the right the strange cases: days and periods outside
+    the moving window of the 28 days around them, found on the days whatever the chart is drawn per, never drawn on the
+    chart; Higher, Lower or Without rows, filtered by chips; each with Zoom in, which draws per day, shows the case and a
+    quarter of its length on either side, at least 7 days, and selects it.
+  - The Notes table on the field under it, as on edav2-resource.html, only named here.
+  Switches: ?zoom=period (after Zoom in on the strange period), ?drawn=7 (drawn per 7 days), ?theme=dark.
+  Requirements: FR-ED-09, FR-ED-22
+  Decisions: DEC-ED-23, DEC-ED-45, DEC-ED-79, DEC-UX-387, DEC-UX-417, DEC-UX-418, DEC-UX-420
+  Rules: ../../principles.md  ·  Placeholder content only.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../base.css">
+<title>Data Hub — Staging · Volume over time</title>
+<script>
+  // ?theme=dark, else the theme of the system, as the prototypes do
+  document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+</script>
+<style>
+  body { margin: 0; background: var(--surface-solid); color: var(--text-primary); font-family: var(--font-family); }
+  .vs-page { max-width: 1180px; margin: 0 auto; padding: 18px 24px 40px; }
+  .vs-staging { margin: 0 0 14px; font-size: var(--text-meta); color: var(--text-muted); }
+  .vs-staging b { font-weight: var(--weight-medium); color: var(--text-secondary); }
+  /* The result pane: a grey frame on the white tab, what lies in it white again (as .c2-result). */
+  .vs-result { padding: 14px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); }
+  .vs-rhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 10px; font-size: var(--text-small); min-height: 30px; }
+  .vs-rhead b { font-weight: var(--weight-medium); }
+  .vs-rhead .meta, .meta { color: var(--text-muted); font-size: var(--text-meta); }
+  .vs-acts { display: inline-flex; gap: 8px; margin-left: auto; }
+  .vs-acts a, .vs-acts button { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--text-primary); }
+  .vs-says { margin: 0 0 12px; max-width: 86ch; font-size: var(--text-body); line-height: 1.55; }
+  .vs-says b { font-weight: var(--weight-medium); }
+  .vs-box { padding: 10px 12px 0; border-radius: var(--radius-md); background: var(--surface-solid); min-width: 0; }
+  /* The tools of the chart: Drawn per, the legend, and on the right what the chart shows now. */
+  .vs-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 2px 4px 0; font-size: var(--text-small); }
+  .vs-drawn { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); }
+  .vs-segs { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--tint-hover); }
+  .vs-seg { font: inherit; font-size: var(--text-small); color: var(--text-secondary); padding: 4px 11px; border: 0; border-radius: var(--radius-pill); background: none; cursor: pointer; }
+  .vs-seg.on { color: var(--surface-solid); background: var(--text-primary); font-weight: var(--weight-medium); }
+  .vs-legend { display: inline-flex; align-items: center; gap: 14px; color: var(--text-secondary); font-size: var(--text-meta); }
+  .vs-legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--col-olive); vertical-align: middle; margin-right: 6px; }
+  .vs-legend i.dash { border-top-style: dashed; }
+  .vs-right { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+  .vs-right a, .vs-right button { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .vs-right [hidden] { display: none; }
+  .vs-ec { width: 100%; height: 400px; }
+  /* Under the chart in its frame: how to select, or the selection as a sentence with what to do next on it. */
+  .vs-sel { border-top: 1px solid var(--tint-hover); margin: 0 -12px; padding: 10px 16px 12px; font-size: var(--text-small); }
+  .vs-selhint { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--text-muted); font-size: var(--text-meta); }
+  .vs-selhint i { font-size: 15px; }
+  .vs-selon { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .vs-selon[hidden], .vs-selhint[hidden] { display: none; }
+  .vs-selt { flex: 1 1 320px; min-width: 0; line-height: 1.5; }
+  .vs-selt b { font-weight: var(--weight-medium); }
+  .vs-selt .meta { display: block; }
+  .vs-selacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .vs-selacts a, .vs-selacts button { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .vs-selx { width: 32px; height: 32px; color: var(--text-secondary); }
+  /* Two halves under the chart. */
+  .vs-halves { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; align-items: start; }
+  @media (max-width: 860px) { .vs-halves { grid-template-columns: 1fr; } }
+  .vs-card { padding: 14px 16px 12px; border-radius: var(--radius-md); background: var(--surface-solid); min-width: 0; }
+  .vs-card h3 { margin: 0; font-size: var(--text-section); font-weight: var(--weight-semibold); }
+  .vs-card > .meta { display: block; margin: 2px 0 10px; }
+  .vs-table { width: 100%; border-collapse: collapse; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+  .vs-table th, .vs-table td { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--tint-hover); white-space: nowrap; }
+  .vs-table thead th { font-weight: var(--weight-medium); font-size: var(--text-meta); color: var(--text-muted); }
+  .vs-table th:first-child { text-align: left; }
+  .vs-table tbody th { font-weight: var(--weight-regular); }
+  .vs-table tbody tr:last-child th, .vs-table tbody tr:last-child td { border-bottom: 0; }
+  .vs-table tr.on th, .vs-table tr.on td { background: var(--tint-hover); }
+  .vs-table tr.on th { font-weight: var(--weight-medium); border-radius: 8px 0 0 8px; }
+  .vs-table tr.on td:last-child { border-radius: 0 8px 8px 0; }
+  .vs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .vs-chip { font: inherit; font-size: var(--text-meta); padding: 4px 10px; border-radius: var(--radius-pill); border: 1px solid var(--tint-active); background: none; color: var(--text-secondary); cursor: pointer; }
+  .vs-chip.on { background: var(--text-primary); border-color: var(--text-primary); color: var(--surface-solid); }
+  .vs-cases { list-style: none; margin: 0; padding: 0; }
+  .vs-case { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-bottom: 1px solid var(--tint-hover); border-radius: 8px; }
+  .vs-case:last-child { border-bottom: 0; }
+  .vs-case.on { background: var(--tint-hover); }
+  .vs-case-t { flex: 1 1 auto; min-width: 0; font-size: var(--text-small); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+  .vs-case-t b { font-weight: var(--weight-medium); }
+  .vs-case-t .meta { flex-basis: 100%; }
+  .vs-case .btn-quiet { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+  .vs-case .btn-quiet.is-on { background: var(--text-primary); color: var(--surface-solid); }
+  .vs-empty { padding: 10px 8px; font-size: var(--text-small); color: var(--text-muted); }
+  .vs-notes { margin-top: 18px; padding: 16px; border: 1px dashed var(--tint-active); border-radius: var(--radius-md); font-size: var(--text-small); color: var(--text-muted); }
+  .vs-toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--text-primary); color: var(--surface-solid); font-size: var(--text-small); padding: 8px 14px; border-radius: var(--radius-pill); z-index: 40; }
+  .vs-toast[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main class="vs-page">
+  <p class="vs-staging"><b>Staging · Volume over time</b> · the result pane of the page of a cell, on Credit leads, created_at · as agreed with Max on 5 Dec 2026 · placeholder content only</p>
+
+  <section class="vs-result" aria-label="Result">
+    <div class="vs-rhead">
+      <b>Result</b>
+      <span class="meta">Ran on 5 Dec 2026 by you · read 4 MB · 12,480 rows</span>
+      <span class="vs-acts">
+        <button type="button" class="btn-quiet outline sm" data-q="probe"><i class="ph ph-terminal-window"></i> Investigate in Query</button>
+        <button type="button" class="btn-quiet outline sm" id="vs-seen"><i class="ph ph-eye"></i> Mark as seen</button>
+      </span>
+    </div>
+    <p class="vs-says" id="vs-says"></p>
+
+    <div class="vs-box">
+      <div class="vs-tools">
+        <span class="vs-drawn">Drawn
+          <span class="vs-segs" role="group" aria-label="Drawn per">
+            <button type="button" class="vs-seg on" data-k="1">Per day</button>
+            <button type="button" class="vs-seg" data-k="7">7 days</button>
+            <button type="button" class="vs-seg" data-k="14">14 days</button>
+            <button type="button" class="vs-seg" data-k="21">21 days</button>
+            <button type="button" class="vs-seg" data-k="28">28 days</button>
+          </span>
+        </span>
+        <span class="vs-legend"><span><i></i>Rows</span><span><i class="dash"></i>Today, not complete</span></span>
+        <span class="vs-right">
+          <button type="button" class="btn-quiet outline sm" id="vs-back" hidden><i class="ph ph-arrow-counter-clockwise"></i> Back to 365 days</button>
+          <button type="button" class="btn-primary sm" id="vs-view" data-q="view"></button>
+        </span>
+      </div>
+      <div class="vs-ec" id="vs-ec"></div>
+      <div class="vs-sel">
+        <p class="vs-selhint" id="vs-selhint"><i class="ph ph-cursor-click"></i> Click a day, or drag over a stretch of days, to select it: then zoom into it in Query, write a Note on it or dig into it. Drag the handles of the zoom chart to see a shorter period, or drag its window to move it: at most 365 points at a time.</p>
+        <div class="vs-selon" id="vs-selon" hidden>
+          <p class="vs-selt" id="vs-selt"></p>
+          <span class="vs-selacts">
+            <button type="button" class="btn-primary sm" data-q="selection"><i class="ph ph-magnifying-glass-plus"></i> Zoom into this</button>
+            <button type="button" class="btn-quiet outline sm" id="vs-note"><i class="ph ph-note-pencil"></i> Write a Note</button>
+            <button type="button" class="btn-quiet outline sm" id="vs-dig"><i class="ph ph-shovel"></i> Dig into it</button>
+            <button type="button" class="btn-quiet icon-only vs-selx" id="vs-selx" aria-label="Let go of the selection"><i class="ph ph-x"></i></button>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="vs-halves">
+      <section class="vs-card" id="vs-numbers" aria-labelledby="vs-numbers-h">
+        <h3 id="vs-numbers-h">Common numbers</h3>
+        <span class="meta">Rows per block, over the whole history. The block drawn now is marked.</span>
+        <table class="vs-table">
+          <thead><tr><th scope="col">Per</th><th scope="col">Average</th><th scope="col">Std dev</th><th scope="col">P25</th><th scope="col">Median</th><th scope="col">P75</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+      <section class="vs-card" aria-labelledby="vs-cases-h">
+        <h3 id="vs-cases-h">Strange cases</h3>
+        <span class="meta">Days and periods outside the 28 days around them, found on the days themselves. Most strange first.</span>
+        <div class="vs-chips" id="vs-chips" role="group" aria-label="Show"></div>
+        <ul class="vs-cases" id="vs-cases"></ul>
+      </section>
+    </div>
+
+    <div class="vs-notes">The Notes on this field: the shared Notes table, as on edav2-resource.html, with the two filters on this field and this EDA-Probe. Not repeated in this staging prototype.</div>
+  </section>
+</main>
+<div class="vs-toast" id="vs-toast" role="status" hidden></div>
+<script src="../../screens/vendor/echarts-6.1.0.js"></script>
+<script src="volume-over-time.js"></script>
+</body>
+</html>
