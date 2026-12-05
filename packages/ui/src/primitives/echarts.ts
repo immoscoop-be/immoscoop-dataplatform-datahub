@@ -5,8 +5,8 @@
 // Its Dutch locale is registered here too, as `NL`: a chart is drawn in the language of the page (Chart.svelte).
 // The types of the Dutch locale are declared beside this module, for every project that compiles it.
 /// <reference path="./echarts-i18n.d.ts" />
-import type { BarSeriesOption, LineSeriesOption, TreemapSeriesOption } from 'echarts/charts';
-import { BarChart, LineChart, TreemapChart } from 'echarts/charts';
+import type { BarSeriesOption, CustomSeriesOption, LineSeriesOption, TreemapSeriesOption } from 'echarts/charts';
+import { BarChart, CustomChart, LineChart, TreemapChart } from 'echarts/charts';
 import type {
   AriaComponentOption,
   BrushComponentOption,
@@ -15,6 +15,7 @@ import type {
   MarkAreaComponentOption,
   MarkLineComponentOption,
   MarkPointComponentOption,
+  TitleComponentOption,
   ToolboxComponentOption,
   TooltipComponentOption,
 } from 'echarts/components';
@@ -26,6 +27,7 @@ import {
   MarkAreaComponent,
   MarkLineComponent,
   MarkPointComponent,
+  TitleComponent,
   ToolboxComponent,
   TooltipComponent,
 } from 'echarts/components';
@@ -37,12 +39,14 @@ import { SVGRenderer } from 'echarts/renderers';
 import type { Language } from '@datahub/contracts/messages';
 
 // A brush adds the toolbox of ECharts to the option of its chart, so the toolbox is registered with it; the theme keeps
-// it hidden (chartTheme).
+// it hidden (chartTheme). The custom series and the titles draw the lane of Notes over a chart (DEC-UX-420).
 use([
   LineChart,
   BarChart,
   TreemapChart,
+  CustomChart,
   GridComponent,
+  TitleComponent,
   TooltipComponent,
   DataZoomComponent,
   BrushComponent,
@@ -66,7 +70,9 @@ export type ChartOption = ComposeOption<
   | LineSeriesOption
   | BarSeriesOption
   | TreemapSeriesOption
+  | CustomSeriesOption
   | GridComponentOption
+  | TitleComponentOption
   | TooltipComponentOption
   | DataZoomComponentOption
   | BrushComponentOption
@@ -76,6 +82,9 @@ export type ChartOption = ComposeOption<
   | MarkPointComponentOption
   | AriaComponentOption
 >;
+
+/** What a custom series draws each of its items with, such as a Note in the lane of Notes (DEC-UX-420). */
+export type { CustomSeriesRenderItemAPI, CustomSeriesRenderItemParams, CustomSeriesRenderItemReturn } from 'echarts';
 
 /** A chart that is drawn, to act on it beyond its option, such as `dispatchAction` for a brush or a zoom. */
 export type ChartInstance = EChartsType;

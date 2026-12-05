@@ -6,7 +6,7 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import type { EdaClient } from '../lib/eda.js';
-  import { columnsOf } from '../lib/edaV2.js';
+  import { type CellNotes, columnsOf } from '../lib/edaV2.js';
   import { type DigAt, edaCellPath, type EdaCell, type EdaSheetHow, edaTabPath } from '../lib/routes.js';
   import EdaDig from './EdaDig.svelte';
   import EdaV2Cell from './EdaV2Cell.svelte';
@@ -30,6 +30,7 @@
     go,
     onquery,
     canQuery = false,
+    notes,
   }: {
     /** The ID of the Resource. */
     id: string;
@@ -49,6 +50,8 @@
     onquery?: (probe: ProbeKey, ask: OpenInQueryAsk, how?: EdaSheetHow) => Promise<void>;
     /** Whether the User may make a query (`queries.make`), for Query these rows of Dig into. */
     canQuery?: boolean;
+    /** The Notes of the Resource, for the page of a cell (DEC-UX-420). */
+    notes?: CellNotes;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -91,6 +94,7 @@
       part={cell.part}
       gridHref={edaTabPath(id, cell.field)}
       {hrefOf}
+      {notes}
     />
   {/key}
 {:else}

@@ -23,14 +23,18 @@ function draw(option: ChartOption, theme: 'light' | 'dark' = 'light') {
   return drawn;
 }
 
-/** A line over time with every part registered: tooltip, zoom, brush and marks. */
+/**
+ * A line over time with every part registered: tooltip, zoom, brush and marks, and over it a lane drawn by a custom
+ * series with its title, as the lane of Notes (DEC-UX-420).
+ */
 const EVERY_PART: ChartOption = {
   aria: { enabled: true, label: { description: 'Rows a day' } },
-  grid: { left: 40, right: 10, top: 10, bottom: 70 },
-  xAxis: { type: 'time' },
-  yAxis: { type: 'value' },
+  title: [{ text: 'Notes on a period', left: 40, top: 4 }],
+  grid: [{ left: 40, right: 10, top: 80, bottom: 70 }, { left: 40, right: 10, top: 24, height: 30 }],
+  xAxis: [{ type: 'time', gridIndex: 0 }, { type: 'time', gridIndex: 1, show: false }],
+  yAxis: [{ type: 'value', gridIndex: 0 }, { type: 'value', gridIndex: 1, min: -0.5, max: 0.5, show: false }],
   tooltip: { trigger: 'axis' },
-  dataZoom: [{ type: 'slider' }, { type: 'inside' }],
+  dataZoom: [{ type: 'slider', xAxisIndex: [0, 1] }, { type: 'inside' }],
   brush: { xAxisIndex: 0, brushType: 'lineX', brushMode: 'single', toolbox: [] },
   series: [
     {
@@ -40,6 +44,18 @@ const EVERY_PART: ChartOption = {
       markLine: { data: [{ xAxis: at(4) }] },
       markArea: { data: [[{ xAxis: at(3) }, { xAxis: at(4) }]] },
       markPoint: { data: [{ name: 'most', type: 'max' }] },
+    },
+    {
+      id: 'lane',
+      type: 'custom',
+      xAxisIndex: 1,
+      yAxisIndex: 1,
+      data: [[at(3), at(5), 0]],
+      renderItem: (_params, api) => {
+        const [x0, y] = api.coord([api.value(0), api.value(2)]) as number[];
+        const [x1] = api.coord([api.value(1), api.value(2)]) as number[];
+        return { type: 'rect', shape: { x: x0 ?? 0, y: (y ?? 0) - 5, width: (x1 ?? 0) - (x0 ?? 0), height: 10 } };
+      },
     },
   ],
 };
@@ -56,6 +72,8 @@ describe('drawing a chart with ECharts in Node (OP-PF-22)', () => {
   it('draws every part it registers, none missing', () => {
     const { svg } = draw(EVERY_PART);
     expect(svg.startsWith('<svg')).toBe(true);
+    expect(svg).toContain('Notes on a period');
+    expect(svg).toContain('<path');
     expect(errors).not.toHaveBeenCalled();
     expect(warnings).not.toHaveBeenCalled();
   });

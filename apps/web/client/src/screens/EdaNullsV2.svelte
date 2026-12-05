@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { NullsBox, NullsTile, NullsV2, Selection } from '@datahub/contracts/eda';
   import type { TypeRole } from '@datahub/contracts/model-types';
-  import { baseType, type FilterField } from '@datahub/contracts/row-filter';
+  import { baseType, type Condition, type FilterField } from '@datahub/contracts/row-filter';
   import { withOpacity } from '@datahub/ui/foundations/chartTheme.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import Sentence from '@datahub/ui/foundations/Sentence.svelte';
@@ -43,8 +43,9 @@
    * much more that is than among the filled rows (DEC-ED-96, DEC-ED-97); a click zooms into a Key Field, there a click on
    * a tile selects it (DEC-ED-98), read as a condition of the Row filter with what to do next (DEC-ED-79); under it the
    * table Per Key Field (DEC-ED-100). Under 30 empty rows, the rows themselves; without any, only the sentence (DEC-ED-102).
-   * The figures are eda's (TR-ED-24). The Note sign on a tile and the Notes lane are not drawn here (DEC-ED-113): a tile
-   * keeps its key, so that a mark can be added to it.
+   * The figures are eda's (TR-ED-24). The proposed Issue gives the `issue` snippet the sentence it proposes, which Write
+   * this Issue takes as its title. The Note sign on a tile and the Notes lane are not drawn here (DEC-ED-113): a tile keeps
+   * its key, so that a mark can be added to it.
    */
   let {
     result,
@@ -71,10 +72,10 @@
     onzoom?: (finding: { label: string; selection: Selection }, part: EdaPart, run: boolean) => void;
     /** Opens the settings of the cell, where Group the empty rows by is set (DEC-ED-101). */
     onsettings?: () => void;
-    /** The place of Write a Note on a selection (phase B). */
-    note?: Snippet<[NullsSelection]>;
-    /** The place of Write this Issue, the Issue Data Hub proposes (DEC-ED-104): a Note the Owner confirms. */
-    issue?: Snippet<[{ field: string; empty: number; role: TypeRole }]>;
+    /** Write a Note on the tile selected, in the selection bar. */
+    note?: Snippet<[NullsSelection, Condition[]]>;
+    /** Write this Issue, the Issue Data Hub proposes (DEC-ED-104), given it in words: a Note the Owner confirms. */
+    issue?: Snippet<[{ field: string; empty: number; role: TypeRole; title: string }]>;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -170,6 +171,8 @@
     return `${new Intl.NumberFormat(LOCALE[language], { minimumFractionDigits: part < 0.001 ? 2 : 1, maximumFractionDigits: part < 0.001 ? 2 : 1 }).format(part * 100)}%`;
   });
   const roleWords = $derived(result.role ? t(ROLE_KEYS[result.role]) : '');
+  /** The Issue Data Hub proposes, in words: the title it starts with once written (DEC-ED-104). */
+  const proposal = $derived(t('edaV2.nl.issue.title', { count: result.empty, role: roleWords }));
   const first = $derived(boxes[0]);
   const firstLean = $derived(first ? leanOf(first) : undefined);
 
@@ -387,9 +390,9 @@
     <!-- The Issue Data Hub proposes (DEC-ED-104): written only once the Owner confirms it. -->
     <div class="issue" role="status">
       <Icon name="warning-fill" />
-      <p><Sentence key="edaV2.nl.issue" names={{ field }} values={{ count: result.empty, role: roleWords }} /></p>
+      <p><Sentence key="edaV2.nl.issue" names={{ field }} values={{ quote: proposal }} /></p>
       <span class="acts">
-        {@render issue?.({ field, empty: result.empty, role: result.role })}
+        {@render issue?.({ field, empty: result.empty, role: result.role, title: proposal })}
         <Button variant="outline" onclick={() => (putAside = true)}>{t('edaV2.nl.issue.not')}</Button>
       </span>
     </div>
@@ -450,7 +453,7 @@
         {field}
         {fields}
         selection={selectedTile ? selected : null}
-        hint={t(zoomed ? 'edaV2.nl.hint.zoom' : 'edaV2.nl.hint.overview')}
+        hint={zoomed ? t('edaV2.nl.hint.zoom', { note: note ? 'yes' : 'no' }) : t('edaV2.nl.hint.overview')}
         conditions={conditionsOf}
         counts={countsOf}
         zoom={onzoom && selected ? () => selected && zoomInto(selected) : undefined}

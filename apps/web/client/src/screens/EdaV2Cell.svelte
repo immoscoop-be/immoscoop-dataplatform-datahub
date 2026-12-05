@@ -28,6 +28,9 @@
     type VolumeResult,
   } from '@datahub/contracts/eda';
   import { kindOf } from '@datahub/contracts/model-types';
+  import type { Note, NoteOrigin } from '@datahub/contracts/notes';
+  import type { Condition, FilterField } from '@datahub/contracts/row-filter';
+  import NotesTable from '@datahub/ui/components/NotesTable.svelte';
   import RunButton from '@datahub/ui/components/RunButton.svelte';
   import AlertBox from '@datahub/ui/containers/AlertBox.svelte';
   import { formatBytes } from '@datahub/ui/foundations/bytes.js';
@@ -41,12 +44,11 @@
   import { untrack } from 'svelte';
   import { Refused } from '../lib/api.js';
   import {
+    asksReading,
     disguisedListsOf,
     type EdaClient,
     type FoundValues,
     number,
-    OWNER_READINGS,
-    type OwnerReading,
     PROBE_ABOUT,
     PROBE_TEXTS,
     RULE_TEXTS,
@@ -56,11 +58,12 @@
     sameLists,
     sameRules,
     STEP_TEXTS,
-    waitsForReading,
     withRule,
   } from '../lib/eda.js';
-  import { CELL_LOOK, type CellState, cellState, countsOf, groupOf, needsYou, neededOn, nextOn, pagerOf, probeOf, resultOf, subjectOf } from '../lib/edaV2.js';
+  import { CELL_LOOK, type CellNotes, type CellState, cellState, groupOf, neededOn, pagerOf, probeOf, resultOf, subjectOf } from '../lib/edaV2.js';
   import { when } from '../lib/moment.js';
+  import { probeName as probeNameOf } from '../lib/notes.js';
+  import type { NoteStart } from '../lib/notes.svelte.js';
   import { digPath, type EdaPart, type EdaSheetHow, resourcePath } from '../lib/routes.js';
   import EdaDateRangeV2 from './EdaDateRangeV2.svelte';
   import EdaDisguisedLists from './EdaDisguisedLists.svelte';
@@ -74,14 +77,17 @@
   import EdaVolumeV2 from './EdaVolumeV2.svelte';
 
   /**
-   * edaV2, the page of one cell on the tab EDA of a Resource (docs/design/screens/edav2-resource.html): one EDA-Probe
-   * applied to one field, in two steps on one screen, on the same eda and the same rules as the current EDA. One head
-   * line: the back arrow to the grid, on the row of this field, its name on the field with the state of the cell, and on
-   * the right the EDA-Probe before and after it on this field. The introduction of the current EDA, its drawing with
-   * Replay, Why, What and What you get, folds; open in the first step, folded in the second. The first step is the form
-   * of its settings for this field; once it ran, the second: the settings in a pane on the left, folded to what was
-   * chosen, with Run again and Take it off; the result as the current EDA draws it in the middle (the charts of v1, to be
-   * redesigned probe by probe), and under it the next steps: Seen, and where to go.
+   * edaV2, the page of one cell on the tab EDA of a Resource (docs/design/screens/edav2-resource.html, edav2-cell.js):
+   * one EDA-Probe applied to one field, in two steps on one screen, on the same eda and the same rules as the current
+   * EDA. One head line: the back arrow to the grid, on the row of this field, its name on the field with the state of the
+   * cell, and on the right the EDA-Probe before and after it on this field. Under it one block that folds: the
+   * explanation on the left, its drawing, Why, What and What you get, without Replay (DEC-UX-385); the form of its
+   * settings for this field on the right, Apply and run before it ran, Run again and Take it off after. Open in the first
+   * step; in the second folded to one line with its settings in short, and the result pane over the whole width under
+   * it, in two parts: on top what the EDA-Probe found, with Investigate in Query and Seen in its head (DEC-ED-78); under
+   * it the Notes table, started on this field and from this EDA-Probe (DEC-UX-420), whose Notes the chart of Volume over
+   * time draws in its lane. A Note is written from the table, from a selection on a chart, or as the Issue Nulls
+   * proposes (DEC-ED-104), each in the Note sheet over the page.
    *
    * eda keeps an EDA-Probe on the fields of its last run: a run of this cell runs the EDA-Probe on every field it is set
    * on, this one added, with their own settings, so that no other cell loses its result. Seen stays with its field.
@@ -97,6 +103,7 @@
     part,
     gridHref,
     hrefOf,
+    notes,
   }: {
     view: EdaView;
     probe: ProbeKey;
@@ -118,6 +125,8 @@
     gridHref: string;
     /** The page of another cell. */
     hrefOf: (probe: ProbeKey, field: string) => string;
+    /** The Notes of the Resource and how to open and write one, in the Note sheet over the page; left out, none shown. */
+    notes?: CellNotes;
   } = $props();
 
   const LEVELS = { must: 'eda.level.must', should: 'eda.level.should', could: 'eda.level.could' } as const;
@@ -143,10 +152,8 @@
   const needed = $derived(neededOn(view, probe, name));
 
   // ----------------------------------------------------------------------------------------------------------------
-  // Where it stands: the EDA-Probe before and after it on this field, what needs the User next, and the count of the tab.
+  // Where it stands: the EDA-Probe before and after it on this field.
   const pager = $derived(field ? pagerOf(view, probe, field) : null);
-  const next = $derived(field ? nextOn(view, probe, field) : null);
-  const waitingAll = $derived(needsYou(countsOf(view)));
   const stateOf = (other: ProbeKey): CellState => (field ? cellState(view, other, field) : 'na');
 
   // ----------------------------------------------------------------------------------------------------------------
@@ -213,7 +220,7 @@
   const limitRan = $derived(dateRangeV2?.limit ?? null);
   const limitNow = $derived(limitChoice ?? limitRan);
   const limitChanged = $derived(limitChoice !== null && limitChoice !== limitRan);
-  /** The setting in words, as the settings pane says it: as it holds once it ran, else that it follows the step. */
+  /** The setting in words, as the settings say it: as it holds once it ran, else that it follows the step. */
   const behindWords = $derived(limitNow ? t('edaV2.dr.limit', { limit: limitNow }) : t('edaV2.set.behind.default'));
   const digOf = (selection: Selection) => digPath(id, selection, probe, name);
   /** Zoom into this on a part of a result of edaV2: its query in the query sheet, the part kept in the address (DEC-ED-86). */
@@ -350,7 +357,7 @@
     return false;
   });
 
-  /** The settings in one line each, as the folded pane shows them. */
+  /** The settings in one line each, as the folded block shows them in short. */
   const summary = $derived.by((): { label: string; value: string }[] => {
     if (probe === 'grainHolds') return [{ label: t('edaV2.set.grain'), value: grain.join(', ') }];
     if (probe === 'dateRange') return [{ label: t('edaV2.dr.behindWhen'), value: behindWords }];
@@ -372,6 +379,7 @@
     if (probe === 'relationshipsHold') return [{ label: t('edaV2.set.matched'), value: myLists?.lists.find((one) => one.id === selected)?.displayName ?? t('edaV2.set.empty') }];
     return [];
   });
+  const inShort = $derived(summary.length > 0 ? summary.map((line) => `${line.label}: ${line.value}`).join(' · ') : t('edaV2.set.none'));
 
   // ----------------------------------------------------------------------------------------------------------------
   // A run: it ran, it waits for the approval of the User, or it does not run, with why.
@@ -379,13 +387,17 @@
   let approve = $state<number | null>(null);
   let refused = $state<string | null>(null);
   let failed = $state(false);
-  /** The introduction is open in the first step and folded in the second; its drawing plays when it opens. */
-  let aboutOpen = $state(untrack(() => result === null));
+  /** The block of the explanation and the settings: open in the first step, folded in the second; its drawing plays when it opens. */
+  let blockOpen = $state(untrack(() => result === null));
+  let block = $state<HTMLDetailsElement>();
   let play = $state(1);
-  /** The settings pane of the second step: folded to what was chosen, or open to change them. */
-  let paneOpen = $state(false);
   /** Whether the page is in its second step: it ran on this field, or it runs. */
   const second = $derived(result !== null || running);
+  /** Its settings, unfolded, from the result: Grouped by … · in the settings of Nulls. */
+  function openSettings(): void {
+    blockOpen = true;
+    block?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }
 
   async function run(approved = false): Promise<void> {
     if (running) return;
@@ -393,7 +405,7 @@
     refused = null;
     failed = false;
     needsRule = [];
-    aboutOpen = false;
+    blockOpen = false;
     const ask: RunAsk = { fields: [...runFields], runOn: [...runOn], ...(params ? { params } : {}), ...(approved ? { approve: true } : {}) };
     try {
       const answer = await client.run(id, probe, ask);
@@ -405,7 +417,6 @@
         picked = null;
         bounds = null;
         bins = {};
-        paneOpen = false;
         onview(answer.eda);
         readLists();
       } else if (answer.state === 'needsRule') {
@@ -426,18 +437,16 @@
   }
 
   // ----------------------------------------------------------------------------------------------------------------
-  // Seen: kept at once, and chosen again taken away (FR-ED-32, DEC-ED-78); the Notes written from it stay as they are.
+  // Seen, in the head of the result (FR-ED-32, DEC-ED-78): Mark as seen, kept at once, and Undo; the Notes written from
+  // it stay as they are. Nothing found is Data Hub's own check and needs no look.
   let reading = $state(false);
   let readFailed = $state(false);
-  /** Choosing again, after it was marked Seen. */
-  let changing = $state(false);
-  async function choose(_chosen: OwnerReading): Promise<void> {
+  async function see(seen: boolean): Promise<void> {
     if (!result || reading) return;
     reading = true;
     readFailed = false;
     try {
-      onview(await client.see(id, probe, subject, result.seen === null));
-      changing = false;
+      onview(await client.see(id, probe, subject, seen));
     } catch (error) {
       console.error(`The mark Seen of ${subject || 'the table'} could not be kept`, error);
       readFailed = true;
@@ -445,7 +454,7 @@
       reading = false;
     }
   }
-  const waits = $derived(result ? waitsForReading(probe, result) : false);
+  const asks = $derived(result ? asksReading(probe, result) : false);
 
   // ----------------------------------------------------------------------------------------------------------------
   // Take it off this field (DEC-UX-386): its result goes, and the Notes written from it stay (DEC-ED-78); never the
@@ -464,7 +473,7 @@
       onview(await client.removeField(id, probe, name));
       removing = false;
       ruled = null;
-      aboutOpen = true;
+      blockOpen = true;
     } catch (error) {
       console.error(`${name} could not be taken off ${probe}`, error);
       removeFailed = true;
@@ -494,6 +503,28 @@
 
   const whyHere = $derived(needed ? t('edaV2.why.needed') : t(LEVELS[level]));
   const runs = $derived(spec.runs && shown?.runs !== false && about !== undefined);
+
+  // ----------------------------------------------------------------------------------------------------------------
+  // The Notes of this field and this EDA-Probe, under the result (DEC-UX-420, edav2-notes.js): the Notes table starts
+  // filtered on this field and from this EDA-Probe, on a field of a group from the EDA-Probe alone, as the group shares
+  // its Notes. The Notes it lists are drawn in the lane of the chart of Volume over time.
+  const tableStart = $derived(partners.length > 0 ? { probe } : { field: name, probe });
+  let listed = $state<Note[]>([]);
+  /**
+   * Where a Note written here comes from (DEC-RC-37): this EDA-Probe on this field, or on the table as a whole for The
+   * Grain holds, and the run of its result. eda names the run of a result only for its last run: a result kept from an
+   * earlier run of the field (DEC-ED-77) gives its time but not its run, which is then not known.
+   */
+  const origin = $derived<NoteOrigin>({
+    kind: 'eda',
+    probe,
+    field: subject || null,
+    run: lastRun && (!result?.ran || result.ran.at === lastRun.ranAt) ? { id: lastRun.id, at: lastRun.ranAt } : null,
+  });
+  /** Writes a new Note in the Note sheet, from this EDA-Probe, with what it starts with. */
+  const write = (start: Omit<NoteStart, 'origin'>) => notes?.write({ ...start, origin: $state.snapshot(origin) });
+  /** Write a Note on a selection: its Scope the conditions of the selection; on Nulls about this field, whose empty rows it holds on. */
+  const writeOn = (conditions: Condition[]) => write({ conditions: $state.snapshot(conditions) as Condition[], about: probe === 'nullsPerKeyField' ? [name] : [] });
 </script>
 
 {#snippet stateIcon(one: CellState)}<span class="st st-{one}"><Icon name={CELL_LOOK[one].icon} /></span>{/snippet}
@@ -610,7 +641,7 @@
   </div>
 {/snippet}
 
-{#snippet notes()}
+{#snippet runNotes()}
   {#if blocked || approve !== null || refused || failed || needsRule.length > 0 || unruled.length > 0 || unlisted || queryProblem}
     <div class="notes">
       {#if blocked}<p class="note" role="status"><Icon name="warning-circle-fill" />{t(blocked === 'noGrain' ? 'eda.block.noGrain' : blocked === 'noRoleDate' ? 'eda.block.noRoleDate' : 'eda.block.nothing')}</p>{/if}
@@ -631,6 +662,18 @@
   {:else}
     <Button variant={primary ? 'primary' : 'outline'} disabled={running || Boolean(blocked) || unruled.length > 0 || unlisted} onclick={() => run()}><Icon name="play-fill" />{label}</Button>
   {/if}
+{/snippet}
+
+<!-- Write a Note on what is selected on a chart, its Scope the conditions of the selection. -->
+{#snippet writeNote(_selection: object, conditions: Condition[])}
+  <Button variant="outline" title={t('edaV2.sel.note.title')} onclick={() => writeOn(conditions)}><Icon name="note-pencil" />{t('edaV2.sel.note')}</Button>
+{/snippet}
+
+<!-- Write this Issue, the Issue Nulls proposes (DEC-ED-104): the Note sheet on a new Issue, filled in as proposed. -->
+{#snippet writeIssue(proposed: { field: string; title: string })}
+  <Button onclick={() => write({ type: 'issue', title: proposed.title, conditions: [{ field: proposed.field, operator: 'isNull', values: [] }], about: [proposed.field] })}
+    ><Icon name="note-pencil" />{t('edaV2.nl.issue.write')}</Button
+  >
 {/snippet}
 
 {#if !field}
@@ -682,81 +725,76 @@
         <p>{t('eda.detail.coming.text')}</p>
       </section>
     {:else if about}
-      <!-- The introduction, as in the current EDA: its drawing with Replay, Why, What and What you get; it folds. -->
-      <details class="about" bind:open={aboutOpen} ontoggle={(event) => event.currentTarget.open && (play += 1)}>
+      <!-- One block that folds: the explanation on the left, the settings on the right (DEC-UX-385, edav2-cell.js); open in
+           the first step, folded in the second to one line with its settings in short. -->
+      <details class="block" bind:this={block} bind:open={blockOpen} ontoggle={(event) => event.currentTarget.open && (play += 1)}>
         <summary>
           <span class="abi"><Icon name="table" /></span>
-          <span class="abt"><b>{t('edaV2.about', { probe: probeName })}</b><span class="meta">{t(about.gets)}</span></span>
-          <span class="more">{t(aboutOpen ? 'edaV2.fold' : 'edaV2.about.more')}<Icon name="caret-down" /></span>
+          <span class="abt"><b>{t('edaV2.block', { probe: probeName })}</b><span class="meta">{inShort}</span></span>
+          <span class="more">{t(blockOpen ? 'edaV2.fold' : 'edaV2.unfold')}<Icon name="caret-down" /></span>
         </summary>
-        <div class="intro">
-          <figure class="drawing">
-            <EdaDrawing {probe} fields={view.resource.fields} setOn={probe === 'grainHolds' ? grain : [name]} {play} label={t('eda.detail.drawing', { name: probeName })} />
-            <button type="button" class="replay" onclick={() => (play += 1)}><Icon name="arrow-counter-clockwise" />{t('eda.detail.replay')}</button>
-          </figure>
-          <div><h3>{t('eda.intro.why')}</h3><p>{t(about.why)}</p></div>
-          <div>
-            <h3>{t('eda.intro.what')}</h3>
-            <p><Sentence key={about.does} names={{ grain: grain.join(', ') }} /></p>
-            <p class="quiet">{t(about.setOn)}</p>
+        <div class="blockbody">
+          <div class="explain">
+            <figure class="drawing">
+              <EdaDrawing {probe} fields={view.resource.fields} setOn={probe === 'grainHolds' ? grain : [name]} {play} label={t('eda.detail.drawing', { name: probeName })} />
+            </figure>
+            <div class="wwg">
+              <div><h3>{t('eda.intro.why')}</h3><p>{t(about.why)}</p></div>
+              <div>
+                <h3>{t('eda.intro.what')}</h3>
+                <p><Sentence key={about.does} names={{ grain: grain.join(', ') }} /></p>
+                <p class="quiet">{t(about.setOn)}</p>
+              </div>
+              <div><h3>{t('eda.intro.gets')}</h3><p>{t(about.gets)}</p></div>
+            </div>
           </div>
-          <div><h3>{t('eda.intro.gets')}</h3><p>{t(about.gets)}</p></div>
+          <!-- Its settings for this field: Apply and run before it ran, Run again after, and Take it off. -->
+          <form
+            class="form"
+            aria-label={t('edaV2.set.for', { field: name })}
+            onsubmit={(event) => {
+              event.preventDefault();
+              void run();
+            }}
+          >
+            <div class="formh">
+              <h3>{t('edaV2.set.title')} <code>{name}</code></h3>
+              <span class="meta">{second ? t('edaV2.set.again') : fresh ? t('edaV2.set.defaults') : t('edaV2.set.notRun', { name: lastRun?.ranBy.name ?? view.startedBy.name })}</span>
+            </div>
+            {@render settings()}
+            <div class="formf">
+              {#if second}
+                {@render runButton(t('eda.run.again'), changed || cellNow === 'changed')}
+              {:else}
+                {@render runButton(t(fresh ? 'edaV2.run.apply' : 'eda.run'), true)}
+              {/if}
+              <span class="meta">{t('edaV2.run.reads')}</span>
+            </div>
+            {#if !second}{@render runNotes()}{/if}
+            {#if second && removable}
+              <div class="formx"><button type="button" class="off" onclick={() => ((removeFailed = false), (removing = true))}>{t('edaV2.off')} <code>{name}</code></button></div>
+            {/if}
+          </form>
         </div>
       </details>
 
-      {#if !second}
-        <!-- The first step: the form of its settings for this field, and Apply and run. -->
-        <form
-          class="form"
-          aria-label={t('edaV2.set.for', { field: name })}
-          onsubmit={(event) => {
-            event.preventDefault();
-            void run();
-          }}
-        >
-          <div class="formh">
-            <h3>{t('edaV2.set.title')} <code>{name}</code></h3>
-            <span class="meta">{fresh ? t('edaV2.set.defaults') : t('edaV2.set.notRun', { name: lastRun?.ranBy.name ?? view.startedBy.name })}</span>
-          </div>
-          {@render settings()}
-          <div class="formf">
-            {@render runButton(t(fresh ? 'edaV2.run.apply' : 'eda.run'), true)}
-            <span class="meta">{t('edaV2.run.reads')}</span>
-          </div>
-          {@render notes()}
-        </form>
-      {:else}
-        <!-- The second step: the settings in a pane on the left, the result and the next steps beside it. -->
-        <div class="two">
-          <aside class="pane" aria-label={t('edaV2.set.for', { field: name })}>
-            <details class="paned" bind:open={paneOpen}>
-              <summary><span><b>{t('edaV2.set.title')}</b> <code>{name}</code></span><span class="more">{t(paneOpen ? 'edaV2.fold' : 'edaV2.set.change')}<Icon name="caret-down" /></span></summary>
-              <div class="panebody">{@render settings()}</div>
-            </details>
-            {#if !paneOpen}
-              {#if summary.length > 0}
-                <ul class="sum">{#each summary as line (line.label)}<li><span>{line.label}</span><b>{line.value}</b></li>{/each}</ul>
-              {:else}
-                <p class="none">{t('edaV2.set.none')}</p>
-              {/if}
-            {/if}
-            <div class="run">
-              {#if changed}<p class="changed"><Icon name="arrow-clockwise" />{t('edaV2.run.changed')}</p>{/if}
-              {@render runButton(t('eda.run.again'), changed || cellNow === 'changed')}
-              {#if ownRun}<span class="meta">{t('eda.result.ran', { when: when(ownRun.ranAt, language), name: ownRun.ranBy.name, bytes: formatBytes(ownRun.bytes, language) })}</span>{/if}
-              {@render notes()}
-            </div>
-            {#if removable}<button type="button" class="off" onclick={() => ((removeFailed = false), (removing = true))}>{t('edaV2.off')} <code>{name}</code></button>{/if}
-          </aside>
-
-          <div class="main">
-            {#if running}
-              <div class="frame running"><p><Loading inline /> {t('edaV2.running', { probe: probeName, field: name })}</p></div>
-            {:else if result && ownRun}
-              <div class="frame result">
-                <!-- Investigate in Query, in the head of the result (DEC-UX-424): its query, in the query sheet over this page (DEC-ED-80). -->
-                <div class="rhead">
-                  <b>{t('edaV2.result')}</b>
+      {#if second}
+        <!-- The result pane over the whole width, in two parts: what the EDA-Probe found, and the Notes on this field. -->
+        <section class="result" aria-label={t('edaV2.result')}>
+          {#if running}
+            <div class="running"><p><Loading inline /> {t('edaV2.running', { probe: probeName, field: name })}</p></div>
+          {:else if result && ownRun}
+            <div class="part">
+              <!-- In its head: when it ran, Run again once its settings changed, Investigate in Query (DEC-UX-424) and Seen (DEC-ED-78). -->
+              <div class="rhead">
+                <b>{t('edaV2.result')}</b>
+                <span class="meta">{t('eda.result.ran', { when: when(ownRun.ranAt, language), name: ownRun.ranBy.name, bytes: formatBytes(ownRun.bytes, language) })}</span>
+                {#if changed || cellNow === 'changed'}
+                  <span class="stale"><Icon name="arrow-clockwise" />{t('edaV2.run.stale')}{@render runButton(t('eda.run.again'), true)}</span>
+                {:else if approve !== null}
+                  <span class="stale">{@render runButton(t('eda.run.again'), true)}</span>
+                {/if}
+                <span class="acts">
                   {#if onquery}
                     <Button
                       variant="outline"
@@ -765,105 +803,93 @@
                       onclick={() => openInQuery(ownQuery)}><Icon name="terminal-window" />{t('edaV2.investigate')}</Button
                     >
                   {/if}
-                </div>
-                <!-- Write a Note on a selection (phase B) goes in as their `note`, which the selection bar shows beside Zoom into this. -->
-                {#if volumeV2}
-                  <EdaVolumeV2 result={volumeV2} field={name} fields={filterFields} {part} digHref={digOf} onzoom={onquery ? zoomPart : undefined} />
-                {:else if nullsV2}
-                  <EdaNullsV2
-                    result={nullsV2}
-                    field={name}
-                    fields={filterFields}
-                    groupings={groupings.length}
-                    {part}
-                    digHref={digOf}
-                    onzoom={onquery ? zoomPart : undefined}
-                    onsettings={() => (paneOpen = true)}
-                  />
-                {:else if dateRangeV2 && limitNow}
-                  <EdaDateRangeV2
-                    result={dateRangeV2}
-                    field={name}
-                    fields={filterFields}
-                    limit={limitNow}
-                    onlimit={(chosen) => (limitChoice = chosen)}
-                    {part}
-                    cardHref={resourcePath(id, 'gaps')}
-                    impossibleHref={hrefOf('impossibleValues', name)}
-                    digHref={digOf}
-                    onzoom={onquery ? zoomPart : undefined}
+                  {#if result.seen}
+                    <span class="seen">
+                      {@render stateIcon('expected')}{t('edaV2.seen.by', { name: result.seen.by.name, date: day(result.seen.at, language) })}
+                      <button type="button" class="undo" disabled={reading} onclick={() => see(false)}>{t('edaV2.seen.undo')}</button>
+                    </span>
+                  {:else if asks}
+                    <Button variant="outline" disabled={reading} onclick={() => see(true)}><Icon name="eye" />{t('edaV2.seen.mark')}</Button>
+                  {/if}
+                </span>
+              </div>
+              {#if readFailed}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.yours.failed')}</p>{/if}
+              {@render runNotes()}
+              {#if volumeV2}
+                <EdaVolumeV2
+                  result={volumeV2}
+                  field={name}
+                  fields={filterFields}
+                  {part}
+                  digHref={digOf}
+                  onzoom={onquery ? zoomPart : undefined}
+                  note={notes?.canWrite ? writeNote : undefined}
+                  notes={notes?.list ? listed : undefined}
+                  onopennote={notes?.open}
+                />
+              {:else if nullsV2}
+                <EdaNullsV2
+                  result={nullsV2}
+                  field={name}
+                  fields={filterFields}
+                  groupings={groupings.length}
+                  {part}
+                  digHref={digOf}
+                  onzoom={onquery ? zoomPart : undefined}
+                  onsettings={openSettings}
+                  note={notes?.canWrite ? writeNote : undefined}
+                  issue={notes?.canWrite ? writeIssue : undefined}
+                />
+              {:else if dateRangeV2 && limitNow}
+                <EdaDateRangeV2
+                  result={dateRangeV2}
+                  field={name}
+                  fields={filterFields}
+                  limit={limitNow}
+                  onlimit={(chosen) => (limitChoice = chosen)}
+                  {part}
+                  cardHref={resourcePath(id, 'gaps')}
+                  impossibleHref={hrefOf('impossibleValues', name)}
+                  digHref={digOf}
+                  onzoom={onquery ? zoomPart : undefined}
+                  note={notes?.canWrite ? writeNote : undefined}
+                />
+              {:else}
+                {#if probe === 'volumeOverTime' || probe === 'dateRange'}<p class="old" role="status"><Icon name="info-fill" />{t('edaV2.old')}</p>{/if}
+                <EdaResult
+                  {probe}
+                  {result}
+                  run={ownRun}
+                  resource={view.resource}
+                  digHref={digOf}
+                  {go}
+                  onfinding={onquery && probe !== 'grainHolds' ? (finding) => openInQuery({ field: name, finding }) : undefined}
+                  onfield={onquery ? () => openInQuery({ field: name }) : undefined}
+                  zoom
+                />
+              {/if}
+            </div>
+            {#if notes}
+              <!-- What is documented on this field: the Notes table, started on this field and from this EDA-Probe. -->
+              <div class="part npart">
+                {#if notes.list}
+                  <NotesTable
+                    notes={notes.list}
+                    fields={notes.fields}
+                    start={tableStart}
+                    canWrite={notes.canWrite}
+                    probeName={probeNameOf}
+                    onopen={notes.open}
+                    onnew={() => write({ about: [name] })}
+                    onchange={(rows) => (listed = rows)}
                   />
                 {:else}
-                  {#if probe === 'volumeOverTime' || probe === 'dateRange'}<p class="old" role="status"><Icon name="info-fill" />{t('edaV2.old')}</p>{/if}
-                  <EdaResult
-                    {probe}
-                    {result}
-                    run={ownRun}
-                    resource={view.resource}
-                    digHref={digOf}
-                    {go}
-                    onfinding={onquery && probe !== 'grainHolds' ? (finding) => openInQuery({ field: name, finding }) : undefined}
-                    onfield={onquery ? () => openInQuery({ field: name }) : undefined}
-                    zoom
-                  />
+                  <Loading />
                 {/if}
               </div>
-
-              <!-- Under the result, the next steps: Seen first, then where to go. -->
-              <section class="next" aria-label={t('edaV2.next')}>
-                <h3>{t('edaV2.next')}</h3>
-                {#if result.seen && !changing}
-                  <div class="read done">
-                    {@render stateIcon('expected')}
-                    <div>
-                      <b>{t('edaV2.read.as', { reading: t('eda.yours.seen') })}</b>
-                      <p class="meta">{t('edaV2.read.by', { name: result.seen.by.name, date: day(result.seen.at, language) })}{#if partners.length > 0}{' '}{t('edaV2.read.group', { fields: group.join(', ') })}{/if}</p>
-                    </div>
-                    <span class="acts"><Button variant="outline" onclick={() => (changing = true)}>{t('edaV2.read.change')}</Button></span>
-                  </div>
-                {:else if !waits && !result.seen && !changing}
-                  <div class="read nothing">
-                    {@render stateIcon('nothing')}
-                    <div>
-                      <b>{t('edaV2.state.nothing')}</b>
-                      <p class="meta">{t('edaV2.read.notNeeded')}</p>
-                    </div>
-                    <span class="acts"><Button variant="outline" onclick={() => (changing = true)}>{t('edaV2.read.anyway')}</Button></span>
-                  </div>
-                {:else}
-                  <div class="read wait">
-                    <div class="readh"><b>{t('edaV2.read.title')}</b><span class="meta">{t('edaV2.read.ask')} <code>{partners.length > 0 ? group.join(', ') : name}</code>?</span></div>
-                    <div class="choices" role="group" aria-label={t('edaV2.read.title')}>
-                      {#each OWNER_READINGS as one (one.reading)}
-                        <button type="button" class="choice" class:on={result.seen !== null} aria-pressed={result.seen !== null} disabled={reading} onclick={() => choose(one.reading)}>
-                          {@render stateIcon('expected')}
-                          <span><b>{t(one.button)}</b><span class="meta">{t(one.means)}</span></span>
-                        </button>
-                      {/each}
-                    </div>
-                    {#if readFailed}<p class="note" role="alert"><Icon name="warning-fill" />{t('eda.yours.failed')}</p>{/if}
-                    {#if changing}<div class="readf"><Button variant="outline" onclick={() => (changing = false)}>{t('edaV2.read.cancel')}</Button></div>{/if}
-                  </div>
-                {/if}
-
-                <div class="then">
-                  {#if next}
-                    <a class="go" href={hrefOf(next.probe, name)}>
-                      {@render stateIcon(next.state)}
-                      <span><span class="meta">{t('edaV2.next.on')} <code>{name}</code></span><b>{t(PROBE_TEXTS[next.probe])}</b><span class="meta">{t(CELL_LOOK[next.state].text)}</span></span>
-                      <Icon name="arrow-right" />
-                    </a>
-                  {/if}
-                  <a class="go" href={gridHref}>
-                    <span class="goi"><Icon name="squares-four" /></span>
-                    <span><span class="meta">{t('edaV2.next.back')}</span><b>{t('edaV2.next.grid')}</b><span class="meta">{t('edaV2.next.waiting', { count: waitingAll })}</span></span>
-                    <Icon name="arrow-right" />
-                  </a>
-                </div>
-              </section>
             {/if}
-          </div>
-        </div>
+          {/if}
+        </section>
       {/if}
     {/if}
   </div>
@@ -896,8 +922,8 @@
 {/snippet}
 
 <style>
-  /* The tab stays white; the introduction, the form, the settings, the result and the next steps are grey frames on it
-     (Max), and what lies inside a frame is white again: the table of the drawing, a setting, the choices of a reading. */
+  /* The tab stays white; the block of the explanation and the settings and the result pane are grey frames on it (Max),
+     and what lies inside a frame is white again: the table of the drawing, the fields of a setting, a chart, the Notes. */
   .c2 { display: grid; gap: 14px; }
   code { font-family: var(--font-mono); font-size: 0.88em; }
   .meta { font-size: var(--text-meta); color: var(--text-muted); }
@@ -937,37 +963,37 @@
   .empty > :global(.icon) { font-size: 26px; color: var(--text-muted); }
   .empty p { margin: 0; max-width: 460px; color: var(--text-muted); }
 
-  /* The introduction, as in the current EDA; it folds to one line. */
-  .about { border-radius: var(--radius-surface); background: var(--surface-sub); }
-  .about > summary { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 14px; cursor: pointer; list-style: none; border-radius: var(--radius-surface); }
-  .about > summary::-webkit-details-marker { display: none; }
-  .about > summary:hover { background: var(--tint-hover); }
+  /* One block that folds (edav2-cell.css): the explanation on the left, the settings on the right, each half of it; folded
+     to one line with the settings in short. */
+  .block { border-radius: var(--radius-surface); background: var(--surface-sub); }
+  .block > summary { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 14px; cursor: pointer; list-style: none; border-radius: var(--radius-surface); }
+  .block > summary::-webkit-details-marker { display: none; }
+  .block > summary:hover { background: var(--tint-hover); }
   .abi { flex: none; display: inline-flex; font-size: 18px; color: var(--text-secondary); }
   .abt { flex: 1; min-width: 0; display: grid; font-size: var(--text-small); }
   .abt b { font-weight: var(--weight-medium); }
   .abt .meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .about[open] > summary .abt .meta { display: none; }
+  .block[open] > summary .abt .meta { display: none; }
   .more { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-secondary); }
   .more :global(.icon) { transition: transform var(--motion-fold); }
   details[open] > summary .more :global(.icon) { transform: rotate(180deg); }
-  .intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 4px 16px 16px; }
-  @media (max-width: 1100px) { .intro { grid-template-columns: 200px 1fr 1fr; } .intro > :last-child { grid-column: 2 / -1; } }
-  .intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
-  .intro p.quiet { margin-top: 8px; font-size: var(--text-meta); color: var(--text-muted); }
-  .drawing { margin: 0; padding: 26px 8px 8px; border-radius: var(--radius-sm); position: relative; }
-  .replay { position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; border: 0; background: none; cursor: pointer; font: inherit; font-size: var(--text-meta); color: var(--text-secondary); padding: 2px 6px; border-radius: var(--radius-chip); }
-  .replay:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .blockbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; padding: 4px 0 18px; }
+  /* The drawing takes the width of its column, which grows and shrinks with the page. */
+  .explain { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; padding: 0 22px 0 16px; }
+  .wwg { display: grid; gap: 12px; }
+  .wwg p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .wwg p.quiet { margin-top: 8px; font-size: var(--text-meta); color: var(--text-muted); }
+  .drawing { margin: 0; padding: 4px 0 0; }
+  .drawing :global(svg) { width: 100%; height: auto; }
 
-  /* The settings, in the form of the first step and in the pane of the second. */
+  /* The settings, on the right of the block, apart from the explanation by a line. */
   .sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px 22px; font-size: var(--text-small); color: var(--text-secondary); }
-  .pane .sets { grid-template-columns: 1fr; }
   .set { display: grid; gap: 6px; align-content: start; min-width: 0; }
   .set.wide, .sets > .wide { grid-column: 1 / -1; }
   .setl { font-size: var(--text-meta); color: var(--text-muted); }
   .set p { margin: 0; line-height: 1.5; font-size: var(--text-meta); color: var(--text-muted); }
   .sets small { display: block; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
   .set select, .set input[type='number'] { box-sizing: border-box; width: 100%; font: var(--text-small) / 1.5 var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: var(--radius-sm); padding: 6px 10px; box-shadow: inset 0 0 0 1px var(--tint-active); }
-  .check { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-solid); color: var(--text-secondary); font-size: 12px; }
   .chip.this { color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--text-secondary); }
@@ -979,74 +1005,48 @@
   .check input { margin: 0; accent-color: var(--text-primary); }
   .none { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
 
-  /* The first step: the form with its settings under the introduction, Apply and run at its foot. */
-  .form { padding: 16px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); }
-  .formh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+  .form { padding: 0 18px 0 22px; border-left: 1px solid var(--tint-active); }
+  .formh { display: grid; gap: 2px; margin-bottom: 12px; }
   .formh h3 { margin: 0; }
-  .formf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tint-active); }
+  .formf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tint-active); }
+  .formx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
+  .off { border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
   .notes { display: grid; gap: 6px; margin-top: 10px; }
+  .part > .notes { margin: 0 0 10px; }
   .note { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--text-small); line-height: 1.5; color: var(--signal-warn); }
   .note.quiet { color: var(--text-secondary); }
   .note :global(.icon) { margin-top: 3px; flex: none; }
+  @media (max-width: 1100px) {
+    .blockbody { grid-template-columns: 1fr; }
+    .form { border-left: 0; border-top: 1px solid var(--tint-active); margin: 18px 16px 0; padding: 16px 0 0; }
+  }
+  @media (max-width: 640px) { .explain { grid-template-columns: 1fr; } }
 
-  /* The second step: the settings in a pane on the left, the result and the next steps beside it. */
-  .two { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
-  @media (max-width: 1100px) { .two { grid-template-columns: 1fr; } }
-  .pane { display: grid; gap: 12px; padding: 14px 16px 16px; border-radius: var(--radius-surface); background: var(--surface-sub); font-size: var(--text-small); }
-  .paned > summary { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; cursor: pointer; list-style: none; }
-  .paned > summary::-webkit-details-marker { display: none; }
-  .paned > summary b { font-weight: var(--weight-medium); }
-  .panebody { display: grid; gap: 12px; margin-top: 12px; }
-  .sum { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .sum li { display: grid; gap: 1px; }
-  .sum span { font-size: var(--text-meta); color: var(--text-muted); }
-  .sum b { font-weight: 400; overflow-wrap: anywhere; }
-  .run { display: grid; justify-items: start; gap: 6px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
-  .changed { display: flex; gap: 6px; margin: 0; color: var(--signal-warn); }
-  .changed :global(.icon) { margin-top: 3px; flex: none; }
-  .off { justify-self: start; border: 0; background: none; font: inherit; font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
-  .main { display: grid; gap: 12px; min-width: 0; }
-  .result { padding: 14px; }
-  .rhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
-  .rhead b { font-weight: var(--weight-medium); }
-  .rhead > :global(.button) { margin-left: auto; }
+  /* The result pane over the whole width, in two parts: what the EDA-Probe found, and under it the Notes table. */
+  .result { padding: 14px 18px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); min-width: 0; }
+  .part { min-width: 0; }
+  .part + .part { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--tint-active); }
+  .rhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 10px; font-size: var(--text-small); min-height: 30px; }
+  .rhead > b { font-weight: var(--weight-medium); }
+  /* Once its settings changed since it ran: Run again in the head of the result. */
+  .stale { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-left: auto; color: var(--signal-warn); }
+  .acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+  .stale + .acts { margin-left: 0; }
+  .seen { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .seen .st { font-size: 15px; }
+  .undo { border: 0; background: none; padding: 0 0 0 4px; font: inherit; color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
   /* A result of Volume over time or Date range made before edaV2 drew it: run again to see it drawn. */
   .old { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 10px; font-size: var(--text-small); color: var(--text-secondary); }
   .old :global(.icon) { margin-top: 3px; flex: none; }
   .running { display: grid; place-items: center; min-height: 260px; color: var(--text-muted); }
   .running p { margin: 0; }
-
-  /* Under the result, the next steps: the reading first, then where to go. */
-  .next { display: grid; gap: 10px; margin-top: 4px; }
-  .next > h3 { margin: 6px 0 0; }
-  .read { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px; border-radius: var(--radius-surface); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
-  .read > .st { font-size: 20px; margin-top: 1px; }
-  .read > div { flex: 1; min-width: 0; }
-  .read p { margin: 2px 0 0; }
-  .read b { font-weight: var(--weight-medium); }
-  .read .acts { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
-  .read.wait { outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; background: color-mix(in srgb, var(--signal-warn) 5%, var(--surface-sub)); }
-  .read.wait:not(.done) { display: grid; gap: 12px; }
-  .readh { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
-  .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  @media (max-width: 900px) { .choices { grid-template-columns: 1fr; } }
-  .choice { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border: 0; border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font: inherit; text-align: left; color: inherit; cursor: pointer; }
-  .choice:hover { box-shadow: inset 0 0 0 1px var(--text-secondary); }
-  .choice.on { box-shadow: inset 0 0 0 2px var(--text-primary); }
-  .choice:disabled { cursor: progress; opacity: 0.7; }
-  .choice .st { font-size: 18px; margin-top: 1px; }
-  .choice b { display: block; font-weight: var(--weight-medium); }
-  .choice .meta { display: block; line-height: 1.4; }
-  .readf { display: flex; justify-content: flex-end; }
+  /* The Notes table on the grey as the head of the result, its table on a white frame, its filter form white. */
+  .npart :global(.ntab .body) { padding: 8px 14px 6px; border-radius: var(--radius-md); background: var(--surface-solid); }
+  .npart :global(.ntab .form) { background: var(--surface-solid); }
+  .npart :global(.ntab .tool[aria-expanded='true']) { background: var(--surface-solid); }
+  .npart :global(.ntab .search) { background: var(--surface-sub); }
+  .npart :global(.ntab .form select) { background: var(--surface-sub); border-color: transparent; }
   .failed { margin: 0; color: var(--signal-urgent); font-size: var(--text-small); }
-  .then { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
-  .go { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-radius: var(--radius-md); background: var(--surface-sub); color: inherit; text-decoration: none; font: inherit; font-size: var(--text-small); text-align: left; cursor: pointer; }
-  .go:hover { background: var(--tint-hover); }
-  .go > .st, .goi { display: inline-flex; font-size: 18px; flex: none; }
-  .goi { color: var(--text-secondary); }
-  .go > span:not(.st):not(.goi) { flex: 1; min-width: 0; display: grid; }
-  .go b { font-weight: var(--weight-medium); }
-  .go > :global(.icon) { color: var(--text-muted); }
 
   /* The state of a cell, as in the grid. */
   .st { display: inline-flex; line-height: 1; }

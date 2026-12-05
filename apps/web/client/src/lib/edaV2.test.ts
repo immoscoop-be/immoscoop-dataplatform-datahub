@@ -1,6 +1,6 @@
 import type { EdaField, EdaView, ProbeView, ResultView } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
-import { cellState, columnsOf, countsOf, fitsCell, groupOf, needsYou, nextOn, pagerOf, resultOf, stepsOf, subjectOf } from './edaV2.js';
+import { cellState, columnsOf, countsOf, fitsCell, groupOf, needsYou, pagerOf, resultOf, stepsOf, subjectOf } from './edaV2.js';
 
 /** A field as eda shows it, a Key Field, not in the grain and not mapped by default. */
 const field = (name: string, dataType: string, more: Partial<EdaField> = {}): EdaField => ({ name, dataType, keyField: true, role: null, grain: false, mapped: false, ...more });
@@ -131,11 +131,8 @@ describe('the grid of edaV2: a field per row, an EDA-Probe per column', () => {
     expect(needsYou(counts)).toBe(4);
   });
 
-  it('pages through the EDA-Probes on a field, and says what to do next on it', () => {
+  it('pages through the EDA-Probes on a field', () => {
     expect(pagerOf(view, 'distributionOfNumbers', COUNT)).toMatchObject({ at: 2, previous: 'disguisedNulls', next: 'outliers' });
     expect(pagerOf(view, 'grainHolds', LEAD_ID)).toMatchObject({ at: 0, previous: null, next: 'nullsPerKeyField' });
-    // What needs the User comes first, else the first one not applied yet.
-    expect(nextOn(view, 'disguisedNulls', LEAD_ID)).toEqual({ probe: 'grainHolds', state: 'toread' });
-    expect(nextOn(view, 'distributionOfNumbers', COUNT)).toEqual({ probe: 'disguisedNulls', state: 'open' });
   });
 });

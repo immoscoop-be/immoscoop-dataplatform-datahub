@@ -1,7 +1,10 @@
 import { asksReading, PROBES, probesFor, type EdaField, type EdaStep, type EdaView, type ProbeKey, type ProbeView, type ResultView } from '@datahub/contracts/eda';
 import { kindOf } from '@datahub/contracts/model-types';
+import type { Note } from '@datahub/contracts/notes';
+import type { FilterField } from '@datahub/contracts/row-filter';
 import type { IconName } from '@datahub/ui/foundations/icons.js';
 import { fitsProbe } from './eda.js';
+import type { NoteStart } from './notes.svelte.js';
 
 /**
  * edaV2, the EDA of a Resource as a tab of its page (docs/design/screens/edav2-resource.html): a grid with a row per
@@ -9,6 +12,20 @@ import { fitsProbe } from './eda.js';
  * same eda, the same EDA and the same rules of `@datahub/contracts/eda`, read cell by cell. What the screens read from
  * an EDA is here, so that it can be tested without them.
  */
+
+/**
+ * The Notes of a Resource on the page of a cell (DEC-UX-420): every Note of it, which the Notes table filters, the fields
+ * as the Row filter takes them, whether the User may write Notes, and the Note sheet over the page, to read a Note or to
+ * write a new one, started as the cell starts it.
+ */
+export interface CellNotes {
+  /** Every Note of the Resource, in force or not; undefined while they are read. */
+  list: readonly Note[] | undefined;
+  fields: readonly FilterField[];
+  canWrite: boolean;
+  open: (code: string) => void;
+  write: (start: NoteStart) => void;
+}
 
 /**
  * The state of a cell, in the groups of the legend: Needs you (needed, to read, a problem), Fine (nothing found,
@@ -177,13 +194,3 @@ export function pagerOf(view: Pick<EdaView, 'resource'>, probe: ProbeKey, field:
   return { on, at, previous: at > 0 ? (on[at - 1] ?? null) : null, next: at >= 0 ? (on[at + 1] ?? null) : null };
 }
 
-/**
- * What to do next on a field, after an EDA-Probe: the first other EDA-Probe on it that needs the User, in the order of
- * the grid, else the first one not applied yet; none when every one is done or not run by Data Hub yet.
- */
-export function nextOn(view: Pick<EdaView, 'resource' | 'probes'>, probe: ProbeKey, field: EdaField): { probe: ProbeKey; state: CellState } | null {
-  const others = pagerOf(view, probe, field)
-    .on.filter((one) => one !== probe)
-    .map((one) => ({ probe: one, state: cellState(view, one, field) }));
-  return others.find((one) => NEEDS_YOU.includes(one.state)) ?? others.find((one) => one.state === 'open') ?? null;
-}
