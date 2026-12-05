@@ -332,7 +332,7 @@
 
     // What is selected on the chart, as a condition of the Row filter read as a sentence (DEC-ED-79), with its days and
     // rows, never a sum (DEC-ED-81), and what to do next on it: Zoom into this, its query in the query sheet (DEC-ED-86),
-    // write a Note on it with its Scope filled in, or dig into it. Before anything is selected, how to select, and how to
+    // write a Note on it with its Scope filled in, or dig into it; a selection without rows has no Zoom into this (DEC-ED-94). Before anything is selected, how to select, and how to
     // see another period.
     function selBar() {
       if (!sel) return `<p class="c2-selhint"><i class="ph ph-cursor-click" aria-hidden="true"></i>${chart && chart.hint ? chart.hint : 'Click a day, or drag over a stretch of days, to select it: then zoom into it in Query, write a Note on it or dig into it. Drag the handles of the zoom chart to see a shorter period, or drag its window to move it: at most 365 points at a time.'}</p>`;
@@ -344,7 +344,7 @@
       return `<div class="c2-selon">
           <div class="c2-selt"><b>Selected:</b> ${window.RowFilter.sentence(sel.conds, fields)}<span class="meta">${counts}</span></div>
           <div class="c2-selacts">
-            <button type="button" class="btn-primary sm" data-query="sel" title="${sel.unit === 'week' ? 'The rows of what is selected, per week' : 'The rows of what is selected, per day and per lead source'}, in the query sheet"><i class="ph ph-magnifying-glass-plus"></i>Zoom into this</button>
+            ${sel.unit && !sel.rows ? '' : `<button type="button" class="btn-primary sm" data-query="sel" title="${sel.unit === 'week' ? 'The rows of what is selected, per week' : 'The rows of what is selected, per day and per lead source'}, in the query sheet"><i class="ph ph-magnifying-glass-plus"></i>Zoom into this</button>`}
             <button type="button" class="btn-quiet outline sm" data-selnote><i class="ph ph-note-pencil"></i>Write a Note</button>
             <a class="btn-quiet outline sm" href="eda-dig.html" title="Dig into the rows selected"><i class="ph ph-shovel"></i>Dig into it</a>
             <button type="button" class="icon-btn c2-selx" data-selclear aria-label="Clear the selection" title="Clear the selection"><i class="ph ph-x"></i></button>
