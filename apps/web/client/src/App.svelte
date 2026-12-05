@@ -15,7 +15,7 @@
   import { createCatalogue, type Collection, type LogEntry, type Resource, type ResourceDetail, type ToComplete } from './lib/catalogue.js';
   import { type ChartsOverview, createCharts } from './lib/charts.js';
   import type { EdaOrigin, EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
-  import { createEda, type EdaList, type EdaRecorder, type EdaTable, type EdaTalk, isNew, startPassed, tableFrom } from './lib/eda.js';
+  import { createEda, type EdaList, type EdaTable, type EdaTalk, isNew, startPassed, tableFrom } from './lib/eda.js';
   import { listSql } from './lib/edaRelations.js';
   import { dragging, type Mover } from './lib/dragging.svelte.js';
   import type { Config } from './lib/config.js';
@@ -1447,26 +1447,6 @@
     ownerOf: (collection) => collections?.find((one) => one.id === collection)?.ownerUnit.name ?? null,
     onchanged: () => readUnread(),
   });
-  /**
-   * What the detail of an EDA-Probe records from a reading (DEC-ED-38, DEC-UX-388): the Known Gaps and pitfalls of the
-   * Resource Card, and, for A problem, a Signal to the Data Team on the Resource, for a User who may write one.
-   */
-  const edaRecorder = $derived<EdaRecorder>({
-    card: (id) => catalogue.resource(id),
-    addGap: catalogue.addGap,
-    changeGap: catalogue.changeGap,
-    removeGap: catalogue.removeGap,
-    addPitfall: catalogue.addPitfall,
-    changePitfall: catalogue.changePitfall,
-    removePitfall: catalogue.removePitfall,
-    ...(writes.includes('signal')
-      ? {
-          signal: async (id: string, text: string) => {
-            await messages.write({ kind: 'resource', id }, 'signal', text);
-          },
-        }
-      : {}),
-  });
 
   /** The panel is open unless the User shut it; that is remembered (navigation rule 5). */
   const panelOpen = $derived(settings?.values['panel.open'] ?? true);
@@ -1573,7 +1553,6 @@
           go={(path) => router.go(path)}
           canQuery={can(permissions, 'queries.make')}
           onquery={(probe, ask) => openEdaQuery(edaId, probe, ask)}
-          recorder={edaRecorder}
           table={edaTableOf}
           {summaryOf}
           onlistquery={(list) => openListQuery(edaId, list)}
@@ -1869,7 +1848,6 @@
                   showEda(view);
                 },
                 ...(can(permissions, 'queries.make') ? { onquery: (probe: ProbeKey, ask: OpenInQueryAsk) => openEdaQuery(resource.id, probe, ask) } : {}),
-                recorder: edaRecorder,
               }
             : undefined}
         />

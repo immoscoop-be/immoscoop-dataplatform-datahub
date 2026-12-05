@@ -15,7 +15,6 @@
     type ImpossibleResult,
     type ImpossibleRule,
     type OpenInQueryAsk,
-    type OwnerReading,
     type ProbeKey,
     type RelationshipList,
     type RelationshipListsAnswer,
@@ -36,24 +35,19 @@
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { untrack } from 'svelte';
   import { Refused } from '../lib/api.js';
-  import type { Field, ResourceDetail } from '../lib/catalogue.js';
   import {
     disguisedListsOf,
     type EdaClient,
-    type EdaRecorder,
     type EdaTalk,
     fitsProbe,
-    fitsRecord,
     type FoundValues,
     number,
     onDates,
     overallReading,
+    type OwnerReading,
     PROBE_ABOUT,
     PROBE_TERMS,
     PROBE_TEXTS,
-    proposedScope,
-    type Recorded,
-    recordedFrom,
     ruleless,
     rulesStart,
     type RunAsk,
@@ -64,15 +58,14 @@
     withRule,
   } from '../lib/eda.js';
   import { entityOf } from '../lib/edaRelations.js';
-  import { cardConclusion, criteriaSaid, filterSaid, runConclusion, segmentSaid } from '../lib/edaWords.js';
+  import { criteriaSaid, filterSaid, runConclusion, segmentSaid } from '../lib/edaWords.js';
   import { type Conversation, LIST_ASKED, openListAsks, REPORT, SUBJECT_TITLES } from '../lib/messages.js';
   import { when } from '../lib/moment.js';
-  import { digPath, edaPath, resourcePath } from '../lib/routes.js';
+  import { digPath, edaPath } from '../lib/routes.js';
   import { roleWords } from '../lib/typeFields.js';
   import EdaDisguisedLists from './EdaDisguisedLists.svelte';
   import EdaDrawing from './EdaDrawing.svelte';
   import EdaImpossibleRules from './EdaImpossibleRules.svelte';
-  import EdaReadingSheet from './EdaReadingSheet.svelte';
   import EdaRelationsBounds from './EdaRelationsBounds.svelte';
   import EdaRelationsKind from './EdaRelationsKind.svelte';
   import EdaRelationsMatch from './EdaRelationsMatch.svelte';
@@ -81,7 +74,6 @@
   import EdaSaid from './EdaSaid.svelte';
   import EdaSegmentWindow from './EdaSegmentWindow.svelte';
   import EdaTone from './EdaTone.svelte';
-  import IssueChip from './IssueChip.svelte';
   import LearningRef from './LearningRef.svelte';
   import MessagesSheet from './MessagesSheet.svelte';
   import ResourceSummaryWindow, { type SummaryData } from './ResourceSummaryWindow.svelte';
@@ -98,8 +90,8 @@
    * place of Remove, and The Grain holds has none. On the grey the settings of that field where the EDA-Probe has them;
    * on the right the card of its result (DEC-UX-382), or, not run yet, a text in its middle. A row that waits for a
    * reading has the dashed edge and the warm colour around it. Under the rows Add a field, or Add a date, adds a row
-   * whose field is chosen in its title, its settings at their defaults, which waits for Run again. Expected is read at
-   * once; Known… and A problem… select the reading and open the sheet of a reading (DEC-UX-388). A run reads through
+   * whose field is chosen in its title, its settings at their defaults, which waits for Run again. Seen is kept at once,
+   * and chosen again taken away (DEC-ED-78); what is known about a result is a Note, not written here yet. A run reads through
    * query as the User: above what runs freely the User approves it, and above what they may approve it does not run.
    * Opened by Start on the start of a new EDA, it runs at once with its defaults, as Run would (DEC-UX-405).
    * Relationships hold says on the grey what each field is matched against (DEC-ED-50), and for a field without a list
@@ -115,7 +107,6 @@
     onview,
     go,
     onquery,
-    recorder,
     runNow = false,
     onarrived,
     summaryOf,
@@ -125,7 +116,7 @@
     view: EdaView;
     probe: ProbeKey;
     client: EdaClient;
-    /** The EDA as eda answers it after a run, a reading or a field taken out. */
+    /** The EDA as eda answers it after a run, a mark of Seen or a field taken out. */
     onview: (view: EdaView) => void;
     /** Goes to an address of the app, for Dig into a value chosen from a menu. */
     go?: (path: string) => void;
@@ -134,8 +125,6 @@
      * User who may make queries: a field, all its fields, or a finding; it goes there once the query is made.
      */
     onquery?: (ask: OpenInQueryAsk) => Promise<void>;
-    /** The Resource Card and Messages, for what follows a reading; without it, Known… and A problem… only keep the reading. */
-    recorder?: EdaRecorder;
     /** Runs it once as it opens, with its defaults, as Run would: Start on the start of a new EDA (DEC-UX-405). */
     runNow?: boolean;
     /** Told once it took the run on arrival, so that it is not asked again. */
@@ -520,54 +509,25 @@
     }
   }
 
-  // The Resource Card: what was recorded from each result (DEC-ED-38), read when the detail opens and after a change.
-  let card = $state<ResourceDetail | null | undefined>(undefined);
-  function readCard(): void {
-    if (!recorder) return;
-    recorder.card(id).then(
-      (found) => (card = found),
-      (error: unknown) => {
-        console.error(`The Resource Card of ${id} could not be read`, error);
-        card = null;
-      },
-    );
-  }
-  $effect(() => untrack(readCard));
-  const recordedOf = (subject: string): Recorded | undefined => (card ? recordedFrom(card.card, probe, subject) : undefined);
-  /** The fields of the Resource as the form of a Known Gap takes them: from its Resource Card, else as the EDA knows them. */
-  const cardFields = $derived<readonly Field[]>(
-    card?.fields ?? view.resource.fields.map((field, position) => ({ name: field.name, position, dataType: field.dataType, description: '', businessDescription: '' })),
-  );
-
-  // A reading: Expected is kept at once; Known… and A problem… keep the reading if it is not chosen yet, then open the
-  // sheet; chosen already, they only open it (DEC-UX-388). eda marks what was recorded as an issue, or no longer.
+  // Seen: kept at once, and chosen again taken away (FR-ED-32, DEC-ED-78); the Notes written from it stay as they are.
   let reading = $state<string | null>(null);
   let readFailed = $state<string | null>(null);
-  let sheet = $state<{ subject: string; reading: 'known' | 'problem'; fresh: boolean } | null>(null);
-  async function choose(row: Row, chosen: OwnerReading): Promise<void> {
+  async function choose(row: Row, _chosen: OwnerReading): Promise<void> {
     if (!row.result || reading !== null) return;
-    const before = row.result.yours?.reading ?? null;
-    let fresh = false;
-    if (before !== chosen) {
-      reading = row.subject;
-      readFailed = null;
-      try {
-        onview(await client.read(id, probe, row.subject, chosen));
-        fresh = true;
-        readCard();
-      } catch (error) {
-        console.error(`The reading of ${row.subject || 'the table'} could not be kept`, error);
-        readFailed = row.subject;
-        return;
-      } finally {
-        reading = null;
-      }
+    reading = row.subject;
+    readFailed = null;
+    try {
+      onview(await client.see(id, probe, row.subject, row.result.seen === null));
+    } catch (error) {
+      console.error(`The mark Seen of ${row.subject || 'the table'} could not be kept`, error);
+      readFailed = row.subject;
+    } finally {
+      reading = null;
     }
-    if (chosen !== 'expected' && recorder) sheet = { subject: row.subject, reading: chosen, fresh };
   }
 
-  // Remove: a field kept with the EDA-Probe asks in the alert box what goes with it (DEC-UX-386, DEC-ED-40); a row
-  // added here and not run yet goes at once, as nothing goes with it.
+  // Remove: a field kept with the EDA-Probe asks in the alert box what goes with it (DEC-UX-386): its result; the Notes
+  // written from it stay (DEC-ED-78). A row added here and not run yet goes at once, as nothing goes with it.
   let removing = $state<string | null>(null);
   /** The segment Remove asks for, by its key; null for a field. */
   let removingSegment = $state<number | null>(null);
@@ -612,18 +572,6 @@
     ruled = rest;
     if (ruleFor === field) ruleFor = null;
   }
-  /** What goes with the field taken out: what was recorded from it, and from its segments, issues marked (DEC-UX-386). */
-  const goneItems = $derived.by(() => {
-    if (!removing) return [];
-    const going = [removing, ...(isSegmentSubject(removing) ? [] : keptSegments.filter((one) => one.field === removing).map(segmentSubject))];
-    return going.flatMap((subject) => {
-      const gone = recordedOf(subject);
-      return [
-        ...(gone?.gaps ?? []).map((gap) => ({ id: gap.id, kind: 'gap' as const, text: gap.text, issue: gap.issue === true })),
-        ...(gone?.pitfalls ?? []).map((pitfall) => ({ id: pitfall.id, kind: 'pitfall' as const, text: pitfall.text, issue: pitfall.issue === true })),
-      ];
-    });
-  });
   async function remove(): Promise<void> {
     const field = removing;
     const segment = removingSegment;
@@ -641,7 +589,6 @@
       }
       removing = null;
       removingSegment = null;
-      readCard();
     } catch (error) {
       console.error(`${field} could not be taken out of ${probe}`, error);
       removeFailed = true;
@@ -654,8 +601,9 @@
   const ran = $derived(rows.filter((row): row is Row & { result: ResultView } => row.result !== null));
   const tone = $derived(overallReading(ran.map((row) => row.result)));
   const conclusion = $derived(runConclusion(probe, ran.map((row) => row.result), view.resource, language));
-  const waiting = $derived(ran.filter((row) => waitsForReading(probe, row.result, recordedOf(row.subject))).length);
-  const issues = $derived(ran.filter((row) => row.result.yours?.reading === 'problem').length);
+  const waiting = $derived(ran.filter((row) => waitsForReading(probe, row.result)).length);
+  /** The results whose strongest Note in force is an Issue (DEC-ED-78). */
+  const issues = $derived(ran.filter((row) => row.result.notes?.strongest === 'issue').length);
   /** The fields its last run did not cover that a run can: a field without a list is not one (DEC-ED-60). */
   const notRun = $derived(lastRun ? rows.filter((row) => !row.segment && row.result === null && !unlisted.includes(row.subject)).length : 0);
   /** The segments with a filter its last run did not cover: they run with Run again (DEC-ED-72). */
@@ -718,11 +666,6 @@
   const unitOf = $derived(weekly(fields.find((field) => needs.includes(field)) ?? fields[0]) ? 'week' : 'day');
 </script>
 
-{#snippet goneWhat()}
-  {#each goneItems as item (item.id)}
-    <div class="gone">{#if item.issue}<IssueChip />{/if}<span class="badge">{t(item.kind === 'gap' ? 'eda.recorded.gap' : 'eda.recorded.pitfall')}</span><span>{item.text}</span></div>
-  {/each}
-{/snippet}
 {#snippet kindLine(subject: string)}
   <!-- The kind of relationship, known from what is recorded, also before a run (DEC-ED-62, DEC-UX-407). -->
   {@const lists = listsOf(subject)}
@@ -748,7 +691,6 @@
   {/if}
 {/snippet}
 {#snippet goneAfter()}
-  {#if goneItems.some((item) => item.issue)}<p>{t('eda.remove.issue')}</p>{/if}
   {#if removeFailed}<p class="failed" role="alert">{t('eda.remove.failed')}</p>{/if}
 {/snippet}
 
@@ -856,8 +798,7 @@
   <div class="rows">
     {#each rows as row (row.key)}
       {@const field = fieldsByName.get(row.subject)}
-      {@const recorded = row.result ? recordedOf(row.subject) : undefined}
-      {@const waits = row.result ? waitsForReading(probe, row.result, recorded) : false}
+      {@const waits = row.result ? waitsForReading(probe, row.result) : false}
       {@const fresh = !row.segment && added.includes(row.subject)}
       {@const segment = row.segment}
       <section class="row" class:open={waits} class:settled class:ruled={impossible} class:seg={segment !== undefined} aria-label={nameOf(row)}>
@@ -1029,8 +970,6 @@
               onchoose={(chosen) => choose(row, chosen)}
               busy={reading === row.subject}
               failed={readFailed === row.subject}
-              {recorded}
-              cardHref={(part) => resourcePath(id, part)}
               digHref={(selection) => digPath(id, selection, probe)}
               {go}
               onfinding={onquery ? (finding) => openInQuery({ field: row.subject, finding }) : undefined}
@@ -1063,33 +1002,6 @@
   </div>
   {#if probe !== 'grainHolds' && (addable.length > 0 || segmentable)}
     <button type="button" class="add-row" onclick={addRow}><Icon name="plus" />{t(dates ? 'eda.params.addDate' : 'eda.params.addField')}</button>
-  {/if}
-
-  {#if sheet && recorder}
-    {@const open = rows.find((row) => row.subject === sheet?.subject)}
-    {#if open?.result}
-      <EdaReadingSheet
-        {id}
-        resourceName={view.resource.displayName}
-        {probe}
-        subject={open.subject}
-        name={open.segment ? nameOf(open) : open.title.join(' + ')}
-        reading={sheet.reading}
-        conclusion={cardConclusion(probe, open.result, view.resource, language, open.segment ? allOf(open.segment.field) : undefined)}
-        fields={cardFields}
-        dateField={card?.card.dateField ?? null}
-        recorded={recordedOf(open.subject) ?? { gaps: [], pitfalls: [] }}
-        scope={proposedScope(probe, open.result)}
-        fits={fitsRecord(probe)}
-        fresh={sheet.fresh}
-        {recorder}
-        onsaved={(close) => {
-          readCard();
-          if (close) sheet = null;
-        }}
-        onclose={() => (sheet = null)}
-      />
-    {/if}
   {/if}
 
   {#if ruleFor && impossible}
@@ -1176,10 +1088,9 @@
         removing = null;
         removingSegment = null;
       }}
-      what={goneItems.length > 0 ? goneWhat : undefined}
-      after={goneItems.some((item) => item.issue) || removeFailed ? goneAfter : undefined}
+      after={removeFailed ? goneAfter : undefined}
     >
-      <p>{t(!removingRan ? 'eda.remove.notRun' : goneItems.length > 0 ? 'eda.remove.recorded' : 'eda.remove.result')}</p>
+      <p>{t(!removingRan ? 'eda.remove.notRun' : 'eda.remove.result')}</p>
     </AlertBox>
   {/if}
 {/if}
@@ -1279,9 +1190,6 @@
     border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); color: var(--text-secondary); font: var(--weight-medium) var(--text-small) var(--font-family); }
   .add-row:hover { background: var(--tint-hover); }
   .add-row:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
-  .gone { display: flex; gap: 8px; align-items: baseline; }
-  .gone :global(.issue) { margin-right: 0; flex: none; }
-  .badge { flex: none; display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: var(--weight-medium); padding: 0 7px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-secondary); }
   .failed { color: var(--signal-warn); }
   .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 420px; padding: 24px; text-align: center;
     border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); color: var(--text-secondary); }

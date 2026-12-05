@@ -1,4 +1,4 @@
-import { type DataHubReading, type EdaStatus, type OwnerReading, type ProbeKey, type ProbeResult, type Selection, segmentsOf, segmentSubject, type Who } from '@datahub/contracts/eda';
+import { type DataHubReading, type EdaStatus, type ProbeKey, type ProbeResult, type Selection, segmentsOf, segmentSubject, type Who } from '@datahub/contracts/eda';
 import { type Kysely, type Selectable, sql } from 'kysely';
 import type { EdaDatabase } from './database.js';
 
@@ -53,17 +53,16 @@ export interface Run {
   results: { subject: string; data: ProbeResult; reading: DataHubReading; ran?: RanOf }[];
 }
 
-/** The reading of who works on the EDA of a result, per EDA-Probe and subject (FR-ED-11). */
-export interface Reading {
+/** A result marked as seen by who works on the EDA, per EDA-Probe and subject, by whom and when (DEC-ED-78, FR-ED-32). */
+export interface SeenMark {
   probe: ProbeKey;
   subject: string;
-  reading: OwnerReading;
   by: Who;
   at: Date;
 }
 
 /**
- * What an EDA holds: its EDA-Probes, the last run of each on the whole table, and the readings of who works on it. A
+ * What an EDA holds: its EDA-Probes, the last run of each on the whole table, and the results marked as seen. A
  * run on a selection of rows is never the last run of its EDA-Probe (OP-ED-12). The last run of an EDA-Probe is made of
  * the last result of each subject it is set on, as a run may run on some of its fields only (DEC-ED-77): its fields are
  * those a run of it covered since, its parameters those it is set on, its time, who ran it and what it read those of
@@ -73,7 +72,7 @@ export interface Reading {
 export interface EdaState {
   probes: AddedProbe[];
   lastRuns: Run[];
-  readings: Reading[];
+  seen: SeenMark[];
 }
 
 export interface Edas {
@@ -94,11 +93,13 @@ export interface Edas {
    * a field without a list out of a run and stays set on it (DEC-ED-60).
    */
   keepRun(edaId: string, run: Omit<Run, 'id' | 'ranAt'> & { setOn?: string[] }): Promise<Run>;
-  /** Keeps the reading of a result by who works on the EDA, in place of an earlier one (FR-ED-11). */
-  read(edaId: string, reading: Omit<Reading, 'at'>): Promise<Reading>;
+  /** Marks a result as seen, by whom and now, in place of an earlier mark (FR-ED-32). */
+  see(edaId: string, mark: Omit<SeenMark, 'at'>): Promise<SeenMark>;
+  /** Marks a result as not seen; whether it was (FR-ED-32). */
+  unsee(edaId: string, probe: ProbeKey, subject: string): Promise<boolean>;
   /**
    * Takes a field out of an EDA-Probe added to an EDA (DEC-ED-40): it is no longer set on it, its parameters lose what
-   * they held for it alone, and the reading of its result goes; its runs stay kept. 'not_added' when the EDA-Probe is
+   * they held for it alone, and its result is no longer marked as seen; its runs stay kept. 'not_added' when the EDA-Probe is
    * not added, 'not_set' when it is not set on that field; else the EDA-Probe as it is after, which stays added with no
    * field left.
    */
@@ -261,10 +262,10 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
         : [];
       const dataOf = new Map(data.map((row) => [`${row.runId} ${row.subject}`, row.data]));
       const lastRuns = lasts.map((run) => ({ ...run, results: run.results.map((result) => ({ ...result, data: dataOf.get(`${result.ran?.runId} ${result.subject}`) as ProbeResult })) }));
-      const readings = (await db.selectFrom('edaReadings').selectAll().where('edaId', '=', edaId).execute()).map(
-        (row): Reading => ({ probe: row.probe, subject: row.subject, reading: row.reading, by: { id: row.byId, name: row.byName }, at: row.at }),
+      const seen = (await db.selectFrom('edaSeen').selectAll().where('edaId', '=', edaId).execute()).map(
+        (row): SeenMark => ({ probe: row.probe, subject: row.subject, by: { id: row.byId, name: row.byName }, at: row.at }),
       );
-      return { probes, lastRuns, readings };
+      return { probes, lastRuns, seen };
     },
 
     async keepRun(edaId, { setOn, ...run }) {
@@ -304,14 +305,19 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
       });
     },
 
-    async read(edaId, { probe, subject, reading, by }) {
+    async see(edaId, { probe, subject, by }) {
       const row = await db
-        .insertInto('edaReadings')
-        .values({ edaId, probe, subject, reading, byId: by.id, byName: by.name })
-        .onConflict((conflict) => conflict.columns(['edaId', 'probe', 'subject']).doUpdateSet({ reading, byId: by.id, byName: by.name, at: new Date() }))
+        .insertInto('edaSeen')
+        .values({ edaId, probe, subject, byId: by.id, byName: by.name })
+        .onConflict((conflict) => conflict.columns(['edaId', 'probe', 'subject']).doUpdateSet({ byId: by.id, byName: by.name, at: new Date() }))
         .returningAll()
         .executeTakeFirstOrThrow();
-      return { probe: row.probe, subject: row.subject, reading: row.reading, by: { id: row.byId, name: row.byName }, at: row.at };
+      return { probe: row.probe, subject: row.subject, by: { id: row.byId, name: row.byName }, at: row.at };
+    },
+
+    async unsee(edaId, probe, subject) {
+      const gone = await db.deleteFrom('edaSeen').where('edaId', '=', edaId).where('probe', '=', probe).where('subject', '=', subject).executeTakeFirst();
+      return Number(gone.numDeletedRows) > 0;
     },
 
     async removeField(edaId, probe, field, paramsWithout) {
@@ -332,9 +338,9 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
           .where('probe', '=', probe)
           .returningAll()
           .executeTakeFirstOrThrow();
-        // Its reading goes with it, and those of the segments that go with a field: a result of that field, run again
-        // later, waits for a reading of its own.
-        await trx.deleteFrom('edaReadings').where('edaId', '=', edaId).where('probe', '=', probe).where('subject', 'in', subjects).execute();
+        // Its mark of seen goes with it, and those of the segments that go with a field: a result of that field, run
+        // again later, waits to be looked at again.
+        await trx.deleteFrom('edaSeen').where('edaId', '=', edaId).where('probe', '=', probe).where('subject', 'in', subjects).execute();
         return probeOf(changed);
       });
     },

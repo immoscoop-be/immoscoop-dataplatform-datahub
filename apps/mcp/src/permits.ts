@@ -14,12 +14,13 @@ export type ClaudeWrite = 'descriptions' | 'messages' | 'deprecations' | 'change
 
 /**
  * The attributes of a Resource as `resources.describe` names them, for each part of the Resource Card Claude writes
- * with update_resource_card. The Known Gaps are written one at a time, with their scope, by tools of their own
- * (DEC-CL-20), and so are the pitfalls (DEC-RC-36).
+ * with update_resource_card, the pitfalls as one text among them (DEC-RC-45). Notes are written one at a time, with
+ * their scope, by tools of their own (DEC-RC-41).
  */
 export const CARD_ATTRIBUTES = {
   businessDescription: 'description',
   intendedUse: 'behaviour',
+  pitfalls: 'pitfalls',
   reliableSince: 'availableSince',
   dateField: 'availableSince',
   keyFields: 'keyFields',
@@ -48,10 +49,8 @@ export interface Permits {
   card: CardKey[];
   /** The Business Description of fields: the attribute description of `resources.describe`. */
   fields: boolean;
-  /** Add, change and remove Known Gaps, one at a time with their scope: the attribute gaps (DEC-CL-20). */
-  gaps: boolean;
-  /** Add, change and remove pitfalls, one at a time: the attribute pitfalls (DEC-RC-36). */
-  pitfalls: boolean;
+  /** Add, change, take status steps of and remove Notes, one at a time with their scope: the attribute gaps (DEC-RC-41). */
+  notes: boolean;
   /** Mark the changes of a Resource seen: `claude.use` changesSeen and the attribute description. */
   changesSeen: boolean;
   /** The kinds of Message Claude may place for them: `claude.use` messages and `messages.write`. */
@@ -107,8 +106,7 @@ export function permitsOf(permissions: Permissions): Permits {
     preview: can(permissions, 'resources.preview'),
     card: (Object.keys(CARD_ATTRIBUTES) as CardKey[]).filter((key) => described.includes(CARD_ATTRIBUTES[key])),
     fields: described.includes('description'),
-    gaps: described.includes('gaps'),
-    pitfalls: described.includes('pitfalls'),
+    notes: described.includes('gaps'),
     changesSeen: claudeWrites(permissions, 'changesSeen') && attributes(permissions).includes('description'),
     messageKinds: claudeWrites(permissions, 'messages') && can(permissions, 'messages.write') && Array.isArray(kinds) ? kinds : [],
     // A User always replies in their own Questions and Signals; messages.reply adds those of others.

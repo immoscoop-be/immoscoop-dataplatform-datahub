@@ -1,6 +1,10 @@
-import type { EdaDrop, EdaField, EdaIssue, EdaResource, Who } from '@datahub/contracts/eda';
+import type { EdaField, EdaResource } from '@datahub/contracts/eda';
+import type { Note } from '@datahub/contracts/notes';
 import type { ModelType, TypeRole } from '@datahub/contracts/model-types';
 import type { IdTokenSource } from '@datahub/google';
+
+/** A Note in force of a Resource, as much of it as the cells of the EDA read (DEC-ED-78). */
+export type SourceNote = Pick<Note, 'code' | 'type' | 'status' | 'removed' | 'origin'>;
 
 /** Who requires a filter on the partition column of a table in every query: nobody, Data Hub or BigQuery (DEC-SR-35). */
 export type PartitionFilter = 'none' | 'dataHub' | 'bigQuery';
@@ -23,6 +27,11 @@ export interface EdaSource {
    * (DEC-ED-34); null from its first row or while not set.
    */
   reliableSince: string | null;
+  /**
+   * Its Notes in force, as its Resource Card holds them, for the colour of each cell (DEC-ED-78); null from a catalogue
+   * that does not tell them yet.
+   */
+  notes: SourceNote[] | null;
 }
 
 /** A Resource in a Collection the User sees, as the panel of the section EDA lists it (FR-ED-03). */
@@ -59,17 +68,6 @@ export interface Catalogue {
   seen(authorization: string): Promise<SeenResource[]>;
   /** Tells catalogue, as eda itself, that the EDA of a Resource is Explored (TR-ED-05). */
   explored(resourceId: string): Promise<void>;
-  /**
-   * Asks catalogue, as eda itself, to drop what was recorded on the Resource Card from a result that the User read as
-   * Expected, or whose field they took out of the EDA-Probe (DEC-ED-40): every Known Gap and pitfall of that EDA-Probe
-   * and field, issues too. How many of each went.
-   */
-  drop(resourceId: string, drop: EdaDrop, by: Who): Promise<{ gaps: number; pitfalls: number }>;
-  /**
-   * Asks catalogue, as eda itself, to mark what was recorded on the Resource Card from a result as an issue, once the
-   * User read it as A problem, or no longer, once they read it as Known (DEC-UX-397). How many of each changed.
-   */
-  issue(resourceId: string, mark: EdaIssue, by: Who): Promise<{ gaps: number; pitfalls: number }>;
 }
 
 /** catalogue did not tell what the User may see, or did not take what eda told it; eda answers 503 rather than guess. */
@@ -97,8 +95,8 @@ export interface CatalogueResource {
     typeFields?: { field: string; role: TypeRole }[];
     mappings?: { field: string }[];
   };
-  /** Its Reliable Since from its first row, or from a later day (FR-RC-31); null while not set. */
-  card?: { keyFields?: string[]; reliableSince?: { from: string; day?: string | null; why?: string } | null };
+  /** Its Reliable Since from its first row, or from a later day (FR-RC-31), null while not set; its Notes in force (DEC-RC-40). */
+  card?: { keyFields?: string[]; reliableSince?: { from: string; day?: string | null; why?: string } | null; notes?: SourceNote[] };
 }
 
 /** The day of Reliable Since: only from a later day is there one (FR-RC-31). */
@@ -137,13 +135,13 @@ export function sourceOf(resource: CatalogueResource): EdaSource {
     partitionFilter: partition ? (details.partitionFilter ?? 'none') : 'none',
     explored: typeof resource.explored === 'boolean' ? resource.explored : null,
     reliableSince: reliableDay(resource.card),
+    notes: Array.isArray(resource.card?.notes) ? resource.card.notes.map(({ code, type, status, removed, origin }) => ({ code, type, status, removed, origin })) : null,
   };
 }
 
 /**
- * catalogue, asked with the Access Token of the User, so that it answers for them; told that an EDA is Explored, asked
- * to drop what was recorded from a result read as Expected or a field taken out, and to mark it as an issue or no
- * longer, as eda itself, with a Google ID token for catalogue's address (TR-ED-05, DEC-ED-40, DEC-UX-397).
+ * catalogue, asked with the Access Token of the User, so that it answers for them; told that an EDA is Explored as eda
+ * itself, with a Google ID token for catalogue's address (TR-ED-05).
  */
 export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, idToken?: IdTokenSource): Catalogue {
   /** A GET as the User: null for what they may not see (404, or 400 for an ID that is none). */
@@ -197,22 +195,6 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
     async explored(resourceId) {
       const response = await asEda(`/internal/resources/${encodeURIComponent(resourceId)}/eda`, { explored: true });
       if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for an EDA that is Explored`);
-    },
-
-    async drop(resourceId, drop, by) {
-      // Read as Expected goes without a reason, as catalogue takes it by default.
-      const reason = drop.reason === undefined || drop.reason === 'expected' ? {} : { reason: drop.reason };
-      const response = await asEda(`/internal/resources/${encodeURIComponent(resourceId)}/eda-drops`, { probe: drop.probe, field: drop.field, ...reason, by: { id: by.id, name: by.name } });
-      if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for what to drop from a result of the EDA`);
-      const { dropped } = (await response.json()) as { dropped: { gaps: number; pitfalls: number } };
-      return dropped;
-    },
-
-    async issue(resourceId, mark, by) {
-      const response = await asEda(`/internal/resources/${encodeURIComponent(resourceId)}/eda-issues`, { probe: mark.probe, field: mark.field, issue: mark.issue, by: { id: by.id, name: by.name } });
-      if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for what to mark as an issue from a result of the EDA`);
-      const { changed } = (await response.json()) as { changed: { gaps: number; pitfalls: number } };
-      return changed;
     },
   };
 

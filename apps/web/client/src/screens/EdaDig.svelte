@@ -9,12 +9,11 @@
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import { conditionOfValue, gapScopeOf, isOver, narrowings, restOf, sharesOf, strongestIn, withCondition, withoutCondition } from '../lib/dig.js';
+  import { conditionOfValue, isOver, narrowings, restOf, sharesOf, strongestIn, withCondition, withoutCondition } from '../lib/dig.js';
   import { type EdaClient, number, percent, PROBE_TEXTS } from '../lib/eda.js';
-  import { conditionSaid, digCommon, digGapText, ratioWord, saidText, selectionSaid, timesWord } from '../lib/edaWords.js';
-  import { proposeGap, scopeLine } from '../lib/gaps.js';
+  import { conditionSaid, digCommon, ratioWord, saidText, selectionSaid, timesWord } from '../lib/edaWords.js';
   import { when } from '../lib/moment.js';
-  import { type DigAt, digPath, edaPath, newQueryPath, probePath, resourcePath } from '../lib/routes.js';
+  import { type DigAt, digPath, edaPath, newQueryPath, probePath } from '../lib/routes.js';
   import { roleWords } from '../lib/typeFields.js';
   import EdaDigTime from './EdaDigTime.svelte';
   import EdaSaid from './EdaSaid.svelte';
@@ -27,8 +26,9 @@
    * why. Its result sets the selection against the rest of the table: a sentence of what the rows have in common; over
    * time, the share of the selection per period with its break; per other Key Field that is a text, the values that
    * differ most with their share in the selection and in the other rows, how many times as often, and whether that could
-   * be chance; per number its median and mean in both. Then what to do with it: propose a Known Gap, which the User saves
-   * on the Resource Card; dig further on the value that sets it most apart; or query the rows. Nothing of it is kept.
+   * be chance; per number its median and mean in both. Then what to do with it: dig further on the value that sets it
+   * most apart, or query the rows. Nothing of it is kept. Proposing a Known Gap went with the Known Gaps (DEC-RC-42);
+   * what Dig into proposes as a Note is designed with the Notes.
    */
   let {
     view,
@@ -114,8 +114,6 @@
     const next = withCondition(selection, conditionOfValue(strongest.field, strongest.value.value));
     return next ? digPath(id, next, dig.from) : null;
   });
-  /** The Known Gap it proposes: its why and its scope, saved on the Resource Card by the User (FR-ED-20). */
-  const gap = $derived(found ? { text: digGapText(selection, found.result, language), scope: gapScopeOf(selection, found.result) } : null);
   const texts = (field: DigField): field is Extract<DigField, { kind: 'text' }> => field.kind === 'text';
 </script>
 
@@ -214,16 +212,6 @@
     {/if}
 
     <div class="next">
-      {#if gap}
-        <div class="gap">
-          <Icon name="bookmark-simple" />
-          <div>
-            <b>{t('eda.dig.gap')}</b>
-            <p>“{gap.text}”{#if gap.scope}<span class="scope">{scopeLine(gap.scope)}</span>{/if}</p>
-          </div>
-          <Button href={resourcePath(id, 'gaps')} title={t('eda.dig.gap.about')} onclick={() => proposeGap(id, { text: gap.text, scope: gap.scope })}><Icon name="plus" />{t('eda.dig.gap.propose')}</Button>
-        </div>
-      {/if}
       {#if (further && strongest) || canQuery}
         <div class="acts">
           {#if further && strongest}
@@ -285,12 +273,6 @@
   .number { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: baseline; padding-top: 10px; border-top: 1px solid var(--tint-active); font-size: var(--text-small); }
   .note-line { display: block; margin: 8px 0 0; }
   .next { display: grid; gap: 10px; margin-top: 12px; }
-  .gap { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .gap > :global(.icon) { font-size: 20px; color: var(--text-secondary); flex: none; }
-  .gap > div { flex: 1; min-width: 0; }
-  .gap p { margin: 2px 0 0; line-height: 1.5; color: var(--text-secondary); }
-  .gap b { font-weight: var(--weight-medium); }
-  .scope { display: inline-block; margin-left: 6px; font-size: var(--text-meta); color: var(--text-muted); }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 1100px) {
     .values li { grid-template-columns: minmax(80px, 1fr) minmax(100px, 1.4fr) 72px 72px; }

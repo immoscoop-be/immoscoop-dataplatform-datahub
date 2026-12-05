@@ -1,8 +1,6 @@
 import type { ServiceCallerVerifier } from '@datahub/auth';
 import { canWith, type CollectionIcon, type CollectionVisibility, NO_PERMISSIONS, permissionValue, reach } from '@datahub/contracts';
 import { isCollectionIcon } from '@datahub/contracts/collection-icons';
-import { type EdaDrop, type EdaIssue, type EdaLink, PITFALL_MAX, PROBE_KEYS, type ProbeKey } from '@datahub/contracts/eda';
-import { type GapScope, gapScopeSchema } from '@datahub/contracts/gaps';
 import { reliableSinceOf, reliableSinceSchema } from '@datahub/contracts/reliable';
 import { isJourneyStep, type JourneyStepId } from '@datahub/contracts/journey';
 import { MODEL_TYPES, type ModelType, TYPE_ROLES } from '@datahub/contracts/model-types';
@@ -12,6 +10,8 @@ import { type Group, type Identity, IdentityUnavailable } from './identity.js';
 import { learningRoutes } from './learning-api.js';
 import type { Learning } from './learning.js';
 import { messageRoutes } from './message-api.js';
+import { noteRoutes } from './note-api.js';
+import type { Notes } from './notes.js';
 import type { Messages } from './messages.js';
 import type { Origins, PartitionUnit } from './database.js';
 import type { QueryService } from './query.js';
@@ -23,14 +23,10 @@ import {
   CARD_KEYS,
   type CardKey,
   type CardChanges,
-  MAX_GAPS,
   type DeprecateOutcome,
   type Details,
   type EditOutcome,
-  type FromEda,
-  type GapOutcome,
   type Mapping,
-  type PitfallOutcome,
   type RecordedTypeField,
   type Resource,
   type ResourceDetail,
@@ -44,6 +40,8 @@ export interface ApiOptions {
   collections: Collections;
   identity: Identity;
   resources: Resources;
+  /** The Notes of every Resource (DEC-RC-37, TR-SR-46). */
+  notes: Notes;
   /** Who may hand over the exposed tables: the service account of registry (TR-SR-01). */
   serviceCallers: ServiceCallerVerifier;
   /** registry, for the lineage around a Resource (DEC-AR-06). */
@@ -86,8 +84,6 @@ class NotYourGroup extends Error {}
 const ADD_LIMIT = 200;
 
 const NOT_FOUND = { error: 'not_found', message: 'No such Collection.' };
-/** An issue is not removed by hand: it ends when its result is read as Expected (DEC-ED-40). */
-const ISSUE = { error: 'issue', message: 'An issue is not removed by hand: it ends once its result is read as Known or Expected, or its field is taken out of the EDA-Probe.' };
 const NO_RESOURCE = { error: 'not_found', message: 'No such Resource.' };
 const NO_FOLDER = { error: 'not_found', message: 'No such folder, Resource or Lens in this Collection.' };
 const ASSIGN_ONLY = forbidden('resources.assign', 'Only a Data Admin adds Resources to Collections and moves them.');
@@ -115,7 +111,7 @@ const ATTRIBUTE_NAMES: Record<Attribute, string> = {
   behaviour: 'intended use',
   pitfalls: 'pitfalls',
   availableSince: 'available since',
-  gaps: 'Known Gaps',
+  gaps: 'Notes',
   keyFields: 'Key Fields',
   entityMapping: 'Entity mapping',
 };
@@ -130,7 +126,7 @@ const notDescribed = (attribute: Attribute): Refusal => ({
 const CARD_ATTRIBUTES: Record<CardKey, Attribute> = {
   businessDescription: 'description',
   intendedUse: 'behaviour',
-  knownGaps: 'gaps',
+  pitfalls: 'pitfalls',
   reliableSince: 'availableSince',
   dateField: 'availableSince',
   keyFields: 'keyFields',
@@ -164,7 +160,7 @@ const UPDATE_LIMIT_BYTES = 32 * 1024 * 1024;
  * Permission it needs.
  */
 export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Promise<void> {
-  const { collections, identity, resources, serviceCallers, registry, requests, messages, lensCallers, keyCallers, edaCallers, learning } = options;
+  const { collections, identity, resources, notes, serviceCallers, registry, requests, messages, lensCallers, keyCallers, edaCallers, learning } = options;
 
   app.setErrorHandler(async (error, request, reply) => {
     if (error instanceof NameTaken) {
@@ -483,58 +479,6 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         return { explored: outcome.explored, level: outcome.level };
       },
     );
-
-    // eda asks, as itself, to drop what was recorded from a result that a User read as Expected, or whose field they took
-    // out of the EDA-Probe (DEC-ED-40): every Known Gap and pitfall from that EDA-Probe and field, issues too, each in
-    // the Log by that User.
-    app.post<{ Params: { id: string }; Body: unknown }>(
-      '/internal/resources/:id/eda-drops',
-      {
-        config: { public: true },
-        onRequest: onlyEda('a call to drop what was recorded from the EDA was refused', 'Only eda drops what was recorded from a result of the EDA.'),
-      },
-      async (request, reply) => {
-        const drop = parseDrop(request.body);
-        if (typeof drop === 'string') {
-          return reply.code(400).send({ error: 'invalid_request', message: drop });
-        }
-        const outcome = await resources.dropFromEda(request.params.id, { probe: drop.probe, field: drop.field, reason: drop.reason }, drop.by);
-        if (outcome.outcome === 'not_found') {
-          return reply.code(404).send(NO_RESOURCE);
-        }
-        request.log.info(
-          { resource: request.params.id, probe: drop.probe, field: drop.field, reason: drop.reason, gaps: outcome.gaps, pitfalls: outcome.pitfalls },
-          'what was recorded from a result of the EDA was dropped',
-        );
-        return { dropped: { gaps: outcome.gaps, pitfalls: outcome.pitfalls } };
-      },
-    );
-
-    // eda asks, as itself, to mark what was recorded from a result as an issue once a User read it as A problem, and no
-    // longer once they read it as Known (DEC-UX-397): every Known Gap and pitfall from that EDA-Probe and field, each
-    // that changes in the Log by that User.
-    app.post<{ Params: { id: string }; Body: unknown }>(
-      '/internal/resources/:id/eda-issues',
-      {
-        config: { public: true },
-        onRequest: onlyEda('a call to mark what was recorded from the EDA as an issue was refused', 'Only eda marks what was recorded from a result of the EDA as an issue.'),
-      },
-      async (request, reply) => {
-        const mark = parseIssue(request.body);
-        if (typeof mark === 'string') {
-          return reply.code(400).send({ error: 'invalid_request', message: mark });
-        }
-        const outcome = await resources.markEdaIssue(request.params.id, { probe: mark.probe, field: mark.field, issue: mark.issue }, mark.by);
-        if (outcome.outcome === 'not_found') {
-          return reply.code(404).send(NO_RESOURCE);
-        }
-        request.log.info(
-          { resource: request.params.id, probe: mark.probe, field: mark.field, issue: mark.issue, gaps: outcome.gaps, pitfalls: outcome.pitfalls },
-          'what was recorded from a result of the EDA was marked as an issue, or no longer',
-        );
-        return { changed: { gaps: outcome.gaps, pitfalls: outcome.pitfalls } };
-      },
-    );
   }
 
   app.get<{ Querystring: { collection?: string } }>('/resources', async (request, reply) => {
@@ -802,8 +746,6 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         return reply.code(400).send({ error: 'invalid_request', message: outcome.message });
       case 'forbidden':
         return reply.code(403).send(notDescribed(CARD_ATTRIBUTES[outcome.field]));
-      case 'issue':
-        return reply.code(409).send(ISSUE);
     }
   }
 
@@ -828,103 +770,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     return editOutcome(request, reply, found, await resources.edit(found.resource.id, changes, who, (key) => describes(who, ownerUnit, CARD_ATTRIBUTES[key])));
   });
 
-  /** What adding, changing or removing a Known Gap came to, as an answer. */
-  function gapOutcome(reply: FastifyReply, outcome: GapOutcome, created = false) {
-    switch (outcome.outcome) {
-      case 'done':
-        return outcome.gap ? reply.code(created ? 201 : 200).send({ gap: outcome.gap }) : reply.code(204).send();
-      case 'not_found':
-        return reply.code(404).send({ error: 'not_found', message: 'No such Resource or Known Gap.' });
-      case 'invalid':
-        return reply.code(400).send({ error: 'invalid_request', message: outcome.message });
-      case 'issue':
-        return reply.code(409).send(ISSUE);
-    }
-  }
-
-  // The Known Gaps one at a time, each with who added it and when, for who may describe them (FR-RC-21, DEC-PL-03); one
-  // recorded from a result of the EDA keeps where it came from, and may be an issue (DEC-ED-38).
-  app.post<{ Params: { id: string }; Body: unknown }>('/resources/:id/gaps', async (request, reply) => {
-    const gap = parseGap(request.body);
-    if (typeof gap === 'string') {
-      return reply.code(400).send({ error: 'invalid_request', message: gap });
-    }
-    const found = await changeable(request, reply, describing('gaps'));
-    if (!found) {
-      return reply;
-    }
-    return gapOutcome(reply, await resources.addGap(found.resource.id, gap.text, gap.scope ?? null, viewer(request), gap.from ?? null), true);
-  });
-
-  // Where it came from and whether it is an issue stay as recorded (DEC-ED-40).
-  app.patch<{ Params: { id: string; gapId: string }; Body: unknown }>('/resources/:id/gaps/:gapId', async (request, reply) => {
-    const gap = parseGap(request.body, false);
-    if (typeof gap === 'string') {
-      return reply.code(400).send({ error: 'invalid_request', message: gap });
-    }
-    const found = await changeable(request, reply, describing('gaps'));
-    if (!found) {
-      return reply;
-    }
-    return gapOutcome(reply, await resources.changeGap(found.resource.id, request.params.gapId, gap.text, gap.scope, viewer(request)));
-  });
-
-  app.delete<{ Params: { id: string; gapId: string } }>('/resources/:id/gaps/:gapId', async (request, reply) => {
-    const found = await changeable(request, reply, describing('gaps'));
-    if (!found) {
-      return reply;
-    }
-    return gapOutcome(reply, await resources.removeGap(found.resource.id, request.params.gapId, viewer(request)));
-  });
-
-  /** What adding, changing or removing a pitfall came to, as an answer. */
-  function pitfallOutcome(reply: FastifyReply, outcome: PitfallOutcome, created = false) {
-    switch (outcome.outcome) {
-      case 'done':
-        return outcome.pitfall ? reply.code(created ? 201 : 200).send({ pitfall: outcome.pitfall }) : reply.code(204).send();
-      case 'not_found':
-        return reply.code(404).send({ error: 'not_found', message: 'No such Resource or pitfall.' });
-      case 'invalid':
-        return reply.code(400).send({ error: 'invalid_request', message: outcome.message });
-      case 'issue':
-        return reply.code(409).send(ISSUE);
-    }
-  }
-
-  // The pitfalls one at a time, as the Known Gaps, each with who added it and when, for who may describe them
-  // (DEC-RC-36, FR-RC-36, DEC-PL-03); one recorded from a result of the EDA keeps where it came from (DEC-ED-38).
-  app.post<{ Params: { id: string }; Body: unknown }>('/resources/:id/pitfalls', async (request, reply) => {
-    const pitfall = parsePitfall(request.body);
-    if (typeof pitfall === 'string') {
-      return reply.code(400).send({ error: 'invalid_request', message: pitfall });
-    }
-    const found = await changeable(request, reply, describing('pitfalls'));
-    if (!found) {
-      return reply;
-    }
-    return pitfallOutcome(reply, await resources.addPitfall(found.resource.id, pitfall.text, viewer(request), pitfall.from ?? null), true);
-  });
-
-  // Its text alone changes; where it came from and whether it is an issue stay as recorded (DEC-ED-40).
-  app.patch<{ Params: { id: string; pitfallId: string }; Body: unknown }>('/resources/:id/pitfalls/:pitfallId', async (request, reply) => {
-    const pitfall = parsePitfall(request.body, false);
-    if (typeof pitfall === 'string') {
-      return reply.code(400).send({ error: 'invalid_request', message: pitfall });
-    }
-    const found = await changeable(request, reply, describing('pitfalls'));
-    if (!found) {
-      return reply;
-    }
-    return pitfallOutcome(reply, await resources.changePitfall(found.resource.id, request.params.pitfallId, pitfall.text, viewer(request)));
-  });
-
-  app.delete<{ Params: { id: string; pitfallId: string } }>('/resources/:id/pitfalls/:pitfallId', async (request, reply) => {
-    const found = await changeable(request, reply, describing('pitfalls'));
-    if (!found) {
-      return reply;
-    }
-    return pitfallOutcome(reply, await resources.removePitfall(found.resource.id, request.params.pitfallId, viewer(request)));
-  });
+  // The Notes of a Resource, read by whoever sees it and written by its Owner Unit and the Data Team (DEC-RC-41).
+  await noteRoutes(app, { notes, viewer, seenResource, changeable, describing });
 
   // The Business Descriptions of the fields, next to their descriptions from dbt (FR-RC-16): the attribute description.
   app.put<{ Params: { id: string }; Body: unknown }>('/resources/:id/fields', async (request, reply) => {
@@ -1193,14 +1040,13 @@ export function parseRequest(body: unknown): RequestFields | string {
   };
 }
 
-const TEXT_LIMITS = { businessDescription: 4000, intendedUse: 2000 } as const;
+const TEXT_LIMITS = { businessDescription: 4000, intendedUse: 2000, pitfalls: 4000 } as const;
 
 /**
- * Checks what changes about a Resource (FR-RC-15): its Business Description and intended use as texts,
- * its Known Gaps as a list of texts, its Reliable Since from its first row or from a later day with why,
- * or null (FR-RC-31), its Date Field as a field or null (FR-RC-32), and its key fields as a list of
- * fields. Its pitfalls change one at a time, never here (DEC-RC-36). Returns the problem as a sentence
- * when there is one.
+ * Checks what changes about a Resource (FR-RC-15): its Business Description, intended use and pitfalls as
+ * texts (FR-RC-23), its Reliable Since from its first row or from a later day with why, or null (FR-RC-31),
+ * its Date Field as a field or null (FR-RC-32), and its key fields as a list of fields. Its Notes change one
+ * at a time, never here (DEC-RC-41). Returns the problem as a sentence when there is one.
  */
 export function parseCard(body: unknown): CardChanges | string {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) {
@@ -1212,7 +1058,7 @@ export function parseCard(body: unknown): CardChanges | string {
     return `A Resource has no ${unknown} to change.`;
   }
   const card: CardChanges = {};
-  for (const key of ['businessDescription', 'intendedUse'] as const) {
+  for (const key of ['businessDescription', 'intendedUse', 'pitfalls'] as const) {
     const value = input[key];
     if (value === undefined) {
       continue;
@@ -1221,13 +1067,6 @@ export function parseCard(body: unknown): CardChanges | string {
       return `The ${key} is a text of at most ${TEXT_LIMITS[key]} characters.`;
     }
     card[key] = value.trim();
-  }
-  if (input.knownGaps !== undefined) {
-    const gaps = input.knownGaps;
-    if (!Array.isArray(gaps) || gaps.length > MAX_GAPS || !gaps.every((gap) => typeof gap === 'string' && gap.trim().length <= 1000)) {
-      return `The Known Gaps are a list of at most ${MAX_GAPS} texts of at most 1000 characters.`;
-    }
-    card.knownGaps = (gaps as string[]).map((gap) => gap.trim()).filter(Boolean);
   }
   if (input.reliableSince !== undefined) {
     if (input.reliableSince === null) {
@@ -1257,153 +1096,6 @@ export function parseCard(body: unknown): CardChanges | string {
     return 'Send at least one thing to change.';
   }
   return card;
-}
-
-/**
- * Checks where a Known Gap or a pitfall recorded from a result of the EDA came from, and whether it is an issue
- * (DEC-ED-38): `eda` is `{ probe, field }`, an EDA-Probe of the catalogue and a field or null for the table as a whole,
- * nothing else; `issue` is true or false, and only with `eda`, as only a result read as A problem makes one. Without
- * either, it is not from the EDA. Whether the field is one of the Resource is checked with the Resource.
- */
-export function parseFromEda(input: { eda?: unknown; issue?: unknown }): FromEda | null | string {
-  if (input.eda === undefined || input.eda === null) {
-    return input.issue === undefined ? null : 'Only what was recorded from a result of the EDA is an issue: send issue with eda.';
-  }
-  const eda = parseEdaLink(input.eda);
-  if (typeof eda === 'string') {
-    return eda;
-  }
-  if (input.issue !== undefined && typeof input.issue !== 'boolean') {
-    return 'issue is true or false.';
-  }
-  return { eda, issue: input.issue === true };
-}
-
-/** Checks an EdaLink: exactly an EDA-Probe of the catalogue and a field, or null for the table as a whole (DEC-ED-38). */
-function parseEdaLink(value: unknown): EdaLink | string {
-  const shape = 'eda is { probe, field }: an EDA-Probe, and a field of the Resource or null for the table as a whole.';
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    return shape;
-  }
-  const { probe, field, ...rest } = value as Record<string, unknown>;
-  if (Object.keys(rest).length > 0 || typeof probe !== 'string' || !(PROBE_KEYS as readonly string[]).includes(probe) || !(field === null || NAME(field))) {
-    return shape;
-  }
-  return { probe: probe as ProbeKey, field: field as string | null };
-}
-
-/**
- * Checks one Known Gap: plain text of 1 to 1000 characters (FR-RC-21), and its scope, a period, fields and rows, or
- * null for none (FR-RC-24); left out, a change keeps the scope it had. A new one may come from a result of the EDA,
- * with `eda` and `issue` (DEC-ED-38); a change keeps them as recorded, and does not take them. Returns the problem as a
- * sentence when there is one.
- */
-export function parseGap(body: unknown, added = true): { text: string; scope?: GapScope | null; from?: FromEda | null } | string {
-  const input = (body as { text?: unknown; scope?: unknown; eda?: unknown; issue?: unknown } | null) ?? {};
-  const text = input.text;
-  if (typeof text !== 'string' || text.trim().length === 0 || text.trim().length > 1000) {
-    return 'A Known Gap is a text of 1 to 1000 characters.';
-  }
-  if (!added && (input.eda !== undefined || input.issue !== undefined)) {
-    return 'Where a Known Gap came from in the EDA, and whether it is an issue, stay as they were recorded.';
-  }
-  const from = added ? parseFromEda(input) : null;
-  if (typeof from === 'string') {
-    return from;
-  }
-  const origin = from ? { from } : {};
-  if (input.scope === undefined) {
-    return { text: text.trim(), ...origin };
-  }
-  if (input.scope === null) {
-    return { text: text.trim(), scope: null, ...origin };
-  }
-  const scope = gapScopeSchema.safeParse(input.scope);
-  if (!scope.success) {
-    return `The scope of a Known Gap is a period, fields and rows: ${scope.error.issues[0]?.message ?? 'it does not fit'}`;
-  }
-  return { text: text.trim(), scope: scope.data, ...origin };
-}
-
-/**
- * Checks one pitfall (DEC-RC-36): its text in inline Markdown, of 1 to PITFALL_MAX characters, without a period, fields
- * or rows (DEC-ED-41). A new one may come from a result of the EDA, with `eda` and `issue` (DEC-ED-38); a change takes
- * its text alone. Returns the problem as a sentence when there is one.
- */
-export function parsePitfall(body: unknown, added = true): { text: string; from?: FromEda | null } | string {
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return 'Send the pitfall as a JSON object.';
-  }
-  const { text, eda, issue, ...rest } = body as Record<string, unknown>;
-  const unknown = Object.keys(rest)[0];
-  if (unknown !== undefined) {
-    return unknown === 'scope' ? 'A pitfall has its text alone, without a period, fields or rows: rows are a Known Gap.' : `A pitfall has no ${unknown}.`;
-  }
-  if (typeof text !== 'string' || text.trim().length === 0 || text.trim().length > PITFALL_MAX) {
-    return `A pitfall is a text of 1 to ${PITFALL_MAX} characters.`;
-  }
-  if (!added) {
-    return eda === undefined && issue === undefined ? { text: text.trim() } : 'Where a pitfall came from in the EDA, and whether it is an issue, stay as they were recorded.';
-  }
-  const from = parseFromEda({ eda, issue });
-  return typeof from === 'string' ? from : { text: text.trim(), ...(from ? { from } : {}) };
-}
-
-/** Checks the User eda names as `by`, by their fixed Google ID and name, for the Log; null when it is none. */
-function parseBy(by: unknown): { id: string; name: string } | null {
-  const who = (by ?? null) as { id?: unknown; name?: unknown } | null;
-  if (who === null || typeof who !== 'object' || !NAME(who.id, 200) || typeof who.name !== 'string' || who.name.length > 500) {
-    return null;
-  }
-  return { id: who.id, name: who.name };
-}
-
-/**
- * Checks what eda asks to drop (DEC-ED-40): the EDA-Probe and the field of a result, or null for the table as a whole;
- * why, `expected` when not given, or `removed` when its field was taken out of the EDA-Probe; and the User who did it,
- * by their fixed Google ID and name, for the Log.
- */
-export function parseDrop(body: unknown): (Required<EdaDrop> & { by: { id: string; name: string } }) | string {
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return 'Send what to drop as a JSON object.';
-  }
-  const { probe, field, reason = 'expected', by, ...rest } = body as Record<string, unknown>;
-  const link = Object.keys(rest).length > 0 ? 'Send probe, field, reason and by alone.' : parseEdaLink({ probe, field });
-  if (typeof link === 'string') {
-    return link;
-  }
-  if (reason !== 'expected' && reason !== 'removed') {
-    return 'reason is expected, the result read as Expected, or removed, its field taken out of the EDA-Probe.';
-  }
-  const who = parseBy(by);
-  if (!who) {
-    return 'by is the User who read the result as Expected, or took its field out: { id, name }.';
-  }
-  return { ...link, reason, by: who };
-}
-
-/**
- * Checks what eda asks to mark as an issue, or no longer (DEC-UX-397): the EDA-Probe and the field of a result, or null
- * for the table as a whole; whether it is an issue now; and the User who read it, by their fixed Google ID and name,
- * for the Log.
- */
-export function parseIssue(body: unknown): (EdaIssue & { by: { id: string; name: string } }) | string {
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
-    return 'Send what to mark as a JSON object.';
-  }
-  const { probe, field, issue, by, ...rest } = body as Record<string, unknown>;
-  const link = Object.keys(rest).length > 0 ? 'Send probe, field, issue and by alone.' : parseEdaLink({ probe, field });
-  if (typeof link === 'string') {
-    return link;
-  }
-  if (typeof issue !== 'boolean') {
-    return 'issue is true, the result read as A problem, or false, read as Known.';
-  }
-  const who = parseBy(by);
-  if (!who) {
-    return 'by is the User who read the result: { id, name }.';
-  }
-  return { ...link, issue, by: who };
 }
 
 /**

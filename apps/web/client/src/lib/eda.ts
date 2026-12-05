@@ -18,7 +18,6 @@ import {
   type ImpossibleRule,
   type OpenInQueryAnswer,
   type OpenInQueryAsk,
-  type OwnerReading,
   type ProbeKey,
   type ProbeView,
   type RelationshipListsAnswer,
@@ -40,7 +39,7 @@ import { kindOf } from '@datahub/contracts/model-types';
 import type { IconName } from '@datahub/ui/foundations/icons.js';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { createCall, NotFound, Refused } from './api.js';
-import type { Catalogue, Details, KnownGap, Pitfall, ResourceDetail } from './catalogue.js';
+import type { Details, ResourceDetail } from './catalogue.js';
 import type { Config } from './config.js';
 import type { MessagesClient } from './messages.js';
 import type { Storage } from './query.js';
@@ -194,16 +193,15 @@ export function createEda(config: Config, session: Pick<Session, 'accessToken'>,
     },
 
     /**
-     * The reading of who works on the EDA, of one subject of an EDA-Probe (FR-ED-11); answers the EDA as it is now. Kept
-     * as Known or A problem, eda marks what was recorded from the result as an issue, or no longer; Expected drops it
-     * (DEC-ED-40, DEC-UX-397).
+     * Marks the result of one subject of an EDA-Probe as seen by the User, or no longer (FR-ED-32, DEC-ED-78); answers
+     * the EDA as it is now. The Notes written from it stay as they are.
      */
-    async read(id: string, probe: ProbeKey, subject: string, reading: OwnerReading): Promise<EdaView> {
-      return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/readings`, { method: 'PUT', body: { subject, reading } }), id);
+    async see(id: string, probe: ProbeKey, subject: string, seen: boolean): Promise<EdaView> {
+      return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/seen`, { method: 'PUT', body: { subject, seen } }), id);
     },
     /**
-     * Takes a field out of an EDA-Probe (DEC-ED-40, DEC-UX-386): its result goes, and what was recorded from it drops
-     * from the Resource Card, an issue too. Answers the EDA as it is now.
+     * Takes a field out of an EDA-Probe (DEC-UX-386): its result goes; the Notes written from it stay (DEC-ED-78).
+     * Answers the EDA as it is now.
      */
     async removeField(id: string, probe: ProbeKey, field: string): Promise<EdaView> {
       return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/fields/${encodeURIComponent(field)}`, { method: 'DELETE' }), id);
@@ -326,13 +324,14 @@ export const READING_LOOK: Readonly<Record<DataHubReading, { text: string; tone:
 };
 
 /**
- * The reading of who works on the EDA (FR-ED-11): its words, its button, what it means, and its icon. Known… and
- * A problem… end in an ellipsis: they open the sheet of a reading (DEC-UX-388).
+ * What who works on the EDA gives a result (DEC-ED-78): Seen, the one mark left of the readings Expected, Known and A
+ * problem (DEC-RC-45); what is known about it is a Note.
  */
+export type OwnerReading = 'seen';
+
+/** The mark of who works on the EDA (FR-ED-32): its words, its button, what it means, and its icon. */
 export const OWNER_READINGS: readonly { reading: OwnerReading; text: string; button: string; means: string; icon: IconName }[] = [
-  { reading: 'expected', text: 'eda.yours.expected', button: 'eda.yours.expected', means: 'eda.yours.expected.means', icon: 'check' },
-  { reading: 'known', text: 'eda.yours.known', button: 'eda.yours.known.open', means: 'eda.yours.known.means', icon: 'bookmark-simple' },
-  { reading: 'problem', text: 'eda.yours.problem', button: 'eda.yours.problem.open', means: 'eda.yours.problem.means', icon: 'flag' },
+  { reading: 'seen', text: 'eda.yours.seen', button: 'eda.yours.seen', means: 'eda.yours.seen.means', icon: 'check' },
 ];
 
 /** The reading of a run as a whole: look at this before for you to judge, before as expected. */
@@ -481,12 +480,15 @@ export const CHIP_TEXTS: Readonly<Record<ChipState, string>> = {
   coming: 'eda.overview.chip.coming',
 };
 
-/** How the result of an EDA-Probe on a subject stands: the User's reading first, else whether it waits for one. */
+/**
+ * How the result of an EDA-Probe on a subject stands: its strongest Note in force first, an Issue as an issue and a Gap
+ * or an Observation as known (DEC-ED-78); else Seen, or whether it waits to be seen.
+ */
 export function resultState(probe: ProbeKey, result: ResultView): Extract<ChipState, 'expected' | 'waiting' | 'known' | 'issue'> {
-  const yours = result.yours?.reading;
-  if (yours === 'problem') return 'issue';
-  if (yours === 'known') return 'known';
-  if (yours === 'expected') return 'expected';
+  const strongest = result.notes?.strongest ?? null;
+  if (strongest === 'issue') return 'issue';
+  if (strongest) return 'known';
+  if (result.seen) return 'expected';
   return asksReading(probe, result) ? 'waiting' : 'expected';
 }
 
@@ -921,48 +923,9 @@ export interface EdaTalk {
   onchanged?: () => void;
 }
 
-/**
- * What the detail of an EDA-Probe records from a reading (DEC-ED-38, DEC-UX-388): the Resource Card, read for what was
- * recorded from a result, its Known Gaps and pitfalls added, changed or removed one by one as on the Resource Card, and
- * the Signal of A problem to the Data Team on the Resource, for a User who may write one.
- */
-export interface EdaRecorder {
-  card: (id: string) => Promise<ResourceDetail>;
-  addGap: Catalogue['addGap'];
-  changeGap: Catalogue['changeGap'];
-  removeGap: Catalogue['removeGap'];
-  addPitfall: Catalogue['addPitfall'];
-  changePitfall: Catalogue['changePitfall'];
-  removePitfall: Catalogue['removePitfall'];
-  /** Writes a Signal on the Resource, in the language of the User; absent when they may not write one. */
-  signal?: (id: string, text: string) => Promise<void>;
-}
-
-/** What was recorded from the result of an EDA-Probe on a subject: the Known Gaps and pitfalls that keep its EdaLink (DEC-ED-38). */
-export interface Recorded {
-  gaps: KnownGap[];
-  pitfalls: Pitfall[];
-}
-
-/** What the Resource Card holds from the result of an EDA-Probe on a subject, a field or '' for the table as a whole. */
-export function recordedFrom(card: Pick<ResourceDetail['card'], 'knownGaps' | 'pitfalls'>, probe: ProbeKey, subject: string): Recorded {
-  const from = (link: { probe: ProbeKey; field: string | null } | null | undefined) => link?.probe === probe && (link.field ?? '') === subject;
-  return { gaps: card.knownGaps.filter((gap) => from(gap.eda)), pitfalls: card.pitfalls.filter((pitfall) => from(pitfall.eda)) };
-}
-
-/** Whether anything was recorded. */
-export const anyRecorded = (recorded: Recorded | undefined): boolean => recorded !== undefined && recorded.gaps.length + recorded.pitfalls.length > 0;
-
-/**
- * Whether a result waits for the reading of who works on the EDA (DEC-UX-385, DEC-UX-397): it asks for one and has none,
- * or Known or A problem was chosen and nothing is recorded from it yet. While the Resource Card is not read, a reading
- * given counts as read.
- */
-export function waitsForReading(probe: ProbeKey, result: ResultView, recorded: Recorded | undefined): boolean {
-  if (!asksReading(probe, result)) return false;
-  const reading = result.yours?.reading;
-  if (!reading) return true;
-  return reading !== 'expected' && recorded !== undefined && !anyRecorded(recorded);
+/** Whether a result waits to be seen by who works on the EDA (DEC-UX-385, FR-ED-32): it asks to be looked at and is not seen. */
+export function waitsForReading(probe: ProbeKey, result: ResultView): boolean {
+  return asksReading(probe, result) && !result.seen;
 }
 
 /** What fits an EDA-Probe after Known or A problem (DEC-ED-38): a Known Gap where data is missing, a pitfall where it is easily misread. */

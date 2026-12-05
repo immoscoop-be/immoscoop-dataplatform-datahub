@@ -79,6 +79,10 @@
     "./row-filter": {
       "types": "./dist/rowFilter.d.ts",
       "default": "./dist/rowFilter.js"
+    },
+    "./notes": {
+      "types": "./dist/notes.d.ts",
+      "default": "./dist/notes.js"
     }
   },
   "files": [

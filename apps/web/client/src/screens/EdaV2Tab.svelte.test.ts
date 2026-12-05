@@ -31,7 +31,7 @@ const AN = { id: '2', name: 'An Claes' };
 
 /** A run of an EDA-Probe, on its fields, with a result per subject and Data Hub's reading of each. */
 function ran(fields: string[], results: [string, ProbeResult, ResultView['reading']][]): RunView {
-  return { id: `run-${fields.join('-')}`, ranAt: '2026-11-21T10:42:00Z', ranBy: AN, bytes: 300_000, fields, params: {}, results: results.map(([subject, data, reading]) => ({ subject, data, reading, yours: null })) };
+  return { id: `run-${fields.join('-')}`, ranAt: '2026-11-21T10:42:00Z', ranBy: AN, bytes: 300_000, fields, params: {}, results: results.map(([subject, data, reading]) => ({ subject, data, reading, seen: null })) };
 }
 
 /** The EDA of a Resource as eda answers it, from the contracts' own rules. */
@@ -78,12 +78,12 @@ function show(view: EdaView | null, cell?: EdaCell, answers: RunAnswer[] = []) {
     run: vi.fn(async () => structuredClone(answers.shift() ?? { state: 'refused', bytes: null, reason: 'nothing more' })),
     lists: vi.fn(async () => ({ fields: [] })),
     values: vi.fn(),
-    read: vi.fn(async (_id: string, probe: ProbeKey, subject: string, reading: 'expected' | 'known' | 'problem') => {
+    see: vi.fn(async (_id: string, probe: ProbeKey, subject: string, seen: boolean) => {
       if (!now) throw new Error('no EDA');
       now = {
         ...now,
         probes: now.probes.map((one) =>
-          one.key === probe && one.lastRun ? { ...one, lastRun: { ...one.lastRun, results: one.lastRun.results.map((result) => (result.subject === subject ? { ...result, yours: { reading, by: AN, at: '2026-11-21T11:00:00Z' } } : result)) } } : one,
+          one.key === probe && one.lastRun ? { ...one, lastRun: { ...one.lastRun, results: one.lastRun.results.map((result) => (result.subject === subject ? { ...result, seen: seen ? { by: AN, at: '2026-11-21T11:00:00Z' } : null } : result)) } } : one,
         ),
       };
       return structuredClone(now);
@@ -117,12 +117,12 @@ describe('the tab EDA of a Resource (edaV2)', () => {
     expect(within(grid).getAllByRole('row').filter((row) => row.dataset.field)).toHaveLength(WEEKLY.fields.length);
   });
 
-  it('keeps a reading from the page of a cell', async () => {
+  it('marks a result Seen from the page of a cell (FR-ED-32)', async () => {
     const { client, onview } = show(viewOf({ grainHolds: GRAIN, nullsPerKeyField: NULLS }), { probe: 'nullsPerKeyField', field: 'lead_source' });
     expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Nulls per Key Field');
     expect(screen.getByRole('link', { name: 'Back to the overview of the fields' }).getAttribute('href')).toBe('/resources/r2/eda?field=lead_source');
-    await fireEvent.click(within(screen.getByRole('group', { name: 'Read the result' })).getByRole('button', { name: /^Expected/ }));
-    expect(client.read).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', 'expected');
+    await fireEvent.click(within(screen.getByRole('group', { name: 'Read the result' })).getByRole('button', { name: /^Seen/ }));
+    expect(client.see).toHaveBeenCalledWith('r2', 'nullsPerKeyField', 'lead_source', true);
     await waitFor(() => expect(onview).toHaveBeenCalledOnce());
   });
 
