@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHART_TOKENS, chartTheme, type ChartTokens } from '../foundations/chartTheme.js';
 import { tokenValues } from '../foundations/testing.js';
-import { type ChartOption, init } from './echarts.js';
+import { type ChartOption, init, localeOf } from './echarts.js';
 
 // The charts drawn with ECharts, drawn in Node as SVG, as ECharts draws on a server (`ssr: true`, `renderToSVGString()`),
 // rather than on a canvas in jsdom (OP-PF-22 (7)): the parts registered draw, in the theme of the tokens.
@@ -88,6 +88,20 @@ describe('drawing a chart with ECharts in Node (OP-PF-22)', () => {
     chart.dispose();
     expect(svg).toContain(`fill="${NIGHT['--text-muted']}"`);
     expect(svg).not.toContain(`fill="${DAY['--text-muted']}"`);
+  });
+
+  it('writes its own words in Dutch or in English, as the page speaks (OP-PF-22)', () => {
+    expect(localeOf('nl')).toBe('NL');
+    expect(localeOf('en')).toBe('EN');
+    const months = (locale: 'NL' | 'EN') => {
+      const chart = init(null, themeOf('light'), { renderer: 'svg', ssr: true, width: 600, height: 300, locale });
+      chart.setOption({ animation: false, xAxis: { type: 'time', min: Date.UTC(2026, 0, 1), max: Date.UTC(2026, 11, 31) }, yAxis: { type: 'value' }, series: [{ type: 'line', data: [[Date.UTC(2026, 2, 1), 3]] }] });
+      const svg = chart.renderToSVGString();
+      chart.dispose();
+      return svg;
+    };
+    expect(months('NL')).toMatch(/>mrt</);
+    expect(months('EN')).toMatch(/>Mar</);
   });
 
   it('keeps the toolbox a brush adds hidden', () => {

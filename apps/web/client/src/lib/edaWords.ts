@@ -201,7 +201,7 @@ function disguisedCard(probe: ProbeView, language: Language): Said[] {
 
 // Volume over time, with empty periods (FR-ED-09)
 
-/** The average of the smallest block a result gives, of the sum where it has a measure, else of the rows. */
+/** The average of the rows of the smallest block a result gives. */
 function averageOf(result: VolumeResult): { average: number; unit: string } | null {
   const smallest = [...result.units].sort((a, b) => a.days - b.days)[0];
   return smallest ? { average: smallest.average, unit: unitWord(result.unit) } : null;

@@ -21,7 +21,6 @@ import type { EdaSource, SourceNote } from './catalogue.js';
 import type { Eda, EdaState, RanOf, Run, SeenMark } from './edas.js';
 import { weighedByOf } from './probes/categories.js';
 import { disguisedOf } from './probes/selection.js';
-import { measureOf } from './probes/volume.js';
 
 /** How many needed EDA-Probes a Resource has and how many are complete, from the fields its EDA-Probes last ran on. */
 export type NeededOf = (resource: EdaResource, runs: readonly RunCover[]) => { total: number; complete: number };
@@ -44,12 +43,12 @@ export function explorable(eda: Pick<Eda, 'status'>, needed: { total: number; co
 }
 
 /**
- * The settings of an EDA-Probe that hold for every field it is set on, as a run takes them (DEC-ED-77): the measure of
- * Volume over time, what Distribution of categories weighs by, and the lists of Disguised nulls. A run on one field
- * changes them for all, so the result of another field made with other values is outdated.
+ * The settings of an EDA-Probe that hold for every field it is set on, as a run takes them (DEC-ED-77): what
+ * Distribution of categories weighs by, and the lists of Disguised nulls. Volume over time has no setting any more
+ * (DEC-ED-81). A run on one field changes them for all, so the result of another field made with other values is
+ * outdated.
  */
 const WIDE: Partial<Record<ProbeKey, (source: EdaSource, params: Record<string, unknown>) => unknown>> = {
-  volumeOverTime: measureOf,
   distributionOfCategories: weighedByOf,
   disguisedNulls: (_source, params) => disguisedOf(params),
 };

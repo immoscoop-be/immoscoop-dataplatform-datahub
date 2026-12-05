@@ -133,8 +133,7 @@ const VOLUME = ran(['week_start'], [
     'week_start',
     {
       unit: 'week',
-      measure: 'lead_count',
-      periods: ['2024-03-18', '2024-03-25', '2024-04-01', '2024-04-08', '2024-04-15'].map((start, index) => ({ start, rows: index === 2 ? 0 : 52, sum: index === 2 ? 0 : 2000 + index * 10 })),
+      periods: ['2024-03-18', '2024-03-25', '2024-04-01', '2024-04-08', '2024-04-15'].map((start, index) => ({ start, rows: index === 2 ? 0 : 52 })),
       empty: ['2024-04-01'],
       current: '2024-04-15',
       units: [
@@ -1048,12 +1047,13 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     expect(card.getByRole('group', { name: 'Your reading of the table as a whole' })).toBeTruthy();
   });
 
-  it('draws Volume over time per date: the volume per block chosen on the chart, its numbers per week, How calm on a click, and the needed date without Remove (FR-ED-09, DEC-UX-387)', async () => {
+  it('draws Volume over time per date: the rows per block chosen on the chart, its numbers per week, How calm on a click, and the needed date without Remove (FR-ED-09, DEC-ED-81, DEC-UX-387)', async () => {
     show(viewOf({ volumeOverTime: VOLUME }), { probe: 'volumeOverTime' });
     const card = within(await screen.findByRole('article', { name: 'week_start' }));
     expect(card.getByText(/The period from 1 Apr 2024 has no rows at all/)).toBeTruthy();
     expect(card.getByRole('img', { name: 'The volume per 7 days by week_start' })).toBeTruthy();
-    expect(card.getByText('The sum of lead_count, per 7 days')).toBeTruthy();
+    // One series, the rows: Drawn per above the chart says what it counts, without a name of its own.
+    expect(card.queryByText('Rows per 7 days')).toBeNull();
     expect(card.getAllByText('1 Apr 2024 · no rows').length).toBeGreaterThan(0);
     const per = card.getByRole('radiogroup', { name: 'The blocks of days the volume of week_start is drawn in' });
     expect(within(per).getAllByRole('radio').map((radio) => radio.textContent?.trim())).toEqual(['7 days', '28 days']);
@@ -1063,10 +1063,9 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     expect(card.getAllByRole('row').map((one) => one.textContent)).toEqual([
       'Weeks5',
       'Without rows1',
-      'Per week, medianthe sum of lead_count2,059',
+      'Per week, medianrows2,059',
       'Lowest week15 Jun 2026980',
       'Highest week6 Apr 20262,559',
-      'Rows per week, median52',
       'Calm per week± 11%',
     ]);
     // How calm, per unit, closed in one line; it opens on a click.
@@ -1082,12 +1081,12 @@ describe('the detail of an EDA-Probe in rows (FR-ED-06, FR-ED-23, DEC-UX-385, DE
     const volume = card.getByRole('img', { name: 'The volume per 28 days by week_start' });
     expect(volume.querySelector('.pointed')).toBeNull();
     await fireEvent.mouseEnter(volume.querySelectorAll('rect.hover')[0] as Element);
-    expect(volume.querySelector('.pointed .said')?.textContent).toBe('18 Mar 2024: 6,040 lead_count, 156 rows');
+    expect(volume.querySelector('.pointed .said')?.textContent).toBe('18 Mar 2024: 156 rows');
     await fireEvent.mouseLeave(volume.querySelectorAll('rect.hover')[0] as Element);
     expect(volume.querySelector('.pointed')).toBeNull();
-    // On the grey: counted per week, its period; the sum of what adds up can be left out.
-    expect(within(row('week_start')).getByText(/Per week, its period/)).toBeTruthy();
-    expect((screen.getByRole('checkbox', { name: /The sum of lead_count/ }) as HTMLInputElement).checked).toBe(true);
+    // On the grey: the rows per day of the date, never the sum of a field (DEC-ED-81).
+    expect(within(row('week_start')).getByText(/Per day, the unit of its date/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: /The sum of/ })).toBeNull();
     // The needed date: its role names it, in place of Remove.
     expect(within(row('week_start')).getByText('needed: its role names it')).toBeTruthy();
     expect(within(row('week_start')).queryByRole('button', { name: /^Remove / })).toBeNull();

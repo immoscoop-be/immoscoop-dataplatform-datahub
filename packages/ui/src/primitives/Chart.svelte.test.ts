@@ -3,6 +3,7 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChartTheme } from '../foundations/chartTheme.js';
 import { TOKENS_CSS, tokenValues } from '../foundations/testing.js';
+import { setLanguage } from '../foundations/texts.svelte.js';
 import Chart from './Chart.svelte';
 import type { ChartOption } from './echarts.js';
 
@@ -43,7 +44,7 @@ const { charts, init } = vi.hoisted(() => {
   const charts: StandIn[] = [];
   return { charts, init: (dom: HTMLElement, theme: unknown, opts: unknown) => charts[charts.push(new StandIn(dom, theme, opts)) - 1] };
 });
-vi.mock('./echarts.js', () => ({ init }));
+vi.mock('./echarts.js', () => ({ init, localeOf: (language: string) => (language === 'nl' ? 'NL' : 'EN') }));
 
 /** The colours a theme takes from the tokens of the page, by day or by night: those of tokens.css. */
 const coloursOf = (theme: unknown) => {
@@ -85,6 +86,7 @@ describe('a chart drawn with ECharts (OP-PF-22, DEC-UX-424)', () => {
     cleanup();
     style.remove();
     delete document.documentElement.dataset.theme;
+    setLanguage('nl');
     vi.unstubAllGlobals();
   });
 
@@ -93,7 +95,7 @@ describe('a chart drawn with ECharts (OP-PF-22, DEC-UX-424)', () => {
     const chart = await drawn();
     const host = container.querySelector('.chart') as HTMLElement;
     expect(chart.dom).toBe(host);
-    expect(chart.opts).toEqual({ renderer: 'svg' });
+    expect(chart.opts).toEqual({ renderer: 'svg', locale: 'NL' });
     expect(coloursOf(chart.theme)).toEqual(coloursOfTokens('light'));
     expect((chart.theme as ChartTheme).textStyle.fontFamily).toMatch(/^["']?Poppins/);
     expect(host.style.height).toBe('320px');
@@ -120,6 +122,34 @@ describe('a chart drawn with ECharts (OP-PF-22, DEC-UX-424)', () => {
     await rerender({ option: other, description: 'Rows per 7 days', height: 320 });
     await tick();
     expect(chart.options.at(-1)).toMatchObject({ series: [{ type: 'bar' }] });
+  });
+
+  it('speaks the language of the page, and is drawn anew in the other language, telling onready again (OP-PF-22)', async () => {
+    const ready = vi.fn();
+    render(Chart, { option: OPTION, description: 'Rows a day', height: 320, onready: ready });
+    const dutch = await drawn();
+    expect(dutch.opts).toEqual({ renderer: 'svg', locale: 'NL' });
+    setLanguage('en');
+    await vi.waitFor(() => expect(charts).toHaveLength(2));
+    const english = await drawn();
+    expect(english.opts).toEqual({ renderer: 'svg', locale: 'EN' });
+    expect(dutch.disposed).toBe(true);
+    expect(english.options.at(-1)).toMatchObject({ series: [{ id: 'rows' }] });
+    expect(ready.mock.calls).toEqual([[dutch], [english]]);
+  });
+
+  it('confines its tooltip and writes its content without inline styles, its own formatter kept (OP-PF-22)', async () => {
+    const own = () => '<div class="dh-tip">own</div>';
+    const { rerender } = render(Chart, { option: { ...OPTION, tooltip: { trigger: 'axis' } }, description: 'Rows a day', height: 320 });
+    const chart = await drawn();
+    const tooltip = chart.options[0]?.tooltip as { confine: boolean; trigger: string; formatter: (params: unknown) => string };
+    expect(tooltip).toMatchObject({ confine: true, trigger: 'axis' });
+    const html = tooltip.formatter([{ seriesName: 'Rows', axisValueLabel: '3 Nov 2026', value: [0, 1234] }]);
+    expect(html).toBe('<div class="dh-tip"><b class="dh-tip-head">3 Nov 2026</b><span class="dh-tip-line">Rows: 1.234</span></div>');
+    expect(html).not.toMatch(/style=/);
+    await rerender({ option: { ...OPTION, tooltip: { trigger: 'axis', formatter: own } }, description: 'Rows a day', height: 320 });
+    await tick();
+    expect((chart.options.at(-1)?.tooltip as { formatter: unknown }).formatter).toBe(own);
   });
 
   it('draws without animation with Reduce motion', async () => {

@@ -2,6 +2,9 @@
 // `echarts/core` and registered once, when this module first loads (OP-PF-22 (2)). Only the chart (Chart.svelte) imports
 // it, and only when it is shown, so that ECharts loads only on the screens that show a chart; a chart that needs another
 // part adds it here. Drawn as SVG (OP-PF-22 (3)): in the page, and in Node with `ssr: true` and `renderToSVGString()`.
+// Its Dutch locale is registered here too, as `NL`: a chart is drawn in the language of the page (Chart.svelte).
+// The types of the Dutch locale are declared beside this module, for every project that compiles it.
+/// <reference path="./echarts-i18n.d.ts" />
 import type { BarSeriesOption, LineSeriesOption } from 'echarts/charts';
 import { BarChart, LineChart } from 'echarts/charts';
 import type {
@@ -27,8 +30,11 @@ import {
   TooltipComponent,
 } from 'echarts/components';
 import type { ComposeOption, ECElementEvent, EChartsType } from 'echarts/core';
-import { init, use } from 'echarts/core';
+import { init, registerLocale, use } from 'echarts/core';
+// The Dutch words of ECharts, such as the months on a time axis and the days of the week (OP-PF-22); English is its own.
+import localeNL from 'echarts/i18n/langNL-obj.js';
 import { SVGRenderer } from 'echarts/renderers';
+import type { Language } from '@datahub/contracts/messages';
 
 // A brush adds the toolbox of ECharts to the option of its chart, so the toolbox is registered with it; the theme keeps
 // it hidden (chartTheme).
@@ -47,7 +53,12 @@ use([
   SVGRenderer,
 ]);
 
+registerLocale('NL', localeNL);
+
 export { init };
+
+/** The locale of ECharts for the language of the page: its own words, such as the months, in Dutch or in English. */
+export const localeOf = (language: Language): 'NL' | 'EN' => (language === 'nl' ? 'NL' : 'EN');
 
 /** What a chart draws: the option of ECharts, with the parts registered here. */
 export type ChartOption = ComposeOption<

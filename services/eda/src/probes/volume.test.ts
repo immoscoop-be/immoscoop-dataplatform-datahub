@@ -1,152 +1,230 @@
+import { addDays, type VolumeResult } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import { LEADS, WEEKLY } from '../testing.js';
+import { volumeOverTime } from './volume.js';
 import type { ProbeContext } from './probe.js';
-import { calm, measureOf, mondayOf, unitOf, volumeOf, volumeResults, volumeSql } from './volume.js';
+import { bandOf, calm, mondayOf, numbersOf, quantile, strangeOf, trimmedMean, unitOf, volumeOf, volumeResults, volumeSql, weekdayFactors } from './volume.js';
 
-/** Saturday 21 November 2026: the week of Monday 16 November is current. */
-const TODAY = '2026-11-21';
-const weekly: ProbeContext = { source: WEEKLY, fields: ['week_start'], params: {}, today: TODAY };
+/** Saturday 5 December 2026, the day the prototype of edaV2 draws. */
+const TODAY = '2026-12-05';
+const leads: ProbeContext = { source: LEADS, fields: ['created_at'], params: {}, today: TODAY };
 
 /** A row of the answer of query, every value as text. */
-const row = (index: number, start: string, rows: number, sum?: number) => ({
-  date_index: String(index),
-  period_start: start,
-  row_count: String(rows),
-  ...(sum === undefined ? {} : { measure_sum: String(sum) }),
-});
+const row = (index: number, day: string, rows: number) => ({ date_index: String(index), day, row_count: String(rows) });
 
 /** Every day from the first to the last, `YYYY-MM-DD`. */
 function days(first: string, last: string): string[] {
   const out: string[] = [];
-  for (let day = Date.parse(`${first}T00:00:00Z`); day <= Date.parse(`${last}T00:00:00Z`); day += 86_400_000) out.push(new Date(day).toISOString().slice(0, 10));
+  for (let day = first; day <= last; day = addDays(day, 1)) out.push(day);
   return out;
 }
 
-describe('Volume over time, with empty periods (FR-ED-09, DEC-ED-23, TR-ED-03)', () => {
-  it('counts per week from a Monday for the period of an aggregate, with the sum of what adds up, in one scan', () => {
-    expect(volumeSql({ ...weekly, fields: ['week_start', 'loaded_at'] })).toBe(`-- EDA-Probe volumeOverTime on Weekly lead volume: aggregates only (TR-ED-03)
+/**
+ * The placeholder data of the prototype (docs/design/screens/edav2-volume.js), made the same way: Credit leads,
+ * created_at, from Monday 4 Dec 2023 to today, a little quieter at weekends, with a peak, a dip, a day without rows and
+ * a stretch of five busy days; today, not complete, 14 rows.
+ */
+function prototypeDays(): { start: string; rows: number }[] {
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const out = days('2023-12-04', TODAY).map((start) => {
+    const weekday = new Date(`${start}T00:00:00Z`).getUTCDay();
+    return { start, rows: Math.max(1, Math.round((weekday === 0 || weekday === 6 ? 36 : 38.5) + (random() - 0.5) * 12)) };
+  });
+  const set = (day: string, rows: number) => {
+    const found = out.find((one) => one.start === day);
+    if (found) found.rows = rows;
+  };
+  set('2025-06-18', 104);
+  set('2026-01-21', 37);
+  set('2026-01-22', 9);
+  set('2026-01-23', 39);
+  set('2026-03-09', 37);
+  set('2026-03-10', 81);
+  set('2026-03-11', 35);
+  set('2026-06-05', 33);
+  set('2026-06-06', 0);
+  set('2026-06-07', 31);
+  set('2026-09-14', 131);
+  for (const one of out) if (one.start >= '2026-10-26' && one.start <= '2026-10-30') one.rows = 74 + Math.round(random() * 10);
+  const last = out.at(-1);
+  if (last) last.rows = 14;
+  return out;
+}
+
+/** A number as the prototype writes it, rounded, with a thousands separator. */
+const shown = (value: number, digits = 0) => value.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+describe('Volume over time, rows per day (FR-ED-09, DEC-ED-81, TR-ED-03)', () => {
+  it('counts the rows per day of each date in one scan, never a sum, the period of an aggregate too', () => {
+    expect(volumeSql({ source: WEEKLY, fields: ['week_start', 'loaded_at'], params: {}, today: TODAY })).toBe(`-- EDA-Probe volumeOverTime on Weekly lead volume: aggregates only (TR-ED-03)
 select
   eda_dated.date_index,
-  format_date('%F', eda_dated.period) as period_start,
-  count(*) as row_count,
-  sum(\`lead_count\`) as measure_sum
+  format_date('%F', eda_dated.day) as day,
+  count(*) as row_count
 from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
 cross join unnest([
-  struct(0 as date_index, date_trunc(\`week_start\`, week(monday)) as period),
-  struct(1 as date_index, date(\`loaded_at\`, 'Europe/Brussels') as period)
+  struct(0 as date_index, \`week_start\` as day),
+  struct(1 as date_index, date(\`loaded_at\`, 'Europe/Brussels') as day)
 ]) as eda_dated
 where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')
-  and eda_dated.period is not null
+  and eda_dated.day is not null
 group by 1, 2
 order by 1, 2`);
+    const sql = volumeSql(leads);
+    expect(sql).toContain("struct(0 as date_index, date(`created_at`, 'Europe/Brussels') as day)");
+    expect(sql).toContain('where eda_dated.day is not null');
+    expect(sql).not.toMatch(/sum\(/);
   });
 
-  it('counts per day for when an event happened, rows only, without a filter where none is required', () => {
-    const sql = volumeSql({ source: LEADS, fields: ['created_at'], params: {}, today: TODAY });
-    expect(sql).toContain("struct(0 as date_index, date(`created_at`, 'Europe/Brussels') as period)");
-    expect(sql).not.toContain('measure_sum');
-    expect(sql).toContain('where eda_dated.period is not null');
-  });
-
-  it('takes the field that adds up of an aggregate or a fact, never a unique count, unless rows only were chosen', () => {
-    expect(measureOf(WEEKLY, {})).toBe('lead_count');
-    expect(measureOf(WEEKLY, { measure: null })).toBeNull();
-    expect(measureOf(LEADS, {})).toBeNull();
+  it('has no setting: the measure and the empty weekends an EDA kept from before are dropped, anything else refused', () => {
+    expect(volumeOverTime.params({}, WEEKLY, ['week_start'])).toEqual({});
+    expect(volumeOverTime.params({ measure: 'lead_count', mayBeEmpty: 'weekends' }, WEEKLY, ['week_start'])).toEqual({});
+    expect(volumeOverTime.params({ measure: null }, WEEKLY, ['week_start'])).toEqual({});
+    expect(volumeOverTime.params({ unit: 'week' }, WEEKLY, ['week_start'])).toBe('Volume over time has no parameter unit.');
+    expect(volumeOverTime.settings).toBeUndefined();
+    // Impossible values and Dig into still count the period of an aggregate per week.
     expect(unitOf(WEEKLY, 'week_start')).toBe('week');
     expect(unitOf(WEEKLY, 'loaded_at')).toBe('day');
     expect(mondayOf('2026-11-21')).toBe('2026-11-16');
     expect(mondayOf('2026-11-16')).toBe('2026-11-16');
   });
 
-  it('gives every week from the first to the last, the empty one and the current one, and how calm each unit is', () => {
-    const weeks: [string, number, number][] = [
-      ['2026-09-07', 2, 100],
-      ['2026-09-14', 2, 110],
-      ['2026-09-21', 2, 90],
-      ['2026-09-28', 2, 120],
-      ['2026-10-05', 2, 100],
-      // 12 October has no rows.
-      ['2026-10-19', 2, 130],
-      ['2026-10-26', 2, 80],
-      ['2026-11-02', 2, 100],
-      ['2026-11-09', 2, 110],
-      ['2026-11-16', 1, 40],
-    ];
-    const [result, ...others] = volumeResults(
-      weeks.map(([start, rows, sum]) => row(0, start, rows, sum)),
-      weekly,
-    );
-    expect(others).toHaveLength(0);
-    expect(result?.subject).toBe('week_start');
-    expect(result?.reading).toBe('look');
-    const data = result!.data as ReturnType<typeof volumeOf>;
-    expect(data.unit).toBe('week');
-    expect(data.measure).toBe('lead_count');
-    expect(data.periods).toHaveLength(11);
-    expect(data.periods[5]).toEqual({ start: '2026-10-12', rows: 0, sum: 0 });
-    expect(data.empty).toEqual(['2026-10-12']);
-    expect(data.current).toBe('2026-11-16');
-    // No unit of a day for a weekly unit; the current week counts in none; a block with the empty week is left out.
-    expect(data.units.map((unit) => unit.days)).toEqual([7, 14, 21, 28]);
-    const [seven, fourteen, twentyOne, twentyEight] = data.units;
-    expect(seven).toMatchObject({ days: 7, median: 100, p25: 100, p75: 110, lowest: { value: 80, start: '2026-10-26' }, highest: { value: 130, start: '2026-10-19' } });
-    expect(seven?.average).toBeCloseTo(940 / 9);
-    expect(seven?.sd).toBeCloseTo(15.09, 2);
-    expect(fourteen).toMatchObject({ average: 210, sd: 0, lowest: { value: 210, start: '2026-09-07' } });
-    expect(twentyOne).toMatchObject({ average: 305, lowest: { value: 290, start: '2026-10-26' }, highest: { value: 320, start: '2026-09-14' } });
-    expect(twentyEight).toMatchObject({ average: 420, sd: 0, median: 420, lowest: { value: 420, start: '2026-10-19' } });
-  });
-
-  it('counts per day, a day among the units, and never counts the current day as empty', () => {
+  it('gives every day from the first to the last, the empty ones and today, and per date a result of its own', () => {
     const rows = days('2026-11-02', '2026-11-21')
       .filter((day) => day !== '2026-11-11')
-      .map((day) => row(0, day, day === TODAY ? 3 : 10));
-    const [result] = volumeResults(rows, { source: LEADS, fields: ['created_at'], params: {}, today: TODAY });
-    const data = result!.data as ReturnType<typeof volumeOf>;
-    expect(data).toMatchObject({ unit: 'day', measure: null, empty: ['2026-11-11'], current: TODAY });
+      .map((day) => row(0, day, day === '2026-11-21' ? 3 : 10));
+    const [result] = volumeResults(rows, { ...leads, today: '2026-11-21' });
+    const data = result!.data as VolumeResult;
+    expect(data).toMatchObject({ unit: 'day', empty: ['2026-11-11'], current: '2026-11-21', today: '2026-11-21', usual: { p25: 10, p75: 10 } });
+    expect(data).not.toHaveProperty('measure');
     expect(data.periods).toHaveLength(20);
-    expect(data.periods.every((period) => period.sum === null)).toBe(true);
-    // 18 complete days with rows; one week from a Monday without an empty day; no 14 days without one.
+    expect(data.periods[9]).toEqual({ start: '2026-11-11', rows: 0 });
+    expect(result?.reading).toBe('look');
+    // How calm, as the current EDA shows it: 18 complete days with rows; one week from a Monday without an empty day.
     expect(data.units.map((unit) => [unit.days, unit.average, unit.sd])).toEqual([
       [1, 10, 0],
       [7, 70, 0],
     ]);
-    expect(data.units[1]?.lowest).toEqual({ value: 70, start: '2026-11-02' });
-    expect(result?.reading).toBe('look');
-  });
+    // The common numbers count a day without rows with 0: 19 complete days; 7 days from Monday 2 and 9 November.
+    expect(data.numbers?.map((one) => [one.days, one.blocks, one.average])).toEqual([
+      [1, 19, 180 / 19],
+      [7, 2, 65],
+      [14, 1, 130],
+    ]);
+    // A day without rows is a strange case of its own.
+    expect(data.strange?.map((one) => [one.kind, one.from, one.until, one.rows])).toEqual([['none', '2026-11-11', '2026-11-11', 0]]);
 
-  it('counts a weekend without rows as empty, a setting kept from before dropped (DEC-ED-59)', () => {
-    const weekend = ['2026-11-07', '2026-11-08', '2026-11-14', '2026-11-15'];
-    const rows = days('2026-11-02', '2026-11-20')
-      .filter((day) => !weekend.includes(day))
-      .map((day) => row(0, day, 10));
-    const context = { source: LEADS, fields: ['created_at'], params: { mayBeEmpty: 'weekends' }, today: TODAY };
-    const [result] = volumeResults(rows, context);
-    expect(result?.reading).toBe('look');
-    expect((result!.data as ReturnType<typeof volumeOf>).empty).toEqual(weekend);
-  });
-
-  it('gives each date its own result, and nothing to flag without rows', () => {
-    const results = volumeResults([row(1, '2026-11-20', 4, 9)], { ...weekly, fields: ['week_start', 'loaded_at'] });
-    expect(results.map((result) => [result.subject, result.reading])).toEqual([
+    const both = volumeResults([row(1, '2026-11-20', 4)], { source: WEEKLY, fields: ['week_start', 'loaded_at'], params: {}, today: '2026-11-21' });
+    expect(both.map((one) => [one.subject, one.reading])).toEqual([
       ['week_start', 'expected'],
       ['loaded_at', 'expected'],
     ]);
-    expect(results[0]?.data).toEqual({ unit: 'week', measure: 'lead_count', periods: [], empty: [], current: null, units: [] });
-    expect(results[1]?.data).toMatchObject({ unit: 'day', periods: [{ start: '2026-11-20', rows: 4, sum: 9 }], units: [{ days: 1, average: 9 }] });
+    expect(both[0]?.data).toEqual({ unit: 'day', periods: [], empty: [], current: null, units: [], today: '2026-11-21', usual: null, numbers: [], strange: [] });
+    expect(both[1]?.data).toMatchObject({ periods: [{ start: '2026-11-20', rows: 4 }], numbers: [{ days: 1, blocks: 1, average: 4, sd: 0 }], strange: [] });
   });
 
-  it('computes how calm a unit is, the standard deviation of a sample', () => {
+  it('refuses an answer without a day', () => {
+    expect(() => volumeResults([{ date_index: '0', day: null, row_count: '3' }], leads)).toThrow('a day of the volume has no date or no field');
+  });
+
+  it('computes how calm a unit is as the current EDA shows it, the standard deviation of a sample', () => {
     expect(calm(7, [])).toBeNull();
-    expect(calm(7, [{ value: 2, start: 'a' }, { value: 4, start: 'b' }, { value: 6, start: 'c' }, { value: 8, start: 'd' }])).toEqual({
-      days: 7,
-      average: 5,
-      sd: Math.sqrt(20 / 3),
-      p25: 3.5,
-      median: 5,
-      p75: 6.5,
-      lowest: { value: 2, start: 'a' },
-      highest: { value: 8, start: 'd' },
+    expect(
+      calm(7, [
+        { value: 2, start: 'a' },
+        { value: 4, start: 'b' },
+        { value: 6, start: 'c' },
+        { value: 8, start: 'd' },
+      ]),
+    ).toEqual({ days: 7, average: 5, sd: Math.sqrt(20 / 3), p25: 3.5, median: 5, p75: 6.5, lowest: { value: 2, start: 'a' }, highest: { value: 8, start: 'd' } });
+  });
+});
+
+describe('Volume over time in edaV2: common numbers and strange cases (DEC-ED-83, DEC-ED-84, DEC-ED-93)', () => {
+  it('trims the mean of a weekday and of all days, leaving out the days without rows (DEC-ED-93 (1))', () => {
+    expect(trimmedMean([], 1)).toBe(0);
+    expect(trimmedMean([0, 0], 1)).toBe(0);
+    // Three values: too few to trim one from each end.
+    expect(trimmedMean([10, 20, 90], 1)).toBe(40);
+    // Four: the lowest and the highest go.
+    expect(trimmedMean([10, 20, 30, 90], 1)).toBe(25);
+    // Without the day without rows eight values: three go from each end.
+    expect(trimmedMean([0, 1, 2, 3, 4, 5, 6, 7, 100], 3)).toBe(4.5);
+    expect(quantile([], 0.5)).toBe(0);
+    expect(quantile([1, 2, 3, 4], 0.25)).toBe(1.75);
+  });
+
+  it('gives a weekday its factor against the 13 weeks around it, and data without a rhythm about 1', () => {
+    // 400 rows a weekday, 150 a weekend day: the weekly rhythm of the simulation of DEC-ED-93.
+    const rhythm = days('2026-01-05', '2026-06-28').map((day) => ([6, 0].includes(new Date(`${day}T00:00:00Z`).getUTCDay()) ? 150 : 400));
+    const factors = weekdayFactors(rhythm);
+    // A Friday is busier than all days around it together, a Saturday quieter.
+    expect(factors[60]).toBeGreaterThan(1.1);
+    expect(factors[61]).toBeLessThan(0.7);
+    // Taken out, a weekday and a weekend day are alike: nothing is strange.
+    expect(strangeOf(rhythm.map((rows, index) => ({ start: addDays('2026-01-05', index), rows })))).toEqual([]);
+    // Without a rhythm, the factor of a day is that of the days around it.
+    expect(new Set(weekdayFactors(Array(120).fill(40)))).toEqual(new Set([1]));
+    // A day without rows takes none away: its weekday is measured on the days with rows.
+    expect(weekdayFactors([0, 0, 0])).toEqual([1, 1, 1]);
+  });
+
+  it('judges a day against the band of the 28 days around it, P25 − 1.5 × IQR to P75 + 1.5 × IQR (DEC-ED-84)', () => {
+    const flat = [...Array(14).fill(10), 30, ...Array(14).fill(12)];
+    expect(bandOf(flat, 14, 14)).toEqual({ p25: 10, median: 11, p75: 12, iqr: 2, low: 7, high: 15 });
+    expect(bandOf([], 0, 0)).toBeNull();
+    // At the start of the history only the days after it.
+    expect(bandOf([5, 1, 2, 3], 0, 0)).toMatchObject({ p25: 1.5, median: 2, p75: 2.5 });
+  });
+
+  it('finds the strange cases of the prototype, in its order, with what it says of them', () => {
+    const data = volumeOf(prototypeDays(), TODAY);
+    expect(data.periods).toHaveLength(1098);
+    expect(data.empty).toEqual(['2026-06-06']);
+    expect(data.current).toBe(TODAY);
+    // "A day usually has 35 to 41 rows."
+    expect([shown(data.usual?.p25 ?? 0), shown(data.usual?.p75 ?? 0)]).toEqual(['35', '41']);
+    // The common numbers: "A day 38.2 ± 6.1 · 16% 35 38 41", and per 7, 14, 21 and 28 days.
+    expect(data.numbers?.map((one) => [one.days, shown(one.average, 1), `± ${shown(one.sd, 1)} · ${shown((one.sd / one.average) * 100)}%`, shown(one.p25), shown(one.median), shown(one.p75)])).toEqual([
+      [1, '38.2', '± 6.1 · 16%', '35', '38', '41'],
+      [7, '267.1', '± 22.3 · 8%', '258', '267', '273'],
+      [14, '534.1', '± 31.3 · 6%', '521', '534', '541'],
+      [21, '801.2', '± 39.9 · 5%', '779', '800', '812'],
+      [28, '1,068.2', '± 44.2 · 4%', '1,051', '1,058', '1,081'],
+    ]);
+    // "All · 10, Higher · 6, Lower · 3, Without rows · 1", the most strange first, with the usual rows and × its median.
+    const said = data.strange?.map((one) => {
+      const perDay = one.rows / one.days;
+      return [one.kind, one.from, one.until, shown(perDay), `${shown(one.usual.p25)}–${shown(one.usual.p75)}`, (perDay / one.usual.median).toFixed(1), shown(one.usual.median)];
     });
+    expect(said).toEqual([
+      ['higher', '2026-09-14', '2026-09-14', '131', '38–44', '3.3', '40'],
+      ['higher', '2025-06-18', '2025-06-18', '104', '36–40', '2.6', '39'],
+      ['lower', '2026-01-22', '2026-01-22', '9', '38–41', '0.2', '39'],
+      ['higher', '2026-10-26', '2026-10-30', '80', expect.any(String), '2.0', '41'],
+      ['higher', '2026-03-10', '2026-03-10', '81', '36–40', '2.1', '38'],
+      ['none', '2026-06-06', '2026-06-06', '0', '32–37', '0.0', '34'],
+      ['lower', '2025-07-05', '2025-07-05', '30', '37–40', '0.8', '39'],
+      ['lower', '2025-06-19', '2025-06-19', '33', '39–42', '0.8', '41'],
+      ['higher', '2026-01-30', '2026-01-30', '43', '34–38', '1.2', '35'],
+      ['higher', '2025-08-06', '2025-08-06', '44', '34–38', '1.2', '36'],
+    ]);
+    // The five busy days hold 402 rows, as the selection of them says.
+    expect(data.strange?.[3]).toMatchObject({ days: 5, rows: 402 });
+  });
+
+  it('counts the common numbers on complete blocks from a Monday, a day without rows as 0, today never', () => {
+    // From Wednesday 4 Nov: the block of the week of 2 Nov is not complete; that of 9 Nov is.
+    const periods = days('2026-11-04', '2026-11-21').map((start) => ({ start, rows: start === '2026-11-10' ? 0 : 10 }));
+    const numbers = numbersOf(periods, '2026-11-21');
+    expect(numbers.map((one) => [one.days, one.blocks, one.average])).toEqual([
+      [1, 17, 160 / 17],
+      [7, 1, 60],
+    ]);
+    expect(numbersOf([], TODAY)).toEqual([]);
   });
 });

@@ -74,8 +74,8 @@ export interface RunnableProbe {
   /** The answer of query as results, per subject, in the order of the Resource Card. */
   results(rows: readonly Record<string, unknown>[], context: ProbeContext): Outcome[];
   /**
-   * Its settings in words, for the query a User opens from the EDA (DEC-ED-44): such as the measure of Volume over time
-   * or the lists of values that say nothing. Left out, or null, for an EDA-Probe without settings.
+   * Its settings in words, for the query a User opens from the EDA (DEC-ED-44): such as Behind when older than of Date
+   * range or the lists of values that say nothing. Left out, or null, for an EDA-Probe without settings.
    */
   settings?(context: ProbeContext): string | null;
   /**

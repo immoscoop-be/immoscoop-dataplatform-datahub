@@ -284,14 +284,11 @@
     bins = { ...bins, [field]: { ...bins[field], [part]: value } };
   }
 
-  // Volume over time: the field whose sum is the volume, for an aggregate or a fact; one setting for the EDA-Probe,
-  // shown on each date it applies to. A weekend without rows counts as empty like any other day (DEC-ED-59).
+  // The fields that add up, for an aggregate or a fact: what Distribution of categories can weigh by (DEC-ED-33).
+  // Volume over time counts rows only, per day of its date (DEC-ED-81).
   const addingRole = $derived(view.resource.modelType === 'aggregate' ? 'addsUp' : view.resource.modelType === 'fact' ? 'measure' : null);
   const adding = $derived(view.resource.fields.filter((field) => addingRole !== null && field.role === addingRole));
-  /** The field that adds up, as eda takes it: the one set, or the first Key Field that adds up, else the first. */
-  const measure = $derived(typeof shown?.params.measure === 'string' ? shown.params.measure : ((adding.find((field) => field.keyField) ?? adding[0])?.name ?? null));
-  let summed = $state(untrack(() => shown?.params.measure !== null));
-  /** The unit of a date: the week from a Monday for the period of an aggregate, a day otherwise (DEC-ED-23). */
+  /** The unit of a date as Date range counts it: the week from a Monday for the period of an aggregate, a day otherwise (DEC-ED-23). */
   const weekly = (field: string | undefined) => (field ? fieldsByName.get(field)?.role === 'period' : false);
 
   // Distribution of categories: what it weighs each value by, a number that adds up, its role first, or rows (DEC-ED-33).
@@ -429,10 +426,6 @@
   /** The parameters of the run: what the User changed, as eda takes them. */
   const params = $derived.by((): Record<string, unknown> | undefined => {
     if (probe === 'disguisedNulls') return shown?.params.lists !== undefined || !sameLists(lists, DISGUISED_DEFAULTS) ? { lists: $state.snapshot(lists) } : undefined;
-    if (probe === 'volumeOverTime') {
-      const set = { ...(measure && !summed ? { measure: null } : {}), ...(measure && summed && shown?.params.measure !== undefined ? { measure } : {}) };
-      return Object.keys(set).length > 0 ? set : undefined;
-    }
     if (probe === 'distributionOfCategories') return shown?.params.weighedBy !== undefined || weighed !== weighedNow ? { weighedBy: weighed } : undefined;
     if (probe === 'impossibleValues') return { rules: Object.fromEntries(setOn.map((name) => [name, $state.snapshot(rulesOf(name))])) };
     if (probe === 'relationshipsHold') {
@@ -854,12 +847,9 @@
             <div class="settings">
               {#if probe === 'volumeOverTime'}
                 <span class="label">{t('eda.params.counted')}</span>
-                <p>{t(weekly(row.subject) ? 'eda.params.volume.week' : 'eda.params.volume.day')}</p>
+                <p>{t('eda.params.volume.day')}</p>
                 <span class="label">{t('eda.params.counts')}</span>
-                <span class="check"><Icon name="check-square-fill" /><span>{t(weekly(row.subject) ? 'eda.params.volume.rows.week' : 'eda.params.volume.rows.day')}</span></span>
-                {#if measure}
-                  <label class="check"><input type="checkbox" bind:checked={summed} /><span><Sentence key="eda.params.volume.sum" names={{ field: measure }} /></span></label>
-                {/if}
+                <span class="check"><Icon name="check-square-fill" /><span>{t('eda.params.volume.rows.day')}</span></span>
               {:else if numbers && segment}
                 <!-- A segment takes the bins of its number on all rows (DEC-ED-71); its filter under Only rows where (DEC-ED-70). -->
                 {@const all = allOf(segment.field)}
@@ -1175,8 +1165,6 @@
   .add-rule:focus-visible { outline: 2px solid var(--text-secondary); }
   .check { display: flex; gap: 8px; align-items: flex-start; padding: 2px 0; }
   .check :global(.icon) { margin-top: 3px; color: var(--text-primary); }
-  .check input { margin: 3px 0 0; accent-color: var(--text-primary); }
-  label.check { cursor: pointer; }
   .not-run-card { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; border-radius: var(--radius-md);
     background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
   .not-run-card p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }

@@ -129,6 +129,9 @@ import listChecks from '@phosphor-icons/core/assets/regular/list-checks.svg?raw'
 import lockSimple from '@phosphor-icons/core/assets/regular/lock-simple.svg?raw';
 import magnifyingGlass from '@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw';
 import magnifyingGlassPlus from '@phosphor-icons/core/assets/regular/magnifying-glass-plus.svg?raw';
+import cursorClick from '@phosphor-icons/core/assets/regular/cursor-click.svg?raw';
+import prohibit from '@phosphor-icons/core/assets/regular/prohibit.svg?raw';
+import shovel from '@phosphor-icons/core/assets/regular/shovel.svg?raw';
 import minus from '@phosphor-icons/core/assets/regular/minus.svg?raw';
 import minusCircle from '@phosphor-icons/core/assets/regular/minus-circle.svg?raw';
 import monitor from '@phosphor-icons/core/assets/regular/monitor.svg?raw';
@@ -347,6 +350,9 @@ export const ICONS = {
   'lock-simple': lockSimple,
   'magnifying-glass': magnifyingGlass,
   'magnifying-glass-plus': magnifyingGlassPlus,
+  'cursor-click': cursorClick,
+  prohibit,
+  shovel,
   minus,
   'minus-circle': minusCircle,
   monitor,
