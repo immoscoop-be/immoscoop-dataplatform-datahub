@@ -1123,6 +1123,16 @@ export interface ResultView {
   reading: DataHubReading;
   /** The reading of who works on the EDA, if given. */
   yours: { reading: OwnerReading; by: Who; at: string } | null;
+  /**
+   * The run it comes from, in a last run (DEC-ED-77): a run may run on some of the fields of its EDA-Probe only, so the
+   * results of a last run can each come from another run.
+   */
+  ran?: { at: string; by: Who; bytes: number };
+  /**
+   * True when it was made with another value of a setting that holds for every field of its EDA-Probe than the one it is
+   * set on now, such as the measure of Volume over time: it is to run again on its field (DEC-ED-77).
+   */
+  outdated?: boolean;
 }
 
 export interface RunView {

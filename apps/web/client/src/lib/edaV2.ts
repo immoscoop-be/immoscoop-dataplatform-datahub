@@ -12,17 +12,17 @@ import { fitsProbe } from './eda.js';
 
 /**
  * The state of a cell, in the groups of the legend: Needs you (needed, to read, a problem), Fine (nothing found,
- * Expected, Known) and Not done yet (not applied, not run, and not run by Data Hub yet); a cell of an EDA-Probe that does
- * not apply to its field is no state to filter on.
+ * Expected, Known) and Not done yet (not applied, changed since its run, not run, and not run by Data Hub yet); a cell of
+ * an EDA-Probe that does not apply to its field is no state to filter on.
  */
-export const CELL_STATES = ['needed', 'toread', 'problem', 'nothing', 'expected', 'known', 'open', 'notrun', 'coming'] as const;
+export const CELL_STATES = ['needed', 'toread', 'problem', 'nothing', 'expected', 'known', 'open', 'changed', 'notrun', 'coming'] as const;
 export type CellState = (typeof CELL_STATES)[number] | 'na';
 
 /** The groups of the legend, each with its states, in order. */
 export const CELL_GROUPS: readonly { name: string; states: readonly CellState[] }[] = [
   { name: 'edaV2.group.needsYou', states: ['needed', 'toread', 'problem'] },
   { name: 'edaV2.group.fine', states: ['nothing', 'expected', 'known'] },
-  { name: 'edaV2.group.notYet', states: ['open', 'notrun', 'coming'] },
+  { name: 'edaV2.group.notYet', states: ['open', 'changed', 'notrun', 'coming'] },
 ];
 
 /** Each state: its icon, its name and what it means, said on hover. */
@@ -34,6 +34,7 @@ export const CELL_LOOK: Readonly<Record<CellState, { icon: IconName; text: strin
   expected: { icon: 'check-circle-fill', text: 'edaV2.state.expected', title: 'edaV2.state.expected.title' },
   known: { icon: 'bookmark-simple-fill', text: 'edaV2.state.known', title: 'edaV2.state.known.title' },
   open: { icon: 'circle', text: 'edaV2.state.open', title: 'edaV2.state.open.title' },
+  changed: { icon: 'arrow-clockwise', text: 'edaV2.state.changed', title: 'edaV2.state.changed.title' },
   notrun: { icon: 'hourglass-medium', text: 'edaV2.state.notrun', title: 'edaV2.state.notrun.title' },
   coming: { icon: 'lock-simple', text: 'edaV2.state.coming', title: 'edaV2.state.coming.title' },
   na: { icon: 'dot-outline-fill', text: 'edaV2.state.na', title: 'edaV2.state.na' },
@@ -102,13 +103,17 @@ export function neededOn(view: Pick<EdaView, 'probes'>, probe: ProbeKey, field: 
   return shown?.needed === true && shown.applies.needs.includes(field);
 }
 
-/** The state of a cell: one EDA-Probe on one field. */
+/**
+ * The state of a cell: one EDA-Probe on one field. A result made with other settings for every field than the EDA-Probe
+ * is set on now is changed since its run, before any reading of it: it is to run again (DEC-ED-77).
+ */
 export function cellState(view: Pick<EdaView, 'probes'>, probe: ProbeKey, field: EdaField): CellState {
   if (!fitsCell(probe, field)) return 'na';
   const shown = probeOf(view, probe);
   if (!PROBES[probe].runs || shown?.runs === false) return 'coming';
   const result = resultOf(view, probe, field.name);
   if (result) {
+    if (result.outdated) return 'changed';
     const yours = result.yours?.reading;
     if (yours) return yours;
     return asksReading(probe, result) ? 'toread' : 'nothing';

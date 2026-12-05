@@ -183,7 +183,7 @@
   .st-na { color: color-mix(in srgb, var(--text-muted) 55%, transparent); font-size: 14px; }
   .st-open, .st-coming { color: color-mix(in srgb, var(--text-muted) 75%, transparent); }
   .st-needed, .st-toread { color: var(--signal-warn); }
-  .st-notrun { color: var(--text-secondary); }
+  .st-notrun, .st-changed { color: var(--text-secondary); }
   .st-nothing { color: var(--text-muted); }
   .st-expected { color: var(--col-teal-ink); }
   .st-known { color: var(--col-slate); }

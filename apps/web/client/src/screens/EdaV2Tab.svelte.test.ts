@@ -126,13 +126,23 @@ describe('the tab EDA of a Resource (edaV2)', () => {
     await waitFor(() => expect(onview).toHaveBeenCalledOnce());
   });
 
-  it('runs an EDA-Probe on a field with the fields it is set on already, so that their results stay', async () => {
+  it('runs an EDA-Probe on this field alone, set on the fields it is set on already, whose results stay (DEC-ED-77)', async () => {
     const view = viewOf({ grainHolds: GRAIN, nullsPerKeyField: NULLS });
     const { client, onview } = show(view, { probe: 'nullsPerKeyField', field: 'lead_count' }, [{ state: 'ran', eda: view }]);
-    expect(screen.getByText('It runs again on the 2 other fields it is set on too, so that their results stay.', { exact: false })).toBeTruthy();
+    expect(screen.getByText('It reads this field over the whole history of the table', { exact: false })).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Apply and run' }));
-    expect(client.run).toHaveBeenCalledWith('r2', 'nullsPerKeyField', expect.objectContaining({ fields: ['week_start', 'lead_source', 'lead_count'] }));
+    expect(client.run).toHaveBeenCalledWith('r2', 'nullsPerKeyField', expect.objectContaining({ fields: ['week_start', 'lead_source', 'lead_count'], runOn: ['lead_count'] }));
     await waitFor(() => expect(onview).toHaveBeenCalledOnce());
+  });
+
+  it('shows of a field its own last run, and asks to run again a result its settings changed since (DEC-ED-77)', async () => {
+    const own = { at: '2026-11-20T08:15:00Z', by: { id: '3', name: 'Dirk Vos' }, bytes: 120_000 };
+    const outdated = { ...NULLS, results: NULLS.results.map((result) => (result.subject === 'lead_source' ? { ...result, ran: own, outdated: true } : result)) };
+    show(viewOf({ grainHolds: GRAIN, nullsPerKeyField: outdated }), { probe: 'nullsPerKeyField', field: 'lead_source' });
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toContain('Changed since its run');
+    expect(screen.getByText(/Dirk Vos/)).toBeTruthy();
+    expect(screen.queryByText(/An Claes/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Run again' }).className).toContain('primary');
   });
 
   it('applies an EDA-Probe to a field for the first time, and asks for approval above what runs freely', async () => {

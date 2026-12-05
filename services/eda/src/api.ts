@@ -61,17 +61,20 @@ const READINGS: readonly OwnerReading[] = ['expected', 'known', 'problem'];
 const CONFIRMED = 3;
 
 /**
- * The fields and parameters of a run, the selection of rows it runs on (OP-ED-12), and whether the User approves what
- * it reads; a string says what does not fit.
+ * The fields and parameters of a run, the fields of those it runs on now (DEC-ED-77), the selection of rows it runs on
+ * (OP-ED-12), and whether the User approves what it reads; a string says what does not fit.
  */
-export function parseRun(body: unknown): { fields?: string[]; params?: Record<string, unknown>; selection?: Selection; approve: boolean } | string {
+export function parseRun(body: unknown): { fields?: string[]; runOn?: string[]; params?: Record<string, unknown>; selection?: Selection; approve: boolean } | string {
   if (body === undefined || body === null) return { approve: false };
   if (typeof body !== 'object' || Array.isArray(body)) return 'Send a JSON object.';
-  const { fields, params, selection, approve = false, ...rest } = body as Record<string, unknown>;
+  const { fields, runOn, params, selection, approve = false, ...rest } = body as Record<string, unknown>;
   const unknown = Object.keys(rest)[0];
   if (unknown !== undefined) return `A run has no field ${unknown}.`;
   if (fields !== undefined && (!Array.isArray(fields) || !fields.every((field) => typeof field === 'string') || fields.length > 1000)) {
     return 'fields is a list of the names of fields.';
+  }
+  if (runOn !== undefined && (!Array.isArray(runOn) || runOn.length === 0 || !runOn.every((field) => typeof field === 'string') || runOn.length > 1000)) {
+    return 'runOn is a list of the names of the fields to run on, at least one.';
   }
   if (params !== undefined && (typeof params !== 'object' || params === null || Array.isArray(params))) return 'params is a JSON object.';
   if (typeof approve !== 'boolean') return 'approve is true or false.';
@@ -79,6 +82,7 @@ export function parseRun(body: unknown): { fields?: string[]; params?: Record<st
   if (typeof rows === 'string') return rows;
   return {
     ...(fields === undefined ? {} : { fields: fields as string[] }),
+    ...(runOn === undefined ? {} : { runOn: runOn as string[] }),
     ...(params === undefined ? {} : { params: params as Record<string, unknown> }),
     ...(rows === undefined ? {} : { selection: rows }),
     approve,
@@ -326,8 +330,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   // Adds an EDA-Probe if it is not yet, with its fields and parameters, and runs it through query as the User
-  // (FR-ED-06, TR-ED-03, TR-ED-04): the EDA as it is after, or what the Pre-flight asks. On a selection of rows it runs
-  // on those rows only, and changes nothing of the EDA-Probe: it answers with the run itself (OP-ED-12).
+  // (FR-ED-06, TR-ED-03, TR-ED-04): the EDA as it is after, or what the Pre-flight asks. With runOn, it is set on its
+  // fields and runs on those of them only, and on any it was not set on yet; the others keep the result of their own
+  // last run (DEC-ED-77). On a selection of rows it runs on those rows only, and changes nothing of the EDA-Probe: it
+  // answers with the run itself (OP-ED-12).
   app.post<{ Params: { id: string; probe: string }; Body: unknown }>('/resources/:id/eda/probes/:probe/runs', async (request, reply) => {
     const probe = request.params.probe;
     if (!isProbe(probe)) return reply.code(404).send(NO_PROBE);
@@ -350,7 +356,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const runner = RUNNERS[probe];
       const again = asked.fields === undefined;
       const added =
-        again || runner?.mergesKept || selection.where.some((condition) => condition.kind === 'saysNothing') ? (await edas.state(eda.id)).probes : [];
+        again || runner?.mergesKept || asked.runOn !== undefined || selection.where.some((condition) => condition.kind === 'saysNothing') ? (await edas.state(eda.id)).probes : [];
       let given: { fields?: string[]; params?: Record<string, unknown> } = asked;
       const own = added.find((one) => one.probe === probe);
       const kept = again ? own : undefined;
@@ -361,8 +367,20 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         return reply.code(setting.problem === 'invalid' ? 400 : 422).send({ error: setting.problem === 'invalid' ? 'invalid_request' : 'cannot_run', message: setting.message });
       }
       if (!runner) return reply.code(422).send({ error: 'cannot_run', message: 'Data Hub does not run this EDA-Probe yet.' });
-      // A field it is set on without a rule is not covered: the run waits for one (DEC-ED-30).
-      const waiting = runner.waitsFor?.(setting) ?? [];
+      // The fields it runs on now (DEC-ED-77): those asked, of the fields it is set on, and those it was not set on yet,
+      // which have no result of their own; all of them without runOn, and the whole grain for The grain holds.
+      const stranger = asked.runOn?.find((field) => !setting.fields.includes(field));
+      if (stranger !== undefined) {
+        return reply.code(400).send({ error: 'invalid_request', message: `runOn names ${stranger}, which this run of ${PROBES[probe].name} is not set on.` });
+      }
+      const before = own?.fields ?? [];
+      const runOn =
+        asked.runOn === undefined || PROBES[probe].target === 'grain'
+          ? setting.fields
+          : setting.fields.filter((field) => asked.runOn?.includes(field) || (isWholeTable(selection) && !before.includes(field)));
+      const part = { fields: runOn, params: setting.params };
+      // A field it runs on without a rule is not covered: the run waits for one (DEC-ED-30).
+      const waiting = runner.waitsFor?.(part) ?? [];
       if (waiting.length > 0) {
         return reply.code(409).send({
           error: 'needs_rule',
@@ -372,13 +390,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       }
       // Relationships hold matches each field against a list over the whole history of both: a field without a list is
       // left out of the run, and stays set (DEC-ED-60, DEC-ED-61, TR-ED-16).
-      let run = setting;
+      let run = part;
       let relations: Record<string, RelationField> | undefined;
       if (probe === 'relationshipsHold') {
         if (!isWholeTable(selection)) {
           return reply.code(400).send({ error: 'invalid_request', message: `${PROBES[probe].name} runs on the whole history of the Resource and its lists (DEC-ED-61).` });
         }
-        const prepared = await relationsForRun(request, source, setting.fields, setting.params);
+        const prepared = await relationsForRun(request, source, part.fields, setting.params);
         if (prepared.covered.length === 0) {
           return reply.code(409).send({
             error: 'no_list',
@@ -423,7 +441,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         probe,
         fields: run.fields,
         params: run.params,
-        // Set on every field it was set on, also those left out of this run (DEC-ED-60).
+        // Set on every field it was set on, also those left out of this run (DEC-ED-60, DEC-ED-77).
         setOn: setting.fields,
         selection,
         ranBy: whoOf(request),
@@ -608,13 +626,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       }
 
       // As a run of it writes it: the fields and parameters of its last run, the field asked alone, on the rows of the
-      // finding, a field saying nothing by the lists of the Disguised nulls of this EDA (DEC-ED-35). A segment opens as
-      // the query of its field narrowed to its filter, on the bins its field had on all rows (DEC-ED-71, DEC-ED-73).
+      // finding, a field saying nothing by the lists of the Disguised nulls of this EDA (DEC-ED-35). A field opens as the
+      // last run on it ran it, with its parameters then (DEC-ED-77). A segment opens as the query of its field narrowed
+      // to its filter, on the bins its field had on all rows (DEC-ED-71, DEC-ED-73).
       const fields = segment ? [segment.field] : asked.field === null ? last.fields : [asked.field];
+      const own = asked.field === null ? undefined : last.results.find((result) => result.subject === asked.field)?.ran;
+      const ranAt = own?.at ?? last.ranAt;
       const disguised = disguisedOf(state.probes.find((one) => one.probe === 'disguisedNulls')?.params);
       const rows = asked.finding?.selection ?? last.selection ?? WHOLE_TABLE;
       const selection = segment ? { ...rows, where: [...rows.where, segment.filter] } : rows;
-      const params = segment ? segmentParamsOf(last.results.find((result) => result.subject === segment.field)?.data) : last.params;
+      const params = segment ? segmentParamsOf(last.results.find((result) => result.subject === segment.field)?.data) : (own?.params ?? last.params);
       // Relationships hold reads the lists its last run matched each field against, as far as the User still sees them
       // (TR-ED-16).
       let relations: Record<string, RelationField> | undefined;
@@ -635,7 +656,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       };
       let sql: string;
       try {
-        sql = readableSql({ probe, runner, context, field: asked.field, finding: asked.finding, ranAt: last.ranAt, ...(segment ? { segment } : {}) });
+        sql = readableSql({ probe, runner, context, field: asked.field, finding: asked.finding, ranAt, ...(segment ? { segment } : {}) });
       } catch (error) {
         if (error instanceof RelationUnfit) return reply.code(400).send({ error: 'invalid_request', message: error.message });
         // checkSelection lets no such value through; should one get past it, it is refused, never kept.
@@ -644,7 +665,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         return reply.code(400).send({ error: 'invalid_request', message: 'A condition of the finding does not fit this Resource.' });
       }
 
-      const origin: EdaOrigin = { resource: source.resource.id, probe, field: asked.field, finding: asked.finding, ranAt: last.ranAt.toISOString() };
+      const origin: EdaOrigin = { resource: source.resource.id, probe, field: asked.field, finding: asked.finding, ranAt: ranAt.toISOString() };
       let answer: OpenInQueryAnswer;
       try {
         answer = await query.open(

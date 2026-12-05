@@ -2,7 +2,7 @@ import { WHOLE_TABLE } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import type { Eda, EdaState, Run } from './edas.js';
 import { CREDIT, WEEKLY } from './testing.js';
-import { explorable, runView, viewOf } from './view.js';
+import { explorable, outdatedOf, runView, viewOf } from './view.js';
 
 const AN = { id: '101', name: 'An Claes' };
 const eda: Eda = {
@@ -106,6 +106,47 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
       selection: { where: [{ kind: 'saysNothing', field: 'lead_channel' }] },
       results: [{ subject: 'lead_source', data: { rows: 2, empty: 1, role: 'groupedBy' }, reading: 'look', yours: null }],
     });
+  });
+
+  it('shows of each result of a last run the run it comes from, and whether a setting for every field changed since (DEC-ED-77)', () => {
+    const older = new Date('2026-11-20T09:30:00Z');
+    const ran = (at: Date, params: Record<string, unknown>) => ({ runId: `run-${at.getTime()}`, at, by: AN, bytes: 900, params });
+    const state: EdaState = {
+      probes: [{ probe: 'volumeOverTime', fields: ['week_start', 'loaded_at'], params: {}, addedBy: AN, addedAt: older }],
+      lastRuns: [
+        {
+          id: 'run-3',
+          probe: 'volumeOverTime',
+          fields: ['week_start', 'loaded_at'],
+          params: {},
+          selection: WHOLE_TABLE,
+          ranBy: AN,
+          ranAt,
+          bytes: 900,
+          queryRunId: 'q-20261121-4c2e1c',
+          results: [
+            { subject: 'week_start', data: { unit: 'week', empty: [], periods: [] } as never, reading: 'expected', ran: ran(ranAt, {}) },
+            { subject: 'loaded_at', data: { unit: 'day', empty: [], periods: [] } as never, reading: 'expected', ran: ran(older, { measure: null }) },
+          ],
+        },
+      ],
+      readings: [],
+    };
+    const volume = viewOf(WEEKLY, CREDIT, eda, state).probes.find((probe) => probe.key === 'volumeOverTime');
+    expect(volume?.complete).toBe(true);
+    expect(volume?.lastRun?.results.map(({ subject, ran, outdated }) => ({ subject, ran, outdated }))).toEqual([
+      { subject: 'week_start', ran: { at: '2026-11-21T09:30:00.000Z', by: AN, bytes: 900 }, outdated: undefined },
+      // Counted by rows, while Volume over time sums the field that adds up now.
+      { subject: 'loaded_at', ran: { at: '2026-11-20T09:30:00.000Z', by: AN, bytes: 900 }, outdated: true },
+    ]);
+    // The default of a setting is the same setting given: the field that adds up, weighed or summed.
+    const at = ranAt;
+    expect(outdatedOf(WEEKLY, 'volumeOverTime', {})(ran(at, { measure: 'lead_count' }))).toBe(false);
+    expect(outdatedOf(WEEKLY, 'distributionOfCategories', { weighedBy: null })(ran(at, {}))).toBe(true);
+    expect(outdatedOf(WEEKLY, 'disguisedNulls', { lists: { text: ['n/a'] } })(ran(at, { lists: { text: ['n/a'] } }))).toBe(false);
+    expect(outdatedOf(WEEKLY, 'disguisedNulls', { lists: { text: ['n/a'] } })(ran(at, {}))).toBe(true);
+    // A setting of one field changes with a run on that field: never outdated.
+    expect(outdatedOf(WEEKLY, 'distributionOfNumbers', { width: { lead_count: 5 } })(ran(at, {}))).toBe(false);
   });
 
   it('becomes Explored only in progress, with every needed EDA-Probe complete and at least one (FR-ED-12)', () => {

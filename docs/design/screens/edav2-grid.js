@@ -73,10 +73,11 @@ window.EDAV2 = (() => {
     expected: { icon: 'ph-fill ph-check-circle', label: 'Expected', title: 'Read as Expected' },
     known: { icon: 'ph-fill ph-bookmark-simple', label: 'Known', title: 'Read as Known' },
     open: { icon: 'ph ph-circle', label: 'Not applied', title: 'Not applied' },
+    changed: { icon: 'ph ph-arrow-clockwise', label: 'Changed since its run', title: 'Its settings changed since it ran on this field: run it again' },
     notrun: { icon: 'ph ph-hourglass-medium', label: 'Not run', title: 'Applied, not run yet' },
     na: { icon: 'ph-fill ph-dot-outline', label: 'Does not apply', title: 'Does not apply to this field' },
   };
-  const GROUPS = [['Needs you', ['needed', 'toread', 'problem']], ['Fine', ['nothing', 'expected', 'known']], ['Not done yet', ['open', 'notrun']]];
+  const GROUPS = [['Needs you', ['needed', 'toread', 'problem']], ['Fine', ['nothing', 'expected', 'known']], ['Not done yet', ['open', 'changed', 'notrun']]];
   const icon = (s) => `<i class="st st-${s} ${STATES[s].icon}" aria-hidden="true"></i>`;
   const KIND = { date: 'date', text: 'text', id: 'identifier', number: 'number', boolean: 'yes or no' };
 
@@ -98,7 +99,7 @@ window.EDAV2 = (() => {
       ],
       cells: {
         week_start: { daterange: 'expected', volume: 'problem', nulls: 'expected', disguised: 'nothing', impossible: 'nothing' },
-        loaded_at: { daterange: 'nothing', volume: 'known' },
+        loaded_at: { daterange: 'nothing', volume: 'changed' },
         lead_source: { nulls: 'nothing', disguised: 'toread', categories: 'expected', impossible: 'needed', relationships: 'expected' },
         office_id: { nulls: 'notrun', relationships: 'known' },
         lead_count: { nulls: 'nothing', disguised: 'nothing', numbers: 'toread', impossible: 'expected', spread: 'needed' },

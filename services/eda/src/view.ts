@@ -10,13 +10,17 @@ import {
   neededOf,
   PROBES,
   probesFor,
+  type ProbeKey,
   type ProbeView,
   type ResultView,
   type RunCover,
   type RunView,
 } from '@datahub/contracts/eda';
 import type { EdaSource } from './catalogue.js';
-import type { Eda, EdaState, Reading, Run } from './edas.js';
+import type { Eda, EdaState, RanOf, Reading, Run } from './edas.js';
+import { weighedByOf } from './probes/categories.js';
+import { disguisedOf } from './probes/selection.js';
+import { measureOf } from './probes/volume.js';
 
 /** How many needed EDA-Probes a Resource has and how many are complete, from the fields its EDA-Probes last ran on. */
 export type NeededOf = (resource: EdaResource, runs: readonly RunCover[]) => { total: number; complete: number };
@@ -27,7 +31,10 @@ export type NeededOf = (resource: EdaResource, runs: readonly RunCover[]) => { t
  */
 export const NEEDED: NeededOf = neededOf;
 
-/** What each EDA-Probe last ran on, which is what it covers (DEC-ED-17, DEC-ED-21). */
+/**
+ * What each EDA-Probe last ran on, which is what it covers (DEC-ED-17, DEC-ED-21): each field by its own last run, an
+ * outdated result too (DEC-ED-77).
+ */
 export const coversOf = (state: EdaState): RunCover[] => state.lastRuns.map((run) => ({ probe: run.probe, fields: run.fields }));
 
 /** Whether an EDA in progress is to become Explored: every needed EDA-Probe complete, and at least one needed (FR-ED-12). */
@@ -35,19 +42,47 @@ export function explorable(eda: Pick<Eda, 'status'>, needed: { total: number; co
   return eda.status === 'inProgress' && needed.total > 0 && needed.complete === needed.total;
 }
 
-/** A result as the tab Steps shows it, with the reading of who works on the EDA, if given (FR-ED-11). */
-function resultView(run: Run, readings: readonly Reading[]): ResultView[] {
-  return run.results.map((result) => {
+/**
+ * The settings of an EDA-Probe that hold for every field it is set on, as a run takes them (DEC-ED-77): the measure of
+ * Volume over time, what Distribution of categories weighs by, and the lists of Disguised nulls. A run on one field
+ * changes them for all, so the result of another field made with other values is outdated.
+ */
+const WIDE: Partial<Record<ProbeKey, (source: EdaSource, params: Record<string, unknown>) => unknown>> = {
+  volumeOverTime: measureOf,
+  distributionOfCategories: weighedByOf,
+  disguisedNulls: (_source, params) => disguisedOf(params),
+};
+
+/** Whether a result of an EDA-Probe was made with other values of its settings for every field than it is set on now. */
+export function outdatedOf(source: EdaSource, probe: ProbeKey, params: Record<string, unknown>): (ran: RanOf) => boolean {
+  const wide = WIDE[probe];
+  if (!wide) return () => false;
+  const now = JSON.stringify(wide(source, params));
+  return (ran) => JSON.stringify(wide(source, ran.params)) !== now;
+}
+
+/**
+ * A result as the tab Steps shows it, with the reading of who works on the EDA, if given (FR-ED-11), and in a last run
+ * the run it comes from, and whether it is outdated (DEC-ED-77).
+ */
+function resultView(run: Run, readings: readonly Reading[], outdated: (ran: RanOf) => boolean): ResultView[] {
+  return run.results.map(({ ran, ...result }) => {
     const yours = readings.find((reading) => reading.probe === run.probe && reading.subject === result.subject);
-    return { ...result, yours: yours ? { reading: yours.reading, by: yours.by, at: yours.at.toISOString() } : null };
+    return {
+      ...result,
+      yours: yours ? { reading: yours.reading, by: yours.by, at: yours.at.toISOString() } : null,
+      ...(ran ? { ran: { at: ran.at.toISOString(), by: ran.by, bytes: ran.bytes } } : {}),
+      ...(ran && outdated(ran) ? { outdated: true } : {}),
+    };
   });
 }
 
 /**
  * A run as the tab Steps shows it, with the rows it ran on, the whole table too (OP-ED-12). The readings given are of
- * the results of the last run on the whole table: a run on a selection is shown without them.
+ * the results of the last run on the whole table: a run on a selection is shown without them. Given, `outdated` says of
+ * a result of a last run whether it is to run again (DEC-ED-77).
  */
-export function runView(run: Run, readings: readonly Reading[]): RunView {
+export function runView(run: Run, readings: readonly Reading[], outdated: (ran: RanOf) => boolean = () => false): RunView {
   return {
     id: run.id,
     ranAt: run.ranAt.toISOString(),
@@ -56,7 +91,7 @@ export function runView(run: Run, readings: readonly Reading[]): RunView {
     fields: run.fields,
     params: run.params,
     selection: run.selection,
-    results: resultView(run, run.selection.where.length === 0 ? readings : []),
+    results: resultView(run, run.selection.where.length === 0 ? readings : [], outdated),
   };
 }
 
@@ -81,7 +116,7 @@ export function viewOf(source: EdaSource, collection: { id: string; name: string
       applies: appliesTo(key, resource),
       fields: added?.fields ?? [],
       params: added?.params ?? {},
-      lastRun: last ? runView(last, state.readings) : null,
+      lastRun: last ? runView(last, state.readings, outdatedOf(source, key, added?.params ?? last.params)) : null,
     };
   });
   return {
