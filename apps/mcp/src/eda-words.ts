@@ -209,7 +209,7 @@ function disguisedSentence(results: readonly ResultView[]): string {
 // ----------------------------------------------------------------------------------------------------------------
 // Volume over time, with empty periods (FR-ED-09)
 
-/** The calmest block it gives, the smallest, of the sum where it has a measure, else of the rows. */
+/** The calmest block it gives, the smallest, of the rows (DEC-ED-81). */
 const smallestOf = (result: VolumeResult) => [...result.units].sort((a, b) => a.days - b.days)[0];
 
 /** The volume of one date in a sentence: its empty periods, its average, and a dip worth a look. */
@@ -704,10 +704,9 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
           const last = data.periods.at(-1)?.start;
           const smallest = smallestOf(data);
           const without = data.empty.length === 0 ? '0' : `${number(data.empty.length)}, the first from ${periodDay(data.empty[0] as string)}`;
-          const about = smallest ? `${number(smallest.average)} per ${data.unit}${data.measure ? `, the sum of ${data.measure}` : ', in rows'}` : '–';
+          const about = smallest ? `${number(smallest.average)} per ${data.unit}, in rows` : '–';
           const current = data.current ? ` The current ${data.unit}, from ${periodDay(data.current)}, is not complete yet.` : '';
-          const measure = data.measure ? ` It counts the sum of ${code(data.measure)}.` : ' It counts rows.';
-          return row(result, [first && last ? `${periodDay(first)} – ${periodDay(last)}` : '–', without, about], data.empty.length > 0 ? 'a period without rows is almost always a break' : null, `${volumeSentence(data)}${measure}${current}`);
+          return row(result, [first && last ? `${periodDay(first)} – ${periodDay(last)}` : '–', without, about], data.empty.length > 0 ? 'a period without rows is almost always a break' : null, `${volumeSentence(data)} It counts rows.${current}`);
         }),
       };
     case 'distributionOfNumbers':
@@ -814,6 +813,11 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
     case 'volumeOverTime': {
       const { periods, ...rest } = data as VolumeResult;
       return { ...rest, first: periods[0]?.start ?? null, last: periods.at(-1)?.start ?? null, periods: periods.length };
+    }
+    case 'dateRange': {
+      // Its rows per day of the last 8 weeks are drawn by the chart, and stay in Data Hub.
+      const { recent, ...rest } = data as DateRangeResult;
+      return recent === undefined ? rest : { ...rest, recent: recent.length };
     }
     case 'distributionOfNumbers': {
       const { bins: _bins, start: _start, ...rest } = data as DistributionResult;

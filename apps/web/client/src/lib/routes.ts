@@ -42,6 +42,35 @@ export interface EdaCell {
    * browser, after Open in Query, comes back to it, showing its last run without running it again.
    */
   readonly query?: string;
+  /**
+   * The part of its result a query of the query sheet is on, in place of `query` (DEC-ED-86, DEC-ED-92): what the chart
+   * shows (`view`), what is selected on it (`sel`), a period between two dates of Date range (`period`) or a value off
+   * its step (`off`), each from a day to a day. Back from Query, the cell shows that part again and opens its query
+   * without running it.
+   */
+  readonly part?: EdaPart;
+}
+
+/** A part of the result of a cell its query is on, from its first day to its last (DEC-ED-86, DEC-ED-92). */
+export interface EdaPart {
+  readonly kind: 'view' | 'sel' | 'period' | 'off';
+  readonly from: string;
+  readonly to: string;
+}
+
+/** A part as the address holds it: `view:2026-01-01~2026-03-31`. */
+export const partTag = (part: EdaPart): string => `${part.kind}:${part.from}~${part.to}`;
+
+/** A part from the address, or undefined when it is none. */
+export function partOf(tag: string): EdaPart | undefined {
+  const [, kind, from, to] = /^(view|sel|period|off):(\d{4}-\d{2}-\d{2})~(\d{4}-\d{2}-\d{2})$/.exec(tag) ?? [];
+  return (kind === 'view' || kind === 'sel' || kind === 'period' || kind === 'off') && from && to && from <= to ? { kind, from, to } : undefined;
+}
+
+/** How a query of edaV2 opens in the query sheet: on a part of the result, kept in the address; run, or showing its last run. */
+export interface EdaSheetHow {
+  readonly part?: EdaPart;
+  readonly run?: boolean;
 }
 
 export type Route =
@@ -100,9 +129,12 @@ export const myPagePath = (tab: MyPageTab): string => (tab === 'profile' ? '/me'
 export const resourcePath = (id: string, at?: ResourceSpot): string => `/resources/${encodeURIComponent(id)}${at ? `/${at}` : ''}`;
 /** The tab EDA of a Resource (edaV2): its grid, with the row of a field marked when it comes back from a cell of it. */
 export const edaTabPath = (id: string, field?: string): string => `${resourcePath(id, 'eda')}${field ? `?${new URLSearchParams({ field })}` : ''}`;
-/** A cell of edaV2 on the tab EDA of a Resource: one EDA-Probe on one field; with a query, that query in the query sheet over it (DEC-ED-80). */
-export const edaCellPath = (id: string, probe: ProbeKey, field: string, query?: string): string =>
-  `${resourcePath(id, 'eda')}/${probe}/${encodeURIComponent(field)}${query ? `?query=${encodeURIComponent(query)}` : ''}`;
+/**
+ * A cell of edaV2 on the tab EDA of a Resource: one EDA-Probe on one field; with a query, that query in the query sheet
+ * over it (DEC-ED-80), named by its ID or by the part of the result it is on.
+ */
+export const edaCellPath = (id: string, probe: ProbeKey, field: string, query?: string | EdaPart): string =>
+  `${resourcePath(id, 'eda')}/${probe}/${encodeURIComponent(field)}${query ? `?query=${encodeURIComponent(typeof query === 'string' ? query : partTag(query))}` : ''}`;
 /** Groups, and one Group opened in it (FR-UM-18). */
 export const GROUPS = '/groups';
 export const groupPath = (id: string): string => `${GROUPS}/${encodeURIComponent(id)}`;
@@ -362,9 +394,10 @@ export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_
       return { kind: 'notFound' };
     }
     try {
-      // The query open over it in the query sheet (DEC-ED-80).
+      // The query open over it in the query sheet (DEC-ED-80): by its ID, or by the part of the result it is on.
       const sheet = asked.get('query');
-      return { kind: 'resource', id: decodeURIComponent(celled), section: collections, at: 'eda', cell: { probe, field: decodeURIComponent(cellField), ...(sheet ? { query: sheet } : {}) } };
+      const part = sheet ? partOf(sheet) : undefined;
+      return { kind: 'resource', id: decodeURIComponent(celled), section: collections, at: 'eda', cell: { probe, field: decodeURIComponent(cellField), ...(part ? { part } : sheet ? { query: sheet } : {}) } };
     } catch {
       return { kind: 'notFound' };
     }

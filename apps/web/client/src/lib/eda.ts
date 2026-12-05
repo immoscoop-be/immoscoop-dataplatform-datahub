@@ -836,11 +836,10 @@ export function periodDay(start: string, language: 'nl' | 'en'): string {
 export const BLOCKS = [7, 14, 21, 28] as const;
 export type BlockDays = (typeof BLOCKS)[number];
 
-/** One block of the chart: when it starts, its rows and the sum of its measure, and whether it is empty or current. */
+/** One block of the chart: when it starts, its rows, and whether it is empty or current. */
 export interface VolumeBlock {
   start: string;
   rows: number;
-  sum: number | null;
   /** A period in it has no row at all, between the first and the last. */
   empty: boolean;
   /** It holds the current period, not complete yet. */
@@ -866,9 +865,8 @@ export function volumeBlocks(result: Pick<VolumeResult, 'periods' | 'empty' | 'c
   const blocks = new Map<number, VolumeBlock>();
   for (const period of result.periods) {
     const index = Math.floor((dayOf(period.start) - anchor) / (days * DAY));
-    const block = blocks.get(index) ?? { start: new Date(anchor + index * days * DAY).toISOString().slice(0, 10), rows: 0, sum: null, empty: false, current: false };
+    const block = blocks.get(index) ?? { start: new Date(anchor + index * days * DAY).toISOString().slice(0, 10), rows: 0, empty: false, current: false };
     block.rows += period.rows;
-    if (period.sum !== null) block.sum = (block.sum ?? 0) + period.sum;
     const day = period.start.slice(0, 10);
     if (empty.has(day)) block.empty = true;
     if (day === current) block.current = true;

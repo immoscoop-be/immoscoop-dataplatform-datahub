@@ -391,7 +391,7 @@ export interface NullsResult {
   role: TypeRole | null;
 }
 
-/** How calm the volume is in one unit (DEC-ED-23). */
+/** How calm the volume is in one unit (DEC-ED-23), as the current EDA shows it. */
 export interface VolumeUnit {
   days: 1 | 7 | 14 | 21 | 28;
   average: number;
@@ -403,20 +403,74 @@ export interface VolumeUnit {
   highest: { value: number; start: string };
 }
 
-/** Volume over time, per date it is set on. */
+/** The block sizes of Volume over time in days: a day, and 7, 14, 21 and 28 days from a Monday (DEC-ED-82, DEC-ED-83). */
+export const VOLUME_BLOCKS = [1, 7, 14, 21, 28] as const;
+export type VolumeBlock = (typeof VOLUME_BLOCKS)[number];
+
+/**
+ * The common numbers of the rows per block of one size, over the whole history (DEC-ED-83): only complete blocks, from
+ * a Monday, whose last day lies before today; a day without rows counts with 0. The standard deviation is that of a
+ * sample, over n − 1, and the quartiles lie between the two nearest values.
+ */
+export interface VolumeNumbers {
+  days: VolumeBlock;
+  /** How many complete blocks they are of. */
+  blocks: number;
+  average: number;
+  sd: number;
+  p25: number;
+  median: number;
+  p75: number;
+}
+
+/** What a strange case of Volume over time is (DEC-ED-84): more rows than the days around it, fewer, or none at all. */
+export type StrangeKind = 'higher' | 'lower' | 'none';
+
+/**
+ * A strange case of Volume over time (DEC-ED-84, DEC-ED-93): a day, or strange days of one kind in a row, outside
+ * P25 − 1.5 × IQR to P75 + 1.5 × IQR of the 28 days around it, with the weekly rhythm taken out.
+ */
+export interface StrangeCase {
+  kind: StrangeKind;
+  /** Its first and its last day, both counted, `YYYY-MM-DD`. */
+  from: string;
+  until: string;
+  /** How many days it holds, and the rows on them together. */
+  days: number;
+  rows: number;
+  /**
+   * What the 14 days before it and the 14 after it usually have, turned back into rows a day on its own weekdays
+   * (DEC-ED-93 (3)): their P25, median and P75.
+   */
+  usual: { p25: number; median: number; p75: number };
+  /** How far it lies outside the middle half of the days around it, in IQRs: the list shows the most strange first. */
+  score: number;
+}
+
+/**
+ * Volume over time, per date it is set on (DEC-ED-81): the rows per day of the date, never the sum of a field. The
+ * parts from `today` on are those of edaV2 (DEC-ED-83, DEC-ED-84, DEC-ED-93); a result made before 5 Dec 2026 does not
+ * have them, nor one kept from before the measure went, which may hold `measure` and a `sum` per period still.
+ */
 export interface VolumeResult {
-  /** The unit of its date: a day, or a week from a Monday for the period of an aggregate. */
+  /** The unit it counts per: a day. A result made before DEC-ED-81 may count per week, for the period of an aggregate. */
   unit: 'day' | 'week';
-  /** The field that adds up, whose sum is the volume, if any. */
-  measure: string | null;
-  /** Every period from the first to the last, in order, with its rows and the sum of its measure. */
-  periods: { start: string; rows: number; sum: number | null }[];
-  /** The periods without any row between the first and the last. */
+  /** Every day from the first to the last, in order, with its rows. */
+  periods: { start: string; rows: number }[];
+  /** The days without any row between the first and the last, today not counted. */
   empty: string[];
-  /** The current period, not complete yet, if the data reaches it. */
+  /** Today, when the data reaches it: not complete yet. */
   current: string | null;
-  /** How calm it is per unit, of the sum where it has a measure, else of the rows. */
+  /** How calm it is per unit, as the current EDA shows it (DEC-ED-23). */
   units: VolumeUnit[];
+  /** The day it ran, `YYYY-MM-DD`, in the time zone of Immoscoop. */
+  today?: string;
+  /** What a complete day with rows usually has: the P25 and the P75 of their rows; null without any. */
+  usual?: { p25: number; p75: number } | null;
+  /** The common numbers per block size, those without a complete block left out (DEC-ED-83). */
+  numbers?: VolumeNumbers[];
+  /** The strange cases, the most strange first (DEC-ED-84). */
+  strange?: StrangeCase[];
 }
 
 /** Distribution of numbers, per field. */
@@ -469,9 +523,60 @@ export interface CategoriesResult {
   small: number;
 }
 
-/** Date range, per date it is set on (DEC-ED-34). */
+/** The step a date takes (DEC-ED-91, DEC-ED-94): a day, a week on one weekday, or a month on its 1st. */
+export const DATE_STEPS = ['day', 'week', 'month'] as const;
+export type DateStep = (typeof DATE_STEPS)[number];
+
+/**
+ * The setting "Behind when older than" of Date range, per field (DEC-ED-90): its values, in the order offered, each
+ * with its days; the limit lies that many days before today.
+ */
+export const BEHIND_LIMITS = { aDay: 1, twoDays: 2, aWeek: 7, twoWeeks: 14, aMonth: 30, twoMonths: 61 } as const;
+export type BehindLimit = keyof typeof BEHIND_LIMITS;
+export const BEHIND_LIMIT_KEYS = Object.keys(BEHIND_LIMITS) as BehindLimit[];
+
+/** Its default, which follows the step of the date (DEC-ED-90): two days, two weeks or two months. */
+export const BEHIND_DEFAULT: Readonly<Record<DateStep, BehindLimit>> = { day: 'twoDays', week: 'twoWeeks', month: 'twoMonths' };
+
+/** Whether a value is a value of the setting Behind when older than. */
+export const isBehindLimit = (value: unknown): value is BehindLimit => typeof value === 'string' && Object.hasOwn(BEHIND_LIMITS, value);
+
+/** A day, `YYYY-MM-DD`, that many days later; earlier for a negative number. */
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The ISO weekday of a day, `YYYY-MM-DD`: 1 for a Monday to 7 for a Sunday. */
+export function isoWeekday(day: string): number {
+  return ((new Date(Date.parse(`${day}T00:00:00Z`)).getUTCDay() + 6) % 7) + 1;
+}
+
+/** The step a day falls in: the day itself, the Monday of its week, or the 1st of its month. */
+export function stepStart(step: DateStep, day: string): string {
+  if (step === 'week') return addDays(day, 1 - isoWeekday(day));
+  if (step === 'month') return `${day.slice(0, 8)}01`;
+  return day;
+}
+
+/** How many whole steps lie from one step to another, both the start of a step. */
+export function stepsBetween(step: DateStep, from: string, to: string): number {
+  if (step === 'month') return (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  return step === 'week' ? Math.round(days / 7) : days;
+}
+
+/** The rows of a day, `YYYY-MM-DD`. */
+export interface DayRows {
+  day: string;
+  rows: number;
+}
+
+/**
+ * Date range, per date it is set on (DEC-ED-34, DEC-ED-87 to DEC-ED-94). The parts from `today` on are those of edaV2;
+ * a result made before 5 Dec 2026 does not have them.
+ */
 export interface DateRangeResult {
-  /** The unit of its date: a day, or a week from a Monday for the period of an aggregate. */
+  /** The unit of its date as the current EDA counts it: a day, or a week from a Monday for the period of an aggregate. */
   unit: 'day' | 'week';
   /** Its first and last value, as a day; null when it holds no value. */
   first: string | null;
@@ -485,6 +590,67 @@ export interface DateRangeResult {
   /** The Reliable Since of the Resource Card, as a day, if it gives one, and how many periods lie before it. */
   reliableSince: string | null;
   beforeReliable: number | null;
+  /** The day it ran, `YYYY-MM-DD`, in the time zone of Immoscoop. */
+  today?: string;
+  /** The step the date takes (DEC-ED-91): a week or a month when at least 99% of its values are on it (DEC-ED-94). */
+  step?: DateStep;
+  /** Whether it has a time: at least 95% of its rows carry a time other than midnight (DEC-ED-94 (1)). */
+  timed?: boolean;
+  /**
+   * Its first value, and its last value up to today, `YYYY-MM-DDTHH:MM`, a moment in the time zone of Immoscoop and a
+   * date at midnight; null without one.
+   */
+  firstAt?: string | null;
+  lastAt?: string | null;
+  /** Its rows with a value, and those whose value carries a time other than midnight. */
+  rows?: number;
+  timedRows?: number;
+  /** How many different days it holds, and on how many different weekdays. */
+  values?: number;
+  weekdays?: number;
+  /** The ISO weekday most of its days fall on, 1 for a Monday: that of a week. Null without values. */
+  weekday?: number | null;
+  /** How many of its days are on its step: all for a day. */
+  onStep?: number;
+  /** The days off its step (DEC-ED-91): how many, their rows, and the 5 on the most rows. Null for a day. */
+  off?: { values: number; rows: number; top: DayRows[] } | null;
+  /** The rows whose value lies after today (DEC-ED-94 (4)), which Impossible values holds. */
+  after?: number;
+  /** The rows before the Reliable Since of the Resource Card; null without one. */
+  beforeRows?: number | null;
+  /**
+   * Its rows per day with rows from `recentFrom` to today, for the last 8 weeks (DEC-ED-89): `recentFrom` is the 1st of
+   * the month 55 days before today, so that a step of a week or a month starts in it too.
+   */
+  recentFrom?: string;
+  recent?: DayRows[];
+  /** The setting Behind when older than as it ran (DEC-ED-90). */
+  limit?: BehindLimit;
+}
+
+/** A result of Date range with what edaV2 shows. */
+export type DateRangeV2 = DateRangeResult & Required<Pick<DateRangeResult, 'today' | 'step' | 'timed' | 'firstAt' | 'lastAt' | 'rows' | 'timedRows' | 'values' | 'weekdays' | 'weekday' | 'onStep' | 'off' | 'after' | 'beforeRows' | 'recentFrom' | 'recent' | 'limit'>>;
+
+/** Whether a result of Date range holds what edaV2 shows, made on or after 5 Dec 2026. */
+export const isDateRangeV2 = (result: DateRangeResult): result is DateRangeV2 => result.step !== undefined && result.recent !== undefined;
+
+/** A result of Volume over time with what edaV2 shows. */
+export type VolumeV2 = VolumeResult & Required<Pick<VolumeResult, 'today' | 'usual' | 'numbers' | 'strange'>>;
+
+/** Whether a result of Volume over time holds what edaV2 shows, made on or after 5 Dec 2026. */
+export const isVolumeV2 = (result: VolumeResult): result is VolumeV2 => result.unit === 'day' && result.numbers !== undefined && result.strange !== undefined;
+
+/**
+ * The verdict of Date range under a setting of Behind when older than (DEC-ED-90): behind when its last value up to
+ * today lies before the limit, that many days before today; by how much in the whole steps between the step of its last
+ * value and the current step, those two not counted. Without any value up to today it is behind, by no number.
+ */
+export function dateRangeVerdict(result: Pick<DateRangeV2, 'today' | 'step' | 'lastAt'>, limit: BehindLimit): { behind: boolean; missing: number | null; limitDay: string } {
+  const limitDay = addDays(result.today, -BEHIND_LIMITS[limit]);
+  if (result.lastAt === null) return { behind: true, missing: null, limitDay };
+  const lastDay = result.lastAt.slice(0, 10);
+  const missing = Math.max(0, stepsBetween(result.step, stepStart(result.step, lastDay), stepStart(result.step, result.today)) - 1);
+  return { behind: lastDay < limitDay, missing, limitDay };
 }
 
 /**
@@ -1130,7 +1296,7 @@ export interface ResultView {
   ran?: { at: string; by: Who; bytes: number };
   /**
    * True when it was made with another value of a setting that holds for every field of its EDA-Probe than the one it is
-   * set on now, such as the measure of Volume over time: it is to run again on its field (DEC-ED-77).
+   * set on now, such as what Distribution of categories weighs by: it is to run again on its field (DEC-ED-77).
    */
   outdated?: boolean;
 }

@@ -297,7 +297,6 @@
       {@const chosen = days ?? blocks[0] ?? 7}
       {@const own = data.units.find((unit) => unit.days === (data.unit === 'week' ? 7 : 1)) ?? [...data.units].sort((a, b) => a.days - b.days)[0]}
       {@const range = calmRange(data.units)}
-      {@const counted = data.periods.filter((period) => period.start.slice(0, 10) !== data.current?.slice(0, 10) && !data.empty.some((empty) => empty.slice(0, 10) === period.start.slice(0, 10))).map((period) => period.rows).sort((a, b) => a - b)}
       <div class="chart">
         <div class="drawn">
           <span class="meta">{t('eda.volume.per')}</span>
@@ -333,12 +332,9 @@
           <tr><th>{t('eda.volume.n.periods', { unit: data.unit })}</th><td>{number(data.periods.length, language)}</td></tr>
           <tr><th>{t('eda.volume.n.empty')}</th><td class:warn={data.empty.length > 0}>{number(data.empty.length, language)}</td></tr>
           {#if own}
-            <tr><th>{t('eda.volume.n.median', { unit: data.unit })}<small>{data.measure ? t('eda.volume.n.sum', { measure: data.measure }) : t('eda.volume.n.rows')}</small></th><td>{number(own.median, language)}</td></tr>
+            <tr><th>{t('eda.volume.n.median', { unit: data.unit })}<small>{t('eda.volume.n.rows')}</small></th><td>{number(own.median, language)}</td></tr>
             <tr><th>{t('eda.volume.n.lowest', { unit: data.unit })}<small>{periodDay(own.lowest.start, language)}</small></th><td>{number(own.lowest.value, language)}</td></tr>
             <tr><th>{t('eda.volume.n.highest', { unit: data.unit })}<small>{periodDay(own.highest.start, language)}</small></th><td>{number(own.highest.value, language)}</td></tr>
-          {/if}
-          {#if data.measure && counted.length > 0}
-            <tr><th>{t('eda.volume.n.rowsMedian', { unit: data.unit })}</th><td>{number(counted[Math.floor((counted.length - 1) / 2)] ?? 0, language)}</td></tr>
           {/if}
           {#if own && own.average > 0}
             <tr><th>{t('eda.volume.n.calm', { unit: data.unit })}</th><td>± {percent(own.sd, own.average, language)}</td></tr>

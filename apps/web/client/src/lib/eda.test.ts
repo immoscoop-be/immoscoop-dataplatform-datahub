@@ -281,14 +281,13 @@ describe('what the tab Overview reads from an EDA (DEC-UX-401, DEC-UX-403)', () 
 describe('Volume over time, per block of days from a Monday (DEC-ED-23)', () => {
   const weeks: VolumeResult = {
     unit: 'week',
-    measure: 'lead_count',
     // Mondays: 1, 8, 15, 22 and 29 April 2024; the week of 8 April has no rows; 29 April is the current week.
     periods: [
-      { start: '2024-04-01', rows: 52, sum: 2000 },
-      { start: '2024-04-08', rows: 0, sum: 0 },
-      { start: '2024-04-15', rows: 52, sum: 2100 },
-      { start: '2024-04-22', rows: 51, sum: 1900 },
-      { start: '2024-04-29', rows: 20, sum: 800 },
+      { start: '2024-04-01', rows: 52 },
+      { start: '2024-04-08', rows: 0 },
+      { start: '2024-04-15', rows: 52 },
+      { start: '2024-04-22', rows: 51 },
+      { start: '2024-04-29', rows: 20 },
     ],
     empty: ['2024-04-08'],
     current: '2024-04-29',
@@ -296,25 +295,25 @@ describe('Volume over time, per block of days from a Monday (DEC-ED-23)', () => 
   };
 
   it('adds the weeks up per block, the empty and the current block marked', () => {
-    expect(volumeBlocks(weeks, 7).map((block) => [block.start, block.rows, block.sum, block.empty, block.current])).toEqual([
-      ['2024-04-01', 52, 2000, false, false],
-      ['2024-04-08', 0, 0, true, false],
-      ['2024-04-15', 52, 2100, false, false],
-      ['2024-04-22', 51, 1900, false, false],
-      ['2024-04-29', 20, 800, false, true],
+    expect(volumeBlocks(weeks, 7).map((block) => [block.start, block.rows, block.empty, block.current])).toEqual([
+      ['2024-04-01', 52, false, false],
+      ['2024-04-08', 0, true, false],
+      ['2024-04-15', 52, false, false],
+      ['2024-04-22', 51, false, false],
+      ['2024-04-29', 20, false, true],
     ]);
-    expect(volumeBlocks(weeks, 14).map((block) => [block.start, block.sum, block.empty])).toEqual([
-      ['2024-04-01', 2000, true],
-      ['2024-04-15', 4000, false],
-      ['2024-04-29', 800, false],
+    expect(volumeBlocks(weeks, 14).map((block) => [block.start, block.rows, block.empty])).toEqual([
+      ['2024-04-01', 52, true],
+      ['2024-04-15', 103, false],
+      ['2024-04-29', 20, false],
     ]);
   });
 
   it('counts the days of a day per block from the Monday on or before the first', () => {
-    const days: VolumeResult = { ...weeks, unit: 'day', measure: null, periods: ['2024-04-03', '2024-04-04', '2024-04-08'].map((start) => ({ start, rows: 3, sum: null })), empty: [], current: null };
-    expect(volumeBlocks(days, 7).map((block) => [block.start, block.rows, block.sum])).toEqual([
-      ['2024-04-01', 6, null],
-      ['2024-04-08', 3, null],
+    const days: VolumeResult = { ...weeks, unit: 'day', periods: ['2024-04-03', '2024-04-04', '2024-04-08'].map((start) => ({ start, rows: 3 })), empty: [], current: null };
+    expect(volumeBlocks(days, 7).map((block) => [block.start, block.rows])).toEqual([
+      ['2024-04-01', 6],
+      ['2024-04-08', 3],
     ]);
   });
 

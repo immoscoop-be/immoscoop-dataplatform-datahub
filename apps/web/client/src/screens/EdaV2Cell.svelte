@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     anyValueOf,
+    type BehindLimit,
     DISGUISED_DEFAULTS,
     DISGUISED_NINES,
     PROBES,
@@ -12,11 +13,16 @@
     type EdaView,
     type ImpossibleResult,
     type ImpossibleRule,
+    isDateRangeV2,
+    isVolumeV2,
+    type DateRangeResult,
     type OpenInQueryAsk,
     type OwnerReading,
     type ProbeKey,
     type RelationshipListsAnswer,
     type RelationshipsResult,
+    type Selection,
+    type VolumeResult,
   } from '@datahub/contracts/eda';
   import { kindOf } from '@datahub/contracts/model-types';
   import RunButton from '@datahub/ui/components/RunButton.svelte';
@@ -58,7 +64,8 @@
   import { CELL_LOOK, type CellState, cellState, countsOf, groupOf, needsYou, neededOn, nextOn, pagerOf, probeOf, resultOf, subjectOf } from '../lib/edaV2.js';
   import { cardConclusion } from '../lib/edaWords.js';
   import { when } from '../lib/moment.js';
-  import { digPath, resourcePath } from '../lib/routes.js';
+  import { digPath, type EdaPart, type EdaSheetHow, resourcePath } from '../lib/routes.js';
+  import EdaDateRangeV2 from './EdaDateRangeV2.svelte';
   import EdaDisguisedLists from './EdaDisguisedLists.svelte';
   import EdaDrawing from './EdaDrawing.svelte';
   import EdaImpossibleRules from './EdaImpossibleRules.svelte';
@@ -67,6 +74,7 @@
   import EdaRelationsMatch from './EdaRelationsMatch.svelte';
   import EdaResult from './EdaResult.svelte';
   import EdaRuleWindow from './EdaRuleWindow.svelte';
+  import EdaVolumeV2 from './EdaVolumeV2.svelte';
 
   /**
    * edaV2, the page of one cell on the tab EDA of a Resource (docs/design/screens/edav2-resource.html): one EDA-Probe
@@ -89,6 +97,7 @@
     onview,
     go,
     onquery,
+    part,
     recorder,
     gridHref,
     hrefOf,
@@ -102,8 +111,13 @@
     onview: (view: EdaView) => void;
     /** Goes to an address of the app, for Dig into a value chosen from a menu. */
     go?: (path: string) => void;
-    /** Opens the EDA-Probe in Query as the User's own query (DEC-ED-43 to DEC-ED-45), for a User who may make queries. */
-    onquery?: (ask: OpenInQueryAsk) => Promise<void>;
+    /**
+     * Opens the EDA-Probe in Query as the User's own query (DEC-ED-43 to DEC-ED-45), for a User who may make queries; for
+     * a part of a result of edaV2, with that part, for the address, and whether it runs as its sheet opens (DEC-ED-86).
+     */
+    onquery?: (ask: OpenInQueryAsk, how?: EdaSheetHow) => Promise<void>;
+    /** The part of its result the address names, shown again as the page opens (DEC-ED-86, DEC-ED-92). */
+    part?: EdaPart;
     /** The Resource Card and Messages, for what follows a reading. */
     recorder?: EdaRecorder;
     /** The grid, on the row of this field. */
@@ -150,12 +164,9 @@
   /** Date range and Volume over time on a Resource whose model type names no date: they wait, or run on dates added. */
   const blocked = $derived(shown?.applies.block && !(shown.applies.block === 'noRoleDate' && (probe === 'dateRange' || probe === 'volumeOverTime')) ? shown.applies.block : null);
 
-  // Volume over time: the field whose sum is the volume, for an aggregate or a fact (DEC-ED-23, DEC-ED-59).
+  // The fields that add up, for an aggregate or a fact: what Distribution of categories can weigh by (DEC-ED-33).
   const addingRole = $derived(view.resource.modelType === 'aggregate' ? 'addsUp' : view.resource.modelType === 'fact' ? 'measure' : null);
   const adding = $derived(view.resource.fields.filter((one) => addingRole !== null && one.role === addingRole));
-  const measure = $derived(typeof shown?.params.measure === 'string' ? shown.params.measure : ((adding.find((one) => one.keyField) ?? adding[0])?.name ?? null));
-  let summed = $state(untrack(() => shown?.params.measure !== null));
-  const weekly = $derived(field?.role === 'period');
 
   // Distribution of categories: what it weighs each value by (DEC-ED-33).
   const weighers = $derived.by(() => {
@@ -172,6 +183,28 @@
   });
   let weighedChoice = $state<string>(untrack(() => weighedNow ?? ''));
   const weighed = $derived(weighedChoice === '' ? null : weighedChoice);
+
+  // Volume over time and Date range of edaV2 (DEC-ED-81 to DEC-ED-94): their results drawn on this page, a result made
+  // before them drawn as the current EDA draws it. The fields of the Resource, for the sentence of the Row filter.
+  const volumeV2 = $derived.by(() => {
+    const data = result?.data as VolumeResult | undefined;
+    return probe === 'volumeOverTime' && data && isVolumeV2(data) ? data : null;
+  });
+  const dateRangeV2 = $derived.by(() => {
+    const data = result?.data as DateRangeResult | undefined;
+    return probe === 'dateRange' && data && isDateRangeV2(data) ? data : null;
+  });
+  const filterFields = $derived(view.resource.fields.map((one) => ({ name: one.name, type: one.dataType ?? 'STRING' })));
+  /** Date range: Behind when older than as chosen at the head of its chart, until the next run keeps it (DEC-ED-90). */
+  let limitChoice = $state<BehindLimit | null>(null);
+  const limitRan = $derived(dateRangeV2?.limit ?? null);
+  const limitNow = $derived(limitChoice ?? limitRan);
+  const limitChanged = $derived(limitChoice !== null && limitChoice !== limitRan);
+  /** The setting in words, as the settings pane says it: as it holds once it ran, else that it follows the step. */
+  const behindWords = $derived(limitNow ? t('edaV2.dr.limit', { limit: limitNow }) : t('edaV2.set.behind.default'));
+  const digOf = (selection: Selection) => digPath(id, selection, probe);
+  /** Zoom into this on a part of a result of edaV2: its query in the query sheet, the part kept in the address (DEC-ED-86). */
+  const zoomPart = (finding: { label: string; selection: Selection }, at: EdaPart, run: boolean) => void openInQuery({ field: name, finding }, { part: at, run });
 
   // Disguised nulls: the values it looks for, kept for the EDA as a whole (DEC-ED-35).
   let lists = $state<DisguisedLists>(untrack(() => disguisedListsOf(shown?.params)));
@@ -259,10 +292,8 @@
   /** The parameters of the run, as eda takes them: the kept ones of the other fields, with what changed here. */
   const params = $derived.by((): Record<string, unknown> | undefined => {
     if (probe === 'disguisedNulls') return shown?.params.lists !== undefined || !sameLists(lists, DISGUISED_DEFAULTS) ? { lists: $state.snapshot(lists) } : undefined;
-    if (probe === 'volumeOverTime') {
-      const set = { ...(measure && !summed ? { measure: null } : {}), ...(measure && summed && shown?.params.measure !== undefined ? { measure } : {}) };
-      return Object.keys(set).length > 0 ? set : undefined;
-    }
+    // Date range: Behind when older than of this field, once chosen at the head of its chart (DEC-ED-90); eda keeps the rest.
+    if (probe === 'dateRange') return limitChanged && limitChoice ? { behind: { [name]: limitChoice } } : undefined;
     if (probe === 'distributionOfCategories') return shown?.params.weighedBy !== undefined || weighed !== weighedNow ? { weighedBy: weighed } : undefined;
     if (probe === 'impossibleValues') return { rules: Object.fromEntries(runFields.map((one) => [one, $state.snapshot(rulesOf(one))])) };
     if (probe === 'relationshipsHold') {
@@ -295,7 +326,7 @@
   const changed = $derived.by(() => {
     if (!result) return false;
     if (probe === 'disguisedNulls') return !sameLists(lists, disguisedListsOf(shown?.params));
-    if (probe === 'volumeOverTime') return measure !== null && summed !== (shown?.params.measure !== null);
+    if (probe === 'dateRange') return limitChanged;
     if (probe === 'distributionOfCategories') return weighed !== weighedNow;
     if (probe === 'impossibleValues') return ruled !== null && !sameRules(ruled, startOf(name));
     if (probe === 'relationshipsHold') return listChanged || bounds !== null;
@@ -306,11 +337,7 @@
   /** The settings in one line each, as the folded pane shows them. */
   const summary = $derived.by((): { label: string; value: string }[] => {
     if (probe === 'grainHolds') return [{ label: t('edaV2.set.grain'), value: grain.join(', ') }];
-    if (probe === 'volumeOverTime')
-      return [
-        { label: t('eda.params.counted'), value: t(weekly ? 'eda.params.volume.rows.week' : 'eda.params.volume.rows.day') },
-        ...(measure && summed ? [{ label: t('eda.params.counts'), value: t('eda.params.volume.sum', { field: measure }) }] : []),
-      ];
+    if (probe === 'dateRange') return [{ label: t('edaV2.dr.behindWhen'), value: behindWords }];
     if (probe === 'distributionOfNumbers')
       return [
         { label: t('eda.params.bins.width'), value: binsNow.width || t('eda.params.bins.auto') },
@@ -356,6 +383,7 @@
       if (answer.state === 'ran') {
         approve = null;
         ruled = null;
+        limitChoice = null;
         picked = null;
         bounds = null;
         bins = {};
@@ -463,12 +491,12 @@
   // EDA-Probe for The Grain holds; or a finding. The User's own query in the Project of the EDA (DEC-ED-43, DEC-ED-44).
   let querying = $state(false);
   let queryProblem = $state('');
-  async function openInQuery(ask: OpenInQueryAsk): Promise<void> {
+  async function openInQuery(ask: OpenInQueryAsk, how?: EdaSheetHow): Promise<void> {
     if (!onquery || querying) return;
     querying = true;
     queryProblem = '';
     try {
-      await onquery(ask);
+      await (how ? onquery(ask, how) : onquery(ask));
     } catch (error) {
       console.error('The query could not be opened', error);
       queryProblem = error instanceof Refused && error.detail ? error.detail : t('edaV2.query.failed');
@@ -504,17 +532,12 @@
         <span class="chips">{#each grain as one (one)}<code class="chip" class:this={one === name}>{one}</code>{/each}</span>
         <small>{t('edaV2.set.grain.note')}</small>
       </div>
-    {:else if probe === 'volumeOverTime'}
-      <div class="set">
-        <span class="setl">{t('eda.params.counted')}</span>
-        <p>{t(weekly ? 'eda.params.volume.week' : 'eda.params.volume.day')}</p>
-      </div>
-      <div class="set">
-        <span class="setl">{t('eda.params.counts')}</span>
-        <span class="check"><Icon name="check-square-fill" /><span>{t(weekly ? 'eda.params.volume.rows.week' : 'eda.params.volume.rows.day')}</span></span>
-        {#if measure}
-          <label class="check"><input type="checkbox" bind:checked={summed} /><span><Sentence key="eda.params.volume.sum" names={{ field: measure }} /></span></label>
-        {/if}
+    {:else if probe === 'dateRange'}
+      <!-- Its one setting stands at the head of its chart of the last 8 weeks (DEC-ED-90): here, where it is. -->
+      <div class="set wide">
+        <span class="setl">{t('edaV2.dr.behindWhen')}</span>
+        <b>{behindWords}</b>
+        <small>{t('edaV2.set.behind.note')}</small>
       </div>
     {:else if probe === 'distributionOfNumbers'}
       <label class="set">
@@ -746,19 +769,38 @@
                     >
                   {/if}
                 </div>
-                <EdaResult
-                  {probe}
-                  {result}
-                  run={ownRun}
-                  resource={view.resource}
-                  {recorded}
-                  cardHref={(part) => resourcePath(id, part)}
-                  digHref={(selection) => digPath(id, selection, probe)}
-                  {go}
-                  onfinding={onquery && probe !== 'grainHolds' ? (finding) => openInQuery({ field: name, finding }) : undefined}
-                  onfield={onquery ? () => openInQuery({ field: name }) : undefined}
-                  zoom
-                />
+                <!-- Write a Note on a selection (phase B) goes in as their `note`, which the selection bar shows beside Zoom into this. -->
+                {#if volumeV2}
+                  <EdaVolumeV2 result={volumeV2} field={name} fields={filterFields} {part} digHref={digOf} onzoom={onquery ? zoomPart : undefined} />
+                {:else if dateRangeV2 && limitNow}
+                  <EdaDateRangeV2
+                    result={dateRangeV2}
+                    field={name}
+                    fields={filterFields}
+                    limit={limitNow}
+                    onlimit={(chosen) => (limitChoice = chosen)}
+                    {part}
+                    cardHref={resourcePath(id, 'gaps')}
+                    impossibleHref={hrefOf('impossibleValues', name)}
+                    digHref={digOf}
+                    onzoom={onquery ? zoomPart : undefined}
+                  />
+                {:else}
+                  {#if probe === 'volumeOverTime' || probe === 'dateRange'}<p class="old" role="status"><Icon name="info-fill" />{t('edaV2.old')}</p>{/if}
+                  <EdaResult
+                    {probe}
+                    {result}
+                    run={ownRun}
+                    resource={view.resource}
+                    {recorded}
+                    cardHref={(at) => resourcePath(id, at)}
+                    digHref={digOf}
+                    {go}
+                    onfinding={onquery && probe !== 'grainHolds' ? (finding) => openInQuery({ field: name, finding }) : undefined}
+                    onfield={onquery ? () => openInQuery({ field: name }) : undefined}
+                    zoom
+                  />
+                {/if}
               </div>
 
               <!-- Under the result, the next steps: the reading first, then where to go. -->
@@ -993,6 +1035,9 @@
   .rhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
   .rhead b { font-weight: var(--weight-medium); }
   .rhead > :global(.button) { margin-left: auto; }
+  /* A result of Volume over time or Date range made before edaV2 drew it: run again to see it drawn. */
+  .old { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 10px; font-size: var(--text-small); color: var(--text-secondary); }
+  .old :global(.icon) { margin-top: 3px; flex: none; }
   .running { display: grid; place-items: center; min-height: 260px; color: var(--text-muted); }
   .running p { margin: 0; }
 

@@ -1,15 +1,23 @@
-import { appliesTo, bestNext, coverage, isComplete, isNeeded, levelOf, neededOf, PROBES, probesFor, type EdaResource, type EdaView, type ProbeKey, type ProbeResult, type ResultView, type RunAnswer, type RunView } from '@datahub/contracts/eda';
+import { appliesTo, bestNext, coverage, type DateRangeV2, isComplete, isNeeded, levelOf, neededOf, PROBES, probesFor, type EdaResource, type EdaView, type ProbeKey, type ProbeResult, type ResultView, type RunAnswer, type RunView } from '@datahub/contracts/eda';
+import { TOKENS_CSS } from '@datahub/ui/foundations/testing.js';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EdaClient } from '../lib/eda.js';
-import type { EdaCell } from '../lib/routes.js';
+import type { EdaCell, EdaSheetHow } from '../lib/routes.js';
 import { TEXTS } from '../texts/index.js';
 import EdaV2Tab from './EdaV2Tab.svelte';
+
+// The charts of edaV2 draw with ECharts, stood in for here as jsdom lays out nothing (EdaV2Results.svelte.test.ts).
+vi.mock('@datahub/ui/primitives/echarts.js', () => {
+  const chart = { setOption() {}, setTheme() {}, on() {}, getZr: () => ({ on() {} }), dispatchAction() {}, getOption: () => ({ dataZoom: [{}] }), resize() {}, dispose() {} };
+  return { init: () => chart, localeOf: () => 'EN' };
+});
 
 beforeAll(() => {
   addTexts(TEXTS);
   setLanguage('en');
+  document.head.appendChild(document.createElement('style')).textContent = TOKENS_CSS;
 });
 afterEach(cleanup);
 
@@ -71,7 +79,7 @@ const NULLS = ran(['week_start', 'lead_source'], [
   ['lead_source', { rows: 16224, empty: 130, role: 'groupedBy' }, 'look'],
 ]);
 
-function show(view: EdaView | null, cell?: EdaCell, answers: RunAnswer[] = [], onquery?: (probe: ProbeKey, ask: object) => Promise<void>) {
+function show(view: EdaView | null, cell?: EdaCell, answers: RunAnswer[] = [], onquery?: (probe: ProbeKey, ask: object, how?: EdaSheetHow) => Promise<void>) {
   let now = view;
   const client = {
     get: vi.fn(async () => structuredClone(now)),
@@ -201,6 +209,63 @@ describe('the tab EDA of a Resource (edaV2)', () => {
     expect(screen.queryByRole('button', { name: /Open in Query/ })).toBeNull();
     await fireEvent.click(zoom);
     expect(onquery).toHaveBeenCalledWith('impossibleValues', { field: 'lead_channel', finding: { label: 'lead_channel is tv', selection: { where: [{ kind: 'equals', field: 'lead_channel', value: 'tv' }] } } });
+  });
+
+  it('draws Date range as edaV2 does, its setting kept with the next run, and opens the part the address names (DEC-ED-86, DEC-ED-90)', async () => {
+    const result: DateRangeV2 = {
+      unit: 'week',
+      first: '2020-10-26',
+      last: '2026-11-02',
+      periods: 315,
+      current: '2026-11-30',
+      behind: 4,
+      reliableSince: null,
+      beforeReliable: null,
+      today: '2026-12-05',
+      step: 'week',
+      timed: false,
+      firstAt: '2020-10-26T00:00',
+      lastAt: '2026-11-02T00:00',
+      rows: 9840,
+      timedRows: 0,
+      values: 315,
+      weekdays: 1,
+      weekday: 1,
+      onStep: 315,
+      off: { values: 0, rows: 0, top: [] },
+      after: 0,
+      beforeRows: null,
+      recentFrom: '2026-10-01',
+      recent: [{ day: '2026-11-02', rows: 32 }],
+      limit: 'twoWeeks',
+    };
+    const dates = ran(['week_start'], [['week_start', result, 'look']]);
+    const onquery = vi.fn(async () => {});
+    const view = viewOf({ grainHolds: GRAIN, dateRange: dates });
+    const { client } = show(view, { probe: 'dateRange', field: 'week_start', part: { kind: 'period', from: '2020-10-26', to: '2026-12-05' } }, [{ state: 'ran', eda: view }], onquery);
+    expect(screen.getByText(/runs from w44 2020 to w45 2026/)).toBeTruthy();
+    // Its one setting, at the head of its chart; the pane says where it is.
+    expect(document.querySelector('.sum li')?.textContent).toBe('Behind when older thantwo weeks');
+    await waitFor(() =>
+      expect(onquery).toHaveBeenCalledWith(
+        'dateRange',
+        { field: 'week_start', finding: { label: expect.stringMatching(/^the period 26 Oct 2020.+5 Dec 2026$/), selection: { where: [{ kind: 'range', field: 'week_start', from: '2020-10-26', before: '2026-12-06' }] } } },
+        { part: { kind: 'period', from: '2020-10-26', to: '2026-12-05' }, run: false },
+      ),
+    );
+    await fireEvent.change(within(screen.getByRole('region', { name: 'The last 8 weeks' })).getByRole('combobox'), { target: { value: 'twoMonths' } });
+    expect(screen.getByText('Up to date · expected')).toBeTruthy();
+    expect(document.querySelector('.sum li')?.textContent).toBe('Behind when older thantwo months');
+    const again = screen.getByRole('button', { name: 'Run again' });
+    expect(again.className).toContain('primary');
+    await fireEvent.click(again);
+    expect(client.run).toHaveBeenCalledWith('r2', 'dateRange', expect.objectContaining({ runOn: ['week_start'], params: { behind: { week_start: 'twoMonths' } } }));
+  });
+
+  it('says of a result of Volume over time made before edaV2 that a run draws it anew', () => {
+    const volume = ran(['week_start'], [['week_start', { unit: 'week', periods: [{ start: '2026-11-02', rows: 32 }], empty: [], current: null, units: [] }, 'expected']]);
+    show(viewOf({ grainHolds: GRAIN, volumeOverTime: volume }), { probe: 'volumeOverTime', field: 'week_start' });
+    expect(screen.getByRole('status', { name: '' }).textContent).toContain('This result was made before Data Hub drew it this way: run it again to see it.');
   });
 
   it('says of an EDA-Probe Data Hub does not run yet that it is coming', () => {

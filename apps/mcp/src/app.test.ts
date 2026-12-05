@@ -1675,11 +1675,11 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     results: [result('', { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, 'expected')],
   };
   const week = { days: 7, average: 2061, sd: 210, p25: 1950, median: 2070, p75: 2180, lowest: { value: 1890, start: '2025-03-03' }, highest: { value: 2410, start: '2025-06-02' } };
-  const periods = [{ start: '2025-09-01', rows: 40, sum: 2100 }, { start: '2025-09-08', rows: 0, sum: null }, { start: '2025-09-15', rows: 0, sum: null }, { start: '2025-09-22', rows: 41, sum: 2033 }];
+  const periods = [{ start: '2025-09-01', rows: 40 }, { start: '2025-09-08', rows: 0 }, { start: '2025-09-15', rows: 0 }, { start: '2025-09-22', rows: 41 }];
   const volume: Ran = {
     probe: 'volumeOverTime',
     fields: ['week_start'],
-    results: [result('week_start', { unit: 'week', measure: 'lead_count', periods, empty: ['2025-09-08', '2025-09-15'], current: null, units: [week] }, 'look')],
+    results: [result('week_start', { unit: 'week', periods, empty: ['2025-09-08', '2025-09-15'], current: null, units: [week] }, 'look')],
   };
   const nulls = (leadSource: number, yours: ResultView['yours'] = null): Ran => ({
     probe: 'nullsPerKeyField',
