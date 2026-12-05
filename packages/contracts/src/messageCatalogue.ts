@@ -99,6 +99,19 @@ const TYPE_FIELDS_GONE: MessageItem = {
   },
 };
 
+/** A Note Data Hub removed, as a field of its conditions left its Resource (DEC-UX-425). */
+const NOTE_GONE: MessageItem = {
+  fields: [
+    { name: 'code', type: 'name', about: 'Its Note Code, which stays taken' },
+    { name: 'title', type: 'text', about: 'Its title' },
+    { name: 'fields', type: 'name', about: 'The fields of its conditions that left the Resource, by their names before, joined by a comma' },
+  ],
+  text: {
+    nl: { plain: '{code} op {fields}: {title}', rich: '- `{code}` op `{fields}`: {title}' },
+    en: { plain: '{code} on {fields}: {title}', rich: '- `{code}` on `{fields}`: {title}' },
+  },
+};
+
 /** One thing a User gains or loses with another Permission group, a line as identity writes it (FR-PL-12). */
 const CHANGE_LINE: MessageItem = {
   fields: [{ name: 'line', type: 'text', about: 'One thing, as identity writes it' }],
@@ -1319,6 +1332,66 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
       identity: 'office.officeId',
       entity: 'office',
       list: 'Offices',
+    },
+  },
+  {
+    id: 'MSG-RES-14',
+    title: 'Notes removed as their field left',
+    kind: 'dataHub',
+    subjects: ['resource'],
+    from: 'dataHub',
+    to: ['owner'],
+    when: 'An Artifact Set leaves a Resource in a Collection without a field that a condition of one of its Notes in force names, and Data Hub removes those Notes (DEC-UX-425, FR-RC-54).',
+    per: 'One per Resource and Artifact Set that removed Notes; it names every Note removed.',
+    status: 'Implemented',
+    sources: ['FR-RC-54', 'DEC-UX-425'],
+    parameters: [
+      { name: 'run', type: 'date', about: 'The day of the run of the Source Job' },
+      { name: 'count', type: 'count', about: 'How many Notes Data Hub removed' },
+      { name: 'notes', type: 'list', about: 'Every Note removed, with the fields of its conditions that left', item: NOTE_GONE },
+    ],
+    text: {
+      nl: {
+        plain: 'Data Hub verwijderde {count, plural, one {een note} other {# notes}} van {subject}, omdat de resource een veld van {count, plural, one {haar voorwaarden} other {hun voorwaarden}} verloor: {notes}',
+        rich: lines(
+          '**Data Hub verwijderde {count, plural, one {een note} other {# notes}} van {subject}**',
+          '',
+          'Bij de dbt-run van {run} had de resource geen veld meer dat een voorwaarde van {count, plural, one {deze note} other {deze notes}} noemt:',
+          '',
+          '{notes}',
+          '',
+          'Een verwijderde note blijft in de geschiedenis, met haar code, die voorgoed bezet blijft; ze wordt nooit opnieuw geopend. Geldt een note nog, bijvoorbeeld voor een veld dat hernoemd werd? Schrijf ze dan opnieuw.',
+        ),
+      },
+      en: {
+        plain: 'Data Hub removed {count, plural, one {a note} other {# notes}} of {subject}, as a field of {count, plural, one {its conditions} other {their conditions}} left the resource: {notes}',
+        rich: lines(
+          '**Data Hub removed {count, plural, one {a note} other {# notes}} of {subject}**',
+          '',
+          'At the dbt run of {run}, the resource no longer had a field that a condition of {count, plural, one {this note} other {these notes}} names:',
+          '',
+          '{notes}',
+          '',
+          'A removed note stays in the history, with its code, which stays taken for good; it is never opened again. Does a note still hold, for instance on a field that was renamed? Then write it anew.',
+        ),
+      },
+    },
+    learningCard: {
+      fit: 'proposed',
+      card: { number: 'K5.3', title: 'The Known Gaps of a Resource' },
+      why: 'The Notes took the place of the Known Gaps (DEC-RC-42): the card explains why what is known about the rows of a Resource is written down, and where it shows.',
+    },
+    action: {
+      asks: 'nothing',
+      what: 'It tells the Owner Unit which Notes Data Hub removed and why; a Note that still holds is written anew (DEC-UX-425).',
+      buttons: [OPEN_RESOURCE],
+      done: 'When it is read; a removed Note is never opened again.',
+    },
+    example: {
+      subject: 'Weekly lead volume',
+      run: '2026-12-05',
+      count: 1,
+      notes: [{ code: 'GAP-142', title: 'No source for fair leads before 2025.', fields: 'lead_source' }],
     },
   },
 

@@ -284,6 +284,7 @@ export default {
   'note.history.closed': 'Closed by {actor}',
   'note.history.reopened': 'Opened again by {actor}',
   'note.history.removed': 'Removed by {actor}',
+  'note.history.removedByDataHub': 'Removed by Data Hub, as {fields} left the Resource',
   'note.history.wasBefore': '{from, select, knownGap {as a Known Gap} pitfall {as a pitfall} other {}}',
   'note.history.became': 'Became {type, select, issue {an Issue} gap {a Gap} other {an Observation}}',
   'note.history.move': 'with the move to Notes',

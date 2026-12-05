@@ -45,12 +45,17 @@ export function originText(origin: Note['origin']): string {
   return `from the EDA: ${PROBES[origin.probe]?.name ?? origin.probe}${origin.field ? ` · ${origin.field}` : ''}`;
 }
 
+/** How a Note was removed, in words: by a person, or by Data Hub as fields of its conditions left the Resource (DEC-UX-425). */
+export function removedText(removed: NonNullable<Note['removed']>): string {
+  return removed.goneFields && removed.goneFields.length > 0 ? `removed by Data Hub, as ${removed.goneFields.join(', ')} left the Resource` : 'removed';
+}
+
 /**
  * A Note in one line, as Claude reads it in a list and in the Summary: its code, its type and status, its title, where
  * it holds and where it came from: `ISS-12 · Issue, open: Two rows for one week (about lead_source; from the EDA: …)`.
  */
 export function noteLine(note: Pick<Note, 'code' | 'type' | 'status' | 'title' | 'about' | 'conditions' | 'origin' | 'removed'>): string {
-  const status = note.removed ? 'removed' : note.status ? STATUS_NAMES[note.status] : '';
+  const status = note.removed ? removedText(note.removed) : note.status ? STATUS_NAMES[note.status] : '';
   const where = [scopeText(note), note.origin.kind === 'eda' ? originText(note.origin) : ''].filter(Boolean).join('; ');
   return `${note.code} · ${TYPE_NAMES[note.type]}${status ? `, ${status}` : ''}: ${note.title}${where ? ` (${where})` : ''}`;
 }
@@ -140,9 +145,14 @@ export function noteTools(context: Context): void {
     ({ code: which }) =>
       attempt(async () => {
         const { note, resource, canWrite } = await read(which);
+        const says = [
+          note.query.left.length > 0 ? `Some of its conditions name a field that is no longer of the Resource; the query leaves them out: ${note.query.left.map(conditionText).join(', ')}.` : '',
+          // Removed by Data Hub (DEC-UX-425): never opened again, so a Note that still holds is written anew.
+          note.removed?.goneFields?.length ? `Data Hub removed it, as ${note.removed.goneFields.join(', ')} left the Resource; it is never opened again, so a Note that still holds is added anew.` : '',
+        ].filter(Boolean);
         return answer(
           { note: { ...note, line: noteLine(note), steps: stepsOf(note) }, resource, canWrite: canWrite && permits.notes, page: notesPage(resource.id) },
-          note.query.left.length > 0 ? `Some of its conditions name a field that is no longer of the Resource; the query leaves them out: ${note.query.left.map(conditionText).join(', ')}.` : undefined,
+          says.length > 0 ? says.join(' ') : undefined,
         );
       }),
   );

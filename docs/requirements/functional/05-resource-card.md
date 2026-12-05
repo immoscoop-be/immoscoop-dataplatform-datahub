@@ -465,7 +465,7 @@ The data type of a field limits its operators, as in the table of the screen: a 
 
 **Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-44](#dec-rc-44), [DEC-UX-422](../../design/principles.md#dec-ux-422)) · **Screens:** [row-filter](../../design/screens/row-filter.html)
 
-A Row filter is read back in four forms, each from the same conditions: in words, "the rows where `week_start` is from 2 Mar 2026 until 15 Mar 2026 and `lead_source` is null", built from parts in the language of the User, with names and values as they are; short, as one chip per condition with its symbol, for a row of a table; as the condition of a query, with every value as a named parameter of BigQuery and never written into the SQL; and as it is kept, a field, an operator and its values per condition. A condition that is not complete is read as far as it goes, and is left out of the query. A condition on a field that is no longer in the Resource says so, "… is no longer a field of this Resource", and keeps what it holds; what then happens to it is to decide in [OP-UX-164](../../design/principles.md#op-ux-164).
+A Row filter is read back in four forms, each from the same conditions: in words, "the rows where `week_start` is from 2 Mar 2026 until 15 Mar 2026 and `lead_source` is null", built from parts in the language of the User, with names and values as they are; short, as one chip per condition with its symbol, for a row of a table; as the condition of a query, with every value as a named parameter of BigQuery and never written into the SQL; and as it is kept, a field, an operator and its values per condition. A condition that is not complete is read as far as it goes, and is left out of the query. A condition on a field that is no longer in the Resource says so, "… is no longer a field of this Resource", and keeps what it holds; a Note in force that holds it is removed by Data Hub ([FR-RC-54](#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425)).
 
 **Makes easy:** reading what a filter picks without knowing SQL, and running the very same condition in a query. **Makes hard:** a value pasted into SQL, and a read-back that says something else than what is kept.
 
@@ -474,7 +474,7 @@ A Row filter is read back in four forms, each from the same conditions: in words
 
 **Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-37](#dec-rc-37) to [DEC-RC-39](#dec-rc-39), [DEC-RC-41](#dec-rc-41), [DEC-RC-44](#dec-rc-44), [DEC-UX-423](../../design/principles.md#dec-ux-423))
 
-A [Note](../../definitions.md#note) of a Resource has a type, an Observation, a Gap or an Issue, which it keeps for good; a title of one line, of 1 to 200 characters; a body in Markdown of at most 10,000 characters, which may be left out; and a scope: the conditions of the Row filter on the rows it holds on ([FR-RC-37](#fr-rc-37)), at most 20, joined by and, and the fields it is about, at most 50. Every field it names is a field of the Resource; one it named before stays allowed once its field has left the Resource, so that the rest of the Note can still be changed, and nothing is changed by itself ([OP-UX-164](../../design/principles.md#op-ux-164)). It keeps where it came from: the web app, Claude, or the EDA with the EDA-Probe, the field or the table as a whole, and the run; the Signal on the same Resource it is linked to, if any; who wrote it and when; and who changed it last. Its [Note Code](../../definitions.md#note-code) is the prefix of its type and a number counted across Data Hub, given once and never reused ([DEC-RC-39](#dec-rc-39)).
+A [Note](../../definitions.md#note) of a Resource has a type, an Observation, a Gap or an Issue, which it keeps for good; a title of one line, of 1 to 200 characters; a body in Markdown of at most 10,000 characters, which may be left out; and a scope: the conditions of the Row filter on the rows it holds on ([FR-RC-37](#fr-rc-37)), at most 20, joined by and, and the fields it is about, at most 50. Every field it names is a field of the Resource; one it named before stays allowed once its field has left the Resource, so that the rest of the Note can still be changed: a field it is about stays as it is, and a Note in force with a condition on such a field is removed by Data Hub ([FR-RC-54](#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425)). It keeps where it came from: the web app, Claude, or the EDA with the EDA-Probe, the field or the table as a whole, and the run; the Signal on the same Resource it is linked to, if any; who wrote it and when; and who changed it last. Its [Note Code](../../definitions.md#note-code) is the prefix of its type and a number counted across Data Hub, given once and never reused ([DEC-RC-39](#dec-rc-39)).
 
 **Makes easy:** a Note whose rows a query can pick, found again by its code. **Makes hard:** a scope in free SQL or on a field the Resource does not have, and a code that points at something else tomorrow.
 
@@ -510,7 +510,7 @@ The status of a Note follows its type ([DEC-RC-40](#dec-rc-40)) and moves only b
 
 **Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-39](#dec-rc-39), [DEC-RC-45](#dec-rc-45), [DEC-UX-423](../../design/principles.md#dec-ux-423))
 
-A removed Note stays as it was, with who removed it and when, in the history; its code stays taken for good. It is no longer in force, and takes no change and no step. Notes never drop by themselves: not when a result of the EDA is marked Seen, not when a field is taken out of an EDA-Probe, and not when a field leaves the Resource.
+A removed Note stays as it was, with who removed it and when, in the history; its code stays taken for good. It is no longer in force, and takes no change and no step. Notes never drop by themselves: not when a result of the EDA is marked Seen, not when a field is taken out of an EDA-Probe, and not when a field they are only about leaves the Resource. The one exception is a Note in force with a condition on a field that left the Resource: Data Hub removes it, kept in the history as any removed Note ([FR-RC-54](#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425)).
 
 **Makes easy:** finding out later what was known, and since when. **Makes hard:** knowledge that disappears without anyone deciding so.
 
@@ -528,7 +528,7 @@ The Resource Card gives its Notes in force, in the order of the Notes table ([FR
 
 **Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-37](#dec-rc-37), [DEC-UX-423](../../design/principles.md#dec-ux-423))
 
-Adding a Note, changing it, each step of its status and removing it go into the Log of its Resource by whoever did it, with its Note Code and title ([Log catalogue](log-catalogue.md)): `NTE-001` added, saying when it was written through Claude or from the EDA; `NTE-002` changed; `NTE-003` marked fixed; `NTE-004` won't fix; `NTE-005` closed; `NTE-006` opened again; `NTE-007` removed; and `NTE-008`, made with the move to Notes ([FR-RC-49](#fr-rc-49)). The history of a Note is its entries. A change that changes nothing is not logged.
+Adding a Note, changing it, each step of its status and removing it go into the Log of its Resource by whoever did it, with its Note Code and title ([Log catalogue](log-catalogue.md)): `NTE-001` added, saying when it was written through Claude or from the EDA; `NTE-002` changed; `NTE-003` marked fixed; `NTE-004` won't fix; `NTE-005` closed; `NTE-006` opened again; `NTE-007` removed; `NTE-008`, made with the move to Notes ([FR-RC-49](#fr-rc-49)); and `NTE-009`, removed by Data Hub as a field of its conditions left the Resource ([FR-RC-54](#fr-rc-54)), with the fields named. The history of a Note is its entries. A change that changes nothing is not logged.
 
 **Makes easy:** seeing who wrote and changed what is known. **Makes hard:** a Note changed without a trace.
 
@@ -591,9 +591,18 @@ A Note opens in its sheet, the wide one, over whatever page is open. Read, it sh
 
 **Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-RC-38](#dec-rc-38), [DEC-RC-44](#dec-rc-44), [DEC-UX-423](../../design/principles.md#dec-ux-423)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
 
-Where a Note holds is written in two parts: which rows, with the Row filter ([FR-RC-37](#fr-rc-37)), every row without a condition; and about which fields, as chips, each taken off with its ×, and added with "+ a field", those rows as a whole without one. It is read as one sentence, "Holds on the rows where … and …; about …", from the read-back in words of the Row filter ([FR-RC-39](#fr-rc-39)), with the condition of a query it becomes folded under it, "As the condition of a query", for everyone. A condition the Note held before on a field that has left the Resource is kept, and the rest of the Note can still be saved ([FR-RC-40](#fr-rc-40)); what then happens to it is to decide in [OP-UX-164](../../design/principles.md#op-ux-164).
+Where a Note holds is written in two parts: which rows, with the Row filter ([FR-RC-37](#fr-rc-37)), every row without a condition; and about which fields, as chips, each taken off with its ×, and added with "+ a field", those rows as a whole without one. It is read as one sentence, "Holds on the rows where … and …; about …", from the read-back in words of the Row filter ([FR-RC-39](#fr-rc-39)), with the condition of a query it becomes folded under it, "As the condition of a query", for everyone. A condition the Note held before on a field that has left the Resource is kept, and the rest of the Note can still be saved ([FR-RC-40](#fr-rc-40)), until Data Hub removes the Note at the next run of its Resource ([FR-RC-54](#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425)).
 
 **Makes easy:** saying which rows and fields a Note is about without writing SQL, and reading it back in one sentence. **Makes hard:** a scope that reads otherwise than it picks rows, and a Note that cannot be saved because a field left the Resource.
+
+<a id="fr-rc-54"></a>
+### FR-RC-54 · A Note on a field that left its Resource is removed by Data Hub
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-UX-425](../../design/principles.md#dec-ux-425))
+
+When a new Current Version no longer gives a field that a condition of a Note in force names, Data Hub removes that Note itself, in the same run. It is removed as a person removes one, kept in the history with its code taken for good ([FR-RC-44](#fr-rc-44)), but by Data Hub, with the fields that left named: in the Log as `NTE-009` ([FR-RC-46](#fr-rc-46)), and in its history in the sheet as "Removed by Data Hub, as `lead_source` left the Resource" ([FR-RC-52](#fr-rc-52)). A field counts as left when the Resource does not have it now, so a Note that already held a condition on such a field, as the move to Notes may have made, is removed at the next run too. The Owner Unit of a Resource in a Collection gets one Message per run that removed Notes, naming each Note by its Note Code and title with the fields that left ([MSG-RES-14](message-catalogue.md#msg-res-14)). A field a Note is only about, a Note no longer in force and a Note already removed stay as they are. A removed Note is never opened again: a Note that still holds, as on a field that was renamed, is written anew.
+
+**Makes easy:** trusting that a Note in force picks rows a query can still pick, and hearing at once which Notes went and why. **Makes hard:** a Note in force whose condition no query can run, and a Note that disappears without saying which field took it.
 
 ## Edge cases
 
@@ -603,6 +612,8 @@ Where a Note holds is written in two parts: which rows, with the Row filter ([FR
 **Status:** Withdrawn · **Source:** Max, 2026-11-04 ([DEC-RC-20](#dec-rc-20))
 
 *Withdrawn on 2026-12-05: a Note keeps a condition or a field whose field left the Resource ([FR-RC-40](#fr-rc-40), [OP-UX-164](../../design/principles.md#op-ux-164)).*
+
+*Note of 2026-12-05: a Note in force with a condition on such a field is removed by Data Hub; a field it is only about stays ([FR-RC-54](#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425)).*
 
 When a field that the scope of a Known Gap names is removed or renamed in dbt, the gap keeps its scope as it was: the field is shown as no longer in the Resource, and the Owner Unit and the Data Team can change or remove the gap. Nothing is changed or removed by itself.
 

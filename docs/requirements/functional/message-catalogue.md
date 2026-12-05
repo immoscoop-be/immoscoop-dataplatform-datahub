@@ -30,7 +30,7 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 | User | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-04](#msg-cnv-04), [MSG-CNV-07](#msg-cnv-07) | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12), [MSG-LRN-01](#msg-lrn-01) | [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12), [MSG-LEN-01](#msg-len-01), [MSG-QRY-01](#msg-qry-01) |
 | Owner | [MSG-RES-07](#msg-res-07) | – | – |
 | Data Team | [MSG-CNV-05](#msg-cnv-05) | – | – |
-| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-RES-13](#msg-res-13), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-KEY-03](#msg-key-03), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
+| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-RES-13](#msg-res-13), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-KEY-03](#msg-key-03), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-RES-14](#msg-res-14), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
 
 ## Overview
 
@@ -57,6 +57,7 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 | [MSG-RES-11](#msg-res-11) | A reported description was corrected in dbt | Resource | Data Hub → its writer and who joined it | Nothing | Proposed: K2.4 | Implemented |
 | [MSG-RES-12](#msg-res-12) | A list of an Entity is asked for | Resource | User → Data Team and Owner | A decision | By the writer | Implemented |
 | [MSG-RES-13](#msg-res-13) | A list asked for is there | Resource | Data Hub → its writer | Nothing | Proposed: 3.1.1 | Implemented |
+| [MSG-RES-14](#msg-res-14) | Notes removed as their field left | Resource | Data Hub → Owner | Nothing | Proposed: K5.3 | Implemented |
 | [MSG-LEN-01](#msg-len-01) | Request to accept a very large Lens | Lens | User → Data Team | A decision | By the writer | Implemented |
 | [MSG-LEN-02](#msg-len-02) | A Lens grew into large | Lens | Data Hub → its author | Nothing | Named: K5.6 | Implemented |
 | [MSG-LEN-03](#msg-len-03) | A Lens grew into very large | Lens | Data Hub → Data Team and Owner | A decision | Named: K5.6 | Implemented |
@@ -2493,6 +2494,136 @@ Template, English, laid out:
 {list} has one row per `{identity}`. Data Hub closed your request with it.
 
 `{field}` of {subject} runs with Run again on Relationships hold.
+```
+
+</details>
+
+<a id="msg-res-14"></a>
+
+### MSG-RES-14 · Notes removed as their field left
+
+| | |
+| --- | --- |
+| Kind | Data Hub |
+| About | Resource |
+| From → to | Data Hub → Owner |
+| When | An Artifact Set leaves a Resource in a Collection without a field that a condition of one of its Notes in force names, and Data Hub removes those Notes ([DEC-UX-425](../../design/principles.md#dec-ux-425), [FR-RC-54](05-resource-card.md#fr-rc-54)). |
+| How many | One per Resource and Artifact Set that removed Notes; it names every Note removed. |
+| Status | Implemented |
+| Comes from | [FR-RC-54](05-resource-card.md#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425) |
+
+**What it asks:** Nothing. It tells the Owner Unit which Notes Data Hub removed and why; a Note that still holds is written anew ([DEC-UX-425](../../design/principles.md#dec-ux-425)).
+
+**How it ends:** When it is read; a removed Note is never opened again.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| Open the resource · *Resource openen* | The page of the Resource | every recipient |
+
+**Learning Card:** Proposed: **K5.3 The Known Gaps of a Resource**. The Notes took the place of the Known Gaps ([DEC-RC-42](05-resource-card.md#dec-rc-42)): the card explains why what is known about the rows of a Resource is written down, and where it shows.
+
+**Dutch, laid out**, with the example:
+
+> **Data Hub verwijderde een note van Weekly lead volume**
+>
+> Bij de dbt-run van 5 december 2026 had de resource geen veld meer dat een voorwaarde van deze note noemt:
+>
+> - `GAP-142` op `lead_source`: No source for fair leads before 2025.
+>
+> Een verwijderde note blijft in de geschiedenis, met haar code, die voorgoed bezet blijft; ze wordt nooit opnieuw geopend. Geldt een note nog, bijvoorbeeld voor een veld dat hernoemd werd? Schrijf ze dan opnieuw.
+
+**Dutch, plain:**
+
+```text
+Data Hub verwijderde een note van Weekly lead volume, omdat de resource een veld van haar voorwaarden verloor: GAP-142 op lead_source: No source for fair leads before 2025.
+```
+
+**English, laid out**, with the example:
+
+> **Data Hub removed a note of Weekly lead volume**
+>
+> At the dbt run of 5 December 2026, the resource no longer had a field that a condition of this note names:
+>
+> - `GAP-142` on `lead_source`: No source for fair leads before 2025.
+>
+> A removed note stays in the history, with its code, which stays taken for good; it is never opened again. Does a note still hold, for instance on a field that was renamed? Then write it anew.
+
+**English, plain:**
+
+```text
+Data Hub removed a note of Weekly lead volume, as a field of its conditions left the resource: GAP-142 on lead_source: No source for fair leads before 2025.
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `run` | date | The day of the run of the Source Job |
+| `count` | count | How many Notes Data Hub removed |
+| `notes` | list | Every Note removed, with the fields of its conditions that left |
+| `notes[].code` | name | Its Note Code, which stays taken |
+| `notes[].title` | text | Its title |
+| `notes[].fields` | name | The fields of its conditions that left the Resource, by their names before, joined by a comma |
+
+Template, Dutch, plain:
+
+```text
+Data Hub verwijderde {count, plural, one {een note} other {# notes}} van {subject}, omdat de resource een veld van {count, plural, one {haar voorwaarden} other {hun voorwaarden}} verloor: {notes}
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**Data Hub verwijderde {count, plural, one {een note} other {# notes}} van {subject}**
+
+Bij de dbt-run van {run} had de resource geen veld meer dat een voorwaarde van {count, plural, one {deze note} other {deze notes}} noemt:
+
+{notes}
+
+Een verwijderde note blijft in de geschiedenis, met haar code, die voorgoed bezet blijft; ze wordt nooit opnieuw geopend. Geldt een note nog, bijvoorbeeld voor een veld dat hernoemd werd? Schrijf ze dan opnieuw.
+```
+
+Template, English, plain:
+
+```text
+Data Hub removed {count, plural, one {a note} other {# notes}} of {subject}, as a field of {count, plural, one {its conditions} other {their conditions}} left the resource: {notes}
+```
+
+Template, English, laid out:
+
+```markdown
+**Data Hub removed {count, plural, one {a note} other {# notes}} of {subject}**
+
+At the dbt run of {run}, the resource no longer had a field that a condition of {count, plural, one {this note} other {these notes}} names:
+
+{notes}
+
+A removed note stays in the history, with its code, which stays taken for good; it is never opened again. Does a note still hold, for instance on a field that was renamed? Then write it anew.
+```
+
+One item of `notes`, Dutch, plain:
+
+```text
+{code} op {fields}: {title}
+```
+
+One item of `notes`, Dutch, laid out:
+
+```markdown
+- `{code}` op `{fields}`: {title}
+```
+
+One item of `notes`, English, plain:
+
+```text
+{code} on {fields}: {title}
+```
+
+One item of `notes`, English, laid out:
+
+```markdown
+- `{code}` on `{fields}`: {title}
 ```
 
 </details>

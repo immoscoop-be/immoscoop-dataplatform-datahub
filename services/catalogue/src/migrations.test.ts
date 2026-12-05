@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { migrations } from './migrations/index.js';
 import * as pitfallsAsItems from './migrations/0032-pitfalls-as-items.js';
 import * as notesMove from './migrations/0034-notes.js';
+import * as notesGoneFields from './migrations/0035-notes-gone-fields.js';
 
 // A Postgres to run against: CI starts one; locally, set DATAHUB_TEST_DATABASE_URL.
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -439,7 +440,7 @@ describe.skipIf(!url)('catalogue migrations', () => {
     await pitfall('One row per week and source.', { probe: 'grainHolds', field: null });
     await pitfall('Partner leads count twice in **lead_count**.', { probe: 'volumeOverTime', field: 'week_start' }, true);
 
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0035'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0034-notes', 'Success']]);
 
     // The pitfalls one text, its items in their order joined by a blank line; what the EDA recorded is not in it.
@@ -547,5 +548,29 @@ describe.skipIf(!url)('catalogue migrations', () => {
     await notesMove.up(admin.db);
     expect(await count('notes')).toBe(10);
     expect(Number((await sql<{ number: string }>`select min(number) as number from notes`.execute(admin.db)).rows[0]!.number)).toBeGreaterThan(Number(fresh));
+  });
+
+  it('keeps the fields that made Data Hub remove a Note, and keeps them, and who removed it, once it is removed (DEC-UX-425)', async () => {
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0035-notes-gone-fields', 'Success']]);
+    const numbers = (await sql<{ number: string }>`select number from notes where removed_at is null order by number limit 2`.execute(admin.db)).rows.map((row) => row.number);
+    const [byDataHub, byHand] = [numbers[0]!, numbers[1]!];
+    // Only on a removed Note, and never empty.
+    await expect(sql`update notes set gone_fields = '{lead_source}' where number = ${byDataHub}`.execute(admin.db)).rejects.toThrow(/notes_gone_fields/);
+    await expect(sql`update notes set removed_by = 'datahub', removed_by_name = 'Data Hub', removed_at = now(), gone_fields = '{}' where number = ${byDataHub}`.execute(admin.db)).rejects.toThrow(/notes_gone_fields/);
+    await sql`update notes set removed_by = 'datahub', removed_by_name = 'Data Hub', removed_at = now(), gone_fields = '{lead_source}' where number = ${byDataHub}`.execute(admin.db);
+    await sql`update notes set removed_by = 'u-an', removed_by_name = 'An Claes', removed_at = now() where number = ${byHand}`.execute(admin.db);
+    // Removed, who removed it and why stay as they are.
+    await expect(sql`update notes set gone_fields = '{week_start}' where number = ${byDataHub}`.execute(admin.db)).rejects.toThrow(/stays as it was removed/);
+    await expect(sql`update notes set removed_by = 'u-jan' where number = ${byHand}`.execute(admin.db)).rejects.toThrow(/stays as it was removed/);
+    await expect(sql`update notes set gone_fields = '{week_start}' where number = ${byHand}`.execute(admin.db)).rejects.toThrow(/stays as it was removed/);
+
+    // Down: the fields go, the Note stays removed by Data Hub, by name; up again, none is known.
+    await notesGoneFields.down(admin.db);
+    const columns = await sql<{ name: string }>`select column_name as name from information_schema.columns where table_schema = ${schema} and table_name = 'notes' and column_name = 'gone_fields'`.execute(admin.db);
+    expect(columns.rows).toEqual([]);
+    expect((await sql<{ name: string }>`select removed_by_name as name from notes where number = ${byDataHub}`.execute(admin.db)).rows).toEqual([{ name: 'Data Hub' }]);
+    await notesGoneFields.up(admin.db);
+    expect((await sql<{ fields: string[] | null }>`select gone_fields as fields from notes where number = ${byDataHub}`.execute(admin.db)).rows).toEqual([{ fields: null }]);
   });
 });

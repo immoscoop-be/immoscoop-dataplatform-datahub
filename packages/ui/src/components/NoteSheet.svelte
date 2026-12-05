@@ -58,7 +58,8 @@
    * changed, as a new one starts open; a title of one line; the explanation in the Markdown editor (DEC-UX-415); where it
    * holds, with the Scope builder and its sentence; where it came from. Save waits for a kind, a title and conditions
    * that are complete, and says what it still waits for; a condition or a field the Note held before stays allowed once
-   * its field left the Resource (FR-RC-40).
+   * its field left the Resource (FR-RC-40), until Data Hub removes a Note with such a condition (DEC-UX-425). A Note
+   * Data Hub removed says so in its history, with the fields that left.
    *
    * It takes data and callbacks only: whoever opens it writes the Note and gives it back as it is then.
    */
@@ -148,12 +149,14 @@
   const removed = $derived(note?.removed != null);
   const steps = $derived(note && canWrite ? stepsOf(note) : []);
   const history = $derived(note ? historyOf(note, note.history) : []);
+  /** Where the fields a line of the history names stand in its words, each shown as a name (DEC-UX-425). */
+  const FIELDS = '\u0003fields';
   const statusShown = $derived(note ? statusKey(note) : null);
 
   // ── Writing: what Save waits for ──
   const before = $derived(note ? { conditions: note.conditions, about: note.about } : null);
   const sameCondition = (a: Condition, b: Condition) => JSON.stringify(a) === JSON.stringify(b);
-  /** A condition the Note held before on a field that left the Resource: kept, as nothing changes by itself (OP-UX-164). */
+  /** A condition the Note held before on a field that left the Resource: kept until Data Hub removes the Note at the next sync (DEC-UX-425). */
   const kept = (condition: Condition) => problemOf(condition, fields) === 'fieldGone' && (before?.conditions.some((one) => sameCondition(one, condition)) ?? false);
   const rowsReady = $derived(
     scopeProblem(conditions, about, fields, before) === null &&
@@ -281,7 +284,11 @@
           <ul class="history">
             {#each history as line, index (index)}
               <li>
-                <b>{t(line.what.key, line.what.values)}</b>{#if line.at}{' · '}{noteDay(line.at, currentLanguage())}{/if}{#if line.how}{' · '}{t(line.how.key, line.how.values)}{/if}
+                <b
+                  >{#if line.what.fields}{@const names = line.what.fields}{#each tParts(line.what.key, line.what.values, { fields: FIELDS }) as part, at (at)}{#if 'name' in part}{#each names as field, n (field)}{#if n > 0}{', '}{/if}<span
+                          class="mono">{field}</span
+                        >{/each}{:else}{part.text}{/if}{/each}{:else}{t(line.what.key, line.what.values)}{/if}</b
+                >{#if line.at}{' · '}{noteDay(line.at, currentLanguage())}{/if}{#if line.how}{' · '}{t(line.how.key, line.how.values)}{/if}
               </li>
             {/each}
           </ul>

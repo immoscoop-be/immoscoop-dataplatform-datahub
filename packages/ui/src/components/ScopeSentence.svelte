@@ -20,7 +20,7 @@
 </script>
 
 <p class="sentence">
-  {#each parts as part, index (index)}{#if 'name' in part && part.name === ROWS}<RowFilterSentence {conditions} {fields} />{:else if 'name' in part}{#each aboutParts as piece, at (at)}{#if 'name' in piece}{#each about as field, n (field)}{#if n > 0}, {/if}<span
+  {#each parts as part, index (index)}{#if 'name' in part && part.name === ROWS}<RowFilterSentence {conditions} {fields} />{:else if 'name' in part}{#each aboutParts as piece, at (at)}{#if 'name' in piece}{#each about as field, n (field)}{#if n > 0}{', '}{/if}<span
               class="mono">{field}</span
             >{/each}{:else}{piece.text}{/if}{/each}{:else}{part.text}{/if}{/each}
 </p>
