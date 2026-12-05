@@ -28,10 +28,6 @@
       "types": "./dist/permissions.d.ts",
       "default": "./dist/permissions.js"
     },
-    "./gaps": {
-      "types": "./dist/gaps.d.ts",
-      "default": "./dist/gaps.js"
-    },
     "./reliable": {
       "types": "./dist/reliable.d.ts",
       "default": "./dist/reliable.js"
