@@ -75,6 +75,7 @@
     onfinding,
     onfield,
     onlist,
+    zoom = false,
     all,
     title,
   }: {
@@ -105,6 +106,11 @@
     onfield?: () => void;
     /** Relationships hold: a new query on the list it was matched against, for its name (DEC-UX-408). */
     onlist?: () => void;
+    /**
+     * edaV2, whose queries open in the query sheet (DEC-ED-80): a query on a part of the result is Zoom into this, and
+     * one of the EDA-Probe on its field as a whole Investigate in Query (DEC-UX-424); otherwise both are Open in Query.
+     */
+    zoom?: boolean;
     /**
      * Distribution of numbers, for a segment: the result of its field on all rows, drawn behind its own and beside its
      * numbers (DEC-ED-71).
@@ -172,6 +178,11 @@
     rule.condition ? `${t('eda.rule.conditionWord', { kind: rule.condition.kind })} ${t('eda.rule.conditionIs', { field: rule.condition.field, value: conditionName(rule.condition.value) })}` : '';
 </script>
 
+<!-- The button of a finding: a query on a part of the result, Zoom into this in edaV2 (DEC-UX-424). -->
+{#snippet findingButton()}
+  {#if zoom}<Icon name="magnifying-glass-plus" />{t('edaV2.zoom')}{:else}<Icon name="terminal-window" />{t('eda.query.open')}{/if}
+{/snippet}
+
 <svelte:window
   onkeydown={(event) => {
     if (event.key !== 'Escape') return;
@@ -199,7 +210,7 @@
     {#if relation}
       <!-- Relationships hold: the flow over the whole width, no numbers beside it (DEC-ED-52, DEC-ED-54). -->
       <div class="chart flow">
-        <EdaRelationsChart result={relation} names={{ resource: resource.displayName, list: relation.list.displayName, field: subject }} {onfinding} {onfield} {onlist} />
+        <EdaRelationsChart result={relation} names={{ resource: resource.displayName, list: relation.list.displayName, field: subject }} {onfinding} {onfield} {onlist} {zoom} />
       </div>
     {:else if probe === 'grainHolds'}
       {@const data = result.data as GrainResult}
@@ -338,13 +349,13 @@
         {@const at = finding}
         <div class="finding-pop" role="dialog" aria-label={t('eda.finding.title', { unit: data.unit, day: periodDay(at.start, language) })} style:left="{at.x}px" style:top="{at.y}px">
           <b>{t('eda.finding.title', { unit: data.unit, day: periodDay(at.start, language) })}</b>
-          <p>{t('eda.finding.about', { unit: data.unit })}</p>
+          <p>{t(zoom ? 'edaV2.zoom.weeks' : 'eda.finding.about', { unit: data.unit })}</p>
           <Button
             onclick={() => {
               const start = at.start;
               finding = null;
               onfinding?.(emptyFinding(data.unit, subject, start, language));
-            }}><Icon name="terminal-window" />{t('eda.query.open')}</Button
+            }}>{@render findingButton()}</Button
           >
         </div>
       {/if}
@@ -515,13 +526,13 @@
         {@const rows = data.breaking.find((one) => one.value === at.value)?.rows ?? 0}
         <div class="finding-pop" role="dialog" aria-label={t('eda.impossible.finding.title', { value: breakingName(at.value), count: rows })} style:left="{at.x}px" style:top="{at.y}px">
           <b>{t('eda.impossible.finding.title', { value: breakingName(at.value), count: rows })}</b>
-          <p>{t('eda.impossible.finding.about', { field: subject })}</p>
+          <p>{t(zoom ? 'edaV2.zoom.breaking' : 'eda.impossible.finding.about', { field: subject })}</p>
           <Button
             onclick={() => {
               const value = at.value;
               breaking = null;
               onfinding?.(breakingFinding(data.kind, subject, value));
-            }}><Icon name="terminal-window" />{t('eda.query.open')}</Button
+            }}>{@render findingButton()}</Button
           >
         </div>
       {/if}

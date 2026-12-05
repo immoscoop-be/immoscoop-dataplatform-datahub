@@ -76,6 +76,10 @@ describe('the addresses of the web app', () => {
     expect(edaTabPath('r1')).toBe('/resources/r1/eda');
     expect(edaCellPath('r1', 'nullsPerKeyField', 'lead source')).toBe('/resources/r1/eda/nullsPerKeyField/lead%20source');
     expect(route(edaCellPath('r1', 'nullsPerKeyField', 'lead source'))).toMatchObject({ kind: 'resource', id: 'r1', at: 'eda', cell: { probe: 'nullsPerKeyField', field: 'lead source' } });
+    expect((route(edaCellPath('r1', 'nullsPerKeyField', 'lead source')) as { cell: object }).cell).not.toHaveProperty('query');
+    // A query of the cell open over it in the query sheet, kept in the address for the back of the browser (DEC-ED-80).
+    expect(edaCellPath('r1', 'nullsPerKeyField', 'lead source', 'q 1')).toBe('/resources/r1/eda/nullsPerKeyField/lead%20source?query=q%201');
+    expect(route(edaCellPath('r1', 'nullsPerKeyField', 'lead source', 'q 1'))).toMatchObject({ cell: { probe: 'nullsPerKeyField', field: 'lead source', query: 'q 1' } });
     // The field marks the grid of the tab EDA alone; an EDA-Probe that does not exist, or a cell without a field, is no page.
     expect(route('/resources/r1/columns?field=x')).not.toHaveProperty('field');
     expect(route('/resources/r1/eda/rowsAndMore/lead_id')).toEqual({ kind: 'notFound' });

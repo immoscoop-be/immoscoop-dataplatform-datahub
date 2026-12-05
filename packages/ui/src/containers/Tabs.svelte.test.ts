@@ -21,6 +21,23 @@ describe('tabs', () => {
     expect(screen.getByRole('tabpanel', { name: 'Achtergrond' }).textContent).toBe('Pane');
   });
 
+  it('shows an icon before the label of a tab, which keeps its name', () => {
+    render(Tabs, {
+      label: 'Result or query',
+      current: 'result',
+      tabs: [
+        { id: 'result', label: 'Result', icon: 'table' },
+        { id: 'query', label: 'Query' },
+      ],
+      onselect: () => {},
+      children: pane,
+    });
+    const result = screen.getByRole('tab', { name: 'Result' });
+    expect(result.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
+    expect(result.querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Query' }).querySelector('svg')).toBeNull();
+  });
+
   it('moves between the tabs with the arrows, and opens one with a click', async () => {
     const onselect = vi.fn();
     render(Tabs, {

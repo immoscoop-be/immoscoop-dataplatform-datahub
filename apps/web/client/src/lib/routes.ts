@@ -37,6 +37,11 @@ export interface DigAt {
 export interface EdaCell {
   readonly probe: ProbeKey;
   readonly field: string;
+  /**
+   * The query open over it in the query sheet (DEC-ED-80, DEC-UX-421): kept in the address, so that the back of the
+   * browser, after Open in Query, comes back to it, showing its last run without running it again.
+   */
+  readonly query?: string;
 }
 
 export type Route =
@@ -95,8 +100,9 @@ export const myPagePath = (tab: MyPageTab): string => (tab === 'profile' ? '/me'
 export const resourcePath = (id: string, at?: ResourceSpot): string => `/resources/${encodeURIComponent(id)}${at ? `/${at}` : ''}`;
 /** The tab EDA of a Resource (edaV2): its grid, with the row of a field marked when it comes back from a cell of it. */
 export const edaTabPath = (id: string, field?: string): string => `${resourcePath(id, 'eda')}${field ? `?${new URLSearchParams({ field })}` : ''}`;
-/** A cell of edaV2 on the tab EDA of a Resource: one EDA-Probe on one field. */
-export const edaCellPath = (id: string, probe: ProbeKey, field: string): string => `${resourcePath(id, 'eda')}/${probe}/${encodeURIComponent(field)}`;
+/** A cell of edaV2 on the tab EDA of a Resource: one EDA-Probe on one field; with a query, that query in the query sheet over it (DEC-ED-80). */
+export const edaCellPath = (id: string, probe: ProbeKey, field: string, query?: string): string =>
+  `${resourcePath(id, 'eda')}/${probe}/${encodeURIComponent(field)}${query ? `?query=${encodeURIComponent(query)}` : ''}`;
 /** Groups, and one Group opened in it (FR-UM-18). */
 export const GROUPS = '/groups';
 export const groupPath = (id: string): string => `${GROUPS}/${encodeURIComponent(id)}`;
@@ -356,7 +362,9 @@ export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_
       return { kind: 'notFound' };
     }
     try {
-      return { kind: 'resource', id: decodeURIComponent(celled), section: collections, at: 'eda', cell: { probe, field: decodeURIComponent(cellField) } };
+      // The query open over it in the query sheet (DEC-ED-80).
+      const sheet = asked.get('query');
+      return { kind: 'resource', id: decodeURIComponent(celled), section: collections, at: 'eda', cell: { probe, field: decodeURIComponent(cellField), ...(sheet ? { query: sheet } : {}) } };
     } catch {
       return { kind: 'notFound' };
     }

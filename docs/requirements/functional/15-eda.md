@@ -432,6 +432,24 @@ The Owner can set Distribution of numbers on a number more than once, each time 
 
 **Makes easy:** seeing whether one part of the rows, such as one channel, behaves differently from the whole, without writing a query. **Makes hard:** reading a cut against a shape it is not drawn on, or leaving a segment the Owner set unrun.
 
+<a id="fr-ed-29"></a>
+### FR-ED-29 · A query of edaV2 opens in the query sheet, run by the click that asked for it
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-ED-80](#dec-ed-80), [DEC-UX-421](../../design/principles.md#dec-ux-421), [DEC-UX-424](../../design/principles.md#dec-ux-424)) · **Screens:** [edav2-resource](../../design/screens/edav2-resource.html)
+
+In edaV2, a query of the EDA opens in the query sheet over the page of the cell it was asked from, no longer on the Query page ([DEC-ED-80](#dec-ed-80)). Investigate in Query, in the head of the result of a cell, opens the query of that EDA-Probe on that field, on the whole grain for The Grain holds, with its settings as they are ([DEC-UX-424](../../design/principles.md#dec-ux-424)); Zoom into this, on a finding of the result, opens its own query, narrowed to it. Open in Query is only in the head of the sheet. Each is the User's own query in the Project of the EDA, as [FR-ED-22](#fr-ed-22) makes it: made when its button is clicked, opened again after rather than made twice; under its question the sheet says where it came from and that it was made just now in that Project, or that it is in it. That click runs it, as the sheet opens, never before: up to 100 MB at once; above it the result says why it did not run, with Approve and run. Each click again runs it again, as a run more of the same query. Open in Query, in the head of the sheet, goes to the query on the Query page; the back of the browser comes back to the page of the cell with the sheet open on its last run, without running it. Close leaves the page of the cell as it was. Zoom into this on a part of the charts of Volume over time and Date range comes with those charts ([FR-ED-09](#fr-ed-09), [FR-ED-18](#fr-ed-18), [DEC-ED-86](#dec-ed-86), [DEC-ED-92](#dec-ed-92)). The current EDA keeps going to Query ([FR-ED-22](#fr-ed-22)).
+
+**Makes easy:** looking further than a result shows without leaving the page of the cell, and finding the same query and its run again on the way back. **Makes hard:** a query that runs before the User asked for it, a run above 100 MB that nobody approved, or a second copy of the same query.
+
+<a id="fr-ed-30"></a>
+### FR-ED-30 · The query sheet holds the query and its result, as the Query page does
+
+**Status:** Implemented · **Source:** Max, 2026-12-05 ([DEC-UX-421](../../design/principles.md#dec-ux-421), [DEC-ED-80](#dec-ed-80)) · **Screens:** [edav2-resource](../../design/screens/edav2-resource.html)
+
+The query sheet takes 70% of the window, and the whole width on a narrow screen ([DEC-UX-421](../../design/principles.md#dec-ux-421)). Its head holds the name of the query, its question, Open in Query and Close; under it where the query came from, as plain text ([DEC-ED-47](#dec-ed-47)), and its Project. It has two tabs, Result, open, and Query. Result holds the result as on the Query page: the result of its run with its pages and Copy, or why it did not run, such as above 100 MB with Approve and run, the run of before one click away. Query holds the query as on the Query page: its Resources, the SQL editor, its Parameters, the Pre-flight and Run; Run shows Result, and going to the line of an error shows Query. Both are the same part as on the Query page, which the page splits over its height and the sheet over its two tabs, so that a query behaves the same in both. What belongs to the query as a thing, its name, its Project, its History, another set of Resources and Make it a lens, stays on the Query page, one click away with Open in Query. A window opened in the sheet, such as that of a Parameter, stands over it, and Escape in it closes that window alone. A query that is not there for the User says so in the sheet.
+
+**Makes easy:** reading and changing a query and its result where it was asked, with the same tools as on the Query page. **Makes hard:** a query that behaves differently in the sheet than on the Query page, or managing a query as a thing outside the Query page.
+
 ## Out of scope
 
 - Personal data, for now ([DEC-ED-08](#dec-ed-08)).
