@@ -74,6 +74,17 @@ function momentSql(field: string, dataType: string | null): string {
   return `datetime(${quote(field)})`;
 }
 
+/**
+ * Whether a value of a date carries a time, SQL (DEC-ED-106): a time other than midnight; for a `TIMESTAMP`, other than
+ * midnight in Brussels and other than midnight in UTC, as a feed often loads a day as midnight in UTC. A `DATE` never.
+ */
+function timedSql(field: string, dataType: string | null): string {
+  const type = baseType(dataType);
+  if (type === 'TIMESTAMP') return `time(${quote(field)}, '${TIME_ZONE}') != time '00:00:00' and time(${quote(field)}) != time '00:00:00'`;
+  if (type === 'DATETIME') return `time(${quote(field)}) != time '00:00:00'`;
+  return 'false';
+}
+
 /** The first day of the last 8 weeks its answer gives: the 1st of the month 55 days before today (DEC-ED-89). */
 export const recentFromOf = (today: string) => `${addDays(today, -55).slice(0, 8)}01`;
 
@@ -86,14 +97,14 @@ const DAY_ROWS = "struct(format_date('%F', eda_days.eda_day) as day, eda_days.ro
 
 /**
  * One scan of the table, each date it is set on beside the others: per date and day its rows, those that carry a time
- * other than midnight, and its first and last moment; the weekday most of its days fall on; and per date one row of
+ * (DEC-ED-106), and its first and last moment; the weekday most of its days fall on; and per date one row of
  * what Date range reads from them. Rows without a value for a date are left out of that date.
  */
 export function dateRangeSql(context: ProbeContext): string {
   const { source, fields, today } = context;
   const dated = fields.map((field, index) => {
     const type = source.resource.fields.find((candidate) => candidate.name === field)?.dataType ?? null;
-    return `struct(${index} as date_index, ${dayOf(field, type)} as eda_day, ${momentSql(field, type)} as eda_moment)`;
+    return `struct(${index} as date_index, ${dayOf(field, type)} as eda_day, ${momentSql(field, type)} as eda_moment, ${timedSql(field, type)} as eda_timed)`;
   });
   const todayLiteral = dayLiteral(today);
   const before = source.reliableSince ? `sum(if(eda_days.eda_day < ${dayLiteral(source.reliableSince)}, eda_days.row_count, 0))` : 'cast(null as int64)';
@@ -105,7 +116,7 @@ with eda_days as (
     eda_dated.date_index,
     eda_dated.eda_day,
     count(*) as row_count,
-    countif(eda_dated.eda_moment != datetime(eda_dated.eda_day)) as timed_count,
+    countif(eda_dated.eda_timed) as timed_count,
     min(eda_dated.eda_moment) as first_at,
     max(eda_dated.eda_moment) as last_at
   from ${quote(source.fullName)}
@@ -348,7 +359,7 @@ export function dateRangeLegend({ fields, today, source }: ProbeContext): string
   return [
     `date_index: the date, ${indexed(fields)}`,
     'first_at, last_at: its first value, and its last value up to today, in Brussels; last_day: its last day, after today too',
-    'row_count, timed_count: its rows, and those with a time other than midnight',
+    'row_count, timed_count: its rows, and those with a time other than midnight, in Brussels and in UTC',
     'value_count, weekday_values: its days, and its days per weekday, Monday first',
     'weekday: the weekday most of its days fall on, 1 for a Sunday; first_of_month: its days on the 1st of a month',
     `after_count: its rows after today, ${today}${source.reliableSince ? `; before_count: its rows before Reliable Since, ${source.reliableSince}` : ''}`,

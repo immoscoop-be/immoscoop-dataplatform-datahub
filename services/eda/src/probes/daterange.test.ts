@@ -116,7 +116,7 @@ function weeklyDays(almost = false): Valued[] {
   return out;
 }
 
-describe('Date range (FR-ED-18, DEC-ED-87 to DEC-ED-94, TR-ED-03)', () => {
+describe('Date range (FR-ED-18, DEC-ED-87 to DEC-ED-94, DEC-ED-106, TR-ED-03)', () => {
   it('reads each date in one scan: its rows per day, then per date what Date range needs, a moment in Brussels', () => {
     expect(dateRangeSql(leads)).toBe(`-- EDA-Probe dateRange on Leads: aggregates only (TR-ED-03)
 with eda_days as (
@@ -124,12 +124,12 @@ with eda_days as (
     eda_dated.date_index,
     eda_dated.eda_day,
     count(*) as row_count,
-    countif(eda_dated.eda_moment != datetime(eda_dated.eda_day)) as timed_count,
+    countif(eda_dated.eda_timed) as timed_count,
     min(eda_dated.eda_moment) as first_at,
     max(eda_dated.eda_moment) as last_at
   from \`immoscoop-dataplatform.dbt_prod_stacks.leads\`
   cross join unnest([
-    struct(0 as date_index, date(\`created_at\`, 'Europe/Brussels') as eda_day, datetime(\`created_at\`, 'Europe/Brussels') as eda_moment)
+    struct(0 as date_index, date(\`created_at\`, 'Europe/Brussels') as eda_day, datetime(\`created_at\`, 'Europe/Brussels') as eda_moment, time(\`created_at\`, 'Europe/Brussels') != time '00:00:00' and time(\`created_at\`) != time '00:00:00' as eda_timed)
   ]) as eda_dated
   where eda_dated.eda_day is not null
   group by 1, 2
@@ -169,7 +169,8 @@ group by 1
 order by 1`);
     // A date, at midnight; the filter on every partition inside the scan; no Reliable Since, no rows before it.
     const sql = dateRangeSql({ ...weekly, source: { ...WEEKLY, reliableSince: null }, fields: ['week_start', 'loaded_at'] });
-    expect(sql).toContain("struct(0 as date_index, `week_start` as eda_day, datetime(`week_start`) as eda_moment),\n    struct(1 as date_index, date(`loaded_at`, 'Europe/Brussels') as eda_day, datetime(`loaded_at`, 'Europe/Brussels') as eda_moment)");
+    // A date never carries a time; a moment carries one only when it is midnight neither in Brussels nor in UTC (DEC-ED-106).
+    expect(sql).toContain("struct(0 as date_index, `week_start` as eda_day, datetime(`week_start`) as eda_moment, false as eda_timed),\n    struct(1 as date_index, date(`loaded_at`, 'Europe/Brussels') as eda_day, datetime(`loaded_at`, 'Europe/Brussels') as eda_moment, time(`loaded_at`, 'Europe/Brussels') != time '00:00:00' and time(`loaded_at`) != time '00:00:00' as eda_timed)");
     expect(sql).toContain("  where (`week_start` is null or `week_start` >= date '0001-01-01')\n    and eda_dated.eda_day is not null");
     expect(sql).toContain('cast(null as int64) as before_count');
     expect(recentFromOf('2026-12-05')).toBe('2026-10-01');
