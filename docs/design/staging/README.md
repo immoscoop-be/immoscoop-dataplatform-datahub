@@ -25,4 +25,5 @@ This folder holds the designs that Max and Claude agree on in a separate design 
 
 | Design | Status | Agreed |
 | --- | --- | --- |
-| [Volume over time](volume-over-time/README.md) | Agreed | 2026-12-05 |
+| Volume over time | Taken over by the builder on 2026-12-05 | 2026-12-05 |
+| [Date range](date-range/README.md) | Agreed | 2026-12-05 |
