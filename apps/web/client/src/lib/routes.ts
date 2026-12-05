@@ -20,12 +20,8 @@ export type Talk = { readonly messages?: true; readonly message?: string };
 export const RESOURCE_SPOTS = ['columns', 'eda', 'lineage', 'history', 'preview', 'summary', 'description', 'behaviour', 'gaps', 'querying', 'entities', 'maturity', 'changes', 'danger'] as const;
 export type ResourceSpot = (typeof RESOURCE_SPOTS)[number];
 
-/**
- * The tabs of the page of the first EDA (DEC-UX-321), whose screens are turned off (DEC-ED-114): only those screens use
- * it still, and it goes with them.
- */
-export const EDA_TABS = ['overview', 'steps', 'profile'] as const;
-export type EdaTab = (typeof EDA_TABS)[number];
+/** The tabs of the page of the first EDA (DEC-UX-321), whose old addresses lead to the tab EDA (DEC-ED-114). */
+const EDA_TABS = ['overview', 'steps', 'profile'] as const;
 
 /**
  * Dig into what a result found (FR-ED-20), on the tab EDA of a Resource in place of its grid (DEC-ED-114): the selection
@@ -167,13 +163,6 @@ export const learningPath = (number: string): string => `/learning/${encodeURICo
 /** See it of a Learning Card, on its own (FR-LR-29). */
 export const seePath = (number: string): string => `${learningPath(number)}/see`;
 export const MESSAGES = '/messages';
-/**
- * The page of the first EDA of a Resource, on a tab (DEC-UX-321), and the detail of one of its EDA-Probes (DEC-UX-324):
- * their screens are turned off and their addresses lead to the tab EDA (DEC-ED-114). Only those screens use them still,
- * and they go with them.
- */
-export const edaPath = (id: string, tab: EdaTab = 'steps'): string => `/eda/${encodeURIComponent(id)}${tab === 'steps' ? '' : `/${tab}`}`;
-export const probePath = (id: string, probe: ProbeKey): string => `/eda/${encodeURIComponent(id)}/probes/${probe}`;
 /**
  * Where something of the EDA leads (DEC-ED-114): the cell of its EDA-Probe on its field, or the tab EDA when it has no
  * field, such as The Grain holds, or a segment, whose subject is no field.
