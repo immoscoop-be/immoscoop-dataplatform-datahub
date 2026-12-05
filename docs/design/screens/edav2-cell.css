@@ -69,8 +69,9 @@
 details[open] > summary .c2-more i { transform: rotate(180deg); }
 .c2-block .c2-more .open, .c2-block[open] .c2-more .shut { display: none; }
 .c2-block[open] .c2-more .open { display: inline; }
-.c2-blockbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: stretch; padding: 4px 0 18px; }
-.c2-explain { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: start; padding: 0 22px 0 16px; }
+/* The explanation and the settings each take half of the block (Max: "the left pane 50% size"). */
+.c2-blockbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; padding: 4px 0 18px; }
+.c2-explain { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start; padding: 0 22px 0 16px; }
 .c2-wwg { display: grid; gap: 12px; }
 .c2-wwg p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
 .c2-draw { margin: 0; padding: 26px 8px 8px; border-radius: var(--radius-sm); position: relative; }
