@@ -1,6 +1,6 @@
 # Nulls
 
-**Status:** Draft · **Agreed:** – · **Prototype:** [nulls.html](nulls.html)
+**Status:** Agreed · **Agreed:** 2026-12-05, by Max, in the design conversation (not raised in `#datahub_feedback`) · **Prototype:** [nulls.html](nulls.html)
 
 The result of the EDA-Probe Nulls on one field, in the result pane of the page of a cell ([DEC-UX-420](../../principles.md#dec-ux-420)). It shows not only how often the field is empty, but **what its empty rows have in common**: a source, a period, a product. Max: *"we want to figure out what makes these null rows, is it before a given date? is it specific for a certain source? what is most common with these nulls?"*
 
