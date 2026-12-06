@@ -2,6 +2,7 @@
   import { addDays, type Selection, type StrangeCase, VOLUME_BLOCKS, type VolumeBlock, type VolumeV2 } from '@datahub/contracts/eda';
   import type { Note, NoteType } from '@datahub/contracts/notes';
   import type { Condition, FilterField } from '@datahub/contracts/row-filter';
+  import { NOTE_LOOK } from '@datahub/ui/components/notes.js';
   import { withOpacity } from '@datahub/ui/foundations/chartTheme.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -151,7 +152,6 @@
   // code inside it where it fits, else beside it where its row leaves room, else only in its tooltip.
 
   const lane = $derived(laneOf(notes ?? [], field, firstDay, result.today));
-  const NOTE_TOKENS: Readonly<Record<NoteType, `--${string}`>> = { issue: '--signal-urgent', gap: '--col-slate', observation: '--text-secondary' };
   /** The colours of the types and the font, read from the tokens of the page, again when it turns light or dark. */
   let themed = $state(0);
   onMount(() => {
@@ -165,7 +165,7 @@
     return {
       font: read('--font-family', 'sans-serif'),
       weight: Number(read('--weight-medium', '500')),
-      types: { issue: read(NOTE_TOKENS.issue, '#C4432F'), gap: read(NOTE_TOKENS.gap, '#4A7698'), observation: read(NOTE_TOKENS.observation, '#5E5852') } as Record<NoteType, string>,
+      types: { issue: read(NOTE_LOOK.issue.colour, '#C4432F'), gap: read(NOTE_LOOK.gap.colour, '#4A7698'), observation: read(NOTE_LOOK.observation.colour, '#5E5852') } as Record<NoteType, string>,
     };
   });
   const faint = (colour: string, opacity: number): string => {

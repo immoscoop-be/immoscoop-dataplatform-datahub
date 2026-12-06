@@ -86,8 +86,8 @@
    * step; in the second folded to one line with its settings in short, and the result pane over the whole width under
    * it, in two parts: on top what the EDA-Probe found, with Investigate in Query and Seen in its head (DEC-ED-78); under
    * it the Notes table, started on this field and from this EDA-Probe (DEC-UX-420), whose Notes the chart of Volume over
-   * time draws in its lane. A Note is written from the table, from a selection on a chart, or as the Issue Nulls
-   * proposes (DEC-ED-104), each in the Note sheet over the page.
+   * time draws in its lane and the treemap of Nulls on the tiles they hold on (DEC-ED-116). A Note is written from the
+   * table, from a selection on a chart, or as the Issue Nulls proposes (DEC-ED-104), each in the Note sheet over the page.
    *
    * eda keeps an EDA-Probe on the fields of its last run: a run of this cell runs the EDA-Probe on every field it is set
    * on, this one added, with their own settings, so that no other cell loses its result. Seen stays with its field.
@@ -510,7 +510,7 @@
   // ----------------------------------------------------------------------------------------------------------------
   // The Notes of this field and this EDA-Probe, under the result (DEC-UX-420, edav2-notes.js): the Notes table starts
   // filtered on this field and from this EDA-Probe, on a field of a group from the EDA-Probe alone, as the group shares
-  // its Notes. The Notes it lists are drawn in the lane of the chart of Volume over time.
+  // its Notes. The Notes it lists are drawn in the lane of the chart of Volume over time, and on the tiles of Nulls.
   const tableStart = $derived(partners.length > 0 ? { probe } : { field: name, probe });
   let listed = $state<Note[]>([]);
   /**
@@ -526,7 +526,10 @@
   });
   /** Writes a new Note in the Note sheet, from this EDA-Probe, with what it starts with. */
   const write = (start: Omit<NoteStart, 'origin'>) => notes?.write({ ...start, origin: $state.snapshot(origin) });
-  /** Write a Note on a selection: its Scope the conditions of the selection; on Nulls about this field, whose empty rows it holds on. */
+  /**
+   * Write a Note on a selection: its Scope the conditions the chart gives it, those of the selection; on a tile of Nulls
+   * the value of the tile alone, about this field, which says it is empty there (DEC-ED-116).
+   */
   const writeOn = (conditions: Condition[]) => write({ conditions: $state.snapshot(conditions) as Condition[], about: probe === 'nullsPerKeyField' ? [name] : [] });
 </script>
 
@@ -667,7 +670,7 @@
   {/if}
 {/snippet}
 
-<!-- Write a Note on what is selected on a chart, its Scope the conditions of the selection. -->
+<!-- Write a Note on what is selected on a chart, its Scope the conditions the chart gives: of the selection, or of the value of a tile of Nulls. -->
 {#snippet writeNote(_selection: object, conditions: Condition[])}
   <Button variant="outline" title={t('edaV2.sel.note.title')} onclick={() => writeOn(conditions)}><Icon name="note-pencil" />{t('edaV2.sel.note')}</Button>
 {/snippet}
@@ -841,6 +844,7 @@
                   onzoom={onquery ? zoomPart : undefined}
                   onsettings={openSettings}
                   keyFieldsHref={choosesKeyFields ? resourcePath(id, 'querying') : undefined}
+                  notes={notes?.list ? listed : undefined}
                   note={notes?.canWrite ? writeNote : undefined}
                   issue={notes?.canWrite ? writeIssue : undefined}
                 />

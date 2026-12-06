@@ -16,6 +16,25 @@ describe('the content of a tooltip without inline styles (OP-PF-22)', () => {
     expect(chartTip({ head: '<script>' })).toBe('<div class="dh-tip"><b class="dh-tip-head">&lt;script&gt;</b></div>');
   });
 
+  it('writes a line per Note that holds on it, after its lines: a dot of its type, its code and its title (DEC-ED-116)', () => {
+    const html = chartTip({
+      head: 'lead_source · app',
+      lines: ['904 empty rows'],
+      notes: [
+        { code: 'GAP-237', title: 'The app does not ask <the> price', type: 'gap' },
+        { code: 'OBS-238', title: 'Entered by hand', type: 'observation' },
+      ],
+      hint: 'A click selects it',
+    });
+    expect(html).toBe(
+      '<div class="dh-tip"><b class="dh-tip-head">lead_source · app</b><span class="dh-tip-line">904 empty rows</span>' +
+        '<span class="dh-tip-line"><i class="dh-tip-dot dh-tip-gap"></i><b class="dh-tip-code">GAP-237</b> The app does not ask &lt;the&gt; price</span>' +
+        '<span class="dh-tip-line"><i class="dh-tip-dot dh-tip-observation"></i><b class="dh-tip-code">OBS-238</b> Entered by hand</span>' +
+        '<span class="dh-tip-hint">A click selects it</span></div>',
+    );
+    expect(html).not.toMatch(/style=/);
+  });
+
   it('gives the standard content: the value of the axis, and a line per series with its value', () => {
     const html = standardTip(
       [

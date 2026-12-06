@@ -1,4 +1,5 @@
 import type { NullsBox, NullsTile, NullsV2 } from '@datahub/contracts/eda';
+import type { Note } from '@datahub/contracts/notes';
 import { TOKENS_CSS } from '@datahub/ui/foundations/testing.js';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
@@ -75,8 +76,44 @@ async function drawn() {
   await waitFor(() => expect(charts.at(-1)?.options.length).toBeGreaterThan(0));
   return charts.at(-1)!;
 }
-type Node = { id: string; name: string; value: number; children?: Node[]; label?: { show: boolean } };
+type Node = { id: string; name: string; value: number; children?: Node[]; label?: { show: boolean; padding?: number[]; formatter?: () => string } };
 const nodesOf = (option: Record<string, unknown>) => (option.series as { data: Node[] }[])[0]!.data;
+/** The words of each tile of a box as its label writes them, in the rich text of ECharts; null where it shows none. */
+const labelsOf = (node: Node | undefined) => node?.children?.map((one) => (one.label?.show ? (one.label.formatter?.() ?? '') : null));
+/** The tooltip of a node of the treemap drawn last. */
+const tipOf = (chart: { options: Record<string, unknown>[] }, id: string) => (chart.options.at(-1)!.tooltip as { formatter: (params: unknown) => string }).formatter({ data: { id } });
+
+/** A Note of Credit leads, written from Nulls on asking_price. */
+const noteOn = (code: string, type: Note['type'], title: string, conditions: Note['conditions']): Note => ({
+  code,
+  number: Number(code.slice(4)),
+  resourceId: 'r1',
+  type,
+  status: type === 'observation' ? null : 'open',
+  title,
+  body: '',
+  conditions,
+  about: ['asking_price'],
+  origin: { kind: 'eda', probe: 'nullsPerKeyField', field: 'asking_price', run: null },
+  signal: null,
+  addedBy: 'Dirk Vos',
+  addedAt: '2026-12-05T10:00:00Z',
+  changedBy: null,
+  changedAt: null,
+  removed: null,
+  inForce: true,
+});
+const APP = [{ field: 'lead_source', operator: 'eq' as const, values: ['app'] }];
+// GAP-237 and OBS-238 on the value app, as the drawing has them (edav2-grid.js), an Issue on web, a Note on the first
+// fork of created_at, and two that mark no tile: the field being empty besides, and every row.
+const NOTES: Note[] = [
+  noteOn('OBS-238', 'observation', 'Leads of the app are entered by hand', APP),
+  noteOn('GAP-237', 'gap', 'The app does not ask for the asking price', APP),
+  noteOn('ISS-240', 'issue', 'Leads of the web <form> lose their price', [{ field: 'lead_source', operator: 'eq', values: ['web'] }]),
+  noteOn('OBS-241', 'observation', 'Before July 2024 the app asked no price', [{ field: 'created_at', operator: 'between', values: ['2023-12-01', '2024-06-30'] }]),
+  noteOn('GAP-242', 'gap', 'Empty for the app', [{ field: 'asking_price', operator: 'isNull', values: [] }, ...APP]),
+  noteOn('OBS-243', 'observation', 'Asked since 2025', []),
+];
 
 describe('Nulls on the page of its cell (DEC-ED-95 to DEC-ED-105)', () => {
   it('says how often the field is empty and what its empty rows differ most by, a box per Key Field, the one that differs most first (DEC-ED-96, DEC-ED-97)', async () => {
@@ -233,5 +270,57 @@ describe('Nulls on the page of its cell (DEC-ED-95 to DEC-ED-105)', () => {
     render(EdaNullsV2, { result: few, field: 'asking_price', fields });
     const rows = within(screen.getByRole('region', { name: 'The empty rows' }));
     expect(rows.getAllByRole('row').map((row) => [...row.children].map((cell) => text(cell)).join(' '))).toEqual(['lead_id asking_price office_id', 'lead-1 empty 9,007,199,254,740,993']);
+  });
+
+  it('marks a tile with the sign of each Note whose Scope is its value alone, the strongest first, the others counted (DEC-ED-116)', async () => {
+    render(EdaNullsV2, { result: RESULT, field: 'asking_price', fields: FIELDS, notes: NOTES });
+    const chart = await drawn();
+    const [source, created, loan] = nodesOf(chart.options.at(-1)!);
+    // app: GAP-237 before OBS-238, counted; web, too small to name in the overview, its kind alone; the rest none.
+    expect(labelsOf(source)).toEqual(['{gap|GAP-237 +1}  {n|app}\n{s|64% · 15% filled}', '{iss|ISS}', '{n|the rest of the 30 values}\n{s|24% · 54% filled}']);
+    expect(source?.children?.[1]?.label?.padding).toEqual([6, 6]);
+    expect(labelsOf(created)?.[0]).toMatch(/^\{obs\|OBS-241\} {2}\{n\|Dec 2023\s–\sJun 2024\}/);
+    expect(labelsOf(loan)).toEqual(['{n|any value}\n{s|100% · 100% filled}']);
+    // The chip on paper, its border and words in the colour of its kind, each kind its own.
+    const label = (chart.options.at(-1)!.series as { label: { rich: Record<string, Record<string, unknown>> } }[])[0]!.label;
+    const paper = ((chart.options.at(-1)!.series as { levels: { itemStyle: { color: string } }[] }[])[0]!.levels[0]!).itemStyle.color;
+    for (const tone of ['iss', 'gap', 'obs']) {
+      expect(label.rich[tone]).toMatchObject({ backgroundColor: paper, borderWidth: 1, borderRadius: 4, padding: [2, 5], fontSize: 10.5, fontWeight: 600 });
+      expect(label.rich[tone]?.borderColor).toBe(label.rich[tone]?.color);
+    }
+    expect(new Set(['iss', 'gap', 'obs'].map((tone) => label.rich[tone]?.color)).size).toBe(3);
+    // The tooltip names the code and the title of each, after its figures, the strongest first.
+    const tip = tipOf(chart, JSON.stringify(['lead_source', 'value:app']));
+    expect(tip).toContain('<span class="dh-tip-line"><i class="dh-tip-dot dh-tip-gap"></i><b class="dh-tip-code">GAP-237</b> The app does not ask for the asking price</span><span class="dh-tip-line"><i class="dh-tip-dot dh-tip-observation"></i><b class="dh-tip-code">OBS-238</b> Leads of the app are entered by hand</span><span class="dh-tip-hint">A click zooms into lead_source</span>');
+    expect(tip).not.toContain('GAP-242');
+    expect(tipOf(chart, JSON.stringify(['lead_source', 'value:web']))).toContain('<b class="dh-tip-code">ISS-240</b> Leads of the web &lt;form&gt; lose their price');
+    expect(tipOf(chart, JSON.stringify(['lead_source', 'rest']))).not.toContain('dh-tip-code');
+  });
+
+  it('shows the sign in the zoom too, where a click still selects the tile, and draws it anew as the Notes listed change, keeping the zoom and the selection', async () => {
+    const view = render(EdaNullsV2, { result: RESULT, field: 'asking_price', fields: FIELDS, notes: NOTES });
+    const chart = await drawn();
+    const click = chart.handlers.get('click')!;
+    click({ data: { id: JSON.stringify(['lead_source']) } });
+    await tick();
+    // Zoomed in, web is named, and its sign its code.
+    expect(labelsOf(nodesOf(chart.options.at(-1)!)[0])?.slice(0, 2)).toEqual([
+      '{gap|GAP-237 +1}  {n|app}\n{s|64% of the empty rows}\n{s|15% of the filled}',
+      '{iss|ISS-240}  {n|web}\n{s|12% of the empty rows}\n{s|31% of the filled}',
+    ]);
+    // A click on the tile selects it, the chip no button of its own.
+    click({ data: { id: JSON.stringify(['lead_source', 'value:app']) } });
+    await tick();
+    expect(text(document.querySelector('.selon .meta'))).toBe('904 rows · 64% of the empty rows, against 15% of the filled rows');
+    // The Notes table lists others: the signs follow, the zoom and the selection stay.
+    await view.rerender({ notes: [NOTES[0]!] });
+    const [source] = nodesOf(chart.options.at(-1)!);
+    expect(source?.name).toBe('lead_source');
+    expect(labelsOf(source)?.slice(0, 2)).toEqual(['{obs|OBS-238}  {n|app}\n{s|64% of the empty rows}\n{s|15% of the filled}', '{n|web}\n{s|12% of the empty rows}\n{s|31% of the filled}']);
+    expect(text(document.querySelector('.selon .meta'))).toBe('904 rows · 64% of the empty rows, against 15% of the filled rows');
+    // Without the Notes, no sign; a tile too small to name in the overview shows nothing again.
+    await view.rerender({ notes: undefined });
+    await fireEvent.click(screen.getByRole('button', { name: 'All Key Fields' }));
+    expect(labelsOf(nodesOf(chart.options.at(-1)!)[0])).toEqual(['{n|app}\n{s|64% · 15% filled}', null, '{n|the rest of the 30 values}\n{s|24% · 54% filled}']);
   });
 });

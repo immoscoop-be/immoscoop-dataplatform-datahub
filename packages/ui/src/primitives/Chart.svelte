@@ -141,4 +141,9 @@
   .chart :global(.dh-tip-note) { color: var(--text-secondary); }
   .chart :global(.dh-tip-line) { display: block; font-variant-numeric: tabular-nums; }
   .chart :global(.dh-tip-hint) { display: block; margin-top: 2px; color: var(--text-muted); font-size: var(--text-meta); }
+  /* A Note that holds on what it points at: a dot in the colour of its type, as the Note Code chip has it (DEC-ED-116). */
+  .chart :global(.dh-tip-dot) { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--text-secondary); }
+  .chart :global(.dh-tip-dot.dh-tip-issue) { background: var(--signal-urgent); }
+  .chart :global(.dh-tip-dot.dh-tip-gap) { background: var(--col-slate); }
+  .chart :global(.dh-tip-code) { font-weight: var(--weight-medium); }
 </style>
