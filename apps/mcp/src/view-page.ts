@@ -901,7 +901,9 @@ const edShare = (t) => '<li' + (t.kind === 'value' ? '' : ' class="ed-' + esc(t.
 // and whether the User saw it.
 function edRun(v) {
   const r = v.run;
-  const ran = [r.ranAt ? 'ran ' + edWhen(r.ranAt) : '', r.reads ? 'read ' + r.reads : ''].filter(Boolean).join(' · ');
+  // What it read: its bytes and its rows, those of a run made before eda counted them unknown (DEC-UX-426).
+  const read = [r.reads, r.rowsRead].filter(Boolean).join(' · ');
+  const ran = [r.ranAt ? 'ran ' + edWhen(r.ranAt) : '', read ? 'read ' + read : ''].filter(Boolean).join(' · ');
   const heads = r.columns.map((c, i) => '<th>' + esc(c) + '</th>').join('') + '<th>Data Hub</th>';
   const rows = r.rows.map((row) => {
     const name = row.subject ? edField(row.subject) : esc(row.label);

@@ -1,7 +1,7 @@
 import { addDays, type DateRangeV2, dateRangeVerdict, isDateRangeV2 } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import { LEADS, WEEKLY } from '../testing.js';
-import { dateRange, dateRangeParams, dateRangeParamsWithout, dateRangeResults, dateRangeSettings, dateRangeSql, rangeOf, recentFromOf, stepOf } from './daterange.js';
+import { dateRange, dateRangeParams, dateRangeParamsWithout, dateRangeResults, dateRangeRowsRead, dateRangeSettings, dateRangeSql, rangeOf, recentFromOf, stepOf } from './daterange.js';
 import type { ProbeContext } from './probe.js';
 import { AnswerMismatch } from './sql.js';
 
@@ -117,9 +117,9 @@ function weeklyDays(almost = false): Valued[] {
 }
 
 describe('Date range (FR-ED-18, DEC-ED-87 to DEC-ED-94, DEC-ED-106, TR-ED-03)', () => {
-  it('reads each date in one scan: its rows per day, then per date what Date range needs, a moment in Brussels', () => {
+  it('reads each date in one scan: its rows per day, then per date what Date range needs, a moment in Brussels, and all the rows it reads (DEC-UX-426)', () => {
     expect(dateRangeSql(leads)).toBe(`-- EDA-Probe dateRange on Leads: aggregates only (TR-ED-03)
-with eda_days as (
+with eda_all as (
   select
     eda_dated.date_index,
     eda_dated.eda_day,
@@ -131,8 +131,12 @@ with eda_days as (
   cross join unnest([
     struct(0 as date_index, date(\`created_at\`, 'Europe/Brussels') as eda_day, datetime(\`created_at\`, 'Europe/Brussels') as eda_moment, time(\`created_at\`, 'Europe/Brussels') != time '00:00:00' and time(\`created_at\`) != time '00:00:00' as eda_timed)
   ]) as eda_dated
-  where eda_dated.eda_day is not null
   group by 1, 2
+),
+eda_days as (
+  select *
+  from eda_all
+  where eda_day is not null
 ),
 eda_weekdays as (
   select
@@ -166,12 +170,17 @@ select
 from eda_days
 join eda_weekdays using (date_index)
 group by 1
+union all
+select -1, null, null, null, coalesce(sum(row_count), 0), null, null, null, null, null, null, null, null, null, null, null, null
+from eda_all
+where date_index = 0
 order by 1`);
     // A date, at midnight; the filter on every partition inside the scan; no Reliable Since, no rows before it.
     const sql = dateRangeSql({ ...weekly, source: { ...WEEKLY, reliableSince: null }, fields: ['week_start', 'loaded_at'] });
     // A date never carries a time; a moment carries one only when it is midnight neither in Brussels nor in UTC (DEC-ED-106).
     expect(sql).toContain("struct(0 as date_index, `week_start` as eda_day, datetime(`week_start`) as eda_moment, false as eda_timed),\n    struct(1 as date_index, date(`loaded_at`, 'Europe/Brussels') as eda_day, datetime(`loaded_at`, 'Europe/Brussels') as eda_moment, time(`loaded_at`, 'Europe/Brussels') != time '00:00:00' and time(`loaded_at`) != time '00:00:00' as eda_timed)");
-    expect(sql).toContain("  where (`week_start` is null or `week_start` >= date '0001-01-01')\n    and eda_dated.eda_day is not null");
+    // The filter on every partition in the scan; the rows without a day left out after it, so that it counts them too.
+    expect(sql).toContain("  ]) as eda_dated\n  where (`week_start` is null or `week_start` >= date '0001-01-01')\n  group by 1, 2\n),");
     expect(sql).toContain('cast(null as int64) as before_count');
     expect(recentFromOf('2026-12-05')).toBe('2026-10-01');
     expect(recentFromOf('2026-03-01')).toBe('2026-01-01');
@@ -280,6 +289,19 @@ order by 1`);
     expect(dateRangeParamsWithout({ behind: { week_start: 'aMonth' } }, 'week_start')).toEqual({});
     expect(dateRangeSettings({ ...weekly, params: {} })).toBeNull();
     expect(dateRangeSettings({ ...weekly, fields: ['week_start', 'loaded_at'], params: { behind: { week_start: 'aMonth' } } })).toBe('week_start: behind when older than a month');
+  });
+
+  it('gives the rows it read, those of its first date with a day or without, apart from the dates (DEC-UX-426)', () => {
+    const good = answer(0, weeklyDays(), { firstAt: '2020-10-26T00:00', lastAt: '2026-11-02T00:00' });
+    const all = { date_index: '-1', first_at: null, last_at: null, last_day: null, row_count: '9840', timed_count: null, value_count: null, weekday_values: null };
+    expect(dateRangeRowsRead([good, all])).toBe(9840);
+    expect(dateRange.rowsRead([all, good], weekly)).toBe(9840);
+    // The row of all the rows is no date: the result is the same as without it.
+    expect(dateRangeResults([all, good], weekly)).toEqual(dateRangeResults([good], weekly));
+    // No date with a value: no row but that of all the rows it read.
+    expect(dateRangeResults([all], weekly)[0]?.data).toMatchObject({ first: null, last: null, rows: 0 });
+    // An answer that does not count them does not tell them.
+    expect(dateRangeRowsRead([good])).toBeNull();
   });
 
   it('refuses an answer that is not as its SQL gives it', () => {

@@ -95,10 +95,14 @@ const OFF_MONTH = 'extract(day from eda_days.eda_day) != 1';
 /** A day and its rows, as an element of an array of the answer. */
 const DAY_ROWS = "struct(format_date('%F', eda_days.eda_day) as day, eda_days.row_count)";
 
+/** The columns of its answer after `row_count`, empty in the row of all the rows it reads. */
+const AFTER_ROWS = 12;
+
 /**
  * One scan of the table, each date it is set on beside the others: per date and day its rows, those that carry a time
  * (DEC-ED-106), and its first and last moment; the weekday most of its days fall on; and per date one row of
- * what Date range reads from them. Rows without a value for a date are left out of that date.
+ * what Date range reads from them. Rows without a value for a date are left out of that date; they count only in the
+ * rows it read, date -1, the rows of its first date with a value or without (DEC-UX-426).
  */
 export function dateRangeSql(context: ProbeContext): string {
   const { source, fields, today } = context;
@@ -111,7 +115,7 @@ export function dateRangeSql(context: ProbeContext): string {
   // Monday first, as ISO counts the weekdays; BigQuery counts from Sunday, 1.
   const weekdays = [2, 3, 4, 5, 6, 7, 1].map((weekday) => `countif(extract(dayofweek from eda_days.eda_day) = ${weekday})`);
   return `${heading('dateRange', source)}
-with eda_days as (
+with eda_all as (
   select
     eda_dated.date_index,
     eda_dated.eda_day,
@@ -122,8 +126,13 @@ with eda_days as (
   from ${quote(source.fullName)}
   cross join unnest([
     ${dated.join(',\n    ')}
-  ]) as eda_dated${whereOf(context, ['eda_dated.eda_day is not null'], '  ')}
+  ]) as eda_dated${whereOf(context, [], '  ')}
   group by 1, 2
+),
+eda_days as (
+  select *
+  from eda_all
+  where eda_day is not null
 ),
 eda_weekdays as (
   select
@@ -157,6 +166,10 @@ select
 from eda_days
 join eda_weekdays using (date_index)
 group by 1
+union all
+select -1, null, null, null, coalesce(sum(row_count), 0), ${new Array(AFTER_ROWS).fill('null').join(', ')}
+from eda_all
+where date_index = 0
 order by 1`;
 }
 
@@ -332,6 +345,8 @@ export function dateRangeResults(rows: readonly Record<string, unknown>[], { sou
   const answers = new Map<number, DateAnswer>();
   for (const row of rows) {
     const index = countOf(row.date_index);
+    // All the rows it read, not a date (DEC-UX-426).
+    if (index < 0) continue;
     if (index >= fields.length) throw new AnswerMismatch('a date of the answer is no field it ran on');
     answers.set(index, answerOf(row));
   }
@@ -341,6 +356,12 @@ export function dateRangeResults(rows: readonly Record<string, unknown>[], { sou
     const verdict = dateRangeVerdict({ today, step: data.step ?? 'day', lastAt: data.lastAt ?? null }, data.limit ?? 'twoDays');
     return { subject: field, data, reading: verdict.behind ? 'look' : 'expected' };
   });
+}
+
+/** The rows it read: those of its first date, with a value or without, date -1; null when its answer does not tell them (DEC-UX-426). */
+export function dateRangeRowsRead(rows: readonly Record<string, unknown>[]): number | null {
+  const all = rows.find((row) => countOf(row.date_index) < 0);
+  return all ? countOf(all.row_count) : null;
 }
 
 /** The setting Behind when older than in words. */
@@ -357,9 +378,9 @@ export function dateRangeSettings({ fields, params }: ProbeContext): string | nu
 /** What each column of its answer holds: a row per date with values, a moment in Brussels (DEC-ED-44). */
 export function dateRangeLegend({ fields, today, source }: ProbeContext): string[] {
   return [
-    `date_index: the date, ${indexed(fields)}`,
+    `date_index: the date, ${indexed(fields)}; -1 for all the rows it reads, in row_count alone`,
     'first_at, last_at: its first value, and its last value up to today, in Brussels; last_day: its last day, after today too',
-    'row_count, timed_count: its rows, and those with a time other than midnight, in Brussels and in UTC',
+    'row_count, timed_count: its rows, and those with a time other than midnight, in Brussels and in UTC; for -1, all the rows it reads, with a value of the date or without',
     'value_count, weekday_values: its days, and its days per weekday, Monday first',
     'weekday: the weekday most of its days fall on, 1 for a Sunday; first_of_month: its days on the 1st of a month',
     `after_count: its rows after today, ${today}${source.reliableSince ? `; before_count: its rows before Reliable Since, ${source.reliableSince}` : ''}`,
@@ -375,6 +396,7 @@ export const dateRange: RunnableProbe = {
   paramsWithout: dateRangeParamsWithout,
   sql: dateRangeSql,
   results: dateRangeResults,
+  rowsRead: dateRangeRowsRead,
   settings: dateRangeSettings,
   legend: dateRangeLegend,
 };

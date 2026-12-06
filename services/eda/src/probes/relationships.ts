@@ -211,16 +211,28 @@ function valuesFrom(name: string, from: ListSource): string {
  * that side that find a row (DEC-ED-63). For a many to many also the pairs of entity and value of the left side, the
  * links of each entity and of each value, and the pairs by how many links each side has.
  *
+ * The rows of the Resource are counted per value in `a`, its values with one in `l`.
+ *
  * Every side is counted per value, or per pair, before it is joined, and joins are on the value or the entity only:
  * a join of the rows to a table of a few rows on a key that many rows share, or a window over all of them, puts them
  * all on one worker and times out on a big Resource. The total of the weighed side is a table of one row, crossed in;
  * only the values on at least 2% of its rows, at most 50, are ranked.
  */
 function ctesOf(index: number, rel: RelationField, source: EdaSource): string[] {
-  const here: ListSource = { source, field: rel.field };
   const [w, o] = weightOf(rel.kind) === 'right' ? ['there', 'here'] : ['here', 'there'];
   const ctes = [
-    valuesFrom(`l${index}`, here),
+    // The rows of the Resource per value, the empty one among them, so that the scan that finds its values counts
+    // every row it reads too (DEC-UX-426); its values are those with one.
+    `a${index} as (
+  select ${asText(rel.field)} as v, count(*) as n
+  from ${quote(source.fullName)}${whereOf({ source }, [], '  ')}
+  group by v
+)`,
+    `l${index} as (
+  select v, n
+  from a${index}
+  where v is not null
+)`,
     valuesFrom(`r${index}`, rel.list),
     `j${index} as (
   select v, coalesce(l.n, 0) as here, coalesce(r.n, 0) as there
@@ -315,7 +327,7 @@ function aggregatesOf(index: number, rel: RelationField): string {
   const found = 'w > 0 and o > 0';
   const tail = `${found} and not top`;
   const pick = (condition: string, value: string, order: string, limit: number) => `to_json_string(array_agg(if(${condition}, ${value}, null) ignore nulls order by ${order} limit ${limit}))`;
-  return `select agg.*, many.*
+  return `select agg.*, eda_all.row_count, many.*
 from (
 select
   ${index} as field_index,
@@ -340,6 +352,10 @@ select
   coalesce(max(w), 0) <= 1 as every_once
 from t${index}
 ) as agg
+cross join (
+select coalesce(sum(n), 0) as row_count
+from a${index}
+) as eda_all
 cross join (
 select
   ${manyColumns(index, rel).join(',\n  ')}
@@ -665,6 +681,15 @@ export function relationshipsResults(rows: readonly Record<string, unknown>[], c
   });
 }
 
+/**
+ * The rows it read of the Resource (DEC-UX-426): those of its first field, with a value or without, the same for every
+ * field; the lists it reads are not counted. Null when its answer does not tell them.
+ */
+export function relationshipsRowsRead(rows: readonly Record<string, unknown>[]): number | null {
+  const first = rows.find((row) => countOf(row.field_index) === 0);
+  return first && first.row_count !== undefined && first.row_count !== null ? countOf(first.row_count) : null;
+}
+
 /** Its settings in words (DEC-ED-44): what each field was matched against. */
 export function relationshipsSettings(context: ProbeContext): string | null {
   const matched = context.fields.flatMap((field) => {
@@ -690,6 +715,7 @@ export function relationshipsLegend(context: ProbeContext): string[] {
   return [
     `field_index: ${indexed(context.fields)}`,
     'left_rows, left_values: the rows of this Resource with a value, and how many values',
+    'row_count: the rows of this Resource it reads, with a value or without',
     'right_rows, right_values: the rows of the list with a value, and how many values',
     'found_rows: the rows whose value finds a row on the other side',
     `top_values: the values on at least ${RELATIONSHIP_LIMITS.share * 100}% of the rows, at most ${RELATIONSHIP_LIMITS.top}, with the rows they find, as JSON`,
@@ -710,6 +736,7 @@ export const relationshipsHold: RunnableProbe = {
   paramsWithout: relationshipParamsWithout,
   sql: relationshipsSql,
   results: relationshipsResults,
+  rowsRead: relationshipsRowsRead,
   settings: relationshipsSettings,
   legend: relationshipsLegend,
 };

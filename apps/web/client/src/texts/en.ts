@@ -2739,6 +2739,8 @@ export default {
   'eda.run.refused.unknown': 'Data Hub gave no reason.',
   'eda.run.failed': 'The run did not go through. Try again in a moment.',
   'eda.result.ran': 'Ran {when} by {name} · read {bytes}',
+  'eda.result.rows': '{count} rows',
+  'eda.result.rows.one': '{count} row',
   'eda.about.grainHolds.gets': 'Whether one row is one thing: how many Grain values repeat, on how many rows, with examples.',
   'eda.about.nullsPerKeyField.gets': 'How many rows leave the field empty and what they have in common: the empty rows grouped by the Key Fields, the value they lean to most, and the rows themselves when they are few.',
   'eda.about.volumeOverTime.gets': 'Per date: which periods are covered, with how many records, which periods have none, and how calm the volume is per 7, 14, 21 and 28 days.',

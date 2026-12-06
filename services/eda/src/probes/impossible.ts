@@ -535,6 +535,11 @@ export function impossibleResults(rows: readonly Record<string, unknown>[], cont
   });
 }
 
+/** The rows it read: its one row counts them all, `eda_base` (DEC-UX-426). */
+export function impossibleRowsRead(rows: readonly Record<string, unknown>[]): number {
+  return countOf(onlyRow(rows).row_count);
+}
+
 /** Its settings in words (DEC-ED-44): the rules of each field, as they were when it ran. */
 export function impossibleSettings({ fields, params }: ProbeContext): string {
   return fields.map((name) => `${name}: ${rulesOf(params, name).map(ruleInWords).join('; ') || 'no rule'}`).join(' · ');
@@ -620,6 +625,7 @@ export const impossibleValues: RunnableProbe = {
   paramsWithout: impossibleParamsWithout,
   sql: impossibleSql,
   results: impossibleResults,
+  rowsRead: impossibleRowsRead,
   settings: impossibleSettings,
   legend: impossibleLegend,
 };

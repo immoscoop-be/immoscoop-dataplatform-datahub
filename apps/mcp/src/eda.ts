@@ -59,6 +59,9 @@ interface CatalogueResource {
 /** The Collection of a card, with the drawing of its icon (DEC-UX-164). */
 type Collection = { name: string; icon: string } | null;
 
+/** The rows a run read, in words, such as `41,866 rows` (DEC-UX-426); null for a run made before eda counted them. */
+const rowsRead = (rows: number | null | undefined): string | null => (typeof rows === 'number' ? `${number(rows)} ${rows === 1 ? 'row' : 'rows'}` : null);
+
 /** An EDA-Probe added to an EDA, as the card lists it in its EDA-Step and Claude reads it. */
 interface ProbeShown {
   key: ProbeKey;
@@ -72,6 +75,8 @@ interface ProbeShown {
   missing: string[];
   ranAt: string | null;
   reads: string | null;
+  /** The rows its last run read, such as `41,866 rows` (DEC-UX-426); null for a run made before eda counted them. */
+  rowsRead: string | null;
   results: { subject: string; reading: string; seen: ResultRow['seen']; notes: ResultRow['notes']; data: Record<string, unknown> }[];
   page: string;
 }
@@ -162,6 +167,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
       missing: one.needed && one.lastRun ? stillMissing(one) : [],
       ranAt: one.lastRun?.ranAt ?? null,
       reads: bytes(one.lastRun?.bytes),
+      rowsRead: rowsRead(one.lastRun?.rows),
       results: results.map((result, index) => ({ subject: result.subject, reading: result.reading, seen: rows[index]?.seen ?? null, notes: rows[index]?.notes ?? null, data: compactData(one.key, result.data, values) })),
       page: hub.page(pages.eda(eda.resource.id)),
     };
@@ -265,6 +271,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
         ranAt: one.lastRun?.ranAt ?? null,
         ranBy: one.lastRun?.ranBy.name ?? null,
         reads: bytes(one.lastRun?.bytes),
+        rowsRead: rowsRead(one.lastRun?.rows),
         columns: table.columns,
         bar: table.bar,
         rows: table.rows,
@@ -278,7 +285,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
     const run = shown.run;
     const subjects = run.rows.length === 1 && run.rows[0]?.subject === '' ? '' : 'Per field:';
     return [
-      `${lead} ${run.readingName ?? ''}. ${run.conclusion}${run.reads ? ` It read ${run.reads}.` : ''}`,
+      `${lead} ${run.readingName ?? ''}. ${run.conclusion}${run.reads || run.rowsRead ? ` It read ${[run.reads, run.rowsRead].filter(Boolean).join(', ')}.` : ''}`,
       ...(subjects ? [subjects] : []),
       ...run.rows.map(
         (row) =>

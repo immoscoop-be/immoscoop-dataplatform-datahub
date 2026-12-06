@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { migrations } from './migrations/index.js';
 import * as seen from './migrations/0004-seen.js';
+import * as runRows from './migrations/0006-run-rows.js';
 
 // A Postgres to run against: CI starts one; locally, set DATAHUB_TEST_DATABASE_URL.
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -80,9 +81,35 @@ describe.skipIf(!url)('eda migrations', () => {
       admin.db,
     );
 
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0006'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0005-where-gaps-cluster', 'Success']]);
     expect((await sql`select probe from eda_probes where eda_id = ${eda}`.execute(admin.db)).rows).toEqual([{ probe: 'nullsPerKeyField' }]);
     expect((await sql`select probe from eda_seen where eda_id = ${eda}`.execute(admin.db)).rows).toEqual([{ probe: 'nullsPerKeyField' }]);
+  });
+
+  it('keep the rows a run read beside its bytes, none for a run made before (DEC-UX-426)', async () => {
+    const eda = '6c9d5e4f-7a81-4c93-9da4-2e5f6a7b8c93';
+    const old = '7d0e6f5a-8b92-4da4-8eb5-3f6a7b8c9da4';
+    await sql`insert into edas (id, resource_id, started_by_id, started_by_name) values (${eda}, '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', '103', 'Dirk Vos')`.execute(admin.db);
+    await sql`
+      insert into eda_runs (id, eda_id, probe, fields, params, ran_by_id, ran_by_name, ran_at, bytes, query_run_id)
+      values (${old}, ${eda}, 'grainHolds', '["lead_id"]', '{}', '103', 'Dirk Vos', '2026-11-20T09:00:00Z', 36000000, 'q-1')`.execute(admin.db);
+
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0006-run-rows', 'Success']]);
+    // A run made before keeps what it read, and has no rows: never guessed.
+    expect((await sql`select bytes, rows from eda_runs where id = ${old}`.execute(admin.db)).rows).toEqual([{ bytes: '36000000', rows: null }]);
+    // A run since keeps its rows.
+    await sql`
+      insert into eda_runs (eda_id, probe, fields, params, ran_by_id, ran_by_name, bytes, rows, query_run_id)
+      values (${eda}, 'grainHolds', '["lead_id"]', '{}', '103', 'Dirk Vos', 36000000, 41866, 'q-2')`.execute(admin.db);
+    expect((await sql`select rows from eda_runs where eda_id = ${eda} order by ran_at`.execute(admin.db)).rows).toEqual([{ rows: null }, { rows: '41866' }]);
+
+    // Down, the runs stay without their rows; up again, every run has none.
+    await runRows.down(admin.db);
+    expect((await sql`select bytes from eda_runs where eda_id = ${eda}`.execute(admin.db)).rows).toHaveLength(2);
+    await expect(sql`select rows from eda_runs`.execute(admin.db)).rejects.toThrow(/rows/);
+    await runRows.up(admin.db);
+    expect((await sql`select rows from eda_runs where eda_id = ${eda}`.execute(admin.db)).rows).toEqual([{ rows: null }, { rows: null }]);
   });
 });

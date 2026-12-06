@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LEADS, WEEKLY } from '../testing.js';
 import { volumeOverTime } from './volume.js';
 import type { ProbeContext } from './probe.js';
-import { bandOf, calm, mondayOf, numbersOf, quantile, strangeOf, trimmedMean, unitOf, volumeOf, volumeResults, volumeSql, weekdayFactors } from './volume.js';
+import { bandOf, calm, mondayOf, numbersOf, quantile, strangeOf, trimmedMean, unitOf, volumeOf, volumeResults, volumeRowsRead, volumeSql, weekdayFactors } from './volume.js';
 
 /** Saturday 5 December 2026, the day the prototype of edaV2 draws. */
 const TODAY = '2026-12-05';
@@ -59,25 +59,56 @@ function prototypeDays(): { start: string; rows: number }[] {
 const shown = (value: number, digits = 0) => value.toLocaleString('en-GB', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 describe('Volume over time, rows per day (FR-ED-09, DEC-ED-81, TR-ED-03)', () => {
-  it('counts the rows per day of each date in one scan, never a sum, the period of an aggregate too', () => {
+  it('counts the rows per day of each date in one scan, never a sum, the period of an aggregate too, and in the same scan all the rows it reads (DEC-UX-426)', () => {
     expect(volumeSql({ source: WEEKLY, fields: ['week_start', 'loaded_at'], params: {}, today: TODAY })).toBe(`-- EDA-Probe volumeOverTime on Weekly lead volume: aggregates only (TR-ED-03)
+with eda_days as (
+  select
+    eda_dated.date_index,
+    eda_dated.day,
+    count(*) as row_count
+  from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
+  cross join unnest([
+    struct(0 as date_index, \`week_start\` as day),
+    struct(1 as date_index, date(\`loaded_at\`, 'Europe/Brussels') as day)
+  ]) as eda_dated
+  where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')
+  group by 1, 2
+)
 select
-  eda_dated.date_index,
-  format_date('%F', eda_dated.day) as day,
-  count(*) as row_count
-from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
-cross join unnest([
-  struct(0 as date_index, \`week_start\` as day),
-  struct(1 as date_index, date(\`loaded_at\`, 'Europe/Brussels') as day)
-]) as eda_dated
-where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')
-  and eda_dated.day is not null
-group by 1, 2
+  date_index,
+  format_date('%F', day) as day,
+  row_count
+from eda_days
+where eda_days.day is not null
+union all
+select
+  -1,
+  cast(null as string),
+  coalesce(sum(row_count), 0)
+from eda_days
+where date_index = 0
 order by 1, 2`);
     const sql = volumeSql(leads);
     expect(sql).toContain("struct(0 as date_index, date(`created_at`, 'Europe/Brussels') as day)");
-    expect(sql).toContain('where eda_dated.day is not null');
-    expect(sql).not.toMatch(/sum\(/);
+    // Without a partition filter, the scan reads every row: those without a day are left out after it, not in it.
+    expect(sql).toContain(']) as eda_dated\n  group by 1, 2');
+    expect(sql).toContain('where eda_days.day is not null');
+    // The only sum adds up the rows of the days into the rows it read, never a field.
+    expect(sql.match(/sum\(/g)).toEqual(['sum(']);
+    expect(sql).toContain('coalesce(sum(row_count), 0)');
+  });
+
+  it('gives the rows it read, those of its first date with a day or without, apart from the days (DEC-UX-426)', () => {
+    const rows = [row(0, '2026-11-20', 4), row(1, '2026-11-20', 3), { date_index: '-1', day: null, row_count: '9' }];
+    expect(volumeRowsRead(rows)).toBe(9);
+    expect(volumeOverTime.rowsRead(rows, leads)).toBe(9);
+    // The row of all the rows is no date: the days stay as they were.
+    const both = volumeResults(rows, { source: WEEKLY, fields: ['week_start', 'loaded_at'], params: {}, today: '2026-11-21' });
+    expect(both.map((one) => (one.data as VolumeResult).periods)).toEqual([[{ start: '2026-11-20', rows: 4 }], [{ start: '2026-11-20', rows: 3 }]]);
+    // It read no row: no day, and the rows it read are 0.
+    expect(volumeRowsRead([{ date_index: '-1', day: null, row_count: '0' }])).toBe(0);
+    // An answer that does not count them does not tell them.
+    expect(volumeRowsRead([row(0, '2026-11-20', 4)])).toBeNull();
   });
 
   it('has no setting: the measure and the empty weekends an EDA kept from before are dropped, anything else refused', () => {

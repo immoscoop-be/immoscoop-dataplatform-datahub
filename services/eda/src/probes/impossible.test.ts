@@ -419,7 +419,10 @@ describe('the results of Impossible values (FR-ED-25)', () => {
     expect(sql).toContain('countif(`lead_channel` is not null) as filled_2');
     expect(sql).not.toMatch(/broken_1|broken_2|top_2|values_2|breaking_2/);
     expect(sql).toContain('as broken_0');
-    const [count, flag, channel] = impossibleResults([{ row_count: '312', filled_0: '312', broken_0: '0', rule_0_0: '0', rule_0_1: '0', breaking_0: '[]', lowest_0: '0', median_0: '20', highest_0: '400', filled_1: '300', filled_2: '290' }], free);
+    const answer = [{ row_count: '312', filled_0: '312', broken_0: '0', rule_0_0: '0', rule_0_1: '0', breaking_0: '[]', lowest_0: '0', median_0: '20', highest_0: '400', filled_1: '300', filled_2: '290' }];
+    const [count, flag, channel] = impossibleResults(answer, free);
+    // The rows it read: its one row counts them, for every field (DEC-UX-426).
+    expect(impossibleValues.rowsRead(answer, free)).toBe(312);
     expect(count?.reading).toBe('expected');
     expect(flag).toEqual({
       subject: 'is_test',

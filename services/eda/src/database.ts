@@ -49,6 +49,11 @@ export interface EdaDatabase {
     ranAt: Timestamp;
     /** What it read; a bigint, which pg reads as a string. */
     bytes: ColumnType<string, number, number>;
+    /**
+     * The rows it read, of the table or of its selection (DEC-UX-426); a bigint, which pg reads as a string. Null for a
+     * run made before eda counted them.
+     */
+    rows: ColumnType<string | null, number | null | undefined, number | null>;
     /** The ID of its run in the Query Log of query, such as q-20261121-4c2e1a. */
     queryRunId: string;
     /** The rows it ran on (OP-ED-12): `{"where":[]}` for the whole table, the default. */

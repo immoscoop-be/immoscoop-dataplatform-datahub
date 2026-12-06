@@ -484,6 +484,15 @@ export function nullsResults(rows: readonly Record<string, unknown>[], context: 
   });
 }
 
+/**
+ * The rows it read (DEC-UX-426): the rows of a field for all its rows, key_index -1, the same for every field, as one
+ * scan reads them all; none when it read no row.
+ */
+export function nullsRowsRead(rows: readonly Record<string, unknown>[]): number {
+  const all = rows.find((row) => Number(row.key_index) < 0);
+  return all ? countOf(all.row_count) : 0;
+}
+
 /** Its settings in words (DEC-ED-44): Group the empty rows by, per field where a Key Field is left out. */
 export function nullsSettings({ source, fields, params }: ProbeContext): string | null {
   const leftOut = nullsLeftOut(params);
@@ -535,6 +544,7 @@ export const nullsPerKeyField: RunnableProbe = {
   paramsWithout: nullsParamsWithout,
   sql: nullsSql,
   results: nullsResults,
+  rowsRead: nullsRowsRead,
   settings: nullsSettings,
   legend: nullsLegend,
   rows: nullsRows,
