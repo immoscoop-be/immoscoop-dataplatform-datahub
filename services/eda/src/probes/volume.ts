@@ -64,21 +64,37 @@ function daySql(source: EdaSource, field: string): string {
 
 /**
  * One scan of the table, each date it is set on beside the others: per date and day its rows (DEC-ED-81). Rows without
- * a value for a date are left out of that date.
+ * a value for a date are left out of that date; they count only in the rows it read, date -1, the rows of its first
+ * date with a value or without (DEC-UX-426).
  */
 export function volumeSql(context: ProbeContext): string {
   const { source, fields } = context;
   const days = fields.map((field, index) => `struct(${index} as date_index, ${daySql(source, field)} as day)`);
   return `${heading('volumeOverTime', source)}
+with eda_days as (
+  select
+    eda_dated.date_index,
+    eda_dated.day,
+    count(*) as row_count
+  from ${quote(source.fullName)}
+  cross join unnest([
+    ${days.join(',\n    ')}
+  ]) as eda_dated${whereOf(context, [], '  ')}
+  group by 1, 2
+)
 select
-  eda_dated.date_index,
-  format_date('%F', eda_dated.day) as day,
-  count(*) as row_count
-from ${quote(source.fullName)}
-cross join unnest([
-  ${days.join(',\n  ')}
-]) as eda_dated${whereOf(context, ['eda_dated.day is not null'])}
-group by 1, 2
+  date_index,
+  format_date('%F', day) as day,
+  row_count
+from eda_days
+where eda_days.day is not null
+union all
+select
+  -1,
+  cast(null as string),
+  coalesce(sum(row_count), 0)
+from eda_days
+where date_index = 0
 order by 1, 2`;
 }
 
@@ -340,6 +356,8 @@ export function volumeResults(rows: readonly Record<string, unknown>[], { fields
   const perDate = fields.map((): Counted[] => []);
   for (const row of rows) {
     const index = countOf(row.date_index);
+    // All the rows it read, not a date (DEC-UX-426).
+    if (index < 0) continue;
     const start = typeof row.day === 'string' ? row.day.slice(0, 10) : null;
     if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !perDate[index]) throw new AnswerMismatch('a day of the volume has no date or no field');
     perDate[index].push({ start, rows: countOf(row.row_count) });
@@ -350,12 +368,18 @@ export function volumeResults(rows: readonly Record<string, unknown>[], { fields
   });
 }
 
-/** What each column of its answer holds: a row per date and day with rows (DEC-ED-44). */
+/** The rows it read: those of its first date, with a value or without, date -1; null when its answer does not tell them (DEC-UX-426). */
+export function volumeRowsRead(rows: readonly Record<string, unknown>[]): number | null {
+  const all = rows.find((row) => countOf(row.date_index) < 0);
+  return all ? countOf(all.row_count) : null;
+}
+
+/** What each column of its answer holds: a row per date and day with rows, and one with all the rows it reads (DEC-ED-44). */
 export function volumeLegend({ fields }: ProbeContext): string[] {
   return [
-    `date_index: the date, ${indexed(fields)}`,
+    `date_index: the date, ${indexed(fields)}; -1 for all the rows it reads`,
     'day: a day with rows, a moment on its day in Brussels; a day without rows has no row',
-    'row_count: the rows on that day',
+    'row_count: the rows on that day; for -1, all the rows it reads, with a value of the date or without',
   ];
 }
 
@@ -364,5 +388,6 @@ export const volumeOverTime: RunnableProbe = {
   params: volumeParams,
   sql: volumeSql,
   results: volumeResults,
+  rowsRead: volumeRowsRead,
   legend: volumeLegend,
 };

@@ -34,6 +34,8 @@ export interface RanOf {
   at: Date;
   by: Who;
   bytes: number;
+  /** The rows it read; null for a run made before eda counted them (DEC-UX-426). */
+  rows: number | null;
   params: Record<string, unknown>;
 }
 
@@ -48,6 +50,11 @@ export interface Run {
   ranBy: Who;
   ranAt: Date;
   bytes: number;
+  /**
+   * The rows it read, of the table or of its selection, counted in the same scan (DEC-UX-426); null for a run made
+   * before eda counted them.
+   */
+  rows: number | null;
   queryRunId: string;
   /** Its results; in a last run, each with the run it comes from (DEC-ED-77). */
   results: { subject: string; data: ProbeResult; reading: DataHubReading; ran?: RanOf }[];
@@ -134,7 +141,7 @@ const probeOf = (row: Selectable<EdaDatabase['edaProbes']>): AddedProbe => ({
 export function lastOf(runs: readonly Run[], added: AddedProbe | undefined): Run | null {
   const newest = runs[0];
   if (!newest) return null;
-  const ranOf = (run: Run): RanOf => ({ runId: run.id, at: run.ranAt, by: run.ranBy, bytes: run.bytes, params: run.params });
+  const ranOf = (run: Run): RanOf => ({ runId: run.id, at: run.ranAt, by: run.ranBy, bytes: run.bytes, rows: run.rows, params: run.params });
   if (!added) return { ...newest, results: newest.results.map((result) => ({ ...result, ran: ranOf(newest) })) };
   const segments = segmentsOf(added.params).map(segmentSubject);
   const taken = new Map<string, { run: Run; result: Run['results'][number] }>();
@@ -238,6 +245,7 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
           ranBy: { id: row.ranById, name: row.ranByName },
           ranAt: row.ranAt,
           bytes: Number(row.bytes),
+          rows: row.rows === null ? null : Number(row.rows),
           queryRunId: row.queryRunId,
           // The data follows once it is known which results are taken.
           results: subjects.filter((result) => result.runId === row.id).map(({ subject, reading }) => ({ subject, data: null as unknown as ProbeResult, reading })),
@@ -291,6 +299,7 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
             ranById: run.ranBy.id,
             ranByName: run.ranBy.name,
             bytes: run.bytes,
+            rows: run.rows,
             queryRunId: run.queryRunId,
           })
           .returning(['id', 'ranAt'])

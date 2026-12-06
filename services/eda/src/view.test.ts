@@ -47,6 +47,7 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
           ranBy: AN,
           ranAt,
           bytes: 1200,
+          rows: 10,
           queryRunId: 'q-20261121-4c2e1a',
           results: [
             { subject: 'week_start', data: { rows: 10, empty: 0, role: 'period' }, reading: 'expected' },
@@ -64,6 +65,8 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
       ranAt: '2026-11-21T09:30:00.000Z',
       ranBy: AN,
       bytes: 1200,
+      // What it read: its bytes, and the rows of the table (DEC-UX-426).
+      rows: 10,
       fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'],
       params: {},
       // Every run says what it ran on, the whole table too (OP-ED-12).
@@ -100,6 +103,7 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
       ranBy: AN,
       ranAt,
       bytes: 600,
+      rows: 2,
       queryRunId: 'q-20261121-4c2e1b',
       results: [{ subject: 'lead_source', data: { rows: 2, empty: 1, role: 'groupedBy' }, reading: 'look' }],
     };
@@ -109,6 +113,8 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
       ranAt: '2026-11-21T09:30:00.000Z',
       ranBy: AN,
       bytes: 600,
+      // The rows of its selection, which it read (DEC-UX-426).
+      rows: 2,
       fields: ['lead_source'],
       params: {},
       selection: { where: [{ kind: 'saysNothing', field: 'lead_channel' }] },
@@ -116,9 +122,9 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
     });
   });
 
-  it('shows of each result of a last run the run it comes from, and whether a setting for every field changed since (DEC-ED-77)', () => {
+  it('shows of each result of a last run the run it comes from, by its id with what it read, and whether a setting for every field changed since (DEC-ED-77, DEC-UX-426)', () => {
     const older = new Date('2026-11-20T09:30:00Z');
-    const ran = (at: Date, params: Record<string, unknown>) => ({ runId: `run-${at.getTime()}`, at, by: AN, bytes: 900, params });
+    const ran = (at: Date, params: Record<string, unknown>, runId = `run-${at.getTime()}`, rows: number | null = 41_866) => ({ runId, at, by: AN, bytes: 900, rows, params });
     const state: EdaState = {
       probes: [{ probe: 'distributionOfCategories', fields: ['lead_source', 'lead_channel'], params: {}, addedBy: AN, addedAt: older }],
       lastRuns: [
@@ -131,10 +137,12 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
           ranBy: AN,
           ranAt,
           bytes: 900,
+          rows: 41_866,
           queryRunId: 'q-20261121-4c2e1c',
           results: [
-            { subject: 'lead_source', data: { weighedBy: 'lead_count' } as never, reading: 'expected', ran: ran(ranAt, {}) },
-            { subject: 'lead_channel', data: { weighedBy: null } as never, reading: 'expected', ran: ran(older, { weighedBy: null }) },
+            { subject: 'lead_source', data: { weighedBy: 'lead_count' } as never, reading: 'expected', ran: ran(ranAt, {}, 'run-3') },
+            // From an earlier run, made before eda counted the rows it read.
+            { subject: 'lead_channel', data: { weighedBy: null } as never, reading: 'expected', ran: ran(older, { weighedBy: null }, 'run-2', null) },
           ],
         },
       ],
@@ -142,10 +150,11 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
     };
     const categories = viewOf(WEEKLY, CREDIT, eda, state).probes.find((probe) => probe.key === 'distributionOfCategories');
     expect(categories?.complete).toBe(true);
+    expect(categories?.lastRun).toMatchObject({ id: 'run-3', bytes: 900, rows: 41_866 });
     expect(categories?.lastRun?.results.map(({ subject, ran, outdated }) => ({ subject, ran, outdated }))).toEqual([
-      { subject: 'lead_source', ran: { at: '2026-11-21T09:30:00.000Z', by: AN, bytes: 900 }, outdated: undefined },
-      // Weighed by rows, while Distribution of categories weighs by the field that adds up now.
-      { subject: 'lead_channel', ran: { at: '2026-11-20T09:30:00.000Z', by: AN, bytes: 900 }, outdated: true },
+      { subject: 'lead_source', ran: { id: 'run-3', at: '2026-11-21T09:30:00.000Z', by: AN, bytes: 900, rows: 41_866 }, outdated: undefined },
+      // Weighed by rows, while Distribution of categories weighs by the field that adds up now; its run read no rows eda knows.
+      { subject: 'lead_channel', ran: { id: 'run-2', at: '2026-11-20T09:30:00.000Z', by: AN, bytes: 900, rows: null }, outdated: true },
     ]);
     // The default of a setting is the same setting given: the field that adds up, weighed.
     const at = ranAt;
@@ -161,7 +170,7 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
   });
 
   it('shows a result of Nulls as outdated once a Key Field it would group by now was marked or unmarked since its run (DEC-ED-112, DEC-ED-115)', () => {
-    const ran = { runId: 'run-4', at: ranAt, by: AN, bytes: 900, params: {} };
+    const ran = { runId: 'run-4', at: ranAt, by: AN, bytes: 900, rows: 40, params: {} };
     /** A result of Nulls on lead_channel, its empty rows grouped by these Key Fields. */
     const grouped = (by: string[]) => ({ subject: 'lead_channel', data: { rows: 40, empty: 2, role: null, by, boxes: [], few: { fields: [], rows: [] }, issue: false } });
     /** Weekly lead volume with these Key Fields marked on its Resource Card. */
@@ -193,6 +202,7 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
           ranBy: AN,
           ranAt,
           bytes: 900,
+          rows: 40,
           queryRunId: 'q-20261121-4c2e1d',
           results: [{ ...grouped(['week_start', 'lead_source', 'lead_count']), reading: 'judge', ran }],
         },

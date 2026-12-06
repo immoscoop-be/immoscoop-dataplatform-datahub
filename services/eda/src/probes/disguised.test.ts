@@ -1,7 +1,7 @@
 import { DISGUISED_DEFAULTS } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import { WEEKLY } from '../testing.js';
-import { disguisedParams, disguisedResults, disguisedSql, NINES } from './disguised.js';
+import { disguisedNulls, disguisedParams, disguisedResults, disguisedSql, NINES } from './disguised.js';
 import type { ProbeContext } from './probe.js';
 
 const lists = { text: ['n/a'], date: ['1900-01-01'], number: [-1], ninesOnly: true };
@@ -37,6 +37,8 @@ describe('Disguised nulls (DEC-ED-35, TR-ED-03)', () => {
       { subject: 'lead_channel', data: { rows: 1000, saysNothing: 40, nulls: 10, found: [{ value: 'n/a', rows: 25 }, { value: '', rows: 5 }], role: null }, reading: 'judge' },
       { subject: 'lead_count', data: { rows: 1000, saysNothing: 3, nulls: 0, found: [{ value: NINES, rows: 2 }, { value: '-1', rows: 1 }], role: 'addsUp' }, reading: 'look' },
     ]);
+    // The rows it read: its one row counts them, for every field (DEC-UX-426).
+    expect(disguisedNulls.rowsRead(rows, weekly)).toBe(1000);
   });
 
   it('keeps its lists as parameters: Data Hub’s proposal for each part not given, texts trimmed and in lower case', () => {

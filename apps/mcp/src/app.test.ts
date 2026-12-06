@@ -1687,6 +1687,8 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     fields: string[];
     results: ResultView[];
     params?: Record<string, unknown>;
+    /** The rows it read (DEC-UX-426); left out, as a run made before eda counted them. */
+    rows?: number;
   }
   const result = (subject: string, data: unknown, reading: ResultView['reading'], seen: ResultView['seen'] = null, notes?: ResultView['notes']): ResultView => ({
     subject,
@@ -1717,7 +1719,9 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
           applies: appliesTo(key, resource),
           fields: run?.fields ?? [],
           params: run?.params ?? {},
-          lastRun: run ? { id: `run-${key}`, ranAt: '2026-11-21T09:00:00.000Z', ranBy: AN, bytes: 300_000, fields: run.fields, params: run.params ?? {}, results: run.results } : null,
+          lastRun: run
+            ? { id: `run-${key}`, ranAt: '2026-11-21T09:00:00.000Z', ranBy: AN, bytes: 300_000, rows: run.rows ?? null, fields: run.fields, params: run.params ?? {}, results: run.results }
+            : null,
         };
       }),
       coverage: coverage(resource, covers),
@@ -2021,16 +2025,19 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(ran.content[0]?.text).toContain(
       'Impossible values on Weekly lead volume (3 · Confirmed) ran and its result is shown to the User: Look at this. `lead_channel` breaks a rule on 12 rows of 14,277 with a value',
     );
+    // A run that does not tell its rows, as one made before eda counted them, says only its bytes (DEC-UX-426).
+    expect(ran.structuredContent).toMatchObject({ run: { reads: '300 KB', rowsRead: null } });
+    expect(ran.content[0]?.text).toContain(' It read 300 KB.\n');
   });
 
   it('runs an EDA-Probe as the User on what it is set on, and shows its result per field with the button Seen (FR-ED-16, FR-ED-32)', async () => {
     stub(edaView([grain, volume, nulls(130), distribution]));
-    answers[`POST ${EDA_PATH}/probes/nullsPerKeyField/runs`] = () => [200, { state: 'ran', eda: edaView([grain, volume, nulls(12), distribution]) }];
+    answers[`POST ${EDA_PATH}/probes/nullsPerKeyField/runs`] = () => [200, { state: 'ran', eda: edaView([grain, volume, { ...nulls(12), rows: 16_224 }, distribution]) }];
     const token = await admin();
     const ran = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'nullsPerKeyField' }, token);
     // Run again, it keeps the fields it is set on, and it runs with the token of the User.
     expect(asked.find((one) => one.method === 'POST')).toMatchObject({ authorization: `Bearer ${token}`, body: { fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'], approve: false } });
-    expect(ran.structuredContent).toMatchObject({ view: 'eda', mode: 'run', run: { probe: 'nullsPerKeyField', name: 'Nulls per Key Field', readingName: 'Look at this', reads: '300 KB', page: `${WEB}/resources/${RESOURCE_ID}/eda` } });
+    expect(ran.structuredContent).toMatchObject({ view: 'eda', mode: 'run', run: { probe: 'nullsPerKeyField', name: 'Nulls per Key Field', readingName: 'Look at this', reads: '300 KB', rowsRead: '16,224 rows', page: `${WEB}/resources/${RESOURCE_ID}/eda` } });
     const rows = (ran.structuredContent?.run as { rows: { subject: string; cells: string[]; readingName: string; asks: boolean }[] }).rows;
     expect(rows.map((row) => [row.subject, row.cells[0], row.readingName, row.asks])).toEqual([
       ['week_start', '0', 'As expected', false],
@@ -2042,9 +2049,12 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(text).toContain('Nulls per Key Field on Weekly lead volume (3 · Confirmed) ran and its result is shown to the User: Look at this. `lead_source` is empty on 12 rows');
     expect(text).toContain('- `lead_source`: Look at this (its role, grouped by, needs it on every row). 12 of 16,224 rows empty (< 0.1%). Not seen by the User yet.');
     expect(text).toContain('Never mark one yourself');
+    // What it read: its bytes and its rows (DEC-UX-426).
+    expect(text).toContain('It read 300 KB, 16,224 rows.');
 
     // The card: its conclusion, a row per field, and the button Seen on every result.
     const html = draw(ran.structuredContent);
+    expect(html).toContain(' · read 300 KB · 16,224 rows');
     expect(html).toContain('<span class="ed-of"><code>lead_source</code></span><button class="quiet" type="button" data-seen="true" data-subject="lead_source" aria-pressed="false">');
     expect(html.match(/data-seen="true"/g)).toHaveLength(4);
     expect(html).toContain('You mark it here, or in Data Hub; Claude does not mark it for you.');
