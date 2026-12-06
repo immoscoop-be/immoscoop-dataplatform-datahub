@@ -122,7 +122,8 @@ const float = (value: number | null) => (value === null ? 'cast(null as float64)
 
 /**
  * The passes that bin numbers, after a CTE of this name that holds `field_index` and `v`, a number as FLOAT64, per row:
- * the quantiles, from which the width of a bin and the start of the tail follow, unless given; then the rows per bin
+ * the rows, with a value or without, and the quantiles, from which the width of a bin and the start of the tail follow,
+ * unless given; then the rows per bin
  * and in the tail, in `binned`, beside `bounded`, which holds per field its quantiles, width, start and tail. The bins
  * start at 0, or at a round number at or below the lowest when it is below 0. Impossible values bins its numbers so too.
  * A segment has quantiles of its own, and the width, start and tail of the field it is a segment of, its `parent_index`,
@@ -138,13 +139,13 @@ export function binnedSql(base: string, choices: readonly string[]): string {
   ])
 ),
 stats as (
-  select field_index, count(v) as value_count, min(v) as low, max(v) as high, avg(v) as mean, approx_quantiles(v, 100) as q
+  select field_index, count(*) as row_count, count(v) as value_count, min(v) as low, max(v) as high, avg(v) as mean, approx_quantiles(v, 100) as q
   from ${base}
   group by field_index
 ),
 reach as (
   select
-    field_index, chosen.parent_index, value_count, low, high, mean,
+    field_index, chosen.parent_index, row_count, value_count, low, high, mean,
     q[safe_offset(25)] as p25, q[safe_offset(50)] as median, q[safe_offset(75)] as p75, q[safe_offset(95)] as p95,
     chosen.width as chosen_width, chosen.tail_from as chosen_tail,
     coalesce(chosen.tail_from, q[safe_offset(95)]) - least(0, low) as span
@@ -261,7 +262,7 @@ export function distributionSql(context: ProbeContext): string {
 with ${base},
 ${binned}
 select
-  field_index, value_count, low, p25, median, p75, p95, high, mean, width, tail_from, start, per_field.bins
+  field_index, row_count, value_count, low, p25, median, p75, p95, high, mean, width, tail_from, start, per_field.bins
 from bounded
 left join per_field using (field_index)
 order by field_index`;
@@ -321,6 +322,15 @@ export function distributionResults(rows: readonly Record<string, unknown>[], co
   });
 }
 
+/**
+ * The rows it read (DEC-UX-426): those of its first field, with a value or without, the same for every field and segment,
+ * as one scan reads them all; none when it read no row.
+ */
+export function distributionRowsRead(rows: readonly Record<string, unknown>[]): number {
+  const first = rows.find((row) => countOf(row.field_index) === 0);
+  return first ? countOf(first.row_count) : 0;
+}
+
 /** A width or tail the User gave, in words: one for every field, or one per field. */
 function givenInWords(value: Given | undefined, words: (number: number) => string): string | null {
   if (value === undefined) return null;
@@ -350,7 +360,7 @@ export function distributionLegend(context: ProbeContext): string[] {
   const segments = segmentsRun(context);
   return [
     `field_index: the field, ${indexed([...fields, ...segments.map((segment) => `${segment.field} where ${filterWords(segment.filter)}`)])}`,
-    'value_count: the rows with a value',
+    'row_count, value_count: the rows it reads, and those with a value',
     'low, high: the lowest and the highest value',
     'p25, median, p75, p95: the quantiles, by approx_quantiles',
     'mean: the mean',
@@ -418,6 +428,7 @@ export const distributionOfNumbers: RunnableProbe = {
   paramsWithout: distributionWithout,
   sql: distributionSql,
   results: distributionResults,
+  rowsRead: distributionRowsRead,
   settings: distributionSettings,
   legend: distributionLegend,
   whole: distributionWhole,

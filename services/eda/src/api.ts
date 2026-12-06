@@ -427,8 +427,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (answer.state !== 'ran') return answer satisfies RunAnswer;
 
       let results: Outcome[];
+      // The rows it read, of the table or of its selection, counted in the same scan (DEC-UX-426).
+      let rows: number | null;
       try {
         results = runner.results(answer.rows, context);
+        rows = runner.rowsRead(answer.rows, context);
       } catch (error) {
         if (error instanceof ResultRefused) return reply.code(422).send({ error: 'cannot_read', message: error.message });
         if (!(error instanceof AnswerMismatch)) throw error;
@@ -444,6 +447,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         selection,
         ranBy: whoOf(request),
         bytes: answer.bytes,
+        rows,
         queryRunId: answer.runId,
         results,
       });

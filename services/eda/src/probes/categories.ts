@@ -48,9 +48,9 @@ function categoriesParams(given: Record<string, unknown>, source: EdaSource): Re
 }
 
 /**
- * One scan of the table, each field beside the others: the weight of each value, an empty one among them; then per
- * field, its values ranked by weight, the heaviest first, the weights summed up into what the result holds. Only the
- * 10 heaviest values leave BigQuery, never a row.
+ * One scan of the table, each field beside the others: the weight and the rows of each value, an empty one among them;
+ * then per field, its values ranked by weight, the heaviest first, the weights summed up into what the result holds,
+ * and its rows into the rows it read (DEC-UX-426). Only the 10 heaviest values leave BigQuery, never a row.
  */
 export function categoriesSql(context: ProbeContext): string {
   const { source, fields, params } = context;
@@ -58,7 +58,7 @@ export function categoriesSql(context: ProbeContext): string {
   const values = fields.map((field, index) => `struct(${index} as field_index, ${quote(field)} as v)`);
   return `${heading('distributionOfCategories', source)}
 with weighed as (
-  select eda_value.field_index, eda_value.v, ${weighedBy ? `coalesce(sum(${quote(weighedBy)}), 0)` : 'count(*)'} as weight
+  select eda_value.field_index, eda_value.v, ${weighedBy ? `coalesce(sum(${quote(weighedBy)}), 0)` : 'count(*)'} as weight, count(*) as row_count
   from ${quote(source.fullName)}
   cross join unnest([
     ${values.join(',\n    ')}
@@ -69,12 +69,14 @@ ranked as (
   select
     field_index, v, weight,
     sum(weight) over (partition by field_index) as total_weight,
+    sum(row_count) over (partition by field_index) as all_rows,
     if(v is null, null, row_number() over (partition by field_index order by v is null, weight desc, v)) as place
   from weighed
 )
 select
   field_index,
   any_value(total_weight) as total_weight,
+  any_value(all_rows) as row_count,
   countif(v is not null) as value_count,
   coalesce(sum(if(v is null, weight, null)), 0) as empty_weight,
   countif(place > ${TOP}) as others_count,
@@ -116,6 +118,15 @@ export function categoriesResults(rows: readonly Record<string, unknown>[], { so
   });
 }
 
+/**
+ * The rows it read (DEC-UX-426): those of its first field, with a value or without, the same for every field, as one
+ * scan reads them all; none when it read no row.
+ */
+export function categoriesRowsRead(rows: readonly Record<string, unknown>[]): number {
+  const first = rows.find((row) => countOf(row.field_index) === 0);
+  return first ? countOf(first.row_count) : 0;
+}
+
 /** What each value is weighed by, in words. */
 const weightOf = (weighedBy: string | null) => (weighedBy ? `the sum of ${weighedBy}` : 'its rows');
 
@@ -131,6 +142,7 @@ export function categoriesLegend({ source, fields, params }: ProbeContext): stri
   return [
     `field_index: the field, ${indexed(fields)}`,
     `total_weight: the weight of the whole field, ${weightOf(weighedBy)}`,
+    'row_count: the rows it reads',
     'value_count: how many values it holds',
     'empty_weight: the weight of the rows without a value',
     `others_count, others_weight: how many values come after the ${TOP} heaviest, and their weight`,
@@ -144,6 +156,7 @@ export const distributionOfCategories: RunnableProbe = {
   params: categoriesParams,
   sql: categoriesSql,
   results: categoriesResults,
+  rowsRead: categoriesRowsRead,
   settings: categoriesSettings,
   legend: categoriesLegend,
 };

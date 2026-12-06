@@ -225,6 +225,22 @@ describe('the tab EDA of a Resource (edaV2)', () => {
     expect(screen.getAllByRole('button', { name: 'Run again' })).toHaveLength(2);
   });
 
+  it('reads in the head of a result the rows its run read, and names that run on a Note written from it (DEC-UX-426)', async () => {
+    const own = { id: 'run-earlier', at: '2026-11-20T08:15:00Z', by: { id: '3', name: 'Dirk Vos' }, bytes: 120_000, rows: 41_866 };
+    const earlier = { ...NULLS, results: NULLS.results.map((result) => (result.subject === 'lead_source' ? { ...result, ran: own } : result)) };
+    const notes = notesOf(NOTES);
+    show(viewOf({ grainHolds: GRAIN, nullsPerKeyField: earlier }), { probe: 'nullsPerKeyField', field: 'lead_source' }, [], undefined, notes);
+    expect(screen.getByText(/^Ran .* by Dirk Vos · read .* · 41,866 rows$/)).toBeTruthy();
+    // A result kept from an earlier run of the field names that run, not the last one.
+    await fireEvent.click(await screen.findByRole('button', { name: 'Add a Note' }));
+    expect(notes.write).toHaveBeenLastCalledWith({ about: ['lead_source'], origin: { kind: 'eda', probe: 'nullsPerKeyField', field: 'lead_source', run: { id: 'run-earlier', at: '2026-11-20T08:15:00Z' } } });
+  });
+
+  it('leaves the rows out of the head of a result whose run did not count them', () => {
+    show(viewOf({ grainHolds: GRAIN, nullsPerKeyField: NULLS }), { probe: 'nullsPerKeyField', field: 'lead_source' });
+    expect(screen.getByText(/^Ran .* by An Claes · read [^·]+$/)).toBeTruthy();
+  });
+
   it('applies an EDA-Probe to a field for the first time, and asks for approval above what runs freely', async () => {
     const { client } = show(viewOf({ grainHolds: GRAIN }), { probe: 'distributionOfCategories', field: 'lead_channel' }, [{ state: 'approve', bytes: 840_000_000 }]);
     await fireEvent.click(screen.getByRole('button', { name: 'Apply and run' }));

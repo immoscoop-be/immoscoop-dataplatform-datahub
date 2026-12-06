@@ -17,6 +17,8 @@ function run(id: string, minute: number, fields: string[], subjects: string[], p
     ranBy: by,
     ranAt: at(minute),
     bytes: minute * 1000,
+    // A run made before eda counted the rows it read has none (DEC-UX-426).
+    rows: minute < 10 ? null : minute * 100,
     queryRunId: `q-${id}`,
     results: subjects.map((subject, index) => ({ subject, data: data(index + minute), reading: 'expected' })),
   };
@@ -31,10 +33,10 @@ describe('the last run of an EDA-Probe, made of the last result of each subject 
     const newer = run('r2', 20, ['price'], ['price'], { width: { price: 5 } }, BERT);
     const older = run('r1', 10, ['amount', 'price'], ['amount', 'price']);
     const last = lastOf([newer, older], added(['amount', 'price'], { width: { price: 5 } }));
-    expect(last).toMatchObject({ id: 'r2', ranAt: at(20), ranBy: BERT, bytes: 20_000, fields: ['amount', 'price'], params: { width: { price: 5 } } });
+    expect(last).toMatchObject({ id: 'r2', ranAt: at(20), ranBy: BERT, bytes: 20_000, rows: 2000, fields: ['amount', 'price'], params: { width: { price: 5 } } });
     expect(last?.results).toEqual([
-      { subject: 'amount', data: data(10), reading: 'expected', ran: { runId: 'r1', at: at(10), by: AN, bytes: 10_000, params: {} } },
-      { subject: 'price', data: data(20), reading: 'expected', ran: { runId: 'r2', at: at(20), by: BERT, bytes: 20_000, params: { width: { price: 5 } } } },
+      { subject: 'amount', data: data(10), reading: 'expected', ran: { runId: 'r1', at: at(10), by: AN, bytes: 10_000, rows: 1000, params: {} } },
+      { subject: 'price', data: data(20), reading: 'expected', ran: { runId: 'r2', at: at(20), by: BERT, bytes: 20_000, rows: 2000, params: { width: { price: 5 } } } },
     ]);
   });
 
@@ -70,6 +72,16 @@ describe('the last run of an EDA-Probe, made of the last result of each subject 
   it('keeps the newest run as it is for an EDA-Probe that is not added', () => {
     const last = lastOf([run('r2', 20, ['price'], ['price']), run('r1', 10, ['amount'], ['amount'])], undefined);
     expect(last).toMatchObject({ id: 'r2', fields: ['price'] });
-    expect(last?.results).toEqual([{ subject: 'price', data: data(20), reading: 'expected', ran: { runId: 'r2', at: at(20), by: AN, bytes: 20_000, params: {} } }]);
+    expect(last?.results).toEqual([{ subject: 'price', data: data(20), reading: 'expected', ran: { runId: 'r2', at: at(20), by: AN, bytes: 20_000, rows: 2000, params: {} } }]);
+  });
+
+  it('keeps of a result from a run made before eda counted the rows it read no rows, beside one that has them (DEC-UX-426)', () => {
+    const before = run('r0', 5, ['amount'], ['amount']);
+    const last = lastOf([run('r2', 20, ['price'], ['price']), before], added(['amount', 'price']));
+    expect(last).toMatchObject({ id: 'r2', rows: 2000 });
+    expect(last?.results.map((result) => [result.subject, result.ran?.runId, result.ran?.rows])).toEqual([
+      ['amount', 'r0', null],
+      ['price', 'r2', 2000],
+    ]);
   });
 });

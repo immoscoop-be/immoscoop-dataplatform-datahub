@@ -125,12 +125,13 @@ order by \`week_start\``);
     expect(sql.split('\n').slice(0, 5)).toEqual([
       '-- From the EDA: Volume over time, with empty periods · all its fields, as it ran on 2 Dec 2026',
       '-- Its columns:',
-      '--   date_index: the date, 0 for week_start, 1 for loaded_at',
+      '--   date_index: the date, 0 for week_start, 1 for loaded_at; -1 for all the rows it reads',
       '--   day: a day with rows, a moment on its day in Brussels; a day without rows has no row',
-      '--   row_count: the rows on that day',
+      '--   row_count: the rows on that day; for -1, all the rows it reads, with a value of the date or without',
     ]);
-    expect(sql.split('\n')[5]).toBe('select');
-    expect(sql).not.toContain('sum(');
+    expect(sql.split('\n')[5]).toBe('with eda_days as (');
+    // Never the sum of a field: only the rows of the days, into all the rows it reads (DEC-UX-426).
+    expect(sql.match(/sum\([^)]*\)/g)).toEqual(['sum(row_count)']);
     expect(sql).not.toContain('-- EDA-Probe volumeOverTime');
   });
 
@@ -142,7 +143,8 @@ order by \`week_start\``);
       '-- The finding: the week of 1 Apr 2024. It reads only the rows where week_start is from 2024-04-01 to before 2024-04-08.',
       '-- Its columns:',
     ]);
-    expect(sql).toContain("where (`week_start` is null or `week_start` >= date '0001-01-01')\n  and (`week_start` >= date '2024-04-01' and `week_start` < date '2024-04-08')\n  and eda_dated.day is not null");
+    expect(sql).toContain("  where (`week_start` is null or `week_start` >= date '0001-01-01')\n    and (`week_start` >= date '2024-04-01' and `week_start` < date '2024-04-08')\n  group by 1, 2");
+    expect(sql).toContain('where eda_days.day is not null');
   });
 
   it('Disguised nulls: the lists of values that say nothing as they were, and per field each value apart', () => {

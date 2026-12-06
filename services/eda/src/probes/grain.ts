@@ -71,4 +71,9 @@ export function grainLegend({ fields }: ProbeContext): string[] {
   ];
 }
 
-export const grainHolds: RunnableProbe = { key: 'grainHolds', params: noParams, sql: grainSql, results: grainResults, legend: grainLegend };
+/** The rows it read: those it groups by their grain values, every one of them (DEC-UX-426). */
+export function grainRowsRead(rows: readonly Record<string, unknown>[]): number {
+  return countOf(onlyRow(rows).row_count);
+}
+
+export const grainHolds: RunnableProbe = { key: 'grainHolds', params: noParams, sql: grainSql, results: grainResults, rowsRead: grainRowsRead, legend: grainLegend };

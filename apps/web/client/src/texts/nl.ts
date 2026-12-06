@@ -2738,6 +2738,8 @@ export default {
   'eda.run.refused.unknown': 'Data Hub gaf geen reden.',
   'eda.run.failed': 'De run ging niet door. Probeer het zo meteen opnieuw.',
   'eda.result.ran': 'Uitgevoerd {when} door {name} · las {bytes}',
+  'eda.result.rows': '{count} rijen',
+  'eda.result.rows.one': '{count} rij',
   'eda.about.grainHolds.gets': 'Of één rij één ding is: hoeveel Grain-waarden terugkomen, op hoeveel rijen, met voorbeelden.',
   'eda.about.nullsPerKeyField.gets': 'Hoeveel rijen het veld leeg laten en wat ze gemeen hebben: de lege rijen gegroepeerd per Key Field, de waarde waar ze het meest naar neigen, en de rijen zelf als het er weinig zijn.',
   'eda.about.volumeOverTime.gets': 'Per datum: welke periodes gedekt zijn, met hoeveel records, welke periodes er geen hebben, en hoe rustig het volume is per 7, 14, 21 en 28 dagen.',

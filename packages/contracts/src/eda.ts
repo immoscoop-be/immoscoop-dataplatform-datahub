@@ -1424,9 +1424,10 @@ export interface ResultView {
   notes?: CellNotes;
   /**
    * The run it comes from, in a last run (DEC-ED-77): a run may run on some of the fields of its EDA-Probe only, so the
-   * results of a last run can each come from another run.
+   * results of a last run can each come from another run. Its `id`, so that a Note written from it names its run
+   * (DEC-UX-426), and its `rows`, as `RunView` holds them; both absent from an eda that does not tell them.
    */
-  ran?: { at: string; by: Who; bytes: number };
+  ran?: { id?: string; at: string; by: Who; bytes: number; rows?: number | null };
   /**
    * True when it was made with another value of a setting that holds for every field of its EDA-Probe than the one it is
    * set on now, such as what Distribution of categories weighs by: it is to run again on its field (DEC-ED-77).
@@ -1439,6 +1440,11 @@ export interface RunView {
   ranAt: string;
   ranBy: Who;
   bytes: number;
+  /**
+   * The rows it read (DEC-UX-426): those of the table, or of the selection it ran on (OP-ED-12), counted in the same
+   * scan; null for a run made before eda counted them, absent from an eda that does not tell them.
+   */
+  rows?: number | null;
   fields: string[];
   params: Record<string, unknown>;
   /**

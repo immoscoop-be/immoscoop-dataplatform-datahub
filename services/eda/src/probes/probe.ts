@@ -74,6 +74,12 @@ export interface RunnableProbe {
   /** The answer of query as results, per subject, in the order of the Resource Card. */
   results(rows: readonly Record<string, unknown>[], context: ProbeContext): Outcome[];
   /**
+   * The rows it read, from the answer of query (DEC-UX-426): those of the table, or of the selection it ran on
+   * (OP-ED-12), counted in the same scan as the rest of its SQL, so that it reads no more; one number for the run,
+   * whatever fields it ran on. Null when the answer does not tell them.
+   */
+  rowsRead(rows: readonly Record<string, unknown>[], context: ProbeContext): number | null;
+  /**
    * Its settings in words, for the query a User opens from the EDA (DEC-ED-44): such as Behind when older than of Date
    * range or the lists of values that say nothing. Left out, or null, for an EDA-Probe without settings.
    */

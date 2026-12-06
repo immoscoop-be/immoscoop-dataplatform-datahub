@@ -88,8 +88,8 @@ export function outdatedOf(source: EdaSource, probe: ProbeKey, params: Record<st
 
 /**
  * A result as the tab Steps shows it: whether it was marked as seen, by whom and when, and the Notes in force written on
- * it, by the strongest (DEC-ED-78, FR-ED-32, FR-ED-33); in a last run, the run it comes from, and whether it is
- * outdated (DEC-ED-77).
+ * it, by the strongest (DEC-ED-78, FR-ED-32, FR-ED-33); in a last run, the run it comes from, by its id, with what it
+ * read (DEC-UX-426), and whether it is outdated (DEC-ED-77).
  */
 function resultView(run: Run, seen: readonly SeenMark[], notes: readonly SourceNote[] | null, outdated: Outdated): ResultView[] {
   return run.results.map(({ ran, ...result }) => {
@@ -99,16 +99,17 @@ function resultView(run: Run, seen: readonly SeenMark[], notes: readonly SourceN
       ...result,
       seen: mark ? { by: mark.by, at: mark.at.toISOString() } : null,
       ...(written ? { notes: { strongest: strongestOf(written), inForce: written.length } } : {}),
-      ...(ran ? { ran: { at: ran.at.toISOString(), by: ran.by, bytes: ran.bytes } } : {}),
+      ...(ran ? { ran: { id: ran.runId, at: ran.at.toISOString(), by: ran.by, bytes: ran.bytes, rows: ran.rows } } : {}),
       ...(ran && outdated(ran, result) ? { outdated: true } : {}),
     };
   });
 }
 
 /**
- * A run as the tab Steps shows it, with the rows it ran on, the whole table too (OP-ED-12). The marks of seen and the
- * Notes given are of the results of the last run on the whole table: a run on a selection is shown without them. Given,
- * `outdated` says of a result of a last run whether it is to run again (DEC-ED-77).
+ * A run as the tab Steps shows it, with what it read, its bytes and its rows (DEC-UX-426), and the rows it ran on, the
+ * whole table too (OP-ED-12). The marks of seen and the Notes given are of the results of the last run on the whole
+ * table: a run on a selection is shown without them. Given, `outdated` says of a result of a last run whether it is to
+ * run again (DEC-ED-77).
  */
 export function runView(run: Run, seen: readonly SeenMark[], notes: readonly SourceNote[] | null = null, outdated: Outdated = () => false): RunView {
   return {
@@ -116,6 +117,7 @@ export function runView(run: Run, seen: readonly SeenMark[], notes: readonly Sou
     ranAt: run.ranAt.toISOString(),
     ranBy: run.ranBy,
     bytes: run.bytes,
+    rows: run.rows,
     fields: run.fields,
     params: run.params,
     selection: run.selection,

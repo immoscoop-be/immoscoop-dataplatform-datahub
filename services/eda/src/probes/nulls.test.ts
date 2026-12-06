@@ -350,6 +350,9 @@ describe('the result of Nulls (DEC-ED-22, DEC-ED-95 to DEC-ED-104)', () => {
     const [outcome] = nullsResults(rows, leads);
     const data = outcome?.data as NullsResult;
     expect(outcome?.reading).toBe('judge');
+    // The rows it read: those of a field for all its rows, -1 (DEC-UX-426); none when it read no row.
+    expect(nullsPerKeyField.rowsRead(rows, leads)).toBe(1000);
+    expect(nullsPerKeyField.rowsRead([], leads)).toBe(0);
     expect(isNullsV2(data)).toBe(true);
     expect(data).toMatchObject({ rows: 1000, empty: 100, role: null, by: ['lead_id', 'created_at', 'channel'], few: null, issue: false });
     expect(data.boxes?.map((box) => [box.field, box.cut, Number(box.differ.toFixed(4)), box.tiles.length, box.lean])).toEqual([

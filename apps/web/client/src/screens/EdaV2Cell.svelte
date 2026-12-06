@@ -146,7 +146,7 @@
   const result = $derived(resultOf(view, probe, name));
   const lastRun = $derived(shown?.lastRun ?? null);
   /** The last run as it ran on this field: each field keeps the result of its own last run (DEC-ED-77). */
-  const ownRun = $derived(lastRun && result?.ran ? { ...lastRun, ranAt: result.ran.at, ranBy: result.ran.by, bytes: result.ran.bytes } : lastRun);
+  const ownRun = $derived(lastRun && result?.ran ? { ...lastRun, ranAt: result.ran.at, ranBy: result.ran.by, bytes: result.ran.bytes, rows: result.ran.rows } : lastRun);
   const subject = $derived(subjectOf(probe, name));
   /** The fields that share its result: the Grain on The Grain holds. */
   const group = $derived(groupOf(view, probe, name));
@@ -515,15 +515,21 @@
   let listed = $state<Note[]>([]);
   /**
    * Where a Note written here comes from (DEC-RC-37): this EDA-Probe on this field, or on the table as a whole for The
-   * Grain holds, and the run of its result. eda names the run of a result only for its last run: a result kept from an
-   * earlier run of the field (DEC-ED-77) gives its time but not its run, which is then not known.
+   * Grain holds, and the run of its result, also when the field keeps a result of an earlier run (DEC-ED-77, DEC-UX-426).
+   * An eda that does not name the run of a result leaves it unknown unless it is the last run.
    */
   const origin = $derived<NoteOrigin>({
     kind: 'eda',
     probe,
     field: subject || null,
-    run: lastRun && (!result?.ran || result.ran.at === lastRun.ranAt) ? { id: lastRun.id, at: lastRun.ranAt } : null,
+    run: result?.ran?.id
+      ? { id: result.ran.id, at: result.ran.at }
+      : lastRun && (!result?.ran || result.ran.at === lastRun.ranAt)
+        ? { id: lastRun.id, at: lastRun.ranAt }
+        : null,
   });
+  /** The rows the run of its result read, in the head of the result (DEC-UX-426); none for a run made before eda counted them. */
+  const rowsRead = $derived(typeof ownRun?.rows === 'number' ? ownRun.rows : null);
   /** Writes a new Note in the Note sheet, from this EDA-Probe, with what it starts with. */
   const write = (start: Omit<NoteStart, 'origin'>) => notes?.write({ ...start, origin: $state.snapshot(origin) });
   /**
@@ -794,7 +800,7 @@
               <!-- In its head: when it ran, Run again once its settings changed, Investigate in Query (DEC-UX-424) and Seen (DEC-ED-78). -->
               <div class="rhead">
                 <b>{t('edaV2.result')}</b>
-                <span class="meta">{t('eda.result.ran', { when: when(ownRun.ranAt, language), name: ownRun.ranBy.name, bytes: formatBytes(ownRun.bytes, language) })}</span>
+                <span class="meta">{t('eda.result.ran', { when: when(ownRun.ranAt, language), name: ownRun.ranBy.name, bytes: formatBytes(ownRun.bytes, language) })}{#if rowsRead !== null}{' · '}{t(rowsRead === 1 ? 'eda.result.rows.one' : 'eda.result.rows', { count: number(rowsRead, language) })}{/if}</span>
                 {#if changed || cellNow === 'changed'}
                   <span class="stale"><Icon name="arrow-clockwise" />{t('edaV2.run.stale')}{@render runButton(t('eda.run.again'), true)}</span>
                 {:else if approve !== null}
