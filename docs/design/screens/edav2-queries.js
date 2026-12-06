@@ -4,10 +4,11 @@
 // rows of a selection or its few empty rows; its numbers those of EDAV2.nulls. The query of an EDA-Probe
 // on a field, in the head of its result: its SQL with its settings as they are, over the whole history. On the chart of
 // Volume over time, Zoom into this (DEC-ED-86): the same count narrowed to what the chart shows, or to what is selected
-// on it, one step finer, per lead source, so that the User sees which sources make the rows of those days. Each is the
-// User's own query in the Project of the EDA, reading only the Resource of the EDA. Placeholder content only: the rows of
-// Volume over time are the days of its chart (EDAV2.volume.days), so that the query and the chart agree; another
-// EDA-Probe, not designed in edaV2 yet, counts the values of its field.
+// on it, one step finer, per lead source, so that the User sees which sources make the rows of those days; on a date
+// whose rows come once a period, per week or per month (DEC-ED-120). Each is the User's own query in the Project of the
+// EDA, reading only the Resource of the EDA. Placeholder content only: the rows of Volume over time are the days or
+// periods of its chart (EDAV2.volume.steps), so that the query and the chart agree; another EDA-Probe, not designed in
+// edaV2 yet, counts the values of its field.
 // EDAV2.queryOf(which, probe, field, part, { big }) gives a query for QueryPart and QuerySheet; part is null for the query
 // of the EDA-Probe, or { kind: 'view' | 'sel' | 'period' | 'off', from, to } for Zoom into this on what the chart shows or on a selection,
 // on Nulls { kind: 'sel', key, value } or { kind: 'few' };
@@ -28,7 +29,7 @@
   const rng = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 
   const RES = {
-    weekly: { project: 'EDA · Weekly lead volume', reads: 4, rows: 9840, ran: '2 Dec 2026' },
+    weekly: { project: 'EDA · Weekly lead volume', reads: 4, rows: 9757, ran: '2 Dec 2026' },
     leads: { project: 'EDA · Credit leads', reads: 36, rows: 41866, ran: '5 Dec 2026' },
   };
   const SOURCES = ['web', 'app', 'partner', 'fair', 'phone', 'email', 'office', 'referral', 'newsletter', 'search', 'social', 'display',
@@ -40,36 +41,48 @@
   const dayOf = (field, ts) => (ts ? `date(${field}, 'Europe/Brussels')` : field);
   const resourcesOf = (R) => [{ name: R.title, collection: R.collection, level: 3 }];
 
-  // Volume over time on a date (DEC-ED-81): its rows per day, a day without rows included, never a sum. Over the whole
-  // history; on what the chart shows; or on a selection, per lead source, the parts adding up to the rows of each day.
+  // Volume over time on a date (DEC-ED-81): its rows per day, a day without rows included, never a sum; a date whose
+  // rows come once a period per that period, a week from its Monday or a month from its 1st (DEC-ED-120). Over the
+  // whole history; on what the chart shows; or on a selection, per lead source, the parts adding up to the rows of each
+  // day or period.
   function volume(which, R, p, f, part) {
     if (!window.EDAV2.volume.has(which, f.name)) return null;
-    const all = window.EDAV2.volume.days(which, f.name);
+    const all = window.EDAV2.volume.steps(which, f.name);
+    const unit = window.EDAV2.volume.stepOf(which, f.name);
     const ts = /_at$/.test(f.name);
     const col = ts ? f.name.replace(/_at$/, '_on') : f.name;
     const [a, b] = part ? [part.from, part.to] : [all[0].start, all[all.length - 1].start];
     const inside = all.filter((d) => d.start >= a && d.start <= b);
+    // The first and the last period, by their first day: the periods of a week or a month are its Mondays or its 1sts.
+    const [pa, pb] = unit === 'day' ? [a, b] : [inside[0].start, inside[inside.length - 1].start];
     const where = !part ? []
       : ts ? [`  where ${f.name} >= timestamp('${a}', 'Europe/Brussels') and ${f.name} < timestamp('${iso(ms(b) + DAY)}', 'Europe/Brussels')`]
         : [`  where ${f.name} between '${a}' and '${b}'`];
-    const days = ['with days as (', `  select ${col}`, `  from unnest(generate_date_array('${a}', '${b}')) as ${col}`, '),'];
+    const days = [`with ${unit}s as (`, `  select ${col}`, `  from unnest(generate_date_array('${pa}', '${pb}'${unit === 'day' ? '' : `, interval 1 ${unit}`})) as ${col}`, '),'];
+    // The period a row falls in: its day, or the week from a Monday or the month it lies in.
+    const periodOf = unit === 'day' ? dayOf(f.name, ts) : `date_trunc(${dayOf(f.name, ts)}, ${unit === 'week' ? 'week(monday)' : 'month'})`;
+    const range = unit === 'day' ? span(a, b) : pa === pb ? `the ${unit} of ${day(pa)}`
+      : `the ${unit}s of ${span(pa, pb).replace(' – ', inside.length === 2 ? ' and ' : ' – ')}`;
+    // A period computed from the date has its own name: grouped by its place, not by a name the table holds as well.
+    const by = (n) => (unit === 'day' ? (n === 1 ? col : `${col}, lead_source`) : n === 1 ? '1' : '1, 2');
+    const these = unit === 'day' ? 'days' : `${unit}s`;
     if (!part || part.kind === 'view') {
       const sql = [
-        part ? `-- ${p.name} on ${f.name}, zoomed into what its chart shows: the rows per day of ${span(a, b)}, a day without rows included.`
-          : `-- ${p.name} on ${f.name}: its rows per day, from its first day to today, a day without rows included.`,
+        part ? `-- ${p.name} on ${f.name}, zoomed into what its chart shows: the rows per ${unit} of ${range}, a ${unit} without rows included.`
+          : `-- ${p.name} on ${f.name}: its rows per ${unit}, from its first ${unit} to ${unit === 'day' ? 'today' : 'its last'}, a ${unit} without rows included.`,
         ...days,
         'counted as (',
         '  select',
-        `    ${dayOf(f.name, ts)} as ${col},`,
+        `    ${periodOf} as ${col},`,
         '    count(*) as row_count',
         `  from ${TABLE(R)}`,
         ...where,
-        `  group by ${col}`,
+        `  group by ${by(1)}`,
         ')',
         'select',
         `  ${col},`,
         '  coalesce(counted.row_count, 0) as row_count',
-        'from days',
+        `from ${unit}s`,
         `left join counted using (${col})`,
         `order by ${col}`,
       ];
@@ -77,34 +90,41 @@
         sql, cols: [{ name: col, type: 'DATE' }, { name: 'row_count', type: 'INT64' }],
         rows: inside.map((d) => [d.start, d.rows]),
         what: span(a, b),
-        partitions: `${inside.length} of ${all.length} days of ${R.title}, through ${f.name}`,
+        ...(unit === 'day' ? {} : { question: part ? `The rows per ${unit} of ${f.name}, ${span(a, b)}, as its chart shows them.` : `${p.name} on ${f.name}: its rows per ${unit}.` }),
+        partitions: `${inside.length} of ${all.length} ${these} of ${R.title}, through ${f.name}`,
       };
     }
-    // A selection: its days per lead source; a day without rows stays, without a source.
+    // A selection: its days or periods per lead source; one without rows stays, without a source.
     const sql = [
-      `-- ${p.name} on ${f.name}, zoomed into what is selected on its chart: the rows of ${span(a, b)},`,
-      '-- per day and per lead source, to see which sources make them. A day without rows stays, without a source.',
+      `-- ${p.name} on ${f.name}, zoomed into what is selected on its chart: the rows of ${range},`,
+      `-- per ${unit} and per lead source, to see which sources make them. A ${unit} without rows stays, without a source.`,
       ...days,
       'counted as (',
       '  select',
-      `    ${dayOf(f.name, ts)} as ${col},`,
+      `    ${periodOf} as ${col},`,
       '    lead_source,',
       '    count(*) as row_count',
       `  from ${TABLE(R)}`,
       ...where,
-      `  group by ${col}, lead_source`,
+      `  group by ${by(2)}`,
       ')',
       'select',
       `  ${col},`,
       '  lead_source,',
       '  coalesce(counted.row_count, 0) as row_count',
-      'from days',
+      `from ${unit}s`,
       `left join counted using (${col})`,
-      `order by ${col}, row_count desc`,
+      `order by ${col}, ${unit === 'day' ? 'row_count desc' : 'lead_source'}`,
     ];
     const rows = [];
     inside.forEach((d) => {
       if (!d.rows) { rows.push([d.start, null, 0]); return; }
+      // An aggregate holds a row per lead source and week: each source with a row that week counts 1, partner only
+      // from March 2025, the sources missing from a week the last of the list.
+      if (unit !== 'day') {
+        SOURCES.filter((n) => n !== 'partner' || d.start >= '2025-03-03').slice(0, d.rows).sort().forEach((n) => rows.push([d.start, n, 1]));
+        return;
+      }
       const r = rng(ms(d.start) / DAY + 3);
       const w = SOURCES.slice(0, 12).map((n, i) => [n, (1 / (i + 1.2)) * (0.7 + 0.6 * r())]);
       const tot = w.reduce((x, y) => x + y[1], 0);
@@ -115,7 +135,8 @@
     return {
       sql, cols: [{ name: col, type: 'DATE' }, { name: 'lead_source', type: 'STRING' }, { name: 'row_count', type: 'INT64' }],
       rows, what: span(a, b),
-      partitions: `${inside.length} of ${all.length} days of ${R.title}, through ${f.name}`,
+      ...(unit === 'day' ? {} : { question: `Which lead sources make the rows of ${range} on ${f.name}?` }),
+      partitions: `${inside.length} of ${all.length} ${these} of ${R.title}, through ${f.name}`,
     };
   }
 
@@ -308,9 +329,9 @@
     };
   }
 
-  // Another EDA-Probe, not designed in edaV2 yet: the values of its field counted, as a stand-in for its SQL. A date of
-  // the aggregate holds Mondays only, a row per week, its weeks as Date range has them; Volume over time on it waits for a
-  // decision (OP-ED-50).
+  // Another EDA-Probe, not designed in edaV2 yet, or one drawn on another field of this prototype: the values of its
+  // field counted, as a stand-in for its SQL. A date of the aggregate holds Mondays only, a row per week, its weeks as
+  // Date range has them.
   function generic(which, R, p, f) {
     const r = rng(f.name.length * 31 + p.id.length);
     const total = RES[which].rows;
@@ -336,7 +357,7 @@
       if (f.kind !== 'id') rows.push([null, Math.round(total * 0.004)]);
     }
     const first = p.id === 'volume'
-      ? `-- ${p.name} on ${f.name}: its rows come once a week, and its result waits for a decision on such a date; until then its rows counted per day.`
+      ? `-- ${p.name} on ${f.name}: in this prototype drawn on created_at of Credit leads and week_start of Weekly lead volume; here its values counted.`
       : `-- ${p.name} on ${f.name}: its SQL is drawn once this EDA-Probe is designed in edaV2; until then its values counted.`;
     return { sql: [first, ...sql], cols, rows, partitions: `the whole of ${R.title}` };
   }

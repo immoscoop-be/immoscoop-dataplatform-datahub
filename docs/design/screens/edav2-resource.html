@@ -84,21 +84,53 @@
           history, complete blocks only: the average, the standard deviation also as a share of it, P25, the median
           and P75; the block drawn now marked. On the right the strange cases, found on the days whatever the chart is
           drawn per (DEC-ED-84): with the weekly rhythm taken out first, each day divided by how busy its weekday
-          usually is over the 13 weeks around it (DEC-ED-93), a day outside P25 − 1.5 × IQR to P75 + 1.5 × IQR of the
-          28 days around it, or without rows; strange days of one kind in a row join into one period. Each Higher,
-          Lower or Without rows, filtered by chips with their counts, the most strange first, with why it is strange in
-          rows, against a usual day of that weekday around then, and Zoom in: drawn per day, the
-          case and a quarter of its length on either side, at least 7 days, the case selected (DEC-ED-85).
+          usually is over the 13 weeks around it (DEC-ED-93), a day outside P25 − 2 × IQR to P75 + 2 × IQR of the
+          days around it (DEC-ED-117), the 45 days before it and the 45 after, without the 7 next to it on either
+          side (DEC-ED-118), the band at least 3 × the square root of their mean on either side of that mean
+          (DEC-ED-119); strange days of one kind in a row join into one period, judged against the 45 days before its
+          first day and the 45 after its last, without the 7 next to it on either side. Days without rows in a row
+          are a case only when the days around them would usually have given at least 5 rows over them (DEC-ED-119).
+          Each Higher, Lower or Without rows, filtered by chips with their counts, the most strange first, with why it
+          is strange in rows, against a usual day of that weekday around then, and Zoom in: drawn per day, the case
+          and a quarter of its length on either side, at least 7 days, the case selected (DEC-ED-85). On these
+          figures the rule finds the six cases put in: the peaks of 18 Jun 2025, 10 Mar 2026 and 14 Sep 2026, the dip
+          of 22 Jan 2026, the day without rows of 6 Jun 2026 and the five busy days of 26 – 30 Oct 2026; the four
+          small cases by chance that 1.5 × IQR of the 28 days around found are gone.
         - Drawn as proposals, to confirm with Max: Zoom in draws per day; the tooltip as above; a selection snaps to
           whole blocks, so that what is selected is what its query returns; most strange first by how far a case lies
           outside the middle half of its window, counted in its IQRs; a strange case outside what the chart shows
           says so; a strange case a Note of this EDA-Probe on this date holds on shows the code of that Note (GAP-235
           on the day without rows, OBS-236 on the five busy days); the lane of the Notes stays on top. Its open
-          questions are OP-ED-47 to OP-ED-49, the weekly rhythm being decided (DEC-ED-93); Zoom into this beside
-          Investigate in Query is decided in DEC-UX-424.
-        - A date whose rows come once a period, such as week_start of Weekly lead volume, which holds Mondays only, or
-          loaded_at of an aggregate loaded once a week, has no result yet: counted per day, six days in seven would be
-          strange. Its page says that its result waits (OP-ED-50).
+          questions OP-ED-47 to OP-ED-49 are decided in DEC-ED-117 to DEC-ED-119, the weekly rhythm in DEC-ED-93;
+          Zoom into this beside Investigate in Query is decided in DEC-UX-424.
+        - A date whose rows come once a period is counted per the period it holds (DEC-ED-120, deciding OP-ED-50),
+          drawn on week_start of Weekly lead volume, which holds Mondays only (?cell=volume.week_start), in the same
+          skeleton: the sentence, the chart in its white frame, and the two halves under it.
+          - The step is found from its own days by the rule of Date range (DEC-ED-94): a month when at least 99% of its
+            days with rows are the 1st of a month, a week when at least 99% fall on one weekday, else a day. A week or
+            a month says so in one line on top of the frame, as Date range says its step (DEC-ED-91): Step · A week,
+            on Mondays · all 313 of its days with rows are a Monday · so its rows are counted per week. A date counted
+            per day has no such line.
+          - The sentence names its weeks from the first to the last with rows, those without rows, the usual range of
+            a week and how many strange cases there are. The weeks after its last value are not drawn: Date range says
+            it is 3 weeks behind.
+          - The chart draws a point per week, on its Monday; Drawn per week or per 2, 3 or 4 weeks; the zoom chart
+            under it as for days, at most 365 points, here all 315 weeks; a click or a drag selects whole weeks, read
+            as a condition on their Mondays. The common numbers are per 1, 2, 3 and 4 weeks.
+          - The strange cases are weeks, a run of strange weeks of one kind joined into one case, each judged against
+            the 6 weeks before it and the 6 after, without the one on either side, by the band, the smallest width and
+            the rule for weeks without rows of DEC-ED-117 to DEC-ED-119, without a weekly rhythm; Zoom in draws per
+            week, the case and a quarter of its length on either side, at least 7 weeks. On these figures: the week
+            of 10 Feb 2025, 12 rows, Lower, and the weeks of 21 and 28 Jul 2025, Without rows. The week of 26 Oct
+            2026, 23 rows (GAP-225), and that of 22 Dec 2025, 28 rows, lie inside the band: at 32 rows a week its
+            smallest width reaches from 15 to 49.
+          - Its queries count per week: Investigate in Query and Zoom into this on what the chart shows, its rows per
+            week, a week without rows included; Zoom into this on a selection, per week and per lead source.
+          - A month is counted the same way, per 1 to 4 months; it is not drawn. loaded_at of Weekly lead volume says
+            that Volume over time is drawn on week_start.
+          - Drawn as proposals, to confirm with Max: where the step line stands, and none for a day; the weeks after
+            the last value left off the chart; Zoom in at least 7 weeks; Zoom into this on a selection per week and
+            per lead source; the dashed last block when it is not a whole one.
       - Date range is the second, as agreed with Max on 2026-12-05 in the design conversation (DEC-ED-87 to DEC-ED-92,
         FR-ED-18), drawn by edav2-daterange.js with edav2-daterange.css and ECharts, in the same theme. On Credit
         leads, created_at, up to date (?resource=leads&cell=daterange.created_at), and on Weekly lead volume,
@@ -236,7 +268,7 @@
   Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
   fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
   numbers.lead_count (an Issue and an Observation), volume.week_start (a Gap, and a closed one in its history; its
-  result waits, OP-ED-50), disguised.office_id (changed since its run), categories.lead_source (an Observation),
+  result counted per week, DEC-ED-120), disguised.office_id (changed since its run), categories.lead_source (an Observation),
   impossible.lead_count (Seen), nulls.lead_count (nothing found), nulls.office_id (not run), grain.week_start (a
   group, Seen); on Credit leads, numbers.surface_m2 (to read), correlations.loan_amount (a group of three, an
   Observation), relationships.applicant_id (an Issue) and volume.created_at (a Gap and an Observation; the result of
@@ -249,7 +281,8 @@
   filter form of the Notes table. &query=field opens the query sheet on the query of the cell, showing its last run,
   as the back of the browser does after Open in Query; on volume.created_at of Credit leads,
   &query=view:2026-09-01~2026-12-05 shows that period and opens its Zoom into this, and
-  &query=sel:2026-10-26~2026-10-30 selects the five busy days and opens theirs; on daterange.week_start,
+  &query=sel:2026-10-26~2026-10-30 selects the five busy days and opens theirs; on volume.week_start,
+  &query=sel:2025-07-21~2025-07-28 selects the two weeks without rows and opens theirs; on daterange.week_start,
   &query=sel:2026-11-09~2026-11-23 selects the three weeks behind and &query=period:2020-10-26~2026-12-05 opens the query of
   its whole period; on nulls.asking_price, &zoom=lead_source&sel=app&query=sel opens the query of that selection, and
   &case=few&query=few that of its few rows. &big=1 makes a query read 840 MB, so

@@ -8,7 +8,8 @@
 // click or a drag selects whole steps, which the page of the cell reads as a condition of the Row filter (DEC-ED-79).
 // Drawn with Apache ECharts in the browser as SVG, in the theme of edav2-volume.js (DEC-UX-418). Placeholder data only:
 // created_at of Credit leads, its rows per day the same as Volume over time draws (EDAV2.volume.days), and week_start of
-// Weekly lead volume, a row per lead source and week, loaded until w45. Prototype: &case=almost puts 3 rows of
+// Weekly lead volume, a row per lead source and week, loaded until w45, its rows per week the same as Volume over time
+// draws (EDAV2.volume.steps). Prototype: &case=almost puts 3 rows of
 // week_start on a Tuesday; &rs=none takes Reliable Since off the Resource Card.
 // EDAV2.daterange.has(which, field); .info(which, field) gives what its queries return; .facts(which, field) gives
 // { says }; .limitOf(which, field); .mount(element, { which, field, onSelect, onLimit }) draws the result into the
@@ -69,17 +70,15 @@
       const steps = window.EDAV2.volume.days(which, field).map((d) => ({ t: ms(d.start), rows: d.rows }));
       F = { field, step: 'day', first: steps[0].t + 8 * HOUR + 12 * 60000, last: TODAY + 10 * HOUR + 42 * 60000, rs: ms('2025-02-01'), steps, off: null };
     } else if (id === 'weekly|week_start') {
-      // A row per lead source and week, on the Monday of its week: 31 sources until partner came in March 2025
-      // (GAP-187), 32 since; nine sources without a row in the week of 26 Oct 2026 (GAP-225) and four in the week of
-      // Christmas 2025; loaded until w45, 9,840 rows. &case=almost: the 3 rows of the app, web and phone of the week
-      // after Easter Monday 2024 fall on the Tuesday, 2 Apr.
-      const first = ms('2020-10-26'); const last = ms('2026-11-02'); const steps = [];
-      for (let t = first; t <= mondayOf(TODAY); t += 7 * DAY) {
-        let rows = t > last ? 0 : t < ms('2025-03-03') ? 31 : 32;
-        if (t === ms('2026-10-26')) rows -= 9;
-        if (t === ms('2025-12-22')) rows -= 4;
-        steps.push({ t, rows });
-      }
+      // A row per lead source and week, on the Monday of its week, its rows per week those of Volume over time
+      // (EDAV2.volume.steps): 31 sources until partner came in March 2025 (GAP-187), 32 since; nine sources without a
+      // row in the week of 26 Oct 2026 (GAP-225), four in the week of Christmas 2025, only 12 in the week of 10 Feb
+      // 2025 and none in the weeks of 21 and 28 Jul 2025; loaded until w45, 9,757 rows; the weeks since without rows.
+      // &case=almost: the 3 rows of the app, web and phone of the week after Easter Monday 2024 fall on the Tuesday,
+      // 2 Apr.
+      const steps = window.EDAV2.volume.steps(which, field).map((d) => ({ t: ms(d.start), rows: d.rows }));
+      const first = steps[0].t; const last = steps[steps.length - 1].t;
+      for (let t = last + 7 * DAY; t <= mondayOf(TODAY); t += 7 * DAY) steps.push({ t, rows: 0 });
       F = { field, step: 'week', first, last, rs: ms('2020-03-01'), steps, off: Q.get('case') === 'almost' ? { t: ms('2024-04-02'), rows: 3 } : null };
     }
     if (F) {

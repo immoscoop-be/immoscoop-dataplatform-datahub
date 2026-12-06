@@ -31,7 +31,7 @@
   const pct = (x) => `${num(x)}%`;
   const rng = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
   const hash = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 2147483647, 7) || 1;
-  const ROWS = { weekly: 9840, leads: 41866 };
+  const ROWS = { weekly: 9757, leads: 41866 };
   const LABEL_FROM = { overview: 14, zoom: 2 };
 
   // The hue of each Key Field, the same wherever it is grouped by. A field is never one of its own Key Fields, so

@@ -7,7 +7,7 @@
   // Who works on the EDA of each Resource, and when; what one run of an EDA-Probe on a field reads.
   const WHO = { weekly: 'An Claes', leads: 'Dirk Vos' };
   const READS = { weekly: '4 MB', leads: '36 MB' };
-  const ROWS = { weekly: '9,840', leads: '41,866' };
+  const ROWS = { weekly: '9,757', leads: '41,866' };
 
   // The settings of an EDA-Probe on one field. A select, values as chips, boxes to tick, or the fields of a group.
   const MATCHED = { lead_source: 'Lead sources', office_id: 'Offices', applicant_id: 'Applicants', postal_code: 'Postal codes' };
@@ -49,11 +49,12 @@
   const RESULTS = {
     'weekly|numbers|lead_count': {
       ran: 'Ran today at 06:40', chart: 'hist',
-      numbers: [['Rows', '9,840'], ['Empty', '0'], ['Smallest', '1'], ['Median', '6'], ['Mean', '22.4'], ['95th percentile', '96'], ['Largest', '412']],
+      numbers: [['Rows', '9,757'], ['Empty', '0'], ['Smallest', '1'], ['Median', '6'], ['Mean', '22.4'], ['95th percentile', '96'], ['Largest', '412']],
       says: 'Most weeks a source brings a handful of leads, and a few bring hundreds: the mean, 22.4, lies far above the median, 6.',
     },
-    // Volume over time: its sentence, its chart, its common numbers and its strange cases come from edav2-volume.js. On
-    // a date whose rows come once a week, its result waits for a decision (OP-ED-50).
+    // Volume over time: its sentence, its chart, its common numbers and its strange cases come from edav2-volume.js;
+    // counted per day on created_at of Credit leads, and per week on week_start of Weekly lead volume, whose rows come
+    // once a week (DEC-ED-120).
     'leads|volume|created_at': { ran: 'Ran today at 06:40', chart: 'volume' },
     // Date range: its sentence, its dates, its step and its last 8 weeks come from edav2-daterange.js (DEC-ED-87 to
     // DEC-ED-92); drawn on created_at of Credit leads, up to date, and on week_start of Weekly lead volume, behind.
@@ -61,10 +62,8 @@
     'weekly|daterange|week_start': { ran: 'Ran today at 06:40', chart: 'daterange', on: '5 Dec 2026' },
     'leads|daterange|updated_at': { generic: true, elsewhere: 'In this prototype Date range is drawn on created_at of Credit leads and on week_start of Weekly lead volume; on updated_at it is the same, with its own dates.' },
     'weekly|daterange|loaded_at': { generic: true, elsewhere: 'In this prototype Date range is drawn on created_at of Credit leads and on week_start of Weekly lead volume; on loaded_at it is the same, with its own dates.' },
-    'weekly|volume|week_start': { ran: 'Ran on 2 Dec 2026', generic: true, on: '2 Dec 2026',
-      waits: 'week_start holds Mondays only: its rows come once a week, so counted per day six days in seven would look strange. Its result waits for a decision on such a date.' },
-    'weekly|volume|loaded_at': { generic: true,
-      waits: 'loaded_at is set once a week, when the week is loaded: its rows come once a week, so counted per day six days in seven would look strange. Its result waits for a decision on such a date.' },
+    'weekly|volume|week_start': { ran: 'Ran on 2 Dec 2026', chart: 'volume', on: '2 Dec 2026' },
+    'weekly|volume|loaded_at': { generic: true, elsewhere: 'In this prototype Volume over time is drawn per week on week_start of Weekly lead volume; loaded_at is set once a week, when the week is loaded, so it is counted per week as well, with its own weeks.' },
     'weekly|spread|lead_count': {
       ran: 'Ran just now', chart: 'box',
       numbers: [['Standard deviation', '41.8'], ['Middle half', '2 to 21'], ['Spread against the mean', '1.87']],
@@ -78,7 +77,7 @@
     'weekly|nulls|lead_count': { ran: 'Ran today at 06:40', chart: 'nulls' },
     'weekly|grain': {
       ran: 'Ran on 22 Nov 2026', chart: 'grain',
-      numbers: [['Combinations', '9,840'], ['On one row', '9,840'], ['On two rows or more', '0']],
+      numbers: [['Combinations', '9,757'], ['On one row', '9,757'], ['On two rows or more', '0']],
       says: 'Every week and lead source has exactly one row.',
       on: '22 Nov 2026',
     },
@@ -119,7 +118,7 @@
     // The bar of Nulls, filled against empty, gave way to the treemap of its empty rows, edav2-nulls.js (DEC-ED-95).
     grain() {
       return `<svg viewBox="0 0 340 168" class="c2-svg" role="img" aria-label="Every combination of the Grain is on one row">
-        <rect x="0" y="40" width="330" height="26" rx="6" class="c2-bar"/><text x="0" y="84" class="c2-ax start">on one row, 9,840</text>
+        <rect x="0" y="40" width="330" height="26" rx="6" class="c2-bar"/><text x="0" y="84" class="c2-ax start">on one row, 9,757</text>
         <rect x="0" y="104" width="4" height="26" rx="2" class="c2-bar soft"/><text x="0" y="148" class="c2-ax start">on two rows or more, 0</text></svg>`;
     },
     matrix() {
@@ -143,7 +142,7 @@
   const INTRO = {
     grain: ['If a row is not one thing, every count and sum over the table doubles up where it repeats, and nobody sees it in a total.', 'It counts the combinations of the fields of the Grain, and how many of them stand on more than one row.', 'Whether one row is one thing: how many combinations repeat, and on how many rows.'],
     daterange: ['A table that stopped three weeks ago looks just like one loaded this morning: every report on it shows a calm last month. And the months before Reliable Since look as solid as the rest.', 'It finds the first and the last value of the date, counts the rows before and from Reliable Since, finds the step the date takes, a day or a week, and sets its last value against today.', 'Whether the date is still loaded, since when it can be trusted and what step it takes, with its last 8 weeks.'],
-    volume: ['A day without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm day, and every trend over it is wrong; a day far busier than the days around it may count something twice.', 'It counts the rows per day of the date, from its first day to today, and finds the days and periods that fall outside the 28 days around them.', 'The rows per day, drawn per day or per 7 to 28 days, the common numbers per block, and the strange cases: higher, lower or without rows.'],
+    volume: ['A day without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm day, and every trend over it is wrong; a day far busier than the days around it may count something twice.', 'It counts the rows per day of the date, or per week or month when its rows come once a period, from the first to the last, and finds the days, weeks or months that fall outside those around them.', 'The rows per day, drawn per day or per 7 to 28 days, or per week or month, drawn per 1 to 4 of them; the common numbers per block; and the strange cases: higher, lower or without rows.'],
     settling: ['A figure that still changes after it arrived makes last week\'s report disagree with this week\'s, and nobody knows which one holds.', 'It compares the field between two runs of the table, for the rows both runs hold.', 'How many rows changed since the earlier run, and how far back the changes reach.'],
     changes: ['A state that changes often tells a different story on each day you look at it.', 'It counts how often a row was updated, from the date it was last updated.', 'How many rows change, how often, and how long after they arrived.'],
     nulls: ['An empty field drops out of every average and every filter on it, without a word. When its empty rows share a source, a period or a product, that is where the field goes missing.', 'It counts the rows that leave the field empty, and groups them by the Key Fields: per value, its share of the empty rows against its share of the filled rows.', 'How many rows leave the field empty and what they have in common: the empty rows grouped by the Key Fields, the value they lean to most, and the rows themselves when they are few.'],
@@ -314,10 +313,9 @@
       if (state === 'running') return '<section class="c2-result c2-running" aria-label="Result"><p><i class="ph ph-spinner-gap c2-spin"></i>Running ' + p.name + ' on ' + code(f.name) + '…</p></section>';
       const facts = result.generic ? null : factsOf();
       const found = result.generic
-        ? `<div class="c2-placeholder"><i class="ph ph-${result.waits ? 'hourglass-medium' : 'image-square'}"></i><p>${result.waits
-          ? `The result of ${p.name} on ${code(f.name)}. ${result.waits.replace(f.name, code(f.name))}`
-          : result.elsewhere ? `The result of ${p.name} on ${code(f.name)}. ${result.elsewhere.replace(new RegExp(`\\b(created_at|week_start|updated_at|loaded_at|asking_price|${f.name})\\b`, 'g'), (n) => code(n))}`
-            : `The result of ${p.name} on ${code(f.name)}: its sentence, chart and numbers are drawn once this EDA-Probe is designed in edaV2.`}</p></div>`
+        ? `<div class="c2-placeholder"><i class="ph ph-image-square"></i><p>${result.elsewhere
+          ? `The result of ${p.name} on ${code(f.name)}. ${result.elsewhere.replace(new RegExp(`\\b(created_at|week_start|updated_at|loaded_at|asking_price|${f.name})\\b`, 'g'), (n) => code(n))}`
+          : `The result of ${p.name} on ${code(f.name)}: its sentence, chart and numbers are drawn once this EDA-Probe is designed in edaV2.`}</p></div>`
         : result.chart === 'volume'
           ? `<p class="c2-says">${facts.says}</p><div class="vt" data-volume></div>`
           : result.chart === 'daterange'
