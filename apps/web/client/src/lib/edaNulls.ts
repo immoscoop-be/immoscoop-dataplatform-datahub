@@ -76,10 +76,14 @@ function filterValue(value: string | boolean, kind: ValueKind | null): Condition
   return value;
 }
 
-/** A value of a Key Field as eda compares it: a number, true or false, or a text. */
+/**
+ * A value of a Key Field as eda compares it: a float a number, true or false, or a text. A whole number or an exact
+ * decimal stays the text of its digits eda answered, as the Row filter keeps it, so that an id beyond 2^53 is not
+ * rounded on its way to eda and back to BigQuery (DEC-ED-115).
+ */
 function edaValue(value: string | boolean, kind: ValueKind | null): string | number | boolean {
   if (typeof value === 'boolean') return value;
-  if (kind === 'int' || kind === 'decimal' || kind === 'float') return Number(value);
+  if (kind === 'float') return Number(value);
   if (kind === 'bool') return value === 'true';
   return value;
 }

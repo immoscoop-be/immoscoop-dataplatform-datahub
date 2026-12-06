@@ -1,7 +1,7 @@
 import { isNullsV2, type NullsResult, type NullsTile } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
 import { LEADS, WEEKLY } from '../testing.js';
-import { boxOf, cutsOf, impurityOf, type NullsPart, nullsParams, nullsParamsWithout, nullsPerKeyField, nullsResults, nullsRows, nullsSettings, nullsSql } from './nulls.js';
+import { boxOf, cutsOf, impurityOf, LEAST_GAIN, LEAST_SHARE, type NullsPart, nullsParams, nullsParamsWithout, nullsPerKeyField, nullsResults, nullsRows, nullsSettings, nullsSql } from './nulls.js';
 import type { ProbeContext } from './probe.js';
 import { AnswerMismatch } from './sql.js';
 
@@ -207,9 +207,19 @@ describe('forks and bins, cut as a decision tree (DEC-ED-109)', () => {
       { empty: 2, filled: 148 },
       { empty: 2, filled: 148 },
     ];
-    // After the first cut, a cut between 3 and 2 empty rows of 150 lowers the impurity by far less than 1% of it.
+    // After the first cut, a cut between 3 and 2 empty rows of 150 lowers the impurity by far less than 0.5% of it.
     expect(cutsOf(items, { most: 10, least: 50 })).toEqual([2]);
     expect(cutsOf(items, { most: 1, least: 50 })).toEqual([]);
+  });
+
+  it('counts a cut that lowers the impurity by at least 0.5% of it: the bins of loan_amount in the drawing (DEC-ED-115)', () => {
+    expect(LEAST_GAIN).toBe(0.005);
+    const rows = [5210, 11480, 13920, 7630, 3626];
+    const empty = [380, 352, 371, 198, 111];
+    const items = rows.map((all, index) => ({ empty: empty[index] ?? 0, filled: all - (empty[index] ?? 0) }));
+    const least = LEAST_SHARE * rows.reduce((sum, one) => sum + one, 0);
+    // The cut after the first bin gains 0.67% of the impurity, the next one only 0.01%: one cut, where 1% gave none.
+    expect(cutsOf(items, { most: 10, least })).toEqual([1]);
   });
 
   it('cuts several times, the best cut first, as long as it helps, at most as many parts as asked', () => {

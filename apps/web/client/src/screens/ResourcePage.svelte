@@ -750,6 +750,7 @@
       mark={marked}
       client={explore.client}
       canQuery={can(permissions, 'queries.make')}
+      choosesKeyFields={describes('keyFields')}
       onview={(view) => (edaView = view)}
       onstart={startHere}
       go={explore.go}

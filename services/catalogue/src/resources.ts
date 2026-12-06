@@ -595,8 +595,10 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
     // Unit is told, once per Artifact Set; a Resource without a Collection has none (DEC-UX-425, FR-RC-54). A field
     // counts as gone when the Resource lacks it now, whether it left in this run or before, so that a Note that already
     // held such a condition goes too. To count only the fields that left in this run, test `removed.includes(field)`.
+    // A run that gives the Resource no field at all removes none (EC-RC-02): a removed Note never comes back, and a
+    // Resource without any field is a run that could not read it, not one whose every field left.
     const lacks = (field: string) => !now.has(field);
-    const goneNotes = await removeOnGoneFields(trx, row.id, lacks);
+    const goneNotes = fields.length > 0 ? await removeOnGoneFields(trx, row.id, lacks) : [];
     if (row.collectionId && goneNotes.length > 0) {
       await tell(trx, row.id, 'MSG-RES-14', {
         run: runDay,
