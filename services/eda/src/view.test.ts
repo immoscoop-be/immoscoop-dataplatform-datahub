@@ -149,14 +149,59 @@ describe('the EDA as the tab Steps shows it (FR-ED-04, DEC-ED-16)', () => {
     ]);
     // The default of a setting is the same setting given: the field that adds up, weighed.
     const at = ranAt;
-    expect(outdatedOf(WEEKLY, 'distributionOfCategories', {})(ran(at, { weighedBy: 'lead_count' }))).toBe(false);
+    const any = { subject: 'lead_source', data: {} as never };
+    expect(outdatedOf(WEEKLY, 'distributionOfCategories', {})(ran(at, { weighedBy: 'lead_count' }), any)).toBe(false);
     // Volume over time has no setting any more (DEC-ED-81): the measure a result ran with leaves it as it is.
-    expect(outdatedOf(WEEKLY, 'volumeOverTime', {})(ran(at, { measure: null }))).toBe(false);
-    expect(outdatedOf(WEEKLY, 'distributionOfCategories', { weighedBy: null })(ran(at, {}))).toBe(true);
-    expect(outdatedOf(WEEKLY, 'disguisedNulls', { lists: { text: ['n/a'] } })(ran(at, { lists: { text: ['n/a'] } }))).toBe(false);
-    expect(outdatedOf(WEEKLY, 'disguisedNulls', { lists: { text: ['n/a'] } })(ran(at, {}))).toBe(true);
+    expect(outdatedOf(WEEKLY, 'volumeOverTime', {})(ran(at, { measure: null }), any)).toBe(false);
+    expect(outdatedOf(WEEKLY, 'distributionOfCategories', { weighedBy: null })(ran(at, {}), any)).toBe(true);
+    expect(outdatedOf(WEEKLY, 'disguisedNulls', { lists: { text: ['n/a'] } })(ran(at, { lists: { text: ['n/a'] } }), any)).toBe(false);
+    expect(outdatedOf(WEEKLY, 'disguisedNulls', { lists: { text: ['n/a'] } })(ran(at, {}), any)).toBe(true);
     // A setting of one field changes with a run on that field: never outdated.
-    expect(outdatedOf(WEEKLY, 'distributionOfNumbers', { width: { lead_count: 5 } })(ran(at, {}))).toBe(false);
+    expect(outdatedOf(WEEKLY, 'distributionOfNumbers', { width: { lead_count: 5 } })(ran(at, {}), any)).toBe(false);
+  });
+
+  it('shows a result of Nulls as outdated once a Key Field it would group by now was marked or unmarked since its run (DEC-ED-112, DEC-ED-115)', () => {
+    const ran = { runId: 'run-4', at: ranAt, by: AN, bytes: 900, params: {} };
+    /** A result of Nulls on lead_channel, its empty rows grouped by these Key Fields. */
+    const grouped = (by: string[]) => ({ subject: 'lead_channel', data: { rows: 40, empty: 2, role: null, by, boxes: [], few: { fields: [], rows: [] }, issue: false } });
+    /** Weekly lead volume with these Key Fields marked on its Resource Card. */
+    const marked = (keyFields: string[]) => ({ ...WEEKLY, resource: { ...WEEKLY.resource, fields: WEEKLY.resource.fields.map((field) => ({ ...field, keyField: keyFields.includes(field.name) })) } });
+    const KEYS = ['lead_count', 'week_start', 'lead_source', 'lead_channel'];
+    // As it ran: grouped by every other Key Field, in any order.
+    expect(outdatedOf(marked(KEYS), 'nullsPerKeyField', {})(ran, grouped(['week_start', 'lead_source', 'lead_count']))).toBe(false);
+    // A Key Field marked since: ticked by default, so it would group by it now.
+    expect(outdatedOf(marked([...KEYS, 'lead_origin']), 'nullsPerKeyField', {})(ran, grouped(['week_start', 'lead_source', 'lead_count']))).toBe(true);
+    // Unless it is left out of that field, as its settings keep.
+    expect(outdatedOf(marked([...KEYS, 'lead_origin']), 'nullsPerKeyField', { leftOut: { lead_channel: ['lead_origin'] } })(ran, grouped(['week_start', 'lead_source', 'lead_count']))).toBe(false);
+    // A Key Field unmarked since.
+    expect(outdatedOf(marked(['week_start', 'lead_source', 'lead_channel']), 'nullsPerKeyField', {})(ran, grouped(['week_start', 'lead_source', 'lead_count']))).toBe(true);
+    // A Key Field left out of this field since, in its settings.
+    expect(outdatedOf(marked(KEYS), 'nullsPerKeyField', { leftOut: { lead_channel: ['lead_count'] } })(ran, grouped(['week_start', 'lead_source', 'lead_count']))).toBe(true);
+    // A result made before Nulls grouped anything stays as it is.
+    expect(outdatedOf(marked([...KEYS, 'lead_origin']), 'nullsPerKeyField', {})(ran, { subject: 'lead_channel', data: { rows: 40, empty: 2, role: null } })).toBe(false);
+
+    // In the view of the EDA, on its last run.
+    const state: EdaState = {
+      probes: [{ probe: 'nullsPerKeyField', fields: ['lead_channel'], params: {}, addedBy: AN, addedAt: ranAt }],
+      lastRuns: [
+        {
+          id: 'run-4',
+          probe: 'nullsPerKeyField',
+          fields: ['lead_channel'],
+          params: {},
+          selection: WHOLE_TABLE,
+          ranBy: AN,
+          ranAt,
+          bytes: 900,
+          queryRunId: 'q-20261121-4c2e1d',
+          results: [{ ...grouped(['week_start', 'lead_source', 'lead_count']), reading: 'judge', ran }],
+        },
+      ],
+      seen: [],
+    };
+    const resultOf = (source: typeof WEEKLY) => viewOf(source, CREDIT, eda, state).probes.find((probe) => probe.key === 'nullsPerKeyField')?.lastRun?.results[0];
+    expect(resultOf(marked(KEYS))?.outdated).toBeUndefined();
+    expect(resultOf(marked([...KEYS, 'lead_origin']))?.outdated).toBe(true);
   });
 
   it('becomes Explored only in progress, with every needed EDA-Probe complete and at least one (FR-ED-12)', () => {

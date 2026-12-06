@@ -104,6 +104,7 @@
     gridHref,
     hrefOf,
     notes,
+    choosesKeyFields = false,
   }: {
     view: EdaView;
     probe: ProbeKey;
@@ -127,6 +128,8 @@
     hrefOf: (probe: ProbeKey, field: string) => string;
     /** The Notes of the Resource and how to open and write one, in the Note sheet over the page; left out, none shown. */
     notes?: CellNotes;
+    /** Whether the User may choose the Key Fields of the Resource on its Resource Card, which Nulls then links to (DEC-ED-115). */
+    choosesKeyFields?: boolean;
   } = $props();
 
   const LEVELS = { must: 'eda.level.must', should: 'eda.level.should', could: 'eda.level.could' } as const;
@@ -837,6 +840,7 @@
                   digHref={digOf}
                   onzoom={onquery ? zoomPart : undefined}
                   onsettings={openSettings}
+                  keyFieldsHref={choosesKeyFields ? resourcePath(id, 'querying') : undefined}
                   note={notes?.canWrite ? writeNote : undefined}
                   issue={notes?.canWrite ? writeIssue : undefined}
                 />

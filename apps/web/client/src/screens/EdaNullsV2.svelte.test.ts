@@ -186,4 +186,52 @@ describe('Nulls on the page of its cell (DEC-ED-95 to DEC-ED-105)', () => {
     render(EdaNullsV2, { result: { ...RESULT, empty: 0, boxes: [] }, field: 'asking_price', fields: FIELDS });
     expect(text(document.querySelector('.nl'))).toBe('asking_price is never empty: in none of its 41,866 rows.');
   });
+
+  it('without a Key Field to group by, points to the Resource Card for who may choose them, and asks to tick one where none is ticked (DEC-ED-115)', () => {
+    const none: NullsV2 = { ...RESULT, by: [], boxes: [] };
+    render(EdaNullsV2, { result: none, field: 'asking_price', fields: FIELDS, groupings: 0, keyFieldsHref: '/resources/r1/querying' });
+    expect(text(document.querySelector('.says'))).toBe(
+      'asking_price is empty in 1,412 of 41,866 rows (3.4%). The Resource has no Key Field yet to group the empty rows by. Choose its Key Fields on the Resource Card',
+    );
+    expect(screen.getByRole('link', { name: 'Choose its Key Fields on the Resource Card' }).getAttribute('href')).toBe('/resources/r1/querying');
+    cleanup();
+
+    // Who may not choose them gets the sentence alone.
+    render(EdaNullsV2, { result: none, field: 'asking_price', fields: FIELDS, groupings: 0 });
+    expect(text(document.querySelector('.says'))).toBe('asking_price is empty in 1,412 of 41,866 rows (3.4%). The Resource has no Key Field yet to group the empty rows by.');
+    expect(screen.queryByRole('link')).toBeNull();
+    cleanup();
+
+    // Key Fields to group by, none of them ticked: the settings tick them.
+    render(EdaNullsV2, { result: none, field: 'asking_price', fields: FIELDS, groupings: 3, keyFieldsHref: '/resources/r1/querying' });
+    expect(text(document.querySelector('.says'))).toBe('asking_price is empty in 1,412 of 41,866 rows (3.4%). Tick a Key Field in the settings to see what its empty rows have in common.');
+    expect(screen.queryByRole('link')).toBeNull();
+    cleanup();
+
+    setLanguage('nl');
+    render(EdaNullsV2, { result: none, field: 'asking_price', fields: FIELDS, groupings: 0, keyFieldsHref: '/resources/r1/querying' });
+    expect(text(document.querySelector('.says'))).toContain('De Resource heeft nog geen Key Field waarop de lege rijen gegroepeerd kunnen worden. Kies zijn Key Fields op de Resource Card');
+  });
+
+  it('keeps every digit of a whole number beyond 2^53, in its tile, its query and its few rows (DEC-ED-115)', async () => {
+    // 2^53 + 1, which a number of JavaScript rounds to 2^53.
+    const id = '9007199254740993';
+    const offices = box('office_id', 'values', [tile({ kind: 'value', value: id }, 1000, 2000), tile({ kind: 'value', value: '7' }, 412, 38454)]);
+    const fields = [...FIELDS, { name: 'office_id', type: 'INT64' }];
+    const onzoom = vi.fn();
+    render(EdaNullsV2, { result: { ...RESULT, by: ['office_id'], boxes: [offices] }, field: 'asking_price', fields, onzoom, part: { kind: 'tile', key: 'office_id', tile: `value:${id}` } });
+    await waitFor(() =>
+      expect(onzoom).toHaveBeenCalledWith(
+        { label: `its empty rows with office_id ${id}`, selection: { where: [{ kind: 'empty', field: 'asking_price' }, { kind: 'equals', field: 'office_id', value: id }] } },
+        { kind: 'tile', key: 'office_id', tile: `value:${id}` },
+        false,
+      ),
+    );
+    cleanup();
+
+    const few: NullsV2 = { rows: 41866, empty: 1, role: null, by: ['office_id'], boxes: [], few: { fields: ['lead_id', 'asking_price', 'office_id'], rows: [['lead-1', null, id]] }, issue: false };
+    render(EdaNullsV2, { result: few, field: 'asking_price', fields });
+    const rows = within(screen.getByRole('region', { name: 'The empty rows' }));
+    expect(rows.getAllByRole('row').map((row) => [...row.children].map((cell) => text(cell)).join(' '))).toEqual(['lead_id asking_price office_id', 'lead-1 empty 9,007,199,254,740,993']);
+  });
 });

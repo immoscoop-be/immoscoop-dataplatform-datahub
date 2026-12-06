@@ -33,8 +33,8 @@ import { AnswerMismatch, baseType, conditionKind, countOf, dayOf, heading, jsonO
 
 /** The share of the rows with a value of a Key Field that a fork or a bin holds at least (DEC-ED-109). */
 export const LEAST_SHARE = 0.05;
-/** A cut counts when it lowers the impurity by at least this share of what it was (DEC-ED-109). */
-export const LEAST_GAIN = 0.01;
+/** A cut counts when it lowers the impurity by at least this share of what it was: 0.5% (DEC-ED-109, DEC-ED-115). */
+export const LEAST_GAIN = 0.005;
 /** The values of a text the answer gives apart, the most empty rows first: the rest it counts together (DEC-ED-99). */
 const KEPT_VALUES = NULLS_TILES;
 /** A field and a Key Field as one number of the answer, which holds the pairs it groups by. */
@@ -255,8 +255,9 @@ export const impurityOf = ({ empty, filled }: Counted): number => (empty + fille
 /**
  * Where a decision tree cuts an ordered list on empty or filled (DEC-ED-109): each cut the one that lowers the Gini
  * impurity most, weighed by the rows on either side, over every part at once; a cut counts only when it lowers the
- * impurity by at least 1% of what it was, the impurity of all parts before it; every part holds at least `least` rows,
- * and is a part `fits` allows; at most `most` parts. The cuts in order, each the index of the first item after it.
+ * impurity by at least 0.5% of what it was (DEC-ED-115), the impurity of all parts before it; every part holds at least
+ * `least` rows, and is a part `fits` allows; at most `most` parts. The cuts in order, each the index of the first item
+ * after it.
  */
 export function cutsOf(items: readonly Counted[], options: { most: number; least: number; fits?: (from: number, to: number) => boolean }): number[] {
   const { most, least, fits = () => true } = options;
