@@ -142,6 +142,23 @@ describe('the Message Catalogue (FR-CV-10)', () => {
     expect(renderMessage(type, 'nl', 'rich', values)).toContain('- `week_start`: de periode\n- `lead_count`: een telling of som die optelt');
   });
 
+  it('names every Note Data Hub removed, with the fields of its conditions that left (MSG-RES-14, DEC-UX-425)', () => {
+    const type = MESSAGE_CATALOGUE.find((one) => one.id === 'MSG-RES-14') as MessageType;
+    expect(type.to).toEqual(['owner']);
+    const values = {
+      ...type.example,
+      count: 2,
+      notes: [
+        { code: 'GAP-142', title: 'No source for fair leads before 2025.', fields: 'lead_source' },
+        { code: 'ISS-7', title: 'Phone leads count twice.', fields: 'lead_source, lead_channel' },
+      ],
+    };
+    expect(renderMessage(type, 'en', 'plain', values)).toBe(
+      'Data Hub removed 2 notes of Weekly lead volume, as a field of their conditions left the resource: GAP-142 on lead_source: No source for fair leads before 2025.; ISS-7 on lead_source, lead_channel: Phone leads count twice.',
+    );
+    expect(renderMessage(type, 'nl', 'rich', values)).toContain('- `GAP-142` op `lead_source`: No source for fair leads before 2025.\n- `ISS-7` op `lead_source, lead_channel`: Phone leads count twice.');
+  });
+
   it('fills in its example in both languages and both layouts', () => {
     for (const type of MESSAGE_CATALOGUE) {
       for (const language of LANGUAGES) {

@@ -12,6 +12,9 @@ describe('Distribution of numbers (FR-ED-10, DEC-ED-24, TR-ED-03)', () => {
     expect(sql).toContain('struct(0 as field_index, cast(`lead_count` as float64) as v)');
     expect(sql).toContain("  where (`week_start` is null or `week_start` >= date '0001-01-01')");
     expect(sql).toContain('approx_quantiles(v, 100) as q');
+    // In the same pass, the rows it reads, with a value or without, which it answers per field (DEC-UX-426).
+    expect(sql).toContain('select field_index, count(*) as row_count, count(v) as value_count,');
+    expect(sql).toContain('  field_index, row_count, value_count, low, p25, median, p75, p95, high, mean, width, tail_from, start, per_field.bins\nfrom bounded');
     expect(sql).toContain('q[safe_offset(25)] as p25, q[safe_offset(50)] as median, q[safe_offset(75)] as p75, q[safe_offset(95)] as p95');
     expect(sql).toContain('from unnest([1.0, 2.0, 2.5, 5.0, 10.0]) as step');
     expect(sql).toContain('order by abs(ceil(span / candidate) - 12), candidate desc');
@@ -55,6 +58,7 @@ describe('Distribution of numbers (FR-ED-10, DEC-ED-24, TR-ED-03)', () => {
     const rows = [
       {
         field_index: '0',
+        row_count: '312',
         value_count: '310',
         low: '0',
         p25: '12',
@@ -76,6 +80,9 @@ describe('Distribution of numbers (FR-ED-10, DEC-ED-24, TR-ED-03)', () => {
         data: { rows: 310, low: 0, p25: 12, median: 20, p75: 41, p95: 108.5, high: 400, mean: 35.25, width: 10, tailFrom: 110, start: 0, bins: [30, 0, 0, 20, 0, 0, 0, 0, 0, 0, 4], tail: 6 },
       },
     ]);
+    // The rows it read, with a value or without, beside those with a value of the field (DEC-UX-426).
+    expect(distributionOfNumbers.rowsRead(rows, weekly)).toBe(312);
+    expect(distributionOfNumbers.rowsRead([], weekly)).toBe(0);
   });
 
   it('starts below 0 at a round number, and gives a field without values as empty', () => {

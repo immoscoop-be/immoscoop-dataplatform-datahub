@@ -84,46 +84,67 @@ describe('a finding of Relationships hold opened in Query (TR-ED-16)', () => {
 
 describe('the SQL of an EDA-Probe as it opens in Query, readable and commented (DEC-ED-44, TR-ED-13)', () => {
   it('Nulls per Key Field for one field: where it came from, its columns, and the SQL it ran without the line for the Query Log', () => {
-    const sql = readableSql({ probe: 'nullsPerKeyField', runner: RUNNERS.nullsPerKeyField!, context: weekly(['lead_source']), field: 'lead_source', finding: null, ranAt: RAN_AT });
-    expect(sql).toBe(`-- From the EDA: Nulls per Key Field · lead_source, as it ran on 2 Dec 2026
--- Its columns:
---   row_count: the rows it reads
---   empty_0: the rows where lead_source is empty
-select
-  count(*) as row_count,
-  countif(\`lead_source\` is null) as empty_0
-from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
-where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`);
-    // No settings to say: Nulls per Key Field has none.
+    const context = weekly(['lead_source']);
+    const sql = readableSql({ probe: 'nullsPerKeyField', runner: RUNNERS.nullsPerKeyField!, context, field: 'lead_source', finding: null, ranAt: RAN_AT });
+    const lines = sql.split('\n');
+    expect(lines.slice(0, 4)).toEqual([
+      '-- From the EDA: Nulls per Key Field · lead_source, as it ran on 2 Dec 2026',
+      '-- Its columns:',
+      '--   field_index: the field, 0 for lead_source',
+      '--   key_index: the Key Field its empty rows are grouped by, 0 for week_start, 1 for lead_count, 2 for lead_channel; -1 for all its rows',
+    ]);
+    expect(lines[6]).toBe('with eda_groups as (');
+    expect(sql.endsWith(`\n${RUNNERS.nullsPerKeyField!.sql(context).replace(/^-- EDA-Probe [^\n]*\n/, '')}`)).toBe(true);
+    // No settings to say: every Key Field groups its empty rows (DEC-ED-101).
     expect(sql).not.toContain('Its settings then');
+    expect(sql).not.toContain('-- EDA-Probe');
   });
 
-  it('Volume over time for all its fields: its settings then in words, and what each column holds', () => {
+  it('Nulls per Key Field narrowed to a finding: the rows of the finding, with its Grain and the Key Fields it groups by (DEC-ED-98)', () => {
+    const finding: Finding = { label: 'lead_channel is partner', selection: { where: [{ kind: 'empty', field: 'lead_source' }, { kind: 'equals', field: 'lead_channel', value: 'partner' }] } };
+    const context = weekly(['lead_source'], { leftOut: { lead_source: ['lead_count'] } }, { selection: finding.selection });
+    const sql = readableSql({ probe: 'nullsPerKeyField', runner: RUNNERS.nullsPerKeyField!, context, field: 'lead_source', finding, ranAt: RAN_AT });
+    expect(sql).toBe(`-- From the EDA: Nulls per Key Field · lead_source, lead_channel is partner, as it ran on 2 Dec 2026
+-- The finding: lead_channel is partner. It lists the rows where lead_source is empty, and lead_channel is 'partner'.
+-- Its settings then: its empty rows grouped by week_start and lead_channel.
+-- Its columns:
+--   One row per row of the finding: its Grain, lead_source and the Key Fields its empty rows are grouped by
+select
+  \`week_start\`,
+  \`lead_source\`,
+  \`lead_channel\`
+from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
+where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')
+  and \`lead_source\` is null
+  and \`lead_channel\` = 'partner'
+order by \`week_start\``);
+  });
+
+  it('Volume over time for all its fields: no settings, and what each column holds', () => {
     const sql = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context: weekly(['week_start', 'loaded_at']), field: null, finding: null, ranAt: RAN_AT });
-    expect(sql.split('\n').slice(0, 7)).toEqual([
+    expect(sql.split('\n').slice(0, 5)).toEqual([
       '-- From the EDA: Volume over time, with empty periods · all its fields, as it ran on 2 Dec 2026',
-      '-- Its settings then: counted per week for week_start and per day for loaded_at; rows and the sum of lead_count.',
       '-- Its columns:',
-      '--   date_index: the date, 0 for week_start, 1 for loaded_at',
-      '--   period_start: the first day of a period with rows, counted per week for week_start and per day for loaded_at; a period without rows has no row',
-      '--   row_count: the rows in that period',
-      '--   measure_sum: the sum of lead_count in that period',
+      '--   date_index: the date, 0 for week_start, 1 for loaded_at; -1 for all the rows it reads',
+      '--   day: a day with rows, a moment on its day in Brussels; a day without rows has no row',
+      '--   row_count: the rows on that day; for -1, all the rows it reads, with a value of the date or without',
     ]);
-    expect(sql.split('\n')[7]).toBe('select');
-    expect(sql).toContain('sum(`lead_count`) as measure_sum');
+    expect(sql.split('\n')[5]).toBe('with eda_days as (');
+    // Never the sum of a field: only the rows of the days, into all the rows it reads (DEC-UX-426).
+    expect(sql.match(/sum\([^)]*\)/g)).toEqual(['sum(row_count)']);
     expect(sql).not.toContain('-- EDA-Probe volumeOverTime');
   });
 
-  it('Volume over time narrowed to a finding: the finding and its rows in words, and the SQL on those rows only (DEC-ED-45)', () => {
-    const context = weekly(['week_start'], { measure: null }, { selection: GAP.selection });
+  it('Volume over time narrowed to a finding: the finding and its rows in words, and the SQL on those rows only (DEC-ED-45, DEC-ED-86)', () => {
+    const context = weekly(['week_start'], {}, { selection: GAP.selection });
     const sql = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context, field: 'week_start', finding: GAP, ranAt: RAN_AT });
     expect(sql.split('\n').slice(0, 3)).toEqual([
       '-- From the EDA: Volume over time, with empty periods · week_start, the week of 1 Apr 2024, as it ran on 2 Dec 2026',
       '-- The finding: the week of 1 Apr 2024. It reads only the rows where week_start is from 2024-04-01 to before 2024-04-08.',
-      '-- Its settings then: counted per week; rows only.',
+      '-- Its columns:',
     ]);
-    expect(sql).not.toContain('measure_sum');
-    expect(sql).toContain("where (`week_start` is null or `week_start` >= date '0001-01-01')\n  and (`week_start` >= date '2024-04-01' and `week_start` < date '2024-04-08')\n  and eda_dated.period is not null");
+    expect(sql).toContain("  where (`week_start` is null or `week_start` >= date '0001-01-01')\n    and (`week_start` >= date '2024-04-01' and `week_start` < date '2024-04-08')\n  group by 1, 2");
+    expect(sql).toContain('where eda_days.day is not null');
   });
 
   it('Disguised nulls: the lists of values that say nothing as they were, and per field each value apart', () => {
@@ -190,7 +211,7 @@ where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')`);
     const lines = sql.split('\n');
     const first = lines.indexOf('select');
     expect(lines.slice(0, first).every((line) => line.startsWith('-- '))).toBe(true);
-    expect(lines[1]).toBe("-- The finding: a gap select 1; -- and more. It reads only the rows where lead_source is 'web\\' or true'.");
+    expect(lines[1]).toBe("-- The finding: a gap select 1; -- and more. It lists the rows where lead_source is 'web\\' or true'.");
     expect(inComment('a\r\nb\u0085c\u2029d')).toBe('a b c d');
   });
 

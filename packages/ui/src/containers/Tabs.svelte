@@ -1,10 +1,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Icon from '../foundations/Icon.svelte';
+  import type { IconName } from '../foundations/icons.js';
   import { moveFocus } from '../foundations/roving.js';
 
   interface Tab {
     readonly id: string;
     readonly label: string;
+    /** An icon before its label, such as Result and Query in the query sheet (DEC-UX-421). */
+    readonly icon?: IconName;
     /** A tab that has an address of its own is a link. */
     readonly href?: string;
     /** A tab greyed while what it holds is still to come, such as the Profile of an EDA (DEC-UX-321); it still opens. */
@@ -42,6 +46,10 @@
   const currentLabel = $derived(tabs.find((tab) => tab.id === current)?.label);
 </script>
 
+{#snippet icon(tab: Tab)}
+  {#if tab.icon}<span class="icon" aria-hidden="true"><Icon name={tab.icon} /></span>{/if}
+{/snippet}
+
 {#snippet count(tab: Tab)}
   {#if tab.count}<span class="count" class:needs={tab.countNeeds}>{tab.count}</span>{/if}
 {/snippet}
@@ -58,7 +66,7 @@
         role="tab"
         aria-selected={tab.id === current}
         tabindex={tab.id === current ? 0 : -1}
-        onclick={() => onselect?.(tab.id)}>{tab.label}{@render count(tab)}</a
+        onclick={() => onselect?.(tab.id)}>{@render icon(tab)}{tab.label}{@render count(tab)}</a
       >
     {:else}
       <button
@@ -70,7 +78,7 @@
         role="tab"
         aria-selected={tab.id === current}
         tabindex={tab.id === current ? 0 : -1}
-        onclick={() => onselect?.(tab.id)}>{tab.label}{@render count(tab)}</button
+        onclick={() => onselect?.(tab.id)}>{@render icon(tab)}{tab.label}{@render count(tab)}</button
       >
     {/if}
   {/each}
@@ -89,6 +97,7 @@
   .tab.on::before, .tab.on::after { content: ''; position: absolute; bottom: 0; width: var(--flare-tab); height: var(--flare-tab); }
   .tab.on::before { left: calc(-1 * var(--flare-tab)); background: radial-gradient(circle at 0 0, transparent var(--flare-tab), var(--card) calc(var(--flare-tab) + .5px)); }
   .tab.on::after { right: calc(-1 * var(--flare-tab)); background: radial-gradient(circle at 100% 0, transparent var(--flare-tab), var(--card) calc(var(--flare-tab) + .5px)); }
+  .icon { display: inline-flex; font-size: 15px; }
   .count { font-size: 10px; font-weight: var(--weight-medium); line-height: 16px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); }
   .count.needs { background: color-mix(in srgb, var(--signal-warn) 18%, transparent); color: var(--text-primary); }
   .content { border-radius: var(--radius-surface); padding: 16px; position: relative; z-index: 1; }

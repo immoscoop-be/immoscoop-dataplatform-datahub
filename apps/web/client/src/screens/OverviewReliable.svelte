@@ -11,9 +11,9 @@
   import LearningRef from './LearningRef.svelte';
 
   /**
-   * Reliable Since, a tile of its own on top of the Known Gaps of a Resource (FR-RC-31, DEC-UX-296, DEC-UX-297): from
+   * Reliable Since, a tile of its own on top of the Notes of a Resource (FR-RC-31, DEC-UX-296, DEC-UX-297): from
    * which day the whole table can be relied on, on its Date Field, with why not earlier; or from its first row. Under it
-   * the time of its data as a line, before that day shaded; it draws no Known Gaps. Not set is empty, never one of the
+   * the time of its data as a line, before that day shaded; it draws no Notes. Not set is empty, never one of the
    * two: who may describe it is asked to choose one, Save off until one is. Its Date Field comes from its table type;
    * another one chosen is called unusual (FR-RC-32, DEC-RC-32).
    */

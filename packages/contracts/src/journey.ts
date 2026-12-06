@@ -59,13 +59,14 @@ export const JOURNEY_STEPS: readonly JourneyStep[] = [
   { id: 'keyFields', number: 3, mark: 'required', cards: ['K5.15'], parts: ['querying'], writes: 'update_resource_card', answers: [], name: 'Key Fields' },
   { id: 'fields', number: 4, mark: 'required', cards: ['K5.14'], parts: ['columns'], writes: 'describe_fields', answers: ['goneThrough'], name: 'Fields' },
   { id: 'intendedUse', number: 5, mark: 'required', cards: ['3.3.3'], parts: ['behaviour'], writes: 'update_resource_card', answers: [], name: 'Intended use' },
-  // The pitfalls are items, one at a time, as the Known Gaps (DEC-RC-36).
-  { id: 'pitfalls', number: 6, mark: 'required', cards: ['K5.16'], parts: ['behaviour'], writes: 'add_pitfall', answers: ['nothing'], name: 'Pitfalls' },
-  // Reliable Since before the Known Gaps: a Known Gap is a hole after that day (DEC-MR-18, DEC-MR-19).
+  // The pitfalls are one text in Markdown again, as the intended use (FR-RC-23, DEC-RC-43).
+  { id: 'pitfalls', number: 6, mark: 'required', cards: ['K5.16'], parts: ['behaviour'], writes: 'update_resource_card', answers: ['nothing'], name: 'Pitfalls' },
+  // Reliable Since before the Notes: a Gap is a hole after that day (DEC-MR-18, DEC-MR-19).
   { id: 'since', number: 7, mark: 'required', cards: ['K5.17'], parts: ['gaps'], writes: 'update_resource_card', answers: [], name: 'Reliable since' },
-  // Advised, not required: a Resource without a Known Gap has none known; the Owner adds the ones they know, and Claude
-  // records that they went through it (DEC-MR-22).
-  { id: 'gaps', number: 8, mark: 'advised', cards: ['K5.3'], parts: ['gaps'], writes: 'add_known_gap', answers: ['goneThrough'], name: 'Known Gaps' },
+  // Advised, not required: a Resource without a Note has none known; the Owner adds the ones they know, and Claude
+  // records that they went through it (DEC-MR-22). The Notes took the place of the Known Gaps (DEC-RC-42); the step
+  // keeps its id, so that what was recorded in it still counts.
+  { id: 'gaps', number: 8, mark: 'advised', cards: ['K5.3'], parts: ['gaps'], writes: 'add_note', answers: ['goneThrough'], name: 'Notes' },
   { id: 'admin', number: 9, mark: 'eda', cards: ['2.3.6', 'K5.18'], parts: ['entities'], writes: 'write_message', answers: ['goneThrough'], name: 'Table type, grain and mappings' },
   { id: 'messages', number: 10, mark: 'advised', cards: ['4.7.1'], parts: ['messages'], writes: 'reply_to_message', answers: ['goneThrough'], name: 'Open Questions and Signals' },
   { id: 'publish', number: 11, mark: 'required', cards: ['K5.13', 'K5.2'], parts: ['maturity'], writes: 'publish_resource', answers: [], name: 'Read it back and publish' },
@@ -76,7 +77,7 @@ export const JOURNEY_STEP_IDS: readonly JourneyStepId[] = JOURNEY_STEPS.map((ste
 
 /**
  * The steps that must be done before a Resource may be published (DEC-MR-16); reading back happens in the publication.
- * The Known Gaps are advised, not required (DEC-MR-22).
+ * The Notes are advised, not required (DEC-MR-22).
  */
 export const REQUIRED_TO_PUBLISH: readonly JourneyStepId[] = ['businessDescription', 'keyFields', 'fields', 'intendedUse', 'pitfalls', 'since'];
 
@@ -99,9 +100,10 @@ export interface JourneyFacts {
   /** Every field, with its Business Description; empty when it has none. */
   fields: readonly { name: string; businessDescription: string }[];
   intendedUse: string;
-  /** How many pitfalls it has, each an item (DEC-RC-36). */
-  pitfalls: number;
-  knownGaps: number;
+  /** Its pitfalls, one text in Markdown (FR-RC-23). */
+  pitfalls: string;
+  /** How many Notes it has that were not removed, in force or in their history (DEC-RC-42). */
+  notes: number;
   /** From its first row, or from a later day; null while not set, which is never either (FR-RC-31). */
   reliableSince: ReliableSince | null;
   modelType: string | null;
@@ -123,7 +125,7 @@ export type JourneyMissing =
   | 'otherFieldDescriptions'
   | 'intendedUse'
   | 'pitfalls'
-  | 'knownGaps'
+  | 'notes'
   | 'reliableSince'
   | 'modelType'
   | 'grain'
@@ -180,13 +182,13 @@ export function journeyOf(facts: JourneyFacts): Journey {
       case 'intendedUse':
         return filled(facts.intendedUse) ? [] : ['intendedUse'];
       case 'pitfalls':
-        // At least one pitfall, or the Owner Unit said there are none (DEC-MR-16).
-        return facts.pitfalls > 0 || said('pitfalls', 'nothing') ? [] : ['pitfalls'];
+        // Its pitfalls written, or the Owner Unit said there are none (DEC-MR-16).
+        return filled(facts.pitfalls) || said('pitfalls', 'nothing') ? [] : ['pitfalls'];
       case 'since':
         return facts.reliableSince ? [] : ['reliableSince'];
       case 'gaps':
         // "Nothing to add", said before the Known Gaps were advised, still counts (DEC-MR-22).
-        return facts.knownGaps > 0 || said('gaps', 'nothing') ? [] : ['knownGaps'];
+        return facts.notes > 0 || said('gaps', 'nothing') ? [] : ['notes'];
       case 'admin':
         return [...(facts.modelType ? [] : ['modelType' as const]), ...(facts.grain.length > 0 ? [] : ['grain' as const]), ...(facts.mappings > 0 ? [] : ['mappings' as const])];
       case 'messages':

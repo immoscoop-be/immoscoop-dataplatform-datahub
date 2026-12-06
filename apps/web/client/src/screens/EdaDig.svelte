@@ -9,26 +9,27 @@
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import { conditionOfValue, gapScopeOf, isOver, narrowings, restOf, sharesOf, strongestIn, withCondition, withoutCondition } from '../lib/dig.js';
+  import { conditionOfValue, isOver, narrowings, restOf, sharesOf, strongestIn, withCondition, withoutCondition } from '../lib/dig.js';
   import { type EdaClient, number, percent, PROBE_TEXTS } from '../lib/eda.js';
-  import { conditionSaid, digCommon, digGapText, ratioWord, saidText, selectionSaid, timesWord } from '../lib/edaWords.js';
-  import { proposeGap, scopeLine } from '../lib/gaps.js';
+  import { conditionSaid, digCommon, ratioWord, saidText, selectionSaid, timesWord } from '../lib/edaWords.js';
   import { when } from '../lib/moment.js';
-  import { type DigAt, digPath, edaPath, newQueryPath, probePath, resourcePath } from '../lib/routes.js';
+  import { type DigAt, digPath, edaPlacePath, newQueryPath } from '../lib/routes.js';
   import { roleWords } from '../lib/typeFields.js';
   import EdaDigTime from './EdaDigTime.svelte';
   import EdaSaid from './EdaSaid.svelte';
 
   /**
-   * Dig into what a result found (FR-ED-20, DEC-ED-36), on a page of its own in the tab Steps, as the detail of an
-   * EDA-Probe, as drawn in eda-dig. On top the selection, as conditions in words, each taken off with its ×, and Narrow
+   * Dig into what a result found (FR-ED-20, DEC-ED-36), on the tab EDA of its Resource in place of its grid, as drawn in
+   * eda-dig without the tabs of the first EDA, which are turned off (DEC-ED-114); its way back leads to the cell it
+   * started from, or to the grid. On top the selection, as conditions in words, each taken off with its ×, and Narrow
    * it to add one; the rows it holds against all rows. It runs through query as the User when it opens, as a run of an
    * EDA-Probe does: above what runs freely the User approves it, and above what they may approve it does not run, with
    * why. Its result sets the selection against the rest of the table: a sentence of what the rows have in common; over
    * time, the share of the selection per period with its break; per other Key Field that is a text, the values that
    * differ most with their share in the selection and in the other rows, how many times as often, and whether that could
-   * be chance; per number its median and mean in both. Then what to do with it: propose a Known Gap, which the User saves
-   * on the Resource Card; dig further on the value that sets it most apart; or query the rows. Nothing of it is kept.
+   * be chance; per number its median and mean in both. Then what to do with it: dig further on the value that sets it
+   * most apart, or query the rows. Nothing of it is kept. Proposing a Known Gap went with the Known Gaps (DEC-RC-42);
+   * what Dig into proposes as a Note is designed with the Notes.
    */
   let {
     view,
@@ -52,8 +53,11 @@
   const selection = $derived(dig.selection);
   const fieldsByName = $derived(new Map(view.resource.fields.map((field) => [field.name, field] as const)));
   const said = $derived(selectionSaid(selection, language));
-  /** Where it leads back to: the detail of the EDA-Probe it started from, else the EDA-Steps. */
-  const back = $derived(dig.from ? { href: probePath(id, dig.from), label: t(PROBE_TEXTS[dig.from]) } : { href: edaPath(id), label: t('eda.detail.back') });
+  /** Where it leads back to: the cell it started from, an EDA-Probe on a field, else the grid of the tab EDA (DEC-ED-114). */
+  const back = $derived({
+    href: edaPlacePath(id, dig.from, dig.field),
+    label: dig.from && dig.field ? `${t(PROBE_TEXTS[dig.from])} ${t('edaV2.on')} ${dig.field}` : t('edaV2.next.grid'),
+  });
 
   // A dig: it ran, it waits for the approval of the User, or it does not run, with why (TR-ED-12).
   let found = $state<{ result: DigResult; ranAt: string; bytes: number } | null>(null);
@@ -88,14 +92,14 @@
   void run();
 
   /** The address of the selection with a condition taken off: with none left, back where it started. */
-  const withoutAt = (index: number) => (selection.where.length > 1 ? digPath(id, withoutCondition(selection, index), dig.from) : back.href);
+  const withoutAt = (index: number) => (selection.where.length > 1 ? digPath(id, withoutCondition(selection, index), dig.from, dig.field) : back.href);
   const KIND_ICONS: Record<RowCondition['kind'], IconName> = { empty: 'circle-dashed', saysNothing: 'circle-dashed', equals: 'tag', range: 'calendar-blank', oneOf: 'tag', notOneOf: 'tag', hasValue: 'check-circle' };
   /** What Narrow it offers, each leading to the selection with it added. */
   const narrowChoices: MenuChoice[] = $derived(
     narrowings(selection, found?.result ?? null, view.resource.fields).flatMap((condition) => {
       const next = withCondition(selection, condition);
       const words = conditionSaid(condition, language);
-      return next && words ? [{ key: JSON.stringify(condition), icon: KIND_ICONS[condition.kind], label: saidText([words]), run: () => go(digPath(id, next, dig.from)) }] : [];
+      return next && words ? [{ key: JSON.stringify(condition), icon: KIND_ICONS[condition.kind], label: saidText([words]), run: () => go(digPath(id, next, dig.from, dig.field)) }] : [];
     }),
   );
 
@@ -112,10 +116,8 @@
   const further = $derived.by(() => {
     if (!strongest) return null;
     const next = withCondition(selection, conditionOfValue(strongest.field, strongest.value.value));
-    return next ? digPath(id, next, dig.from) : null;
+    return next ? digPath(id, next, dig.from, dig.field) : null;
   });
-  /** The Known Gap it proposes: its why and its scope, saved on the Resource Card by the User (FR-ED-20). */
-  const gap = $derived(found ? { text: digGapText(selection, found.result, language), scope: gapScopeOf(selection, found.result) } : null);
   const texts = (field: DigField): field is Extract<DigField, { kind: 'text' }> => field.kind === 'text';
 </script>
 
@@ -214,16 +216,6 @@
     {/if}
 
     <div class="next">
-      {#if gap}
-        <div class="gap">
-          <Icon name="bookmark-simple" />
-          <div>
-            <b>{t('eda.dig.gap')}</b>
-            <p>“{gap.text}”{#if gap.scope}<span class="scope">{scopeLine(gap.scope)}</span>{/if}</p>
-          </div>
-          <Button href={resourcePath(id, 'gaps')} title={t('eda.dig.gap.about')} onclick={() => proposeGap(id, { text: gap.text, scope: gap.scope })}><Icon name="plus" />{t('eda.dig.gap.propose')}</Button>
-        </div>
-      {/if}
       {#if (further && strongest) || canQuery}
         <div class="acts">
           {#if further && strongest}
@@ -285,12 +277,6 @@
   .number { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: baseline; padding-top: 10px; border-top: 1px solid var(--tint-active); font-size: var(--text-small); }
   .note-line { display: block; margin: 8px 0 0; }
   .next { display: grid; gap: 10px; margin-top: 12px; }
-  .gap { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .gap > :global(.icon) { font-size: 20px; color: var(--text-secondary); flex: none; }
-  .gap > div { flex: 1; min-width: 0; }
-  .gap p { margin: 2px 0 0; line-height: 1.5; color: var(--text-secondary); }
-  .gap b { font-weight: var(--weight-medium); }
-  .scope { display: inline-block; margin-left: 6px; font-size: var(--text-meta); color: var(--text-muted); }
   .acts { display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 1100px) {
     .values li { grid-template-columns: minmax(80px, 1fr) minmax(100px, 1.4fr) 72px 72px; }

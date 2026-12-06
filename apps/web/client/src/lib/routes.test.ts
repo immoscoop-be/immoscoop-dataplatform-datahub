@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartPath, contextPath, digPath, edaCellPath, edaPath, edaTabPath, probePath, editLensPath, GROUPS, groupPath, learningPath, messagePath, messagesOnPath, NEW_GROUP, newLensForPath, objectPath, queryRunsPath, resourcePath, route, seePath, usersPath } from './routes.js';
+import { chartPath, contextPath, digPath, edaCellPath, edaPlacePath, edaTabPath, editLensPath, GROUPS, groupPath, learningPath, messagePath, messagesOnPath, NEW_GROUP, newLensForPath, objectPath, queryRunsPath, resourcePath, route, seePath, usersPath } from './routes.js';
 
 describe('the addresses of the web app', () => {
   it('opens on the start screen of Collections', () => {
@@ -24,37 +24,58 @@ describe('the addresses of the web app', () => {
     expect(route('/charts/kpiTile/examples')).toEqual({ kind: 'notFound' });
   });
 
-  it('has the EDA of a Resource in the section EDA, a tab of it and the detail of an EDA-Probe at an address of their own (DEC-UX-321, DEC-UX-324)', () => {
-    expect(route('/eda')).toMatchObject({ kind: 'start', section: { id: 'eda' } });
-    expect(route('/eda/r-1')).toMatchObject({ kind: 'eda', id: 'r-1', tab: 'steps', probe: null, section: { id: 'eda' } });
-    expect(route('/eda/r-1/profile')).toMatchObject({ kind: 'eda', id: 'r-1', tab: 'profile', probe: null });
-    expect(route('/eda/r-1/overview/')).toMatchObject({ kind: 'eda', tab: 'overview' });
-    expect(route('/eda/r-1/probes/nullsPerKeyField')).toMatchObject({ kind: 'eda', id: 'r-1', tab: 'steps', probe: 'nullsPerKeyField' });
-    expect(edaPath('r-1')).toBe('/eda/r-1');
-    expect(edaPath('r-1', 'profile')).toBe('/eda/r-1/profile');
-    expect(probePath('r-1', 'grainHolds')).toBe('/eda/r-1/probes/grainHolds');
-    // Steps is the address of the EDA itself; an EDA-Probe that does not exist, or a tab that does not, is no page.
+  it('leads the addresses of the first EDA, whose screens are turned off, to the tab EDA of their Resource (DEC-ED-114, TR-ED-25)', () => {
+    // The section EDA has no place in the rail any more: its address leads to Collections, where the Resources are.
+    expect(route('/eda')).toEqual({ kind: 'redirect', to: '/collections' });
+    expect(route('/eda/')).toEqual({ kind: 'redirect', to: '/collections' });
+    // The page of an EDA, its tabs Overview and Profile, and the detail of an EDA-Probe, which has no field and so no cell.
+    expect(route('/eda/r-1')).toEqual({ kind: 'redirect', to: '/resources/r-1/eda' });
+    expect(route('/eda/r-1/')).toEqual({ kind: 'redirect', to: '/resources/r-1/eda' });
+    expect(route('/eda/r-1/overview')).toEqual({ kind: 'redirect', to: '/resources/r-1/eda' });
+    expect(route('/eda/r-1/profile/')).toEqual({ kind: 'redirect', to: '/resources/r-1/eda' });
+    expect(route('/eda/r-1/probes/nullsPerKeyField')).toEqual({ kind: 'redirect', to: '/resources/r-1/eda' });
+    expect(route('/eda/a%20b')).toEqual({ kind: 'redirect', to: '/resources/a%20b/eda' });
+    // What was no page there stays none.
     expect(route('/eda/r-1/steps')).toEqual({ kind: 'notFound' });
     expect(route('/eda/r-1/probes/rowsAndMore')).toEqual({ kind: 'notFound' });
     expect(route('/eda/r-1/probes')).toEqual({ kind: 'notFound' });
     expect(route('/eda/%E0%A4%A')).toEqual({ kind: 'notFound' });
   });
 
-  it('has Dig into a selection of rows in the tab Steps, the selection in the query of its address (FR-ED-20)', () => {
+  it('leads something of the EDA to the cell of its EDA-Probe on its field, or to the tab EDA without one (DEC-ED-114)', () => {
+    expect(edaPlacePath('r1', 'nullsPerKeyField', 'lead source')).toBe('/resources/r1/eda/nullsPerKeyField/lead%20source');
+    // No field, all of them, or a segment, whose subject is no field.
+    expect(edaPlacePath('r1', 'grainHolds', null)).toBe('/resources/r1/eda');
+    expect(edaPlacePath('r1', 'nullsPerKeyField')).toBe('/resources/r1/eda');
+    expect(edaPlacePath('r1', 'sharePerSegment', 'lead_source · app')).toBe('/resources/r1/eda');
+    expect(edaPlacePath('r1', null, 'lead_source')).toBe('/resources/r1/eda');
+  });
+
+  it('has Dig into a selection of rows on the tab EDA, the selection and the cell it came from in the query of its address (FR-ED-20, DEC-ED-114)', () => {
     const selection = { where: [{ kind: 'saysNothing' as const, field: 'lead_channel' }, { kind: 'equals' as const, field: 'lead_source', value: 'app & more' }] };
-    const path = digPath('r-1', selection, 'disguisedNulls');
-    expect(path.startsWith('/eda/r-1/dig?from=disguisedNulls&selection=')).toBe(true);
-    expect(route(path)).toMatchObject({ kind: 'eda', id: 'r-1', tab: 'steps', probe: null, dig: { selection, from: 'disguisedNulls' }, section: { id: 'eda' } });
-    expect(route(digPath('r-1', selection))).toMatchObject({ kind: 'eda', dig: { selection, from: null } });
+    const path = digPath('r-1', selection, 'disguisedNulls', 'lead_channel');
+    expect(path.startsWith('/resources/r-1/eda/dig?from=disguisedNulls&field=lead_channel&selection=')).toBe(true);
+    expect(route(path)).toEqual({ kind: 'resource', id: 'r-1', at: 'eda', dig: { selection, from: 'disguisedNulls', field: 'lead_channel' }, section: expect.objectContaining({ id: 'collections' }) });
+    expect(route(digPath('r-1', selection, 'disguisedNulls'))).toMatchObject({ kind: 'resource', dig: { selection, from: 'disguisedNulls' } });
+    expect((route(digPath('r-1', selection, 'disguisedNulls')) as { dig: object }).dig).not.toHaveProperty('field');
+    expect(route(digPath('r-1', selection))).toMatchObject({ kind: 'resource', at: 'eda', dig: { selection, from: null } });
+    // A field without the EDA-Probe it was on leads nowhere of its own.
+    expect(digPath('r-1', selection, null, 'lead_channel')).not.toContain('field=');
+    expect((route(digPath('r-1', selection, 'disguisedNulls', 'lead_channel').replace('from=disguisedNulls&', '')) as { dig: object }).dig).not.toHaveProperty('field');
     // The query belongs to Dig into alone: elsewhere it changes nothing.
-    expect(route('/eda/r-1?selection=x')).toMatchObject({ kind: 'eda', tab: 'steps', probe: null });
-    expect(route('/eda/r-1?selection=x')).not.toHaveProperty('dig');
+    expect(route('/resources/r-1/eda?selection=x')).not.toHaveProperty('dig');
     expect(route('/resources/r1/gaps?error=x')).toMatchObject({ kind: 'resource', id: 'r1', at: 'gaps' });
     // No selection, or one eda would not dig into, is no page; an EDA-Probe that does not exist leads nowhere.
+    expect(route('/resources/r-1/eda/dig')).toEqual({ kind: 'notFound' });
+    expect(route(`/resources/r-1/eda/dig?selection=${encodeURIComponent('{"where":[]}')}`)).toEqual({ kind: 'notFound' });
+    expect(route(`/resources/r-1/eda/dig?selection=${encodeURIComponent('{"where":[{"kind":"like","field":"x"}]}')}`)).toEqual({ kind: 'notFound' });
+    expect(route(`/resources/%E0%A4%A/eda/dig?selection=${encodeURIComponent(JSON.stringify(selection))}`)).toEqual({ kind: 'notFound' });
+    expect(route(digPath('r-1', selection).replace('dig?', 'dig?from=rowsAndMore&'))).toMatchObject({ dig: { from: null } });
+    // Dig into at its old address in the section EDA leads to Dig into on the tab EDA, with what it came from.
+    const old = `/eda/r-1/dig?${new URLSearchParams({ from: 'disguisedNulls', selection: JSON.stringify(selection) })}`;
+    expect(route(old)).toEqual({ kind: 'redirect', to: digPath('r-1', selection, 'disguisedNulls') });
     expect(route('/eda/r-1/dig')).toEqual({ kind: 'notFound' });
     expect(route(`/eda/r-1/dig?selection=${encodeURIComponent('{"where":[]}')}`)).toEqual({ kind: 'notFound' });
-    expect(route(`/eda/r-1/dig?selection=${encodeURIComponent('{"where":[{"kind":"like","field":"x"}]}')}`)).toEqual({ kind: 'notFound' });
-    expect(route(digPath('r-1', selection).replace('dig?', 'dig?from=rowsAndMore&'))).toMatchObject({ dig: { from: null } });
   });
 
   it('has a page per Resource, in the section Collections', () => {
@@ -76,6 +97,26 @@ describe('the addresses of the web app', () => {
     expect(edaTabPath('r1')).toBe('/resources/r1/eda');
     expect(edaCellPath('r1', 'nullsPerKeyField', 'lead source')).toBe('/resources/r1/eda/nullsPerKeyField/lead%20source');
     expect(route(edaCellPath('r1', 'nullsPerKeyField', 'lead source'))).toMatchObject({ kind: 'resource', id: 'r1', at: 'eda', cell: { probe: 'nullsPerKeyField', field: 'lead source' } });
+    expect((route(edaCellPath('r1', 'nullsPerKeyField', 'lead source')) as { cell: object }).cell).not.toHaveProperty('query');
+    // A query of the cell open over it in the query sheet, kept in the address for the back of the browser (DEC-ED-80).
+    expect(edaCellPath('r1', 'nullsPerKeyField', 'lead source', 'q 1')).toBe('/resources/r1/eda/nullsPerKeyField/lead%20source?query=q%201');
+    expect(route(edaCellPath('r1', 'nullsPerKeyField', 'lead source', 'q 1'))).toMatchObject({ cell: { probe: 'nullsPerKeyField', field: 'lead source', query: 'q 1' } });
+    // A query on a part of the result: what the chart shows, a selection, a period or a value off the step (DEC-ED-86, DEC-ED-92).
+    const view = { kind: 'view', from: '2025-12-06', to: '2026-12-05' } as const;
+    expect(edaCellPath('r1', 'volumeOverTime', 'created_at', view)).toBe('/resources/r1/eda/volumeOverTime/created_at?query=view%3A2025-12-06~2026-12-05');
+    expect(route(edaCellPath('r1', 'volumeOverTime', 'created_at', view))).toMatchObject({ cell: { probe: 'volumeOverTime', field: 'created_at', part: view } });
+    for (const kind of ['sel', 'period', 'off'] as const) {
+      expect((route(`/resources/r1/eda/dateRange/week_start?query=${kind}:2026-11-09~2026-11-23`) as { cell: object }).cell).toEqual({ probe: 'dateRange', field: 'week_start', part: { kind, from: '2026-11-09', to: '2026-11-23' } });
+    }
+    // A tile of Nulls, by its Key Field and its key, and its few empty rows (DEC-ED-98).
+    const tile = { kind: 'tile', key: 'lead_source', tile: 'value:web~app' } as const;
+    expect(edaCellPath('r1', 'nullsPerKeyField', 'asking_price', tile)).toBe('/resources/r1/eda/nullsPerKeyField/asking_price?query=tile%3Alead_source~value%3Aweb~app');
+    expect(route(edaCellPath('r1', 'nullsPerKeyField', 'asking_price', tile))).toMatchObject({ cell: { probe: 'nullsPerKeyField', field: 'asking_price', part: tile } });
+    expect((route(edaCellPath('r1', 'nullsPerKeyField', 'asking_price', { kind: 'few' })) as { cell: object }).cell).toEqual({ probe: 'nullsPerKeyField', field: 'asking_price', part: { kind: 'few' } });
+    expect((route('/resources/r1/eda/nullsPerKeyField/asking_price?query=tile:~empty') as { cell: object }).cell).toMatchObject({ query: 'tile:~empty' });
+    // Not a part: a query ID as before; a part whose days are reversed or not days is no part.
+    expect((route('/resources/r1/eda/dateRange/week_start?query=sel:2026-11-23~2026-11-09') as { cell: object }).cell).toEqual({ probe: 'dateRange', field: 'week_start', query: 'sel:2026-11-23~2026-11-09' });
+    expect((route('/resources/r1/eda/dateRange/week_start?query=zoom:2026-11-09~2026-11-23') as { cell: object }).cell).toMatchObject({ query: 'zoom:2026-11-09~2026-11-23' });
     // The field marks the grid of the tab EDA alone; an EDA-Probe that does not exist, or a cell without a field, is no page.
     expect(route('/resources/r1/columns?field=x')).not.toHaveProperty('field');
     expect(route('/resources/r1/eda/rowsAndMore/lead_id')).toEqual({ kind: 'notFound' });

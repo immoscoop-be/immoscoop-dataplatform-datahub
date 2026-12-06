@@ -129,6 +129,11 @@ export function disguisedResults(rows: readonly Record<string, unknown>[], conte
   });
 }
 
+/** The rows it read: its one row counts them all (DEC-UX-426). */
+export function disguisedRowsRead(rows: readonly Record<string, unknown>[]): number {
+  return countOf(onlyRow(rows).row_count);
+}
+
 /** A text of the lists as a comment says it: quoted as BigQuery writes it. */
 const quoted = (text: string) => `'${text.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 
@@ -178,6 +183,7 @@ export const disguisedNulls: RunnableProbe = {
   params: disguisedParams,
   sql: disguisedSql,
   results: disguisedResults,
+  rowsRead: disguisedRowsRead,
   settings: disguisedSettings,
   legend: disguisedLegend,
 };

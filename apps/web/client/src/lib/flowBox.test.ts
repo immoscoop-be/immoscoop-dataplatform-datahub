@@ -17,8 +17,8 @@ const FACTS: JourneyFacts = {
     { name: 'lead_source', businessDescription: '' },
   ],
   intendedUse: 'Weekly trends.',
-  pitfalls: 0,
-  knownGaps: 0,
+  pitfalls: '',
+  notes: 0,
   reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.' },
   modelType: null,
   grain: [],
@@ -38,7 +38,7 @@ function resource(facts: JourneyFacts, published = false): ResourceDetail {
       { name: 'lead_source', dataType: 'STRING', description: '', businessDescription: '' },
     ],
     details: { modelType: 'aggregate', typeFields: [{ field: 'week_start', role: 'period' }] },
-    card: { keyFields: ['week_start'], pitfalls: [], knownGaps: [], reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.' }, dateField: null },
+    card: { keyFields: ['week_start'], pitfalls: '', notes: [], reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.' }, dateField: null },
     journey: journeyOf(facts),
   } as unknown as ResourceDetail;
 }
@@ -85,12 +85,12 @@ describe('the Flow Box of a Resource (FR-MR-20)', () => {
   });
 
   it('ends on publishing once every step is done, and is through once it is published', () => {
-    const ready = flowOf(resource({ ...FACTS, pitfalls: 1, knownGaps: 1 } as JourneyFacts));
+    const ready = flowOf(resource({ ...FACTS, pitfalls: 'A week still grows on Monday.', notes: 1 } as JourneyFacts));
     expect(ready.now).toBe('publish');
     expect(ready.ready).toBe(true);
     expect(ready.steps.at(-1)).toMatchObject({ said: 'Every step above is done', go: 'Publish' });
     expect(ready.foot).toMatch(/^Every step required to publish is done/);
-    const published = flowOf(resource({ ...FACTS, pitfalls: 1, knownGaps: 1, published: true } as JourneyFacts, true));
+    const published = flowOf(resource({ ...FACTS, pitfalls: 'A week still grows on Monday.', notes: 1, published: true } as JourneyFacts, true));
     expect(published.published).toBe(true);
     expect(published.now).toBeUndefined();
     expect(published.foot).toBeUndefined();

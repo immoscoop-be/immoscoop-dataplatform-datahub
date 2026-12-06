@@ -1,14 +1,12 @@
 <script lang="ts">
-  import type { OwnerReading } from '@datahub/contracts/eda';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
-  import { OWNER_READINGS } from '../lib/eda.js';
+  import { OWNER_READINGS, type OwnerReading } from '../lib/eda.js';
 
   /**
-   * The readings of who works on the EDA, in the foot of the card of a result (FR-ED-11, DEC-UX-382, DEC-UX-388):
-   * Expected, Known… and A problem…, the one given shown as chosen. Expected is read at once; Known… and A problem…
-   * select the reading and open the sheet of a reading, chosen already they only open it: whoever shows them does that.
-   * While the result waits, all three stand out; once it is read, the others are quieter.
+   * The mark of who works on the EDA, in the foot of the card of a result (FR-ED-32, DEC-UX-382, DEC-ED-78): Seen,
+   * shown as chosen once given; chosen again, whoever shows it takes the mark away. The readings Expected, Known and A
+   * problem are gone (DEC-RC-45).
    */
   let {
     chosen,
@@ -17,9 +15,9 @@
     label,
     onchoose,
   }: {
-    /** The reading given, if any. */
+    /** The mark given, if any. */
     chosen: OwnerReading | null;
-    /** Whether the result waits for a reading. */
+    /** Whether the result waits to be seen. */
     waiting?: boolean;
     busy?: boolean;
     /** What is read, for a screen reader, such as the field. */
@@ -35,7 +33,6 @@
       class="reading"
       class:on={chosen === option.reading}
       aria-pressed={chosen === option.reading}
-      aria-haspopup={option.reading === 'expected' ? undefined : 'dialog'}
       title={t(option.means)}
       disabled={busy}
       onclick={() => onchoose(option.reading)}><Icon name={option.icon} />{t(option.button)}</button

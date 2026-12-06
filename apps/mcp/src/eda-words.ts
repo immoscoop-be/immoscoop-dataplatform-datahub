@@ -4,7 +4,6 @@ import type {
   DateRangeResult,
   DisguisedResult,
   DistributionResult,
-  EdaLink,
   EdaStatus,
   EdaStep,
   GrainResult,
@@ -13,7 +12,7 @@ import type {
   ImpossibleWhere,
   LinkGroup,
   NullsResult,
-  OwnerReading,
+  NullsTile,
   ProbeKey,
   ProbeResult,
   ProbeView,
@@ -23,6 +22,7 @@ import type {
   VolumeResult,
 } from '@datahub/contracts/eda';
 import type { TypeRole } from '@datahub/contracts/model-types';
+import type { NoteType } from '@datahub/contracts/notes';
 import { anyValueOf, asksReading, DISGUISED_NINES, filterWords, headOf, PROBES } from '@datahub/contracts/eda';
 
 /**
@@ -45,8 +45,14 @@ export const STEP_NAMES: Readonly<Record<EdaStep, string>> = {
 /** Data Hub's reading of a result (FR-ED-11). */
 export const READINGS: Readonly<Record<DataHubReading, string>> = { expected: 'As expected', look: 'Look at this', judge: 'For you to judge' };
 
-/** The reading of the User, given in the MCP App or in Data Hub, never by Claude (DEC-ED-29). */
-export const YOURS: Readonly<Record<OwnerReading, string>> = { expected: 'Expected', known: 'Known', problem: 'A problem' };
+/** The types of a Note as a cell of the EDA names its strongest Note in force (DEC-ED-78). */
+const NOTE_TYPE_NAMES: Readonly<Record<NoteType, string>> = { issue: 'an Issue', gap: 'a Gap', observation: 'an Observation' };
+
+/** The Notes in force written from a result, in words: "2 Notes in force, the strongest an Issue"; '' without one. */
+export function notesText(notes: { strongest: NoteType | null; inForce: number } | null | undefined): string {
+  if (!notes || notes.inForce === 0 || !notes.strongest) return '';
+  return notes.inForce === 1 ? `1 Note in force, ${NOTE_TYPE_NAMES[notes.strongest]}` : `${notes.inForce} Notes in force, the strongest ${NOTE_TYPE_NAMES[notes.strongest]}`;
+}
 
 /** Where an EDA stands (DEC-ED-20). */
 export const STATUS_NAMES: Readonly<Record<EdaStatus, string>> = { inProgress: 'In progress', explored: 'Explored' };
@@ -209,7 +215,7 @@ function disguisedSentence(results: readonly ResultView[]): string {
 // ----------------------------------------------------------------------------------------------------------------
 // Volume over time, with empty periods (FR-ED-09)
 
-/** The calmest block it gives, the smallest, of the sum where it has a measure, else of the rows. */
+/** The calmest block it gives, the smallest, of the rows (DEC-ED-81). */
 const smallestOf = (result: VolumeResult) => [...result.units].sort((a, b) => a.days - b.days)[0];
 
 /** The volume of one date in a sentence: its empty periods, its average, and a dip worth a look. */
@@ -637,7 +643,10 @@ export function stillMissing(probe: Pick<ProbeView, 'applies' | 'lastRun'>): str
   return probe.applies.needs.filter((field) => !ran.includes(field));
 }
 
-/** A result per subject as a row of the card: its numbers, Data Hub's reading with why, and the reading of the User. */
+/**
+ * A result per subject as a row of the card: its numbers, Data Hub's reading with why, whether the User marked it Seen,
+ * and the Notes in force written from it (DEC-ED-78).
+ */
 export interface ResultRow {
   /** '' for the table as a whole, else the field. */
   subject: string;
@@ -653,7 +662,10 @@ export interface ResultRow {
   /** The result in a sentence, for Claude. */
   detail: string;
   asks: boolean;
-  yours: { reading: OwnerReading; readingName: string; by: string; at: string } | null;
+  seen: { by: string; at: string } | null;
+  notes: { strongest: NoteType | null; inForce: number } | null;
+  /** The Notes in force in words, '' without one. */
+  notesText: string;
 }
 
 /**
@@ -672,7 +684,9 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
     why,
     detail,
     asks: asksReading(probe, result),
-    yours: result.yours ? { reading: result.yours.reading, readingName: YOURS[result.yours.reading], by: result.yours.by.name, at: result.yours.at } : null,
+    seen: result.seen ? { by: result.seen.by.name, at: result.seen.at } : null,
+    notes: result.notes ?? null,
+    notesText: notesText(result.notes),
   });
   switch (probe) {
     case 'grainHolds':
@@ -704,10 +718,9 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
           const last = data.periods.at(-1)?.start;
           const smallest = smallestOf(data);
           const without = data.empty.length === 0 ? '0' : `${number(data.empty.length)}, the first from ${periodDay(data.empty[0] as string)}`;
-          const about = smallest ? `${number(smallest.average)} per ${data.unit}${data.measure ? `, the sum of ${data.measure}` : ', in rows'}` : '–';
+          const about = smallest ? `${number(smallest.average)} per ${data.unit}, in rows` : '–';
           const current = data.current ? ` The current ${data.unit}, from ${periodDay(data.current)}, is not complete yet.` : '';
-          const measure = data.measure ? ` It counts the sum of ${code(data.measure)}.` : ' It counts rows.';
-          return row(result, [first && last ? `${periodDay(first)} – ${periodDay(last)}` : '–', without, about], data.empty.length > 0 ? 'a period without rows is almost always a break' : null, `${volumeSentence(data)}${measure}${current}`);
+          return row(result, [first && last ? `${periodDay(first)} – ${periodDay(last)}` : '–', without, about], data.empty.length > 0 ? 'a period without rows is almost always a break' : null, `${volumeSentence(data)} It counts rows.${current}`);
         }),
       };
     case 'distributionOfNumbers':
@@ -799,11 +812,25 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
   }
 }
 
+/** A tile of Nulls per Key Field without the values of its Key Field: a value without its value, the rest without those it shows. */
+function tileWithoutValue(tile: NullsTile): Record<string, unknown> {
+  if (tile.kind === 'value') {
+    const { value: _value, ...rest } = tile;
+    return rest;
+  }
+  if (tile.kind === 'rest') {
+    const { shown: _shown, ...rest } = tile;
+    return rest;
+  }
+  return { ...tile };
+}
+
 /**
  * The data of a result as Claude and the MCP App read it: without the long lists a chart draws, such as every period
  * of Volume over time or the bins of a distribution, which stay in Data Hub. The examples of The grain holds and the
- * heaviest values of Distribution of categories are values of the data, so they reach Claude only when results do
- * (FR-CL-28); without them, the weight and share of each of those values stay.
+ * heaviest values of Distribution of categories, and the values and few empty rows of Nulls per Key Field, are values
+ * of the data, so they reach Claude only when results do (FR-CL-28); without them, the weight and share of each of
+ * those values stay.
  */
 export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean): Record<string, unknown> {
   switch (probe) {
@@ -814,6 +841,11 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
     case 'volumeOverTime': {
       const { periods, ...rest } = data as VolumeResult;
       return { ...rest, first: periods[0]?.start ?? null, last: periods.at(-1)?.start ?? null, periods: periods.length };
+    }
+    case 'dateRange': {
+      // Its rows per day of the last 8 weeks are drawn by the chart, and stay in Data Hub.
+      const { recent, ...rest } = data as DateRangeResult;
+      return recent === undefined ? rest : { ...rest, recent: recent.length };
     }
     case 'distributionOfNumbers': {
       const { bins: _bins, start: _start, ...rest } = data as DistributionResult;
@@ -844,6 +876,17 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
         where,
       };
     }
+    case 'nullsPerKeyField': {
+      const result = data as NullsResult;
+      if (values) return { ...result };
+      // Without values: each tile keeps its rows, its shares and its shade, a fork or a bin its bounds; never a value
+      // of a Key Field, the values a rest shows, or the few empty rows themselves (DEC-ED-99, DEC-ED-102).
+      return {
+        ...result,
+        ...(result.boxes ? { boxes: result.boxes.map((box) => ({ ...box, tiles: box.tiles.map(tileWithoutValue) })) } : {}),
+        ...(result.few ? { few: { fields: result.few.fields, rows: result.few.rows.length } } : {}),
+      };
+    }
     case 'relationshipsHold': {
       const result = data as RelationshipsResult;
       if (values) return { ...result };
@@ -862,33 +905,9 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
 }
 
 /**
- * A Known Gap or a pitfall as the card gives it: its text, and, when it was recorded from a result of the EDA, where it
- * came from and whether it is an issue (DEC-ED-38, DEC-ED-40).
- */
-export interface Recorded {
-  text: string;
-  eda?: EdaLink | null;
-  issue?: boolean;
-}
-
-/** Where in the EDA it came from, as Data Hub names it: the EDA-Probe, and the field when it is not the table (DEC-UX-384). */
-export function fromEdaText(link: EdaLink): string {
-  return `${PROBES[link.probe]?.name ?? link.probe}${link.field ? ` · ${link.field}` : ''}`;
-}
-
-/**
- * A Known Gap or a pitfall as Claude reads it (FR-RC-36): "Issue" before the text of an issue, then its text and what
- * narrows it down, and where in the EDA it came from, when it did.
- */
-export function recordedText(item: Recorded, narrowed = ''): string {
-  return `${item.issue ? 'Issue: ' : ''}${item.text}${narrowed}${item.eda ? ` (From the EDA: ${fromEdaText(item.eda)})` : ''}`;
-}
-
-/**
- * An item of a list in Markdown, as Claude reads the pitfalls and the Known Gaps one per line: "- " and its first line,
- * every further line indented by two spaces under it, so that a text of several lines, such as one written before as a
- * list of its own, stays one item with its list nested in it, rather than one item followed by loose ones. `depth`
- * nests it under the item above, as a reply is.
+ * An item of a list in Markdown, as Claude reads the Notes one per line: "- " and its first line, every further line
+ * indented by two spaces under it, so that a text of several lines, such as the body of a Note, stays one item with its
+ * lines nested in it, rather than one item followed by loose ones. `depth` nests it under the item above, as a reply is.
  */
 export function listItem(text: string, depth = 0): string {
   const pad = '  '.repeat(depth);

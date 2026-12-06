@@ -29,7 +29,7 @@ export type SummaryPart =
   | 'joins'
   | 'fields'
   | 'watchOut'
-  | 'knownGaps'
+  | 'notes'
   | 'qa'
   | 'standing'
   | 'colleagues'
@@ -45,7 +45,8 @@ export const SUMMARY: readonly { part: SummaryPart; weight: Weight; from: Summar
   { part: 'joins', weight: 'beforeYouQuery', from: 'entities' },
   { part: 'fields', weight: 'beforeYouQuery', from: 'columns' },
   { part: 'watchOut', weight: 'whenInterpreting', from: 'behaviour' },
-  { part: 'knownGaps', weight: 'whenInterpreting', from: 'gaps' },
+  // The Notes in force, in the place of the Known Gaps (DEC-RC-42); its source stays the part of the Overview that lists them.
+  { part: 'notes', weight: 'whenInterpreting', from: 'gaps' },
   { part: 'qa', weight: 'whenInterpreting', from: 'messages' },
   { part: 'standing', weight: 'context', from: 'maturity' },
   { part: 'colleagues', weight: 'context', from: 'messages' },

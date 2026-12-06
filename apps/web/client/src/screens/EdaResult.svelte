@@ -11,7 +11,6 @@
     type GrainResult,
     type ImpossibleResult,
     type NullsResult,
-    type OwnerReading,
     type ProbeKey,
     type RelationshipsResult,
     type ResultView,
@@ -28,10 +27,9 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
   import { digFrom } from '../lib/dig.js';
-  import { anyRecorded, BLOCKS, type BlockDays, breakingFinding, BREAKS_TEXTS, calmRange, emptyFinding, number, onlyValuesOf, percent, periodDay, type Recorded, waitsForReading } from '../lib/eda.js';
+  import { BLOCKS, type BlockDays, breakingFinding, BREAKS_TEXTS, calmRange, emptyFinding, number, onlyValuesOf, type OwnerReading, percent, periodDay, waitsForReading } from '../lib/eda.js';
   import { breakingName, cardConclusion, conditionName, dayOfDate, filterSaid, impossibleAsk, isUpToDate, isWordOf, nothingName, nowWord, periodName, periodsOf, periodsSaid, saidNothingOf, saidText, selectionSaid, sinceWord, topOf } from '../lib/edaWords.js';
   import { entityOf } from '../lib/edaRelations.js';
-  import { scopeLine } from '../lib/gaps.js';
   import EdaCalmChart from './EdaCalmChart.svelte';
   import EdaCategoriesChart from './EdaCategoriesChart.svelte';
   import EdaDateRangeChart from './EdaDateRangeChart.svelte';
@@ -43,7 +41,6 @@
   import EdaRelationsKind from './EdaRelationsKind.svelte';
   import EdaSaid from './EdaSaid.svelte';
   import EdaVolumeChart from './EdaVolumeChart.svelte';
-  import IssueChip from './IssueChip.svelte';
   import LearningRef from './LearningRef.svelte';
 
   /**
@@ -51,8 +48,8 @@
    * the table as a whole, white on the grey of its row (DEC-UX-385). Its body, the chart on the left, with what a finding
    * offers under it, and its numbers on the right in a table without a head, the names on the left and the numbers
    * aligned right; a line and its conclusion in a sentence; and its foot, on the left what is asked of who works on the
-   * EDA or what they did, on the right the three readings (DEC-UX-388); under it what was recorded from it on the
-   * Resource Card, each with its link there. It looks the same in every state: its row carries whether it waits.
+   * EDA or what they did, on the right the button Seen (DEC-UX-388, DEC-ED-78); what is known about it is a Note, which
+   * the web app does not write yet. It looks the same in every state: its row carries whether it waits.
    * It is drawn from the run alone, so that it can stand anywhere, also on a selection of rows, said above it in words
    * (OP-ED-12). Given where Dig into leads, a finding has Dig into (FR-ED-20): a field with empty values, a field where
    * rows say nothing, a value of a text shown; a period without rows on the chart of Volume over time offers to open it
@@ -68,13 +65,12 @@
     onchoose,
     busy = false,
     failed = false,
-    recorded,
-    cardHref,
     digHref,
     go,
     onfinding,
     onfield,
     onlist,
+    zoom = false,
     all,
     title,
   }: {
@@ -85,16 +81,12 @@
     resource: EdaResource;
     /** The rows it ran on, if not those of the run; none, or no condition, is the whole table. */
     selection?: Selection;
-    /** A reading chosen in its foot; without it, no reading is asked and it has no foot. */
+    /** Seen chosen in its foot, to mark or unmark; without it, nothing is asked and it has no foot. */
     onchoose?: (reading: OwnerReading) => void;
-    /** While a reading is kept. */
+    /** While the mark is kept. */
     busy?: boolean;
-    /** The reading could not be kept. */
+    /** The mark could not be kept. */
     failed?: boolean;
-    /** What was recorded from it on the Resource Card; undefined while that is not known. */
-    recorded?: Recorded;
-    /** Where the Known Gaps and the pitfalls of the Resource Card are. */
-    cardHref?: (part: 'gaps' | 'behaviour') => string;
     /** The address of Dig into a selection of rows (FR-ED-20); without it, no Dig into. */
     digHref?: (selection: Selection) => string;
     /** Goes to an address of the app, for Dig into a value chosen from a menu. */
@@ -105,6 +97,11 @@
     onfield?: () => void;
     /** Relationships hold: a new query on the list it was matched against, for its name (DEC-UX-408). */
     onlist?: () => void;
+    /**
+     * edaV2, whose queries open in the query sheet (DEC-ED-80): a query on a part of the result is Zoom into this, and
+     * one of the EDA-Probe on its field as a whole Investigate in Query (DEC-UX-424); otherwise both are Open in Query.
+     */
+    zoom?: boolean;
     /**
      * Distribution of numbers, for a segment: the result of its field on all rows, drawn behind its own and beside its
      * numbers (DEC-ED-71).
@@ -130,11 +127,11 @@
   /** Its conclusion in a sentence, for this subject alone. */
   const conclusion = $derived(cardConclusion(probe, result, resource, language, all));
 
-  // Its foot: what is asked, or what was done, and the readings (DEC-UX-388, DEC-UX-397).
+  // Its foot: what is asked, or who saw it, and the button Seen (DEC-UX-388, DEC-ED-78).
   const asks = $derived(asksReading(probe, result));
-  const waiting = $derived(waitsForReading(probe, result, recorded));
-  const yours = $derived(result.yours);
-  const said = $derived(yours ? { name: yours.by.name, date: day(yours.at, language) } : null);
+  const waiting = $derived(waitsForReading(probe, result));
+  const seen = $derived(result.seen);
+  const said = $derived(seen ? { name: seen.by.name, date: day(seen.at, language) } : null);
 
   // Volume over time: the blocks of days it is drawn in, How calm open or closed (DEC-UX-387), and a finding chosen.
   let days = $state<BlockDays | null>(null);
@@ -172,6 +169,11 @@
     rule.condition ? `${t('eda.rule.conditionWord', { kind: rule.condition.kind })} ${t('eda.rule.conditionIs', { field: rule.condition.field, value: conditionName(rule.condition.value) })}` : '';
 </script>
 
+<!-- The button of a finding: a query on a part of the result, Zoom into this in edaV2 (DEC-UX-424). -->
+{#snippet findingButton()}
+  {#if zoom}<Icon name="magnifying-glass-plus" />{t('edaV2.zoom')}{:else}<Icon name="terminal-window" />{t('eda.query.open')}{/if}
+{/snippet}
+
 <svelte:window
   onkeydown={(event) => {
     if (event.key !== 'Escape') return;
@@ -199,7 +201,7 @@
     {#if relation}
       <!-- Relationships hold: the flow over the whole width, no numbers beside it (DEC-ED-52, DEC-ED-54). -->
       <div class="chart flow">
-        <EdaRelationsChart result={relation} names={{ resource: resource.displayName, list: relation.list.displayName, field: subject }} {onfinding} {onfield} {onlist} />
+        <EdaRelationsChart result={relation} names={{ resource: resource.displayName, list: relation.list.displayName, field: subject }} {onfinding} {onfield} {onlist} {zoom} />
       </div>
     {:else if probe === 'grainHolds'}
       {@const data = result.data as GrainResult}
@@ -286,7 +288,6 @@
       {@const chosen = days ?? blocks[0] ?? 7}
       {@const own = data.units.find((unit) => unit.days === (data.unit === 'week' ? 7 : 1)) ?? [...data.units].sort((a, b) => a.days - b.days)[0]}
       {@const range = calmRange(data.units)}
-      {@const counted = data.periods.filter((period) => period.start.slice(0, 10) !== data.current?.slice(0, 10) && !data.empty.some((empty) => empty.slice(0, 10) === period.start.slice(0, 10))).map((period) => period.rows).sort((a, b) => a - b)}
       <div class="chart">
         <div class="drawn">
           <span class="meta">{t('eda.volume.per')}</span>
@@ -322,12 +323,9 @@
           <tr><th>{t('eda.volume.n.periods', { unit: data.unit })}</th><td>{number(data.periods.length, language)}</td></tr>
           <tr><th>{t('eda.volume.n.empty')}</th><td class:warn={data.empty.length > 0}>{number(data.empty.length, language)}</td></tr>
           {#if own}
-            <tr><th>{t('eda.volume.n.median', { unit: data.unit })}<small>{data.measure ? t('eda.volume.n.sum', { measure: data.measure }) : t('eda.volume.n.rows')}</small></th><td>{number(own.median, language)}</td></tr>
+            <tr><th>{t('eda.volume.n.median', { unit: data.unit })}<small>{t('eda.volume.n.rows')}</small></th><td>{number(own.median, language)}</td></tr>
             <tr><th>{t('eda.volume.n.lowest', { unit: data.unit })}<small>{periodDay(own.lowest.start, language)}</small></th><td>{number(own.lowest.value, language)}</td></tr>
             <tr><th>{t('eda.volume.n.highest', { unit: data.unit })}<small>{periodDay(own.highest.start, language)}</small></th><td>{number(own.highest.value, language)}</td></tr>
-          {/if}
-          {#if data.measure && counted.length > 0}
-            <tr><th>{t('eda.volume.n.rowsMedian', { unit: data.unit })}</th><td>{number(counted[Math.floor((counted.length - 1) / 2)] ?? 0, language)}</td></tr>
           {/if}
           {#if own && own.average > 0}
             <tr><th>{t('eda.volume.n.calm', { unit: data.unit })}</th><td>± {percent(own.sd, own.average, language)}</td></tr>
@@ -338,13 +336,13 @@
         {@const at = finding}
         <div class="finding-pop" role="dialog" aria-label={t('eda.finding.title', { unit: data.unit, day: periodDay(at.start, language) })} style:left="{at.x}px" style:top="{at.y}px">
           <b>{t('eda.finding.title', { unit: data.unit, day: periodDay(at.start, language) })}</b>
-          <p>{t('eda.finding.about', { unit: data.unit })}</p>
+          <p>{t(zoom ? 'edaV2.zoom.weeks' : 'eda.finding.about', { unit: data.unit })}</p>
           <Button
             onclick={() => {
               const start = at.start;
               finding = null;
               onfinding?.(emptyFinding(data.unit, subject, start, language));
-            }}><Icon name="terminal-window" />{t('eda.query.open')}</Button
+            }}>{@render findingButton()}</Button
           >
         </div>
       {/if}
@@ -515,13 +513,13 @@
         {@const rows = data.breaking.find((one) => one.value === at.value)?.rows ?? 0}
         <div class="finding-pop" role="dialog" aria-label={t('eda.impossible.finding.title', { value: breakingName(at.value), count: rows })} style:left="{at.x}px" style:top="{at.y}px">
           <b>{t('eda.impossible.finding.title', { value: breakingName(at.value), count: rows })}</b>
-          <p>{t('eda.impossible.finding.about', { field: subject })}</p>
+          <p>{t(zoom ? 'edaV2.zoom.breaking' : 'eda.impossible.finding.about', { field: subject })}</p>
           <Button
             onclick={() => {
               const value = at.value;
               breaking = null;
               onfinding?.(breakingFinding(data.kind, subject, value));
-            }}><Icon name="terminal-window" />{t('eda.query.open')}</Button
+            }}>{@render findingButton()}</Button
           >
         </div>
       {/if}
@@ -536,40 +534,14 @@
           <span class="failed" role="alert"><Icon name="warning-fill" />{t('eda.yours.failed')}</span>
         {:else if !asks}
           <Icon name="check" /><span class="muted">{t('eda.card.nothing')}</span>
-        {:else if waiting && yours && yours.reading !== 'expected'}
-          <!-- Chosen, but nothing recorded yet: the result still waits (DEC-UX-397). -->
-          <Icon name="hand-pointing" /><b>{t(yours.reading === 'known' ? 'eda.yours.known' : 'eda.yours.problem')}</b><span>{t('eda.card.unrecorded', { reading: yours.reading })}</span>
         {:else if waiting}
           <Icon name="hand-pointing" /><b>{t('eda.yours')}</b><span>{#if ask}<Sentence key={ask.key} values={ask.values} names={ask.names} />{:else}{t('eda.card.question')}{/if}</span>
-        {:else if yours?.reading === 'expected' && said}
-          <span class="done"><Icon name="check-circle-fill" /></span><b class="done">{t('eda.yours.expected')}</b><span>{t('eda.card.read', said)}</span>
-        {:else if yours?.reading === 'known' && said}
-          <span class="done"><Icon name="check-circle-fill" /></span><b class="done">{t('eda.yours.known')}</b><span>{t('eda.card.recorded', said)}</span>
-        {:else if yours?.reading === 'problem' && said}
-          <span class="issue"><Icon name="flag-fill" /></span><b class="issue">{t('eda.yours.problem')}</b><span>{t('eda.card.issue', said)}</span>
+        {:else if said}
+          <span class="done"><Icon name="check-circle-fill" /></span><b class="done">{t('eda.yours.seen')}</b><span>{t('eda.card.read', said)}</span>
         {/if}
       </div>
-      {#if asks}<EdaReading chosen={yours?.reading ?? null} {waiting} {busy} label={subject ? t('eda.yours.of', { field: title ?? subject }) : t('eda.yours.of.table')} {onchoose} />{/if}
+      {#if asks}<EdaReading chosen={seen ? 'seen' : null} {waiting} {busy} label={subject ? t('eda.yours.of', { field: title ?? subject }) : t('eda.yours.of.table')} {onchoose} />{/if}
     </div>
-    {#if recorded && anyRecorded(recorded)}
-      <!-- What was recorded from it, the same items as on the Resource Card (DEC-UX-388). -->
-      <ul class="made" aria-label={t('eda.recorded')}>
-        {#each recorded.gaps as gap (gap.id)}
-          <li>
-            {#if gap.issue}<IssueChip />{/if}<span class="badge">{t('eda.recorded.gap')}</span>
-            <span class="text">{gap.text}{#if gap.scope}{' '}<small>{scopeLine(gap.scope)}</small>{/if}</span>
-            {#if cardHref}<a href={cardHref('gaps')}>{t('eda.recorded.on')}</a>{/if}
-          </li>
-        {/each}
-        {#each recorded.pitfalls as pitfall (pitfall.id)}
-          <li>
-            {#if pitfall.issue}<IssueChip />{/if}<span class="badge">{t('eda.recorded.pitfall')}</span>
-            <span class="text">{pitfall.text}</span>
-            {#if cardHref}<a href={cardHref('behaviour')}>{t('eda.recorded.on')}</a>{/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
   {/if}
 </article>
 
@@ -611,17 +583,9 @@
   .ask .muted, .ask > :global(.icon) { color: var(--text-muted); }
   .waiting .ask > :global(.icon), .waiting .ask b { color: var(--signal-warn); }
   .ask .done { color: var(--col-teal-ink); }
-  .ask .issue { color: var(--signal-urgent); }
   .ask .failed { display: inline-flex; gap: 6px; align-items: center; color: var(--signal-warn); }
   @container (max-width: 560px) { .foot { flex-direction: column; align-items: stretch; } }
   @container (max-width: 620px) { .body { grid-template-columns: 1fr; gap: 14px; } }
-  .made { list-style: none; margin: 0; padding: 0 16px 14px; display: flex; flex-direction: column; gap: 6px; }
-  .made li { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-small); line-height: 1.5; }
-  .badge { flex: none; display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: var(--weight-medium); padding: 0 7px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-secondary); }
-  .made :global(.issue) { flex: none; margin-right: 0; }
-  .made .text { flex: 1; min-width: 0; }
-  .made small { color: var(--text-muted); font-size: var(--text-meta); }
-  .made a { flex: none; font-size: var(--text-meta); color: var(--text-secondary); text-underline-offset: 3px; }
   /* The bar of filled and empty, or of what says something and what says nothing. */
   .bar { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--surface-sub); }
   .filled { background: var(--col-teal); }

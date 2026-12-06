@@ -106,6 +106,21 @@ describe('the query of an EDA-Probe, opened from the EDA, in a request (TR-ED-13
     expect(parseEdaQuery([])).toBe('Send a JSON object.');
   });
 
+  it('keeps a whole number of a finding as the text of its digits, as a tile of Nulls sends an id (DEC-ED-115)', () => {
+    // 2^53 + 1 and 2^53 + 3, which numbers of JavaScript would round.
+    const tile = {
+      label: 'lead_count 9007199254740993',
+      selection: {
+        where: [
+          { kind: 'empty', field: 'lead_source' },
+          { kind: 'equals', field: 'lead_count', value: '9007199254740993' },
+          { kind: 'notOneOf', field: 'unique_applicants', values: ['9007199254740995', '7'] },
+        ],
+      },
+    };
+    expect(parseEdaQuery({ ...asked, origin: { ...origin, finding: tile } })).toMatchObject({ origin: { finding: tile } });
+  });
+
   it('is one query per Resource, EDA-Probe, field and finding, whatever the order of the keys of the finding', () => {
     const finding = { label: 'the week of 1 Apr 2024', selection: { where: [{ kind: 'range', field: 'week_start', from: '2024-04-01', before: '2024-04-08' }] } };
     const parsed = (value: unknown) => {

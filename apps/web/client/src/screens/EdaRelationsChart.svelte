@@ -13,7 +13,8 @@
    * `lib/edaRelations.ts` lays them out; its legend; under it the quiet notes of the values that find two rows or more,
    * and of a many to many the entities without any pair (DEC-ED-66). Every part explains itself in its bubble, which
    * opens when the pointer rests on it for a second, at once on focus or a tap, and closes on leaving, Escape or
-   * scrolling, with Open in Query narrowed to it (DEC-UX-409, DEC-ED-45). In a many to many a tap on a group on the left
+   * scrolling, with Open in Query narrowed to it (DEC-UX-409, DEC-ED-45); in edaV2 Zoom into this, or Investigate in
+   * Query for a part that is all of its field (DEC-UX-424). In a many to many a tap on a group on the left
    * chooses it, and a second tap or Escape lets it go (DEC-ED-56).
    */
   let {
@@ -22,6 +23,7 @@
     onfinding,
     onfield,
     onlist,
+    zoom = false,
   }: {
     result: RelationshipsResult;
     names: FlowNames;
@@ -31,6 +33,8 @@
     onfield?: () => void;
     /** A new query on the list, for its name. */
     onlist?: () => void;
+    /** edaV2: a part is Zoom into this, all of the field Investigate in Query, both in the query sheet (DEC-UX-424). */
+    zoom?: boolean;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -41,6 +45,9 @@
   const picked = $derived(many && chosen !== null ? (many.left[chosen] ?? null) : null);
   const fadeId = `rel-fade-${Math.random().toString(36).slice(2, 9)}`;
   const canQuery = (part: FlowPart) => (part.finding ? onfinding !== undefined : onfield !== undefined);
+  /** The name of the query on a part, or on all of the field, with what it is. */
+  const markerName = (name: string, finding: boolean) =>
+    !zoom ? t('eda.rel.marker', { name }) : finding ? t('edaV2.zoom.of', { name }) : t('edaV2.investigate.of', { name });
   function query(finding: Finding | null): void {
     if (finding) onfinding?.(finding);
     else onfield?.();
@@ -176,7 +183,7 @@
   <!-- Above the flow only the names of the two Resources, each with its query marker (DEC-ED-54, DEC-UX-408). -->
   <div class="heads">
     <span class="head" style:right="{100 - HEADS.left * 100}%"
-      >{names.resource}{#if onfield}<button type="button" class="q-mark" aria-label={t('eda.rel.head.query', { name: names.resource })} title={t('eda.rel.head.field', { field: names.field })} onclick={() => onfield?.()}
+      >{names.resource}{#if onfield}<button type="button" class="q-mark" aria-label={zoom ? t('edaV2.investigate.of', { name: names.resource }) : t('eda.rel.head.query', { name: names.resource })} title={t('eda.rel.head.field', { field: names.field })} onclick={() => onfield?.()}
           ><Icon name="terminal-window-fill" /></button
         >{/if}</span
     >
@@ -258,15 +265,21 @@
               class="sk-qm"
               role="button"
               tabindex="0"
-              aria-label={t('eda.rel.marker', { name: marker.name })}
+              aria-label={markerName(marker.name, marker.finding !== null)}
               transform="translate({place.marker},{label.y})"
               onclick={(event) => marked(event, marker.finding)}
               onkeydown={(event) => markedKey(event, marker.finding)}
             >
-              <title>{t('eda.rel.marker', { name: marker.name })}</title>
+              <title>{markerName(marker.name, marker.finding !== null)}</title>
               <rect x="0" y="-6" width={MARKER_WIDTH} height="12" rx="3" class="qm-back" />
               <rect x="1.5" y="-4.5" width="11" height="9" rx="1.8" fill={TONES[label.tone]} />
-              <path d="M4,-2 l2,2 l-2,2 M7.5,2 h3" stroke="var(--surface-solid)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+              {#if zoom && marker.finding}
+                <!-- A magnifying glass with a plus, as Zoom into this draws it (DEC-UX-424). -->
+                <path d="M7.6,0.9 l2.2,2.2 M5,-1.2 h2.4 M6.2,-2.4 v2.4" stroke="var(--surface-solid)" stroke-width="1.1" fill="none" stroke-linecap="round" />
+                <circle cx="6.2" cy="-1.2" r="2.5" stroke="var(--surface-solid)" stroke-width="1.1" fill="none" />
+              {:else}
+                <path d="M4,-2 l2,2 l-2,2 M7.5,2 h3" stroke="var(--surface-solid)" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+              {/if}
             </g>
           {/if}
         {/each}
@@ -284,8 +297,8 @@
         ><Sentence key="eda.rel.twice.note" values={{ values: result.twice.values, rows: result.twice.rows, other: result.weight === 'right' ? names.resource : names.list }} />{#if onfinding}<button
             type="button"
             class="q-mark"
-            aria-label={t('eda.rel.marker', { name: t('eda.rel.finding.twice', { field: names.field, other: names.list }) })}
-            onclick={() => onfinding?.(twiceFinding(names.field, names.list))}><Icon name="terminal-window-fill" /></button
+            aria-label={markerName(t('eda.rel.finding.twice', { field: names.field, other: names.list }), true)}
+            onclick={() => onfinding?.(twiceFinding(names.field, names.list))}><Icon name={zoom ? 'magnifying-glass-plus' : 'terminal-window-fill'} /></button
           >{/if}</span
       >
     </p>
@@ -299,8 +312,8 @@
         ><Sentence key="eda.rel.unpaired" values={{ count: unpaired.values, list: unpaired.list.displayName, resource: names.resource }} />{#if onfinding}<button
             type="button"
             class="q-mark"
-            aria-label={t('eda.rel.marker', { name: t('eda.rel.finding.unpaired', { list: unpaired.list.displayName, resource: names.resource }) })}
-            onclick={() => onfinding?.(unpairedFinding(unpaired.list.displayName, names.resource))}><Icon name="terminal-window-fill" /></button
+            aria-label={markerName(t('eda.rel.finding.unpaired', { list: unpaired.list.displayName, resource: names.resource }), true)}
+            onclick={() => onfinding?.(unpairedFinding(unpaired.list.displayName, names.resource))}><Icon name={zoom ? 'magnifying-glass-plus' : 'terminal-window-fill'} /></button
           >{/if}</span
       >
     </p>
@@ -333,7 +346,10 @@
               const finding = part.finding;
               close();
               query(finding);
-            }}><Icon name="terminal-window" />{t('eda.query.open')}</Button
+            }}
+            >{#if !zoom}<Icon name="terminal-window" />{t('eda.query.open')}{:else if part.finding}<Icon name="magnifying-glass-plus" />{t('edaV2.zoom')}{:else}<Icon
+                name="terminal-window"
+              />{t('edaV2.investigate')}{/if}</Button
           >
           <span><Sentence key={part.tip.reads.key} values={part.tip.reads.values} names={part.tip.reads.names} /></span>
         </div>

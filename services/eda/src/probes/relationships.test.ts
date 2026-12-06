@@ -15,6 +15,7 @@ import {
   relationshipsHold,
   relationshipsLegend,
   relationshipsResults,
+  relationshipsRowsRead,
   relationshipsSettings,
   relationshipsSql,
 } from './relationships.js';
@@ -383,13 +384,20 @@ describe('the groups of a many to many (DEC-ED-56, DEC-ED-65)', () => {
 describe('the SQL of Relationships hold (TR-ED-03, TR-ED-16)', () => {
   it('reads the field and its list over every partition, empty values left out, and answers aggregates only, one row per field', () => {
     const sql = relationshipsSql(weeklyContext());
-    expect(sql).toContain(`l0 as (
+    // The Resource once per field, every row of it, so that the same scan counts the rows it reads (DEC-UX-426); its
+    // values are those with one.
+    expect(sql).toContain(`a0 as (
   select cast(\`lead_source\` as string) as v, count(*) as n
   from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
   where ${everyPartition(WEEKLY)}
-    and \`lead_source\` is not null
   group by v
+),
+l0 as (
+  select v, n
+  from a0
+  where v is not null
 )`);
+    expect(sql.match(/from `immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume`/g)).toHaveLength(1);
     expect(sql).toContain(`r0 as (
   select cast(\`code\` as string) as v, count(*) as n
   from \`immoscoop-dataplatform.dbt_prod_stacks.lead_sources\`
@@ -401,8 +409,9 @@ describe('the SQL of Relationships hold (TR-ED-03, TR-ED-16)', () => {
     expect(sql).toContain('where w > 0 and o > 0 and w >= 0.02 * total');
     expect(sql).toContain('coalesce(b.found_rank <= 8, false) as top');
     expect(sql).toContain('cast(null as string) as pairs');
-    // Every column of its answer is an aggregate of t0, or a many to many.
-    expect(sql).toMatch(/from t0\n\) as agg\ncross join \(\nselect\n {2}cast\(null as string\) as left_counts,/);
+    // Every column of its answer is an aggregate of t0, the rows it reads, or a many to many.
+    expect(sql).toContain('select agg.*, eda_all.row_count, many.*\n');
+    expect(sql).toMatch(/from t0\n\) as agg\ncross join \(\nselect coalesce\(sum\(n\), 0\) as row_count\nfrom a0\n\) as eda_all\ncross join \(\nselect\n {2}cast\(null as string\) as left_counts,/);
   });
 
   it('never takes a selection: it reads the whole history (DEC-ED-61)', () => {
@@ -427,7 +436,8 @@ describe('the SQL of Relationships hold (TR-ED-03, TR-ED-16)', () => {
     );
     expect(sql.split('\nunion all\n')).toHaveLength(2);
     expect(sql).toContain('  1 as field_index,');
-    expect(sql).toContain('l1 as (\n  select cast(`lead_channel` as string) as v');
+    expect(sql).toContain('a1 as (\n  select cast(`lead_channel` as string) as v');
+    expect(sql).toContain('l1 as (\n  select v, n\n  from a1\n  where v is not null\n)');
     expect(sql).toContain('r1 as (\n  select cast(`lead_id` as string) as v, count(*) as n\n  from `immoscoop-dataplatform.dbt_prod_stacks.credit_leads`');
   });
 
@@ -576,6 +586,19 @@ describe('the results of Relationships hold (FR-ED-26)', () => {
     pairs: null,
     unpaired: null,
   };
+
+  it('gives the rows it read of the Resource, those of its first field with a value or without, not those of the list (DEC-UX-426)', () => {
+    const answer = [
+      { ...ROW, row_count: '340' },
+      { ...ROW, field_index: '1', row_count: '340' },
+    ];
+    expect(relationshipsRowsRead(answer)).toBe(340);
+    expect(relationshipsHold.rowsRead(answer, weeklyContext())).toBe(340);
+    // Its results are the same as without it.
+    expect(relationshipsResults([answer[0] as typeof ROW], weeklyContext())).toEqual(relationshipsResults([ROW], weeklyContext()));
+    // An answer that does not count them does not tell them.
+    expect(relationshipsRowsRead([ROW])).toBeNull();
+  });
 
   it('reads a field as expected when every value finds exactly one row, look at this when one finds none or two (DEC-ED-53)', () => {
     const [result] = relationshipsResults([ROW], weeklyContext());

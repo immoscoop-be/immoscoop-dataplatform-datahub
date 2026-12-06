@@ -44,8 +44,8 @@
       after: () => [1, 3].map((r) => box(0, r) + box(1, r)).join('') + bracket(1, 3),
       says: ['two rows, one Grain value', 'warn'] },
     daterange: { cols: ['id', 'date', 'count', 'text'], on: [1],
-      cell: (r, i) => (i === 1 ? (r === 0 || r === 5 ? txt(1, r, r === 0 ? 'w01 2021' : 'w47 2026', 'dw-period strong') : pill(1, r, 'teal', 22)) : null),
-      says: ['the first, the last, and today', 'fine'] },
+      cell: (r, i) => (i === 1 ? (r === 0 || r === 5 ? txt(1, r, r === 0 ? 'w44 2020' : 'w45 2026', 'dw-period strong') : pill(1, r, 'teal', 22)) : null),
+      says: ['the first, the last and its step, against today', 'fine'] },
     volume: { cols: ['id', 'date', 'count', 'text'], on: [1], gap: 3,
       cell: (r, i) => (i === 1 ? txt(1, r, PERIOD(r), 'dw-period') : null),
       says: ['a period without rows: a break', 'warn'] },
@@ -57,6 +57,8 @@
       cell: (r, i) => (i === 1 ? txt(1, r, ['2 Nov', '4 Nov', '9 Nov', '3 Dec', '3 Dec', '4 Dec'][r], r > 2 ? 'dw-written warn small' : 'dw-written small') : i === 2 ? pill(2, r, ['slate', 'olive', 'slate', 'magenta', 'teal', 'magenta'][r]) : null),
       after: () => bracket(3, 5),
       says: ['when each row last changed, and how often', 'judge'] },
+    // Nulls as the current EDA draws it, empty cells counted per field. It gives way to the design of DEC-ED-95 to
+    // DEC-ED-105, the empty rows grouped by the Key Fields; a drawing of that is not made yet.
     nulls: { cols: ['id', 'date', 'number', 'text'], on: [2, 3], empties: ['3:2', '1:3', '4:3'],
       cell: (r, i) => (i >= 2 ? pill(i, r, on2(i)) : null),
       says: ['empty cells, counted per field', 'warn'] },
@@ -64,10 +66,6 @@
       cells: { '1:3': 'n/a', '3:1': '9999-12-31', '4:3': 'unknown' },
       cell: (r, i) => (i === 1 || i === 3 ? pill(i, r, on2(i)) : null),
       says: ['filled, but with nothing in it', 'warn'] },
-    cluster: { cols: ['id', 'date', 'number', 'text'], on: [2, 3], empties: ['2:2', '3:2', '2:3', '3:3'],
-      cell: (r, i) => (i === 1 ? txt(1, r, PERIOD(r), 'dw-period') : i >= 2 ? pill(i, r, on2(i)) : null),
-      after: () => bracket(2, 3),
-      says: ['the gaps gather in one period', 'warn'] },
     numbers: { cols: ['id', 'date', 'number', 'text'], on: [2],
       cell: (r, i) => (i === 2 ? bar(2, r, r === 3 ? 'bordeaux' : 'slate', [10, 14, 8, 44, 12, 18][r]) : null),
       after: () => `<line class="dw-median" x1="${cx(2) - 10}" y1="52" x2="${cx(2) - 10}" y2="160"/><line class="dw-mean" x1="${cx(2) - 6}" y1="52" x2="${cx(2) - 6}" y2="160"/>`,
@@ -181,10 +179,11 @@
       <text class="dw-pilltext ${tone}" x="126" y="176.5" text-anchor="middle">${lines.map((l, i) => `<tspan x="126" dy="${i ? 10 : 0}">${l}</tspan>`).join('')}</text></g>` };
   }
 
-  function drawing(pid, label) {
+  // With { says: false } the drawing is the table alone, without what it says under it (the page of a cell, Max).
+  function drawing(pid, label, { says: withSays = true } = {}) {
     const d = DRAWN[pid] || DRAWN.categories;
-    const s = says(d.says);
-    const height = 190 + Math.max(0, s.lines - 1) * 10;
+    const s = withSays ? says(d.says) : { lines: 0, svg: '' };
+    const height = withSays ? 190 + Math.max(0, s.lines - 1) * 10 : 162;
     return `<svg class="dw" viewBox="0 0 252 ${height}" role="img" aria-label="${label}">
       <defs><pattern id="dw-hatch-${pid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="dw-hatch" x1="0" y1="0" x2="0" y2="5"/></pattern></defs>
       ${d.flow ? flow() : table(d, pid)}${s.svg}</svg>`;

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { renderLog } from '@datahub/contracts/log';
-  import { hasScope } from '@datahub/contracts/gaps';
   import { dateFieldOf } from '@datahub/contracts/reliable';
   import { curate, SUMMARY, type SummaryPart, type SummarySource, type Weight, WEIGHTS } from '@datahub/contracts/summary';
   import MarkdownText from '@datahub/ui/components/MarkdownText.svelte';
-  import IssueChip from './IssueChip.svelte';
+  import NoteCodeChip from '@datahub/ui/components/NoteCodeChip.svelte';
+  import { markOf } from '@datahub/ui/components/notes.js';
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -14,10 +14,10 @@
   import OriginTag from '@datahub/ui/marks/OriginTag.svelte';
   import type { LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
   import { carriersOf } from '../lib/grain.js';
+  import { noteDesk } from '../lib/notes.svelte.js';
   import type { Conversation, Reporting } from '../lib/messages.js';
   import { STATE_TEXTS } from '../lib/messages.js';
   import { resourcePath } from '../lib/routes.js';
-  import GapScopeView from './GapScope.svelte';
   import ReportedLine from './ReportedLine.svelte';
   import SeemsWrong from './SeemsWrong.svelte';
   import { KIND_NAMES, STANDING_NAMES } from './MessageThread.svelte';
@@ -85,7 +85,7 @@
     joins: 'summary.part.joins',
     fields: 'summary.part.fields',
     watchOut: 'summary.part.watchOut',
-    knownGaps: 'summary.part.knownGaps',
+    notes: 'summary.part.notes',
     qa: 'summary.part.qa',
     standing: 'summary.part.standing',
     colleagues: 'summary.part.colleagues',
@@ -94,7 +94,6 @@
   const CHANGE_KEYS = { added: 'resource.change.added', removed: 'resource.change.removed', retyped: 'resource.change.retyped' } as const;
 
   const curated = $derived(curate(threads ?? []));
-  const fieldNames = $derived(new Set(resource.fields.map((field) => field.name)));
   const joins = $derived((related ?? []).filter((mapping) => mapping.resources.length > 0));
   const described = $derived(resource.fields.filter((field) => field.businessDescription.trim() !== '').length);
 
@@ -107,8 +106,8 @@
     queryCheaply: () => Boolean(details.partition || details.clusterBy.length > 0 || size || card.keyFields.length > 0),
     joins: () => joins.length > 0,
     fields: () => resource.fields.length > 0,
-    watchOut: () => card.pitfalls.length > 0,
-    knownGaps: () => card.knownGaps.length > 0 || card.reliableSince !== null,
+    watchOut: () => card.pitfalls.trim() !== '',
+    notes: () => card.notes.length > 0 || card.reliableSince !== null,
     qa: () => curated.qa.length > 0,
     standing: () => true,
     colleagues: () => curated.colleagues.length > 0,
@@ -203,18 +202,15 @@
         {:else if part === 'fields'}
           <p class="line">{t('summary.fields', { count: resource.fields.length, described })}</p>
         {:else if part === 'watchOut'}
-          <!-- One item each, an issue marked, as Known Behaviour lists them (FR-RC-36). -->
-          <ul class="pitfalls">
-            {#each card.pitfalls as pitfall (pitfall.id)}
-              <li class="md">{#if pitfall.issue}<IssueChip />{/if}<MarkdownText source={pitfall.text} /></li>
-            {/each}
-          </ul>
-        {:else if part === 'knownGaps'}
+          <!-- One text in Markdown, as Known Behaviour shows it (FR-RC-23, DEC-RC-43). -->
+          <div class="pitfalls"><MarkdownText source={card.pitfalls} /></div>
+        {:else if part === 'notes'}
           <!-- Reliable since first, with its Date Field and why not earlier (DEC-UX-296). -->
           {#if reliableLine}<p class="line">{reliableLine}</p>{/if}
-          {#if card.knownGaps.length > 0}
+          <!-- The Notes in force, each its Note Code chip, which opens it, and its title (DEC-RC-42, DEC-UX-423). -->
+          {#if card.notes.length > 0}
             <ul class="gaps">
-              {#each card.knownGaps as gap (gap.id)}<li>{gap.text}{#if hasScope(gap.scope)}<GapScopeView scope={gap.scope} known={fieldNames} line />{/if}</li>{/each}
+              {#each card.notes as note (note.code)}<li><NoteCodeChip note={markOf(note)} onopen={() => noteDesk.open(note.code, resource)} /> {note.title}</li>{/each}
             </ul>
           {/if}
         {:else if part === 'qa'}
@@ -269,7 +265,7 @@
   .dbt { display: flex; gap: 8px; align-items: baseline; margin: 8px 0 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
   .dbt.alone { margin-top: 0; }
   .code { display: inline-block; font: var(--text-meta) var(--font-mono); color: var(--text-secondary); background: var(--surface-solid); padding: 1px 7px; border-radius: var(--radius-chip); }
-  .gaps { margin: 0; padding-left: 18px; font-size: var(--text-small); line-height: 1.6; color: var(--text-secondary); }
+  .gaps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--text-small); line-height: 1.6; color: var(--text-secondary); }
   .gaps li { white-space: pre-line; }
   .threads { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: var(--text-small); line-height: 1.6; color: var(--text-secondary); }
   .threads li { display: flex; align-items: baseline; gap: 8px; }
@@ -289,6 +285,5 @@
   .compact .number { font-size: 15px; min-width: 14px; }
   .compact .title { margin-bottom: 4px; }
   .compact .title h3 { font-size: var(--text-small); }
-  .pitfalls { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .pitfalls :global(.md > :first-child) { display: inline; }
+  .pitfalls :global(.md) { max-width: none; }
 </style>

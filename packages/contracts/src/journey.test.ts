@@ -10,8 +10,8 @@ const SEARCH_CONSOLE: JourneyFacts = {
   keyFields: [],
   fields: ['data_date', 'query', 'search_type', 'impressions', 'clicks', 'country'].map((name) => ({ name, businessDescription: '' })),
   intendedUse: 'The trend of our organic search visibility.',
-  pitfalls: 1,
-  knownGaps: 0,
+  pitfalls: '- **Impressions are per query.** They do not add up to the impressions of the site.',
+  notes: 0,
   reliableSince: null,
   modelType: null,
   grain: [],
@@ -25,7 +25,7 @@ const FILLED: JourneyFacts = {
   businessDescription: 'How often our site appears in Google.',
   keyFields: ['data_date', 'impressions'],
   fields: SEARCH_CONSOLE.fields.map((field) => (['data_date', 'impressions'].includes(field.name) ? { ...field, businessDescription: 'Described.' } : field)),
-  knownGaps: 1,
+  notes: 1,
   reliableSince: { from: 'day', day: '2025-03-01', why: 'February 2025 was a test of the export.' },
 };
 
@@ -64,15 +64,14 @@ describe('the Owner Journey (OP-CL-12)', () => {
     expect(status(FILLED)).toMatchObject({ admin: 'open', messages: 'open', publish: 'open' });
   });
 
-  it('is done at the pitfalls with one item or more, each an item of its own (DEC-RC-36)', () => {
-    expect(status({ ...FILLED, pitfalls: 1 }).pitfalls).toBe('done');
-    expect(status({ ...FILLED, pitfalls: 3 }).pitfalls).toBe('done');
-    expect(journeyOf({ ...FILLED, pitfalls: 0 }).open).toEqual(['pitfalls']);
-    expect(JOURNEY_STEPS.find((step) => step.id === 'pitfalls')?.writes).toBe('add_pitfall');
+  it('is done at the pitfalls once their one text is written, with update_resource_card (FR-RC-23)', () => {
+    expect(status({ ...FILLED, pitfalls: 'Do not average the position.' }).pitfalls).toBe('done');
+    expect(journeyOf({ ...FILLED, pitfalls: '  \n ' }).open).toEqual(['pitfalls']);
+    expect(JOURNEY_STEPS.find((step) => step.id === 'pitfalls')?.writes).toBe('update_resource_card');
   });
 
   it('takes "nothing to add" as an answer to the pitfalls, with who and when (DEC-MR-16)', () => {
-    const empty: JourneyFacts = { ...FILLED, pitfalls: 0, knownGaps: 0 };
+    const empty: JourneyFacts = { ...FILLED, pitfalls: '', notes: 0 };
     expect(journeyOf(empty).open).toEqual(['pitfalls']);
     const said: JourneyFacts = {
       ...empty,
@@ -85,11 +84,12 @@ describe('the Owner Journey (OP-CL-12)', () => {
     expect(journeyOf({ ...said, reliableSince: null }).open).toEqual(['since']);
   });
 
-  it('publishes a Resource without a Known Gap: the gaps are advised, and Claude records that the Owner went through them (DEC-MR-22)', () => {
-    const none: JourneyFacts = { ...FILLED, knownGaps: 0 };
+  it('publishes a Resource without a Note: the Notes are advised, and Claude records that the Owner went through them (DEC-MR-22)', () => {
+    const none: JourneyFacts = { ...FILLED, notes: 0 };
     const journey = journeyOf(none);
     expect(journey.ready).toBe(true);
-    expect(journey.steps.find((step) => step.id === 'gaps')).toMatchObject({ mark: 'advised', status: 'open', passed: false, missing: ['knownGaps'] });
+    expect(journey.steps.find((step) => step.id === 'gaps')).toMatchObject({ mark: 'advised', status: 'open', passed: false, missing: ['notes'] });
+    expect(JOURNEY_STEPS.find((step) => step.id === 'gaps')).toMatchObject({ name: 'Notes', writes: 'add_note' });
     const through = journeyOf({ ...none, records: [{ step: 'gaps', answer: 'goneThrough', by: 'An Claes', at: '2026-11-21T10:00:00Z' }] });
     expect(through.steps.find((step) => step.id === 'gaps')).toMatchObject({ passed: true });
     expect(through.next).not.toBe('gaps');

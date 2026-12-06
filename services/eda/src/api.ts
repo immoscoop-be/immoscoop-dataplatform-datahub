@@ -1,11 +1,9 @@
 import {
   type DigAnswer,
   type DigResult,
-  type EdaListItem,
   type EdaOrigin,
   type EdaView,
   type OpenInQueryAnswer,
-  type OwnerReading,
   PROBE_KEYS,
   PROBES,
   type ProbeKey,
@@ -24,7 +22,7 @@ import {
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { explores, forbidden, whoOf } from './access.js';
-import { type Catalogue, CatalogueUnavailable, type EdaSource, type SeenResource } from './catalogue.js';
+import { type Catalogue, CatalogueUnavailable, type EdaSource } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
 import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
@@ -46,17 +44,10 @@ export interface ApiOptions {
   now?: () => Date;
 }
 
-/** A Resource ready for an EDA, in the panel of the section EDA (FR-ED-03): at 3 · Confirmed or above, without one. */
-export interface ReadyItem {
-  resource: EdaListItem['resource'];
-  level: number;
-}
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NO_RESOURCE = { error: 'not_found', message: 'There is no such Resource, or you may not see it.' };
 const NO_EDA = { error: 'not_found', message: 'This Resource has no EDA yet.' };
 const NO_PROBE = { error: 'not_found', message: 'There is no such EDA-Probe.' };
-const READINGS: readonly OwnerReading[] = ['expected', 'known', 'problem'];
 /** An EDA starts from 3 · Confirmed (FR-ED-02). */
 const CONFIRMED = 3;
 
@@ -121,15 +112,15 @@ export function parseValues(body: unknown): { field: string; approve: boolean } 
   return { field, approve };
 }
 
-/** The reading of a result: its subject, '' for the table as a whole or a field, and the reading (FR-ED-11). */
-export function parseReading(body: unknown): { subject: string; reading: OwnerReading } | string {
+/** Seen on a result: its subject, '' for the table as a whole or a field, and whether it is seen (FR-ED-32). */
+export function parseSeen(body: unknown): { subject: string; seen: boolean } | string {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return 'Send a JSON object.';
-  const { subject, reading, ...rest } = body as Record<string, unknown>;
+  const { subject, seen, ...rest } = body as Record<string, unknown>;
   const unknown = Object.keys(rest)[0];
-  if (unknown !== undefined) return `A reading has no field ${unknown}.`;
+  if (unknown !== undefined) return `Seen has no field ${unknown}.`;
   if (typeof subject !== 'string') return "subject is '' for the table as a whole, or the name of a field.";
-  if (typeof reading !== 'string' || !(READINGS as readonly string[]).includes(reading)) return 'reading is expected, known or problem.';
-  return { subject, reading: reading as OwnerReading };
+  if (typeof seen !== 'boolean') return 'seen is true or false.';
+  return { subject, seen };
 }
 
 /** Today, `YYYY-MM-DD`, in the time zone of Immoscoop. */
@@ -142,7 +133,7 @@ const isProbe = (key: string): key is ProbeKey => (PROBE_KEYS as readonly string
 /**
  * The routes of eda (TR-ED-01): the EDAs of the Resources the User sees, starting one, the EDA with everything its tab
  * Steps shows, running an EDA-Probe through query, digging into a selection against the rest (TR-ED-12), opening an
- * EDA-Probe in Query (TR-ED-13), the readings of its results and taking a field out of an EDA-Probe (TR-ED-14). Every
+ * EDA-Probe in Query (TR-ED-13), marking its results Seen and taking a field out of an EDA-Probe (TR-ED-14). Every
  * route needs the Access Token of a User whose Permission group holds `eda.use` (TR-ED-06); a Resource is what
  * catalogue answers with that token.
  */
@@ -282,24 +273,6 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     return viewOf(source, collection, current, state, needed);
   }
 
-  // The EDAs of the Resources the User sees, and those ready for one, for the panel of the section EDA (FR-ED-03).
-  app.get('/edas', async (request, reply) => {
-    let seen: SeenResource[];
-    try {
-      seen = await catalogue.seen(authorization(request));
-    } catch (error) {
-      return unavailable(error, reply, request);
-    }
-    const started = new Map((await edas.ofResources(seen.map((resource) => resource.id))).map((eda) => [eda.resourceId, eda]));
-    const itemOf = (resource: SeenResource): EdaListItem['resource'] => ({ id: resource.id, displayName: resource.displayName, collection: resource.collection });
-    const list: EdaListItem[] = seen.flatMap((resource) => {
-      const eda = started.get(resource.id);
-      return eda ? [{ resource: itemOf(resource), status: eda.status, needed: eda.needed }] : [];
-    });
-    const ready: ReadyItem[] = seen.filter((resource) => !started.has(resource.id) && resource.level >= CONFIRMED).map((resource) => ({ resource: itemOf(resource), level: resource.level }));
-    return { edas: list, ready };
-  });
-
   // Starts the EDA of a Resource the User sees at 3 · Confirmed or above, In progress (FR-ED-02, DEC-ED-20).
   app.post<{ Params: { id: string } }>('/resources/:id/eda', async (request, reply) => {
     try {
@@ -429,8 +402,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (answer.state !== 'ran') return answer satisfies RunAnswer;
 
       let results: Outcome[];
+      // The rows it read, of the table or of its selection, counted in the same scan (DEC-UX-426).
+      let rows: number | null;
       try {
         results = runner.results(answer.rows, context);
+        rows = runner.rowsRead(answer.rows, context);
       } catch (error) {
         if (error instanceof ResultRefused) return reply.code(422).send({ error: 'cannot_read', message: error.message });
         if (!(error instanceof AnswerMismatch)) throw error;
@@ -446,13 +422,14 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         selection,
         ranBy: whoOf(request),
         bytes: answer.bytes,
+        rows,
         queryRunId: answer.runId,
         results,
       });
       const view = await settle(request, source, eda);
       if (isWholeTable(selection)) return { state: 'ran', eda: view } satisfies RunAnswer;
       // Not the last run of its EDA-Probe, nor counted for its completeness: it comes back as itself (OP-ED-12).
-      return { state: 'ran', eda: view, run: runView(ran, []) } satisfies RunAnswer;
+      return { state: 'ran', eda: view, run: runView(ran, [], source.notes) } satisfies RunAnswer;
     } catch (error) {
       return unavailable(error, reply, request);
     }
@@ -691,13 +668,12 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
   });
 
-  // The reading of a result by who works on the EDA, which can be changed (FR-ED-11); the EDA as it is after. Read as
-  // Expected, catalogue drops what was recorded from it (DEC-ED-40); read as Known or A problem, catalogue marks it as
-  // an issue or no longer (DEC-UX-397).
-  app.put<{ Params: { id: string; probe: string }; Body: unknown }>('/resources/:id/eda/probes/:probe/readings', async (request, reply) => {
+  // Marks a result Seen, or no longer, by who works on the EDA (FR-ED-32); the EDA as it is after. What a result
+  // shows is kept as a Note of the Resource, in catalogue (DEC-RC-45): Seen changes nothing there.
+  app.put<{ Params: { id: string; probe: string }; Body: unknown }>('/resources/:id/eda/probes/:probe/seen', async (request, reply) => {
     const probe = request.params.probe;
     if (!isProbe(probe)) return reply.code(404).send(NO_PROBE);
-    const asked = parseReading(request.body);
+    const asked = parseSeen(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
       const source = await sourceOf(request);
@@ -706,41 +682,20 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (!eda) return reply.code(404).send(NO_EDA);
       const last = (await edas.state(eda.id)).lastRuns.find((run) => run.probe === probe);
       if (!last?.results.some((result) => result.subject === asked.subject)) {
-        return reply.code(404).send({ error: 'not_found', message: `This EDA-Probe has no result for ${asked.subject === '' ? 'the table as a whole' : asked.subject} to read.` });
+        return reply.code(404).send({ error: 'not_found', message: `This EDA-Probe has no result for ${asked.subject === '' ? 'the table as a whole' : asked.subject}.` });
       }
-      const by = whoOf(request);
-      await edas.read(eda.id, { probe, subject: asked.subject, reading: asked.reading, by });
-      const field = asked.subject === '' ? null : asked.subject;
-      // Read as Expected, what was recorded from it drops from the Resource Card, issues too (DEC-ED-40). The reading
-      // stays kept when catalogue does not take it: the next Expected asks again.
-      if (asked.reading === 'expected') {
-        try {
-          const dropped = await catalogue.drop(source.resource.id, { probe, field }, by);
-          if (dropped.gaps + dropped.pitfalls > 0) request.log.info({ resource: source.resource.id, probe, field, ...dropped }, 'What was recorded from a result read as Expected was dropped');
-        } catch (error) {
-          request.log.error({ err: error, resource: source.resource.id, probe, field }, 'catalogue did not drop what was recorded from a result read as Expected; the next Expected asks again');
-        }
-      } else {
-        // Read as A problem, what was recorded from it is an issue; read as Known, no longer, at once (DEC-UX-397). The
-        // reading stays kept when catalogue does not take it: the next Known or A problem asks again.
-        const issue = asked.reading === 'problem';
-        try {
-          const changed = await catalogue.issue(source.resource.id, { probe, field, issue }, by);
-          if (changed.gaps + changed.pitfalls > 0) request.log.info({ resource: source.resource.id, probe, field, issue, ...changed }, 'What was recorded from a result was marked as an issue, or no longer');
-        } catch (error) {
-          request.log.error({ err: error, resource: source.resource.id, probe, field, issue }, 'catalogue did not mark what was recorded from a result as an issue, or no longer; the next reading asks again');
-        }
-      }
+      if (asked.seen) await edas.see(eda.id, { probe, subject: asked.subject, by: whoOf(request) });
+      else await edas.unsee(eda.id, probe, asked.subject);
       return await settle(request, source, eda);
     } catch (error) {
       return unavailable(error, reply, request);
     }
   });
 
-  // Takes a field out of an EDA-Probe added to the EDA (DEC-ED-40, DEC-UX-386): it is no longer set on it, its result
-  // no longer shows or counts, and its run stays kept; what was recorded from that result drops from the Resource Card,
-  // issues too, first, so that nothing changes when catalogue does not take it. The Grain holds keeps the fields of the
-  // grain, the Resource's own (DEC-UX-397). An EDA-Probe left with no field stays added. The EDA as it is after.
+  // Takes a field out of an EDA-Probe added to the EDA (DEC-UX-386): it is no longer set on it, its result no longer
+  // shows or counts, and its run stays kept. The Notes written from that result stay on the Resource (DEC-RC-45). The
+  // Grain holds keeps the fields of the grain, the Resource's own (DEC-UX-397). An EDA-Probe left with no field stays
+  // added. The EDA as it is after.
   app.delete<{ Params: { id: string; probe: string; field: string } }>('/resources/:id/eda/probes/:probe/fields/:field', async (request, reply) => {
     const probe = request.params.probe;
     if (!isProbe(probe)) return reply.code(404).send(NO_PROBE);
@@ -760,22 +715,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const segments = segmentsOf(added.params).map(segmentSubject);
       if (!added.fields.includes(field) && !segments.includes(field)) return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });
 
-      // What was recorded from its result drops first, and from those of the segments that go with a field
-      // (DEC-ED-71): when catalogue does not take it, the field stays and the User tries again (503).
-      const by = whoOf(request);
       const runner = RUNNERS[probe];
-      const left = new Set(segmentsOf(runner?.paramsWithout?.(added.params, field) ?? added.params).map(segmentSubject));
-      const going = [field, ...segments.filter((subject) => subject !== field && !left.has(subject))];
-      const dropped = { gaps: 0, pitfalls: 0 };
-      for (const subject of going) {
-        const one = await catalogue.drop(source.resource.id, { probe, field: subject, reason: 'removed' }, by);
-        dropped.gaps += one.gaps;
-        dropped.pitfalls += one.pitfalls;
-      }
       const removed = await edas.removeField(eda.id, probe, field, (params) => runner?.paramsWithout?.(params, field) ?? params);
       if (removed === 'not_added') return reply.code(409).send({ error: 'not_added', message: `${name} is not added to this EDA.` });
       if (removed === 'not_set') return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });
-      request.log.info({ resource: source.resource.id, probe, field, ...dropped }, 'A field was taken out of an EDA-Probe, and what was recorded from its result dropped');
+      request.log.info({ resource: source.resource.id, probe, field }, 'A field was taken out of an EDA-Probe');
       return await settle(request, source, eda);
     } catch (error) {
       return unavailable(error, reply, request);

@@ -5,6 +5,8 @@ import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { migrations } from './migrations/index.js';
 import * as pitfallsAsItems from './migrations/0032-pitfalls-as-items.js';
+import * as notesMove from './migrations/0034-notes.js';
+import * as notesGoneFields from './migrations/0035-notes-gone-fields.js';
 
 // A Postgres to run against: CI starts one; locally, set DATAHUB_TEST_DATABASE_URL.
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -361,7 +363,7 @@ describe.skipIf(!url)('catalogue migrations', () => {
       sql<{ id: string }>`insert into messages (type, subject_kind, subject_id, writer_id, params, state) values ('MSG-CNV-05', ${kind}, ${kind === 'resource' ? id : 'q-2'}, 'u-dirk', '{"outcome": "accepted"}'::jsonb, null) returning id`.execute(admin.db);
     const onResource = (await decision('resource')).rows[0]!.id;
     const onQuery = (await decision('query')).rows[0]!.id;
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0034'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0033-list-requests', 'Success']]);
     const about = await sql<{ id: string; about: string | null }>`select id, params->>'about' as about from messages where id in (${onResource}, ${onQuery})`.execute(admin.db);
     expect(Object.fromEntries(about.rows.map((row) => [row.id, row.about]))).toEqual({ [onResource]: 'description', [onQuery]: null });
@@ -383,5 +385,192 @@ describe.skipIf(!url)('catalogue migrations', () => {
       sql`insert into messages (type, subject_kind, subject_id, writer_id, params, state) values ('MSG-QRY-01', 'query', 'q-3', ${writer}, '{}'::jsonb, 'waiting')`.execute(admin.db);
     await query('u-an');
     await expect(query('u-an')).rejects.toThrow(/messages_one_waiting_request/);
+  });
+
+  it('moves to Notes: the Known Gaps become Gaps with their scope, the pitfalls one text, and what the EDA recorded a Note of that origin (DEC-RC-43, DEC-RC-45)', async () => {
+    const resource = async (key: string, modelType: string | null = null) =>
+      (
+        await sql<{ id: string }>`insert into resources (key, display_name, name, requested_name, resource_type, project_id, node_id, level, model_type)
+          values (${key}, ${key}, ${key}, ${key}, 'model', 'dbt-prod', ${`model.p.${key}`}, 2, ${modelType}) returning id`.execute(admin.db)
+      ).rows[0]!.id;
+    const id = async (key: string) => (await sql<{ id: string }>`select id from resources where key = ${key}`.execute(admin.db)).rows[0]!.id;
+    const [journey, unlogged, blank] = [await id('p.d.journey'), await id('p.d.unlogged'), await id('p.d.blank')];
+    // A Resource of leads per week: an aggregate whose period is week_start, its Date Field from its table type.
+    const leads = await resource('p.d.lead_weeks', 'aggregate');
+    const field = (resourceId: string, name: string, position: number, type: string) =>
+      sql`insert into resource_fields (resource_id, name, position, data_type) values (${resourceId}, ${name}, ${position}, ${type})`.execute(admin.db);
+    await field(leads, 'week_start', 1, 'DATE');
+    await field(leads, 'lead_source', 2, 'STRING');
+    await field(leads, 'lead_count', 3, 'INT64');
+    await field(leads, 'score', 4, 'FLOAT64');
+    await sql`insert into resource_type_fields (resource_id, field, role, origin) values (${leads}, 'week_start', 'period', 'here')`.execute(admin.db);
+    // A Resource without any date field to hold a period on.
+    const plain = await resource('p.d.plain');
+    await field(plain, 'agent_id', 1, 'STRING');
+
+    const gap = (resourceId: string, text: string, scope: object | null, eda: object | null = null, issue = false, by: [string, string, string] | null = null) =>
+      sql`insert into known_gaps (resource_id, text, scope, eda, issue, added_by, added_by_name, added_at)
+        values (${resourceId}, ${text}, ${scope === null ? null : JSON.stringify(scope)}::jsonb, ${eda === null ? null : JSON.stringify(eda)}::jsonb, ${issue},
+          ${by?.[0] ?? null}, ${by?.[1] ?? null}, ${by?.[2] ?? null})`.execute(admin.db);
+    const jan: [string, string, string] = ['u-jan', 'Jan Peeters', '2026-11-10T09:00:00Z'];
+    const an: [string, string, string] = ['u-an', 'An Claes', '2026-11-20T14:00:00Z'];
+    // As they were in prod: free text, two lines, without who added it.
+    await gap(leads, 'No partner leads before March.\nThey were loaded from April 2025 on.', null);
+    // A period on the Date Field of the Resource, rows one of two sources, and the field it concerns.
+    await gap(leads, 'No partner or fair leads in the first two months of 2025.', { period: { from: '2025-01-01', to: '2025-02-28' }, rows: { field: 'lead_source', is: 'oneOf', values: ['partner', 'fair'] }, fields: ['lead_count'] }, null, false, jan);
+    // A period open at its start on a date field it names, rows one value of a number; one day; rows empty.
+    await gap(leads, 'Scores of 1.5 were guessed until 2025.', { period: { from: null, to: '2024-12-31', dateField: 'week_start' }, rows: { field: 'score', is: 'oneOf', values: ['1.5'] } }, null, false, jan);
+    await gap(leads, 'No source on the day of the migration.', { period: { from: '2026-10-21', to: '2026-10-21' }, rows: { field: 'lead_source', is: 'empty' } }, null, false, an);
+    // A period on a Resource without a date field: it stays in words.
+    await gap(plain, 'Agents were not loaded in 2024.', { period: { from: '2024-01-01', to: '2024-12-31' } }, null, false, an);
+    // Recorded from the EDA: a Known Gap, and one read as A problem, with the Signal its writer sent with it.
+    await gap(leads, 'Fair leads have no source before 2025.', { fields: ['lead_source'] }, { probe: 'distributionOfCategories', field: 'lead_source' }, false, an);
+    await gap(leads, 'Partner leads count twice.', null, { probe: 'distributionOfCategories', field: 'lead_source' }, true, an);
+    const signal = (writer: string, at: string, on = leads) =>
+      sql<{ id: string }>`insert into messages (type, subject_kind, subject_id, writer_id, params, state, created_at)
+        values ('MSG-CNV-03', 'resource', ${on}, ${writer}, '{}'::jsonb, 'open', ${at}) returning id`.execute(admin.db);
+    const sent = (await signal('u-an', '2026-11-20T14:00:05Z')).rows[0]!.id;
+    await signal('u-jan', '2026-11-20T14:00:02Z');
+    await signal('u-an', '2026-11-20T16:00:00Z');
+    // The pitfalls of the leads as items, and two recorded from the EDA, one of them an issue.
+    const pitfall = (text: string, eda: object | null = null, issue = false) =>
+      sql`insert into pitfalls (resource_id, text, eda, issue, added_by, added_by_name, added_at) values (${leads}, ${text}, ${eda === null ? null : JSON.stringify(eda)}::jsonb, ${issue}, 'u-an', 'An Claes', ${an[2]})`.execute(admin.db);
+    await pitfall('A week runs **Monday to Sunday**.');
+    await pitfall('Do not add up **lead_count** over sources.');
+    await pitfall('One row per week and source.', { probe: 'grainHolds', field: null });
+    await pitfall('Partner leads count twice in **lead_count**.', { probe: 'volumeOverTime', field: 'week_start' }, true);
+
+    const results = await migrate({ db: admin.db, schema, migrations: before('0035'), serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0034-notes', 'Success']]);
+
+    // The pitfalls one text, its items in their order joined by a blank line; what the EDA recorded is not in it.
+    const texts = await sql<{ id: string; pitfalls: string }>`select id, pitfalls from resources where id in (${journey}, ${unlogged}, ${blank}, ${leads})`.execute(admin.db);
+    expect(Object.fromEntries(texts.rows.map((row) => [row.id, row.pitfalls]))).toEqual({
+      [journey]: expect.stringContaining('**The current week is not complete.**'),
+      [unlogged]: 'Do not average the position.',
+      [blank]: '',
+      [leads]: 'A week runs **Monday to Sunday**.\n\nDo not add up **lead_count** over sources.',
+    });
+
+    const notes = await sql<Record<string, unknown>>`
+      select number, resource_id, type, status, title, body, conditions, about, origin, eda_probe, eda_field, eda_run_id, signal_id, added_by_name, added_at
+      from notes order by number`.execute(admin.db);
+    const made = notes.rows.map(({ number: _number, ...note }) => note);
+    const note = (resourceId: string, type: string, title: string, rest: Record<string, unknown> = {}) => ({
+      resourceId: resourceId,
+      type,
+      status: type === 'observation' ? null : 'open',
+      title,
+      body: '',
+      conditions: [],
+      about: [],
+      origin: 'web',
+      edaProbe: null,
+      edaField: null,
+      edaRunId: null,
+      signalId: null,
+      addedByName: null,
+      addedAt: null,
+      ...rest,
+    });
+    const byAn = { addedByName: 'An Claes', addedAt: new Date(an[2]) };
+    const byJan = { addedByName: 'Jan Peeters', addedAt: new Date(jan[2]) };
+    const lead = { origin: 'eda', edaProbe: 'distributionOfCategories', edaField: 'lead_source', ...byAn };
+    expect(made).toEqual([
+      // The Known Gap of the tests before, with who added it; where in the EDA it came from went with 0032 down.
+      note(journey, 'gap', 'No partner leads before March.', { addedByName: 'An Claes', addedAt: expect.any(Date) }),
+      note(leads, 'gap', 'No partner leads before March.', { body: 'No partner leads before March.\nThey were loaded from April 2025 on.' }),
+      note(leads, 'gap', 'No partner or fair leads in the first two months of 2025.', {
+        conditions: [
+          { field: 'week_start', operator: 'between', values: ['2025-01-01', '2025-02-28'] },
+          { field: 'lead_source', operator: 'in', values: ['partner', 'fair'] },
+        ],
+        about: ['lead_count'],
+        ...byJan,
+      }),
+      note(leads, 'gap', 'Scores of 1.5 were guessed until 2025.', {
+        conditions: [
+          { field: 'week_start', operator: 'le', values: ['2024-12-31'] },
+          { field: 'score', operator: 'eq', values: [1.5] },
+        ],
+        ...byJan,
+      }),
+      note(leads, 'gap', 'No source on the day of the migration.', {
+        conditions: [
+          { field: 'week_start', operator: 'eq', values: ['2026-10-21'] },
+          { field: 'lead_source', operator: 'isNull', values: [] },
+        ],
+        ...byAn,
+      }),
+      note(plain, 'gap', 'Agents were not loaded in 2024.', { body: 'Holds from 2024-01-01 until 2024-12-31; the Known Gap it was made from named no date field for its period.', ...byAn }),
+      note(leads, 'gap', 'Fair leads have no source before 2025.', { about: ['lead_source'], ...lead }),
+      note(leads, 'issue', 'Partner leads count twice.', { about: ['lead_source'], signalId: sent, ...lead }),
+      note(leads, 'observation', 'One row per week and source.', { origin: 'eda', edaProbe: 'grainHolds', ...byAn }),
+      note(leads, 'issue', 'Partner leads count twice in **lead_count**.', { origin: 'eda', edaProbe: 'volumeOverTime', edaField: 'week_start', about: ['week_start'], ...byAn }),
+    ]);
+    // Each in the Log of its Resource, with its code.
+    const numbers = notes.rows.map((row) => row.number as string);
+    const logged = await sql<{ code: string; from: string }>`select params ->> 'code' as code, params ->> 'from' as from from resource_log where log_id = 'NTE-008' order by id`.execute(admin.db);
+    expect(logged.rows.map((row) => row.code)).toEqual(['GAP', 'GAP', 'GAP', 'GAP', 'GAP', 'GAP', 'GAP', 'ISS', 'OBS', 'ISS'].map((prefix, place) => `${prefix}-${numbers[place]}`));
+    expect(logged.rows.map((row) => row.from)).toEqual([...Array(8).fill('knownGap'), 'pitfall', 'pitfall']);
+    const tables = await sql<{ name: string }>`select table_name as name from information_schema.tables where table_schema = ${schema} and table_name in ('known_gaps', 'pitfalls')`.execute(admin.db);
+    expect(tables.rows).toEqual([]);
+
+    // The rules of a Note: a status of its type, a title of one line, an origin with what it needs; never deleted, its
+    // number, Resource, type and origin fixed, and once removed, it stays as it was.
+    const insert = (type: string, status: string | null, title = 'A Note.', origin = 'web', probe: string | null = null) =>
+      sql<{ number: string }>`insert into notes (resource_id, type, status, title, origin, eda_probe) values (${leads}, ${type}, ${status}, ${title}, ${origin}, ${probe}) returning number`.execute(admin.db);
+    await expect(insert('gap', 'fixed')).rejects.toThrow(/notes_status_of_type/);
+    await expect(insert('observation', 'open')).rejects.toThrow(/notes_status_of_type/);
+    await expect(insert('issue', 'open', 'Two\nlines.')).rejects.toThrow(/check/);
+    await expect(insert('issue', 'open', 'From the EDA.', 'eda')).rejects.toThrow(/notes_from_eda/);
+    await expect(insert('issue', 'open', 'By hand.', 'web', 'grainHolds')).rejects.toThrow(/notes_from_eda/);
+    const fresh = (await insert('issue', 'wontfix')).rows[0]!.number;
+    expect(Number(fresh)).toBeGreaterThan(Number(numbers.at(-1)));
+    await expect(sql`delete from notes where number = ${fresh}`.execute(admin.db)).rejects.toThrow(/never deleted/);
+    await expect(sql`update notes set type = 'gap', status = 'open' where number = ${fresh}`.execute(admin.db)).rejects.toThrow(/stay as it was written/);
+    await sql`update notes set removed_by = 'u-an', removed_by_name = 'An Claes', removed_at = now() where number = ${fresh}`.execute(admin.db);
+    await expect(sql`update notes set title = 'Changed.' where number = ${fresh}`.execute(admin.db)).rejects.toThrow(/stays as it was removed/);
+    await expect(sql`update notes set removed_at = null, removed_by_name = null where number = ${fresh}`.execute(admin.db)).rejects.toThrow(/stays as it was removed/);
+    // A Signal deleted leaves the Note, without it.
+    await sql`delete from messages where id = ${sent}`.execute(admin.db);
+    expect((await sql<{ signalId: string | null }>`select signal_id from notes where number = ${numbers[7]}`.execute(admin.db)).rows).toEqual([{ signalId: null }]);
+
+    // Down: back to Known Gaps and pitfall items as far as they can be told back, the removed Note left out; up again,
+    // Notes once more, numbered on from where the sequence was, as a number is never given twice.
+    await notesMove.down(admin.db);
+    expect(await count('known_gaps')).toBe(9);
+    const items = await sql<{ text: string; eda: unknown }>`select text, eda from pitfalls where resource_id = ${leads} order by id`.execute(admin.db);
+    expect(items.rows).toEqual([
+      { text: 'A week runs **Monday to Sunday**.\n\nDo not add up **lead_count** over sources.', eda: null },
+      { text: 'One row per week and source.', eda: { probe: 'grainHolds', field: null } },
+    ]);
+    await notesMove.up(admin.db);
+    expect(await count('notes')).toBe(10);
+    expect(Number((await sql<{ number: string }>`select min(number) as number from notes`.execute(admin.db)).rows[0]!.number)).toBeGreaterThan(Number(fresh));
+  });
+
+  it('keeps the fields that made Data Hub remove a Note, and keeps them, and who removed it, once it is removed (DEC-UX-425)', async () => {
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0035-notes-gone-fields', 'Success']]);
+    const numbers = (await sql<{ number: string }>`select number from notes where removed_at is null order by number limit 2`.execute(admin.db)).rows.map((row) => row.number);
+    const [byDataHub, byHand] = [numbers[0]!, numbers[1]!];
+    // Only on a removed Note, and never empty.
+    await expect(sql`update notes set gone_fields = '{lead_source}' where number = ${byDataHub}`.execute(admin.db)).rejects.toThrow(/notes_gone_fields/);
+    await expect(sql`update notes set removed_by = 'datahub', removed_by_name = 'Data Hub', removed_at = now(), gone_fields = '{}' where number = ${byDataHub}`.execute(admin.db)).rejects.toThrow(/notes_gone_fields/);
+    await sql`update notes set removed_by = 'datahub', removed_by_name = 'Data Hub', removed_at = now(), gone_fields = '{lead_source}' where number = ${byDataHub}`.execute(admin.db);
+    await sql`update notes set removed_by = 'u-an', removed_by_name = 'An Claes', removed_at = now() where number = ${byHand}`.execute(admin.db);
+    // Removed, who removed it and why stay as they are.
+    await expect(sql`update notes set gone_fields = '{week_start}' where number = ${byDataHub}`.execute(admin.db)).rejects.toThrow(/stays as it was removed/);
+    await expect(sql`update notes set removed_by = 'u-jan' where number = ${byHand}`.execute(admin.db)).rejects.toThrow(/stays as it was removed/);
+    await expect(sql`update notes set gone_fields = '{week_start}' where number = ${byHand}`.execute(admin.db)).rejects.toThrow(/stays as it was removed/);
+
+    // Down: the fields go, the Note stays removed by Data Hub, by name; up again, none is known.
+    await notesGoneFields.down(admin.db);
+    const columns = await sql<{ name: string }>`select column_name as name from information_schema.columns where table_schema = ${schema} and table_name = 'notes' and column_name = 'gone_fields'`.execute(admin.db);
+    expect(columns.rows).toEqual([]);
+    expect((await sql<{ name: string }>`select removed_by_name as name from notes where number = ${byDataHub}`.execute(admin.db)).rows).toEqual([{ name: 'Data Hub' }]);
+    await notesGoneFields.up(admin.db);
+    expect((await sql<{ fields: string[] | null }>`select gone_fields as fields from notes where number = ${byDataHub}`.execute(admin.db)).rows).toEqual([{ fields: null }]);
   });
 });

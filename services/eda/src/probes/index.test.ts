@@ -18,7 +18,7 @@ describe('what an EDA-Probe is set on when it runs (DEC-ED-13, DEC-ED-17)', () =
 
   it('takes the fields chosen, of the kind it reads, in the order of the Resource Card', () => {
     expect(settingOf('nullsPerKeyField', WEEKLY, { fields: ['lead_origin', 'week_start'] })).toEqual({ fields: ['week_start', 'lead_origin'], params: {} });
-    expect(settingOf('volumeOverTime', WEEKLY, { fields: ['loaded_at', 'week_start'], params: { measure: null } })).toEqual({ fields: ['week_start', 'loaded_at'], params: { measure: null } });
+    expect(settingOf('volumeOverTime', WEEKLY, { fields: ['loaded_at', 'week_start'] })).toEqual({ fields: ['week_start', 'loaded_at'], params: {} });
     expect(settingOf('distributionOfNumbers', WEEKLY, { fields: ['unique_applicants', 'lead_count'] })).toEqual({ fields: ['lead_count', 'unique_applicants'], params: {} });
     expect(settingOf('distributionOfNumbers', WEEKLY, { fields: ['lead_channel'] })).toEqual({ problem: 'invalid', message: 'lead_channel is not a number, which Distribution of numbers is set on.' });
     expect(settingOf('volumeOverTime', WEEKLY, { fields: ['lead_count'] })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/not a date/) });
@@ -35,11 +35,12 @@ describe('what an EDA-Probe is set on when it runs (DEC-ED-13, DEC-ED-17)', () =
 
   it('checks the parameters of each, and that a probe without any gets none', () => {
     expect(settingOf('grainHolds', WEEKLY, { params: { deep: true } })).toEqual({ problem: 'invalid', message: 'This EDA-Probe has no parameter deep.' });
-    expect(settingOf('volumeOverTime', WEEKLY, { params: { measure: 'unique_applicants' } })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/role addsUp/) });
-    expect(settingOf('volumeOverTime', LEADS, { params: { measure: 'price' } })).toMatchObject({ problem: 'invalid', message: 'Only an aggregate or a fact has a field that adds up.' });
-    // Saturdays and Sundays may be empty is gone: a setting kept from before is dropped (DEC-ED-59).
+    // The measure (DEC-ED-81) and Saturdays and Sundays may be empty (DEC-ED-59) are gone: a setting kept from before is dropped.
+    expect(settingOf('volumeOverTime', WEEKLY, { params: { measure: 'unique_applicants' } })).toEqual({ fields: ['week_start'], params: {} });
     expect(settingOf('volumeOverTime', LEADS, { params: { mayBeEmpty: 'weekends' } })).toEqual({ fields: ['created_at'], params: {} });
-    expect(settingOf('dateRange', WEEKLY, { params: { unit: 'month' } })).toEqual({ problem: 'invalid', message: 'This EDA-Probe has no parameter unit.' });
+    expect(settingOf('volumeOverTime', LEADS, { params: { unit: 'week' } })).toEqual({ problem: 'invalid', message: 'Volume over time has no parameter unit.' });
+    expect(settingOf('dateRange', WEEKLY, { params: { unit: 'month' } })).toEqual({ problem: 'invalid', message: 'Date range has no parameter unit.' });
+    expect(settingOf('dateRange', WEEKLY, { params: { behind: { week_start: 'aMonth' } } })).toEqual({ fields: ['week_start'], params: { behind: { week_start: 'aMonth' } } });
     expect(settingOf('distributionOfCategories', WEEKLY, { params: { weighedBy: null } })).toEqual({ fields: ['lead_source', 'lead_channel'], params: { weighedBy: null } });
     expect(settingOf('distributionOfCategories', WEEKLY, { params: { weighedBy: 'unique_applicants' } })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/a unique count never adds up/) });
     expect(settingOf('distributionOfCategories', LEADS, { params: { weighedBy: 'price' } })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/Only an aggregate or a fact/) });

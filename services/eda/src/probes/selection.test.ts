@@ -63,6 +63,21 @@ describe('a selection in a request (OP-ED-12)', () => {
     expect(parseSelection({ where: [{ kind: 'range', field: 'lead_count', from: true }] })).toMatch(/^Condition 1, range, has from, before or both/);
   });
 
+  it('takes a whole number as the text of its digits too, so that an id beyond 2^53 keeps every one (DEC-ED-115)', () => {
+    const check = (where: unknown[]) => checkSelection({ where } as Selection, WIDER);
+    expect(
+      check([
+        { kind: 'equals', field: 'lead_count', value: '9007199254740993' },
+        { kind: 'notOneOf', field: 'lead_count', values: ['9007199254740993', '-1', 7] },
+        { kind: 'range', field: 'lead_count', from: '9007199254740992', before: '9007199254740993' },
+      ]),
+    ).toBeNull();
+    // Only the digits of a value its type holds: no fraction for a whole number, nothing beyond an INT64, no SQL.
+    expect(check([{ kind: 'equals', field: 'lead_count', value: '1.5' }])).toBe('lead_count equals a number.');
+    expect(check([{ kind: 'equals', field: 'lead_count', value: '9223372036854775808' }])).toBe('lead_count equals a number.');
+    expect(check([{ kind: 'notOneOf', field: 'lead_count', values: ['1) or (1=1'] }])).toBe('The values of lead_count are each a number.');
+  });
+
   it('takes only fields of the Resource, and values of the kind of their field', () => {
     const check = (where: unknown[]) => checkSelection({ where } as Selection, WIDER);
     expect(check([])).toBeNull();
@@ -100,6 +115,7 @@ describe('a selection in a request (OP-ED-12)', () => {
     expect(check([{ kind: 'range', field: 'week_start', from: 20260105 }])).toBe('The range of week_start is of days, YYYY-MM-DD.');
     expect(check([{ kind: 'range', field: 'lead_count', from: '0) or (1=1' }])).toBe('The range of lead_count is of numbers.');
     expect(check([{ kind: 'range', field: 'lead_count', from: 100, before: 9 }])).toBe('In the range of lead_count, from comes before before.');
+    expect(check([{ kind: 'range', field: 'lead_count', from: '9007199254740993', before: '9007199254740992' }])).toBe('In the range of lead_count, from comes before before.');
     expect(check([{ kind: 'range', field: 'week_start', from: '2026-02-02', before: '2026-02-02' }])).toBe('In the range of week_start, from comes before before.');
   });
 });
@@ -173,12 +189,8 @@ describe('every EDA-Probe runs on a selection of rows (OP-ED-12)', () => {
 
   it('on a table without a filter on its partitions, the conditions are its where', () => {
     const nulls = RUNNERS.nullsPerKeyField?.sql({ source: LEADS, fields: ['channel'], params: {}, today: '2026-11-21', selection: { where: [{ kind: 'equals', field: 'channel', value: 'web' }] } });
-    expect(nulls).toBe(`-- EDA-Probe nullsPerKeyField on Leads: aggregates only (TR-ED-03)
-select
-  count(*) as row_count,
-  countif(\`channel\` is null) as empty_0
-from \`immoscoop-dataplatform.dbt_prod_stacks.leads\`
-where \`channel\` = 'web'`);
+    expect(nulls).toContain("  ]) as eda_key\n  where `channel` = 'web'\n  group by 1, 2\n");
+    expect(nulls?.match(/where `channel` = 'web'/g)).toHaveLength(1);
   });
 
   it('says nothing by the lists of its EDA when given, else by what Data Hub proposes', () => {

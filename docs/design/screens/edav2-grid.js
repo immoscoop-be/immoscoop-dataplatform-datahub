@@ -7,6 +7,7 @@
 window.EDAV2 = (() => {
   // The catalogue of EDA-Probes, per EDA-Step, with for each model type whether it is Must (M), Should (S), Could (C)
   // or not offered (-), in the order event, state, fact, dimension, aggregate, other; and the fields it applies to.
+  // Where gaps cluster is gone: Nulls shows where the empty rows of a field gather (DEC-ED-95).
   const STEPS = ['Basis', 'Gaps', 'Weight', 'Correctness', 'Relations between fields'];
   const TYPES = ['event', 'state', 'fact', 'dimension', 'aggregate', 'other'];
   const isDate = (f) => f.kind === 'date';
@@ -24,11 +25,9 @@ window.EDAV2 = (() => {
     { id: 'changes', name: 'How often things change', step: 'Basis', level: '-C----', on: (f) => f.updated,
       about: 'How often a row changes over its life, from the date it was last updated.' },
     { id: 'nulls', name: 'Nulls', step: 'Gaps', level: 'MMMMMM', on: () => true,
-      about: 'How many rows leave the field empty.' },
+      about: 'How many rows leave the field empty, and what those rows have in common: a source, a period, a product.' },
     { id: 'disguised', name: 'Disguised nulls', step: 'Gaps', level: 'MMMMMM', on: (f) => f.kind !== 'boolean',
       about: 'Values that look filled but stand for nothing, such as unknown, n/a, 0 or an empty text.' },
-    { id: 'cluster', name: 'Where gaps cluster', step: 'Gaps', level: 'SSSCSC', on: () => true,
-      about: 'Where the empty values of the field gather: in some periods or segments, rather than spread evenly.' },
     { id: 'numbers', name: 'Distribution of numbers', step: 'Weight', level: 'MMMMMM', on: isNum,
       about: 'How the numbers of the field spread: in bins, with the median, the mean and the tail.' },
     { id: 'categories', name: 'Distribution of categories', step: 'Weight', level: 'MMMMMM', on: isText,
@@ -64,20 +63,27 @@ window.EDAV2 = (() => {
   ];
   const LEVEL = { M: 'Needed', S: 'Suggested', C: 'On request' };
 
-  // The states of a cell, in the three groups of the legend; does not apply is no filter.
+  // The states of a cell, in the three groups of the legend; does not apply is no filter. Since DEC-ED-78 the result of
+  // an EDA-Probe on a field is the Notes written on it: a cell that ran takes the state of its strongest Note in force,
+  // an Issue, then a Gap, then an Observation; without one it is To read, or Seen once looked at. The icons of the
+  // Notes are those of their chip (OP-UX-156); Needed and To read changed icon so that they do not look like a Gap or
+  // an Observation.
   const STATES = {
-    needed: { icon: 'ph ph-circle-dashed', label: 'Needed', title: 'Not applied, needed for 4 · Explored' },
-    toread: { icon: 'ph-fill ph-eye', label: 'To read', title: 'Ran, waits for your reading' },
-    problem: { icon: 'ph-fill ph-flag', label: 'A problem', title: 'Read as A problem' },
+    needed: { icon: 'ph ph-plus-circle', label: 'Needed', title: 'Not applied, needed for 4 · Explored' },
+    toread: { icon: 'ph-fill ph-circle', label: 'To read', title: 'Ran, not looked at yet' },
+    iss: { icon: 'ph-fill ph-warning', label: 'Issue', title: 'An Issue in force, written on its result' },
+    gap: { icon: 'ph ph-circle-dashed', label: 'Gap', title: 'A Gap in force, written on its result' },
+    obs: { icon: 'ph-fill ph-eye', label: 'Observation', title: 'An Observation, written on its result' },
+    seen: { icon: 'ph-fill ph-check-circle', label: 'Seen', title: 'Looked at, and fine without a Note' },
     nothing: { icon: 'ph ph-check', label: 'Nothing found', title: 'Ran, nothing found: Data Hub\'s check, no reading needed' },
-    expected: { icon: 'ph-fill ph-check-circle', label: 'Expected', title: 'Read as Expected' },
-    known: { icon: 'ph-fill ph-bookmark-simple', label: 'Known', title: 'Read as Known' },
     open: { icon: 'ph ph-circle', label: 'Not applied', title: 'Not applied' },
     changed: { icon: 'ph ph-arrow-clockwise', label: 'Changed since its run', title: 'Its settings changed since it ran on this field: run it again' },
     notrun: { icon: 'ph ph-hourglass-medium', label: 'Not run', title: 'Applied, not run yet' },
     na: { icon: 'ph-fill ph-dot-outline', label: 'Does not apply', title: 'Does not apply to this field' },
   };
-  const GROUPS = [['Needs you', ['needed', 'toread', 'problem']], ['Fine', ['nothing', 'expected', 'known']], ['Not done yet', ['open', 'changed', 'notrun']]];
+  // An open Issue needs you, as A problem did; a Gap and an Observation are written down, as Known was.
+  const GROUPS = [['Needs you', ['needed', 'toread', 'iss']], ['Done', ['gap', 'obs', 'seen', 'nothing']], ['Not done yet', ['open', 'changed', 'notrun']]];
+  const NOTE_STATES = ['iss', 'gap', 'obs'];
   const icon = (s) => `<i class="st st-${s} ${STATES[s].icon}" aria-hidden="true"></i>`;
   const KIND = { date: 'date', text: 'text', id: 'identifier', number: 'number', boolean: 'yes or no' };
 
@@ -97,15 +103,46 @@ window.EDAV2 = (() => {
         { name: 'lead_count', kind: 'number', key: true },
         { name: 'unique_applicants', kind: 'number' },
       ],
+      // A cell holds how far it got: needed, open, notrun, changed, or once it ran, toread, seen or nothing. Its Notes
+      // in force decide what it shows once it ran.
       cells: {
-        week_start: { daterange: 'expected', volume: 'problem', nulls: 'expected', disguised: 'nothing', impossible: 'nothing' },
-        loaded_at: { daterange: 'nothing', volume: 'changed' },
-        lead_source: { nulls: 'nothing', disguised: 'toread', categories: 'expected', impossible: 'needed', relationships: 'expected' },
-        office_id: { nulls: 'notrun', relationships: 'known' },
-        lead_count: { nulls: 'nothing', disguised: 'nothing', numbers: 'toread', impossible: 'expected', spread: 'needed' },
-        unique_applicants: { numbers: 'known' },
+        week_start: { daterange: 'seen', volume: 'seen', nulls: 'seen', disguised: 'nothing', impossible: 'nothing' },
+        loaded_at: { daterange: 'nothing' },
+        lead_source: { nulls: 'seen', disguised: 'toread', categories: 'seen', impossible: 'needed', relationships: 'seen' },
+        office_id: { nulls: 'notrun', disguised: 'changed', relationships: 'seen' },
+        lead_count: { nulls: 'nothing', disguised: 'nothing', numbers: 'seen', impossible: 'seen', spread: 'needed' },
+        unique_applicants: { numbers: 'seen' },
       },
-      groups: [{ probe: 'grain', fields: ['week_start', 'lead_source'], state: 'expected' }],
+      groups: [{ probe: 'grain', fields: ['week_start', 'lead_source'], state: 'seen' }],
+      // The Notes of the Resource (DEC-RC-37 to DEC-RC-42); those from an EDA-Probe on a field colour its cell.
+      notes: [
+        { n: 232, type: 'iss', status: 'open', title: 'The 412 leads of partner in the week of 13 Oct 2025 are loaded twice',
+          where: [{ field: 'week_start', op: 'eq', values: ['2025-10-13'] }, { field: 'lead_source', op: 'eq', values: ['partner'] }], about: ['lead_count'],
+          origin: { kind: 'eda', probe: 'numbers', field: 'lead_count' }, by: 'An Claes', at: '2026-11-25' },
+        { n: 231, type: 'obs', title: 'A few sources bring most of the leads: the mean says little about a week',
+          where: [], about: ['lead_count'], origin: { kind: 'eda', probe: 'numbers', field: 'lead_count' }, by: 'An Claes', at: '2026-11-25' },
+        { n: 230, type: 'obs', title: 'An applicant counts once a week: over several weeks, the same applicant counts again',
+          where: [], about: ['unique_applicants'], origin: { kind: 'eda', probe: 'numbers', field: 'unique_applicants' }, by: 'An Claes', at: '2026-11-25' },
+        { n: 229, type: 'gap', status: 'open', title: 'Eleven offices closed in 2024 have no row in Offices',
+          where: [{ field: 'week_start', op: 'le', values: ['2024-12-30'] }], about: ['office_id'], origin: { kind: 'eda', probe: 'relationships', field: 'office_id' }, by: 'An Claes', at: '2026-11-24' },
+        { n: 203, type: 'obs', title: 'Leads from fairs count in the week they were entered',
+          where: [{ field: 'lead_source', op: 'eq', values: ['fair'] }], about: ['week_start', 'lead_count'], origin: { kind: 'web' }, by: 'An Claes', at: '2026-11-02' },
+        { n: 176, type: 'iss', status: 'fixed', title: 'Duplicate weeks after the reload of 3 August 2026',
+          where: [{ field: 'week_start', op: 'between', values: ['2026-07-27', '2026-08-03'] }], about: ['lead_count'], origin: { kind: 'web' }, by: 'Dirk Vos', at: '2026-08-04' },
+        { n: 225, type: 'gap', status: 'open', title: 'Nine sources have no row in the week of 26 Oct 2026',
+          where: [{ field: 'week_start', op: 'eq', values: ['2026-10-26'] }], about: [], origin: { kind: 'eda', probe: 'volume', field: 'week_start' }, by: 'An Claes', at: '2026-10-28' },
+        { n: 212, type: 'iss', status: 'open', title: 'lead_source is empty during the CRM migration',
+          where: [{ field: 'week_start', op: 'between', values: ['2026-03-02', '2026-03-15'] }, { field: 'lead_source', op: 'isNull', values: [] }], about: ['lead_source'],
+          origin: { kind: 'eda', probe: 'nulls', field: 'lead_source' }, by: 'An Claes', at: '2026-11-21' },
+        { n: 187, type: 'gap', status: 'open', title: 'No leads from the source partner before March 2025',
+          where: [{ field: 'week_start', op: 'le', values: ['2025-02-28'] }, { field: 'lead_source', op: 'eq', values: ['partner'] }], about: [], origin: { kind: 'web' }, by: 'Dirk Vos', at: '2026-10-14' },
+        { n: 214, type: 'obs', title: 'Sources are written in lower case since 2026',
+          where: [{ field: 'week_start', op: 'ge', values: ['2026-01-05'] }], about: ['lead_source'], origin: { kind: 'eda', probe: 'categories', field: 'lead_source' }, by: 'An Claes', at: '2026-11-25' },
+        { n: 188, type: 'gap', status: 'open', title: 'Offices of the app leads are missing for one week',
+          where: [{ field: 'week_start', op: 'between', values: ['2025-09-01', '2025-09-08'] }, { field: 'lead_source', op: 'eq', values: ['app'] }], about: ['office_id'], origin: { kind: 'claude' }, by: 'Karel Leys', at: '2026-10-20' },
+        { n: 150, type: 'gap', status: 'closed', title: 'No data for the week of 22 December 2025',
+          where: [{ field: 'week_start', op: 'eq', values: ['2025-12-22'] }], about: [], origin: { kind: 'eda', probe: 'volume', field: 'week_start' }, by: 'Karel Leys', at: '2025-12-23' },
+      ],
     },
     leads: {
       title: 'Credit leads', type: 'event', collection: 'Credit leads',
@@ -131,23 +168,57 @@ window.EDAV2 = (() => {
       ],
       cells: {
         lead_id: { nulls: 'nothing', disguised: 'nothing', impossible: 'nothing', settling: 'open' },
-        created_at: { daterange: 'expected', volume: 'toread', nulls: 'nothing', disguised: 'nothing', impossible: 'expected', settling: 'notrun' },
+        created_at: { daterange: 'seen', volume: 'toread', nulls: 'nothing', disguised: 'nothing', impossible: 'seen', settling: 'notrun' },
         updated_at: { daterange: 'nothing' },
-        lead_source: { nulls: 'nothing', disguised: 'known', categories: 'expected', impossible: 'nothing', variants: 'toread', relationships: 'expected' },
-        office_id: { relationships: 'known' },
-        applicant_id: { relationships: 'problem' },
-        property_type: { nulls: 'expected', disguised: 'nothing', categories: 'nothing' },
-        status: { nulls: 'nothing', categories: 'expected', impossible: 'nothing' },
-        asking_price: { nulls: 'nothing', disguised: 'nothing', numbers: 'expected', outliers: 'known', spread: 'nothing', impossible: 'problem' },
-        loan_amount: { nulls: 'nothing', disguised: 'nothing', impossible: 'expected' },
+        lead_source: { nulls: 'nothing', disguised: 'seen', categories: 'seen', impossible: 'nothing', variants: 'toread', relationships: 'seen' },
+        office_id: { relationships: 'seen' },
+        applicant_id: { relationships: 'seen' },
+        property_type: { nulls: 'seen', disguised: 'nothing', categories: 'nothing' },
+        status: { nulls: 'nothing', categories: 'seen', impossible: 'nothing' },
+        asking_price: { nulls: 'toread', disguised: 'nothing', numbers: 'seen', outliers: 'seen', spread: 'nothing', impossible: 'seen' },
+        loan_amount: { nulls: 'nothing', disguised: 'nothing', impossible: 'seen' },
         surface_m2: { numbers: 'toread' },
       },
       groups: [
-        { probe: 'grain', fields: ['lead_id'], state: 'expected' },
-        { probe: 'correlations', fields: ['asking_price', 'loan_amount', 'surface_m2'], state: 'toread' },
+        { probe: 'grain', fields: ['lead_id'], state: 'seen' },
+        { probe: 'correlations', fields: ['asking_price', 'loan_amount', 'surface_m2'], state: 'seen' },
+      ],
+      notes: [
+        { n: 236, type: 'obs', title: 'The autumn campaign of the bank partners doubled the leads for five days',
+          where: [{ field: 'created_at', op: 'between', values: ['2026-10-26', '2026-10-30'] }], about: [], origin: { kind: 'eda', probe: 'volume', field: 'created_at' }, by: 'Dirk Vos', at: '2026-11-03' },
+        { n: 235, type: 'gap', status: 'open', title: 'The partner feed was paused for a day',
+          where: [{ field: 'created_at', op: 'eq', values: ['2026-06-06'] }], about: [], origin: { kind: 'eda', probe: 'volume', field: 'created_at' }, by: 'Dirk Vos', at: '2026-06-08' },
+        { n: 234, type: 'iss', status: 'open', title: 'Twelve leads of March 2026 have a negative asking price',
+          where: [{ field: 'created_at', op: 'between', values: ['2026-03-01', '2026-03-31'] }, { field: 'asking_price', op: 'lt', values: ['0'] }], about: ['asking_price'],
+          origin: { kind: 'eda', probe: 'impossible', field: 'asking_price' }, by: 'Dirk Vos', at: '2026-12-03' },
+        { n: 233, type: 'iss', status: 'open', title: '312 leads point at an applicant that is not in Applicants',
+          where: [{ field: 'created_at', op: 'between', values: ['2026-06-01', '2026-06-30'] }], about: ['applicant_id'],
+          origin: { kind: 'eda', probe: 'relationships', field: 'applicant_id' }, by: 'Dirk Vos', at: '2026-12-03' },
+        { n: 228, type: 'obs', title: 'loan_amount follows asking_price closely: one of them says the other',
+          where: [], about: ['loan_amount', 'asking_price'], origin: { kind: 'eda', probe: 'correlations', field: 'loan_amount' }, by: 'Dirk Vos', at: '2026-12-03' },
+        { n: 227, type: 'obs', title: 'Asking prices above 5 million are real: castles and estates',
+          where: [{ field: 'asking_price', op: 'ge', values: ['5000000'] }], about: ['asking_price'], origin: { kind: 'eda', probe: 'outliers', field: 'asking_price' }, by: 'Dirk Vos', at: '2026-12-03' },
+        { n: 226, type: 'obs', title: 'The source other stands for leads entered by hand without a source',
+          where: [{ field: 'lead_source', op: 'eq', values: ['other'] }], about: ['lead_source'], origin: { kind: 'eda', probe: 'disguised', field: 'lead_source' }, by: 'Dirk Vos', at: '2026-12-02' },
+        { n: 224, type: 'gap', status: 'open', title: 'Leads of the app before 2025 have no office',
+          where: [{ field: 'created_at', op: 'le', values: ['2024-12-31'] }, { field: 'lead_source', op: 'eq', values: ['app'] }], about: ['office_id'],
+          origin: { kind: 'eda', probe: 'relationships', field: 'office_id' }, by: 'Dirk Vos', at: '2026-12-02' },
+        { n: 205, type: 'gap', status: 'open', title: 'loan_amount is empty for leads of the partner feed',
+          where: [{ field: 'lead_source', op: 'eq', values: ['partner'] }], about: ['loan_amount'], origin: { kind: 'web' }, by: 'Dirk Vos', at: '2026-11-12' },
       ],
     },
   };
+
+  // Prototype: &notes=nulls gives Credit leads two Notes written from Nulls on asking_price, each holding on one value of
+  // a Key Field, to show their sign on the tiles of its treemap (DEC-ED-113). The Gap makes that cell a Gap.
+  if (new URLSearchParams(location.search).get('notes') === 'nulls') {
+    RESOURCES.leads.notes.unshift(
+      { n: 238, type: 'obs', title: 'Leads without a property type are entered by hand, mostly without an asking price',
+        where: [{ field: 'property_type', op: 'isNull', values: [] }], about: ['asking_price'], origin: { kind: 'eda', probe: 'nulls', field: 'asking_price' }, by: 'Dirk Vos', at: '2026-12-05' },
+      { n: 237, type: 'gap', status: 'open', title: 'The app does not ask for the asking price',
+        where: [{ field: 'lead_source', op: 'eq', values: ['app'] }], about: ['asking_price'], origin: { kind: 'eda', probe: 'nulls', field: 'asking_price' }, by: 'Dirk Vos', at: '2026-12-05' },
+    );
+  }
 
   // A Resource with what applies where: the level of an EDA-Probe for its model type, the group a cell is part of, and
   // the state of each cell.
@@ -157,13 +228,30 @@ window.EDAV2 = (() => {
     const levelOf = (p) => p.level[TYPES.indexOf(R.type)];
     const groupOf = (p, f) => R.groups.find((g) => g.probe === p.id && g.fields.includes(f.name));
     const applies = (p, f) => levelOf(p) !== '-' && p.on(f);
-    function stateOf(p, f) {
-      if (!applies(p, f)) return 'na';
+    // The Notes in force written on a cell: from this EDA-Probe on this field, or on any field of its group; the
+    // strongest first, an Issue, then a Gap, then an Observation (DEC-ED-78).
+    const inForce = (n) => n.type === 'obs' || n.status === 'open' || n.status === 'wontfix';
+    const RANK = { iss: 0, gap: 1, obs: 2 };
+    function notesOf(p, f) {
+      const g = groupOf(p, f);
+      const on = g ? g.fields : [f.name];
+      return (R.notes || []).filter((n) => inForce(n) && n.origin.kind === 'eda' && n.origin.probe === p.id && on.includes(n.origin.field))
+        .sort((a, b) => RANK[a.type] - RANK[b.type]);
+    }
+    // How far the cell got; once it ran, its strongest Note in force decides what it shows.
+    function runOf(p, f) {
       const g = groupOf(p, f);
       if (g) return g.state;
       const s = (R.cells[f.name] || {})[p.id];
       if (s) return s;
       return levelOf(p) === 'M' && (f.key || f.grain) ? 'needed' : 'open';
+    }
+    function stateOf(p, f) {
+      if (!applies(p, f)) return 'na';
+      const s = runOf(p, f);
+      if (!['toread', 'seen', 'nothing', 'changed'].includes(s)) return s;
+      const notes = notesOf(p, f);
+      return notes.length ? notes[0].type : s;
     }
     // Only the EDA-Probes that apply to at least one field get a column.
     const columns = PROBES.filter((p) => R.fields.some((f) => applies(p, f)));
@@ -181,7 +269,7 @@ window.EDAV2 = (() => {
       return n;
     }
     const href = (p, f) => `?resource=${key}&cell=${p.id}.${f.name}`;
-    return { key, R, levelOf, groupOf, applies, stateOf, columns, counts, href };
+    return { key, R, levelOf, groupOf, applies, stateOf, runOf, notesOf, columns, counts, href };
   }
 
   function mount(root, which) {
@@ -215,7 +303,9 @@ window.EDAV2 = (() => {
           const g = groupOf(p, f);
           const shared = g && g.fields.length > 1 ? `, one result with ${g.fields.filter((x) => x !== f.name).join(', ')}` : '';
           const fade = chosen.size && !chosen.has(s) ? 'fade' : '';
-          const label = s === 'na' ? `${p.name} does not apply to ${f.name}` : `${p.name} on ${f.name}: ${STATES[s].title}`;
+          const notes = NOTE_STATES.includes(s) ? M.notesOf(p, f) : [];
+          const codes = notes.length ? ` (${notes.map((n) => `${{ iss: 'ISS', gap: 'GAP', obs: 'OBS' }[n.type]}-${n.n}`).join(', ')})` : '';
+          const label = s === 'na' ? `${p.name} does not apply to ${f.name}` : `${p.name} on ${f.name}: ${STATES[s].title}${codes}`;
           // A cell that applies is a link to its page; one that does not apply is no link.
           const cell = s === 'na'
             ? `<span class="cell na" title="${label}">${icon('na')}</span>`
@@ -258,5 +348,5 @@ window.EDAV2 = (() => {
     return M;
   }
 
-  return { mount, model, RESOURCES, PROBES, STATES, LEVEL, KIND, icon };
+  return { mount, model, RESOURCES, PROBES, STATES, NOTE_STATES, LEVEL, KIND, icon };
 })();

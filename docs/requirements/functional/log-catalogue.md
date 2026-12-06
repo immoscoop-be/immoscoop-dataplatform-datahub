@@ -30,6 +30,8 @@ The prefix of a Log ID says which domain the entry comes from. Every template ha
 
 *Changed on 2026-11-04: `LEN-003` is new: a Lens deleted by its Owner Unit or the Data Team, with why, in its Log ([FR-LE-18](09-lenses.md#fr-le-18)).*
 
+*Changed on 2026-12-05, while building the Notes: `NTE-001` to `NTE-008` are new: a Note added, changed, fixed, set to won't fix, closed, reopened and removed, and a Note made by the move from the Known Gaps and the pitfall items, in the Log of the Resource ([FR-RC-46](05-resource-card.md#fr-rc-46), [FR-RC-49](05-resource-card.md#fr-rc-49)). `RES-011` to `RES-024`, for the Known Gaps and the pitfall items one by one, are no longer written; the entries written with them stay in the Log. `RES-005` is written again when the pitfalls, one text, are updated ([FR-RC-48](05-resource-card.md#fr-rc-48)).*
+
 Most Log Entries are about a Resource. The entries with a Log ID from `COL-001` to `COL-029` are about a Collection itself, and appear in the Log of that Collection.
 
 Log IDs are not requirement IDs: they are codes in the app itself. Requirement IDs are described in the [requirements conventions](../README.md).
@@ -62,6 +64,15 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `RES-022` | Known Gap no longer an issue, its result of the EDA read as Known by {actor}: {gap} | Known Gap niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {gap} | actor, gap, probe, field |
 | `RES-023` | Pitfall marked as an issue, its result of the EDA read as A problem by {actor}: {pitfall} | Pitfall als issue gemarkeerd, zijn resultaat van de EDA als Een probleem gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
 | `RES-024` | Pitfall no longer an issue, its result of the EDA read as Known by {actor}: {pitfall} | Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
+| `NTE-001` | {code} added by {actor}{origin, select, claude { through Claude} eda { from the EDA} other {}}: {title} | {code} toegevoegd door {actor}{origin, select, claude { via Claude} eda { vanuit de EDA} other {}}: {title} | code, actor, title, origin |
+| `NTE-002` | {code} changed by {actor}: {title} | {code} gewijzigd door {actor}: {title} | code, actor, title |
+| `NTE-003` | {code} marked fixed by {actor}: {title} | {code} als opgelost gemarkeerd door {actor}: {title} | code, actor, title |
+| `NTE-004` | {code} marked won't fix by {actor}: {title} | {code} als niet op te lossen gemarkeerd door {actor}: {title} | code, actor, title |
+| `NTE-005` | {code} closed by {actor}: {title} | {code} gesloten door {actor}: {title} | code, actor, title |
+| `NTE-006` | {code} opened again by {actor}: {title} | {code} opnieuw geopend door {actor}: {title} | code, actor, title |
+| `NTE-007` | {code} removed by {actor}: {title} | {code} verwijderd door {actor}: {title} | code, actor, title |
+| `NTE-008` | {code} made from {from, select, knownGap {a Known Gap} pitfall {a pitfall} other {{from}}} with the move to Notes: {title} | {code} gemaakt van {from, select, knownGap {een Known Gap} pitfall {een pitfall} other {{from}}} bij de overgang naar Notes: {title} | code, from, title |
+| `NTE-009` | {code} removed by Data Hub, as {fields} left the Resource: {title} | {code} verwijderd door Data Hub, omdat de Resource {fields} verloor: {title} | code, fields, title |
 | `COL-001` | Collection created by {actor} | Collection aangemaakt door {actor} | actor, name, ownerUnit, visibility |
 | `COL-002` | {field, select, name {Name} description {Description} icon {Icon} other {{field}}} changed by {actor} | {field, select, name {Naam} description {Beschrijving} icon {Icoon} other {{field}}} gewijzigd door {actor} | field, old, new, actor |
 | `COL-003` | Owner Unit changed from {old} to {new} by {actor} | Owner Unit gewijzigd van {old} naar {new} door {actor} | old, new, actor |

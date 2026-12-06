@@ -1,8 +1,8 @@
-import { DISGUISED_NINES, type DisguisedResult, type DistributionResult, type ImpossibleResult, type ImpossibleRule, type RelationshipsResult, type ResultView } from '@datahub/contracts/eda';
+import { DISGUISED_NINES, type DisguisedResult, type DistributionResult, type ImpossibleResult, type ImpossibleRule, type NullsV2, type RelationshipsResult, type ResultView } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
-import { compactData, conclusionOf, foundName, listItem, nextWhy, recordedText, resultTable, ruleWords } from './eda-words.js';
+import { compactData, conclusionOf, foundName, listItem, nextWhy, notesText, resultTable, ruleWords } from './eda-words.js';
 
-const result = (subject: string, data: DisguisedResult, reading: ResultView['reading']): ResultView => ({ subject, data, reading, yours: null });
+const result = (subject: string, data: DisguisedResult, reading: ResultView['reading']): ResultView => ({ subject, data, reading, seen: null });
 
 describe('Disguised nulls in words (DEC-ED-35)', () => {
   const results = [
@@ -38,7 +38,7 @@ describe('Disguised nulls in words (DEC-ED-35)', () => {
 
 describe('Volume over time in words (FR-ED-09)', () => {
   it('names the periods without rows per date, and the dates without any', () => {
-    const of = (subject: string, empty: string[]) => ({ subject, reading: empty.length ? 'look' : 'expected', yours: null, data: { unit: 'day', measure: null, periods: [], empty, current: null, units: [] } }) as unknown as ResultView;
+    const of = (subject: string, empty: string[]) => ({ subject, reading: empty.length ? 'look' : 'expected', seen: null, data: { unit: 'day', periods: [], empty, current: null, units: [] } }) as unknown as ResultView;
     expect(conclusionOf('volumeOverTime', [of('createDatetime', []), of('updateDatetime', ['2024-04-08', '2024-04-09']), of('deleteDatetime', ['2024-04-08'])], [])).toBe(
       '3 periods without any row: 2 by `updateDatetime` and 1 by `deleteDatetime`; `createDatetime` has none.',
     );
@@ -52,7 +52,7 @@ describe('Impossible values in words (FR-ED-25)', () => {
   const NOT_ABOVE: ImpossibleRule = { by: 'owner', kind: 'notAbove', number: 500, condition: { kind: 'unless', field: 'lead_source', value: 'partner' } };
   const ONLY: ImpossibleRule = { by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] };
   const base = { rows: 312, filled: 312, breaking: [], dates: null, numbers: null, texts: null, where: null, role: null };
-  const impossible = (subject: string, data: ImpossibleResult): ResultView => ({ subject, data, reading: data.broken === 0 ? 'expected' : 'look', yours: null });
+  const impossible = (subject: string, data: ImpossibleResult): ResultView => ({ subject, data, reading: data.broken === 0 ? 'expected' : 'look', seen: null });
   const results = [
     impossible('week_start', {
       ...base,
@@ -173,13 +173,13 @@ describe('Impossible values in words (FR-ED-25)', () => {
   });
 });
 
-describe('a pitfall or a Known Gap as an item of a list (DEC-RC-36, FR-RC-36)', () => {
+describe('a Note as an item of a list, its body nested under it', () => {
   it('writes an item of one line after "- "', () => {
     expect(listItem('The current week is **incomplete**.')).toBe('- The current week is **incomplete**.');
     expect(listItem('Every request counts.', 1)).toBe('  - Every request counts.');
   });
 
-  it('nests an item of several lines under its first: a text written before as a list stays one item', () => {
+  it('nests an item of several lines under its first: a body written as a list stays one item', () => {
     const migrated = '- **Weeks**: they run Monday to Sunday.\n- **Partners**: their leads count twice.\r\n  - from 2024 on';
     expect(listItem(migrated)).toBe('- - **Weeks**: they run Monday to Sunday.\n  - **Partners**: their leads count twice.\n    - from 2024 on');
     // No line of it starts a new item of the outer list.
@@ -189,9 +189,31 @@ describe('a pitfall or a Known Gap as an item of a list (DEC-RC-36, FR-RC-36)', 
     expect(listItem('First.\nSecond.', 1)).toBe('  - First.\n    Second.');
   });
 
-  it('keeps "Issue: " and where in the EDA it came from with a text of several lines', () => {
-    const text = recordedText({ text: '- Fair leads have no source.\n- Partner leads count twice.', eda: { probe: 'nullsPerKeyField', field: 'lead_source' }, issue: true });
-    expect(listItem(text)).toBe('- Issue: - Fair leads have no source.\n  - Partner leads count twice. (From the EDA: Nulls per Key Field · lead_source)');
+});
+
+describe('the Notes in force written from a result, in words (DEC-ED-78)', () => {
+  it('names how many there are and the strongest, and nothing without one', () => {
+    expect(notesText({ strongest: 'issue', inForce: 2 })).toBe('2 Notes in force, the strongest an Issue');
+    expect(notesText({ strongest: 'observation', inForce: 1 })).toBe('1 Note in force, an Observation');
+    expect(notesText({ strongest: null, inForce: 0 })).toBe('');
+    expect(notesText(undefined)).toBe('');
+  });
+
+  it('gives each row of a result whether it was seen, and its Notes', () => {
+    const seen = { by: { id: '103', name: 'Dirk Vos' }, at: '2026-11-21T09:30:00.000Z' };
+    const rows = resultTable(
+      'nullsPerKeyField',
+      [
+        { subject: 'lead_channel', data: { rows: 10, empty: 2, role: null }, reading: 'judge', seen, notes: { strongest: 'gap', inForce: 1 } },
+        { subject: 'lead_source', data: { rows: 10, empty: 0, role: 'groupedBy' }, reading: 'expected', seen: null },
+      ],
+      [],
+      true,
+    ).rows;
+    expect(rows.map(({ subject, seen: mark, notes, notesText: words }) => ({ subject, mark, notes, words }))).toEqual([
+      { subject: 'lead_channel', mark: { by: 'Dirk Vos', at: '2026-11-21T09:30:00.000Z' }, notes: { strongest: 'gap', inForce: 1 }, words: '1 Note in force, a Gap' },
+      { subject: 'lead_source', mark: null, notes: null, words: '' },
+    ]);
   });
 });
 
@@ -233,7 +255,7 @@ describe('Relationships hold in words (FR-ED-26)', () => {
     never: { values: 0, rows: 0, first: [] },
     everyOnce: true,
   };
-  const relation = (subject: string, data: RelationshipsResult, reading: ResultView['reading']): ResultView => ({ subject, data, reading, yours: null });
+  const relation = (subject: string, data: RelationshipsResult, reading: ResultView['reading']): ResultView => ({ subject, data, reading, seen: null });
   const results = [relation('lead_source', SOURCE, 'look'), relation('loan_profile_id', PROFILE, 'expected')];
 
   it('says why it is next, and per field what does not find one row, without the values of the data', () => {
@@ -305,7 +327,7 @@ describe('segments of Distribution of numbers in words (FR-ED-27)', () => {
     tail: 549,
     segment: { field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_channel', values: ['partner'] } },
   };
-  const view = (subject: string, data: DistributionResult): ResultView => ({ subject, data, reading: 'judge', yours: null });
+  const view = (subject: string, data: DistributionResult): ResultView => ({ subject, data, reading: 'judge', seen: null });
   const results = [view('lead_count', ALL), view('lead_count · lead_channel is partner', PARTNER)];
 
   it('names in the conclusion the segment that differs from all rows, and counts only the numbers (DEC-ED-73)', () => {
@@ -318,5 +340,45 @@ describe('segments of Distribution of numbers in words (FR-ED-27)', () => {
     expect(resultTable('distributionOfNumbers', results, [], false).rows[1]?.detail).toBe(
       'Half of the rows where lead_channel is partner have up to 56, against 25 on all rows; the mean is 98, 75% higher, as a few rows bring much: 28% of them are 120 or more, up to 412. They are 12% of the rows, and 71% of the tail.',
     );
+  });
+});
+
+describe('Nulls per Key Field for Claude (DEC-ED-99, DEC-ED-102, FR-CL-28)', () => {
+  const shares = { emptyShare: 0.5, filledShare: 0.25, shade: 0.8 };
+  const asking: NullsV2 = {
+    rows: 1000,
+    empty: 100,
+    role: null,
+    by: ['lead_source', 'created_at'],
+    boxes: [
+      {
+        field: 'lead_source',
+        cut: 'values',
+        differ: 0.25,
+        lean: 0,
+        tiles: [
+          { kind: 'value', value: 'partner', empty: 50, filled: 225, ...shares },
+          { kind: 'rest', values: 12, shown: ['partner'], empty: 40, filled: 600, ...shares },
+          { kind: 'empty', empty: 10, filled: 75, ...shares },
+        ],
+      },
+      { field: 'created_at', cut: 'forks', differ: 0.1, lean: 0, tiles: [{ kind: 'fork', from: '2026-01-01', before: '2026-03-01', empty: 100, filled: 900, ...shares }] },
+    ],
+    few: null,
+    issue: false,
+  };
+  const few: NullsV2 = { ...asking, empty: 2, boxes: [], few: { fields: ['lead_id', 'asking_price'], rows: [['lead-7', null], ['lead-9', null]] } };
+
+  it('keeps the values and the few empty rows only when results reach Claude', () => {
+    expect(compactData('nullsPerKeyField', asking, true)).toEqual(asking);
+    expect(compactData('nullsPerKeyField', few, true)).toEqual(few);
+  });
+
+  it('without them: each tile its rows, shares and shade, a fork its bounds, and how many empty rows there are', () => {
+    const hidden = compactData('nullsPerKeyField', asking, false);
+    expect(JSON.stringify(hidden)).not.toContain('partner');
+    expect(hidden).toMatchObject({ boxes: [{ field: 'lead_source', tiles: [{ kind: 'value', empty: 50 }, { kind: 'rest', values: 12, empty: 40 }, { kind: 'empty' }] }, { tiles: [{ from: '2026-01-01', before: '2026-03-01' }] }] });
+    expect(compactData('nullsPerKeyField', few, false)).toMatchObject({ few: { fields: ['lead_id', 'asking_price'], rows: 2 } });
+    expect(JSON.stringify(compactData('nullsPerKeyField', few, false))).not.toContain('lead-7');
   });
 });

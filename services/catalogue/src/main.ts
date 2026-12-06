@@ -13,6 +13,7 @@ import { createNotifications } from './notifications.js';
 import { createQueryService } from './query.js';
 import { createRegistry } from './registry.js';
 import { createRequests } from './requests.js';
+import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 import { createSlackAddresses } from './slack-addresses.js';
 import { createSlack, slackTokenFrom } from './slack.js';
@@ -60,6 +61,7 @@ const app = await buildApp({
     identity: createIdentity(identityUrl),
     // The kind of a relationship of the EDA reads the cardinality of its relation type from registry (DEC-ED-62).
     resources: createResources(database.db, { relationTypes: () => registry.relationTypes() }),
+    notes: createNotes(database.db),
     // registry tells the exposed tables with a Google ID token for catalogue's own address (TR-SR-01).
     serviceCallers: createServiceCallerVerifier({
       audience: catalogueUrl,

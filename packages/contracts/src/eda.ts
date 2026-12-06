@@ -4,7 +4,8 @@
  * eda and the web app (TR-ED-02).
  *
  * The EDA-Probes and their level per model type are the table of DEC-ED-11 and DEC-ED-12, with the three of DEC-ED-14,
- * Values without a match taken into Relationships hold (DEC-ED-53);
+ * Values without a match taken into Relationships hold (DEC-ED-53), and the clusters of gaps into the Key Fields of
+ * Nulls per Key Field (DEC-ED-95);
  * the rows of the table are a fact of the EDA, counted by The grain holds and Nulls per Key Field (DEC-ED-32).
  * An EDA-Probe is set on its fields and gives a result per field, or per pair or group, or for the table as a whole
  * (DEC-ED-17); a needed one is complete once it has run, set on every field it applies to (DEC-ED-21). Data Hub runs
@@ -12,6 +13,7 @@
  * Impossible values and Relationships hold; the others are listed as coming and, needed, still count (OP-ED-09).
  */
 import { kindOf, type ModelType, type TypeRole } from './modelTypes.js';
+import type { NoteType } from './notes.js';
 
 /** The EDA-Steps, in their order (DEC-ED-11). */
 export const EDA_STEPS = ['basis', 'gaps', 'weight', 'correctness', 'relations'] as const;
@@ -32,7 +34,6 @@ export const PROBE_KEYS = [
   'howOftenThingsChange',
   'nullsPerKeyField',
   'disguisedNulls',
-  'whereGapsCluster',
   'distributionOfNumbers',
   'distributionOfCategories',
   'sharePerSegment',
@@ -98,7 +99,6 @@ export const PROBES: Readonly<Record<ProbeKey, ProbeSpec>> = {
   howOftenThingsChange: { key: 'howOftenThingsChange', name: 'How often things change', step: 'basis', place: 'rows', target: 'updatedAt', levels: levels(null, C, null, null, null, null), runs: false },
   nullsPerKeyField: { key: 'nullsPerKeyField', name: 'Nulls per Key Field', step: 'gaps', place: 'column', target: 'any', levels: levels(M, M, M, M, M, M), runs: true },
   disguisedNulls: { key: 'disguisedNulls', name: 'Disguised nulls', step: 'gaps', place: 'column', target: 'any', levels: levels(M, M, M, M, M, M), runs: true },
-  whereGapsCluster: { key: 'whereGapsCluster', name: 'Where gaps cluster', step: 'gaps', place: 'column', target: 'any', levels: levels(S, S, S, C, S, C), runs: false },
   distributionOfNumbers: { key: 'distributionOfNumbers', name: 'Distribution of numbers', step: 'weight', place: 'column', target: 'numbers', levels: levels(M, M, M, M, M, M), runs: true },
   distributionOfCategories: { key: 'distributionOfCategories', name: 'Distribution of categories', step: 'weight', place: 'column', target: 'texts', levels: levels(M, M, M, M, M, M), runs: true },
   sharePerSegment: { key: 'sharePerSegment', name: 'Share per segment', step: 'weight', place: 'column', target: 'texts', levels: levels(S, S, S, S, S, C), runs: false },
@@ -252,8 +252,22 @@ function covers(probe: ProbeKey, field: EdaField): boolean {
 
 /** Data Hub's reading of a result (FR-ED-11): as expected, look at this, or for you to judge. */
 export type DataHubReading = 'expected' | 'look' | 'judge';
-/** The reading of who works on the EDA (FR-ED-11). */
-export type OwnerReading = 'expected' | 'known' | 'problem';
+/**
+ * Who works on the EDA looked at a result, and when (DEC-ED-78): Seen without a Note says it is fine; what is known about
+ * it is written as Notes. The readings Expected, Known and A problem are gone (DEC-RC-45).
+ */
+export interface Seen {
+  by: Who;
+  at: string;
+}
+/**
+ * The Notes in force written on a result (DEC-ED-78): from its EDA-Probe on its field, or on the table as a whole. The
+ * colour of its cell comes from the strongest of them, an Issue, then a Gap, then an Observation.
+ */
+export interface CellNotes {
+  strongest: NoteType | null;
+  inForce: number;
+}
 /** Where an EDA stands (DEC-ED-20). */
 export type EdaStatus = 'inProgress' | 'explored';
 
@@ -383,15 +397,132 @@ export interface GrainResult {
   examples: { values: Record<string, string | null>; rows: number }[];
 }
 
-/** Nulls per Key Field, per field. */
+/**
+ * Nulls per Key Field, per field. The parts from `by` on are those of edaV2 (DEC-ED-95 to DEC-ED-105, DEC-ED-109 to
+ * DEC-ED-112); a result made before 5 Dec 2026 does not have them.
+ */
 export interface NullsResult {
   rows: number;
   empty: number;
   /** The role the field holds, which makes an empty value look at this (DEC-ED-22). */
   role: TypeRole | null;
+  /** The Key Fields it grouped the empty rows by, as set in Group the empty rows by (DEC-ED-101), in the order of the Resource Card. */
+  by?: string[];
+  /**
+   * The boxes of its treemap, a box per Key Field it grouped by, the one whose empty rows differ most first
+   * (DEC-ED-97); none without empty rows or under 30 of them (DEC-ED-102).
+   */
+  boxes?: NullsBox[];
+  /** Under 30 empty rows, the rows themselves (DEC-ED-102), the oldest first; null otherwise. */
+  few?: NullsRows | null;
+  /** Whether Data Hub proposes an Issue on it (DEC-ED-104): it holds a role of its model type, and is empty. */
+  issue?: boolean;
 }
 
-/** How calm the volume is in one unit (DEC-ED-23). */
+/** Under this many empty rows, Nulls draws no treemap but the rows themselves (DEC-ED-102, DEC-ED-110). */
+export const NULLS_FEW = 30;
+/** A box of the treemap of Nulls holds at most this many tiles, everywhere (DEC-ED-99). */
+export const NULLS_TILES = 10;
+/** A tile glows in full from this difference between its share of the empty rows and of the filled rows (DEC-ED-97). */
+export const NULLS_FULL = 0.3;
+
+/**
+ * How Nulls cuts a Key Field into tiles (DEC-ED-99): a date in forks of whole months, a number in bins, a text, true or
+ * false and an identifier, a number of the Grain or mapped, by their values.
+ */
+export type NullsCut = 'values' | 'forks' | 'bins';
+
+/** What every tile holds: its rows where the field is empty and filled, their shares and its shade (DEC-ED-96). */
+interface NullsTileRows {
+  empty: number;
+  filled: number;
+  /** Its share of the empty rows and of the filled rows of the field, from 0 to 1. */
+  emptyShare: number;
+  filledShare: number;
+  /** How much more its share of the empty rows is, from 0 to 1, full from +30 points (DEC-ED-97); 0 when it is less. */
+  shade: number;
+}
+
+/**
+ * A tile of a box of Nulls (DEC-ED-99): a value of the Key Field; its empty value, a value of its own; the rest of its
+ * values beside the 9 shown, how many and which were shown; a fork of a date, from its first day to before the 1st of
+ * the month after its last; or a bin of a number, from its lower bound to before its upper bound, open at either end.
+ */
+export type NullsTile = NullsTileRows &
+  (
+    | { kind: 'value'; value: string | boolean }
+    | { kind: 'empty' }
+    | { kind: 'rest'; values: number; shown: (string | boolean)[] }
+    | { kind: 'fork'; from: string; before: string }
+    | { kind: 'bin'; from: number | null; before: number | null }
+  );
+
+/** A box of the treemap of Nulls: a Key Field, how it is cut, how much its empty rows differ, and its tiles (DEC-ED-97). */
+export interface NullsBox {
+  field: string;
+  cut: NullsCut;
+  /** The sum of the positive differences of its tiles, from 0, the same mix as the filled rows, to 1. */
+  differ: number;
+  /** The index of the tile its empty rows lean to most: the largest difference (DEC-ED-100). */
+  lean: number;
+  /** Forks and bins in their order, the empty value last; values by their empty rows, the most first. */
+  tiles: NullsTile[];
+}
+
+/** The rows where a field is empty, when they are few: its columns, the Grain, the field and the Key Fields grouped by, and their values as text. */
+export interface NullsRows {
+  fields: string[];
+  rows: (string | null)[][];
+}
+
+/** A result of Nulls per Key Field with what edaV2 shows. */
+export type NullsV2 = NullsResult & Required<Pick<NullsResult, 'by' | 'boxes' | 'few' | 'issue'>>;
+
+/** Whether a result of Nulls per Key Field holds what edaV2 shows, made on or after 5 Dec 2026. */
+export const isNullsV2 = (result: NullsResult): result is NullsV2 => result.by !== undefined && result.boxes !== undefined && result.few !== undefined;
+
+/** Whether a field can be a Key Field Nulls groups by: a text, a number, a date or true or false, which a condition compares. */
+export function isGrouping(field: Pick<EdaField, 'dataType'>): boolean {
+  const type = (field.dataType ?? '').trim().toUpperCase().replace(/\(.*$/, '');
+  return type === 'BOOL' || type === 'BOOLEAN' || kindOf(field.dataType) !== 'other';
+}
+
+/** How Nulls cuts a Key Field into tiles (DEC-ED-99). */
+export function nullsCutOf(field: Pick<EdaField, 'dataType' | 'grain' | 'mapped'>): NullsCut {
+  const kind = kindOf(field.dataType);
+  if (kind === 'date') return 'forks';
+  return kind === 'number' && !field.grain && !field.mapped ? 'bins' : 'values';
+}
+
+/** The Key Fields left out of Group the empty rows by, per field, as its parameters keep them (`{ leftOut }`); anything else left out. */
+export function nullsLeftOut(params: Record<string, unknown> | undefined): Record<string, string[]> {
+  const leftOut = params?.leftOut;
+  if (typeof leftOut !== 'object' || leftOut === null || Array.isArray(leftOut)) return {};
+  return Object.fromEntries(
+    Object.entries(leftOut).flatMap(([field, names]) =>
+      Array.isArray(names) && names.every((name) => typeof name === 'string') && names.length > 0 ? [[field, [...new Set(names as string[])]] as const] : [],
+    ),
+  );
+}
+
+/**
+ * The Key Fields Nulls can group the empty rows of a field by (DEC-ED-101): every Key Field of the Resource but the
+ * field itself that a condition compares, in the order of the Resource Card.
+ */
+export function nullsGroupings(resource: Pick<EdaResource, 'fields'>, field: string): string[] {
+  return resource.fields.filter((one) => one.keyField && one.name !== field && isGrouping(one)).map((one) => one.name);
+}
+
+/**
+ * The Key Fields Nulls groups the empty rows of a field by (DEC-ED-101, DEC-ED-112): every one it can, but those left out
+ * for that field; a Key Field marked later is not left out, so it is ticked.
+ */
+export function nullsGroupedBy(resource: Pick<EdaResource, 'fields'>, params: Record<string, unknown> | undefined, field: string): string[] {
+  const out = new Set(nullsLeftOut(params)[field] ?? []);
+  return nullsGroupings(resource, field).filter((name) => !out.has(name));
+}
+
+/** How calm the volume is in one unit (DEC-ED-23), as the current EDA shows it. */
 export interface VolumeUnit {
   days: 1 | 7 | 14 | 21 | 28;
   average: number;
@@ -403,20 +534,75 @@ export interface VolumeUnit {
   highest: { value: number; start: string };
 }
 
-/** Volume over time, per date it is set on. */
+/** The block sizes of Volume over time in days: a day, and 7, 14, 21 and 28 days from a Monday (DEC-ED-82, DEC-ED-83). */
+export const VOLUME_BLOCKS = [1, 7, 14, 21, 28] as const;
+export type VolumeBlock = (typeof VOLUME_BLOCKS)[number];
+
+/**
+ * The common numbers of the rows per block of one size, over the whole history (DEC-ED-83): only complete blocks, from
+ * a Monday, whose last day lies before today; a day without rows counts with 0. The standard deviation is that of a
+ * sample, over n − 1, and the quartiles lie between the two nearest values.
+ */
+export interface VolumeNumbers {
+  days: VolumeBlock;
+  /** How many complete blocks they are of. */
+  blocks: number;
+  average: number;
+  sd: number;
+  p25: number;
+  median: number;
+  p75: number;
+}
+
+/** What a strange case of Volume over time is (DEC-ED-84): more rows than the days around it, fewer, or none at all. */
+export type StrangeKind = 'higher' | 'lower' | 'none';
+
+/**
+ * A strange case of Volume over time (DEC-ED-84, DEC-ED-93): a day, or strange days of one kind in a row, outside
+ * P25 − 2 × IQR to P75 + 2 × IQR of the 13 weeks around it, without the 7 days on either side, and at least 3 × the
+ * square root of their usual rows from it, with the weekly rhythm taken out (DEC-ED-117 to DEC-ED-119).
+ */
+export interface StrangeCase {
+  kind: StrangeKind;
+  /** Its first and its last day, both counted, `YYYY-MM-DD`. */
+  from: string;
+  until: string;
+  /** How many days it holds, and the rows on them together. */
+  days: number;
+  rows: number;
+  /**
+   * What the 45 days before it and the 45 after it, without the 7 next to it on either side, usually have, turned back into rows a day on its own weekdays
+   * (DEC-ED-93 (3)): their P25, median and P75.
+   */
+  usual: { p25: number; median: number; p75: number };
+  /** How far it lies outside the middle half of the days around it, in IQRs: the list shows the most strange first. */
+  score: number;
+}
+
+/**
+ * Volume over time, per date it is set on (DEC-ED-81): the rows per day of the date, never the sum of a field. The
+ * parts from `today` on are those of edaV2 (DEC-ED-83, DEC-ED-84, DEC-ED-93); a result made before 5 Dec 2026 does not
+ * have them, nor one kept from before the measure went, which may hold `measure` and a `sum` per period still.
+ */
 export interface VolumeResult {
-  /** The unit of its date: a day, or a week from a Monday for the period of an aggregate. */
+  /** The unit it counts per: a day. A result made before DEC-ED-81 may count per week, for the period of an aggregate. */
   unit: 'day' | 'week';
-  /** The field that adds up, whose sum is the volume, if any. */
-  measure: string | null;
-  /** Every period from the first to the last, in order, with its rows and the sum of its measure. */
-  periods: { start: string; rows: number; sum: number | null }[];
-  /** The periods without any row between the first and the last. */
+  /** Every day from the first to the last, in order, with its rows. */
+  periods: { start: string; rows: number }[];
+  /** The days without any row between the first and the last, today not counted. */
   empty: string[];
-  /** The current period, not complete yet, if the data reaches it. */
+  /** Today, when the data reaches it: not complete yet. */
   current: string | null;
-  /** How calm it is per unit, of the sum where it has a measure, else of the rows. */
+  /** How calm it is per unit, as the current EDA shows it (DEC-ED-23). */
   units: VolumeUnit[];
+  /** The day it ran, `YYYY-MM-DD`, in the time zone of Immoscoop. */
+  today?: string;
+  /** What a complete day with rows usually has: the P25 and the P75 of their rows; null without any. */
+  usual?: { p25: number; p75: number } | null;
+  /** The common numbers per block size, those without a complete block left out (DEC-ED-83). */
+  numbers?: VolumeNumbers[];
+  /** The strange cases, the most strange first (DEC-ED-84). */
+  strange?: StrangeCase[];
 }
 
 /** Distribution of numbers, per field. */
@@ -469,9 +655,60 @@ export interface CategoriesResult {
   small: number;
 }
 
-/** Date range, per date it is set on (DEC-ED-34). */
+/** The step a date takes (DEC-ED-91, DEC-ED-94): a day, a week on one weekday, or a month on its 1st. */
+export const DATE_STEPS = ['day', 'week', 'month'] as const;
+export type DateStep = (typeof DATE_STEPS)[number];
+
+/**
+ * The setting "Behind when older than" of Date range, per field (DEC-ED-90): its values, in the order offered, each
+ * with its days; the limit lies that many days before today.
+ */
+export const BEHIND_LIMITS = { aDay: 1, twoDays: 2, aWeek: 7, twoWeeks: 14, aMonth: 30, twoMonths: 61 } as const;
+export type BehindLimit = keyof typeof BEHIND_LIMITS;
+export const BEHIND_LIMIT_KEYS = Object.keys(BEHIND_LIMITS) as BehindLimit[];
+
+/** Its default, which follows the step of the date (DEC-ED-90): two days, two weeks or two months. */
+export const BEHIND_DEFAULT: Readonly<Record<DateStep, BehindLimit>> = { day: 'twoDays', week: 'twoWeeks', month: 'twoMonths' };
+
+/** Whether a value is a value of the setting Behind when older than. */
+export const isBehindLimit = (value: unknown): value is BehindLimit => typeof value === 'string' && Object.hasOwn(BEHIND_LIMITS, value);
+
+/** A day, `YYYY-MM-DD`, that many days later; earlier for a negative number. */
+export function addDays(day: string, days: number): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The ISO weekday of a day, `YYYY-MM-DD`: 1 for a Monday to 7 for a Sunday. */
+export function isoWeekday(day: string): number {
+  return ((new Date(Date.parse(`${day}T00:00:00Z`)).getUTCDay() + 6) % 7) + 1;
+}
+
+/** The step a day falls in: the day itself, the Monday of its week, or the 1st of its month. */
+export function stepStart(step: DateStep, day: string): string {
+  if (step === 'week') return addDays(day, 1 - isoWeekday(day));
+  if (step === 'month') return `${day.slice(0, 8)}01`;
+  return day;
+}
+
+/** How many whole steps lie from one step to another, both the start of a step. */
+export function stepsBetween(step: DateStep, from: string, to: string): number {
+  if (step === 'month') return (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5, 7)) - Number(from.slice(5, 7));
+  const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  return step === 'week' ? Math.round(days / 7) : days;
+}
+
+/** The rows of a day, `YYYY-MM-DD`. */
+export interface DayRows {
+  day: string;
+  rows: number;
+}
+
+/**
+ * Date range, per date it is set on (DEC-ED-34, DEC-ED-87 to DEC-ED-94). The parts from `today` on are those of edaV2;
+ * a result made before 5 Dec 2026 does not have them.
+ */
 export interface DateRangeResult {
-  /** The unit of its date: a day, or a week from a Monday for the period of an aggregate. */
+  /** The unit of its date as the current EDA counts it: a day, or a week from a Monday for the period of an aggregate. */
   unit: 'day' | 'week';
   /** Its first and last value, as a day; null when it holds no value. */
   first: string | null;
@@ -485,6 +722,67 @@ export interface DateRangeResult {
   /** The Reliable Since of the Resource Card, as a day, if it gives one, and how many periods lie before it. */
   reliableSince: string | null;
   beforeReliable: number | null;
+  /** The day it ran, `YYYY-MM-DD`, in the time zone of Immoscoop. */
+  today?: string;
+  /** The step the date takes (DEC-ED-91): a week or a month when at least 99% of its values are on it (DEC-ED-94). */
+  step?: DateStep;
+  /** Whether it has a time: at least 95% of its rows carry a time other than midnight (DEC-ED-94 (1)). */
+  timed?: boolean;
+  /**
+   * Its first value, and its last value up to today, `YYYY-MM-DDTHH:MM`, a moment in the time zone of Immoscoop and a
+   * date at midnight; null without one.
+   */
+  firstAt?: string | null;
+  lastAt?: string | null;
+  /** Its rows with a value, and those whose value carries a time other than midnight. */
+  rows?: number;
+  timedRows?: number;
+  /** How many different days it holds, and on how many different weekdays. */
+  values?: number;
+  weekdays?: number;
+  /** The ISO weekday most of its days fall on, 1 for a Monday: that of a week. Null without values. */
+  weekday?: number | null;
+  /** How many of its days are on its step: all for a day. */
+  onStep?: number;
+  /** The days off its step (DEC-ED-91): how many, their rows, and the 5 on the most rows. Null for a day. */
+  off?: { values: number; rows: number; top: DayRows[] } | null;
+  /** The rows whose value lies after today (DEC-ED-94 (4)), which Impossible values holds. */
+  after?: number;
+  /** The rows before the Reliable Since of the Resource Card; null without one. */
+  beforeRows?: number | null;
+  /**
+   * Its rows per day with rows from `recentFrom` to today, for the last 8 weeks (DEC-ED-89): `recentFrom` is the 1st of
+   * the month 55 days before today, so that a step of a week or a month starts in it too.
+   */
+  recentFrom?: string;
+  recent?: DayRows[];
+  /** The setting Behind when older than as it ran (DEC-ED-90). */
+  limit?: BehindLimit;
+}
+
+/** A result of Date range with what edaV2 shows. */
+export type DateRangeV2 = DateRangeResult & Required<Pick<DateRangeResult, 'today' | 'step' | 'timed' | 'firstAt' | 'lastAt' | 'rows' | 'timedRows' | 'values' | 'weekdays' | 'weekday' | 'onStep' | 'off' | 'after' | 'beforeRows' | 'recentFrom' | 'recent' | 'limit'>>;
+
+/** Whether a result of Date range holds what edaV2 shows, made on or after 5 Dec 2026. */
+export const isDateRangeV2 = (result: DateRangeResult): result is DateRangeV2 => result.step !== undefined && result.recent !== undefined;
+
+/** A result of Volume over time with what edaV2 shows. */
+export type VolumeV2 = VolumeResult & Required<Pick<VolumeResult, 'today' | 'usual' | 'numbers' | 'strange'>>;
+
+/** Whether a result of Volume over time holds what edaV2 shows, made on or after 5 Dec 2026. */
+export const isVolumeV2 = (result: VolumeResult): result is VolumeV2 => result.unit === 'day' && result.numbers !== undefined && result.strange !== undefined;
+
+/**
+ * The verdict of Date range under a setting of Behind when older than (DEC-ED-90): behind when its last value up to
+ * today lies before the limit, that many days before today; by how much in the whole steps between the step of its last
+ * value and the current step, those two not counted. Without any value up to today it is behind, by no number.
+ */
+export function dateRangeVerdict(result: Pick<DateRangeV2, 'today' | 'step' | 'lastAt'>, limit: BehindLimit): { behind: boolean; missing: number | null; limitDay: string } {
+  const limitDay = addDays(result.today, -BEHIND_LIMITS[limit]);
+  if (result.lastAt === null) return { behind: true, missing: null, limitDay };
+  const lastDay = result.lastAt.slice(0, 10);
+  const missing = Math.max(0, stepsBetween(result.step, stepStart(result.step, lastDay), stepStart(result.step, result.today)) - 1);
+  return { behind: lastDay < limitDay, missing, limitDay };
 }
 
 /**
@@ -1081,8 +1379,8 @@ export type DigAnswer =
   | { state: 'refused'; bytes: number | null; reason: string };
 
 /**
- * Whether a result asks for the reading of who works on the EDA, the same for the web app and Claude (FR-ED-11): not
- * when there is nothing to read, a field without empty values, one where nothing says nothing, a date that is up to
+ * Whether a result asks to be looked at by who works on the EDA, and so to be marked as seen, the same for the web app
+ * and Claude (FR-ED-32): not when there is nothing to read, a field without empty values, one where nothing says nothing, a date that is up to
  * date, or a field where no row breaks a rule of Impossible values (FR-ED-25).
  */
 export function asksReading(probe: ProbeKey, result: { reading: DataHubReading }): boolean {
@@ -1121,16 +1419,19 @@ export interface ResultView {
   subject: string;
   data: ProbeResult;
   reading: DataHubReading;
-  /** The reading of who works on the EDA, if given. */
-  yours: { reading: OwnerReading; by: Who; at: string } | null;
+  /** Who looked at it and when, once it is marked as seen (DEC-ED-78); null while it is not. */
+  seen: Seen | null;
+  /** The Notes in force written on it (DEC-ED-78); absent from an eda that does not tell them. */
+  notes?: CellNotes;
   /**
    * The run it comes from, in a last run (DEC-ED-77): a run may run on some of the fields of its EDA-Probe only, so the
-   * results of a last run can each come from another run.
+   * results of a last run can each come from another run. Its `id`, so that a Note written from it names its run
+   * (DEC-UX-426), and its `rows`, as `RunView` holds them; both absent from an eda that does not tell them.
    */
-  ran?: { at: string; by: Who; bytes: number };
+  ran?: { id?: string; at: string; by: Who; bytes: number; rows?: number | null };
   /**
    * True when it was made with another value of a setting that holds for every field of its EDA-Probe than the one it is
-   * set on now, such as the measure of Volume over time: it is to run again on its field (DEC-ED-77).
+   * set on now, such as what Distribution of categories weighs by: it is to run again on its field (DEC-ED-77).
    */
   outdated?: boolean;
 }
@@ -1140,6 +1441,11 @@ export interface RunView {
   ranAt: string;
   ranBy: Who;
   bytes: number;
+  /**
+   * The rows it read (DEC-UX-426): those of the table, or of the selection it ran on (OP-ED-12), counted in the same
+   * scan; null for a run made before eda counted them, absent from an eda that does not tell them.
+   */
+  rows?: number | null;
   fields: string[];
   params: Record<string, unknown>;
   /**
@@ -1177,13 +1483,6 @@ export interface EdaView {
   probes: ProbeView[];
   coverage: { fields: FieldCover[]; places: Places };
   next: ProbeKey | null;
-}
-
-/** An EDA in the panel (GET /edas). */
-export interface EdaListItem {
-  resource: { id: string; displayName: string; collection: { id: string; name: string } | null };
-  status: EdaStatus;
-  needed: { total: number; complete: number };
 }
 
 /** What a run of an EDA-Probe answers (POST /resources/{id}/eda/probes/{probe}/runs). */
@@ -1314,49 +1613,3 @@ export function neededOf(resource: EdaResource, runs: readonly RunCover[]): { to
   const needed = probesFor(resource.modelType).filter((probe) => isNeeded(probe, resource));
   return { total: needed.length, complete: needed.filter((probe) => isComplete(probe, resource, runs)).length };
 }
-
-// ----------------------------------------------------------------------------------------------------------------
-// What the Resource Card keeps from the EDA (DEC-ED-38 to DEC-ED-41, DEC-RC-36)
-
-/**
- * Where a Known Gap or a pitfall recorded from a result of the EDA came from (DEC-ED-38): the EDA-Probe and the field
- * of the result, or null for the table as a whole. It drops from the Resource Card when that result is read as
- * Expected afterwards, or its field leaves the EDA-Probe (DEC-ED-40); read as A problem it is an issue, read as Known
- * no longer one (DEC-UX-397).
- */
-export interface EdaLink {
-  probe: ProbeKey;
-  field: string | null;
-}
-
-/**
- * Why what was recorded from a result drops (DEC-ED-40): the result was read as Expected, or its field was taken out of
- * the EDA-Probe.
- */
-export type EdaDropReason = 'expected' | 'removed';
-
-/**
- * What eda asks catalogue to drop when a result is read as Expected, or its field is taken out of the EDA-Probe
- * (DEC-ED-40): what was recorded from it, and why.
- */
-export interface EdaDrop {
-  probe: ProbeKey;
-  /** The field of the result; null for the table as a whole. */
-  field: string | null;
-  /** Why it drops; read as Expected when not given. */
-  reason?: EdaDropReason;
-}
-
-/**
- * What eda asks catalogue to mark when a result is read as Known or A problem (DEC-UX-397): what was recorded from it
- * is an issue after A problem, and no longer one after Known.
- */
-export interface EdaIssue {
-  probe: ProbeKey;
-  /** The field of the result; null for the table as a whole. */
-  field: string | null;
-  issue: boolean;
-}
-
-/** At most this many characters in the text of a pitfall (DEC-RC-36). */
-export const PITFALL_MAX = 2000;

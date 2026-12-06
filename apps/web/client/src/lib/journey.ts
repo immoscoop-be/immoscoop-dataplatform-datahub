@@ -32,7 +32,7 @@ const MISSING: Partial<Record<JourneyMissing, string>> = {
   keyFields: 'journey.missing.keyFields',
   intendedUse: 'journey.missing.intendedUse',
   pitfalls: 'journey.missing.pitfalls',
-  knownGaps: 'journey.missing.knownGaps',
+  notes: 'journey.missing.notes',
   reliableSince: 'journey.missing.reliableSince',
   modelType: 'journey.missing.modelType',
   grain: 'journey.missing.grain',

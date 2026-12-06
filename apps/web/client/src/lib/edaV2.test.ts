@@ -1,6 +1,6 @@
 import type { EdaField, EdaView, ProbeView, ResultView } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
-import { cellState, columnsOf, countsOf, fitsCell, groupOf, needsYou, nextOn, pagerOf, resultOf, stepsOf, subjectOf } from './edaV2.js';
+import { cellState, columnsOf, countsOf, fitsCell, groupOf, needsYou, pagerOf, resultOf, stepsOf, subjectOf } from './edaV2.js';
 
 /** A field as eda shows it, a Key Field, not in the grain and not mapped by default. */
 const field = (name: string, dataType: string, more: Partial<EdaField> = {}): EdaField => ({ name, dataType, keyField: true, role: null, grain: false, mapped: false, ...more });
@@ -10,9 +10,15 @@ function probe(key: ProbeView['key'], more: Partial<ProbeView> = {}): ProbeView 
   return { key, level: 'must', runs: true, needed: false, added: false, complete: false, applies: { table: true, fields: [], needs: [], block: null }, fields: [], params: {}, lastRun: null, ...more };
 }
 
-/** A result of a run on a subject, with the reading of Data Hub and the one of a User, if any. */
-const result = (subject: string, reading: ResultView['reading'], yours: 'expected' | 'known' | 'problem' | null = null): ResultView =>
-  ({ subject, data: {}, reading, yours: yours ? { reading: yours, by: { id: 'u1', name: 'An Claes' }, at: '2026-12-01T10:00:00Z' } : null }) as unknown as ResultView;
+/** A result of a run on a subject, with the reading of Data Hub, and marked Seen or with its strongest Note in force, if any (DEC-ED-78). */
+const result = (subject: string, reading: ResultView['reading'], mark: 'seen' | 'gap' | 'issue' | null = null): ResultView =>
+  ({
+    subject,
+    data: {},
+    reading,
+    seen: mark === 'seen' ? { by: { id: 'u1', name: 'An Claes' }, at: '2026-12-01T10:00:00Z' } : null,
+    ...(mark === 'gap' || mark === 'issue' ? { notes: { strongest: mark, inForce: 1 } } : {}),
+  }) as unknown as ResultView;
 
 /** The last run of an EDA-Probe on its fields. */
 const ran = (fields: string[], results: ResultView[]): ProbeView['lastRun'] =>
@@ -32,10 +38,10 @@ const view = {
       needed: true,
       fields: ['lead_id', 'week_start', 'lead_count'],
       applies: { table: false, fields: ['lead_id', 'week_start', 'lead_count', 'lead_source'], needs: ['lead_source'], block: null },
-      lastRun: ran(['lead_id', 'week_start', 'lead_count'], [result('lead_id', 'look'), result('week_start', 'expected'), result('lead_count', 'look', 'known')]),
+      lastRun: ran(['lead_id', 'week_start', 'lead_count'], [result('lead_id', 'look'), result('week_start', 'expected'), result('lead_count', 'look', 'gap')]),
     }),
     probe('distributionOfNumbers', { added: true, fields: ['lead_count'] }),
-    probe('distributionOfCategories', { added: true, fields: ['lead_source'], lastRun: ran(['lead_source'], [result('lead_source', 'judge', 'problem')]) }),
+    probe('distributionOfCategories', { added: true, fields: ['lead_source'], lastRun: ran(['lead_source'], [result('lead_source', 'judge', 'issue')]) }),
   ],
 } as unknown as Pick<EdaView, 'resource' | 'probes'>;
 
@@ -50,7 +56,7 @@ describe('the grid of edaV2: a field per row, an EDA-Probe per column', () => {
     expect(columns.slice(0, 5)).toEqual(['grainHolds', 'dateRange', 'volumeOverTime', 'settling', 'nullsPerKeyField']);
     expect(stepsOf(columns)).toEqual([
       { step: 'basis', count: 4 },
-      { step: 'gaps', count: 3 },
+      { step: 'gaps', count: 2 },
       { step: 'weight', count: 6 },
       { step: 'correctness', count: 3 },
       { step: 'relations', count: 3 },
@@ -72,7 +78,7 @@ describe('the grid of edaV2: a field per row, an EDA-Probe per column', () => {
     expect(fitsCell('correlations', COUNT)).toBe(true);
   });
 
-  it('gives each cell its state, from the readings and the last run', () => {
+  it('gives each cell its state, from its strongest Note in force, Seen and the last run (DEC-ED-78)', () => {
     expect(cellState(view, 'grainHolds', COUNT)).toBe('na');
     expect(cellState(view, 'settling', WEEK)).toBe('coming');
     expect(cellState(view, 'nullsPerKeyField', LEAD_ID)).toBe('toread');
@@ -86,10 +92,16 @@ describe('the grid of edaV2: a field per row, an EDA-Probe per column', () => {
     // The Grain holds runs on the table as a whole: its result is the same on every field of the grain.
     expect(cellState(view, 'grainHolds', LEAD_ID)).toBe('toread');
     expect(cellState(view, 'grainHolds', WEEK)).toBe('toread');
+    // Seen without a Note is fine; a Note in force colours it, also once seen.
+    const seen = { ...view, probes: view.probes.map((one) => (one.key === 'grainHolds' ? { ...one, lastRun: ran([], [result('', 'look', 'seen')]) } : one)) } as Pick<EdaView, 'resource' | 'probes'>;
+    expect(cellState(seen, 'grainHolds', LEAD_ID)).toBe('expected');
+    const both = { ...result('', 'look', 'issue'), seen: { by: { id: 'u1', name: 'An Claes' }, at: '2026-12-01T10:00:00Z' } } as ResultView;
+    const marked = { ...view, probes: view.probes.map((one) => (one.key === 'grainHolds' ? { ...one, lastRun: ran([], [both]) } : one)) } as Pick<EdaView, 'resource' | 'probes'>;
+    expect(cellState(marked, 'grainHolds', LEAD_ID)).toBe('problem');
   });
 
   it('says of a result made with other settings for every field than it is set on now that it changed since its run, and does not count it (DEC-ED-77)', () => {
-    const outdated = { ...result('lead_source', 'judge', 'problem'), outdated: true } as ResultView;
+    const outdated = { ...result('lead_source', 'judge', 'issue'), outdated: true } as ResultView;
     const changed = {
       ...view,
       probes: view.probes.map((one) => (one.key === 'distributionOfCategories' ? { ...one, lastRun: ran(['lead_source'], [outdated]) } : one)),
@@ -119,11 +131,8 @@ describe('the grid of edaV2: a field per row, an EDA-Probe per column', () => {
     expect(needsYou(counts)).toBe(4);
   });
 
-  it('pages through the EDA-Probes on a field, and says what to do next on it', () => {
-    expect(pagerOf(view, 'distributionOfNumbers', COUNT)).toMatchObject({ at: 3, previous: 'whereGapsCluster', next: 'outliers' });
+  it('pages through the EDA-Probes on a field', () => {
+    expect(pagerOf(view, 'distributionOfNumbers', COUNT)).toMatchObject({ at: 2, previous: 'disguisedNulls', next: 'outliers' });
     expect(pagerOf(view, 'grainHolds', LEAD_ID)).toMatchObject({ at: 0, previous: null, next: 'nullsPerKeyField' });
-    // What needs the User comes first, else the first one not applied yet.
-    expect(nextOn(view, 'disguisedNulls', LEAD_ID)).toEqual({ probe: 'grainHolds', state: 'toread' });
-    expect(nextOn(view, 'distributionOfNumbers', COUNT)).toEqual({ probe: 'disguisedNulls', state: 'open' });
   });
 });

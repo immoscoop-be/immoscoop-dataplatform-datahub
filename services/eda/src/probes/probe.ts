@@ -74,8 +74,14 @@ export interface RunnableProbe {
   /** The answer of query as results, per subject, in the order of the Resource Card. */
   results(rows: readonly Record<string, unknown>[], context: ProbeContext): Outcome[];
   /**
-   * Its settings in words, for the query a User opens from the EDA (DEC-ED-44): such as the measure of Volume over time
-   * or the lists of values that say nothing. Left out, or null, for an EDA-Probe without settings.
+   * The rows it read, from the answer of query (DEC-UX-426): those of the table, or of the selection it ran on
+   * (OP-ED-12), counted in the same scan as the rest of its SQL, so that it reads no more; one number for the run,
+   * whatever fields it ran on. Null when the answer does not tell them.
+   */
+  rowsRead(rows: readonly Record<string, unknown>[], context: ProbeContext): number | null;
+  /**
+   * Its settings in words, for the query a User opens from the EDA (DEC-ED-44): such as Behind when older than of Date
+   * range or the lists of values that say nothing. Left out, or null, for an EDA-Probe without settings.
    */
   settings?(context: ProbeContext): string | null;
   /**
@@ -89,6 +95,12 @@ export interface RunnableProbe {
    * whose run is that query already.
    */
   whole?(context: ProbeContext): { sql: string; legend: string[] } | null;
+  /**
+   * The query a finding of it opens, for an EDA-Probe whose finding lists the rows it is about rather than its own SQL
+   * narrowed to them (DEC-ED-98): such as the empty rows of a tile of Nulls. Its rows are those of the finding, through
+   * `whereOf`; a query of the User's own in Query, never a run. Left out, a finding opens its SQL narrowed to its rows.
+   */
+  rows?(context: ProbeContext): { sql: string; legend: string[] };
 }
 
 /** Names in a list, as a sentence says them: `a`, `a and b`, `a, b and c`. */

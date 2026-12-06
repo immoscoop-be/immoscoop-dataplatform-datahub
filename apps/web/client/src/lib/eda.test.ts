@@ -8,7 +8,6 @@ import {
   type DateRangeResult,
   type DisguisedResult,
   type EdaView,
-  type ProbeView,
   type ResultView,
   type SegmentFilter,
   type VolumeResult,
@@ -18,33 +17,20 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { TEXTS } from '../texts/index.js';
 import {
   anyValueFits,
-  askedOf,
   asksReading,
   breakingFinding,
   createEda,
   disguisedListsOf,
-  fieldChips,
-  fitsFilter,
   fitsProbe,
-  hasToAdd,
   isoWeek,
-  lastRunOf,
-  listStateOf,
   niceTicks,
-  overallReading,
   percent,
-  proposedScope,
-  resultsIn,
-  resultState,
   ruleless,
   rulesInList,
   rulesStart,
   rulesToAdd,
   sameLists,
   sameRules,
-  standingOf,
-  stepCount,
-  stillMissing,
   valuesToTick,
   volumeBlocks,
   withoutValue,
@@ -53,20 +39,14 @@ import {
   withValueTicked,
 } from './eda.js';
 import {
-  cardSentence,
-  categoriesConclusion,
   categoriesSentence,
   conditionSaid,
   criteriaSaid,
-  dateRangeConclusion,
   dateRangeSentence,
   disguisedConclusion,
-  disguisedWhy,
-  distributionConclusion,
   distributionSentence,
   grainConclusion,
   impossibleAsk,
-  impossibleConclusion,
   impossibleSentence,
   periodsSaid,
   ruleReads,
@@ -74,12 +54,10 @@ import {
   nothingName,
   saidNothingOf,
   saidText,
-  segmentSaid,
   segmentSentence,
   selectionSaid,
   shapeOf,
   topOf,
-  volumeConclusion,
   volumeSentence,
 } from './edaWords.js';
 
@@ -90,11 +68,6 @@ beforeAll(() => {
   addTexts(TEXTS);
   setLanguage('en');
 });
-
-/** An EDA-Probe as eda shows it on the tab Steps, needed and not added by default. */
-function probe(key: ProbeView['key'], more: Partial<ProbeView> = {}): ProbeView {
-  return { key, level: 'must', runs: true, needed: true, added: false, complete: false, applies: { table: true, fields: [], needs: [], block: null }, fields: [], params: {}, lastRun: null, ...more };
-}
 
 describe('the calls of the page to eda (TR-ED-01)', () => {
   function fake(answers: Record<string, () => Response>) {
@@ -108,9 +81,8 @@ describe('the calls of the page to eda (TR-ED-01)', () => {
   }
   const VIEW = { resource: { id: 'r1' }, probes: [] } as unknown as EdaView;
 
-  it('lists the EDAs with the Resources ready for one, and reads none as null', async () => {
-    const { eda } = fake({ 'GET /edas': () => Response.json({ edas: [{ resource: { id: 'r1' } }], ready: [{ resource: { id: 'r2' }, level: 3 }] }) });
-    expect(await eda.list()).toEqual({ edas: [{ resource: { id: 'r1' } }], ready: [{ resource: { id: 'r2' }, level: 3 }] });
+  it('reads an EDA that is not there as null', async () => {
+    const { eda } = fake({});
     expect(await eda.get('r9')).toBeNull();
   });
 
@@ -162,58 +134,17 @@ describe('the calls of the page to eda (TR-ED-01)', () => {
     expect(calls[1]?.body).toEqual({ field: 'lead_channel', approve: true });
   });
 
-  it('keeps a reading and answers the EDA as it is now', async () => {
-    const { eda, calls } = fake({ 'PUT /resources/r1/eda/probes/nullsPerKeyField/readings': () => Response.json(VIEW) });
-    expect(await eda.read('r1', 'nullsPerKeyField', 'lead_source', 'known')).toEqual(VIEW);
-    expect(calls[0]?.body).toEqual({ subject: 'lead_source', reading: 'known' });
+  it('marks a result Seen, or no longer, and answers the EDA as it is now (FR-ED-32)', async () => {
+    const { eda, calls } = fake({ 'PUT /resources/r1/eda/probes/nullsPerKeyField/seen': () => Response.json(VIEW) });
+    expect(await eda.see('r1', 'nullsPerKeyField', 'lead_source', true)).toEqual(VIEW);
+    expect(calls[0]?.body).toEqual({ subject: 'lead_source', seen: true });
+    await eda.see('r1', 'nullsPerKeyField', 'lead_source', false);
+    expect(calls[1]?.body).toEqual({ subject: 'lead_source', seen: false });
   });
 });
 
 describe('what the screens read from an EDA', () => {
-  const view = {
-    probes: [
-      probe('grainHolds', { added: true, complete: true }),
-      probe('howOftenThingsChange', { runs: false }),
-      probe('volumeOverTime', { needed: false, level: 'could' }),
-      probe('settling', { needed: false, level: 'should', runs: false }),
-      probe('nullsPerKeyField', { added: true, applies: { table: false, fields: ['a', 'b'], needs: ['a', 'b'], block: null }, lastRun: { fields: ['a'] } as ProbeView['lastRun'] }),
-    ],
-  };
-
-  it('counts the needed EDA-Probes per EDA-Step, coming ones too (OP-ED-09)', () => {
-    expect(stepCount(view, 'basis')).toEqual({ needed: 2, complete: 1 });
-    expect(stepCount(view, 'gaps')).toEqual({ needed: 1, complete: 0 });
-    expect(stepCount(view, 'relations')).toEqual({ needed: 0, complete: 0 });
-  });
-
-  it('keeps the tile Add probe while an EDA-Step has an EDA-Probe offered that is not added, coming ones too (FR-ED-04)', () => {
-    expect(hasToAdd(view, 'basis')).toBe(true);
-    expect(hasToAdd({ probes: [probe('howOftenThingsChange', { runs: false })] }, 'basis')).toBe(true);
-    expect(hasToAdd(view, 'gaps')).toBe(false);
-    expect(hasToAdd(view, 'relations')).toBe(false);
-  });
-
-  it('says in the list to add an EDA-Probe where each stands, how much it is asked for, and which a filter shows (FR-ED-13)', () => {
-    // Added and not run yet, or set on part of what it needs: it still asks for something.
-    expect(view.probes.map(listStateOf)).toEqual(['part', 'coming', 'open', 'coming', 'part']);
-    expect(listStateOf(probe('grainHolds', { added: true, complete: true, lastRun: { fields: [] } as unknown as ProbeView['lastRun'] }))).toBe('added');
-    expect(listStateOf(probe('volumeOverTime', { added: true, needed: false, lastRun: { fields: [] } as unknown as ProbeView['lastRun'] }))).toBe('added');
-    expect(view.probes.map(askedOf)).toEqual(['needed', 'needed', 'onRequest', 'suggested', 'needed']);
-    expect(view.probes.filter((one) => fitsFilter(one, 'needed')).map((one) => one.key)).toEqual(['grainHolds', 'howOftenThingsChange', 'nullsPerKeyField']);
-    expect(view.probes.filter((one) => fitsFilter(one, 'runs')).map((one) => one.key)).toEqual(['grainHolds', 'volumeOverTime', 'nullsPerKeyField']);
-    expect(view.probes.filter((one) => fitsFilter(one, 'added')).map((one) => one.key)).toEqual(['grainHolds', 'nullsPerKeyField']);
-    expect(view.probes.filter((one) => fitsFilter(one, 'all'))).toHaveLength(5);
-  });
-
-  it('says where an EDA-Probe on the table stands, and which fields a needed one still misses', () => {
-    expect(view.probes.map(standingOf)).toEqual(['added', 'needed', 'onRequest', 'suggested', 'added']);
-    expect(stillMissing(view.probes[4] as ProbeView)).toEqual(['b']);
-  });
-
-  it('reads a run as a whole: look at this before for you to judge before as expected; a filled field has nothing to read', () => {
-    expect(overallReading([{ reading: 'expected' }, { reading: 'judge' }])).toBe('judge');
-    expect(overallReading([{ reading: 'judge' }, { reading: 'look' }])).toBe('look');
-    expect(overallReading([])).toBeNull();
+  it('asks no reading of a filled field, nor of a date that is up to date', () => {
     expect(asksReading('nullsPerKeyField', { reading: 'expected' })).toBe(false);
     expect(asksReading('grainHolds', { reading: 'expected' })).toBe(true);
     // A date that is up to date has nothing to read; one behind has (DEC-ED-34).
@@ -231,64 +162,16 @@ describe('what the screens read from an EDA', () => {
   });
 });
 
-describe('what the tab Overview reads from an EDA (DEC-UX-401, DEC-UX-403)', () => {
-  const AN = { id: '1', name: 'An Claes' };
-  const result = (subject: string, empty: number, yours: ResultView['yours'] = null): ResultView => ({ subject, data: { rows: 10, empty, role: null }, reading: empty ? 'judge' : 'expected', yours });
-  const run = (ranAt: string, fields: string[], results: ResultView[]) => ({ id: `run-${ranAt}`, ranAt, ranBy: AN, bytes: 1, fields, params: {}, results }) as NonNullable<ProbeView['lastRun']>;
-  const applies = (needs: string[]) => ({ table: false, fields: needs, needs, block: null });
-
-  it("reads a result by the User's reading first, else by whether it asks for one", () => {
-    expect(resultState('nullsPerKeyField', result('a', 3, { reading: 'problem', by: AN, at: '2026-11-25T10:00:00Z' }))).toBe('issue');
-    expect(resultState('nullsPerKeyField', result('a', 3, { reading: 'known', by: AN, at: '2026-11-25T10:00:00Z' }))).toBe('known');
-    expect(resultState('nullsPerKeyField', result('a', 3, { reading: 'expected', by: AN, at: '2026-11-25T10:00:00Z' }))).toBe('expected');
-    expect(resultState('nullsPerKeyField', result('a', 3))).toBe('waiting');
-    // A field without any empty value has nothing to read.
-    expect(resultState('nullsPerKeyField', result('a', 0))).toBe('expected');
-  });
-
-  it('gives a field the EDA-Probes of an EDA-Step on it, by the reading of its result, then those needed on it, needed or coming', () => {
-    const view = {
-      probes: [
-        probe('nullsPerKeyField', { added: true, applies: applies(['a', 'b']), lastRun: run('2026-11-21T10:00:00Z', ['a', 'b'], [result('a', 0), result('b', 2)]) }),
-        probe('disguisedNulls', { applies: applies(['a']) }),
-        probe('whereGapsCluster', { needed: false, runs: false, applies: applies(['a']) }),
-        probe('relationshipsHold', { runs: false, applies: applies(['b']) }),
-      ],
-    };
-    expect(fieldChips(view, 'a', 'gaps')).toEqual([
-      { probe: 'nullsPerKeyField', state: 'expected' },
-      { probe: 'disguisedNulls', state: 'needed' },
-    ]);
-    expect(fieldChips(view, 'b', 'gaps')).toEqual([{ probe: 'nullsPerKeyField', state: 'waiting' }]);
-    expect(fieldChips(view, 'b', 'correctness')).toEqual([{ probe: 'relationshipsHold', state: 'coming' }]);
-    expect(fieldChips(view, 'a', 'weight')).toEqual([]);
-  });
-
-  it('lists the results that wait for a reading and the issues, and when the EDA last ran and by whom', () => {
-    const view = {
-      probes: [
-        probe('grainHolds', { added: true, lastRun: run('2026-11-21T10:00:00Z', [], [{ subject: '', data: {} as never, reading: 'expected', yours: null }]) }),
-        probe('nullsPerKeyField', { added: true, lastRun: run('2026-11-24T10:00:00Z', ['a', 'b'], [result('a', 0), result('b', 2, { reading: 'problem', by: AN, at: '2026-11-25T10:00:00Z' })]) }),
-      ],
-    };
-    expect(resultsIn(view, 'waiting').map((one) => `${one.probe}:${one.result.subject}`)).toEqual(['grainHolds:']);
-    expect(resultsIn(view, 'issue').map((one) => `${one.probe}:${one.result.subject}`)).toEqual(['nullsPerKeyField:b']);
-    expect(lastRunOf(view)).toEqual({ at: '2026-11-24T10:00:00Z', by: 'An Claes' });
-    expect(lastRunOf({ probes: [probe('grainHolds')] })).toBeNull();
-  });
-});
-
 describe('Volume over time, per block of days from a Monday (DEC-ED-23)', () => {
   const weeks: VolumeResult = {
     unit: 'week',
-    measure: 'lead_count',
     // Mondays: 1, 8, 15, 22 and 29 April 2024; the week of 8 April has no rows; 29 April is the current week.
     periods: [
-      { start: '2024-04-01', rows: 52, sum: 2000 },
-      { start: '2024-04-08', rows: 0, sum: 0 },
-      { start: '2024-04-15', rows: 52, sum: 2100 },
-      { start: '2024-04-22', rows: 51, sum: 1900 },
-      { start: '2024-04-29', rows: 20, sum: 800 },
+      { start: '2024-04-01', rows: 52 },
+      { start: '2024-04-08', rows: 0 },
+      { start: '2024-04-15', rows: 52 },
+      { start: '2024-04-22', rows: 51 },
+      { start: '2024-04-29', rows: 20 },
     ],
     empty: ['2024-04-08'],
     current: '2024-04-29',
@@ -296,25 +179,25 @@ describe('Volume over time, per block of days from a Monday (DEC-ED-23)', () => 
   };
 
   it('adds the weeks up per block, the empty and the current block marked', () => {
-    expect(volumeBlocks(weeks, 7).map((block) => [block.start, block.rows, block.sum, block.empty, block.current])).toEqual([
-      ['2024-04-01', 52, 2000, false, false],
-      ['2024-04-08', 0, 0, true, false],
-      ['2024-04-15', 52, 2100, false, false],
-      ['2024-04-22', 51, 1900, false, false],
-      ['2024-04-29', 20, 800, false, true],
+    expect(volumeBlocks(weeks, 7).map((block) => [block.start, block.rows, block.empty, block.current])).toEqual([
+      ['2024-04-01', 52, false, false],
+      ['2024-04-08', 0, true, false],
+      ['2024-04-15', 52, false, false],
+      ['2024-04-22', 51, false, false],
+      ['2024-04-29', 20, false, true],
     ]);
-    expect(volumeBlocks(weeks, 14).map((block) => [block.start, block.sum, block.empty])).toEqual([
-      ['2024-04-01', 2000, true],
-      ['2024-04-15', 4000, false],
-      ['2024-04-29', 800, false],
+    expect(volumeBlocks(weeks, 14).map((block) => [block.start, block.rows, block.empty])).toEqual([
+      ['2024-04-01', 52, true],
+      ['2024-04-15', 103, false],
+      ['2024-04-29', 20, false],
     ]);
   });
 
   it('counts the days of a day per block from the Monday on or before the first', () => {
-    const days: VolumeResult = { ...weeks, unit: 'day', measure: null, periods: ['2024-04-03', '2024-04-04', '2024-04-08'].map((start) => ({ start, rows: 3, sum: null })), empty: [], current: null };
-    expect(volumeBlocks(days, 7).map((block) => [block.start, block.rows, block.sum])).toEqual([
-      ['2024-04-01', 6, null],
-      ['2024-04-08', 3, null],
+    const days: VolumeResult = { ...weeks, unit: 'day', periods: ['2024-04-03', '2024-04-04', '2024-04-08'].map((start) => ({ start, rows: 3 })), empty: [], current: null };
+    expect(volumeBlocks(days, 7).map((block) => [block.start, block.rows])).toEqual([
+      ['2024-04-01', 6],
+      ['2024-04-08', 3],
     ]);
   });
 
@@ -323,18 +206,6 @@ describe('Volume over time, per block of days from a Monday (DEC-ED-23)', () => 
     expect(volumeSentence({ ...weeks, units: [unit] }, 'en').map((part) => part.key)).toEqual(['eda.volume.empty.one', 'eda.volume.empty.rest', 'eda.volume.dip']);
   });
 
-  it('names the periods without rows per date, and the dates without any (Max, 2026-12-03)', () => {
-    const of = (subject: string, empty: string[]) => ({ subject, reading: empty.length ? 'look' : 'expected', yours: null, data: { ...weeks, empty } }) as unknown as ResultView;
-    const results = [of('createDatetime', []), of('updateDatetime', ['2024-04-08', '2024-04-15']), of('deleteDatetime', ['2024-04-08'])];
-    expect(volumeConclusion(results, 'en').map((part) => [part.key, part.values?.count, part.names?.field ?? part.names?.fields])).toEqual([
-      ['eda.volume.summary.some', 3, undefined],
-      ['eda.volume.summary.by', 2, 'updateDatetime'],
-      ['eda.volume.summary.byMore', 1, 'deleteDatetime'],
-      ['eda.volume.summary.without', 1, 'createDatetime'],
-    ]);
-    expect(volumeConclusion([of('updateDatetime', ['2024-04-08']), of('deleteDatetime', ['2024-04-08'])], 'en').at(-1)?.key).toBe('eda.volume.summary.end');
-    expect(volumeConclusion([of('createDatetime', []), of('deleteDatetime', [])], 'en').map((part) => part.key)).toEqual(['eda.volume.summary.none', 'eda.volume.summary.dates']);
-  });
 });
 
 describe('the sentences of a result', () => {
@@ -355,15 +226,6 @@ describe('the sentences of a result', () => {
     expect(distributionSentence(result, 'en')[1]).toMatchObject({ key: 'eda.distribution.right', values: { apart: '52%', tail: '4.8%' } });
   });
 
-  it('says on a card which Key Fields a needed EDA-Probe still misses', () => {
-    const nulls = probe('nullsPerKeyField', {
-      added: true,
-      applies: { table: false, fields: ['a', 'b'], needs: ['a', 'b'], block: null },
-      lastRun: { id: 'run-1', ranAt: '2026-11-21T10:00:00Z', ranBy: { id: '1', name: 'An Claes' }, bytes: 1, fields: ['a'], params: {}, results: [{ subject: 'a', data: { rows: 10, empty: 0, role: null }, reading: 'expected', yours: null }] },
-    });
-    const said = cardSentence(nulls, { resource: { fields: [] } } as unknown as EdaView, 'en');
-    expect(said.at(-1)).toEqual({ key: 'eda.card.missing', names: { fields: 'b' }, warn: true });
-  });
 });
 
 /** A field of Distribution of categories, its weight a sum of lead_count: values with their share of 1,000. */
@@ -418,15 +280,9 @@ describe('Distribution of categories, in words (FR-ED-17, DEC-ED-33)', () => {
     expect(categoriesSentence(CHANNELS, 'en')[0]).toMatchObject({ key: 'eda.categories.two', names: { first: 'web', second: 'mobile', weighed: 'lead_count' } });
   });
 
-  it('names each field in the conclusion of several, and writes the numbers as the language does', () => {
-    const results = [
-      { subject: 'lead_source', data: SOURCES, reading: 'judge', yours: null },
-      { subject: 'lead_channel', data: CHANNELS, reading: 'judge', yours: null },
-    ] satisfies ResultView[];
-    expect(saidText(categoriesConclusion(results, 'en'))).toBe('In lead_source, 4 of 54 values bring 79% of lead_count. In lead_channel, web and mobile bring 69% of lead_count.');
+  it('writes the numbers as the language does', () => {
     setLanguage('nl');
     try {
-      expect(saidText(categoriesConclusion(results, 'nl'))).toBe('In lead_source brengen 4 van 54 waarden 79% van lead_count. In lead_channel brengen web en mobile 69% van lead_count.');
       expect(saidText(categoriesSentence({ ...SOURCES, values: 1540 }, 'nl'))).toMatch(/^4 van 1\.540 waarden brengen 79% van lead_count\./);
     } finally {
       setLanguage('en');
@@ -462,11 +318,6 @@ describe('Date range, in words (FR-ED-18, DEC-ED-34)', () => {
     );
     expect(saidText(dateRangeSentence({ ...RANGE, last: '2026-11-30', periods: 309 }, 'en', 'week_start'))).toMatch(/^From week 1 of 2021 to week 49 of 2026, after this week: 309 weeks\. A date in the future is for Impossible values\./);
     expect(saidText(dateRangeSentence({ ...RANGE, first: null, last: null, periods: 0 }, 'en', 'week_start'))).toBe('week_start holds no value: it is empty on every row.');
-    const results = [
-      { subject: 'week_start', data: RANGE, reading: 'expected', yours: null },
-      { subject: 'loaded_at', data: { ...behind, unit: 'day' as const }, reading: 'look', yours: null },
-    ] satisfies ResultView[];
-    expect(saidText(dateRangeConclusion(results, 'en'))).toBe('1 date is not up to date: loaded_at.');
     setLanguage('nl');
     try {
       expect(saidText(dateRangeSentence(behind, 'nl', 'week_start'))).toMatch(/^De laatste week is week 44, 26 okt\.?: 3 weken achter op deze\. Vanaf week 1 van 2021, 303 weken; wordt hij nog geladen\?/);
@@ -475,24 +326,6 @@ describe('Date range, in words (FR-ED-18, DEC-ED-34)', () => {
     }
   });
 
-  it('says on a card the date that is not up to date first', () => {
-    const lastRun = {
-      id: 'run-1',
-      ranAt: '2026-11-21T10:00:00Z',
-      ranBy: { id: '1', name: 'An Claes' },
-      bytes: 1,
-      fields: ['week_start', 'loaded_at'],
-      params: {},
-      results: [
-        { subject: 'week_start', data: RANGE, reading: 'expected', yours: null },
-        { subject: 'loaded_at', data: { ...RANGE, unit: 'day', last: '2026-11-02', behind: 19 }, reading: 'look', yours: null },
-      ],
-    } satisfies ProbeView['lastRun'];
-    const card = cardSentence(probe('dateRange', { added: true, complete: true, lastRun }), { resource: { fields: [] } } as unknown as EdaView, 'en');
-    expect(saidText(card)).toMatch(/^The last day is 2 Nov( 2026)?: 19 days behind today\.$/);
-    const upToDate = cardSentence(probe('dateRange', { added: true, complete: true, lastRun: { ...lastRun, results: [lastRun.results[0] as ResultView] } }), { resource: { fields: [] } } as unknown as EdaView, 'en');
-    expect(saidText(upToDate)).toBe('From week 1 of 2021 to this week, week 47 of 2026: 307 weeks.');
-  });
 });
 
 describe('Disguised nulls (DEC-ED-35)', () => {
@@ -533,9 +366,9 @@ describe('Disguised nulls (DEC-ED-35)', () => {
 
   const CHANNEL: DisguisedResult = { rows: 1000, saysNothing: 160, nulls: 20, found: [{ value: 'unknown', rows: 100 }, { value: ' ', rows: 40 }], role: null };
   const results = [
-    { subject: 'lead_source', data: { ...CHANNEL, saysNothing: 5, nulls: 5, found: [], role: 'groupedBy' }, reading: 'look', yours: null },
-    { subject: 'lead_channel', data: CHANNEL, reading: 'judge', yours: null },
-    { subject: 'week_start', data: { rows: 1000, saysNothing: 0, nulls: 0, found: [], role: 'period' }, reading: 'expected', yours: null },
+    { subject: 'lead_source', data: { ...CHANNEL, saysNothing: 5, nulls: 5, found: [], role: 'groupedBy' }, reading: 'look', seen: null },
+    { subject: 'lead_channel', data: CHANNEL, reading: 'judge', seen: null },
+    { subject: 'week_start', data: { rows: 1000, saysNothing: 0, nulls: 0, found: [], role: 'period' }, reading: 'expected', seen: null },
   ] satisfies ResultView[];
 
   it('names what says nothing: no value and blanks in words, a value as it is', () => {
@@ -546,21 +379,14 @@ describe('Disguised nulls (DEC-ED-35)', () => {
     ]);
     expect([null, '', ' ', 'n/a'].map((value) => nothingName(value))).toEqual(['null', 'empty text', 'only spaces', 'n/a']);
     expect(nothingName('n/a', true)).toBe('"n/a"');
-    expect(disguisedWhy(CHANNEL, null)).toEqual({ key: 'eda.nulls.why.free' });
-    expect(disguisedWhy(CHANNEL, 'grouped by')).toEqual({ key: 'eda.disguised.why.role', values: { role: 'grouped by' } });
-    expect(disguisedWhy({ ...CHANNEL, saysNothing: 0 }, 'grouped by')).toEqual({ key: 'eda.disguised.why.none' });
   });
 
-  it('says how much of each field says nothing, a field with a role first, and on a card the field that says nothing most', () => {
+  it('says how much of each field says nothing, a field with a role first', () => {
     expect(saidText(disguisedConclusion(results, 'en', (result) => (result.subject === 'lead_source' ? 'grouped by' : null)))).toBe(
       'lead_source says nothing on 5 rows, though its role, grouped by, needs a real value on every row. In lead_channel, 16% of rows say nothing, "unknown" the most. week_start always says something.',
     );
     const clean = results.slice(2);
     expect(saidText(disguisedConclusion(clean, 'en', () => null))).toBe('Every field it is set on always says something. 1 field, 1,000 rows: no null, and no value of the lists.');
-    const lastRun = { id: 'run-1', ranAt: '2026-11-21T10:00:00Z', ranBy: { id: '1', name: 'An Claes' }, bytes: 1, fields: ['lead_source', 'lead_channel', 'week_start'], params: {}, results };
-    const card = (runs: ResultView[]) => saidText(cardSentence(probe('disguisedNulls', { added: true, complete: true, lastRun: { ...lastRun, results: runs } }), { resource: { fields: [] } } as unknown as EdaView, 'en'));
-    expect(card(results)).toBe('2 fields say nothing on some rows: lead_channel the most, 16% of its rows.');
-    expect(card(clean)).toBe('Every row says something in its 1 field.');
   });
 
   it('says the rows of a selection in words, the fields as names, a range of days or numbers by its bounds', () => {
@@ -671,16 +497,6 @@ describe('Impossible values (FR-ED-25, DEC-ED-57)', () => {
     expect(saidText([impossibleAsk(channel, 'en') as Said])).toBe('tv is not one of its values. What is it?');
     expect(saidText([impossibleAsk(below, 'en') as Said])).toBe('Rows below 0. What are they?');
     expect(impossibleAsk(count, 'en')).toBeNull();
-    const view = (subject: string, data: ImpossibleResult): ResultView => ({ subject, data, reading: data.broken > 0 ? 'look' : 'expected', yours: null });
-    expect(saidText(impossibleConclusion([view('week_start', week), view('lead_channel', channel), view('lead_count', count)], 'en'))).toBe(
-      '2 of its 3 fields have impossible values: a week that has not begun yet in week_start, and tv in lead_channel. lead_count is as expected.',
-    );
-    expect(saidText(impossibleConclusion([view('lead_channel', channel), view('lead_count', count), view('lead_id', lead)], 'en'))).toBe(
-      '1 of its 3 fields has impossible values: tv in lead_channel. lead_count is as expected. No rule limits lead_id: any value can be true.',
-    );
-    expect(saidText(impossibleConclusion([view('lead_count', count), view('lead_id', lead)], 'en'))).toBe(
-      'No field has an impossible value. 2 fields, 16,224 rows: every value keeps its rules. No rule limits lead_id: any value can be true.',
-    );
   });
 
   it('names the periods the breaking rows fall in by the time role of the Resource: one, a month, or from one to another (TR-ED-15)', () => {
@@ -705,8 +521,6 @@ describe('segments of Distribution of numbers (FR-ED-27)', () => {
   const segmentOf = (filter: SegmentFilter, more: Partial<DistributionResult>): DistributionResult => ({ ...ALL, ...more, segment: { field: 'lead_count', filter } });
   const PARTNER = segmentOf({ kind: 'oneOf', field: 'lead_channel', values: ['partner'] }, { rows: 1947, p25: 30, median: 56, p75: 110, p95: 300, mean: 98, tail: 549 });
   const WEB = segmentOf({ kind: 'oneOf', field: 'lead_channel', values: ['web'] }, { rows: 9000, p25: 16, median: 24, p75: 36, p95: 110, mean: 28, tail: 140 });
-  const view = (subject: string, data: DistributionResult): ResultView => ({ subject, data, reading: 'judge', yours: null });
-
   it('says the criteria of a filter as the title of its row does (DEC-ED-70)', () => {
     expect(criteriaSaid({ kind: 'oneOf', field: 'lead_channel', values: ['partner'] }, 'en')).toBe('is partner');
     expect(criteriaSaid({ kind: 'oneOf', field: 'lead_channel', values: ['web', 'app', 'tv'] }, 'en')).toBe('is web, app or tv');
@@ -716,7 +530,6 @@ describe('segments of Distribution of numbers (FR-ED-27)', () => {
     expect(criteriaSaid({ kind: 'range', field: 'lead_count', from: 10 }, 'en')).toBe('from 10');
     expect(criteriaSaid({ kind: 'empty', field: 'lead_channel' }, 'en')).toBe('is empty');
     expect(criteriaSaid({ kind: 'hasValue', field: 'lead_channel' }, 'en')).toBe('has a value');
-    expect(segmentSaid({ field: 'lead_count', filter: { kind: 'oneOf', field: 'lead_channel', values: ['partner'] } }, 'en')).toBe('lead_count · lead_channel is partner');
     setLanguage('nl');
     try {
       expect(criteriaSaid({ kind: 'oneOf', field: 'lead_channel', values: ['web', 'app'] }, 'nl')).toBe('is web of app');
@@ -738,26 +551,4 @@ describe('segments of Distribution of numbers (FR-ED-27)', () => {
     expect(segmentSentence(PARTNER, undefined, 'en')[0]?.key).toBe('eda.distribution.segment.half');
   });
 
-  it('names in the conclusion of the run the segment that differs most from all rows (DEC-ED-73)', () => {
-    const said = distributionConclusion([view('lead_count', ALL), view('lead_count · lead_channel is partner', PARTNER), view('lead_count · lead_channel is web', WEB)], 'en');
-    expect(said.map((part) => part.key)).toEqual(['eda.distribution.shape.right', 'eda.distribution.shape.rest', 'eda.distribution.segments.differ', 'eda.distribution.segments.tail']);
-    expect(saidText(said.slice(2))).toBe('Its segments differ: half of the rows where lead_channel is partner have up to 56, against 25 on all rows; 71% of the tail of lead_count lies there.');
-    // Segments close to all rows are not named.
-    expect(distributionConclusion([view('lead_count', ALL), view('lead_count · lead_channel is web', WEB)], 'en').map((part) => part.key)).toEqual(['eda.distribution.shape.right', 'eda.distribution.shape.rest']);
-  });
-
-  it('proposes as the scope of a Known Gap the rows of the filter of a segment, where a Known Gap can hold them (DEC-ED-72)', () => {
-    expect(proposedScope('distributionOfNumbers', view('lead_count · lead_channel is partner', PARTNER))).toEqual({ rows: { field: 'lead_channel', is: 'oneOf', values: ['partner'] } });
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'empty', field: 'lead_channel' }, {})))).toEqual({ rows: { field: 'lead_channel', is: 'empty' } });
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'week_start', from: '2026-01-05', before: '2026-04-06' }, {})))).toEqual({
-      period: { from: '2026-01-05', to: '2026-04-05', dateField: 'week_start' },
-    });
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'week_start', before: '2026-04-06' }, {})))).toEqual({
-      period: { from: null, to: '2026-04-05', dateField: 'week_start' },
-    });
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'notOneOf', field: 'lead_channel', values: ['tv'] }, {})))).toBeNull();
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'hasValue', field: 'lead_channel' }, {})))).toBeNull();
-    expect(proposedScope('distributionOfNumbers', view('s', segmentOf({ kind: 'range', field: 'lead_count', from: 10 }, {})))).toBeNull();
-    expect(proposedScope('distributionOfNumbers', view('lead_count', ALL))).toBeNull();
-  });
 });

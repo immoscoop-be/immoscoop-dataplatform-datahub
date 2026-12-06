@@ -128,12 +128,17 @@ import listBullets from '@phosphor-icons/core/assets/regular/list-bullets.svg?ra
 import listChecks from '@phosphor-icons/core/assets/regular/list-checks.svg?raw';
 import lockSimple from '@phosphor-icons/core/assets/regular/lock-simple.svg?raw';
 import magnifyingGlass from '@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw';
+import magnifyingGlassPlus from '@phosphor-icons/core/assets/regular/magnifying-glass-plus.svg?raw';
+import cursorClick from '@phosphor-icons/core/assets/regular/cursor-click.svg?raw';
+import prohibit from '@phosphor-icons/core/assets/regular/prohibit.svg?raw';
+import shovel from '@phosphor-icons/core/assets/regular/shovel.svg?raw';
 import minus from '@phosphor-icons/core/assets/regular/minus.svg?raw';
 import minusCircle from '@phosphor-icons/core/assets/regular/minus-circle.svg?raw';
 import monitor from '@phosphor-icons/core/assets/regular/monitor.svg?raw';
 import paperPlaneTilt from '@phosphor-icons/core/assets/regular/paper-plane-tilt.svg?raw';
 import slackLogo from '@phosphor-icons/core/assets/regular/slack-logo.svg?raw';
 import pencilSimpleLine from '@phosphor-icons/core/assets/regular/pencil-simple-line.svg?raw';
+import notePencil from '@phosphor-icons/core/assets/regular/note-pencil.svg?raw';
 import percent from '@phosphor-icons/core/assets/regular/percent.svg?raw';
 import plant from '@phosphor-icons/core/assets/regular/plant.svg?raw';
 import play from '@phosphor-icons/core/assets/regular/play.svg?raw';
@@ -216,6 +221,8 @@ import dotOutlineFill from '@phosphor-icons/core/assets/fill/dot-outline-fill.sv
 import linkSimple from '@phosphor-icons/core/assets/regular/link-simple.svg?raw';
 import squaresFour from '@phosphor-icons/core/assets/regular/squares-four.svg?raw';
 import arrowClockwise from '@phosphor-icons/core/assets/regular/arrow-clockwise.svg?raw';
+// A Note written by Claude, where it came from (DEC-UX-423).
+import sparkle from '@phosphor-icons/core/assets/regular/sparkle.svg?raw';
 
 export const ICONS = {
   'signpost-fill': signpostFill,
@@ -345,12 +352,17 @@ export const ICONS = {
   'list-checks': listChecks,
   'lock-simple': lockSimple,
   'magnifying-glass': magnifyingGlass,
+  'magnifying-glass-plus': magnifyingGlassPlus,
+  'cursor-click': cursorClick,
+  prohibit,
+  shovel,
   minus,
   'minus-circle': minusCircle,
   monitor,
   'paper-plane-tilt': paperPlaneTilt,
   'slack-logo': slackLogo,
   'pencil-simple-line': pencilSimpleLine,
+  'note-pencil': notePencil,
   percent,
   plant,
   play,
@@ -425,6 +437,7 @@ export const ICONS = {
   'link-simple': linkSimple,
   'squares-four': squaresFour,
   'arrow-clockwise': arrowClockwise,
+  sparkle,
 } as const;
 
 export type IconName = keyof typeof ICONS;

@@ -9,8 +9,12 @@
   Hub reads no empty value as expected and some as for you to judge, inventing no share that is too much; a field that
   holds a role of its model type cannot be empty, so there it reads look at this. Under the rows, the EDA-Probe that
   looks further: Where gaps cluster.
+  Gives way, agreed with Max on 2026-12-05, to the result of Nulls in edaV2 (DEC-ED-95 to DEC-ED-105; shown in
+  edav2-resource.html?resource=leads&cell=nulls.asking_price): the empty rows of a field grouped by its Key Fields as a
+  treemap, the Key Field whose empty rows differ most first. Where gaps cluster goes; Nulls shows where the empty rows
+  gather. Prod shows this screen until edaV2 takes its place (FR-ED-08).
   Switches: ?run=before (the default), ?run=after, its result.
-  Requirements: FR-ED-06, FR-ED-08, FR-ED-11
+  Requirements: FR-ED-06, FR-ED-08
   Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-22, DEC-UX-266, DEC-UX-268, DEC-UX-323, DEC-UX-324, DEC-UX-325, DEC-UX-326.
   Open points: OP-UX-119.
   Rules: ../principles.md  ·  Placeholder content only.
@@ -223,6 +227,14 @@
   @media (max-width: 1300px) { .nt-head { display: none; } .nr { grid-template-columns: 1fr 1fr; } }
 
 </style>
+<style>
+  /* Turned off (DEC-ED-121): the first EDA is turned off (DEC-ED-114); this screen stays as the record of what was built. */
+  .turned-off { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 16px; border-radius: var(--radius-callout); background: var(--surface-solid); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; font-family: var(--font-family); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .turned-off > i { flex: none; font-size: 18px; color: var(--text-muted); }
+  .turned-off p { margin: 0; }
+  .turned-off b { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .turned-off a { color: var(--text-primary); text-underline-offset: 3px; }
+</style>
 </head>
 <body>
 <div class="app">
@@ -259,6 +271,7 @@
  </div>
 </aside>
 <main class="main">
+<div class="turned-off" role="note"><i class="ph ph-power" aria-hidden="true"></i><p><b>Turned off.</b> The first EDA is turned off (DEC-ED-114); the EDA of a Resource is its tab EDA, drawn in <a href="edav2-resource.html">edav2-resource</a>.</p></div>
 <div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits · Weekly lead volume</div>
 <div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
  <div style="flex:1;min-width:280px"><h1 class="page-title">Weekly lead volume</h1>

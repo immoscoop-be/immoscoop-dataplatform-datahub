@@ -2,7 +2,8 @@
  * Markdown, read into pieces that a page builds itself, never as HTML (TR-CO-08): the intro of a Collection
  * (FR-CO-41). It knows what an Owner Unit writes in an intro: headings, paragraphs, lists, bold, italic, code
  * and links. HTML in it stays the text it is, and a link opens only an address with http, https or mailto, or
- * a path within Data Hub; any other link stays its text.
+ * a path within Data Hub; any other link stays its text. A backslash keeps any punctuation mark after it, so that
+ * `R\&D` as the Markdown editor writes it reads as R&D (TR-CO-12).
  */
 
 /** A piece of a line. */
@@ -20,8 +21,8 @@ export type Block =
   | { readonly kind: 'list'; readonly ordered: boolean; readonly items: readonly (readonly Inline[])[] }
   | { readonly kind: 'code'; readonly text: string };
 
-/** What a backslash keeps as it is. */
-const ESCAPABLE = /[\\`*_[\]()#+\-.!>]/;
+/** What a backslash keeps as it is: any ASCII punctuation mark, as CommonMark has it (DEC-UX-416). */
+const ESCAPABLE = /[!-\/:-@[-`{-~]/;
 const WORD = /[\p{L}\p{N}]/u;
 const isWord = (char: string | undefined) => char !== undefined && WORD.test(char);
 const isSpace = (char: string | undefined) => char === undefined || /\s/.test(char);

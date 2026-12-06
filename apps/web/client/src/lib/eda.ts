@@ -2,15 +2,10 @@ import {
   anyValueOf,
   asksReading,
   DISGUISED_DEFAULTS,
-  EDA_STEPS,
-  PROBES,
-  type DataHubReading,
   type DigAnswer,
   type DisguisedLists,
-  type DistributionResult,
   type EdaField,
   type Finding,
-  type EdaListItem,
   type EdaStep,
   type EdaView,
   impossibleDefaults,
@@ -18,9 +13,7 @@ import {
   type ImpossibleRule,
   type OpenInQueryAnswer,
   type OpenInQueryAsk,
-  type OwnerReading,
   type ProbeKey,
-  type ProbeView,
   type RelationshipListsAnswer,
   type ResultView,
   RULE_KINDS,
@@ -29,21 +22,16 @@ import {
   type RuleFieldKind,
   type RuleKind,
   type RunAnswer,
-  type SegmentFilter,
   type Selection,
   type ValuesAnswer,
   type VolumeResult,
   type VolumeUnit,
 } from '@datahub/contracts/eda';
-import type { GapScope } from '@datahub/contracts/gaps';
 import { kindOf } from '@datahub/contracts/model-types';
 import type { IconName } from '@datahub/ui/foundations/icons.js';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { createCall, NotFound, Refused } from './api.js';
-import type { Catalogue, Details, KnownGap, Pitfall, ResourceDetail } from './catalogue.js';
 import type { Config } from './config.js';
-import type { MessagesClient } from './messages.js';
-import type { Storage } from './query.js';
 import type { Session } from './session.js';
 
 /**
@@ -73,21 +61,6 @@ export type RunOutcome = RunAnswer | { state: 'needsRule'; fields: string[] };
 /** An answer of eda that is the EDA itself, rather than an acknowledgement. */
 function isView(body: unknown): body is EdaView {
   return typeof body === 'object' && body !== null && Array.isArray((body as { probes?: unknown }).probes) && typeof (body as { resource?: unknown }).resource === 'object';
-}
-
-/**
- * A Resource ready for an EDA, as eda lists it beside the EDAs (FR-ED-03): at 3 · Confirmed or above, without one.
- * Not in `@datahub/contracts/eda`: eda keeps it as a type of its own (`ReadyItem`).
- */
-export interface ReadyItem {
-  resource: EdaListItem['resource'];
-  level: number;
-}
-
-/** What the panel of EDA shows: the EDAs of the Resources the User sees, and those ready for one. */
-export interface EdaList {
-  edas: EdaListItem[];
-  ready: ReadyItem[];
 }
 
 export function createEda(config: Config, session: Pick<Session, 'accessToken'>, request?: typeof fetch) {
@@ -134,11 +107,6 @@ export function createEda(config: Config, session: Pick<Session, 'accessToken'>,
   }
 
   return {
-    /** The EDAs of the Resources the User sees, and the Resources ready for one, for the panel (FR-ED-03). */
-    async list(): Promise<EdaList> {
-      const body = (await (await call('/edas')).json()) as Partial<EdaList>;
-      return { edas: body.edas ?? [], ready: body.ready ?? [] };
-    },
     get,
     /**
      * Starts the EDA of a Resource at 3 · Confirmed or above (FR-ED-02); one that has an EDA already (409) answers it,
@@ -194,16 +162,15 @@ export function createEda(config: Config, session: Pick<Session, 'accessToken'>,
     },
 
     /**
-     * The reading of who works on the EDA, of one subject of an EDA-Probe (FR-ED-11); answers the EDA as it is now. Kept
-     * as Known or A problem, eda marks what was recorded from the result as an issue, or no longer; Expected drops it
-     * (DEC-ED-40, DEC-UX-397).
+     * Marks the result of one subject of an EDA-Probe as seen by the User, or no longer (FR-ED-32, DEC-ED-78); answers
+     * the EDA as it is now. The Notes written from it stay as they are.
      */
-    async read(id: string, probe: ProbeKey, subject: string, reading: OwnerReading): Promise<EdaView> {
-      return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/readings`, { method: 'PUT', body: { subject, reading } }), id);
+    async see(id: string, probe: ProbeKey, subject: string, seen: boolean): Promise<EdaView> {
+      return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/seen`, { method: 'PUT', body: { subject, seen } }), id);
     },
     /**
-     * Takes a field out of an EDA-Probe (DEC-ED-40, DEC-UX-386): its result goes, and what was recorded from it drops
-     * from the Resource Card, an issue too. Answers the EDA as it is now.
+     * Takes a field out of an EDA-Probe (DEC-UX-386): its result goes; the Notes written from it stay (DEC-ED-78).
+     * Answers the EDA as it is now.
      */
     async removeField(id: string, probe: ProbeKey, field: string): Promise<EdaView> {
       return viewFrom(await call(`${of(id)}/probes/${encodeURIComponent(probe)}/fields/${encodeURIComponent(field)}`, { method: 'DELETE' }), id);
@@ -216,14 +183,6 @@ export type EdaClient = ReturnType<typeof createEda>;
 // ----------------------------------------------------------------------------------------------------------------
 // What the screens read from an EDA
 
-/** The name of an EDA-Probe, in the language of the User: its English name is the contract's, its words a sentence. */
-/** The term of the dictionary a probe is named after, whose ⓘ its title carries (DEC-UX-340). */
-export const PROBE_TERMS: Readonly<Partial<Record<ProbeKey, 'grain' | 'keyField'>>> = {
-  grainHolds: 'grain',
-  nullsPerKeyField: 'keyField',
-  correlations: 'keyField',
-};
-
 export const PROBE_TEXTS: Readonly<Record<ProbeKey, string>> = {
   grainHolds: 'eda.probe.grainHolds',
   dateRange: 'eda.probe.dateRange',
@@ -232,7 +191,6 @@ export const PROBE_TEXTS: Readonly<Record<ProbeKey, string>> = {
   howOftenThingsChange: 'eda.probe.howOftenThingsChange',
   nullsPerKeyField: 'eda.probe.nullsPerKeyField',
   disguisedNulls: 'eda.probe.disguisedNulls',
-  whereGapsCluster: 'eda.probe.whereGapsCluster',
   distributionOfNumbers: 'eda.probe.distributionOfNumbers',
   distributionOfCategories: 'eda.probe.distributionOfCategories',
   sharePerSegment: 'eda.probe.sharePerSegment',
@@ -318,30 +276,16 @@ export const STEP_TEXTS: Readonly<Record<EdaStep, { name: string; about: string 
   relations: { name: 'eda.step.relations', about: 'eda.step.relations.about' },
 };
 
-/** Data Hub's reading of a result (FR-ED-11): its words, its tone and its icon. */
-export const READING_LOOK: Readonly<Record<DataHubReading, { text: string; tone: 'healthy' | 'attention' | 'informative'; icon: IconName }>> = {
-  expected: { text: 'eda.reading.expected', tone: 'healthy', icon: 'check-circle-fill' },
-  look: { text: 'eda.reading.look', tone: 'attention', icon: 'warning-circle-fill' },
-  judge: { text: 'eda.reading.judge', tone: 'informative', icon: 'question-fill' },
-};
-
 /**
- * The reading of who works on the EDA (FR-ED-11): its words, its button, what it means, and its icon. Known… and
- * A problem… end in an ellipsis: they open the sheet of a reading (DEC-UX-388).
+ * What who works on the EDA gives a result (DEC-ED-78): Seen, the one mark left of the readings Expected, Known and A
+ * problem (DEC-RC-45); what is known about it is a Note.
  */
-export const OWNER_READINGS: readonly { reading: OwnerReading; text: string; button: string; means: string; icon: IconName }[] = [
-  { reading: 'expected', text: 'eda.yours.expected', button: 'eda.yours.expected', means: 'eda.yours.expected.means', icon: 'check' },
-  { reading: 'known', text: 'eda.yours.known', button: 'eda.yours.known.open', means: 'eda.yours.known.means', icon: 'bookmark-simple' },
-  { reading: 'problem', text: 'eda.yours.problem', button: 'eda.yours.problem.open', means: 'eda.yours.problem.means', icon: 'flag' },
-];
+export type OwnerReading = 'seen';
 
-/** The reading of a run as a whole: look at this before for you to judge, before as expected. */
-export function overallReading(results: readonly Pick<ResultView, 'reading'>[]): DataHubReading | null {
-  if (results.length === 0) return null;
-  if (results.some((result) => result.reading === 'look')) return 'look';
-  if (results.some((result) => result.reading === 'judge')) return 'judge';
-  return 'expected';
-}
+/** The mark of who works on the EDA (FR-ED-32): its words, its button, what it means, and its icon. */
+export const OWNER_READINGS: readonly { reading: OwnerReading; text: string; button: string; means: string; icon: IconName }[] = [
+  { reading: 'seen', text: 'eda.yours.seen', button: 'eda.yours.seen', means: 'eda.yours.seen.means', icon: 'check' },
+];
 
 /**
  * Whether a result asks the User for a reading (DEC-UX-326): a field of Nulls per Key Field without any empty value, a
@@ -368,163 +312,6 @@ export const MARK_ICONS: Readonly<Record<FieldMark, IconName>> = {
   number: 'hash',
   text: 'tag',
 };
-
-/** How many of the needed EDA-Probes of an EDA-Step are complete. */
-export function stepCount(view: Pick<EdaView, 'probes'>, step: EdaStep): { needed: number; complete: number } {
-  const needed = view.probes.filter((probe) => PROBES[probe.key].step === step && probe.needed);
-  return { needed: needed.length, complete: needed.filter((probe) => probe.complete).length };
-}
-
-/** The EDA-Probes of an EDA-Step in the order of the table of DEC-ED-11. */
-export function probesOf(view: Pick<EdaView, 'probes'>, step: EdaStep): ProbeView[] {
-  return view.probes.filter((probe) => PROBES[probe.key].step === step);
-}
-
-/**
- * Whether an EDA-Step has its tile Add probe (FR-ED-04): while it has an EDA-Probe offered that is not added yet,
- * coming ones too, as the list to add an EDA-Probe shows them (FR-ED-13).
- */
-export function hasToAdd(view: Pick<EdaView, 'probes'>, step: EdaStep): boolean {
-  return probesOf(view, step).some((probe) => !probe.added);
-}
-
-/**
- * Where an EDA-Probe stands in the list to add one (DEC-UX-328): added, with Data Hub's reading; added and set on part
- * of what it needs, or not run yet; open, to add it; or coming, while Data Hub does not run it (DEC-ED-27).
- */
-export type ListState = 'added' | 'part' | 'open' | 'coming';
-
-export function listStateOf(probe: Pick<ProbeView, 'added' | 'needed' | 'complete' | 'runs' | 'lastRun'>): ListState {
-  if (probe.added) return probe.lastRun && (probe.complete || !probe.needed) ? 'added' : 'part';
-  return probe.runs ? 'open' : 'coming';
-}
-
-/** What the list to add an EDA-Probe shows (DEC-UX-328): all, the needed ones, those Data Hub runs, or those added. */
-export type ListFilter = 'all' | 'needed' | 'runs' | 'added';
-
-export function fitsFilter(probe: Pick<ProbeView, 'added' | 'needed' | 'runs'>, filter: ListFilter): boolean {
-  if (filter === 'needed') return probe.needed;
-  if (filter === 'runs') return probe.runs;
-  if (filter === 'added') return probe.added;
-  return true;
-}
-
-/** How much its model type asks for an EDA-Probe, as the list says it: Needed, Suggested or On request (DEC-UX-328). */
-export function askedOf(probe: Pick<ProbeView, 'needed' | 'level'>): Exclude<ProbeStanding, 'added'> {
-  if (probe.needed) return 'needed';
-  return probe.level === 'could' ? 'onRequest' : 'suggested';
-}
-
-/** Where an EDA-Probe stands on the table as a whole (DEC-UX-322): added, needed, suggested or on request. */
-export type ProbeStanding = 'added' | 'needed' | 'suggested' | 'onRequest';
-
-export function standingOf(probe: Pick<ProbeView, 'added' | 'needed' | 'level'>): ProbeStanding {
-  if (probe.added) return 'added';
-  if (probe.needed) return 'needed';
-  return probe.level === 'could' ? 'onRequest' : 'suggested';
-}
-
-/** The fields a needed EDA-Probe must still be set on to be complete: what its last run left out (DEC-ED-21). */
-export function stillMissing(probe: Pick<ProbeView, 'applies' | 'lastRun'>): string[] {
-  const ran = probe.lastRun?.fields ?? [];
-  return probe.applies.needs.filter((field) => !ran.includes(field));
-}
-
-/** The steps in their order, for whoever lists them. */
-export { EDA_STEPS };
-
-// ----------------------------------------------------------------------------------------------------------------
-// The tab Overview (DEC-UX-391, DEC-UX-401, DEC-UX-403)
-
-/** The short name of an EDA-Probe, in a cell of Per field, its full name on a hover (DEC-UX-401). */
-export const PROBE_SHORT: Readonly<Record<ProbeKey, string>> = {
-  grainHolds: 'eda.probe.grainHolds.short',
-  dateRange: 'eda.probe.dateRange.short',
-  volumeOverTime: 'eda.probe.volumeOverTime.short',
-  settling: 'eda.probe.settling.short',
-  howOftenThingsChange: 'eda.probe.howOftenThingsChange.short',
-  nullsPerKeyField: 'eda.probe.nullsPerKeyField.short',
-  disguisedNulls: 'eda.probe.disguisedNulls.short',
-  whereGapsCluster: 'eda.probe.whereGapsCluster.short',
-  distributionOfNumbers: 'eda.probe.distributionOfNumbers.short',
-  distributionOfCategories: 'eda.probe.distributionOfCategories.short',
-  sharePerSegment: 'eda.probe.sharePerSegment.short',
-  outliers: 'eda.probe.outliers.short',
-  mode: 'eda.probe.mode.short',
-  spread: 'eda.probe.spread.short',
-  impossibleValues: 'eda.probe.impossibleValues.short',
-  storedAsText: 'eda.probe.storedAsText.short',
-  variants: 'eda.probe.variants.short',
-  relationshipsHold: 'eda.probe.relationshipsHold.short',
-  datesInOrder: 'eda.probe.datesInOrder.short',
-  addsUpToSource: 'eda.probe.addsUpToSource.short',
-  derivedValuesAgree: 'eda.probe.derivedValuesAgree.short',
-  differencesBetweenSegments: 'eda.probe.differencesBetweenSegments.short',
-  correlations: 'eda.probe.correlations.short',
-  chancePerSegment: 'eda.probe.chancePerSegment.short',
-};
-
-/**
- * How an EDA-Probe stands on a field, as its chip on Overview shows it (DEC-UX-401): read as expected, waiting for a
- * reading, read as Known, read as A problem (an issue), needed and not set on the field yet, or coming while Data Hub
- * does not run it.
- */
-export type ChipState = 'expected' | 'waiting' | 'known' | 'issue' | 'needed' | 'coming';
-
-/** How a chip says its state, on it in the table as a whole and on a hover in Per field. */
-export const CHIP_TEXTS: Readonly<Record<ChipState, string>> = {
-  expected: 'eda.overview.chip.expected',
-  waiting: 'eda.overview.chip.waiting',
-  known: 'eda.overview.chip.known',
-  issue: 'eda.overview.chip.issue',
-  needed: 'eda.overview.chip.needed',
-  coming: 'eda.overview.chip.coming',
-};
-
-/** How the result of an EDA-Probe on a subject stands: the User's reading first, else whether it waits for one. */
-export function resultState(probe: ProbeKey, result: ResultView): Extract<ChipState, 'expected' | 'waiting' | 'known' | 'issue'> {
-  const yours = result.yours?.reading;
-  if (yours === 'problem') return 'issue';
-  if (yours === 'known') return 'known';
-  if (yours === 'expected') return 'expected';
-  return asksReading(probe, result) ? 'waiting' : 'expected';
-}
-
-/**
- * The EDA-Probes of an EDA-Step on a field, each with how it stands (DEC-UX-401): those whose last run is set on it,
- * by the reading of its result there; then those needed on it that are not, needed or coming.
- */
-export function fieldChips(view: Pick<EdaView, 'probes'>, field: string, step: EdaStep): { probe: ProbeKey; state: ChipState }[] {
-  const chips: { probe: ProbeKey; state: ChipState }[] = [];
-  for (const probe of probesOf(view, step)) {
-    const result = probe.lastRun?.fields.includes(field) ? probe.lastRun.results.find((one) => one.subject === field) : undefined;
-    if (result) chips.push({ probe: probe.key, state: resultState(probe.key, result) });
-    else if (probe.needed && probe.applies.needs.includes(field)) chips.push({ probe: probe.key, state: probe.runs ? 'needed' : 'coming' });
-  }
-  return chips;
-}
-
-/** A result of the last run of an EDA-Probe, with its EDA-Probe. */
-export interface ResultOf {
-  probe: ProbeKey;
-  result: ResultView;
-}
-
-/** The results of the last runs, in the order of the EDA-Probes, that stand as asked: waiting for a reading, or issues. */
-export function resultsIn(view: Pick<EdaView, 'probes'>, state: 'waiting' | 'issue'): ResultOf[] {
-  return view.probes.flatMap((probe) =>
-    probe.added && probe.lastRun ? probe.lastRun.results.filter((result) => resultState(probe.key, result) === state).map((result) => ({ probe: probe.key, result })) : [],
-  );
-}
-
-/** The last time an EDA-Probe of the EDA ran, and who ran it; null before any run. */
-export function lastRunOf(view: Pick<EdaView, 'probes'>): { at: string; by: string } | null {
-  let last: { at: string; by: string } | null = null;
-  for (const probe of view.probes) {
-    if (probe.lastRun && (!last || Date.parse(probe.lastRun.ranAt) > Date.parse(last.at))) last = { at: probe.lastRun.ranAt, by: probe.lastRun.ranBy.name };
-  }
-  return last;
-}
 
 // ----------------------------------------------------------------------------------------------------------------
 // The lists of Disguised nulls (DEC-ED-35)
@@ -836,11 +623,10 @@ export function periodDay(start: string, language: 'nl' | 'en'): string {
 export const BLOCKS = [7, 14, 21, 28] as const;
 export type BlockDays = (typeof BLOCKS)[number];
 
-/** One block of the chart: when it starts, its rows and the sum of its measure, and whether it is empty or current. */
+/** One block of the chart: when it starts, its rows, and whether it is empty or current. */
 export interface VolumeBlock {
   start: string;
   rows: number;
-  sum: number | null;
   /** A period in it has no row at all, between the first and the last. */
   empty: boolean;
   /** It holds the current period, not complete yet. */
@@ -866,9 +652,8 @@ export function volumeBlocks(result: Pick<VolumeResult, 'periods' | 'empty' | 'c
   const blocks = new Map<number, VolumeBlock>();
   for (const period of result.periods) {
     const index = Math.floor((dayOf(period.start) - anchor) / (days * DAY));
-    const block = blocks.get(index) ?? { start: new Date(anchor + index * days * DAY).toISOString().slice(0, 10), rows: 0, sum: null, empty: false, current: false };
+    const block = blocks.get(index) ?? { start: new Date(anchor + index * days * DAY).toISOString().slice(0, 10), rows: 0, empty: false, current: false };
     block.rows += period.rows;
-    if (period.sum !== null) block.sum = (block.sum ?? 0) + period.sum;
     const day = period.start.slice(0, 10);
     if (empty.has(day)) block.empty = true;
     if (day === current) block.current = true;
@@ -905,137 +690,15 @@ export function fitsProbe(probe: ProbeKey, field: Pick<EdaField, 'dataType'> & P
   return kind === 'any' || (kind !== undefined && kindOf(field.dataType) === kind);
 }
 
-/** The EDA-Probes set on dates, which add a date rather than a field (DEC-UX-385). */
-export const onDates = (probe: ProbeKey): boolean => probe === 'volumeOverTime' || probe === 'dateRange';
-
-/**
- * The Messages of the Resource of an EDA, for Ask the Data Team on Relationships hold (DEC-ED-60): the Messages, the
- * kinds the User may write, whether they decide on Requests, the Owner Unit of a Collection by its ID, and what to tell
- * the app once a Message changed.
- */
-export interface EdaTalk {
-  client: MessagesClient;
-  writes: readonly string[];
-  decides: boolean;
-  ownerOf: (collection: string) => string | null;
-  onchanged?: () => void;
-}
-
-/**
- * What the detail of an EDA-Probe records from a reading (DEC-ED-38, DEC-UX-388): the Resource Card, read for what was
- * recorded from a result, its Known Gaps and pitfalls added, changed or removed one by one as on the Resource Card, and
- * the Signal of A problem to the Data Team on the Resource, for a User who may write one.
- */
-export interface EdaRecorder {
-  card: (id: string) => Promise<ResourceDetail>;
-  addGap: Catalogue['addGap'];
-  changeGap: Catalogue['changeGap'];
-  removeGap: Catalogue['removeGap'];
-  addPitfall: Catalogue['addPitfall'];
-  changePitfall: Catalogue['changePitfall'];
-  removePitfall: Catalogue['removePitfall'];
-  /** Writes a Signal on the Resource, in the language of the User; absent when they may not write one. */
-  signal?: (id: string, text: string) => Promise<void>;
-}
-
-/** What was recorded from the result of an EDA-Probe on a subject: the Known Gaps and pitfalls that keep its EdaLink (DEC-ED-38). */
-export interface Recorded {
-  gaps: KnownGap[];
-  pitfalls: Pitfall[];
-}
-
-/** What the Resource Card holds from the result of an EDA-Probe on a subject, a field or '' for the table as a whole. */
-export function recordedFrom(card: Pick<ResourceDetail['card'], 'knownGaps' | 'pitfalls'>, probe: ProbeKey, subject: string): Recorded {
-  const from = (link: { probe: ProbeKey; field: string | null } | null | undefined) => link?.probe === probe && (link.field ?? '') === subject;
-  return { gaps: card.knownGaps.filter((gap) => from(gap.eda)), pitfalls: card.pitfalls.filter((pitfall) => from(pitfall.eda)) };
-}
-
-/** Whether anything was recorded. */
-export const anyRecorded = (recorded: Recorded | undefined): boolean => recorded !== undefined && recorded.gaps.length + recorded.pitfalls.length > 0;
-
-/**
- * Whether a result waits for the reading of who works on the EDA (DEC-UX-385, DEC-UX-397): it asks for one and has none,
- * or Known or A problem was chosen and nothing is recorded from it yet. While the Resource Card is not read, a reading
- * given counts as read.
- */
-export function waitsForReading(probe: ProbeKey, result: ResultView, recorded: Recorded | undefined): boolean {
-  if (!asksReading(probe, result)) return false;
-  const reading = result.yours?.reading;
-  if (!reading) return true;
-  return reading !== 'expected' && recorded !== undefined && !anyRecorded(recorded);
-}
-
-/** What fits an EDA-Probe after Known or A problem (DEC-ED-38): a Known Gap where data is missing, a pitfall where it is easily misread. */
-export function fitsRecord(probe: ProbeKey): 'gap' | 'pitfall' {
-  return probe === 'grainHolds' || probe === 'distributionOfNumbers' || probe === 'distributionOfCategories' ? 'pitfall' : 'gap';
+/** Whether a result waits to be seen by who works on the EDA (DEC-UX-385, FR-ED-32): it asks to be looked at and is not seen. */
+export function waitsForReading(probe: ProbeKey, result: ResultView): boolean {
+  return asksReading(probe, result) && !result.seen;
 }
 
 const DAY_MS = 86_400_000;
 /** A day some days after another, as YYYY-MM-DD. */
 export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-/**
- * The scope a result proposes for its Known Gap, which the Owner changes as they like (DEC-UX-389, DEC-UX-392): the
- * field for Nulls per Key Field and Disguised nulls; the first period without rows for Volume over time and the
- * periods after the last for Date range, on the date it looked at; none for the others.
- */
-export function proposedScope(probe: ProbeKey, result: ResultView): GapScope | null {
-  const field = result.subject;
-  switch (probe) {
-    case 'nullsPerKeyField':
-    case 'disguisedNulls':
-      return field ? { fields: [field] } : null;
-    case 'impossibleValues': {
-      // The rows with the values that break its rules the most.
-      const values = (result.data as ImpossibleResult).breaking.map((one) => one.value).filter((value) => value.trim() !== '' && value.length <= 200);
-      return field && values.length > 0 ? { rows: { field, is: 'oneOf', values } } : null;
-    }
-    case 'volumeOverTime': {
-      const data = result.data as VolumeResult;
-      const first = data.empty[0];
-      if (!first) return null;
-      return { period: { from: first.slice(0, 10), to: data.unit === 'week' ? addDays(first, 6) : first.slice(0, 10), dateField: field } };
-    }
-    case 'dateRange': {
-      const data = result.data as { unit: 'day' | 'week'; last: string | null };
-      if (!data.last) return null;
-      const after = data.unit === 'week' ? addDays(isoWeek(data.last).monday, 7) : addDays(data.last, 1);
-      return { period: { from: after, to: null, dateField: field } };
-    }
-    case 'distributionOfNumbers':
-      return segmentScope((result.data as DistributionResult).segment?.filter);
-    default:
-      return null;
-  }
-}
-
-/**
- * From a segment of Distribution of numbers, the rows of its filter (DEC-ED-72), where a Known Gap can hold them
- * exactly: the values of a text it is, its empty rows, or the days of a range on a date, before counted out. Is not
- * one of, has a value and a range of a number a Known Gap cannot hold: none is proposed for them.
- */
-function segmentScope(filter: SegmentFilter | undefined): GapScope | null {
-  if (!filter) return null;
-  switch (filter.kind) {
-    case 'oneOf':
-      return filter.values.length <= 50 && filter.values.every((value) => value.trim() !== '' && value.trim().length <= 200) ? { rows: { field: filter.field, is: 'oneOf', values: [...filter.values] } } : null;
-    case 'empty':
-      return { rows: { field: filter.field, is: 'empty' } };
-    case 'range': {
-      const day = (bound: string | number | undefined) => (typeof bound === 'string' && /^\d{4}-\d{2}-\d{2}/.test(bound) ? bound.slice(0, 10) : null);
-      const from = day(filter.from);
-      const before = day(filter.before);
-      // A bound that is not a day is that of a number.
-      if ((filter.from !== undefined && from === null) || (filter.before !== undefined && before === null)) return null;
-      const to = before === null ? null : addDays(before, -1);
-      if (from === null && to === null) return null;
-      return from !== null && to !== null && from > to ? null : { period: { from, to, dateField: filter.field } };
-    }
-    default:
-      return null;
-  }
 }
 
 /**
@@ -1062,77 +725,3 @@ export function calmRange(units: readonly VolumeUnit[]): { from: { days: number;
   if (!first || !last) return null;
   return { from: { days: first.days, swing: first.sd / first.average }, to: { days: last.days, swing: last.sd / last.average } };
 }
-
-// ----------------------------------------------------------------------------------------------------------------
-// The start of a new EDA (DEC-UX-404, DEC-UX-405)
-
-/** Why the best next step helps, in a sentence with the fields of this Resource, on Overview and on the start. */
-export const NEXT_TEXTS: Readonly<Partial<Record<ProbeKey, string>>> = {
-  grainHolds: 'eda.next.grainHolds',
-  nullsPerKeyField: 'eda.next.nullsPerKeyField',
-  volumeOverTime: 'eda.next.volumeOverTime',
-  distributionOfNumbers: 'eda.next.distributionOfNumbers',
-  distributionOfCategories: 'eda.next.distributionOfCategories',
-  dateRange: 'eda.next.dateRange',
-  disguisedNulls: 'eda.next.disguisedNulls',
-  impossibleValues: 'eda.next.impossibleValues',
-};
-
-/**
- * What the start of a new EDA says of its table that the EDA does not hold (DEC-UX-405): what BigQuery keeps about it
- * before any run, its rows, its size and its partitions, as the page of the Resource shows them; its partition, as it
- * was recorded; and what each field is, its Business Description, else its description from dbt. A part that could
- * not be read is left out: `storage` null, `partition` and `descriptions` absent.
- */
-export interface EdaTable {
-  storage: Pick<Storage, 'rows' | 'bytes' | 'partitions'> | null;
-  /** Its partition field and unit, null when it has none. */
-  partition?: Details['partition'];
-  descriptions?: Readonly<Record<string, string>>;
-}
-
-/** The table of the start from the Resource as catalogue gives it and its storage as query gives it, each when it came. */
-export function tableFrom(detail: Pick<ResourceDetail, 'fields' | 'details'> | null, storage: Storage | null): EdaTable {
-  return {
-    storage: storage ? { rows: storage.rows, bytes: storage.bytes, partitions: storage.partitions } : null,
-    ...(detail
-      ? {
-          partition: detail.details.partition,
-          descriptions: Object.fromEntries(detail.fields.map((field) => [field.name, field.businessDescription.trim() || field.description.trim()])),
-        }
-      : {}),
-  };
-}
-
-/** Whether an EDA is new: no EDA-Probe added yet, so that it opens on its start (DEC-UX-405). */
-export const isNew = (view: Pick<EdaView, 'probes'>): boolean => !view.probes.some((probe) => probe.added);
-
-/**
- * The EDAs whose start the User led past with "Or see all EDA-Steps first", in this browser session (DEC-UX-405):
- * in the session storage of the browser, else in memory where the browser keeps none.
- */
-const passed = new Set<string>();
-const passedKey = (id: string) => `datahub.eda.start.passed.${id}`;
-
-export function startPassed(id: string): boolean {
-  if (passed.has(id)) return true;
-  try {
-    return sessionStorage.getItem(passedKey(id)) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function passStart(id: string): void {
-  try {
-    sessionStorage.setItem(passedKey(id), '1');
-  } catch {
-    passed.add(id);
-  }
-}
-
-/**
- * The Learning Card on the EDA, which its start links to (DEC-UX-405): the topic of the plan The EDA gate. As every
- * link to a card, it shows once the card is written (DEC-LR-28).
- */
-export const EDA_CARD = 'K3.3';
