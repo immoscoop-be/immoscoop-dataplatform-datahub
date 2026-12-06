@@ -1,21 +1,31 @@
 <!DOCTYPE html>
 <!--
-  Screen: Dig into what a result found, drawn on 2026-11-22 as a proposal for Max (OP-ED-12), decided as drawn the same day (DEC-ED-36), on Weekly lead volume: the
-  rows where lead_channel says nothing, from Disguised nulls, against the other rows of the table.
-  Where it starts (?view=start): every row of a result with something to read gets Dig into: a field with empty values
-  or values that say nothing, a value of a category, Grain values on more than one row, a date range that ends early.
-  It opens on a page of its own in the tab Steps, as the detail of an EDA-Probe: the selection as conditions on top,
-  which can be narrowed (Narrow it) or taken off, how many rows it holds against the rest. Its result is an EDA-Probe
-  run on that selection against the rest: over time, on the date its role names, the share of the selection per period;
-  with its other Key Fields, the values that differ most between the selection and all rows, each with its share in
-  both, their ratio, and whether a difference this large could be chance (a margin of 95%, DEC-ED-14); for a number, its
-  median and mean in both. A sentence names what the rows have in common. It runs through query as the User, as every
-  EDA-Probe (TR-ED-04), and does not change the EDA-Setup.
-  What it found can become a Known Gap of the Resource, its text and scope proposed ("until 5 Jan 2025, lead_source is
-  app"), which the Owner confirms on the Resource Card; or be dug further (a condition added), or queried in Query.
-  Switches: ?view=dig (the default), the result; ?view=start, where it starts.
+  Screen: Dig into what a result found, on the tab EDA of a Resource, as built (DEC-ED-121): at
+  /resources/<id>/eda/dig?from=<probe>&field=<field>&selection=<json>, in place of the grid of the tab EDA, under the head
+  of the Resource and its tabs, without the tabs Overview and Steps of the first EDA, which are turned off (DEC-ED-114,
+  TR-ED-25). Drawn on 2026-11-22 in the tab Steps of the first EDA as a proposal for Max (OP-ED-12), decided as drawn the
+  same day (DEC-ED-36); redrawn on the tab EDA on 2026-12-06, its content kept. On Weekly lead volume: the rows where
+  lead_channel says nothing, from Disguised nulls, against the other rows of the table.
+  Where it starts: Dig into it on a selection of the chart of a cell, of Volume over time, Date range or Nulls, drawn in
+  edav2-resource; and Dig into on a row of a result of the first EDA that a cell still shows until its EDA-Probe has a
+  result of its own (TR-ED-22), such as a field with values that say nothing in Disguised nulls.
+  On top its way back: to the cell it came from, its EDA-Probe on its field (Disguised nulls on lead_channel), or to the
+  grid, The overview of the fields, when it came from an old address of the first EDA, which names no field. Then its
+  title as before, and the selection as conditions on top, which can be narrowed (Narrow it) or taken off, how many rows
+  it holds against the rest. Its result is an EDA-Probe run on that selection against the rest: over time, on the date
+  its role names, the share of the selection per period; with its other Key Fields, the values that differ most between
+  the selection and all rows, each with its share in both, their ratio, and whether a difference this large could be
+  chance (a margin of 95%, DEC-ED-14); for a number, its median and mean in both. A sentence names what the rows have in
+  common. It runs through query as the User, as every EDA-Probe (TR-ED-04), and changes nothing of the EDA. What it
+  found can be dug further (a condition added), or queried in Query.
+  Gone since it was first drawn, as in the build: proposing a Known Gap, which went with the Known Gaps (DEC-RC-42; what
+  Dig into proposes as a Note is designed with the Notes), and the reading of the Owner under it, which became Seen with
+  the Notes (DEC-ED-78).
+  In the prototype, edav2-resource does not hold lead_channel, so both ways back open the grid of Weekly lead volume.
+  Switches: ?from=cell (the default), its way back to the cell it came from; ?from=address, from an old address, back to
+  the grid.
   Requirements: FR-ED-20
-  Decisions: DEC-ED-14, DEC-ED-35, DEC-ED-36, DEC-UX-324, DEC-UX-325, DEC-UX-326.
+  Decisions: DEC-ED-14, DEC-ED-35, DEC-ED-36, DEC-ED-78, DEC-ED-114, DEC-ED-121, DEC-RC-42, DEC-UX-324, DEC-UX-325, DEC-UX-326.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -27,241 +37,19 @@
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
-<title>Data Hub — EDA · Dig into</title>
+<title>Data Hub — Weekly lead volume · Dig into</title>
 <style>
-  :root {
-    --sk-line: color-mix(in srgb, var(--text-muted) 45%, transparent);
-    --sk-head: color-mix(in srgb, var(--text-secondary) 70%, transparent);
-    --sk-ink: color-mix(in srgb, var(--text-muted) 38%, transparent);
-    --sk-paper: var(--surface-solid);
-  }
+  /* The way back, as built (EdaDig): an arrow and where it leads, the EDA-Probe on its field or the overview of the fields. */
+  .dig-back { display: flex; width: fit-content; align-items: center; gap: 5px; margin-bottom: 10px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; }
+  .dig-back:hover span { text-decoration: underline; text-underline-offset: 3px; }
+  .tab .count.need { background: color-mix(in srgb, var(--signal-warn) 18%, transparent); color: var(--text-primary); }
 
-  .eda-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-  .tone[data-tone="warmup-chip"] { color: var(--text-secondary); background: none; outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
-  .tab.soon { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
-  .eda-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr); gap: 22px; align-items: start; }
-  .step + .step { margin-top: 24px; }
-  .step-head { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; margin-bottom: 10px; }
-  .step-head h3 { font-size: 16px; font-weight: 500; margin: 0; }
-  .step-head p { grid-column: 1 / -1; margin: 0; font-size: var(--text-small); color: var(--text-secondary); }
-  .step-need { display: inline-flex; gap: 5px; align-items: center; font-size: var(--text-meta); }
-  .step-done { color: var(--col-teal-ink); } .step-part { color: var(--signal-warn); } .step-none { color: var(--text-muted); }
-  .pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
-  .pc { display: flex; flex-direction: column; padding: 12px 14px 10px; min-height: 300px; }
-  .pc-head { display: flex; gap: 8px; align-items: flex-start; }
-  .pc-head h4 { flex: 1; font-size: 14px; font-weight: 500; margin: 0; line-height: 1.3; }
-  .pc-draw { width: 100%; height: auto; display: block; margin: 4px 0 2px; }
-  .pc-result { font-size: var(--text-small); line-height: 1.5; margin: 2px 0 8px; }
-  .pc-result b { font-weight: 500; } .pc-result .warn { color: var(--signal-warn); }
-  .pc-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--tint-active); font-size: var(--text-meta); color: var(--text-muted); }
-  .pc-foot span:first-child { flex: 1; min-width: 0; }
-  .pc-need { display: inline-flex; gap: 4px; align-items: center; color: var(--text-secondary); margin-right: 6px; }
-  .add-tile { all: unset; box-sizing: border-box; cursor: pointer; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px 22px; text-align: center; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); background: color-mix(in srgb, var(--text-muted) 8%, transparent); color: var(--text-secondary); }
-  .add-tile i { font-size: 28px; color: var(--text-muted); }
-  .add-tile b { font-size: 15px; font-weight: 500; color: var(--text-primary); }
-  .add-tile span { font-size: var(--text-small); line-height: 1.5; max-width: 30ch; }
-  .add-tile small { font-size: var(--text-meta); color: var(--text-muted); }
-  .add-tile:hover { background: color-mix(in srgb, var(--text-muted) 14%, transparent); }
-  .add-tile:focus-visible { outline: 2px solid var(--text-secondary); }
-  .side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; }
-  .side h3 { font-size: 14px; font-weight: 500; margin: 0; }
-  .side-top { display: flex; align-items: center; gap: 8px; } .side-top h3 { flex: 1; }
-  .side-meta { display: block; margin: 6px 0 0; line-height: 1.5; }
-  .big { margin: 10px 0 8px; font-size: var(--text-small); color: var(--text-secondary); } .big b { font-size: 22px; font-weight: 500; color: var(--text-primary); margin-right: 4px; }
-  .prog { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
-  .prog span { height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--text-muted) 22%, transparent); }
-  .prog span.on { background: var(--col-teal); }
-  .cov { list-style: none; margin: 12px 0 0; padding: 0; }
-  .cov li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint-active); font-size: var(--text-small); }
-  .cov li i { color: var(--text-muted); font-size: 15px; }
-  .cov b { font-weight: 500; font-size: var(--text-meta); }
-  .cov-part b { color: var(--signal-warn); } .cov-none b { color: var(--signal-warn); } .cov-muted b { color: var(--text-muted); font-weight: 400; } .cov-done b { color: var(--col-teal-ink); }
-  .next { margin-top: 12px; padding: 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .next .meta { display: block; margin-bottom: 2px; } .next b { font-weight: 500; } .next p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.5; }
-  .next .btn-primary { display: inline-flex; gap: 6px; align-items: center; }
-  .tw { list-style: none; margin: 8px 0 0; padding: 0; }
-  .tw li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; font-size: var(--text-small); }
-  .tw small { font-size: var(--text-meta); color: var(--text-muted); }
-  .tw-done i { color: var(--col-teal-ink); } .tw-need i, .tw-need small { color: var(--signal-warn); } .tw-sugg i, .tw-req i { color: var(--text-muted); }
-  .tw-req span { color: var(--text-muted); }
-  .fhead { display: grid; grid-template-columns: repeat(4, 14px); gap: 4px; font-size: 10px; color: var(--text-muted); text-align: center; }
-  .fl { list-style: none; margin: 10px 0 0; padding: 0; }
-  .fr { display: grid; grid-template-columns: 14px 16px 1fr auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint-active); }
-  .fkey { font-size: 12px; color: var(--text-primary); }
-  .fkind { font-size: 14px; color: var(--text-muted); }
-  .fname { min-width: 0; font-size: 12.5px; color: var(--text-muted); }
-  .fname small { display: flex; gap: 4px; align-items: center; font-family: var(--font-family); font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fr.key .fname > .mono { color: var(--text-primary); font-weight: 500; }
-  .fr:not(.key) .fkind { opacity: .6; }
-  .fcells { display: grid; grid-template-columns: repeat(4, 14px); gap: 4px; }
-  .fc { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
-  .fc-done { background: var(--col-teal); }
-  .fc-need { border: 1.5px dashed var(--signal-warn); box-sizing: border-box; }
-  .fc-free { background: color-mix(in srgb, var(--text-muted) 16%, transparent); }
-  .fc-na { background: none; border: 1px solid color-mix(in srgb, var(--text-muted) 25%, transparent); box-sizing: border-box; background-image: linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--text-muted) 45%, transparent) 45%, color-mix(in srgb, var(--text-muted) 45%, transparent) 55%, transparent 55%); }
-  .flegend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 10.5px; color: var(--text-muted); }
-  .flegend > span { display: inline-flex; gap: 5px; align-items: center; } .flegend .fc { width: 11px; height: 11px; }
-  .soon-pane { padding: 40px 20px; text-align: center; color: var(--text-secondary); }
-  .soon-pane i { font-size: 34px; color: var(--text-muted); }
-  .soon-pane h3 { font-size: 17px; font-weight: 500; margin: 10px 0 6px; color: var(--text-primary); }
-  .soon-pane p { max-width: 560px; margin: 0 auto; line-height: 1.55; font-size: var(--text-small); }
-  @media (max-width: 1180px) { .eda-layout { grid-template-columns: 1fr; } .side { position: static; } }
-  .contents:not([hidden]) { display: contents; }
-
-  /* The guide of an EDA in the Flow Box (DEC-UX-327): one step per needed EDA-Probe, grouped by EDA-Step */
-  .eda-flow .fb-group { margin: 6px 4px -2px; font-size: var(--text-meta); font-weight: var(--weight-medium); color: var(--text-muted); list-style: none; }
-  .eda-flow .fb-group:first-child { margin-top: 0; }
-  .fb-bar span.coming { background: repeating-linear-gradient(135deg, var(--tint-active) 0 3px, transparent 3px 5px); }
-  .fs-dots li.coming { outline-style: dashed; }
-  .fb-num.coming { outline-style: dashed; color: var(--text-muted); }
-  .fb-step.coming .fb-name b { color: var(--text-secondary); font-weight: var(--weight-regular); }
-  .fb-said .fb-soon { color: var(--text-muted); }
-  .fb-reading { flex: none; font-size: 10.5px; font-weight: var(--weight-medium); }
-  .fb-reading[data-tone="expected"] { color: var(--col-teal-ink); } .fb-reading[data-tone="look"] { color: var(--signal-warn); } .fb-reading[data-tone="judge"] { color: var(--col-slate); }
-  /* The list to add an EDA-Probe (DEC-UX-328) */
-  .pl-sheet { width: max(520px, var(--sheet-width)); }
-  .pl-why { margin: 10px 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
-  .pl-chips { margin: 10px 0 0; }
-  .pl-group { padding: 10px 6px 6px; border-radius: var(--radius-md); }
-  .pl-group + .pl-group { margin-top: 6px; }
-  .pl-group.at { background: color-mix(in srgb, var(--surface-sub) 70%, transparent); }
-  .pl-head { display: flex; align-items: baseline; gap: 10px; padding: 0 6px; }
-  .pl-head b { font-size: var(--text-body); font-weight: var(--weight-medium); }
-  .pl-count { font-size: var(--text-meta); color: var(--signal-warn); }
-  .pl-from { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); }
-  .pl-gq { margin: 2px 6px 6px; font-size: var(--text-meta); color: var(--text-muted); }
-  .pl-row { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: start; padding: 9px 8px; border-radius: var(--radius-md); color: inherit; text-decoration: none; }
-  a.pl-row:hover { background: var(--tint-hover); }
-  .pl-ic { font-size: 18px; color: var(--text-secondary); margin-top: 1px; } .pl-ic.done { color: var(--col-teal-ink); } .pl-ic.part { color: var(--signal-warn); }
-  .pl-text { display: grid; gap: 2px; min-width: 0; }
-  .pl-text b { font-size: var(--text-small); font-weight: var(--weight-medium); }
-  .pl-q { font-size: var(--text-meta); line-height: 1.45; color: var(--text-secondary); }
-  .pl-meta { font-size: 10.5px; }
-  .pl-level.pl-must { color: var(--signal-warn); } .pl-level.pl-should, .pl-level.pl-could { color: var(--text-muted); }
-  .pl-row.added .pl-level { color: var(--text-muted); }
-  .pl-row.coming b, .pl-row.coming .pl-q { color: var(--text-muted); } .pl-row.coming .pl-ic { color: var(--text-muted); opacity: .7; }
-  .pl-state { display: grid; justify-items: end; gap: 2px; padding-top: 1px; white-space: nowrap; }
-  .pl-state small { font-size: 10.5px; color: var(--text-muted); }
-  .pl-open { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-primary); }
-  .pl-coming { display: inline-flex; align-items: center; gap: 4px; }
-
-  .back { margin-bottom: 10px; }
   .pd-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
   .pd-head h2 { font-size: 20px; font-weight: 500; margin: 0; }
   .pd-head .meta { width: 100%; }
-  .pd-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 16px; align-items: start; transition: grid-template-columns .2s; }
-  .pd-grid.folded { grid-template-columns: 44px minmax(0, 1fr); }
-  .pd-left { position: relative; padding: 14px 16px 16px; }
-  .pd-fold { all: unset; cursor: pointer; position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); }
-  .pd-fold:hover, .pd-unfold:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pd-unfold { all: unset; cursor: pointer; display: none; writing-mode: vertical-rl; gap: 8px; align-items: center; font-size: var(--text-small); color: var(--text-secondary); padding: 10px 0; border-radius: var(--radius-md); }
-  .pd-unfold i { writing-mode: horizontal-tb; }
-  .pd-grid.folded .pd-left { padding: 6px 0; display: flex; justify-content: center; }
-  .pd-grid.folded .pd-left-body, .pd-grid.folded .pd-fold { display: none; }
-  .pd-grid.folded .pd-unfold { display: inline-flex; }
-  .pd-left h4 { font-size: var(--text-small); font-weight: 500; margin: 12px 0 4px; }
-  .pd-left p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
-  .pd-ill { margin: 0 32px 0 0; padding: 8px; border-radius: var(--radius-md); background: var(--surface-solid); position: relative; max-width: 300px; }
-  .pd-ill-svg { width: 100%; height: auto; display: block; }
-  .replay { all: unset; cursor: pointer; position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-meta); color: var(--text-muted); padding: 2px 6px; border-radius: var(--radius-pill); }
-  .replay:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pd-params { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--tint-active); }
-  .pd-params dl { margin: 6px 0 0; display: grid; gap: 8px; }
-  .pd-params dl > div { display: grid; grid-template-columns: 64px 1fr; gap: 10px; font-size: var(--text-small); }
-  .pd-params dt { color: var(--text-muted); } .pd-params dd { margin: 0; color: var(--text-secondary); line-height: 1.5; }
-  .pd-params dd small { display: block; color: var(--text-muted); font-size: var(--text-meta); margin-top: 4px; }
-  .fchip { display: inline-flex; gap: 5px; align-items: center; margin: 0 6px 4px 0; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-solid); font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); }
-  .pd-run { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
-  .pd-runbtn { display: inline-flex; gap: 6px; align-items: center; }
-  .lbl-again { display: none; } .ran .lbl-again { display: inline; } .ran .lbl-first { display: none; }
-  .ran .pd-runbtn { background: var(--surface-solid); color: var(--text-primary); }
-  .pd-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 420px; padding: 24px; text-align: center; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); color: var(--text-secondary); }
-  .pd-empty i { font-size: 30px; color: var(--text-muted); } .pd-empty b { font-weight: 500; color: var(--text-primary); } .pd-empty p { margin: 0; max-width: 40ch; font-size: var(--text-small); line-height: 1.5; }
   .pd-result { margin: 0; }
   .res-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .res-head .meta { margin-left: auto; }
   .res-sentence { font-size: 17px; line-height: 1.45; margin: 10px 0 16px; } .res-sentence b { font-weight: 500; }
-  .res-chart { margin: 0; padding: 12px 14px 8px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .res-chart figcaption { font-size: var(--text-small); font-weight: 500; }
-  .res-svg { width: 100%; height: auto; display: block; margin-top: 6px; }
-  .res-low { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; align-items: flex-start; }
-  .res-nums { margin: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 8px 22px; }
-  .res-nums dt { font-size: var(--text-meta); color: var(--text-muted); } .res-nums dd { margin: 2px 0 0; font-size: 18px; font-weight: 500; } .res-nums dd.warn { color: var(--signal-warn); }
-  .res-ex { flex: 1; min-width: 260px; }
-  .ex { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 12px; }
-  .ex th { text-align: left; font-weight: 400; color: var(--text-muted); font-size: var(--text-meta); padding: 3px 6px; } .ex td { padding: 4px 6px; border-top: 1px solid var(--tint-active); } .ex .num { text-align: right; }
-  .res-reading { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
-  .rd-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
-  .rd { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 20px 1fr; gap: 0 6px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .rd i { grid-row: span 2; font-size: 16px; color: var(--text-secondary); margin-top: 1px; } .rd b { font-weight: 500; } .rd small { color: var(--text-muted); font-size: var(--text-meta); }
-  .rd:hover { outline: 1.5px solid var(--text-secondary); outline-offset: -1.5px; }
-  @media (prefers-reduced-motion: reduce) { [data-a] { opacity: 1 !important; } }
-
-  .rules { display: grid; gap: 10px; margin-top: 6px; }
-  .rf { padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .rf-head { display: flex; align-items: center; gap: 6px; font-size: var(--text-small); margin-bottom: 6px; }
-  .rf-head .ph-key { font-size: 12px; } .rf-head .ph:not(.ph-key) { color: var(--text-muted); }
-  .rf-head .mono { font-weight: 500; } .rf-head small { color: var(--text-muted); font-size: var(--text-meta); margin-left: 4px; }
-  .rule { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 4px 0; font-size: var(--text-small); cursor: pointer; }
-  .rule > i { font-size: 16px; color: var(--text-primary); margin-top: 1px; } .rule.off > i { color: var(--text-muted); }
-  .rule small { display: block; color: var(--text-muted); font-size: var(--text-meta); }
-  .rule.off > span { color: var(--text-secondary); }
-  .inp { display: inline-block; min-width: 70px; padding: 0 8px; margin-left: 4px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); color: var(--text-muted); font-size: var(--text-meta); }
-  .rule-vals { font-size: var(--text-small); } .rule-vals > small { display: block; color: var(--text-muted); font-size: var(--text-meta); margin: 2px 0 6px; }
-  .vals { display: flex; flex-wrap: wrap; gap: 6px; }
-  .val { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: var(--radius-chip); border: 1px solid var(--tint-active); font-size: 12px; cursor: pointer; }
-  .val i { font-size: 14px; color: var(--text-muted); } .val.on i { color: var(--text-primary); } .val small { color: var(--text-muted); font-size: 10.5px; }
-  .needs { display: flex; gap: 6px; align-items: center; margin: 8px 0 0 !important; font-size: var(--text-meta) !important; color: var(--signal-warn) !important; }
-  .rf-note { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-meta) !important; color: var(--text-muted) !important; margin: 2px 2px 0 !important; }
-  .pd-runbtn[disabled] { opacity: .45; cursor: not-allowed; }
-  .rf { position: relative; }
-  .add-rule { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; padding: 4px 8px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-secondary); }
-  .add-rule:hover, .add-rule.on { background: var(--tint-hover); color: var(--text-primary); }
-  .add-rule:focus-visible { outline: 2px solid var(--text-secondary); }
-  .rule-win { right: 24px; bottom: 24px; }
-  .rule-win .kind-opt.had { color: var(--text-muted); cursor: default; } .rule-win .kind-opt.had:hover { background: none; }
-  .rule-win .pe-opts > label { gap: 6px; }
-  .rw-reads { margin: 0; font-size: var(--text-small); font-weight: 500; }
-  .rule.new { grid-template-columns: 18px 1fr 24px; background: color-mix(in srgb, var(--col-teal) 9%, transparent); border-radius: var(--radius-field); padding: 6px; margin: 2px -6px; }
-  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-secondary); }
-  .cond > i { color: var(--text-muted); } .cond-word { font-style: italic; }
-  .inp-filled { display: inline-block; padding: 0 8px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-primary); font-size: 11.5px; }
-  .cond-x, .rule-x { all: unset; cursor: pointer; color: var(--text-muted); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); }
-  .cond-x:hover, .rule-x:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pfbs { display: grid; gap: 10px; }
-  .pfb { padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .pfb-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--text-small); }
-  .pfb-head .ph-key { font-size: 12px; } .pfb-head .ph:not(.ph-key) { color: var(--text-muted); }
-  .pfb-head .mono { font-weight: 500; } .pfb-head small { color: var(--text-muted); font-size: var(--text-meta); margin-left: 4px; flex: 1; }
-  .pfb-sentence { margin: 8px 0 4px; font-size: var(--text-small); line-height: 1.5; } .pfb-sentence b { font-weight: 500; }
-  .mini { width: 100%; height: auto; display: block; margin: 4px 0; }
-  .pfb-ex { margin: 2px 0 0; font-size: var(--text-meta); color: var(--text-secondary); } .pfb-ex .meta { display: inline; margin-right: 8px; }
-  .pfb-read { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tint-active); }
-  .pfb-read .meta { margin-right: 6px; } .pfb-read .seg { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--tint-active); }
-
-  .nt { border-radius: var(--radius-md); background: var(--surface-solid); padding: 6px 14px 10px; }
-  .nt-head, .nr { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(90px, 1.2fr) 92px 150px 224px; gap: 14px; align-items: center; }
-  .nt-head { padding: 8px 0 6px; font-size: var(--text-meta); color: var(--text-muted); border-bottom: 1px solid var(--tint-active); }
-  .nl { list-style: none; margin: 0; padding: 0; }
-  .nr { padding: 10px 0; border-bottom: 1px solid var(--tint-hover); font-size: var(--text-small); }
-  .nr-name { display: flex; gap: 6px; align-items: flex-start; min-width: 0; }
-  .nr-name .ph-key { font-size: 12px; margin-top: 3px; } .nr-name .ph:not(.ph-key) { color: var(--text-muted); margin-top: 2px; }
-  .nr-name .mono { font-weight: 500; } .nr-name small, .nr-num small, .nr-tone small { display: block; font-size: var(--text-meta); color: var(--text-muted); }
-  .nb { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--surface-sub); }
-  .nb-fill { background: var(--col-teal); } .nb-empty { background: repeating-linear-gradient(135deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 35%, transparent) 3px 6px); }
-  .nr-num b { font-size: 16px; font-weight: 500; } .nr-num b.warn { color: var(--signal-warn); }
-  .nr-tone .tone { white-space: nowrap; }
-  .nr-read { display: inline-flex; gap: 4px; flex-wrap: wrap; } .nr-read .seg { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--tint-active); }
-  .nr-none { font-size: var(--text-meta); color: var(--text-muted); }
-  .nt-head span:last-child, .nr > :last-child { justify-self: start; }
-  .nt-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: var(--text-meta); color: var(--text-muted); }
-  .nt-legend > span { display: inline-flex; gap: 6px; align-items: center; } .nt-legend > span:last-child { margin-left: auto; }
-  .nb-key { width: 14px; height: 8px; border-radius: 4px; display: inline-block; } .nb-key.fill { background: var(--col-teal); }
-  .nb-key.empty { background: repeating-linear-gradient(135deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 35%, transparent) 3px 6px); }
-  .nt-next { display: flex; gap: 12px; align-items: center; margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .nt-next > i { font-size: 20px; color: var(--text-secondary); } .nt-next p { flex: 1; margin: 0; line-height: 1.5; color: var(--text-secondary); } .nt-next b { font-weight: 500; color: var(--text-primary); }
-  .nt-next .btn-quiet { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; color: var(--text-primary); }
-  .pd-params dl > div:last-child dd { color: var(--text-muted); }
-  @media (max-width: 1300px) { .nt-head { display: none; } .nr { grid-template-columns: 1fr 1fr; } }
 
   .dg-sel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 14px; }
   .dg-chip { display: inline-flex; gap: 6px; align-items: center; padding: 5px 10px; border-radius: var(--radius-pill); background: var(--surface-sub); font-size: var(--text-small); }
@@ -282,26 +70,17 @@
   .dg-num .mono { font-weight: 500; } .dg-num small { color: var(--text-muted); font-size: var(--text-meta); }
   .dg-note { display: block; margin-top: 8px; }
   .dg-next { display: grid; gap: 10px; margin-top: 12px; }
-  .dg-gap { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .dg-gap > i { font-size: 20px; color: var(--text-secondary); } .dg-gap > div { flex: 1; } .dg-gap p { margin: 2px 0 0; line-height: 1.5; color: var(--text-secondary); } .dg-gap b { font-weight: 500; }
-  .sum-scope { display: inline-block; margin-left: 6px; font-size: var(--text-meta); color: var(--text-muted); }
   .dg-acts { display: flex; gap: 8px; flex-wrap: wrap; }
-  .cv-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--tint-hover); }
-  .dg-entry { display: grid; grid-template-columns: minmax(110px, .9fr) minmax(150px, 1.6fr) 110px auto; gap: 14px; align-items: center; padding: 10px 0; font-size: var(--text-small); }
-  .dn-vals { display: flex; flex-wrap: wrap; gap: 4px; }
-  .dv { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 7px; border-radius: var(--radius-pill); border: 1px dashed var(--signal-warn); font-size: var(--text-meta); } .dv small { color: var(--text-muted); }
-  .dg-digbtn { display: inline-flex; gap: 6px; align-items: center; text-decoration: none; color: var(--text-primary); }
-
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app panel-open">
+<!-- The rail without the section EDA, which is turned off (DEC-ED-114): the EDA of a Resource is its tab EDA. -->
 <nav class="rail" aria-label="Main navigation">
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
-  <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
+  <a class="nav-btn active" href="collections-start.html" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
   <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
-  <a class="nav-btn active" href="eda.html" data-label="EDA" aria-label="EDA" aria-current="page"><i class="ph-fill ph-binoculars"></i><span class="flare top"></span><span class="flare bottom"></span></a>
   <a class="nav-btn" href="monitoring-start.html" data-label="Monitoring" aria-label="Monitoring"><i class="ph-fill ph-pulse"></i></a>
   <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
@@ -309,44 +88,61 @@
   <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
   <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
 </nav>
-<aside class="panel" aria-label="EDA">
+<aside class="panel" aria-label="Collections">
  <div class="panel-inner">
   <div style="display:flex;align-items:center;gap:4px">
-   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0"><a href="eda.html" style="color:inherit;text-decoration:none">EDA</a></h1>
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Collections</h1>
+   <button class="icon-btn" aria-label="New Collection"><i class="ph-fill ph-plus-circle"></i></button>
    <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
   </div>
-  <label class="search" style="margin-top:12px"><i class="ph ph-magnifying-glass"></i><input type="search" placeholder="Search Resources" aria-label="Search Resources"></label>
-  <div class="panel-label">Credits</div>
-  <a class="mc-filter on" aria-current="page" href="eda.html"><span class="tone-dot" data-tone="warmup" aria-label="In progress"></span><span>Weekly lead volume</span></a>
-  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Credit leads</span></a>
-  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Lead sources</span></a>
-  <div class="panel-label">Listings</div>
-  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Asking prices</span></a>
-  <div class="panel-label">Ready for an EDA</div>
-  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>Listing states</span></a>
-  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>Views</span></a>
-  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>CTAs</span></a>
+  <label class="search card" style="margin:16px 0 4px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Resources and Lenses"></label>
+  <div class="tree-group card open">
+   <div class="tree-head"><a class="tree-link" href="collection-overview.html"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta">7 Resources · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res current" aria-current="page" href="edav2-resource.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Weekly lead volume">Weekly lead volume</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" href="edav2-resource.html?resource=leads"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit leads">Credit leads</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit lead funnel">Credit lead funnel</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead sources">Lead sources</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead response time">Lead response time</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res unpublished" data-for="owner datateam" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Rejected leads · not published">Rejected leads<span class="hidden-label">, not published</span></span></span><span class="maturity" data-level="2"></span></a>
+     <a class="tree-res" href="lens.html"><i class="ph ph-aperture kind-icon" role="img" aria-label="Lens"></i><span class="tree-res-name"><span class="clip" title="Leads per source name">Leads per source name</span></span><span class="maturity" data-level="4"></span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-house-line"></i></span><span class="tree-name"><span class="item-title">Listing leads</span><span class="meta">15 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listing leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-buildings"></i></span><span class="tree-name"><span class="item-title">Listings</span><span class="meta">22 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listings holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+  </div>
  </div>
 </aside>
 <main class="main">
-<div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits · Weekly lead volume</div>
-<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
- <div style="flex:1;min-width:280px"><h1 class="page-title">Weekly lead volume</h1>
- <p class="meta" style="display:block;margin-top:4px;line-height:1.5">Its EDA, started on 21 November by An Claes. An aggregate: one row per week and lead source.</p></div>
- <a class="btn-quiet outline" href="resource-overview.html?ov=maturity&amp;lvl=eda" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-arrow-square-out"></i>Open the Resource</a>
-</div>
-<div class="eda-facts">
- <span class="tone" data-tone="warmup-chip"><i class="ph ph-hourglass-medium"></i>In progress</span>
- <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
- <span class="status" title="Counted by The Grain holds, 21 Nov"><i class="ph ph-rows"></i>16,224 rows</span>
-</div>
-<div class="tabs" role="tablist">
- <a class="tab" href="eda.html?tab=overview" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
- <a class="tab on" href="eda.html?state=progress" role="tab" aria-selected="true" style="text-decoration:none">Steps</a>
- <a class="tab soon" href="eda.html?tab=profile" role="tab" aria-selected="false" style="text-decoration:none" title="Opens once the EDA-Setup is complete">Profile</a>
-</div>
-<div class="tab-content card">
- <div data-pane-group="view" data-pane="dig"><a class="text-link back" href="eda-probe-disguised.html?run=after"><i class="ph ph-arrow-left"></i><span>Disguised nulls</span></a>
+ <div class="breadcrumb">Collections / Credit leads</div>
+ <div style="display:flex;align-items:flex-start;gap:14px;margin-top:8px">
+  <div style="flex:1;min-width:0"><h1 class="page-title">Weekly lead volume</h1><div class="meta mono" style="margin-top:4px"><span>immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume</span> <button class="icon-btn" aria-label="Copy key" style="width:22px;height:22px;font-size:13px"><i class="ph-fill ph-copy"></i></button></div></div>
+  <a class="btn-quiet outline" href="query-new.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-terminal-window"></i>Query</a>
+  <a class="btn-quiet outline" href="resource-messages.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" title="Messages on this, and start one"><i class="ph-fill ph-chat-circle-text"></i>Messages<span class="count">5</span></a>
+  <a class="btn-primary" href="resource-messages.html" style="text-decoration:none"><i class="ph-fill ph-chat-circle-dots" style="font-size:15px"></i>Ask a question</a>
+ </div>
+ <div class="status-row">
+  <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
+  <span class="status"><i class="ph-fill ph-globe-simple"></i>Published</span>
+  <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Credit team</span>
+  <span class="status"><i class="ph-fill ph-warning-circle"></i>1 open signal</span>
+ </div>
+ <!-- The tabs of the Resource, the tab EDA selected: Dig into shows in place of its grid. -->
+ <div class="tabs" role="tablist">
+  <a class="tab" href="resource-overview.html" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
+  <a class="tab" href="resource-overview.html?tabs=columns" role="tab" aria-selected="false" style="text-decoration:none">Columns</a>
+  <a class="tab on" href="edav2-resource.html" role="tab" aria-selected="true" style="text-decoration:none">EDA <span class="count need" title="Results that need you">5</span></a>
+  <a class="tab" data-for="owner datateam" href="resource-history.html" role="tab" aria-selected="false" style="text-decoration:none">History <span class="count">12</span></a>
+  <a class="tab" href="resource-preview.html" role="tab" aria-selected="false" style="text-decoration:none">Preview</a>
+  <a class="tab" href="resource-monitor.html" role="tab" aria-selected="false" style="text-decoration:none">Monitor</a>
+ </div>
+ <div class="tab-content card">
+ <!-- Its way back: to the cell it came from, or to the grid from an old address, which names no field. -->
+ <div data-pane-group="from" data-pane="cell"><a class="dig-back" href="edav2-resource.html" title="Back to Disguised nulls on lead_channel"><i class="ph ph-arrow-left"></i><span>Disguised nulls on <span class="mono">lead_channel</span></span></a></div>
+ <div data-pane-group="from" data-pane="address" hidden><a class="dig-back" href="edav2-resource.html" title="Back to the overview of the fields"><i class="ph ph-arrow-left"></i><span>The overview of the fields</span></a></div>
 <header class="pd-head"><span class="meta">Dig into what a result found · compared with the rest</span><h2>The rows where <span class="mono">lead_channel</span> says nothing</h2></header>
 <div class="dg-sel">
  <span class="dg-chip"><i class="ph ph-funnel"></i><span class="mono">lead_channel</span> says nothing<i class="ph ph-x"></i></span>
@@ -368,48 +164,17 @@
        <span class="dg-pct"><b>6%</b><small>of these rows</small></span><span class="dg-pct"><b>41%</b><small>of all rows</small></span><span class="dg-ratio">×0.15</span><span class="dg-chance real"><i class="ph-fill ph-check-circle"></i>real</span></li></ul></div><div class="dg-num"><span class="mono">lead_count</span><small>adds up</small>
      <span class="dg-numline">Median <b>18</b> in these rows, <b>26</b> in the rest; mean 24 against 38.</span><span class="dg-chance chance"><i class="ph ph-dice-three"></i>could be chance</span></div><p class="meta dg-note">Real or chance: whether a difference this large could come from chance alone, with a margin of 95% (DEC-ED-14).</p></div>
  <div class="dg-next">
-  <div class="dg-gap"><i class="ph-fill ph-bookmark-simple"></i><div><b>Make it a Known Gap?</b><p>"<span class="mono">lead_channel</span> is not filled for lead source app before 6 January 2025." <span class="sum-scope">until 5 Jan 2025 · <span class="mono">lead_source</span> is <span class="mono">app</span></span></p></div><a class="btn-primary" href="#" style="text-decoration:none;display:inline-flex;gap:6px;align-items:center"><i class="ph ph-plus"></i>Propose it</a></div>
   <div class="dg-acts"><a class="btn-quiet outline" href="#" style="text-decoration:none;display:inline-flex;gap:6px;align-items:center"><i class="ph ph-funnel"></i>Dig further: app only</a><a class="btn-quiet outline" href="query.html" style="text-decoration:none;display:inline-flex;gap:6px;align-items:center"><i class="ph-fill ph-terminal-window"></i>Query these rows</a></div>
  </div>
- <div class="cv-foot"><span class="meta">Your reading</span><span class="nr-read"><button class="seg" type="button"><i class="ph ph-check"></i>Expected</button><button class="seg" type="button"><i class="ph ph-bookmark-simple"></i>Known</button><button class="seg" type="button"><i class="ph ph-flag"></i>A problem</button></span></div>
-</section></div>
- <div data-pane-group="view" data-pane="start" hidden><section class="pd-result sub-tile" aria-label="Where it starts">
-  <p class="meta" style="margin:0 0 8px">Where it starts: on the detail of an EDA-Probe, every row with something to read gets <b>Dig into</b>.</p>
-  <div class="nt"><ul class="nl"><li class="dg-entry"><span class="nr-name"><i class="ph ph-key"></i><i class="ph ph-tag"></i><span><span class="mono">lead_channel</span><small>a text</small></span></span>
-   <span class="dn-vals"><span class="dv"><span class="mono">null</span><small>1,947</small></span><span class="dv"><span class="mono">unknown</span><small>412</small></span><span class="dv"><span class="mono">n/a</span><small>211</small></span><span class="dv"><span class="mono">empty text</span><small>38</small></span></span>
-   <span class="nr-num"><b class="warn">16%</b><small>2,608 rows say nothing</small></span>
-   <a class="btn-quiet outline dg-digbtn" href="?view=dig"><i class="ph ph-magnifying-glass-plus"></i>Dig into</a></li></ul></div>
-  <p class="meta" style="margin:10px 0 0;line-height:1.5">The same on a field with empty values (Nulls per Key Field), a value of a category (Distribution of categories), Grain values on more than one row (The Grain holds), and a date range that ends early (Date range).</p>
- </section></div>
-</div>
-<div style="height:90px" aria-hidden="true"></div>
+</section>
+ </div>
+ <div style="height:90px" aria-hidden="true"></div>
 </main>
 </div>
-<div class="proto-switch" data-group="view" role="tablist" aria-label="Prototype: what it shows">View
- <button class="seg on" data-target="dig" role="tab" aria-selected="true">Dig into</button>
- <button class="seg" data-target="start" role="tab" aria-selected="false">Where it starts</button>
+<div class="proto-switch" data-group="from" role="tablist" aria-label="Prototype: where its way back leads">Way back
+ <button class="seg on" data-target="cell" role="tab" aria-selected="true">From a cell</button>
+ <button class="seg" data-target="address" role="tab" aria-selected="false">From an old address</button>
 </div>
 <script src="app.js"></script>
-<script>
-{
-  // One form per state, folded once it has run; the drawing comes in once, again on Replay
-  const grids = [...document.querySelectorAll('.pd-grid')];
-  grids.forEach(grid => {
-    const fold = on => { grid.classList.toggle('folded', on); grid.querySelector('.pd-fold').setAttribute('aria-expanded', String(!on)); };
-    grid.querySelector('.pd-fold').addEventListener('click', () => fold(true));
-    grid.querySelector('.pd-unfold').addEventListener('click', () => { fold(false); play(grid); });
-  });
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function play(root) {
-    if (still) return;
-    root.querySelectorAll('[data-a]').forEach(el => {
-      el.getAnimations().forEach(a => a.cancel());
-      el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: Number(el.dataset.t), fill: 'backwards', easing: 'ease-out' });
-    });
-  }
-  document.querySelectorAll('.replay').forEach(b => b.addEventListener('click', () => play(b.closest('.pd-left'))));
-  grids.forEach(g => play(g));
-}
-</script>
 </body>
 </html>
