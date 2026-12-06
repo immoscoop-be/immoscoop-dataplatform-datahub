@@ -767,6 +767,16 @@ describe.skipIf(!url)('Resources in Postgres', () => {
       ['2', [closed, moved]],
     ]);
     expect(await note(about)).toMatchObject({ inForce: true });
+
+    // A run that gives the Resource no field at all removes none of its Notes and tells nobody (EC-RC-02); the next run
+    // with its fields finds them in force still.
+    await resources.apply(run('5', [], [table('noted_waiting', { columns: [] })]));
+    expect(await note(stays)).toMatchObject({ inForce: true, removed: null });
+    expect(await told()).toHaveLength(2);
+    expect(await goneLog()).toHaveLength(5);
+    await resources.apply(run('6', without, [table('noted_waiting', { columns: without })]));
+    expect(await note(stays)).toMatchObject({ inForce: true, removed: null });
+    expect(await told()).toHaveLength(2);
   });
 
   it('never lets a Log Entry of a Resource be changed or removed (FR-SR-11)', async () => {

@@ -602,6 +602,8 @@ Where a Note holds is written in two parts: which rows, with the Row filter ([FR
 
 When a new Current Version no longer gives a field that a condition of a Note in force names, Data Hub removes that Note itself, in the same run. It is removed as a person removes one, kept in the history with its code taken for good ([FR-RC-44](#fr-rc-44)), but by Data Hub, with the fields that left named: in the Log as `NTE-009` ([FR-RC-46](#fr-rc-46)), and in its history in the sheet as "Removed by Data Hub, as `lead_source` left the Resource" ([FR-RC-52](#fr-rc-52)). A field counts as left when the Resource does not have it now, so a Note that already held a condition on such a field, as the move to Notes may have made, is removed at the next run too. The Owner Unit of a Resource in a Collection gets one Message per run that removed Notes, naming each Note by its Note Code and title with the fields that left ([MSG-RES-14](message-catalogue.md#msg-res-14)). A field a Note is only about, a Note no longer in force and a Note already removed stay as they are. A removed Note is never opened again: a Note that still holds, as on a field that was renamed, is written anew.
 
+*Note of 2026-12-06: a run that gives the Resource no field at all removes none of its Notes ([EC-RC-02](#ec-rc-02)).*
+
 **Makes easy:** trusting that a Note in force picks rows a query can still pick, and hearing at once which Notes went and why. **Makes hard:** a Note in force whose condition no query can run, and a Note that disappears without saying which field took it.
 
 ## Edge cases
@@ -616,6 +618,13 @@ When a new Current Version no longer gives a field that a condition of a Note in
 *Note of 2026-12-05: a Note in force with a condition on such a field is removed by Data Hub; a field it is only about stays ([FR-RC-54](#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425)).*
 
 When a field that the scope of a Known Gap names is removed or renamed in dbt, the gap keeps its scope as it was: the field is shown as no longer in the Resource, and the Owner Unit and the Data Team can change or remove the gap. Nothing is changed or removed by itself.
+
+<a id="ec-rc-02"></a>
+### EC-RC-02 · A run gives a Resource no field at all
+
+**Status:** Implemented · **Source:** Max, 2026-12-06 ([FR-RC-54](#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425))
+
+A run can give a Resource without any field: the catalog of dbt lacks its table, and BigQuery cannot give its columns in that run while its yml names none ([EC-AR-06](01-artifact-registry.md#ec-ar-06)). Such a run removes none of its Notes: a Note removed by Data Hub is never opened again ([FR-RC-54](#fr-rc-54)), and a run without any field is a run that could not read the Resource, not one in which every field left. Its Notes are removed at the first run that gives it fields but not theirs. The rest of what such a run does stays as for any run: every field goes into the Log as removed, and comes back as added at the next run that gives it.
 
 ## Open points
 
