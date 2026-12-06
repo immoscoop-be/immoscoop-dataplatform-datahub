@@ -1,11 +1,18 @@
-/* edaV2, the result of Volume over time on a date (DEC-ED-81 to DEC-ED-86), with edav2-volume.js, in the result pane of
-   the page of a cell (edav2-cell.css). In the white frame of the chart: its tools (Drawn per, the legend, Back to 365
-   days and Zoom into this on what the chart shows), the chart over the whole width and the selection under it. Under the
+/* edaV2, the result of Volume over time on a date (DEC-ED-81 to DEC-ED-86, DEC-ED-120), with edav2-volume.js, in the
+   result pane of the page of a cell (edav2-cell.css). In the white frame of the chart: for a date counted per week or
+   month the step on top, then its tools (Drawn per, the legend, Back to 365 days and Zoom into this on what the chart
+   shows), the chart over the whole width and the selection under it. Under the
    frame two halves, each white on the grey of the result pane: the common numbers and the strange cases. On a narrow
    screen the halves stack. Prototype only. */
 .vt { min-width: 0; }
 .vt-box { padding: 10px 12px 0; }
 .vt-box .c2-sel { margin: 0 -12px; padding: 10px 16px 12px; }
+
+/* The step a date whose rows come once a period is counted per, in one line on top of the frame, as Date range says
+   its step (DEC-ED-120). */
+.vt-step { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 -12px 10px; padding: 2px 16px 10px; border-bottom: 1px solid var(--tint-hover); font-size: var(--text-small); }
+.vt-stepchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); font-size: var(--text-meta); font-weight: var(--weight-medium); }
+.vt-step .vt-then { margin-left: auto; }
 
 /* The tools of the chart: Drawn per, the legend, and on the right what the chart shows now. */
 .vt-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 2px 4px 0; font-size: var(--text-small); }
