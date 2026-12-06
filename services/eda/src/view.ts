@@ -6,8 +6,11 @@ import {
   type EdaView,
   isComplete,
   isNeeded,
+  isNullsV2,
   levelOf,
   neededOf,
+  type NullsResult,
+  nullsGroupedBy,
   PROBES,
   probesFor,
   type ProbeKey,
@@ -53,8 +56,30 @@ const WIDE: Partial<Record<ProbeKey, (source: EdaSource, params: Record<string, 
   disguisedNulls: (_source, params) => disguisedOf(params),
 };
 
-/** Whether a result of an EDA-Probe was made with other values of its settings for every field than it is set on now. */
-export function outdatedOf(source: EdaSource, probe: ProbeKey, params: Record<string, unknown>): (ran: RanOf) => boolean {
+/** A result of a last run, as whether it is outdated is told: its subject and what it found. */
+export type Outdated = (ran: RanOf, result: Pick<Run['results'][number], 'subject' | 'data'>) => boolean;
+
+/**
+ * Whether a result of Nulls grouped its empty rows by other Key Fields than its field would be grouped by now
+ * (DEC-ED-112, DEC-ED-115): a Key Field marked on the Resource Card since its run, ticked by default, or one unmarked
+ * since. Compared as sets, as the order of the Resource Card changes no grouping. A result made before Nulls grouped
+ * anything has no Key Fields it grouped by, and stays as it is.
+ */
+function nullsOutdated(source: EdaSource, params: Record<string, unknown>): Outdated {
+  return (_ran, { subject, data }) => {
+    const result = data as NullsResult;
+    if (!isNullsV2(result)) return false;
+    const now = new Set(nullsGroupedBy(source.resource, params, subject));
+    return result.by.length !== now.size || result.by.some((name) => !now.has(name));
+  };
+}
+
+/**
+ * Whether a result of an EDA-Probe was made with other settings than it would run with now: other values of its
+ * settings for every field than it is set on now (DEC-ED-77), or, for Nulls, other Key Fields to group by (DEC-ED-115).
+ */
+export function outdatedOf(source: EdaSource, probe: ProbeKey, params: Record<string, unknown>): Outdated {
+  if (probe === 'nullsPerKeyField') return nullsOutdated(source, params);
   const wide = WIDE[probe];
   if (!wide) return () => false;
   const now = JSON.stringify(wide(source, params));
@@ -66,7 +91,7 @@ export function outdatedOf(source: EdaSource, probe: ProbeKey, params: Record<st
  * it, by the strongest (DEC-ED-78, FR-ED-32, FR-ED-33); in a last run, the run it comes from, and whether it is
  * outdated (DEC-ED-77).
  */
-function resultView(run: Run, seen: readonly SeenMark[], notes: readonly SourceNote[] | null, outdated: (ran: RanOf) => boolean): ResultView[] {
+function resultView(run: Run, seen: readonly SeenMark[], notes: readonly SourceNote[] | null, outdated: Outdated): ResultView[] {
   return run.results.map(({ ran, ...result }) => {
     const mark = seen.find((one) => one.probe === run.probe && one.subject === result.subject);
     const written = notes?.filter((note) => isInForce(note) && writtenOn(note, run.probe, result.subject));
@@ -75,7 +100,7 @@ function resultView(run: Run, seen: readonly SeenMark[], notes: readonly SourceN
       seen: mark ? { by: mark.by, at: mark.at.toISOString() } : null,
       ...(written ? { notes: { strongest: strongestOf(written), inForce: written.length } } : {}),
       ...(ran ? { ran: { at: ran.at.toISOString(), by: ran.by, bytes: ran.bytes } } : {}),
-      ...(ran && outdated(ran) ? { outdated: true } : {}),
+      ...(ran && outdated(ran, result) ? { outdated: true } : {}),
     };
   });
 }
@@ -85,7 +110,7 @@ function resultView(run: Run, seen: readonly SeenMark[], notes: readonly SourceN
  * Notes given are of the results of the last run on the whole table: a run on a selection is shown without them. Given,
  * `outdated` says of a result of a last run whether it is to run again (DEC-ED-77).
  */
-export function runView(run: Run, seen: readonly SeenMark[], notes: readonly SourceNote[] | null = null, outdated: (ran: RanOf) => boolean = () => false): RunView {
+export function runView(run: Run, seen: readonly SeenMark[], notes: readonly SourceNote[] | null = null, outdated: Outdated = () => false): RunView {
   return {
     id: run.id,
     ranAt: run.ranAt.toISOString(),

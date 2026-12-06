@@ -56,6 +56,7 @@
     digHref,
     onzoom,
     onsettings,
+    keyFieldsHref,
     note,
     issue,
   }: {
@@ -72,6 +73,11 @@
     onzoom?: (finding: { label: string; selection: Selection }, part: EdaPart, run: boolean) => void;
     /** Opens the settings of the cell, where Group the empty rows by is set (DEC-ED-101). */
     onsettings?: () => void;
+    /**
+     * Where the Key Fields of the Resource are chosen on its Resource Card, for who may choose them: without a Key Field
+     * to group the empty rows by, the result points there (DEC-ED-115).
+     */
+    keyFieldsHref?: string;
     /** Write a Note on the tile selected, in the selection bar. */
     note?: Snippet<[NullsSelection, Condition[]]>;
     /** Write this Issue, the Issue Data Hub proposes (DEC-ED-104), given it in words: a Note the Owner confirms. */
@@ -105,6 +111,8 @@
   /** How many Key Fields it grouped by, and how many it could (DEC-ED-101). */
   const grouped = $derived(result.by.length);
   const groupable = $derived(Math.max(groupings ?? 0, grouped));
+  /** Whether the Resource has no Key Field yet the empty rows of the field can be grouped by, rather than none ticked (DEC-ED-115). */
+  const keyless = $derived(groupings === 0 && grouped === 0);
 
   // ----------------------------------------------------------------------------------------------------------------
   // The colours the treemap draws beyond its theme, read from the tokens of the page, again when it turns light or dark;
@@ -362,6 +370,8 @@
   const isNumber = (name: string) => ['INT64', 'NUMERIC', 'BIGNUMERIC', 'FLOAT64'].includes(typeOf(name));
   const cellWords = (name: string, value: string | null) => {
     if (value === null) return null;
+    // A whole number by its digits, so that an id beyond 2^53 keeps every one (DEC-ED-115).
+    if (isNumber(name) && /^-?\d+$/.test(value)) return new Intl.NumberFormat(LOCALE[language]).format(BigInt(value));
     const number = Number(value);
     return isNumber(name) && value.trim() !== '' && Number.isFinite(number) ? numberWords(number) : value;
   };
@@ -376,6 +386,9 @@
       {#if result.role}{' '}{t('edaV2.nl.says.role', { role: roleWords })}{/if}
       {#if few}
         {' '}{t('edaV2.nl.says.few')}
+      {:else if (!first || !firstLean) && keyless}
+        <!-- No Key Field to group by: to the Resource Card, where who may choose its Key Fields does so (DEC-ED-115). -->
+        {' '}{t('edaV2.nl.says.noKey')}{#if keyFieldsHref}{' '}<a class="tocard" href={keyFieldsHref}>{t('edaV2.nl.says.noKey.card')}<Icon name="arrow-up-right" /></a>{/if}
       {:else if !first || !firstLean}
         {' '}{t('edaV2.nl.says.tick')}
       {:else if firstLean.kind === 'empty'}
@@ -505,6 +518,7 @@
   /* White frames on the grey of the result, as the prototype has them (edav2-nulls.css). */
   .nl { display: grid; gap: 12px; min-width: 0; }
   .says { margin: 0; max-width: 78ch; font-size: var(--text-body, 14px); line-height: 1.55; }
+  .tocard > :global(.icon) { margin-left: 4px; vertical-align: -2px; }
   .box { padding: 12px 16px 14px; border-radius: var(--radius-md); background: var(--surface-solid); min-width: 0; }
   .bhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
   .bhead h3 { margin: 0; font-size: var(--text-section); font-weight: var(--weight-semibold); }

@@ -85,7 +85,7 @@ describe('a selection on the treemap of Nulls (DEC-ED-79, DEC-ED-98)', () => {
   it('is the same rows as a selection of eda, for its query and for Dig into', () => {
     const empty = { kind: 'empty', field: 'asking_price' };
     expect(tileSelection('asking_price', 'lead_source', { kind: 'value', value: 'app', ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'equals', field: 'lead_source', value: 'app' }] });
-    expect(tileSelection('asking_price', 'office_id', { kind: 'value', value: '42', ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'equals', field: 'office_id', value: 42 }] });
+    expect(tileSelection('asking_price', 'office_id', { kind: 'value', value: '42', ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'equals', field: 'office_id', value: '42' }] });
     expect(tileSelection('asking_price', 'is_first_home', { kind: 'value', value: false, ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'equals', field: 'is_first_home', value: false }] });
     expect(tileSelection('asking_price', 'lead_source', { kind: 'empty', ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'empty', field: 'lead_source' }] });
     expect(tileSelection('asking_price', 'lead_source', { kind: 'rest', values: 23, shown: ['web'], ...shares }, FIELDS)).toEqual({
@@ -97,5 +97,33 @@ describe('a selection on the treemap of Nulls (DEC-ED-79, DEC-ED-98)', () => {
     expect(tileSelection('asking_price', 'loan_amount', { kind: 'bin', from: null, before: 100000, ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'range', field: 'loan_amount', before: 100000 }] });
     expect(tileSelection('asking_price', 'loan_amount', { kind: 'bin', from: null, before: null, ...shares }, FIELDS)).toEqual({ where: [empty, { kind: 'hasValue', field: 'loan_amount' }] });
     expect(emptySelection('asking_price')).toEqual({ where: [empty] });
+  });
+
+  it('keeps a whole number or an exact decimal as the text of its digits, so that an id beyond 2^53 keeps every one (DEC-ED-115)', () => {
+    // 2^53 + 1, which a number of JavaScript rounds to 2^53.
+    const id = '9007199254740993';
+    expect(String(Number(id))).not.toBe(id);
+    expect(tileConditions('asking_price', 'office_id', { kind: 'value', value: id, ...shares }, FIELDS)).toEqual([
+      { field: 'asking_price', operator: 'isNull', values: [] },
+      { field: 'office_id', operator: 'eq', values: [id] },
+    ]);
+    expect(tileSelection('asking_price', 'office_id', { kind: 'value', value: id, ...shares }, FIELDS)).toEqual({
+      where: [
+        { kind: 'empty', field: 'asking_price' },
+        { kind: 'equals', field: 'office_id', value: id },
+      ],
+    });
+    expect(tileSelection('asking_price', 'office_id', { kind: 'rest', values: 12, shown: [id, '9007199254740995'], ...shares }, FIELDS).where[2]).toEqual({
+      kind: 'notOneOf',
+      field: 'office_id',
+      values: [id, '9007199254740995'],
+    });
+    // An exact decimal as its digits too; a float as a number, which it is in BigQuery as well.
+    expect(tileSelection('asking_price', 'loan_amount', { kind: 'value', value: '12345678901234567.25', ...shares }, FIELDS).where[1]).toEqual({
+      kind: 'equals',
+      field: 'loan_amount',
+      value: '12345678901234567.25',
+    });
+    expect(tileSelection('asking_price', 'score', { kind: 'value', value: '0.5', ...shares }, FIELDS).where[1]).toEqual({ kind: 'equals', field: 'score', value: 0.5 });
   });
 });

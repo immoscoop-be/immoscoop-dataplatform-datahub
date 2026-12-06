@@ -982,6 +982,19 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'volumeOverTime'), { field: 'week_start' })).json()).toMatchObject({ created: true });
     });
 
+    it('opens a tile of Nulls with a whole number as the text of its digits, every one kept (DEC-ED-115)', async () => {
+      // 2^53 + 1, which a number of JavaScript would round to 2^53.
+      const tile = { label: 'lead_count 9007199254740993', selection: { where: [{ kind: 'empty', field: 'lead_source' }, { kind: 'equals', field: 'lead_count', value: '9007199254740993' }] } };
+      const answer = await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'lead_source', finding: tile });
+      expect(answer.statusCode).toBe(201);
+      const sent = opened.at(-1)?.open;
+      expect(sent?.origin.finding).toEqual(tile);
+      expect(sent?.sql).toContain('  and `lead_count` = 9007199254740993\n');
+      // Digits its type does not hold are refused, never written.
+      const fraction = { ...tile, selection: { where: [{ kind: 'equals', field: 'lead_count', value: '1.5' }] } };
+      expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'lead_source', finding: fraction })).statusCode).toBe(400);
+    });
+
     it('refuses what was not added, has not run, or did not run on that field, and what does not fit', async () => {
       // Lead sources has an EDA, without any EDA-Probe added.
       const notAdded = await call(dirk, 'POST', openOf(BARE.id, 'nullsPerKeyField'));

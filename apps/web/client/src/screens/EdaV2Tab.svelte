@@ -31,6 +31,7 @@
     onquery,
     canQuery = false,
     notes,
+    choosesKeyFields = false,
   }: {
     /** The ID of the Resource. */
     id: string;
@@ -52,6 +53,8 @@
     canQuery?: boolean;
     /** The Notes of the Resource, for the page of a cell (DEC-UX-420). */
     notes?: CellNotes;
+    /** Whether the User may choose the Key Fields of the Resource on its Resource Card, for the page of a cell (DEC-ED-115). */
+    choosesKeyFields?: boolean;
   } = $props();
 
   const language = $derived(currentLanguage());
@@ -95,6 +98,7 @@
       gridHref={edaTabPath(id, cell.field)}
       {hrefOf}
       {notes}
+      {choosesKeyFields}
     />
   {/key}
 {:else}

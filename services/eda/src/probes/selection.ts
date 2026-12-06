@@ -1,6 +1,6 @@
 import { DISGUISED_DEFAULTS, type DisguisedLists, type RowCondition, SELECTION_LIMITS, type Selection } from '@datahub/contracts/eda';
 import type { EdaSource } from '../catalogue.js';
-import { conditionKind, isDay, isText, MAX_TEXT } from './sql.js';
+import { compareNumbers, conditionKind, isDay, isNumberText, isText, MAX_TEXT } from './sql.js';
 
 /**
  * The selection of rows an EDA-Probe runs on (OP-ED-12), as a request gives it: the whole table, or the rows where every
@@ -67,13 +67,16 @@ export function parseSelection(value: unknown): Selection | string {
   return { where: conditions };
 }
 
-/** Whether a value fits a field of this kind. */
-function fits(kind: 'text' | 'number' | 'date' | 'boolean', value: unknown): boolean {
+/**
+ * Whether a value fits a field of this kind and type: a number a finite number, or the digits of a whole number or an
+ * exact decimal of its type as text, so that an id beyond 2^53 keeps every digit (DEC-ED-115).
+ */
+function fits(kind: 'text' | 'number' | 'date' | 'boolean', value: unknown, dataType: string | null): boolean {
   switch (kind) {
     case 'text':
       return isText(value);
     case 'number':
-      return typeof value === 'number' && Number.isFinite(value);
+      return (typeof value === 'number' && Number.isFinite(value)) || isNumberText(value, dataType);
     case 'date':
       return isDay(value);
     case 'boolean':
@@ -91,8 +94,8 @@ const EXPECTED = {
 /**
  * A selection against the Resource (OP-ED-12): every field one of its fields; empty, saysNothing and hasValue on a field
  * of any kind; a value of equals, or each value of oneOf and notOneOf, of the kind of its field, a text, a number, a day
- * or true or false; a range on a number or a date, its bounds of that kind and from before before. A string says what
- * does not fit (400); null when it fits.
+ * or true or false, a whole number or an exact decimal also as its digits in a text (DEC-ED-115); a range on a number or
+ * a date, its bounds of that kind and from before before. A string says what does not fit (400); null when it fits.
  */
 export function checkSelection(selection: Selection, source: EdaSource): string | null {
   for (const condition of selection.where) {
@@ -102,20 +105,20 @@ export function checkSelection(selection: Selection, source: EdaSource): string 
     if (condition.kind === 'empty' || condition.kind === 'saysNothing' || condition.kind === 'hasValue') continue;
     if (kind === 'other') return `${field.name} is a ${field.dataType ?? 'field without a type'}: a selection on it is only empty, saysNothing or hasValue.`;
     if (condition.kind === 'equals') {
-      if (!fits(kind, condition.value)) return `${field.name} equals ${EXPECTED[kind]}.`;
+      if (!fits(kind, condition.value, field.dataType)) return `${field.name} equals ${EXPECTED[kind]}.`;
       continue;
     }
     if (condition.kind === 'oneOf' || condition.kind === 'notOneOf') {
-      if (!condition.values.every((value) => fits(kind, value))) return `The values of ${field.name} are each ${EXPECTED[kind]}.`;
+      if (!condition.values.every((value) => fits(kind, value, field.dataType))) return `The values of ${field.name} are each ${EXPECTED[kind]}.`;
       continue;
     }
     if (kind !== 'number' && kind !== 'date') return `A range is on a number or a date; ${field.name} is a ${kind}.`;
     for (const bound of [condition.from, condition.before]) {
-      if (bound !== undefined && !fits(kind, bound)) return `The range of ${field.name} is of ${kind === 'number' ? 'numbers' : 'days, YYYY-MM-DD'}.`;
+      if (bound !== undefined && !fits(kind, bound, field.dataType)) return `The range of ${field.name} is of ${kind === 'number' ? 'numbers' : 'days, YYYY-MM-DD'}.`;
     }
     // Days as YYYY-MM-DD sort as they follow each other.
     const { from, before } = condition;
-    if (from !== undefined && before !== undefined && !(kind === 'number' ? Number(from) < Number(before) : String(from) < String(before))) {
+    if (from !== undefined && before !== undefined && !(kind === 'number' ? compareNumbers(from, before) < 0 : String(from) < String(before))) {
       return `In the range of ${field.name}, from comes before before.`;
     }
   }
