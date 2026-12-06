@@ -1,7 +1,6 @@
 import {
   type DigAnswer,
   type DigResult,
-  type EdaListItem,
   type EdaOrigin,
   type EdaView,
   type OpenInQueryAnswer,
@@ -23,7 +22,7 @@ import {
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { explores, forbidden, whoOf } from './access.js';
-import { type Catalogue, CatalogueUnavailable, type EdaSource, type SeenResource } from './catalogue.js';
+import { type Catalogue, CatalogueUnavailable, type EdaSource } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
 import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
@@ -43,12 +42,6 @@ export interface ApiOptions {
   needed?: NeededOf;
   /** The clock, which says what today is; tests set it. */
   now?: () => Date;
-}
-
-/** A Resource ready for an EDA, in the panel of the section EDA (FR-ED-03): at 3 · Confirmed or above, without one. */
-export interface ReadyItem {
-  resource: EdaListItem['resource'];
-  level: number;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -279,24 +272,6 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
     return viewOf(source, collection, current, state, needed);
   }
-
-  // The EDAs of the Resources the User sees, and those ready for one, for the panel of the section EDA (FR-ED-03).
-  app.get('/edas', async (request, reply) => {
-    let seen: SeenResource[];
-    try {
-      seen = await catalogue.seen(authorization(request));
-    } catch (error) {
-      return unavailable(error, reply, request);
-    }
-    const started = new Map((await edas.ofResources(seen.map((resource) => resource.id))).map((eda) => [eda.resourceId, eda]));
-    const itemOf = (resource: SeenResource): EdaListItem['resource'] => ({ id: resource.id, displayName: resource.displayName, collection: resource.collection });
-    const list: EdaListItem[] = seen.flatMap((resource) => {
-      const eda = started.get(resource.id);
-      return eda ? [{ resource: itemOf(resource), status: eda.status, needed: eda.needed }] : [];
-    });
-    const ready: ReadyItem[] = seen.filter((resource) => !started.has(resource.id) && resource.level >= CONFIRMED).map((resource) => ({ resource: itemOf(resource), level: resource.level }));
-    return { edas: list, ready };
-  });
 
   // Starts the EDA of a Resource the User sees at 3 · Confirmed or above, In progress (FR-ED-02, DEC-ED-20).
   app.post<{ Params: { id: string } }>('/resources/:id/eda', async (request, reply) => {

@@ -289,12 +289,6 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     async collectionName(id) {
       return id === CREDIT.id ? CREDIT.name : null;
     },
-    async seen(authorization) {
-      if (catalogueDown) throw new CatalogueUnavailable('down');
-      return [...answers.values()]
-        .filter((answer) => visible.get(authorization)?.includes(answer.id))
-        .map(({ id, displayName, level }) => ({ id, displayName, level, collection: CREDIT }));
-    },
     async explored(resourceId) {
       if (catalogueDeaf) throw new CatalogueUnavailable('down');
       told.push(resourceId);
@@ -376,7 +370,6 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
 
   it('refuses every route to who may not explore Resources, naming eda.use (TR-ED-06)', async () => {
     for (const [method, path, payload] of [
-      ['GET', '/edas'],
       ['POST', edaOf(WEEKLY_ANSWER.id)],
       ['GET', edaOf(WEEKLY_ANSWER.id)],
       ['POST', runOf(WEEKLY_ANSWER.id, 'grainHolds'), {}],
@@ -389,7 +382,9 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       expect(answer.statusCode, `${method} ${path}`).toBe(403);
       expect(answer.json()).toMatchObject({ error: 'forbidden', permission: 'eda.use' });
     }
-    expect((await app.inject({ url: '/edas' })).statusCode).toBe(401);
+    expect((await app.inject({ url: edaOf(WEEKLY_ANSWER.id) })).statusCode).toBe(401);
+    // The list of the EDAs is gone with the first EDA (DEC-ED-121 (2)).
+    expect((await call(dirk, 'GET', '/edas')).statusCode).toBe(404);
     expect(asked).toHaveLength(0);
   });
 
@@ -749,7 +744,6 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     catalogueDown = true;
     try {
       expect((await call(dirk, 'GET', edaOf(WEEKLY_ANSWER.id))).statusCode).toBe(503);
-      expect((await call(dirk, 'GET', '/edas')).statusCode).toBe(503);
     } finally {
       catalogueDown = false;
     }
@@ -784,20 +778,6 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     // On the table as a whole, the subject is empty.
     const grain = await call(dirk, 'PUT', seenOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', seen: true });
     expect(grain.json<EdaView>().probes.find((probe) => probe.key === 'grainHolds')?.lastRun?.results[0]?.seen?.by).toEqual({ id: '103', name: 'Dirk Vos' });
-  });
-
-  it('lists the EDAs of the Resources the User sees, and those ready for one (FR-ED-03)', async () => {
-    const listed = await call(dirk, 'GET', '/edas');
-    expect(listed.statusCode).toBe(200);
-    expect(listed.json()).toEqual({
-      edas: [
-        { resource: { id: WEEKLY_ANSWER.id, displayName: 'Weekly lead volume', collection: CREDIT }, status: 'inProgress', needed: { total: 10, complete: 3 } },
-        { resource: { id: BARE.id, displayName: 'Lead sources', collection: CREDIT }, status: 'inProgress', needed: { total: 10, complete: 0 } },
-      ],
-      // Leads is at 4 · Explored without an EDA here; Draft leads is not confirmed yet.
-      ready: [{ resource: { id: LEADS_ANSWER.id, displayName: 'Leads', collection: CREDIT }, level: 4 }],
-    });
-    expect((await call(mia, 'GET', '/edas')).json()).toEqual({ edas: [], ready: [{ resource: { id: LEADS_ANSWER.id, displayName: 'Leads', collection: CREDIT }, level: 4 }] });
   });
 
   it('runs Distribution of categories weighed as asked, and Date range against the Reliable Since of the Resource Card (FR-ED-17, FR-ED-18)', async () => {
@@ -952,7 +932,6 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     const later = (await call(dirk, 'GET', edaOf(LEADS_ANSWER.id))).json<EdaView>();
     expect(later.status).toBe('explored');
     expect(later.needed.complete).toBeLessThan(later.needed.total);
-    expect((await call(dirk, 'GET', '/edas')).json<{ edas: { status: string }[] }>().edas.map((eda) => eda.status)).toEqual(['inProgress', 'inProgress', 'explored']);
   });
   describe('opening an EDA-Probe in Query (DEC-ED-43 to DEC-ED-47, TR-ED-13)', () => {
     /** The last run of an EDA-Probe of Weekly lead volume, as the EDA holds it. */

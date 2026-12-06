@@ -22,7 +22,7 @@
   (DEC-ED-95).
   Switches: ?state=new (the default), just started, no EDA-Probe yet; ?state=progress, four needed EDA-Probes complete;
   ?tab=steps (the default) or profile, Overview being eda-overview.html; ?guide=min (the default), open or closed; ?list=open, Add probe on Gaps.
-  Requirements: FR-ED-01, FR-ED-02, FR-ED-03, FR-ED-04, FR-ED-05, FR-ED-12, FR-ED-13, FR-ED-14, FR-MR-22
+  Requirements: FR-ED-01, FR-ED-02, FR-ED-04, FR-ED-05, FR-ED-12, FR-ED-13, FR-ED-14, FR-MR-22
   Decisions: DEC-ED-05, DEC-ED-07, DEC-ED-12, DEC-ED-15, DEC-ED-16, DEC-ED-17, DEC-ED-19, DEC-ED-20, DEC-UX-266, DEC-UX-268,
   DEC-UX-320, DEC-UX-321, DEC-UX-322, DEC-UX-323, DEC-UX-327, DEC-UX-328, DEC-ED-27, DEC-UX-391, DEC-UX-402.
   Open points: OP-UX-91.
@@ -161,6 +161,14 @@
   .pl-coming { display: inline-flex; align-items: center; gap: 4px; }
 
 </style>
+<style>
+  /* Turned off (DEC-ED-121): the first EDA is turned off (DEC-ED-114); this screen stays as the record of what was built. */
+  .turned-off { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 16px; border-radius: var(--radius-callout); background: var(--surface-solid); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; font-family: var(--font-family); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .turned-off > i { flex: none; font-size: 18px; color: var(--text-muted); }
+  .turned-off p { margin: 0; }
+  .turned-off b { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .turned-off a { color: var(--text-primary); text-underline-offset: 3px; }
+</style>
 </head>
 <body>
 <div class="app">
@@ -197,6 +205,7 @@
  </div>
 </aside>
 <main class="main">
+<div class="turned-off" role="note"><i class="ph ph-power" aria-hidden="true"></i><p><b>Turned off.</b> The first EDA is turned off (DEC-ED-114); the EDA of a Resource is its tab EDA, drawn in <a href="edav2-resource.html">edav2-resource</a>.</p></div>
 <div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits</div>
 <div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
  <div style="flex:1;min-width:280px"><h1 class="page-title">Weekly lead volume</h1>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { tick, untrack } from 'svelte';
   import type { EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
   import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
@@ -120,9 +121,9 @@
     /** Opens the Flow Box on it, which takes whoever may describe it through the steps required to publish (FR-MR-20). */
     onguide?: () => void;
     /**
-     * Its EDA, for a User who may explore Resources (`eda.use`, FR-ED-01): read from eda once it is at 3 · Confirmed,
-     * for its maturity ladder, where Start the EDA creates it and opens its tab EDA (FR-ED-02, DEC-ED-114), and for that
-     * tab.
+     * Its EDA, for a User who may explore Resources (`eda.use`, FR-ED-01): read from eda whatever its Level, for its
+     * maturity ladder, where Start the EDA creates it from 3 · Confirmed and opens its tab EDA (FR-ED-02, DEC-ED-114),
+     * and for that tab, which shows whenever it has an EDA (DEC-ED-121 (7)).
      */
     explore?: {
       client: EdaClient;
@@ -137,7 +138,7 @@
   let edaFor: string | undefined;
   $effect(() => {
     const id = resource.id;
-    if (!explore || resource.level < 3) {
+    if (!explore) {
       edaView = undefined;
       edaFor = undefined;
       return;
@@ -177,8 +178,20 @@
       return false;
     }
   }
-  /** Its tab EDA (edaV2): for who may explore Resources, once it is at 3 · Confirmed (FR-ED-01, FR-ED-02). */
-  const explores = $derived(explore !== undefined && resource.level >= 3);
+  /**
+   * Its tab EDA (edaV2): for who may explore Resources, from 3 · Confirmed, where an EDA can start (FR-ED-01, FR-ED-02),
+   * and whenever it has an EDA, whatever its Level (DEC-ED-121 (7)).
+   */
+  const explores = $derived(explore !== undefined && (resource.level >= 3 || Boolean(edaView)));
+  /** Below 3 · Confirmed, whether it has an EDA is only known once it is read: until then a link to the tab EDA waits. */
+  const edaUnknown = $derived(explore !== undefined && resource.level < 3 && edaView === undefined);
+  // A link to the tab EDA of a Resource below 3 · Confirmed that turns out to have no EDA opens its Overview (FR-ED-01).
+  $effect(() => {
+    if (tab === 'eda' && !explores && !edaUnknown) {
+      tab = 'overview';
+      part = 'summary';
+    }
+  });
   /** The count of its tab EDA: the results that need the User, a group counted once. */
   const edaCount = $derived(edaView ? needsYou(countsOf(edaView)) : 0);
 
@@ -213,7 +226,7 @@
    * only for who may explore it, as it shows (FR-ED-01): a link to it opens the Overview for anyone else.
    */
   function goTo(spot: ResourceSpot | undefined) {
-    if (spot === 'eda' && !explores) {
+    if (spot === 'eda' && !explores && !edaUnknown) {
       tab = 'overview';
       part = 'summary';
     } else if (spot === 'columns' || spot === 'eda' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
@@ -763,6 +776,8 @@
         write: (start) => noteDesk.add(resource, describes('gaps'), start),
       }}
     />
+  {:else if tab === 'eda' && edaUnknown}
+    <Loading />
   {:else if tab === 'lineage'}
     <ResourceLineage {resource} {catalogue} />
   {:else if tab === 'history' && seesQueries}

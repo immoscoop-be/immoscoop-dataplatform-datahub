@@ -204,12 +204,49 @@ describe('Volume over time in edaV2: common numbers and strange cases (DEC-ED-83
     expect(weekdayFactors([0, 0, 0])).toEqual([1, 1, 1]);
   });
 
-  it('judges a day against the band of the 28 days around it, P25 − 1.5 × IQR to P75 + 1.5 × IQR (DEC-ED-84)', () => {
-    const flat = [...Array(14).fill(10), 30, ...Array(14).fill(12)];
-    expect(bandOf(flat, 14, 14)).toEqual({ p25: 10, median: 11, p75: 12, iqr: 2, low: 7, high: 15 });
+  it('judges a day against the band of the 13 weeks around it, without the 7 days on either side, 2 × IQR beyond P25 and P75 (DEC-ED-117, DEC-ED-118)', () => {
+    // 45 days of 10 rows, 30 on day 45, 45 days of 12: the 7 days next to it on either side do not count.
+    const flat = [...Array(45).fill(10), 30, ...Array(45).fill(12)];
+    const band = bandOf(flat, 45, 45);
+    expect(band).toMatchObject({ p25: 10, median: 11, p75: 12, iqr: 2, mean: 11 });
+    // 2 × IQR reaches 6 to 16; 3 × √11 reaches about 1 to 21, which is wider.
+    expect(band?.low).toBeCloseTo(11 - 3 * Math.sqrt(11));
+    expect(band?.high).toBeCloseTo(11 + 3 * Math.sqrt(11));
     expect(bandOf([], 0, 0)).toBeNull();
-    // At the start of the history only the days after it.
-    expect(bandOf([5, 1, 2, 3], 0, 0)).toMatchObject({ p25: 1.5, median: 2, p75: 2.5 });
+    // A day next to it moves nothing: changing day 40 leaves the band of day 45 as it is.
+    const next = [...flat];
+    next[40] = 1000;
+    expect(bandOf(next, 45, 45)).toEqual(band);
+    // At the start of the history only the days after it, without the 7 next to it.
+    expect(bandOf([5, 1, 1, 1, 1, 1, 1, 1, 2, 3], 0, 0)).toMatchObject({ p25: 2.25, median: 2.5, p75: 2.75 });
+  });
+
+  it('keeps the band at least as wide as a count wobbles by chance: 3 × the square root of the usual rows (DEC-ED-119 (1))', () => {
+    // 400 rows every day: the IQR is 0, and the band still reaches 400 ± 60.
+    const steady = Array(91).fill(400);
+    expect(bandOf(steady, 45, 45)).toMatchObject({ iqr: 0, low: 340, high: 460 });
+    // Below 1 row a day the root of 1 counts: at 0 rows a day, up to 3.
+    expect(bandOf(Array(91).fill(0), 45, 45)).toMatchObject({ low: -3, high: 3 });
+  });
+
+  it('finds a plateau of two weeks that lifts no band of its own (DEC-ED-118)', () => {
+    // 300 rows a day, and 14 days of 420 in the middle: each of them lies above the days around it.
+    const rows = days('2026-01-05', '2026-06-28').map((_, index) => (index >= 80 && index < 94 ? 420 : 300 + ((index * 7) % 11)));
+    const strange = strangeOf(rows.map((count, index) => ({ start: addDays('2026-01-05', index), rows: count })));
+    expect(strange.map((one) => [one.kind, one.from, one.days])).toEqual([['higher', addDays('2026-01-05', 80), 14]]);
+  });
+
+  it('names days without rows only when the days around would usually have given at least 5 rows over them (DEC-ED-119 (2))', () => {
+    const at = (rows: number[]) => strangeOf(rows.map((count, index) => ({ start: addDays('2026-01-05', index), rows: count }))).filter((one) => one.kind === 'none');
+    // About 2 rows a day: one day without rows is ordinary, 3 in a row are not.
+    const two = (index: number) => 1 + (index % 3);
+    const oneDay = Array.from({ length: 120 }, (_, index) => (index === 60 ? 0 : two(index)));
+    expect(at(oneDay)).toEqual([]);
+    const threeDays = Array.from({ length: 120 }, (_, index) => (index >= 60 && index < 63 ? 0 : two(index)));
+    expect(at(threeDays).map((one) => [one.from, one.days])).toEqual([[addDays('2026-01-05', 60), 3]]);
+    // About 11 rows a day: one day without rows already is.
+    const eleven = Array.from({ length: 120 }, (_, index) => (index === 60 ? 0 : 10 + (index % 3)));
+    expect(at(eleven).map((one) => one.days)).toEqual([1]);
   });
 
   it('finds the strange cases of the prototype, in its order, with what it says of them', () => {
@@ -227,25 +264,22 @@ describe('Volume over time in edaV2: common numbers and strange cases (DEC-ED-83
       [21, '801.2', '± 39.9 · 5%', '779', '800', '812'],
       [28, '1,068.2', '± 44.2 · 4%', '1,051', '1,058', '1,081'],
     ]);
-    // "All · 10, Higher · 6, Lower · 3, Without rows · 1", the most strange first, with the usual rows and × its median.
+    // "All · 6, Higher · 4, Lower · 1, Without rows · 1", the most strange first, with the usual rows and × its median.
+    // The 2 × IQR band of the 13 weeks around leaves out the four ordinary days the 1.5 × IQR band of 28 days named (DEC-ED-117).
     const said = data.strange?.map((one) => {
       const perDay = one.rows / one.days;
       return [one.kind, one.from, one.until, shown(perDay), `${shown(one.usual.p25)}–${shown(one.usual.p75)}`, (perDay / one.usual.median).toFixed(1), shown(one.usual.median)];
     });
     expect(said).toEqual([
-      ['higher', '2026-09-14', '2026-09-14', '131', '38–44', '3.3', '40'],
-      ['higher', '2025-06-18', '2025-06-18', '104', '36–40', '2.6', '39'],
-      ['lower', '2026-01-22', '2026-01-22', '9', '38–41', '0.2', '39'],
-      ['higher', '2026-10-26', '2026-10-30', '80', expect.any(String), '2.0', '41'],
-      ['higher', '2026-03-10', '2026-03-10', '81', '36–40', '2.1', '38'],
-      ['none', '2026-06-06', '2026-06-06', '0', '32–37', '0.0', '34'],
-      ['lower', '2025-07-05', '2025-07-05', '30', '37–40', '0.8', '39'],
-      ['lower', '2025-06-19', '2025-06-19', '33', '39–42', '0.8', '41'],
-      ['higher', '2026-01-30', '2026-01-30', '43', '34–38', '1.2', '35'],
-      ['higher', '2025-08-06', '2025-08-06', '44', '34–38', '1.2', '36'],
+      ['higher', '2026-09-14', '2026-09-14', '131', '39–46', '3.1', '42'],
+      ['higher', '2025-06-18', '2025-06-18', '104', '35–40', '2.8', '37'],
+      ['higher', '2026-10-26', '2026-10-30', '80', '36–41', '2.0', '39'],
+      ['higher', '2026-03-10', '2026-03-10', '81', '36–42', '2.1', '39'],
+      ['none', '2026-06-06', '2026-06-06', '0', '33–38', '0.0', '35'],
+      ['lower', '2026-01-22', '2026-01-22', '9', '37–43', '0.2', '40'],
     ]);
     // The five busy days hold 402 rows, as the selection of them says.
-    expect(data.strange?.[3]).toMatchObject({ days: 5, rows: 402 });
+    expect(data.strange?.[2]).toMatchObject({ days: 5, rows: 402 });
   });
 
   it('counts the common numbers on complete blocks from a Monday, a day without rows as 0, today never', () => {

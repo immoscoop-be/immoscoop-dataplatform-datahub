@@ -559,7 +559,8 @@ export type StrangeKind = 'higher' | 'lower' | 'none';
 
 /**
  * A strange case of Volume over time (DEC-ED-84, DEC-ED-93): a day, or strange days of one kind in a row, outside
- * P25 − 1.5 × IQR to P75 + 1.5 × IQR of the 28 days around it, with the weekly rhythm taken out.
+ * P25 − 2 × IQR to P75 + 2 × IQR of the 13 weeks around it, without the 7 days on either side, and at least 3 × the
+ * square root of their usual rows from it, with the weekly rhythm taken out (DEC-ED-117 to DEC-ED-119).
  */
 export interface StrangeCase {
   kind: StrangeKind;
@@ -570,7 +571,7 @@ export interface StrangeCase {
   days: number;
   rows: number;
   /**
-   * What the 14 days before it and the 14 after it usually have, turned back into rows a day on its own weekdays
+   * What the 45 days before it and the 45 after it, without the 7 next to it on either side, usually have, turned back into rows a day on its own weekdays
    * (DEC-ED-93 (3)): their P25, median and P75.
    */
   usual: { p25: number; median: number; p75: number };
@@ -1482,13 +1483,6 @@ export interface EdaView {
   probes: ProbeView[];
   coverage: { fields: FieldCover[]; places: Places };
   next: ProbeKey | null;
-}
-
-/** An EDA in the panel (GET /edas). */
-export interface EdaListItem {
-  resource: { id: string; displayName: string; collection: { id: string; name: string } | null };
-  status: EdaStatus;
-  needed: { total: number; complete: number };
 }
 
 /** What a run of an EDA-Probe answers (POST /resources/{id}/eda/probes/{probe}/runs). */
