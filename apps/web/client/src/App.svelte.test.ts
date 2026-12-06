@@ -3349,7 +3349,7 @@ describe('the page of a Resource', () => {
     const sheet = within(await screen.findByRole('dialog', { name: 'No partner leads before March 2024.' }));
     expect(calls).toContainEqual({ method: 'GET', path: '/notes/GAP-1' });
     expect(sheet.getByText('The partner feed started in March 2024.')).toBeTruthy();
-    await fireEvent.click(sheet.getByRole('button', { name: 'Sluit ze' }));
+    await fireEvent.click(sheet.getByRole('button', { name: 'Afsluiten' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/notes/GAP-1/status', body: { step: 'close' } }));
     // Closed, it leaves the Notes in force: the table and the Resource Card follow.
     expect(await sheet.findByText('Gesloten', { selector: '.marks .status' })).toBeTruthy();
