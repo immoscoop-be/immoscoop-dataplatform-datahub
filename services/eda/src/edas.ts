@@ -85,8 +85,6 @@ export interface EdaState {
 export interface Edas {
   /** The EDA of a Resource, if it has one. */
   ofResource(resourceId: string): Promise<Eda | undefined>;
-  /** The EDAs of these Resources. */
-  ofResources(resourceIds: readonly string[]): Promise<Eda[]>;
   /** Starts the EDA of a Resource, In progress; 'exists' when it has one (FR-ED-02). */
   start(resourceId: string, by: Who): Promise<Eda | 'exists'>;
   state(edaId: string): Promise<EdaState>;
@@ -193,11 +191,6 @@ export function createEdas(db: Kysely<EdaDatabase>): Edas {
     async ofResource(resourceId) {
       const row = await db.selectFrom('edas').selectAll().where('resourceId', '=', resourceId).executeTakeFirst();
       return row && edaOf(row);
-    },
-
-    async ofResources(resourceIds) {
-      if (resourceIds.length === 0) return [];
-      return (await db.selectFrom('edas').selectAll().where('resourceId', 'in', [...resourceIds]).execute()).map(edaOf);
     },
 
     async start(resourceId, by) {

@@ -2490,6 +2490,28 @@ describe('the EDA of a Resource, on its tab EDA, the screens of the first EDA tu
     expect(flowBox.open).toBeNull();
   });
 
+  it('shows the tab EDA below 3 · Confirmed whenever the Resource has an EDA, and leads it to the Overview when it has none (DEC-ED-121)', async () => {
+    // Weekly lead volume at 2 · Described, with an EDA started before its Level went down.
+    serve({ as: 'admin', edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
+    open('/resources/r2/eda');
+    const { unmount } = render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('table', { name: GRID })).toBeTruthy();
+    expect(location.pathname).toBe('/resources/r2/eda');
+    expect(main.getByRole('tab', { name: /EDA/ })).toBeTruthy();
+    unmount();
+    cleanup();
+
+    // Without an EDA, below 3 · Confirmed, there is no tab EDA and its address opens the Overview.
+    serve({ as: 'admin', edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer({ error: 'not_found' }, 404) : undefined) });
+    open('/resources/r2/eda');
+    render(App, { config: CONFIG });
+    const page = within(await screen.findByRole('main'));
+    expect(await page.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+    await vi.waitFor(() => expect(page.queryByRole('tab', { name: /EDA/ })).toBeNull());
+    expect(page.queryByRole('table', { name: GRID })).toBeNull();
+  });
+
   it('shows on the ladder how far its EDA is, with a bar and Open its EDA on its tab EDA; without eda.use the Levels read as before (FR-ED-01, FR-ED-02)', async () => {
     serve({ as: 'admin', weekly: CONFIRMED, edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaOf(4)) : undefined) });
     open('/resources/r2/maturity');

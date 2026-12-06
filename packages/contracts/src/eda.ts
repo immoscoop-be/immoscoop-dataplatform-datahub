@@ -1485,13 +1485,6 @@ export interface EdaView {
   next: ProbeKey | null;
 }
 
-/** An EDA in the panel (GET /edas). */
-export interface EdaListItem {
-  resource: { id: string; displayName: string; collection: { id: string; name: string } | null };
-  status: EdaStatus;
-  needed: { total: number; complete: number };
-}
-
 /** What a run of an EDA-Probe answers (POST /resources/{id}/eda/probes/{probe}/runs). */
 export type RunAnswer =
   /**

@@ -225,7 +225,9 @@ On the Maturity part of the Overview of a Resource at 3 · Confirmed without an 
 <a id="fr-ed-03"></a>
 ### FR-ED-03 · The section EDA lists the EDAs and the Resources ready for one
 
-**Status:** Implemented · **Source:** Max, 2026-11-21 ([DEC-ED-15](#dec-ed-15)) · **Screens:** [eda](../../design/screens/eda.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-21 ([DEC-ED-15](#dec-ed-15))
+
+*Withdrawn on 2026-12-06 by [DEC-ED-121](#dec-ed-121) (2): the section EDA is turned off ([DEC-ED-114](#dec-ed-114)), the list stays gone and eda no longer answers `GET /edas`.*
 
 The section EDA stands in the rail after Charts, with the binoculars icon, for a User with `eda.use`. Its panel lists, by Collection, the Resources the User sees with an EDA, each with its status, In progress or Explored, and how many needed EDA-Probes it still has to go; under them, as Ready for an EDA, the Resources at 3 · Confirmed or above without one. A Resource opens its EDA; one ready for an EDA opens its Maturity, where Start the EDA is.
 
