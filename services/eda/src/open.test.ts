@@ -32,6 +32,14 @@ describe('what a User opens in Query from the EDA (DEC-ED-45)', () => {
     expect(parseOpen([])).toBe('Send a JSON object.');
   });
 
+  it('takes selected periods of Volume over time counted per group, on one field (DEC-ED-123 (5))', () => {
+    expect(parseOpen({ field: 'week_start', finding: { ...GAP, perGroup: true } })).toEqual({ field: 'week_start', finding: { ...GAP, perGroup: true }, again: false });
+    expect(parseOpen({ field: 'week_start', finding: GAP })).toEqual({ field: 'week_start', finding: GAP, again: false });
+    expect(parseOpen({ field: 'week_start', finding: { ...GAP, perGroup: false } })).toBe('perGroup is true, or left out.');
+    expect(parseOpen({ field: null, finding: { ...GAP, perGroup: true } })).toBe('A finding counted per group is about one field.');
+    expect(parseOpen({ field: 'lead_source', finding: { label: 'Without a row', relation: { kind: 'none' }, perGroup: true } })).toBe('A finding of a relation is not counted per group.');
+  });
+
   it('takes a finding with a label of 1 to 200 characters and a selection of at least one condition', () => {
     expect(parseOpen({ finding: { label: '', selection: GAP.selection } })).toBe('The label of a finding has 1 to 200 characters.');
     expect(parseOpen({ finding: { label: 'x'.repeat(201), selection: GAP.selection } })).toBe('The label of a finding has 1 to 200 characters.');
@@ -145,6 +153,91 @@ order by \`week_start\``);
     ]);
     expect(sql).toContain("  where (`week_start` is null or `week_start` >= date '0001-01-01')\n    and (`week_start` >= date '2024-04-01' and `week_start` < date '2024-04-08')\n  group by 1, 2");
     expect(sql).toContain('where eda_days.day is not null');
+  });
+
+  it('Volume over time on a date counted per week: its rows per week from the first with rows to the last, a week without rows included (DEC-ED-120)', () => {
+    const per = { step: 'week', weekday: 1, groups: [] } as const;
+    const sql = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context: weekly(['week_start']), field: 'week_start', finding: null, ranAt: RAN_AT, per });
+    expect(sql).toBe(`-- From the EDA: Volume over time, with empty periods · week_start, as it ran on 2 Dec 2026
+-- It counts the rows per week: its result counts week_start per week, as its rows come once a week.
+-- Its columns:
+--   week_start: the week, from its Monday; a week without rows included
+--   row_count: the rows in that week; 0 for a week without rows
+with counted as (
+  select
+    date_trunc(\`week_start\`, week(monday)) as \`week_start\`,
+    count(*) as row_count
+  from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
+  where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')
+  group by 1
+),
+weeks as (
+  select \`week_start\`
+  from unnest(generate_date_array((select min(\`week_start\`) from counted), (select max(\`week_start\`) from counted), interval 1 week)) as \`week_start\`
+)
+select
+  \`week_start\`,
+  coalesce(counted.row_count, 0) as row_count
+from weeks
+left join counted using (\`week_start\`)
+order by \`week_start\``);
+    // Narrowed to what the chart shows, its weeks run from the first it reads to the last.
+    const view = { label: '13 Jan – 6 Apr 2025', selection: { where: [{ kind: 'range', field: 'week_start', from: '2025-01-13', before: '2025-04-07' }] } } satisfies Finding;
+    const shown = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context: weekly(['week_start'], {}, { selection: view.selection }), field: 'week_start', finding: view, ranAt: RAN_AT, per });
+    expect(shown).toContain("from unnest(generate_date_array(date '2025-01-13', date '2025-03-31', interval 1 week)) as `week_start`");
+    // A date counted per day opens as it ran: per day.
+    expect(readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context: weekly(['week_start']), field: 'week_start', finding: null, ranAt: RAN_AT })).toContain('with eda_days as (');
+  });
+
+  it('Volume over time on selected weeks: per week and per lead source, a week without rows kept without one (DEC-ED-123 (5))', () => {
+    const weeks: Finding = { label: 'the weeks of 21 and 28 Jul 2025', selection: { where: [{ kind: 'range', field: 'week_start', from: '2025-07-21', before: '2025-07-29' }] }, perGroup: true };
+    const context = weekly(['week_start'], {}, { selection: weeks.selection });
+    const sql = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context, field: 'week_start', finding: weeks, ranAt: RAN_AT, per: { step: 'week', weekday: 1, groups: ['lead_source'] } });
+    expect(sql).toBe(`-- From the EDA: Volume over time, with empty periods · week_start, the weeks of 21 and 28 Jul 2025, as it ran on 2 Dec 2026
+-- It counts the rows per week and per lead_source: its result counts week_start per week, as its rows come once a week.
+-- The finding: the weeks of 21 and 28 Jul 2025. It reads only the rows where week_start is from 2025-07-21 to before 2025-07-29.
+-- Its columns:
+--   week_start: the week, from its Monday; a week without rows included
+--   lead_source: a value of it with rows in that week, a row per value; none for a week without rows
+--   row_count: the rows in that week with that value; 0 for a week without rows
+with counted as (
+  select
+    date_trunc(\`week_start\`, week(monday)) as \`week_start\`,
+    \`lead_source\`,
+    count(*) as row_count
+  from \`immoscoop-dataplatform.dbt_prod_stacks.Weekly_Lead_Volume\`
+  where (\`week_start\` is null or \`week_start\` >= date '0001-01-01')
+    and (\`week_start\` >= date '2025-07-21' and \`week_start\` < date '2025-07-29')
+  group by 1, 2
+),
+weeks as (
+  select \`week_start\`
+  from unnest(generate_date_array(date '2025-07-21', date '2025-07-28', interval 1 week)) as \`week_start\`
+)
+select
+  \`week_start\`,
+  \`lead_source\`,
+  coalesce(counted.row_count, 0) as row_count
+from weeks
+left join counted using (\`week_start\`)
+order by \`week_start\`, \`lead_source\``);
+  });
+
+  it('Volume over time on a moment counted per month, or per week from another weekday: the period under a name of its own', () => {
+    const march: Finding = { label: 'Mar 2026', selection: { where: [{ kind: 'equals', field: 'loaded_at', value: '2026-03-01' }] } };
+    const context = weekly(['loaded_at'], {}, { selection: march.selection });
+    const sql = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context, field: 'loaded_at', finding: march, ranAt: RAN_AT, per: { step: 'month', weekday: 1, groups: [] } });
+    expect(sql.split('\n').slice(3, 6)).toEqual([
+      '-- Its columns:',
+      '--   loaded_on: the month, from its 1st, that of loaded_at on its day in Brussels; a month without rows included',
+      '--   row_count: the rows in that month; 0 for a month without rows',
+    ]);
+    expect(sql).toContain("date_trunc(date(`loaded_at`, 'Europe/Brussels'), month) as `loaded_on`,");
+    expect(sql).toContain("from unnest(generate_date_array(date '2026-03-01', date '2026-03-01', interval 1 month)) as `loaded_on`");
+    expect(sql).toContain('months as (');
+    const thursdays = readableSql({ probe: 'volumeOverTime', runner: RUNNERS.volumeOverTime!, context: weekly(['loaded_at']), field: 'loaded_at', finding: null, ranAt: RAN_AT, per: { step: 'week', weekday: 4, groups: [] } });
+    expect(thursdays).toContain("date_trunc(date(`loaded_at`, 'Europe/Brussels'), week(thursday)) as `loaded_on`,");
+    expect(thursdays).toContain('--   loaded_on: the week, from its Thursday, that of loaded_at on its day in Brussels; a week without rows included');
   });
 
   it('Disguised nulls: the lists of values that say nothing as they were, and per field each value apart', () => {
