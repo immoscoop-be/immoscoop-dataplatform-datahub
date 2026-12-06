@@ -34,14 +34,6 @@ export interface EdaSource {
   notes: SourceNote[] | null;
 }
 
-/** A Resource in a Collection the User sees, as the panel of the section EDA lists it (FR-ED-03). */
-export interface SeenResource {
-  id: string;
-  displayName: string;
-  level: number;
-  collection: { id: string; name: string };
-}
-
 /**
  * A mapping of a Resource with the Resources the User sees that carry its identity (FR-RC-09), as `GET
  * /resources/{id}/related` of catalogue answers it: how each carries it, its model type and Grain, and the cardinality
@@ -64,8 +56,6 @@ export interface Catalogue {
   related(id: string, authorization: string): Promise<RelatedMapping[] | null>;
   /** The name of a Collection the User sees; null when they may not see it. */
   collectionName(id: string, authorization: string): Promise<string | null>;
-  /** The Resources the User sees in the Collections they see, in the order of catalogue; withdrawn ones left out. */
-  seen(authorization: string): Promise<SeenResource[]>;
   /** Tells catalogue, as eda itself, that the EDA of a Resource is Explored (TR-ED-05). */
   explored(resourceId: string): Promise<void>;
 }
@@ -176,20 +166,6 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
 
     async collectionName(id, authorization) {
       return (await read<{ name: string }>(`/collections/${encodeURIComponent(id)}`, authorization, 'a Collection'))?.name ?? null;
-    },
-
-    async seen(authorization) {
-      const body = await read<{ collections: { id: string; name: string; resources: { id: string; displayName: string; level: number; withdrawn?: boolean }[] }[] }>(
-        '/collections',
-        authorization,
-        'the Collections',
-      );
-      if (!body) throw new CatalogueUnavailable('catalogue did not list the Collections');
-      return body.collections.flatMap((collection) =>
-        collection.resources
-          .filter((resource) => resource.withdrawn !== true)
-          .map(({ id, displayName, level }) => ({ id, displayName, level, collection: { id: collection.id, name: collection.name } })),
-      );
     },
 
     async explored(resourceId) {

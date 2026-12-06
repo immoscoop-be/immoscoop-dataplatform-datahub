@@ -146,8 +146,14 @@ describe('a selection on the treemap of Nulls (DEC-ED-79, DEC-ED-98)', () => {
 });
 
 describe('the sign of a Note on a tile of Nulls (DEC-ED-116)', () => {
-  type Marked = Pick<Note, 'code' | 'type' | 'conditions'>;
-  const note = (code: string, type: Note['type'], conditions: Note['conditions']): Marked => ({ code, type, conditions });
+  type Marked = Pick<Note, 'code' | 'type' | 'conditions' | 'status' | 'removed'>;
+  const note = (code: string, type: Note['type'], conditions: Note['conditions'], status: Note['status'] = type === 'observation' ? null : 'open', removed: Note['removed'] = null): Marked => ({
+    code,
+    type,
+    conditions,
+    status,
+    removed,
+  });
 
   it('holds on the value of the tile alone, without the field being empty, which the selection adds', () => {
     const app: NullsTile = { kind: 'value', value: 'app', ...shares };
@@ -196,6 +202,10 @@ describe('the sign of a Note on a tile of Nulls (DEC-ED-116)', () => {
       // Another value, or every row.
       note('GAP-242', 'gap', [{ field: 'lead_source', operator: 'eq', values: ['web'] }]),
       note('OBS-243', 'observation', []),
+      // No longer in force: a fixed Issue, a closed Gap and a removed Observation mark nothing (DEC-ED-122).
+      note('ISS-244', 'issue', [{ field: 'lead_source', operator: 'eq', values: ['app'] }], 'fixed'),
+      note('GAP-245', 'gap', [{ field: 'lead_source', operator: 'eq', values: ['app'] }], 'closed'),
+      note('OBS-246', 'observation', [{ field: 'lead_source', operator: 'eq', values: ['app'] }], null, { by: 'An Claes', at: '2026-12-01T09:00:00Z' }),
     ];
     expect(notesOnTile(notes, app).map((one) => one.code)).toEqual(['ISS-240', 'GAP-237', 'OBS-238', 'OBS-239']);
     expect(notesOnTile(notes, valueConditions('lead_source', { kind: 'empty', ...shares }, FIELDS))).toEqual([]);

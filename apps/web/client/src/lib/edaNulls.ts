@@ -6,7 +6,7 @@
 // draws and selects them, as the prototype does (docs/design/screens/edav2-nulls.js).
 
 import { addDays, type NullsBox, type NullsTile, type RowCondition, type Selection } from '@datahub/contracts/eda';
-import { type Note, NOTE_TYPES } from '@datahub/contracts/notes';
+import { isInForce, type Note, NOTE_TYPES } from '@datahub/contracts/notes';
 import { type Condition, type ConditionValue, type FilterField, kindOf, type ValueKind } from '@datahub/contracts/row-filter';
 
 /**
@@ -184,11 +184,14 @@ export function sameScope(a: readonly Condition[], b: readonly Condition[]): boo
 }
 
 /**
- * The Notes that mark a tile (DEC-ED-116): those whose Scope is the value of the tile alone, its conditions exactly those
- * of the value, the strongest first, an Issue, then a Gap, then an Observation, each kind in the order given.
+ * The Notes that mark a tile (DEC-ED-116): those in force whose Scope is the value of the tile alone, its conditions
+ * exactly those of the value, the strongest first, an Issue, then a Gap, then an Observation, each kind in the order
+ * given. A fixed Issue, a closed Gap or a removed Note marks none, whatever the Notes table lists (DEC-ED-122).
  */
-export function notesOnTile<N extends Pick<Note, 'type' | 'conditions'>>(notes: readonly N[], conditions: readonly Condition[]): N[] {
-  return notes.filter((note) => sameScope(note.conditions, conditions)).sort((a, b) => NOTE_TYPES.indexOf(a.type) - NOTE_TYPES.indexOf(b.type));
+export function notesOnTile<N extends Pick<Note, 'type' | 'conditions' | 'status' | 'removed'>>(notes: readonly N[], conditions: readonly Condition[]): N[] {
+  return notes
+    .filter((note) => isInForce(note) && sameScope(note.conditions, conditions))
+    .sort((a, b) => NOTE_TYPES.indexOf(a.type) - NOTE_TYPES.indexOf(b.type));
 }
 
 /** What is selected on the treemap (DEC-ED-98): a tile of a Key Field, by its key. */
