@@ -1,6 +1,6 @@
-import { DISGUISED_NINES, type DisguisedResult, type DistributionResult, type ImpossibleResult, type ImpossibleRule, type NullsV2, type RelationshipsResult, type ResultView } from '@datahub/contracts/eda';
+import { DISGUISED_NINES, type DisguisedResult, type DistributionResult, type ImpossibleResult, type ImpossibleRule, type NullsV2, type RelationshipsResult, type ResultView, type VolumeResult } from '@datahub/contracts/eda';
 import { describe, expect, it } from 'vitest';
-import { compactData, conclusionOf, foundName, listItem, nextWhy, notesText, resultTable, ruleWords } from './eda-words.js';
+import { compactData, conclusionOf, foundName, listItem, nextWhy, notesText, resultTable, ruleWords, volumeSentence } from './eda-words.js';
 
 const result = (subject: string, data: DisguisedResult, reading: ResultView['reading']): ResultView => ({ subject, data, reading, seen: null });
 
@@ -43,6 +43,66 @@ describe('Volume over time in words (FR-ED-09)', () => {
       '3 periods without any row: 2 by `updateDatetime` and 1 by `deleteDatetime`; `createDatetime` has none.',
     );
     expect(conclusionOf('volumeOverTime', [of('createDatetime', []), of('deleteDatetime', [])], [])).toBe('No period without rows, by `createDatetime` and `deleteDatetime`.');
+  });
+
+  /** week_start of Weekly lead volume, counted per week as the prototype draws it (DEC-ED-120): 315 weeks, 4 strange cases. */
+  const usual = { p25: 32, median: 32, p75: 32 };
+  const weekly: VolumeResult = {
+    unit: 'week',
+    periods: Array.from({ length: 315 }, (_, index) => ({ start: new Date(Date.UTC(2020, 9, 26 + index * 7)).toISOString().slice(0, 10), rows: 32 })),
+    empty: ['2025-07-21', '2025-07-28'],
+    current: null,
+    units: [],
+    today: '2026-12-05',
+    usual: { p25: 31, p75: 32 },
+    numbers: [
+      { days: 1, blocks: 315, average: 30.9746, sd: 2.7875, p25: 31, median: 31, p75: 32 },
+      { days: 2, blocks: 157, average: 61.9427, sd: 3.8981, p25: 62, median: 62, p75: 63 },
+    ],
+    strange: [
+      { kind: 'none', from: '2025-07-21', until: '2025-07-28', days: 2, rows: 0, usual, score: 32e9 },
+      { kind: 'lower', from: '2026-10-26', until: '2026-10-26', days: 1, rows: 23, usual, score: 9e9 },
+    ],
+    stepFound: { weekday: 1, days: 313, onStep: 313 },
+  };
+  const view = (data: VolumeResult): ResultView => ({ subject: 'week_start', data, reading: 'look', seen: null });
+
+  it('says a date counted per week in weeks: why, its weeks and those without rows, its usual rows and its most strange case (DEC-ED-120)', () => {
+    expect(conclusionOf('volumeOverTime', [view(weekly)], [])).toBe(
+      'Counted per week, as all 313 of its days with rows are a Monday. 315 weeks from the week of 26 Oct 2020 to the week of 2 Nov 2026; 2 without rows, the first the week of 21 Jul 2025. ' +
+        'A week usually has 31 to 32 rows. 2 strange cases, weeks or runs of weeks outside the weeks around them; the most strange is the 2 weeks from 21 Jul 2025 to 28 Jul 2025, without rows.',
+    );
+    const table = resultTable('volumeOverTime', [view(weekly)], [], true);
+    expect(table.rows.map((row) => row.cells)).toEqual([['26 Oct 2020 – 2 Nov 2026', '2, the first from 21 Jul 2025', '31 per week, in rows']]);
+    // Its weeks stay in Data Hub; how it found its step reaches Claude.
+    expect(compactData('volumeOverTime', weekly, false)).toMatchObject({ unit: 'week', first: '2020-10-26', last: '2026-11-02', periods: 315, stepFound: { weekday: 1, days: 313, onStep: 313 } });
+  });
+
+  it('says a date counted per month in months, from its 1st, and a single strange month by its name (DEC-ED-120)', () => {
+    const monthly: VolumeResult = {
+      ...weekly,
+      unit: 'month',
+      periods: [{ start: '2025-01-01', rows: 100 }, { start: '2025-02-01', rows: 40 }, { start: '2025-03-01', rows: 100 }],
+      empty: [],
+      current: '2025-03-01',
+      usual: { p25: 100, p75: 100 },
+      numbers: [{ days: 1, blocks: 2, average: 70, sd: 42.4, p25: 55, median: 70, p75: 85 }],
+      strange: [{ kind: 'lower', from: '2025-02-01', until: '2025-02-01', days: 1, rows: 40, usual: { p25: 100, median: 100, p75: 100 }, score: 6 }],
+      stepFound: { weekday: null, days: 1, onStep: 1 },
+    };
+    expect(volumeSentence({ ...weekly, stepFound: { weekday: 4, days: 200, onStep: 198 } })).toMatch(/^Counted per week, as 198 of its 200 days with rows are a Thursday\. /);
+    expect(conclusionOf('volumeOverTime', [view(monthly)], [])).toBe(
+      'Counted per month, as its one day with rows is the 1st of a month. 3 months from Jan 2025 to Mar 2025; none without rows. A month usually has 100 rows. ' +
+        '1 strange case, months or runs of months outside the months around them; the most strange is Feb 2025, lower, with 40 rows.',
+    );
+    expect(resultTable('volumeOverTime', [view(monthly)], [], true).rows[0]?.detail).toContain('The current month, from 1 Mar 2025, is not complete yet.');
+  });
+
+  it('keeps the words of a result per week made before DEC-ED-81, and of a day', () => {
+    const old: VolumeResult = { unit: 'week', periods: [{ start: '2025-09-01', rows: 40 }, { start: '2025-09-22', rows: 41 }], empty: ['2025-09-08'], current: null, units: [{ days: 7, average: 40, sd: 1, p25: 40, median: 40, p75: 41, lowest: { value: 40, start: '2025-09-01' }, highest: { value: 41, start: '2025-09-22' } }] };
+    expect(conclusionOf('volumeOverTime', [view(old)], [])).toBe('The period from 8 Sept 2025 has no rows at all, between periods of about 40 per week.');
+    const day: VolumeResult = { ...weekly, unit: 'day', periods: [{ start: '2026-12-01', rows: 5 }], empty: [], units: [], stepFound: { weekday: null, days: 1, onStep: 1 } };
+    expect(conclusionOf('volumeOverTime', [view(day)], [])).toBe('No period without rows.');
   });
 });
 

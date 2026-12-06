@@ -538,13 +538,26 @@ export interface VolumeUnit {
 export const VOLUME_BLOCKS = [1, 7, 14, 21, 28] as const;
 export type VolumeBlock = (typeof VOLUME_BLOCKS)[number];
 
+/** The block sizes of Volume over time on a date counted per week or per month: 1 to 4 of its periods (DEC-ED-120). */
+export const VOLUME_PERIOD_BLOCKS = [1, 2, 3, 4] as const;
+export type VolumePeriodBlock = (typeof VOLUME_PERIOD_BLOCKS)[number];
+
+/** The block sizes of Volume over time counted per a step, in that step: days for a day, 1 to 4 weeks or months otherwise. */
+export const volumeBlocksOf = (step: DateStep): readonly (VolumeBlock | VolumePeriodBlock)[] => (step === 'day' ? VOLUME_BLOCKS : VOLUME_PERIOD_BLOCKS);
+
 /**
- * The common numbers of the rows per block of one size, over the whole history (DEC-ED-83): only complete blocks, from
- * a Monday, whose last day lies before today; a day without rows counts with 0. The standard deviation is that of a
+ * The common numbers of the rows per block of one size, over the whole history (DEC-ED-83): only complete blocks whose
+ * last period lies before today, a period without rows counted with 0. Per day, blocks of days from a Monday; per week
+ * or per month, blocks of 1 to 4 of its periods from its first period (DEC-ED-120). The standard deviation is that of a
  * sample, over n − 1, and the quartiles lie between the two nearest values.
  */
 export interface VolumeNumbers {
-  days: VolumeBlock;
+  /**
+   * The size of its blocks, in the unit of its result: 1, 7, 14, 21 or 28 days per day; 1 to 4 weeks or months per week
+   * or per month (DEC-ED-120). It keeps the name it had when Volume over time counted per day only, so that a result
+   * kept from then reads as it is.
+   */
+  days: VolumeBlock | VolumePeriodBlock;
   /** How many complete blocks they are of. */
   blocks: number;
   average: number;
@@ -560,49 +573,78 @@ export type StrangeKind = 'higher' | 'lower' | 'none';
 /**
  * A strange case of Volume over time (DEC-ED-84, DEC-ED-93): a day, or strange days of one kind in a row, outside
  * P25 − 2 × IQR to P75 + 2 × IQR of the 13 weeks around it, without the 7 days on either side, and at least 3 × the
- * square root of their usual rows from it, with the weekly rhythm taken out (DEC-ED-117 to DEC-ED-119).
+ * square root of their usual rows from it, with the weekly rhythm taken out (DEC-ED-117 to DEC-ED-119). Per week or per
+ * month, a period, or strange periods of one kind in a row, outside the band of the 6 periods before it and the 6 after,
+ * without the one on either side, with no weekly rhythm (DEC-ED-120). On an aggregate the band has no smallest width
+ * (DEC-ED-123 (1)).
  */
 export interface StrangeCase {
   kind: StrangeKind;
-  /** Its first and its last day, both counted, `YYYY-MM-DD`. */
+  /** Its first and its last period, both counted, by their first day, `YYYY-MM-DD`: a day, or the first day of a week or a month. */
   from: string;
   until: string;
-  /** How many days it holds, and the rows on them together. */
+  /**
+   * How many periods it holds, in the unit of its result, days, weeks or months, and the rows in them together. It keeps
+   * the name it had when Volume over time counted per day only, so that a result kept from then reads as it is.
+   */
   days: number;
   rows: number;
   /**
-   * What the 45 days before it and the 45 after it, without the 7 next to it on either side, usually have, turned back into rows a day on its own weekdays
-   * (DEC-ED-93 (3)): their P25, median and P75.
+   * What the periods around it usually have, their P25, median and P75, in rows a period: per day, of the 45 days before
+   * it and the 45 after it, without the 7 next to it on either side, turned back into rows a day on its own weekdays
+   * (DEC-ED-93 (3)); per week or per month, of the 6 periods before it and the 6 after, without the one on either side.
    */
   usual: { p25: number; median: number; p75: number };
-  /** How far it lies outside the middle half of the days around it, in IQRs: the list shows the most strange first. */
+  /** How far it lies outside the middle half of the periods around it, in IQRs: the list shows the most strange first. */
   score: number;
 }
 
 /**
- * Volume over time, per date it is set on (DEC-ED-81): the rows per day of the date, never the sum of a field. The
- * parts from `today` on are those of edaV2 (DEC-ED-83, DEC-ED-84, DEC-ED-93); a result made before 5 Dec 2026 does not
- * have them, nor one kept from before the measure went, which may hold `measure` and a `sum` per period still.
+ * How Volume over time found the step of a date (DEC-ED-120), by the rule of Date range (DEC-ED-94): a month when at
+ * least 99% of its days with rows are the 1st of a month, a week when at least 99% fall on one weekday, else a day. What
+ * the step line of a week or a month shows.
+ */
+export interface VolumeStep {
+  /** The ISO weekday its weeks run from, 1 for a Monday; null unless it counts per week. */
+  weekday: number | null;
+  /** Its days with rows, today and after it included, as the rule counts them. */
+  days: number;
+  /** How many of them lie on its step: on its weekday for a week, the 1st of a month for a month, all of them for a day. */
+  onStep: number;
+}
+
+/**
+ * Volume over time, per date it is set on (DEC-ED-81): the rows per period of the date, never the sum of a field; a day,
+ * or the week or the month its rows come once in (DEC-ED-120). The parts from `today` on are those of edaV2 (DEC-ED-83,
+ * DEC-ED-84, DEC-ED-93); a result made before 5 Dec 2026 does not have them, nor one kept from before the measure went,
+ * which may hold `measure` and a `sum` per period still. `stepFound` came with DEC-ED-120: a result made before it
+ * counts per day. `periods`, `empty`, `current`, `usual`, `numbers` and `strange` are in its unit, days, weeks or months.
  */
 export interface VolumeResult {
-  /** The unit it counts per: a day. A result made before DEC-ED-81 may count per week, for the period of an aggregate. */
-  unit: 'day' | 'week';
-  /** Every day from the first to the last, in order, with its rows. */
+  /**
+   * The unit it counts per: a day; since DEC-ED-120 the step of its date, a week from the weekday most of its days fall
+   * on, or a month from its 1st. A result made before DEC-ED-81 may count per week from a Monday, for the period of an
+   * aggregate, and has no `numbers`.
+   */
+  unit: DateStep;
+  /** Every period from the first with rows to the last with rows, in order, by its first day, with its rows. */
   periods: { start: string; rows: number }[];
-  /** The days without any row between the first and the last, today not counted. */
+  /** The periods without any row between the first and the last, by their first day, the current one not counted. */
   empty: string[];
-  /** Today, when the data reaches it: not complete yet. */
+  /** The current period, by its first day, when the data reaches it: today, or the week or month that holds today; not complete yet. */
   current: string | null;
-  /** How calm it is per unit, as the current EDA shows it (DEC-ED-23). */
+  /** How calm it is per unit, as the current EDA shows it (DEC-ED-23): per day only, none per week or per month. */
   units: VolumeUnit[];
   /** The day it ran, `YYYY-MM-DD`, in the time zone of Immoscoop. */
   today?: string;
-  /** What a complete day with rows usually has: the P25 and the P75 of their rows; null without any. */
+  /** What a complete period with rows usually has: the P25 and the P75 of their rows; null without any. */
   usual?: { p25: number; p75: number } | null;
-  /** The common numbers per block size, those without a complete block left out (DEC-ED-83). */
+  /** The common numbers per block size, those without a complete block left out (DEC-ED-83, DEC-ED-120). */
   numbers?: VolumeNumbers[];
-  /** The strange cases, the most strange first (DEC-ED-84). */
+  /** The strange cases, the most strange first (DEC-ED-84, DEC-ED-120). */
   strange?: StrangeCase[];
+  /** How it found the step it counts per (DEC-ED-120), what the step line of a week or a month shows. */
+  stepFound?: VolumeStep;
 }
 
 /** Distribution of numbers, per field. */
@@ -683,11 +725,22 @@ export function isoWeekday(day: string): number {
   return ((new Date(Date.parse(`${day}T00:00:00Z`)).getUTCDay() + 6) % 7) + 1;
 }
 
-/** The step a day falls in: the day itself, the Monday of its week, or the 1st of its month. */
-export function stepStart(step: DateStep, day: string): string {
-  if (step === 'week') return addDays(day, 1 - isoWeekday(day));
+/**
+ * The step a day falls in: the day itself, the first day of its week, or the 1st of its month. A week runs from a Monday,
+ * or from another ISO weekday given, such as the weekday a date of Volume over time falls on (DEC-ED-120).
+ */
+export function stepStart(step: DateStep, day: string, weekday = 1): string {
+  if (step === 'week') return addDays(day, -((isoWeekday(day) - weekday + 7) % 7));
   if (step === 'month') return `${day.slice(0, 8)}01`;
   return day;
+}
+
+/** The start of the step that many steps after the start of a step; before it for a negative number. */
+export function stepAfter(step: DateStep, start: string, count = 1): string {
+  if (step === 'day') return addDays(start, count);
+  if (step === 'week') return addDays(start, 7 * count);
+  const months = Number(start.slice(0, 4)) * 12 + Number(start.slice(5, 7)) - 1 + count;
+  return `${String(Math.floor(months / 12)).padStart(4, '0')}-${String((months % 12) + 1).padStart(2, '0')}-01`;
 }
 
 /** How many whole steps lie from one step to another, both the start of a step. */
@@ -769,8 +822,13 @@ export const isDateRangeV2 = (result: DateRangeResult): result is DateRangeV2 =>
 /** A result of Volume over time with what edaV2 shows. */
 export type VolumeV2 = VolumeResult & Required<Pick<VolumeResult, 'today' | 'usual' | 'numbers' | 'strange'>>;
 
-/** Whether a result of Volume over time holds what edaV2 shows, made on or after 5 Dec 2026. */
-export const isVolumeV2 = (result: VolumeResult): result is VolumeV2 => result.unit === 'day' && result.numbers !== undefined && result.strange !== undefined;
+/**
+ * Whether a result of Volume over time holds what edaV2 shows, made on or after 5 Dec 2026: its common numbers and its
+ * strange cases, counted per day, or per the step it found (DEC-ED-120). A result per week made before DEC-ED-81 has
+ * neither, and no step.
+ */
+export const isVolumeV2 = (result: VolumeResult): result is VolumeV2 =>
+  (result.unit === 'day' || result.stepFound !== undefined) && result.numbers !== undefined && result.strange !== undefined;
 
 /**
  * The verdict of Date range under a setting of Behind when older than (DEC-ED-90): behind when its last value up to
@@ -1536,6 +1594,14 @@ export interface Finding {
    * no row in the list (TR-ED-16): its query lists those values. Its selection is then the whole table.
    */
   relation?: RelationFinding;
+  /**
+   * Zoom into this on selected periods of Volume over time on a date counted per week or per month (DEC-ED-123 (5)): its
+   * query counts per period and per group, the fields the Resource is grouped by. Left out otherwise: a finding of a date
+   * counted per day opens as the EDA-Probe ran. Not decided: the decision says what the query counts, not how the
+   * finding carries it; a flag of its own keeps it apart from a finding of the same periods on what the chart shows, and
+   * query hashes it into the key of the query only when set. Asked of Max.
+   */
+  perGroup?: true;
 }
 
 /**

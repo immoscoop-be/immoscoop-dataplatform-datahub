@@ -19,11 +19,13 @@ import type {
   RelationshipKind,
   RelationshipsResult,
   ResultView,
+  StrangeCase,
   VolumeResult,
+  VolumeV2,
 } from '@datahub/contracts/eda';
 import type { TypeRole } from '@datahub/contracts/model-types';
 import type { NoteType } from '@datahub/contracts/notes';
-import { anyValueOf, asksReading, DISGUISED_NINES, filterWords, headOf, PROBES } from '@datahub/contracts/eda';
+import { anyValueOf, asksReading, DISGUISED_NINES, filterWords, headOf, isVolumeV2, PROBES } from '@datahub/contracts/eda';
 
 /**
  * The EDA of a Resource in words (FR-ED-15, FR-ED-16): the result of each EDA-Probe Data Hub runs in a sentence, and its
@@ -218,8 +220,69 @@ function disguisedSentence(results: readonly ResultView[]): string {
 /** The calmest block it gives, the smallest, of the rows (DEC-ED-81). */
 const smallestOf = (result: VolumeResult) => [...result.units].sort((a, b) => a.days - b.days)[0];
 
-/** The volume of one date in a sentence: its empty periods, its average, and a dip worth a look. */
+/** A week or a month Volume over time counts per, as one that is complete (DEC-ED-120). */
+type Period = 'week' | 'month';
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
+/** A month by its name and year, such as `Jul 2025`. */
+const monthName = (start: string) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${start.slice(0, 10)}T00:00:00Z`));
+
+/** A period of a week or a month by its name: `the week of 21 Jul 2025`, or `Jul 2025`. */
+const periodWords = (unit: Period, start: string) => (unit === 'week' ? `the week of ${periodDay(start)}` : monthName(start));
+
+/** A strange case of weeks or months by its periods: `the week of 26 Oct 2026`, `the 2 weeks from 21 Jul 2025 to 28 Jul 2025`. */
+function caseName(unit: Period, one: StrangeCase): string {
+  if (one.from === one.until) return periodWords(unit, one.from);
+  const from = unit === 'week' ? periodDay(one.from) : monthName(one.from);
+  const until = unit === 'week' ? periodDay(one.until) : monthName(one.until);
+  return `the ${number(one.days)} ${unit}s from ${from} to ${until}`;
+}
+
+/** What a strange case holds, in a few words: its rows, or none. */
+const caseRows = (one: StrangeCase) => (one.kind === 'none' ? 'without rows' : `${one.kind}, with ${many(one.rows, 'row', 'rows')}`);
+
+/**
+ * The volume of a date counted per week or per month in sentences (DEC-ED-120): why it is counted per period, its periods
+ * and those without rows, how many rows a period usually has, and its strange cases with the most strange, as the page of
+ * the EDA says them.
+ */
+function periodSentence(result: VolumeV2, unit: Period): string {
+  const parts: string[] = [];
+  const step = result.stepFound;
+  if (step) {
+    const on = unit === 'week' ? `a ${WEEKDAYS[(step.weekday ?? 1) - 1]}` : 'the 1st of a month';
+    const share =
+      step.onStep === step.days
+        ? step.days === 1
+          ? 'its one day with rows is'
+          : `all ${number(step.days)} of its days with rows are`
+        : `${number(step.onStep)} of its ${number(step.days)} days with rows ${step.onStep === 1 ? 'is' : 'are'}`;
+    parts.push(`Counted per ${unit}, as ${share} ${on}.`);
+  }
+  const first = result.periods[0]?.start;
+  const last = result.periods.at(-1)?.start;
+  if (!first || !last) return [...parts, `No ${unit} with rows.`].join(' ');
+  const empty = result.empty.length === 0 ? 'none without rows' : `${number(result.empty.length)} without rows, the first ${periodWords(unit, result.empty[0] as string)}`;
+  parts.push(`${many(result.periods.length, unit, `${unit}s`)} from ${periodWords(unit, first)} to ${periodWords(unit, last)}; ${empty}.`);
+  if (result.usual) {
+    const [low, high] = [number(Math.round(result.usual.p25)), number(Math.round(result.usual.p75))];
+    parts.push(`A ${unit} usually has ${low === high ? low : `${low} to ${high}`} rows.`);
+  }
+  const most = result.strange[0];
+  parts.push(
+    most
+      ? `${many(result.strange.length, 'strange case', 'strange cases')}, ${unit}s or runs of ${unit}s outside the ${unit}s around them; the most strange is ${caseName(unit, most)}, ${caseRows(most)}.`
+      : `No strange case: no ${unit} lies outside the ${unit}s around it.`,
+  );
+  return parts.join(' ');
+}
+
+/**
+ * The volume of one date in a sentence: its empty periods, its average, and a dip worth a look; counted per week or per
+ * month, its step, periods, usual rows and strange cases (DEC-ED-120).
+ */
 export function volumeSentence(result: VolumeResult): string {
+  if (result.unit !== 'day' && isVolumeV2(result)) return periodSentence(result, result.unit);
   const smallest = smallestOf(result);
   const unit = result.unit;
   const first = result.periods[0]?.start;
@@ -716,9 +779,11 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
           const data = result.data as VolumeResult;
           const first = data.periods[0]?.start;
           const last = data.periods.at(-1)?.start;
-          const smallest = smallestOf(data);
+          // Per week or per month its average is that of a single period (DEC-ED-120), as it has no calm per unit.
+          const periodic = data.unit !== 'day' && isVolumeV2(data);
+          const average = periodic ? data.numbers?.find((one) => one.days === 1)?.average : smallestOf(data)?.average;
           const without = data.empty.length === 0 ? '0' : `${number(data.empty.length)}, the first from ${periodDay(data.empty[0] as string)}`;
-          const about = smallest ? `${number(smallest.average)} per ${data.unit}, in rows` : '–';
+          const about = average !== undefined ? `${number(average)} per ${data.unit}, in rows` : '–';
           const current = data.current ? ` The current ${data.unit}, from ${periodDay(data.current)}, is not complete yet.` : '';
           return row(result, [first && last ? `${periodDay(first)} – ${periodDay(last)}` : '–', without, about], data.empty.length > 0 ? 'a period without rows is almost always a break' : null, `${volumeSentence(data)} It counts rows.${current}`);
         }),

@@ -6,7 +6,8 @@
 // click or a drag selects whole blocks, which the page of the cell reads as a condition of the Row filter with what to do
 // next (DEC-ED-79). The Notes the Notes table lists drawn over their periods, in a lane on top (DEC-UX-420). Under the
 // chart two halves: the common numbers per block size over the whole history, and the strange cases, the days and
-// periods outside the 13 weeks around them (DEC-ED-117 to DEC-ED-119), found on the days whatever the chart is drawn
+// periods outside the 13 weeks around them (DEC-ED-117 to DEC-ED-119; on an aggregate without the smallest width,
+// DEC-ED-123), found on the days whatever the chart is drawn
 // per, never drawn on the chart, each with Zoom in. A date whose rows come once a period, a week or a month, is counted
 // per the period it holds, the step found from its own days by the rule of Date range (DEC-ED-120): the chart, the
 // common numbers and the strange cases are then of its periods, drawn per 1 to 4 of them. Drawn with Apache ECharts in
@@ -74,7 +75,8 @@
       const rows = ROWS[iso(t)] ?? (t < ms('2025-03-03') ? 31 : 32);
       if (rows) days.push({ t, rows });
     }
-    SERIES['weekly|week_start'] = { first: FIRST, today: TODAY, days };
+    // An aggregate: its rows are its groups, so its band has no smallest width (DEC-ED-123 (1)).
+    SERIES['weekly|week_start'] = { first: FIRST, today: TODAY, days, aggregate: true };
   }
 
   // ---- the step a date is counted per (DEC-ED-120), found from its own days by the rule of Date range (DEC-ED-94): a
@@ -166,8 +168,11 @@
       const mean = w.reduce((a, b) => a + b, 0) / w.length;
       w.sort((a, b) => a - b);
       const p25 = quantile(w, 0.25); const p75 = quantile(w, 0.75); const iqr = p75 - p25;
+      // The smallest width of the band, a count by chance (DEC-ED-119 (1)); none on an aggregate, whose rows are its groups (DEC-ED-123 (1)).
+      const lo = p25 - 2 * iqr; const hi = p75 + 2 * iqr;
+      if (s.aggregate) return { p25, p50: quantile(w, 0.5), p75, iqr, mean, lo, hi };
       const reach = 3 * Math.sqrt(Math.max(mean, 1));
-      return { p25, p50: quantile(w, 0.5), p75, iqr, mean, lo: Math.min(p25 - 2 * iqr, mean - reach), hi: Math.max(p75 + 2 * iqr, mean + reach) };
+      return { p25, p50: quantile(w, 0.5), p75, iqr, mean, lo: Math.min(lo, mean - reach), hi: Math.max(hi, mean + reach) };
     }
     const kindOf = (i) => {
       if (done[i].rows === 0) return 'none';

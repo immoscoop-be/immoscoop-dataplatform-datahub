@@ -2,6 +2,7 @@ import { type Finding, PROBES, type ProbeKey, parseRelationFinding, type RowCond
 import { parseSelection, type ProbeContext, type RunnableProbe } from './probes/index.js';
 import { listed } from './probes/probe.js';
 import { conditionKind, TIME_ZONE } from './probes/sql.js';
+import { type VolumePer, volumePeriodQuery } from './probes/volume.js';
 
 /**
  * Open in Query from the EDA (DEC-ED-43 to DEC-ED-47): what a User asks to open, and the query it becomes, the SQL an
@@ -23,8 +24,9 @@ export interface OpenAsked {
 
 /**
  * What to open in Query, from a request (`OpenInQueryAsk`): a field by its name, or none for all the fields of the
- * EDA-Probe; a finding, its label of 1 to 200 characters and its selection of at least one condition, by its shape;
- * and again, to take the SQL of the EDA-Probe as it is now. A string says what does not fit (400).
+ * EDA-Probe; a finding, its label of 1 to 200 characters and its selection of at least one condition, by its shape,
+ * and `perGroup` for selected periods of Volume over time counted per group (DEC-ED-123 (5)); and again, to take the SQL
+ * of the EDA-Probe as it is now. A string says what does not fit (400).
  */
 export function parseOpen(body: unknown): OpenAsked | string {
   if (body === undefined || body === null) return { field: null, finding: null, again: false };
@@ -36,9 +38,10 @@ export function parseOpen(body: unknown): OpenAsked | string {
   if (typeof again !== 'boolean') return 'again is true or false.';
   if (finding === null) return { field, finding: null, again };
   if (typeof finding !== 'object' || Array.isArray(finding)) return 'finding is { label, selection }.';
-  const { label, selection, relation, ...other } = finding as Record<string, unknown>;
+  const { label, selection, relation, perGroup, ...other } = finding as Record<string, unknown>;
   const extra = Object.keys(other)[0];
   if (extra !== undefined) return `A finding has no ${extra}.`;
+  if (perGroup !== undefined && perGroup !== true) return 'perGroup is true, or left out.';
   if (typeof label !== 'string' || !label.isWellFormed() || label.trim() === '' || label.trim().length > MAX_LABEL) return `The label of a finding has 1 to ${MAX_LABEL} characters.`;
   // A finding of Relationships hold names a part of the relationship, which no selection of rows says (TR-ED-16).
   if (relation !== undefined) {
@@ -48,6 +51,7 @@ export function parseOpen(body: unknown): OpenAsked | string {
     const rows = selection === undefined ? WHOLE_TABLE : parseSelection(selection);
     if (typeof rows === 'string') return rows;
     if (rows.where.length > 0) return 'A finding of a relation takes no selection of rows.';
+    if (perGroup) return 'A finding of a relation is not counted per group.';
     return { field, finding: { label: label.trim(), selection: { where: [] }, relation: part }, again };
   }
   if (selection === undefined) return 'A finding takes a selection of at least one condition.';
@@ -55,7 +59,9 @@ export function parseOpen(body: unknown): OpenAsked | string {
   if (typeof rows === 'string') return rows;
   // The whole table is no finding: a finding narrows the EDA-Probe to its rows.
   if (rows.where.length === 0) return 'A finding takes a selection of at least one condition.';
-  return { field, finding: { label: label.trim(), selection: rows }, again };
+  // Volume over time per week or per month counts selected periods per group (DEC-ED-123 (5)).
+  if (perGroup && field === null) return 'A finding counted per group is about one field.';
+  return { field, finding: { label: label.trim(), selection: rows, ...(perGroup ? { perGroup } : {}) }, again };
 }
 
 /**
@@ -173,6 +179,11 @@ export interface Opened {
   ranAt: Date;
   /** The segment opened, its filter among the conditions of the rows it reads (DEC-ED-73); its field is `field`. */
   segment?: Segment;
+  /**
+   * Volume over time on a date its result counts per week or per month (DEC-ED-120): the step it opens per, and the
+   * groups a selection of periods is counted per (DEC-ED-123 (5)). Without it, as the EDA-Probe ran: per day.
+   */
+  per?: VolumePer;
 }
 
 /**
@@ -182,14 +193,20 @@ export interface Opened {
  * Then the SQL the EDA-Probe writes for those fields, settings and rows, without its first line, which names it for the
  * Query Log. Every comment stays on one line, whatever a name or a label holds.
  */
-export function readableSql({ probe, runner, context, field, finding, ranAt, segment }: Opened): string {
+export function readableSql({ probe, runner, context, field, finding, ranAt, segment, per }: Opened): string {
   const name = PROBES[probe].name;
   const texts = new Set(context.source.resource.fields.filter((one) => conditionKind(one.dataType) === 'text').map((one) => one.name));
   // The line of the run opens one query over every row of the page, where the EDA-Probe writes one (DEC-ED-73).
   const whole = field === null && finding === null ? (runner.whole?.(context) ?? null) : null;
   // A finding of an EDA-Probe that lists its rows opens those rows (DEC-ED-98).
   const rowsQuery = finding && !finding.relation ? (runner.rows?.(context) ?? null) : null;
+  // A date its result counts per week or per month opens per that period, a selection of them per group too (DEC-ED-120).
+  const periodQuery = probe === 'volumeOverTime' && field !== null && per ? volumePeriodQuery(context, per) : null;
   const header: string[] = [`From the EDA: ${name} · ${field ?? 'all its fields'}${finding ? `, ${labelIn(finding)}` : ''}, as it ran on ${dayIn(ranAt)}`];
+  if (periodQuery && per) {
+    const groups = per.groups.length > 0 ? ` and per ${listed([...per.groups])}` : '';
+    header.push(`It counts the rows per ${per.step}${groups}: its result counts ${field} per ${per.step}, as its rows come once a ${per.step}.`);
+  }
   if (segment) {
     header.push(`A segment of ${segment.field}: it reads only the rows where ${conditionInWords(segment.filter, texts)}, on the bins of ${segment.field} on all rows.`);
   }
@@ -201,9 +218,9 @@ export function readableSql({ probe, runner, context, field, finding, ranAt, seg
   }
   const settings = runner.settings?.(context);
   if (settings) header.push(`Its settings then: ${settings}.`);
-  const legend = rowsQuery?.legend ?? whole?.legend ?? runner.legend?.(context) ?? [];
+  const legend = periodQuery?.legend ?? rowsQuery?.legend ?? whole?.legend ?? runner.legend?.(context) ?? [];
   const lines = [...header.map((line) => `-- ${inComment(line)}`), ...(legend.length ? ['-- Its columns:', ...legend.map((line) => `--   ${inComment(line)}`)] : [])];
   // The first line of the SQL of an EDA-Probe names it for the Query Log; the comments above say more.
-  const sql = (rowsQuery?.sql ?? whole?.sql ?? runner.sql(context)).replace(/^-- EDA-Probe [^\n]*\n/, '');
+  const sql = (periodQuery?.sql ?? rowsQuery?.sql ?? whole?.sql ?? runner.sql(context)).replace(/^-- EDA-Probe [^\n]*\n/, '');
   return `${lines.join('\n')}\n${sql}`;
 }

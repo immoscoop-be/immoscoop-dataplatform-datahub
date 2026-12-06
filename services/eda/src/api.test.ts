@@ -14,6 +14,7 @@ import {
   type RunAnswer,
   type RunKind,
   type RunView,
+  type VolumeResult,
 } from '@datahub/contracts/eda';
 import { createDatabase, type Database, migrate } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
@@ -321,7 +322,7 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       if (instead === 'down') throw new QueryUnavailable('down');
       if (instead === 'hidden') throw new QueryRefused(404, 'There is no such Resource, or you may not see it.');
       if (instead === 'forbidden') throw new QueryRefused(403, 'Only who may make queries opens an EDA-Probe in Query.');
-      const key = JSON.stringify([open.origin.resource, open.origin.probe, open.origin.field, open.origin.finding?.selection ?? null, open.origin.finding?.relation ?? null]);
+      const key = JSON.stringify([open.origin.resource, open.origin.probe, open.origin.field, open.origin.finding?.selection ?? null, open.origin.finding?.relation ?? null, open.origin.finding?.perGroup ?? null]);
       const found = kept.get(key);
       if (found) return { queryId: found, projectId: EDA_PROJECT, created: false };
       const made = `5a4b3c2d-1e0f-4a9b-8c7d-${kept.size.toString(16).padStart(12, '0')}`;
@@ -1059,6 +1060,60 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'))).statusCode).toBe(404);
       openNext = 'down';
       expect((await call(dirk, 'POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'))).statusCode).toBe(503);
+    });
+  });
+
+  describe('Volume over time per week opened in Query (DEC-ED-120, DEC-ED-123 (5))', () => {
+    /** A Resource of its own, so that what the tests before hold stays as it is. */
+    const PER_WEEK: CatalogueResource = { ...WEEKLY_ANSWER, id: 'd1e2f3a4-5b6c-4d7e-8f9a-0b1c2d3e4f5a', displayName: 'Weekly lead sources' };
+    const ALL_DAYS = ROWS.volumeOverTime ?? [];
+    const weeks = { label: 'the weeks of 26 Oct and 2 Nov 2026', selection: { where: [{ kind: 'range', field: 'week_start', from: '2026-10-26', before: '2026-11-03' }] } };
+
+    beforeAll(async () => {
+      answers.set(PER_WEEK.id, PER_WEEK);
+      visible.get(dirk)?.push(PER_WEEK.id);
+      expect((await call(dirk, 'POST', edaOf(PER_WEEK.id))).statusCode).toBe(201);
+      // BigQuery answers a row per Monday with rows: week_start comes once a week, 32 lead sources a week.
+      ROWS.volumeOverTime = [
+        ...['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16'].map((day) => ({ date_index: '0', day, row_count: '32' })),
+        { date_index: '-1', day: null, row_count: '224' },
+      ];
+      expect((await call(dirk, 'POST', runOf(PER_WEEK.id, 'volumeOverTime'), { fields: ['week_start'], params: {} })).statusCode).toBe(200);
+    });
+    afterAll(() => {
+      ROWS.volumeOverTime = ALL_DAYS;
+    });
+
+    it('keeps a result per week, with the step it found', async () => {
+      const view = (await call(dirk, 'GET', edaOf(PER_WEEK.id))).json<EdaView>();
+      const result = view.probes.find((one) => one.key === 'volumeOverTime')?.lastRun?.results.find((one) => one.subject === 'week_start');
+      expect(result?.data).toMatchObject({ unit: 'week', stepFound: { weekday: 1, days: 7, onStep: 7 }, current: '2026-11-16', units: [] });
+      expect((result?.data as VolumeResult).periods.map((period) => period.start)).toEqual(['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-02', '2026-11-09', '2026-11-16']);
+    });
+
+    it('opens Investigate in Query per week, and selected weeks per week and per lead source, each a query of its own', async () => {
+      const field = await call(dirk, 'POST', openOf(PER_WEEK.id, 'volumeOverTime'), { field: 'week_start' });
+      expect(field.statusCode).toBe(201);
+      const own = opened.at(-1)?.open;
+      expect(own?.sql.split('\n')[1]).toBe('-- It counts the rows per week: its result counts week_start per week, as its rows come once a week.');
+      expect(own?.sql).toContain('date_trunc(`week_start`, week(monday)) as `week_start`,');
+      expect(own?.sql).not.toContain('eda_days');
+
+      // What the chart shows, counted per week, and the same weeks selected, per week and per lead source.
+      const shown = await call(dirk, 'POST', openOf(PER_WEEK.id, 'volumeOverTime'), { field: 'week_start', finding: weeks });
+      expect(shown.statusCode).toBe(201);
+      expect(opened.at(-1)?.open.sql).not.toContain('`lead_source`');
+      const selected = await call(dirk, 'POST', openOf(PER_WEEK.id, 'volumeOverTime'), { field: 'week_start', finding: { ...weeks, perGroup: true } });
+      expect(selected.statusCode).toBe(201);
+      const sent = opened.at(-1)?.open;
+      expect(sent?.origin).toMatchObject({ field: 'week_start', finding: { ...weeks, perGroup: true } });
+      expect(sent?.sql).toContain("from unnest(generate_date_array(date '2026-10-26', date '2026-11-02', interval 1 week)) as `week_start`");
+      expect(sent?.sql).toContain('order by `week_start`, `lead_source`');
+
+      // Only Volume over time counts selected periods per group.
+      const other = await call(dirk, 'POST', openOf(PER_WEEK.id, 'nullsPerKeyField'), { field: 'lead_source', finding: { ...weeks, perGroup: true } });
+      expect(other.statusCode).toBe(400);
+      expect(other.json()).toEqual({ error: 'invalid_request', message: 'Only Volume over time counts selected periods per group, not Nulls per Key Field.' });
     });
   });
 

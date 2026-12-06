@@ -4,7 +4,6 @@ import {
   BEHIND_LIMIT_KEYS,
   type BehindLimit,
   type DateRangeResult,
-  type DateStep,
   type DayRows,
   dateRangeVerdict,
   isBehindLimit,
@@ -12,6 +11,7 @@ import {
 import type { EdaSource } from '../catalogue.js';
 import { indexed, type Outcome, type ProbeContext, type RunnableProbe } from './probe.js';
 import { AnswerMismatch, baseType, countOf, dayLiteral, dayOf, heading, jsonOf, quote, TIME_ZONE, whereOf } from './sql.js';
+import { stepOf } from './step.js';
 import { mondayOf, unitOf } from './volume.js';
 
 /**
@@ -28,8 +28,8 @@ import { mondayOf, unitOf } from './volume.js';
 
 /** A date has a time when at least this share of its rows carries a time other than midnight (DEC-ED-94 (1)). */
 export const TIMED_SHARE = 0.95;
-/** A date takes a step of a week or a month when at least this share of its days falls on it (DEC-ED-94 (2), (3)). */
-export const STEP_SHARE = 0.99;
+// The step a date takes is found by the rule Volume over time shares (DEC-ED-120).
+export { STEP_SHARE, stepOf } from './step.js';
 /** How many days off its step the result names, the most rows first (DEC-ED-91). */
 export const OFF_TOP = 5;
 
@@ -220,17 +220,6 @@ export interface DateAnswer {
   recent: DayRows[];
   offWeek: { rows: number; top: DayRows[] };
   offMonth: { rows: number; top: DayRows[] };
-}
-
-/**
- * The step a date takes (DEC-ED-91, DEC-ED-94): a month when at least 99% of its days are the 1st of a month; else a
- * week when at least 99% fall on one weekday; else a day. Whether it has a time is apart from its step.
- */
-export function stepOf(answer: Pick<DateAnswer, 'values' | 'weekdayValues' | 'firstOfMonth'>): DateStep {
-  if (answer.values === 0) return 'day';
-  if (answer.firstOfMonth / answer.values >= STEP_SHARE) return 'month';
-  if (Math.max(...answer.weekdayValues) / answer.values >= STEP_SHARE) return 'week';
-  return 'day';
 }
 
 /**

@@ -257,6 +257,195 @@ describe('Volume over time on the page of its cell (DEC-ED-81 to DEC-ED-86)', ()
   });
 });
 
+/**
+ * week_start of Weekly lead volume, counted per week (DEC-ED-120): the placeholder data of the prototype, a row per lead
+ * source on the Monday of each week from 26 Oct 2020 to 2 Nov 2026, as eda counts it, with its common numbers and its
+ * four strange cases (services/eda/src/probes/volume.test.ts).
+ */
+const CHANGED: Record<string, number> = { '2025-02-10': 12, '2025-07-21': 0, '2025-07-28': 0, '2025-12-22': 28, '2026-10-26': 23 };
+const MONDAYS = Array.from({ length: 315 }, (_, index) => addDays('2020-10-26', index * 7)).map((start) => ({ start, rows: CHANGED[start] ?? (start < '2025-03-03' ? 31 : 32) }));
+const PER_WEEK: VolumeV2 = {
+  unit: 'week',
+  periods: MONDAYS,
+  empty: ['2025-07-21', '2025-07-28'],
+  current: null,
+  units: [],
+  today: TODAY,
+  usual: { p25: 31, p75: 32 },
+  numbers: [
+    { days: 1, blocks: 315, average: 30.9746, sd: 2.7875, p25: 31, median: 31, p75: 32 },
+    { days: 2, blocks: 157, average: 61.9427, sd: 3.8981, p25: 62, median: 62, p75: 63 },
+    { days: 3, blocks: 105, average: 92.9238, sd: 6.4699, p25: 93, median: 93, p75: 94 },
+    { days: 4, blocks: 78, average: 123.9744, sd: 5.3208, p25: 124, median: 124, p75: 124 },
+  ],
+  strange: [
+    { kind: 'none', from: '2025-07-21', until: '2025-07-28', days: 2, rows: 0, usual: { p25: 32, median: 32, p75: 32 }, score: 32e9 },
+    { kind: 'lower', from: '2026-10-26', until: '2026-10-26', days: 1, rows: 23, usual: { p25: 32, median: 32, p75: 32 }, score: 9e9 },
+    { kind: 'lower', from: '2025-12-22', until: '2025-12-22', days: 1, rows: 28, usual: { p25: 32, median: 32, p75: 32 }, score: 4e9 },
+    { kind: 'lower', from: '2025-02-10', until: '2025-02-10', days: 1, rows: 12, usual: { p25: 31, median: 31, p75: 32 }, score: 19 },
+  ],
+  stepFound: { weekday: 1, days: 313, onStep: 313 },
+};
+const WEEKLY_FIELDS = [
+  { name: 'week_start', type: 'DATE' },
+  { name: 'lead_source', type: 'STRING' },
+];
+
+describe('Volume over time per week on the page of its cell (DEC-ED-120, DEC-ED-123)', () => {
+  it('says what it found in weeks, with the step line at the top of the chart frame, its numbers per 1 to 4 weeks and its four strange weeks', async () => {
+    render(EdaVolumeV2, { result: PER_WEEK, field: 'week_start', fields: WEEKLY_FIELDS, groups: ['lead_source'] });
+    expect(text(document.querySelector('.says'))).toBe(
+      '315 weeks from the week of 26 Oct 2020 to that of 2 Nov 2026, the last with rows; 2 without rows: the weeks of 21 and 28 Jul 2025. A week usually has 31 to 32 rows. 4 strange cases: weeks or runs of weeks outside the weeks around them.',
+    );
+    expect(text(document.querySelector('.box .step'))).toBe('Step A week, on Mondays all 313 of its days with rows are a Monday so its rows are counted per week');
+    expect(within(screen.getByRole('group', { name: 'Drawn per' })).getAllByRole('button').map((one) => text(one))).toEqual(['Per week', '2 weeks', '3 weeks', '4 weeks']);
+    // Its last week is complete: no dashed tail, and no legend for it.
+    expect([...(document.querySelector('.legend')?.children ?? [])].map((one) => text(one))).toEqual(['Rows']);
+    const chart = await drawn();
+    const option = chart.options[0]!;
+    const [rows, tail] = seriesOf(option);
+    expect(rows?.data).toHaveLength(315);
+    expect(tail?.data).toEqual([]);
+    expect(option.dataZoom).toEqual([expect.objectContaining({ startValue: msOf('2020-10-26'), endValue: msOf('2026-11-02'), maxValueSpan: 364 * 7 * 86_400_000, minValueSpan: 6 * 7 * 86_400_000 })]);
+    const tip = (option.tooltip as { formatter: (params: unknown) => string }).formatter([{ seriesId: 'rows', value: [msOf('2026-10-26'), 23] }]);
+    expect(tip).toBe('<div class="dh-tip"><b class="dh-tip-head">Week of Mon, 26 Oct 2026</b><span class="dh-tip-line">23 rows</span><span class="dh-tip-hint">A click selects this week</span></div>');
+    expect(text(document.querySelector('.ctitle'))).toBe('Rows a week');
+
+    const numbers = within(screen.getByRole('region', { name: 'Common numbers' }));
+    expect(numbers.getAllByRole('row').map((row) => [...row.children].map((cell) => text(cell)).join(' '))).toEqual([
+      'Per Average Std dev P25 Median P75',
+      'A week 31.0 ± 2.8 · 9% 31 31 32',
+      '2 weeks 61.9 ± 3.9 · 6% 62 62 63',
+      '3 weeks 92.9 ± 6.5 · 7% 93 93 94',
+      '4 weeks 124.0 ± 5.3 · 4% 124 124 124',
+    ]);
+    const cases = within(screen.getByRole('region', { name: 'Strange cases' }));
+    expect(text(cases.getByText(/^Weeks and runs of weeks/))).toBe('Weeks and runs of weeks outside the 6 weeks before and the 6 after them, without the one on either side. Most strange first.');
+    expect(cases.getAllByRole('button', { pressed: false }).slice(0, 3).map((one) => text(one))).toEqual(['Higher · 0', 'Lower · 3', 'Without rows · 1']);
+    expect(cases.getAllByRole('listitem').map((one) => text(one))).toEqual([
+      'Weeks of 21 and 28 Jul 2025 0 rows Without rows No rows, while those weeks usually have 32 a week Zoom in',
+      'Week of Mon, 26 Oct 2026 23 rows Lower A usual week around then has 32; 0.7 × its median, 32 Zoom in',
+      'Week of Mon, 22 Dec 2025 28 rows Lower A usual week around then has 32; 0.9 × its median, 32 Zoom in',
+      'Week of Mon, 10 Feb 2025 12 rows Lower A usual week around then has 31 to 32; 0.4 × its median, 31 Zoom in',
+    ]);
+  });
+
+  it('selects whole weeks, read as a condition on the date, and zooms into them per week and per lead source (DEC-ED-123 (5))', async () => {
+    const onzoom = vi.fn();
+    render(EdaVolumeV2, { result: PER_WEEK, field: 'week_start', fields: WEEKLY_FIELDS, groups: ['lead_source'], onzoom, digHref: () => '/dig' });
+    const chart = await drawn();
+    expect(screen.getByText(/^Click a week, or drag over a stretch of weeks, to select it/)).toBeTruthy();
+    // What the chart shows, to the last day of its last week, counted per week.
+    const view = screen.getByRole('button', { name: /^Zoom into this · 26 Oct 2020/ });
+    expect(view.getAttribute('title')).toMatch(/^The rows per week of what the chart shows, in the query sheet/);
+    await fireEvent.click(view);
+    expect(onzoom).toHaveBeenLastCalledWith(
+      { label: expect.stringMatching(/^what the chart shows, 26 Oct 2020.+8 Nov 2026$/), selection: { where: [{ kind: 'range', field: 'week_start', from: '2020-10-26', before: '2026-11-09' }] } },
+      { kind: 'view', from: '2020-10-26', to: '2026-11-08' },
+      true,
+    );
+    // A drag over parts of two weeks selects both, by their Mondays.
+    chart.handlers.get('brushend')?.({ type: 'brushend', areas: [{ brushType: 'lineX', coordRange: [msOf('2025-07-23'), msOf('2025-07-30')] }] });
+    await tick();
+    expect(chart.actions.at(-1)).toEqual({ type: 'brush', areas: [{ brushType: 'lineX', xAxisIndex: 0, coordRange: [msOf('2025-07-21'), msOf('2025-08-04')] }] });
+    const bar = document.querySelector('.selon');
+    expect(text(bar)).toContain('Selected: the rows where week_start is from 21 Jul 2025 until 28 Jul 2025');
+    expect(text(bar?.querySelector('.meta') ?? null)).toBe('2 weeks · 0 rows');
+    // A selection without rows keeps Zoom into this, as Volume per day does.
+    const zoom = screen.getByRole('button', { name: 'Zoom into this' });
+    expect(zoom.getAttribute('title')).toMatch(/^The rows of what is selected, per week and per lead_source, in the query sheet/);
+    await fireEvent.click(zoom);
+    expect(onzoom).toHaveBeenLastCalledWith(
+      { label: 'selected, the weeks of 21 and 28 Jul 2025', selection: { where: [{ kind: 'range', field: 'week_start', from: '2025-07-21', before: '2025-07-29' }] }, perGroup: true },
+      { kind: 'sel', from: '2025-07-21', to: '2025-07-28' },
+      true,
+    );
+    // A click selects the week under it.
+    chart.at = msOf('2025-02-11');
+    chart.zr.get('click')?.({ offsetX: 10, offsetY: 10 });
+    await tick();
+    expect(text(document.querySelector('.selon .meta'))).toBe('1 week · 12 rows');
+  });
+
+  it('draws per 4 weeks with its last block dashed, and zooms in on a case with at least 7 weeks on either side (DEC-ED-123 (4), (6), (8))', async () => {
+    render(EdaVolumeV2, { result: PER_WEEK, field: 'week_start', fields: WEEKLY_FIELDS });
+    const chart = await drawn();
+    await fireEvent.click(screen.getByRole('button', { name: '4 weeks' }));
+    await waitFor(() => expect(chart.options.length).toBe(2));
+    const [rows, tail] = seriesOf(chart.options[1]!);
+    // 315 weeks make 78 whole blocks of 4 from the first week, and a last of 3, not a whole one.
+    expect(rows?.data).toHaveLength(78);
+    expect(tail?.data).toEqual([
+      [msOf(addDays('2020-10-26', 77 * 28)), 128],
+      [msOf('2026-10-19'), 87],
+    ]);
+    expect([...(document.querySelector('.legend')?.children ?? [])].map((one) => text(one))).toEqual(['Rows', 'Last block, not a whole one']);
+    expect(text(document.querySelector('.ctitle'))).toBe('Rows per 4 weeks');
+    expect(within(screen.getByRole('region', { name: 'Common numbers' })).getAllByRole('row')[4]?.classList.contains('on')).toBe(true);
+
+    await fireEvent.click(within(screen.getByRole('region', { name: 'Strange cases' })).getAllByRole('button', { name: 'Zoom in' })[0]!);
+    await waitFor(() => expect(text(document.querySelector('.selon .meta'))).toBe('2 weeks · 0 rows'));
+    expect(chart.actions).toContainEqual({ type: 'dataZoom', startValue: msOf('2025-06-02'), endValue: msOf('2025-09-15') });
+    expect(screen.getByRole('button', { name: 'Per week' }).getAttribute('aria-pressed')).toBe('true');
+    // The whole history fits in 365 points: the way back names all its weeks.
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to all 315 weeks' }));
+    expect(chart.actions.at(-1)).toEqual({ type: 'brush', areas: [] });
+  });
+
+  it('draws a Note in the lane over the whole weeks it holds on, and marks the case it holds on', async () => {
+    const note = {
+      resourceId: 'r1',
+      body: '',
+      about: [],
+      signal: null,
+      addedBy: 'An Claes',
+      addedAt: '2026-11-03T10:00:00Z',
+      changedBy: null,
+      changedAt: null,
+      removed: null,
+      status: 'open',
+      inForce: true,
+      code: 'GAP-225',
+      number: 225,
+      type: 'gap',
+      title: 'Nine lead sources missing in the week of 26 Oct 2026.',
+      conditions: [{ field: 'week_start', operator: 'eq', values: ['2026-10-26'] }],
+      origin: { kind: 'eda', probe: 'volumeOverTime', field: 'week_start', run: null },
+    } satisfies Note;
+    render(EdaVolumeV2, { result: PER_WEEK, field: 'week_start', fields: WEEKLY_FIELDS, notes: [note] });
+    const chart = await drawn();
+    const lane = seriesOf(chart.options[0]!).find((one) => one.id === 'notes');
+    expect(lane?.data).toEqual([[msOf('2026-10-26'), msOf('2026-11-02'), 0]]);
+    const cases = within(screen.getByRole('region', { name: 'Strange cases' })).getAllByRole('listitem');
+    expect(cases.map((one) => one.querySelector('.pill.code')?.textContent ?? null)).toEqual([null, 'GAP-225', null, null]);
+  });
+
+  it('counts per month from its 1st, its current month dashed (DEC-ED-120)', async () => {
+    const months = Array.from({ length: 36 }, (_, index) => `${2024 + Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}-01`);
+    const PER_MONTH: VolumeV2 = {
+      ...PER_WEEK,
+      unit: 'month',
+      periods: months.map((start) => ({ start, rows: 100 })),
+      empty: [],
+      current: '2026-12-01',
+      usual: { p25: 100, p75: 100 },
+      numbers: [{ days: 1, blocks: 35, average: 100, sd: 0, p25: 100, median: 100, p75: 100 }],
+      strange: [],
+      stepFound: { weekday: null, days: 36, onStep: 36 },
+    };
+    render(EdaVolumeV2, { result: PER_MONTH, field: 'week_start', fields: WEEKLY_FIELDS });
+    expect(text(document.querySelector('.says'))).toBe('36 months from Jan 2024 to today, none without rows. A month usually has 100 rows. 0 strange cases: months or runs of months outside the months around them.');
+    expect(text(document.querySelector('.box .step'))).toBe('Step A month, on the 1st all 36 of its days with rows are the 1st of a month so its rows are counted per month');
+    expect([...(document.querySelector('.legend')?.children ?? [])].map((one) => text(one))).toEqual(['Rows', 'This month, not complete']);
+    const chart = await drawn();
+    expect(seriesOf(chart.options[0]!)[1]?.data).toEqual([
+      [msOf('2026-11-01'), 100],
+      [msOf('2026-12-01'), 100],
+    ]);
+    expect(within(screen.getByRole('region', { name: 'Common numbers' })).getAllByRole('row').map((row) => text(row.children[0] ?? null))).toEqual(['Per', 'A month']);
+  });
+});
+
 /** week_start of a table loaded until w45: a row per source on each Monday. */
 const WEEKS: DateRangeV2 = {
   unit: 'week',
