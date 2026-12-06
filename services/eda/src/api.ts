@@ -18,6 +18,7 @@ import {
   segmentsOf,
   segmentSubject,
   type ValuesAnswer,
+  type VolumeResult,
   WHOLE_TABLE,
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -28,6 +29,7 @@ import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type ListSource, type Outcome, parseSelection, type RelationField, RUNNERS, settingOf } from './probes/index.js';
 import { segmentParamsOf } from './probes/distribution.js';
+import { groupsOf, type VolumePer } from './probes/volume.js';
 import { valuesResult, valuesSql } from './probes/impossible.js';
 import { entitiesOf, fieldLists, listFor, RelationUnfit, relationshipParamsOf } from './probes/relationships.js';
 import { ResultRefused, TIME_ZONE, UnsafeValue } from './probes/sql.js';
@@ -589,6 +591,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         });
       }
 
+      // Only Volume over time counts selected periods per group (DEC-ED-123 (5)).
+      if (asked.finding?.perGroup && probe !== 'volumeOverTime') {
+        return reply.code(400).send({ error: 'invalid_request', message: `Only Volume over time counts selected periods per group, not ${name}.` });
+      }
+
       // What opens is what it ran: an EDA-Probe added and run, on that field (DEC-ED-44).
       const state = await edas.state(eda.id);
       const runner = RUNNERS[probe];
@@ -631,9 +638,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         ...(relations ? { relations } : {}),
         ...(asked.finding?.relation ? { relation: asked.finding.relation } : {}),
       };
+      // Volume over time on a date its result counts per week or per month opens per that period, and selected periods
+      // per period and per group (DEC-ED-120, DEC-ED-123 (5)); a date counted per day opens as it ran.
+      const counted = probe === 'volumeOverTime' && asked.field !== null ? (last.results.find((result) => result.subject === asked.field)?.data as VolumeResult | undefined) : undefined;
+      const per: VolumePer | undefined =
+        counted && counted.unit !== 'day' && counted.stepFound
+          ? { step: counted.unit, weekday: counted.stepFound.weekday ?? 1, groups: asked.finding?.perGroup && asked.field !== null ? groupsOf(source, asked.field) : [] }
+          : undefined;
       let sql: string;
       try {
-        sql = readableSql({ probe, runner, context, field: asked.field, finding: asked.finding, ranAt, ...(segment ? { segment } : {}) });
+        sql = readableSql({ probe, runner, context, field: asked.field, finding: asked.finding, ranAt, ...(segment ? { segment } : {}), ...(per ? { per } : {}) });
       } catch (error) {
         if (error instanceof RelationUnfit) return reply.code(400).send({ error: 'invalid_request', message: error.message });
         // checkSelection lets no such value through; should one get past it, it is refused, never kept.

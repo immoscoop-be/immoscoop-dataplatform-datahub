@@ -11,6 +11,7 @@ import {
   isComplete,
   isNeeded,
   isNullsV2,
+  isVolumeV2,
   levelOf,
   neededOf,
   nullsCutOf,
@@ -18,6 +19,10 @@ import {
   nullsGroupings,
   nullsLeftOut,
   PROBE_KEYS,
+  stepAfter,
+  stepStart,
+  type VolumeResult,
+  volumeBlocksOf,
   parseRelationFinding,
   PROBES,
   probesFor,
@@ -293,5 +298,38 @@ describe('Nulls of edaV2 (DEC-ED-99, DEC-ED-101, DEC-ED-112)', () => {
   it('tells a result of edaV2 from one made before it', () => {
     expect(isNullsV2({ rows: 10, empty: 2, role: null })).toBe(false);
     expect(isNullsV2({ rows: 10, empty: 2, role: null, by: [], boxes: [], few: { fields: ['lead_id'], rows: [['1'], ['2']] }, issue: false })).toBe(true);
+  });
+});
+
+describe('Volume over time per step (DEC-ED-120)', () => {
+  const base: Omit<VolumeResult, 'unit'> = { periods: [], empty: [], current: null, units: [], today: '2026-12-05', usual: null };
+
+  it('reads a result per day made since 5 Dec 2026 and one per step with its step found as edaV2, a result per week of before DEC-ED-81 never', () => {
+    expect(isVolumeV2({ ...base, unit: 'day', numbers: [], strange: [] })).toBe(true);
+    expect(isVolumeV2({ ...base, unit: 'week', numbers: [], strange: [], stepFound: { weekday: 1, days: 313, onStep: 313 } })).toBe(true);
+    expect(isVolumeV2({ ...base, unit: 'month', numbers: [], strange: [], stepFound: { weekday: null, days: 36, onStep: 36 } })).toBe(true);
+    // A result per week of the period of an aggregate, made before DEC-ED-81, has no numbers, no strange cases and no step.
+    expect(isVolumeV2({ unit: 'week', periods: [], empty: [], current: null, units: [] })).toBe(false);
+    // Even with numbers and strange cases, a result per week without its step found is none.
+    expect(isVolumeV2({ ...base, unit: 'week', numbers: [], strange: [] })).toBe(false);
+    expect(isVolumeV2({ unit: 'day', periods: [], empty: [], current: null, units: [] })).toBe(false);
+  });
+
+  it('starts a week on the weekday given, a Monday unless said, and steps by days, weeks and months', () => {
+    expect(stepStart('week', '2026-12-05')).toBe('2026-11-30');
+    expect(stepStart('week', '2026-12-05', 4)).toBe('2026-12-03');
+    expect(stepStart('week', '2026-12-02', 4)).toBe('2026-11-26');
+    expect(stepStart('week', '2026-12-03', 4)).toBe('2026-12-03');
+    expect(stepAfter('day', '2026-12-31')).toBe('2027-01-01');
+    expect(stepAfter('week', '2026-12-28', 2)).toBe('2027-01-11');
+    expect(stepAfter('month', '2026-11-01', 2)).toBe('2027-01-01');
+    expect(stepAfter('month', '2026-01-01', -1)).toBe('2025-12-01');
+    expect(stepAfter('month', '2024-01-01', 35)).toBe('2026-12-01');
+  });
+
+  it('draws and counts a day per 1, 7, 14, 21 or 28 days, a week or a month per 1 to 4 of them', () => {
+    expect(volumeBlocksOf('day')).toEqual([1, 7, 14, 21, 28]);
+    expect(volumeBlocksOf('week')).toEqual([1, 2, 3, 4]);
+    expect(volumeBlocksOf('month')).toEqual([1, 2, 3, 4]);
   });
 });
