@@ -114,7 +114,6 @@
         <span class="fact"><Icon name="check-circle-fill" />{t('edaV2.head.allNeeded')}</span>
       {/if}
       <span class="fact"><Icon name="columns" />{t('edaV2.head.size', { fields: view.resource.fields.length, probes: columnsOf(view).length })}</span>
-      <span class="tag" title={t('edaV2.head.tag.title')}>{t('edaV2.head.tag')}</span>
     </div>
   </div>
   {#if view.resource.modelType === null}
@@ -130,7 +129,6 @@
   .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .fact { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--radius-pill); background: var(--surface-sub); font-size: var(--text-meta); color: var(--text-secondary); text-decoration: none; }
   .fact.need { color: var(--signal-warn); }
-  .tag { display: inline-flex; align-items: center; margin-left: 4px; font-size: var(--text-meta); font-weight: var(--weight-medium); padding: 1px 8px; border-radius: var(--radius-pill); color: var(--text-secondary); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
   .quiet { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
   .start { display: grid; justify-items: center; gap: 8px; padding: 56px 24px; text-align: center; }
   .start > :global(.icon) { font-size: 28px; color: var(--text-muted); }

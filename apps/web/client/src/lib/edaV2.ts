@@ -8,9 +8,8 @@ import type { NoteStart } from './notes.svelte.js';
 
 /**
  * edaV2, the EDA of a Resource as a tab of its page (docs/design/screens/edav2-resource.html): a grid with a row per
- * field and a column per EDA-Probe, each cell one EDA-Probe on one field. It is an exercise next to the current EDA: the
- * same eda, the same EDA and the same rules of `@datahub/contracts/eda`, read cell by cell. What the screens read from
- * an EDA is here, so that it can be tested without them.
+ * field and a column per EDA-Probe, each cell one EDA-Probe on one field, read by the rules of `@datahub/contracts/eda`.
+ * What the screens read from an EDA is here, so that it can be tested without them.
  */
 
 /**

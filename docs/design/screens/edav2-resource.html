@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <!--
   Screen: edaV2 on the page of a Resource, drawn on 2026-12-04 for Max: the EDA of a Resource is a tab of its page, EDA,
-  with the grid of its fields and EDA-Probes, and a click on a cell opens the page of that cell in the same tab. edaV2
-  is an exercise next to the current EDA: it starts from zero and changes nothing of the EDA in prod, its screens or its
-  requirements. A first draft; what it was decided from, with Max on 2026-12-04, until it is written down:
+  with the grid of its fields and EDA-Probes, and a click on a cell opens the page of that cell in the same tab. Since the
+  screens of the first EDA are turned off (DEC-ED-114), it is the EDA of Data Hub, no longer an exercise next to it nor a
+  draft, and its head carries no tag (DEC-ED-121). What it was decided from, with Max on 2026-12-04:
   - The EDA of a Resource is a tab of its page, EDA, after Columns: both go field by field. Its count is the number of
     results that need you: needed, to read and an Issue (A problem until DEC-ED-78), a group counted once (Max: yes). There is no separate
     overview of the EDA any more: the EDA in the rail becomes a list of the Resources whose EDA is in progress, not
@@ -311,7 +311,6 @@
 <link rel="stylesheet" href="query-sheet.css">
 <title>Data Hub — Weekly lead volume · EDA</title>
 <style>
-  .v2-tag { display: inline-flex; align-items: center; margin-left: 4px; font-size: var(--text-meta); font-weight: 500; padding: 1px 8px; border-radius: var(--radius-pill); color: var(--text-secondary); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
   /* The head of the EDA tab: who started it, and what it still needs before 4 · Explored. */
   .ed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 2px 2px 14px; }
   .ed-head .meta { flex: 1 1 320px; line-height: 1.5; }
@@ -391,7 +390,7 @@
  <div class="tab-content card ed">
   <div class="ed-head" id="ed-head">
    <p class="meta" id="about"></p>
-   <div class="ed-facts"><span id="facts" style="display:contents"></span><span class="v2-tag" title="An exercise next to the current EDA">edaV2 · draft</span></div>
+   <div class="ed-facts"><span id="facts" style="display:contents"></span></div>
   </div>
   <section id="eda" aria-label="The EDA, a field per row and an EDA-Probe per column"></section>
  </div>
