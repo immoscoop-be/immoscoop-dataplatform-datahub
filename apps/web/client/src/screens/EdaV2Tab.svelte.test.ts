@@ -10,9 +10,22 @@ import type { EdaCell, EdaSheetHow } from '../lib/routes.js';
 import { TEXTS } from '../texts/index.js';
 import EdaV2Tab from './EdaV2Tab.svelte';
 
-// The charts of edaV2 draw with ECharts, stood in for here as jsdom lays out nothing (EdaV2Results.svelte.test.ts).
+// The charts of edaV2 draw with ECharts, stood in for here as jsdom lays out nothing (EdaV2Results.svelte.test.ts): the
+// options they are given are kept, for a test to read.
+const { drawnOptions } = vi.hoisted(() => ({ drawnOptions: [] as Record<string, unknown>[] }));
 vi.mock('@datahub/ui/primitives/echarts.js', () => {
-  const chart = { setOption() {}, setTheme() {}, on() {}, getZr: () => ({ on() {} }), dispatchAction() {}, getOption: () => ({ dataZoom: [{}] }), resize() {}, dispose() {} };
+  const chart = {
+    setOption(option: Record<string, unknown>) {
+      drawnOptions.push(option);
+    },
+    setTheme() {},
+    on() {},
+    getZr: () => ({ on() {} }),
+    dispatchAction() {},
+    getOption: () => ({ dataZoom: [{}] }),
+    resize() {},
+    dispose() {},
+  };
   return { init: () => chart, localeOf: () => 'EN' };
 });
 
@@ -372,6 +385,38 @@ describe('the tab EDA of a Resource (edaV2)', () => {
     expect(within(document.querySelector('.ntab') as HTMLElement).getAllByRole('row').some((row) => row.querySelector('button')?.textContent === 'OBS-2')).toBe(true);
     expect(screen.queryByRole('button', { name: 'Write a Note' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a Note' })).toBeNull();
+  });
+
+  it('writes a Note on a tile of Nulls on the value of the tile alone, about the field, and marks the tile with the Notes the table lists (DEC-ED-116)', async () => {
+    drawnOptions.length = 0;
+    const share = { emptyShare: 100 / 130, filledShare: 2000 / 16094, shade: 1 };
+    const result = {
+      rows: 16224,
+      empty: 130,
+      role: 'groupedBy' as const,
+      by: ['lead_channel'],
+      boxes: [{ field: 'lead_channel', cut: 'values' as const, differ: 0.64, lean: 0, tiles: [{ kind: 'value' as const, value: 'tv', empty: 100, filled: 2000, ...share }, { kind: 'empty' as const, empty: 30, filled: 14094, emptyShare: 30 / 130, filledShare: 14094 / 16094, shade: 0 }] }],
+      few: null,
+      issue: false,
+    };
+    const view = viewOf({ grainHolds: GRAIN, nullsPerKeyField: ran(['week_start', 'lead_source'], [['lead_source', result, 'look']]) });
+    const tv = { ...NOTE, code: 'GAP-5', number: 5, type: 'gap' as const, title: 'The channel tv leaves the source empty.', conditions: [{ field: 'lead_channel', operator: 'eq' as const, values: ['tv'] }], about: ['lead_source'], origin: { kind: 'eda' as const, probe: 'nullsPerKeyField' as const, field: 'lead_source', run: null } };
+    const notes = notesOf([...NOTES, tv]);
+    show(view, { probe: 'nullsPerKeyField', field: 'lead_source', part: { kind: 'tile', key: 'lead_channel', tile: 'value:tv' } }, [], undefined, notes);
+    // The selection bar keeps the field being empty, as it shows the empty rows themselves.
+    expect((await screen.findByText('Selected:')).closest('.selon')?.textContent?.replace(/\s+/g, ' ')).toContain('the rows where lead_source is null and lead_channel is tv');
+    await fireEvent.click(screen.getByRole('button', { name: 'Write a Note' }));
+    expect(notes.write).toHaveBeenCalledWith({
+      conditions: [{ field: 'lead_channel', operator: 'eq', values: ['tv'] }],
+      about: ['lead_source'],
+      origin: { kind: 'eda', probe: 'nullsPerKeyField', field: 'lead_source', run: { id: 'run-week_start-lead_source', at: '2026-11-21T10:42:00Z' } },
+    });
+    // The treemap is given the Notes the table lists: GAP-5 on tv, its sign drawn on that tile once the table lists it.
+    type Tile = { name: string; label: { show: boolean; formatter: () => string } };
+    const tiles = () => (drawnOptions.findLast((option) => (option.series as { type?: string }[] | undefined)?.[0]?.type === 'treemap')?.series as { data: { children: Tile[] }[] }[] | undefined)?.[0]?.data[0]?.children;
+    await waitFor(() => expect(tiles()?.[0]?.label.formatter()).toMatch(/^\{gap\|GAP-5\} {2}\{n\|tv\}/));
+    expect(tiles()?.[1]?.label.show).toBe(true);
+    expect(tiles()?.[1]?.label.formatter()).not.toContain('GAP');
   });
 
   it('says of a result of Volume over time made before edaV2 that a run draws it anew', () => {
