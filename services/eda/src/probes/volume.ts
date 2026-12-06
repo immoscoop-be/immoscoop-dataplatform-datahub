@@ -215,10 +215,16 @@ export function numbersOf(periods: readonly Day[], today: string): VolumeNumbers
 
 /** The days around a day that its weekly rhythm is measured over: 45 before it and 45 after it, 13 weeks (DEC-ED-93). */
 export const RHYTHM_DAYS = 45;
-/** The days before and after a day it is judged against: 14 each, 28 days (DEC-ED-84). */
-export const AROUND_DAYS = 14;
-/** The width of the band outside which a day is strange, in IQRs beyond P25 and P75 (DEC-ED-84, OP-ED-47). */
-export const BAND = 1.5;
+/** The days before and after a day it is judged against: 45 each, the 13 weeks of its weekly rhythm (DEC-ED-118). */
+export const AROUND_DAYS = 45;
+/** The days next to a day, on either side, left out of the days it is judged against, so that a stretch does not lift its own band (DEC-ED-118). */
+export const NEXT_DAYS = 7;
+/** The width of the band outside which a day is strange, in IQRs beyond P25 and P75 (DEC-ED-117). */
+export const BAND = 2;
+/** The smallest reach of the band on either side of the usual, in square roots of the usual rows a day: how much a count wobbles by chance (DEC-ED-119 (1)). */
+export const LEAST_REACH = 3;
+/** The usual rows that days without rows in a row would have given, from which they are a strange case (DEC-ED-119 (2)). */
+export const LEAST_MISSED_ROWS = 5;
 
 /**
  * The mean of numbers without the days without rows, and without the `cut` lowest and the `cut` highest when more than
@@ -249,36 +255,45 @@ export function weekdayFactors(rows: readonly number[]): number[] {
   });
 }
 
-/** The band of the days around a case: their P25, median and P75, its IQR, and its edges (DEC-ED-84). */
+/** The band of the days around a case: their P25, median, P75 and mean, its IQR, and its edges (DEC-ED-117 to DEC-ED-119). */
 export interface Band {
   p25: number;
   median: number;
   p75: number;
   iqr: number;
+  mean: number;
   low: number;
   high: number;
 }
 
-/** The band of the 14 days before the days `from` to `until` and the 14 after them, of the numbers given; null without any. */
+/**
+ * The band of the days around the days `from` to `until`, of the numbers given (DEC-ED-118): the 45 days before them and
+ * the 45 after, without the 7 next to them on either side; null without any. Its edges lie 2 × IQR beyond P25 and P75
+ * (DEC-ED-117), and at least 3 × the square root of their mean, at least 1, on either side of that mean (DEC-ED-119 (1)).
+ */
 export function bandOf(adjusted: readonly number[], from: number, until: number): Band | null {
   const around: number[] = [];
   for (let other = Math.max(0, from - AROUND_DAYS); other <= Math.min(adjusted.length - 1, until + AROUND_DAYS); other += 1) {
-    if (other < from || other > until) around.push(adjusted[other] ?? 0);
+    if (other < from - NEXT_DAYS || other > until + NEXT_DAYS) around.push(adjusted[other] ?? 0);
   }
   if (around.length === 0) return null;
   const sorted = ascending(around);
   const p25 = quantile(sorted, 0.25);
   const p75 = quantile(sorted, 0.75);
   const iqr = p75 - p25;
-  return { p25, median: quantile(sorted, 0.5), p75, iqr, low: p25 - BAND * iqr, high: p75 + BAND * iqr };
+  const mean = meanOf(around);
+  const reach = LEAST_REACH * Math.sqrt(Math.max(mean, 1));
+  return { p25, median: quantile(sorted, 0.5), p75, iqr, mean, low: Math.min(p25 - BAND * iqr, mean - reach), high: Math.max(p75 + BAND * iqr, mean + reach) };
 }
 
 /**
  * The strange cases of complete days in a row (DEC-ED-84, DEC-ED-93): each day divided by how busy its weekday usually
- * is, then strange outside the band of the 28 days around it, Higher above it, Lower below it, and Without rows always
- * without rows. Strange days of one kind in a row join into one case, judged against the 14 days before it and the 14
- * after it. What it says is turned back into rows a day on its weekdays: the band times the mean of their factors.
- * Most strange first: how far it lies outside the middle half of its band, in IQRs (OP-ED-47).
+ * is, then strange outside the band of the days around it (DEC-ED-117, DEC-ED-118), Higher above it, Lower below it.
+ * Strange days of one kind in a row join into one case, judged against the days around it. Days without rows in a row
+ * are a case Without rows only when the days around them would usually have given at least 5 rows over them: the mean
+ * of their band times the factor of each of their weekdays (DEC-ED-119 (2)). What it says is turned back into rows a
+ * day on its weekdays: the band times the mean of their factors. Most strange first: how far it lies outside the middle
+ * half of its band, in IQRs.
  */
 export function strangeOf(days: readonly Day[]): StrangeCase[] {
   const rows = days.map((day) => day.rows);
@@ -298,8 +313,11 @@ export function strangeOf(days: readonly Day[]): StrangeCase[] {
     if (before && before.kind === kind && before.until === index - 1) before.until = index;
     else runs.push({ kind, from: index, until: index });
   }
-  const cases = runs.map(({ kind, from, until }): StrangeCase => {
-    const band = bandOf(adjusted, from, until) ?? { p25: 0, median: 0, p75: 0, iqr: 0, low: 0, high: 0 };
+  const banded = runs.map((run) => ({ ...run, band: bandOf(adjusted, run.from, run.until) }));
+  const missed = (band: Band | null, from: number, until: number) => (band ? factors.slice(from, until + 1).reduce((sum, factor) => sum + band.mean * factor, 0) : 0);
+  const kept = banded.filter(({ kind, band, from, until }) => kind !== 'none' || missed(band, from, until) >= LEAST_MISSED_ROWS);
+  const cases = kept.map(({ kind, from, until, band: found }): StrangeCase => {
+    const band = found ?? { p25: 0, median: 0, p75: 0, iqr: 0, mean: 0, low: 0, high: 0 };
     const count = until - from + 1;
     const span = (values: readonly number[]) => values.slice(from, until + 1);
     const factor = meanOf(span(factors));

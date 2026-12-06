@@ -3549,7 +3549,7 @@ export default {
   'edaV2.vt.numbers.block': '{days, plural, =1 {A day} other {# days}}',
   'edaV2.vt.numbers.none': 'No complete day yet.',
   'edaV2.vt.cases': 'Strange cases',
-  'edaV2.vt.cases.about': 'Days and periods outside the 28 days around them, found on the days themselves. Most strange first.',
+  'edaV2.vt.cases.about': 'Days and periods outside the 13 weeks around them, found on the days themselves. Most strange first.',
   'edaV2.vt.cases.show': 'Show',
   'edaV2.vt.filter': '{kind, select, higher {Higher} lower {Lower} none {Without rows} other {All}} · {count}',
   'edaV2.vt.kind': '{kind, select, higher {Higher} lower {Lower} other {Without rows}}',

@@ -3548,7 +3548,7 @@ export default {
   'edaV2.vt.numbers.block': '{days, plural, =1 {Een dag} other {# dagen}}',
   'edaV2.vt.numbers.none': 'Nog geen volledige dag.',
   'edaV2.vt.cases': 'Vreemde gevallen',
-  'edaV2.vt.cases.about': 'Dagen en periodes buiten de 28 dagen eromheen, gevonden op de dagen zelf. De vreemdste eerst.',
+  'edaV2.vt.cases.about': 'Dagen en periodes buiten de 13 weken eromheen, gevonden op de dagen zelf. De vreemdste eerst.',
   'edaV2.vt.cases.show': 'Toon',
   'edaV2.vt.filter': '{kind, select, higher {Hoger} lower {Lager} none {Zonder rijen} other {Alle}} · {count}',
   'edaV2.vt.kind': '{kind, select, higher {Hoger} lower {Lager} other {Zonder rijen}}',
