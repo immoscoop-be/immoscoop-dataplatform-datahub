@@ -16,8 +16,10 @@ import {
   type DateStep,
   type ProbeKey,
   type Selection,
+  stepAfter,
   type StrangeCase,
   type VolumeBlock,
+  type VolumePeriodBlock,
   type VolumeV2,
 } from '@datahub/contracts/eda';
 import type { Note } from '@datahub/contracts/notes';
@@ -61,9 +63,12 @@ export function selectionOf(field: string, stretch: Stretch): Selection {
 }
 
 // ----------------------------------------------------------------------------------------------------------------
-// Volume over time (DEC-ED-81 to DEC-ED-86)
+// Volume over time (DEC-ED-81 to DEC-ED-86), per day, or per week or per month (DEC-ED-120)
 
-/** A point of the chart: a day, or a block of 7 to 28 days from a Monday, with its rows; complete when its last day lies before today. */
+/**
+ * A point of the chart: a day, or a block of 7 to 28 days from a Monday; per week or per month, 1 to 4 of its periods
+ * from the first. With its rows; complete when its last day lies before today and, per period, it holds all its periods.
+ */
 export interface DrawnBlock {
   readonly start: string;
   /** The day after its last. */
@@ -72,20 +77,50 @@ export interface DrawnBlock {
   readonly complete: boolean;
 }
 
-/** The days the chart draws: every day of the result up to today, a day without rows with 0. */
+/** The size of a block in the unit of its result: days per day, weeks or months per week or per month. */
+export type DrawnSize = VolumeBlock | VolumePeriodBlock;
+
+/** The ISO weekday the weeks of a result run from, 1 for a Monday unless it counts per week from another (DEC-ED-120). */
+export const weekdayOf = (result: VolumeV2): number => result.stepFound?.weekday ?? 1;
+
+/** The start of the period of a result a day falls in: the day itself, its week or its month (DEC-ED-120). */
+export const periodStartOf = (result: VolumeV2, day: string): string => stepStart(result.unit, day, weekdayOf(result));
+
+/** The days the chart draws: every day of the result up to today, a day without rows with 0; per week or per month, its periods so. */
 export function shownDays(result: VolumeV2): readonly { start: string; rows: number }[] {
   return result.periods.filter((period) => period.start <= result.today);
 }
 
 /**
- * The points of the chart drawn per a block size (DEC-ED-82): a day each, or blocks from the Monday on or before the
- * first day, as the common numbers count them (DEC-ED-83), a day without rows counted with 0.
+ * The last day the chart of a result covers: per day, its last day shown; per week or per month, the last day of its
+ * last period, today at the most.
  */
-export function drawnBlocks(result: VolumeV2, size: VolumeBlock): DrawnBlock[] {
+export function lastDayOf(result: VolumeV2): string {
+  const last = shownDays(result).at(-1)?.start ?? result.today;
+  return result.unit === 'day' ? last : earlier(result.today, addDays(stepAfter(result.unit, last), -1));
+}
+
+/**
+ * The points of the chart drawn per a block size (DEC-ED-82): a day each, or blocks from the Monday on or before the
+ * first day, as the common numbers count them (DEC-ED-83), a day without rows counted with 0. Per week or per month,
+ * blocks of 1 to 4 periods from the first (DEC-ED-120); the last block not a whole one when fewer periods are left.
+ */
+export function drawnBlocks(result: VolumeV2, size: DrawnSize): DrawnBlock[] {
   const days = shownDays(result);
   const first = days[0]?.start;
   const last = days.at(-1)?.start;
   if (first === undefined || last === undefined) return [];
+  if (result.unit !== 'day') {
+    const unit = result.unit;
+    const blocks: DrawnBlock[] = [];
+    for (let index = 0; index < days.length; index += size) {
+      const part = days.slice(index, index + size);
+      const start = part[0]?.start ?? first;
+      const end = part.at(-1)?.start ?? start;
+      blocks.push({ start, end: stepAfter(unit, start, size), rows: part.reduce((sum, one) => sum + one.rows, 0), complete: part.length === size && stepAfter(unit, end) <= result.today });
+    }
+    return blocks;
+  }
   const rows = new Map(days.map((one) => [one.start, one.rows]));
   const blocks: DrawnBlock[] = [];
   for (let start = size === 1 ? first : addDays(first, 1 - isoWeekday(first)); start <= last; start = addDays(start, size)) {
@@ -113,7 +148,14 @@ export function windowDays(blocks: readonly DrawnBlock[], start: number, end: nu
   return first && last ? { from: first.start, to: earlier(lastDay, addDays(last.end, -1)) } : null;
 }
 
-/** A click or a drag on the chart of Volume over time, snapped to the whole blocks it touches (DEC-ED-79). */
+/**
+ * A click or a drag on the chart of Volume over time, snapped to the whole blocks it touches (DEC-ED-79). Per week or
+ * per month, from the first period to the last, each by its first day, as the drawing reads it (DEC-ED-123).
+ *
+ * Not decided: its condition on the date ends before the day after the first day of its last period, as the drawing's
+ * query reads it, so that a row off the step in that last period, such as a Wednesday in a week counted from its Monday,
+ * is left out of its rows and of Zoom into this. Asked of Max.
+ */
 export function volumeSelection(result: VolumeV2, blocks: readonly DrawnBlock[], start: number, end: number): ChartSelection | null {
   const hit = blocks.filter((block) => msOf(block.end) > start && msOf(block.start) < end);
   const first = hit[0];
@@ -121,6 +163,20 @@ export function volumeSelection(result: VolumeV2, blocks: readonly DrawnBlock[],
   const days = shownDays(result);
   const lastDay = days.at(-1)?.start;
   if (!first || !last || lastDay === undefined) return null;
+  if (result.unit !== 'day') {
+    const unit = result.unit;
+    const to = earlier(lastDay, stepAfter(unit, last.end, -1));
+    const inside = days.filter((one) => one.start >= first.start && one.start <= to);
+    return {
+      from: first.start,
+      to,
+      range: [msOf(first.start), msOf(last.end)],
+      unit,
+      count: inside.length,
+      rows: inside.reduce((sum, one) => sum + one.rows, 0),
+      current: stepAfter(unit, to) > result.today,
+    };
+  }
   const to = earlier(lastDay, addDays(last.end, -1));
   const inside = days.filter((one) => one.start >= first.start && one.start <= to);
   return {
@@ -136,12 +192,22 @@ export function volumeSelection(result: VolumeV2, blocks: readonly DrawnBlock[],
 
 /**
  * Zoom in on a strange case (DEC-ED-85): the case and a quarter of its length on either side, rounded up to whole days,
- * at least 7, within the days of the result.
+ * at least 7, within the days of the result. Per week or per month the same in its own periods, at least 7 of them
+ * (DEC-ED-123 (4)), `lastDay` then the start of its last period.
  */
-export function caseWindow(strange: StrangeCase, first: string, lastDay: string): Stretch {
-  const length = Math.round((msOf(strange.until) - msOf(strange.from)) / DAY_MS);
+export function caseWindow(strange: StrangeCase, first: string, lastDay: string, unit: DateStep = 'day'): Stretch {
+  const length = unit === 'day' ? Math.round((msOf(strange.until) - msOf(strange.from)) / DAY_MS) : strange.days - 1;
   const margin = Math.max(7, Math.ceil(length * 0.25));
-  return { from: later(first, addDays(strange.from, -margin)), to: earlier(lastDay, addDays(strange.until, margin)) };
+  return { from: later(first, stepAfter(unit, strange.from, -margin)), to: earlier(lastDay, stepAfter(unit, strange.until, margin)) };
+}
+
+/**
+ * The days of a stretch widened to the whole periods of a result it touches (DEC-ED-123): from the first day of its first
+ * period to the last day of its last; a day stays as it is.
+ */
+export function wholePeriods(result: VolumeV2, stretch: Stretch): Stretch {
+  if (result.unit === 'day') return stretch;
+  return { from: periodStartOf(result, stretch.from), to: addDays(stepAfter(result.unit, periodStartOf(result, stretch.to)), -1) };
 }
 
 /** The strange cases of one kind, or all, in the order eda gives them: the most strange first (DEC-ED-84). */
@@ -187,11 +253,20 @@ export const LANE_ROWS = 3;
 /**
  * The lane of Notes over a chart of a date (DEC-UX-420): the Notes given, the Notes table's, that hold on a period of
  * that date, in the order of their first day, each on the first row where it overlaps no other; and how many hold on no
- * period of it, which the table lists all the same.
+ * period of it, which the table lists all the same. `widen` widens the days of each, such as to whole weeks (DEC-ED-123).
  */
-export function laneOf<N extends Pick<Note, 'conditions'>>(notes: readonly N[], field: string, first: string, last: string): { drawn: LaneNote<N>[]; rows: number; other: number } {
+export function laneOf<N extends Pick<Note, 'conditions'>>(
+  notes: readonly N[],
+  field: string,
+  first: string,
+  last: string,
+  widen: (stretch: Stretch) => Stretch = (stretch) => stretch,
+): { drawn: LaneNote<N>[]; rows: number; other: number } {
   const placed = notes
-    .map((note) => ({ note, period: notePeriod(note.conditions, field, first, last) }))
+    .map((note) => {
+      const period = notePeriod(note.conditions, field, first, last);
+      return { note, period: period && widen(period) };
+    })
     .filter((one): one is { note: N; period: Stretch } => one.period !== null)
     .sort((a, b) => a.period.from.localeCompare(b.period.from));
   const ends: string[] = [];
@@ -217,12 +292,7 @@ export function noteOn<N extends Pick<Note, 'origin'>>(drawn: readonly LaneNote<
 // Date range (DEC-ED-87 to DEC-ED-94)
 
 /** The start of the step after a step. */
-export function nextStep(step: DateStep, start: string): string {
-  if (step === 'day') return addDays(start, 1);
-  if (step === 'week') return addDays(start, 7);
-  const month = Number(start.slice(5, 7));
-  return month === 12 ? `${Number(start.slice(0, 4)) + 1}-01-01` : `${start.slice(0, 4)}-${String(month + 1).padStart(2, '0')}-01`;
-}
+export const nextStep = (step: DateStep, start: string): string => stepAfter(step, start);
 
 /** A bar of the chart of the last 8 weeks: a step, its rows, and whether it is the current step, not complete. */
 export interface StepBar {
@@ -375,6 +445,8 @@ export const weekdayName = (day: string, language: Language): string => format(l
 /** Two days as a period, as short as the language writes it: 26–30 Oct 2026; one day as that day. */
 export const spanWords = (from: string, to: string, language: Language): string =>
   from === to ? dayWords(from, language) : format(language, { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(msOf(from), msOf(to));
+/** Two days as a pair, as short as the language writes them, joined by the word given: 21 and 28 Jul 2025. */
+export const pairWords = (from: string, to: string, language: Language, and: string): string => spanWords(from, to, language).replace(/\s*–\s*/, ` ${and} `);
 
 /** The ISO week of a day and its year, such as 45 and 2026. */
 export function weekOf(day: string): { week: number; year: number } {

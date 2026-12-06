@@ -30,6 +30,7 @@
     conditions,
     counts,
     zoom,
+    zoomTitle,
     digHref,
     onclear,
     note,
@@ -48,6 +49,8 @@
     counts?: (selection: S) => string;
     /** Opens the query of the selection in the query sheet; left out, there is no Zoom into this. */
     zoom?: () => void;
+    /** What the query of Zoom into this holds, as its title; by default its query on what is selected. */
+    zoomTitle?: string;
     digHref?: string;
     onclear: () => void;
     /** Write a Note on the selection: its button, given the selection and its conditions. */
@@ -76,7 +79,7 @@
     </div>
     <div class="acts">
       {#if zoom}
-        <Button title={t('edaV2.sel.zoom.title')} onclick={zoom}><Icon name="magnifying-glass-plus" />{t('edaV2.zoom')}</Button>
+        <Button title={zoomTitle ?? t('edaV2.sel.zoom.title')} onclick={zoom}><Icon name="magnifying-glass-plus" />{t('edaV2.zoom')}</Button>
       {/if}
       {@render note?.(selection, conditionsNow)}
       {#if digHref}

@@ -199,6 +199,8 @@
     return probe === 'dateRange' && data && isDateRangeV2(data) ? data : null;
   });
   const filterFields = $derived(view.resource.fields.map((one) => ({ name: one.name, type: one.dataType ?? 'STRING' })));
+  /** The fields the Resource is grouped by, which Zoom into this on selected weeks or months counts per (DEC-ED-123 (5)). */
+  const groupedBy = $derived(view.resource.fields.filter((one) => one.role === 'groupedBy' && one.name !== name).map((one) => one.name));
   // Nulls of edaV2 (DEC-ED-95 to DEC-ED-105): its result drawn on this page. Group the empty rows by is a setting of each
   // field (DEC-ED-101, DEC-ED-112): the Key Fields it can group by, all ticked but those left out for this field, so that
   // a Key Field marked later is ticked; as ticked here, until the next run keeps it.
@@ -227,7 +229,7 @@
   const behindWords = $derived(limitNow ? t('edaV2.dr.limit', { limit: limitNow }) : t('edaV2.set.behind.default'));
   const digOf = (selection: Selection) => digPath(id, selection, probe, name);
   /** Zoom into this on a part of a result of edaV2: its query in the query sheet, the part kept in the address (DEC-ED-86). */
-  const zoomPart = (finding: { label: string; selection: Selection }, at: EdaPart, run: boolean) => void openInQuery({ field: name, finding }, { part: at, run });
+  const zoomPart = (finding: { label: string; selection: Selection; perGroup?: true }, at: EdaPart, run: boolean) => void openInQuery({ field: name, finding }, { part: at, run });
 
   // Disguised nulls: the values it looks for, kept for the EDA as a whole (DEC-ED-35).
   let lists = $state<DisguisedLists>(untrack(() => disguisedListsOf(shown?.params)));
@@ -832,6 +834,7 @@
                   result={volumeV2}
                   field={name}
                   fields={filterFields}
+                  groups={groupedBy}
                   {part}
                   digHref={digOf}
                   onzoom={onquery ? zoomPart : undefined}

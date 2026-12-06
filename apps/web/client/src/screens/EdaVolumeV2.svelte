@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { addDays, type Selection, type StrangeCase, VOLUME_BLOCKS, type VolumeBlock, type VolumeV2 } from '@datahub/contracts/eda';
+  import { addDays, type Selection, stepAfter, type StrangeCase, volumeBlocksOf, type VolumeV2 } from '@datahub/contracts/eda';
   import type { Note, NoteType } from '@datahub/contracts/notes';
   import type { Condition, FilterField } from '@datahub/contracts/row-filter';
   import { NOTE_LOOK } from '@datahub/ui/components/notes.js';
@@ -29,17 +29,23 @@
     dayAt,
     dayWords,
     drawnBlocks,
+    type DrawnSize,
     firstWindow,
+    lastDayOf,
     laneOf,
+    monthWords,
     msOf,
     noteOn,
+    pairWords,
     selectionOf,
     shownDays,
     spanWords,
     type Stretch,
     volumeSelection,
     weekdayName,
+    weekdayOf,
     weekdayWords,
+    wholePeriods,
     windowDays,
   } from '../lib/edaV2Results.js';
   import type { EdaPart } from '../lib/routes.js';
@@ -54,11 +60,18 @@
    * figures are eda's (TR-ED-20). Given the Notes the Notes table under it lists, it draws them in a lane over the chart
    * (DEC-UX-420), each over its days: pointed at, its days light up on the chart, and a click opens it; a strange case a
    * Note of this EDA-Probe on this date holds on shows its code.
+   *
+   * A date whose rows come once a week or once a month is counted per that period (DEC-ED-120, DEC-ED-123), as drawn at
+   * `?resource=weekly&cell=volume.week_start`: the step line at the top of the chart frame, drawn per 1 to 4 periods, its
+   * texts in weeks or months, a last block that is not a whole one dashed, the Notes of the lane and a selection on whole
+   * periods, and Zoom into this on selected periods counted per period and per group. A date counted per day is drawn as
+   * before.
    */
   let {
     result,
     field,
     fields,
+    groups = [],
     part,
     digHref,
     onzoom,
@@ -70,11 +83,13 @@
     field: string;
     /** The fields of the Resource, for the sentence of the Row filter. */
     fields: readonly FilterField[];
+    /** The fields the Resource is grouped by, which Zoom into this on selected weeks or months counts per (DEC-ED-123 (5)). */
+    groups?: readonly string[];
     /** The part of the result the address names, shown again as the page opens: what the chart showed, or a selection. */
     part?: EdaPart;
     digHref?: (selection: Selection) => string;
     /** Opens the query of a part of the result in the query sheet: on a click it runs, from the address it shows its last run. */
-    onzoom?: (finding: { label: string; selection: Selection }, part: EdaPart, run: boolean) => void;
+    onzoom?: (finding: { label: string; selection: Selection; perGroup?: true }, part: EdaPart, run: boolean) => void;
     /** Write a Note on what is selected, in the selection bar. */
     note?: Snippet<[ChartSelection, Condition[]]>;
     /** The Notes the Notes table lists, drawn in the lane over the chart (DEC-UX-420); without them, no lane. */
@@ -87,9 +102,17 @@
   const LOCALE = { nl: 'nl-BE', en: 'en-GB' } as const;
   const fmt = (value: number, digits = 0) => new Intl.NumberFormat(LOCALE[language], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
 
+  // What it counts per (DEC-ED-120): a day, or a week or a month, its texts then those of a period.
+  const unit = $derived(result.unit);
+  const periodic = $derived(unit !== 'day');
+  /** The unit of a period as its texts select on it. */
+  const per = $derived(unit === 'month' ? 'month' : 'week');
+  /** The length of a period on the time axis: a day, a week, or a month as long as January. */
+  const stepMs = $derived(unit === 'month' ? 31 * DAY_MS : unit === 'week' ? 7 * DAY_MS : DAY_MS);
+
   // How it is drawn: per day or per block, the filter of the strange cases, the case zoomed into, what the chart shows,
   // and what is selected on it.
-  let size = $state<VolumeBlock>(1);
+  let size = $state<DrawnSize>(1);
   let filter = $state<CaseFilter>('all');
   let zoomedOn = $state<number | null>(null);
   /** The window the chart opens on, when it is drawn anew; a zoom afterwards is the chart's own (`shown`). */
@@ -100,9 +123,19 @@
 
   const days = $derived(shownDays(result));
   const firstDay = $derived(days[0]?.start ?? result.today);
+  /** The last day shown, or per week or per month the start of the last period. */
   const lastDay = $derived(days.at(-1)?.start ?? result.today);
+  /** The last day the chart covers: per week or per month the last day of its last period, today at the most. */
+  const endDay = $derived(lastDayOf(result));
+  /** Per week or per month, whether its last period holds today, not complete yet. */
+  const open = $derived(periodic && stepAfter(unit, lastDay) > result.today);
   const blocks = $derived(drawnBlocks(result, size));
-  const view = $derived(shown ?? windowAt ?? firstWindow(blocks));
+  /**
+   * What the chart shows, as days: per week or per month its whole blocks, to the last day of the last, today at the most,
+   * as the drawing reads it (edav2-volume.js); per day as it is.
+   */
+  const shownOf = (stretch: Stretch | null): Stretch | null => (stretch && periodic ? windowDays(blocks, msOf(stretch.from), msOf(stretch.to), endDay) : stretch);
+  const view = $derived(shown ?? shownOf(windowAt ?? firstWindow(blocks)));
 
   // What Data Hub says: the days, those without rows, how many rows a day usually has and how many strange cases.
   const empty = $derived(result.empty.filter((one) => one <= result.today));
@@ -111,10 +144,57 @@
     return empty.length > 5 ? t('edaV2.vt.says.more', { list: named, count: empty.length - 5 }) : named;
   });
 
+  // ----------------------------------------------------------------------------------------------------------------
+  // Weeks and months in words (DEC-ED-120, DEC-ED-123), as the drawing writes them.
+
+  /** A period by its first day: the day of a week, or its month. */
+  const periodWords = (start: string) => (unit === 'month' ? monthWords(start, language) : dayWords(start, language));
+  /** The usual rows between two numbers, as one number when they round to the same. */
+  const between = (low: number, high: number) => (fmt(low) === fmt(high) ? fmt(low) : t('edaV2.vt.p.between', { low: fmt(low), high: fmt(high) }));
+  /** Periods from one to another, both counted: two weeks as a pair, 21 and 28 Jul 2025; months from the one to the other. */
+  function periodsSpan(from: string, to: string, count: number): string {
+    if (unit === 'month') return from === to ? monthWords(from, language) : `${monthWords(from, language)} – ${monthWords(to, language)}`;
+    return count === 2 ? pairWords(from, to, language, t('edaV2.vt.p.and')) : spanWords(from, to, language);
+  }
+  /** The periods without rows, named: two weeks as a pair, else a list, the first five and how many more. */
+  const periodsEmpty = $derived.by(() => {
+    const first = empty[0];
+    const second = empty[1];
+    if (empty.length === 2 && unit === 'week' && first && second) return periodsSpan(first, second, 2);
+    const named = empty.slice(0, 5).map(periodWords);
+    if (empty.length > 5) return t('edaV2.vt.says.more', { list: named.join(', '), count: empty.length - 5 });
+    return named.length < 2 ? named.join('') : `${named.slice(0, -1).join(', ')} ${t('edaV2.vt.p.and')} ${named.at(-1)}`;
+  });
+  /** Selected periods as a finding names them: the week of 10 Feb 2025, the weeks of 21 and 28 Jul 2025, a month or months. */
+  const periodsFinding = (from: string, to: string, count: number) => t('edaV2.vt.p.finding', { unit: per, count, from: dayWords(from, language), span: periodsSpan(from, to, count) });
+  /**
+   * A period as its tooltip or a case names it: the week of a weekday, or its month. The weekday and its day come from Intl
+   * as the cell per day writes them, "Mon, 10 Feb 2025", where the drawing writes "Mon 10 Feb 2025"; asked of Max.
+   */
+  const periodTitle = (start: string) => (unit === 'month' ? monthWords(start, language) : t('edaV2.vt.p.case.week', { count: 1, from: weekdayWords(start, language), span: '' }));
+
+  /** A strange case per week or per month in words: its periods, its rows, and what the periods around it usually have. */
+  function periodCaseWords(one: StrangeCase, ratio: string): { title: string; value: string; why: string } {
+    const count = one.days;
+    const usual = between(one.usual.p25, one.usual.p75);
+    const median = fmt(one.usual.median);
+    return {
+      title: count === 1 ? periodTitle(one.from) : unit === 'month' ? periodsSpan(one.from, one.until, count) : t('edaV2.vt.p.case.week', { count, from: '', span: periodsSpan(one.from, one.until, count) }),
+      value: t('edaV2.vt.p.case.value', { many: count > 1 && one.kind !== 'none' ? 'yes' : 'no', perPeriod: fmt(one.rows / count), unit: per, rows: one.rows }),
+      why:
+        one.kind === 'none'
+          ? t('edaV2.vt.p.case.none', { count, unit: per, usual })
+          : count === 1
+            ? t('edaV2.vt.p.case.one', { unit: per, usual, ratio, median })
+            : t('edaV2.vt.p.case.many', { count, unit: per, kind: one.kind, ratio, median }),
+    };
+  }
+
   /** A strange case in words: its day or period, its rows, and what the days around it usually have (DEC-ED-93 (3)). */
   function caseWords(one: StrangeCase): { title: string; value: string; why: string } {
     const average = one.rows / one.days;
     const ratio = new Intl.NumberFormat(LOCALE[language], { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(one.usual.median > 0 ? average / one.usual.median : 0);
+    if (periodic) return periodCaseWords(one, ratio);
     const usual = { p25: fmt(one.usual.p25), p75: fmt(one.usual.p75), median: fmt(one.usual.median), weekday: weekdayName(one.from, language) };
     return {
       title: one.days === 1 ? weekdayWords(one.from, language) : spanWords(one.from, one.until, language),
@@ -137,6 +217,15 @@
     const point = (Array.isArray(params) ? params : [params]).find((one: { seriesId?: string }) => one.seriesId === 'rows' || one.seriesId === 'tail') as { value: [number, number] } | undefined;
     const block = point ? blocks.find((one) => msOf(one.start) === point.value[0]) : undefined;
     if (!block) return '';
+    if (periodic) {
+      const until = addDays(block.end, -1) < result.today ? addDays(block.end, -1) : result.today;
+      return chartTip({
+        head: size === 1 ? periodTitle(block.start) : t('edaV2.vt.p.tip.block', { period: spanWords(block.start, until, language), size, unit: per }),
+        ...(block.complete ? {} : { note: t('edaV2.vt.tip.notComplete') }),
+        lines: [t('edaV2.sel.rows', { count: block.rows })],
+        hint: t('edaV2.vt.p.tip.click', { size, unit: per }),
+      });
+    }
     const head = size === 1 ? weekdayWords(block.start, language) : t('edaV2.vt.tip.block', { period: spanWords(block.start, addDays(block.end, -1) < lastDay ? addDays(block.end, -1) : lastDay, language), days: size });
     return chartTip({
       head,
@@ -149,9 +238,12 @@
   // ----------------------------------------------------------------------------------------------------------------
   // The lane of Notes (DEC-UX-420, edav2-volume.js): the Notes the Notes table lists that hold on a period of this date,
   // each over its days in the colour of its type, on the first of at most three rows where it overlaps no other, with its
-  // code inside it where it fits, else beside it where its row leaves room, else only in its tooltip.
+  // code inside it where it fits, else beside it where its row leaves room, else only in its tooltip. Per week or per
+  // month, widened to the whole periods it holds on, up to the end of the last (DEC-ED-123).
 
-  const lane = $derived(laneOf(notes ?? [], field, firstDay, result.today));
+  const lane = $derived(
+    periodic ? laneOf(notes ?? [], field, firstDay, addDays(stepAfter(unit, lastDay), -1), (stretch) => wholePeriods(result, stretch)) : laneOf(notes ?? [], field, firstDay, result.today),
+  );
   /** The colours of the types and the font, read from the tokens of the page, again when it turns light or dark. */
   let themed = $state(0);
   onMount(() => {
@@ -277,7 +369,7 @@
         ? {
             title: [
               { id: 'lane', text: now.title, left: 52, top: 8 },
-              { id: 'rows', text: t('edaV2.vt.chart.title', { days: size }), left: 52, top: 74 },
+              { id: 'rows', text: chartTitle, left: 52, top: 74 },
             ],
           }
         : {}),
@@ -297,14 +389,14 @@
           showDetail: true,
           realtime: true,
           labelFormatter: (value: number) => dayWords(dayAt(value), language),
-          maxValueSpan: 364 * size * DAY_MS,
-          minValueSpan: 6 * DAY_MS,
+          maxValueSpan: 364 * size * stepMs,
+          minValueSpan: 6 * stepMs,
           ...(opening ? { startValue: msOf(opening.from), endValue: msOf(opening.to) } : {}),
         },
       ],
       brush: { xAxisIndex: [0], brushType: 'lineX', brushMode: 'single', transformable: true, removeOnClick: false, throttleType: 'debounce', throttleDelay: 60, toolbox: [] },
       series: [
-        { id: 'rows', type: 'line', showSymbol: size > 7, symbolSize: 4, sampling: 'lttb', lineStyle: { width: 1.5 }, emphasis: { disabled: true }, data: done.map((block) => [msOf(block.start), block.rows]) },
+        { id: 'rows', type: 'line', showSymbol: periodic ? blocks.length <= 120 : size > 7, symbolSize: 4, sampling: 'lttb', lineStyle: { width: 1.5 }, emphasis: { disabled: true }, data: done.map((block) => [msOf(block.start), block.rows]) },
         { id: 'tail', type: 'line', showSymbol: true, symbol: 'emptyCircle', symbolSize: 5, lineStyle: { width: 1.5, type: [2, 3] }, emphasis: { disabled: true }, tooltip: { show: false }, data: tail.map((block) => [msOf(block.start), block.rows]) },
         ...(withLane
           ? [
@@ -316,7 +408,12 @@
       ],
     };
   });
-  const description = $derived(t('edaV2.vt.chart.label', { field, days: size, first: dayWords(firstDay, language), last: lastDay === result.today ? t('edaV2.today') : dayWords(lastDay, language) }));
+  const chartTitle = $derived(periodic ? t('edaV2.vt.p.chart.title', { size, unit: per }) : t('edaV2.vt.chart.title', { days: size }));
+  const description = $derived(
+    periodic
+      ? t('edaV2.vt.p.chart.label', { field, size, unit: per, first: dayWords(firstDay, language), last: open ? t('edaV2.today') : dayWords(addDays(stepAfter(unit, lastDay), -1), language) })
+      : t('edaV2.vt.chart.label', { field, days: size, first: dayWords(firstDay, language), last: lastDay === result.today ? t('edaV2.today') : dayWords(lastDay, language) }),
+  );
 
   /** Selects the whole blocks a range touches, or nothing; the brush shows it. */
   function select(range: readonly [number, number] | null): void {
@@ -334,19 +431,19 @@
   /** Shows a stretch of days on the chart. */
   function showDays(stretch: Stretch): void {
     chart?.dispatchAction({ type: 'dataZoom', startValue: msOf(stretch.from), endValue: msOf(stretch.to) });
-    shown = stretch;
+    shown = shownOf(stretch);
   }
 
   function zoomed(): void {
     const zoom = (chart?.getOption() as { dataZoom?: { startValue?: number; endValue?: number }[] } | undefined)?.dataZoom?.[0];
     if (zoom?.startValue === undefined || zoom.endValue === undefined) return;
-    shown = windowDays(blocks, zoom.startValue, zoom.endValue, lastDay);
+    shown = windowDays(blocks, zoom.startValue, zoom.endValue, endDay);
   }
 
   function brushed(event: BrushEndEvent): void {
     const range = event.areas[0]?.coordRange as readonly number[] | undefined;
     const [from, to] = [Number(range?.[0]), Number(range?.[1])];
-    if (Number.isFinite(from) && Number.isFinite(to) && to - from > DAY_MS / 2) select([from, to]);
+    if (Number.isFinite(from) && Number.isFinite(to) && to - from > stepMs / 2) select([from, to]);
   }
 
   /** Each time the chart is drawn, in the language of the page: a drag selects, a click selects a block; what it showed and what was selected come back. */
@@ -358,11 +455,11 @@
       const at = [event.offsetX, event.offsetY];
       if (!drawn.containPixel({ gridIndex: 0 }, at)) return;
       const time = Number(drawn.convertFromPixel({ xAxisIndex: 0 }, event.offsetX));
-      const block = blocks.filter((one) => msOf(one.start) <= time + (size * DAY_MS) / 2).at(-1);
+      const block = blocks.filter((one) => msOf(one.start) <= time + (msOf(one.end) - msOf(one.start)) / 2).at(-1);
       if (block) select([msOf(block.start), msOf(block.start) + 1]);
     });
     if (shown) showDays(shown);
-    else shown = windowAt ?? firstWindow(blocks);
+    else shown = shownOf(windowAt ?? firstWindow(blocks));
     if (selected) select(selected.range);
     drawLane();
     if (!restored) {
@@ -382,14 +479,23 @@
     zoomInto(part.kind, { from: part.from, to: part.to }, false);
   }
 
-  /** Zoom into this: the query of what the chart shows, or of what is selected (DEC-ED-86). */
+  /**
+   * Zoom into this: the query of what the chart shows, or of what is selected (DEC-ED-86). Selected weeks or months are
+   * named as such, and counted per period and per group (DEC-ED-123 (5)).
+   */
   function zoomInto(kind: 'view' | 'sel', stretch: Stretch, run = true): void {
+    if (periodic && kind === 'sel') {
+      const count = days.filter((one) => one.start >= stretch.from && one.start <= stretch.to).length;
+      const period = periodsFinding(stretch.from, stretch.to, count);
+      onzoom?.({ label: t('edaV2.finding.sel', { period }), selection: selectionOf(field, stretch), perGroup: true }, { kind, from: stretch.from, to: stretch.to }, run);
+      return;
+    }
     const period = spanWords(stretch.from, stretch.to, language);
     onzoom?.({ label: t(kind === 'view' ? 'edaV2.finding.view' : 'edaV2.finding.sel', { period }), selection: selectionOf(field, stretch) }, { kind, from: stretch.from, to: stretch.to }, run);
   }
 
   /** Drawn per another block size: what the chart shows starts again from its last 365 points. */
-  function drawPer(next: VolumeBlock): void {
+  function drawPer(next: DrawnSize): void {
     windowAt = null;
     shown = null;
     zoomedOn = null;
@@ -397,11 +503,14 @@
     size = next;
   }
 
-  /** Zoom in on a strange case (DEC-ED-85): drawn per day, the case and a quarter of its length around it, the case selected. */
+  /**
+   * Zoom in on a strange case (DEC-ED-85): drawn per day, the case and a quarter of its length around it, the case
+   * selected; per week or per month the same in its periods, at least 7 of them on either side (DEC-ED-123 (4)).
+   */
   async function zoomIn(index: number): Promise<void> {
     const one = result.strange[index];
     if (!one) return;
-    const around = caseWindow(one, firstDay, lastDay);
+    const around = caseWindow(one, firstDay, lastDay, unit);
     if (size !== 1) {
       drawPer(1);
       windowAt = around;
@@ -418,45 +527,96 @@
     if (opening) showDays(opening);
     select(null);
   }
+
+  // A selection of weeks or months under the chart (DEC-ED-123): its periods and its rows, 0 too, and its query per period
+  // and per group.
+  const periodCounts = (one: ChartSelection) =>
+    [t('edaV2.sel.steps', { unit: one.unit, count: one.count }), t('edaV2.sel.rows', { count: one.rows }), ...(one.current ? [t('edaV2.sel.current', { unit: one.unit })] : [])].join(' · ');
+  const groupsWords = $derived(groups.filter((one) => one !== field).join(', '));
 </script>
 
 <div class="vt">
   <p class="says">
-    <b>{t('edaV2.vt.says.head', { days: days.length, first: dayWords(firstDay, language), last: lastDay === result.today ? t('edaV2.today') : dayWords(lastDay, language), empty: empty.length, list: emptyList })}</b>
-    {#if result.usual}{t('edaV2.vt.says.usual', { p25: fmt(result.usual.p25), p75: fmt(result.usual.p75) })}{/if}
-    {t('edaV2.vt.says.cases', { count: result.strange.length })}
+    {#if periodic}
+      <b
+        >{t('edaV2.vt.p.says.head', {
+          unit: per,
+          count: days.length,
+          first: periodWords(firstDay),
+          last: periodWords(lastDay),
+          current: open ? 'yes' : 'no',
+          empty: empty.length,
+          list: periodsEmpty,
+        })}</b
+      >
+      {#if result.usual}{t('edaV2.vt.p.says.usual', { unit: per, usual: between(result.usual.p25, result.usual.p75) })}{/if}
+      {t('edaV2.vt.p.says.cases', { unit: per, count: result.strange.length })}
+    {:else}
+      <b>{t('edaV2.vt.says.head', { days: days.length, first: dayWords(firstDay, language), last: lastDay === result.today ? t('edaV2.today') : dayWords(lastDay, language), empty: empty.length, list: emptyList })}</b>
+      {#if result.usual}{t('edaV2.vt.says.usual', { p25: fmt(result.usual.p25), p75: fmt(result.usual.p75) })}{/if}
+      {t('edaV2.vt.says.cases', { count: result.strange.length })}
+    {/if}
   </p>
 
   <div class="box">
+    {#if periodic && result.stepFound}
+      {@const found = result.stepFound}
+      <!-- The step it is counted per, as Date range says its step, with its evidence (DEC-ED-120, DEC-ED-123 (2)). -->
+      <div class="step">
+        <span class="meta">{t('edaV2.dr.step')}</span>
+        <span class="stepchip">{t('edaV2.dr.step.chip', { step: unit, weekdays: t('edaV2.dr.weekdays', { day: weekdayOf(result) }), timed: 'no' })}</span>
+        <span>{t('edaV2.vt.step.evidence', { all: found.onStep === found.days ? 'yes' : 'no', on: fmt(found.onStep), days: fmt(found.days), unit: per, day: weekdayOf(result) })}</span>
+        <span class="meta then">{t('edaV2.vt.step.then', { unit: per })}</span>
+      </div>
+    {/if}
     <div class="tools">
       <span class="drawn">
         {t('edaV2.vt.drawn')}
         <span class="segs" role="group" aria-label={t('edaV2.vt.drawn.label')}>
-          {#each VOLUME_BLOCKS as one (one)}
-            <button type="button" class="seg" class:on={size === one} aria-pressed={size === one} onclick={() => size !== one && drawPer(one)}>{t('edaV2.vt.per', { days: one })}</button>
+          {#each volumeBlocksOf(unit) as one (one)}
+            <button type="button" class="seg" class:on={size === one} aria-pressed={size === one} onclick={() => size !== one && drawPer(one)}
+              >{periodic ? t('edaV2.vt.p.per', { size: one, unit: per }) : t('edaV2.vt.per', { days: one })}</button
+            >
           {/each}
         </span>
       </span>
-      <span class="legend"><span><i></i>{t('edaV2.vt.legend.rows')}</span><span><i class="dash"></i>{t('edaV2.vt.legend.today')}</span></span>
+      {#if periodic}
+        {@const tail = blocks.at(-1)}
+        <!-- The dashed tail only when the last block is not complete: this week, or not a whole block (DEC-ED-123 (6)). -->
+        <span class="legend"
+          ><span><i></i>{t('edaV2.vt.legend.rows')}</span>{#if tail && !tail.complete}<span><i class="dash"></i>{t('edaV2.vt.p.legend.tail', { tail: open ? 'current' : 'part', unit: per })}</span
+            >{/if}</span
+        >
+      {:else}
+        <span class="legend"><span><i></i>{t('edaV2.vt.legend.rows')}</span><span><i class="dash"></i>{t('edaV2.vt.legend.today')}</span></span>
+      {/if}
       <span class="right">
-        {#if zoomedOn !== null}<Button variant="outline" onclick={back}><Icon name="arrow-counter-clockwise" />{t('edaV2.vt.back')}</Button>{/if}
+        {#if zoomedOn !== null}
+          <Button variant="outline" onclick={back}
+            ><Icon name="arrow-counter-clockwise" />{periodic ? t('edaV2.vt.p.back', { all: days.length <= 365 ? 'yes' : 'no', count: days.length, unit: per }) : t('edaV2.vt.back')}</Button
+          >
+        {/if}
         {#if onzoom && view}
           {@const at = view}
-          <Button title={t('edaV2.vt.zoom.title')} onclick={() => zoomInto('view', at)}><Icon name="magnifying-glass-plus" />{t('edaV2.vt.zoom', { period: spanWords(at.from, at.to, language) })}</Button>
+          <Button title={periodic ? t('edaV2.vt.p.zoom.title', { unit: per }) : t('edaV2.vt.zoom.title')} onclick={() => zoomInto('view', at)}
+            ><Icon name="magnifying-glass-plus" />{t('edaV2.vt.zoom', { period: spanWords(at.from, at.to, language) })}</Button
+          >
         {/if}
       </span>
     </div>
     {#if notes}
       <Chart {option} {description} height={400} onready={ready} onbrushend={brushed} ondatazoom={zoomed} onclick={clicked} onmouseover={pointed} onmouseout={left} />
     {:else}
-      <span class="ctitle">{t('edaV2.vt.chart.title', { days: size })}</span>
+      <span class="ctitle">{chartTitle}</span>
       <Chart {option} {description} height={330} onready={ready} onbrushend={brushed} ondatazoom={zoomed} />
     {/if}
     <EdaSelectionBar
       {field}
       {fields}
       selection={selected}
-      hint={t('edaV2.sel.hint.volume', { note: note ? 'yes' : 'no' })}
+      hint={periodic ? t('edaV2.vt.p.sel.hint', { unit: per, note: note ? 'yes' : 'no' }) : t('edaV2.sel.hint.volume', { note: note ? 'yes' : 'no' })}
+      counts={periodic ? periodCounts : undefined}
+      zoomTitle={periodic ? t('edaV2.vt.p.sel.zoom.title', { unit: per, grouped: groupsWords ? 'yes' : 'no', groups: groupsWords }) : undefined}
       zoom={onzoom && selected ? () => selected && zoomInto('sel', selected) : undefined}
       digHref={selected && digHref ? digHref(selectionOf(field, selected)) : undefined}
       onclear={() => select(null)}
@@ -484,7 +644,7 @@
             <tbody>
               {#each result.numbers as one (one.days)}
                 <tr class:on={one.days === size}>
-                  <th scope="row">{t('edaV2.vt.numbers.block', { days: one.days })}</th>
+                  <th scope="row">{periodic ? t('edaV2.vt.p.numbers.block', { size: one.days, unit: per }) : t('edaV2.vt.numbers.block', { days: one.days })}</th>
                   <td>{fmt(one.average, 1)}</td>
                   <td>± {fmt(one.sd, 1)} · {fmt(one.average > 0 ? (one.sd / one.average) * 100 : 0)}%</td>
                   <td>{fmt(one.p25)}</td>
@@ -496,12 +656,12 @@
           </table>
         </div>
       {:else}
-        <p class="empty">{t('edaV2.vt.numbers.none')}</p>
+        <p class="empty">{periodic ? t('edaV2.vt.p.numbers.none', { unit: per }) : t('edaV2.vt.numbers.none')}</p>
       {/if}
     </section>
     <section class="half" aria-label={t('edaV2.vt.cases')}>
       <h3>{t('edaV2.vt.cases')}</h3>
-      <span class="meta">{t('edaV2.vt.cases.about')}</span>
+      <span class="meta">{periodic ? t('edaV2.vt.p.cases.about', { unit: per }) : t('edaV2.vt.cases.about')}</span>
       <div class="chips" role="group" aria-label={t('edaV2.vt.cases.show')}>
         {#each ['all', 'higher', 'lower', 'none'] as const as kind (kind)}
           <button type="button" class="chip" class:on={filter === kind} aria-pressed={filter === kind} onclick={() => (filter = kind)}>{t('edaV2.vt.filter', { kind, count: casesOf(result.strange, kind).length })}</button>
@@ -512,7 +672,7 @@
           {@const index = result.strange.indexOf(one)}
           {@const words = caseWords(one)}
           {@const outside = view !== null && (one.until < view.from || one.from > view.to)}
-          {@const looked = noteOn(lane.drawn, { from: one.from, to: one.until }, 'volumeOverTime', field)}
+          {@const looked = noteOn(lane.drawn, wholePeriods(result, { from: one.from, to: one.until }), 'volumeOverTime', field)}
           <li class="case" class:on={zoomedOn === index}>
             <div class="caset">
               <b>{words.title}</b>
@@ -550,6 +710,12 @@
   .legend i.dash { border-top-style: dashed; }
   .right { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
   .ctitle { display: block; margin: 10px 0 0 52px; font-size: var(--text-meta); color: var(--text-secondary); }
+
+  /* The step a week or a month is counted per, at the top of the chart frame (edav2-volume.css, .vt-step). */
+  .step { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 -12px 10px; padding: 2px 16px 10px; border-bottom: 1px solid var(--tint-hover); font-size: var(--text-small); }
+  .step .meta { color: var(--text-muted); font-size: var(--text-meta); }
+  .step .then { margin-left: auto; }
+  .stepchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); font-size: var(--text-meta); font-weight: var(--weight-medium); }
 
   /* Two halves under the chart, one under the other where the result is too narrow for the table of numbers. */
   .halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }

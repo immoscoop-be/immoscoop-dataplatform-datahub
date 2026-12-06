@@ -16,8 +16,10 @@ import {
   monthSpanWords,
   msOf,
   nextStep,
+  lastDayOf,
   noteOn,
   notePeriod,
+  pairWords,
   recentSteps,
   selectionOf,
   spanWords,
@@ -26,6 +28,7 @@ import {
   volumeSelection,
   weekOf,
   windowDays,
+  wholePeriods,
 } from './edaV2Results.js';
 
 // What the charts of Volume over time and Date range in edaV2 are made of (DEC-ED-81 to DEC-ED-94): the points and the
@@ -143,6 +146,53 @@ const WEEKS: DateRangeV2 = {
   ],
   limit: 'twoWeeks',
 };
+
+/** Ten weeks counted from their Thursdays, the last holding today: 30 rows a week, none in the week of 29 Oct. */
+const THURSDAYS = Array.from({ length: 10 }, (_, index) => addDays('2026-10-01', index * 7)).map((start) => ({ start, rows: start === '2026-10-29' ? 0 : 30 }));
+const PER_WEEK: VolumeV2 = {
+  ...VOLUME,
+  unit: 'week',
+  periods: THURSDAYS,
+  empty: ['2026-10-29'],
+  current: '2026-12-03',
+  strange: [{ kind: 'none', from: '2026-10-29', until: '2026-10-29', days: 1, rows: 0, usual: { p25: 30, median: 30, p75: 30 }, score: 4 }],
+  stepFound: { weekday: 4, days: 9, onStep: 9 },
+};
+
+describe('the chart of Volume over time per week or per month (DEC-ED-120, DEC-ED-123)', () => {
+  it('draws blocks of 1 to 4 periods from the first, the last not a whole one or holding today', () => {
+    expect(drawnBlocks(PER_WEEK, 1).map((one) => [one.start, one.end, one.rows, one.complete]).slice(-2)).toEqual([
+      ['2026-11-26', '2026-12-03', 30, true],
+      ['2026-12-03', '2026-12-10', 30, false],
+    ]);
+    expect(drawnBlocks(PER_WEEK, 4).map((one) => [one.start, one.end, one.rows, one.complete])).toEqual([
+      ['2026-10-01', '2026-10-29', 120, true],
+      ['2026-10-29', '2026-11-26', 90, true],
+      ['2026-11-26', '2026-12-24', 60, false],
+    ]);
+    // Its last day is that of its last week, today at the most.
+    expect(lastDayOf(PER_WEEK)).toBe(TODAY);
+    expect(lastDayOf({ ...PER_WEEK, today: '2026-12-31' })).toBe('2026-12-09');
+  });
+
+  it('selects whole periods by their first days, and zooms in on a case with at least 7 periods on either side', () => {
+    const blocks = drawnBlocks(PER_WEEK, 1);
+    const selection = volumeSelection(PER_WEEK, blocks, msOf('2026-10-30'), msOf('2026-11-06'));
+    expect(selection).toMatchObject({ from: '2026-10-29', to: '2026-11-05', unit: 'week', count: 2, rows: 30, current: false });
+    expect(volumeSelection(PER_WEEK, blocks, msOf('2026-12-04'), msOf('2026-12-05'))).toMatchObject({ from: '2026-12-03', to: '2026-12-03', count: 1, current: true });
+    expect(caseWindow(PER_WEEK.strange[0]!, '2026-10-01', '2026-12-03', 'week')).toEqual({ from: '2026-10-01', to: '2026-12-03' });
+    expect(caseWindow({ ...PER_WEEK.strange[0]!, from: '2025-07-21', until: '2025-07-28', days: 2 }, '2020-10-26', '2026-11-02', 'week')).toEqual({ from: '2025-06-02', to: '2025-09-15' });
+    // A month case and its months.
+    expect(caseWindow({ ...PER_WEEK.strange[0]!, from: '2025-03-01', until: '2025-03-01', days: 1 }, '2020-01-01', '2026-12-01', 'month')).toEqual({ from: '2024-08-01', to: '2025-10-01' });
+  });
+
+  it('widens days to the whole periods they touch, and names two periods with and', () => {
+    expect(wholePeriods(PER_WEEK, { from: '2026-10-30', to: '2026-11-06' })).toEqual({ from: '2026-10-29', to: '2026-11-11' });
+    expect(wholePeriods({ ...PER_WEEK, unit: 'month' }, { from: '2026-10-30', to: '2026-11-06' })).toEqual({ from: '2026-10-01', to: '2026-11-30' });
+    expect(wholePeriods(VOLUME, { from: '2026-10-30', to: '2026-11-06' })).toEqual({ from: '2026-10-30', to: '2026-11-06' });
+    expect(pairWords('2025-07-21', '2025-07-28', 'en', 'and')).toBe('21 and 28 Jul 2025');
+  });
+});
 
 describe('the lane of Notes over the chart of Volume over time (DEC-UX-420)', () => {
   type Lane = Parameters<typeof laneOf>[0][number] & { code: string; origin: Note['origin'] };

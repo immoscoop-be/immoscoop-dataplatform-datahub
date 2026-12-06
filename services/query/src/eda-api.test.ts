@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { cut, edaKeyOf, parseEdaQuery, parseProbeRun, reasonOf, recordsOf } from './eda-api.js';
 
@@ -161,6 +162,25 @@ describe('the query of an EDA-Probe, opened from the EDA, in a request (TR-ED-13
     expect(keyOf({ label: 'A band', selection: { where: [] }, relation: { right: null, kind: 'band', left: { to: 3, from: 1 } } })).toBe(
       keyOf({ label: 'A band', selection: { where: [] }, relation: { kind: 'band', left: { from: 1, to: 3 }, right: null } }),
     );
+  });
+
+  it('keeps selected periods of Volume over time counted per group, another query than the same periods alone (DEC-ED-123 (5))', () => {
+    const weeks = { label: 'the weeks of 21 and 28 Jul 2025', selection: { where: [{ kind: 'range', field: 'week_start', from: '2025-07-21', before: '2025-07-29' }] } };
+    const volume = (value: unknown) => parseEdaQuery({ ...asked, origin: { ...origin, probe: 'volumeOverTime', field: 'week_start', finding: value } });
+    const keyOf = (value: unknown) => {
+      const parsed = volume(value);
+      if (typeof parsed === 'string') throw new Error(parsed);
+      return edaKeyOf(parsed.origin);
+    };
+    expect(volume({ ...weeks, perGroup: true })).toMatchObject({ origin: { finding: { ...weeks, perGroup: true } } });
+    // Left out, it stays out: a finding made before it keeps its key.
+    expect(volume(weeks)).not.toMatchObject({ origin: { finding: { perGroup: expect.anything() } } });
+    const alone = keyOf(weeks);
+    expect(alone).toBe(`${RESOURCE}:volumeOverTime:week_start:${createHash('sha256').update(JSON.stringify(weeks.selection)).digest('hex')}`);
+    expect(keyOf({ ...weeks, perGroup: true })).not.toBe(alone);
+    expect(keyOf({ perGroup: true, ...weeks, label: 'another label' })).toBe(keyOf({ ...weeks, perGroup: true }));
+    expect(volume({ ...weeks, perGroup: false })).toBe('perGroup is true, on a finding that is no relation, or left out.');
+    expect(volume({ label: 'Without a row', selection: { where: [] }, relation: { kind: 'none' }, perGroup: true })).toBe('perGroup is true, on a finding that is no relation, or left out.');
   });
 
   it('cuts a name to its most, never in the middle of a character', () => {

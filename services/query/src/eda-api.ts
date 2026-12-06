@@ -114,16 +114,18 @@ function conditionIn(value: unknown, place: number): RowCondition | string {
 }
 
 /**
- * The finding of a query opened from the EDA, by its shape: its label, and its selection of 1 to 10 conditions; or, for
- * Relationships hold, the part of the relationship it names, with the whole table as its selection (TR-ED-16).
+ * The finding of a query opened from the EDA, by its shape: its label, and its selection of 1 to 10 conditions, with
+ * `perGroup` for selected periods of Volume over time counted per group (DEC-ED-123 (5)); or, for Relationships hold,
+ * the part of the relationship it names, with the whole table as its selection (TR-ED-16).
  */
 function findingIn(value: unknown): Finding | null | string {
   if (value === null) return null;
   if (typeof value !== 'object' || Array.isArray(value)) return 'origin.finding is { label, selection }, or null.';
-  const { label, selection, relation, ...rest } = value as Record<string, unknown>;
+  const { label, selection, relation, perGroup, ...rest } = value as Record<string, unknown>;
   const unknown = Object.keys(rest)[0];
   if (unknown !== undefined) return `A finding has no ${unknown}.`;
   if (typeof label !== 'string' || label.trim() === '' || label.trim().length > 200) return 'The label of a finding has 1 to 200 characters.';
+  if (perGroup !== undefined && (perGroup !== true || relation !== undefined)) return 'perGroup is true, on a finding that is no relation, or left out.';
   if (relation !== undefined) {
     const part = parseRelationFinding(relation);
     if (typeof part === 'string') return part;
@@ -142,7 +144,7 @@ function findingIn(value: unknown): Finding | null | string {
     if (typeof condition === 'string') return condition;
     conditions.push(condition);
   }
-  return { label: label.trim(), selection: { where: conditions } };
+  return { label: label.trim(), selection: { where: conditions }, ...(perGroup ? { perGroup: true as const } : {}) };
 }
 
 /** Where a query opened from the EDA came from, by its shape; a string says what does not fit. */
@@ -184,10 +186,16 @@ export function parseEdaQuery(body: unknown): Required<EdaQueryRequest> | string
 /**
  * The one query of an EDA-Probe opened from the EDA (DEC-ED-43): per Resource, EDA-Probe, field (none for all its
  * fields) and finding, the finding by a hash of its selection as parsed, its keys in one order; a finding of
- * Relationships hold by its selection and the part of the relationship it names together (TR-ED-16).
+ * Relationships hold by its selection and the part of the relationship it names together (TR-ED-16); one counted per
+ * group by its selection and that together (DEC-ED-123 (5)), so that it is another query than the same periods counted
+ * per period alone, and a key made before it stays as it was.
  */
 export function edaKeyOf(origin: Pick<EdaOrigin, 'resource' | 'probe' | 'field' | 'finding'>): string {
-  const what = origin.finding?.relation ? { selection: origin.finding.selection satisfies Selection, relation: origin.finding.relation } : origin.finding?.selection;
+  const what = origin.finding?.relation
+    ? { selection: origin.finding.selection satisfies Selection, relation: origin.finding.relation }
+    : origin.finding?.perGroup
+      ? { selection: origin.finding.selection, perGroup: true }
+      : origin.finding?.selection;
   const finding = origin.finding ? createHash('sha256').update(JSON.stringify(what)).digest('hex') : '';
   return `${origin.resource}:${origin.probe}:${origin.field ?? ''}:${finding}`;
 }
