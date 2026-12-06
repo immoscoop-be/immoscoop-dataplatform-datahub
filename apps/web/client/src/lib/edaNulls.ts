@@ -1,10 +1,12 @@
-// The result of Nulls in edaV2, on the page of a cell (DEC-ED-95 to DEC-ED-105, DEC-ED-109 to DEC-ED-112): what its
-// treemap, its table Per Key Field and its selections are made of, worked out from the result eda gave, without words.
+// The result of Nulls in edaV2, on the page of a cell (DEC-ED-95 to DEC-ED-105, DEC-ED-109 to DEC-ED-112, DEC-ED-116):
+// what its treemap, its table Per Key Field, its selections and the Notes on its tiles are made of, worked out from the
+// result eda gave, without words.
 // The words are the screen's own (EdaNullsV2.svelte), from the translation files. The figures, the tiles, their shares
 // and shades and how much each box differs, are eda's (services/eda/src/probes/nulls.ts, TR-ED-24): this module only
 // draws and selects them, as the prototype does (docs/design/screens/edav2-nulls.js).
 
 import { addDays, type NullsBox, type NullsTile, type RowCondition, type Selection } from '@datahub/contracts/eda';
+import { type Note, NOTE_TYPES } from '@datahub/contracts/notes';
 import { type Condition, type ConditionValue, type FilterField, kindOf, type ValueKind } from '@datahub/contracts/row-filter';
 
 /**
@@ -89,40 +91,48 @@ function edaValue(value: string | boolean, kind: ValueKind | null): string | num
 }
 
 /**
- * The conditions of the Row filter for a tile, read as a sentence under the treemap (DEC-ED-79, DEC-ED-98): the field is
- * empty, and the tile holds. A value is that value, an empty value is empty, a fork is between its first and its last
- * day, a bin from its lower bound and below its upper bound, a bin open at both ends any value, the rest none of the
- * values shown. A float is never equal,
- * a list of exact decimals no list: for them, between the value and itself, and not each value shown.
+ * The conditions of the Row filter for the value of a tile alone, without the field being empty: what a Note on the tile
+ * holds on, and what a Note must hold on to mark it (DEC-ED-116). A value is that value, an empty value is empty, a fork
+ * is between its first and its last day, a bin from its lower bound and below its upper bound, a bin open at both ends
+ * any value, the rest none of the values shown. A float is never equal, a list of exact decimals no list: for them,
+ * between the value and itself, and not each value shown.
  */
-export function tileConditions(field: string, key: string, tile: NullsTile, fields: readonly FilterField[]): Condition[] {
+export function valueConditions(key: string, tile: NullsTile, fields: readonly FilterField[]): Condition[] {
   const type = fields.find((one) => one.name === key)?.type ?? 'STRING';
   const kind = kindOf(type);
-  const empty: Condition = { field, operator: 'isNull', values: [] };
   switch (tile.kind) {
     case 'empty':
-      return [empty, { field: key, operator: 'isNull', values: [] }];
+      return [{ field: key, operator: 'isNull', values: [] }];
     case 'value': {
       const value = filterValue(tile.value, kind);
-      return [empty, kind === 'float' ? { field: key, operator: 'between', values: [value, value] } : { field: key, operator: 'eq', values: [value] }];
+      return [kind === 'float' ? { field: key, operator: 'between', values: [value, value] } : { field: key, operator: 'eq', values: [value] }];
     }
     case 'rest': {
       const shown = tile.shown.map((one) => filterValue(one, kind));
-      if (kind === 'text' || kind === 'int') return [empty, { field: key, operator: 'notIn', values: shown }];
-      return [empty, ...shown.map((one): Condition => ({ field: key, operator: 'ne', values: [one] }))];
+      if (kind === 'text' || kind === 'int') return [{ field: key, operator: 'notIn', values: shown }];
+      return shown.map((one): Condition => ({ field: key, operator: 'ne', values: [one] }));
     }
     case 'fork':
-      return [empty, { field: key, operator: 'between', values: [tile.from, lastDayOf(tile)] }];
+      return [{ field: key, operator: 'between', values: [tile.from, lastDayOf(tile)] }];
     case 'bin':
       // One bin, without a cut: every row with a value.
-      if (tile.from === null && tile.before === null) return [empty, { field: key, operator: 'notNull', values: [] }];
+      if (tile.from === null && tile.before === null) return [{ field: key, operator: 'notNull', values: [] }];
       return [
-        empty,
         ...(tile.from === null ? [] : [{ field: key, operator: 'ge', values: [numberValue(tile.from, kind)] } satisfies Condition]),
         ...(tile.before === null ? [] : [{ field: key, operator: 'lt', values: [numberValue(tile.before, kind)] } satisfies Condition]),
       ];
   }
 }
+
+/**
+ * The conditions of the Row filter for a tile, read as a sentence under the treemap (DEC-ED-79, DEC-ED-98): the field is
+ * empty, and the value of the tile holds. Zoom into this and the selection bar read these, as they show the empty rows
+ * themselves (DEC-ED-116).
+ */
+export const tileConditions = (field: string, key: string, tile: NullsTile, fields: readonly FilterField[]): Condition[] => [
+  ...emptyConditions(field),
+  ...valueConditions(key, tile, fields),
+];
 
 /**
  * The same rows as a selection of eda, for the query of a tile and for Dig into (TR-ED-13, FR-ED-20): the field empty,
@@ -152,6 +162,34 @@ export const emptySelection = (field: string): Selection => ({ where: [{ kind: '
 
 /** The conditions of the Row filter for the few empty rows: the field is empty. */
 export const emptyConditions = (field: string): Condition[] => [{ field, operator: 'isNull', values: [] }];
+
+// ----------------------------------------------------------------------------------------------------------------
+// The sign of a Note on a tile (DEC-ED-113, DEC-ED-116, edav2-nulls.js)
+
+/** A condition as it is compared: its field, its operator and its values as text, a list of values in any order. */
+function conditionKey(condition: Condition): string {
+  const values = condition.values.map(String);
+  return JSON.stringify([condition.field, condition.operator, condition.operator === 'in' || condition.operator === 'notIn' ? values.sort() : values]);
+}
+
+/**
+ * Whether two Scopes hold on the same rows as they are written: the same conditions, each its field, its operator and its
+ * values compared as text, in any order. One condition more or less, and they are not the same.
+ */
+export function sameScope(a: readonly Condition[], b: readonly Condition[]): boolean {
+  if (a.length !== b.length) return false;
+  const left = a.map(conditionKey).sort();
+  const right = b.map(conditionKey).sort();
+  return left.every((key, at) => key === right[at]);
+}
+
+/**
+ * The Notes that mark a tile (DEC-ED-116): those whose Scope is the value of the tile alone, its conditions exactly those
+ * of the value, the strongest first, an Issue, then a Gap, then an Observation, each kind in the order given.
+ */
+export function notesOnTile<N extends Pick<Note, 'type' | 'conditions'>>(notes: readonly N[], conditions: readonly Condition[]): N[] {
+  return notes.filter((note) => sameScope(note.conditions, conditions)).sort((a, b) => NOTE_TYPES.indexOf(a.type) - NOTE_TYPES.indexOf(b.type));
+}
 
 /** What is selected on the treemap (DEC-ED-98): a tile of a Key Field, by its key. */
 export interface NullsSelection {

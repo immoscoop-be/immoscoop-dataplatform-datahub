@@ -17,12 +17,13 @@ import type { IconName } from '../foundations/icons.js';
 
 /**
  * The look of a type (DEC-UX-423): an Issue red with a filled warning, a Gap slate with a dashed circle, an Observation
- * grey with an eye; once no longer in force, its icon without its fill.
+ * grey with an eye; once no longer in force, its icon without its fill. `colour` is the token of its colour, for what
+ * draws a Note outside CSS, such as a chart, which reads it from the page (DEC-UX-420).
  */
-export const NOTE_LOOK: Readonly<Record<NoteType, { icon: IconName; past: IconName; tone: 'iss' | 'gap' | 'obs' }>> = {
-  issue: { icon: 'warning-fill', past: 'warning', tone: 'iss' },
-  gap: { icon: 'circle-dashed', past: 'circle-dashed', tone: 'gap' },
-  observation: { icon: 'eye-fill', past: 'eye', tone: 'obs' },
+export const NOTE_LOOK: Readonly<Record<NoteType, { icon: IconName; past: IconName; tone: 'iss' | 'gap' | 'obs'; colour: `--${string}` }>> = {
+  issue: { icon: 'warning-fill', past: 'warning', tone: 'iss', colour: '--signal-urgent' },
+  gap: { icon: 'circle-dashed', past: 'circle-dashed', tone: 'gap', colour: '--col-slate' },
+  observation: { icon: 'eye-fill', past: 'eye', tone: 'obs', colour: '--text-secondary' },
 };
 
 /** The order in which the kinds are chosen for a new Note: from what simply is, to what needs fixing. */

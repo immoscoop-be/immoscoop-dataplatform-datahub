@@ -316,7 +316,7 @@ export default {
   'note.table.inForce': 'In force',
   'note.table.inForce.meta': 'what holds now',
   'note.table.history': 'History',
-  'note.table.history.meta': 'fixed Issues, closed Gaps',
+  'note.table.history.meta': 'fixed Issues, closed Gaps and removed Notes',
   'note.table.all': 'All',
   'note.table.all.meta': 'both',
   'note.table.onField': 'On a field',

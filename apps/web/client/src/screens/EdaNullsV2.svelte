@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { NullsBox, NullsTile, NullsV2, Selection } from '@datahub/contracts/eda';
   import type { TypeRole } from '@datahub/contracts/model-types';
+  import { type Note, NOTE_PREFIX, NOTE_TYPES, type NoteType } from '@datahub/contracts/notes';
   import { baseType, type Condition, type FilterField } from '@datahub/contracts/row-filter';
+  import { NOTE_LOOK } from '@datahub/ui/components/notes.js';
   import { withOpacity } from '@datahub/ui/foundations/chartTheme.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import Sentence from '@datahub/ui/foundations/Sentence.svelte';
@@ -20,6 +22,7 @@
     leanOf,
     loudOf,
     monthsOf,
+    notesOnTile,
     NULLS_HUES,
     type NullsHue,
     type NullsSelection,
@@ -29,6 +32,7 @@
     tileKey,
     tileOf,
     tileSelection,
+    valueConditions,
   } from '../lib/edaNulls.js';
   import { monthSpanWords } from '../lib/edaV2Results.js';
   import type { EdaPart } from '../lib/routes.js';
@@ -44,8 +48,14 @@
    * a tile selects it (DEC-ED-98), read as a condition of the Row filter with what to do next (DEC-ED-79); under it the
    * table Per Key Field (DEC-ED-100). Under 30 empty rows, the rows themselves; without any, only the sentence (DEC-ED-102).
    * The figures are eda's (TR-ED-24). The proposed Issue gives the `issue` snippet the sentence it proposes, which Write
-   * this Issue takes as its title. The Note sign on a tile and the Notes lane are not drawn here (DEC-ED-113): a tile keeps
-   * its key, so that a mark can be added to it.
+   * this Issue takes as its title.
+   *
+   * Given the Notes the Notes table under it lists, a Note whose Scope is the value of a tile alone marks that tile with
+   * its sign (DEC-ED-113, DEC-ED-116): its Note Code as a small chip on paper in the colour of its kind, the strongest
+   * first when several hold on one tile and the others counted, its kind alone on a tile too small to name; the tooltip of
+   * the tile names the code and the title of each. In the overview as in the zoom; a click on the tile zooms or selects as
+   * before, as the chip is no button of its own: a Note opens from the Notes table. Write a Note on a tile gives the
+   * `note` snippet that Scope, the value of the tile alone: the Note is about the field, which says it is empty there.
    */
   let {
     result,
@@ -57,6 +67,7 @@
     onzoom,
     onsettings,
     keyFieldsHref,
+    notes,
     note,
     issue,
   }: {
@@ -78,7 +89,12 @@
      * to group the empty rows by, the result points there (DEC-ED-115).
      */
     keyFieldsHref?: string;
-    /** Write a Note on the tile selected, in the selection bar. */
+    /** The Notes the Notes table under it lists: each whose Scope is the value of a tile alone marks it (DEC-ED-116); without them, none. */
+    notes?: readonly Note[];
+    /**
+     * Write a Note on the tile selected, in the selection bar: given the tile and the Scope of a Note on it, the conditions
+     * of its value alone, without the field being empty, which the selection bar and Zoom into this keep (DEC-ED-116).
+     */
     note?: Snippet<[NullsSelection, Condition[]]>;
     /** Write this Issue, the Issue Data Hub proposes (DEC-ED-104), given it in words: a Note the Owner confirms. */
     issue?: Snippet<[{ field: string; empty: number; role: TypeRole; title: string }]>;
@@ -135,6 +151,8 @@
       // White words on a loud colour, in both themes.
       onColour: read('--text-on-urgent', '#FFFFFF'),
       hues: Object.fromEntries(NULLS_HUES.map((hue) => [hue, read(hue, '#4A7698')])) as Record<NullsHue, string>,
+      // The colour of each kind of Note, for its sign on a tile (DEC-ED-116).
+      kinds: { issue: read(NOTE_LOOK.issue.colour, '#C4432F'), gap: read(NOTE_LOOK.gap.colour, '#4A7698'), observation: read(NOTE_LOOK.observation.colour, '#5E5852') } as Record<NoteType, string>,
     };
   });
   const faint = (colour: string, opacity: number): string => {
@@ -170,6 +188,18 @@
   }
   /** Words in the rich text of ECharts, where a brace starts a style. */
   const rich = (text: string) => text.replace(/[{}]/g, '');
+
+  // ----------------------------------------------------------------------------------------------------------------
+  // The Notes on a tile (DEC-ED-113, DEC-ED-116): those the Notes table lists whose Scope is the value of the tile alone,
+  // the strongest first. Its sign is the chip of the first, in the rich text style of its kind, the others counted; on a
+  // tile too small to name, its kind alone.
+  const notesOf = (key: string, tile: NullsTile): Note[] => (notes && notes.length > 0 ? notesOnTile(notes, valueConditions(key, tile, fields)) : []);
+  const signOf = (marks: readonly Note[], named: boolean): string => {
+    const first = marks[0];
+    if (!first) return '';
+    const style = NOTE_LOOK[first.type].tone;
+    return named ? `{${style}|${rich(first.code)}${marks.length > 1 ? ` +${marks.length - 1}` : ''}}` : `{${style}|${NOTE_PREFIX[first.type]}}`;
+  };
 
   // ----------------------------------------------------------------------------------------------------------------
   // What Data Hub says (DEC-ED-102, DEC-ED-104): how often it is empty, the role it holds, and the Key Field its empty
@@ -224,6 +254,9 @@
         const on = selected?.key === box.field && selected.tile === tileKey(tile);
         const empty = tile.kind === 'empty';
         const label = rich(labelOf(tile));
+        const named = tile.emptyShare >= (big ? LABEL_FROM.zoom : LABEL_FROM.overview);
+        const marks = notesOf(box.field, tile);
+        const sign = marks.length > 0 ? `${signOf(marks, true)}  ` : '';
         return {
           id: tileId(box.field, tile),
           name: labelOf(tile),
@@ -235,22 +268,26 @@
             // The empty value of the Key Field is hatched: a value of its own (DEC-ED-99).
             ...(empty ? { decal: { symbol: 'rect', symbolSize: 1, dashArrayX: [1, 0], dashArrayY: [3, 5], rotation: -Math.PI / 4, color: faint(colours.paper, 0.6) } } : {}),
           },
-          // In the overview a tile too small to read keeps its shade and its tooltip, without words (OP-ED-55).
+          // In the overview a tile too small to read keeps its shade and its tooltip, without words (OP-ED-55); the sign of a
+          // Note shows on it all the same, its kind alone, in the overview as in the zoom (DEC-ED-116).
           label: {
-            show: tile.emptyShare >= (big ? LABEL_FROM.zoom : LABEL_FROM.overview),
+            show: named || marks.length > 0,
             color: opacity > 0.5 && !empty ? colours.onColour : colours.text,
-            ...(empty ? { backgroundColor: faint(colours.paper, 0.92), borderRadius: 4, padding: [5, 8] } : {}),
+            ...(empty && named ? { backgroundColor: faint(colours.paper, 0.92), borderRadius: 4, padding: [5, 8] } : {}),
+            ...(named ? {} : { padding: [6, 6] }),
             formatter: () =>
-              big
-                ? `{n|${label}}\n{s|${rich(t('edaV2.nl.tile.es', { es: pct(tile.emptyShare) }))}}\n{s|${rich(t('edaV2.nl.tile.fs', { fs: pct(tile.filledShare) }))}}`
-                : `{n|${label}}\n{s|${rich(t('edaV2.nl.tile.share', { es: pct(tile.emptyShare), fs: pct(tile.filledShare) }))}}`,
+              !named
+                ? signOf(marks, false)
+                : big
+                  ? `${sign}{n|${label}}\n{s|${rich(t('edaV2.nl.tile.es', { es: pct(tile.emptyShare) }))}}\n{s|${rich(t('edaV2.nl.tile.fs', { fs: pct(tile.filledShare) }))}}`
+                  : `${sign}{n|${label}}\n{s|${rich(t('edaV2.nl.tile.share', { es: pct(tile.emptyShare), fs: pct(tile.filledShare) }))}}`,
           },
         };
       }),
     };
   }
 
-  /** The tooltip of a box or a tile: its rows and shares, and what a click does. */
+  /** The tooltip of a box or a tile: its rows and shares, the code and title of each Note on it, and what a click does. */
   function tip(params: unknown): string {
     const at = idOf((params as { data?: { id?: unknown } }).data?.id);
     const box = at ? boxOf(at.key) : undefined;
@@ -264,6 +301,7 @@
         t('edaV2.nl.tip.rows', { count: tile.empty, es: pct(tile.emptyShare) }),
         t('edaV2.nl.tip.filled', { fs: pct(tile.filledShare), more: more > 0 ? t('edaV2.nl.tip.more', { points: points(more) }) : t('edaV2.nl.tip.notMore') }),
       ],
+      notes: notesOf(box.field, tile).map((one) => ({ code: one.code, title: one.title, type: one.type })),
       hint: zoomKey === null ? t('edaV2.nl.tip.zoom', { key: box.field }) : t('edaV2.nl.tip.select'),
     });
   }
@@ -294,7 +332,17 @@
             padding: [7, 9],
             overflow: 'truncate',
             ellipsis: '…',
-            rich: { n: { fontSize: big ? 14 : 12.5, fontWeight: 600, lineHeight: big ? 20 : 17 }, s: { fontSize: big ? 12 : 11, lineHeight: 15 } },
+            rich: {
+              n: { fontSize: big ? 14 : 12.5, fontWeight: 600, lineHeight: big ? 20 : 17 },
+              s: { fontSize: big ? 12 : 11, lineHeight: 15 },
+              // The sign of a Note: a small chip on paper, its border and words in the colour of its kind (DEC-ED-116).
+              ...Object.fromEntries(
+                NOTE_TYPES.map((type) => [
+                  NOTE_LOOK[type].tone,
+                  { backgroundColor: colours.paper, color: colours.kinds[type], borderColor: colours.kinds[type], borderWidth: 1, borderRadius: 4, padding: [2, 5], fontSize: 10.5, fontWeight: 600, lineHeight: 16 },
+                ]),
+              ),
+            },
           },
           levels: [{ itemStyle: { color: colours.paper, borderColor: colours.paper, borderWidth: 0, gapWidth: 8 } }, { itemStyle: { borderWidth: 1.5, gapWidth: 2 } }, { itemStyle: { gapWidth: 0 } }],
           data: shown.map((box) => nodeOf(box, big)),
@@ -376,6 +424,12 @@
     return isNumber(name) && value.trim() !== '' && Number.isFinite(number) ? numberWords(number) : value;
   };
 </script>
+
+<!-- Write a Note on the tile selected: its Scope the value of the tile alone, without the field being empty (DEC-ED-116). -->
+{#snippet noteOnTile(one: NullsSelection)}
+  {@const tile = tileOf(boxOf(one.key), one.tile)}
+  {#if tile}{@render note?.(one, valueConditions(one.key, tile, fields))}{/if}
+{/snippet}
 
 <div class="nl">
   <p class="says">
@@ -472,7 +526,7 @@
         zoom={onzoom && selected ? () => selected && zoomInto(selected) : undefined}
         digHref={selected && selectedTile && digHref ? digHref(tileSelection(field, selected.key, selectedTile, fields)) : undefined}
         onclear={() => (selected = null)}
-        {note}
+        note={note ? noteOnTile : undefined}
       />
     </section>
 

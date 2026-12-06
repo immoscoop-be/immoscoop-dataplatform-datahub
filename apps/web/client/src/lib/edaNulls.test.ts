@@ -1,7 +1,24 @@
 import type { NullsBox, NullsTile } from '@datahub/contracts/eda';
-import type { FilterField } from '@datahub/contracts/row-filter';
+import type { Condition, FilterField } from '@datahub/contracts/row-filter';
 import { describe, expect, it } from 'vitest';
-import { emptyConditions, emptySelection, hueOf, leanOf, loudOf, monthsOf, opacityOf, shareDigits, tileConditions, tileKey, tileOf, tileSelection } from './edaNulls.js';
+import type { Note } from '@datahub/contracts/notes';
+import {
+  emptyConditions,
+  emptySelection,
+  hueOf,
+  leanOf,
+  loudOf,
+  monthsOf,
+  notesOnTile,
+  opacityOf,
+  sameScope,
+  shareDigits,
+  tileConditions,
+  tileKey,
+  tileOf,
+  tileSelection,
+  valueConditions,
+} from './edaNulls.js';
 
 const shares = { empty: 10, filled: 90, emptyShare: 0.1, filledShare: 0.01, shade: 0.3 };
 const FIELDS: FilterField[] = [
@@ -125,5 +142,63 @@ describe('a selection on the treemap of Nulls (DEC-ED-79, DEC-ED-98)', () => {
       value: '12345678901234567.25',
     });
     expect(tileSelection('asking_price', 'score', { kind: 'value', value: '0.5', ...shares }, FIELDS).where[1]).toEqual({ kind: 'equals', field: 'score', value: 0.5 });
+  });
+});
+
+describe('the sign of a Note on a tile of Nulls (DEC-ED-116)', () => {
+  type Marked = Pick<Note, 'code' | 'type' | 'conditions'>;
+  const note = (code: string, type: Note['type'], conditions: Note['conditions']): Marked => ({ code, type, conditions });
+
+  it('holds on the value of the tile alone, without the field being empty, which the selection adds', () => {
+    const app: NullsTile = { kind: 'value', value: 'app', ...shares };
+    expect(valueConditions('lead_source', app, FIELDS)).toEqual([{ field: 'lead_source', operator: 'eq', values: ['app'] }]);
+    expect(tileConditions('asking_price', 'lead_source', app, FIELDS)).toEqual([{ field: 'asking_price', operator: 'isNull', values: [] }, ...valueConditions('lead_source', app, FIELDS)]);
+    expect(valueConditions('lead_source', { kind: 'empty', ...shares }, FIELDS)).toEqual([{ field: 'lead_source', operator: 'isNull', values: [] }]);
+    expect(valueConditions('loan_amount', { kind: 'bin', from: 100000, before: 200000, ...shares }, FIELDS)).toEqual([
+      { field: 'loan_amount', operator: 'ge', values: ['100000'] },
+      { field: 'loan_amount', operator: 'lt', values: ['200000'] },
+    ]);
+    expect(valueConditions('loan_amount', { kind: 'rest', values: 4, shown: ['100.5', '7'], ...shares }, FIELDS)).toEqual([
+      { field: 'loan_amount', operator: 'ne', values: ['100.5'] },
+      { field: 'loan_amount', operator: 'ne', values: ['7'] },
+    ]);
+  });
+
+  it('compares two Scopes as sets of conditions, each value as text, the order of the conditions and of a list free', () => {
+    const from: Condition = { field: 'loan_amount', operator: 'ge', values: ['100000'] };
+    const before: Condition = { field: 'loan_amount', operator: 'lt', values: ['200000'] };
+    expect(sameScope([from, before], [before, from])).toBe(true);
+    // A value as a number or as its digits, true or 'true': the same text.
+    expect(sameScope([{ field: 'loan_amount', operator: 'ge', values: [100000] }], [{ field: 'loan_amount', operator: 'ge', values: ['100000'] }])).toBe(true);
+    expect(sameScope([{ field: 'is_first_home', operator: 'eq', values: [true] }], [{ field: 'is_first_home', operator: 'eq', values: ['true'] }])).toBe(true);
+    expect(sameScope([{ field: 'lead_source', operator: 'notIn', values: ['web', 'app'] }], [{ field: 'lead_source', operator: 'notIn', values: ['app', 'web'] }])).toBe(true);
+    // Between keeps its order: from and to.
+    expect(sameScope([{ field: 'score', operator: 'between', values: [1, 2] }], [{ field: 'score', operator: 'between', values: [2, 1] }])).toBe(false);
+    // Another field, operator or value, or one condition more or less, is another Scope.
+    expect(sameScope([{ field: 'lead_source', operator: 'eq', values: ['app'] }], [{ field: 'lead_source', operator: 'eq', values: ['web'] }])).toBe(false);
+    expect(sameScope([{ field: 'lead_source', operator: 'eq', values: ['app'] }], [{ field: 'lead_source', operator: 'ne', values: ['app'] }])).toBe(false);
+    expect(sameScope([from, before], [from])).toBe(false);
+    expect(sameScope([], [])).toBe(true);
+  });
+
+  it('marks a tile with the Notes whose Scope is its value alone, the strongest first, each kind in the order given', () => {
+    const app = valueConditions('lead_source', { kind: 'value', value: 'app', ...shares }, FIELDS);
+    const notes = [
+      note('OBS-238', 'observation', [{ field: 'lead_source', operator: 'eq', values: ['app'] }]),
+      note('GAP-237', 'gap', [{ field: 'lead_source', operator: 'eq', values: ['app'] }]),
+      note('OBS-239', 'observation', [{ field: 'lead_source', operator: 'eq', values: ['app'] }]),
+      note('ISS-240', 'issue', [{ field: 'lead_source', operator: 'eq', values: ['app'] }]),
+      // The field being empty besides: a condition more, no mark.
+      note('GAP-241', 'gap', [
+        { field: 'asking_price', operator: 'isNull', values: [] },
+        { field: 'lead_source', operator: 'eq', values: ['app'] },
+      ]),
+      // Another value, or every row.
+      note('GAP-242', 'gap', [{ field: 'lead_source', operator: 'eq', values: ['web'] }]),
+      note('OBS-243', 'observation', []),
+    ];
+    expect(notesOnTile(notes, app).map((one) => one.code)).toEqual(['ISS-240', 'GAP-237', 'OBS-238', 'OBS-239']);
+    expect(notesOnTile(notes, valueConditions('lead_source', { kind: 'empty', ...shares }, FIELDS))).toEqual([]);
+    expect(notesOnTile([], app)).toEqual([]);
   });
 });
