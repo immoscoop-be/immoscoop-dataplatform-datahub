@@ -16,7 +16,7 @@
   import Callout from '@datahub/ui/containers/Callout.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
   import MenuButton, { type MenuChoice } from '@datahub/ui/containers/MenuButton.svelte';
-  import { missingOfQuery } from '../lib/broken.js';
+  import { hiddenMissing, missingOfQuery } from '../lib/broken.js';
   import { ROWS_COPIED } from '../lib/copyResult.js';
   import type { Collection } from '../lib/catalogue.js';
   import { PROBE_TEXTS } from '../lib/eda.js';
@@ -801,7 +801,13 @@
     <div class="broken">
       <Callout icon="link-break-fill" tone="urgent">
         <b>{t('query.broken.title')}</b>
-        {t('query.broken.text', { missing: missingOfQuery(part.broken, query.resources) ?? '', date: formatDay(part.broken.since.slice(0, 10), currentLanguage()) })}
+        {#if hiddenMissing(part.broken)}
+          {@const hidden = hiddenMissing(part.broken)!}
+          <!-- A Hidden Field: who hid it and when, rather than gone (TR-SR-54). -->
+          {t('query.broken.hidden', { name: hidden.name, by: hidden.by, date: formatDay(hidden.at, currentLanguage()) })}
+        {:else}
+          {t('query.broken.text', { missing: missingOfQuery(part.broken, query.resources) ?? '', date: formatDay(part.broken.since.slice(0, 10), currentLanguage()) })}
+        {/if}
       </Callout>
     </div>
   {/if}

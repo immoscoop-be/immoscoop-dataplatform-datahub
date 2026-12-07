@@ -23,7 +23,7 @@
   import CopyButton from '@datahub/ui/primitives/CopyButton.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import type { Collection } from '../lib/catalogue.js';
-  import { missingText } from '../lib/broken.js';
+  import { hiddenMissing, missingText } from '../lib/broken.js';
   import { when } from '../lib/moment.js';
   import { describe, formatDay, isFunction, kindOf, suggestedOf } from '../lib/parameters.js';
   import type { Lens, LensParameter, LensValue as Value, Page, Parameter, Preflight, QueryClient, Run } from '../lib/query.js';
@@ -242,6 +242,8 @@
   const day = (at: string) => formatDay(at.slice(0, 10), language);
   /** What a Broken Lens misses, as people read it: a table or a column (FR-LE-17). */
   const missing = $derived(missingText(lens.broken) ?? '');
+  // A Hidden Field it reads: who hid it and when, rather than gone (TR-SR-54).
+  const hiddenField = $derived(hiddenMissing(lens.broken));
   /** Its history, newest first: every version, from which query (DEC-LE-18), when it stopped, and its Log (FR-SR-52). */
   const history = $derived(
     [
@@ -336,7 +338,7 @@
 {#if lens.broken}
   <Callout icon="link-break-fill" tone="urgent" action={lens.canManage && canQuery ? openAction : undefined}>
     <b>{t('lens.broken.title')}</b>
-    {t('lens.broken.text', { missing, date: day(lens.broken.since) })}
+    {hiddenField ? t('lens.broken.hidden', { name: hiddenField.name, by: hiddenField.by, date: day(hiddenField.at) }) : t('lens.broken.text', { missing, date: day(lens.broken.since) })}
     {lens.canManage ? t('lens.broken.owner') : ''}
   </Callout>
 {:else if lens.state === 'stopped'}
@@ -411,7 +413,7 @@
     <section class="result" aria-label={t('query.result')}>
       {#if lens.broken}
         <!-- Its last result is not shown, so that nobody takes it for today's (DEC-UX-81). -->
-        <Callout icon="link-break-fill" tone="urgent"><b>{t('lens.result.broken')}</b> {t('lens.result.broken.text', { missing })}</Callout>
+        <Callout icon="link-break-fill" tone="urgent"><b>{t('lens.result.broken')}</b> {hiddenField ? t('lens.result.broken.hidden', { name: hiddenField.name }) : t('lens.result.broken.text', { missing })}</Callout>
       {:else if lens.state === 'stopped'}
         <Callout icon="hourglass-medium-fill"><b>{t('lens.result.stopped')}</b> {t('lens.result.stopped.text')}</Callout>
       {:else if failure}

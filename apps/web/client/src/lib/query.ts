@@ -189,6 +189,8 @@ export interface Missing {
   kind: 'table' | 'column';
   name: string;
   since: string;
+  /** For a column that is a Hidden Field of a Resource it reads: who hid it, null for Data Hub, and when (TR-SR-54). */
+  hidden?: { by: string | null; at: string };
 }
 
 /** What reads fields of a Resource: its Lenses by name, and how many queries of colleagues (FR-RC-60). */

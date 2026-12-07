@@ -17,8 +17,19 @@ export function missingText(missing: Missing | null): string | null {
   return t(missing.kind === 'table' ? 'lens.broken.table' : 'lens.broken.column', { name: missing.name });
 }
 
+/**
+ * A Broken Lens or query that reads a Hidden Field: the field, who hid it, Data Hub for a field that arrived hidden,
+ * and the day, so that its callout says it was hidden rather than gone (TR-SR-54); null for anything else.
+ */
+export function hiddenMissing(missing: Missing | null): { name: string; by: string; at: string } | null {
+  if (!missing?.hidden) return null;
+  return { name: missing.name, by: missing.hidden.by ?? 'Data Hub', at: missing.hidden.at.slice(0, 10) };
+}
+
 /** What the red dot of a Broken Lens or query says on hover, wherever it is listed (DEC-UX-81). */
 export function brokenText(missing: Missing | null): string | null {
+  const hidden = hiddenMissing(missing);
+  if (hidden) return t('lens.broken.hover.hidden', { name: hidden.name });
   const what = missingText(missing);
   return what === null ? null : t('lens.broken.hover', { missing: what });
 }
