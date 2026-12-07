@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filtersOn, inOwnCase, parametersOf, tablesOf, template, tokenize, withFilter } from './sql.js';
+import { filtersOn, forBigQuery, inOwnCase, namesIn, parametersOf, tablesOf, template, throughSubquery, tokenize, withFilter } from './sql.js';
 
 const names = (sql: string) => tablesOf(sql).tables.map((table) => table.name);
 
@@ -122,6 +122,38 @@ describe('the SQL as BigQuery gets it (DEC-SR-44)', () => {
     const sql = 'select * from `p.colleciones_dbt.mrt_immoscoop__leadSource__state`';
     expect(inOwnCase(sql, [state], 'p')).toBe(sql);
     expect(inOwnCase('select * from `p.dbt.weekly`', [{ key: 'p.dbt.weekly', fullName: 'p.dbt.weekly' }], 'p')).toBe('select * from `p.dbt.weekly`');
+  });
+});
+
+describe('the SQL through the visible fields of a Resource (TR-SR-53)', () => {
+  const leads = { key: 'p.dbt.leads', fullName: 'p.dbt.Leads', through: ['lead_id', 'week', 'my-col'] };
+  const read = '(select lead_id, week, `my-col` from `p.dbt.Leads`)';
+
+  it('puts a subquery of its visible fields in the place of its table, keeping the alias the SQL gives it', () => {
+    expect(forBigQuery('select l.lead_id from p.dbt.leads as l where week > 1', [leads], 'p')).toBe(`select l.lead_id from ${read} as l where week > 1`);
+    expect(forBigQuery('select x.week from `p.dbt.leads` x', [leads], 'p')).toBe(`select x.week from ${read} x`);
+  });
+
+  it('names it after the last part of its name without an alias, so that table.column still reads', () => {
+    expect(forBigQuery('select leads.lead_id from dbt.leads -- from p.dbt.leads\nwhere week > 1', [leads], 'p')).toBe(`select leads.lead_id from ${read} leads -- from p.dbt.leads\nwhere week > 1`);
+    expect(forBigQuery('select * from p.dbt.leads where week > 1', [leads], 'p')).toBe(`select * from ${read} leads where week > 1`);
+    expect(forBigQuery('select * from p.dbt.leads join p.dbt.leads x using (lead_id)', [leads], 'p')).toBe(`select * from ${read} leads join ${read} x using (lead_id)`);
+  });
+
+  it('changes nothing in strings and comments, and names a Resource read as it is by its full name only', () => {
+    expect(forBigQuery("select 'p.dbt.leads' from p.dbt.leads l /* p.dbt.leads */", [leads], 'p')).toBe(`select 'p.dbt.leads' from ${read} l /* p.dbt.leads */`);
+    expect(forBigQuery('select * from p.dbt.leads l', [{ ...leads, through: null }], 'p')).toBe('select * from `p.dbt.Leads` l');
+    expect(forBigQuery('select * from p.dbt.other', [leads], 'p')).toBe('select * from p.dbt.other');
+  });
+
+  it('reads a Resource with no visible field as a table of no column worth reading', () => {
+    expect(throughSubquery('p.dbt.Leads', [])).toBe('(select null as no_visible_field from `p.dbt.Leads`)');
+  });
+
+  it('finds the Hidden Fields SQL names as a word or between backticks, never in a comment or a string', () => {
+    const sql = "select l.phone, `email`, 'mobile' as x -- iban\nfrom p.dbt.leads l where Week > 1";
+    expect(namesIn(sql, ['phone', 'email', 'mobile', 'iban', 'week', 'lead_id'])).toEqual(['phone', 'email', 'week']);
+    expect(namesIn('select telephone from t', ['phone'])).toEqual([]);
   });
 });
 

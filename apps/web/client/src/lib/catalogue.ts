@@ -1,6 +1,7 @@
 import type { ReliableSince, ReliableSinceInput } from '@datahub/contracts/reliable';
 import type { Note, NoteFilter, NoteOrigin, NoteStep, NoteType } from '@datahub/contracts/notes';
 import type { Condition } from '@datahub/contracts/row-filter';
+import type { HiddenBy, HiddenFieldsChange, LockReason } from '@datahub/contracts/hidden-fields';
 import type { Journey, JourneyAnswer, JourneyStepId } from '@datahub/contracts/journey';
 import type { MissingOfType, ModelType, TypeField, TypeRole } from '@datahub/contracts/model-types';
 import { createCall, NotFound, Refused } from './api.js';
@@ -41,6 +42,12 @@ export interface Field {
   description: string;
   /** From the Owner or the Data Team, next to the one from dbt; empty when there is none (FR-RC-16). */
   businessDescription: string;
+  /**
+   * For its Owner Unit and the Data Team: hidden for colleagues, by whom (null: Data Hub) and when, or null when they
+   * see it (FR-RC-55); and why it cannot be hidden, empty when it can (DEC-RC-47). Every other User gets neither.
+   */
+  hidden?: HiddenBy | null;
+  locked?: LockReason[];
 }
 
 /** The mapping of a field, as the Data Admin recorded it (DEC-RC-05, DEC-RC-06, DEC-RC-14). */
@@ -146,6 +153,10 @@ export interface ResourceDetail extends Resource {
   canAssign?: boolean;
   /** May take it out of its Collection (`resources.remove`, DEC-PL-08); left out by an older catalogue. */
   canRemove?: boolean;
+  /** May hide its fields from colleagues and show them again, who may describe its Key Fields (FR-RC-55). */
+  canHideFields?: boolean;
+  /** How many of its fields colleagues see (FR-RC-55); left out by an older catalogue. */
+  visibleFields?: number;
 }
 
 /** A Note as it opens by its Note Code (FR-RC-42): with its history from the Log, the newest first, its Resource, and whether the User may write it. */
@@ -436,6 +447,13 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     /** Changes what is sent of the Resource Card; catalogue logs every change (FR-RC-15). */
     async editResource(id: string, changes: CardChanges): Promise<ResourceDetail> {
       return ((await (await call(resource(id), { method: 'PATCH', body: changes })).json()) as { resource: ResourceDetail }).resource;
+    },
+    /**
+     * Hides fields from colleagues and shows others again, in one go (FR-RC-55); a Key Field only with `dropKeyFields`,
+     * which takes it out of the Key Fields too (FR-RC-58). Refused with `locked` for a field it stands on (DEC-RC-47).
+     */
+    async hideFields(id: string, change: HiddenFieldsChange): Promise<ResourceDetail> {
+      return ((await (await call(`${resource(id)}/hidden-fields`, { method: 'PUT', body: change })).json()) as { resource: ResourceDetail }).resource;
     },
     /** Writes the Business Descriptions of fields; an empty one removes it (FR-RC-16). */
     async describeFields(id: string, fields: readonly { name: string; businessDescription: string }[]): Promise<ResourceDetail> {

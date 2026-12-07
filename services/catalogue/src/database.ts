@@ -271,6 +271,17 @@ export interface CatalogueDatabase {
     description: string;
   };
   /** The columns of its table that are no field of a Resource (DEC-SR-33). */
+  /**
+   * The Hidden Fields of each Resource (DEC-RC-46, TR-SR-52): a field without a row is visible to colleagues. Who hid it,
+   * by fixed Google ID and name, is null when Data Hub did, as for a field new to the Resource (DEC-RC-48).
+   */
+  hiddenFields: {
+    resourceId: string;
+    field: string;
+    hiddenBy: string | null;
+    hiddenByName: string | null;
+    hiddenAt: Timestamp;
+  };
   resourceLeftOut: {
     resourceId: string;
     name: string;

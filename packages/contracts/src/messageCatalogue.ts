@@ -60,18 +60,24 @@ const PARTITIONS: readonly MessageParameter[] = [
 const FIELD_CHANGES: MessageItem = {
   fields: [
     { name: 'field', type: 'name', about: 'The field, by its name now' },
-    { name: 'change', type: 'choice', about: 'What happened to it', values: ['added', 'removed', 'renamed', 'retyped'] },
+    {
+      name: 'change',
+      type: 'choice',
+      about: 'What happened to it; a field added that arrived hidden for colleagues is addedHidden (FR-RC-57)',
+      values: ['added', 'addedHidden', 'removed', 'renamed', 'retyped'],
+    },
     { name: 'old', type: 'name', about: 'Its former name, or its former type', optional: true },
     { name: 'new', type: 'name', about: 'Its new type', optional: true },
   ],
   text: {
     nl: {
-      plain: '{field} {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}',
-      rich: '- `{field}`: {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}',
+      plain:
+        "{field} {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}",
+      rich: "- `{field}`: {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's tot je het toont bij Kolommen} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}",
     },
     en: {
-      plain: '{field} {change, select, added {added} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}',
-      rich: '- `{field}`: {change, select, added {added} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}',
+      plain: '{field} {change, select, added {added} addedHidden {added, hidden for colleagues} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}',
+      rich: '- `{field}`: {change, select, added {added} addedHidden {added, hidden for colleagues until you show it on Columns} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}',
     },
   },
 };

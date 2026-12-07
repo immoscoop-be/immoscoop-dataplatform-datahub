@@ -24,7 +24,7 @@ export interface JourneyResource {
   /** What the window of a step shows of it: its description from dbt, its card, its fields and what a Data Admin recorded. */
   description?: string;
   card?: Record<string, unknown>;
-  fields?: readonly { name: string; businessDescription: string; dataType?: string | null }[];
+  fields?: readonly { name: string; businessDescription: string; dataType?: string | null; hidden?: unknown }[];
   details?: { grain?: string[]; grainSentence?: string; modelType?: ModelType | null; typeFields?: TypeField[]; mappings?: unknown[] } | null;
 }
 
@@ -129,10 +129,13 @@ export function heldOf(step: JourneyStepState, resource: JourneyResource, journe
     case 'keyFields':
       return [{ label: 'Key Fields now', chips: keyFields, none: 'None chosen yet.' }, { label: 'Its fields', text: `${fields.length}` }];
     case 'fields': {
-      const others = fields.filter((field) => !keyFields.includes(field.name));
+      // The other fields colleagues see: a Hidden Field needs no description to be published (FR-RC-63).
+      const others = fields.filter((field) => !field.hidden && !keyFields.includes(field.name));
+      const visible = step.visibleFields;
       return [
         { label: 'Key Fields described', text: keyFields.length > 0 ? `${keyFields.filter(described).length} of ${keyFields.length}` : undefined, none: 'The Key Fields come first: step 3.' },
         { label: 'Other fields described', text: `${others.filter((field) => described(field.name)).length} of ${others.length}` },
+        ...(visible && visible.count < visible.of ? [{ label: 'Visible to colleagues', text: `${visible.count} of ${visible.of} fields: the others are hidden from them` }] : []),
       ];
     }
     case 'intendedUse':
@@ -190,7 +193,7 @@ export const GUIDE: Readonly<Record<JourneyStepId, { say: string; present: strin
   },
   fields: {
     say: 'A Business Description for each field: the Key Fields first, which are required, then the others, which are advised. dbt says how a field is made; its Business Description says what it means and how it is used.',
-    present: 'The card of suggest_fields, with a suggested description for every field that has none, the Key Fields first (DEC-CL-22). When the User saved them in the card at the step Key Fields already, the fields left without one.',
+    present: 'The card of suggest_fields, with a suggested description for every field that has none, the Key Fields first (DEC-CL-22). When the User saved them in the card at the step Key Fields already, the fields left without one. A field colleagues do not see needs none to be published; the card shows which they see, and you propose to show or hide one only with why (FR-RC-62).',
     ask: 'What is off; the User edits and saves in the card. When the User leaves the other fields for later, record the step gone through with record_journey_step.',
   },
   intendedUse: {

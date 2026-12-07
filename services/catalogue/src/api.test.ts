@@ -657,6 +657,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect((await an('GET', `/resources/${visits.id}/log`)).json().entries.map((entry: { text: string }) => entry.text)).toEqual([
         'Added to the Collection Visits by Dirk',
         'Maturity assessed at Level 1',
+        'Hidden for colleagues by Data Hub: visits_id',
         'Registered through exposure datahub_visits',
       ]);
       expect((await bert('GET', `/resources/${visits.id}/log`)).statusCode).toBe(404);
@@ -917,7 +918,9 @@ describe.skipIf(!url)('the routes of Collections', () => {
       });
       // Only what changed goes into the Log.
       expect((await dirk('PATCH', `/resources/${cards}`, { intendedUse: 'Trends.', pitfalls: 'Weeks overlap.' })).statusCode).toBe(200);
-      expect((await an('GET', `/resources/${cards}/log`)).json().entries.slice(0, 5).map((entry: { text: string }) => entry.text)).toEqual([
+      expect((await an('GET', `/resources/${cards}/log`)).json().entries.slice(0, 6).map((entry: { text: string }) => entry.text)).toEqual([
+        // A Key Field is shown to colleagues again (FR-RC-58).
+        'Visible to colleagues again, by An: cards_id',
         'Key fields updated by An',
         'Reliable since updated by An',
         'Pitfalls updated by An',
@@ -941,10 +944,11 @@ describe.skipIf(!url)('the routes of Collections', () => {
 
       // The Business Descriptions of the fields, next to those from dbt (FR-RC-16).
       const fields = await an('PUT', `/resources/${cards}/fields`, { fields: [{ name: 'cards_id', businessDescription: 'One card.' }] });
+      // Each with whether colleagues see it: what the card stands on is locked, and so visible (DEC-RC-47, TR-SR-52).
       expect(fields.json().resource.fields).toEqual([
-        { name: 'cards_id', position: 1, dataType: 'STRING', description: 'The ID.', businessDescription: 'One card.' },
-        { name: 'listing_id', position: 2, dataType: 'STRING', description: '', businessDescription: '' },
-        { name: 'week', position: 3, dataType: 'DATE', description: '', businessDescription: '' },
+        { name: 'cards_id', position: 1, dataType: 'STRING', description: 'The ID.', businessDescription: 'One card.', hidden: null, locked: [{ reason: 'keyField' }] },
+        { name: 'listing_id', position: 2, dataType: 'STRING', description: '', businessDescription: '', hidden: null, locked: [{ reason: 'mapped', identity: 'listing.listingId' }] },
+        { name: 'week', position: 3, dataType: 'DATE', description: '', businessDescription: '', hidden: null, locked: [{ reason: 'dateField' }, { reason: 'role', role: 'happenedAt' }] },
       ]);
       expect((await an('PUT', `/resources/${cards}/fields`, { fields: [{ name: 'cards_id', businessDescription: '' }] })).json().resource.fields[0].businessDescription).toBe('');
       expect((await an('PUT', `/resources/${drafts}/fields`, { fields: [{ name: 'drafts_id', businessDescription: 'A draft.' }] })).json().error).toBe('not_described');
@@ -1054,14 +1058,21 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect((await bert('GET', `/collections/${collection.id}/resources`)).json().resources.map((resource: { name: string }) => resource.name)).toEqual(['cards']);
       expect((await bert('PATCH', `/resources/${cards}`, { intendedUse: 'Mine.' })).statusCode).toBe(403);
 
-      // A field added, removed and retyped, and a description changed, after the Confirmation (FR-MR-12, FR-RC-17).
+      // A field added, removed and retyped, and a description changed, after the Confirmation (FR-MR-12, FR-RC-17). A
+      // field new to it arrives hidden, unless it holds a role, as week does (DEC-RC-48, FR-RC-57).
       await run('8', {
         description: 'Cards sent per week.',
         columns: [
           { name: 'cards_id', dataType: 'INT64', description: 'The number of the card.' },
           { name: 'week', dataType: 'DATE', description: '' },
+          { name: 'channel', dataType: 'STRING', description: '' },
         ],
       });
+      expect((await an('GET', `/resources/${cards}`)).json().resource.fields.map((field: { name: string; hidden: unknown }) => [field.name, field.hidden !== null])).toEqual([
+        ['cards_id', false],
+        ['week', false],
+        ['channel', true],
+      ]);
       const changed = (await bert('GET', `/resources/${cards}`)).json().resource;
       expect(changed.level).toBe(3);
       expect(changed.changes.map((change: { field: string; change: string }) => `${change.field} ${change.change}`)).toEqual(['week added', 'listing_id removed', 'cards_id retyped']);
@@ -1069,7 +1080,16 @@ describe.skipIf(!url)('the routes of Collections', () => {
         [null, 'Cards per week.'],
         ['cards_id', 'The ID.'],
       ]);
-      expect((await an('GET', `/resources/${cards}/log`)).json().entries.slice(0, 4).map((entry: { text: string }) => entry.text)).toEqual([
+      expect((await an('GET', `/resources/${cards}/log`)).json().entries.slice(0, 6).map((entry: { text: string }) => entry.text)).toEqual([
+        'Description changed in cards',
+        'Type of cards_id changed from STRING to INT64',
+        'Structural change: field listing_id removed',
+        'Structural change: field channel added',
+        'Structural change: field week added',
+        'Hidden for colleagues by Data Hub: channel',
+      ]);
+      // A colleague reads none of what names it.
+      expect((await bert('GET', `/resources/${cards}/log`)).json().entries.slice(0, 4).map((entry: { text: string }) => entry.text)).toEqual([
         'Description changed in cards',
         'Type of cards_id changed from STRING to INT64',
         'Structural change: field listing_id removed',
@@ -1078,9 +1098,10 @@ describe.skipIf(!url)('the routes of Collections', () => {
       const told = await database.db.selectFrom('messages').select(['type', 'params']).where('subjectId', '=', cards).where('type', 'in', ['MSG-RES-02', 'MSG-RES-03']).orderBy('type').execute();
       expect(told.map((message) => [message.type, message.params.count])).toEqual([
         ['MSG-RES-02', '2'],
-        ['MSG-RES-03', '3'],
+        ['MSG-RES-03', '4'],
       ]);
       expect(JSON.parse(told[1]!.params.changes!)).toContainEqual({ field: 'cards_id', change: 'retyped', old: 'STRING', new: 'INT64' });
+      expect(JSON.parse(told[1]!.params.changes!)).toContainEqual({ field: 'channel', change: 'addedHidden', new: 'STRING' });
 
       // Seen by the Owner Unit or the Data Team, the warning goes; the changes stay in the Log.
       expect((await bert('POST', `/resources/${cards}/changes/seen`)).statusCode).toBe(403);
@@ -1370,6 +1391,97 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(dutch.collections).toMatchObject([{ id: collection.id, shared: 1 }]);
       expect(dutch.resources).toMatchObject([{ id: review.id, shared: 1 }]);
       expect((await ruth('GET', `/search?question=${encodeURIComponent('hoeveel per')}`)).json()).toEqual({ collections: [], resources: [] });
+    });
+
+    it('lets the Owner Unit hide fields from colleagues, and gives every other User the Resource without them (FR-RC-55, FR-RC-56, FR-RC-58, EC-RC-03, TR-SR-52)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const bert = await user('Bert', [SALES]);
+      const dirk = await user('Dirk', [], 'admin');
+      // A dbt project of its own, so that the runs of the other tests stay as they are.
+      const payload = { ...update('1', ['offers']), projectId: '8282', projectName: 'offers' };
+      payload.tables[0]!.columns = [
+        { name: 'offers_id', position: 1, dataType: 'STRING', description: 'The ID.' },
+        { name: 'price', position: 2, dataType: 'NUMERIC', description: 'The asking price.' },
+        { name: 'seller_phone', position: 3, dataType: 'STRING', description: 'Phone of the seller.' },
+      ];
+      expect((await fromRegistry(payload)).statusCode).toBe(200);
+      const offers = ((await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[]).find((resource) => resource.name === 'offers')!.id;
+      const collection = (await an('POST', '/collections', { name: 'Offers', description: 'Offers.', icon: 'coins', ownerUnit: DIGIKOM.id, visibility: 'public' })).json();
+      expect((await dirk('PUT', `/resources/${offers}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+      const hidden = (fields: { name: string; hidden: { by: string | null } | null }[]) => fields.map((field) => [field.name, field.hidden && (field.hidden.by ?? 'Data Hub')]);
+
+      // New to Data Hub, each field arrives hidden, by Data Hub: nothing locks one yet (DEC-RC-48).
+      const fresh = (await an('GET', `/resources/${offers}`)).json().resource;
+      expect(hidden(fresh.fields)).toEqual([['offers_id', 'Data Hub'], ['price', 'Data Hub'], ['seller_phone', 'Data Hub']]);
+      expect(fresh).toMatchObject({ visibleFields: 0, hasHiddenFields: true, canHideFields: true });
+      // Chosen as Key Field, a Hidden Field is shown, with why (FR-RC-58).
+      expect((await an('PATCH', `/resources/${offers}`, { keyFields: ['offers_id'] })).statusCode).toBe(200);
+      const shown = await an('PUT', `/resources/${offers}/hidden-fields`, { show: ['price'] });
+      expect(shown.statusCode).toBe(200);
+      expect(hidden(shown.json().resource.fields)).toEqual([['offers_id', null], ['price', null], ['seller_phone', 'Data Hub']]);
+      expect(shown.json().resource.fields[0].locked).toEqual([{ reason: 'keyField' }]);
+
+      // What cannot change: a name that is no field, nothing at all, a locked field; and only for who describes it.
+      expect((await an('PUT', `/resources/${offers}/hidden-fields`, { hide: ['nope'] })).json()).toMatchObject({ error: 'invalid_request', message: 'This Resource has no field nope.' });
+      expect((await an('PUT', `/resources/${offers}/hidden-fields`, {})).statusCode).toBe(400);
+      const locked = await an('PUT', `/resources/${offers}/hidden-fields`, { hide: ['offers_id', 'price'] });
+      expect(locked.statusCode).toBe(409);
+      expect(locked.json()).toMatchObject({ error: 'locked', fields: [{ field: 'offers_id', locked: [{ reason: 'keyField' }] }] });
+      expect(hidden((await an('GET', `/resources/${offers}`)).json().resource.fields)).toEqual([['offers_id', null], ['price', null], ['seller_phone', 'Data Hub']]);
+
+      // Published: a colleague sees only the visible fields, and nothing that names a Hidden Field.
+      await database.db.updateTable('resources').set({ publishedAt: new Date(), publishedBy: 'u-An' }).where('id', '=', offers).execute();
+      const note = await an('POST', `/resources/${offers}/notes`, { type: 'gap', title: 'No phone before 2025.', about: ['seller_phone'] });
+      expect(note.statusCode).toBe(201);
+      const code = note.json().note.code as string;
+      const priced = await an('POST', `/resources/${offers}/notes`, { type: 'gap', title: 'No price on rentals.', about: ['price'] });
+      expect(priced.statusCode).toBe(201);
+      const theirs = (await bert('GET', `/resources/${offers}`)).json().resource;
+      expect(theirs.fields.map((field: { name: string; hidden: unknown; locked: unknown[] }) => [field.name, field.hidden, field.locked])).toEqual([
+        ['offers_id', null, []],
+        ['price', null, []],
+      ]);
+      expect(theirs).toMatchObject({ visibleFields: 2, hasHiddenFields: true, canHideFields: false });
+      expect(theirs.card.notes.map((one: { title: string }) => one.title)).toEqual(['No price on rentals.']);
+      expect((await bert('GET', `/resources/${offers}/notes`)).json().notes.map((one: { title: string }) => one.title)).toEqual(['No price on rentals.']);
+      expect((await bert('GET', `/notes/${code}`)).statusCode).toBe(404);
+      // The Owner Unit sees the Note marked (EC-RC-03).
+      expect((await an('GET', `/notes/${code}`)).json().note.hiddenField).toBe(true);
+      expect((await an('GET', `/resources/${offers}/notes`)).json().notes.map((one: { title: string; hiddenField?: boolean }) => [one.title, one.hiddenField ?? false])).toEqual(
+        expect.arrayContaining([
+          ['No phone before 2025.', true],
+          ['No price on rentals.', false],
+        ]),
+      );
+      expect((await bert('PUT', `/resources/${offers}/hidden-fields`, { hide: ['price'] })).statusCode).toBe(403);
+      // Its Log, and the page of its Collection, leave out what names a Hidden Field.
+      const texts = async (who: typeof an) => (await who('GET', `/resources/${offers}/log`)).json().entries.map((entry: { text: string }) => entry.text) as string[];
+      expect((await texts(an)).slice(0, 2)).toEqual([`${priced.json().note.code} added by An: No price on rentals.`, `${code} added by An: No phone before 2025.`]);
+      const colleague = await texts(bert);
+      expect(colleague.filter((text) => text.includes('seller_phone') || text.includes(code))).toEqual([]);
+      expect(colleague).toContain('Visible to colleagues again, by An: price');
+
+      // A Key Field is hidden only when it stops being one, in one go (FR-RC-58).
+      const dropped = await an('PUT', `/resources/${offers}/hidden-fields`, { hide: ['offers_id'], dropKeyFields: true });
+      expect(dropped.statusCode).toBe(200);
+      expect(dropped.json().resource.card.keyFields).toEqual([]);
+      expect(hidden(dropped.json().resource.fields)).toEqual([['offers_id', 'An'], ['price', null], ['seller_phone', 'Data Hub']]);
+      expect((await texts(an)).slice(0, 2)).toEqual(['Hidden for colleagues by An: offers_id', 'Key fields updated by An']);
+      expect((await bert('GET', `/resources/${offers}`)).json().resource.fields.map((field: { name: string }) => field.name)).toEqual(['price']);
+      const listed = (await bert('GET', `/collections/${collection.id}/resources`)).json().resources;
+      expect(listed[0].lastChange.text).toBe('Key fields updated by An');
+
+      // query asks for them as itself, to read a Lens and a check through the visible fields (TR-SR-53).
+      const internal = (token: string, id = offers) => app.inject({ method: 'GET', url: `/internal/resources/${id}/hidden-fields`, headers: { authorization: `Bearer ${token}` } });
+      expect((await internal('forged')).statusCode).toBe(401);
+      expect((await internal('query-token', '00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
+      const forQuery = (await internal('query-token')).json();
+      expect(forQuery).toMatchObject({ fields: ['offers_id', 'price', 'seller_phone'], leftOut: [], partition: null });
+      expect(forQuery.key).toMatch(/offers$/);
+      expect(forQuery.hidden.map((field: { field: string; by: string | null; at: string }) => [field.field, field.by, typeof field.at])).toEqual([
+        ['offers_id', 'An', 'string'],
+        ['seller_phone', null, 'string'],
+      ]);
     });
 
     it('checks what registry sends', () => {

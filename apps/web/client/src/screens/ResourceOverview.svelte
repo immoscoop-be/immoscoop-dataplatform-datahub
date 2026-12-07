@@ -350,7 +350,7 @@
 {/snippet}
 
 {#snippet chosen(key: 'keyFields')}
-  <!-- What Key Fields are, where they are chosen, and the fields of the Grain marked so the two are told apart (DEC-UX-343). -->
+  <!-- What Key Fields are, where they are chosen, and the fields of the Grain marked so the two are told apart (DEC-UX-343); a Hidden Field says that choosing it shows it (FR-RC-58, DEC-UX-432). -->
   <p class="purpose">{t('resource.keyFields.purpose')}</p>
   <div class="chosen">
     {#each draft[key] as name (name)}
@@ -370,7 +370,9 @@
       }}
     >
       <option value="">+ {t('resource.addField')}</option>
-      {#each resource.fields.filter((field) => !draft[key].includes(field.name)) as field (field.name)}<option value={field.name}>{inGrain(field.name) ? t('resource.keyFields.option', { name: field.name }) : field.name}</option>{/each}
+      {#each resource.fields.filter((field) => !draft[key].includes(field.name)) as field (field.name)}<option value={field.name}
+          >{field.hidden ? t('resource.keyFields.hidden', { name: field.name }) : inGrain(field.name) ? t('resource.keyFields.option', { name: field.name }) : field.name}</option
+        >{/each}
     </select>
   </div>
 {/snippet}

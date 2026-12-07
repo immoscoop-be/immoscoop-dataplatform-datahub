@@ -12,6 +12,8 @@ import type { Journey } from '@datahub/contracts/journey';
 import { checklist, type JourneyResource, journeyTools } from './journey.js';
 import { noteLine, noteTools } from './notes.js';
 import type { Note } from '@datahub/contracts/notes';
+import type { LockReason } from '@datahub/contracts/hidden-fields';
+import { forClaude, lockWords, seesHidden, type Visibility, visibilityOf, visibleCount } from './hidden.js';
 
 /** A Resource as a Collection lists it. */
 interface Item {
@@ -36,7 +38,8 @@ interface Collection {
   resources: Item[];
 }
 
-interface Field {
+/** A field, and for the Owner Unit and the Data Team whether colleagues see it (TR-SR-54). */
+interface Field extends Visibility {
   name: string;
   dataType: string | null;
   description: string;
@@ -48,6 +51,8 @@ interface Detail extends Item {
   collectionId: string | null;
   fields: Field[];
   card: Record<string, unknown>;
+  /** Who may hide its fields from colleagues: its Owner Unit and the Data Team (FR-RC-55). */
+  canHideFields?: boolean;
   deprecation: { at: string; by: string; reason: string; insteadOf: { id: string; displayName: string } | null } | null;
   /** The descriptions from dbt reported as wrong, while the Data Team decides or once it accepted: no field for the table (FR-CV-17). */
   reports?: { field: string | null; state: 'waiting' | 'accepted' }[];
@@ -172,7 +177,7 @@ export function resourceTools(context: Context): void {
 
   /** A Resource as Claude and the MCP App read it: its card, its size, its Collection and what the User may do with it. */
   async function readResource(resourceId: string) {
-    const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
+    const resource = forClaude((await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`)).resource);
     const [storage, collection] = await Promise.all([
       hub
         .get<{ storage: Record<string, unknown> | null }>('query', `/resources/${enc(resourceId)}/storage`)
@@ -214,6 +219,8 @@ export function resourceTools(context: Context): void {
     const partition = details?.partition?.field ?? null;
     const clusterBy = details?.clusterBy ?? [];
     const leftOut = (raw.leftOut ?? []) as { name: string }[];
+    // For the Owner Unit and the Data Team, which fields colleagues do not see, and which they always see (TR-SR-54).
+    const sees = seesHidden(resource);
     return {
       id: resource.id,
       key: resource.key,
@@ -231,8 +238,10 @@ export function resourceTools(context: Context): void {
           type: field.dataType,
           ...(field.name === partition ? { role: 'partition' } : cluster >= 0 ? { role: `cluster ${cluster + 1}` } : {}),
           description: field.businessDescription || field.description,
+          ...visibilityOf(field, sees),
         };
       }),
+      ...visibleCount(resource),
       ...(leftOut.length ? { leftOut: leftOut.filter((field) => !field.name.includes('.')).map((field) => field.name) } : {}),
       // Its Notes in force, one line each with their Note Code, to read before querying it (FR-RC-47).
       notes: (Array.isArray(resource.card.notes) ? (resource.card.notes as Note[]) : []).map(noteLine),
@@ -307,7 +316,7 @@ export function resourceTools(context: Context): void {
     {
       title: 'Read a Resource',
       description:
-        'The Summary of a Resource, the general instruction on it, first: everything Data Hub knows about it in the order to read it, each part with its weight (Read first, Before you query, When interpreting results, Context), among them the Q&A of its Owner and the Data Team. Then its fields, one line each: name, type, partition or cluster column, and its description. Its Notes in force are in the Summary, one line each with their Note Code: read them before you query, and read one in full with get_note. Read it before you query the Resource, and follow its weights. With describe true, for the work of an Owner, also the Resource Card as data: the texts as they are now, to pass as before, its Notes in force, and the description from dbt next to the Business Description of every field.',
+        'The Summary of a Resource, the general instruction on it, first: everything Data Hub knows about it in the order to read it, each part with its weight (Read first, Before you query, When interpreting results, Context), among them the Q&A of its Owner and the Data Team. Then its fields, one line each: name, type, partition or cluster column, and its description. Its Notes in force are in the Summary, one line each with their Note Code: read them before you query, and read one in full with get_note. Read it before you query the Resource, and follow its weights. With describe true, for the work of an Owner, also the Resource Card as data: the texts as they are now, to pass as before, its Notes in force, and the description from dbt next to the Business Description of every field. For its Owner Unit and the Data Team, a field colleagues do not see carries hidden, with who hid it and when, and one that cannot be hidden carries locked, with why; visibleToColleagues counts the fields colleagues see. Never tell a colleague about fields they do not see.',
       inputSchema: {
         id,
         describe: z.boolean().optional().describe('True when you will change what Data Hub keeps about it: adds the Resource Card as data.'),
@@ -489,32 +498,85 @@ export function resourceTools(context: Context): void {
   // The Notes of a Resource, one at a time: listed and read by whoever sees it, written for its Owner Unit and the Data Team (DEC-RC-41).
   noteTools(context);
 
-  if (permits.fields) {
+  // The Business Descriptions of fields, and whether colleagues see them, for who may write either (FR-RC-16, FR-RC-62).
+  const mayHideAny = permits.card.includes('keyFields');
+  if (permits.fields || mayHideAny) {
     server.registerTool(
       'describe_fields',
       {
         title: 'Describe the fields of a Resource',
-        description:
+        description: [
           'Writes the Business Description of fields of a Resource the User may describe, next to their description from dbt, in English (FR-CL-43); an empty text removes one. Read the Resource with get_resource and describe true for the descriptions as they are. Show the User what you will write first, and call this only once they agree. Pass in before the texts you showed as they were.',
+          'For its Owner Unit and the Data Team, hidden true hides a field from every colleague outside them, and hidden false shows it again (FR-RC-55). Propose to hide a field only with why, such as a field empty in every row or a technical one, and never one get_resource marks locked: what the Resource stands on stays visible. A Key Field is hidden only with dropKeyFields, which takes it out of the Key Fields as well: say so to the User first.',
+        ].join(' '),
         inputSchema: {
           id,
-          fields: z.array(z.object({ name: z.string(), businessDescription: z.string().max(2000) })).min(1).max(1000),
-          before: z.array(z.object({ name: z.string(), businessDescription: z.string() })).optional().describe('The Business Descriptions as you showed them, before the change.'),
+          fields: z
+            .array(
+              z.object({
+                name: z.string(),
+                businessDescription: z.string().max(2000).optional(),
+                hidden: z.boolean().optional().describe('True hides the field from colleagues, false shows it again; left out, it stays as it is.'),
+              }),
+            )
+            .min(1)
+            .max(1000),
+          dropKeyFields: z.boolean().optional().describe('True when a Key Field is hidden, which then stops being one.'),
+          before: z
+            .array(z.object({ name: z.string(), businessDescription: z.string().optional(), hidden: z.boolean().optional() }))
+            .optional()
+            .describe('The Business Descriptions, and whether each was hidden, as you showed them, before the change.'),
         },
         annotations: WRITE,
       },
-      ({ id: resourceId, fields, before }) =>
+      ({ id: resourceId, fields, dropKeyFields, before }) =>
         attempt(async () => {
-          if (before) {
-            const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
-            const now = new Map(resource.fields.map((field) => [field.name, field.businessDescription]));
-            const moved = before.filter((field) => (now.get(field.name) ?? '') !== field.businessDescription);
+          const texts = fields.filter((field): field is typeof field & { businessDescription: string } => field.businessDescription !== undefined);
+          const visibility = fields.filter((field) => field.hidden !== undefined);
+          if (texts.length + visibility.length === 0) return refusal('Give each field a businessDescription, hidden, or both.');
+          if (texts.length > 0 && !permits.fields) return refusal('Your Permission group does not let you write the descriptions of fields.');
+          const needsRead = !!before || visibility.length > 0;
+          const resource = needsRead ? (await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`)).resource : null;
+          if (resource && visibility.length > 0 && !(resource.canHideFields === true && seesHidden(resource))) {
+            return refusal('Your Permission group does not let you hide the fields of this Resource from colleagues.');
+          }
+          if (before && resource) {
+            const now = new Map(resource.fields.map((field) => [field.name, field]));
+            const moved = before.filter(
+              (field) =>
+                (field.businessDescription !== undefined && (now.get(field.name)?.businessDescription ?? '') !== field.businessDescription) ||
+                (field.hidden !== undefined && !!now.get(field.name)?.hidden !== field.hidden),
+            );
             if (moved.length > 0) {
-              return refusal(`Changed since you showed it, by someone else: ${moved.map((field) => `${field.name} is now ${JSON.stringify(now.get(field.name) ?? '')}`).join('; ')}. Show the User the new text, and ask again before you write.`);
+              const words = (name: string) => {
+                const field = now.get(name);
+                return `${name} is now ${JSON.stringify(field?.businessDescription ?? '')}${field ? `, ${field.hidden ? 'hidden from' : 'visible to'} colleagues` : ''}`;
+              };
+              return refusal(`Changed since you showed it, by someone else: ${moved.map((field) => words(field.name)).join('; ')}. Show the User what it is now, and ask again before you write.`);
             }
           }
-          await hub.send('catalogue', 'PUT', `/resources/${enc(resourceId)}/fields`, { fields });
-          return answer({ described: fields.map((field) => field.name), page: hub.page(pages.resource(resourceId)) }, 'Written.');
+          if (texts.length > 0) {
+            await hub.send('catalogue', 'PUT', `/resources/${enc(resourceId)}/fields`, { fields: texts.map(({ name, businessDescription }) => ({ name, businessDescription })) });
+          }
+          const hide = visibility.filter((field) => field.hidden).map((field) => field.name);
+          const show = visibility.filter((field) => !field.hidden).map((field) => field.name);
+          const written = { described: texts.map((field) => field.name), hidden: [] as string[], shown: [] as string[], page: hub.page(pages.resource(resourceId)) };
+          if (hide.length + show.length > 0) {
+            try {
+              await hub.send('catalogue', 'PUT', `/resources/${enc(resourceId)}/hidden-fields`, { hide, show, ...(dropKeyFields ? { dropKeyFields: true } : {}) });
+              Object.assign(written, { hidden: hide, shown: show });
+            } catch (error) {
+              // Nothing of the visibility is written when one field cannot be hidden: say which and why (DEC-RC-47).
+              if (!(error instanceof Refused) || error.code !== 'locked') throw error;
+              const locked = (error.body.fields ?? []) as { field: string; locked: LockReason[] }[];
+              const why = locked.map((one) => `${one.field} (${one.locked.map(lockWords).join(', ')})`).join('; ');
+              return answer(
+                { ...written, notHidden: locked.map((one) => one.field) },
+                `${texts.length > 0 ? 'The descriptions are written. ' : ''}Nothing was hidden or shown: always visible, ${why}.${locked.some((one) => one.locked.every((lock) => lock.reason === 'keyField')) ? ' A Key Field is hidden only with dropKeyFields, which takes it out of the Key Fields: ask the User first.' : ''}`,
+              );
+            }
+          }
+          return answer(written, 'Written.');
         }),
     );
   }

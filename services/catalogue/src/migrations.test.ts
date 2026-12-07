@@ -7,6 +7,7 @@ import { migrations } from './migrations/index.js';
 import * as pitfallsAsItems from './migrations/0032-pitfalls-as-items.js';
 import * as notesMove from './migrations/0034-notes.js';
 import * as notesGoneFields from './migrations/0035-notes-gone-fields.js';
+import * as hiddenFields from './migrations/0037-hidden-fields.js';
 
 // A Postgres to run against: CI starts one; locally, set DATAHUB_TEST_DATABASE_URL.
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -594,7 +595,10 @@ describe.skipIf(!url)('catalogue migrations', () => {
     const ids = [explored, waiting, loose, confirmed];
 
     const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
-    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0036-eda-start-over', 'Success']]);
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([
+      ['0036-eda-start-over', 'Success'],
+      ['0037-hidden-fields', 'Success'],
+    ]);
     const levels = await sql<{ key: string; level: number; explored: boolean }>`select key, level, explored from resources where id in (${sql.join(ids)}) order by key`.execute(admin.db);
     expect(levels.rows).toEqual([
       { key: 'p.d.confirmed', level: 3, explored: false },
@@ -611,5 +615,31 @@ describe.skipIf(!url)('catalogue migrations', () => {
     // Its Owner is told, in a Collection only, that it stays published.
     const messages = await sql<{ subjectId: string; params: unknown }>`select subject_id as "subjectId", params from messages where type = 'MSG-RES-05' and subject_id in (${sql.join(ids)})`.execute(admin.db);
     expect(messages.rows).toEqual([{ subjectId: explored, params: { from: '4', to: '3', cause: 'eda', published: 'yes' } }]);
+  });
+  it('starts Hidden Fields without a change for colleagues: none on a published Resource, every field but what it stands on for one not published (DEC-RC-48)', async () => {
+    await hiddenFields.down(admin.db);
+    const resource = async (key: string, published: boolean) =>
+      (
+        await sql<{ id: string }>`insert into resources (key, display_name, name, requested_name, resource_type, project_id, node_id, level, key_fields, partition_field, published_at)
+          values (${key}, ${key}, ${key}, ${key}, 'model', 'dbt-prod', ${`model.p.${key}`}, 2, ${['draft_id']}, 'day', ${published ? new Date('2026-11-20T09:00:00Z') : null})
+          returning id`.execute(admin.db)
+      ).rows[0]!.id;
+    const shown = await resource('p.d.shown', true);
+    const draft = await resource('p.d.draft', false);
+    for (const id of [shown, draft]) {
+      for (const [position, name] of ['draft_id', 'day', 'agent_id', 'price'].entries()) {
+        await sql`insert into resource_fields (resource_id, name, position, data_type) values (${id}, ${name}, ${position + 1}, 'STRING')`.execute(admin.db);
+      }
+    }
+    await hiddenFields.up(admin.db);
+    // Its Key Field and its partition column stay visible; the rest is hidden, by Data Hub, with one entry in its Log.
+    const rows = await sql<{ resourceId: string; field: string; hiddenBy: string | null }>`
+      select resource_id as "resourceId", field, hidden_by as "hiddenBy" from hidden_fields where resource_id in (${shown}, ${draft}) order by field`.execute(admin.db);
+    expect(rows.rows).toEqual([
+      { resourceId: draft, field: 'agent_id', hiddenBy: null },
+      { resourceId: draft, field: 'price', hiddenBy: null },
+    ]);
+    const log = await sql<{ resourceId: string; params: unknown }>`select resource_id as "resourceId", params from resource_log where log_id = 'RES-025' and resource_id in (${shown}, ${draft})`.execute(admin.db);
+    expect(log.rows).toEqual([{ resourceId: draft, params: { actor: 'Data Hub', fields: 'agent_id, price', reason: 'move' } }]);
   });
 });

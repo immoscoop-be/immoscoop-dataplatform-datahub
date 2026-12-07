@@ -21,6 +21,10 @@ const resource = (name: string, extra: Partial<QueryResource> = {}): QueryResour
   partitionFilter: 'none',
   fields: [],
   keyFields: [],
+  leftOut: [],
+  hasHiddenFields: false,
+  canHideFields: false,
+  through: null,
   ...extra,
 });
 
@@ -271,5 +275,48 @@ describe('the tables beneath a Resource', () => {
     const result = await check(sql, of(view), bigquery);
     expect(result.runnable).toBe(false);
     expect(result.problems).toEqual([{ kind: 'invalid', message: expect.stringContaining('Data Hub cannot tell which tables this query reads') }]);
+  });
+});
+
+describe('the Pre-flight through the visible fields of a Resource (TR-SR-53)', () => {
+  const fields = [
+    { name: 'week_start', dataType: 'DATE', description: '', businessDescription: '' },
+    { name: 'lead_source', dataType: 'STRING', description: '', businessDescription: '' },
+    { name: 'phone', dataType: 'STRING', description: '', businessDescription: '', hidden: true },
+  ];
+  const partition = { field: 'week_start', unit: 'day' };
+  /** Its Owner Unit reads the table itself; anyone else through its visible fields, and the columns left out of it. */
+  const owned = resource('leads_with_phone', { partition, fields, leftOut: ['tags'], hasHiddenFields: true, canHideFields: true });
+  const colleague = resource('leads_with_phone', { partition, fields: fields.slice(0, 2), leftOut: ['tags'], hasHiddenFields: true, through: ['week_start', 'lead_source', 'tags'] });
+  const through = `(select week_start, lead_source, tags from \`${owned.fullName}\`)`;
+  /** BigQuery, which does not find a column outside the subquery of the visible fields. */
+  const bigquery = () => fakeBigQuery((sql) => (sql.includes(through) && /\bphone\b/.test(sql) ? new BigQueryRefused('Unrecognized name: phone at [1:8]') : dry(1_000, [owned.key])));
+
+  it('dry-runs the query of a colleague through the visible fields, and looks beneath the Resource the same way', async () => {
+    const asked = bigquery();
+    const sql = `select week_start, lead_source from \`${owned.key}\` where week_start > '2026-01-01'`;
+    const result = await check(sql, of(colleague), asked);
+    expect(result).toMatchObject({ runnable: true, lensable: true, hiddenFields: [] });
+    expect(asked.asked).toEqual([`select week_start, lead_source from ${through} leads_with_phone where week_start > '2026-01-01'`, `select * from ${through}`]);
+    // A Hidden Field is not there for them: BigQuery does not find it.
+    expect((await check(`select phone from \`${owned.key}\` where week_start > '2026-01-01'`, of(colleague), bigquery())).runnable).toBe(false);
+  });
+
+  it('runs the query of its Owner Unit on the table, and says which Hidden Fields keep it from being a Lens', async () => {
+    const asked = bigquery();
+    const sql = `select l.phone, lead_source from \`${owned.key}\` l -- not tags\nwhere week_start > '2026-01-01'`;
+    const result = await check(sql, of(owned), asked);
+    expect(result).toMatchObject({ runnable: true, lensable: false, hiddenFields: ['phone'] });
+    expect(asked.asked[0]).toBe(sql);
+    expect(asked.asked.at(-1)).toBe(`select l.phone, lead_source from ${through} l -- not tags\nwhere week_start > '2026-01-01'`);
+
+    const fine = await check(`select lead_source from \`${owned.key}\` where week_start > '2026-01-01'`, of(owned), bigquery());
+    expect(fine).toMatchObject({ runnable: true, lensable: true, hiddenFields: [] });
+  });
+
+  it('makes no dry run more for a Resource without Hidden Fields', async () => {
+    const asked = bigquery();
+    await check(`select week_start from \`${weekly.key}\` where week_start > '2026-01-01'`, of(weekly), asked);
+    expect(asked.asked).toEqual([`select week_start from \`${weekly.key}\` where week_start > '2026-01-01'`, `select * from \`${weekly.key}\``]);
   });
 });

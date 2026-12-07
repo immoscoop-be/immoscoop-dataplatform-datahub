@@ -54,7 +54,16 @@ export interface Missing {
   kind: 'table' | 'column';
   name: string;
   since: string;
+  /** For a column that is a Hidden Field of a Resource it reads: who hid it, and when (TR-SR-53). */
+  hidden?: { by: string | null; at: string };
 }
+
+/**
+ * What `BRK-001` says more of a Hidden Field (TR-SR-53): that it is one, who hid it and the day. A Log line kept before
+ * has none of them, and says what it said.
+ */
+export const hiddenParams = (missing: Omit<Missing, 'since'>): Record<string, string> =>
+  missing.hidden ? { hidden: 'yes', hiddenBy: missing.hidden.by ?? 'Data Hub', hiddenAt: missing.hidden.at.slice(0, 10) } : {};
 
 /** Broken and works again (FR-SR-52); a Request on it accepted or refused by the Data Team (FR-LE-09); deleted (FR-LE-18). */
 export type LensLogId = 'BRK-001' | 'BRK-002' | 'LEN-001' | 'LEN-002' | 'LEN-003';
@@ -104,6 +113,8 @@ export interface QueryDatabase {
     checkSql: ColumnType<string | null, string | null | undefined, string | null>;
     /** The Parameters that SQL was checked with. */
     checkParameters: ColumnType<Parameter[], string | undefined, string>;
+    /** The Keys of the Resources its check reads through their visible fields, as its User does (TR-SR-53). */
+    checkThrough: ColumnType<string[], string[] | undefined, string[]>;
     /** Who changed its SQL last, and when; null before anyone did (OP-UX-99). */
     sqlChangedById: Generated<string | null>;
     sqlChangedByName: Generated<string | null>;

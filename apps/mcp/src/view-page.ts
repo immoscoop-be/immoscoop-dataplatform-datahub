@@ -192,6 +192,11 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .fkey { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 .fkey input { margin: 0; padding: 0; accent-color: var(--text-primary); }
 .fkey:has(input:checked) { color: var(--text-primary); background: var(--surface-sub); }
+.fflags { display: grid; gap: 4px; justify-items: start; }
+.flock { cursor: help; }
+.fwhy { margin-top: 3px; font-size: var(--text-meta); line-height: 1.45; color: var(--col-teal-ink); }
+.fvis { margin-left: auto; align-self: center; font-size: var(--text-meta); color: var(--text-secondary); }
+.frow[data-hidden] .fname code { color: var(--text-muted); }
 .fname { display: grid; gap: 3px; min-width: 0; }
 .fname code { font: var(--weight-medium) var(--text-small) var(--font-mono); overflow-wrap: anywhere; }
 .fdbt { margin-top: 3px; font-size: var(--text-meta); line-height: 1.45; color: var(--text-secondary); }
@@ -361,7 +366,8 @@ blockquote.quote .meta { margin-top: 4px; }
   .params label { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .lp { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .frow { grid-template-columns: minmax(0, 1fr) auto; }
-  .frow .fkey { grid-column: 2; grid-row: 1; min-height: 44px; }
+  .frow > .fkey, .frow .fflags { grid-column: 2; grid-row: 1; }
+  .frow .fkey { min-height: 44px; }
   .frow .fname { grid-column: 1; grid-row: 1; }
   .frow .ftext, .theirs { grid-column: 1 / -1; }
   .fsave button.primary { width: 100%; min-height: 44px; }
@@ -416,6 +422,7 @@ const PATHS = {
   tick: 'M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z',
   bookmark: 'M184,32H72A16,16,0,0,0,56,48V224a8,8,0,0,0,12.24,6.78L128,193.43l59.77,37.35A8,8,0,0,0,200,224V48A16,16,0,0,0,184,32Zm0,177.57-51.77-32.35a8,8,0,0,0-8.48,0L72,209.57V48H184Z',
   flag: 'M42.76,50A8,8,0,0,0,40,56V224a8,8,0,0,0,16,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18a8,8,0,0,0,2.76-6V56A8,8,0,0,0,218.76,50c-28,24.23-51.72,12.49-79.21-1.12C111.07,34.76,78.78,18.79,42.76,50ZM216,172.25c-26.79,21.16-49.87,9.74-76.45-3.41-25-12.35-52.81-26.13-83.55-8.4V59.79c26.79-21.16,49.87-9.75,76.45,3.4,25,12.35,52.82,26.13,83.55,8.4Z',
+  lock: 'M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z',
   play: 'M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z',
 };
 const ic = (name, cls = '') => '<span class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path d="' + PATHS[name] + '"/></svg></span>';
@@ -766,26 +773,38 @@ function renderCard(v) {
 
 // The fields suggested by Claude, decided by the User in one card (DEC-UX-281, FR-CL-38): a row per field with the box
 // Key Field, its name, type and description from dbt, and its Business Description to edit, marked by where it comes
-// from. The filter only shows or hides rows, so that what the User typed stays.
+// from. The filter only shows or hides rows, so that what the User typed stays. For its Owner Unit and the Data Team a
+// row also has the box Visible, ticked when colleagues see the field, or a lock with why it always stays visible; a Key
+// Field is visible, so ticking one ticks Visible and unticking Visible unticks it (FR-RC-62, DEC-RC-47).
 let fieldsShow = 'all';
 const FIELD_MARKS = { suggested: 'Suggested', card: 'On the card', unsaved: 'Not saved', empty: '' };
 const clock = (at) => (at ? new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+const and = (parts) => (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join(''));
 function renderFields(v) {
   const r = v.resource;
   const rows = v.rows || [];
   const conflicts = v.conflicts || [];
-  const counts = { all: rows.length, suggested: rows.filter((x) => x.mark === 'suggested').length, key: rows.filter((x) => x.key).length };
+  const counts = { all: rows.length, suggested: rows.filter((x) => x.mark === 'suggested').length, key: rows.filter((x) => x.key).length, hidden: rows.filter((x) => !x.visible).length };
   const seg = (k, label) => '<button data-show="' + k + '" class="' + (fieldsShow === k ? 'on' : '') + '" aria-pressed="' + (fieldsShow === k) + '">' + label + '<span class="n" data-count="' + k + '">' + counts[k] + '</span></button>';
-  const segs = '<div class="fseg" role="group" aria-label="Which fields">' + seg('all', 'All fields') + (counts.suggested ? seg('suggested', 'Suggested') : '') + (v.mayKey ? seg('key', 'Key Fields') : '') + '</div>';
+  const seeing = v.mayHide ? '<span class="fvis"><span data-visible>' + (rows.length - counts.hidden) + ' of ' + rows.length + '</span> visible to colleagues</span>' : '';
+  const segs = '<div class="fseg" role="group" aria-label="Which fields">' + seg('all', 'All fields') + (counts.suggested ? seg('suggested', 'Suggested') : '') + (v.mayKey ? seg('key', 'Key Fields') : '') + (v.mayHide ? seg('hidden', 'Hidden') : '') + seeing + '</div>';
   const basis = v.basedOn ? '<p class="basis">Suggested by Claude from ' + esc(String(v.basedOn).replace(/[.\s]+$/, '')) + '.</p>' : '';
   const s = v.saved;
-  const done = s ? '<div class="done">' + ic('check') + '<span><b>Saved to Data Hub</b> at ' + esc(clock(s.at)) + ': ' + esc(many(s.descriptions.length, 'description', 'descriptions')) + ', and ' + esc(many(s.keyFields.length, 'Key Field', 'Key Fields')) + ' on the card, with your name in its history.</span></div>' : '';
+  const seen = s ? [...((s.hidden || []).length ? [many(s.hidden.length, 'field', 'fields') + ' hidden from colleagues'] : []), ...((s.shown || []).length ? [many(s.shown.length, 'field', 'fields') + ' shown to them'] : [])] : [];
+  const done = s ? '<div class="done">' + ic('check') + '<span><b>Saved to Data Hub</b> at ' + esc(clock(s.at)) + ': ' + esc(and([many(s.descriptions.length, 'description', 'descriptions'), many(s.keyFields.length, 'Key Field', 'Key Fields') + ' on the card', ...seen])) + ', with your name in its history.</span></div>' : '';
   const alert = conflicts.length ? '<div class="alert"><span><b>Saved, except ' + (conflicts.length === 1 ? 'one field' : conflicts.length + ' fields') + '.</b> ' + (conflicts.length === 1 ? 'A colleague described it' : 'Colleagues described them') + ' after this window opened. Choose which text ' + (conflicts.length === 1 ? 'it keeps' : 'each keeps') + '.</span></div>' : '';
   const row = (x) => {
     const conflict = conflicts.find((c) => c.name === x.name);
-    const key = v.mayKey ? '<label class="fkey" title="Key Field: a field that matters most"><input type="checkbox" data-key="' + esc(x.name) + '"' + (x.key ? ' checked' : '') + '>Key Field</label>' : '<span></span>';
-    const name = '<div class="fname"><code>' + esc(x.name) + '</code><span class="meta">' + esc(x.type || '') + (x.pills || []).map((p) => ' <span class="pill">' + esc(p) + '</span>').join('') + '</span><span class="fdbt">' + (x.dbt ? '<span class="meta">From dbt</span>' + esc(x.dbt) : '<i>No description in dbt</i>') + '</span></div>';
+    const box = v.mayKey ? '<label class="fkey" title="Key Field: a field that matters most"><input type="checkbox" data-key="' + esc(x.name) + '"' + (x.key ? ' checked' : '') + '>Key Field</label>' : '';
+    // A Key Field the User may not untick stays visible as a lock does (DEC-RC-47).
+    const lock = x.lock || (!v.mayKey && x.key ? { label: 'Key Field', title: 'Always visible: a Key Field' } : null);
+    const vis = !v.mayHide ? ''
+      : lock ? '<span class="fkey flock" tabindex="0" title="' + esc(lock.title) + '">' + ic('lock') + esc(lock.label) + '</span>'
+      : '<label class="fkey" title="Visible to colleagues; unticked, a Hidden Field"><input type="checkbox" data-vis="' + esc(x.name) + '"' + (x.visible ? ' checked' : '') + '>Visible</label>';
+    const key = v.mayHide ? '<div class="fflags">' + box + vis + '</div>' : box || '<span></span>';
+    const why = x.why ? '<span class="fwhy">' + esc(x.why) + '</span>' : '';
+    const name = '<div class="fname"><code>' + esc(x.name) + '</code><span class="meta">' + esc(x.type || '') + (x.pills || []).map((p) => ' <span class="pill">' + esc(p) + '</span>').join('') + '</span><span class="fdbt">' + (x.dbt ? '<span class="meta">From dbt</span>' + esc(x.dbt) : '<i>No description in dbt</i>') + '</span>' + why + '</div>';
     const mark = FIELD_MARKS[x.mark] ? '<span class="fmark ' + esc(x.mark) + '" data-mark>' + FIELD_MARKS[x.mark] + '</span>' : '<span class="fmark" data-mark hidden></span>';
     const text = v.mayText
       ? '<label class="ftext">' + mark + '<textarea rows="3" data-text="' + esc(x.name) + '" aria-label="Business Description of ' + esc(x.name) + '" placeholder="What it holds, in the words of the business"' + NO_FILL + '>' + esc(x.text) + '</textarea><span class="fneeds" data-needs hidden>A Key Field needs a description to be published.</span></label>'
@@ -804,17 +823,23 @@ function showFields() {
   for (const el of root.querySelectorAll('[data-row]')) {
     const x = view.rows.find((one) => one.name === el.dataset.row);
     const key = el.querySelector('[data-key]')?.checked ?? x.key;
-    el.hidden = fieldsShow === 'suggested' ? x.mark !== 'suggested' : fieldsShow === 'key' ? !key : false;
+    const visible = el.querySelector('[data-vis]')?.checked ?? x.visible;
+    el.hidden = fieldsShow === 'suggested' ? x.mark !== 'suggested' : fieldsShow === 'key' ? !key : fieldsShow === 'hidden' ? visible : false;
   }
   root.querySelectorAll('[data-show]').forEach((b) => { b.classList.toggle('on', b.dataset.show === fieldsShow); b.setAttribute('aria-pressed', String(b.dataset.show === fieldsShow)); });
 }
-/** What Save would write, as the User ticked and typed it: a text edited, a suggestion kept, a Key Field added or taken away. */
+/**
+ * What Save would write, as the User ticked and typed it: a text edited, a suggestion kept, a Key Field added or taken
+ * away, a field hidden from colleagues or shown to them.
+ */
 function fieldChanges() {
   const conflicted = new Set((view.conflicts || []).map((c) => c.name));
-  const out = { added: 0, removed: 0, fields: [] };
+  const out = { added: 0, removed: 0, fields: [], hide: [], show: [] };
   for (const x of view.rows) {
     const box = root.querySelector('[data-key="' + CSS.escape(x.name) + '"]');
     if (box && box.checked !== x.wasKey) out[box.checked ? 'added' : 'removed'] += 1;
+    const vis = root.querySelector('[data-vis="' + CSS.escape(x.name) + '"]');
+    if (vis && vis.checked !== x.wasVisible) out[vis.checked ? 'show' : 'hide'].push(x.name);
     const area = root.querySelector('[data-text="' + CSS.escape(x.name) + '"]');
     if (!area || conflicted.has(x.name)) continue;
     const value = area.value.trim();
@@ -827,6 +852,7 @@ function syncFields() {
     const el = root.querySelector('[data-row="' + CSS.escape(x.name) + '"]');
     const area = el?.querySelector('[data-text]');
     const key = el?.querySelector('[data-key]')?.checked ?? x.key;
+    el?.toggleAttribute('data-hidden', !(el.querySelector('[data-vis]')?.checked ?? x.visible));
     if (area) {
       const mark = el.querySelector('[data-mark]');
       if (area.value !== x.text) { mark.hidden = false; mark.className = 'fmark edited'; mark.textContent = 'Edited'; }
@@ -834,19 +860,27 @@ function syncFields() {
     }
   }
   const c = fieldChanges();
-  const parts = [...(c.added ? [many(c.added, 'Key Field', 'Key Fields')] : []), ...(c.fields.length ? [many(c.fields.length, 'description', 'descriptions')] : [])];
+  const seen = c.hide.length + c.show.length;
+  const parts = [...(c.added ? [many(c.added, 'Key Field', 'Key Fields')] : []), ...(c.fields.length ? [many(c.fields.length, 'description', 'descriptions')] : []), ...(seen ? [many(seen, 'field', 'fields') + ' shown or hidden'] : [])];
   const took = c.removed ? (parts.length ? ', and takes ' : 'Takes ') + many(c.removed, 'Key Field', 'Key Fields') + ' away' : '';
   const line = root.querySelector('[data-saves]');
-  if (line) line.textContent = parts.length || c.removed ? (parts.length ? 'Saves ' + parts.join(' and ') : '') + took + ', as yours.' : view.saved ? 'Saved. Change something to save again.' : 'Nothing to save yet.';
+  if (line) line.textContent = parts.length || c.removed ? (parts.length ? 'Saves ' + and(parts) : '') + took + ', as yours.' : view.saved ? 'Saved. Change something to save again.' : 'Nothing to save yet.';
   const button = root.querySelector('[data-act="save-fields"]');
   if (button) button.disabled = !(parts.length || c.removed);
   const keys = root.querySelector('[data-count="key"]');
   if (keys) keys.textContent = String([...root.querySelectorAll('[data-key]')].filter((b) => b.checked).length);
+  if (view.mayHide) {
+    const hidden = view.rows.filter((x) => root.querySelector('[data-row="' + CSS.escape(x.name) + '"]')?.hasAttribute('data-hidden')).length;
+    const count = root.querySelector('[data-count="hidden"]');
+    if (count) count.textContent = String(hidden);
+    const visible = root.querySelector('[data-visible]');
+    if (visible) visible.textContent = (view.rows.length - hidden) + ' of ' + view.rows.length;
+  }
 }
 const fieldsArgs = () => {
   const c = fieldChanges();
   const keyFields = view.mayKey ? [...root.querySelectorAll('[data-key]')].filter((b) => b.checked).map((b) => b.dataset.key) : undefined;
-  return { id: view.resource.id, ...(keyFields && (c.added || c.removed) ? { keyFields } : {}), fields: c.fields, before: view.before };
+  return { id: view.resource.id, ...(keyFields && (c.added || c.removed) ? { keyFields } : {}), fields: c.fields, ...(c.hide.length ? { hide: c.hide } : {}), ...(c.show.length ? { show: c.show } : {}), before: view.before };
 };
 
 // begin eda
@@ -1180,7 +1214,12 @@ const lensChanged = (event) => {
 root.addEventListener('change', lensChanged);
 // What the User ticks and types in the fields card: the marks and what Save writes follow (DEC-UX-281).
 const fieldsChanged = (event) => {
-  if (view?.view === 'fields' && event.target.closest('[data-key],[data-text]')) syncFields();
+  if (view?.view !== 'fields') return;
+  // A Key Field is visible: ticking one shows it, hiding one takes it away (DEC-RC-47).
+  const row = event.target.closest('[data-row]');
+  if (event.type === 'change' && event.target.matches('[data-key]') && event.target.checked) { const vis = row?.querySelector('[data-vis]'); if (vis) vis.checked = true; }
+  if (event.type === 'change' && event.target.matches('[data-vis]') && !event.target.checked) { const key = row?.querySelector('[data-key]'); if (key) key.checked = false; }
+  if (event.target.closest('[data-key],[data-text],[data-vis]')) syncFields();
 };
 root.addEventListener('input', fieldsChanged);
 root.addEventListener('change', fieldsChanged);

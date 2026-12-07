@@ -32,6 +32,10 @@ The prefix of a Log ID says which domain the entry comes from. Every template ha
 
 *Changed on 2026-12-05, while building the Notes: `NTE-001` to `NTE-008` are new: a Note added, changed, fixed, set to won't fix, closed, reopened and removed, and a Note made by the move from the Known Gaps and the pitfall items, in the Log of the Resource ([FR-RC-46](05-resource-card.md#fr-rc-46), [FR-RC-49](05-resource-card.md#fr-rc-49)). `RES-011` to `RES-024`, for the Known Gaps and the pitfall items one by one, are no longer written; the entries written with them stay in the Log. `RES-005` is written again when the pitfalls, one text, are updated ([FR-RC-48](05-resource-card.md#fr-rc-48)).*
 
+*Changed on 2026-12-07, while building Hidden Fields: `RES-025` and `RES-026` are new: fields hidden for colleagues, by a User or by Data Hub, and shown again, with the fields and why (`reason`: `new` for a field that arrived, `move` for the start of Hidden Fields, `keyField` for a Key Field dropped as it was hidden, or the lock that showed it). Every User outside the Owner Unit and the Data Team gets no Log Entry whose parameters name a Hidden Field, nor one about a Note that names one ([TR-SR-52](../technical/04-stacks-and-resources.md#tr-sr-52)).*
+
+*Changed on 2026-12-07, while building Hidden Fields: `BRK-001` names a Hidden Field that a query or a Lens misses, with who hid it and when, through its parameters `hidden`, `hiddenBy` and `hiddenAt`; a line kept before has none of them and reads as it did ([TR-SR-53](../technical/04-stacks-and-resources.md#tr-sr-53)).*
+
 Most Log Entries are about a Resource. The entries with a Log ID from `COL-001` to `COL-029` are about a Collection itself, and appear in the Log of that Collection.
 
 Log IDs are not requirement IDs: they are codes in the app itself. Requirement IDs are described in the [requirements conventions](../README.md).
@@ -64,6 +68,8 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `RES-022` | Known Gap no longer an issue, its result of the EDA read as Known by {actor}: {gap} | Known Gap niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {gap} | actor, gap, probe, field |
 | `RES-023` | Pitfall marked as an issue, its result of the EDA read as A problem by {actor}: {pitfall} | Pitfall als issue gemarkeerd, zijn resultaat van de EDA als Een probleem gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
 | `RES-024` | Pitfall no longer an issue, its result of the EDA read as Known by {actor}: {pitfall} | Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
+| `RES-025` | Hidden for colleagues by {actor}: {fields} | Verborgen voor collega's door {actor}: {fields} | actor, fields, reason |
+| `RES-026` | Visible to colleagues again, by {actor}: {fields} | Weer zichtbaar voor collega's, door {actor}: {fields} | actor, fields, reason |
 | `NTE-001` | {code} added by {actor}{origin, select, claude { through Claude} eda { from the EDA} other {}}: {title} | {code} toegevoegd door {actor}{origin, select, claude { via Claude} eda { vanuit de EDA} other {}}: {title} | code, actor, title, origin |
 | `NTE-002` | {code} changed by {actor}: {title} | {code} gewijzigd door {actor}: {title} | code, actor, title |
 | `NTE-003` | {code} marked fixed by {actor}: {title} | {code} als opgelost gemarkeerd door {actor}: {title} | code, actor, title |
@@ -105,7 +111,7 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `CNV-050` | Signal raised by {actor} | Signal gemeld door {actor} | actor, conversation |
 | `CNV-051` | Signal turned into an Anomaly by {actor} | Signal omgezet in een Anomaly door {actor} | actor, conversation, anomaly |
 | `CNV-052` | {kind, select, question {Question} remark {Remark} signal {Signal} request {Request} reply {Reply} other {Message}} of {writer} deleted by {actor} | {kind, select, question {Question} remark {Remark} signal {Signal} request {Request} reply {Antwoord} other {Message}} van {writer} verwijderd door {actor} | actor, writer, kind |
-| `BRK-001` | Broken: {missing} no longer exists | Broken: {missing} bestaat niet meer | missing, run |
+| `BRK-001` | Broken: {hidden, select, yes {{missing} is a Hidden Field since {hiddenAt}, hidden by {hiddenBy}} other {{missing} no longer exists}} | Broken: {hidden, select, yes {{missing} is een Hidden Field sinds {hiddenAt}, verborgen door {hiddenBy}} other {{missing} bestaat niet meer}} | missing, run, hidden, hiddenBy, hiddenAt |
 | `BRK-002` | Works again: {restored} exists again | Werkt weer: {restored} bestaat weer | restored, run |
 | `LEN-001` | Request accepted by {actor} | Aanvraag aanvaard door {actor} | actor, conversation |
 | `LEN-002` | Request refused by {actor} | Aanvraag geweigerd door {actor} | actor, conversation, reason |

@@ -196,6 +196,11 @@ export class QueryPart {
    * changes (FR-SR-56, DEC-UX-220). A query that reads one, or no Resource at all, cannot become a Lens.
    */
   readonly known = $derived(this.preflight?.tables ?? []);
+  /**
+   * The Hidden Fields it reads, for the Owner Unit and the Data Team, from the last Pre-flight: a Lens reads only what
+   * colleagues see, so it cannot become one until they are out of the SQL or shown again (FR-RC-59, DEC-RC-50).
+   */
+  readonly hiddenFields = $derived(this.preflight?.hiddenFields ?? []);
   readonly visible = $derived(this.query?.resources.flatMap((resource) => (resource.visible ? [resource] : [])) ?? []);
   /** Partitioned Resources it reads: they read less with a filter on their partition column. */
   readonly partitioned = $derived(this.visible.filter((resource) => resource.partition));

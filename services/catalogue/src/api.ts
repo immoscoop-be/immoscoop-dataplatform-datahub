@@ -2,6 +2,7 @@ import type { ServiceCallerVerifier } from '@datahub/auth';
 import { canWith, type CollectionIcon, type CollectionVisibility, NO_PERMISSIONS, permissionValue, reach } from '@datahub/contracts';
 import { isCollectionIcon } from '@datahub/contracts/collection-icons';
 import { reliableSinceOf, reliableSinceSchema } from '@datahub/contracts/reliable';
+import { parseHiddenFieldsChange } from '@datahub/contracts/hidden-fields';
 import { isJourneyStep, type JourneyStepId } from '@datahub/contracts/journey';
 import { MODEL_TYPES, type ModelType, TYPE_ROLES } from '@datahub/contracts/model-types';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -10,6 +11,7 @@ import { type Group, type Identity, IdentityUnavailable } from './identity.js';
 import { learningRoutes } from './learning-api.js';
 import type { Learning } from './learning.js';
 import { messageRoutes } from './message-api.js';
+import { forColleague } from './hidden.js';
 import { noteRoutes } from './note-api.js';
 import type { Notes } from './notes.js';
 import type { Messages } from './messages.js';
@@ -26,6 +28,7 @@ import {
   type DeprecateOutcome,
   type Details,
   type EditOutcome,
+  type HiddenOutcome,
   type Mapping,
   type RecordedTypeField,
   type Resource,
@@ -403,7 +406,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (!current) {
       return reply.code(404).send(NOT_FOUND);
     }
-    const all = await resources.inCollection(current.id);
+    const all = await resources.inCollection(current.id, seesAll(who) || reaches(who, 'resources.describe', current.ownerUnit.id));
     return { resources: seesInside(who, current.ownerUnit.id) ? all : all.filter((resource) => resource.published && !resource.withdrawn) };
   });
 
@@ -442,6 +445,39 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         }
       }
       return outcome;
+    },
+  );
+
+  // query reads a Resource through its visible fields for every Lens, whoever runs it, also in its daily check without
+  // a User, and names who hid a field when a query trips on one (TR-SR-53): the Hidden Fields of a Resource, for query
+  // itself, with its Google ID token for catalogue's address.
+  app.get<{ Params: { id: string } }>(
+    '/internal/resources/:id/hidden-fields',
+    {
+      config: { public: true },
+      onRequest: async (request, reply) => {
+        const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1] ?? '';
+        try {
+          await lensCallers.verify(token);
+        } catch (error) {
+          request.log.warn({ err: error }, 'a call for the Hidden Fields of a Resource was refused');
+          return reply.code(401).send({ error: 'unauthorized', message: 'Only query asks for the Hidden Fields of a Resource.' });
+        }
+      },
+    },
+    async (request, reply) => {
+      const detail = await resources.detail(request.params.id);
+      if (!detail) {
+        return reply.code(404).send(NO_RESOURCE);
+      }
+      return {
+        key: detail.key,
+        fullName: detail.fullName,
+        partition: detail.details.partition?.field ?? null,
+        fields: detail.fields.map((field) => field.name),
+        leftOut: detail.leftOut.map((column) => column.name),
+        hidden: detail.fields.flatMap((field) => (field.hidden ? [{ field: field.name, by: field.hidden.by, at: field.hidden.at }] : [])),
+      };
     },
   );
 
@@ -586,6 +622,14 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   }
 
   /**
+   * Whether the User sees the Hidden Fields of a Resource (DEC-RC-46): its Owner Unit and the Data Team, who may
+   * describe it; without a Collection, who sees all.
+   */
+  function seesHidden(who: Viewer, collection: Collection | undefined): boolean {
+    return seesAll(who) || (collection !== undefined && reaches(who, 'resources.describe', collection.ownerUnit.id));
+  }
+
+  /**
    * What the User may do with a Resource, from their Permissions and the Owner Unit of its Collection, as the web app
    * shows it (TR-PL-06): each attribute they may describe (DEC-PL-03), any of them as `canEdit`, publishing as its Owner
    * (DEC-PL-06), deprecating, taking it out of its Collection (DEC-PL-08), and the work of a Data Admin. Without a
@@ -601,6 +645,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       canDeprecate: ownerUnit !== null && reaches(who, 'resources.deprecate', ownerUnit),
       canAssign: may(who, 'resources.assign'),
       canRemove: ownerUnit !== null && removable(who, published, ownerUnit),
+      // Hiding a field is part of describing it, with its Key Fields (FR-RC-55).
+      canHideFields: ownerUnit !== null && describes(who, ownerUnit, 'keyFields'),
     };
   }
 
@@ -678,7 +724,9 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
     const who = viewer(request);
     const collection = detail.collectionId === found.resource.collectionId ? found.collection : detail.collectionId ? await collections.get(detail.collectionId, who) : undefined;
-    return { resource: { ...detail, ...abilities(who, collection, detail.published) } };
+    // Every other User reads it without its Hidden Fields (FR-RC-56).
+    const seen = seesHidden(who, collection) ? detail : forColleague(detail);
+    return { resource: { ...seen, ...abilities(who, collection, detail.published) } };
   }
 
   app.get<{ Params: { id: string } }>('/resources/:id', async (request, reply) => {
@@ -695,7 +743,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (!found) {
       return reply.code(404).send(NO_RESOURCE);
     }
-    return { entries: await resources.log(found.resource.id, 200) };
+    return { entries: await resources.log(found.resource.id, 200, seesHidden(viewer(request), found.collection)) };
   });
 
   /**
@@ -771,7 +819,46 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   // The Notes of a Resource, read by whoever sees it and written by its Owner Unit and the Data Team (DEC-RC-41).
-  await noteRoutes(app, { notes, viewer, seenResource, changeable, describing });
+  await noteRoutes(app, {
+    notes,
+    viewer,
+    seenResource,
+    changeable,
+    describing,
+    hidden: async (request, found) => ({ fields: await resources.hiddenFields(found.resource.id), seesHidden: seesHidden(viewer(request), found.collection) }),
+  });
+
+  /** The answer to a change of the Hidden Fields: the Resource as it is now, else why nothing changed. */
+  async function hiddenOutcome(request: FastifyRequest, reply: FastifyReply, found: Seen, outcome: HiddenOutcome) {
+    switch (outcome.outcome) {
+      case 'done':
+        return resourceAnswer(request, reply, found);
+      case 'not_found':
+        return reply.code(404).send(NO_RESOURCE);
+      case 'invalid':
+        return reply.code(400).send({ error: 'invalid_request', message: outcome.message });
+      case 'locked':
+        return reply.code(409).send({
+          error: 'locked',
+          message: `${outcome.fields.map((one) => one.field).join(', ')} cannot be hidden: what the Resource stands on stays visible.`,
+          fields: outcome.fields,
+        });
+    }
+  }
+
+  // Its Owner Unit and the Data Team hide fields from colleagues and show them again (FR-RC-55, TR-SR-52): who may
+  // describe its Key Fields. A locked field stays visible (DEC-RC-47); a Key Field only goes with dropKeyFields.
+  app.put<{ Params: { id: string }; Body: unknown }>('/resources/:id/hidden-fields', async (request, reply) => {
+    const change = parseHiddenFieldsChange(request.body);
+    if (typeof change === 'string') {
+      return reply.code(400).send({ error: 'invalid_request', message: change });
+    }
+    const found = await changeable(request, reply, describing('keyFields'));
+    if (!found) {
+      return reply;
+    }
+    return hiddenOutcome(request, reply, found, await resources.setHidden(found.resource.id, change, viewer(request)));
+  });
 
   // The Business Descriptions of the fields, next to their descriptions from dbt (FR-RC-16): the attribute description.
   app.put<{ Params: { id: string }; Body: unknown }>('/resources/:id/fields', async (request, reply) => {
