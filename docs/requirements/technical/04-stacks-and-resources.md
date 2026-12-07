@@ -556,3 +556,52 @@ A new query (`POST /queries`, [TR-SR-17](#tr-sr-17)) selects the visible fields 
 The web app gives Columns, for the Owner Unit and the Data Team, the column "Visible to colleagues" with a switch per field that sends `PUT /resources/{id}/hidden-fields`, the count of visible fields, the filter All, Visible and Hidden, and Show all and Hide all; a hidden row is greyed with the chip Hidden, a locked switch carries a lock and its reasons in its title. Before hiding, it asks `GET /resources/{id}/readers` and, when that names any, confirms in place, as Delete of a Message does; hiding a Key Field confirms that it stops being one. Querying, Edit lists a hidden field among those to choose as Key Field with "Hidden: choosing it shows it". The Pre-flight shows `hiddenFields` as a notice, and "Make it a lens" and "Update the Lens" are greyed with the same words in their title. The Publish sheet and the step Fields of the Flow Box say "Visible to colleagues: n of m fields", and the card read back lists the visible fields. A Broken query or Lens says which field was hidden, by whom and when.
 
 The MCP server gives in `get_resource` every field the User may see, and for the Owner Unit and the Data Team each with `hidden` and `locked`. `suggest_fields` gives the same, and may propose `hide` or `show` for a field, with why, such as a field empty in every row of a Preview; its MCP App shows the switch "Visible to colleagues" per field next to Key Field, a locked one with a lock and its reason. `describe_fields` takes `hidden` per field next to its description and Key Field, and writes it with `PUT /resources/{id}/hidden-fields` once the User accepted. Its guide says Claude proposes to hide a field only with why.
+
+<a id="tr-sr-53"></a>
+### TR-SR-53 · catalogue keeps the Corrections of a Resource
+
+**Status:** Specified · **Realises:** [FR-RC-64](../functional/05-resource-card.md#fr-rc-64), [FR-RC-65](../functional/05-resource-card.md#fr-rc-65), [FR-RC-68](../functional/05-resource-card.md#fr-rc-68), [FR-RC-70](../functional/05-resource-card.md#fr-rc-70), [FR-RC-71](../functional/05-resource-card.md#fr-rc-71), [EC-RC-05](../functional/05-resource-card.md#ec-rc-05), [EC-RC-08](../functional/05-resource-card.md#ec-rc-08), [DEC-RC-52](../functional/05-resource-card.md#dec-rc-52), [DEC-RC-53](../functional/05-resource-card.md#dec-rc-53)
+
+Migration `0037-corrections` of catalogue makes `corrections`, one row per Correction: `id`; `resource_id`; `kind`, `hide`, `recode` or `fix`; `conditions`, in the stored form of the Row filter (`stored` and `parseStored` of `@datahub/contracts/rowFilter`), empty for every row; `field`, null for `hide`; `pairs`, for `recode`, a list of `{ from, to }`; `value`, for `fix`; each value as the Row filter stores one, null for empty; `why`, not empty; `note_id`, a Note of the same Resource, or null; `follows`, `reliable-since` or null; `rows_changed` and `counted_at`, of its last count; and `created_by`, `created_at`, `changed_by`, `changed_at`, `removed_by`, `removed_at` and `gone_fields`, as for Notes ([TR-SR-46](#tr-sr-46), [TR-SR-49](#tr-sr-49)). The contract `@datahub/contracts/corrections` gives its schema, the three kinds and `correctionSentence`, which reads it as the sentence of [FR-RC-64](../functional/05-resource-card.md#fr-rc-64). It checks what the Row filter checks, and that a Correction that hides rows has a condition, that the field recoded or fixed is none that the Resource stands on, by the reasons that lock a field against hiding, a Key Field aside ([TR-SR-50](#tr-sr-50)), that a value fits the type of its field, and that a value is recoded once.
+
+`GET /resources/{id}/corrections` gives whoever sees the Resource (`404` otherwise) its Corrections in force, with `show=removed` also the removed ones, each with its sentence. For every other User, a Correction that names a Hidden Field comes without its field, conditions and values, with `hiddenField: true` ([EC-RC-08](../functional/05-resource-card.md#ec-rc-08)). `POST /resources/{id}/corrections`, `PATCH /corrections/{id}` with `before`, answered `409 stale` when it changed meanwhile, and `DELETE /corrections/{id}`, which removes it and never deletes it, are for the Owner Unit and the Data Team (`403` otherwise); `PATCH` and `DELETE` refuse the Correction that follows Reliable Since with `409 follows_reliable_since`. Each write is an entry in the Log of the Resource, of a new family `COR` in `packages/contracts/src/logCatalogue.ts`: made, changed, removed, and removed by Data Hub as a field left, with the sentence before and after.
+
+`PATCH /resources/{id}` takes `hideBeforeReliableSince`, `true` or `false`, beside `reliableSince` and `dateField` ([TR-SR-35](#tr-sr-35)). In the same transaction it makes or removes the Correction with `follows: 'reliable-since'`, which hides the rows whose Date Field is before Reliable Since, with its why; a change of either rewrites its condition, and Reliable Since from its first row, or empty, removes it. The card gives `hideBeforeReliableSince` with Reliable Since.
+
+At the sync of a Resource, in the transaction that removes the Notes on fields that left ([TR-SR-49](#tr-sr-49)), catalogue removes the Corrections in force that name such a field, as `datahub`, with those fields in `gone_fields` and the entry in the Log, and sends their makers and the Owner Unit a Message, a new type in `packages/contracts/src/messageCatalogue.ts`. The card gives its Corrections in force with its visible fields, kept a minute, to query ([TR-SR-54](#tr-sr-54)).
+
+
+<a id="tr-sr-54"></a>
+### TR-SR-54 · query reads a Resource through its Corrections, for every User
+
+**Status:** Specified · **Realises:** [FR-RC-66](../functional/05-resource-card.md#fr-rc-66), [FR-RC-67](../functional/05-resource-card.md#fr-rc-67), [FR-RC-69](../functional/05-resource-card.md#fr-rc-69), [EC-RC-05](../functional/05-resource-card.md#ec-rc-05), [EC-RC-06](../functional/05-resource-card.md#ec-rc-06), [EC-RC-07](../functional/05-resource-card.md#ec-rc-07), [DEC-RC-54](../functional/05-resource-card.md#dec-rc-54)
+
+For a Resource with Corrections in force, query puts in the place of its table, for every User and for every Lens, one subquery, the one of the Hidden Fields where there are any ([TR-SR-51](#tr-sr-51)): it selects the fields by name, in the order of the table, each field that a Correction changes as one `case` under its own name, and leaves out the rows that a Correction hides.
+
+```sql
+(select week_start,
+        case when lead_source = @dh_c18_from0 then @dh_c18_to0
+             when lead_source = @dh_c18_from1 then @dh_c18_to1
+             else lead_source end as lead_source,
+        lead_channel,
+        case when (week_start = @dh_c19_0 and lead_source = @dh_c19_1) then @dh_c19_value
+             else lead_count end as lead_count,
+        loaded_at
+ from `project.dataset.table`
+ where not coalesce((week_start < @dh_c17_0), false))
+```
+
+Within one `case`, the `when` of the Correction made last comes first, so it wins; every condition names the columns of the table, so it reads the row as the table holds it ([EC-RC-07](../functional/05-resource-card.md#ec-rc-07)). A Recode values on the rows picked adds their condition to each of its `when`, and recodes an empty value with `is null`. The conditions are made by `queryCondition` of `@datahub/contracts/rowFilter` with the prefix `dh_c<id>_`, and every value goes as a named parameter, never pasted into the SQL ([DEC-RC-38](../functional/05-resource-card.md#dec-rc-38)); query adds them to the parameters of the query, and refuses a parameter of a query or a Lens whose name starts with `dh_`. A Correction that names a field missing from the fields of the card is left out until catalogue removes it ([EC-RC-05](../functional/05-resource-card.md#ec-rc-05)).
+
+No Correction changes the partition column ([FR-RC-64](../functional/05-resource-card.md#fr-rc-64)), so a filter on it outside the subquery reaches the table as through a view, and BigQuery prunes as before. The fields that the Corrections name are read by every query of the Resource: the Pre-flight counts the bytes BigQuery reads with them. The Pre-flight and the result of a run give `corrections`, per Resource the Corrections applied, with their sentences, which the web app shows as the line under the result ([FR-RC-69](../functional/05-resource-card.md#fr-rc-69)); a Lens keeps them with its result.
+
+`POST /resources/{id}/corrections/count`, for the Owner Unit and the Data Team, takes a Correction not saved yet, makes a dry run first, and up to 100 MB counts the rows it would hide, or whose value it would make different (`is distinct from`), with five of them before and after; above, it gives the bytes, and counts only with `approve: true`, as an approved query. After each run of a Resource with Corrections, catalogue asks query for one count of them all, a `countif` each, when its Pre-flight reads up to 100 MB, and keeps `rows_changed` and `counted_at`; the first count of zero sends the maker of that Correction one Message, a new type ([EC-RC-06](../functional/05-resource-card.md#ec-rc-06)).
+
+
+<a id="tr-sr-55"></a>
+### TR-SR-55 · The web app and the MCP server show Corrections
+
+**Status:** Specified · **Realises:** [FR-RC-65](../functional/05-resource-card.md#fr-rc-65), [FR-RC-68](../functional/05-resource-card.md#fr-rc-68), [FR-RC-69](../functional/05-resource-card.md#fr-rc-69), [FR-RC-70](../functional/05-resource-card.md#fr-rc-70), [FR-RC-72](../functional/05-resource-card.md#fr-rc-72)
+
+The web app draws the tile Corrections under Reliable Since, the sheet that makes and changes one, the switch on Reliable Since, the chip "Corrected" on Columns, the line under a result and "Corrected in Data Hub" in the sheet of a Note, as [corrections](../../design/screens/corrections.html) draws them, with the Row filter of the Notes. The MCP server gives the Corrections in force with `get_resource` and with the result of `run_query`, `create_and_run_query` and `run_lens`, and gets `add_correction`, `change_correction` and `remove_correction` for the Owner Unit and the Data Team, each with `before`, as `change_note`. The guidance of the server tells Claude to name the Corrections when it answers from a Resource that has some, and to write one only once its User accepted it.
+

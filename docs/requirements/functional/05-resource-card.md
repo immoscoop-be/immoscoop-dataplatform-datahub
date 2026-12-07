@@ -84,6 +84,9 @@ Pointers to material this domain will build on, collected during the migration. 
 - <a id="dec-rc-49"></a>**DEC-RC-49** · Hiding a field that others read says so first: the Lenses whose SQL names it, by name, and how many queries of other Users that ran in the last 90 days name it. Once it is hidden they are [Broken](../../definitions.md#broken), as when dbt removes a column ([DEC-DH-67](../../overview/data-hub.md#dec-dh-67)), and they work again by themselves once the field is shown again. The queries of the Owner Unit and the Data Team do not break: they see every field. *Decided on 2026-12-07, by Max, choosing "Warn, then Broken" ([OP-RC-33](#op-rc-33)).* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
 - <a id="dec-rc-50"></a>**DEC-RC-50** · A Lens reads only what every User of it may read. A query that reads a Hidden Field becomes no Lens and updates none, also when the Owner Unit or the Data Team made it, and a Lens runs on the visible fields of its Resources only, whoever runs it. *Decided on 2026-12-07, by Max: "If the owner sets up a query and he selects a field that isn't made available, that query can't be stored as a lens".* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
 - <a id="dec-rc-51"></a>**DEC-RC-51** · The EDA of a Resource leaves its Hidden Fields out, for everyone: no EDA-Probe is offered or run on a Hidden Field, and a result of one on a field hidden later stays out of the EDA while the field is hidden, kept, and comes back once it is shown. *Decided on 2026-12-07, by Max: "if a field is flagged out, then the field isn't a key field anymore, so it shouldn't show up in EDA's".* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
+- <a id="dec-rc-52"></a>**DEC-RC-52** · A Resource can carry [Corrections](../../definitions.md#correction): changes that its Owner Unit or the Data Team make to what Data Hub reads of it, each with why. A Correction changes no table: Data Hub applies it each time it reads the Resource, while dbt, BigQuery and whatever else reads the table, such as Retool, Looker and the sync with Salesforce, keep the data as it is, also the older rows they still need. A Correction is a record of its own, not a Note: a Note says what is known about the data, a Correction changes what Data Hub reads of it. A Correction may name the Note it answers, such as the Issue it puts right in Data Hub until it is fixed at its source. Only the Owner Unit and the Data Team make, change and remove the Corrections of a Resource. *Decided on 2026-12-07, by Max: "I would like to cluster this request together with another feature namely manipulations in which an owner has the possibility to mask/alter/manipulate certain data", choosing the name Correction, "Own thing, may name a Note" and "Owner Unit and Data Team".* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398222233859), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
+- <a id="dec-rc-53"></a>**DEC-RC-53** · A Correction is of one of three kinds, each on the rows its conditions pick with the Row filter ([FR-RC-37](#fr-rc-37)). **Hide rows:** those rows are left out, as if the table did not hold them, such as the rows before Reliable Since. **Recode values:** values of one field become other values, on every row or on the rows picked, such as `kbc_live_v2` becoming `kbc`. **Fix values:** one field gets one value on the rows picked, such as the count of a week that was loaded twice. Keeping a value from some Users is no Correction: who sees what is access, and a field kept from colleagues is a Hidden Field ([DEC-RC-46](#dec-rc-46)). *Decided on 2026-12-07, by Max: "Replace or recode values & Fix a known error:: yes absolutely the case" and "Mask a value: no this is in regard to access not in this scop"; hiding rows, from [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398222233859) on the rows before Reliable Since, clustered into Corrections.* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398222233859), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
+- <a id="dec-rc-54"></a>**DEC-RC-54** · Every User reads a Resource with its Corrections, its Owner Unit and the Data Team too: its Preview, every query, Pre-flight and Lens, its EDA and Claude. Data Hub has no switch to read a Resource without them; reading the data as the table holds it comes later, when a query can add a source of its own, and then only when its User asks for it explicitly. A Lens or a query that reads the Resource gives the corrected rows from its next run, and a Correction never makes it Broken. The EDA explores the corrected data. *Decided on 2026-12-07, by Max, choosing "Not until decorated queries": "the owner when he/she explicitelly asks this is part of my idea to decorate queries cfr you add a source and basically you add a cte (comes later)"; on Lenses and queries: "they get updated"; on the EDA: "manipultaed".* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398222233859), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
 
 ## Requirements
 
@@ -693,6 +696,87 @@ The step Fields of the Owner Journey asks which fields colleagues get, besides t
 
 **Makes easy:** seeing, before publishing, exactly which fields colleagues will get. **Makes hard:** publishing without noticing that colleagues get three fields, or all forty.
 
+<a id="fr-rc-64"></a>
+### FR-RC-64 · A Correction holds its kind, its rows, what it changes and why
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52), [DEC-RC-53](#dec-rc-53)), with the proposals of [OP-RC-34](#op-rc-34) · **Screens:** [corrections](../../design/screens/corrections.html)
+
+A Correction holds its kind; which rows, as conditions of the Row filter on fields of the Resource ([FR-RC-37](#fr-rc-37)), every row without a condition, which Hide rows does not allow; for Recode values its field and its pairs, a value and what it becomes, each value once and empty allowed on either side; for Fix values its field and its new value, of the type of the field, or empty; why, required, in plain text; the Note of the same Resource it answers, if any, by its Note Code; and who made it and when, and who changed it last. Recode values and Fix values change one field each: two fields take two Corrections. A field the Resource stands on ([DEC-RC-47](#dec-rc-47)), its partition column, a Grain field, its Date Field, a field with a role of its model type or one mapped to an Entity, may be named in a condition and its rows hidden, but is never recoded or fixed. A Correction reads as one sentence, from the read-back in words of the Row filter ([FR-RC-39](#fr-rc-39)): "Hides the rows where week_start is before 1 Jan 2025", "Recodes lead_source on every row: old becomes empty, kbc_live_v2 becomes kbc", "Sets lead_count to 412 on the rows where week_start is 3 Mar 2025 and lead_source is partner".
+
+**Makes easy:** saying exactly which rows change and how, without writing SQL, and reading it back in one sentence. **Makes hard:** a Correction nobody can explain, one that hides the whole table, and one that changes what makes a row unique or where it is stored.
+
+<a id="fr-rc-65"></a>
+### FR-RC-65 · The Owner Unit and the Data Team make, change and remove Corrections in a sheet
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52)), with the proposals of [OP-RC-34](#op-rc-34) · **Screens:** [corrections](../../design/screens/corrections.html)
+
+The Corrections of a Resource are listed in a tile of their own on the Overview, under Reliable Since ([FR-RC-31](#fr-rc-31)), with "Add a Correction" for the Owner Unit and the Data Team. A Correction is made and changed in a sheet from the right, as a Note is ([FR-RC-52](#fr-rc-52)): its kind, as three choices; which rows, with the Row filter; what it changes; why; and the Note it answers, chosen from the Notes in force of the Resource, and set already when the Correction is made from a Note, with "Correct it in Data Hub" in the sheet of the Note. Before it is saved, the sheet counts the rows it hides or changes and shows five of them, before and after, read as a query of its User with its Pre-flight: up to 100 MB it counts by itself; above, it asks first, and the Correction can be saved without a count. Once saved, the Correction holds for every query that runs after it. Removing it first says how many rows it changes, and ends it at once; the Log keeps what it was, and it is listed under "Removed", folded.
+
+**Makes easy:** seeing what a Correction does to the rows before anyone reads them. **Makes hard:** correcting blind, and a Correction that disappears without a trace.
+
+<a id="fr-rc-66"></a>
+### FR-RC-66 · Every User reads a Resource with its Corrections
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-54](#dec-rc-54))
+
+Data Hub reads a Resource with its Corrections in force wherever it reads it, for every User, its Owner Unit and the Data Team included: its Preview, a query and its Pre-flight, a Lens with its daily check and measure, its EDA and Claude. The rows a Correction hides are left out; the values a Correction recodes or fixes are read as they become. The conditions of every Correction read the row as the table holds it, never as another Correction made it ([EC-RC-07](#ec-rc-07)). The Hidden Fields are left out once the Corrections are applied, so a Correction whose condition names a Hidden Field holds for everyone ([EC-RC-08](#ec-rc-08)). Data Hub has no switch to read the table as it is; that comes later, with queries that add a source of their own.
+
+**Makes easy:** one answer to the same question, whoever asks it and wherever. **Makes hard:** two colleagues reading different figures from the same Resource, one corrected and one not.
+
+<a id="fr-rc-67"></a>
+### FR-RC-67 · Lenses and queries follow the Corrections, without breaking
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-54](#dec-rc-54)), with the proposals of [OP-RC-34](#op-rc-34)
+
+A Lens or a query that reads a Resource reads its Corrections in force at each run: a Correction made, changed or removed changes their results from their next run, without a step of their Owners, and never makes them Broken. A result shown before stays as it was read. The Owners of those Lenses get no Message: the result says it ([FR-RC-69](#fr-rc-69)), and the Log of the Resource keeps every change ([FR-RC-71](#fr-rc-71)).
+
+**Makes easy:** a correction reaching every Lens at once. **Makes hard:** a Lens that keeps reading a known error after it was corrected.
+
+<a id="fr-rc-68"></a>
+### FR-RC-68 · Who reads a Resource sees its Corrections
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52)), with the proposals of [OP-RC-34](#op-rc-34) · **Screens:** [corrections](../../design/screens/corrections.html)
+
+Every User who sees a Resource sees its Corrections in force on its card, each as its sentence, with why, the Note it answers, who made it and when; a colleague reads them and cannot change them. A field that a Correction recodes or fixes carries the chip "Corrected" on Columns, which opens them. A Note that a Correction answers shows it in its sheet, "Corrected in Data Hub", with the sentence of the Correction. The Summary reads the Corrections under Watch out ([DEC-RC-17](#dec-rc-17)), as Claude does, and the publication reads them back ([FR-MR-19](06-maturity-and-release.md#fr-mr-19)).
+
+**Makes easy:** knowing that what one reads is corrected, how and why. **Makes hard:** a correction nobody can see, and comparing a figure of Data Hub with one of Looker without knowing why they differ.
+
+<a id="fr-rc-69"></a>
+### FR-RC-69 · A result says when Corrections changed what it read
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-54](#dec-rc-54)), with the proposals of [OP-RC-34](#op-rc-34) · **Screens:** [corrections](../../design/screens/corrections.html)
+
+Under the result of a query or a Lens that read a Resource with Corrections in force, one line says so: "Corrected in Data Hub: 3 Corrections on Weekly lead volume", which unfolds their sentences, each opening the Resource at its Corrections. The line says what Data Hub applied, not whether the rows of the result were among those changed. A result read through Claude says the same, and Claude names the Corrections when it answers from it ([FR-RC-72](#fr-rc-72)).
+
+**Makes easy:** knowing why a figure differs from what the table holds. **Makes hard:** taking a figure of Data Hub for what the table holds without a word.
+
+<a id="fr-rc-70"></a>
+### FR-RC-70 · Reliable Since can hide the rows before its day
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-53](#dec-rc-53)), with the proposals of [OP-RC-34](#op-rc-34) · **Screens:** [corrections](../../design/screens/corrections.html)
+
+When the Reliable Since of a Resource is a later day ([FR-RC-31](#fr-rc-31)), the Owner Unit and the Data Team find with it the switch "Hide the rows before this day in Data Hub", off until they turn it on. On, it makes a Correction that hides the rows whose Date Field is before Reliable Since, with the why of Reliable Since. That Correction follows Reliable Since: a new day or another Date Field changes it, and Reliable Since set to its first row, or taken away, removes it, after saying so. It is listed with the other Corrections, marked "Follows Reliable Since", and is changed only through Reliable Since. Rows without a value in the Date Field stay: a condition before a day never picks an empty value ([FR-RC-37](#fr-rc-37)). Every User reads on the tile "Rows before 1 Jan 2025 are hidden in Data Hub", and the line of the time of its data shows those rows hidden rather than shaded. Turning it on or off goes into the Log.
+
+**Makes easy:** taking the rows nobody should read out of every query, with the reason already given, while Retool and Looker keep them. **Makes hard:** a trend that starts in the start-up period because someone forgot to filter.
+
+<a id="fr-rc-71"></a>
+### FR-RC-71 · Every write of a Correction goes into the Log of its Resource
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52))
+
+Making, changing and removing a Correction go into the Log of its Resource, with who and when, its sentence and why, before and after, and the rows it changed when it was last counted; so do the Correction that follows Reliable Since and those Data Hub removes ([EC-RC-05](#ec-rc-05)). Every User who sees the Log of the Resource reads them.
+
+**Makes easy:** finding out since when a figure differs, and who changed it. **Makes hard:** figures that change without a name and a day.
+
+<a id="fr-rc-72"></a>
+### FR-RC-72 · Claude reads Corrections and proposes them
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52), [DEC-RC-54](#dec-rc-54))
+
+Claude reads a Resource with its Corrections, as every User does, and names them when it answers from it, as it names a pitfall. For the Owner Unit and the Data Team, Claude may propose a Correction, such as recoding values the EDA found misspelt, or fixing the rows an Issue names, with why, the Note it answers and how many rows it changes; Claude writes it only once the User accepted exactly that ([DEC-CL-07](17-claude.md#dec-cl-07)), as for a Note ([FR-RC-47](#fr-rc-47)).
+
+**Makes easy:** an Owner putting right with Claude what the EDA found. **Makes hard:** Claude changing what colleagues read without its User agreeing.
+
 ## Edge cases
 
 <a id="ec-rc-01"></a>
@@ -726,6 +810,34 @@ A Note that names a [Hidden Field](../../definitions.md#hidden-field), among the
 **Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48))
 
 A Hidden Field that dbt removes takes its mark with it. A rename is a field removed and a field added ([TR-SR-13](../technical/04-stacks-and-resources.md#tr-sr-13)), so the new name arrives hidden, also when the old one was visible, and the Owner is told as for any field added ([FR-RC-57](#fr-rc-57)).
+
+<a id="ec-rc-05"></a>
+### EC-RC-05 · A field that a Correction names leaves the Resource
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52)), with the proposals of [OP-RC-34](#op-rc-34)
+
+A Correction that names a field that left the Resource at a run, in a condition or as the field it changes, can no longer hold: Data Hub removes it at the sync of that run, as it removes a Note ([FR-RC-54](#fr-rc-54)), the Log says why, and its maker and the Owner Unit get a Message. Until that sync, Data Hub leaves it out rather than fail the query. A rename is a field removed and a field added ([TR-SR-13](../technical/04-stacks-and-resources.md#tr-sr-13)): the Correction is made again on the new name.
+
+<a id="ec-rc-06"></a>
+### EC-RC-06 · A Correction no longer changes any row
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52)), with the proposals of [OP-RC-34](#op-rc-34)
+
+After each run of its Resource, Data Hub counts the rows each Correction hides or changes, a value only where it differs from what the Correction makes it, when the count reads up to 100 MB. A Correction that changes no row, such as an error since fixed at its source, shows "Changes no rows since 9 Jan 2027" on the card, and its maker gets one Message, to remove it or keep it. It keeps holding until it is removed, as the error may come back.
+
+<a id="ec-rc-07"></a>
+### EC-RC-07 · Two Corrections touch the same rows
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52)), with the proposals of [OP-RC-34](#op-rc-34)
+
+A row that a Correction hides is hidden, whatever another Correction changes on it. When two Corrections change the same field of the same row, the one made last wins. Every condition reads the row as the table holds it, never as another Correction made it, so the order in which Corrections were made only decides which of two changes to one value wins. The sheet names the Corrections in force on the same field.
+
+<a id="ec-rc-08"></a>
+### EC-RC-08 · A Correction names a Hidden Field
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-52](#dec-rc-52)), with the proposals of [OP-RC-34](#op-rc-34)
+
+A Correction may name a [Hidden Field](../../definitions.md#hidden-field), in a condition or as the field it changes, and holds for everyone ([FR-RC-66](#fr-rc-66)). Every other User reads it on the card as "A Correction on a field not shown to colleagues", with its why, without the name of the field or its values; the Owner Unit and the Data Team read it whole. Showing the field shows the Correction whole.
 
 ## Open points
 
@@ -762,6 +874,7 @@ A Hidden Field that dbt removes takes its mark with it. A rename is a field remo
 - [x] <a id="op-rc-31"></a>**OP-RC-31** · Decide where the first row of a Resource and the line of the time of its data come from ([FR-RC-31](#fr-rc-31)). The storage facts Data Hub keeps have no first day. Proposal: from the partitions BigQuery keeps, which reading costs nothing, when the table is partitioned on its Date Field; otherwise the lowest value of its Date Field, read once a day when the Pre-flight says it reads under 100 MB; otherwise no first row, and the line starts at Reliable Since with "earlier rows" undated. *Raised on 2026-11-20, while designing Reliable Since.* *Decided on 2026-11-20, by Max: as proposed ([DEC-RC-33](#dec-rc-33)).*
 - [x] <a id="op-rc-32"></a>**OP-RC-32** · Decide what moving to Notes does with what the EDA recorded ([DEC-RC-43](#dec-rc-43)): "the eda comments" are removed, the Known Gaps become Gaps and the pitfalls one text. A Known Gap or a pitfall recorded from a result of the EDA is both, and one recorded as A problem is an issue with a Signal ([DEC-ED-39](15-eda.md#dec-ed-39)): putting it into the one text of the pitfalls would lose its Issue and its Signal. Proposal: a Known Gap from the EDA becomes a Gap like any other, keeping the EDA-Probe and field as its origin; a pitfall or Known Gap recorded as an issue becomes an Issue, open, with its Signal; the other pitfalls from the EDA are removed. Count them in prod before deciding. *Raised on 2026-12-05, recording the decision.* *Decided on 2026-12-05 ([DEC-RC-45](#dec-rc-45)), after counting in prod: no Known Gap or pitfall came from the EDA; Expected becomes Seen, Known and A problem are removed.*
 - [x] <a id="op-rc-33"></a>**OP-RC-33** · Decide how a field of a Resource is kept from colleagues ([DEC-RC-46](#dec-rc-46)): (1) its name; (2) whether a field the Resource stands on, its partition column, a Grain field, its Date Field, a field with a role of its model type or a mapped field, can be hidden; (3) what happens to the Lenses and queries that read a field once it is hidden; (4) which fields start hidden, today and when dbt adds one. Proposal: (1) Shared Field, (2) never, locked with the reason, (3) a warning first, then Broken, (4) at the move a published Resource keeps every field and one not published keeps its Key Fields and the locked fields; a field dbt adds arrives hidden. *Raised on 2026-12-07, by Claude, with the assignment of Max on [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569) in #datahub_feedback.* *Decided on 2026-12-07, by Max: (1) Hidden Field, (2) to (4) as proposed ([DEC-RC-46](#dec-rc-46) to [DEC-RC-49](#dec-rc-49)).*
+- [ ] <a id="op-rc-34"></a>**OP-RC-34** · Decide how Corrections behave where Max has not said yet ([DEC-RC-52](#dec-rc-52) to [DEC-RC-54](#dec-rc-54)): (1) every User who sees a Resource sees its Corrections on its card, and the Summary, the publication and Claude read them; (2) a line under every result that read Corrections says so, and the Owners of the Lenses whose results change get no Message; (3) Recode values and Fix values change no field the Resource stands on ([DEC-RC-47](#dec-rc-47)), whose rows can be hidden but whose values cannot be changed; (4) the sheet counts the rows a Correction changes before it is saved, with five before and after, asking first above 100 MB; (5) Data Hub counts again after each run, and tells the maker once when a Correction changes no row anymore, keeping it until it is removed; (6) a switch on Reliable Since hides the rows before its day, as a Correction that follows it, off until turned on, rows without a value in the Date Field staying; (7) Data Hub removes a Correction on a field that left at the sync, with a Message to its maker and the Owner Unit; (8) a Correction that names a Hidden Field holds for everyone, and colleagues read it without the name of the field; (9) of two changes to one value, the one made last wins, and hiding wins over changing. Proposal: as written in [FR-RC-64](#fr-rc-64) to [FR-RC-72](#fr-rc-72) and [EC-RC-05](#ec-rc-05) to [EC-RC-08](#ec-rc-08); the look in [OP-UX-168](../../design/principles.md#op-ux-168). *Raised on 2026-12-07, by Claude, with the assignment of Max on [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398222233859) in #datahub_feedback.*
 
 ## Builds on
 

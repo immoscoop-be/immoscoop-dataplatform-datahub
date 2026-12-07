@@ -368,6 +368,13 @@ What stays: the results of the first EDA that a cell of edaV2 shows until its ED
 
 eda takes the visible fields of a Resource from catalogue ([TR-SR-50](04-stacks-and-resources.md#tr-sr-50)). Add probe offers only those, an EDA-Setup counts its needed EDA-Probes on those, and an EDA-Probe set on a field hidden later does not run while it is hidden. What eda gives of an EDA leaves out, for everyone, the results on a Hidden Field; eda keeps them in its tables and gives them again once the field is shown.
 
+<a id="tr-ed-27"></a>
+### TR-ED-27 · eda reads a Resource with its Corrections
+
+**Status:** Specified · **Realises:** [FR-RC-66](../functional/05-resource-card.md#fr-rc-66), [DEC-RC-54](../functional/05-resource-card.md#dec-rc-54)
+
+eda reads a Resource through query ([TR-ED-04](#tr-ed-04)), so its EDA-Probes run on the corrected data, as every query ([TR-SR-54](04-stacks-and-resources.md#tr-sr-54)). A result keeps the Corrections that applied at its run, which the EDA shows with it, as the line under a result ([FR-RC-69](../functional/05-resource-card.md#fr-rc-69)). A result from before a Correction was made, changed or removed stays as it was read until its EDA-Probe runs again.
+
 ## Open points
 
 None yet.

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<!--
+  Screen: Corrections, drawn on 2026-12-07 for Max as a proposal (OP-UX-168), before they go into the screens. A Correction
+  is a change that the Owner Unit or the Data Team make to what Data Hub reads of a Resource, for every User, with why: it
+  hides rows, recodes the values of a field, or fixes the value of a field, on the rows its conditions pick (DEC-RC-52 to
+  DEC-RC-54). The page shows each part with the data of Weekly lead volume:
+  1 · On the card: Reliable since, with the switch that hides the rows before its day (FR-RC-70), and the tile
+      Corrections under it (FR-RC-65, FR-RC-68), as the Owner Unit sees them and as a colleague does.
+  2 · The sheet: make or change a Correction: its kind, which rows with the Row filter (row-filter.html), what it
+      changes, why, the Note it answers, and what it does to the rows, counted before it is saved (FR-RC-64, FR-RC-65).
+  3 · Elsewhere: the chip Corrected on Columns, the line under a result (FR-RC-69), the Note a Correction answers, and the
+      Log (FR-RC-71).
+  The switches: ?as=colleague (who may not make Corrections), ?state=norows (a Correction that changes no row anymore,
+  EC-RC-06), ?rs=off (the rows before Reliable since not hidden), ?rs=ask (turning it on asks first), ?sheet=new,
+  ?sheet=fix, ?sheet=recode, ?sheet=hide, ?count=large (counting reads above 100 MB), ?theme=dark.
+  Requirements: FR-RC-64, FR-RC-65, FR-RC-68, FR-RC-69, FR-RC-70
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="row-filter.css">
+<link rel="stylesheet" href="notes-table.css">
+<title>Data Hub — Corrections</title>
+<style>
+  .nc-main { padding: 28px 34px 60px; }
+  .nc-main a, .csheet a { color: var(--text-primary); text-underline-offset: 2px; }
+  .nc-head { max-width: 980px; margin-bottom: 22px; }
+  .nc-head h1 { font-size: var(--text-page-title); font-weight: var(--weight-medium); margin: 0 0 8px; }
+  .nc-head p { margin: 0 0 6px; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; }
+  .nc-sec { border-radius: var(--radius-surface); padding: 22px 24px 24px; margin-bottom: 18px; }
+  .nc-sec > h2 { font-size: var(--text-section); font-weight: var(--weight-medium); margin: 0 0 4px; display: flex; align-items: baseline; gap: 10px; }
+  .nc-sec > h2 .n { color: var(--text-muted); font-weight: 400; }
+  .nc-sec > p.lead { margin: 0 0 16px; color: var(--text-secondary); font-size: var(--text-small); line-height: 1.6; max-width: 90ch; }
+  .frame { background: var(--surface-sub); border-radius: var(--radius-lg); padding: 16px 18px; }
+  .frame-title { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 10px; }
+  .ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; font-size: var(--text-small); }
+  .ctx .k { color: var(--text-muted); font-size: var(--text-meta); }
+  .segs { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-sub); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } }
+  .x { width: 28px; height: 28px; border-radius: 50%; border: 0; background: none; color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
+  .x:hover { background: var(--tint-active); color: var(--text-primary); }
+  .linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .mono-v { font: 12px var(--font-mono); color: var(--text-primary); }
+
+  /* 1 · On the card: the card's column, as wide as on the Overview */
+  .card-col { max-width: 860px; display: flex; flex-direction: column; gap: 14px; }
+  .cr-hide { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid);
+    font-size: var(--text-small); cursor: pointer; }
+  .cr-hide input { margin: 3px 0 0; accent-color: var(--text-primary); }
+  .cr-hide > span { display: flex; flex-direction: column; gap: 2px; }
+  .cr-hide b { font-weight: var(--weight-medium); }
+  .cr-ask { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); line-height: 1.55; }
+  .cr-ask p { margin: 0; color: var(--text-secondary); }
+  .cr-ask b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .cr-ask .foot { display: flex; gap: 8px; justify-content: flex-end; }
+  .cr-hidden-says { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-size: var(--text-small); color: var(--text-primary); }
+  .cr-hidden-says i { color: var(--text-secondary); font-size: 16px; }
+  /* Before Reliable since, hidden in Data Hub: crossed out rather than shaded */
+  .rs-before.is-hidden { background: repeating-linear-gradient(135deg, var(--text-muted) 0 1.5px, var(--surface-solid) 1.5px 7px); }
+  .rs-key-before.is-hidden { background: repeating-linear-gradient(135deg, var(--text-muted) 0 1.5px, var(--surface-solid) 1.5px 7px); }
+
+  /* The tile Corrections */
+  .cr-tile { display: flex; flex-direction: column; gap: 12px; }
+  .cr-tile-head { display: flex; align-items: center; gap: 10px; }
+  .cr-tile-head .said { flex: 1; margin: 0; }
+  .cr-tile-head .btn-quiet { display: inline-flex; align-items: center; gap: 6px; }
+  .cr-lead { margin: -4px 0 0; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.55; max-width: 76ch; }
+  .cr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .cr-item { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); }
+  .cr-item > i { font-size: 17px; color: var(--text-secondary); margin-top: 1px; }
+  .cr-item .s { font-size: var(--text-small); line-height: 1.55; color: var(--text-primary); margin: 0; }
+  .cr-item .s .mono { font-size: 12px; }
+  .cr-item .why { grid-column: 2 / 4; font-size: var(--text-small); color: var(--text-secondary); margin: 0; line-height: 1.5; }
+  .cr-item .marks { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: var(--text-meta); color: var(--text-muted); }
+  .cr-item .act { display: flex; gap: 4px; align-items: flex-start; }
+  .cr-item.is-veiled .s { color: var(--text-secondary); }
+  .cr-item.norows { outline: 1.5px solid color-mix(in srgb, var(--signal-warn) 55%, transparent); outline-offset: -1.5px; }
+  .cr-norows { grid-column: 2 / 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--text-small); color: var(--text-primary); }
+  .cr-norows i { color: var(--signal-warn); }
+  .cr-follows { display: inline-flex; align-items: center; gap: 4px; }
+  .cr-removed summary { font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 5px; }
+  .cr-removed summary::-webkit-details-marker { display: none; }
+  .cr-removed summary i { transition: transform var(--motion-fold); }
+  .cr-removed[open] summary i { transform: rotate(90deg); }
+  .cr-removed .cr-item { margin-top: 8px; background: none; outline: 1px dashed var(--tint-active); }
+  .cr-removed .cr-item .s { color: var(--text-secondary); text-decoration: line-through; text-decoration-color: var(--text-muted); }
+
+  /* 2 · The sheet, as wide as the Note sheet: a condition of the Row filter stays on one line */
+  .csheet { padding: 22px 24px 18px; width: max(840px, var(--sheet-width)); }
+  .csheet:focus { outline: none; }
+  .csheet .crumb { font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .csheet .top { display: flex; align-items: flex-start; gap: 10px; }
+  .csheet .top h2 { flex: 1; line-height: 1.35; }
+  .csheet .body { flex: 1; overflow: auto; margin: 14px -8px 0; padding: 0 8px 12px; display: flex; flex-direction: column; gap: 18px; }
+  .part > .p-label { font-size: var(--text-small); font-weight: var(--weight-medium); margin: 0 0 2px; }
+  .part > .p-hint { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 8px; line-height: 1.5; }
+  .types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tcard { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: var(--radius-md); background: var(--surface-sub); cursor: pointer; border: 0;
+    text-align: left; font: inherit; color: inherit; outline: 1.5px solid transparent; outline-offset: -1.5px; }
+  .tcard:hover { background: var(--tint-hover); }
+  .tcard[aria-checked="true"] { outline-color: var(--text-primary); background: var(--surface-solid); }
+  .tcard i { font-size: 18px; margin-top: 1px; color: var(--text-secondary); }
+  .tcard b { display: block; font-weight: var(--weight-medium); font-size: var(--text-small); margin-bottom: 2px; }
+  .tcard span { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.45; }
+  .kind-fixed { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); }
+  .kind-fixed i { font-size: 17px; color: var(--text-secondary); }
+  .csheet select, .csheet input.v, .csheet textarea { font: var(--text-small) var(--font-family); color: var(--text-primary); background: var(--surface-solid);
+    border: 1px solid var(--tint-active); border-radius: var(--radius-sm); padding: 7px 9px; }
+  .csheet select.fieldpick { font: 12px var(--font-mono); min-width: 220px; }
+  .csheet input.v { font: 12px var(--font-mono); width: 190px; }
+  .csheet textarea { width: 100%; min-height: 72px; resize: vertical; line-height: 1.55; }
+  .pairs { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .pair { display: flex; align-items: center; gap: 8px; font-size: var(--text-small); color: var(--text-muted); }
+  .pair .arrow { color: var(--text-muted); }
+  .add-pair { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 0; font: var(--text-small) var(--font-family); color: var(--text-secondary); cursor: pointer; }
+  .fix-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--text-small); color: var(--text-secondary); }
+  .locked-hint { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+  .locked-hint i { font-size: 12px; margin-top: 2px; }
+  .callout { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: var(--radius-callout); background: var(--surface-sub);
+    font-size: var(--text-small); color: var(--text-secondary); line-height: 1.5; }
+  .callout > i { font-size: 16px; color: var(--text-muted); margin-top: 1px; }
+  .callout b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .callout.warn > i { color: var(--signal-warn); }
+  .sentence { font-size: var(--text-small); line-height: 1.7; color: var(--text-secondary); margin: 0; }
+  .sentence .mono, .sentence b { color: var(--text-primary); font-weight: 400; }
+  .sentence b { font-weight: var(--weight-medium); }
+  .count-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 10px; font-size: var(--text-small); }
+  .count-head b { font-size: var(--text-section); font-weight: var(--weight-medium); }
+  table.ba { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.ba th { text-align: left; font-weight: 400; color: var(--text-muted); font-size: var(--text-meta); padding: 4px 8px; }
+  table.ba td { padding: 5px 8px; border-top: 1px solid var(--tint-hover); font-family: var(--font-mono); color: var(--text-secondary); white-space: nowrap; }
+  table.ba td.was { text-decoration: line-through; text-decoration-color: var(--text-muted); color: var(--text-muted); }
+  table.ba td.now { color: var(--text-primary); font-weight: var(--weight-medium); }
+  table.ba tr.gone td { text-decoration: line-through; text-decoration-color: var(--text-muted); color: var(--text-muted); }
+  .note-pick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sheet-foot .grow { flex: 1; }
+  .btn-quiet.remove { color: var(--signal-urgent); }
+
+  /* 3 · Elsewhere */
+  table.cols { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
+  table.cols th { text-align: left; font-weight: 400; color: var(--text-muted); font-size: var(--text-meta); padding: 6px 8px; }
+  table.cols td { padding: 8px; border-top: 1px solid var(--tint-hover); vertical-align: top; }
+  table.cols td.n { font: 12.5px var(--font-mono); white-space: nowrap; }
+  .chip-corr { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: var(--radius-pill); border: 0; cursor: pointer;
+    font: 10.5px var(--font-family); color: var(--text-primary); background: var(--tint-active); vertical-align: 1px; }
+  .chip-corr i { font-size: 11px; }
+  table.res { width: 100%; border-collapse: collapse; font: 12px var(--font-mono); background: var(--surface-solid); border-radius: var(--radius-sm); overflow: hidden; }
+  table.res th { text-align: left; font: 400 var(--text-meta) var(--font-family); color: var(--text-muted); padding: 6px 10px; }
+  table.res td { padding: 6px 10px; border-top: 1px solid var(--tint-hover); color: var(--text-primary); }
+  table.res td.num { text-align: right; }
+  details.corr-line { margin-top: 8px; }
+  details.corr-line summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; font-size: var(--text-small); color: var(--text-secondary); }
+  details.corr-line summary::-webkit-details-marker { display: none; }
+  details.corr-line summary .ph-caret-right { transition: transform var(--motion-fold); font-size: 12px; color: var(--text-muted); }
+  details.corr-line[open] summary .ph-caret-right { transform: rotate(90deg); }
+  details.corr-line ul { margin: 8px 0 0; padding-left: 20px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.7; }
+  .note-mini { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface-solid); }
+  .note-mini h3 { margin: 0; font-size: var(--text-body); font-weight: var(--weight-medium); }
+  .note-mini .row { display: flex; align-items: center; gap: 8px; font-size: var(--text-meta); color: var(--text-muted); }
+  .corr-box { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.55; }
+  .corr-box > i { font-size: 16px; color: var(--text-secondary); margin-top: 2px; }
+  .corr-box b { font-weight: var(--weight-medium); }
+  .log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .log li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; padding: 9px 0; border-top: 1px solid var(--tint-hover); font-size: var(--text-small); line-height: 1.5; }
+  .log li:first-child { border-top: 0; }
+  .log li > i { color: var(--text-secondary); font-size: 15px; margin-top: 2px; }
+  .log .when { font-size: var(--text-meta); color: var(--text-muted); white-space: nowrap; }
+  .toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); background: var(--text-primary); color: var(--surface-solid); font-size: var(--text-small);
+    padding: 8px 14px; border-radius: var(--radius-pill); z-index: 40; }
+</style>
+</head>
+<body>
+<div class="app">
+<main class="main nc-main" id="main">
+  <header class="nc-head">
+    <h1>Corrections</h1>
+    <p>A proposal (<a href="../principles.md#op-ux-168">OP-UX-168</a>), before they go into the screens. A Correction is a change that the Owner Unit or the Data Team make to what Data Hub reads of a Resource, for every User, with why: it hides rows, recodes the values of a field, or fixes the value of a field, on the rows its conditions pick (<a href="../../requirements/functional/05-resource-card.md#dec-rc-52">DEC-RC-52</a> to <a href="../../requirements/functional/05-resource-card.md#dec-rc-54">DEC-RC-54</a>). The table itself does not change: dbt, BigQuery, Retool and Looker keep the data as it is.</p>
+    <p>Drawn with the data of Weekly lead volume. Its Grain is <span class="mono">week_start</span> and <span class="mono">lead_source</span>; <span class="mono">week_start</span> is also its Date Field and partition column.</p>
+  </header>
+
+  <!-- ───────────── 1 · On the card ───────────── -->
+  <section class="nc-sec card" aria-labelledby="h-card">
+    <h2 id="h-card"><span class="n">1</span>On the card</h2>
+    <p class="lead">On the Overview, in the part of Reliable since and the Notes. Reliable since gets the switch that hides the rows before its day (<a href="../../requirements/functional/05-resource-card.md#fr-rc-70">FR-RC-70</a>); under it, the Corrections of the Resource, in a tile of their own, for everyone who sees the Resource (<a href="../../requirements/functional/05-resource-card.md#fr-rc-68">FR-RC-68</a>). Only the Owner Unit and the Data Team add or change one (<a href="../../requirements/functional/05-resource-card.md#fr-rc-65">FR-RC-65</a>).</p>
+    <div class="ctx">
+      <span class="k">Seen as</span>
+      <span class="segs" role="radiogroup" aria-label="Seen as" id="sw-as">
+        <button class="seg" type="button" role="radio" data-as="owner">the Owner Unit</button>
+        <button class="seg" type="button" role="radio" data-as="colleague">a colleague</button>
+      </span>
+      <span class="k">Reliable since</span>
+      <span class="segs" role="radiogroup" aria-label="Rows before Reliable since" id="sw-rs">
+        <button class="seg" type="button" role="radio" data-rs="on">rows before it hidden</button>
+        <button class="seg" type="button" role="radio" data-rs="off">not hidden</button>
+        <button class="seg" type="button" role="radio" data-rs="ask">turning it on</button>
+      </span>
+      <span class="k">A Correction</span>
+      <span class="segs" role="radiogroup" aria-label="State" id="sw-state">
+        <button class="seg" type="button" role="radio" data-state="">as made</button>
+        <button class="seg" type="button" role="radio" data-state="norows">that changes no rows anymore</button>
+      </span>
+    </div>
+    <div class="card-col">
+      <div class="sub-tile rs-tile" id="rs"></div>
+      <div class="sub-tile cr-tile" id="corrections"></div>
+    </div>
+  </section>
+
+  <!-- ───────────── 2 · The sheet ───────────── -->
+  <section class="nc-sec card" aria-labelledby="h-sheet">
+    <h2 id="h-sheet"><span class="n">2</span>The sheet</h2>
+    <p class="lead">One sheet from the right, as wide as that of a Note, to make or change a Correction: its kind, which rows with the <a href="row-filter.html">Row filter</a>, what it changes, why, and the Note it answers. Before Save, it counts what the Correction does to the rows and shows five of them, before and after (<a href="../../requirements/functional/05-resource-card.md#fr-rc-64">FR-RC-64</a>, <a href="../../requirements/functional/05-resource-card.md#fr-rc-65">FR-RC-65</a>). A field the Resource stands on can pick rows and have them hidden, but its values are never changed.</p>
+    <div class="ctx">
+      <button type="button" class="btn-quiet outline sm" data-open-sheet="new"><i class="ph ph-plus" aria-hidden="true"></i> Add a Correction</button>
+      <button type="button" class="btn-quiet outline sm" data-open-sheet="fix">Change the fix of the week loaded twice</button>
+      <button type="button" class="btn-quiet outline sm" data-open-sheet="recode">Change the recode of lead_channel</button>
+      <button type="button" class="btn-quiet outline sm" data-open-sheet="hide">A new Correction that hides rows</button>
+      <button type="button" class="btn-quiet outline sm" data-open-sheet="large">Counting above 100 MB</button>
+    </div>
+  </section>
+
+  <!-- ───────────── 3 · Elsewhere ───────────── -->
+  <section class="nc-sec card" aria-labelledby="h-else">
+    <h2 id="h-else"><span class="n">3</span>Where else a Correction shows</h2>
+    <p class="lead">Whoever reads a corrected Resource is told so where it matters: on Columns, under a result, in the Note it answers and in the Log (<a href="../../requirements/functional/05-resource-card.md#fr-rc-68">FR-RC-68</a>, <a href="../../requirements/functional/05-resource-card.md#fr-rc-69">FR-RC-69</a>, <a href="../../requirements/functional/05-resource-card.md#fr-rc-71">FR-RC-71</a>).</p>
+    <div class="grid2">
+      <div class="frame"><p class="frame-title">Columns: a field a Correction changes carries the chip Corrected, which opens its Corrections</p><div id="cols"></div></div>
+      <div class="frame"><p class="frame-title">Under the result of a query or a Lens: one line, folded</p><div id="result"></div></div>
+      <div class="frame"><p class="frame-title">The Note a Correction answers, in its sheet</p><div id="note"></div></div>
+      <div class="frame"><p class="frame-title">The Log of the Resource</p><div id="log"></div></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<div class="sheet-backdrop" id="back" hidden></div>
+<aside class="sheet csheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden tabindex="-1"></aside>
+
+<script src="row-filter.js"></script>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const RF = window.RowFilter;
+  const m = (x) => `<span class="mono">${esc(x)}</span>`;
+
+  // ── The Resource: its fields; the fields it stands on can pick rows, but are never recoded or fixed (DEC-RC-47) ──
+  const FIELDS = [
+    { name: 'week_start', type: 'DATE', stands: 'its Date Field, partition column and in the Grain' },
+    { name: 'lead_source', type: 'STRING', stands: 'in the Grain' },
+    { name: 'lead_channel', type: 'STRING' },
+    { name: 'lead_count', type: 'INT64' },
+    { name: 'feed_batch', type: 'STRING', hidden: true },
+    { name: 'loaded_at', type: 'TIMESTAMP' },
+  ];
+  const fieldOf = (n) => FIELDS.find((f) => f.name === n);
+  const changeable = FIELDS.filter((f) => !f.stands);
+
+  const KINDS = {
+    hide: { name: 'Hide rows', icon: 'ph ph-eye-slash', says: 'Leave rows out, as if the table did not hold them.' },
+    recode: { name: 'Recode values', icon: 'ph ph-arrows-left-right', says: 'Values of one field become other values.' },
+    fix: { name: 'Fix values', icon: 'ph ph-wrench', says: 'One field gets one value, on the rows picked.' },
+  };
+  const NOTES = {
+    221: { code: 'ISS-221', type: 'iss', title: 'Partner leads counted twice in the week of 3 March 2025' },
+    187: { code: 'GAP-187', type: 'gap', title: 'No leads from the source partner before March 2025' },
+    203: { code: 'OBS-203', type: 'obs', title: 'Leads from fairs count in the week they were entered' },
+  };
+  const ICON = { iss: 'ph-fill ph-warning', gap: 'ph ph-circle-dashed', obs: 'ph-fill ph-eye' };
+  const noteChip = (n) => { const x = NOTES[n]; return `<span class="ncode t-${x.type}" title="${esc(x.title)}"><i class="${ICON[x.type]}" aria-hidden="true"></i><span class="mono">${x.code}</span></span>`; };
+
+  // ── The Corrections of Weekly lead volume ──
+  const RS_WHY = '2024 was loaded once from the old CRM export: its weeks are incomplete, and the sources are not split.';
+  const CORR = [
+    { id: 17, kind: 'hide', where: [{ field: 'week_start', op: 'lt', values: ['2025-01-01'] }], why: RS_WHY, follows: true, by: 'you', at: '15 Nov 2026', rows: '312 rows', counted: '7 Dec 2026' },
+    { id: 18, kind: 'recode', field: 'lead_channel', where: [], pairs: [['Web', 'web'], ['fair_2024', 'fair']], why: 'Until 2026 the CRM wrote some channels in two ways: Web beside web, fair_2024 beside fair.', by: 'the Data Team', at: '28 Nov 2026', rows: '1,204 rows', counted: '7 Dec 2026' },
+    { id: 19, kind: 'fix', field: 'lead_count', value: '412', where: [{ field: 'week_start', op: 'eq', values: ['2025-03-03'] }, { field: 'lead_source', op: 'eq', values: ['partner'] }], why: 'The partner feed was loaded twice that week: 824 is double the 412 leads the partner reported.', note: 221, by: 'you', at: '7 Dec 2026', rows: '1 row', counted: '7 Dec 2026' },
+    { id: 20, kind: 'hide', where: [{ field: 'feed_batch', op: 'eq', values: ['test-2025-06'] }], why: 'The partner sent a test batch in June 2025 as if it held real leads.', by: 'the Data Team', at: '2 Jul 2025', rows: '6 rows', counted: '7 Dec 2026' },
+  ];
+  const REMOVED = [{ id: 15, kind: 'recode', field: 'lead_channel', where: [], pairs: [['Fair', 'fair']], why: 'The channel was written Fair by the fair app.', by: 'the Data Team', at: '14 Oct 2026', removed: 'Removed by the Data Team · 2 Dec 2026: fixed in dbt' }];
+
+  // The sentence of a Correction (FR-RC-64), from the read-back in words of the Row filter.
+  const val = (v) => (v === '' || v == null ? '<i>empty</i>' : m(v));
+  function sentenceOf(c) {
+    const rows = c.where.length ? `on ${RF.sentence(c.where, FIELDS)}` : 'on every row';
+    if (c.kind === 'hide') return `Hides ${RF.sentence(c.where, FIELDS)}`;
+    if (c.kind === 'recode') return `Recodes ${m(c.field)} ${rows}: ${c.pairs.map(([a, b]) => `${val(a)} becomes ${val(b)}`).join(', ')}`;
+    return `Sets ${m(c.field)} to ${val(c.value)} ${rows}`;
+  }
+  const names = (c) => [c.field, ...c.where.map((w) => w.field)].filter(Boolean);
+  const veiled = (c) => AS === 'colleague' && names(c).some((n) => fieldOf(n)?.hidden);
+
+  // ── 1 · On the card ──
+  let AS = params.get('as') === 'colleague' ? 'colleague' : 'owner';
+  let RS = ['off', 'ask'].includes(params.get('rs')) ? params.get('rs') : 'on';
+  let STATE = params.get('state') === 'norows' ? 'norows' : '';
+  const owner = () => AS === 'owner';
+  const who = (by) => (by === 'you' && !owner() ? 'the Leads team' : by);
+
+  function drawRS() {
+    const hidden = RS === 'on';
+    const hideLine = owner()
+      ? (RS === 'ask'
+        ? `<div class="cr-ask" role="group" aria-label="Hide the rows before 1 Jan 2025">
+            <p><b>Hide the 312 rows before 1 Jan 2025 in Data Hub?</b> Every query, Lens, the EDA and Claude leave them out, for everyone, from the next run. Retool, Looker and BigQuery keep them. It becomes a Correction that follows Reliable since, and goes into the Log.</p>
+            <div class="foot"><button type="button" class="btn-quiet sm" data-rs-set="off">Cancel</button><button type="button" class="btn-primary sm" data-rs-set="on">Hide them</button></div></div>`
+        : `<label class="cr-hide"><input type="checkbox" data-rs-toggle="1"${hidden ? ' checked' : ''}><span><b>Hide the rows before this day in Data Hub</b><span class="meta">${hidden ? 'Hidden: queries, Lenses, the EDA and Claude leave out 312 rows. Retool, Looker and BigQuery keep them.' : 'Queries, Lenses, the EDA and Claude would leave out 312 rows. Retool, Looker and BigQuery keep them.'}</span></span></label>`)
+      : (hidden ? '<p class="cr-hidden-says"><i class="ph ph-eye-slash" aria-hidden="true"></i>Rows before 1 Jan 2025 are hidden in Data Hub.</p>' : '');
+    $('#rs').innerHTML = `
+      <div class="rs-head">
+        <div class="said"><i class="ph-fill ph-calendar-check" aria-hidden="true"></i>Reliable since</div>
+        ${owner() ? '<button class="btn-quiet outline sm" type="button"><i class="ph ph-pencil-simple-line" aria-hidden="true"></i>Change</button>' : ''}
+      </div>
+      <div>
+        <p class="rs-value"><b>1 Jan 2025</b><span class="meta">on <span class="mono">week_start</span>, its period</span></p>
+        <p class="prose rs-why"><span class="rs-why-k">Why not earlier</span>${RS_WHY}</p>
+        <span class="meta">Set by ${who('you')} · 15 Nov 2026</span>
+      </div>
+      ${hideLine}
+      <div class="rs-line">
+        <div class="rs-track" role="img" aria-label="Its rows from 6 Jan 2024 to today; reliable since 1 Jan 2025${hidden ? ', the rows before it hidden in Data Hub' : ''}">
+          <span class="rs-before${hidden ? ' is-hidden' : ''}" style="width:34.4%"></span>
+        </div>
+        <div class="rs-ticks">
+          <span class="rs-tick" style="left:0">Its first row<b>6 Jan 2024</b></span>
+          <span class="rs-tick rs-tick-mark" style="left:34.4%">Reliable since<b>1 Jan 2025</b></span>
+          <span class="rs-tick" style="right:0;text-align:right">Today<b>7 Dec 2026</b></span>
+        </div>
+        <p class="rs-key"><span class="rs-key-before${hidden ? ' is-hidden' : ''}" aria-hidden="true"></span><span>${hidden ? 'Before Reliable since: hidden in Data Hub, kept in the table' : 'Before Reliable since: rows that are there, but not to be read as reliable'}</span></p>
+      </div>`;
+  }
+
+  function item(c, removed = false) {
+    const k = KINDS[c.kind];
+    if (veiled(c)) {
+      return `<li class="cr-item is-veiled"><i class="${k.icon}" aria-hidden="true"></i>
+        <p class="s">${k.name}, on a field not shown to colleagues</p><span></span>
+        <p class="why">${esc(c.why)}</p>
+        <div class="marks"><span>Made by ${esc(who(c.by))} · ${esc(c.at)}</span><span>Changes ${esc(c.rows)}</span></div></li>`;
+    }
+    const norows = STATE === 'norows' && c.id === 19 && !removed;
+    const acts = owner() && !removed
+      ? (c.follows ? '<span class="meta">Changed through Reliable since</span>' : `<button type="button" class="btn-quiet sm" data-open-sheet="c${c.id}">Change</button>`)
+      : '';
+    const marks = [
+      c.follows ? '<span class="cr-follows"><i class="ph ph-link-simple" aria-hidden="true"></i>Follows Reliable since</span>' : '',
+      c.note ? `<span class="cr-follows">Answers ${noteChip(c.note)}</span>` : '',
+      `<span>Made by ${esc(who(c.by))} · ${esc(c.at)}</span>`,
+      removed ? `<span>${esc(c.removed)}</span>` : norows ? '' : `<span>Changes ${esc(c.rows)} · counted ${esc(c.counted)}</span>`,
+      owner() && names(c).some((x) => fieldOf(x)?.hidden) ? '<span>Colleagues see it without the field: it names a hidden field</span>' : '',
+    ].filter(Boolean).join('');
+    return `<li class="cr-item${norows ? ' norows' : ''}"><i class="${k.icon}" aria-hidden="true"></i>
+      <p class="s">${sentenceOf(c)}</p><div class="act">${acts}</div>
+      <p class="why">${esc(c.why)}</p>
+      ${norows ? `<div class="cr-norows"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Changes no rows since 2 Dec 2026: the week may be right at its source now.</span>${owner() ? '<button type="button" class="btn-quiet sm">Remove it</button><button type="button" class="btn-quiet sm">Keep it</button>' : ''}</div>` : ''}
+      <div class="marks">${marks}</div></li>`;
+  }
+  function drawCorrections() {
+    const list = CORR.filter((c) => !(c.follows && RS !== 'on'));
+    const veiledNote = owner() ? CORR.filter((c) => names(c).some((n) => fieldOf(n)?.hidden)).length : 0;
+    $('#corrections').innerHTML = `
+      <div class="cr-tile-head">
+        <div class="said"><i class="ph ph-wrench" aria-hidden="true"></i>Corrections <span class="meta" style="display:inline">· ${list.length}</span></div>
+        ${owner() ? '<button class="btn-quiet outline sm" type="button" data-open-sheet="new"><i class="ph ph-plus" aria-hidden="true"></i>Add a Correction</button>' : ''}
+      </div>
+      <p class="cr-lead">Data Hub reads this Resource with these Corrections, for everyone: its Preview, every query and Lens, its EDA and Claude. The table itself is not changed.</p>
+      <ul class="cr-list">${list.map((c) => item(c)).join('')}</ul>
+      ${veiledNote ? '<p class="meta" style="margin:0">Colleagues see a Correction that names a hidden field without the name of the field or its values.</p>' : ''}
+      ${owner() ? `<details class="cr-removed"><summary><i class="ph ph-caret-right" aria-hidden="true"></i>Removed · ${REMOVED.length}</summary><ul class="cr-list">${REMOVED.map((c) => item(c, true)).join('')}</ul></details>` : ''}`;
+  }
+  function drawCard() {
+    document.querySelectorAll('#sw-as .seg').forEach((b) => { const on = b.dataset.as === AS; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    document.querySelectorAll('#sw-rs .seg').forEach((b) => { const on = b.dataset.rs === RS; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    document.querySelectorAll('#sw-state .seg').forEach((b) => { const on = b.dataset.state === STATE; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    drawRS(); drawCorrections(); drawElsewhere();
+  }
+  $('#sw-as').addEventListener('click', (e) => { const b = e.target.closest('[data-as]'); if (b) { AS = b.dataset.as; drawCard(); } });
+  $('#sw-rs').addEventListener('click', (e) => { const b = e.target.closest('[data-rs]'); if (b) { RS = b.dataset.rs; drawCard(); } });
+  $('#sw-state').addEventListener('click', (e) => { const b = e.target.closest('[data-state]'); if (b) { STATE = b.dataset.state; drawCard(); } });
+  $('#rs').addEventListener('click', (e) => {
+    const set = e.target.closest('[data-rs-set]'); if (set) { RS = set.dataset.rsSet; drawCard(); if (RS === 'on') toast('Rows before 1 Jan 2025 hidden in Data Hub'); }
+  });
+  $('#rs').addEventListener('change', (e) => { if (e.target.dataset.rsToggle) { RS = e.target.checked ? 'ask' : 'off'; drawCard(); } });
+
+  // ── 3 · Elsewhere ──
+  function drawElsewhere() {
+    const chip = '<button type="button" class="chip-corr" title="Open its Corrections"><i class="ph ph-wrench" aria-hidden="true"></i>Corrected</button>';
+    $('#cols').innerHTML = `<table class="cols"><thead><tr><th>Field</th><th>Type</th><th>What it holds</th></tr></thead><tbody>
+      <tr><td class="n">week_start</td><td class="meta">DATE</td><td>The Monday of the week of the leads</td></tr>
+      <tr><td class="n">lead_source</td><td class="meta">STRING</td><td>Where the lead came from, such as app or partner</td></tr>
+      <tr><td class="n">lead_channel${chip}</td><td class="meta">STRING</td><td>How the lead reached us, such as web or fair</td></tr>
+      <tr><td class="n">lead_count${chip}</td><td class="meta">INT64</td><td>The number of leads in that week</td></tr></tbody></table>
+      <p class="meta" style="margin:10px 0 0">Hiding rows changes no field, so it marks none; it is named in the tile and under every result.</p>`;
+    const n = CORR.filter((c) => !(c.follows && RS !== 'on')).length;
+    $('#result').innerHTML = `<table class="res"><thead><tr><th>week_start</th><th>lead_source</th><th style="text-align:right">lead_count</th></tr></thead><tbody>
+      <tr><td>2025-03-03</td><td>app</td><td class="num">1,318</td></tr><tr><td>2025-03-03</td><td>partner</td><td class="num">412</td></tr><tr><td>2025-03-03</td><td>web</td><td class="num">2,076</td></tr></tbody></table>
+      <details class="corr-line"${params.get('line') === 'closed' ? '' : ' open'}><summary><i class="ph ph-caret-right" aria-hidden="true"></i><i class="ph ph-wrench" aria-hidden="true"></i>Corrected in Data Hub: ${n} Corrections on <a href="#corrections">Weekly lead volume</a></summary>
+      <ul>${CORR.filter((c) => !(c.follows && RS !== 'on')).map((c) => `<li>${veiled(c) ? `${KINDS[c.kind].name}, on a field not shown to colleagues` : sentenceOf(c)}</li>`).join('')}</ul></details>`;
+    const fix = CORR.find((c) => c.id === 19);
+    $('#note').innerHTML = `<div class="note-mini"><div class="row">${noteChip(221)}<span>Issue · Open</span></div><h3>${esc(NOTES[221].title)}</h3>
+      <div class="corr-box"><i class="ph ph-wrench" aria-hidden="true"></i><span><b>Corrected in Data Hub</b> by ${esc(who(fix.by))}, 7 Dec 2026: ${sentenceOf(fix)}. Fix it at its source too, then remove the Correction. <a href="#corrections">Open it</a></span></div>
+      ${owner() ? '<p class="cr-lead" style="margin:0;font-size:var(--text-meta)">An Issue without a Correction offers <b style="font-weight:500;color:var(--text-primary)">Correct it in Data Hub</b> in its foot, which opens the sheet with this Note set.</p>' : ''}</div>`;
+    $('#log').innerHTML = `<ul class="log">
+      <li><i class="ph ph-wrench" aria-hidden="true"></i><span>${owner() ? 'You' : 'The Leads team'} made a Correction: ${sentenceOf(fix)} · 1 row</span><span class="when">7 Dec 2026</span></li>
+      <li><i class="ph ph-eye-slash" aria-hidden="true"></i><span>The rows before Reliable since, 1 Jan 2025, are hidden in Data Hub · 312 rows</span><span class="when">7 Dec 2026</span></li>
+      <li><i class="ph ph-trash" aria-hidden="true"></i><span>The Data Team removed a Correction: ${sentenceOf(REMOVED[0])}</span><span class="when">2 Dec 2026</span></li></ul>`;
+  }
+
+  // ── 2 · The sheet ──
+  const sheet = $('#sheet'); const back = $('#back');
+  let d = null; let lastFocus = null; let large = false; let counted = false;
+  const DRAFTS = {
+    new: () => ({ isNew: true, kind: '', field: '', where: [], pairs: [['', '']], value: '', why: '', note: null }),
+    hide: () => ({ isNew: true, kind: 'hide', field: '', where: [{ field: 'lead_channel', op: 'eq', values: ['test'] }], pairs: [['', '']], value: '', why: '', note: null }),
+    fix: () => ({ ...structuredClone(CORR.find((c) => c.id === 19)), pairs: [['', '']] }),
+    recode: () => ({ ...structuredClone(CORR.find((c) => c.id === 18)) }),
+    large: () => ({ ...structuredClone(CORR.find((c) => c.id === 18)) }),
+  };
+  const draftOf = (which) => (DRAFTS[which] ? DRAFTS[which]() : { pairs: [['', '']], ...structuredClone(CORR.find((c) => `c${c.id}` === which)) });
+  function openSheet(which) {
+    lastFocus = document.activeElement; d = draftOf(which); large = which === 'large' || params.get('count') === 'large'; counted = !d.isNew && !large;
+    drawSheet(); sheet.hidden = false; back.hidden = false; sheet.focus();
+  }
+  function closeSheet() { sheet.hidden = true; back.hidden = true; d = null; if (lastFocus) lastFocus.focus(); }
+  const ready = () => !!(d.kind && d.why.trim() && RF.complete(d.where, FIELDS) && (d.kind !== 'hide' || d.where.length)
+    && (d.kind === 'hide' || d.field) && (d.kind !== 'recode' || d.pairs.some(([a]) => a !== '')));
+  function footText() {
+    if (ready()) return 'Holds for everyone from the next query on. Goes into the Log, with your name.';
+    const need = [d.kind ? '' : 'its kind', d.kind === 'hide' && !d.where.length ? 'a condition' : '', d.kind && d.kind !== 'hide' && !d.field ? 'a field' : '',
+      RF.complete(d.where, FIELDS) ? '' : 'the conditions complete', d.why.trim() ? '' : 'why'].filter(Boolean);
+    const t = need.length > 1 ? `${need.slice(0, -1).join(', ')} and ${need.at(-1)}` : need[0] || 'a value to recode';
+    return `${t.replace(/^./, (c) => c.toUpperCase())}: then Save.`;
+  }
+  function whatPart() {
+    if (!d.kind || d.kind === 'hide') return '';
+    const others = CORR.filter((c) => c.id !== d.id && c.field && c.field === d.field);
+    const pick = `<select class="fieldpick" data-k="field" aria-label="The field it changes"><option value="">Choose a field</option>${changeable.map((f) => `<option${d.field === f.name ? ' selected' : ''}>${f.name}</option>`).join('')}</select>`;
+    const locked = `<p class="locked-hint"><i class="ph-fill ph-lock-simple" aria-hidden="true"></i><span>${FIELDS.filter((f) => f.stands).map((f) => `${m(f.name)}: ${f.stands}`).join('; ')}. The Resource stands on them: they can pick rows, and their rows can be hidden, but their values are not changed here.</span></p>`;
+    const body = d.kind === 'recode'
+      ? `<div class="pairs">${d.pairs.map(([a, b], i) => `<div class="pair"><input class="v" data-pair="${i}" data-side="0" value="${esc(a)}" placeholder="a value, or empty" aria-label="Value"><span class="arrow">becomes</span><input class="v" data-pair="${i}" data-side="1" value="${esc(b)}" placeholder="empty" aria-label="Becomes"><button type="button" class="x" data-unpair="${i}" aria-label="Take this pair away"><i class="ph ph-x" aria-hidden="true"></i></button></div>`).join('')}
+         <button type="button" class="add-pair" data-addpair="1"><i class="ph ph-plus" aria-hidden="true"></i>A value to recode</button></div>`
+      : `<div class="fix-line"><span>becomes</span><input class="v" data-k="value" value="${esc(d.value)}" placeholder="${d.field && fieldOf(d.field).type === 'INT64' ? 'a whole number, or empty' : 'a value, or empty'}" aria-label="Becomes"><span class="meta">${d.field ? `${fieldOf(d.field).type}, on the rows picked above` : ''}</span></div>`;
+    const overlap = others.length ? `<div class="callout warn" style="margin-top:10px"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span><b>${m(d.field)} is changed by another Correction too:</b> ${sentenceOf(others[0])}. Where both change one value, the one made last wins.</span></div>` : '';
+    return `<div class="part"><p class="p-label">What it changes</p><p class="p-hint">${d.kind === 'recode' ? 'One field; each value once. A value left empty means no value.' : 'One field, one value, on the rows picked above. Empty means no value.'}</p>${pick}${body}${locked}${overlap}</div>`;
+  }
+  function countPart() {
+    if (!d.kind) return '';
+    if (large && !counted) {
+      return `<div class="part"><p class="p-label">What it does to the rows</p><div class="callout"><i class="ph ph-gauge" aria-hidden="true"></i><span><b>Counting reads 1.4 GB</b>, above the 100 MB that runs by itself. Count anyway, as your query, or save without a count; Data Hub counts it after the next run of the Resource when that reads less.</span><button type="button" class="btn-quiet sm outline" data-act="count">Count anyway</button></div></div>`;
+    }
+    if (!counted) {
+      return `<div class="part"><p class="p-label">What it does to the rows</p><div class="callout"><i class="ph ph-calculator" aria-hidden="true"></i><span>Once the rows and what it changes are complete, Data Hub counts them, as a query of yours: under 100 MB it runs by itself.</span>${ready() ? '<button type="button" class="btn-quiet sm outline" data-act="count">Count</button>' : ''}</div></div>`;
+    }
+    const sample = d.kind === 'fix'
+      ? { head: ['week_start', 'lead_source', 'lead_count'], rows: [['2025-03-03', 'partner', ['824', '412']]], n: d.rows || '1 row', verb: 'changes' }
+      : d.kind === 'recode'
+        ? { head: ['week_start', 'lead_source', 'lead_channel'], rows: [['2025-01-06', 'app', ['Web', 'web']], ['2025-01-06', 'partner', ['Web', 'web']], ['2025-01-13', 'app', ['fair_2024', 'fair']], ['2025-01-13', 'web', ['Web', 'web']], ['2025-01-20', 'app', ['Web', 'web']]], n: d.rows || '1,204 rows', verb: 'changes' }
+        : { head: ['week_start', 'lead_source', 'lead_channel'], rows: [['2025-06-02', 'app', 'test'], ['2025-06-09', 'partner', 'test']], n: d.rows || '2 rows', verb: 'hides', gone: true };
+    return `<div class="part"><p class="p-label">What it does to the rows</p><div class="frame">
+      <p class="count-head"><span>It ${sample.verb}</span><b>${sample.n}</b><span class="meta">of 4,212 · counted just now${large ? ', reading 1.4 GB' : ', reading 18 MB'}</span></p>
+      <table class="ba"><thead><tr>${sample.head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>
+      ${sample.rows.map((r) => `<tr${sample.gone ? ' class="gone"' : ''}>${r.map((v) => (Array.isArray(v) ? `<td><span class="was" style="text-decoration:line-through;color:var(--text-muted)">${esc(v[0])}</span> → <b style="color:var(--text-primary);font-weight:500">${esc(v[1])}</b></td>` : `<td>${esc(v)}</td>`)).join('')}</tr>`).join('')}
+      </tbody></table>${sample.rows.length >= 5 ? '<p class="meta" style="margin:8px 0 0">Five of them, as examples.</p>' : ''}</div></div>`;
+  }
+  function drawSheet() {
+    const k = KINDS[d.kind];
+    const kindPart = d.isNew
+      ? `<div class="part"><p class="p-label">What kind of Correction</p><p class="p-hint">Data Hub reads the Resource with it, for everyone. The table itself does not change.</p>
+         <div class="types" role="radiogroup" aria-label="Kind">${Object.entries(KINDS).map(([key, x]) => `<button type="button" role="radio" class="tcard" aria-checked="${d.kind === key}" data-kind="${key}"><i class="${x.icon}" aria-hidden="true"></i><span><b>${x.name}</b>${x.says}</span></button>`).join('')}</div></div>`
+      : `<div class="part"><p class="p-label">What kind of Correction</p><div class="kind-fixed"><i class="${k.icon}" aria-hidden="true"></i>${k.name}</div><p class="p-hint" style="margin-top:6px">A Correction keeps its kind. Another kind after all? Remove this one and add a new one.</p></div>`;
+    const notesOpt = Object.entries(NOTES).map(([n, x]) => `<option value="${n}"${+d.note === +n ? ' selected' : ''}>${x.code} · ${esc(x.title)}</option>`).join('');
+    sheet.innerHTML = `
+      <div class="crumb">Weekly lead volume <i class="ph ph-caret-right" aria-hidden="true"></i> ${d.isNew ? 'A new Correction' : 'Change a Correction'}</div>
+      <div class="top"><h2 id="sheet-title">${d.isNew ? 'Add a Correction' : 'Change the Correction'}</h2><button type="button" class="x" data-act="close" aria-label="Close"><i class="ph ph-x" aria-hidden="true"></i></button></div>
+      <div class="body">
+        ${kindPart}
+        ${d.kind ? `<div class="part"><p class="p-label">Which rows</p><p class="p-hint">${d.kind === 'hide' ? 'The rows to hide: at least one condition, as it never hides every row.' : 'A row is in when every condition holds. Without a condition, every row.'}</p><div class="frame" id="rows"></div><p class="sentence" id="rows-say" style="margin-top:8px"></p></div>` : ''}
+        ${whatPart()}
+        ${d.kind ? `<div class="part"><p class="p-label">Why</p><p class="p-hint">Required. Colleagues read it with the Correction, on the card and under their results.</p><textarea data-k="why" placeholder="What is wrong with these rows or values, and since when?">${esc(d.why)}</textarea></div>
+        <div class="part"><p class="p-label">The Note it answers <span class="meta" style="display:inline">· optional</span></p><p class="p-hint">A Note of this Resource in force, such as the Issue this puts right until it is fixed at its source.</p>
+          <div class="note-pick"><select data-k="note" aria-label="The Note it answers"><option value="">None</option>${notesOpt}</select>${d.note ? noteChip(d.note) : ''}</div></div>` : ''}
+        ${countPart()}
+      </div>
+      <div class="sheet-foot">${d.isNew ? '' : '<button type="button" class="btn-quiet remove" data-act="remove">Remove</button><span class="grow"></span>'}<p class="meta">${footText()}</p><button type="button" class="btn-quiet" data-act="cancel">Cancel</button><button type="button" class="btn-primary" data-act="save"${ready() ? '' : ' disabled'}>Save</button></div>`;
+    if (d.kind) {
+      const say = () => { $('#rows-say').innerHTML = `${d.kind === 'hide' ? 'Hides' : 'On'} ${d.where.length || d.kind === 'hide' ? RF.sentence(d.where, FIELDS) : 'every row'}.`; drawFoot(); };
+      RF.mount($('#rows'), { fields: FIELDS, conditions: d.where, onChange: () => { counted = false; say(); }, emptyText: d.kind === 'hide' ? 'No condition yet: add one.' : 'No condition: every row of the Resource.' });
+      say();
+    }
+  }
+  function drawFoot() { if (!d) return; const f = $('.sheet-foot', sheet); f.querySelector('p').textContent = footText(); f.querySelector('[data-act="save"]').disabled = !ready(); }
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b || !d) return;
+    if (b.dataset.kind) { d.kind = b.dataset.kind; counted = false; drawSheet(); return; }
+    if (b.dataset.addpair) { d.pairs.push(['', '']); drawSheet(); return; }
+    if (b.dataset.unpair) { d.pairs.splice(+b.dataset.unpair, 1); if (!d.pairs.length) d.pairs.push(['', '']); drawSheet(); return; }
+    const act = b.dataset.act;
+    if (act === 'close' || act === 'cancel') closeSheet();
+    else if (act === 'count') { counted = true; drawSheet(); }
+    else if (act === 'save') { closeSheet(); toast('Correction saved: it holds from the next query on'); }
+    else if (act === 'remove') { closeSheet(); toast('Correction removed: the Log keeps it'); }
+  });
+  sheet.addEventListener('input', (e) => {
+    const t = e.target; if (!d) return;
+    if (t.dataset.pair) { d.pairs[+t.dataset.pair][+t.dataset.side] = t.value; counted = false; drawFoot(); return; }
+    if (t.dataset.k === 'why' || t.dataset.k === 'value') { d[t.dataset.k] = t.value; drawFoot(); }
+  });
+  sheet.addEventListener('change', (e) => {
+    const t = e.target; if (!d) return;
+    if (t.dataset.k === 'field') { d.field = t.value; counted = false; drawSheet(); }
+    if (t.dataset.k === 'note') { d.note = t.value ? +t.value : null; drawSheet(); }
+  });
+  back.addEventListener('click', closeSheet);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-open-sheet]'); if (b && !b.closest('#sheet')) openSheet(b.dataset.openSheet); });
+  function toast(text) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.append(t); setTimeout(() => t.remove(), 1800); }
+
+  drawCard();
+  const asked = params.get('sheet');
+  if (DRAFTS[asked] || CORR.some((c) => `c${c.id}` === asked)) openSheet(asked);
+})();
+</script>
+</body>
+</html>
