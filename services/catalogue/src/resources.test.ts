@@ -85,8 +85,8 @@ describe.skipIf(!url)('Resources in Postgres', () => {
     const known = await byKey();
     expect(known.orders).toMatchObject({ displayName: 'Orders', key: 'immoscoop-dataplatform.dbt_marts.orders', description: 'About orders.', collectionId: null, withdrawn: false });
     expect(known.customers?.displayName).toBe('customers');
-    // The first entries of its Log: the Registration and the Level (FR-SR-09).
-    expect(await texts(known.orders!.id)).toEqual(['Maturity assessed at Level 2', 'Registered through exposure datahub_marts']);
+    // The first entries of its Log: the Registration, its fields hidden for colleagues, and the Level (FR-SR-09, DEC-RC-48).
+    expect(await texts(known.orders!.id)).toEqual(['Maturity assessed at Level 2', 'Hidden for colleagues by Data Hub: orders_id, created_at', 'Registered through exposure datahub_marts']);
   });
 
   it('assesses the Level at Registration from the descriptions in dbt, at most Described (FR-SR-07)', async () => {
@@ -168,6 +168,7 @@ describe.skipIf(!url)('Resources in Postgres', () => {
       'Back through exposure datahub_customers',
       'Withdrawn: no exposure with the tag datahub depends on it any more',
       'Maturity assessed at Level 2',
+      'Hidden for colleagues by Data Hub: customers_id, created_at',
       'Registered through exposure datahub_customers',
     ]);
     // Its description changed, and changed back: each goes into its Log (FR-RC-17).
@@ -176,6 +177,7 @@ describe.skipIf(!url)('Resources in Postgres', () => {
       'Renamed from Orders to All orders',
       'Description changed in orders',
       'Maturity assessed at Level 2',
+      'Hidden for colleagues by Data Hub: orders_id, created_at',
       'Registered through exposure datahub_marts',
     ]);
     // Coming back is no new Registration: no second Message (DEC-CV-10).
@@ -281,7 +283,8 @@ describe.skipIf(!url)('Resources in Postgres', () => {
 
     expect(await resources.add([{ id: simulations!.id, details }, { id: reviews!.id }], credit, dirk)).toEqual({ outcome: 'added', added: 2 });
     expect((await resources.detail(simulations!.id))?.details).toEqual({ ...details, mappings: details.mappings });
-    expect((await texts(simulations!.id))[0]).toBe('Grain and mappings recorded by Dirk: 1 of 2 fields mapped');
+    // What the grain and the mappings stand on is shown again, with why (FR-RC-58).
+    expect((await texts(simulations!.id)).slice(0, 2)).toEqual(['Visible to colleagues again, by Dirk: simulations_id, created_at', 'Grain and mappings recorded by Dirk: 1 of 2 fields mapped']);
     // Added without them: nothing recorded, and no entry that says so.
     expect((await resources.detail(reviews!.id))?.details).toMatchObject({ grain: [], partition: null, mappings: [], partitionFilter: 'none' });
     expect((await texts(reviews!.id))[0]).toBe('Added to the Collection Credit by Dirk');

@@ -16,7 +16,8 @@ import {
 import { parseStored } from '@datahub/contracts/row-filter';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Collection, Viewer } from './collections.js';
-import type { NoteChange, NoteInput, NoteOutcome, Notes } from './notes.js';
+import { markNote } from './hidden.js';
+import type { HiddenView, NoteChange, NoteInput, NoteOutcome, Notes } from './notes.js';
 import type { Resource } from './resources.js';
 import { type Attribute, describes, type forbidden } from './viewer.js';
 
@@ -37,6 +38,8 @@ export interface NoteRouteOptions {
   changeable: (request: FastifyRequest, reply: FastifyReply, refusal: (who: Viewer, ownerUnit: string) => Refusal | null) => Promise<(Seen & { collection: Collection }) | undefined>;
   /** The check that the User may describe an attribute of the Resource (DEC-PL-03). */
   describing: (attribute: Attribute) => (who: Viewer, ownerUnit: string) => Refusal | null;
+  /** The Hidden Fields of the Resource, and whether the User sees them (EC-RC-03). */
+  hidden: (request: FastifyRequest, found: Seen) => Promise<HiddenView>;
 }
 
 /** Who may write the Notes of a Resource: who may describe its attribute `gaps`, its Owner Unit and the Data Team (DEC-RC-41). */
@@ -51,7 +54,7 @@ const NO_NOTE = { error: 'not_found', message: 'No such Note.' };
  * Log of the Resource.
  */
 export async function noteRoutes(app: FastifyInstance, options: NoteRouteOptions): Promise<void> {
-  const { notes, viewer, seenResource, changeable, describing } = options;
+  const { notes, viewer, seenResource, changeable, describing, hidden } = options;
 
   /** What writing a Note came to, as an answer. */
   function answer(reply: FastifyReply, outcome: NoteOutcome, created = false) {
@@ -79,7 +82,7 @@ export async function noteRoutes(app: FastifyInstance, options: NoteRouteOptions
     if (!found) {
       return reply.code(404).send({ error: 'not_found', message: 'No such Resource.' });
     }
-    return notes.list(found.resource.id, filter);
+    return notes.list(found.resource.id, filter, await hidden(request, found));
   });
 
   // A Note by its code, in any case and with any prefix, as it is now (DEC-RC-39), for whoever sees its Resource; with
@@ -90,9 +93,15 @@ export async function noteRoutes(app: FastifyInstance, options: NoteRouteOptions
     if (!note || !found) {
       return reply.code(404).send(NO_NOTE);
     }
+    // A Note that names a Hidden Field is not there for who does not see the field (EC-RC-03).
+    const view = await hidden(request, found);
+    const marked = markNote(note, view.fields);
+    if (marked.hiddenField && !view.seesHidden) {
+      return reply.code(404).send(NO_NOTE);
+    }
     const ownerUnit = found.collection?.ownerUnit.id;
     return {
-      note,
+      note: marked,
       resource: { id: found.resource.id, displayName: found.resource.displayName },
       canWrite: ownerUnit !== undefined && describes(viewer(request), ownerUnit, WRITES),
     };

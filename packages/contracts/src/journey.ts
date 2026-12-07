@@ -97,8 +97,11 @@ export interface JourneyFacts {
   published: boolean;
   businessDescription: string;
   keyFields: readonly string[];
-  /** Every field, with its Business Description; empty when it has none. */
-  fields: readonly { name: string; businessDescription: string }[];
+  /**
+   * Every field, with its Business Description; empty when it has none. A Hidden Field is marked: colleagues never read
+   * it, so it is not counted among the fields to describe (FR-RC-63).
+   */
+  fields: readonly { name: string; businessDescription: string; hidden?: boolean }[];
   intendedUse: string;
   /** Its pitfalls, one text in Markdown (FR-RC-23). */
   pitfalls: string;
@@ -142,8 +145,10 @@ export interface JourneyStepState extends JourneyStep {
   missing: JourneyMissing[];
   /** The Key Fields without a Business Description, for the step Fields. */
   fieldsMissing: string[];
-  /** The other fields without a Business Description, advised. */
+  /** The other fields colleagues see without a Business Description, advised. */
   othersMissing: number;
+  /** For the step Fields: how many fields colleagues see, of how many (FR-RC-63); null for every other step. */
+  visibleFields: { count: number; of: number } | null;
   /** What the Owner Unit said in this step, the newest of each answer. */
   records: JourneyRecord[];
 }
@@ -165,7 +170,8 @@ export function journeyOf(facts: JourneyFacts): Journey {
   const said = (step: JourneyStepId, answer: JourneyAnswer) => facts.records.some((record) => record.step === step && record.answer === answer);
   const described = new Map(facts.fields.map((field) => [field.name, filled(field.businessDescription)]));
   const keyFieldsMissing = facts.keyFields.filter((name) => !described.get(name));
-  const othersMissing = facts.fields.filter((field) => !facts.keyFields.includes(field.name) && !filled(field.businessDescription)).length;
+  const othersMissing = facts.fields.filter((field) => !field.hidden && !facts.keyFields.includes(field.name) && !filled(field.businessDescription)).length;
+  const visibleFields = { count: facts.fields.filter((field) => !field.hidden).length, of: facts.fields.length };
 
   const missingOf = (id: JourneyStepId): JourneyMissing[] => {
     switch (id) {
@@ -235,6 +241,7 @@ export function journeyOf(facts: JourneyFacts): Journey {
       missing,
       fieldsMissing: step.id === 'fields' ? keyFieldsMissing : [],
       othersMissing: step.id === 'fields' ? othersMissing : 0,
+      visibleFields: step.id === 'fields' ? visibleFields : null,
       records,
     };
   });

@@ -196,6 +196,24 @@ export const LOG_CATALOGUE = {
       nl: 'Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall}',
     },
   },
+  // Hidden Fields (TR-SR-52): `reason` is empty when a person chose, else why Data Hub did, such as a field that got a
+  // role (`grain`, `dateField`, `role`, `mapped`, `keyField`); `actor` is empty when Data Hub did it.
+  'RES-025': {
+    about: 'resource',
+    parameters: ['actor', 'fields', 'reason'],
+    text: {
+      en: 'Hidden for colleagues by {actor}: {fields}',
+      nl: "Verborgen voor collega's door {actor}: {fields}",
+    },
+  },
+  'RES-026': {
+    about: 'resource',
+    parameters: ['actor', 'fields', 'reason'],
+    text: {
+      en: 'Visible to colleagues again, by {actor}: {fields}',
+      nl: "Weer zichtbaar voor collega's, door {actor}: {fields}",
+    },
+  },
   'NTE-001': {
     about: 'resource',
     parameters: ['code', 'actor', 'title', 'origin'],

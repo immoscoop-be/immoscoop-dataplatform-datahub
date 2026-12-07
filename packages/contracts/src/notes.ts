@@ -102,7 +102,15 @@ export interface Note {
   removed: { by: string; at: string; goneFields?: string[] } | null;
   /** In force: every Observation, every open Gap and every Issue open or won't be fixed, and not removed (DEC-RC-40). */
   inForce: boolean;
+  /**
+   * It names a Hidden Field, among the fields it is about or in a condition: only its Owner Unit and the Data Team get
+   * it, marked so; every other User does not get it at all (EC-RC-03).
+   */
+  hiddenField?: boolean;
 }
+
+/** The fields a Note names: those it is about and those of its conditions (EC-RC-03). */
+export const fieldsOfNote = (note: Pick<Note, 'about' | 'conditions'>): string[] => [...new Set([...note.about, ...note.conditions.map((condition) => condition.field)])].filter(Boolean);
 
 /** The Note Code of a type and number, such as `GAP-142`. */
 export const noteCode = (type: NoteType, number: number): string => `${NOTE_PREFIX[type]}-${number}`;

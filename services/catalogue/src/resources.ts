@@ -1,4 +1,5 @@
 import type { Note } from '@datahub/contracts/notes';
+import { type FieldVisibility, hideable, type HiddenFieldsChange, type LockReason } from '@datahub/contracts/hidden-fields';
 import { type Journey, type JourneyAnswer, journeyOf, type JourneyStepId, journeyStep } from '@datahub/contracts/journey';
 import type { ReliableSince } from '@datahub/contracts/reliable';
 import {
@@ -18,6 +19,7 @@ import { type Column, CONFIRMED, EXPLORED, fingerprint, type LeftOut, levelAtReg
 import { logText, type ResourceLogId } from './log.js';
 import { closeCorrected, REPORT } from './messages.js';
 import { noteOf, removeOnGoneFields } from './notes.js';
+import { locksOf, logShown, markNote } from './hidden.js';
 import { filterNotes } from '@datahub/contracts/notes';
 import { seesAll, seesPublic, theirs } from './viewer.js';
 
@@ -180,8 +182,12 @@ export type CardKey = (typeof CARD_KEYS)[number];
 /** What changes about a Resource at once (FR-RC-15): Reliable Since without who set it and when. */
 export type CardChanges = Partial<Omit<Card, 'notes' | 'reliableSince'> & { reliableSince: ReliableSince | null }>;
 
-/** A field with its Business Description next to its description from dbt (FR-RC-16). */
-export interface Field extends Column {
+/**
+ * A field with its Business Description next to its description from dbt (FR-RC-16), and whether colleagues see it:
+ * hidden, by whom and when, and locked with its reasons (TR-SR-52). Every other User reads only the visible fields,
+ * without either.
+ */
+export interface Field extends Column, FieldVisibility {
   businessDescription: string;
 }
 
@@ -190,6 +196,13 @@ export interface ResourceDetail extends Resource {
   /** The EDA-Setup of its EDA is complete, as eda said (TR-ED-05): from 3 · Confirmed it is 4 · Explored (DEC-MR-21). */
   explored: boolean;
   fields: Field[];
+  /** How many of its fields colleagues see (FR-RC-55). */
+  visibleFields: number;
+  /**
+   * Whether some of its fields are Hidden Fields: for every User, so that query reads it through its visible fields for
+   * whoever does not see them (TR-SR-53); the web app and Claude show it to nobody.
+   */
+  hasHiddenFields: boolean;
   leftOut: LeftOut[];
   /** Empty until it is added to a Collection with them. */
   details: Details;
@@ -269,6 +282,15 @@ export type EditOutcome =
   /** A field that changes is one the User may not describe (DEC-PL-03); nothing changed. */
   | { outcome: 'forbidden'; field: CardKey };
 
+/** What a change of the Hidden Fields of a Resource came to (TR-SR-52). */
+export type HiddenOutcome =
+  | { outcome: 'done' }
+  | { outcome: 'not_found' }
+  /** A name that is no field of the Resource. */
+  | { outcome: 'invalid'; message: string }
+  /** Fields to hide that cannot be hidden, each with its reasons (DEC-RC-47); nothing changed. */
+  | { outcome: 'locked'; fields: { field: string; locked: LockReason[] }[] };
+
 /** A Resource to add, with what the Data Admin recorded for it, if anything. */
 export interface AddItem {
   id: string;
@@ -330,8 +352,11 @@ export interface Resources {
   apply(update: ResourcesUpdate): Promise<UpdateOutcome>;
   /** The Resources without Collection that wait for one (FR-SR-35): a withdrawn one waits for nothing (DEC-SR-45). */
   withoutCollection(): Promise<Resource[]>;
-  /** The Resources of a Collection, withdrawn ones included, each with its last change. */
-  inCollection(collectionId: string): Promise<CollectionResource[]>;
+  /**
+   * The Resources of a Collection, withdrawn ones included, each with its last change: for who does not see their
+   * Hidden Fields (`seesHidden` false), the last one that names none (TR-SR-52).
+   */
+  inCollection(collectionId: string, seesHidden?: boolean): Promise<CollectionResource[]>;
   get(id: string): Promise<Resource | undefined>;
   /** A Resource with its fields and the columns left out of it. */
   detail(id: string): Promise<ResourceDetail | undefined>;
@@ -347,7 +372,19 @@ export interface Resources {
   add(items: readonly AddItem[], collection: { id: string; name: string }, viewer: Viewer): Promise<AddOutcome>;
   /** Takes a Resource out of its Collection; false when it was in none. */
   remove(id: string, viewer: Viewer): Promise<boolean>;
-  log(id: string, limit: number): Promise<LogEntry[]>;
+  /**
+   * Its Log, the newest first. Who does not see its Hidden Fields (`seesHidden` false) gets no Log Entry whose parameters
+   * name one, nor one about a Note that names one (TR-SR-52).
+   */
+  log(id: string, limit: number, seesHidden?: boolean): Promise<LogEntry[]>;
+  /** The names of its Hidden Fields (DEC-RC-46). */
+  hiddenFields(id: string): Promise<Set<string>>;
+  /**
+   * Hides fields from every User outside its Owner Unit and the Data Team and shows others again, in one go, with
+   * `RES-025` and `RES-026` in its Log (FR-RC-55): nothing when one cannot be hidden (DEC-RC-47). A Key Field is hidden
+   * only with `dropKeyFields`, which takes it out of the Key Fields too, with `RES-005` (FR-RC-58).
+   */
+  setHidden(id: string, change: HiddenFieldsChange, viewer: Viewer): Promise<HiddenOutcome>;
   /**
    * Changes what Data Hub keeps about a Resource, each change in its Log (FR-RC-15, FR-SR-28): nothing when a field that
    * changes is not allowed, as the Permissions of the User say (DEC-PL-03); one sent as it is changes nothing.
@@ -457,7 +494,7 @@ const ASKING = ['MSG-CNV-01', 'MSG-CNV-03'];
  * Questions and Signals on it, and what the Owner Unit said where the card cannot tell it (DEC-MR-16).
  */
 async function journeyFrom(from: Database, row: Row): Promise<Journey> {
-  const [fields, notes, mappings, open, records, day] = await Promise.all([
+  const [fields, notes, mappings, open, records, day, hidden] = await Promise.all([
     from
       .selectFrom('resourceFields')
       .leftJoin('fieldDescriptions', (join) => join.onRef('fieldDescriptions.resourceId', '=', 'resourceFields.resourceId').onRef('fieldDescriptions.field', '=', 'resourceFields.name'))
@@ -478,14 +515,16 @@ async function journeyFrom(from: Database, row: Row): Promise<Journey> {
       .executeTakeFirstOrThrow(),
     from.selectFrom('journeyRecords').select(['step', 'answer', 'userName', 'at']).where('resourceId', '=', row.id).execute(),
     from.selectFrom('resources').select(sql<string | null>`reliable_since::text`.as('day')).where('id', '=', row.id).executeTakeFirstOrThrow(),
+    from.selectFrom('hiddenFields').select('field').where('resourceId', '=', row.id).execute(),
   ]);
+  const hiddenNames = new Set(hidden.map((entry) => entry.field));
   return journeyOf({
     level: row.level,
     inCollection: row.collectionId !== null,
     published: row.publishedAt !== null,
     businessDescription: row.businessDescription,
     keyFields: row.keyFields,
-    fields: fields.map((field) => ({ name: field.name, businessDescription: field.text ?? '' })),
+    fields: fields.map((field) => ({ name: field.name, businessDescription: field.text ?? '', hidden: hiddenNames.has(field.name) })),
     intendedUse: row.intendedUse,
     pitfalls: row.pitfalls,
     notes: Number(notes.count),
@@ -547,6 +586,12 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
         .filter((field) => was.has(field.name) && retyped(was.get(field.name)!.dataType, field.dataType))
         .map((field) => ({ field: field.name, change: 'retyped' as const, old: was.get(field.name)!.dataType, new: field.dataType })),
     ];
+    // A field dbt adds arrives hidden, also on a published Resource; one that left takes its mark with it (DEC-RC-48, EC-RC-04).
+    const arrived = new Set(await hideNew(trx, row.id, changes.filter((change) => change.change === 'added').map((change) => change.field)));
+    const left = changes.filter((change) => change.change === 'removed').map((change) => change.field);
+    if (left.length > 0) {
+      await trx.deleteFrom('hiddenFields').where('resourceId', '=', row.id).where('field', 'in', left).execute();
+    }
     for (const change of changes) {
       if (change.change === 'retyped') {
         await write(trx, row.id, 'ART-012', { field: change.field, old: change.old ?? '', new: change.new ?? '', sourceNode, distance: '0' });
@@ -568,7 +613,10 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
           confirmed: confirmation.confirmedAt.toISOString().slice(0, 10),
           level: String(level),
           count: String(changes.length),
-          changes: JSON.stringify(changes.map(({ field, change, old, new: after }) => ({ field, change, ...(old ? { old } : {}), ...(after ? { new: after } : {}) }))),
+          // A field added says it arrived hidden, with the way to Columns (FR-RC-57).
+          changes: JSON.stringify(
+            changes.map(({ field, change, old, new: after }) => ({ field, change: change === 'added' && arrived.has(field) ? 'addedHidden' : change, ...(old ? { old } : {}), ...(after ? { new: after } : {}) })),
+          ),
         });
       }
     }
@@ -726,6 +774,73 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
     return rows.sort((a, b) => (order.get(a.field) ?? fields.length) - (order.get(b.field) ?? fields.length));
   }
 
+  /** The Log of a Resource, the newest first; without what names a Hidden Field for who does not see them (TR-SR-52). */
+  async function logOf(id: string, limit: number, seesHidden: boolean): Promise<LogEntry[]> {
+    const hidden = seesHidden ? new Set<string>() : await hiddenOf(id);
+    const query = db.selectFrom('resourceLog').select(['logId', 'params', 'at']).where('resourceId', '=', id).orderBy('id', 'desc');
+    if (hidden.size === 0) {
+      const rows = await query.limit(limit).execute();
+      return rows.map((row) => ({ logId: row.logId, text: logText(row.logId, row.params), params: row.params, at: row.at }));
+    }
+    // The Notes that name a Hidden Field, removed ones too: their Log Entries stay out as well (EC-RC-03).
+    const notes = await db.selectFrom('notes').selectAll().where('resourceId', '=', id).execute();
+    const hiddenNotes = new Set(notes.map(noteOf).filter((note) => markNote(note, hidden).hiddenField).map((note) => note.code));
+    const rows = (await query.execute()).filter((row) => logShown(row.params, hidden, hiddenNotes)).slice(0, limit);
+    return rows.map((row) => ({ logId: row.logId, text: logText(row.logId, row.params), params: row.params, at: row.at }));
+  }
+
+  /** The names of the Hidden Fields of a Resource (DEC-RC-46). */
+  async function hiddenOf(id: string): Promise<Set<string>> {
+    const rows = await db.selectFrom('hiddenFields').select('field').where('resourceId', '=', id).execute();
+    return new Set(rows.map((row) => row.field));
+  }
+
+  /** The locked fields of a Resource as it stands in this transaction, with its fields (TR-SR-52). */
+  async function locksNow(trx: Database, resourceId: string): Promise<{ fields: FieldOfType[]; locks: Map<string, LockReason[]> }> {
+    const row = await trx
+      .selectFrom('resources')
+      .select(['partitionField', 'grain', 'modelType', 'dateField', 'keyFields'])
+      .where('id', '=', resourceId)
+      .executeTakeFirstOrThrow();
+    const fields = await typedFields(trx, resourceId);
+    const typeFields = await typeFieldsOf(trx, resourceId, fields);
+    const mappings = await trx.selectFrom('resourceMappings').select(['field', 'identity']).where('resourceId', '=', resourceId).execute();
+    return { fields, locks: locksOf(row, typeFields, mappings, fields) };
+  }
+
+  /**
+   * Fields new to a Resource arrive hidden, by Data Hub, unless they are locked (DEC-RC-48, FR-RC-57); the names it hid.
+   * The Log says so with `RES-025` and the reason `new`.
+   */
+  async function hideNew(trx: Database, resourceId: string, names: readonly string[]): Promise<string[]> {
+    if (names.length === 0) return [];
+    const { locks } = await locksNow(trx, resourceId);
+    const hidden = names.filter((name) => !locks.has(name));
+    if (hidden.length === 0) return [];
+    await trx
+      .insertInto('hiddenFields')
+      .values(hidden.map((field) => ({ resourceId, field, hiddenBy: null, hiddenByName: null })))
+      .onConflict((conflict) => conflict.doNothing())
+      .execute();
+    await write(trx, resourceId, 'RES-025', { actor: 'Data Hub', fields: hidden.join(', '), reason: 'new' });
+    return hidden;
+  }
+
+  /**
+   * A Hidden Field that now holds a role, of the Grain, the Date Field, its model type, a mapping or the Key Fields, is
+   * shown, in the same transaction as what gave it the role, and the Log says why with `RES-026` (DEC-RC-47, FR-RC-58).
+   */
+  async function showLocked(trx: Database, resourceId: string, actor: Viewer | null) {
+    const hidden = (await trx.selectFrom('hiddenFields').select('field').where('resourceId', '=', resourceId).execute()).map((row) => row.field);
+    if (hidden.length === 0) return;
+    const { locks } = await locksNow(trx, resourceId);
+    const shown = hidden.filter((field) => locks.has(field));
+    if (shown.length === 0) return;
+    await trx.deleteFrom('hiddenFields').where('resourceId', '=', resourceId).where('field', 'in', shown).execute();
+    const reason = locks.get(shown[0] as string)?.[0]?.reason ?? '';
+    await write(trx, resourceId, 'RES-026', { actor: actor?.name ?? '', fields: shown.join(', '), reason }, actor?.id ?? null);
+  }
+
   async function keepColumns(trx: Database, resourceId: string, columns: { fields: Column[]; leftOut: LeftOut[] }) {
     await trx.deleteFrom('resourceFields').where('resourceId', '=', resourceId).execute();
     await trx.deleteFrom('resourceLeftOut').where('resourceId', '=', resourceId).execute();
@@ -803,6 +918,8 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       },
       viewer.id,
     );
+    // A Hidden Field that now is in the Grain, holds a role, is mapped or is the partition column is shown (FR-RC-58).
+    await showLocked(trx, resourceId, viewer);
   }
 
   /**
@@ -902,6 +1019,8 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
               .values({ resourceId: id, runId: run, ...fingerprint(table.description, columns.fields, table.checksum) })
               .execute();
             await write(trx, id, 'RES-001', { exposure, key: table.key, run });
+            // A Resource new to Data Hub starts with its fields hidden, but for what it stands on (DEC-RC-48).
+            await hideNew(trx, id, columns.fields.map((field) => field.name));
             await write(trx, id, 'RES-002', { level: String(level), reason });
             await trx
               .insertInto('messages')
@@ -955,7 +1074,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       return rows.map(present);
     },
 
-    async inCollection(collectionId) {
+    async inCollection(collectionId, seesHidden = true) {
       if (!UUID.test(collectionId)) {
         return [];
       }
@@ -971,7 +1090,15 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
               .orderBy('resourceId')
               .orderBy('id', 'desc')
               .execute();
-      const changes = new Map(latest.map((entry) => [entry.resourceId, { logId: entry.logId, text: logText(entry.logId, entry.params), params: entry.params, at: entry.at }]));
+      const changes = new Map<string, LogEntry>(latest.map((entry) => [entry.resourceId, { logId: entry.logId, text: logText(entry.logId, entry.params), params: entry.params, at: entry.at }]));
+      if (!seesHidden && rows.length > 0) {
+        const withHidden = new Set((await db.selectFrom('hiddenFields').select('resourceId').distinct().where('resourceId', 'in', rows.map((row) => row.id)).execute()).map((one) => one.resourceId));
+        for (const id of withHidden) {
+          const last = (await logOf(id, 1, false))[0];
+          if (last) changes.set(id, last);
+          else changes.delete(id);
+        }
+      }
       return rows.map((row) => ({ ...present(row), lastChange: changes.get(row.id) ?? null }));
     },
 
@@ -1025,6 +1152,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
           .orderBy('name')
           .execute()
       ).map((field) => ({ ...field, businessDescription: written.get(field.name) ?? '' }));
+      const hiddenRows = await db.selectFrom('hiddenFields').select(['field', 'hiddenByName', 'hiddenAt']).where('resourceId', '=', id).execute();
       const leftOut = await db.selectFrom('resourceLeftOut').select(['name', 'dataType', 'reason']).where('resourceId', '=', id).orderBy('name').execute();
       const mappings = await db
         .selectFrom('resourceMappings')
@@ -1033,6 +1161,11 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
         .execute();
       const order = new Map(fields.map((field, index) => [field.name, index]));
       const typeFields = await typeFieldsOf(db, id, fields);
+      // Which fields colleagues see, and which cannot be hidden (TR-SR-52).
+      const locks = locksOf(row, typeFields, mappings, fields);
+      const hiddenOf = new Map(hiddenRows.map((hidden) => [hidden.field, { by: hidden.hiddenByName, at: hidden.hiddenAt.toISOString() }]));
+      const seen: Field[] = fields.map((field) => ({ ...field, hidden: hiddenOf.get(field.name) ?? null, locked: locks.get(field.name) ?? [] }));
+      const hiddenNames = new Set(seen.filter((field) => field.hidden).map((field) => field.name));
       const details: Details = {
         partition: row.partitionField ? { field: row.partitionField, unit: row.partitionUnit } : null,
         clusterBy: row.clusterBy,
@@ -1085,11 +1218,13 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       return {
         ...present(row),
         explored: row.explored,
-        fields,
+        fields: seen,
+        visibleFields: seen.length - hiddenNames.size,
+        hasHiddenFields: hiddenNames.size > 0,
         leftOut,
         details,
         typeState: typeStateOf(row.modelType, typeFields, fields, row.grainSentence),
-        card: cardOf(row, row.reliableDay, await notesInForce(db, id)),
+        card: cardOf(row, row.reliableDay, (await notesInForce(db, id)).map((note) => markNote(note, hiddenNames))),
         publication:
           row.publishedAt && confirmation
             ? { publishedAt: row.publishedAt, publishedBy: row.publishedBy ?? '', confirmedAt: confirmation.confirmedAt, confirmedBy: confirmation.ownerName }
@@ -1231,12 +1366,63 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       });
     },
 
-    async log(id, limit) {
+    async log(id, limit, seesHidden = true) {
+      return UUID.test(id) ? logOf(id, limit, seesHidden) : [];
+    },
+
+    async hiddenFields(id) {
+      return UUID.test(id) ? hiddenOf(id) : new Set();
+    },
+
+    async setHidden(id, change, viewer) {
       if (!UUID.test(id)) {
-        return [];
+        return { outcome: 'not_found' };
       }
-      const rows = await db.selectFrom('resourceLog').select(['logId', 'params', 'at']).where('resourceId', '=', id).orderBy('id', 'desc').limit(limit).execute();
-      return rows.map((row) => ({ logId: row.logId, text: logText(row.logId, row.params), params: row.params, at: row.at }));
+      return db.transaction().execute(async (trx): Promise<HiddenOutcome> => {
+        const row = await trx.selectFrom('resources').select(['keyFields']).where('id', '=', id).forUpdate().executeTakeFirst();
+        if (!row) {
+          return { outcome: 'not_found' };
+        }
+        const { fields, locks } = await locksNow(trx, id);
+        const names = new Set(fields.map((field) => field.name));
+        const stranger = [...change.hide, ...change.show].find((name) => !names.has(name));
+        if (stranger !== undefined) {
+          return { outcome: 'invalid', message: `This Resource has no field ${stranger}.` };
+        }
+        // What a field stands for cannot be hidden: the Key Fields only when they are dropped as well (DEC-RC-47).
+        const refused = change.hide.filter((name) => !hideable(locks.get(name), change.dropKeyFields)).map((field) => ({ field, locked: locks.get(field) ?? [] }));
+        if (refused.length > 0) {
+          return { outcome: 'locked', fields: refused };
+        }
+        const already = new Set((await trx.selectFrom('hiddenFields').select('field').where('resourceId', '=', id).execute()).map((hidden) => hidden.field));
+        const hide = change.hide.filter((name) => !already.has(name));
+        const show = change.show.filter((name) => already.has(name));
+        if (hide.length === 0 && show.length === 0) {
+          return { outcome: 'done' };
+        }
+        const dropped = row.keyFields.filter((name) => hide.includes(name));
+        if (dropped.length > 0) {
+          await trx
+            .updateTable('resources')
+            .set({ keyFields: row.keyFields.filter((name) => !dropped.includes(name)) })
+            .where('id', '=', id)
+            .execute();
+          await write(trx, id, 'RES-005', { field: 'keyFields', actor: viewer.name }, viewer.id);
+        }
+        if (hide.length > 0) {
+          await trx
+            .insertInto('hiddenFields')
+            .values(hide.map((field) => ({ resourceId: id, field, hiddenBy: viewer.id, hiddenByName: viewer.name })))
+            .execute();
+          await write(trx, id, 'RES-025', { actor: viewer.name, fields: hide.join(', '), reason: dropped.length > 0 ? 'keyField' : '' }, viewer.id);
+        }
+        if (show.length > 0) {
+          await trx.deleteFrom('hiddenFields').where('resourceId', '=', id).where('field', 'in', show).execute();
+          await write(trx, id, 'RES-026', { actor: viewer.name, fields: show.join(', '), reason: '' }, viewer.id);
+        }
+        await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
+        return { outcome: 'done' };
+      });
     },
 
     async edit(id, changes, viewer, allowed = () => true) {
@@ -1299,6 +1485,10 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
           .execute();
         for (const key of changed) {
           await write(trx, id, 'RES-005', { field: key, actor: viewer.name }, viewer.id);
+        }
+        // A Hidden Field chosen as a Key Field, or as the Date Field, is shown (FR-RC-58).
+        if (changed.includes('keyFields') || changed.includes('dateField')) {
+          await showLocked(trx, id, viewer);
         }
         return { outcome: 'edited', changed };
       });

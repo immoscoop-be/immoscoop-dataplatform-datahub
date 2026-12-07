@@ -20,6 +20,7 @@ import { type Condition, type FilterField, type QueryParameter, stored } from '@
 import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { Viewer } from './collections.js';
 import type { CatalogueDatabase } from './database.js';
+import { markNote } from './hidden.js';
 import { logText, type ResourceLogId } from './log.js';
 
 /** A Note to write (DEC-RC-37, DEC-RC-41): its type, title, body, scope, where it came from, and the Signal it answers. */
@@ -60,9 +61,18 @@ export type NoteOutcome =
   /** The step is not one its status takes now (DEC-RC-40). */
   | { outcome: 'step'; message: string };
 
+/**
+ * The Hidden Fields of a Resource as a User reads its Notes (EC-RC-03): the Owner Unit and the Data Team see a Note that
+ * names one marked `hiddenField`; every other User does not see it, nor counts it.
+ */
+export interface HiddenView {
+  fields: ReadonlySet<string>;
+  seesHidden: boolean;
+}
+
 export interface Notes {
   /** The Notes of a Resource that pass the filters, in the order of the Notes table, and how many of each kind (DEC-UX-423). */
-  list(resourceId: string, filter: NoteFilter): Promise<{ notes: Note[]; counts: Record<NoteType, number> }>;
+  list(resourceId: string, filter: NoteFilter, hidden?: HiddenView): Promise<{ notes: Note[]; counts: Record<NoteType, number> }>;
   /** The Notes of a Resource in force (DEC-RC-40), in the order of the Notes table, for its Resource Card. */
   inForce(resourceId: string): Promise<Note[]>;
   /** How many Notes a Resource has, those removed left out: what the Owner Journey counts (DEC-MR-16). */
@@ -247,8 +257,11 @@ export function createNotes(db: Kysely<CatalogueDatabase>): Notes {
   }
 
   return {
-    async list(resourceId, filter) {
-      return filterNotes(await all(resourceId), filter);
+    async list(resourceId, filter, hidden) {
+      const notes = await all(resourceId);
+      if (!hidden || hidden.fields.size === 0) return filterNotes(notes, filter);
+      const marked = notes.map((note) => markNote(note, hidden.fields));
+      return filterNotes(hidden.seesHidden ? marked : marked.filter((note) => !note.hiddenField), filter);
     },
 
     async inForce(resourceId) {
