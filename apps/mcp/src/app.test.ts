@@ -21,6 +21,7 @@ import { type Permissions, type StartingGroup, startingPermissions } from '@data
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { heldOf } from './journey.js';
 import { VIEW_URI } from './context.js';
 import { VIEW_PAGE } from './view-page.js';
 
@@ -135,10 +136,38 @@ const detail = (overrides: Record<string, unknown> = {}) => ({
     description: 'One row per week and lead source.',
     collectionId: 'c-1',
     fields: [{ name: 'week_start', dataType: 'DATE', description: 'Monday of the week', businessDescription: '' }],
-    card: { businessDescription: 'Credit leads per week.', intendedUse: '', pitfalls: 'The current week is incomplete.', knownGaps: [], reliableSince: null, keyFields: [] },
+    card: {
+      businessDescription: 'Credit leads per week.',
+      intendedUse: '',
+      pitfalls: 'The current week is incomplete.',
+      notes: [],
+      reliableSince: null,
+      keyFields: [],
+    },
     deprecation: null,
     ...overrides,
   },
+});
+/** A Note as catalogue gives it (DEC-RC-37): an open Gap written in Data Hub, unless told otherwise. */
+const noteOf = (overrides: Record<string, unknown> = {}) => ({
+  code: 'GAP-1',
+  number: 1,
+  resourceId: RESOURCE_ID,
+  type: 'gap',
+  status: 'open',
+  title: 'No partner leads before March.',
+  body: '',
+  conditions: [],
+  about: [],
+  origin: { kind: 'web' },
+  signal: null,
+  addedBy: 'An',
+  addedAt: '2026-11-01T10:00:00Z',
+  changedBy: null,
+  changedAt: null,
+  removed: null,
+  inForce: true,
+  ...overrides,
 });
 const collection = { id: 'c-1', name: 'Credit leads', visibility: 'public', canManage: true, ownerUnit: { id: 'g-credit', name: 'Credit team' }, resources: [] };
 
@@ -329,8 +358,8 @@ describe('Resources through Claude', () => {
     expect(found.resources.map((item) => item.id)).not.toContain('r-10');
   });
 
-  it('reads a Resource lean to query it, and with describe the card as data for the work of an Owner (FR-CL-42)', async () => {
-    const gap = { id: '7', text: 'No partner leads before March.', scope: null, addedBy: 'An', addedAt: '2026-11-01T10:00:00Z' };
+  it('reads a Resource lean to query it, its Notes in force one line each, and with describe the card as data for the work of an Owner (FR-CL-42, FR-RC-47)', async () => {
+    const gap = noteOf({ code: 'GAP-7', number: 7 });
     answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [
       200,
       detail({
@@ -347,7 +376,7 @@ describe('Resources through Claude', () => {
           typeFields: [],
           mappings: [{ field: 'lead_source', identity: 'leadSource.leadSourceId' }],
         },
-        card: { businessDescription: 'Credit leads per week.', knownGaps: [gap], keyFields: [] },
+        card: { businessDescription: 'Credit leads per week.', notes: [gap], keyFields: [] },
         journey: { steps: [{ id: 'start' }] },
         descriptionChanges: [{ field: 'lead_source', before: 'An old description from dbt.', at: '2026-11-18T16:52:32.730Z' }],
       }),
@@ -362,11 +391,12 @@ describe('Resources through Claude', () => {
       { name: 'lead_source', type: 'STRING', role: 'cluster 1', description: 'Source system code.' },
     ]);
     expect(typeof lean.summary).toBe('string');
+    expect(lean.notes).toEqual(['GAP-7 · Gap, open: No partner leads before March.']);
     for (const left of ['card', 'journey', 'descriptionChanges', 'details']) expect(lean).not.toHaveProperty(left);
 
-    // To change it: the card as data, the Known Gaps with their IDs, without the Owner Journey, the mappings or old texts.
+    // To change it: the card as data, the Notes in force with their codes, without the Owner Journey, the mappings or old texts.
     const card = (await tool('get_resource', { id: RESOURCE_ID, describe: true }, token)).structuredContent as Record<string, unknown>;
-    expect(card).toMatchObject({ card: { businessDescription: 'Credit leads per week.', knownGaps: [{ id: '7' }] }, descriptionChanges: [{ field: 'lead_source', at: '2026-11-18T16:52:32.730Z' }] });
+    expect(card).toMatchObject({ card: { businessDescription: 'Credit leads per week.', notes: [{ code: 'GAP-7' }] }, descriptionChanges: [{ field: 'lead_source', at: '2026-11-18T16:52:32.730Z' }] });
     expect(card).not.toHaveProperty('journey');
     expect(card.details).not.toHaveProperty('mappings');
     expect(JSON.stringify(card)).not.toContain('An old description from dbt.');
@@ -375,7 +405,10 @@ describe('Resources through Claude', () => {
   it('gives Claude the Summary first, in its order and with its weights, the Q&A of the Owner among them (FR-CL-25, DEC-RC-18)', async () => {
     answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [
       200,
-      detail({ card: { businessDescription: '### Leads\nCredit leads per **week**.', intendedUse: 'Weekly trends.', pitfalls: 'The current week is incomplete.', knownGaps: [{ id: '1', text: 'No partner leads before March.', scope: { period: { from: null, to: '2025-02-28' }, rows: { field: 'lead_source', is: 'oneOf', values: ['partner'] } }, addedBy: 'An', addedAt: '2026-11-01T10:00:00Z' }], reliableSince: { from: 'day', day: '2025-01-01', why: '2024 was loaded once from the old CRM export.', setBy: 'An', setAt: '2026-11-15T10:00:00Z' }, dateField: 'week_start', keyFields: [] } }),
+      detail({ card: { businessDescription: '### Leads\nCredit leads per **week**.', intendedUse: 'Weekly trends.', pitfalls: '- The current week is **incomplete**.\n- Partner leads count twice.', notes: [
+        noteOf({ code: 'ISS-2', number: 2, type: 'issue', title: 'No source for fair leads.', body: 'Fair leads come in by phone.', about: ['lead_source'], origin: { kind: 'eda', probe: 'nullsPerKeyField', field: 'lead_source', run: null } }),
+        noteOf({ conditions: [{ field: 'week_start', operator: 'le', values: ['2025-02-28'] }, { field: 'lead_source', operator: 'in', values: ['partner'] }] }),
+      ], reliableSince: { from: 'day', day: '2025-01-01', why: '2024 was loaded once from the old CRM export.', setBy: 'An', setAt: '2026-11-15T10:00:00Z' }, dateField: 'week_start', keyFields: [] } }),
     ];
     answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
     const said = (kind: string, name: string, as: string | null, text: string, state: string | null, replies: object[] = []) => ({
@@ -398,14 +431,17 @@ describe('Resources through Claude', () => {
     const result = await tool('get_resource', { id: RESOURCE_ID }, await issuer.sign({ groups: ['g-credit'] }));
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('- When interpreting results: It decides what a result may be taken to say.');
-    const order = ['## 1. What it is (read first)', '## 2. Use it for (read first)', '## 3. Its fields (before you query)', '## 4. Watch out (when interpreting results)', '## 5. Reliable since, Known Gaps (when interpreting results)', '## 6. Q&A of the Owner and the Data Team', '## 7. Where it stands (context)', '## 8. What colleagues noted (context)'];
+    const order = ['## 1. What it is (read first)', '## 2. Use it for (read first)', '## 3. Its fields (before you query)', '## 4. Watch out (when interpreting results)', '## 5. Reliable since, Notes (when interpreting results)', '## 6. Q&A of the Owner and the Data Team', '## 7. Where it stands (context)', '## 8. What colleagues noted (context)'];
     expect(order.map((heading) => text.indexOf(heading))).toEqual([...order.map((heading) => text.indexOf(heading))].sort((a, b) => a - b));
     expect(order.filter((heading) => !text.includes(heading))).toEqual([]);
     expect(text).toContain('Credit leads per **week**.');
-    // A Known Gap with where it holds, as data (FR-RC-25); Reliable since first in its part, on its Date Field, no longer under Watch out (DEC-UX-296).
+    // The Notes in force with their codes, where they hold and where they came from, a body nested under its line
+    // (FR-RC-47); Reliable since first in its part, on its Date Field, no longer under Watch out (DEC-UX-296).
     expect(text).toContain(
-      '## 5. Reliable since, Known Gaps (when interpreting results)\nReliable since: from 2025-01-01 on week_start; not earlier because: 2024 was loaded once from the old CRM export. Do not read earlier data as reliable.\n- No partner leads before March. [period: until 2025-02-28; rows: lead_source = partner]',
+      '## 5. Reliable since, Notes (when interpreting results)\nReliable since: from 2025-01-01 on week_start; not earlier because: 2024 was loaded once from the old CRM export. Do not read earlier data as reliable.\nNotes in force, from the Owner Unit and the Data Team; read one in full with get_note:\n- ISS-2 · Issue, open: No source for fair leads. (about lead_source; from the EDA: Nulls per Key Field · lead_source)\n  Fair leads come in by phone.\n- GAP-1 · Gap, open: No partner leads before March. (on the rows where week_start ≤ 2025-02-28 and lead_source in (partner))',
     );
+    // The pitfalls as one text in Markdown (DEC-RC-45).
+    expect(text).toContain('## 4. Watch out (when interpreting results)\nPitfalls, from the Owner, in Markdown:\n- The current week is **incomplete**.\n- Partner leads count twice.');
     expect(text).not.toMatch(/Watch out[^#]*Reliable since/);
     expect(text).toContain('  - An, Owner, 2026-11-03: Every request counts.');
     expect(text).toMatch(/What colleagues noted \(context\)\n- Question, open, Jan, 2026-11-02: Per province\?/);
@@ -427,17 +463,51 @@ describe('Resources through Claude', () => {
       [2, 'Use it for', 'Read first', 1],
       [3, 'Its fields', 'Before you query', 2],
       [4, 'Watch out', 'When interpreting results', 3],
-      [5, 'Reliable since, Known Gaps', 'When interpreting results', 3],
+      [5, 'Reliable since, Notes', 'When interpreting results', 3],
       [6, 'Q&A of the Owner and the Data Team', 'When interpreting results', 3],
       [7, 'Where it stands', 'Context', 4],
       [8, 'What colleagues noted', 'Context', 4],
     ]);
     expect(data.parts[0]?.lines).toContainEqual({ kind: 'markdown', text: '### Leads\nCredit leads per **week**.' });
     expect(data.parts[0]?.lines).toContainEqual({ kind: 'label', text: 'Business Description, from the Owner, in Markdown:', shown: 'From the Owner' });
+    expect(data.parts[3]?.lines).toContainEqual({ kind: 'markdown', text: '- The current week is **incomplete**.\n- Partner leads count twice.' });
+    expect(data.parts[4]?.lines).toContainEqual({ kind: 'label', text: 'Notes in force, from the Owner Unit and the Data Team; read one in full with get_note:', shown: 'Notes in force' });
     expect(data.parts[5]?.lines).toEqual([
       { kind: 'item', text: 'Question, answered, Mia, 2026-11-02: Twice in a week?' },
       { kind: 'reply', text: 'An, Owner, 2026-11-03: Every request counts.' },
     ]);
+  });
+
+  it('nests the body of a Note under its line, as Claude reads it and as the MCP App draws it', async () => {
+    // A body written as a list of its own stays under its Note.
+    const migrated = '- **Weeks** run Monday to Sunday.\n- **Partners** count twice.';
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [
+      200,
+      detail({
+        card: {
+          ...detail().resource.card,
+          pitfalls: migrated,
+          notes: [noteOf({ type: 'observation', status: null, code: 'OBS-4', title: 'No partner leads.', body: 'Not before March.\nPartners started then.' })],
+        },
+      }),
+    ];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const text = (await tool('get_resource', { id: RESOURCE_ID }, await issuer.sign({ groups: ['g-credit'] }))).content[0]?.text ?? '';
+    expect(text).toContain(`Pitfalls, from the Owner, in Markdown:\n${migrated}`);
+    expect(text).toContain('\n- OBS-4 · Observation: No partner leads.\n  Not before March.\n  Partners started then.');
+    // No line of a body starts an item of its own.
+    expect(text).not.toMatch(/^Not before March/m);
+    expect(text).not.toMatch(/^- Partners started/m);
+
+    // The MCP App draws it as one item, its own list nested under its bullet, in the Summary, the publication and a step.
+    const helpers = VIEW_PAGE.slice(VIEW_PAGE.indexOf('const esc = '), VIEW_PAGE.indexOf('/** The rows of a run'));
+    const { partLines, itemHtml } = new Function(`${helpers}\nreturn { partLines, itemHtml };`)() as { partLines: (lines: unknown[]) => string; itemHtml: (text: string) => string };
+    expect(partLines([{ kind: 'item', text: migrated }, { kind: 'item', text: 'One line.' }])).toBe(
+      '<ul><li><div class="md"><ul><li><strong>Weeks</strong> run Monday to Sunday.</li><li><strong>Partners</strong> count twice.</li></ul></div></li><li>One line.</li></ul>',
+    );
+    expect(itemHtml('One **line**.')).toBe('One <strong>line</strong>.');
+    expect(VIEW_PAGE).toContain("list.map((item) => '<li>' + itemHtml(item) + '</li>')");
+    expect(VIEW_PAGE).toContain("h.items.map((item) => '<li>' + itemHtml(item) + '</li>')");
   });
 
   it('gives the cards of one Collection the drawing of its icon, as the MCP App loads nothing from outside (DEC-UX-164)', async () => {
@@ -482,7 +552,7 @@ describe('Resources through Claude', () => {
       fields: [{ name: 'week_start', businessDescription: '' }],
       intendedUse: 'Weekly trends.',
       pitfalls: '',
-      knownGaps: 0,
+      notes: 0,
       reliableSince: null,
       modelType: null,
       grain: [],
@@ -516,7 +586,7 @@ describe('Resources through Claude', () => {
     const shown = guided.structuredContent as { window: { overview: { steps: { number: number; state: string; mark: string; says: string }[]; done: number; open: number }; terms: { name: string; definition: string }[]; link: { url: string; label: string } } };
     expect(shown.window.overview.open).toBe(5);
     expect(shown.window.overview.steps.find((step) => step.number === 1)).toMatchObject({ state: 'done', says: 'Done' });
-    // The Known Gaps are optional now (DEC-MR-22).
+    // The Notes are optional (DEC-MR-22).
     expect(shown.window.overview.steps.find((step) => step.number === 8)).toMatchObject({ mark: 'Optional' });
     expect(shown.window.overview.steps.find((step) => step.number === 2)).toMatchObject({ state: 'now', mark: 'Required' });
     expect(shown.window.overview.steps.find((step) => step.number === 10)).toMatchObject({ state: 'optional', mark: 'Optional' });
@@ -555,14 +625,75 @@ describe('Resources through Claude', () => {
   it('does not overwrite a description a colleague changed since Claude showed it (EC-CL-03)', async () => {
     answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail()];
     answers[`PATCH ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail()];
-    const result = await tool('update_resource_card', { id: RESOURCE_ID, pitfalls: 'Mind the current week.', before: { pitfalls: '' } }, await issuer.sign());
+    const result = await tool('update_resource_card', { id: RESOURCE_ID, businessDescription: 'Credit leads per week, by source.', before: { businessDescription: 'Leads.' } }, await issuer.sign());
     expect(result.isError).toBe(true);
-    expect(result.content[0]?.text).toContain('pitfalls is now "The current week is incomplete."');
+    expect(result.content[0]?.text).toContain('businessDescription is now "Credit leads per week."');
     expect(asked.some((call) => call.method === 'PATCH')).toBe(false);
 
-    const written = await tool('update_resource_card', { id: RESOURCE_ID, pitfalls: 'Mind the current week.', before: { pitfalls: 'The current week is incomplete.' } }, await issuer.sign());
+    const written = await tool('update_resource_card', { id: RESOURCE_ID, businessDescription: 'Credit leads per week, by source.', before: { businessDescription: 'Credit leads per week.' } }, await issuer.sign());
     expect(written.isError).toBeUndefined();
-    expect(asked.find((call) => call.method === 'PATCH')?.body).toEqual({ pitfalls: 'Mind the current week.' });
+    expect(asked.find((call) => call.method === 'PATCH')?.body).toEqual({ businessDescription: 'Credit leads per week, by source.' });
+    // The pitfalls, one text again, are compared as what it writes (DEC-RC-45).
+    asked.length = 0;
+    const old = await tool('update_resource_card', { id: RESOURCE_ID, pitfalls: 'Weeks run Monday to Sunday.', before: { pitfalls: 'An older text.' } }, await issuer.sign());
+    expect(old.isError).toBe(true);
+    expect(old.content[0]?.text).toContain('pitfalls is now "The current week is incomplete."');
+    expect(asked.some((call) => call.method === 'PATCH')).toBe(false);
+  });
+
+  it('writes the pitfalls as one text through the card, and reads them back as one (DEC-RC-45, FR-RC-23)', async () => {
+    const owner = await issuer.sign();
+    const card = (await toolsOf(owner)).find((item) => item.name === 'update_resource_card');
+    expect(Object.keys(card?.inputSchema.properties ?? {})).toContain('pitfalls');
+    // The tools of the pitfalls one at a time are gone.
+    const names = (await toolsOf(owner)).map((item) => item.name);
+    for (const gone of ['add_pitfall', 'change_pitfall', 'remove_pitfall']) expect(names).not.toContain(gone);
+
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail()];
+    answers[`PATCH ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ card: { ...detail().resource.card, pitfalls: '- A week runs **Monday to Sunday**.' } })];
+    const written = await tool('update_resource_card', { id: RESOURCE_ID, pitfalls: '- A week runs **Monday to Sunday**.', before: { pitfalls: 'The current week is incomplete.' } }, owner);
+    expect(written.isError).toBeUndefined();
+    expect(asked.find((call) => call.method === 'PATCH')?.body).toEqual({ pitfalls: '- A week runs **Monday to Sunday**.' });
+    expect((await tool('update_resource_card', { id: RESOURCE_ID, pitfalls: 'x'.repeat(4001) }, owner)).isError).toBe(true);
+
+    // The window of the step Pitfalls, and the publication, read them as one text; the Notes in force one line each.
+    const journey = journeyOf({
+      level: 2,
+      inCollection: true,
+      published: false,
+      businessDescription: 'Credit leads per week.',
+      keyFields: [],
+      fields: [{ name: 'week_start', businessDescription: '' }],
+      intendedUse: '',
+      pitfalls: 'The current week is incomplete.',
+      notes: 1,
+      reliableSince: null,
+      modelType: null,
+      grain: [],
+      mappings: 0,
+      openMessages: 0,
+      records: [],
+    });
+    const notes = [noteOf({ code: 'ISS-4', number: 4, type: 'issue', title: 'Partner leads count twice.', origin: { kind: 'eda', probe: 'distributionOfCategories', field: 'lead_source', run: null } })];
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ level: 2, published: false, journey, card: { ...detail().resource.card, notes } })];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    answers[`GET ${QUERY}/resources/${RESOURCE_ID}/storage`] = () => [200, { storage: null }];
+    const publish = await tool('publish_resource', { id: RESOURCE_ID }, await issuer.sign({ groups: ['g-credit'] }));
+    expect(publish.structuredContent).toMatchObject({
+      readBack: { pitfalls: 'The current week is incomplete.', notes: ['ISS-4 · Issue, open: Partner leads count twice. (from the EDA: Distribution of categories · lead_source)'] },
+    });
+    const step = journey.steps.find((one) => one.id === 'pitfalls')!;
+    expect(step.status).toBe('done');
+    const resource = { id: RESOURCE_ID, displayName: 'Weekly lead volume', level: 2, levelName: '2 · Described', published: false, journey, collection: null, mayPublish: true, page: '', card: { pitfalls: 'The current week is incomplete.', notes } };
+    expect(heldOf(step, resource, journey)).toEqual([
+      { label: 'On the card now', origin: 'From the Owner', text: 'The current week is incomplete.', none: 'Nothing yet, and nobody said there are none.' },
+    ]);
+    // The step Notes, done with one Note, lists those in force.
+    const gaps = journey.steps.find((one) => one.id === 'gaps')!;
+    expect(gaps).toMatchObject({ status: 'done', name: 'Notes', writes: 'add_note' });
+    expect(heldOf(gaps, resource, journey)).toEqual([
+      { label: 'Notes in force', items: ['ISS-4 · Issue, open: Partner leads count twice. (from the EDA: Distribution of categories · lead_source)'], none: 'None known: none written.' },
+    ]);
   });
 
   it('writes Reliable since as from its first row or a later day with why, and its Date Field, never over a colleague (FR-RC-31, FR-RC-32)', async () => {
@@ -592,7 +723,7 @@ describe('Resources through Claude', () => {
     expect(asked.some((call) => call.method === 'PATCH')).toBe(false);
   });
 
-  it('takes the Owner through Reliable since as a step of its own, before the Known Gaps, on the Date Field its table type gives (DEC-MR-18, FR-RC-32)', async () => {
+  it('takes the Owner through Reliable since as a step of its own, before the Notes, on the Date Field its table type gives (DEC-MR-18, FR-RC-32)', async () => {
     const said = { by: 'An', at: '2026-11-15T09:00:00Z' };
     const journey = journeyOf({
       level: 2,
@@ -603,7 +734,7 @@ describe('Resources through Claude', () => {
       fields: [{ name: 'week_start', businessDescription: 'The Monday of the week.' }],
       intendedUse: 'Weekly trends.',
       pitfalls: 'The current week is incomplete.',
-      knownGaps: 0,
+      notes: 0,
       reliableSince: null,
       modelType: 'aggregate',
       grain: ['week_start'],
@@ -641,18 +772,6 @@ describe('Resources through Claude', () => {
     const odd = (await tool('guide_owner_journey', { id: RESOURCE_ID }, await issuer.sign({ groups: ['g-credit'] }))).structuredContent as typeof data;
     expect(odd.window.held[0]?.text).toBe('From its first row: the whole table can be relied on, as far back as it goes.');
     expect(odd.window.held[1]?.text).toMatch(/^loaded_at, chosen\. Unusual: its table type gives week_start/);
-  });
-
-  it('writes a Known Gap of one day on another date field, and reads it as data (FR-RC-33, FR-RC-34)', async () => {
-    const owner = await issuer.sign();
-    const scope = { period: { from: '2026-10-21', to: '2026-10-21', dateField: 'loaded_at' } };
-    answers[`POST ${CATALOGUE}/resources/${RESOURCE_ID}/gaps`] = () => [201, { gap: { id: '8', text: 'Fair leads entered a week late.', scope, addedBy: 'An', addedAt: '2026-11-03T10:00:00Z' } }];
-    expect((await tool('add_known_gap', { id: RESOURCE_ID, text: 'Fair leads entered a week late.', scope }, owner)).isError).toBeUndefined();
-    expect(asked.find((call) => call.method === 'POST')?.body).toEqual({ text: 'Fair leads entered a week late.', scope });
-    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ card: { ...detail().resource.card, knownGaps: [{ id: '8', text: 'Fair leads entered a week late.', scope, addedBy: 'An', addedAt: '2026-11-03T10:00:00Z' }] } })];
-    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
-    const text = (await tool('get_resource', { id: RESOURCE_ID }, owner)).content[0]?.text ?? '';
-    expect(text).toContain('- Fair leads entered a week late. [period: on 2026-10-21 on loaded_at]');
   });
 
   it('shows the fields Claude suggests in a card, and writes only what the User saves there, never over a colleague (FR-CL-38, DEC-CL-22)', async () => {
@@ -707,39 +826,105 @@ describe('Resources through Claude', () => {
     expect(saved.content[0]?.text).toContain('Not saved, as a colleague described it after the card opened: lead_count, by An Claes.');
   });
 
-  it('writes a Known Gap one at a time, with its scope, and never through the card (DEC-CL-20, FR-CL-34)', async () => {
+  it('lists and reads the Notes of a Resource for whoever sees it, with their filters (FR-RC-42, FR-RC-47)', async () => {
+    const reader = await issuer.sign({ as: 'lensUser' });
+    const names = (await toolsOf(reader)).map((item) => item.name);
+    expect(names).toEqual(expect.arrayContaining(['list_notes', 'get_note']));
+    // Who may not describe it gets no tool that writes a Note.
+    for (const writes of ['add_note', 'change_note', 'set_note_status', 'remove_note']) expect(names).not.toContain(writes);
+
+    const notes = [noteOf({ code: 'ISS-2', number: 2, type: 'issue', title: 'No source for fair leads.', about: ['lead_source'] }), noteOf()];
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}/notes`] = () => [200, { notes, counts: { issue: 1, gap: 1, observation: 0 } }];
+    const listed = await tool('list_notes', { id: RESOURCE_ID, types: ['issue', 'gap'], field: 'lead_source', from: 'probe:nullsPerKeyField' }, reader);
+    expect(listed.isError).toBeUndefined();
+    expect(asked.at(-1)?.url).toBe(`${CATALOGUE}/resources/${RESOURCE_ID}/notes?types=issue%2Cgap&field=lead_source&from=probe%3AnullsPerKeyField`);
+    expect(listed.structuredContent).toMatchObject({
+      notes: [{ code: 'ISS-2', line: 'ISS-2 · Issue, open: No source for fair leads. (about lead_source)', hasBody: false }, { code: 'GAP-1' }],
+      counts: { issue: 1, gap: 1, observation: 0 },
+      page: `${WEB}/resources/${RESOURCE_ID}/gaps`,
+    });
+
+    const query = { sql: 'week_start <= @p1', parameters: [], left: [{ field: 'gone', operator: 'eq', values: ['x'] }] };
+    answers[`GET ${CATALOGUE}/notes/gap-1`] = () => [200, { note: { ...noteOf(), query, history: [] }, resource: { id: RESOURCE_ID, displayName: 'Weekly lead volume' }, canWrite: true }];
+    const read = await tool('get_note', { code: 'gap-1' }, reader);
+    expect(read.structuredContent).toMatchObject({ note: { code: 'GAP-1', line: 'GAP-1 · Gap, open: No partner leads before March.', steps: ['close'] }, resource: { displayName: 'Weekly lead volume' } });
+    // Data Hub may let them write it; Claude may not for them, without the attribute gaps.
+    expect(read.structuredContent).toMatchObject({ canWrite: false });
+    expect(read.content[0]?.text).toContain('the query leaves them out: gone = x');
+    answers[`GET ${CATALOGUE}/notes/GAP-9`] = () => [404, { error: 'not_found', message: 'No such Note.' }];
+    expect((await tool('get_note', { code: 'GAP-9' }, reader)).content[0]?.text).toContain('Data Hub found nothing you may see there');
+
+    // A Note Data Hub removed says so, and why: a field of its conditions left the Resource (DEC-UX-425).
+    const gone = noteOf({ code: 'GAP-3', number: 3, conditions: [{ field: 'lead_source', operator: 'isNull', values: [] }], removed: { by: 'Data Hub', at: '2026-12-05T06:00:00Z', goneFields: ['lead_source'] }, inForce: false });
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}/notes`] = () => [200, { notes: [gone], counts: { issue: 0, gap: 1, observation: 0 } }];
+    expect((await tool('list_notes', { id: RESOURCE_ID, show: 'history' }, reader)).structuredContent).toMatchObject({
+      notes: [{ code: 'GAP-3', line: 'GAP-3 · Gap, removed by Data Hub, as lead_source left the Resource: No partner leads before March. (on the rows where lead_source is null)', removed: { by: 'Data Hub', goneFields: ['lead_source'] } }],
+    });
+    answers[`GET ${CATALOGUE}/notes/GAP-3`] = () => [200, { note: { ...gone, query: { sql: '', parameters: [], left: gone.conditions }, history: [] }, resource: { id: RESOURCE_ID, displayName: 'Weekly lead volume' }, canWrite: true }];
+    const removed = await tool('get_note', { code: 'GAP-3' }, reader);
+    expect(removed.structuredContent).toMatchObject({ note: { removed: { by: 'Data Hub', goneFields: ['lead_source'] }, steps: [] } });
+    expect(removed.content[0]?.text).toContain('Data Hub removed it, as lead_source left the Resource; it is never opened again');
+  });
+
+  it('writes a Note one at a time as Claude, shown first, and never over a colleague (DEC-RC-41, FR-RC-47, EC-CL-03)', async () => {
     const owner = await issuer.sign();
-    // The card tool no longer takes the Known Gaps as a list of texts.
-    const card = (await toolsOf(owner)).find((item) => item.name === 'update_resource_card');
-    expect(Object.keys(card?.inputSchema.properties ?? {})).not.toContain('knownGaps');
+    const names = (await toolsOf(owner)).map((item) => item.name);
+    expect(names).toEqual(expect.arrayContaining(['add_note', 'change_note', 'set_note_status', 'remove_note']));
+    // The tools of the Known Gaps are gone.
+    for (const gone of ['add_known_gap', 'change_known_gap', 'remove_known_gap']) expect(names).not.toContain(gone);
 
-    const scope = { rows: { field: 'query', is: 'empty' } };
-    answers[`POST ${CATALOGUE}/resources/${RESOURCE_ID}/gaps`] = () => [201, { gap: { id: '7', text: 'Anonymised queries have no text.', scope, addedBy: 'An', addedAt: '2026-11-17T10:00:00Z' } }];
-    const added = await tool('add_known_gap', { id: RESOURCE_ID, text: 'Anonymised queries have no text.', scope }, owner);
-    expect(added.isError).toBeUndefined();
-    expect(asked.find((call) => call.method === 'POST')?.body).toEqual({ text: 'Anonymised queries have no text.', scope });
-    // Its link opens the Known Gaps of the Resource in Data Hub (DEC-CL-19).
-    expect(added.structuredContent).toMatchObject({ page: expect.stringMatching(new RegExp(`/resources/${RESOURCE_ID}/gaps$`)) });
-    // A scope Data Hub cannot read is refused before it is sent.
-    expect((await tool('add_known_gap', { id: RESOURCE_ID, text: 'A gap.', scope: { period: { from: 'last week', to: null } } }, owner)).isError).toBe(true);
+    // Added as Claude, with its scope on the rows and the fields it is about.
+    const conditions = [{ field: 'week_start', operator: 'between', values: ['2026-10-19', '2026-10-25'] }];
+    const added = noteOf({ code: 'GAP-8', number: 8, title: 'Fair leads entered a week late.', conditions, about: ['lead_source'], origin: { kind: 'claude' } });
+    answers[`POST ${CATALOGUE}/resources/${RESOURCE_ID}/notes`] = () => [201, { note: added }];
+    const written = await tool('add_note', { id: RESOURCE_ID, type: 'gap', title: 'Fair leads entered a week late.', conditions, about: ['lead_source'] }, owner);
+    expect(written.isError).toBeUndefined();
+    expect(asked.find((call) => call.method === 'POST')?.body).toEqual({ type: 'gap', title: 'Fair leads entered a week late.', body: '', conditions, about: ['lead_source'], origin: 'claude' });
+    expect(written.content[0]?.text).toContain('Added as GAP-8');
+    expect(written.structuredContent).toMatchObject({ added: { line: 'GAP-8 · Gap, open: Fair leads entered a week late. (about lead_source; on the rows where week_start between 2026-10-19 and 2026-10-25)' } });
+    // What Data Hub cannot take is refused before it is sent: an unknown type or operator.
+    asked.length = 0;
+    expect((await tool('add_note', { id: RESOURCE_ID, type: 'anomaly', title: 'x' }, owner)).isError).toBe(true);
+    expect((await tool('add_note', { id: RESOURCE_ID, type: 'gap', title: 'x', conditions: [{ field: 'week_start', operator: 'like', values: ['x'] }] }, owner)).isError).toBe(true);
+    expect(asked.some((call) => call.method === 'POST')).toBe(false);
 
-    // Changing only the scope keeps the text, and who added it stays with Data Hub.
-    const gap = { id: '1', text: 'No partner leads before March.', scope: { period: { from: null, to: '2025-02-28' } }, addedBy: 'An', addedAt: '2026-11-01T10:00:00Z' };
-    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ card: { businessDescription: '', intendedUse: '', pitfalls: '', knownGaps: [gap], reliableSince: null, keyFields: [] } })];
-    answers[`PATCH ${CATALOGUE}/resources/${RESOURCE_ID}/gaps/1`] = () => [200, { gap: { ...gap, scope: { fields: ['lead_source'] } } }];
-    asked.length = 0;
-    const changed = await tool('change_known_gap', { id: RESOURCE_ID, gap: '1', scope: { fields: ['lead_source'] }, before: { text: gap.text, scope: gap.scope } }, owner);
-    expect(changed.isError).toBeUndefined();
-    expect(asked.find((call) => call.method === 'PATCH')?.body).toEqual({ text: gap.text, scope: { fields: ['lead_source'] } });
-    // Not over what a colleague changed since Claude showed it (EC-CL-03).
-    asked.length = 0;
-    const stale = await tool('change_known_gap', { id: RESOURCE_ID, gap: '1', text: 'Something else.', before: { text: 'An older text.', scope: null } }, owner);
+    // Changed by its code, over what Claude showed only.
+    const note = noteOf({ code: 'GAP-8', number: 8, title: 'Fair leads entered a week late.' });
+    answers[`GET ${CATALOGUE}/notes/GAP-8`] = () => [200, { note: { ...note, query: { sql: '', parameters: [], left: [] }, history: [] }, resource: { id: RESOURCE_ID, displayName: 'Weekly lead volume' }, canWrite: true }];
+    answers[`PATCH ${CATALOGUE}/resources/${RESOURCE_ID}/notes/GAP-8`] = () => [200, { note: { ...note, body: 'Entered by hand.' } }];
+    const shown = { title: note.title, body: '', conditions: [], about: [] };
+    const stale = await tool('change_note', { code: 'GAP-8', body: 'Entered by hand.', before: { ...shown, title: 'An older title.' } }, owner);
     expect(stale.isError).toBe(true);
+    expect(stale.content[0]?.text).toContain('Changed since you showed it');
     expect(asked.some((call) => call.method === 'PATCH')).toBe(false);
+    const changed = await tool('change_note', { code: 'GAP-8', body: 'Entered by hand.', before: shown }, owner);
+    expect(changed.isError).toBeUndefined();
+    expect(asked.find((call) => call.method === 'PATCH')?.body).toEqual({ body: 'Entered by hand.' });
+    expect((await tool('change_note', { code: 'GAP-8', before: shown }, owner)).content[0]?.text).toContain('Name at least one thing to change');
 
-    answers[`DELETE ${CATALOGUE}/resources/${RESOURCE_ID}/gaps/1`] = () => [204, null];
-    expect((await tool('remove_known_gap', { id: RESOURCE_ID, gap: '1', before: gap.text }, owner)).isError).toBeUndefined();
-    expect(asked.some((call) => call.method === 'DELETE' && call.url.endsWith('/gaps/1'))).toBe(true);
+    // A step of its status, from the status Claude showed.
+    answers[`POST ${CATALOGUE}/resources/${RESOURCE_ID}/notes/GAP-8/status`] = () => [200, { note: { ...note, status: 'closed', inForce: false } }];
+    asked.length = 0;
+    expect((await tool('set_note_status', { code: 'GAP-8', step: 'close', before: 'closed' }, owner)).isError).toBe(true);
+    expect(asked.some((call) => call.method === 'POST')).toBe(false);
+    const closed = await tool('set_note_status', { code: 'GAP-8', step: 'close', before: 'open' }, owner);
+    expect(closed.content[0]?.text).toContain('GAP-8 is closed now.');
+    expect(asked.find((call) => call.method === 'POST')?.body).toEqual({ step: 'close' });
+    // Data Hub refuses a step the type does not take, and Claude passes it on.
+    answers[`POST ${CATALOGUE}/resources/${RESOURCE_ID}/notes/GAP-8/status`] = () => [409, { error: 'step', message: 'A Gap is open or closed: it takes no fix.' }];
+    expect((await tool('set_note_status', { code: 'GAP-8', step: 'fix', before: 'open' }, owner)).content[0]?.text).toContain('A Gap is open or closed: it takes no fix.');
+
+    // Removed, it stays in the history.
+    answers[`DELETE ${CATALOGUE}/resources/${RESOURCE_ID}/notes/GAP-8`] = () => [200, { note: { ...note, removed: { by: 'An', at: '2026-12-05T10:00:00Z' } } }];
+    asked.length = 0;
+    expect((await tool('remove_note', { code: 'GAP-8', before: 'Another title.' }, owner)).isError).toBe(true);
+    expect(asked.some((call) => call.method === 'DELETE')).toBe(false);
+    const removed = await tool('remove_note', { code: 'GAP-8', before: note.title }, owner);
+    expect(removed.content[0]?.text).toContain('Removed; GAP-8 stays in the history.');
+    expect(asked.some((call) => call.method === 'DELETE' && call.url.endsWith('/notes/GAP-8'))).toBe(true);
+    // A Note removed changes no more.
+    answers[`GET ${CATALOGUE}/notes/GAP-8`] = () => [200, { note: { ...note, removed: { by: 'An', at: '2026-12-05T10:00:00Z' }, query: { sql: '', parameters: [], left: [] }, history: [] }, resource: { id: RESOURCE_ID, displayName: 'Weekly lead volume' }, canWrite: true }];
+    expect((await tool('change_note', { code: 'GAP-8', title: 'x', before: shown }, owner)).content[0]?.text).toContain('was removed');
   });
 
   it('runs a Preview up to 100 MB, and above leaves it to the User in the MCP App (FR-CL-09, DEC-CL-07)', async () => {
@@ -991,18 +1176,19 @@ describe('Projects through Claude (FR-SR-63 to FR-SR-68, DEC-SR-49)', () => {
 
 describe('the Permissions of the User in Claude (TR-PL-09)', () => {
   // What every User has; mark_message among them, as a mark of the User changes nothing for anyone else (DEC-UX-367).
-  const READS = ['explain', 'get_lens', 'get_messages', 'get_related_resources', 'get_resource', 'get_resource_lineage', 'get_resource_log', 'guide_owner_journey', 'how_to_use', 'list_resources', 'mark_message', 'search', 'show_learning_card', 'show_resource', 'suggest_lenses', 'who_am_i'];
+  // The Notes of a Resource too, which whoever sees it lists and reads (FR-RC-42).
+  const READS = ['explain', 'get_lens', 'get_messages', 'get_note', 'get_related_resources', 'get_resource', 'get_resource_lineage', 'get_resource_log', 'guide_owner_journey', 'how_to_use', 'list_notes', 'list_resources', 'mark_message', 'search', 'show_learning_card', 'show_resource', 'suggest_lenses', 'who_am_i'];
   // Every User who sees a Lens may run it, through Claude too (FR-CL-36).
   const LENS_RUNS = ['run_lens', 'run_lens_approved'];
   const QUERY_TOOLS = ['check_query', 'create_and_run_query', 'create_query', 'get_query', 'get_result_page', 'list_queries', 'run_query', 'run_query_approved', 'send_query_request', 'show_query', 'update_query'];
   // A Project holds queries, so its tools come with queries.make (DEC-SR-49).
   const PROJECT_TOOLS = ['add_query_to_project', 'create_project', 'get_project', 'list_projects', 'remove_query_from_project', 'update_project'];
   const PREVIEW_TOOLS = ['preview_resource', 'run_preview_approved', 'send_preview_request'];
-  const WRITES = ['add_known_gap', 'change_known_gap', 'delete_message', 'deprecate_resource', 'describe_fields', 'mark_changes_seen', 'record_journey_step', 'remove_known_gap', 'reply_to_message', 'report_description', 'undeprecate_resource', 'update_resource_card', 'write_message'];
+  const WRITES = ['add_note', 'change_note', 'delete_message', 'deprecate_resource', 'describe_fields', 'mark_changes_seen', 'record_journey_step', 'remove_note', 'reply_to_message', 'report_description', 'set_note_status', 'undeprecate_resource', 'update_resource_card', 'write_message'];
   // The fields suggested by Claude, decided by the User in a card: only for who may describe them (FR-CL-38).
   const FIELDS = ['save_fields', 'suggest_fields'];
   // The EDA, for who may explore Resources (DEC-ED-25, DEC-ED-29).
-  const EDA_TOOLS = ['get_eda', 'give_eda_reading', 'run_eda_probe', 'run_eda_probe_approved', 'show_eda'];
+  const EDA_TOOLS = ['get_eda', 'mark_eda_seen', 'run_eda_probe', 'run_eda_probe_approved', 'show_eda'];
 
   it('offers an Admin every tool, the queries of others included', async () => {
     const tools = names(await toolsOf(await issuer.sign({ as: 'admin' })));
@@ -1027,16 +1213,22 @@ describe('the Permissions of the User in Claude (TR-PL-09)', () => {
     const messagesOnly = permissionsOf('businessAnalyst', (permissions) => (permissions['claude.use'].values = { writes: ['messages'], note: '' }));
     const tools = names(await toolsOf(await issuer.sign({ permissions: messagesOnly })));
     expect(tools).toEqual(expect.arrayContaining(['write_message', 'reply_to_message', 'delete_message', 'publish_resource', 'create_query', 'preview_resource']));
-    for (const name of ['update_resource_card', 'describe_fields', ...FIELDS, 'add_known_gap', 'change_known_gap', 'remove_known_gap', 'mark_changes_seen', 'deprecate_resource', 'undeprecate_resource', 'record_journey_step']) expect(tools).not.toContain(name);
+    for (const name of ['update_resource_card', 'describe_fields', ...FIELDS, 'add_note', 'change_note', 'set_note_status', 'remove_note', 'mark_changes_seen', 'deprecate_resource', 'undeprecate_resource', 'record_journey_step']) expect(tools).not.toContain(name);
 
-    // Only the attributes they may describe: pitfalls, so no Business Descriptions of fields and no changes marked seen.
-    const pitfalls = permissionsOf('businessAnalyst', (permissions) => (permissions['resources.describe'].values = { reach: 'theirs', attributes: ['pitfalls'] }));
-    const described = await toolsOf(await issuer.sign({ permissions: pitfalls }));
-    expect(Object.keys(described.find((item) => item.name === 'update_resource_card')?.inputSchema.properties ?? {}).sort()).toEqual(['before', 'id', 'pitfalls']);
+    // Only the attributes they may describe: the Notes, the attribute gaps, so no card to update, no Business
+    // Descriptions of fields and no changes marked seen (DEC-RC-41).
+    const gaps = permissionsOf('businessAnalyst', (permissions) => (permissions['resources.describe'].values = { reach: 'theirs', attributes: ['gaps'] }));
+    const described = await toolsOf(await issuer.sign({ permissions: gaps }));
+    expect(names(described)).toEqual(expect.arrayContaining(['add_note', 'change_note', 'set_note_status', 'remove_note', 'record_journey_step']));
+    expect(names(described)).not.toContain('update_resource_card');
     expect(names(described)).not.toContain('describe_fields');
     for (const name of FIELDS) expect(names(described)).not.toContain(name);
     expect(names(described)).not.toContain('mark_changes_seen');
-    expect(names(described)).not.toContain('add_known_gap');
+    // The pitfalls alone are a part of the card, written with update_resource_card (DEC-RC-45).
+    const pitfalls = permissionsOf('businessAnalyst', (permissions) => (permissions['resources.describe'].values = { reach: 'theirs', attributes: ['pitfalls'] }));
+    const card = (await toolsOf(await issuer.sign({ permissions: pitfalls }))).find((item) => item.name === 'update_resource_card');
+    expect(Object.keys(card?.inputSchema.properties ?? {})).toEqual(['id', 'pitfalls', 'before']);
+    expect(names(await toolsOf(await issuer.sign({ permissions: pitfalls })))).not.toContain('add_note');
 
     // Without resources.publish, no publication; without resources.preview, no Preview.
     const noPublish = permissionsOf('businessAnalyst', (permissions) => {
@@ -1495,8 +1687,16 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     fields: string[];
     results: ResultView[];
     params?: Record<string, unknown>;
+    /** The rows it read (DEC-UX-426); left out, as a run made before eda counted them. */
+    rows?: number;
   }
-  const result = (subject: string, data: unknown, reading: ResultView['reading'], yours: ResultView['yours'] = null): ResultView => ({ subject, data: data as ResultView['data'], reading, yours });
+  const result = (subject: string, data: unknown, reading: ResultView['reading'], seen: ResultView['seen'] = null, notes?: ResultView['notes']): ResultView => ({
+    subject,
+    data: data as ResultView['data'],
+    reading,
+    seen,
+    ...(notes ? { notes } : {}),
+  });
   /** The EDA as eda answers it, computed from the contracts as eda computes it (services/eda/src/view.ts). */
   function edaView(runs: Ran[]): EdaView {
     const covers: RunCover[] = runs.map((run) => ({ probe: run.probe, fields: run.fields }));
@@ -1519,7 +1719,9 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
           applies: appliesTo(key, resource),
           fields: run?.fields ?? [],
           params: run?.params ?? {},
-          lastRun: run ? { id: `run-${key}`, ranAt: '2026-11-21T09:00:00.000Z', ranBy: AN, bytes: 300_000, fields: run.fields, params: run.params ?? {}, results: run.results } : null,
+          lastRun: run
+            ? { id: `run-${key}`, ranAt: '2026-11-21T09:00:00.000Z', ranBy: AN, bytes: 300_000, rows: run.rows ?? null, fields: run.fields, params: run.params ?? {}, results: run.results }
+            : null,
         };
       }),
       coverage: coverage(resource, covers),
@@ -1532,18 +1734,18 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     results: [result('', { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, 'expected')],
   };
   const week = { days: 7, average: 2061, sd: 210, p25: 1950, median: 2070, p75: 2180, lowest: { value: 1890, start: '2025-03-03' }, highest: { value: 2410, start: '2025-06-02' } };
-  const periods = [{ start: '2025-09-01', rows: 40, sum: 2100 }, { start: '2025-09-08', rows: 0, sum: null }, { start: '2025-09-15', rows: 0, sum: null }, { start: '2025-09-22', rows: 41, sum: 2033 }];
+  const periods = [{ start: '2025-09-01', rows: 40 }, { start: '2025-09-08', rows: 0 }, { start: '2025-09-15', rows: 0 }, { start: '2025-09-22', rows: 41 }];
   const volume: Ran = {
     probe: 'volumeOverTime',
     fields: ['week_start'],
-    results: [result('week_start', { unit: 'week', measure: 'lead_count', periods, empty: ['2025-09-08', '2025-09-15'], current: null, units: [week] }, 'look')],
+    results: [result('week_start', { unit: 'week', periods, empty: ['2025-09-08', '2025-09-15'], current: null, units: [week] }, 'look')],
   };
-  const nulls = (leadSource: number, yours: ResultView['yours'] = null): Ran => ({
+  const nulls = (leadSource: number, seen: ResultView['seen'] = null, notes?: ResultView['notes']): Ran => ({
     probe: 'nullsPerKeyField',
     fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'],
     results: [
       result('week_start', { rows: 16224, empty: 0, role: 'period' }, 'expected'),
-      result('lead_source', { rows: 16224, empty: leadSource, role: 'groupedBy' }, leadSource ? 'look' : 'expected', yours),
+      result('lead_source', { rows: 16224, empty: leadSource, role: 'groupedBy' }, leadSource ? 'look' : 'expected', seen, notes),
       result('lead_count', { rows: 16224, empty: 0, role: 'addsUp' }, 'expected'),
       result('lead_channel', { rows: 16224, empty: 1947, role: null }, 'judge'),
     ],
@@ -1624,14 +1826,14 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const block = VIEW_PAGE.slice(VIEW_PAGE.indexOf('// begin eda'), VIEW_PAGE.indexOf('// end eda'));
     return (new Function(`${helpers}\n${block}\nreturn edaHtml;`)() as (view: unknown) => string)(view);
   };
-  const EDA_TOOLS = ['get_eda', 'give_eda_reading', 'run_eda_probe', 'run_eda_probe_approved', 'show_eda'];
+  const EDA_TOOLS = ['get_eda', 'mark_eda_seen', 'run_eda_probe', 'run_eda_probe_approved', 'show_eda'];
 
   it('offers the EDA tools only to a User who may explore Resources, and its buttons to the MCP App only (DEC-ED-25)', async () => {
     const analyst = names(await toolsOf(await issuer.sign()));
     for (const name of EDA_TOOLS) expect(analyst).not.toContain(name);
     const tools = await toolsOf(await admin());
     expect(names(tools)).toEqual(expect.arrayContaining(EDA_TOOLS));
-    expect(appOnly(tools).filter((name) => /eda/.test(name))).toEqual(['give_eda_reading', 'run_eda_probe_approved']);
+    expect(appOnly(tools).filter((name) => /eda/.test(name))).toEqual(['mark_eda_seen', 'run_eda_probe_approved']);
     const shows = tools.filter((item) => item._meta?.ui?.resourceUri === VIEW_URI && !item._meta.ui.visibility).map((item) => item.name);
     expect(shows.filter((name) => /eda/.test(name)).sort()).toEqual(['run_eda_probe', 'show_eda']);
     // Only the EDA-Probes Data Hub runs, in the order of the table (DEC-ED-26).
@@ -1643,6 +1845,8 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
       'disguisedNulls',
       'distributionOfNumbers',
       'distributionOfCategories',
+      'impossibleValues',
+      'relationshipsHold',
     ]);
     // Each is named in its description, with its parameters.
     const described = tools.find((item) => item.name === 'run_eda_probe')?.inputSchema.properties as Record<string, { description?: string }>;
@@ -1651,13 +1855,17 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(described.params?.description).toContain('Distribution of categories: weighedBy');
     expect(described.probe?.description).toContain('disguisedNulls (Disguised nulls)');
     expect(described.params?.description).toContain('Disguised nulls: lists');
+    expect(described.probe?.description).toContain('impossibleValues (Impossible values)');
+    expect(described.params?.description).toContain('Impossible values: rules, per field the rules it may not break');
+    expect(described.probe?.description).toContain('relationshipsHold (Relationships hold)');
+    expect(described.params?.description).toContain('Relationships hold: lists, per field the ID of the Resource it is matched against');
     // Explore Resources brings them to any Permission group; without claude.use there is nothing of Data Hub in Claude.
     const exploring = names(await toolsOf(await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) })));
     expect(exploring).toEqual(expect.arrayContaining(EDA_TOOLS));
     expect(names(await toolsOf(await issuer.sign({ permissions: permissionsOf('admin', (permissions) => (permissions['claude.use'].on = false)) })))).toEqual(['how_to_use', 'who_am_i']);
     // The rule of the EDA is in the instructions of who has its tools, and only theirs: Claude never approves nor reads for the User.
     const instructions = async (token: string) => (await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } }, token)).json().result.instructions as string;
-    expect(await instructions(await admin())).toContain('You never approve a run above 100 MB and never give the reading of a result');
+    expect(await instructions(await admin())).toContain('You never approve a run above 100 MB and never mark a result Seen');
     expect(await instructions(await issuer.sign())).not.toContain('get_eda');
     const howTo = (await tool('how_to_use', {}, await admin())).content[0]?.text ?? '';
     expect(howTo).toContain('Explore a Resource');
@@ -1674,19 +1882,19 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     // The rows of the table are a fact of the EDA, from the last run that counted them (DEC-ED-32).
     expect(text).toContain('Started on 2026-11-21 by An Claes. The table has 16,224 rows, counted by The grain holds on 2026-11-21.');
     // The needed ones Data Hub does not run yet are named once, and still count (DEC-ED-27).
-    expect(text).toContain('2 needed ones are Coming: Spread in Weight, Impossible values in Correctness.');
-    // Date range, Disguised nulls and Distribution of categories Data Hub runs: needed, still to add.
-    expect(text).toContain('Needed, not added yet: Date range, Disguised nulls, Distribution of categories.');
+    expect(text).toContain('1 needed one is Coming: Spread in Weight.');
+    // Date range, Disguised nulls, Distribution of categories and Impossible values Data Hub runs: needed, still to add.
+    expect(text).toContain('Needed, not added yet: Date range, Disguised nulls, Distribution of categories, Impossible values.');
     // Disguised nulls misses all four Key Fields, more than any other (DEC-ED-16).
     expect(text).toContain('Best next step: Disguised nulls. It finds the values that fill a field but say nothing, such as n/a or 1900-01-01: Gaps that Nulls per Key Field cannot see.');
     expect(text.indexOf('Look at this, first:')).toBeLessThan(text.indexOf('For the User to judge:'));
-    expect(text).toContain('- Nulls per Key Field, `lead_source`: 130 of 16,224 rows empty (0.8%). Data Hub: its role, grouped by, needs it on every row. No reading of the User yet.');
+    expect(text).toContain('- Nulls per Key Field, `lead_source`: 130 of 16,224 rows empty (0.8%). Data Hub: its role, grouped by, needs it on every row. Not seen by the User yet.');
     expect(text).toMatch(/2 periods have no rows at all, the first from 8 Sept? 2025, between periods of about 2,061 per week\./);
     expect(text).toContain('- Distribution of numbers: For you to judge. ');
     expect(text).toContain('Most rows bring little, a few bring much: the median of `lead_count` is 25, the mean 38.');
     expect(text).toContain('- The grain holds: As expected. One row per `week_start` and `lead_source`: none twice in 16,224 rows. Set on `week_start` and `lead_source`; ran 2026-11-21.');
-    expect(text).toContain('Never give one yourself');
-    expect(text).toContain(`${WEB}/eda/${RESOURCE_ID}`);
+    expect(text).toContain('Never mark one yourself');
+    expect(text).toContain(`${WEB}/resources/${RESOURCE_ID}/eda`);
     expect(read.structuredContent).not.toHaveProperty('view');
     // The periods of Volume over time stay in Data Hub, with its chart.
     expect(JSON.stringify(read.structuredContent)).not.toContain('"sum":2100');
@@ -1702,31 +1910,33 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
         startedBy: 'An Claes',
         needed: { total: 9, complete: 4 },
         rows: { count: 16224, probe: 'grainHolds', probeName: 'The grain holds', text: '16,224 rows, counted by The grain holds' },
-        page: `${WEB}/eda/${RESOURCE_ID}`,
+        page: `${WEB}/resources/${RESOURCE_ID}/eda`,
       },
-      attention: { ran: 7, look: 2, judge: 2, read: 0 },
-      coming: { count: 2 },
+      attention: { ran: 7, look: 2, judge: 2, seen: 0 },
+      coming: { count: 1 },
     });
     const view = shown.structuredContent as { bar: { state: string }[]; steps: { name: string; needed: unknown; probes: { name: string }[] }[] };
-    expect(view.bar.map((part) => part.state)).toEqual(['done', 'open', 'done', 'done', 'open', 'done', 'open', 'coming', 'coming']);
+    expect(view.bar.map((part) => part.state)).toEqual(['done', 'open', 'done', 'done', 'open', 'done', 'open', 'coming', 'open']);
     expect(view.steps.map((step) => [step.name, step.needed, step.probes.map((one) => one.name)])).toEqual([
       ['Basis', { total: 3, complete: 2 }, ['The grain holds', 'Volume over time, with empty periods']],
       ['Gaps', { total: 2, complete: 1 }, ['Nulls per Key Field']],
       ['Weight', { total: 3, complete: 1 }, ['Distribution of numbers']],
+      // Impossible values is needed and runs, not added yet (FR-ED-25).
+      ['Correctness', { total: 1, complete: 0 }, []],
     ]);
 
     // The card: what needs a look first, then per EDA-Step, the Coming ones once, and no chart.
     const html = draw(shown.structuredContent);
-    expect(html).toContain('<b>2 results to look at</b>, 2 for you to judge. No reading of yours yet.');
+    expect(html).toContain('<b>2 results to look at</b>, 2 for you to judge. None marked Seen yet.');
     expect(html).toContain('Its EDA, started on 21 Nov 2026 by An Claes');
     expect(html).toContain('4 of 9 needed EDA-Probes complete');
     expect(html).toContain('<span class="status" title="Counted by The grain holds on 21 Nov 2026">16,224 rows, counted by The grain holds</span>');
     expect(html.match(/<i class="ed-(done|open|coming)"/g)).toHaveLength(9);
     expect(html).toContain('<code>lead_source</code> is empty on 130 rows, though its role, grouped by, needs it on every row.');
     expect(html).toContain('Basis<small class="ed-open">2 of 3 needed complete</small>');
-    expect(html).toContain('Coming<small>2 needed, which count already</small>');
+    expect(html).toContain('Coming<small>1 needed, which count already</small>');
     expect(html).toContain('Needed, not added yet: Date range.');
-    expect(html).toContain(`data-open="${WEB}/eda/${RESOURCE_ID}"`);
+    expect(html).toContain(`data-open="${WEB}/resources/${RESOURCE_ID}/eda"`);
     expect(html).not.toContain('data-reading');
     expect(html).not.toMatch(/<canvas|<svg class="chart/);
   });
@@ -1761,14 +1971,73 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(hidden.content[0]?.text).toContain('Data Hub found nothing you may see there');
   });
 
-  it('runs an EDA-Probe as the User on what it is set on, and shows its result per field with the buttons of their reading (FR-ED-16)', async () => {
+  it('runs Impossible values on the rules the User gives, and passes on that a field waits for a rule (FR-ED-25, DEC-ED-30)', async () => {
+    stub(edaView([grain]));
+    answers[`POST ${EDA_PATH}/probes/impossibleValues/runs`] = () => [
+      409,
+      { error: 'needs_rule', message: 'Impossible values waits for a rule on lead_channel (DEC-ED-30).', fields: ['lead_channel'] },
+    ];
+    const token = await admin();
+    const waiting = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'impossibleValues' }, token);
+    expect(waiting.isError).toBe(true);
+    expect(waiting.content[0]?.text).toBe('Data Hub refused (needs_rule): Impossible values waits for a rule on lead_channel (DEC-ED-30).');
+
+    const rules = { lead_channel: [{ by: 'owner', kind: 'onlyValues', values: ['web', 'mobile'] }] };
+    const impossible: Ran = {
+      probe: 'impossibleValues',
+      fields: ['week_start', 'lead_channel'],
+      params: { rules: { week_start: [{ by: 'dataHub', kind: 'notInFuture' }], ...rules } },
+      results: [
+        result(
+          'week_start',
+          { kind: 'date', rows: 16224, filled: 16224, broken: 0, rules: [{ rule: { by: 'dataHub', kind: 'notInFuture' }, broken: 0 }], breaking: [], dates: { first: '2021-01-04', last: '2026-11-16', unit: 'week', periods: [{ start: '2021-01-04', rows: 52 }, { start: '2026-11-16', rows: 52 }], after: 0 }, numbers: null, texts: null, where: null, role: 'period' },
+          'expected',
+        ),
+        result(
+          'lead_channel',
+          {
+            kind: 'text',
+            rows: 16224,
+            filled: 14277,
+            broken: 12,
+            rules: [{ rule: rules.lead_channel[0], broken: 12 }],
+            breaking: [{ value: 'tv', rows: 12 }],
+            dates: null,
+            numbers: null,
+            texts: { values: 3, top: [{ value: 'web', rows: 8000 }, { value: 'mobile', rows: 6265 }, { value: 'tv', rows: 12 }] },
+            where: { fields: ['lead_source'], date: 'week_start', combinations: [{ value: 'tv', keys: ['partner'], day: '2026-10-05', rows: 12 }], first: '2026-10-05', last: '2026-10-05', shared: [{ field: 'lead_source', value: 'partner' }] },
+            role: null,
+          },
+          'look',
+        ),
+      ],
+    };
+    answers[`POST ${EDA_PATH}/probes/impossibleValues/runs`] = () => [200, { state: 'ran', eda: edaView([grain, impossible]) }];
+    asked = [];
+    const ran = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'impossibleValues', params: { rules } }, token);
+    // The rules the User gives go as they are: eda keeps those of the other fields, or fills in its own.
+    expect(asked.find((one) => one.method === 'POST')).toMatchObject({ body: { params: { rules }, approve: false } });
+    const rows = (ran.structuredContent?.run as { rows: { subject: string; cells: string[]; readingName: string; asks: boolean }[] }).rows;
+    expect(rows.map((row) => [row.subject, row.cells, row.readingName, row.asks])).toEqual([
+      ['week_start', ['0', 'not in the future', '4 Jan 2021 – 16 Nov 2026'], 'As expected', false],
+      ['lead_channel', ['12 · < 0.1%', 'only "web", "mobile"', '3 values'], 'Look at this', true],
+    ]);
+    expect(ran.content[0]?.text).toContain(
+      'Impossible values on Weekly lead volume (3 · Confirmed) ran and its result is shown to the User: Look at this. `lead_channel` breaks a rule on 12 rows of 14,277 with a value',
+    );
+    // A run that does not tell its rows, as one made before eda counted them, says only its bytes (DEC-UX-426).
+    expect(ran.structuredContent).toMatchObject({ run: { reads: '300 KB', rowsRead: null } });
+    expect(ran.content[0]?.text).toContain(' It read 300 KB.\n');
+  });
+
+  it('runs an EDA-Probe as the User on what it is set on, and shows its result per field with the button Seen (FR-ED-16, FR-ED-32)', async () => {
     stub(edaView([grain, volume, nulls(130), distribution]));
-    answers[`POST ${EDA_PATH}/probes/nullsPerKeyField/runs`] = () => [200, { state: 'ran', eda: edaView([grain, volume, nulls(12), distribution]) }];
+    answers[`POST ${EDA_PATH}/probes/nullsPerKeyField/runs`] = () => [200, { state: 'ran', eda: edaView([grain, volume, { ...nulls(12), rows: 16_224 }, distribution]) }];
     const token = await admin();
     const ran = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'nullsPerKeyField' }, token);
     // Run again, it keeps the fields it is set on, and it runs with the token of the User.
     expect(asked.find((one) => one.method === 'POST')).toMatchObject({ authorization: `Bearer ${token}`, body: { fields: ['week_start', 'lead_source', 'lead_count', 'lead_channel'], approve: false } });
-    expect(ran.structuredContent).toMatchObject({ view: 'eda', mode: 'run', run: { probe: 'nullsPerKeyField', name: 'Nulls per Key Field', readingName: 'Look at this', reads: '300 KB', page: `${WEB}/eda/${RESOURCE_ID}/probes/nullsPerKeyField` } });
+    expect(ran.structuredContent).toMatchObject({ view: 'eda', mode: 'run', run: { probe: 'nullsPerKeyField', name: 'Nulls per Key Field', readingName: 'Look at this', reads: '300 KB', rowsRead: '16,224 rows', page: `${WEB}/resources/${RESOURCE_ID}/eda` } });
     const rows = (ran.structuredContent?.run as { rows: { subject: string; cells: string[]; readingName: string; asks: boolean }[] }).rows;
     expect(rows.map((row) => [row.subject, row.cells[0], row.readingName, row.asks])).toEqual([
       ['week_start', '0', 'As expected', false],
@@ -1778,17 +2047,18 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     ]);
     const text = ran.content[0]?.text ?? '';
     expect(text).toContain('Nulls per Key Field on Weekly lead volume (3 · Confirmed) ran and its result is shown to the User: Look at this. `lead_source` is empty on 12 rows');
-    expect(text).toContain('- `lead_source`: Look at this (its role, grouped by, needs it on every row). 12 of 16,224 rows empty (< 0.1%). No reading of the User yet.');
-    expect(text).toContain('Never give one yourself');
+    expect(text).toContain('- `lead_source`: Look at this (its role, grouped by, needs it on every row). 12 of 16,224 rows empty (< 0.1%). Not seen by the User yet.');
+    expect(text).toContain('Never mark one yourself');
+    // What it read: its bytes and its rows (DEC-UX-426).
+    expect(text).toContain('It read 300 KB, 16,224 rows.');
 
-    // The card: its conclusion, a row per field, and the reading only where there is something to read.
+    // The card: its conclusion, a row per field, and the button Seen on every result.
     const html = draw(ran.structuredContent);
-    expect(html).toContain('Your reading of <code>lead_source</code>');
-    expect(html).toContain('data-reading="known" data-subject="lead_source" aria-pressed="false"');
-    expect(html).toContain('data-subject="lead_channel"');
-    expect(html).not.toContain('data-subject="week_start"');
-    expect(html).toContain('You give it here, or in Data Hub; Claude does not give it for you.');
-    expect(html).toContain(`data-open="${WEB}/eda/${RESOURCE_ID}/probes/nullsPerKeyField"`);
+    expect(html).toContain(' · read 300 KB · 16,224 rows');
+    expect(html).toContain('<span class="ed-of"><code>lead_source</code></span><button class="quiet" type="button" data-seen="true" data-subject="lead_source" aria-pressed="false">');
+    expect(html.match(/data-seen="true"/g)).toHaveLength(4);
+    expect(html).toContain('You mark it here, or in Data Hub; Claude does not mark it for you.');
+    expect(html).toContain(`data-open="${WEB}/resources/${RESOURCE_ID}/eda"`);
 
     // Other fields named are what it runs on, without the parameters it kept.
     asked = [];
@@ -1851,32 +2121,44 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(blocked.content[0]?.text).toContain('The grain of this Resource is not recorded yet');
   });
 
-  it('keeps the reading the User gives with the buttons of the frame; Claude has no tool to give one (DEC-ED-29)', async () => {
-    const READINGS_PATH = `${EDA_PATH}/probes/nullsPerKeyField/readings`;
-    answers[`PUT ${READINGS_PATH}`] = () => [200, edaView([grain, nulls(130, { reading: 'known', by: AN, at: '2026-11-21T10:00:00.000Z' })])];
+  it('marks a result Seen as the User does with the button of the frame, with the Notes written from it; Claude has no tool to mark one (FR-ED-32, FR-ED-33, DEC-ED-29)', async () => {
+    const SEEN_PATH = `${EDA_PATH}/probes/nullsPerKeyField/seen`;
+    answers[`PUT ${SEEN_PATH}`] = () => [200, edaView([grain, nulls(130, { by: AN, at: '2026-11-21T10:00:00.000Z' }, { strongest: 'issue', inForce: 2 })])];
     answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
     const token = await admin();
-    const given = await tool('give_eda_reading', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_source', reading: 'known' }, token);
-    expect(asked.find((one) => one.method === 'PUT')).toMatchObject({ url: READINGS_PATH, authorization: `Bearer ${token}`, body: { subject: 'lead_source', reading: 'known' } });
-    expect(given.content[0]?.text).toContain("The User's reading of `lead_source` in Nulls per Key Field is kept in Data Hub: Known.");
-    const rows = (given.structuredContent?.run as { rows: { subject: string; yours: unknown }[] }).rows;
-    expect(rows.find((row) => row.subject === 'lead_source')?.yours).toEqual({ reading: 'known', readingName: 'Known', by: 'An Claes', at: '2026-11-21T10:00:00.000Z' });
-    const html = draw(given.structuredContent);
-    expect(html).toContain('<button class="quiet on" type="button" data-reading="known" data-subject="lead_source" aria-pressed="true">');
-    expect(html).toContain('Read by An Claes on 21 Nov 2026');
+    const seen = await tool('mark_eda_seen', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_source', seen: true }, token);
+    expect(asked.find((one) => one.method === 'PUT')).toMatchObject({ url: SEEN_PATH, authorization: `Bearer ${token}`, body: { subject: 'lead_source', seen: true } });
+    // Seen changes nothing of the Notes written from it (DEC-ED-78).
+    expect(seen.content[0]?.text).toContain('The User marked `lead_source` in Nulls per Key Field Seen, in Data Hub. It is theirs; never change it for them. The Notes written from it stay as they are.');
+    const rows = (seen.structuredContent?.run as { rows: { subject: string; seen: unknown; notesText: string }[] }).rows;
+    expect(rows.find((row) => row.subject === 'lead_source')).toMatchObject({ seen: { by: 'An Claes', at: '2026-11-21T10:00:00.000Z' }, notesText: '2 Notes in force, the strongest an Issue' });
+    expect(seen.content[1]?.text ?? '').toContain('2 Notes in force, the strongest an Issue');
+    const html = draw(seen.structuredContent);
+    expect(html).toContain('<button class="quiet on" type="button" data-seen="false" data-subject="lead_source" aria-pressed="true">');
+    expect(html).toContain('Seen by An Claes on 21 Nov 2026');
+    expect(html).toContain('<span class="meta">2 Notes in force, the strongest an Issue</span>');
+    // The words for Claude say who saw it and its Notes.
+    stub(edaView([grain, nulls(130, { by: AN, at: '2026-11-21T10:00:00.000Z' }, { strongest: 'issue', inForce: 2 })]));
+    const read = (await tool('get_eda', { id: RESOURCE_ID }, token)).content[0]?.text ?? '';
+    expect(read).toContain('Seen by An Claes on 2026-11-21. 2 Notes in force, the strongest an Issue.');
+
+    // Marked not seen again.
+    answers[`PUT ${SEEN_PATH}`] = () => [200, edaView([grain, nulls(130)])];
+    const unseen = await tool('mark_eda_seen', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_source', seen: false }, token);
+    expect(unseen.content[0]?.text).toContain('marked `lead_source` in Nulls per Key Field not seen');
 
     // A result that is not there is said in the words of eda.
-    answers[`PUT ${READINGS_PATH}`] = () => [404, { error: 'not_found', message: 'This EDA-Probe has no result for lead_x to read.' }];
-    const none = await tool('give_eda_reading', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_x', reading: 'problem' }, token);
+    answers[`PUT ${SEEN_PATH}`] = () => [404, { error: 'not_found', message: 'This EDA-Probe has no result for lead_x.' }];
+    const none = await tool('mark_eda_seen', { id: RESOURCE_ID, probe: 'nullsPerKeyField', subject: 'lead_x', seen: true }, token);
     expect(none.isError).toBe(true);
-    expect(none.content[0]?.text).toBe('This EDA-Probe has no result for lead_x to read.');
+    expect(none.content[0]?.text).toBe('This EDA-Probe has no result for lead_x.');
 
     // show_eda with an EDA-Probe shows its last result with the buttons, without running it again.
     stub(edaView([grain, nulls(130)]));
     asked = [];
     const again = await tool('show_eda', { id: RESOURCE_ID, probe: 'nullsPerKeyField' }, token);
     expect(again.structuredContent).toMatchObject({ view: 'eda', mode: 'run', run: { probe: 'nullsPerKeyField' } });
-    expect(again.content[0]?.text).toContain('The last result of Nulls per Key Field on Weekly lead volume (3 · Confirmed) is shown to the User, with the buttons of their reading');
+    expect(again.content[0]?.text).toContain('The last result of Nulls per Key Field on Weekly lead volume (3 · Confirmed) is shown to the User, with the button Seen');
     expect(posted()).toHaveLength(0);
   });
 
@@ -1899,7 +2181,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(text).toContain('Date range on Weekly lead volume (3 · Confirmed) ran and its result is shown to the User: Look at this. The last week is week 44, 26 Oct 2026: 3 weeks behind this one. From week 1 of 2021, 304 weeks.');
     const html = draw(ran.structuredContent);
     expect(html).toContain('<td data-label="Behind">3 weeks</td>');
-    expect(html).toContain('data-reading="known" data-subject="week_start"');
+    expect(html).toContain('data-seen="true" data-subject="week_start"');
     expect(html).not.toContain('ed-top');
   });
 
@@ -1953,7 +2235,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
 
   it('draws the EDA as a kind of its own in the one page, and passes the buttons of the User to the tools only it calls', () => {
     expect(VIEW_PAGE).toContain("else if (view.view === 'eda') renderEda(view);");
-    expect(VIEW_PAGE).toContain("call('give_eda_reading', { id: view.resource.id, probe: view.run.probe, subject, reading: target.dataset.reading }");
+    expect(VIEW_PAGE).toContain("call('mark_eda_seen', { id: view.resource.id, probe: view.run.probe, subject, seen }");
     expect(VIEW_PAGE).toContain("call('run_eda_probe_approved', { id: view.resource.id, probe: a.probe");
   });
 });

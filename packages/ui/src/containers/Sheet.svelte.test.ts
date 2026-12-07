@@ -29,6 +29,25 @@ describe('a sheet (Sheet, Lay over)', () => {
     expect(onclose).toHaveBeenCalledTimes(3);
   });
 
+  it('holds a query over 70% of the window as a large sheet, with its own actions beside Close and no foot (DEC-UX-421)', () => {
+    const actions = createRawSnippet(() => ({ render: () => '<a href="/query/q1">Open in Query</a>' }));
+    render(Sheet, { title: 'Nulls per Key Field · lead_source', large: true, onclose: () => {}, children, actions });
+    const dialog = screen.getByRole('dialog', { name: 'Nulls per Key Field · lead_source' });
+    expect(dialog.classList.contains('large')).toBe(true);
+    expect(screen.getByRole('link', { name: 'Open in Query' })).toBeTruthy();
+    expect(dialog.querySelector('.foot')).toBeNull();
+  });
+
+  it('leaves Escape to what took it inside it, such as a window over it', async () => {
+    const onclose = vi.fn();
+    render(Sheet, { title: 'Add', onclose, children, foot });
+    const taken = (event: Event) => event.preventDefault();
+    document.body.addEventListener('keydown', taken);
+    await fireEvent.keyDown(document.body, { key: 'Escape' });
+    document.body.removeEventListener('keydown', taken);
+    expect(onclose).not.toHaveBeenCalled();
+  });
+
   it('hangs on the page itself, out of any frame where it is written, and leaves with it (DEC-UX-174)', () => {
     const frame = document.createElement('main');
     frame.style.backdropFilter = 'blur(8px)';

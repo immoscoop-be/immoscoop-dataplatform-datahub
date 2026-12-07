@@ -27,17 +27,24 @@
   /**
    * The Summary of a Resource named in the SQL of a query, in a floating window over it (DEC-UX-221, OP-UX-79): the
    * same parts in the same order as on its page, each with its weight, and "Open the Resource". The query stays as it
-   * is, in view and usable behind it.
+   * is, in view and usable behind it. Opened elsewhere, such as from Details of what a field is matched against in
+   * Relationships hold (DEC-ED-50), it says what it is there and what stays as it is.
    */
   let {
     table,
     load,
     onclose,
+    meta,
+    stays,
   }: {
     /** The Resource as the editor names it: one of the query, or another the User may use. */
     table: TableSuggestion;
     load: (id: string) => Promise<SummaryData>;
     onclose: () => void;
+    /** What the Resource is where it opened, under its name; by default whether it is one of the query. */
+    meta?: string;
+    /** What stays as it is behind it; by default the query. */
+    stays?: string;
   } = $props();
 
   let data = $state<SummaryData | null | undefined>();
@@ -54,7 +61,7 @@
   });
 </script>
 
-<FloatingWindow title={table.name} meta={t(table.other ? 'summary.window.other' : 'summary.window.of')} icon="table" wide {onclose}>
+<FloatingWindow title={table.name} meta={meta ?? t(table.other ? 'summary.window.other' : 'summary.window.of')} icon="table" wide {onclose}>
   <div class="body">
     <p class="lead">{t('summary.window.lead')}</p>
     {#if data === undefined}
@@ -74,7 +81,7 @@
     {/if}
   </div>
   {#snippet foot()}
-    <span class="stays">{t('summary.window.stays')}</span>
+    <span class="stays">{stays ?? t('summary.window.stays')}</span>
     <Button href={resourcePath(table.id)}><Icon name="arrow-square-out" />{t('summary.window.open')}</Button>
   {/snippet}
 </FloatingWindow>

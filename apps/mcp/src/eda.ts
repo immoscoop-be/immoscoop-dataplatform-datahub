@@ -19,7 +19,6 @@ import {
   STATUS_NAMES,
   STEP_NAMES,
   stillMissing,
-  YOURS,
 } from './eda-words.js';
 import { collectionIcon } from './icons.js';
 
@@ -27,7 +26,7 @@ const id = z.string().min(1).describe('The ID of the Resource, from list_resourc
 const probe = z
   .enum(RUNNABLE_PROBES as unknown as [ProbeKey, ...ProbeKey[]])
   .describe(
-    'The key of an EDA-Probe Data Hub runs: grainHolds (The grain holds), dateRange (Date range), volumeOverTime (Volume over time, with empty periods), nullsPerKeyField (Nulls per Key Field), disguisedNulls (Disguised nulls), distributionOfNumbers (Distribution of numbers) or distributionOfCategories (Distribution of categories).',
+    'The key of an EDA-Probe Data Hub runs: grainHolds (The grain holds), dateRange (Date range), volumeOverTime (Volume over time, with empty periods), nullsPerKeyField (Nulls per Key Field), disguisedNulls (Disguised nulls), distributionOfNumbers (Distribution of numbers), distributionOfCategories (Distribution of categories), impossibleValues (Impossible values) or relationshipsHold (Relationships hold).',
   );
 const fields = z
   .array(z.string().min(1))
@@ -39,12 +38,15 @@ const params = z
   .record(z.string(), z.unknown())
   .optional()
   .describe(
-    'Its parameters, only when the User asks for them. Volume over time: measure, the field that adds up, or null for rows only, and mayBeEmpty: "weekends" for a count per day. Distribution of numbers: width and tailFrom, a number, or one per field such as {"lead_count": 5}. Distribution of categories: weighedBy, the field that adds up to weigh each value by, or null to weigh by rows; never a unique count. Disguised nulls: lists, the values that say nothing, {"text": [...], "date": ["YYYY-MM-DD", ...], "number": [...], "ninesOnly": true or false}, Data Hub\'s proposal for each part left out; once given, the EDA keeps them, and a text is compared trimmed and in lower case; zero never says nothing. The grain holds, Date range and Nulls per Key Field take none.',
+    'Its parameters, only when the User asks for them. Date range: behind, per field when its last value counts as behind, {"<field>": one of "aDay", "twoDays", "aWeek", "twoWeeks", "aMonth" or "twoMonths"}, or null for its default, which follows the step of the date: two days for a day, two weeks for a week, two months for a month. Distribution of numbers: width and tailFrom, a number, or one per field such as {"lead_count": 5}; segments, a number set again with a filter of one condition on another field, [{"field": "lead_count", "filter": {"kind": "oneOf", "field": "lead_channel", "values": ["partner"]}}, ...], the filter of kind oneOf or notOneOf with values of a text (notOneOf keeps the empty rows), range with from and/or before (a number, or a day YYYY-MM-DD; from counted in, before not), empty or hasValue; a segment is drawn on the bins of its field on all rows, its result under the subject "<field> · <filter in words>", and counts for complete once added; given, they replace those kept, so send every segment that stays, and only when the User asks for them. Distribution of categories: weighedBy, the field that adds up to weigh each value by, or null to weigh by rows; never a unique count. Disguised nulls: lists, the values that say nothing, {"text": [...], "date": ["YYYY-MM-DD", ...], "number": [...], "ninesOnly": true or false}, Data Hub\'s proposal for each part left out; once given, the EDA keeps them, and a text is compared trimmed and in lower case; zero never says nothing. Impossible values: rules, per field the rules it may not break, {"<field>": [{"kind": ..., "by": "owner"}, ...]}; a date takes notInFuture, monday or notBefore with "day": "YYYY-MM-DD", a number notNegative, notBelow or notAbove with "number", notZero or wholeNumber, a text onlyValues with "values": [...]; a text, or a field that is neither a date nor a number, may instead take anyValue with "why", the reason the Owner gives that any value can be true, as its only rule and without a condition; a rule may hold "condition": {"kind": "unless" or "onlyWhen", "field": another field, "value": ...}. A field left out keeps its rules, or gets those Data Hub fills in from its type and role (by "dataHub"); a field without any rule makes the run wait (needs_rule): ask the User for one, never invent it. Relationships hold: lists, per field the ID of the Resource it is matched against, one of its lists in Data Hub, or null for the one Data Hub proposes; bounds, per field the lower bounds of the groups of a many to many, {"<field>": {"left": [1, ...], "right": [1, ...]}}, 1 to 6 whole numbers from 1, or null for those Data Hub proposes. It reads the whole history, never a selection; a field without a list the User sees is left out, and without any the run is refused (no_list): the User asks the Data Team for one in Data Hub. Nulls per Key Field: leftOut, per field the Key Fields its empty rows are not grouped by, {"<field>": ["<Key Field>", ...]}, or null to group them by every Key Field again, its default; a Key Field marked later is grouped by too. The grain holds and Volume over time take none.',
   );
 
-/** The reading of each result is the User's, given in the MCP App or in Data Hub, never by Claude (DEC-ED-29). */
-const READING_RULE =
-  "The reading of each result is the User's: they give it with the buttons in the window, or in Data Hub. Never give one yourself, nor say one is given until they did.";
+/**
+ * Marking a result Seen is the User's, in the MCP App or in Data Hub, never Claude's (DEC-ED-29, DEC-ED-78); what is
+ * known about a result is a Note, which Claude writes only once the User agrees.
+ */
+const SEEN_RULE =
+  "Marking a result Seen is the User's: with the button in the window, or in Data Hub. Never mark one yourself, nor say one is seen until they did. What is known about a result is a Note on its field, written with add_note once the User agrees.";
 
 /** A Resource as catalogue reads it, for one without an EDA. */
 interface CatalogueResource {
@@ -56,6 +58,9 @@ interface CatalogueResource {
 
 /** The Collection of a card, with the drawing of its icon (DEC-UX-164). */
 type Collection = { name: string; icon: string } | null;
+
+/** The rows a run read, in words, such as `41,866 rows` (DEC-UX-426); null for a run made before eda counted them. */
+const rowsRead = (rows: number | null | undefined): string | null => (typeof rows === 'number' ? `${number(rows)} ${rows === 1 ? 'row' : 'rows'}` : null);
 
 /** An EDA-Probe added to an EDA, as the card lists it in its EDA-Step and Claude reads it. */
 interface ProbeShown {
@@ -70,14 +75,16 @@ interface ProbeShown {
   missing: string[];
   ranAt: string | null;
   reads: string | null;
-  results: { subject: string; reading: string; yours: ResultRow['yours']; data: Record<string, unknown> }[];
+  /** The rows its last run read, such as `41,866 rows` (DEC-UX-426); null for a run made before eda counted them. */
+  rowsRead: string | null;
+  results: { subject: string; reading: string; seen: ResultRow['seen']; notes: ResultRow['notes']; data: Record<string, unknown> }[];
   page: string;
 }
 
 /**
  * The EDA of a Resource through Claude (FR-ED-15, FR-ED-16, TR-ED-10), for a User who may explore Resources (`eda.use`,
  * DEC-ED-25): read it in words, show it in the MCP App, and run an EDA-Probe as the User through eda, as the web app
- * does. Claude never approves a run above the free range, and never gives the reading of a result: the User does both
+ * does. Claude never approves a run above the free range, and never marks a result Seen: the User does both
  * with the buttons of the MCP App, through tools only it calls, or in Data Hub (DEC-ED-29). Starting an EDA stays in
  * Data Hub.
  */
@@ -160,8 +167,9 @@ export function edaTools({ server, hub, user, permits }: Context): void {
       missing: one.needed && one.lastRun ? stillMissing(one) : [],
       ranAt: one.lastRun?.ranAt ?? null,
       reads: bytes(one.lastRun?.bytes),
-      results: results.map((result, index) => ({ subject: result.subject, reading: result.reading, yours: rows[index]?.yours ?? null, data: compactData(one.key, result.data, values) })),
-      page: hub.page(pages.edaProbe(eda.resource.id, one.key)),
+      rowsRead: rowsRead(one.lastRun?.rows),
+      results: results.map((result, index) => ({ subject: result.subject, reading: result.reading, seen: rows[index]?.seen ?? null, notes: rows[index]?.notes ?? null, data: compactData(one.key, result.data, values) })),
+      page: hub.page(pages.eda(eda.resource.id)),
     };
   }
 
@@ -198,7 +206,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
         ran: results.length,
         look: asked.filter(({ result }) => result.reading === 'look').length,
         judge: asked.filter(({ result }) => result.reading === 'judge').length,
-        read: asked.filter(({ result }) => result.yours !== null).length,
+        seen: asked.filter(({ result }) => result.seen !== null).length,
       },
       steps,
       coming: { count: coming.length, text: comingText },
@@ -220,7 +228,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
     const added = eda.probes.filter((one) => one.lastRun);
     const rows = added.flatMap((one) => resultTable(one.key, one.lastRun?.results ?? [], grainOf(eda), values).rows.map((row) => ({ one, row })));
     const line = ({ one, row }: (typeof rows)[number]) =>
-      `- ${PROBES[one.key].name}${row.subject ? `, ${code(row.subject)}` : ''}: ${row.detail}${row.why ? ` Data Hub: ${row.why}.` : ''} ${row.yours ? `Read by ${row.yours.by} as ${row.yours.readingName} on ${row.yours.at.slice(0, 10)}.` : 'No reading of the User yet.'}`;
+      `- ${PROBES[one.key].name}${row.subject ? `, ${code(row.subject)}` : ''}: ${row.detail}${row.why ? ` Data Hub: ${row.why}.` : ''} ${row.seen ? `Seen by ${row.seen.by} on ${row.seen.at.slice(0, 10)}.` : 'Not seen by the User yet.'}${row.notesText ? ` ${row.notesText}.` : ''}`;
     const look = rows.filter(({ row }) => row.reading === 'look');
     const judge = rows.filter(({ row }) => row.reading === 'judge');
     lines.push('');
@@ -241,11 +249,11 @@ export function edaTools({ server, hub, user, permits }: Context): void {
       }
       if (step.toAdd.length > 0) lines.push(`- Needed, not added yet: ${step.toAdd.join(', ')}.`);
     }
-    lines.push('', `${READING_RULE} Starting an EDA, and its charts, stay in Data Hub: ${shown.eda.page}`);
+    lines.push('', `${SEEN_RULE} Starting an EDA, and its charts, stay in Data Hub: ${shown.eda.page}`);
     return lines.join('\n');
   }
 
-  /** The last run of one EDA-Probe, as the card shows it with the buttons of the User's reading (FR-ED-16). */
+  /** The last run of one EDA-Probe, as the card shows it with the button Seen of the User (FR-ED-16, FR-ED-32). */
   function runOf(eda: EdaView, one: ProbeView, collection: Collection) {
     const results = one.lastRun?.results ?? [];
     const reading = overallReading(results);
@@ -263,11 +271,12 @@ export function edaTools({ server, hub, user, permits }: Context): void {
         ranAt: one.lastRun?.ranAt ?? null,
         ranBy: one.lastRun?.ranBy.name ?? null,
         reads: bytes(one.lastRun?.bytes),
+        rowsRead: rowsRead(one.lastRun?.rows),
         columns: table.columns,
         bar: table.bar,
         rows: table.rows,
         results: results.map((result) => ({ subject: result.subject, data: compactData(one.key, result.data, values) })),
-        page: hub.page(pages.edaProbe(eda.resource.id, one.key)),
+        page: hub.page(pages.eda(eda.resource.id)),
       },
     };
   }
@@ -276,14 +285,14 @@ export function edaTools({ server, hub, user, permits }: Context): void {
     const run = shown.run;
     const subjects = run.rows.length === 1 && run.rows[0]?.subject === '' ? '' : 'Per field:';
     return [
-      `${lead} ${run.readingName ?? ''}. ${run.conclusion}${run.reads ? ` It read ${run.reads}.` : ''}`,
+      `${lead} ${run.readingName ?? ''}. ${run.conclusion}${run.reads || run.rowsRead ? ` It read ${[run.reads, run.rowsRead].filter(Boolean).join(', ')}.` : ''}`,
       ...(subjects ? [subjects] : []),
       ...run.rows.map(
         (row) =>
-          `- ${row.subject ? code(row.subject) : row.label}: ${row.readingName}${row.why ? ` (${row.why})` : ''}. ${row.detail}${row.asks ? (row.yours ? ` Read by ${row.yours.by} as ${row.yours.readingName}.` : ' No reading of the User yet.') : ''}`,
+          `- ${row.subject ? code(row.subject) : row.label}: ${row.readingName}${row.why ? ` (${row.why})` : ''}. ${row.detail}${row.seen ? ` Seen by ${row.seen.by}.` : row.asks ? ' Not seen by the User yet.' : ''}${row.notesText ? ` ${row.notesText}.` : ''}`,
       ),
       `The EDA is ${eda.status === 'explored' ? 'Explored' : 'in progress'}: ${eda.needed.complete} of ${eda.needed.total} needed EDA-Probes complete.`,
-      `${READING_RULE} Its chart is in Data Hub: ${run.page}`,
+      `${SEEN_RULE} Its chart is in Data Hub: ${run.page}`,
     ].join('\n');
   }
 
@@ -315,7 +324,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
     const one = only ? eda.probes.find((candidate) => candidate.key === only) : undefined;
     if (one?.lastRun) {
       const shown = runOf(eda, one, collection);
-      return said(runText(eda, shown, `The last result of ${shown.run.name} on ${eda.resource.displayName} (${levelName(eda.resource.level)}) is shown to the User, with the buttons of their reading:`), shown);
+      return said(runText(eda, shown, `The last result of ${shown.run.name} on ${eda.resource.displayName} (${levelName(eda.resource.level)}) is shown to the User, with the button Seen:`), shown);
     }
     const shown = wholeOf(eda, collection);
     const { view: _view, ...data } = shown;
@@ -347,7 +356,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
       return said(runText(eda, shown, `${name} ran${approve ? ', approved by the User,' : ''} and its result is shown to the User:`), shown);
     }
     const head = headOf(eda, collection);
-    const probeOf = { probe: key, name: PROBES[key].name, setOn: setOn ?? current.applies.fields, page: hub.page(pages.edaProbe(eda.resource.id, key)) };
+    const probeOf = { probe: key, name: PROBES[key].name, setOn: setOn ?? current.applies.fields, page: hub.page(pages.eda(eda.resource.id)) };
     if (ran.state === 'approve') {
       const shown = {
         ...head,
@@ -390,7 +399,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
     {
       title: 'Show the EDA of a Resource',
       description:
-        "Shows the EDA of a Resource to the User in the conversation, when they ask to see it: its status, Level and the bar of its EDA-Setup, what to look at first, and per EDA-Step the EDA-Probes added with their reading and result in a sentence; the charts stay in Data Hub. With probe, it shows the last result of that EDA-Probe per field instead, with the buttons of the User's reading, without running it again. You get the same as from get_eda.",
+        "Shows the EDA of a Resource to the User in the conversation, when they ask to see it: its status, Level and the bar of its EDA-Setup, what to look at first, and per EDA-Step the EDA-Probes added with their reading and result in a sentence; the charts stay in Data Hub. With probe, it shows the last result of that EDA-Probe per field instead, with the button Seen of the User, without running it again. You get the same as from get_eda.",
       inputSchema: { id, probe: probe.optional() },
       annotations: READ,
       _meta: SHOWS,
@@ -402,7 +411,7 @@ export function edaTools({ server, hub, user, permits }: Context): void {
     'run_eda_probe',
     {
       title: 'Run an EDA-Probe',
-      description: `Runs an EDA-Probe Data Hub runs on a Resource that has an EDA, as the User, and shows its conclusion and its result per field in the conversation, with the buttons of the User's reading; it is added to the EDA when it was not. Up to ${free} it runs; above, ${unlimited ? 'without a limit' : `up to ${large}`}, only the User approves it, in the window${unlimited ? '' : '; above that it does not run'}. Run it when the User asks, such as after a fix; the reading of a result is always theirs, never yours.`,
+      description: `Runs an EDA-Probe Data Hub runs on a Resource that has an EDA, as the User, and shows its conclusion and its result per field in the conversation, with the button Seen of the User; it is added to the EDA when it was not. Up to ${free} it runs; above, ${unlimited ? 'without a limit' : `up to ${large}`}, only the User approves it, in the window${unlimited ? '' : '; above that it does not run'}. Run it when the User asks, such as after a fix; marking a result Seen is always theirs, never yours.`,
       inputSchema: { id, probe, fields, params },
       annotations: { ...WRITE, idempotentHint: false },
       _meta: SHOWS,
@@ -423,34 +432,38 @@ export function edaTools({ server, hub, user, permits }: Context): void {
   );
 
   server.registerTool(
-    'give_eda_reading',
+    'mark_eda_seen',
     {
-      title: 'Give the reading of a result',
-      description: "The buttons of the User: their reading of a result of the last run of an EDA-Probe, Expected, Known or A problem, in place of an earlier one. Only the MCP App calls this.",
+      title: 'Mark a result Seen',
+      description: 'The button of the User: marks a result of the last run of an EDA-Probe Seen, or no longer (FR-ED-32). Only the MCP App calls this.',
       inputSchema: {
         id,
         probe,
         subject: z.string().max(300).describe("'' for the table as a whole, else the name of the field."),
-        reading: z.enum(['expected', 'known', 'problem']),
+        seen: z.boolean(),
       },
       annotations: WRITE,
       _meta: APP_ONLY,
     },
-    ({ id: resourceId, probe: key, subject, reading }) =>
+    ({ id: resourceId, probe: key, subject, seen }) =>
       attempt(async () => {
         let eda: EdaView;
         try {
-          eda = await hub.send<EdaView>('eda', 'PUT', `/resources/${enc(resourceId)}/eda/probes/${enc(key)}/readings`, { subject, reading });
+          eda = await hub.send<EdaView>('eda', 'PUT', `/resources/${enc(resourceId)}/eda/probes/${enc(key)}/seen`, { subject, seen });
         } catch (error) {
-          // No such result to read, or no EDA: eda says which, in words for the User.
+          // No such result, or no EDA: eda says which, in words for the User.
           if (error instanceof Refused && error.status === 404) return refusal(error.message);
           throw error;
         }
         const one = eda.probes.find((candidate) => candidate.key === key);
-        if (!one?.lastRun) return refusal(`${PROBES[key].name} has no result to read.`);
+        if (!one?.lastRun) return refusal(`${PROBES[key].name} has no result to mark.`);
         const shown = runOf(eda, one, await collectionOf(eda.resource.collection?.id, eda.resource.collection?.name));
         const of = subject === '' ? 'the table as a whole' : code(subject);
-        return said(`The User's reading of ${of} in ${PROBES[key].name} is kept in Data Hub: ${YOURS[reading]}. It is theirs; never change it for them.`, shown);
+        // Seen changes nothing of the Notes written from the result (DEC-ED-78).
+        return said(
+          `The User marked ${of} in ${PROBES[key].name} ${seen ? 'Seen' : 'not seen'}, in Data Hub. It is theirs; never change it for them. The Notes written from it stay as they are.`,
+          shown,
+        );
       }),
   );
 }

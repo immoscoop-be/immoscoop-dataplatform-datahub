@@ -3,6 +3,7 @@ import { createTestIssuer } from '@datahub/auth/testing';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from './app.js';
+import { DomainModelUnavailable, type DomainModel } from './domain-model.js';
 import { layerOf } from './internal.js';
 import { SchemasUnavailable } from './table-schemas.js';
 import type { Lineage, NodeSummary } from './reading.js';
@@ -122,6 +123,47 @@ describe('the lineage around a Resource, for catalogue (DEC-AR-06)', () => {
     expect((await get('/internal/tables/columns?project=p&dataset=d')).statusCode).toBe(400);
     expect((await get('/internal/tables/columns?project=p&dataset=d&table=inLeads', 'someone-else')).statusCode).toBe(401);
     await typed.close();
+  });
+
+  it('gives catalogue the cardinality of every relation type, inverses too, and only to catalogue (DEC-ED-62)', async () => {
+    let down = false;
+    const model: DomainModel = {
+      domain: 'immoscoop',
+      version: '0.1.0',
+      release: '0.0.70',
+      entities: {},
+      relationTypes: {
+        references: { cardinality: ['one'], inverse: 'referencedBy', description: '' },
+        referencedBy: { cardinality: ['many'], inverse: 'references', description: '' },
+        relatesTo: { cardinality: ['one', 'many'], inverse: null, description: '' },
+      },
+    };
+    const typed = await buildApp({
+      verifier: (await createTestIssuer()).verifier,
+      logger: false,
+      internal: {
+        reading: { lineage: async () => undefined },
+        serviceCallers: { verify: async (token) => (token === 'catalogue-id-token' ? 'catalogue' : Promise.reject(new TokenError('rejected'))) },
+        domainModel: async () => {
+          if (down) throw new DomainModelUnavailable('The collector of Colleciónes did not answer');
+          return model;
+        },
+      },
+    });
+    const get = (token = 'catalogue-id-token') => typed.inject({ method: 'GET', url: '/internal/relation-types', headers: { authorization: `Bearer ${token}` } });
+    expect((await get()).json()).toEqual({
+      relationTypes: [
+        { name: 'references', cardinality: 'one' },
+        { name: 'referencedBy', cardinality: 'many' },
+        { name: 'relatesTo', cardinality: 'either' },
+      ],
+    });
+    expect((await get('someone-else')).statusCode).toBe(401);
+    down = true;
+    expect((await get()).statusCode).toBe(503);
+    await typed.close();
+    // A registry without the Domain Model answers that it has none.
+    expect((await ask('/internal/relation-types')).statusCode).toBe(404);
   });
 
   it('names the layer from Colleciónes, the folder of the model, or its kind', () => {

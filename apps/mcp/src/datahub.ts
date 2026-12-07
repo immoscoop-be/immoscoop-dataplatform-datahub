@@ -96,8 +96,9 @@ export const pages = {
   project: (id: string) => `/query/projects/${encodeURIComponent(id)}`,
   message: (id: string) => `/messages/${encodeURIComponent(id)}`,
   learningCard: (number: string) => `/learning/${encodeURIComponent(number)}`,
-  /** The EDA of a Resource, on its tab Steps (DEC-UX-321). */
-  eda: (resource: string) => `/eda/${encodeURIComponent(resource)}`,
-  /** The detail of an EDA-Probe of the EDA of a Resource (DEC-UX-324). */
-  edaProbe: (resource: string, probe: string) => `/eda/${encodeURIComponent(resource)}/probes/${encodeURIComponent(probe)}`,
+  /**
+   * The EDA of a Resource, its tab EDA (DEC-ED-114), also for one of its EDA-Probes: the screens of the first EDA, with a
+   * page per EDA-Probe, are turned off.
+   */
+  eda: (resource: string) => `/resources/${encodeURIComponent(resource)}/eda`,
 };

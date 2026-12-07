@@ -18,7 +18,7 @@ describe('what an EDA-Probe is set on when it runs (DEC-ED-13, DEC-ED-17)', () =
 
   it('takes the fields chosen, of the kind it reads, in the order of the Resource Card', () => {
     expect(settingOf('nullsPerKeyField', WEEKLY, { fields: ['lead_origin', 'week_start'] })).toEqual({ fields: ['week_start', 'lead_origin'], params: {} });
-    expect(settingOf('volumeOverTime', WEEKLY, { fields: ['loaded_at', 'week_start'], params: { measure: null } })).toEqual({ fields: ['week_start', 'loaded_at'], params: { measure: null } });
+    expect(settingOf('volumeOverTime', WEEKLY, { fields: ['loaded_at', 'week_start'] })).toEqual({ fields: ['week_start', 'loaded_at'], params: {} });
     expect(settingOf('distributionOfNumbers', WEEKLY, { fields: ['unique_applicants', 'lead_count'] })).toEqual({ fields: ['lead_count', 'unique_applicants'], params: {} });
     expect(settingOf('distributionOfNumbers', WEEKLY, { fields: ['lead_channel'] })).toEqual({ problem: 'invalid', message: 'lead_channel is not a number, which Distribution of numbers is set on.' });
     expect(settingOf('volumeOverTime', WEEKLY, { fields: ['lead_count'] })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/not a date/) });
@@ -35,25 +35,31 @@ describe('what an EDA-Probe is set on when it runs (DEC-ED-13, DEC-ED-17)', () =
 
   it('checks the parameters of each, and that a probe without any gets none', () => {
     expect(settingOf('grainHolds', WEEKLY, { params: { deep: true } })).toEqual({ problem: 'invalid', message: 'This EDA-Probe has no parameter deep.' });
-    expect(settingOf('volumeOverTime', WEEKLY, { params: { measure: 'unique_applicants' } })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/role addsUp/) });
-    expect(settingOf('volumeOverTime', LEADS, { params: { measure: 'price' } })).toMatchObject({ problem: 'invalid', message: 'Only an aggregate or a fact has a field that adds up.' });
-    expect(settingOf('volumeOverTime', LEADS, { params: { mayBeEmpty: 'weekends' } })).toEqual({ fields: ['created_at'], params: { mayBeEmpty: 'weekends' } });
-    expect(settingOf('volumeOverTime', LEADS, { params: { mayBeEmpty: 'mondays' } })).toMatchObject({ problem: 'invalid' });
-    expect(settingOf('dateRange', WEEKLY, { params: { unit: 'month' } })).toEqual({ problem: 'invalid', message: 'This EDA-Probe has no parameter unit.' });
+    // The measure (DEC-ED-81) and Saturdays and Sundays may be empty (DEC-ED-59) are gone: a setting kept from before is dropped.
+    expect(settingOf('volumeOverTime', WEEKLY, { params: { measure: 'unique_applicants' } })).toEqual({ fields: ['week_start'], params: {} });
+    expect(settingOf('volumeOverTime', LEADS, { params: { mayBeEmpty: 'weekends' } })).toEqual({ fields: ['created_at'], params: {} });
+    expect(settingOf('volumeOverTime', LEADS, { params: { unit: 'week' } })).toEqual({ problem: 'invalid', message: 'Volume over time has no parameter unit.' });
+    expect(settingOf('dateRange', WEEKLY, { params: { unit: 'month' } })).toEqual({ problem: 'invalid', message: 'Date range has no parameter unit.' });
+    expect(settingOf('dateRange', WEEKLY, { params: { behind: { week_start: 'aMonth' } } })).toEqual({ fields: ['week_start'], params: { behind: { week_start: 'aMonth' } } });
     expect(settingOf('distributionOfCategories', WEEKLY, { params: { weighedBy: null } })).toEqual({ fields: ['lead_source', 'lead_channel'], params: { weighedBy: null } });
     expect(settingOf('distributionOfCategories', WEEKLY, { params: { weighedBy: 'unique_applicants' } })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/a unique count never adds up/) });
     expect(settingOf('distributionOfCategories', LEADS, { params: { weighedBy: 'price' } })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/Only an aggregate or a fact/) });
   });
 
   it('says why it cannot run: not run yet, not offered, no grain, no date of its role, no Key Field', () => {
-    expect(settingOf('impossibleValues', WEEKLY, {})).toEqual({ problem: 'blocked', message: 'Data Hub does not run Impossible values yet (OP-ED-09).' });
+    expect(settingOf('spread', WEEKLY, {})).toEqual({ problem: 'blocked', message: 'Data Hub does not run Spread yet (OP-ED-09).' });
     const untyped = { ...WEEKLY, resource: { ...WEEKLY.resource, modelType: null } };
     expect(settingOf('nullsPerKeyField', untyped, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/without a model type/) });
     const fields = WEEKLY.resource.fields.map((field) => ({ ...field, grain: false, role: null, keyField: false }));
     const bare = { ...WEEKLY, resource: { ...WEEKLY.resource, fields } };
     expect(settingOf('grainHolds', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/records its grain first/) });
-    expect(settingOf('volumeOverTime', bare, { fields: ['loaded_at'] })).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/date of its model type/) });
-    expect(settingOf('dateRange', bare, { fields: ['loaded_at'] })).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/date of its model type/) });
+    // Without the date its model type names, Date range and Volume over time run on the dates added (DEC-ED-58), and
+    // say what is missing with none added.
+    expect(settingOf('volumeOverTime', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/date of its model type.*set it on a date/) });
+    expect(settingOf('dateRange', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/date of its model type.*set it on a date/) });
+    expect(settingOf('volumeOverTime', bare, { fields: ['loaded_at'] })).toEqual({ fields: ['loaded_at'], params: {} });
+    expect(settingOf('dateRange', bare, { fields: ['loaded_at', 'week_start'] })).toEqual({ fields: ['week_start', 'loaded_at'], params: {} });
+    expect(settingOf('dateRange', bare, { fields: ['lead_source'] })).toMatchObject({ problem: 'invalid', message: expect.stringMatching(/not a date/) });
     expect(settingOf('distributionOfCategories', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/choose its fields/) });
     expect(settingOf('distributionOfCategories', bare, { fields: ['lead_channel'] })).toEqual({ fields: ['lead_channel'], params: {} });
     expect(settingOf('nullsPerKeyField', bare, {})).toMatchObject({ problem: 'blocked', message: expect.stringMatching(/choose its fields/) });

@@ -1,4 +1,4 @@
-import { fieldsOf, type GapScope, hasScope } from '@datahub/contracts/gaps';
+import type { Note } from '@datahub/contracts/notes';
 import { type Journey, type JourneyAnswer, journeyOf, type JourneyStepId, journeyStep } from '@datahub/contracts/journey';
 import type { ReliableSince } from '@datahub/contracts/reliable';
 import {
@@ -17,6 +17,8 @@ import type { CatalogueDatabase, MappingKind, MappingOrigin, Origin, Origins, Pa
 import { type Column, CONFIRMED, EXPLORED, fingerprint, type LeftOut, levelAtRegistration, retyped, splitColumns, withEda } from './fields.js';
 import { logText, type ResourceLogId } from './log.js';
 import { closeCorrected, REPORT } from './messages.js';
+import { noteOf, removeOnGoneFields } from './notes.js';
+import { filterNotes } from '@datahub/contracts/notes';
 import { seesAll, seesPublic, theirs } from './viewer.js';
 
 /** A table under an exposure tagged `datahub`, as registry tells it (TR-AR-08). */
@@ -154,11 +156,12 @@ export interface ToComplete {
 export interface Card {
   /** Next to the description from dbt, never over it (DEC-RC-01); empty when there is none. */
   businessDescription: string;
-  /** The Known Behaviour (DEC-DH-18): intended use and pitfalls, and the Known Gaps (DEC-RC-12). */
+  /** The Known Behaviour (DEC-DH-18, DEC-RC-42): intended use and pitfalls, each one text in Markdown, and the Notes. */
   intendedUse: string;
+  /** One text in Markdown, as the intended use (FR-RC-23, DEC-RC-43). */
   pitfalls: string;
-  /** One item each, in the order they were added (FR-RC-21). */
-  knownGaps: KnownGap[];
+  /** Its Notes in force (DEC-RC-40), in the order of the Notes table: the others are read through the Notes. */
+  notes: Note[];
   /**
    * Since when its data is reliable (FR-RC-31): from its first row, or from a later day with why not earlier, with who
    * set it and when; null while not set, which is never either. A day set before has no why, nor who.
@@ -170,27 +173,12 @@ export interface Card {
   keyFields: string[];
 }
 
-export const CARD_KEYS = ['businessDescription', 'intendedUse', 'pitfalls', 'knownGaps', 'reliableSince', 'dateField', 'keyFields'] as const;
+/** What changes about a Resource at once; its Notes change one at a time, through their own routes (DEC-RC-41). */
+export const CARD_KEYS = ['businessDescription', 'intendedUse', 'pitfalls', 'reliableSince', 'dateField', 'keyFields'] as const;
 export type CardKey = (typeof CARD_KEYS)[number];
 
-/** A Known Gap of a Resource, with who added it and when; neither for a gap of before (FR-RC-21). */
-export interface KnownGap {
-  id: string;
-  text: string;
-  /** Where it holds: a period, fields and rows; null for a gap of free text (FR-RC-24). */
-  scope: GapScope | null;
-  addedBy: string | null;
-  addedAt: Date | null;
-}
-
-/**
- * What changes about a Resource at once (FR-RC-15): its Known Gaps as their texts, the whole list, which Data Hub
- * turns into the gaps added and removed; one gap at a time goes through addGap, changeGap and removeGap.
- */
-export type CardChanges = Partial<Omit<Card, 'knownGaps' | 'reliableSince'> & { knownGaps: string[]; reliableSince: ReliableSince | null }>;
-
-/** At most this many Known Gaps per Resource. */
-export const MAX_GAPS = 50;
+/** What changes about a Resource at once (FR-RC-15): Reliable Since without who set it and when. */
+export type CardChanges = Partial<Omit<Card, 'notes' | 'reliableSince'> & { reliableSince: ReliableSince | null }>;
 
 /** A field with its Business Description next to its description from dbt (FR-RC-16). */
 export interface Field extends Column {
@@ -237,10 +225,30 @@ export type ExploreOutcome = { outcome: 'done'; explored: boolean; level: number
 /** What deprecating a Resource, or taking it away, came to (FR-SR-50). */
 export type DeprecateOutcome = 'done' | 'not_found' | 'not_published' | 'not_deprecated' | 'invalid';
 
+/** How many a relation type points to, as the Domain Model gives it: `either` while it gives both (DEC-RC-05). */
+export type RelationCardinality = 'one' | 'many' | 'either';
+
 /** A mapping of a Resource with the other Resources that carry the same identity (FR-RC-08, FR-RC-09). */
 export interface Related extends Pick<Mapping, 'field' | 'kind' | 'relationType' | 'identity' | 'inDomainModel'> {
-  /** The Resources the viewer sees that carry the identity too, with the field that carries it. */
-  resources: { id: string; displayName: string; level: number; field: string }[];
+  /**
+   * The cardinality of its relation type in the Domain Model, for the kind of a relationship (DEC-ED-62); null for a
+   * field mapped as `is` or `performedBy`, a type the Domain Model does not have, or while registry does not answer.
+   */
+  cardinality: RelationCardinality | null;
+  /**
+   * The Resources the viewer sees that carry the identity too, with the field that carries it and how it is mapped
+   * there, its model type and the fields of its Grain, so that the lists of Relationships hold can be told (DEC-ED-50).
+   */
+  resources: { id: string; displayName: string; level: number; field: string; kind: MappingKind; modelType: ModelType | null; grain: string[] }[];
+}
+
+/** What createResources asks outside its database. */
+export interface ResourcesOptions {
+  /**
+   * The cardinality of every relation type of the Domain Model, by name, as registry gives it to catalogue (DEC-ED-62);
+   * a throw, as when registry or the collector does not answer, leaves the cardinalities null.
+   */
+  relationTypes?: () => Promise<ReadonlyMap<string, RelationCardinality>>;
 }
 
 /** A Resource on a Node of the lineage, as the viewer may see it (FR-SR-54). */
@@ -260,9 +268,6 @@ export type EditOutcome =
   | { outcome: 'invalid'; message: string }
   /** A field that changes is one the User may not describe (DEC-PL-03); nothing changed. */
   | { outcome: 'forbidden'; field: CardKey };
-
-/** What adding, changing or removing a Known Gap came to: the gap, or why not. */
-export type GapOutcome = { outcome: 'done'; gap: KnownGap | null } | { outcome: 'not_found' } | { outcome: 'invalid'; message: string };
 
 /** A Resource to add, with what the Data Admin recorded for it, if anything. */
 export interface AddItem {
@@ -348,13 +353,6 @@ export interface Resources {
    * changes is not allowed, as the Permissions of the User say (DEC-PL-03); one sent as it is changes nothing.
    */
   edit(id: string, changes: CardChanges, viewer: Viewer, allowed?: (field: CardKey) => boolean): Promise<EditOutcome>;
-  /** Adds a Known Gap, with who added it and when (FR-RC-21). */
-  addGap(id: string, text: string, scope: GapScope | null, viewer: Viewer): Promise<GapOutcome>;
-  /** Changes the text of one Known Gap; who added it stays. */
-  /** Changes its text and, when given, its scope; without one, its scope stays (FR-RC-24). */
-  changeGap(id: string, gapId: string, text: string, scope: GapScope | null | undefined, viewer: Viewer): Promise<GapOutcome>;
-  /** Removes one Known Gap. */
-  removeGap(id: string, gapId: string, viewer: Viewer): Promise<GapOutcome>;
   /** Writes, changes or removes the Business Descriptions of fields; an empty text removes one (FR-RC-16). */
   describeFields(id: string, descriptions: readonly { field: string; text: string }[], viewer: Viewer): Promise<EditOutcome>;
   /**
@@ -431,28 +429,24 @@ function reliableOf(row: Row, day: string | null): ReliableSince | null {
   return row.reliableSinceFrom === null ? null : { from: row.reliableSinceFrom, day: row.reliableSinceFrom === 'day' ? day : null, why: row.reliableSinceWhy };
 }
 
-/** What Data Hub keeps about a Resource, from its row and its Known Gaps, with its reliable day read as text. */
-function cardOf(row: Row, reliableDay: string | null, knownGaps: KnownGap[]): Card {
+/** What Data Hub keeps about a Resource, from its row and its Notes in force, with its reliable day read as text. */
+function cardOf(row: Row, reliableDay: string | null, notes: Note[]): Card {
   const reliable = reliableOf(row, reliableDay);
   return {
     businessDescription: row.businessDescription,
     intendedUse: row.intendedUse,
     pitfalls: row.pitfalls,
-    knownGaps,
+    notes,
     reliableSince: reliable && { ...reliable, setBy: row.reliableSinceByName, setAt: row.reliableSinceAt },
     dateField: row.dateField,
     keyFields: row.keyFields,
   };
 }
 
-/** The Known Gaps of a Resource, in the order they were added (FR-RC-21). */
-async function gapsOf(from: Database, resourceId: string): Promise<KnownGap[]> {
-  const rows = await from.selectFrom('knownGaps').select(['id', 'text', 'scope', 'addedByName', 'addedAt']).where('resourceId', '=', resourceId).orderBy('id').execute();
-  return rows.map(gapOf);
-}
-
-function gapOf(row: { id: string; text: string; scope: GapScope | null; addedByName: string | null; addedAt: Date | null }): KnownGap {
-  return { id: String(row.id), text: row.text, scope: row.scope, addedBy: row.addedByName, addedAt: row.addedAt };
+/** The Notes of a Resource in force (DEC-RC-40), in the order of the Notes table. */
+async function notesInForce(from: Database, resourceId: string): Promise<Note[]> {
+  const rows = await from.selectFrom('notes').selectAll().where('resourceId', '=', resourceId).where('removedAt', 'is', null).execute();
+  return filterNotes(rows.map(noteOf), { show: 'inForce' }).notes;
 }
 
 /** The Questions and Signals that open a conversation (FR-CV-01): those not closed are open. */
@@ -463,14 +457,15 @@ const ASKING = ['MSG-CNV-01', 'MSG-CNV-03'];
  * Questions and Signals on it, and what the Owner Unit said where the card cannot tell it (DEC-MR-16).
  */
 async function journeyFrom(from: Database, row: Row): Promise<Journey> {
-  const [fields, gaps, mappings, open, records, day] = await Promise.all([
+  const [fields, notes, mappings, open, records, day] = await Promise.all([
     from
       .selectFrom('resourceFields')
       .leftJoin('fieldDescriptions', (join) => join.onRef('fieldDescriptions.resourceId', '=', 'resourceFields.resourceId').onRef('fieldDescriptions.field', '=', 'resourceFields.name'))
       .select(['resourceFields.name', 'fieldDescriptions.text'])
       .where('resourceFields.resourceId', '=', row.id)
       .execute(),
-    from.selectFrom('knownGaps').select((eb) => eb.fn.countAll<string>().as('count')).where('resourceId', '=', row.id).executeTakeFirstOrThrow(),
+    // The Notes not removed: those in its history count as written too (DEC-MR-16).
+    from.selectFrom('notes').select((eb) => eb.fn.countAll<string>().as('count')).where('resourceId', '=', row.id).where('removedAt', 'is', null).executeTakeFirstOrThrow(),
     from.selectFrom('resourceMappings').select((eb) => eb.fn.countAll<string>().as('count')).where('resourceId', '=', row.id).executeTakeFirstOrThrow(),
     from
       .selectFrom('messages')
@@ -493,7 +488,7 @@ async function journeyFrom(from: Database, row: Row): Promise<Journey> {
     fields: fields.map((field) => ({ name: field.name, businessDescription: field.text ?? '' })),
     intendedUse: row.intendedUse,
     pitfalls: row.pitfalls,
-    knownGaps: Number(gaps.count),
+    notes: Number(notes.count),
     reliableSince: reliableOf(row, day.day),
     modelType: row.modelType,
     grain: row.grain,
@@ -503,30 +498,10 @@ async function journeyFrom(from: Database, row: Row): Promise<Journey> {
   });
 }
 
-/**
- * Checks a scope against the fields of the Resource (FR-RC-24): every field it names is one of them. A field the gap
- * named already stays allowed when it left the Resource since, so that its text can still be changed (EC-RC-01). A
- * period names no field (DEC-UX-178). Returns the problem as a sentence when there is one.
- */
-async function scopeProblem(from: Database, resourceId: string, scope: GapScope, before: GapScope | null): Promise<string | null> {
-  const typed = await from.selectFrom('resourceFields').select(['name', 'dataType']).where('resourceId', '=', resourceId).execute();
-  const fields = new Set(typed.map((field) => field.name));
-  const kept = new Set(fieldsOf(before));
-  const unknown = fieldsOf(scope).find((name) => !fields.has(name) && !kept.has(name));
-  if (unknown !== undefined) return `${unknown} is no field of this Resource.`;
-  // The date field of a period holds a date (FR-RC-34); one kept from before may have left the Resource.
-  const on = scope.period?.dateField;
-  const field = on === undefined ? undefined : typed.find((one) => one.name === on);
-  return field && kindOf(field.dataType) !== 'date' ? `${on} holds no date: a period is read on a field of type DATE, DATETIME or TIMESTAMP.` : null;
-}
-
-/** The words of a Known Gap as its Log Entry keeps them: the first 200 characters. */
-const gapWords = (text: string) => (text.length > 200 ? `${text.slice(0, 199)}…` : text);
-
 /** A Business Description is written from 2 · Described on (DEC-MR-10). */
 const DESCRIBED = 2;
 
-export function createResources(db: Kysely<CatalogueDatabase>): Resources {
+export function createResources(db: Kysely<CatalogueDatabase>, options: ResourcesOptions = {}): Resources {
   async function write(trx: Database, resourceId: string, logId: ResourceLogId, params: Record<string, string>, actorId: string | null = null) {
     await trx.insertInto('resourceLog').values({ resourceId, logId, params, actorId }).execute();
   }
@@ -614,6 +589,22 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
           gone: JSON.stringify(gone.map(({ field, role }) => ({ field, role }))),
         });
       }
+    }
+
+    // A Note in force whose conditions name a field the Resource no longer has is removed by Data Hub, and its Owner
+    // Unit is told, once per Artifact Set; a Resource without a Collection has none (DEC-UX-425, FR-RC-54). A field
+    // counts as gone when the Resource lacks it now, whether it left in this run or before, so that a Note that already
+    // held such a condition goes too. To count only the fields that left in this run, test `removed.includes(field)`.
+    // A run that gives the Resource no field at all removes none (EC-RC-02): a removed Note never comes back, and a
+    // Resource without any field is a run that could not read it, not one whose every field left.
+    const lacks = (field: string) => !now.has(field);
+    const goneNotes = fields.length > 0 ? await removeOnGoneFields(trx, row.id, lacks) : [];
+    if (row.collectionId && goneNotes.length > 0) {
+      await tell(trx, row.id, 'MSG-RES-14', {
+        run: runDay,
+        count: String(goneNotes.length),
+        notes: JSON.stringify(goneNotes.map(({ code, title, fields }) => ({ code, title, fields: fields.join(', ') }))),
+      });
     }
 
     const descriptions = [
@@ -1098,7 +1089,7 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
         leftOut,
         details,
         typeState: typeStateOf(row.modelType, typeFields, fields, row.grainSentence),
-        card: cardOf(row, row.reliableDay, await gapsOf(db, id)),
+        card: cardOf(row, row.reliableDay, await notesInForce(db, id)),
         publication:
           row.publishedAt && confirmation
             ? { publishedAt: row.publishedAt, publishedBy: row.publishedBy ?? '', confirmedAt: confirmation.confirmedAt, confirmedBy: confirmation.ownerName }
@@ -1263,9 +1254,8 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
         if (!row) {
           return { outcome: 'not_found' };
         }
-        const gaps = await gapsOf(trx, id);
-        // As it is compared: the gaps by their texts, Reliable Since without who set it and when.
-        const current = { ...cardOf(row, row.reliableDay, gaps), knownGaps: gaps.map((gap) => gap.text), reliableSince: reliableOf(row, row.reliableDay) };
+        // As it is compared: Reliable Since without who set it and when.
+        const current = { ...cardOf(row, row.reliableDay, []), reliableSince: reliableOf(row, row.reliableDay) };
         const changed = CARD_KEYS.filter((key) => changes[key] !== undefined && JSON.stringify(changes[key]) !== JSON.stringify(current[key]));
         const refused = changed.find((key) => !allowed(key));
         if (refused !== undefined) {
@@ -1287,11 +1277,7 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
         if (changed.length === 0) {
           return { outcome: 'edited', changed };
         }
-        if (changes.knownGaps && changes.knownGaps.length > MAX_GAPS) {
-          return { outcome: 'invalid', message: `A Resource has at most ${MAX_GAPS} Known Gaps.` };
-        }
-        const onRow = changed.filter((key) => key !== 'knownGaps');
-        const plain = onRow.filter((key) => key !== 'reliableSince');
+        const plain = changed.filter((key) => key !== 'reliableSince');
         // Reliable Since with who set it and when; cleared, none of it (FR-RC-31).
         const reliable = changed.includes('reliableSince') ? (changes.reliableSince ?? null) : undefined;
         await trx
@@ -1311,102 +1297,10 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
           })
           .where('id', '=', id)
           .execute();
-        for (const key of onRow) {
+        for (const key of changed) {
           await write(trx, id, 'RES-005', { field: key, actor: viewer.name }, viewer.id);
         }
-        if (changes.knownGaps && changed.includes('knownGaps')) {
-          // The whole list, as its texts: a gap whose text stays keeps who added it; the others go, and the new come.
-          const wanted = [...changes.knownGaps];
-          const kept = new Set<string>();
-          for (const gap of gaps) {
-            const place = wanted.indexOf(gap.text);
-            if (place >= 0) {
-              wanted.splice(place, 1);
-              kept.add(gap.id);
-            }
-          }
-          for (const gap of gaps.filter((one) => !kept.has(one.id))) {
-            await trx.deleteFrom('knownGaps').where('id', '=', gap.id).execute();
-            await write(trx, id, 'RES-013', { actor: viewer.name, gap: gapWords(gap.text) }, viewer.id);
-          }
-          for (const text of wanted) {
-            await trx.insertInto('knownGaps').values({ resourceId: id, text, addedBy: viewer.id, addedByName: viewer.name, addedAt: new Date() }).execute();
-            await write(trx, id, 'RES-011', { actor: viewer.name, gap: gapWords(text) }, viewer.id);
-          }
-        }
         return { outcome: 'edited', changed };
-      });
-    },
-
-    async addGap(id, text, scope, viewer) {
-      if (!UUID.test(id)) {
-        return { outcome: 'not_found' };
-      }
-      return db.transaction().execute(async (trx): Promise<GapOutcome> => {
-        const row = await trx.selectFrom('resources').select('id').where('id', '=', id).forUpdate().executeTakeFirst();
-        if (!row) {
-          return { outcome: 'not_found' };
-        }
-        const { count } = await trx.selectFrom('knownGaps').select((eb) => eb.fn.countAll<string>().as('count')).where('resourceId', '=', id).executeTakeFirstOrThrow();
-        if (Number(count) >= MAX_GAPS) {
-          return { outcome: 'invalid', message: `A Resource has at most ${MAX_GAPS} Known Gaps.` };
-        }
-        const narrowed = hasScope(scope) ? scope : null;
-        const problem = narrowed ? await scopeProblem(trx, id, narrowed, null) : null;
-        if (problem) {
-          return { outcome: 'invalid', message: problem };
-        }
-        const added = await trx
-          .insertInto('knownGaps')
-          .values({ resourceId: id, text, scope: narrowed, addedBy: viewer.id, addedByName: viewer.name, addedAt: new Date() })
-          .returning(['id', 'text', 'scope', 'addedByName', 'addedAt'])
-          .executeTakeFirstOrThrow();
-        await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
-        await write(trx, id, 'RES-011', { actor: viewer.name, gap: gapWords(text) }, viewer.id);
-        return { outcome: 'done', gap: gapOf(added) };
-      });
-    },
-
-    async changeGap(id, gapId, text, scope, viewer) {
-      if (!UUID.test(id) || !/^\d{1,18}$/.test(gapId)) {
-        return { outcome: 'not_found' };
-      }
-      return db.transaction().execute(async (trx): Promise<GapOutcome> => {
-        const gap = await trx.selectFrom('knownGaps').select(['text', 'scope']).where('id', '=', gapId).where('resourceId', '=', id).forUpdate().executeTakeFirst();
-        if (!gap) {
-          return { outcome: 'not_found' };
-        }
-        const narrowed = scope === undefined ? gap.scope : hasScope(scope) ? scope : null;
-        const problem = narrowed && scope !== undefined ? await scopeProblem(trx, id, narrowed, gap.scope) : null;
-        if (problem) {
-          return { outcome: 'invalid', message: problem };
-        }
-        const changed = await trx
-          .updateTable('knownGaps')
-          .set({ text, scope: narrowed })
-          .where('id', '=', gapId)
-          .returning(['id', 'text', 'scope', 'addedByName', 'addedAt'])
-          .executeTakeFirstOrThrow();
-        if (gap.text !== text || JSON.stringify(gap.scope) !== JSON.stringify(narrowed)) {
-          await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
-          await write(trx, id, 'RES-012', { actor: viewer.name, gap: gapWords(text) }, viewer.id);
-        }
-        return { outcome: 'done', gap: gapOf(changed) };
-      });
-    },
-
-    async removeGap(id, gapId, viewer) {
-      if (!UUID.test(id) || !/^\d{1,18}$/.test(gapId)) {
-        return { outcome: 'not_found' };
-      }
-      return db.transaction().execute(async (trx): Promise<GapOutcome> => {
-        const gone = await trx.deleteFrom('knownGaps').where('id', '=', gapId).where('resourceId', '=', id).returning('text').executeTakeFirst();
-        if (!gone) {
-          return { outcome: 'not_found' };
-        }
-        await trx.updateTable('resources').set({ updatedAt: new Date() }).where('id', '=', id).execute();
-        await write(trx, id, 'RES-013', { actor: viewer.name, gap: gapWords(gone.text) }, viewer.id);
-        return { outcome: 'done', gap: null };
       });
     },
 
@@ -1524,18 +1418,36 @@ export function createResources(db: Kysely<CatalogueDatabase>): Resources {
           : await db
               .selectFrom('resourceMappings as m')
               .innerJoin('resources as r', 'r.id', 'm.resourceId')
-              .select(['m.identity', 'm.field', 'r.id', 'r.displayName', 'r.level'])
+              .select(['m.identity', 'm.field', 'm.kind', 'r.id', 'r.displayName', 'r.level', 'r.modelType', 'r.grain'])
               .where('m.identity', 'in', identities)
               .where('r.id', '<>', id)
               .where('r.withdrawnAt', 'is', null)
               .$if(scope !== null, (query) => query.where(inScope(scope!)))
               .orderBy(sql`lower(r.display_name)`)
               .execute();
+      // The cardinalities only when a relation needs them; without registry they stay unknown, never guessed.
+      let cardinalities: ReadonlyMap<string, RelationCardinality> = new Map();
+      if (options.relationTypes && mappings.some((mapping) => mapping.kind === 'relation')) {
+        try {
+          cardinalities = await options.relationTypes();
+        } catch {
+          cardinalities = new Map();
+        }
+      }
       return mappings.map((mapping) => ({
         ...mapping,
+        cardinality: mapping.kind === 'relation' && mapping.relationType ? (cardinalities.get(mapping.relationType) ?? null) : null,
         resources: carriers
           .filter((carrier) => carrier.identity === mapping.identity)
-          .map((carrier) => ({ id: carrier.id, displayName: carrier.displayName, level: carrier.level, field: carrier.field })),
+          .map((carrier) => ({
+            id: carrier.id,
+            displayName: carrier.displayName,
+            level: carrier.level,
+            field: carrier.field,
+            kind: carrier.kind,
+            modelType: carrier.modelType,
+            grain: carrier.grain,
+          })),
       }));
     },
 

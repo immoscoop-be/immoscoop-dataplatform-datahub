@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CategoriesResult, DateRangeResult, DisguisedResult, DistributionResult, EdaField, GrainResult, NullsResult, ProbeKey, ResultView, VolumeResult } from '@datahub/contracts/eda';
+  import type { CategoriesResult, DateRangeResult, DisguisedResult, DistributionResult, EdaField, GrainResult, ImpossibleResult, NullsResult, ProbeKey, RelationshipsResult, ResultView, VolumeResult } from '@datahub/contracts/eda';
   import { kindOf } from '@datahub/contracts/model-types';
   import { ICONS, type IconName } from '@datahub/ui/foundations/icons.js';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -147,6 +147,33 @@
     return cells;
   });
   const disguisedFields = $derived((results ?? []).filter((one) => (one.data as DisguisedResult).saysNothing > 0).length);
+  /**
+   * Impossible values (FR-ED-25): in the idea each field it is set on written out, with one value per field that cannot
+   * be, circled: a week that has not begun yet, a count below zero, a channel that does not exist. On a card, in each
+   * field where rows break a rule, the value that breaks it most.
+   */
+  const IDEA_IMPOSSIBLE: Readonly<Record<'text' | 'date' | 'number', { values: string[]; warn: number }>> = {
+    date: { values: ['2026-11-02', '2026-11-09', '2026-11-16', '2026-12-07', '2026-11-16', '2026-11-09'], warn: 3 },
+    number: { values: ['41', '38', '−3', '12', '40', '35'], warn: 2 },
+    text: { values: ['web', 'app', 'web', 'partner', 'tv', 'web'], warn: 4 },
+  };
+  const impossibleCells = $derived.by(() => {
+    const cells = new Map<string, { value: string; warn: boolean }>();
+    if (probe !== 'impossibleValues') return cells;
+    columns.forEach((column, index) => {
+      if (!column.on) return;
+      const idea = IDEA_IMPOSSIBLE[column.date ? 'date' : column.number ? 'number' : 'text'];
+      if (!results) {
+        idea.values.forEach((value, row) => cells.set(`${row}:${index}`, { value, warn: row === idea.warn }));
+        return;
+      }
+      const data = result<ImpossibleResult>(column.name);
+      const most = data && data.broken > 0 ? data.breaking[0] : undefined;
+      if (most) cells.set(`${idea.warn}:${index}`, { value: cellValue(most.value), warn: true });
+    });
+    return cells;
+  });
+  const impossibleFields = $derived((results ?? []).filter((one) => (one.data as ImpossibleResult).broken > 0).length);
   const volume = $derived(results ? results.map((one) => one.data as VolumeResult) : undefined);
   const emptyPeriods = $derived(volume ? volume.reduce((sum, one) => sum + (one.empty?.length ?? 0), 0) : 1);
   const dateColumn = $derived(columns.findIndex((column) => column.on && column.date));
@@ -180,6 +207,15 @@
   const rangeLabels = $derived(range ? [labelOf(range.unit, range.first), labelOf(range.unit, range.last)] : ['w01 2021', 'w47 2026']);
   const late = $derived(range !== undefined && !isUpToDate(range));
 
+  /**
+   * Relationships hold (FR-ED-26): not a table but a flow, as its prototype draws it. Three values of a field flow to
+   * the rows of the list they point to: one finds its one row, one finds none, one finds two. The sides are named by
+   * what they are, never by the Resource or its list (DEC-UX-330). On a card, what it says counts the fields with values
+   * that find no row; a card that never ran says the idea.
+   */
+  const relations = $derived(probe === 'relationshipsHold' ? (results ?? []).map((one) => one.data as RelationshipsResult) : []);
+  const pointingNowhere = $derived(relations.filter((one) => (one.none?.values ?? 0) > 0).length);
+
   const pill: Pill | null = $derived.by(() => {
     switch (probe) {
       case 'grainHolds':
@@ -202,11 +238,17 @@
       case 'disguisedNulls':
         if (!results) return { text: t('eda.draw.disguised.idea'), tone: 'warn' };
         return disguisedFields > 0 ? { text: t('eda.draw.disguised.some', { count: disguisedFields }), tone: 'warn' } : { text: t('eda.draw.disguised.none'), tone: 'fine' };
+      case 'impossibleValues':
+        if (!results) return { text: t('eda.draw.impossible.idea'), tone: 'warn' };
+        return impossibleFields > 0 ? { text: t('eda.draw.impossible.some', { count: impossibleFields }), tone: 'warn' } : { text: t('eda.draw.impossible.none'), tone: 'fine' };
       case 'dateRange':
         if (!results) return { text: t('eda.draw.dateRange.idea'), tone: 'fine' };
         if (!range) return null;
         if (range.last === null) return { text: t('eda.draw.dateRange.none'), tone: 'warn' };
         return late ? { text: t('eda.draw.dateRange.behind', { periods: periodsOf(range.unit, range.behind) }), tone: 'warn' } : { text: t('eda.draw.dateRange.upToDate'), tone: 'fine' };
+      case 'relationshipsHold':
+        if (relations.length === 0) return { text: t('eda.draw.rel.idea'), tone: 'warn' };
+        return pointingNowhere > 0 ? { text: t('eda.draw.rel.nowhere', { count: pointingNowhere }), tone: 'warn' } : { text: t('eda.draw.rel.allFound'), tone: 'fine' };
       default:
         return null;
     }
@@ -240,6 +282,44 @@
         <line class="hatch-line" x1="0" y1="0" x2="0" y2="5" />
       </pattern>
     </defs>
+    {#if probe === 'relationshipsHold'}
+      <g transform="translate(0,9)">
+        <text class="side" x="78" y="18" text-anchor="end">{t('eda.draw.rel.here')}</text>
+        <text class="side" x="172" y="18">{t('eda.draw.rel.list')}</text>
+        <line class="line thin" x1={LEFT} y1="24" x2={LEFT + WIDTH} y2="24" />
+        <g class="a" style:--o={1}>
+          <rect class="c-teal" x="70" y="32" width="8" height="34" rx="1.5" />
+          <rect class="warned" x="70" y="80" width="8" height="10" rx="1.5" />
+          <rect class="warned" x="70" y="106" width="8" height="20" rx="1.5" />
+          <text class="value" x="64" y="47" text-anchor="end">website</text>
+          <text class="value" x="64" y="86.5" text-anchor="end">kbc_live_v2</text>
+          <text class="value" x="64" y="114" text-anchor="end">partner</text>
+        </g>
+        <g class="a" style:--o={2}>
+          <rect class="c-teal" x="164" y="32" width="8" height="34" rx="1.5" />
+          <rect class="c-teal" x="164" y="104" width="8" height="20" rx="1.5" />
+          <rect class="c-teal" x="164" y="128" width="8" height="20" rx="1.5" />
+          <text class="value other" x="177" y="51.5">website</text>
+          <text class="value other" x="177" y="116.5">partner, 2023</text>
+          <text class="value other" x="177" y="140.5">partner, 2025</text>
+        </g>
+        <g class="a" style:--o={3}><path class="flow" d="M78,32 C121,32 121,32 164,32 L164,66 C121,66 121,66 78,66 Z" /></g>
+        <g class="a" style:--o={4}>
+          <path class="flow warned" d="M78,80 C121,80 121,80 164,80 L164,90 C121,90 121,90 78,90 Z" />
+          <rect class="nowhere" x="164" y="77" width="8" height="16" rx="1.5" />
+          <text class="no-row" x="177" y="87.5">{t('eda.draw.rel.noRow')}</text>
+        </g>
+        <g class="a" style:--o={5}>
+          <path class="flow warned" d="M78,106 C121,106 121,104 164,104 L164,124 C121,124 121,126 78,126 Z" />
+          <path class="flow warned" d="M78,106 C121,106 121,128 164,128 L164,148 C121,148 121,126 78,126 Z" />
+        </g>
+        <g class="a" style:--o={6}>
+          <text class="finds" x="64" y="55" text-anchor="end">{t('eda.draw.rel.findsOne')}</text>
+          <text class="finds warn" x="64" y="94.5" text-anchor="end">{t('eda.draw.rel.findsNone')}</text>
+          <text class="finds warn" x="64" y="122" text-anchor="end">{t('eda.draw.rel.findsTwo')}</text>
+        </g>
+      </g>
+    {:else}
     <g>
       <rect class="paper" x={LEFT} y="28" width={WIDTH} height="132" />
       {#each [1, 2, 3] as column (column)}<line class="line" x1={LEFT + COLUMN * column} y1="28" x2={LEFT + COLUMN * column} y2="160" />{/each}
@@ -269,6 +349,11 @@
               <!-- A cell that looks filled but says nothing: its value written, or nothing in it. -->
               <text class="said" x={center(index)} y={top(row) + 5.34} text-anchor="middle">{disguisedCells.get(`${row}:${index}`)}</text>
             {:else if probe === 'disguisedNulls' && column.on}
+              <rect class={index % 2 === 0 ? 'c-teal' : 'c-magenta'} x={center(index) - 13} y={top(row)} width="26" height="6" rx="3" />
+            {:else if probe === 'impossibleValues' && impossibleCells.has(`${row}:${index}`)}
+              {@const cell = impossibleCells.get(`${row}:${index}`)}
+              <text class="written" class:warn={cell?.warn} class:small={column.date} x={center(index)} y={top(row) + 5.6} text-anchor="middle">{cell?.value}</text>
+            {:else if probe === 'impossibleValues' && column.on}
               <rect class={index % 2 === 0 ? 'c-teal' : 'c-magenta'} x={center(index) - 13} y={top(row)} width="26" height="6" rx="3" />
             {:else if probe === 'volumeOverTime' && index === (dateColumn >= 0 ? dateColumn : 0)}
               <text class="period" x={center(index)} y={top(row) + 5.8} text-anchor="middle">w{11 + row}</text>
@@ -311,11 +396,19 @@
           <rect class="disguised" x={center(index) - 25} y={top(row) - 4} width="50" height="14" rx="3" />
         {/each}
       </g>
+    {:else if probe === 'impossibleValues'}
+      <g class="a" style:--o={8}>
+        {#each [...impossibleCells].filter(([, cell]) => cell.warn) as [cell] (cell)}
+          {@const [row, index] = cell.split(':').map(Number) as [number, number]}
+          <rect class="finding" x={center(index) - 25} y={top(row) - 4} width="50" height="14" rx="4" />
+        {/each}
+      </g>
     {:else if probe === 'distributionOfNumbers'}
       <g class="a" style:--o={8}>
         <line class="median" x1={center(numberColumn) - 10} y1="52" x2={center(numberColumn) - 10} y2="160" />
         <line class="mean" x1={center(numberColumn) - 6} y1="52" x2={center(numberColumn) - 6} y2="160" />
       </g>
+    {/if}
     {/if}
     {#if pill}
       <g class="a" style:--o={10}>
@@ -357,8 +450,21 @@
   .empty { fill: none; stroke: var(--signal-warn); stroke-width: 1.2; stroke-dasharray: 2 2; }
   .said { font-family: var(--font-mono); font-size: 6.5px; font-weight: var(--weight-semibold); fill: var(--text-primary); }
   .disguised { fill: none; stroke: var(--signal-warn); stroke-width: 1.2; stroke-dasharray: 3 2; }
+  .written { font-family: var(--font-mono); font-size: 7.6px; fill: var(--text-primary); }
+  .written.small { font-size: 6.4px; }
+  .written.warn { font-weight: var(--weight-semibold); fill: var(--signal-warn); }
   .median { stroke: var(--text-primary); stroke-width: 1.4; }
   .mean { stroke: var(--col-teal-ink); stroke-width: 1.4; stroke-dasharray: 3 2; }
+  .side { font-size: 7px; font-weight: var(--weight-medium); fill: var(--text-primary); }
+  .value { font-family: var(--font-mono); font-size: 6.6px; fill: var(--text-primary); }
+  .value.other { fill: var(--text-secondary); }
+  rect.warned { fill: var(--signal-warn); }
+  .flow { fill: var(--col-teal); fill-opacity: .25; }
+  .flow.warned { fill: var(--signal-warn); fill-opacity: .3; }
+  .nowhere { fill: color-mix(in srgb, var(--signal-warn) 14%, var(--surface-solid)); stroke: var(--signal-warn); stroke-width: 1; stroke-dasharray: 2.5 1.8; }
+  .no-row { font-size: 6.8px; font-weight: var(--weight-medium); fill: var(--text-primary); }
+  .finds { font-size: 5.8px; fill: var(--text-muted); }
+  .finds.warn { font-weight: var(--weight-medium); fill: var(--signal-warn); }
   .pill.warn { fill: color-mix(in srgb, var(--signal-warn) 14%, var(--surface-solid)); }
   .pill.fine { fill: color-mix(in srgb, var(--col-teal-ink) 14%, var(--surface-solid)); }
   .pill.judge { fill: color-mix(in srgb, var(--col-slate) 14%, var(--surface-solid)); }

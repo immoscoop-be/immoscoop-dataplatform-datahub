@@ -24,7 +24,7 @@ export const SHOWS = { ui: { resourceUri: VIEW_URI } };
 
 /**
  * A tool only the MCP App calls, never Claude: the buttons of the User to approve a run, send a Request, publish
- * (DEC-CL-07) and read a result of the EDA (DEC-ED-29), and the rows of a result shown in a card only (FR-CL-28).
+ * (DEC-CL-07) and mark a result of the EDA Seen (DEC-ED-29), and the rows of a result shown in a card only (FR-CL-28).
  */
 export const APP_ONLY = { ui: { resourceUri: VIEW_URI, visibility: ['app'] } };
 

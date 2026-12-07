@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { answer, attempt, firstSentence, levelName, plain, refusal } from './answers.js';
 import { rangesOf } from '@datahub/contracts';
-import { type GapScope, gapScopeSchema } from '@datahub/contracts/gaps';
 import type { FieldOfType, ModelType, TypeField } from '@datahub/contracts/model-types';
 import { dateFieldOf, reliableSinceSchema } from '@datahub/contracts/reliable';
 import { APP_ONLY, bytes, type Context, READ, SHARE, SHOWS, WRITE } from './context.js';
@@ -11,6 +10,8 @@ import { CARD_RULE, cardAnswer, notInClaude, runShape, shapeOf, shapeText } from
 import { type SummaryFacts, summaryParts, summaryText } from './summary.js';
 import type { Journey } from '@datahub/contracts/journey';
 import { checklist, type JourneyResource, journeyTools } from './journey.js';
+import { noteLine, noteTools } from './notes.js';
+import type { Note } from '@datahub/contracts/notes';
 
 /** A Resource as a Collection lists it. */
 interface Item {
@@ -233,6 +234,8 @@ export function resourceTools(context: Context): void {
         };
       }),
       ...(leftOut.length ? { leftOut: leftOut.filter((field) => !field.name.includes('.')).map((field) => field.name) } : {}),
+      // Its Notes in force, one line each with their Note Code, to read before querying it (FR-RC-47).
+      notes: (Array.isArray(resource.card.notes) ? (resource.card.notes as Note[]) : []).map(noteLine),
       size: resource.storage?.size ?? null,
       // Whether the User may change or publish it, so that Claude knows what to offer (FR-CL-07).
       mayChange: resource.mayChange,
@@ -304,7 +307,7 @@ export function resourceTools(context: Context): void {
     {
       title: 'Read a Resource',
       description:
-        'The Summary of a Resource, the general instruction on it, first: everything Data Hub knows about it in the order to read it, each part with its weight (Read first, Before you query, When interpreting results, Context), among them the Q&A of its Owner and the Data Team. Then its fields, one line each: name, type, partition or cluster column, and its description. Read it before you query the Resource, and follow its weights. With describe true, for the work of an Owner, also the Resource Card as data: the texts as they are now, to pass as before, the Known Gaps with their IDs, and the description from dbt next to the Business Description of every field.',
+        'The Summary of a Resource, the general instruction on it, first: everything Data Hub knows about it in the order to read it, each part with its weight (Read first, Before you query, When interpreting results, Context), among them the Q&A of its Owner and the Data Team. Then its fields, one line each: name, type, partition or cluster column, and its description. Its Notes in force are in the Summary, one line each with their Note Code: read them before you query, and read one in full with get_note. Read it before you query the Resource, and follow its weights. With describe true, for the work of an Owner, also the Resource Card as data: the texts as they are now, to pass as before, its Notes in force, and the description from dbt next to the Business Description of every field.',
       inputSchema: {
         id,
         describe: z.boolean().optional().describe('True when you will change what Data Hub keeps about it: adds the Resource Card as data.'),
@@ -406,7 +409,13 @@ export function resourceTools(context: Context): void {
   const card = {
     businessDescription: z.string().max(4000).optional().describe('The Business Description of the table, next to the one from dbt, in Markdown.'),
     intendedUse: z.string().max(2000).optional().describe('What it is meant for, in Markdown (FR-RC-23).'),
-    pitfalls: z.string().max(2000).optional().describe('Where it trips people up, in Markdown (FR-RC-23).'),
+    pitfalls: z
+      .string()
+      .max(4000)
+      .optional()
+      .describe(
+        'Its pitfalls, one text in Markdown (DEC-RC-45): where it trips people up when they read it without knowing, each a way it is misread and what to do instead, such as a list. A pitfall stays true even when every row is right; what holds for some rows or fields only is a Note, written with add_note. An empty text removes them.',
+      ),
     reliableSince: reliableSinceSchema
       .nullable()
       .optional()
@@ -424,7 +433,7 @@ export function resourceTools(context: Context): void {
   const CARD_NAMES: Record<keyof typeof card, string> = {
     businessDescription: 'the Business Description',
     intendedUse: 'intended use',
-    pitfalls: 'pitfalls',
+    pitfalls: 'the pitfalls',
     reliableSince: 'Reliable since',
     dateField: 'its Date Field',
     keyFields: 'key fields',
@@ -463,7 +472,8 @@ export function resourceTools(context: Context): void {
           if (before) {
             const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
             const now = (key: string) => resource.card[key];
-            const moved = Object.entries(before).filter(([key, value]) => JSON.stringify(comparable(key, now(key))) !== JSON.stringify(comparable(key, value)));
+            // Only what this tool writes is compared: Notes have tools of their own (DEC-RC-41).
+            const moved = Object.entries(before).filter(([key, value]) => key in writable && JSON.stringify(comparable(key, now(key))) !== JSON.stringify(comparable(key, value)));
             if (moved.length > 0) {
               return refusal(
                 `Changed since you showed it, by someone else: ${moved.map(([key]) => `${key} is now ${JSON.stringify(now(key) ?? null)}`).join('; ')}. Show the User the new text, and ask again before you write.`,
@@ -476,93 +486,8 @@ export function resourceTools(context: Context): void {
     );
   }
 
-  // The Known Gaps one at a time, each with its scope, through the routes of the web app: a gap keeps who added it
-  // when its text or scope changes (DEC-CL-20, FR-CL-34).
-  if (permits.gaps) {
-    interface Gap {
-      id: string;
-      text: string;
-      scope: GapScope | null;
-      addedBy?: string | null;
-      addedAt?: string | null;
-    }
-    const gapId = z.string().min(1).describe('The ID of the Known Gap, from card.knownGaps of get_resource.');
-    const scope = gapScopeSchema
-      .nullable()
-      .optional()
-      .describe(
-        'Where the gap holds, each part optional and combined as they apply: period {from, to} as YYYY-MM-DD, one side null when it is open, both the same day for one day, and dateField, optional, the date field it holds on when it is another than the Date Field of the Resource, such as when rows were loaded; fields, the fields that are empty or unreliable in it; rows, the rows it holds for: {field, is: "oneOf", values} or {field, is: "empty"}. Propose one from what you found in the data. null takes it away.',
-      );
-    const gapsOf = async (resourceId: string) => {
-      const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
-      return (resource.card.knownGaps ?? []) as Gap[];
-    };
-    const shown = (gap: Gap) => ({ text: gap.text, scope: gap.scope ?? null });
-    const TEST = 'A Known Gap is in the data itself: it would go away if the data were repaired. How the data is misread is a pitfall, written with update_resource_card.';
-
-    server.registerTool(
-      'add_known_gap',
-      {
-        title: 'Add a Known Gap',
-        description: `Adds one Known Gap to a Resource the User may describe: what is missing from its data, or holds only in part, and why, with the scope where it holds, written in English (FR-CL-43). ${TEST} Show the User the text and the scope first, and call this only once they agree.`,
-        inputSchema: { id, text: z.string().min(1).max(1000).describe('What is missing, or holds only in part, and why, in plain text.'), scope },
-        annotations: WRITE,
-      },
-      ({ id: resourceId, text, scope: where }) =>
-        attempt(async () => {
-          const { gap } = await hub.send<{ gap: Gap }>('catalogue', 'POST', `/resources/${enc(resourceId)}/gaps`, { text, ...(where === undefined ? {} : { scope: where }) });
-          return answer({ added: gap, page: hub.page(pages.resource(resourceId, 'gaps')) }, 'Added, with your name.');
-        }),
-    );
-
-    server.registerTool(
-      'change_known_gap',
-      {
-        title: 'Change a Known Gap',
-        description:
-          'Changes the text or the scope of one Known Gap of a Resource the User may describe, by its ID from get_resource with describe true, its text in English (FR-CL-43); who added it stays. Leave out the text to keep it, the scope to keep it, or pass null to take the scope away. Show the User the change first, and call this only once they agree. Pass in before the gap as you showed it.',
-        inputSchema: {
-          id,
-          gap: gapId,
-          text: z.string().min(1).max(1000).optional().describe('Its new text; left out, it stays.'),
-          scope,
-          before: z.object({ text: z.string(), scope: z.unknown().optional() }).optional().describe('The gap as you showed it to the User, before the change.'),
-        },
-        annotations: WRITE,
-      },
-      ({ id: resourceId, gap: which, text, scope: where, before }) =>
-        attempt(async () => {
-          if (text === undefined && where === undefined) return refusal('Name a new text, a new scope, or both.');
-          const found = (await gapsOf(resourceId)).find((gap) => gap.id === which);
-          if (!found) return refusal('This Resource has no such Known Gap. Read it again with get_resource.');
-          if (before && JSON.stringify(shown(found)) !== JSON.stringify({ text: before.text, scope: before.scope ?? null })) {
-            return refusal(`Changed since you showed it, by someone else: it is now ${JSON.stringify(shown(found))}. Show the User the gap as it is, and ask again before you write.`);
-          }
-          const { gap } = await hub.send<{ gap: Gap }>('catalogue', 'PATCH', `/resources/${enc(resourceId)}/gaps/${enc(which)}`, { text: text ?? found.text, ...(where === undefined ? {} : { scope: where }) });
-          return answer({ changed: gap, page: hub.page(pages.resource(resourceId, 'gaps')) }, 'Changed; who added it stays.');
-        }),
-    );
-
-    server.registerTool(
-      'remove_known_gap',
-      {
-        title: 'Remove a Known Gap',
-        description: 'Removes one Known Gap of a Resource the User may describe, by its ID from get_resource with describe true. Ask the User first, and pass in before its text as you showed it.',
-        inputSchema: { id, gap: gapId, before: z.string().optional().describe('The text of the gap as you showed it to the User.') },
-        annotations: WRITE,
-      },
-      ({ id: resourceId, gap: which, before }) =>
-        attempt(async () => {
-          if (before !== undefined) {
-            const found = (await gapsOf(resourceId)).find((gap) => gap.id === which);
-            if (!found) return refusal('This Resource has no such Known Gap. Read it again with get_resource.');
-            if (found.text !== before) return refusal(`Changed since you showed it, by someone else: it now reads ${JSON.stringify(found.text)}. Show the User the gap as it is, and ask again.`);
-          }
-          await hub.send('catalogue', 'DELETE', `/resources/${enc(resourceId)}/gaps/${enc(which)}`);
-          return answer({ removed: which, page: hub.page(pages.resource(resourceId, 'gaps')) }, 'Removed.');
-        }),
-    );
-  }
+  // The Notes of a Resource, one at a time: listed and read by whoever sees it, written for its Owner Unit and the Data Team (DEC-RC-41).
+  noteTools(context);
 
   if (permits.fields) {
     server.registerTool(
@@ -675,7 +600,10 @@ export function resourceTools(context: Context): void {
                 : !ready
                   ? `It is not ready to publish: still open, ${checks.open.map((step) => `${step.name} (${step.what})`).join('; ')}. Do not ask the User to publish: take them through these steps with guide_owner_journey first (DEC-CL-17).`
                   : `The publication is shown to the User, with the whole card read back. Only they can publish it, by ticking the declaration in the window; you cannot. If they see no window, they publish it on its page: ${resource.page}`;
-          return answer({ view: 'publish', resource, ready, checks }, note);
+          // The pitfalls read back as one text, the Notes in force one line each, with their Note Code (DEC-RC-45).
+          const pitfalls = typeof resource.card.pitfalls === 'string' ? resource.card.pitfalls : '';
+          const notes = (Array.isArray(resource.card.notes) ? (resource.card.notes as Note[]) : []).map(noteLine);
+          return answer({ view: 'publish', resource, ready, checks, readBack: { pitfalls, notes } }, note);
         }),
     );
 

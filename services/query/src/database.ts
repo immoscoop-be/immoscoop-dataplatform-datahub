@@ -1,3 +1,4 @@
+import type { EdaOrigin } from '@datahub/contracts/eda';
 import type { ColumnType, Generated } from 'kysely';
 import type { Parameter } from './parameters.js';
 
@@ -107,6 +108,10 @@ export interface QueryDatabase {
     sqlChangedById: Generated<string | null>;
     sqlChangedByName: Generated<string | null>;
     sqlChangedAt: Generated<Date | null>;
+    /** Opened from the EDA: where it came from, said under its question (DEC-ED-44, DEC-ED-47); null otherwise. */
+    fromEda: ColumnType<EdaOrigin | null, string | null | undefined, string | null>;
+    /** Opened from the EDA: its Resource, EDA-Probe, field and finding, one query each (DEC-ED-43, TR-ED-13). */
+    edaKey: ColumnType<string | null, string | null | undefined, string | null>;
   };
   /** One row per Lens: a query with its Parameters, in a Collection (DEC-LE-06, DEC-CO-20). */
   lenses: {
@@ -221,6 +226,8 @@ export interface QueryDatabase {
     deletedById: ColumnType<string | null, string | null | undefined, string | null>;
     deletedByName: ColumnType<string | null, string | null | undefined, string | null>;
     deletedReason: ColumnType<string | null, string | null | undefined, string | null>;
+    /** The Project of the EDA of this Resource, by its ID in catalogue, made by Data Hub (DEC-ED-43); null otherwise. */
+    edaOf: ColumnType<string | null, string | null | undefined, string | null>;
   };
   /** Who is in a Project, and who added them (FR-SR-65). */
   projectMembers: {

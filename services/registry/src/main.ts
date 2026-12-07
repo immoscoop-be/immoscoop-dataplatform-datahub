@@ -58,6 +58,8 @@ const app = await buildApp({
     reading,
     // The column types of a table for catalogue, from BigQuery, as the ingest job reads them (DEC-AR-13).
     schemas: createTableSchemas(accessToken),
+    // The cardinality of the relation types, for the kind of a relationship of the EDA (DEC-ED-62).
+    domainModel,
     serviceCallers: createServiceCallerVerifier({
       audience: registryUrl,
       serviceAccounts: [required('DATAHUB_CATALOGUE_SERVICE_ACCOUNT')],

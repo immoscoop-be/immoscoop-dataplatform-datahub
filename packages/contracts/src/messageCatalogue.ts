@@ -99,6 +99,19 @@ const TYPE_FIELDS_GONE: MessageItem = {
   },
 };
 
+/** A Note Data Hub removed, as a field of its conditions left its Resource (DEC-UX-425). */
+const NOTE_GONE: MessageItem = {
+  fields: [
+    { name: 'code', type: 'name', about: 'Its Note Code, which stays taken' },
+    { name: 'title', type: 'text', about: 'Its title' },
+    { name: 'fields', type: 'name', about: 'The fields of its conditions that left the Resource, by their names before, joined by a comma' },
+  ],
+  text: {
+    nl: { plain: '{code} op {fields}: {title}', rich: '- `{code}` op `{fields}`: {title}' },
+    en: { plain: '{code} on {fields}: {title}', rich: '- `{code}` on `{fields}`: {title}' },
+  },
+};
+
 /** One thing a User gains or loses with another Permission group, a line as identity writes it (FR-PL-12). */
 const CHANGE_LINE: MessageItem = {
   fields: [{ name: 'line', type: 'text', about: 'One thing, as identity writes it' }],
@@ -328,12 +341,19 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
     subjects: ['resource', 'lens', 'query'],
     from: 'dataTeam',
     to: ['writer', 'joiners', 'author'],
-    when: 'A member of the Data Team accepts or refuses a Request (MSG-LEN-01, MSG-LEN-03, MSG-QRY-01, MSG-RES-10). The decision is its reply.',
+    when: 'A member of the Data Team accepts or refuses a Request (MSG-LEN-01, MSG-LEN-03, MSG-QRY-01, MSG-RES-10, MSG-RES-12). The decision is its reply.',
     status: 'Implemented',
-    sources: ['FR-CV-08', 'FR-LE-09', 'DEC-SR-29', 'DEC-SR-36', 'FR-CV-17'],
+    sources: ['FR-CV-08', 'FR-LE-09', 'DEC-SR-29', 'DEC-SR-36', 'FR-CV-17', 'DEC-ED-60'],
     parameters: [
       { name: 'outcome', type: 'choice', about: 'The decision', values: ['accepted', 'refused'] },
       { name: 'text', type: 'text', about: 'The reason; needed for a refusal', optional: true },
+      {
+        name: 'about',
+        type: 'choice',
+        about: 'What a Request on a Resource asked: a description from dbt corrected (MSG-RES-10), or a list of an Entity (MSG-RES-12)',
+        values: ['description', 'list'],
+        optional: true,
+      },
     ],
     text: {
       nl: {
@@ -343,7 +363,7 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
           '',
           '> {text}',
           '',
-          '{outcome, select, accepted {{subjectKind, select, lens {De lens is gepubliceerd.} resource {De beschrijving wordt aangepast in dbt.} other {De query mag draaien.}}} other {{subjectKind, select, lens {De lens blijft ongepubliceerd: pas hem aan en stuur hem opnieuw.} resource {De beschrijving blijft zoals ze is.} other {De query draait niet: laat hem minder lezen en draai hem opnieuw.}}}}',
+          '{outcome, select, accepted {{subjectKind, select, lens {De lens is gepubliceerd.} resource {{about, select, list {Het datateam voegt een lijst toe of zet er een voor de aanvrager open; Data Hub sluit de aanvraag zodra ze er is.} other {De beschrijving wordt aangepast in dbt.}}} other {De query mag draaien.}}} other {{subjectKind, select, lens {De lens blijft ongepubliceerd: pas hem aan en stuur hem opnieuw.} resource {{about, select, list {Er komt geen lijst: het veld blijft buiten de EDA-Probe.} other {De beschrijving blijft zoals ze is.}}} other {De query draait niet: laat hem minder lezen en draai hem opnieuw.}}}}',
         ),
       },
       en: {
@@ -353,7 +373,7 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
           '',
           '> {text}',
           '',
-          '{outcome, select, accepted {{subjectKind, select, lens {The lens is published.} resource {The description is to be corrected in dbt.} other {The query may run.}}} other {{subjectKind, select, lens {The lens stays unpublished: change it and send it again.} resource {The description stays as it is.} other {The query does not run: make it read less and run it again.}}}}',
+          '{outcome, select, accepted {{subjectKind, select, lens {The lens is published.} resource {{about, select, list {The data team adds a list or opens one to its writer; Data Hub closes the request once it is there.} other {The description is to be corrected in dbt.}}} other {The query may run.}}} other {{subjectKind, select, lens {The lens stays unpublished: change it and send it again.} resource {{about, select, list {No list comes: the field stays out of the EDA-Probe.} other {The description stays as it is.}}} other {The query does not run: make it read less and run it again.}}}}',
         ),
       },
     },
@@ -1189,6 +1209,189 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
       field: 'lead_count',
       run: '2026-11-27',
       after: 'How many credit leads went to KBC that week from this source. Someone who applies twice counts twice.',
+    },
+  },
+
+  {
+    id: 'MSG-RES-12',
+    title: 'A list of an Entity is asked for',
+    kind: 'request',
+    subjects: ['resource'],
+    from: 'user',
+    to: ['dataTeam', 'owner'],
+    when: 'On Relationships hold, a field mapped to an Entity finds no Resource that lists that Entity among those its User may see, and the User presses Ask the Data Team and sends the form (DEC-ED-60, FR-ED-26).',
+    per: 'One per writer, Resource and identity while it is open, waiting or accepted: sending again gives that one back.',
+    status: 'Implemented',
+    sources: ['FR-ED-26', 'DEC-ED-60'],
+    parameters: [
+      { name: 'field', type: 'name', about: 'The field of the Resource that Relationships hold matches against a list' },
+      { name: 'identity', type: 'name', about: 'What the field is mapped to, as entity.identifier, such as office.officeId' },
+      { name: 'entity', type: 'name', about: 'The Entity of that identity, such as office: the rows of the list asked for' },
+    ],
+    text: {
+      nl: {
+        plain: lines('{writer} vraagt het datateam een lijst van {entity}, om {field} van {subject} mee te vergelijken.', '“{text}”'),
+        rich: lines(
+          '**{writer} vraagt het datateam een lijst van `{entity}`**',
+          '',
+          '> {text}',
+          '',
+          '- Relationships hold legt `{field}` van {subject}, gekoppeld aan `{identity}`, naast een resource met één rij per `{entity}`: {writer} ziet er geen.',
+          '',
+          'Het datateam antwoordt met wat het deed: een lijst toegevoegd, er een opengezet voor wie ze vroeg, of dat er geen bestaat. Data Hub sluit de aanvraag zelf zodra er een lijst van `{entity}` is voor wie ze vroeg.',
+        ),
+      },
+      en: {
+        plain: lines('{writer} asks the data team for a list of {entity}, to match {field} of {subject} against.', '“{text}”'),
+        rich: lines(
+          '**{writer} asks the data team for a list of `{entity}`**',
+          '',
+          '> {text}',
+          '',
+          '- Relationships hold matches `{field}` of {subject}, mapped to `{identity}`, against a resource with one row per `{entity}`: {writer} sees none.',
+          '',
+          'The data team answers with what it did: a list added, one opened to who asked, or that none exists. Data Hub closes the request itself once a list of `{entity}` is there for who asked.',
+        ),
+      },
+    },
+    learningCard: { fit: 'byWriter', why: 'Its writer says what the EDA needs; Data Hub fills it in from the field and its mapping, and the Data Team can add a card to its answer.' },
+    action: {
+      asks: 'decide',
+      of: ['dataTeam'],
+      what: 'A member of the Data Team adds a Resource that lists the Entity to a Collection, or has the Owner of one let the writer see it, and accepts; or refuses, with why, when none exists. The Owner of the Resource is told, and asked nothing (DEC-ED-60).',
+      buttons: [
+        { label: OPEN_IN_CONTEXT.label, opens: 'The page of the Resource, with the Request in a floating window over it (FR-CV-09)' },
+        { ...ACCEPT, opens: 'Decides in the floating window: a list is added or opened to its writer' },
+        { ...REFUSE, opens: 'Decides in the floating window, after a reason, which is needed for a refusal: no list comes' },
+      ],
+      states: ['waiting', 'accepted', 'refused', 'listed'],
+      done: 'The decision is its reply (MSG-CNV-05), which notifies its writer. Once a Resource that lists the Entity is there for its writer, while it waits or once accepted, Data Hub closes it itself (MSG-RES-13); until then the field stays out of the run, not covered.',
+    },
+    example: {
+      writer: 'An Claes',
+      subject: 'Credit leads',
+      field: 'office_id',
+      identity: 'office.officeId',
+      entity: 'office',
+      text: 'The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?',
+    },
+  },
+  {
+    id: 'MSG-RES-13',
+    title: 'A list asked for is there',
+    kind: 'dataHub',
+    subjects: ['resource'],
+    from: 'dataHub',
+    to: ['writer'],
+    when: 'A Resource that lists the Entity a Request asked a list of (MSG-RES-12) is there for its writer, while it waits or once it was accepted: Data Hub finds it when its writer opens their Messages, or reads the lists of Relationships hold (DEC-ED-60).',
+    per: 'One per Request: its last reply, which closes it.',
+    status: 'Implemented',
+    sources: ['FR-ED-26', 'DEC-ED-60'],
+    parameters: [
+      { name: 'field', type: 'name', about: 'The field of the Resource that Relationships hold matches against a list' },
+      { name: 'identity', type: 'name', about: 'What the field is mapped to, as entity.identifier' },
+      { name: 'entity', type: 'name', about: 'The Entity of that identity' },
+      { name: 'list', type: 'name', about: 'The Display Name of a Resource that lists it, which its writer sees' },
+    ],
+    text: {
+      nl: {
+        plain: 'Er is een lijst van {entity} voor je: {list}. Relationships hold kan {field} van {subject} er nu mee vergelijken.',
+        rich: lines(
+          '**Er is een lijst van `{entity}` voor je**',
+          '',
+          '{list} heeft één rij per `{identity}`. Data Hub sloot je aanvraag daarmee.',
+          '',
+          '`{field}` van {subject} loopt mee met Opnieuw uitvoeren op Relationships hold.',
+        ),
+      },
+      en: {
+        plain: 'A list of {entity} is there for you: {list}. Relationships hold can now match {field} of {subject} against it.',
+        rich: lines(
+          '**A list of `{entity}` is there for you**',
+          '',
+          '{list} has one row per `{identity}`. Data Hub closed your request with it.',
+          '',
+          '`{field}` of {subject} runs with Run again on Relationships hold.',
+        ),
+      },
+    },
+    learningCard: {
+      fit: 'proposed',
+      card: { number: '3.1.1', title: 'Entities and relations' },
+      why: 'A list of an Entity is a Resource whose rows are that Entity, which a field relates to; the card explains Entities and the relations between them.',
+    },
+    action: {
+      asks: 'nothing',
+      what: 'It tells who sent the Request that a list is there; the field runs on Relationships hold with Run again.',
+      buttons: [OPEN_IN_CONTEXT],
+      done: 'When it is read.',
+    },
+    example: {
+      subject: 'Credit leads',
+      field: 'office_id',
+      identity: 'office.officeId',
+      entity: 'office',
+      list: 'Offices',
+    },
+  },
+  {
+    id: 'MSG-RES-14',
+    title: 'Notes removed as their field left',
+    kind: 'dataHub',
+    subjects: ['resource'],
+    from: 'dataHub',
+    to: ['owner'],
+    when: 'An Artifact Set leaves a Resource in a Collection without a field that a condition of one of its Notes in force names, and Data Hub removes those Notes (DEC-UX-425, FR-RC-54).',
+    per: 'One per Resource and Artifact Set that removed Notes; it names every Note removed.',
+    status: 'Implemented',
+    sources: ['FR-RC-54', 'DEC-UX-425'],
+    parameters: [
+      { name: 'run', type: 'date', about: 'The day of the run of the Source Job' },
+      { name: 'count', type: 'count', about: 'How many Notes Data Hub removed' },
+      { name: 'notes', type: 'list', about: 'Every Note removed, with the fields of its conditions that left', item: NOTE_GONE },
+    ],
+    text: {
+      nl: {
+        plain: 'Data Hub verwijderde {count, plural, one {een note} other {# notes}} van {subject}, omdat de resource een veld van {count, plural, one {haar voorwaarden} other {hun voorwaarden}} verloor: {notes}',
+        rich: lines(
+          '**Data Hub verwijderde {count, plural, one {een note} other {# notes}} van {subject}**',
+          '',
+          'Bij de dbt-run van {run} had de resource geen veld meer dat een voorwaarde van {count, plural, one {deze note} other {deze notes}} noemt:',
+          '',
+          '{notes}',
+          '',
+          'Een verwijderde note blijft in de geschiedenis, met haar code, die voorgoed bezet blijft; ze wordt nooit opnieuw geopend. Geldt een note nog, bijvoorbeeld voor een veld dat hernoemd werd? Schrijf ze dan opnieuw.',
+        ),
+      },
+      en: {
+        plain: 'Data Hub removed {count, plural, one {a note} other {# notes}} of {subject}, as a field of {count, plural, one {its conditions} other {their conditions}} left the resource: {notes}',
+        rich: lines(
+          '**Data Hub removed {count, plural, one {a note} other {# notes}} of {subject}**',
+          '',
+          'At the dbt run of {run}, the resource no longer had a field that a condition of {count, plural, one {this note} other {these notes}} names:',
+          '',
+          '{notes}',
+          '',
+          'A removed note stays in the history, with its code, which stays taken for good; it is never opened again. Does a note still hold, for instance on a field that was renamed? Then write it anew.',
+        ),
+      },
+    },
+    learningCard: {
+      fit: 'proposed',
+      card: { number: 'K5.3', title: 'The Known Gaps of a Resource' },
+      why: 'The Notes took the place of the Known Gaps (DEC-RC-42): the card explains why what is known about the rows of a Resource is written down, and where it shows.',
+    },
+    action: {
+      asks: 'nothing',
+      what: 'It tells the Owner Unit which Notes Data Hub removed and why; a Note that still holds is written anew (DEC-UX-425).',
+      buttons: [OPEN_RESOURCE],
+      done: 'When it is read; a removed Note is never opened again.',
+    },
+    example: {
+      subject: 'Weekly lead volume',
+      run: '2026-12-05',
+      count: 1,
+      notes: [{ code: 'GAP-142', title: 'No source for fair leads before 2025.', fields: 'lead_source' }],
     },
   },
 

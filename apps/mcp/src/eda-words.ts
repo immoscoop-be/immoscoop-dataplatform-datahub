@@ -7,16 +7,25 @@ import type {
   EdaStatus,
   EdaStep,
   GrainResult,
+  ImpossibleResult,
+  ImpossibleRule,
+  ImpossibleWhere,
+  LinkGroup,
   NullsResult,
-  OwnerReading,
+  NullsTile,
   ProbeKey,
   ProbeResult,
   ProbeView,
+  RelationshipKind,
+  RelationshipsResult,
   ResultView,
+  StrangeCase,
   VolumeResult,
+  VolumeV2,
 } from '@datahub/contracts/eda';
 import type { TypeRole } from '@datahub/contracts/model-types';
-import { asksReading, DISGUISED_NINES, headOf } from '@datahub/contracts/eda';
+import type { NoteType } from '@datahub/contracts/notes';
+import { anyValueOf, asksReading, DISGUISED_NINES, filterWords, headOf, isVolumeV2, PROBES } from '@datahub/contracts/eda';
 
 /**
  * The EDA of a Resource in words (FR-ED-15, FR-ED-16): the result of each EDA-Probe Data Hub runs in a sentence, and its
@@ -38,8 +47,14 @@ export const STEP_NAMES: Readonly<Record<EdaStep, string>> = {
 /** Data Hub's reading of a result (FR-ED-11). */
 export const READINGS: Readonly<Record<DataHubReading, string>> = { expected: 'As expected', look: 'Look at this', judge: 'For you to judge' };
 
-/** The reading of the User, given in the MCP App or in Data Hub, never by Claude (DEC-ED-29). */
-export const YOURS: Readonly<Record<OwnerReading, string>> = { expected: 'Expected', known: 'Known', problem: 'A problem' };
+/** The types of a Note as a cell of the EDA names its strongest Note in force (DEC-ED-78). */
+const NOTE_TYPE_NAMES: Readonly<Record<NoteType, string>> = { issue: 'an Issue', gap: 'a Gap', observation: 'an Observation' };
+
+/** The Notes in force written from a result, in words: "2 Notes in force, the strongest an Issue"; '' without one. */
+export function notesText(notes: { strongest: NoteType | null; inForce: number } | null | undefined): string {
+  if (!notes || notes.inForce === 0 || !notes.strongest) return '';
+  return notes.inForce === 1 ? `1 Note in force, ${NOTE_TYPE_NAMES[notes.strongest]}` : `${notes.inForce} Notes in force, the strongest ${NOTE_TYPE_NAMES[notes.strongest]}`;
+}
 
 /** Where an EDA stands (DEC-ED-20). */
 export const STATUS_NAMES: Readonly<Record<EdaStatus, string>> = { inProgress: 'In progress', explored: 'Explored' };
@@ -77,6 +92,10 @@ export function nextWhy(probe: ProbeKey, fields: readonly string[]): string {
       return 'It shows where the weight of the texts among the Key Fields lies: which few values bring most of it.';
     case 'disguisedNulls':
       return 'It finds the values that fill a field but say nothing, such as n/a or 1900-01-01: Gaps that Nulls per Key Field cannot see.';
+    case 'impossibleValues':
+      return `It finds the values that cannot be, such as a date in the future or a negative count, by the rules of ${listed(fields)}: such a value is wrong for certain.`;
+    case 'relationshipsHold':
+      return `It checks that every value of ${listed(fields)} finds exactly one row in the list of its Entity: a value without one points at nothing.`;
     default:
       return '';
   }
@@ -198,11 +217,72 @@ function disguisedSentence(results: readonly ResultView[]): string {
 // ----------------------------------------------------------------------------------------------------------------
 // Volume over time, with empty periods (FR-ED-09)
 
-/** The calmest block it gives, the smallest, of the sum where it has a measure, else of the rows. */
+/** The calmest block it gives, the smallest, of the rows (DEC-ED-81). */
 const smallestOf = (result: VolumeResult) => [...result.units].sort((a, b) => a.days - b.days)[0];
 
-/** The volume of one date in a sentence: its empty periods, its average, and a dip worth a look. */
+/** A week or a month Volume over time counts per, as one that is complete (DEC-ED-120). */
+type Period = 'week' | 'month';
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
+
+/** A month by its name and year, such as `Jul 2025`. */
+const monthName = (start: string) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${start.slice(0, 10)}T00:00:00Z`));
+
+/** A period of a week or a month by its name: `the week of 21 Jul 2025`, or `Jul 2025`. */
+const periodWords = (unit: Period, start: string) => (unit === 'week' ? `the week of ${periodDay(start)}` : monthName(start));
+
+/** A strange case of weeks or months by its periods: `the week of 26 Oct 2026`, `the 2 weeks from 21 Jul 2025 to 28 Jul 2025`. */
+function caseName(unit: Period, one: StrangeCase): string {
+  if (one.from === one.until) return periodWords(unit, one.from);
+  const from = unit === 'week' ? periodDay(one.from) : monthName(one.from);
+  const until = unit === 'week' ? periodDay(one.until) : monthName(one.until);
+  return `the ${number(one.days)} ${unit}s from ${from} to ${until}`;
+}
+
+/** What a strange case holds, in a few words: its rows, or none. */
+const caseRows = (one: StrangeCase) => (one.kind === 'none' ? 'without rows' : `${one.kind}, with ${many(one.rows, 'row', 'rows')}`);
+
+/**
+ * The volume of a date counted per week or per month in sentences (DEC-ED-120): why it is counted per period, its periods
+ * and those without rows, how many rows a period usually has, and its strange cases with the most strange, as the page of
+ * the EDA says them.
+ */
+function periodSentence(result: VolumeV2, unit: Period): string {
+  const parts: string[] = [];
+  const step = result.stepFound;
+  if (step) {
+    const on = unit === 'week' ? `a ${WEEKDAYS[(step.weekday ?? 1) - 1]}` : 'the 1st of a month';
+    const share =
+      step.onStep === step.days
+        ? step.days === 1
+          ? 'its one day with rows is'
+          : `all ${number(step.days)} of its days with rows are`
+        : `${number(step.onStep)} of its ${number(step.days)} days with rows ${step.onStep === 1 ? 'is' : 'are'}`;
+    parts.push(`Counted per ${unit}, as ${share} ${on}.`);
+  }
+  const first = result.periods[0]?.start;
+  const last = result.periods.at(-1)?.start;
+  if (!first || !last) return [...parts, `No ${unit} with rows.`].join(' ');
+  const empty = result.empty.length === 0 ? 'none without rows' : `${number(result.empty.length)} without rows, the first ${periodWords(unit, result.empty[0] as string)}`;
+  parts.push(`${many(result.periods.length, unit, `${unit}s`)} from ${periodWords(unit, first)} to ${periodWords(unit, last)}; ${empty}.`);
+  if (result.usual) {
+    const [low, high] = [number(Math.round(result.usual.p25)), number(Math.round(result.usual.p75))];
+    parts.push(`A ${unit} usually has ${low === high ? low : `${low} to ${high}`} rows.`);
+  }
+  const most = result.strange[0];
+  parts.push(
+    most
+      ? `${many(result.strange.length, 'strange case', 'strange cases')}, ${unit}s or runs of ${unit}s outside the ${unit}s around them; the most strange is ${caseName(unit, most)}, ${caseRows(most)}.`
+      : `No strange case: no ${unit} lies outside the ${unit}s around it.`,
+  );
+  return parts.join(' ');
+}
+
+/**
+ * The volume of one date in a sentence: its empty periods, its average, and a dip worth a look; counted per week or per
+ * month, its step, periods, usual rows and strange cases (DEC-ED-120).
+ */
 export function volumeSentence(result: VolumeResult): string {
+  if (result.unit !== 'day' && isVolumeV2(result)) return periodSentence(result, result.unit);
   const smallest = smallestOf(result);
   const unit = result.unit;
   const first = result.periods[0]?.start;
@@ -225,8 +305,12 @@ function volumeSentences(results: readonly ResultView[]): string {
   const only = results[0];
   if (results.length === 1 && only) return volumeSentence(only.data as VolumeResult);
   const empties = results.reduce((sum, result) => sum + (result.data as VolumeResult).empty.length, 0);
-  const dates = listed(results.map((result) => result.subject));
-  return empties > 0 ? `${many(empties, 'period', 'periods')} without any row, by ${dates}.` : `No period without rows, by ${dates}.`;
+  if (empties === 0) return `No period without rows, by ${listed(results.map((result) => result.subject))}.`;
+  // Per date, so that a date without any empty period is not taken for one that has them.
+  const some = results.filter((result) => (result.data as VolumeResult).empty.length > 0).map((result) => `${number((result.data as VolumeResult).empty.length)} by ${code(result.subject)}`);
+  const none = results.filter((result) => (result.data as VolumeResult).empty.length === 0).map((result) => result.subject);
+  const said = some.length <= 1 ? (some[0] ?? '') : `${some.slice(0, -1).join(', ')} and ${some.at(-1)}`;
+  return `${many(empties, 'period', 'periods')} without any row: ${said}${none.length > 0 ? `; ${listed(none)} ${none.length === 1 ? 'has' : 'have'} none` : ''}.`;
 }
 
 // ----------------------------------------------------------------------------------------------------------------
@@ -241,11 +325,10 @@ export function shapeOf(result: Pick<DistributionResult, 'mean' | 'median'>): 'r
   return 'even';
 }
 
-/** The spread of one field in a sentence, with its tail. */
-function distributionDetail(result: DistributionResult): string {
+/** The spread of one field in a sentence, with its tail; `half` says where its middle lies, for a segment against all rows. */
+function distributionDetail(result: DistributionResult, half = `Half of the rows have up to ${number(result.median)}`): string {
   const base = Math.abs(result.median) > 1e-9 ? Math.abs(result.median) : 1;
   const apart = `${Math.round((Math.abs(result.mean - result.median) / base) * 100)}%`;
-  const half = `Half of the rows have up to ${number(result.median)}`;
   switch (shapeOf(result)) {
     case 'right':
       return `${half}; the mean is ${number(result.mean)}, ${apart} higher, as a few rows bring much: ${percent(result.tail, result.rows)} of them are ${number(result.tailFrom)} or more, up to ${number(result.high)}.`;
@@ -256,21 +339,56 @@ function distributionDetail(result: DistributionResult): string {
   }
 }
 
+/** Whether the middle of a segment lies close to that of all rows: within 15% of the larger median (DEC-ED-71). */
+const closeToAll = (segment: DistributionResult, all: DistributionResult): boolean =>
+  Math.abs(segment.median - all.median) / Math.max(Math.abs(all.median), Math.abs(segment.median), 1e-9) <= 0.15;
+
+/** The result of a number on all rows that a segment is said against (DEC-ED-71). */
+const allOf = (results: readonly ResultView[], segment: DistributionResult): DistributionResult | undefined =>
+  segment.segment ? (results.find((one) => one.subject === segment.segment?.field && !(one.data as DistributionResult).segment)?.data as DistributionResult | undefined) : undefined;
+
+/**
+ * A segment of a number in a sentence (FR-ED-27): where its middle lies against all rows, its own shape, and, where
+ * it differs, how much of the rows and of the tail it holds.
+ */
+function segmentDetail(result: DistributionResult, all: DistributionResult | undefined): string {
+  const filter = result.segment ? filterWords(result.segment.filter) : '';
+  const close = all ? closeToAll(result, all) : true;
+  const against = !all ? '' : close ? `, close to the ${number(all.median)} of all rows` : `, against ${number(all.median)} on all rows`;
+  const share = all && !close ? ` They are ${percent(result.rows, all.rows)} of the rows${all.tail > 0 ? `, and ${percent(result.tail, all.tail)} of the tail` : ''}.` : '';
+  return `${distributionDetail(result, `Half of the rows where ${filter} have up to ${number(result.median)}${against}`)}${share}`;
+}
+
 function distributionSentence(results: readonly ResultView[]): string {
-  const only = results[0];
-  if (results.length !== 1 || !only) {
-    const each = results.map((result) => `${code(result.subject)} median ${number((result.data as DistributionResult).median)}, mean ${number((result.data as DistributionResult).mean)}`);
-    return `${many(results.length, 'number', 'numbers')}, each with a shape of its own: ${each.join('; ')}.`;
+  const fields = results.filter((result) => !(result.data as DistributionResult).segment);
+  // With segments, the one whose middle lies furthest from all rows (DEC-ED-73).
+  const differing = results
+    .flatMap((result) => {
+      const data = result.data as DistributionResult;
+      const all = allOf(results, data);
+      if (!data.segment || !all || data.rows === 0 || closeToAll(data, all)) return [];
+      return [{ data, all, apart: Math.abs(data.median - all.median) / Math.max(Math.abs(all.median), Math.abs(data.median), 1e-9) }];
+    })
+    .sort((one, other) => other.apart - one.apart)[0];
+  const segments = differing?.data.segment
+    ? ` Its segments differ: half of the rows where ${filterWords(differing.data.segment.filter)} have up to ${number(differing.data.median)}, against ${number(differing.all.median)} on all rows${
+        differing.all.tail > 0 ? `; ${percent(differing.data.tail, differing.all.tail)} of the tail of ${code(differing.data.segment.field)} lies there.` : '.'
+      }`
+    : '';
+  const only = fields[0];
+  if (fields.length !== 1 || !only) {
+    const each = fields.map((result) => `${code(result.subject)} median ${number((result.data as DistributionResult).median)}, mean ${number((result.data as DistributionResult).mean)}`);
+    return `${many(fields.length, 'number', 'numbers')}, each with a shape of its own: ${each.join('; ')}.${segments}`;
   }
   const result = only.data as DistributionResult;
   const of = `the median of ${code(only.subject)} is ${number(result.median)}, the mean ${number(result.mean)}`;
   switch (shapeOf(result)) {
     case 'right':
-      return `Most rows bring little, a few bring much: ${of}.`;
+      return `Most rows bring little, a few bring much: ${of}.${segments}`;
     case 'left':
-      return `Most rows bring much, a few bring little: ${of}.`;
+      return `Most rows bring much, a few bring little: ${of}.${segments}`;
     default:
-      return `The values lie around the middle: ${of}.`;
+      return `The values lie around the middle: ${of}.${segments}`;
   }
 }
 
@@ -392,6 +510,158 @@ function dateRangeSentences(results: readonly ResultView[]): string {
 // ----------------------------------------------------------------------------------------------------------------
 // A run, in words and numbers
 
+// ----------------------------------------------------------------------------------------------------------------
+// Impossible values (FR-ED-25)
+
+/**
+ * A rule in words, as the window of a rule says it. The values of only these values and of a condition are values of
+ * the data, ticked from what Data Hub found: they reach Claude only when results may (FR-CL-28).
+ */
+export function ruleWords(rule: ImpossibleRule, values: boolean): string {
+  const what = ((): string => {
+    switch (rule.kind) {
+      case 'notInFuture':
+        return 'not in the future';
+      case 'monday':
+        return 'a Monday';
+      case 'notBefore':
+        return `not before ${periodDay(rule.day)}`;
+      case 'notNegative':
+        return 'not negative';
+      case 'notBelow':
+        return `not below ${number(rule.number)}`;
+      case 'notAbove':
+        return `not above ${number(rule.number)}`;
+      case 'notZero':
+        return 'not zero';
+      case 'wholeNumber':
+        return 'a whole number';
+      case 'onlyValues':
+        return values ? `only ${rule.values.map((value) => JSON.stringify(value)).join(', ')}` : `only ${many(rule.values.length, 'value', 'values')} the Owner ticked`;
+      case 'anyValue':
+        // Its why is the Owner's text, not a value of the data (DEC-ED-57).
+        return `any value can be true: ${JSON.stringify(rule.why)}`;
+    }
+  })();
+  if (!rule.condition) return what;
+  const { kind, field, value } = rule.condition;
+  const shown = values ? (typeof value === 'string' ? JSON.stringify(value) : String(value)) : 'the value the Owner gave';
+  return `${what}, ${kind === 'unless' ? 'unless' : 'only when'} ${code(field)} is ${shown}`;
+}
+
+/** The rules a field breaks, with the rows that break each: the rules no row breaks left out. */
+function brokenRules(result: ImpossibleResult, values: boolean): string {
+  return result.rules
+    .filter((one) => one.broken > 0)
+    .map((one) => `${ruleWords(one.rule, values)} on ${number(one.broken)}`)
+    .join('; ');
+}
+
+/** The result of a field no rule limits: it holds Any value can be true (DEC-ED-57). */
+const isFree = (result: ImpossibleResult): boolean => anyValueOf(result.rules.map((one) => one.rule)) !== undefined;
+
+/**
+ * Where the rows that break a rule lie (TR-ED-15): the value another Key Field holds on all of them, named only when
+ * values may reach Claude (FR-CL-28), and the days of the date of its time role they fall on.
+ */
+function whereWords(where: ImpossibleWhere | null, values: boolean): string {
+  if (!where) return '';
+  const parts: string[] = [];
+  if (where.shared.length > 0) parts.push(`all ${where.shared.map((one) => (values ? `${code(one.field)} ${JSON.stringify(one.value)}` : `the same ${code(one.field)}`)).join(', ')}`);
+  if (where.date && where.first && where.last) {
+    parts.push(where.first === where.last ? `${code(where.date)} ${periodDay(where.first)}` : `${code(where.date)} from ${periodDay(where.first)} to ${periodDay(where.last)}`);
+  }
+  return parts.length > 0 ? ` They lie in ${parts.join(', ')}.` : '';
+}
+
+/** A field of Impossible values in a sentence: no rule limits it, none of its rules broken, or on how many rows, which rules and where. */
+function impossibleFieldSentence(field: string, result: ImpossibleResult, values: boolean): string {
+  const free = anyValueOf(result.rules.map((one) => one.rule));
+  if (free) return `No rule limits ${code(field)}: any value can be true, as the Owner says: ${JSON.stringify(free.why)}.`;
+  if (result.broken === 0) return `${code(field)} breaks none of its rules: ${many(result.filled, 'row has', 'rows have')} a value.`;
+  return `${code(field)} breaks a rule on ${many(result.broken, 'row', 'rows')} of ${number(result.filled)} with a value: ${brokenRules(result, values)}.${whereWords(result.where, values)}`;
+}
+
+function impossibleSentence(results: readonly ResultView[]): string {
+  const data = (result: ResultView) => result.data as ImpossibleResult;
+  const broken = results.filter((result) => data(result).broken > 0);
+  const clean = results.filter((result) => data(result).broken === 0 && !isFree(data(result))).map((result) => result.subject);
+  const free = results.filter((result) => isFree(data(result))).map((result) => result.subject);
+  const first = results[0];
+  const freeSaid = free.length > 0 ? ` No rule limits ${listed(free)}: any value can be true.` : '';
+  if (broken.length === 0 && first) return `No field it is set on has an impossible value: ${many(results.length, 'field', 'fields')}, ${many(data(first).rows, 'row', 'rows')}.${freeSaid}`;
+  const parts = broken.map((result) => impossibleFieldSentence(result.subject, data(result), false));
+  if (clean.length > 0) parts.push(`${listed(clean)} ${clean.length === 1 ? 'breaks' : 'break'} none of ${clean.length === 1 ? 'its' : 'their'} rules.`);
+  return `${parts.join(' ')}${freeSaid}`;
+}
+
+/** What a field of Impossible values holds, by its kind: its first and last day, its lowest and highest, or how many values. */
+function impossibleRange(result: ImpossibleResult): string {
+  if (result.dates) return result.dates.first && result.dates.last ? `${periodDay(result.dates.first)} – ${periodDay(result.dates.last)}` : '–';
+  if (result.numbers) return result.numbers.lowest !== null && result.numbers.highest !== null ? `${number(result.numbers.lowest)} – ${number(result.numbers.highest)}` : '–';
+  if (result.texts) return many(result.texts.values, 'value', 'values');
+  return '–';
+}
+
+/** The kind of a relationship in words (DEC-ED-62). */
+export const RELATIONSHIP_KINDS: Readonly<Record<RelationshipKind, string>> = {
+  manyToOne: 'many to one',
+  oneToMany: 'one to many',
+  oneToOne: 'one to one',
+  manyToMany: 'many to many',
+};
+
+/** The rows of the side whose weight is drawn: the list for a one to many, else the Resource (DEC-ED-63). */
+const weighed = (result: RelationshipsResult) => (result.weight === 'right' ? result.right : result.left);
+
+/** Values with their rows, as `"web" on 12`, only when values may reach Claude (FR-CL-28). */
+const valuesOn = (values: readonly { value: string; rows: number }[]) => values.map((one) => `${JSON.stringify(one.value)} on ${number(one.rows)}`).join(', ');
+
+/** The groups of a side of a many to many by their links, such as `1, 2 and 3–5 links`. */
+function groupsWords(groups: readonly LinkGroup[]): string {
+  const named = groups.map((group) => (group.from === group.to ? `${number(group.from)}` : `${number(group.from)}–${number(group.to)}`));
+  return `${named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}` : (named[0] ?? '–')} ${groups.length === 1 && groups[0]?.from === 1 && groups[0]?.to === 1 ? 'link' : 'links'}`;
+}
+
+/**
+ * A field of Relationships hold in a sentence (FR-ED-26): what it was matched against and how, the values that find no
+ * row or two, the rows of the list never pointed at, and for a many to many how both sides are grouped. The values of
+ * the data are named only when they may reach Claude (FR-CL-28).
+ */
+function relationshipFieldSentence(field: string, result: RelationshipsResult, values: boolean): string {
+  const how = [RELATIONSHIP_KINDS[result.kind], ...(result.relationType ? [result.relationType] : [])].join(', ');
+  const side = weighed(result);
+  const head = `${code(field)} (${how}) against ${result.list.displayName} on ${code(result.list.field)}: ${many(side.values, 'value', 'values')} on ${many(side.rows, 'row', 'rows')}`;
+  const parts: string[] = [];
+  if (result.none.values === 0 && result.twice.values === 0) parts.push('every value finds exactly one row');
+  if (result.none.values > 0) {
+    parts.push(`${many(result.none.values, 'value finds', 'values find')} no row, on ${many(result.none.rows, 'row', 'rows')}${values && result.none.most.length > 0 ? ` (${valuesOn(result.none.most)})` : ''}`);
+  }
+  if (result.twice.values > 0) parts.push(`${many(result.twice.values, 'value finds', 'values find')} two rows or more, on ${many(result.twice.rows, 'row', 'rows')}`);
+  const never =
+    result.never.values > 0
+      ? ` ${many(result.never.values, 'value', 'values')} of the other side ${result.never.values === 1 ? 'is' : 'are'} never pointed at${values && result.never.first.length > 0 ? `, such as ${result.never.first.map((one) => JSON.stringify(one)).join(', ')}` : ''}.`
+      : '';
+  // Recorded as many to one, drawn as one to one where every value occurs once (DEC-ED-62, DEC-ED-64).
+  const drawn = result.drawn !== result.kind ? ` Recorded as ${RELATIONSHIP_KINDS[result.kind]}; in the data every value occurs once.` : '';
+  const many2many = result.many
+    ? ` Grouped by their links: here ${groupsWords(result.many.left)}, in ${result.list.displayName} ${groupsWords(result.many.right)}.${
+        result.many.unpaired ? ` ${many(result.many.unpaired.values, 'row', 'rows')} of ${result.many.unpaired.list.displayName} ${result.many.unpaired.values === 1 ? 'has' : 'have'} no pair here.` : ''
+      }`
+    : '';
+  return `${head}; ${parts.join('; ')}.${never}${drawn}${many2many}`;
+}
+
+function relationshipsSentence(results: readonly ResultView[]): string {
+  const data = (result: ResultView) => result.data as RelationshipsResult;
+  const holding = results.filter((result) => result.reading === 'expected').map((result) => result.subject);
+  const broken = results.filter((result) => result.reading !== 'expected');
+  if (broken.length === 0) return `Every value of ${listed(holding)} finds exactly one row in its list.`;
+  const parts = broken.map((result) => relationshipFieldSentence(result.subject, data(result), false));
+  if (holding.length > 0) parts.push(`Every value of ${listed(holding)} finds exactly one row.`);
+  return parts.join(' ');
+}
+
 /** The reading of an EDA-Probe as a whole: look at this before for you to judge, before as expected. */
 export function overallReading(results: readonly Pick<ResultView, 'reading'>[]): DataHubReading | null {
   if (results.length === 0) return null;
@@ -421,6 +691,10 @@ export function conclusionOf(probe: ProbeKey, results: readonly ResultView[], gr
       return categoriesSentences(results);
     case 'disguisedNulls':
       return disguisedSentence(results);
+    case 'impossibleValues':
+      return impossibleSentence(results);
+    case 'relationshipsHold':
+      return relationshipsSentence(results);
     default:
       return '';
   }
@@ -432,7 +706,10 @@ export function stillMissing(probe: Pick<ProbeView, 'applies' | 'lastRun'>): str
   return probe.applies.needs.filter((field) => !ran.includes(field));
 }
 
-/** A result per subject as a row of the card: its numbers, Data Hub's reading with why, and the reading of the User. */
+/**
+ * A result per subject as a row of the card: its numbers, Data Hub's reading with why, whether the User marked it Seen,
+ * and the Notes in force written from it (DEC-ED-78).
+ */
 export interface ResultRow {
   /** '' for the table as a whole, else the field. */
   subject: string;
@@ -448,7 +725,10 @@ export interface ResultRow {
   /** The result in a sentence, for Claude. */
   detail: string;
   asks: boolean;
-  yours: { reading: OwnerReading; readingName: string; by: string; at: string } | null;
+  seen: { by: string; at: string } | null;
+  notes: { strongest: NoteType | null; inForce: number } | null;
+  /** The Notes in force in words, '' without one. */
+  notesText: string;
 }
 
 /**
@@ -467,7 +747,9 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
     why,
     detail,
     asks: asksReading(probe, result),
-    yours: result.yours ? { reading: result.yours.reading, readingName: YOURS[result.yours.reading], by: result.yours.by.name, at: result.yours.at } : null,
+    seen: result.seen ? { by: result.seen.by.name, at: result.seen.at } : null,
+    notes: result.notes ?? null,
+    notesText: notesText(result.notes),
   });
   switch (probe) {
     case 'grainHolds':
@@ -497,12 +779,13 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
           const data = result.data as VolumeResult;
           const first = data.periods[0]?.start;
           const last = data.periods.at(-1)?.start;
-          const smallest = smallestOf(data);
+          // Per week or per month its average is that of a single period (DEC-ED-120), as it has no calm per unit.
+          const periodic = data.unit !== 'day' && isVolumeV2(data);
+          const average = periodic ? data.numbers?.find((one) => one.days === 1)?.average : smallestOf(data)?.average;
           const without = data.empty.length === 0 ? '0' : `${number(data.empty.length)}, the first from ${periodDay(data.empty[0] as string)}`;
-          const about = smallest ? `${number(smallest.average)} per ${data.unit}${data.measure ? `, the sum of ${data.measure}` : ', in rows'}` : '–';
+          const about = average !== undefined ? `${number(average)} per ${data.unit}, in rows` : '–';
           const current = data.current ? ` The current ${data.unit}, from ${periodDay(data.current)}, is not complete yet.` : '';
-          const measure = data.measure ? ` It counts the sum of ${code(data.measure)}.` : ' It counts rows.';
-          return row(result, [first && last ? `${periodDay(first)} – ${periodDay(last)}` : '–', without, about], data.empty.length > 0 ? 'a period without rows is almost always a break' : null, `${volumeSentence(data)}${measure}${current}`);
+          return row(result, [first && last ? `${periodDay(first)} – ${periodDay(last)}` : '–', without, about], data.empty.length > 0 ? 'a period without rows is almost always a break' : null, `${volumeSentence(data)} It counts rows.${current}`);
         }),
       };
     case 'distributionOfNumbers':
@@ -511,7 +794,8 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
         bar: false,
         rows: results.map((result) => {
           const data = result.data as DistributionResult;
-          return row(result, [number(data.median), number(data.mean), `${number(data.p25)} – ${number(data.p75)}`, `${number(data.low)} – ${number(data.high)}`], 'a shape is neither right nor wrong', distributionDetail(data));
+          const detail = data.segment ? segmentDetail(data, allOf(results, data)) : distributionDetail(data);
+          return row(result, [number(data.median), number(data.mean), `${number(data.p25)} – ${number(data.p75)}`, `${number(data.low)} – ${number(data.high)}`], 'a shape is neither right nor wrong', detail);
         }),
       };
     case 'dateRange':
@@ -554,16 +838,64 @@ export function resultTable(probe: ProbeKey, results: readonly ResultView[], gra
           return row(result, [cell, found], disguisedWhy(data), detail);
         }),
       };
+    case 'impossibleValues':
+      return {
+        columns: ['Field', 'Breaks a rule', 'Its rules', 'Range'],
+        bar: false,
+        rows: results.map((result) => {
+          const data = result.data as ImpossibleResult;
+          const cell = data.broken === 0 ? '0' : `${number(data.broken)} · ${percent(data.broken, data.filled)}`;
+          const rules = data.rules.map((one) => ruleWords(one.rule, values)).join('; ') || '–';
+          // The values that break a rule are values of the data: they reach Claude only when results may (FR-CL-28).
+          const named = values && data.breaking.length > 0 ? ` The values that break one most: ${data.breaking.map((one) => `${JSON.stringify(one.value)} on ${number(one.rows)}`).join(', ')}.` : '';
+          const detail = `${impossibleFieldSentence(result.subject, data, values)}${named} Its rules: ${rules}.`;
+          return row(result, [cell, rules, impossibleRange(data)], data.broken > 0 ? 'a value that breaks a rule is wrong for certain' : null, detail);
+        }),
+      };
+    case 'relationshipsHold':
+      return {
+        columns: ['Field', 'Kind', 'Against', 'Finds one row', 'Finds none', 'Finds two or more', 'Never pointed at'],
+        bar: false,
+        rows: results.map((result) => {
+          const data = result.data as RelationshipsResult;
+          const side = weighed(data);
+          const part = (count: number, rows: number) => (count === 0 ? '0' : `${many(count, 'value', 'values')} · ${many(rows, 'row', 'rows')}`);
+          const cells = [
+            RELATIONSHIP_KINDS[data.kind],
+            data.list.displayName,
+            `${number(data.found)} · ${percent(data.found, side.rows)}`,
+            part(data.none.values, data.none.rows),
+            part(data.twice.values, data.twice.rows),
+            data.never.values === 0 ? '0' : many(data.never.values, 'value', 'values'),
+          ];
+          const why = data.none.values > 0 ? 'a value that finds no row points at nothing' : data.twice.values > 0 ? 'a value that finds two rows points at more than one' : null;
+          return row(result, cells, why, relationshipFieldSentence(result.subject, data, values));
+        }),
+      };
     default:
       return { columns: ['Field'], bar: false, rows: [] };
   }
 }
 
+/** A tile of Nulls per Key Field without the values of its Key Field: a value without its value, the rest without those it shows. */
+function tileWithoutValue(tile: NullsTile): Record<string, unknown> {
+  if (tile.kind === 'value') {
+    const { value: _value, ...rest } = tile;
+    return rest;
+  }
+  if (tile.kind === 'rest') {
+    const { shown: _shown, ...rest } = tile;
+    return rest;
+  }
+  return { ...tile };
+}
+
 /**
  * The data of a result as Claude and the MCP App read it: without the long lists a chart draws, such as every period
  * of Volume over time or the bins of a distribution, which stay in Data Hub. The examples of The grain holds and the
- * heaviest values of Distribution of categories are values of the data, so they reach Claude only when results do
- * (FR-CL-28); without them, the weight and share of each of those values stay.
+ * heaviest values of Distribution of categories, and the values and few empty rows of Nulls per Key Field, are values
+ * of the data, so they reach Claude only when results do (FR-CL-28); without them, the weight and share of each of
+ * those values stay.
  */
 export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean): Record<string, unknown> {
   switch (probe) {
@@ -575,6 +907,11 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
       const { periods, ...rest } = data as VolumeResult;
       return { ...rest, first: periods[0]?.start ?? null, last: periods.at(-1)?.start ?? null, periods: periods.length };
     }
+    case 'dateRange': {
+      // Its rows per day of the last 8 weeks are drawn by the chart, and stay in Data Hub.
+      const { recent, ...rest } = data as DateRangeResult;
+      return recent === undefined ? rest : { ...rest, recent: recent.length };
+    }
     case 'distributionOfNumbers': {
       const { bins: _bins, start: _start, ...rest } = data as DistributionResult;
       return rest;
@@ -583,7 +920,62 @@ export function compactData(probe: ProbeKey, data: ProbeResult, values: boolean)
       const { top, ...rest } = data as CategoriesResult;
       return { ...rest, top: values ? top : top.map(({ weight, share: part }) => ({ weight, share: part })) };
     }
+    case 'impossibleValues': {
+      const result = data as ImpossibleResult;
+      // The periods of a date and the bins of a number are drawn by the chart, and stay in Data Hub.
+      const dates = result.dates ? { first: result.dates.first, last: result.dates.last, unit: result.dates.unit, periods: result.dates.periods.length, after: result.dates.after } : null;
+      const numbers = result.numbers ? { lowest: result.numbers.lowest, median: result.numbers.median, highest: result.numbers.highest } : null;
+      if (values) return { ...result, dates, numbers };
+      // Without values: the rows each value breaks a rule on, the rules in words, how many values a text holds, and
+      // where the breaking rows lie by their days and rows, without the values of the other Key Fields.
+      const where = result.where
+        ? { ...result.where, combinations: result.where.combinations.map(({ day, rows }) => ({ day, rows })), shared: result.where.shared.map(({ field }) => ({ field })) }
+        : null;
+      return {
+        ...result,
+        dates,
+        numbers,
+        rules: result.rules.map(({ rule, broken }) => ({ kind: rule.kind, by: rule.by, rule: ruleWords(rule, false), broken })),
+        breaking: result.breaking.map(({ rows }) => ({ rows })),
+        texts: result.texts ? { values: result.texts.values, top: result.texts.top.map(({ rows }) => ({ rows })) } : null,
+        where,
+      };
+    }
+    case 'nullsPerKeyField': {
+      const result = data as NullsResult;
+      if (values) return { ...result };
+      // Without values: each tile keeps its rows, its shares and its shade, a fork or a bin its bounds; never a value
+      // of a Key Field, the values a rest shows, or the few empty rows themselves (DEC-ED-99, DEC-ED-102).
+      return {
+        ...result,
+        ...(result.boxes ? { boxes: result.boxes.map((box) => ({ ...box, tiles: box.tiles.map(tileWithoutValue) })) } : {}),
+        ...(result.few ? { few: { fields: result.few.fields, rows: result.few.rows.length } } : {}),
+      };
+    }
+    case 'relationshipsHold': {
+      const result = data as RelationshipsResult;
+      if (values) return { ...result };
+      // Without values: how many values and rows each part holds, never the values themselves.
+      return {
+        ...result,
+        top: result.top.map(({ rows, finds }) => ({ rows, finds })),
+        tail: { ...result.tail, first: result.tail.first.map(({ rows }) => ({ rows })) },
+        none: { ...result.none, most: result.none.most.map(({ rows }) => ({ rows })) },
+        never: { values: result.never.values, rows: result.never.rows },
+      };
+    }
     default:
       return { ...data };
   }
+}
+
+/**
+ * An item of a list in Markdown, as Claude reads the Notes one per line: "- " and its first line, every further line
+ * indented by two spaces under it, so that a text of several lines, such as the body of a Note, stays one item with its
+ * lines nested in it, rather than one item followed by loose ones. `depth` nests it under the item above, as a reply is.
+ */
+export function listItem(text: string, depth = 0): string {
+  const pad = '  '.repeat(depth);
+  const [first = '', ...rest] = text.split(/\r?\n/);
+  return [`${pad}- ${first}`, ...rest.map((line) => (line.trim() === '' ? '' : `${pad}  ${line}`))].join('\n');
 }

@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse, parseAdd, parseCard, parseFieldDescriptions, parseRequest, parseUpdate } from './api.js';
+import { parseNote, parseNoteChange, parseNoteFilter } from './note-api.js';
 import { buildApp } from './app.js';
 import { createCollections } from './collections.js';
 import type { CatalogueDatabase } from './database.js';
@@ -17,6 +18,7 @@ import { RegistryUnavailable } from './registry.js';
 import { createLearning } from './learning.js';
 import { createMessages } from './messages.js';
 import { createRequests } from './requests.js';
+import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -110,19 +112,88 @@ describe('the Resources to add, in a request (FR-CO-31, FR-CO-33, FR-CO-34)', ()
   });
 });
 
-describe('what changes about a Resource, in a request (FR-RC-15, FR-RC-16)', () => {
-  it('takes texts, a list of gaps, Reliable since, the Date Field and lists of fields, trimmed (FR-RC-31, FR-RC-32)', () => {
+describe('a Note, in a request (FR-RC-40, FR-RC-41)', () => {
+  const condition = { field: 'created_at', operator: 'between', values: ['2024-01-01', '2024-03-31'] };
+
+  it('takes its type, a title of one line, a body, the conditions of the Row filter, the fields it is about and where it came from', () => {
+    expect(parseNote({ type: 'gap', title: ' No partner leads before March. ' })).toEqual({
+      type: 'gap',
+      title: 'No partner leads before March.',
+      body: '',
+      conditions: [],
+      about: [],
+      origin: { kind: 'web' },
+      signal: null,
+    });
+    const run = { id: '42', at: '2026-12-05T10:00:00Z' };
     expect(
-      parseCard({ businessDescription: ' Leads per week. ', knownGaps: [' no partner leads before March ', ' '], reliableSince: { from: 'day', day: '2025-01-01', why: ' 2024 was a test. ' }, dateField: 'week_start', keyFields: ['week_start'] }),
+      parseNote({ type: 'issue', title: 'Counted twice.', body: ' **Partner** leads count twice. ', conditions: [condition], about: ['lead_source'], origin: { kind: 'eda', probe: 'distributionOfCategories', field: 'lead_source', run }, signal: '0d4b1f0e-2a8e-4d5e-9b62-9a1e0c3f7b21' }),
+    ).toEqual({
+      type: 'issue',
+      title: 'Counted twice.',
+      body: '**Partner** leads count twice.',
+      conditions: [condition],
+      about: ['lead_source'],
+      origin: { kind: 'eda', probe: 'distributionOfCategories', field: 'lead_source', run: { id: '42', at: '2026-12-05T10:00:00.000Z' } },
+      signal: '0d4b1f0e-2a8e-4d5e-9b62-9a1e0c3f7b21',
+    });
+    expect(parseNote({ type: 'observation', title: 'Weekly.', origin: 'claude' })).toMatchObject({ origin: { kind: 'claude' } });
+    expect(parseNote({ type: 'observation', title: 'Weekly.', origin: { kind: 'eda', probe: 'grainHolds', field: null } })).toMatchObject({ origin: { kind: 'eda', probe: 'grainHolds', field: null, run: null } });
+  });
+
+  it('refuses a Note that does not fit: no kind, a title of two lines or too long, a scope that is no Row filter, an origin that is none', () => {
+    expect(parseNote({ title: 'No kind.' })).toMatch(/type of a Note/);
+    expect(parseNote({ type: 'remark', title: 'No kind.' })).toMatch(/type of a Note/);
+    expect(parseNote({ type: 'gap', title: ' ' })).toMatch(/one line of 1 to 200/);
+    expect(parseNote({ type: 'gap', title: 'x'.repeat(201) })).toMatch(/one line of 1 to 200/);
+    expect(parseNote({ type: 'gap', title: 'Two\nlines.' })).toMatch(/its explanation goes in its body/);
+    expect(parseNote({ type: 'gap', title: 'Long.', body: 'x'.repeat(10_001) })).toMatch(/at most 10000/);
+    expect(parseNote({ type: 'gap', title: 'Rows.', conditions: 'where created_at > 1' })).toMatch(/conditions are a list/);
+    expect(parseNote({ type: 'gap', title: 'Rows.', conditions: [{ ...condition, operator: 'like' }] })).toMatch(/operator of a condition/);
+    expect(parseNote({ type: 'gap', title: 'Fields.', about: 'lead_source' })).toMatch(/about is a list/);
+    expect(parseNote({ type: 'gap', title: 'From.', origin: 'slack' })).toMatch(/origin is web, claude/);
+    expect(parseNote({ type: 'gap', title: 'From.', origin: { kind: 'eda', probe: 'guesswork', field: null } })).toMatch(/origin is web, claude/);
+    expect(parseNote({ type: 'gap', title: 'From.', origin: { kind: 'eda', probe: 'grainHolds', field: null, run: { id: '1' } } })).toMatch(/origin is web, claude/);
+    expect(parseNote({ type: 'gap', title: 'Status.', status: 'closed' })).toBe('A Note has no status.');
+    expect(parseNote([])).toMatch(/JSON object/);
+  });
+
+  it('changes its title, body and scope, never its kind nor where it came from (DEC-UX-423)', () => {
+    expect(parseNoteChange({ title: ' Partner leads from March. ', conditions: [] })).toEqual({ title: 'Partner leads from March.', conditions: [] });
+    expect(parseNoteChange({ type: 'issue' })).toMatch(/keeps the kind it was written with/);
+    expect(parseNoteChange({ origin: 'web' })).toMatch(/stays as it was written/);
+    expect(parseNoteChange({})).toBe('Send at least one thing to change.');
+  });
+
+  it('takes the filters of the Notes table (DEC-UX-423)', () => {
+    expect(parseNoteFilter({ q: 'GAP-1', types: 'issue,gap', show: 'all', field: 'lead_source', from: 'probe:volumeOverTime' })).toEqual({
+      q: 'GAP-1',
+      types: ['issue', 'gap'],
+      show: 'all',
+      field: 'lead_source',
+      from: 'probe:volumeOverTime',
+    });
+    expect(parseNoteFilter({})).toEqual({});
+    expect(parseNoteFilter({ types: 'remark' })).toMatch(/types are some of/);
+    expect(parseNoteFilter({ show: 'open' })).toMatch(/show is one of/);
+    expect(parseNoteFilter({ from: 'probe:guesswork' })).toMatch(/from is web/);
+    expect(parseNoteFilter({ status: 'open' })).toMatch(/not on status/);
+  });
+});
+
+describe('what changes about a Resource, in a request (FR-RC-15, FR-RC-16)', () => {
+  it('takes texts, the pitfalls as one text, Reliable since, the Date Field and lists of fields, trimmed (FR-RC-23, FR-RC-31, FR-RC-32)', () => {
+    expect(
+      parseCard({ businessDescription: ' Leads per week. ', pitfalls: ' - **Weeks overlap.** ', reliableSince: { from: 'day', day: '2025-01-01', why: ' 2024 was a test. ' }, dateField: 'week_start', keyFields: ['week_start'] }),
     ).toEqual({
       businessDescription: 'Leads per week.',
-      knownGaps: ['no partner leads before March'],
+      pitfalls: '- **Weeks overlap.**',
       reliableSince: { from: 'day', day: '2025-01-01', why: '2024 was a test.' },
       dateField: 'week_start',
       keyFields: ['week_start'],
     });
     expect(parseCard({ reliableSince: { from: 'firstRow' }, dateField: null })).toEqual({ reliableSince: { from: 'firstRow', day: null, why: '' }, dateField: null });
-    expect(parseCard({ reliableSince: null, pitfalls: '' })).toEqual({ reliableSince: null, pitfalls: '' });
+    expect(parseCard({ reliableSince: null, intendedUse: '' })).toEqual({ reliableSince: null, intendedUse: '' });
   });
 
   it('refuses what does not fit', () => {
@@ -135,7 +206,9 @@ describe('what changes about a Resource, in a request (FR-RC-15, FR-RC-16)', () 
     expect(parseCard({ reliableSince: '2025-01-01' })).toMatch(/Reliable since is/);
     expect(parseCard({ dateField: 3 })).toMatch(/Date Field/);
     expect(parseCard({ keyFields: ['a', 'a'] })).toMatch(/different fields/);
-    expect(parseCard({ knownGaps: 'none' })).toMatch(/Known Gaps/);
+    expect(parseCard({ pitfalls: 'x'.repeat(4001) })).toMatch(/at most 4000/);
+    // The Known Gaps are Notes now, written one at a time through their own routes (DEC-RC-42).
+    expect(parseCard({ knownGaps: ['none'] })).toBe('A Resource has no knownGaps to change.');
   });
 
   it('takes the Business Descriptions of fields, each once; an empty one removes it', () => {
@@ -212,6 +285,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
           },
         },
         resources: createResources(database.db),
+        notes: createNotes(database.db),
         serviceCallers: {
           async verify(token) {
             if (token !== 'registry-id-token') {
@@ -312,7 +386,10 @@ describe.skipIf(!url)('the routes of Collections', () => {
 
   /** Every step required to publish, done by who may describe it, so that its Owner may publish it (DEC-MR-15, DEC-MR-16). */
   async function makeReady(as: Awaited<ReturnType<typeof user>>, id: string | undefined, keyField: string) {
-    expect((await as('PATCH', `/resources/${id}`, { businessDescription: 'What it is.', keyFields: [keyField], intendedUse: 'What it is for.', pitfalls: 'Where it trips people up.', reliableSince: { from: 'firstRow' } })).statusCode).toBe(200);
+    expect(
+      (await as('PATCH', `/resources/${id}`, { businessDescription: 'What it is.', keyFields: [keyField], intendedUse: 'What it is for.', pitfalls: 'Where it trips people up.', reliableSince: { from: 'firstRow' } }))
+        .statusCode,
+    ).toBe(200);
     expect((await as('PUT', `/resources/${id}/fields`, { fields: [{ name: keyField, businessDescription: 'What the field is.' }] })).statusCode).toBe(200);
     // No Known Gap needed: they are advised, and "nothing" is no answer to them any more (DEC-MR-22).
     expect((await as('POST', `/resources/${id}/journey/gaps`, { answer: 'nothing' })).statusCode).toBe(400);
@@ -824,7 +901,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
       const edited = await an('PATCH', `/resources/${cards}`, {
         businessDescription: 'The cards we send each week.',
         intendedUse: 'Trends.',
-        knownGaps: ['No cards before March.'],
+        pitfalls: 'Weeks overlap.',
         reliableSince: { from: 'day', day: '2025-01-01', why: 'The cards of 2024 were loaded once, incomplete.' },
         keyFields: ['cards_id'],
       });
@@ -832,19 +909,18 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(edited.json().resource.card).toEqual({
         businessDescription: 'The cards we send each week.',
         intendedUse: 'Trends.',
-        pitfalls: '',
-        knownGaps: [{ id: expect.any(String), text: 'No cards before March.', scope: null, addedBy: 'An', addedAt: expect.any(String) }],
+        pitfalls: 'Weeks overlap.',
+        notes: [],
         reliableSince: { from: 'day', day: '2025-01-01', why: 'The cards of 2024 were loaded once, incomplete.', setBy: 'An', setAt: expect.any(String) },
         dateField: null,
         keyFields: ['cards_id'],
       });
       // Only what changed goes into the Log.
       expect((await dirk('PATCH', `/resources/${cards}`, { intendedUse: 'Trends.', pitfalls: 'Weeks overlap.' })).statusCode).toBe(200);
-      expect((await an('GET', `/resources/${cards}/log`)).json().entries.slice(0, 6).map((entry: { text: string }) => entry.text)).toEqual([
-        'Pitfalls updated by Dirk',
-        'Known Gap added by An: No cards before March.',
+      expect((await an('GET', `/resources/${cards}/log`)).json().entries.slice(0, 5).map((entry: { text: string }) => entry.text)).toEqual([
         'Key fields updated by An',
         'Reliable since updated by An',
+        'Pitfalls updated by An',
         'Intended use updated by An',
         'Business Description updated by An',
       ]);
@@ -858,63 +934,6 @@ describe.skipIf(!url)('the routes of Collections', () => {
       // Set again for the publication below.
       expect((await an('PATCH', `/resources/${cards}`, { reliableSince: { from: 'day', day: '2025-01-01', why: 'The cards of 2024 were loaded once, incomplete.' } })).statusCode).toBe(200);
 
-      // The Known Gaps one at a time, each with who added it; who added one stays when it changes (FR-RC-21).
-      const newGap = await dirk('POST', `/resources/${cards}/gaps`, { text: '  visitorId is missing for MySQL leads. ' });
-      expect(newGap.statusCode).toBe(201);
-      expect(newGap.json().gap).toEqual({ id: expect.any(String), text: 'visitorId is missing for MySQL leads.', scope: null, addedBy: 'Dirk', addedAt: expect.any(String) });
-      const gapId = newGap.json().gap.id as string;
-      expect((await an('PATCH', `/resources/${cards}/gaps/${gapId}`, { text: 'visitorId is missing for leads from MySQL.' })).json().gap).toMatchObject({ text: 'visitorId is missing for leads from MySQL.', addedBy: 'Dirk' });
-      expect((await an('POST', `/resources/${cards}/gaps`, { text: '  ' })).statusCode).toBe(400);
-      expect((await bert('POST', `/resources/${cards}/gaps`, { text: 'Mine.' })).statusCode).toBe(404);
-      expect((await an('GET', `/resources/${cards}`)).json().resource.card.knownGaps.map((gap: { text: string }) => gap.text)).toEqual([
-        'No cards before March.',
-        'visitorId is missing for leads from MySQL.',
-      ]);
-      expect((await an('DELETE', `/resources/${cards}/gaps/${gapId}`)).statusCode).toBe(204);
-      expect((await an('DELETE', `/resources/${cards}/gaps/${gapId}`)).statusCode).toBe(404);
-      expect((await an('GET', `/resources/${cards}/log`)).json().entries.slice(0, 3).map((entry: { text: string }) => entry.text)).toEqual([
-        'Known Gap removed by An: visitorId is missing for leads from MySQL.',
-        'Known Gap changed by An: visitorId is missing for leads from MySQL.',
-        'Known Gap added by Dirk: visitorId is missing for MySQL leads.',
-      ]);
-      // The period of a gap may name its date field, a field that holds a date; one day has both sides the same (FR-RC-33, FR-RC-34).
-      const onLoad = { text: 'Fair leads entered a week late.', scope: { period: { from: '2026-10-21', to: '2026-10-21', dateField: 'listing_id' } } };
-      expect((await dirk('POST', `/resources/${cards}/gaps`, onLoad)).json().message).toMatch(/listing_id holds no date/);
-      const fair = await dirk('POST', `/resources/${cards}/gaps`, { ...onLoad, scope: { period: { ...onLoad.scope.period, dateField: 'week' } } });
-      expect(fair.json().gap.scope).toEqual({ period: { from: '2026-10-21', to: '2026-10-21', dateField: 'week' } });
-      expect((await dirk('DELETE', `/resources/${cards}/gaps/${fair.json().gap.id}`)).statusCode).toBe(204);
-      // The whole list at once, as Claude sends it: a gap that stays keeps who added it.
-      await an('PATCH', `/resources/${cards}`, { knownGaps: ['No cards before March.', 'No decks.'] });
-      expect((await an('GET', `/resources/${cards}`)).json().resource.card.knownGaps).toEqual([
-        { id: expect.any(String), text: 'No cards before March.', scope: null, addedBy: 'An', addedAt: expect.any(String) },
-        { id: expect.any(String), text: 'No decks.', scope: null, addedBy: 'An', addedAt: expect.any(String) },
-      ]);
-
-      // A gap narrowed down by a period, fields and rows, combined; checked against the fields of the Resource (FR-RC-24).
-      const scope = { period: { from: null, to: '2025-02-28' }, rows: { field: 'listing_id', is: 'oneOf', values: ['partner'] } };
-      const scoped = await an('POST', `/resources/${cards}/gaps`, { text: 'No partner cards before March 2025.', scope });
-      expect(scoped.statusCode).toBe(201);
-      expect(scoped.json().gap).toMatchObject({ text: 'No partner cards before March 2025.', scope });
-      const scopedId = scoped.json().gap.id as string;
-      expect((await an('POST', `/resources/${cards}/gaps`, { text: 'X.', scope: { fields: ['nope'] } })).json().message).toBe('nope is no field of this Resource.');
-      // A period names no field of its own: Fields says which it concerns (DEC-UX-178).
-      expect((await an('POST', `/resources/${cards}/gaps`, { text: 'X.', scope: { period: { field: 'week', from: '2025-01-01', to: null } } })).statusCode).toBe(400);
-      expect((await an('POST', `/resources/${cards}/gaps`, { text: 'X.', scope: { period: { from: null, to: null } } })).statusCode).toBe(400);
-      expect((await an('POST', `/resources/${cards}/gaps`, { text: 'X.', scope: { when: 'always' } })).statusCode).toBe(400);
-      // A change without a scope keeps it; one with a scope changes it, into its Log; null makes it free text again.
-      expect((await an('PATCH', `/resources/${cards}/gaps/${scopedId}`, { text: 'No partner cards before March 2025, at all.' })).json().gap.scope).toEqual(scope);
-      const widened = { ...scope, fields: ['cards_id'] };
-      expect((await an('PATCH', `/resources/${cards}/gaps/${scopedId}`, { text: 'No partner cards before March 2025, at all.', scope: widened })).json().gap.scope).toEqual(widened);
-      expect((await an('GET', `/resources/${cards}/log`)).json().entries[0].text).toBe('Known Gap changed by An: No partner cards before March 2025, at all.');
-      // A field it named that left the Resource since stays, so that its text can still change (EC-RC-01).
-      await database.db.deleteFrom('resourceFields').where('resourceId', '=', cards!).where('name', '=', 'cards_id').execute();
-      expect((await an('PATCH', `/resources/${cards}/gaps/${scopedId}`, { text: 'No partner cards before March 2025.', scope: widened })).statusCode).toBe(200);
-      expect((await an('PATCH', `/resources/${cards}/gaps/${scopedId}`, { text: 'No partner cards.', scope: { fields: ['cards_id', 'decks_id'] } })).json().message).toBe(
-        'decks_id is no field of this Resource.',
-      );
-      expect((await an('PATCH', `/resources/${cards}/gaps/${scopedId}`, { text: 'No partner cards.', scope: null })).json().gap.scope).toBeNull();
-      expect((await an('DELETE', `/resources/${cards}/gaps/${scopedId}`)).statusCode).toBe(204);
-      await database.db.insertInto('resourceFields').values({ resourceId: cards!, name: 'cards_id', position: 1, dataType: 'STRING', description: 'The ID.' }).execute();
       expect((await bert('PATCH', `/resources/${cards}`, { intendedUse: 'Mine.' })).statusCode).toBe(404);
       // A Business Description from 2 · Described on (DEC-MR-10); the rest of the card before that.
       expect((await an('PATCH', `/resources/${drafts}`, { businessDescription: 'Drafts.' })).json().error).toBe('not_described');
@@ -948,7 +967,8 @@ describe.skipIf(!url)('the routes of Collections', () => {
           relationType: 'basedOn',
           identity: 'listing.listingId',
           inDomainModel: true,
-          resources: [{ id: decks, displayName: 'decks', level: 2, field: 'listing_id' }],
+          cardinality: null,
+          resources: [{ id: decks, displayName: 'decks', level: 2, field: 'listing_id', kind: 'relation', modelType: 'event', grain: [] }],
         },
       ]);
 
@@ -1119,6 +1139,196 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect((await fromEda(id, { explored: false })).json()).toEqual({ explored: false, level: 3 });
       expect((await dirk('GET', `/resources/${id}`)).json().resource).toMatchObject({ level: 3, explored: false });
       expect((await dirk('GET', `/resources/${id}/log`)).json().entries[0]).toMatchObject({ logId: 'MAT-021', params: { level: '3', reason: 'eda' } });
+    });
+
+    it('keeps the pitfalls as one text in Markdown, and the Owner Journey reads it (FR-RC-23, DEC-RC-43, DEC-MR-16)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const bert = await user('Bert', [SALES]);
+      const dirk = await user('Dirk', [], 'admin');
+      const tables = update('1', ['lead_weeks']);
+      const columns = [
+        { name: 'week_start', position: 1, dataType: 'DATE', description: '' },
+        { name: 'lead_source', position: 2, dataType: 'STRING', description: '' },
+        { name: 'lead_count', position: 3, dataType: 'INT64', description: '' },
+      ];
+      await fromRegistry({ ...tables, projectId: '8383', tables: [{ ...tables.tables[0]!, description: 'Leads per week.', columns }] });
+      const { id } = (await dirk('GET', '/resources?collection=none')).json().resources.find((resource: { name: string }) => resource.name === 'lead_weeks');
+      const collection = (await an('POST', '/collections', { name: 'Lead weeks', description: 'Leads per week.', icon: 'cards', ownerUnit: DIGIKOM.id })).json();
+      expect((await dirk('POST', `/collections/${collection.id}/resources`, { resources: [id] })).statusCode).toBe(200);
+      const step = async (name: string) => (await an('GET', `/resources/${id}/journey`)).json().journey.steps.find((one: { id: string }) => one.id === name);
+      expect((await step('pitfalls')).missing).toEqual(['pitfalls']);
+      expect((await step('gaps')).missing).toEqual(['notes']);
+
+      const text = '- **A week runs Monday to Sunday.** Not as the calendar month.\n- **The current week is not complete yet.**';
+      const edited = await an('PATCH', `/resources/${id}`, { pitfalls: `  ${text}  ` });
+      expect(edited.statusCode).toBe(200);
+      expect(edited.json().resource.card.pitfalls).toBe(text);
+      expect((await step('pitfalls')).missing).toEqual([]);
+      expect((await an('GET', `/resources/${id}/log`)).json().entries[0].text).toBe('Pitfalls updated by An');
+      expect((await an('PATCH', `/resources/${id}`, { pitfalls: 'x'.repeat(4001) })).statusCode).toBe(400);
+      expect((await bert('PATCH', `/resources/${id}`, { pitfalls: 'Mine.' })).statusCode).toBe(404);
+      // The routes of the items of before are gone.
+      expect((await an('POST', `/resources/${id}/pitfalls`, { text: 'An item.' })).statusCode).toBe(404);
+      expect((await an('POST', `/resources/${id}/gaps`, { text: 'A gap.' })).statusCode).toBe(404);
+    });
+
+    it('keeps the Notes of a Resource one at a time: whoever sees it reads them, its Owner Unit and the Data Team write them (FR-RC-40 to FR-RC-46, DEC-RC-41)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const bert = await user('Bert', [SALES]);
+      const dirk = await user('Dirk', [], 'admin');
+      // Who sees every Resource but may describe none of them.
+      const cas = await user('Cas', [SALES], 'lensUser', { 'catalogue.see': { on: true, values: { see: 'all' } } });
+      // The Resource of the test before, in its Collection.
+      const { id } = await database.db.selectFrom('resources').select('id').where('name', '=', 'lead_weeks').executeTakeFirstOrThrow();
+      const notes = `/resources/${id}/notes`;
+
+      // A Gap, written by hand: open, its code the prefix of its type and a number counted across Data Hub.
+      const partner = [{ field: 'lead_source', operator: 'eq', values: ['partner'] }];
+      const gap = await an('POST', notes, { type: 'gap', title: ' No partner leads before March. ', conditions: [{ field: 'week_start', operator: 'lt', values: ['2025-03-01'] }, ...partner], about: ['lead_count'] });
+      expect(gap.statusCode).toBe(201);
+      expect(gap.json().note).toEqual({
+        code: expect.stringMatching(/^GAP-\d+$/),
+        number: expect.any(Number),
+        resourceId: id,
+        type: 'gap',
+        status: 'open',
+        title: 'No partner leads before March.',
+        body: '',
+        conditions: [{ field: 'week_start', operator: 'lt', values: ['2025-03-01'] }, ...partner],
+        about: ['lead_count'],
+        origin: { kind: 'web' },
+        signal: null,
+        addedBy: 'An',
+        addedAt: expect.any(String),
+        changedBy: null,
+        changedAt: null,
+        removed: null,
+        inForce: true,
+      });
+      const gapCode = gap.json().note.code as string;
+      expect((await an('GET', `/resources/${id}/journey`)).json().journey.steps.find((one: { id: string }) => one.id === 'gaps').missing).toEqual([]);
+
+      // An Issue from the EDA, linked to the Signal it answers; an Observation through Claude.
+      const signal = await database.db
+        .insertInto('messages')
+        .values({ type: 'MSG-CNV-03', subjectKind: 'resource', subjectId: id, writerId: 'u-Cas', params: { text: 'Partner leads count twice?' }, state: 'open', parentId: null, lastWriterId: 'u-Cas' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const run = { id: '17', at: '2026-12-05T09:00:00.000Z' };
+      const issue = await dirk('POST', notes, {
+        type: 'issue',
+        title: 'Partner leads count twice.',
+        body: 'Each lead to **two agencies** counts twice.',
+        conditions: partner,
+        origin: { kind: 'eda', probe: 'distributionOfCategories', field: 'lead_source', run },
+        signal: signal.id,
+      });
+      expect(issue.statusCode).toBe(201);
+      expect(issue.json().note).toMatchObject({ type: 'issue', status: 'open', origin: { kind: 'eda', probe: 'distributionOfCategories', field: 'lead_source', run }, signal: signal.id });
+      const issueCode = issue.json().note.code as string;
+      expect(Number(issueCode.slice(4))).toBeGreaterThan(Number(gapCode.slice(4)));
+      const observation = (await an('POST', notes, { type: 'observation', title: 'Most leads come on Monday.', about: ['week_start'], origin: 'claude' })).json().note;
+      expect(observation).toMatchObject({ code: expect.stringMatching(/^OBS-/), status: null, origin: { kind: 'claude' } });
+
+      // What does not fit the Resource: a condition its type does not take, a field it does not have, a Signal elsewhere.
+      expect((await an('POST', notes, { type: 'gap', title: 'X.', conditions: [{ field: 'lead_count', operator: 'contains', values: ['1'] }] })).json().message).toMatch(/condition on lead_count/);
+      expect((await an('POST', notes, { type: 'gap', title: 'X.', conditions: [{ field: 'nope', operator: 'isNull', values: [] }] })).json().message).toMatch(/condition on nope is no field/);
+      expect((await an('POST', notes, { type: 'gap', title: 'X.', about: ['nope'] })).json().message).toBe('nope is no field of this Resource.');
+      expect((await an('POST', notes, { type: 'gap', title: 'X.', origin: { kind: 'eda', probe: 'grainHolds', field: 'nope' } })).json().message).toBe('nope is no field of this Resource.');
+      expect((await an('POST', notes, { type: 'gap', title: 'X.', signal: '00000000-0000-4000-8000-000000000000' })).json().message).toMatch(/Signal on the same Resource/);
+
+      // Who may not write Notes: who does not see the Resource is told it does not exist; who sees it may not.
+      expect((await bert('POST', notes, { type: 'gap', title: 'Mine.' })).statusCode).toBe(404);
+      expect((await bert('GET', notes)).statusCode).toBe(404);
+      expect((await bert('GET', `/notes/${gapCode}`)).statusCode).toBe(404);
+      const refused = await cas('POST', notes, { type: 'gap', title: 'Mine.' });
+      expect(refused.statusCode).toBe(403);
+      expect(refused.json()).toMatchObject({ permission: 'resources.describe', attribute: 'gaps', message: 'You may not change the Notes of this Resource.' });
+      expect((await cas('GET', `/notes/${gapCode}`)).json()).toMatchObject({ note: { code: gapCode }, canWrite: false });
+
+      // The table with its filters: in force first, Issues before Gaps before Observations; counts per kind.
+      const listed = (await cas('GET', notes)).json();
+      expect(listed.notes.map((note: { code: string }) => note.code)).toEqual([issueCode, gapCode, observation.code]);
+      expect(listed.counts).toEqual({ issue: 1, gap: 1, observation: 1 });
+      expect((await cas('GET', `${notes}?types=gap,observation&field=lead_source`)).json()).toEqual({ notes: [expect.objectContaining({ code: gapCode })], counts: { issue: 1, gap: 1, observation: 0 } });
+      expect((await cas('GET', `${notes}?from=probe:distributionOfCategories`)).json().notes.map((note: { code: string }) => note.code)).toEqual([issueCode]);
+      expect((await cas('GET', `${notes}?q=monday`)).json().notes.map((note: { code: string }) => note.code)).toEqual([observation.code]);
+      expect((await cas('GET', `${notes}?show=sometimes`)).statusCode).toBe(400);
+
+      // Opened by its code with any prefix, as it is now, with the condition of a query of its rows.
+      const opened = (await cas('GET', `/notes/obs-${gapCode.slice(4)}`)).json();
+      expect(opened).toMatchObject({ note: { code: gapCode, title: 'No partner leads before March.' }, resource: { id, displayName: 'lead_weeks' }, canWrite: false });
+      expect(opened.note.query).toEqual({
+        sql: 'week_start < @p1\n  and lead_source = @p2',
+        parameters: [
+          { name: 'p1', parameterType: { type: 'DATE' }, parameterValue: { value: '2025-03-01' } },
+          { name: 'p2', parameterType: { type: 'STRING' }, parameterValue: { value: 'partner' } },
+        ],
+        left: [],
+      });
+      expect((await an('GET', `/notes/${gapCode}`)).json().canWrite).toBe(true);
+      expect((await an('GET', '/notes/GAP-999999999')).statusCode).toBe(404);
+      expect((await an('GET', '/notes/nothing')).statusCode).toBe(404);
+
+      // Changed: its title, body and scope; never its kind. Who wrote it stays; who changed it last is kept.
+      const changed = await dirk('PATCH', `${notes}/${gapCode}`, { title: 'No partner leads before March 2025.', body: 'Loaded from **April** on.' });
+      expect(changed.json().note).toMatchObject({ title: 'No partner leads before March 2025.', body: 'Loaded from **April** on.', addedBy: 'An', changedBy: 'Dirk' });
+      expect((await dirk('PATCH', `${notes}/${gapCode}`, { type: 'issue' })).json().message).toMatch(/keeps the kind/);
+      expect((await dirk('PATCH', `${notes}/${issueCode}`, { title: 'X.' })).statusCode).toBe(200);
+      expect((await dirk('PATCH', `/resources/${id}/notes/OBS-999999999`, { title: 'X.' })).statusCode).toBe(404);
+      // A condition on a field that left the Resource stays, so that the rest can still change (OP-UX-164); a new one may not.
+      await database.db.deleteFrom('resourceFields').where('resourceId', '=', id).where('name', '=', 'lead_source').execute();
+      expect((await dirk('PATCH', `${notes}/${gapCode}`, { title: 'No partner leads before March.' })).statusCode).toBe(200);
+      expect((await an('GET', `/notes/${gapCode}`)).json().note.query.left).toEqual(partner);
+      expect((await dirk('PATCH', `${notes}/${observation.code}`, { conditions: partner })).json().message).toMatch(/condition on lead_source is no field/);
+      await database.db.insertInto('resourceFields').values({ resourceId: id, name: 'lead_source', position: 2, dataType: 'STRING', description: '' }).execute();
+
+      // The steps of its status: an Issue fixed or won't fix, a Gap closed, each opened again; an Observation none.
+      const status = (code: string, step: string, as = an) => as('POST', `${notes}/${code}/status`, { step });
+      expect((await status(issueCode, 'wontFix')).json().note).toMatchObject({ status: 'wontfix', inForce: true });
+      expect((await status(issueCode, 'fix')).json()).toMatchObject({ error: 'step' });
+      expect((await status(issueCode, 'reopen')).json().note.status).toBe('open');
+      expect((await status(issueCode, 'fix')).json().note).toMatchObject({ status: 'fixed', inForce: false });
+      expect((await status(gapCode, 'fix')).statusCode).toBe(409);
+      expect((await status(gapCode, 'close')).json().note).toMatchObject({ status: 'closed', inForce: false });
+      expect((await status(observation.code, 'close')).json().message).toMatch(/An Observation has no status/);
+      expect((await status(gapCode, 'later')).statusCode).toBe(400);
+      expect((await status(gapCode, 'reopen', cas)).statusCode).toBe(403);
+      // Fixed and closed, they are history: the card holds the Notes in force.
+      expect((await an('GET', `/resources/${id}`)).json().resource.card.notes.map((note: { code: string }) => note.code)).toEqual([observation.code]);
+      expect((await an('GET', `${notes}?show=history`)).json().notes.map((note: { code: string }) => note.code)).toEqual([issueCode, gapCode]);
+
+      // Removed: kept in the history as it was, its code taken for good; it changes no more.
+      const removed = await an('DELETE', `${notes}/${observation.code}`);
+      expect(removed.json().note).toMatchObject({ removed: { by: 'An', at: expect.any(String) }, inForce: false, changedBy: null });
+      expect((await an('DELETE', `${notes}/${observation.code}`)).json()).toMatchObject({ error: 'removed' });
+      expect((await an('PATCH', `${notes}/${observation.code}`, { title: 'Again.' })).statusCode).toBe(409);
+      expect((await an('GET', `${notes}?show=all`)).json().counts).toEqual({ issue: 1, gap: 1, observation: 1 });
+      expect((await an('GET', `/resources/${id}`)).json().resource.card.notes).toEqual([]);
+      await expect(database.db.deleteFrom('notes').where('resourceId', '=', id).execute()).rejects.toThrow(/never deleted/);
+      await expect(database.db.updateTable('notes').set({ type: 'issue' }).where('resourceId', '=', id).execute()).rejects.toThrow(/stay as it was written/);
+
+      // Each in the Log of the Resource, and on the Note as its history.
+      expect((await an('GET', `/resources/${id}/log`)).json().entries.slice(0, 3).map((entry: { text: string }) => entry.text)).toEqual([
+        `${observation.code} removed by An: Most leads come on Monday.`,
+        `${gapCode} closed by An: No partner leads before March.`,
+        `${issueCode} marked fixed by An: X.`,
+      ]);
+      expect((await an('GET', `/notes/${issueCode}`)).json().note.history.map((entry: { text: string }) => entry.text)).toEqual([
+        `${issueCode} marked fixed by An: X.`,
+        `${issueCode} opened again by An: X.`,
+        `${issueCode} marked won't fix by An: X.`,
+        `${issueCode} changed by Dirk: X.`,
+        `${issueCode} added by Dirk from the EDA: Partner leads count twice.`,
+      ]);
+      const added = await database.db.selectFrom('resourceLog').select(['logId', 'params', 'actorId']).where('resourceId', '=', id).where('logId', '=', 'NTE-001').orderBy('id').execute();
+      expect(added.map((entry) => [entry.params.origin, entry.actorId])).toEqual([
+        ['web', 'u-An'],
+        ['eda', 'u-Dirk'],
+        ['claude', 'u-An'],
+      ]);
+      // Removed, they still count as written for the Owner Journey, unless every one was removed.
+      expect((await an('GET', `/resources/${id}/journey`)).json().journey.steps.find((one: { id: string }) => one.id === 'gaps').missing).toEqual([]);
     });
 
     it('finds the Collections and Resources the User sees by the words of a question (FR-CO-37, DEC-UX-127)', async () => {
@@ -1831,6 +2041,104 @@ describe.skipIf(!url)('the routes of Collections', () => {
       // A closed Request stays: its decision and its correction belong to the history of the Resource (DEC-CV-16).
       expect((await kim('DELETE', `/messages/${request.id}`)).statusCode).toBe(409);
     });
+
+    it('asks the Data Team a list of an Entity for a field, one open per writer and identity, and closes it once a list is there for its writer (DEC-ED-60, MSG-RES-12)', async () => {
+      const kim = await user('Kim', [DIGIKOM]);
+      const eva = await user('Eva', [AGENTS]);
+      const dirk = await user('Dirk', [], 'admin');
+      // A dbt project of its own: the credit leads, which point to an office, and the offices, without a Collection yet.
+      const table = (name: string, columns: string[]) => ({
+        key: `immoscoop-dataplatform.dbt_lists.${name}`,
+        nodeId: `model.lists_test.${name}`,
+        name,
+        resourceType: 'model',
+        description: `About ${name}.`,
+        exposures: [`datahub_${name}`],
+        label: null,
+        checksum: `sum-${name}`,
+        columns: columns.map((column, index) => ({ name: column, position: index + 1, dataType: 'STRING', description: `The ${column}.` })),
+      });
+      const registered = await app.inject({
+        method: 'POST',
+        url: '/internal/resources',
+        headers: { authorization: 'Bearer registry-id-token' },
+        payload: {
+          projectId: '5252',
+          projectName: 'lists_test',
+          runId: '1',
+          generatedAt: '2026-12-03T06:12:00Z',
+          tables: [table('ls_leads', ['ls_leads_id', 'office_id', 'agent_id']), table('ls_offices', ['ls_offices_id']), table('ls_office_counts', ['office_id', 'leads'])],
+        },
+      });
+      expect(registered.statusCode).toBe(200);
+      const waiting = (await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[];
+      const idOf = (name: string) => waiting.find((resource) => resource.name === name)!.id;
+      const [leads, offices, counts] = [idOf('ls_leads'), idOf('ls_offices'), idOf('ls_office_counts')];
+      const collection = (await kim('POST', '/collections', { name: 'Lists', description: 'Lists.', icon: 'list', ownerUnit: DIGIKOM.id })).json();
+      expect((await dirk('PUT', `/resources/${leads}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+      const map = (resourceId: string, field: string, kind: 'is' | 'relation', identity: string) =>
+        database.db
+          .insertInto('resourceMappings')
+          .values({ resourceId, field, kind, relationType: kind === 'relation' ? 'references' : null, identity, subject: null, origin: 'here', inDomainModel: true, release: null })
+          .execute();
+      await map(leads, 'office_id', 'relation', 'office.officeId');
+      await map(offices, 'ls_offices_id', 'is', 'office.officeId');
+      await database.db.updateTable('resources').set({ grain: ['ls_offices_id'] }).where('id', '=', offices).execute();
+      // An aggregate that groups by the office is no list of offices.
+      await map(counts, 'office_id', 'is', 'office.officeId');
+      await database.db.updateTable('resources').set({ modelType: 'aggregate' }).where('id', '=', counts).execute();
+      const ask = (who: typeof kim, body: object) => who('POST', `/resources/${leads}/list-requests`, body);
+      const words = 'The EDA of ls_leads needs a list of office to match office_id against. I see none. Can one be added, or opened to me?';
+
+      // Only a field of the Resource, mapped to that identity, on a Resource its writer sees.
+      expect((await ask(kim, { field: 'office_id' })).statusCode).toBe(400);
+      expect((await ask(kim, { field: 'office_id', identity: 'office' })).statusCode).toBe(400);
+      expect((await ask(kim, { field: 'nope', identity: 'office.officeId' })).statusCode).toBe(404);
+      expect((await ask(eva, { field: 'office_id', identity: 'office.officeId' })).statusCode).toBe(404);
+      expect((await ask(kim, { field: 'agent_id', identity: 'agent.agentId' })).json().error).toBe('not_mapped');
+      // Who sees the offices needs no Request: the field runs with Run again.
+      expect((await ask(dirk, { field: 'office_id', identity: 'office.officeId' })).json()).toMatchObject({ error: 'listed', list: 'ls_offices' });
+
+      const sent = await ask(kim, { field: 'office_id', identity: 'office.officeId', text: words });
+      expect(sent.statusCode).toBe(201);
+      const request = sent.json().message;
+      expect(request).toMatchObject({
+        type: 'MSG-RES-12',
+        kind: 'request',
+        state: 'waiting',
+        subject: { kind: 'resource', id: leads },
+        params: { field: 'office_id', identity: 'office.officeId', entity: 'office', text: words },
+        mine: true,
+        mayReply: false,
+        mayJoin: false,
+      });
+      // Sending again gives the open one back; the Data Team gets it, the Owner Unit is told.
+      expect((await ask(kim, { field: 'office_id', identity: 'office.officeId' })).json()).toMatchObject({ outcome: 'already', message: { id: request.id } });
+      expect((await dirk('GET', '/messages?view=forYou')).json().messages.map((message: { id: string }) => message.id)).toContain(request.id);
+      const onLeads = (await kim('GET', `/messages/on/resource/${leads}`)).json().messages as { id: string; type: string; state: string }[];
+      expect(onLeads.filter((message) => message.type === 'MSG-RES-12').map((message) => [message.id, message.state])).toEqual([[request.id, 'waiting']]);
+
+      // The Data Team accepts it: its decision says a list comes.
+      const accepted = (await dirk('POST', `/messages/${request.id}/decision`, { outcome: 'accepted', text: 'We add the offices to Lists.' })).json().message;
+      expect(accepted).toMatchObject({ state: 'accepted', replies: [{ type: 'MSG-CNV-05', params: { outcome: 'accepted', about: 'list' } }] });
+      // Still open once accepted: asking again gives it back.
+      expect((await ask(kim, { field: 'office_id', identity: 'office.officeId' })).json()).toMatchObject({ outcome: 'already', message: { id: request.id } });
+
+      // The offices come into a Collection Kim sees: as she reads her Messages, Data Hub closes the Request itself, once.
+      expect((await dirk('PUT', `/resources/${offices}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+      expect((await kim('GET', '/messages/unread')).statusCode).toBe(200);
+      expect((await kim('GET', '/messages/unread')).statusCode).toBe(200);
+      const listed = (await kim('GET', `/messages/${request.id}`)).json().message;
+      expect(listed.state).toBe('listed');
+      expect(listed.replies.map((reply: { type: string; writer: unknown; params: Record<string, string> }) => [reply.type, reply.writer === null, reply.params])).toEqual([
+        ['MSG-CNV-05', false, expect.objectContaining({ outcome: 'accepted', about: 'list' })],
+        ['MSG-RES-13', true, { field: 'office_id', identity: 'office.officeId', entity: 'office', list: 'ls_offices', listId: offices }],
+      ]);
+      expect(listed.unread).toBe(true);
+      // Closed, it stays; a new one is no longer needed.
+      expect((await kim('DELETE', `/messages/${request.id}`)).statusCode).toBe(409);
+      expect((await ask(kim, { field: 'office_id', identity: 'office.officeId' })).json()).toMatchObject({ error: 'listed', list: 'ls_offices' });
+    });
   });
 
   describe('Permission groups (TR-PL-06, DEC-PL-02 to DEC-PL-06)', () => {
@@ -1939,26 +2247,26 @@ describe.skipIf(!url)('the routes of Collections', () => {
     });
 
     it('lets a User describe a Resource attribute by attribute, on theirs or on every one (resources.describe, DEC-PL-03)', async () => {
-      const pia = await user('Pia', [PLANNING], 'businessAnalyst', { 'resources.describe': { on: true, values: { reach: 'theirs', attributes: ['pitfalls'] } } });
+      const pia = await user('Pia', [PLANNING], 'businessAnalyst', { 'resources.describe': { on: true, values: { reach: 'theirs', attributes: ['pitfalls', 'keyFields'] } } });
       expect((await pia('GET', `/resources/${ids.pl_plans}`)).json().resource).toMatchObject({
         canEdit: true,
-        canDescribe: { description: false, behaviour: false, pitfalls: true, availableSince: false, gaps: false, keyFields: false, entityMapping: false },
+        canDescribe: { description: false, behaviour: false, pitfalls: true, availableSince: false, gaps: false, keyFields: true, entityMapping: false },
         canPublish: true,
         canDeprecate: true,
         canAssign: false,
       });
-      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { pitfalls: 'Weeks overlap.' })).json().resource.card.pitfalls).toBe('Weeks overlap.');
+      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { pitfalls: 'Weeks overlap, in March.' })).statusCode).toBe(200);
       const refused = await pia('PATCH', `/resources/${ids.pl_plans}`, { businessDescription: 'Plans per week.' });
       expect(refused.statusCode).toBe(403);
       expect(refused.json()).toMatchObject({ error: 'forbidden', permission: 'resources.describe', attribute: 'description' });
       // Another attribute sent as it is changes nothing and needs nothing; changed, it stops the whole change.
-      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { intendedUse: '', pitfalls: 'Weeks overlap, in March.' })).statusCode).toBe(200);
-      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { intendedUse: 'Planning.', pitfalls: 'Gone.' })).json()).toMatchObject({ attribute: 'behaviour' });
-      expect((await pia('GET', `/resources/${ids.pl_plans}`)).json().resource.card).toMatchObject({ intendedUse: '', pitfalls: 'Weeks overlap, in March.' });
-      // The Business Descriptions of the fields and marking changes seen are the description; the Known Gaps their own.
+      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { intendedUse: '', keyFields: ['pl_plans_id'] })).statusCode).toBe(200);
+      expect((await pia('PATCH', `/resources/${ids.pl_plans}`, { intendedUse: 'Planning.', keyFields: [] })).json()).toMatchObject({ attribute: 'behaviour' });
+      expect((await pia('GET', `/resources/${ids.pl_plans}`)).json().resource.card).toMatchObject({ intendedUse: '', keyFields: ['pl_plans_id'], pitfalls: 'Weeks overlap, in March.' });
+      // The Business Descriptions of the fields and marking changes seen are the description; the Notes their own.
       expect((await pia('PUT', `/resources/${ids.pl_plans}/fields`, { fields: [{ name: 'pl_plans_id', businessDescription: 'One plan.' }] })).json()).toMatchObject({ attribute: 'description' });
       expect((await pia('POST', `/resources/${ids.pl_plans}/changes/seen`)).json()).toMatchObject({ attribute: 'description' });
-      expect((await pia('POST', `/resources/${ids.pl_plans}/gaps`, { text: 'No plans before 2025.' })).json()).toMatchObject({ attribute: 'gaps' });
+      expect((await pia('POST', `/resources/${ids.pl_plans}/notes`, { type: 'gap', title: 'No plans before 2025.' })).json()).toMatchObject({ attribute: 'gaps' });
 
       // A Business analyst describes every attribute of theirs but the Entity mapping, and nothing of others.
       const paul = await user('Paul', [PLANNING]);
@@ -1976,7 +2284,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect((await paul('GET', `/resources/${ids.pl_deals}`)).json().resource).toMatchObject({ canEdit: false, canPublish: false, canDeprecate: false });
       // With every Resource in reach, also those of other Owner Units.
       const ines = await user('Ines', [], 'businessAnalyst', { 'resources.describe': { on: true, values: { reach: 'every', attributes: ['gaps'] } } });
-      expect((await ines('POST', `/resources/${ids.pl_deals}/gaps`, { text: 'No deals in August.' })).statusCode).toBe(201);
+      expect((await ines('POST', `/resources/${ids.pl_deals}/notes`, { type: 'gap', title: 'No deals in August.' })).statusCode).toBe(201);
       expect((await ines('PATCH', `/resources/${ids.pl_deals}`, { pitfalls: 'Hers.' })).json()).toMatchObject({ attribute: 'pitfalls' });
     });
 

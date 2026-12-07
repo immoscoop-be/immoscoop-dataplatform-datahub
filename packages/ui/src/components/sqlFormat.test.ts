@@ -49,7 +49,7 @@ describe('Format, in the house layout of the Data Team (DEC-UX-228)', () => {
     );
   });
 
-  it('writes a window on one line, however long, unless a comment in it needs its lines (DEC-UX-382)', () => {
+  it('writes a window on one line, however long, unless a comment in it needs its lines (DEC-UX-428)', () => {
     const sql = [
       "select id, lag(until) over (partition by true order by until) as prev, 'over (' as s,",
       'sum(x) over (partition by a, b order by c desc rows between unbounded preceding and current row) as running, row_number() over w as n',

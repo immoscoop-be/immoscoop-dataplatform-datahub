@@ -78,7 +78,7 @@ function oneLine(inner: string): string | null {
 }
 
 /**
- * A window on one line, as the house layout writes it (DEC-UX-382): `over (partition by a order by b)`, and each window of
+ * A window on one line, as the house layout writes it (DEC-UX-428): `over (partition by a order by b)`, and each window of
  * a `window` clause, `w as (partition by a order by b)`, where sql-formatter puts each part on a line of its own.
  */
 function windowsOnOneLine(text: string): string {
@@ -114,7 +114,7 @@ function windowsOnOneLine(text: string): string {
 /**
  * The SQL in the house layout of the Data Team for dbt, as far as a formatter goes (DEC-UX-228): sql-formatter for
  * BigQuery with keywords, functions and types in lower case, an indent of 4 spaces and a function call on one line up to
- * 100 characters; then the date parts in lower case, `interval (…)` with its space, a window on one line (DEC-UX-382), and
+ * 100 characters; then the date parts in lower case, `interval (…)` with its space, a window on one line (DEC-UX-428), and
  * `with` with the CTEs not indented. Throws when sql-formatter cannot read the SQL.
  */
 export function formatBigQuery(sql: string): string {

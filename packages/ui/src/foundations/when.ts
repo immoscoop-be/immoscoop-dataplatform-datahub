@@ -44,3 +44,53 @@ export function daysAgo(date: string, language: Language, now: Date = new Date()
   }
   return new Intl.RelativeTimeFormat(LOCALES[language], { numeric: 'auto' }).format(-days, 'day');
 }
+
+/** A day as Data Hub writes it in a date field, its year always: "1 Apr 2024", "1 apr 2024" (DEC-UX-393). */
+export function fullDay(date: string, language: Language): string {
+  return new Intl.DateTimeFormat(LOCALES[language], { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${date}T00:00:00Z`));
+}
+
+/** The months as they are typed, in Dutch and in English, short and in full, to their number. */
+const MONTHS: Readonly<Record<string, number>> = Object.fromEntries(
+  [
+    ['jan', 'januari', 'january'],
+    ['feb', 'februari', 'february'],
+    ['mrt', 'maart', 'mar', 'march'],
+    ['apr', 'april'],
+    ['mei', 'may'],
+    ['jun', 'juni', 'june'],
+    ['jul', 'juli', 'july'],
+    ['aug', 'augustus', 'august'],
+    ['sep', 'sept', 'september'],
+    ['okt', 'oktober', 'oct', 'october'],
+    ['nov', 'november'],
+    ['dec', 'december'],
+  ].flatMap((names, index) => names.map((name) => [name, index + 1] as const)),
+);
+
+/** A day of the calendar as YYYY-MM-DD, or null when it does not exist, such as 31 Feb. */
+function isoOf(year: number, month: number, dayOfMonth: number): string | null {
+  const at = new Date(Date.UTC(year, month - 1, dayOfMonth));
+  if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== dayOfMonth) return null;
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * A day typed in a date field, read day first as a Belgian colleague types it (DEC-UX-399): "1/4/2024", "1-4-24",
+ * "1.4.2024", "1 apr 2024", "1 april", "1 Apr 2024" or "2024-04-01". Without a year, the year of today. Answers the day
+ * as YYYY-MM-DD, '' for an empty field, or null for what is no day.
+ */
+export function parseDay(text: string, now: Date = new Date()): string | null {
+  const typed = text.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (typed === '') return '';
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(typed);
+  if (iso) return isoOf(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const fullYear = (year: string | undefined) => (year === undefined ? now.getFullYear() : year.length <= 2 ? 2000 + Number(year) : Number(year));
+  const numbers = /^(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?$/.exec(typed);
+  if (numbers) return isoOf(fullYear(numbers[3]), Number(numbers[2]), Number(numbers[1]));
+  const words = /^(\d{1,2})\.? ([a-z]+)\.?(?: (\d{2}|\d{4}))?$/.exec(typed);
+  const named = words?.[2];
+  const month = named === undefined ? undefined : MONTHS[named];
+  if (words && month !== undefined) return isoOf(fullYear(words[3]), month, Number(words[1]));
+  return null;
+}

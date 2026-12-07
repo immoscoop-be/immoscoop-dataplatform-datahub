@@ -1,7 +1,7 @@
 <script lang="ts">
+  import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { tick, untrack } from 'svelte';
-  import type { EdaView } from '@datahub/contracts/eda';
-  import type { GapScope } from '@datahub/contracts/gaps';
+  import type { EdaView, OpenInQueryAsk, ProbeKey } from '@datahub/contracts/eda';
   import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
   import ObjectHeader from '@datahub/ui/components/ObjectHeader.svelte';
   import StatusRow from '@datahub/ui/components/StatusRow.svelte';
@@ -15,13 +15,17 @@
   import MessagesButton from './MessagesButton.svelte';
   import { cardsOf } from '../lib/learning.js';
   import { useLearning } from '../lib/learning-context.js';
-  import type { CardChanges, Catalogue, Collection, DescribeAttribute, KnownGap, LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
+  import type { Note } from '@datahub/contracts/notes';
+  import type { CardChanges, Catalogue, Collection, DescribeAttribute, LogEntry, Related, ResourceDetail } from '../lib/catalogue.js';
+  import { filterFieldsOf } from '../lib/notes.js';
+  import { noteDesk } from '../lib/notes.svelte.js';
   import { can, canWith, reach, removable, type Permissions } from '../lib/permissions.js';
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
   import type { Registry } from '../lib/registry.js';
-  import { collectionPath, contextPath, edaPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
+  import { collectionPath, contextPath, type DigAt, type EdaCell, type EdaSheetHow, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
   import type { EdaClient } from '../lib/eda.js';
+  import { countsOf, needsYou } from '../lib/edaV2.js';
   import { command, place, useScreenCommands, view } from '../lib/commands.svelte.js';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
   import type { QuickRow } from '../lib/quick.js';
@@ -42,6 +46,7 @@
   import ResourceOverview, { type OverviewPart } from './ResourceOverview.svelte';
   import type { LadderEda } from './OverviewMaturity.svelte';
   import ResourcePreview from './ResourcePreview.svelte';
+  import EdaV2Tab from './EdaV2Tab.svelte';
 
   /**
    * The page of a Resource (Detail page of a Resource): its name and Key, its state in a status row, and
@@ -71,6 +76,9 @@
     messages,
     threads,
     at,
+    cell,
+    dig,
+    marked,
     onguide,
     explore,
   }: {
@@ -104,14 +112,25 @@
     threads?: readonly Conversation[];
     /** The spot its address opens on: a tab, or a part of its Overview, as a link from Claude names it (DEC-CL-19). */
     at?: ResourceSpot;
+    /** On its tab EDA (edaV2), the cell its address opens: one EDA-Probe on one field. */
+    cell?: EdaCell;
+    /** On its tab EDA, Dig into a selection of its rows, as its address holds it (FR-ED-20). */
+    dig?: DigAt;
+    /** On its tab EDA, the field whose row the grid marks, back from a cell of it. */
+    marked?: string;
     /** Opens the Flow Box on it, which takes whoever may describe it through the steps required to publish (FR-MR-20). */
     onguide?: () => void;
     /**
-     * Its EDA, for a User who may explore Resources (`eda.use`, FR-ED-01): read from eda once it is at 3 · Confirmed,
-     * for its maturity ladder, where Start the EDA creates it and opens it in the section EDA, with its guide (FR-ED-02,
-     * FR-ED-14).
+     * Its EDA, for a User who may explore Resources (`eda.use`, FR-ED-01): read from eda whatever its Level, for its
+     * maturity ladder, where Start the EDA creates it from 3 · Confirmed and opens its tab EDA (FR-ED-02, DEC-ED-114),
+     * and for that tab, which shows whenever it has an EDA (DEC-ED-121 (7)).
      */
-    explore?: { client: EdaClient; go: (path: string) => void; onstarted?: (view: EdaView) => void };
+    explore?: {
+      client: EdaClient;
+      go: (path: string) => void;
+      /** Opens an EDA-Probe in Query, for a User who may make queries (DEC-ED-43 to DEC-ED-45), from the tab EDA; on a part of its result, kept in the address. */
+      onquery?: (probe: ProbeKey, ask: OpenInQueryAsk, how?: EdaSheetHow) => Promise<void>;
+    };
   } = $props();
 
   /** Its EDA: undefined while it is read, null when it has none. */
@@ -119,7 +138,7 @@
   let edaFor: string | undefined;
   $effect(() => {
     const id = resource.id;
-    if (!explore || resource.level < 3) {
+    if (!explore) {
       edaView = undefined;
       edaFor = undefined;
       return;
@@ -135,26 +154,52 @@
       },
     );
   });
-  /** Starts its EDA, In progress, and opens it in the section EDA (DEC-UX-320). */
+  /** Starts its EDA, In progress, and opens it on its tab EDA (DEC-UX-320, DEC-ED-114). */
   async function startEda(): Promise<boolean> {
     if (!explore) return false;
     try {
-      const started = await explore.client.start(resource.id);
-      edaView = started;
-      explore.onstarted?.(started);
-      explore.go(edaPath(resource.id));
+      edaView = await explore.client.start(resource.id);
+      explore.go(edaTabPath(resource.id));
       return true;
     } catch (error) {
       console.error(`The EDA of ${resource.displayName} could not be started`, error);
       return false;
     }
   }
-  const ladder: LadderEda | undefined = $derived(explore && resource.level >= 3 ? { view: edaView, href: edaPath(resource.id), onstart: startEda } : undefined);
+  const ladder: LadderEda | undefined = $derived(explore && resource.level >= 3 ? { view: edaView, href: edaTabPath(resource.id), onstart: startEda } : undefined);
+  /** Starts its EDA on its tab EDA, and stays there (edaV2). */
+  async function startHere(): Promise<boolean> {
+    if (!explore) return false;
+    try {
+      edaView = await explore.client.start(resource.id);
+      return true;
+    } catch (error) {
+      console.error(`The EDA of ${resource.displayName} could not be started`, error);
+      return false;
+    }
+  }
+  /**
+   * Its tab EDA (edaV2): for who may explore Resources, from 3 · Confirmed, where an EDA can start (FR-ED-01, FR-ED-02),
+   * and whenever it has an EDA, whatever its Level (DEC-ED-121 (7)).
+   */
+  const explores = $derived(explore !== undefined && (resource.level >= 3 || Boolean(edaView)));
+  /** Below 3 · Confirmed, whether it has an EDA is only known once it is read: until then a link to the tab EDA waits. */
+  const edaUnknown = $derived(explore !== undefined && resource.level < 3 && edaView === undefined);
+  // A link to the tab EDA of a Resource below 3 · Confirmed that turns out to have no EDA opens its Overview (FR-ED-01).
+  $effect(() => {
+    if (tab === 'eda' && !explores && !edaUnknown) {
+      tab = 'overview';
+      part = 'summary';
+    }
+  });
+  /** The count of its tab EDA: the results that need the User, a group counted once. */
+  const edaCount = $derived(edaView ? needsYou(countsOf(edaView)) : 0);
 
   // The tabs of a Resource (DEC-UX-90).
   const TABS = [
     { id: 'overview', label: 'resource.tab.overview' },
     { id: 'columns', label: 'resource.tab.columns' },
+    { id: 'eda', label: 'resource.tab.eda' },
     { id: 'lineage', label: 'resource.tab.lineage' },
     { id: 'history', label: 'resource.tab.history' },
     { id: 'preview', label: 'resource.tab.preview' },
@@ -173,10 +218,18 @@
   /** The sheet that adds it to a Collection, while it waits (DEC-UX-131). */
   let adding = $state(false);
   let failed = $state(false);
+  /** Its Notes, in force and history alike, for the Notes table of its Overview (FR-RC-42); undefined while they are read. */
+  let notes: Note[] | undefined = $state();
 
-  /** Opens a spot: one of its tabs, or a part of its Overview; with none, the Overview on its Summary. */
+  /**
+   * Opens a spot: one of its tabs, or a part of its Overview; with none, the Overview on its Summary. The tab EDA opens
+   * only for who may explore it, as it shows (FR-ED-01): a link to it opens the Overview for anyone else.
+   */
   function goTo(spot: ResourceSpot | undefined) {
-    if (spot === 'columns' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
+    if (spot === 'eda' && !explores && !edaUnknown) {
+      tab = 'overview';
+      part = 'summary';
+    } else if (spot === 'columns' || spot === 'eda' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
       tab = spot;
       part = 'summary';
     } else {
@@ -187,7 +240,7 @@
   // Another spot on the same Resource, from a link: the page goes there.
   let spotFor: string | undefined;
   $effect(() => {
-    const key = `${resource.id}:${at ?? ''}`;
+    const key = `${resource.id}:${at ?? ''}:${cell ? `${cell.probe}/${cell.field}` : ''}:${marked ?? ''}:${dig ? JSON.stringify(dig) : ''}`;
     if (spotFor !== undefined && spotFor !== key && untrack(() => readFor) === resource.id) {
       goTo(at);
     }
@@ -209,6 +262,8 @@
     sheet = undefined;
     adding = false;
     failed = false;
+    notes = undefined;
+    readNotes(id);
     catalogue.related(id).then(
       (found) => resource.id === id && (related = found),
       (error: unknown) => console.error(`What ${resource.displayName} relates to could not be read`, error),
@@ -220,6 +275,39 @@
         console.error(`The size of ${resource.displayName} could not be read`, error);
       },
     );
+  });
+
+  /** Reads its Notes, all of them, which the Notes table filters as the User asks (DEC-UX-423). */
+  function readNotes(id: string) {
+    catalogue.notes(id, { show: 'all' }).then(
+      (found) => {
+        if (resource.id !== id) return;
+        notes = found.notes;
+        noteDesk.learn(found.notes);
+      },
+      (error: unknown) => console.error(`The Notes of ${resource.displayName} could not be read`, error),
+    );
+  }
+  // A Note written on it, in the Note sheet: its Notes and its Resource Card are read again, with its Log.
+  let notesWritten = untrack(() => noteDesk.written?.count ?? 0);
+  $effect(() => {
+    const written = noteDesk.written;
+    if (!written || written.count === notesWritten) return;
+    notesWritten = written.count;
+    const id = untrack(() => resource.id);
+    if (written.resourceId !== id) return;
+    readNotes(id);
+    catalogue.resource(id).then(
+      (updated) => resource.id === id && void changed(updated),
+      (error: unknown) => console.error(`${resource.displayName} could not be read again`, error),
+    );
+    // Its EDA too, as a Note written from a result gives its cell its colour (DEC-ED-78).
+    if (explore && edaFor === id) {
+      explore.client.get(id).then(
+        (found) => resource.id === id && found && (edaView = found),
+        (error: unknown) => console.error(`The EDA of ${resource.displayName} could not be read again`, error),
+      );
+    }
   });
 
   /** Who manages its Collection, once it is in one and has an Owner (FR-RC-15). */
@@ -259,7 +347,7 @@
     };
   });
 
-  const tabs = $derived(TABS.filter(({ id }) => (id !== 'history' || seesQueries) && (id !== 'preview' || can(permissions, 'resources.preview'))));
+  const tabs = $derived(TABS.filter(({ id }) => (id !== 'history' || seesQueries) && (id !== 'preview' || can(permissions, 'resources.preview')) && (id !== 'eda' || explores)));
   /** Only its Owner publishes it: a member of the Owner Unit of its Collection, who may publish (FR-SR-16, DEC-PL-06). */
   const isOwner = $derived(collection !== undefined && (collection.owned ?? groups.includes(collection.ownerUnit.id)));
   const mayPublish = $derived(resource.canPublish ?? (isOwner && can(permissions, 'resources.publish')));
@@ -372,23 +460,18 @@
     }
   }
 
-  /** Adds, changes or removes one Known Gap, then shows the Resource as it is now; its Log follows (FR-RC-21). */
+  /** Records a step of the Owner Journey, then shows the Resource as it is now; its Log follows (DEC-MR-16). */
   async function gap(step: () => Promise<unknown>): Promise<boolean> {
     try {
       await step();
       void changed(await catalogue.resource(resource.id));
       return true;
     } catch (error) {
-      console.error(`A Known Gap of ${resource.displayName} could not be changed`, error);
+      console.error(`A step of ${resource.displayName} could not be recorded`, error);
       return false;
     }
   }
-  const gaps = {
-    add: (text: string, scope: GapScope | null) => gap(() => catalogue.addGap(resource.id, text, scope)),
-    change: (known: KnownGap, text: string, scope: GapScope | null) => gap(() => catalogue.changeGap(resource.id, known.id, text, scope)),
-    remove: (known: KnownGap) => gap(() => catalogue.removeGap(resource.id, known.id)),
-  };
-  /** Nothing to add to its pitfalls, kept with who and when (DEC-MR-16); the Known Gaps have none (DEC-MR-22). The Resource is read again. */
+  /** Nothing to add to its pitfalls, kept with who and when (DEC-MR-16); the Notes have none (DEC-MR-22). The Resource is read again. */
   const nothing = (step: 'pitfalls') => gap(() => catalogue.recordStep(resource.id, step, 'nothing'));
 
   async function saveFields(fields: { name: string; businessDescription: string }[]): Promise<boolean> {
@@ -461,7 +544,7 @@
    * What can be done to it from the quick window (DEC-UX-240): the buttons of its head and callouts, as they show, and
    * its other tabs; the parts of its Overview come from the Overview.
    */
-  const TAB_ICONS: Record<string, IconName> = { overview: 'list-numbers', columns: 'columns', lineage: 'graph', history: 'clock-counter-clockwise', preview: 'table' };
+  const TAB_ICONS: Record<string, IconName> = { overview: 'list-numbers', columns: 'columns', eda: 'binoculars', lineage: 'graph', history: 'clock-counter-clockwise', preview: 'table' };
   useScreenCommands((go) => {
     const rows: QuickRow[] = [];
     if (can(permissions, 'queries.make')) rows.push(place('resource:query', 'terminal-window-fill', t('quick.resource.query'), () => go(newQueryPath(resource.id)), { meta: t('quick.resource.query.meta'), words: t('quick.resource.query.words') }));
@@ -628,11 +711,17 @@
   </Callout>
 {/if}
 
-<Tabs label={resource.displayName} current={tab} tabs={tabs.map(({ id, label }) => ({ id, label: t(label) }))} onselect={(id) => (tab = id)}>
+<Tabs
+  label={resource.displayName}
+  current={tab}
+  tabs={tabs.map(({ id, label }) => ({ id, label: t(label), ...(id === 'eda' ? { href: edaTabPath(resource.id), count: edaCount, countNeeds: true, title: t('resource.tab.eda.title') } : {}) }))}
+  onselect={(id) => (tab = id)}
+>
   {#if tab === 'overview'}
     <ResourceOverview
       {resource}
       log={entries}
+      {notes}
       {related}
       {storage}
       {threads}
@@ -641,7 +730,6 @@
       {describes}
       {canDeprecate}
       onsave={saveCard}
-      {gaps}
       {nothing}
       oncolumns={() => (tab = 'columns')}
       onpublish={!resource.published && mayPublish && collection ? publish : undefined}
@@ -665,11 +753,31 @@
       relate={(assigns || describes('entityMapping')) && resource.collectionId !== null}
       onsave={saveFields}
       onrelate={() => (relating = assigns && resource.details.modelType ? 'grain' : 'type')}
-      ongaps={() => {
-        tab = 'overview';
-        part = 'gaps';
+    />
+  {:else if tab === 'eda' && explore && explores}
+    <EdaV2Tab
+      id={resource.id}
+      view={edaView}
+      {cell}
+      {dig}
+      mark={marked}
+      client={explore.client}
+      canQuery={can(permissions, 'queries.make')}
+      choosesKeyFields={describes('keyFields')}
+      onview={(view) => (edaView = view)}
+      onstart={startHere}
+      go={explore.go}
+      onquery={explore.onquery}
+      notes={{
+        list: notes,
+        fields: filterFieldsOf(resource),
+        canWrite: describes('gaps'),
+        open: (code) => noteDesk.open(code, resource),
+        write: (start) => noteDesk.add(resource, describes('gaps'), start),
       }}
     />
+  {:else if tab === 'eda' && edaUnknown}
+    <Loading />
   {:else if tab === 'lineage'}
     <ResourceLineage {resource} {catalogue} />
   {:else if tab === 'history' && seesQueries}

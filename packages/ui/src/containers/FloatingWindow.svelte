@@ -2,13 +2,15 @@
   import type { Snippet } from 'svelte';
   import Icon from '../foundations/Icon.svelte';
   import type { IconName } from '../foundations/icons.js';
+  import { inSheet } from '../foundations/layers.js';
   import { portal } from '../foundations/portal.js';
   import { t } from '../foundations/texts.svelte.js';
 
   /**
    * A window over a page that stays usable behind it, undimmed (Floating window, DEC-UX-30): it opens in the
    * lower right, moves by its head, and "Fold" shrinks it to its head. Close, or Escape within it, closes it
-   * (Lay over), and the focus goes back to where it was opened from.
+   * (Lay over), and the focus goes back to where it was opened from. Opened from inside a sheet, it stands over the
+   * sheet, and Escape in it closes it alone.
    */
   let {
     title,
@@ -33,6 +35,8 @@
     actions?: Snippet;
   } = $props();
 
+  /** Opened from inside a sheet: over it, not under its backdrop. */
+  const over = inSheet();
   let folded = $state(false);
   let win: HTMLElement | undefined = $state();
   /** Where it was moved to; until then, the lower right. */
@@ -63,6 +67,7 @@
   class="float"
   class:folded
   class:wide
+  class:over
   role="dialog"
   aria-modal="false"
   aria-label={title}
@@ -73,7 +78,12 @@
   style:top={place ? `${place.top}px` : null}
   style:right={place ? 'auto' : null}
   style:bottom={place ? 'auto' : null}
-  onkeydown={(event) => event.key === 'Escape' && onclose()}
+  onkeydown={(event) => {
+    if (event.key !== 'Escape') return;
+    // Over a sheet, Escape closes the window alone, not the sheet too.
+    if (over) event.stopPropagation();
+    onclose();
+  }}
 >
   <div class="head" role="presentation" title={t('float.move')} onpointerdown={grab}>
     <span class="grip" aria-hidden="true"><Icon name="dots-six-vertical" /></span>
@@ -100,6 +110,8 @@
     box-sizing: border-box; border-radius: var(--radius-xl); background: var(--surface-solid); outline: 1px solid var(--tint-active); box-shadow: var(--sheet-shadow); padding: 10px 14px 12px; }
   .float:focus { outline: 1px solid var(--tint-active); }
   .wide { width: 470px; }
+  /* Over a sheet and its backdrop, as it was opened from inside it (Lay over). */
+  .over { z-index: 32; }
   .head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--tint-active); cursor: grab; user-select: none; touch-action: none; }
   .folded .head { border-bottom: 0; padding-bottom: 0; }
   .actions { display: inline-flex; flex: none; cursor: default; }
