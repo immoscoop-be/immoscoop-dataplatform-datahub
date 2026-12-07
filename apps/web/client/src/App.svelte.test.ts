@@ -1033,6 +1033,8 @@ function serve({
     }
     if (path === '/lenses' && method === 'POST') {
       const body = JSON.parse(init.body as string) as { name: string; collectionId: string; steps: string[] };
+      // A field hidden since the Pre-flight: a Lens reads only what colleagues see (FR-RC-59).
+      if (body.name.includes('batch')) return json({ error: 'hidden_fields', message: 'It reads a Hidden Field.', fields: ['kbc_batch_id'] }, 409);
       const made = { ...LENS, id: 'l-made', name: body.name, collectionId: body.collectionId, steps: body.steps };
       lenses.push(made);
       return json({ lens: made }, 201);
@@ -1293,6 +1295,8 @@ function serve({
         return json({ preflight: { ...preflightOf(body.sql), runnable: false, bytes: null, range: null, problems: [{ kind: 'invalid', message: `Unrecognized name: ${lost.name}` }] }, broken: lost });
       }
       query.broken = null;
+      // A query of the Owner Unit that reads a Hidden Field cannot become a Lens (FR-RC-59, DEC-RC-50).
+      if (body.sql.includes('kbc_batch_id')) return json({ preflight: { ...preflightOf(body.sql, body.parameters), hiddenFields: ['kbc_batch_id'], lensable: false }, broken: null });
       return json({ preflight: preflightOf(body.sql, body.parameters), broken: null });
     }
     if (query && path.startsWith(`/queries/${query.id as string}/runs?`)) {
@@ -4750,6 +4754,26 @@ describe('Query', () => {
     expect(lens.nextElementSibling?.textContent).toBe('Nog niet gepubliceerd: Weekly lead volume. Een Lens wordt alleen op gepubliceerde Resources gemaakt.');
   });
 
+  it('names the Hidden Fields a query of the Owner Unit reads under its question, and greys Make it a Lens with why (FR-RC-59, DEC-UX-432)', async () => {
+    const resource = { ...QUERY.resources[0]!, fields: [...QUERY.resources[0]!.fields, { name: 'kbc_batch_id', dataType: 'STRING', description: 'Id of the export batch to KBC', businessDescription: '' }] };
+    serve({ queries: [{ ...QUERY, sql: 'select week_start, kbc_batch_id\nfrom `immoscoop-dataplatform-398214.dbt_prod_leads.weekly_lead_volume`', resources: [resource] }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const line = await main.findByText(/verborgen voor collega’s: deze query kan geen Lens worden/, {}, { timeout: 3000 });
+    expect(line.closest('p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Leest kbc_batch_id, verborgen voor collega’s: deze query kan geen Lens worden. Kolommen van Weekly lead volume');
+    expect(main.getByRole('link', { name: 'Kolommen van Weekly lead volume' }).getAttribute('href')).toBe('/resources/r2/columns');
+    const greyed = main.getByRole('group', { name: 'Maak er een Lens van' });
+    expect(within(greyed).getByRole('button', { name: 'Maak er een Lens van' }).hasAttribute('disabled')).toBe(true);
+    const why = within(greyed).getByRole('tooltip');
+    expect(why.textContent).toContain('Een Lens leest enkel wat collega’s zien.');
+    expect(why.textContent).toContain('kbc_batch_idWeekly lead volume');
+    expect(why.textContent).toContain('Haal het uit de query, of toon het op Kolommen; dan werkt deze knop.');
+    const lens = await quickRow('Maak er een Lens van');
+    expect(lens.getAttribute('aria-disabled')).toBe('true');
+    expect(lens.nextElementSibling?.textContent).toBe('Leest kbc_batch_id, verborgen voor collega’s: een Lens leest enkel wat collega’s zien.');
+  });
+
   it('goes to a Resource the User may see from the quick window, anywhere in Data Hub (DEC-UX-237, OP-UX-88)', async () => {
     serve({ queries: [{ ...QUERY }] });
     open('/collections');
@@ -6036,6 +6060,20 @@ describe('Folders', () => {
 });
 
 describe('Lenses', () => {
+  it('names the Hidden Field when making a Lens is refused for one (FR-RC-59, DEC-RC-50)', async () => {
+    serve({ groups: ['g1'], queries: [{ ...QUERY }] });
+    open('/query/q1/lens');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const name = (await main.findByRole('textbox', { name: 'Naam' })) as HTMLInputElement;
+    await vi.waitFor(() => expect(name.value).toBe('Leads per source name'));
+    await fireEvent.input(name, { target: { value: 'Leads per batch' } });
+    expect(await main.findByText('Binnen de grenzen.')).toBeTruthy();
+    await fireEvent.click(main.getByRole('button', { name: 'Lens publiceren' }));
+    expect(await main.findByText('Een Lens leest enkel wat collega’s zien: deze query leest kbc_batch_id, verborgen voor collega’s.')).toBeTruthy();
+    expect(location.pathname).toBe('/query/q1/lens');
+  });
+
   it('makes a Lens of a query, with what it does step by step, into a Collection its author owns (FR-LE-07, FR-LE-08, DEC-UX-121)', async () => {
     const calls = serve({ groups: ['g1'], queries: [{ ...QUERY, sql: `${QUERY.sql} where 1 = 1`, parameters: [{ name: 'dateFrom', kind: 'date', value: 'DATE_TRUNC(CURRENT_DATE(), YEAR)' }] }] });
     open('/query/q1/lens');

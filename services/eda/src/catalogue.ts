@@ -32,6 +32,11 @@ export interface EdaSource {
    * that does not tell them yet.
    */
   notes: SourceNote[] | null;
+  /**
+   * The fields colleagues see, when it has Hidden Fields (TR-ED-26): eda works on those alone, and what it gives of the
+   * EDA leaves out every other field, for everyone; null or absent when it has none, and nothing is left out.
+   */
+  visible?: ReadonlySet<string> | null;
 }
 
 /**
@@ -74,8 +79,13 @@ export interface CatalogueResource {
   level: number;
   /** Whether catalogue keeps that its EDA is Explored (TR-ED-05). */
   explored?: boolean;
-  /** In the order of the Resource Card. */
-  fields: { name: string; dataType: string | null }[];
+  /**
+   * In the order of the Resource Card: for its Owner Unit and the Data Team every field, a Hidden Field with who hid it
+   * (FR-RC-56); for everyone else the fields colleagues see.
+   */
+  fields: { name: string; dataType: string | null; hidden?: unknown }[];
+  /** Whether it has fields colleagues do not see, told to everyone who sees it (TR-SR-52). */
+  hasHiddenFields?: boolean;
   /** Empty until it is added to a Collection with them. */
   details?: {
     partition?: { field: string; unit: string | null } | null;
@@ -98,15 +108,18 @@ function reliableDay(card: CatalogueResource['card']): string | null {
 /**
  * The Resource as the EDA sees it (TR-ED-01): its fields in the order of its Resource Card (DEC-UX-323), each with its
  * type, whether it is a Key Field, the role it holds for the model type, whether it is in the grain and whether it is
- * mapped to an Entity; with its table and partitions for the SQL, and the day of its Reliable Since for Date range.
+ * mapped to an Entity; with its table and partitions for the SQL, and the day of its Reliable Since for Date range. Only
+ * the fields colleagues see, for everyone: a Hidden Field is no field of the EDA while it is hidden (TR-ED-26).
  */
 export function sourceOf(resource: CatalogueResource): EdaSource {
   const details = resource.details ?? {};
+  const hides = resource.hasHiddenFields === true || resource.fields.some((field) => !!field.hidden);
+  const seen = resource.fields.filter((field) => !field.hidden);
   const keyFields = new Set(resource.card?.keyFields ?? []);
   const grain = new Set(details.grain ?? []);
   const mapped = new Set((details.mappings ?? []).map((mapping) => mapping.field));
   const roles = new Map((details.typeFields ?? []).map((typeField) => [typeField.field, typeField.role]));
-  const fields = resource.fields.map(
+  const fields = seen.map(
     (field): EdaField => ({
       name: field.name,
       dataType: field.dataType,
@@ -126,6 +139,7 @@ export function sourceOf(resource: CatalogueResource): EdaSource {
     explored: typeof resource.explored === 'boolean' ? resource.explored : null,
     reliableSince: reliableDay(resource.card),
     notes: Array.isArray(resource.card?.notes) ? resource.card.notes.map(({ code, type, status, removed, origin }) => ({ code, type, status, removed, origin })) : null,
+    visible: hides ? new Set(seen.map((field) => field.name)) : null,
   };
 }
 

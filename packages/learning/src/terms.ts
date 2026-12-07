@@ -120,6 +120,21 @@ export const TERMS = {
       },
     },
   },
+  hiddenField: {
+    term: 'Hidden Field',
+    text: {
+      en: {
+        name: 'Hidden Field',
+        definition:
+          'A field of a Resource that its Owner Unit or the Data Team keep out of Data Hub for colleagues: not on its card, in its Preview, a query, a Lens, its EDA or through Claude. dbt and BigQuery keep it. The partition column, the fields of the Grain, the Date Field and the mapped fields always stay visible; a Key Field too, as long as it is one.',
+      },
+      nl: {
+        name: 'Hidden Field',
+        definition:
+          'Een veld van een Resource dat zijn Owner Unit of het Data Team buiten Data Hub houden voor collega\'s: niet op zijn kaart, in zijn Preview, een query, een Lens, zijn EDA of via Claude. dbt en BigQuery houden het. De partitiekolom, de velden van de Grain, het Date Field en de gemapte velden blijven altijd zichtbaar; een Key Field ook, zolang het er een is.',
+      },
+    },
+  },
   pitfall: {
     term: 'Pitfall',
     text: {

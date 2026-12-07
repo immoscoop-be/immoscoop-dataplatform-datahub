@@ -661,7 +661,7 @@ An Claes of credit-team tells you that Weekly lead volume changed: lead_count re
 | `group` | group | The Owner Unit the writer is in |
 | `changes` | list | The fields that changed, filled in from the warning |
 | `changes[].field` | name | The field, by its name now |
-| `changes[].change` | choice: `added`, `removed`, `renamed`, `retyped` | What happened to it |
+| `changes[].change` | choice: `added`, `addedHidden`, `removed`, `renamed`, `retyped` | What happened to it; a field added that arrived hidden for colleagues is addedHidden ([FR-RC-57](05-resource-card.md#fr-rc-57)) |
 | `changes[].old` | name, optional | Its former name, or its former type |
 | `changes[].new` | name, optional | Its new type |
 
@@ -706,25 +706,25 @@ Template, English, laid out:
 One item of `changes`, Dutch, plain:
 
 ```text
-{field} {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}
+{field} {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}
 ```
 
 One item of `changes`, Dutch, laid out:
 
 ```markdown
-- `{field}`: {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}
+- `{field}`: {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's tot je het toont bij Kolommen} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}
 ```
 
 One item of `changes`, English, plain:
 
 ```text
-{field} {change, select, added {added} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}
+{field} {change, select, added {added} addedHidden {added, hidden for colleagues} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}
 ```
 
 One item of `changes`, English, laid out:
 
 ```markdown
-- `{field}`: {change, select, added {added} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}
+- `{field}`: {change, select, added {added} addedHidden {added, hidden for colleagues until you show it on Columns} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}
 ```
 
 </details>
@@ -1745,7 +1745,7 @@ One item of `changes`, English, laid out:
 | `count` | count | How many fields changed |
 | `changes` | list | Every field that changed |
 | `changes[].field` | name | The field, by its name now |
-| `changes[].change` | choice: `added`, `removed`, `renamed`, `retyped` | What happened to it |
+| `changes[].change` | choice: `added`, `addedHidden`, `removed`, `renamed`, `retyped` | What happened to it; a field added that arrived hidden for colleagues is addedHidden ([FR-RC-57](05-resource-card.md#fr-rc-57)) |
 | `changes[].old` | name, optional | Its former name, or its former type |
 | `changes[].new` | name, optional | Its new type |
 
@@ -1784,25 +1784,25 @@ Everyone who sees the resource sees a warning with what changed, until you or th
 One item of `changes`, Dutch, plain:
 
 ```text
-{field} {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}
+{field} {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}
 ```
 
 One item of `changes`, Dutch, laid out:
 
 ```markdown
-- `{field}`: {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}
+- `{field}`: {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's tot je het toont bij Kolommen} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}
 ```
 
 One item of `changes`, English, plain:
 
 ```text
-{field} {change, select, added {added} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}
+{field} {change, select, added {added} addedHidden {added, hidden for colleagues} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}
 ```
 
 One item of `changes`, English, laid out:
 
 ```markdown
-- `{field}`: {change, select, added {added} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}
+- `{field}`: {change, select, added {added} addedHidden {added, hidden for colleagues until you show it on Columns} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}
 ```
 
 </details>

@@ -364,6 +364,60 @@ export function inOwnCase(sql: string, resources: readonly { key: string; fullNa
   return named.reduce((text, { table, fullName }) => `${text.slice(0, table.start)}\`${fullName}\`${text.slice(table.end)}`, sql);
 }
 
+/** A Resource as BigQuery reads it: by its full name in its own case, and through some of its columns only, or all of them. */
+export interface ReadAs {
+  key: string;
+  fullName: string;
+  /** The columns of a subquery in the place of its table (TR-SR-53); absent or null to read the table itself. */
+  through?: readonly string[] | null;
+}
+
+/** A name as it may stand in SQL: as it is when it is a plain word, else between backticks. */
+const quoted = (name: string) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : `\`${name.replace(/[`\\]/g, (c) => `\\${c}`)}\``);
+
+/**
+ * The SQL as BigQuery gets it (DEC-SR-44, TR-SR-53): every table that names one of these Resources by its full name in
+ * its own case, and a Resource read through some of its columns as a subquery of them in the place of its table,
+ * ``(select a, b from `project.dataset.table`) alias``, with the alias the SQL gives it or, without one, the last part of
+ * its name, so that `table.column` reads as before. A filter outside the subquery reaches the table through it, as
+ * through a view. Everything else stays as it was written; the SQL its author wrote is never changed by it.
+ */
+/**
+ * A Resource read through these columns, as BigQuery gets it in the place of its table (TR-SR-53). One with no visible
+ * column at all still reads as a table, of no column worth reading.
+ */
+export const throughSubquery = (fullName: string, through: readonly string[]): string =>
+  `(select ${through.length > 0 ? through.map(quoted).join(', ') : 'null as no_visible_field'} from \`${fullName}\`)`;
+
+export function forBigQuery(sql: string, resources: readonly ReadAs[], project: string): string {
+  const tokens = tokenize(sql);
+  const edits = tablesOf(sql)
+    .tables.flatMap((table) => {
+      const resource = resources.find((candidate) => names(table.name, candidate.key, project));
+      if (!resource) return [];
+      if (!resource.through) return table.name !== resource.fullName ? [{ table, text: `\`${resource.fullName}\`` }] : [];
+      const after = tokens.filter((token) => token.start >= table.end);
+      const aliased = (is(after[0], 'as') && isName(after[1])) || (isName(after[0]) && !NOT_AN_ALIAS.has((after[0] as Token).text.toLowerCase()));
+      const alias = aliased ? '' : ` ${quoted(table.name.split('.').at(-1) as string)}`;
+      return [{ table, text: `${throughSubquery(resource.fullName, resource.through)}${alias}` }];
+    })
+    .toSorted((a, b) => b.table.start - a.table.start);
+  return edits.reduce((text, { table, text: written }) => `${text.slice(0, table.start)}${written}${text.slice(table.end)}`, sql);
+}
+
+/**
+ * The Hidden Fields its SQL names (TR-SR-53): each of these names that stands in it as a word or between backticks,
+ * outside comments and strings, in the order given.
+ */
+export function namesIn(sql: string, fields: readonly string[]): string[] {
+  const words = new Set(
+    tokenize(sql)
+      .filter((token) => token.kind === 'word' || token.kind === 'quoted')
+      .flatMap((token) => token.text.toLowerCase().split('.')),
+  );
+  return [...new Set(fields)].filter((field) => words.has(field.toLowerCase()));
+}
+
 /** Words that may follow a table where a `where` can still go in between. */
 const BEFORE_WHERE = new Set(['group', 'having', 'qualify', 'window', 'order', 'limit', 'union', 'intersect', 'except']);
 

@@ -196,6 +196,24 @@ export const LOG_CATALOGUE = {
       nl: 'Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall}',
     },
   },
+  // Hidden Fields (TR-SR-52): `reason` is empty when a person chose, else why Data Hub did, such as a field that got a
+  // role (`grain`, `dateField`, `role`, `mapped`, `keyField`); `actor` is empty when Data Hub did it.
+  'RES-025': {
+    about: 'resource',
+    parameters: ['actor', 'fields', 'reason'],
+    text: {
+      en: 'Hidden for colleagues by {actor}: {fields}',
+      nl: "Verborgen voor collega's door {actor}: {fields}",
+    },
+  },
+  'RES-026': {
+    about: 'resource',
+    parameters: ['actor', 'fields', 'reason'],
+    text: {
+      en: 'Visible to colleagues again, by {actor}: {fields}',
+      nl: "Weer zichtbaar voor collega's, door {actor}: {fields}",
+    },
+  },
   'NTE-001': {
     about: 'resource',
     parameters: ['code', 'actor', 'title', 'origin'],
@@ -437,8 +455,12 @@ export const LOG_CATALOGUE = {
   },
   'BRK-001': {
     about: 'output',
-    parameters: ['missing', 'run'],
-    text: { en: 'Broken: {missing} no longer exists', nl: 'Broken: {missing} bestaat niet meer' },
+    // A Hidden Field is no longer there for who does not see it (TR-SR-53): who hid it, and when.
+    parameters: ['missing', 'run', 'hidden', 'hiddenBy', 'hiddenAt'],
+    text: {
+      en: 'Broken: {hidden, select, yes {{missing} is a Hidden Field since {hiddenAt}, hidden by {hiddenBy}} other {{missing} no longer exists}}',
+      nl: 'Broken: {hidden, select, yes {{missing} is een Hidden Field sinds {hiddenAt}, verborgen door {hiddenBy}} other {{missing} bestaat niet meer}}',
+    },
   },
   'BRK-002': {
     about: 'output',

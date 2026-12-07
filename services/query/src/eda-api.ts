@@ -33,7 +33,8 @@ export interface EdaContext {
   resourceOf(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<QueryResource | undefined>;
   /** The Pre-flight of SQL on these Resources: without the request of the User, it reads no table outside Data Hub. */
   check(sql: string, parameters: Parameter[], resources: ResourceOfQuery[], ranges: Thresholds): Promise<Preflight>;
-  ownCase(sql: string, resources: ResourceOfQuery[], outside?: Preflight['tables']): string;
+  /** The SQL as BigQuery runs it: in its own case, and through the visible fields where this User reads so (TR-SR-53). */
+  toBigQuery(sql: string, resources: ResourceOfQuery[], outside?: Preflight['tables']): string;
   unavailable(error: unknown, reply: FastifyReply, request: FastifyRequest): FastifyReply | undefined;
   /** A value of a label in BigQuery. */
   label(value: string): string;
@@ -271,7 +272,7 @@ export function reasonOf(problem: Problem | undefined, withLists = false): strin
  * as a Preview is. A dig is such a run like any EDA-Probe, labelled `diginto`.
  */
 export async function edaRoutes(app: FastifyInstance, context: EdaContext): Promise<void> {
-  const { queries, bigquery, viewer, resourceOf, check, ownCase, unavailable, label } = context;
+  const { queries, bigquery, viewer, resourceOf, check, toBigQuery, unavailable, label } = context;
   const named = (resource: QueryResource): NamedResource => ({ id: resource.id, key: resource.key, displayName: resource.displayName });
 
   /**
@@ -370,7 +371,7 @@ export async function edaRoutes(app: FastifyInstance, context: EdaContext): Prom
       const query = await queries.edaFor(who, named(resource), `EDA · ${resource.displayName}`);
       const run = await queries.startRun({ query, user: who, sql: body.sql, parameters: [], estimatedBytes: estimated, approved: checked.range !== 'free' });
       try {
-        const finished = await bigquery.run(ownCase(body.sql, read, checked.tables), {
+        const finished = await bigquery.run(toBigQuery(body.sql, read, checked.tables), {
           // Never more than the second range of the User (runs.ranges), or a little above the Pre-flight when they approve any run.
           maximumBytesBilled: billedAtMost(estimated, ranges, ranges.above === 'approve' && estimated > ranges.request),
           labels: { 'datahub-user': label(who.id), 'datahub-query': run.queryRef, 'datahub-purpose': 'eda', 'datahub-eda-probe': label(body.probe) },

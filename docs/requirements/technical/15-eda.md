@@ -361,6 +361,13 @@ Every link to the EDA leads to the tab EDA, or to a cell of it. Start the EDA on
 
 What stays: the results of the first EDA that a cell of edaV2 shows until its EDA-Probe has a result of its own, drawn by `EdaResult.svelte` and the components it uses ([TR-ED-22](#tr-ed-22)), and Dig into ([TR-ED-12](#tr-ed-12)), which moves to the tab EDA. `/resources/{id}/eda/dig?from={probe}&field={field}&selection={selection}` shows `EdaDig.svelte` in place of the grid, under the head of the Resource and its tabs, without the tabs of the first EDA. A cell digs with its EDA-Probe as `from` and its field as `field`; Take this condition off, Narrow it and Dig further keep both. Its way back leads to the cell of `from` on `field`, or to the grid when the address names no field, as an old address does. A selection eda would not dig into is no page ([TR-ED-11](#tr-ed-11)).
 
+<a id="tr-ed-26"></a>
+### TR-ED-26 · eda leaves the Hidden Fields of a Resource out
+
+**Status:** Implemented · **Realises:** [FR-RC-61](../functional/05-resource-card.md#fr-rc-61), [DEC-RC-51](../functional/05-resource-card.md#dec-rc-51)
+
+eda takes the visible fields of a Resource from catalogue ([TR-SR-52](04-stacks-and-resources.md#tr-sr-52)). Add probe offers only those, an EDA-Setup counts its needed EDA-Probes on those, and an EDA-Probe set on a field hidden later does not run while it is hidden. What eda gives of an EDA leaves out, for everyone, the results on a Hidden Field; eda keeps them in its tables and gives them again once the field is shown.
+
 ## Open points
 
 None yet.

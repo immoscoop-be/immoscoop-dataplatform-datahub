@@ -25,6 +25,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { explores, forbidden, whoOf } from './access.js';
 import { type Catalogue, CatalogueUnavailable, type EdaSource } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
+import { paramsKept, paramsShown, runShown, selectionShown, shownOf, subjectShown } from './hidden.js';
 import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type ListSource, type Outcome, parseSelection, type RelationField, RUNNERS, settingOf } from './probes/index.js';
@@ -328,16 +329,26 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       // parameters. A field says nothing by the lists of the Disguised nulls of this EDA, once added with them (DEC-ED-35).
       // An EDA-Probe that keeps what a request leaves out of its parameters, such as the rules of a field of Impossible
       // values, takes it from the EDA (FR-ED-25).
+      // A field hidden from colleagues since it was set stays set, with its settings and results, and does not run while
+      // it is hidden (TR-ED-26).
       const runner = RUNNERS[probe];
+      const shown = shownOf(source);
       const again = asked.fields === undefined;
       const added =
-        again || runner?.mergesKept || asked.runOn !== undefined || selection.where.some((condition) => condition.kind === 'saysNothing') ? (await edas.state(eda.id)).probes : [];
+        again || runner?.mergesKept || asked.runOn !== undefined || source.visible || selection.where.some((condition) => condition.kind === 'saysNothing')
+          ? (await edas.state(eda.id)).probes
+          : [];
       let given: { fields?: string[]; params?: Record<string, unknown> } = asked;
       const own = added.find((one) => one.probe === probe);
+      const hidden = (own?.fields ?? []).filter((field) => !shown(field));
       const kept = again ? own : undefined;
-      if (kept) given = { fields: kept.fields, params: asked.params ?? kept.params };
+      if (kept) {
+        const fields = kept.fields.filter(shown);
+        if (fields.length === 0 && hidden.length > 0) return reply.code(422).send({ error: 'cannot_run', message: `${PROBES[probe].name} has no field to run on now.` });
+        given = { fields, params: asked.params ?? paramsShown(probe, kept.params, shown) };
+      }
       const disguised = disguisedOf(added.find((one) => one.probe === 'disguisedNulls')?.params);
-      const setting = settingOf(probe, source, given, runner?.mergesKept ? own?.params : undefined);
+      const setting = settingOf(probe, source, given, runner?.mergesKept && own ? paramsShown(probe, own.params, shown) : undefined);
       if ('problem' in setting) {
         return reply.code(setting.problem === 'invalid' ? 400 : 422).send({ error: setting.problem === 'invalid' ? 'invalid_request' : 'cannot_run', message: setting.message });
       }
@@ -418,9 +429,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const ran = await edas.keepRun(eda.id, {
         probe,
         fields: run.fields,
-        params: run.params,
-        // Set on every field it was set on, also those left out of this run (DEC-ED-60, DEC-ED-77).
-        setOn: setting.fields,
+        // With what it holds for its Hidden Fields, given again once they are shown (TR-ED-26).
+        params: paramsKept(probe, run.params, own?.params, shown),
+        // Set on every field it was set on, also those left out of this run (DEC-ED-60, DEC-ED-77), and those hidden.
+        setOn: [...setting.fields, ...hidden.filter((field) => !setting.fields.includes(field))],
         selection,
         ranBy: whoOf(request),
         bytes: answer.bytes,
@@ -431,7 +443,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const view = await settle(request, source, eda);
       if (isWholeTable(selection)) return { state: 'ran', eda: view } satisfies RunAnswer;
       // Not the last run of its EDA-Probe, nor counted for its completeness: it comes back as itself (OP-ED-12).
-      return { state: 'ran', eda: view, run: runView(ran, [], source.notes) } satisfies RunAnswer;
+      return { state: 'ran', eda: view, run: runView(runShown(ran, shown), [], source.notes) } satisfies RunAnswer;
     } catch (error) {
       return unavailable(error, reply, request);
     }
@@ -602,9 +614,12 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (!runner || !state.probes.some((one) => one.probe === probe)) {
         return reply.code(409).send({ error: 'not_added', message: `${name} is not added to this EDA: add it and run it first.` });
       }
-      const last = state.lastRuns.find((run) => run.probe === probe);
-      if (!last) return reply.code(409).send({ error: 'not_run', message: `${name} has not run yet: run it first.` });
-      const segment = segmentAsked ? segmentsOf(last.params).find((one) => segmentSubject(one) === asked.field && last.fields.includes(one.field)) : undefined;
+      // Only on the fields colleagues see, for everyone (TR-ED-26).
+      const shown = shownOf(source);
+      const ranLast = state.lastRuns.find((run) => run.probe === probe);
+      const last = ranLast && selectionShown(ranLast.selection, shown) ? runShown(ranLast, shown) : undefined;
+      if (!ranLast || !last || (last.fields.length === 0 && ranLast.fields.length > 0)) return reply.code(409).send({ error: 'not_run', message: `${name} has not run yet: run it first.` });
+      const segment = segmentAsked ? segmentsOf(last.params).find((one) => segmentSubject(one) === asked.field && last.fields.includes(one.field) && subjectShown(asked.field ?? '', shown)) : undefined;
       if (asked.field !== null && (segmentAsked ? !segment : !last.fields.includes(asked.field))) {
         return reply.code(409).send({ error: 'not_run', message: `${name} did not run on ${asked.field} last time: run it on that field first.` });
       }
@@ -619,7 +634,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const disguised = disguisedOf(state.probes.find((one) => one.probe === 'disguisedNulls')?.params);
       const rows = asked.finding?.selection ?? last.selection ?? WHOLE_TABLE;
       const selection = segment ? { ...rows, where: [...rows.where, segment.filter] } : rows;
-      const params = segment ? segmentParamsOf(last.results.find((result) => result.subject === segment.field)?.data) : (own?.params ?? last.params);
+      const params = segment ? segmentParamsOf(last.results.find((result) => result.subject === segment.field)?.data) : own?.params ? paramsShown(probe, own.params, shown) : last.params;
       // Relationships hold reads the lists its last run matched each field against, as far as the User still sees them
       // (TR-ED-16).
       let relations: Record<string, RelationField> | undefined;
@@ -695,7 +710,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       const last = (await edas.state(eda.id)).lastRuns.find((run) => run.probe === probe);
-      if (!last?.results.some((result) => result.subject === asked.subject)) {
+      // A result on a Hidden Field is not given, so not marked either (TR-ED-26).
+      if (!last?.results.some((result) => result.subject === asked.subject) || !subjectShown(asked.subject, shownOf(source))) {
         return reply.code(404).send({ error: 'not_found', message: `This EDA-Probe has no result for ${asked.subject === '' ? 'the table as a whole' : asked.subject}.` });
       }
       if (asked.seen) await edas.see(eda.id, { probe, subject: asked.subject, by: whoOf(request) });
@@ -727,7 +743,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (!added) return reply.code(409).send({ error: 'not_added', message: `${name} is not added to this EDA.` });
       // A field it is set on, or a segment of one, by its subject (FR-ED-27).
       const segments = segmentsOf(added.params).map(segmentSubject);
-      if (!added.fields.includes(field) && !segments.includes(field)) return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });
+      // A Hidden Field stays set until it is shown again (TR-ED-26).
+      if ((!added.fields.includes(field) && !segments.includes(field)) || !subjectShown(field, shownOf(source))) {
+        return reply.code(404).send({ error: 'not_found', message: `${name} is not set on ${field}.` });
+      }
 
       const runner = RUNNERS[probe];
       const removed = await edas.removeField(eda.id, probe, field, (params) => runner?.paramsWithout?.(params, field) ?? params);

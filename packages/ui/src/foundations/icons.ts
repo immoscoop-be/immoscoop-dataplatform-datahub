@@ -113,6 +113,7 @@ import dotsSixVertical from '@phosphor-icons/core/assets/regular/dots-six-vertic
 import folderSimplePlus from '@phosphor-icons/core/assets/regular/folder-simple-plus.svg?raw';
 import dotsThree from '@phosphor-icons/core/assets/regular/dots-three.svg?raw';
 import eye from '@phosphor-icons/core/assets/regular/eye.svg?raw';
+import eyeSlash from '@phosphor-icons/core/assets/regular/eye-slash.svg?raw';
 import fileText from '@phosphor-icons/core/assets/regular/file-text.svg?raw';
 import flag from '@phosphor-icons/core/assets/regular/flag.svg?raw';
 import functionIcon from '@phosphor-icons/core/assets/regular/function.svg?raw';
@@ -339,6 +340,7 @@ export const ICONS = {
   'dots-six-vertical': dotsSixVertical,
   'dots-three': dotsThree,
   eye,
+  'eye-slash': eyeSlash,
   'file-text': fileText,
   flag,
   function: functionIcon,
