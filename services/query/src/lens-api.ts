@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { forbidden, ownerUnitsOf, permissionsOf } from './access.js';
 import { type BigQuery, BigQueryRefused } from './bigquery.js';
 import { missingIn, missingOf } from './broken.js';
-import type { Catalogue, QueryRequest, SeenCollection } from './catalogue.js';
+import { asLens, type Catalogue, type QueryRequest, type SeenCollection } from './catalogue.js';
 import type { LensField, LensRange, NamedResource, ResultColumn } from './database.js';
 import type { Lens, LensParameter, Lenses } from './lenses.js';
 import { bind, type Parameter, parseParameters } from './parameters.js';
@@ -39,7 +39,8 @@ export interface LensContext {
   authorization(request: FastifyRequest): string;
   /** Whether the User may read the query: their own, or one of others they see (`queries.seeOthers`). */
   readable(request: FastifyRequest, query: Query): Promise<boolean>;
-  resourcesOf(request: FastifyRequest, of: { resources: NamedResource[] }): Promise<ResourceOfQuery[]>;
+  /** Its Resources as catalogue gives them to this User now; for a Lens, through their visible fields (TR-SR-53). */
+  resourcesOf(request: FastifyRequest, of: { resources: NamedResource[] }, lens?: boolean): Promise<ResourceOfQuery[]>;
   check(sql: string, parameters: Parameter[], resources: ResourceOfQuery[], ranges: Thresholds, request?: FastifyRequest): Promise<Preflight>;
   /** The SQL with each Resource by its full name in its own case, as BigQuery gets it (DEC-SR-44). */
   ownCase(sql: string, resources: ResourceOfQuery[]): string;
@@ -231,6 +232,16 @@ interface Sight {
 const requestView = (request: QueryRequest | undefined) =>
   request ? { id: request.id, state: request.state, sentAt: request.createdAt, reads: request.reads, text: request.text, decision: request.decision } : null;
 
+/** A Lens reads its Resources through their visible fields whoever runs it: never a Hidden Field (DEC-RC-50, TR-SR-53). */
+function readsHidden(checked: Preflight) {
+  const fields = checked.hiddenFields;
+  return {
+    error: 'hidden_fields',
+    message: `A Lens reads only the visible fields of its Resources: this query reads ${fields.length === 1 ? 'the Hidden Field' : 'the Hidden Fields'} ${fields.join(', ')}.`,
+    fields,
+  };
+}
+
 /** A Lens is made only on published Resources: never of a query that reads a table outside Data Hub (DEC-LE-22, FR-SR-56). */
 function readsOutside(checked: Preflight) {
   const names = checked.tables.map((table) => table.name).join(', ');
@@ -248,6 +259,17 @@ function readsOutside(checked: Preflight) {
  */
 export async function lensRoutes(app: FastifyInstance, context: LensContext): Promise<void> {
   const { lenses, queries, catalogue, thresholds, bigquery, checkers, upkeep: broken, viewer, authorization, readable, resourcesOf, check, ownCase, unavailable, execute, excel } = context;
+
+  /**
+   * The Pre-flight of a query to make a Lens of, or update one with, with the ranges of Data Hub: it is about the Lens,
+   * not its author. A Lens reads its Resources through their visible fields whoever runs it, and is measured so; whether
+   * the query of the Owner Unit or the Data Team reads a Hidden Field, its Pre-flight says first (TR-SR-53, DEC-RC-50).
+   */
+  async function asLensChecked(query: Query, resources: ResourceOfQuery[], request: FastifyRequest): Promise<Preflight> {
+    const checked = await check(query.sql, query.parameters, resources, thresholds, request);
+    if (!checked.runnable || !checked.lensable || !resources.some(({ resource }) => resource?.hasHiddenFields && !resource.through)) return checked;
+    return check(query.sql, query.parameters, resources.map(({ named, resource }) => ({ named, resource: resource && asLens(resource) })), thresholds, request);
+  }
 
   async function sightOf(request: FastifyRequest): Promise<Sight> {
     const collections = await catalogue.collections(authorization(request));
@@ -440,12 +462,13 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       }
       // The size of a Lens is measured with the ranges of Data Hub: it is about the Lens, not its author. With the
       // request, a power user's query says which tables outside Data Hub it reads, so that it is refused for them.
-      checked = await check(query.sql, query.parameters, resources, thresholds, request);
+      checked = await asLensChecked(query, resources, request);
     } catch (error) {
       return unavailable(error, reply, request);
     }
     if (checked.tables.length > 0) return reply.code(409).send(readsOutside(checked));
     if (!checked.runnable || checked.range === null) return reply.code(409).send({ error: 'not_runnable', message: 'This query cannot run as it is.', preflight: checked });
+    if (!checked.lensable) return reply.code(409).send(readsHidden(checked));
     if (checked.range === 'approve' && !fields.approve) {
       return reply.code(409).send({ error: 'approval_needed', message: 'One run reads more than 100 MB: publish it anyway, or make it read less.', preflight: checked });
     }
@@ -626,7 +649,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     const run = await runnable(request, reply);
     if (!run) return reply;
     try {
-      const checked = await check(run.lens.sql, run.parameters, await resourcesOf(request, run.lens), thresholds);
+      const checked = await check(run.lens.sql, run.parameters, await resourcesOf(request, run.lens, true), thresholds);
       if (!(await upkeep(request, reply, run.lens, checked, run.defaults))) return reply;
       return { preflight: checked };
     } catch (error) {
@@ -639,7 +662,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     const run = await runnable(request, reply);
     if (!run) return reply;
     try {
-      const checked = await check(run.lens.sql, run.parameters, await resourcesOf(request, run.lens), thresholds);
+      const checked = await check(run.lens.sql, run.parameters, await resourcesOf(request, run.lens, true), thresholds);
       if (!(await upkeep(request, reply, run.lens, checked, run.defaults))) return reply;
     } catch (error) {
       return unavailable(error, reply, request);
@@ -679,7 +702,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       const parameters = valuesFor(lens, undefined);
       if (typeof parameters === 'string') return reply.code(400).send({ error: 'invalid_request', message: parameters });
       try {
-        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens), thresholds);
+        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens, true), thresholds);
         if (!(await upkeep(request, reply, lens, checked, true))) return reply;
       } catch (error) {
         return unavailable(error, reply, request);
@@ -725,7 +748,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     /** The columns of its result with the Parameters at their defaults, from its Pre-flight, which reads nothing. */
     async function columnsOf(request: FastifyRequest, reply: FastifyReply, lens: Lens, parameters: Parameter[]) {
       try {
-        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens), thresholds);
+        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens, true), thresholds);
         if (!(await upkeep(request, reply, lens, checked, true))) return undefined;
         return checked.columns;
       } catch (error) {
@@ -812,7 +835,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       let columns: ResultColumn[] = seen.lens.fields.map(({ name, type }) => ({ name, type }));
       if (columns.length === 0) {
         try {
-          columns = (await check(seen.lens.sql, valuesFor(seen.lens, undefined) as Parameter[], await resourcesOf(request, seen.lens), thresholds)).columns;
+          columns = (await check(seen.lens.sql, valuesFor(seen.lens, undefined) as Parameter[], await resourcesOf(request, seen.lens, true), thresholds)).columns;
         } catch (error) {
           return unavailable(error, reply, request);
         }
@@ -884,12 +907,13 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     let resources: ResourceOfQuery[];
     try {
       resources = await resourcesOf(request, query);
-      checked = await check(query.sql, query.parameters, resources, thresholds, request);
+      checked = await asLensChecked(query, resources, request);
     } catch (error) {
       return unavailable(error, reply, request);
     }
     if (checked.tables.length > 0) return reply.code(409).send(readsOutside(checked));
     if (!checked.runnable || checked.range === null) return reply.code(409).send({ error: 'not_runnable', message: 'This query cannot run as it is.', preflight: checked });
+    if (!checked.lensable) return reply.code(409).send(readsHidden(checked));
     if (checked.range === 'approve' && body.approve !== true) {
       return reply.code(409).send({ error: 'approval_needed', message: 'One run reads more than 100 MB: update it anyway, or make it read less.', preflight: checked });
     }
@@ -933,8 +957,9 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       // A Lens that waits for the Data Team, or that it refused, does not run.
       if (lens.state === 'waiting' || lens.state === 'refused') continue;
       outcome.checked += 1;
-      const bound = bind(lens.sql, valuesFor(lens, undefined) as Parameter[]);
       try {
+        // Through the visible fields of its Resources, whoever runs it (TR-SR-53).
+        const bound = bind(await broken.readThrough(lens.sql, lens.resources), valuesFor(lens, undefined) as Parameter[]);
         const dry = await bigquery.dryRun(bound.sql, bound.parameters);
         if (lens.broken) {
           await broken.lens(lens, null, request.log);

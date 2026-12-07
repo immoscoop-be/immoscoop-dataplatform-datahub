@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { EdaOrigin } from '@datahub/contracts/eda';
 import { type Kysely, sql } from 'kysely';
-import type { Missing, NamedResource, QueryDatabase, QueryKind, ResultColumn, RunPurpose, RunState } from './database.js';
+import { hiddenParams, type Missing, type NamedResource, type QueryDatabase, type QueryKind, type ResultColumn, type RunPurpose, type RunState } from './database.js';
 import type { Parameter } from './parameters.js';
 
 /** Who asks: the fixed Google ID and name from the Access Token; what they may do is in its Permissions (TR-PL-06). */
@@ -45,6 +45,8 @@ export interface Query {
   /** Its SQL as BigQuery reads it, and its Parameters, kept at its last Pre-flight that passed, for a dry run without its User (DEC-SR-44). */
   checkSql: string | null;
   checkParameters: Parameter[];
+  /** The Keys of the Resources its check reads through their visible fields, as its User does (TR-SR-53). */
+  checkThrough?: string[];
   /** Who changed its SQL last, and when; null before anyone did (OP-UX-99). */
   sqlChangedById?: string | null;
   sqlChangedByName?: string | null;
@@ -229,14 +231,22 @@ export interface Queries {
   /** It misses a table or a column (`BRK-001`), or works again (`BRK-002`); `changed` says whether that is news (FR-SR-53). */
   breaks(id: string, missing: Omit<Missing, 'since'>): Promise<{ query: Query; changed: boolean }>;
   works(id: string): Promise<{ query: Query; changed: boolean }>;
-  /** Keeps its SQL as BigQuery reads it, with its Parameters, for a dry run without its User (DEC-SR-44). */
-  keepCheck(id: string, checkSql: string, parameters: readonly Parameter[]): Promise<void>;
+  /**
+   * Keeps its SQL as BigQuery reads it, with its Parameters, for a dry run without its User (DEC-SR-44), and the Keys of
+   * the Resources it reads through their visible fields, as its User does (TR-SR-53).
+   */
+  keepCheck(id: string, checkSql: string, parameters: readonly Parameter[], through?: readonly string[]): Promise<void>;
   /**
    * The queries Data Hub can dry-run without their User: every one with its SQL kept, or those that read one of
    * these Resources (FR-SR-52). A Preview is made afresh from its Resource each time, and the runs of a Lens
    * follow their Lens, so neither is checked.
    */
   toCheck(resourceIds?: readonly string[]): Promise<Query[]>;
+  /**
+   * The SQL of each query that read this Resource in a run since then, once per query and SQL, run by another User
+   * than this one: no Preview and no run of a Lens, which a Lens is for (TR-SR-53).
+   */
+  ranOn(resourceId: string, since: Date, notBy: string): Promise<{ queryId: string; sql: string }[]>;
 }
 
 /** The Query ID of a run: the day and six random hex digits, such as q-20261029-4c2e1a (FR-LN-05). */
@@ -711,7 +721,7 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
         if (row.broken) return { query: row, changed: false };
         const broken: Missing = { ...missing, since: new Date().toISOString() };
         const query = await trx.updateTable('queries').set({ broken: JSON.stringify(broken) }).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
-        await trx.insertInto('queryLog').values({ queryId: id, logId: 'BRK-001', params: JSON.stringify({ missing: missing.name, run: '' }) }).execute();
+        await trx.insertInto('queryLog').values({ queryId: id, logId: 'BRK-001', params: JSON.stringify({ missing: missing.name, run: '', ...hiddenParams(missing) }) }).execute();
         return { query, changed: true };
       });
     },
@@ -726,13 +736,28 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
       });
     },
 
-    async keepCheck(id, checkSql, parameters) {
+    async keepCheck(id, checkSql, parameters, through = []) {
       const kept = JSON.stringify(parameters);
+      const keys = [...through].sort();
       await db
         .updateTable('queries')
-        .set({ checkSql, checkParameters: kept })
+        .set({ checkSql, checkParameters: kept, checkThrough: keys })
         .where('id', '=', id)
-        .where(sql<boolean>`(check_sql is distinct from ${checkSql} or check_parameters <> ${kept}::jsonb)`)
+        .where(sql<boolean>`(check_sql is distinct from ${checkSql} or check_parameters <> ${kept}::jsonb or check_through <> ${keys}::text[])`)
+        .execute();
+    },
+
+    async ranOn(resourceId, since, notBy) {
+      return db
+        .selectFrom('runs')
+        .innerJoin('queries', 'queries.id', 'runs.queryId')
+        .select(['runs.queryId as queryId', 'runs.sql as sql'])
+        .distinct()
+        .where('runs.purpose', '=', 'run')
+        .where('queries.kind', 'in', ['query', 'eda'])
+        .where('runs.userId', '<>', notBy)
+        .where('runs.startedAt', '>=', since)
+        .where(sql<boolean>`runs.resources @> ${JSON.stringify([{ id: resourceId }])}::jsonb`)
         .execute();
     },
 

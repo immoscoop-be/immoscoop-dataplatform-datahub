@@ -1,10 +1,10 @@
 import { type BigQuery, BigQueryRefused } from './bigquery.js';
-import type { QueryResource } from './catalogue.js';
+import { asLens, type QueryResource } from './catalogue.js';
 import type { NamedResource, ResultColumn } from './database.js';
 import { bind, kindFor, type Parameter, type ParameterKind } from './parameters.js';
 import { bigQueryTable } from './outside.js';
 import type { KnownTable } from './registry.js';
-import { comparedWith, filtersOn, inOwnCase, names, recent, tablesOf, withFilter } from './sql.js';
+import { comparedWith, filtersOn, forBigQuery, names, namesIn, recent, tablesOf, throughSubquery, withFilter } from './sql.js';
 
 /**
  * The two thresholds, in bytes: above the first the User approves, above the second the Data Team decides
@@ -68,6 +68,13 @@ export interface Preflight {
   tables: OutsideTable[];
   /** The columns of its result, as the dry run says them; none when it did not get that far (FR-LE-19). */
   columns: ResultColumn[];
+  /**
+   * For the Owner Unit and the Data Team of a Resource with Hidden Fields: the Hidden Fields its SQL names, when it does
+   * not run through the visible fields as a Lens would (TR-SR-53); empty otherwise.
+   */
+  hiddenFields: string[];
+  /** Whether it runs as a Lens would, through the visible fields of its Resources: no Lens is made of it otherwise (DEC-RC-50). */
+  lensable: boolean;
 }
 
 /** A table outside Data Hub a power user's query reads, as the query shows it next to its Resources (DEC-UX-220). */
@@ -118,14 +125,15 @@ const LOOKS = 3;
 /**
  * The tables beneath each Resource, as BigQuery reads them for `select *` of it: itself for a table, the
  * tables beneath for a view. A table that requires a filter on its partition column gets one that keeps
- * only its partition of null values. A dry run costs nothing; the answer is kept a few minutes.
+ * only its partition of null values. A Resource read through its visible fields is looked at through the same
+ * subquery (TR-SR-53), which reads the same tables. A dry run costs nothing; the answer is kept a few minutes.
  */
 export function createBeneath(bigquery: BigQuery, ttl = 10 * 60_000, now: () => number = Date.now) {
   const cache = new Map<string, { tables: string[]; until: number }>();
-  return async (resource: Pick<QueryResource, 'key' | 'fullName' | 'partition'>): Promise<string[]> => {
+  return async (resource: Pick<QueryResource, 'key' | 'fullName' | 'partition'> & { through?: readonly string[] | null }): Promise<string[]> => {
     const cached = cache.get(resource.key);
     if (cached && cached.until > now()) return cached.tables;
-    const all = `select * from \`${resource.fullName}\``;
+    const all = `select * from ${resource.through ? throughSubquery(resource.fullName, resource.through) : `\`${resource.fullName}\``}`;
     // A table beneath may require a filter on its partition column, which a look at the whole refuses: the look
     // then filters on the column BigQuery names, one more each time, or else on the column of the Resource (EC-SR-05).
     let guarded: string[] = [];
@@ -169,7 +177,7 @@ export async function preflight(
   resources: ResourceOfQuery[],
   context: {
     bigquery: BigQuery;
-    beneath: (resource: Pick<QueryResource, 'key' | 'fullName' | 'partition'>) => Promise<string[]>;
+    beneath: (resource: Pick<QueryResource, 'key' | 'fullName' | 'partition'> & { through?: readonly string[] | null }) => Promise<string[]>;
     project: string;
     thresholds: Thresholds;
     /** For a power user, which tables Data Hub knows besides its Resources (FR-SR-56); absent for anyone else. */
@@ -190,6 +198,8 @@ export async function preflight(
       warnings: [],
       tables: [...outside.values()].map(({ key, fullName, name, layer, columns = [], partition }) => ({ key, fullName, name, layer, columns, partition })),
       columns: [],
+      hiddenFields: [],
+      lensable: true,
       ...fields,
       problems,
       thresholds: { approve: thresholds.approve, request: thresholds.request, above: thresholds.above ?? 'request' },
@@ -257,11 +267,12 @@ export async function preflight(
   }
   if (problems.length > 0) return done({ problems });
 
-  // BigQuery gets each Resource, and each table outside Data Hub, by its full name in its own case, however it is written (DEC-SR-44).
+  // BigQuery gets each Resource, and each table outside Data Hub, by its full name in its own case, however it is written
+  // (DEC-SR-44); a Resource this User, or a Lens, reads through its visible fields, as a subquery of them (TR-SR-53).
   const resolved = [...read, ...outside.values()];
   let dry: Awaited<ReturnType<BigQuery['dryRun']>>;
   try {
-    dry = await bigquery.dryRun(inOwnCase(bound.sql, resolved, project), bound.parameters);
+    dry = await bigquery.dryRun(forBigQuery(bound.sql, resolved, project), bound.parameters);
   } catch (error) {
     if (!(error instanceof BigQueryRefused)) throw error;
     const required = REQUIRES_FILTER.exec(error.message);
@@ -299,7 +310,7 @@ export async function preflight(
     if (resource.partitionFilter === 'none') {
       // What it would read with the filter: one more dry run, which costs nothing.
       const filtered = fix ? bind(fix, parameters) : null;
-      const bytesWithFilter = filtered ? await bigquery.dryRun(inOwnCase(filtered.sql, resolved, project), filtered.parameters).then((dryRun) => dryRun.bytes, () => null) : null;
+      const bytesWithFilter = filtered ? await bigquery.dryRun(forBigQuery(filtered.sql, resolved, project), filtered.parameters).then((dryRun) => dryRun.bytes, () => null) : null;
       warnings.push({ kind: 'noPartitionFilter', resource: named, column: resource.partition.field, fix, bytesWithFilter });
     }
     else problems.push({ kind: 'filterRequired', resource: named, column: resource.partition.field, fix });
@@ -307,5 +318,21 @@ export async function preflight(
   const range = rangeOf(dry.bytes, thresholds);
   // Above its ranges it goes to the Data Team, unless the Permission group of the User says it cannot run (runs.ranges).
   if (range === 'request' && thresholds.above === 'refuse') problems.push({ kind: 'tooLarge', bytes: dry.bytes, limit: thresholds.request });
-  return done({ bytes: dry.bytes, range, partitions: dry.partitions, problems, warnings, columns: dry.columns ?? [] });
+
+  // The Owner Unit and the Data Team read the table itself; whether it also runs through the visible fields, as a Lens
+  // reads it whoever runs it, is one more dry run, which costs nothing (TR-SR-53, DEC-RC-50).
+  const seen = [...read].filter((resource) => resource.hasHiddenFields && !resource.through);
+  let hiddenFields: string[] = [];
+  let lensable = true;
+  if (seen.length > 0) {
+    const asLensReads = resolved.map((table) => (seen.includes(table as QueryResource) ? asLens(table as QueryResource) : table));
+    try {
+      await bigquery.dryRun(forBigQuery(bound.sql, asLensReads, project), bound.parameters);
+    } catch (error) {
+      if (!(error instanceof BigQueryRefused)) throw error;
+      lensable = false;
+      hiddenFields = namesIn(sql, seen.flatMap((resource) => resource.fields.filter((field) => field.hidden).map((field) => field.name)));
+    }
+  }
+  return done({ bytes: dry.bytes, range, partitions: dry.partitions, problems, warnings, columns: dry.columns ?? [], hiddenFields, lensable });
 }

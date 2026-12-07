@@ -448,6 +448,39 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     },
   );
 
+  // query reads a Resource through its visible fields for every Lens, whoever runs it, also in its daily check without
+  // a User, and names who hid a field when a query trips on one (TR-SR-53): the Hidden Fields of a Resource, for query
+  // itself, with its Google ID token for catalogue's address.
+  app.get<{ Params: { id: string } }>(
+    '/internal/resources/:id/hidden-fields',
+    {
+      config: { public: true },
+      onRequest: async (request, reply) => {
+        const token = /^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1] ?? '';
+        try {
+          await lensCallers.verify(token);
+        } catch (error) {
+          request.log.warn({ err: error }, 'a call for the Hidden Fields of a Resource was refused');
+          return reply.code(401).send({ error: 'unauthorized', message: 'Only query asks for the Hidden Fields of a Resource.' });
+        }
+      },
+    },
+    async (request, reply) => {
+      const detail = await resources.detail(request.params.id);
+      if (!detail) {
+        return reply.code(404).send(NO_RESOURCE);
+      }
+      return {
+        key: detail.key,
+        fullName: detail.fullName,
+        partition: detail.details.partition?.field ?? null,
+        fields: detail.fields.map((field) => field.name),
+        leftOut: detail.leftOut.map((column) => column.name),
+        hidden: detail.fields.flatMap((field) => (field.hidden ? [{ field: field.name, by: field.hidden.by, at: field.hidden.at }] : [])),
+      };
+    },
+  );
+
   // eda says whether the EDA-Setup of a Resource is complete, with its Google ID token for catalogue's address
   // (TR-ED-05): explored, 3 · Confirmed becomes 4 · Explored; no longer, its EDA gone, it drops back (FR-ED-12, FR-MR-07).
   if (edaCallers) {
