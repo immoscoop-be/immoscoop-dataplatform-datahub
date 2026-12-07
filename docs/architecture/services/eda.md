@@ -117,13 +117,15 @@ Every route needs the Access Token of a User with `eda.use` and answers 403 with
 
 ## Data
 
-The schema `eda` ([TR-ED-01](../../requirements/technical/15-eda.md#tr-ed-01)), migrations `0001-edas` to `0006-run-rows`:
+The schema `eda` ([TR-ED-01](../../requirements/technical/15-eda.md#tr-ed-01)), migrations `0001-edas` to `0007-start-over`:
 
 - `edas`: one per Resource; its status, who started it and when, when it became Explored, when catalogue heard it (`told_at`), and the needed EDA-Probes and how many are complete as last computed, for the panel.
 - `eda_probes`: per EDA and EDA-Probe, the fields and parameters it is set on, who added it and when. A field taken out of it leaves its fields; a last run counts and shows only the fields still in them ([TR-ED-14](../../requirements/technical/15-eda.md#tr-ed-14)).
 - `eda_runs`: per run, the fields it ran on and the parameters it ran with, the selection of rows it ran on (`{"where":[]}` for the whole table, the default), who ran it and when, the bytes it read, the rows it read (`rows`, null for a run made before migration `0006-run-rows`) and its Query ID in the Query Log of query. The last run of an EDA-Probe is made of its runs on the whole table ([OP-ED-12](../../requirements/functional/15-eda.md#op-ed-12)): per subject the result of the newest run that gave one, while the EDA-Probe is still set on it, with the id, time, who, bytes and rows of that run ([DEC-UX-426](../../design/principles.md#dec-ux-426)); a result made with another value of a setting that holds for every field, the measure of Volume over time, what Distribution of categories weighs by or the lists of Disguised nulls, is outdated ([TR-ED-18](../../requirements/technical/15-eda.md#tr-ed-18)).
 - `eda_results`: per run and subject, its numbers as JSON and Data Hub's reading.
 - `eda_seen`: per EDA, EDA-Probe and subject, that who works on the EDA marked the result Seen, with who and when (migration `0004-seen`, which renamed `eda_readings`, kept each reading Expected as Seen and removed Known and A problem).
+
+Every EDA stored until 7 Dec 2026 went in `0007-start-over`, with all it held ([DEC-ED-125](../../requirements/functional/15-eda.md#dec-ed-125)).
 
 Results hold aggregates only, never rows of a table. A dig is kept nowhere in it ([TR-ED-12](../../requirements/technical/15-eda.md#tr-ed-12)).
 

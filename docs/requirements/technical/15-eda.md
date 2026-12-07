@@ -15,7 +15,7 @@ IDs: TR-ED-NN. Every TR links what it realises.
 <a id="tr-ed-01"></a>
 ### TR-ED-01 · A service eda keeps the EDAs in its own schema
 
-**Status:** Implemented · **Realises:** [DEC-ED-26](../functional/15-eda.md#dec-ed-26), [FR-ED-02](../functional/15-eda.md#fr-ed-02), [FR-ED-06](../functional/15-eda.md#fr-ed-06), [FR-ED-32](../functional/15-eda.md#fr-ed-32), [FR-ED-33](../functional/15-eda.md#fr-ed-33)
+**Status:** Implemented · **Realises:** [DEC-ED-26](../functional/15-eda.md#dec-ed-26), [DEC-ED-125](../functional/15-eda.md#dec-ed-125), [FR-ED-02](../functional/15-eda.md#fr-ed-02), [FR-ED-06](../functional/15-eda.md#fr-ed-06), [FR-ED-32](../functional/15-eda.md#fr-ed-32), [FR-ED-33](../functional/15-eda.md#fr-ed-33)
 
 `services/eda` is a backend service like the others ([TR-PF-11](00-platform.md#tr-pf-11)), with its own schema `eda` in the Postgres of Data Hub ([DEC-PF-29](00-platform.md#dec-pf-29)) and its own migrations. It has no access to BigQuery. Its tables:
 
@@ -37,6 +37,8 @@ Every route needs the Access Token of a User whose Permission group holds `eda.u
 | `DELETE /resources/{id}/eda/probes/{probe}/fields/{field}` | Takes a field out of an EDA-Probe added, with its mark Seen; the Notes written from its result stay ([TR-ED-14](#tr-ed-14)) |
 
 For a Resource, eda asks catalogue with the token of the User whether the User sees it, and its Level, model type, fields with their types, Key Fields, the roles of its model type, its Grain fields, and the partition column of its table.
+
+*Note of 2026-12-07: the migration `0007-start-over` removes every EDA stored until then, and with it its EDA-Probes, its runs with their results and its marks of Seen, on delete cascade; it has nothing to undo ([DEC-ED-125](../functional/15-eda.md#dec-ed-125)).*
 
 <a id="tr-ed-02"></a>
 ### TR-ED-02 · One catalogue of EDA-Probes, shared
@@ -80,11 +82,13 @@ query, the only service that reads data, gets `POST /resources/{id}/eda/runs` wi
 <a id="tr-ed-05"></a>
 ### TR-ED-05 · catalogue makes a Resource Explored when eda says so
 
-**Status:** Implemented · **Realises:** [FR-ED-12](../functional/15-eda.md#fr-ed-12), [FR-MR-22](../functional/06-maturity-and-release.md#fr-mr-22), [DEC-MR-21](../functional/06-maturity-and-release.md#dec-mr-21)
+**Status:** Implemented · **Realises:** [FR-ED-12](../functional/15-eda.md#fr-ed-12), [FR-MR-22](../functional/06-maturity-and-release.md#fr-mr-22), [DEC-MR-21](../functional/06-maturity-and-release.md#dec-mr-21), [DEC-ED-125](../functional/15-eda.md#dec-ed-125)
 
 When every needed EDA-Probe of an EDA is complete, eda sets it to `explored` and calls `POST /internal/resources/{id}/eda` of catalogue with `{ explored: true }`, with its Google ID token for catalogue's address, which catalogue checks against `DATAHUB_EDA_SERVICE_ACCOUNT`. catalogue keeps on the Resource that it is explored (a migration), so that a Resource at 3 · Confirmed becomes 4 · Explored and stays so whenever it recomputes the Level, and writes it in its Log (`RES-002`). `{ explored: false }`, when an EDA goes, takes it back to 3 · Confirmed with `MAT-021` and the Message of a Level that drops, cause `eda` ([MSG-RES-05](../functional/message-catalogue.md#msg-res-05)); in the first build no EDA goes.
 
 *Note of 2026-12-02: eda asks catalogue in the same way, after a reading of Expected, to drop what was recorded on the Resource Card from that result, `POST /internal/resources/{id}/eda-drops` ([TR-SR-45](04-stacks-and-resources.md#tr-sr-45)).* *Note of 2026-12-05: no longer: Seen changes nothing in catalogue, and `eda-drops` is gone ([TR-SR-48](04-stacks-and-resources.md#tr-sr-48)).*
+
+*Note of 2026-12-07: as every EDA starts over, catalogue's migration `0036-eda-start-over` makes no Resource explored any more: one at 4 · Explored is 3 · Confirmed again, with `MAT-021` in its Log and, in a Collection, the Message `MSG-RES-05` to its Owner, as `{ explored: false }` does; one explored below 3 · Confirmed keeps its Level ([DEC-ED-125](../functional/15-eda.md#dec-ed-125)).*
 
 <a id="tr-ed-06"></a>
 ### TR-ED-06 · The Permission eda.use, on for Admin only
