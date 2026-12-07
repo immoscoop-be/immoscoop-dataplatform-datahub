@@ -7,6 +7,7 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Field from '@datahub/ui/primitives/Field.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
+  import { Refused } from '../lib/api.js';
   import type { Lens, Preflight, Query, QueryClient } from '../lib/query.js';
 
   /**
@@ -36,6 +37,8 @@
 
   let busy = $state(false);
   let failed = $state(false);
+  /** The Hidden Fields its query reads, when updating was refused for them: a Lens reads only what colleagues see (FR-RC-59). */
+  let hiddenRefused = $state<string[] | null>(null);
   let text = $state('');
   /** The size check as query measured it on the update, when that differs from what the page knew. */
   let measured = $state<Preflight | null>(null);
@@ -47,6 +50,7 @@
   async function update(approve: boolean): Promise<void> {
     busy = true;
     failed = false;
+    hiddenRefused = null;
     try {
       const outcome = await client.updateLens(lens.id, query.id, approve, text.trim());
       if (outcome.kind === 'refused') measured = outcome.preflight;
@@ -54,6 +58,7 @@
     } catch (error) {
       console.error('The Lens could not be updated', error);
       failed = true;
+      if (error instanceof Refused && error.code === 'hidden_fields' && Array.isArray(error.body?.fields)) hiddenRefused = error.body.fields as string[];
     } finally {
       busy = false;
     }
@@ -89,7 +94,7 @@
     </section>
   </div>
   {#snippet foot()}
-    <p class="meta note" role={failed ? 'alert' : undefined}>{failed ? t('lens.update.failed') : t('lens.update.note')}</p>
+    <p class="meta note" role={failed ? 'alert' : undefined}>{hiddenRefused ? t('query.hidden.hint', { fields: hiddenRefused.join(', ') }) : failed ? t('lens.update.failed') : t('lens.update.note')}</p>
     <Button variant="quiet" onclick={onclose}>{t('collection.cancel')}</Button>
     {#if check?.range === 'request'}
       <Button disabled={busy || !check.runnable} onclick={() => update(false)}><Icon name="paper-plane-tilt" />{t('lens.size.send')}</Button>

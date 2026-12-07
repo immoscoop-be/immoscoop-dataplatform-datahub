@@ -191,6 +191,12 @@ export interface Missing {
   since: string;
 }
 
+/** What reads fields of a Resource: its Lenses by name, and how many queries of colleagues (FR-RC-60). */
+export interface Readers {
+  lenses: { id: string; name: string }[];
+  queries: number;
+}
+
 /** A Parameter of a Lens: one of its query, with the name Users see and its default (DEC-LE-01). */
 export type LensParameter = Parameter & { label: string };
 
@@ -365,6 +371,12 @@ export interface Preflight {
   tables?: OutsideTable[];
   /** The columns of its result, as the dry run says them (FR-LE-19). */
   columns?: ResultColumn[];
+  /**
+   * For the Owner Unit and the Data Team: the Hidden Fields its SQL reads, which keep it from becoming a Lens
+   * (FR-RC-59, DEC-RC-50); `lensable` false then. Left out by an older query.
+   */
+  hiddenFields?: string[];
+  lensable?: boolean;
 }
 
 /**
@@ -558,6 +570,13 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
     /** Changes its name or question, for who made it (DEC-UX-119). */
     async rename(id: string, fields: { name: string; question: string }): Promise<void> {
       await call(query(id), { method: 'PATCH', body: fields });
+    },
+    /**
+     * The Lenses and how many queries of colleagues in the last 90 days read one of these fields of a Resource: what
+     * Columns says before it hides one (FR-RC-60). Only for its Owner Unit and the Data Team.
+     */
+    async readers(resourceId: string, fields: readonly string[]): Promise<Readers> {
+      return (await (await call(`${resource(resourceId)}/readers?fields=${encodeURIComponent(fields.join(','))}`)).json()) as Readers;
     },
     /** The size and partitions of a Resource; null where BigQuery does not tell them. */
     async storage(resourceId: string): Promise<Storage | null> {
