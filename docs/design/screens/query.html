@@ -69,14 +69,17 @@
   The switch "Query" shows it Broken (DEC-UX-160, FR-SR-53, DEC-UX-81): a table or column it reads no longer exists, so
   Run is off, a callout on top names what is missing, and the query has the red dot in the panel; its SQL can still be
   changed, and a change that runs makes it work again, as does the return of what it reads.
-  Requirements: FR-SR-78, FR-SR-77, FR-SR-76, FR-SR-75, FR-SR-74, FR-SR-73, FR-SR-72, FR-SR-71, FR-SR-70, FR-SR-69, FR-SR-68, FR-SR-67, FR-SR-63, FR-SR-62, FR-SR-61, FR-SR-59, FR-SR-58, FR-SR-57, FR-SR-56, FR-SR-53, FR-SR-36, FR-SR-37, FR-SR-40, FR-SR-41, FR-SR-42, FR-SR-43, FR-SR-45, FR-SR-47, FR-SR-48, FR-SR-51, FR-LN-05, FR-LN-06, FR-LE-07, FR-LE-08, FR-LE-16, FR-RC-18, FR-ED-22
-  Decisions: DEC-UX-319, DEC-UX-318, DEC-UX-317, DEC-UX-316, DEC-UX-290, DEC-UX-289, DEC-UX-288, DEC-UX-287, DEC-UX-286, DEC-UX-285, DEC-UX-284, DEC-UX-283, DEC-UX-282, DEC-UX-238, DEC-UX-237, DEC-UX-235, DEC-UX-234, DEC-UX-225, DEC-UX-224, DEC-UX-223, DEC-UX-222, DEC-UX-221, DEC-UX-220, DEC-UX-219, DEC-UX-218, DEC-UX-163, DEC-UX-17, DEC-UX-20, DEC-UX-70, DEC-UX-71, DEC-UX-72, DEC-UX-73, DEC-UX-74, DEC-UX-76, DEC-UX-77, DEC-UX-88, DEC-UX-97, DEC-UX-99, DEC-UX-115, DEC-SR-29, DEC-SR-35, DEC-LN-01.
+  Requirements: FR-SR-78, FR-SR-77, FR-SR-76, FR-SR-75, FR-SR-74, FR-SR-73, FR-SR-72, FR-SR-71, FR-SR-70, FR-SR-69, FR-SR-68, FR-SR-67, FR-SR-63, FR-SR-62, FR-SR-61, FR-SR-59, FR-SR-58, FR-SR-57, FR-SR-56, FR-SR-53, FR-SR-36, FR-SR-37, FR-SR-40, FR-SR-41, FR-SR-42, FR-SR-43, FR-SR-45, FR-SR-47, FR-SR-48, FR-SR-51, FR-LN-05, FR-LN-06, FR-LE-07, FR-LE-08, FR-LE-16, FR-RC-18, FR-ED-22, FR-RC-59
+  Decisions: DEC-UX-319, DEC-UX-318, DEC-UX-317, DEC-UX-316, DEC-UX-290, DEC-UX-289, DEC-UX-288, DEC-UX-287, DEC-UX-286, DEC-UX-285, DEC-UX-284, DEC-UX-283, DEC-UX-282, DEC-UX-238, DEC-UX-237, DEC-UX-235, DEC-UX-234, DEC-UX-225, DEC-UX-224, DEC-UX-223, DEC-UX-222, DEC-UX-221, DEC-UX-220, DEC-UX-219, DEC-UX-218, DEC-UX-163, DEC-UX-17, DEC-UX-20, DEC-UX-70, DEC-UX-71, DEC-UX-72, DEC-UX-73, DEC-UX-74, DEC-UX-76, DEC-UX-77, DEC-UX-88, DEC-UX-97, DEC-UX-99, DEC-UX-115, DEC-SR-29, DEC-SR-35, DEC-LN-01, DEC-RC-50.
+  Open points: OP-UX-167.
   Not in v1: the label "Claude" on a query in the panel (FR-SR-26, DEC-CH-02); leave it out.
   "Make it a lens" turns the query into a Lens (FR-LE-07, DEC-UX-25). The query stays, used as the Lens: then "Update the lens"
   takes its place and overwrites the Lens after a size check, and "Lenses on these resources" goes (DEC-LE-03, DEC-LE-04,
   FR-LE-16, DEC-UX-77); the switch "Lens" shows both. On a Resource not published, "Make it a lens" is greyed, with on a
   hover each Resource not published yet and its Level (DEC-UX-232), and a line
-  under the question names it, with a link (DEC-UX-218, DEC-LE-22): the third place of the switch "Lens". The box of the SQL folds as the Parameters do (DEC-UX-76).
+  under the question names it, with a link (DEC-UX-218, DEC-LE-22): the third place of the switch "Lens". A query of the Owner Unit or the
+  Data Team that reads a Hidden Field (FR-RC-59, DEC-RC-50): "Make it a lens" greyed the same way, its hover naming the
+  Hidden Fields, and a line under the question, ?lens=hiddenfield: the fourth place of the switch "Lens". The box of the SQL folds as the Parameters do (DEC-UX-76).
   Info on a selected word (DEC-UX-372, in place of the double-click of DEC-UX-221): a double-click on a word of the SQL only
   selects it, as in any editor. When the selection is one word Data Hub explains, a small button "Info" comes at the end
   of its line, or at the right edge of the SQL when the line runs further; only a click on it opens what the word names:
@@ -330,10 +333,16 @@
   <span class="run-pop why-pop" id="why-lens" role="tooltip"><span class="why-title">A Lens is made only on published Resources.</span>Not published yet:
    <span class="why-list"><span class="why-item"><i class="ph ph-table kind-icon" aria-hidden="true"></i>Lead sources<span class="meta">2 · Described</span><span class="maturity" data-level="2"></span></span></span>
    Its Owner publishes it from its page; then this button works.</span></span>
+ <!-- Greyed for the Owner Unit and the Data Team when the query reads a Hidden Field (FR-RC-59, DEC-RC-50, OP-UX-167) -->
+ <span class="why-anchor" data-pane-group="lens" data-pane="hiddenfield" hidden tabindex="0" aria-describedby="why-lens-hidden"><button class="btn-primary" type="button" disabled><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
+  <span class="run-pop why-pop" id="why-lens-hidden" role="tooltip"><span class="why-title">A Lens reads only what colleagues see.</span>Hidden for colleagues:
+   <span class="why-list"><span class="why-item"><i class="ph ph-eye-slash kind-icon" aria-hidden="true"></i><span class="mono">kbc_batch_id</span><span class="meta">Weekly lead volume</span></span></span>
+   Take it out of the query, or show it on Columns; then this button works.</span></span>
  <button class="btn-primary" data-pane-group="lens" data-pane="linked" type="button" data-sheet-open="update-lens" title="Used as the Lens Leads per source name, since 23 Oct. &ldquo;Update the Lens&rdquo; overwrites it with this query."><i class="ph ph-arrows-clockwise" style="font-size:15px"></i>Update the Lens</button>
 </div>
 <p class="q-question" id="q-question">Which sources bring our leads, week by week?</p>
 <p class="q-origin" data-pane-group="lens" data-pane="unpublished" hidden><i class="ph ph-globe-simple"></i><span>Not published yet: <a href="resource-detail.html">Lead sources</a>. A Lens is made only on published Resources.</span></p>
+<p class="q-origin" data-pane-group="lens" data-pane="hiddenfield" hidden><i class="ph ph-eye-slash"></i><span>Reads <span class="mono">kbc_batch_id</span>, hidden for colleagues: this query cannot become a Lens. <a href="resource-overview.html?tabs=columns">Columns of Weekly lead volume</a></span></p>
 <!-- Where it started from is in its History, not here (DEC-UX-250) -->
 <div class="alert urgent" data-pane-group="qstate" data-pane="broken" hidden><i class="ph-fill ph-link-break"></i><p><b>This query can't run.</b> The column <span class="mono">lead_channel</span> of Weekly lead volume no longer exists, since the dbt run of 28 Oct 2026. Change the SQL so that it no longer reads it and run it, and the query works again; it also works again by itself when the column comes back.</p></div>
 <!-- The query and its result split the height of the page, each scrolling on its own, the divider between them dragged; ?layout=side puts them next to each other (DEC-UX-143, DEC-UX-144). -->
@@ -936,6 +945,7 @@
  <button class="seg on" data-target="linked" role="tab" aria-selected="true">Used as a Lens</button>
  <button class="seg" data-target="free" role="tab" aria-selected="false">Not a Lens</button>
  <button class="seg" data-target="unpublished" role="tab" aria-selected="false">On an unpublished Resource</button>
+ <button class="seg" data-target="hiddenfield" role="tab" aria-selected="false">Reads a Hidden Field</button>
 </div>
 <div class="proto-switch" data-group="sqlstate" role="tablist" aria-label="Prototype: the SQL" style="top:auto;bottom:112px;right:24px">SQL
  <button class="seg on" data-target="ok" role="tab" aria-selected="true">As written</button>
