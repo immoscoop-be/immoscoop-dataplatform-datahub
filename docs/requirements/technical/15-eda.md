@@ -364,7 +364,7 @@ What stays: the results of the first EDA that a cell of edaV2 shows until its ED
 <a id="tr-ed-26"></a>
 ### TR-ED-26 · eda leaves the Hidden Fields of a Resource out
 
-**Status:** Specified · **Realises:** [FR-RC-61](../functional/05-resource-card.md#fr-rc-61), [DEC-RC-51](../functional/05-resource-card.md#dec-rc-51)
+**Status:** Implemented · **Realises:** [FR-RC-61](../functional/05-resource-card.md#fr-rc-61), [DEC-RC-51](../functional/05-resource-card.md#dec-rc-51)
 
 eda takes the visible fields of a Resource from catalogue ([TR-SR-52](04-stacks-and-resources.md#tr-sr-52)). Add probe offers only those, an EDA-Setup counts its needed EDA-Probes on those, and an EDA-Probe set on a field hidden later does not run while it is hidden. What eda gives of an EDA leaves out, for everyone, the results on a Hidden Field; eda keeps them in its tables and gives them again once the field is shown.
 
