@@ -551,7 +551,7 @@ describe.skipIf(!url)('catalogue migrations', () => {
   });
 
   it('keeps the fields that made Data Hub remove a Note, and keeps them, and who removed it, once it is removed (DEC-UX-425)', async () => {
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0036'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0035-notes-gone-fields', 'Success']]);
     const numbers = (await sql<{ number: string }>`select number from notes where removed_at is null order by number limit 2`.execute(admin.db)).rows.map((row) => row.number);
     const [byDataHub, byHand] = [numbers[0]!, numbers[1]!];
@@ -572,5 +572,44 @@ describe.skipIf(!url)('catalogue migrations', () => {
     expect((await sql<{ name: string }>`select removed_by_name as name from notes where number = ${byDataHub}`.execute(admin.db)).rows).toEqual([{ name: 'Data Hub' }]);
     await notesGoneFields.up(admin.db);
     expect((await sql<{ fields: string[] | null }>`select gone_fields as fields from notes where number = ${byDataHub}`.execute(admin.db)).rows).toEqual([{ fields: null }]);
+  });
+
+  it('starts every EDA over: no Resource is explored, one at 4 · Explored is 3 · Confirmed again with its Log and its Owner told (DEC-ED-125, FR-MR-07)', async () => {
+    const collection = (
+      await sql<{ id: string }>`
+        insert into collections (name, description, icon, owner_unit_id, owner_unit_email, owner_unit_name, created_by, created_by_name)
+        values ('Leads', 'Leads.', 'house', 'g-leads', 'leads@example.com', 'Leads', 'u-an', 'An Claes') returning id`.execute(admin.db)
+    ).rows[0]!.id;
+    const resource = async (key: string, level: number, explored: boolean, inCollection: boolean) =>
+      (
+        await sql<{ id: string }>`insert into resources (key, display_name, name, requested_name, resource_type, project_id, node_id, level, explored, collection_id, published_at)
+          values (${key}, ${key}, ${key}, ${key}, 'model', 'dbt-prod', ${`model.p.${key}`}, ${level}, ${explored}, ${inCollection ? collection : null}, ${inCollection ? new Date('2026-11-20T09:00:00Z') : null})
+          returning id`.execute(admin.db)
+      ).rows[0]!.id;
+    const explored = await resource('p.d.explored', 4, true, true);
+    // Explored below 3 · Confirmed, it waits there (DEC-MR-21); outside a Collection, it has no Owner to tell.
+    const waiting = await resource('p.d.waiting', 2, true, true);
+    const loose = await resource('p.d.loose', 4, true, false);
+    const confirmed = await resource('p.d.confirmed', 3, false, true);
+    const ids = [explored, waiting, loose, confirmed];
+
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0036-eda-start-over', 'Success']]);
+    const levels = await sql<{ key: string; level: number; explored: boolean }>`select key, level, explored from resources where id in (${sql.join(ids)}) order by key`.execute(admin.db);
+    expect(levels.rows).toEqual([
+      { key: 'p.d.confirmed', level: 3, explored: false },
+      { key: 'p.d.explored', level: 3, explored: false },
+      { key: 'p.d.loose', level: 3, explored: false },
+      { key: 'p.d.waiting', level: 2, explored: false },
+    ]);
+    expect((await sql`select count(*)::int as count from resources where explored`.execute(admin.db)).rows).toEqual([{ count: 0 }]);
+    // A drop is in the Log of its Resource, as when its EDA goes; a Level that stays writes nothing.
+    const log = await sql<{ resourceId: string; params: unknown }>`select resource_id as "resourceId", params from resource_log where log_id = 'MAT-021' and resource_id in (${sql.join(ids)}) order by resource_id`.execute(admin.db);
+    expect(log.rows).toEqual(
+      [explored, loose].sort().map((resourceId) => ({ resourceId, params: { level: '3', reason: 'eda' } })),
+    );
+    // Its Owner is told, in a Collection only, that it stays published.
+    const messages = await sql<{ subjectId: string; params: unknown }>`select subject_id as "subjectId", params from messages where type = 'MSG-RES-05' and subject_id in (${sql.join(ids)})`.execute(admin.db);
+    expect(messages.rows).toEqual([{ subjectId: explored, params: { from: '4', to: '3', cause: 'eda', published: 'yes' } }]);
   });
 });
