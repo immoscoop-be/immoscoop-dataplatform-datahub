@@ -262,7 +262,7 @@ blockquote.quote .meta { margin-top: 4px; }
 .link { font: inherit; background: none; border: 0; padding: 0; color: var(--text-secondary); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 /* The EDA of a Resource (FR-ED-15, FR-ED-16, DEC-UX-329): where it stands with the bar of its EDA-Setup, what needs a
    look first, and per EDA-Step its EDA-Probes in words and numbers, without charts; the result of one EDA-Probe per
-   field with the buttons of the User's reading; and the run the User approves, with its gauge */
+   field with the button Seen of the User; and the run the User approves, with its gauge */
 .ed-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
 .ed-bar i { height: 5px; border-radius: 3px; background: var(--tint-active); }
 .ed-bar i.ed-done { background: var(--col-teal); }
@@ -446,13 +446,16 @@ function markdown(text) {
   if (list) out.push('<ul>' + list.join('') + '</ul>');
   return '<div class="md">' + out.join('') + '</div>';
 }
+// An item of a list, such as a Note or a Message: one of several lines, such as one written before as a list of its
+// own, is drawn as Markdown under its bullet, nested, rather than run together on one line (DEC-RC-36).
+const itemHtml = (text) => (String(text ?? '').includes('\n') ? markdown(text) : inline(text));
 /** The lines of a part of the Summary: labels as chips, Markdown rendered, items and their replies as lists. */
 function partLines(lines) {
   const out = [];
   let items = null;
   const close = () => { if (items) { out.push('<ul>' + items.map((item) => '<li>' + item.text + (item.replies.length ? '<ul>' + item.replies.map((reply) => '<li>' + reply + '</li>').join('') + '</ul>' : '') + '</li>').join('') + '</ul>'); items = null; } };
   for (const line of lines ?? []) {
-    if (line.kind === 'item') { items = items ?? []; items.push({ text: inline(line.text), replies: [] }); continue; }
+    if (line.kind === 'item') { items = items ?? []; items.push({ text: itemHtml(line.text), replies: [] }); continue; }
     if (line.kind === 'reply' && items?.length) { items[items.length - 1].replies.push(inline(line.text)); continue; }
     close();
     if (line.kind === 'label') { if (line.shown) out.push('<span class="origin">' + esc(line.shown) + '</span>'); }
@@ -577,8 +580,10 @@ function renderPublish(v) {
   // What you confirm: the whole card, read back as a colleague will see it (DEC-MR-17)
   const card = r.card || {};
   const part = (label, text) => (text ? '<span class="label">' + esc(label) + '</span><p style="margin:2px 0 8px">' + esc(text) + '</p>' : '');
-  const gaps = (card.knownGaps || []).map((gap) => gap.text).join(' ');
-  // Reliable since on a line of its own, with its Date Field and why not earlier, before the Known Gaps (FR-RC-31)
+  // The pitfalls as one text, the Notes in force one line each with their Note Code, as the server reads them back (DEC-RC-45).
+  const back = v.readBack || { pitfalls: '', notes: [] };
+  const items = (label, list, none) => (list.length ? '<span class="label">' + esc(label) + '</span><ul style="margin:2px 0 8px">' + list.map((item) => '<li>' + itemHtml(item) + '</li>').join('') + '</ul>' : none ? part(label, none) : '');
+  // Reliable since on a line of its own, with its Date Field and why not earlier, before the Notes (FR-RC-31)
   const reliable = (since, field) => {
     if (!since) return '';
     const on = field ? ', on ' + field : '';
@@ -587,8 +592,8 @@ function renderPublish(v) {
   };
   const read = '<div><div class="label">What you confirm · the card, read back</div><p class="meta">Publishing is also the first Confirmation: for ' + esc(owner) + ', you confirm what this Resource is and what it stands for, in every text on it; not the figures in it.</p><div class="tile">' +
     part('Business Description', card.businessDescription) + '<span class="label">Description</span><span class="origin">From dbt</span><p style="margin:2px 0 8px">' + esc(r.description) + '</p>' +
-    part('Intended use', card.intendedUse) + part('Pitfalls', card.pitfalls) +
-    reliable(card.reliableSince, r.dateField && r.dateField.field) + part('Known Gaps', gaps || 'None known.') +
+    part('Intended use', card.intendedUse) + (back.pitfalls ? '<span class="label">Pitfalls</span>' + markdown(back.pitfalls) : '') +
+    reliable(card.reliableSince, r.dateField && r.dateField.field) + items('Notes in force', back.notes, 'None known.') +
     part('Key Fields', (card.keyFields || []).join(', ') || 'none') + '</div></div>';
   const declaration = 'For ' + owner + ', I have read this card and confirm that this Resource is correct: what it is and what it stands for, in every text on it.';
   root.innerHTML = head('Publish · Resource', r.displayName, null, level(r.levelName), r.collection) +
@@ -662,20 +667,10 @@ function renderLens(v) {
   root.innerHTML = head('Lens', l.name, l.question, '', v.collection) + reads + alert + bar + body + foot('In your Query Log, as a run of this Lens', l.page, 'Open the Lens in Data Hub');
 }
 
-// The scope of a Known Gap, as the Summary shows it after its text (FR-RC-25, FR-CL-34).
-const scopeChips = (scope) => {
-  if (!scope) return '';
-  const chips = [];
-  if (scope.period) chips.push(['Period', scope.period.from && scope.period.to ? day(scope.period.from) + ' – ' + day(scope.period.to) : scope.period.from ? 'from ' + day(scope.period.from) : 'until ' + day(scope.period.to)]);
-  if (scope.fields && scope.fields.length) chips.push(['Fields', scope.fields.join(', ')]);
-  if (scope.rows) chips.push(['Rows', scope.rows.field + (scope.rows.is === 'empty' ? ' is empty' : ' is ' + scope.rows.values.join(', '))]);
-  return chips.length ? '<div>' + chips.map(([k, v]) => '<span class="scope"><span class="k">' + esc(k) + '</span>' + esc(v) + '</span>').join('') + '</div>' : '';
-};
-// What a step of the Owner Journey holds now: a text, lines, chips, gaps with their scope, or what is not there.
+// What a step of the Owner Journey holds now: a text, lines, chips, or what is not there.
 const heldPart = (h) => '<div class="held"><div class="label">' + esc(h.label) + (h.origin ? '<span class="origin">' + esc(h.origin) + '</span>' : '') + '</div>' +
   (h.text ? markdown(h.text)
-    : h.gaps && h.gaps.length ? h.gaps.map((gap) => '<div class="gap">' + markdown(gap.text) + scopeChips(gap.scope) + '</div>').join('')
-    : h.items && h.items.length ? '<ul>' + h.items.map((item) => '<li>' + inline(item) + '</li>').join('') + '</ul>'
+    : h.items && h.items.length ? '<ul>' + h.items.map((item) => '<li>' + itemHtml(item) + '</li>').join('') + '</ul>'
     : h.chips && h.chips.length ? '<div>' + h.chips.map((chip) => '<span class="chip">' + esc(chip) + '</span>').join('') + '</div>'
     : '<p class="none">' + esc(h.none || '') + '</p>') + '</div>';
 // A Learning Card of a step, folded to one line: its icon, number and title; unfolded, its core idea, what it brings,
@@ -859,11 +854,10 @@ const fieldsArgs = () => {
 // card; the card draws them. Its head says where the EDA stands, with the rows of its table once a run counted them
 // (DEC-ED-32) and the bar of its EDA-Setup. The whole EDA says what needs a look first, then per EDA-Step each EDA-Probe
 // added with its reading, its result in a sentence and what it is set on, then the needed ones Coming, named once; its
-// charts stay in Data Hub. A run shows that EDA-Probe, its conclusion, its result per field and the buttons of the
-// User's reading, which only the User presses (DEC-ED-29); a run above what runs freely waits for the User to approve
-// it, with its gauge, as a query does.
+// charts stay in Data Hub. A run shows that EDA-Probe, its conclusion, its result per field with the Notes in force
+// written from it, and the button Seen, which only the User presses (DEC-ED-29, DEC-ED-78); a run above what runs
+// freely waits for the User to approve it, with its gauge, as a query does.
 const ED_ICON = { expected: 'ok', look: 'warn', judge: 'ask' };
-const ED_YOURS = [['expected', 'Expected', 'tick'], ['known', 'Known', 'bookmark'], ['problem', 'A problem', 'flag']];
 const edCount = (n, one, more) => n + ' ' + (n === 1 ? one : more);
 const edTone = (reading, name) => (reading ? '<span class="ed-tone ed-' + esc(reading) + '">' + esc(name) + '</span>' : '');
 const edField = (name) => '<code>' + esc(name) + '</code>';
@@ -881,13 +875,13 @@ function edHead(v) {
   const bar = parts.length ? '<div class="ed-bar" role="img" aria-label="' + esc((e ? e.needed.complete : 0) + ' of ' + parts.length + ' needed EDA-Probes complete') + '">' + parts.map((p) => '<i class="ed-' + esc(p.state) + '" title="' + esc(p.name + (p.state === 'done' ? ' · complete' : p.state === 'coming' ? ' · Coming' : ' · open')) + '"></i>').join('') + '</div>' : '';
   return head('EDA', r.displayName, sub, '', r.collection) + '<div class="row">' + status + level(r.levelName) + rows + needed + '</div>' + bar;
 }
-// What needs a look first: the results Data Hub reads as look at this, then those for the User to judge, and whether they read them.
+// What needs a look first: the results Data Hub reads as look at this, then those for the User to judge, and whether they saw them.
 function edAttention(a) {
   const asked = a.look + a.judge;
   if (a.ran === 0) return '<div class="ed-att quiet">' + ic('hourglass') + '<span>No EDA-Probe has run yet.</span></div>';
   if (asked === 0) return '<div class="ed-att quiet">' + ic('ok', 'ed-expected') + '<span>Nothing to look at: every result Data Hub read is as expected.</span></div>';
   const what = a.look ? '<b>' + esc(edCount(a.look, 'result', 'results')) + ' to look at</b>' + (a.judge ? ', ' + a.judge + ' for you to judge' : '') : '<b>' + esc(edCount(a.judge, 'result', 'results')) + ' for you to judge</b>';
-  const read = a.read === 0 ? 'No reading of yours yet.' : a.read === asked ? 'You read them all.' : 'You read ' + a.read + ' of them.';
+  const read = a.seen === 0 ? 'None marked Seen yet.' : a.seen === asked ? 'You saw them all.' : 'You saw ' + a.seen + ' of them.';
   return '<div class="ed-att" role="status">' + ic(a.look ? 'warn' : 'ask', a.look ? 'ed-look' : 'ed-judge') + '<span>' + what + '. ' + esc(read) + '</span></div>';
 }
 const edProbe = (p) => '<div class="ed-probe">' + ic(ED_ICON[p.reading] || 'hourglass', p.reading ? 'ed-' + p.reading : '') + '<div><b>' + esc(p.name) + '</b>' + edTone(p.reading, p.readingName) +
@@ -903,26 +897,28 @@ function edWhole(v) {
 // them only when the values of the data may reach Claude (FR-CL-28).
 const edShare = (t) => '<li' + (t.kind === 'value' ? '' : ' class="ed-' + esc(t.kind) + '"') + '><span>' + (t.kind === 'value' ? edField(t.label) : esc(t.label)) + '</span>' +
   '<span class="ed-share"><i style="width:' + Math.min(100, Math.max(t.width > 0 ? 1 : 0, Math.round(t.width * 100))) + '%"></i></span><span>' + esc(t.share) + '</span></li>';
-// The result of one EDA-Probe per field: its numbers, Data Hub's reading with why, and the reading of the User.
+// The result of one EDA-Probe per field: its numbers, Data Hub's reading with why, the Notes in force written from it,
+// and whether the User saw it.
 function edRun(v) {
   const r = v.run;
-  const ran = [r.ranAt ? 'ran ' + edWhen(r.ranAt) : '', r.reads ? 'read ' + r.reads : ''].filter(Boolean).join(' · ');
+  // What it read: its bytes and its rows, those of a run made before eda counted them unknown (DEC-UX-426).
+  const read = [r.reads, r.rowsRead].filter(Boolean).join(' · ');
+  const ran = [r.ranAt ? 'ran ' + edWhen(r.ranAt) : '', read ? 'read ' + read : ''].filter(Boolean).join(' · ');
   const heads = r.columns.map((c, i) => '<th>' + esc(c) + '</th>').join('') + '<th>Data Hub</th>';
   const rows = r.rows.map((row) => {
     const name = row.subject ? edField(row.subject) : esc(row.label);
     const fill = r.bar ? '<td data-label="' + esc(r.columns[1] || '') + '"><span class="ed-fill" title="' + esc(row.cells[0]) + '"><i style="width:' + (row.empty > 0 ? Math.max(2, Math.round(row.empty * 100)) : 0) + '%"></i></span></td>' : '';
     const cells = row.cells.map((cell, i) => '<td data-label="' + esc(r.columns[i + (r.bar ? 2 : 1)] || '') + '">' + esc(cell) + '</td>').join('');
-    const why = row.why && !(row.reading === 'expected' && r.probe === 'nullsPerKeyField') ? '<span class="meta">' + esc(row.why) + '</span>' : '';
+    const why = (row.why && !(row.reading === 'expected' && r.probe === 'nullsPerKeyField') ? '<span class="meta">' + esc(row.why) + '</span>' : '') +
+      (row.notesText ? '<span class="meta">' + esc(row.notesText) + '</span>' : '');
     const top = row.top && row.top.length ? '<tr class="ed-sub"><td colspan="' + (r.columns.length + 1) + '"><ul class="ed-top" aria-label="' + esc('The heaviest values of ' + row.subject) + '">' + row.top.map(edShare).join('') + '</ul></td></tr>' : '';
     return '<tr><td class="name">' + name + '</td>' + fill + cells + '<td data-label="Data Hub" class="ed-' + esc(row.reading) + '">' + esc(row.readingName) + why + '</td></tr>' + top;
   }).join('');
-  const asks = r.rows.filter((row) => row.asks);
-  const reads = asks.length ? '<div class="ed-reads">' + asks.map((row) => '<div class="ed-read"><span class="ed-of">Your reading of ' + (row.subject ? edField(row.subject) : 'the table as a whole') + '</span>' +
-    ED_YOURS.map(([key, word, icon]) => {
-      const on = row.yours && row.yours.reading === key;
-      return '<button class="quiet' + (on ? ' on' : '') + '" type="button" data-reading="' + key + '" data-subject="' + esc(row.subject) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + ic(icon) + esc(word) + '</button>';
-    }).join('') + (row.yours ? '<span class="meta">Read by ' + esc(row.yours.by) + ' on ' + esc(day(row.yours.at)) + '</span>' : '') + '</div>').join('') +
-    '<span class="meta">You give it here, or in Data Hub; Claude does not give it for you.</span></div>' : '';
+  // Seen, on every result: looked at and fine, or what is known about it written as a Note (DEC-ED-78).
+  const reads = r.rows.length ? '<div class="ed-reads">' + r.rows.map((row) => '<div class="ed-read"><span class="ed-of">' + (row.subject ? edField(row.subject) : 'The table as a whole') + '</span>' +
+    '<button class="quiet' + (row.seen ? ' on' : '') + '" type="button" data-seen="' + (row.seen ? 'false' : 'true') + '" data-subject="' + esc(row.subject) + '" aria-pressed="' + (row.seen ? 'true' : 'false') + '">' + ic('tick') + 'Seen</button>' +
+    (row.seen ? '<span class="meta">Seen by ' + esc(row.seen.by) + ' on ' + esc(day(row.seen.at)) + '</span>' : '') + '</div>').join('') +
+    '<span class="meta">You mark it here, or in Data Hub; Claude does not mark it for you.</span></div>' : '';
   return '<div class="ed-sec"><h3>' + esc(r.name) + (ran ? '<small>' + esc(ran) + '</small>' : '') + '</h3>' +
     '<p class="ed-lead">' + edTone(r.reading, r.readingName) + inline(r.conclusion) + '</p>' +
     '<table class="stack ed-rows"><thead><tr>' + heads + '</tr></thead><tbody>' + rows + '</tbody></table>' + reads + '</div>' +
@@ -1128,11 +1124,11 @@ root.addEventListener('click', (event) => {
     render();
     return;
   }
-  // The reading of a result of the EDA, which only the User gives, with these buttons or in Data Hub (DEC-ED-29).
-  if (target.dataset.reading && view?.view === 'eda' && view.run) {
+  // Seen on a result of the EDA, which only the User marks, with this button or in Data Hub (DEC-ED-29, DEC-ED-78).
+  if (target.dataset.seen && view?.view === 'eda' && view.run) {
     const subject = target.dataset.subject ?? '';
-    const word = ED_YOURS.find(([key]) => key === target.dataset.reading)?.[1] ?? target.dataset.reading;
-    call('give_eda_reading', { id: view.resource.id, probe: view.run.probe, subject, reading: target.dataset.reading }, 'The User gave their reading of ' + (subject || 'the table as a whole') + ' in ' + view.run.name + ': ' + word + '.');
+    const seen = target.dataset.seen === 'true';
+    call('mark_eda_seen', { id: view.resource.id, probe: view.run.probe, subject, seen }, 'The User marked ' + (subject || 'the table as a whole') + ' in ' + view.run.name + (seen ? ' Seen.' : ' not seen.'));
     return;
   }
   if (target.dataset.open) { event.preventDefault(); app.openLink({ url: target.dataset.open }); return; }

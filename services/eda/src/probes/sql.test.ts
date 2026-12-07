@@ -4,6 +4,7 @@ import { LEADS, WEEKLY } from '../testing.js';
 import {
   AnswerMismatch,
   booleanLiteral,
+  compareNumbers,
   conditionOf,
   countOf,
   dayLiteral,
@@ -13,6 +14,7 @@ import {
   jsonOf,
   numberLiteral,
   numberOf,
+  numberTextLiteral,
   quote,
   saysNothingOf,
   textLiteral,
@@ -82,10 +84,13 @@ describe('what the SQL of every EDA-Probe shares (TR-ED-03)', () => {
 /** A field of a kind the tests need, beside those of the Resources. */
 const fieldOf = (name: string, dataType: string | null): EdaField => ({ name, dataType, keyField: false, role: null, grain: false, mapped: false });
 const field = (name: string) => WEEKLY.resource.fields.find((one) => one.name === name) ?? fieldOf(name, null);
-/** Weekly lead volume with a field of true or false, one of a moment without a zone, and one of JSON. */
+/** Weekly lead volume with a field of true or false, one of a moment without a zone, one of JSON and an exact decimal. */
 const WIDER = {
   ...WEEKLY,
-  resource: { ...WEEKLY.resource, fields: [...WEEKLY.resource.fields, fieldOf('is_test', 'BOOL'), fieldOf('seen_at', 'DATETIME'), fieldOf('payload', 'JSON')] },
+  resource: {
+    ...WEEKLY.resource,
+    fields: [...WEEKLY.resource.fields, fieldOf('is_test', 'BOOL'), fieldOf('seen_at', 'DATETIME'), fieldOf('payload', 'JSON'), fieldOf('price', 'NUMERIC(12, 2)')],
+  },
 };
 
 /**
@@ -166,6 +171,38 @@ describe('the selection of rows an EDA-Probe runs on, as SQL (OP-ED-12)', () => 
     }
   });
 
+  it('writes a whole number or an exact decimal given as text by its digits, every one kept, and refuses anything else (DEC-ED-115)', () => {
+    // 2^53 + 1, which a number of JavaScript cannot hold.
+    expect(numberTextLiteral('9007199254740993', 'INT64')).toBe('9007199254740993');
+    expect(numberTextLiteral('-9223372036854775808', 'INTEGER')).toBe('-9223372036854775808');
+    expect(numberTextLiteral('12345678901234567.25', 'NUMERIC(20, 2)')).toBe("numeric '12345678901234567.25'");
+    expect(numberTextLiteral('-0.5', 'BIGNUMERIC')).toBe("bignumeric '-0.5'");
+    for (const [attempt, type] of [
+      ['9223372036854775808', 'INT64'],
+      ['1.5', 'INT64'],
+      ['1 or 1=1', 'INT64'],
+      ["1' or '1'='1", 'NUMERIC'],
+      ['01', 'INT64'],
+      ['1.50', 'NUMERIC'],
+      ['1e3', 'NUMERIC'],
+      ['', 'INT64'],
+      // A float is a number of JavaScript, as the Row filter keeps it.
+      ['0.5', 'FLOAT64'],
+      ['5', 'STRING'],
+    ] as const) {
+      expect(() => numberTextLiteral(attempt, type), `${attempt} ${type}`).toThrow(UnsafeValue);
+    }
+  });
+
+  it('compares numbers of a condition exactly, as numbers or as their digits', () => {
+    expect(compareNumbers(1, 2)).toBeLessThan(0);
+    expect(compareNumbers('9007199254740993', '9007199254740992')).toBeGreaterThan(0);
+    expect(compareNumbers('9007199254740993', 9007199254740992)).toBeGreaterThan(0);
+    expect(compareNumbers(0.5, '0.25')).toBeGreaterThan(0);
+    expect(compareNumbers('-3', 2)).toBeLessThan(0);
+    expect(compareNumbers('100', 100)).toBe(0);
+  });
+
   it('writes a day that exists as a DATE, and true or false as such', () => {
     expect(dayLiteral('2024-02-29')).toBe("date '2024-02-29'");
     expect(dayLiteral('0001-01-01')).toBe("date '0001-01-01'");
@@ -213,12 +250,26 @@ describe('the selection of rows an EDA-Probe runs on, as SQL (OP-ED-12)', () => 
     expect(conditionOf({ kind: 'equals', field: 'loaded_at', value: '2026-11-16' }, WIDER)).toBe("date(`loaded_at`, 'Europe/Brussels') = date '2026-11-16'");
     expect(conditionOf({ kind: 'equals', field: 'seen_at', value: '2026-11-16' }, WIDER)).toBe("date(`seen_at`) = date '2026-11-16'");
     expect(conditionOf({ kind: 'equals', field: 'is_test', value: false }, WIDER)).toBe('`is_test` = false');
+    expect(conditionOf({ kind: 'equals', field: 'lead_count', value: '9007199254740993' }, WIDER)).toBe('`lead_count` = 9007199254740993');
+    expect(conditionOf({ kind: 'equals', field: 'price', value: '12.5' }, WIDER)).toBe("`price` = numeric '12.5'");
+    expect(conditionOf({ kind: 'range', field: 'lead_count', from: '9007199254740993' }, WIDER)).toBe('`lead_count` >= 9007199254740993');
     expect(conditionOf({ kind: 'range', field: 'lead_count', from: 10 }, WIDER)).toBe('`lead_count` >= 10');
     expect(conditionOf({ kind: 'range', field: 'lead_count', before: 100 }, WIDER)).toBe('`lead_count` < 100');
     expect(conditionOf({ kind: 'range', field: 'week_start', from: '2026-01-05', before: '2026-02-02' }, WIDER)).toBe(
       "(`week_start` >= date '2026-01-05' and `week_start` < date '2026-02-02')",
     );
     expect(conditionOf({ kind: 'saysNothing', field: 'payload' }, WIDER)).toBe('`payload` is null');
+  });
+
+  it('writes one of and none of some values by the kind of the field, none of keeping the rows without a value (DEC-ED-69)', () => {
+    expect(conditionOf({ kind: 'oneOf', field: 'lead_channel', values: ['web', 'partner'] }, WIDER)).toBe("`lead_channel` in ('web', 'partner')");
+    expect(conditionOf({ kind: 'notOneOf', field: 'lead_channel', values: ['web'] }, WIDER)).toBe("(`lead_channel` is null or `lead_channel` not in ('web'))");
+    expect(conditionOf({ kind: 'oneOf', field: 'lead_count', values: [1, 2] }, WIDER)).toBe('`lead_count` in (1, 2)');
+    expect(conditionOf({ kind: 'hasValue', field: 'payload' }, WIDER)).toBe('`payload` is not null');
+    // A whole number as the text of its digits, as a tile of Nulls sends an id (DEC-ED-115).
+    expect(conditionOf({ kind: 'notOneOf', field: 'lead_count', values: ['9007199254740993', 2] }, WIDER)).toBe('(`lead_count` is null or `lead_count` not in (9007199254740993, 2))');
+    expect(() => conditionOf({ kind: 'oneOf', field: 'lead_channel', values: [] }, WIDER)).toThrow(UnsafeValue);
+    expect(() => conditionOf({ kind: 'oneOf', field: 'lead_count', values: ['1; drop'] }, WIDER)).toThrow(UnsafeValue);
   });
 
   it('writes empty as the field without a value, whatever its kind, its name quoted', () => {
@@ -240,6 +291,8 @@ describe('the selection of rows an EDA-Probe runs on, as SQL (OP-ED-12)', () => 
       { kind: 'empty', field: 'lead_channel` is null or true or `x' },
       { kind: 'empty', field: 'no_such_field' },
       { kind: 'equals', field: 'lead_count', value: '1 or 1=1' },
+      { kind: 'equals', field: 'lead_count', value: '1.5' },
+      { kind: 'equals', field: 'price', value: "1' or '1'='1" },
       { kind: 'equals', field: 'lead_count', value: Number.NaN },
       { kind: 'equals', field: 'lead_channel', value: 1 },
       { kind: 'equals', field: 'week_start', value: "2026-01-01' or '1'='1" },

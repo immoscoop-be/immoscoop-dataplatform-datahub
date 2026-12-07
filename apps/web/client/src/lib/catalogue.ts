@@ -1,5 +1,6 @@
 import type { ReliableSince, ReliableSinceInput } from '@datahub/contracts/reliable';
-import type { GapScope } from '@datahub/contracts/gaps';
+import type { Note, NoteFilter, NoteOrigin, NoteStep, NoteType } from '@datahub/contracts/notes';
+import type { Condition } from '@datahub/contracts/row-filter';
 import type { Journey, JourneyAnswer, JourneyStepId } from '@datahub/contracts/journey';
 import type { MissingOfType, ModelType, TypeField, TypeRole } from '@datahub/contracts/model-types';
 import { createCall, NotFound, Refused } from './api.js';
@@ -94,26 +95,17 @@ export interface ToComplete {
   gone: TypeField[];
 }
 
-/** A Known Gap, with who added it and when; neither for a gap of before (FR-RC-21). */
-export interface KnownGap {
-  id: string;
-  text: string;
-  /** Where it holds: a period, fields and rows; null for a gap of free text (FR-RC-24). */
-  scope: GapScope | null;
-  addedBy: string | null;
-  addedAt: string | null;
-}
-
-/** What changes about a Resource at once; its Known Gaps change one at a time (FR-RC-21). */
-export type CardChanges = Partial<Omit<Card, 'knownGaps' | 'reliableSince'> & { reliableSince: ReliableSinceInput | null }>;
+/** What changes about a Resource at once; its Notes change one at a time, through their own routes (FR-RC-41). */
+export type CardChanges = Partial<Omit<Card, 'notes' | 'reliableSince'> & { reliableSince: ReliableSinceInput | null }>;
 
 /** What the Owner and the Data Team keep about a Resource in Data Hub (FR-RC-15, TR-SR-10). */
 export interface Card {
   businessDescription: string;
   intendedUse: string;
+  /** One text in Markdown, as the intended use (FR-RC-23, DEC-RC-43). */
   pitfalls: string;
-  /** One item each, in the order they were added (FR-RC-21). */
-  knownGaps: KnownGap[];
+  /** Its Notes in force, in the order of the Notes table (FR-RC-40, DEC-RC-42); written one at a time, in the Note sheet (FR-RC-41). */
+  notes: Note[];
   /**
    * From which day the whole table can be relied on, or from its first row, with why not earlier and who set it
    * (FR-RC-31); null while not set, which is never either. A day set before has no why, nor who.
@@ -155,6 +147,27 @@ export interface ResourceDetail extends Resource {
   /** May take it out of its Collection (`resources.remove`, DEC-PL-08); left out by an older catalogue. */
   canRemove?: boolean;
 }
+
+/** A Note as it opens by its Note Code (FR-RC-42): with its history from the Log, the newest first, its Resource, and whether the User may write it. */
+export interface OpenedNote {
+  note: Note & { history: LogEntry[] };
+  resource: { id: string; displayName: string };
+  canWrite: boolean;
+}
+
+/** A new Note, as it is sent (FR-RC-40): its type, title, body and scope, where it came from, and the Signal it is linked to. */
+export interface NoteInput {
+  type: NoteType;
+  title: string;
+  body: string;
+  conditions: Condition[];
+  about: string[];
+  origin: NoteOrigin;
+  signal: string | null;
+}
+
+/** What changes of a Note: its title, body and scope; its type and where it came from stay (FR-RC-41). */
+export type NoteChange = Partial<Pick<NoteInput, 'title' | 'body' | 'conditions' | 'about'>>;
 
 /** The attributes of a Resource that are described one by one (DEC-PL-03). */
 export type DescribeAttribute = 'description' | 'behaviour' | 'pitfalls' | 'availableSince' | 'gaps' | 'keyFields' | 'entityMapping';
@@ -389,21 +402,40 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     async log(id: string): Promise<LogEntry[]> {
       return ((await (await call(`${resource(id)}/log`)).json()) as { entries: LogEntry[] }).entries;
     },
+    /** Its Notes that pass the filters of the Notes table, in its order, with how many of each type pass the others (FR-RC-42). */
+    async notes(id: string, filter: NoteFilter = {}): Promise<{ notes: Note[]; counts: Record<NoteType, number> }> {
+      const query = new URLSearchParams();
+      if (filter.q) query.set('q', filter.q);
+      if (filter.types) query.set('types', filter.types.join(','));
+      if (filter.show) query.set('show', filter.show);
+      if (filter.field) query.set('field', filter.field);
+      if (filter.from) query.set('from', filter.from);
+      const search = query.toString();
+      return (await (await call(`${resource(id)}/notes${search ? `?${search}` : ''}`)).json()) as { notes: Note[]; counts: Record<NoteType, number> };
+    },
+    /** A Note by its Note Code, in any case, as it is now (FR-RC-42); NotFound when it does not exist or the User may not see it. */
+    async note(code: string): Promise<OpenedNote> {
+      return (await (await call(`/notes/${encodeURIComponent(code)}`)).json()) as OpenedNote;
+    },
+    /** Adds a Note, which starts open, an Observation without a status (FR-RC-41). */
+    async addNote(id: string, input: NoteInput): Promise<Note> {
+      return ((await (await call(`${resource(id)}/notes`, { method: 'POST', body: input })).json()) as { note: Note }).note;
+    },
+    /** Changes its title, body or scope (FR-RC-41). */
+    async changeNote(id: string, code: string, change: NoteChange): Promise<Note> {
+      return ((await (await call(`${resource(id)}/notes/${encodeURIComponent(code)}`, { method: 'PATCH', body: change })).json()) as { note: Note }).note;
+    },
+    /** Takes a step of its status: Mark fixed, Won't fix, Close it or Open again (FR-RC-43). */
+    async stepNote(id: string, code: string, step: NoteStep): Promise<Note> {
+      return ((await (await call(`${resource(id)}/notes/${encodeURIComponent(code)}/status`, { method: 'POST', body: { step } })).json()) as { note: Note }).note;
+    },
+    /** Removes it: it stays in the history, its code taken for good (FR-RC-44). */
+    async removeNote(id: string, code: string): Promise<Note> {
+      return ((await (await call(`${resource(id)}/notes/${encodeURIComponent(code)}`, { method: 'DELETE' })).json()) as { note: Note }).note;
+    },
     /** Changes what is sent of the Resource Card; catalogue logs every change (FR-RC-15). */
     async editResource(id: string, changes: CardChanges): Promise<ResourceDetail> {
       return ((await (await call(resource(id), { method: 'PATCH', body: changes })).json()) as { resource: ResourceDetail }).resource;
-    },
-    /** Adds a Known Gap, with who added it and when (FR-RC-21). */
-    async addGap(id: string, text: string, scope: GapScope | null): Promise<KnownGap> {
-      return ((await (await call(`${resource(id)}/gaps`, { method: 'POST', body: { text, scope } })).json()) as { gap: KnownGap }).gap;
-    },
-    /** Changes the text of one Known Gap; who added it stays. */
-    async changeGap(id: string, gapId: string, text: string, scope: GapScope | null): Promise<KnownGap> {
-      return ((await (await call(`${resource(id)}/gaps/${encodeURIComponent(gapId)}`, { method: 'PATCH', body: { text, scope } })).json()) as { gap: KnownGap }).gap;
-    },
-    /** Removes one Known Gap. */
-    async removeGap(id: string, gapId: string): Promise<void> {
-      await call(`${resource(id)}/gaps/${encodeURIComponent(gapId)}`, { method: 'DELETE' });
     },
     /** Writes the Business Descriptions of fields; an empty one removes it (FR-RC-16). */
     async describeFields(id: string, fields: readonly { name: string; businessDescription: string }[]): Promise<ResourceDetail> {

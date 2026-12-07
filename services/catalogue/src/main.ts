@@ -13,6 +13,7 @@ import { createNotifications } from './notifications.js';
 import { createQueryService } from './query.js';
 import { createRegistry } from './registry.js';
 import { createRequests } from './requests.js';
+import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 import { createSlackAddresses } from './slack-addresses.js';
 import { createSlack, slackTokenFrom } from './slack.js';
@@ -44,6 +45,8 @@ const notifications = createNotifications(database.db, {
 });
 
 const collections = createCollections(database.db);
+// The lineage around a Resource and the relation types, asked as catalogue with a Google ID token for registry (DEC-AR-06).
+const registry = createRegistry(required('DATAHUB_REGISTRY_URL'), idToken);
 const app = await buildApp({
   verifier: verifierFromEnv(),
   // The address by which Data Hub finds a User in Slack, confirmed with a code sent there (FR-LN-07).
@@ -56,14 +59,15 @@ const app = await buildApp({
   api: {
     collections,
     identity: createIdentity(identityUrl),
-    resources: createResources(database.db),
+    // The kind of a relationship of the EDA reads the cardinality of its relation type from registry (DEC-ED-62).
+    resources: createResources(database.db, { relationTypes: () => registry.relationTypes() }),
+    notes: createNotes(database.db),
     // registry tells the exposed tables with a Google ID token for catalogue's own address (TR-SR-01).
     serviceCallers: createServiceCallerVerifier({
       audience: catalogueUrl,
       serviceAccounts: [required('DATAHUB_REGISTRY_SERVICE_ACCOUNT')],
     }),
-    // The lineage around a Resource, asked as catalogue with a Google ID token for registry (DEC-AR-06).
-    registry: createRegistry(required('DATAHUB_REGISTRY_URL'), idToken),
+    registry,
     requests: createRequests(database.db),
     messages: createMessages(database.db),
     // query tells about its Lenses with a Google ID token for catalogue's own address (DEC-PF-30).

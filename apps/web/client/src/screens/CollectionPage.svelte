@@ -181,11 +181,10 @@
   async function editIntro() {
     [typed, editing] = [undefined, true];
     await tick();
-    const field = document.getElementById('intro') as HTMLTextAreaElement | null;
+    // The Markdown editor puts the cursor at the start of its text (TR-CO-11).
+    const field = document.getElementById('intro');
     field?.scrollIntoView?.({ block: 'center' });
     field?.focus({ preventScroll: true });
-    field?.setSelectionRange(0, 0);
-    if (field) field.scrollTop = 0;
   }
 
   async function make(name: string): Promise<boolean> {

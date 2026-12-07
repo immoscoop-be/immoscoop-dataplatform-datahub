@@ -281,6 +281,14 @@
   .cv-weight select { font: inherit; font-size: var(--text-small); padding: 5px 8px; border-radius: var(--radius-sm); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-primary); }
 
 </style>
+<style>
+  /* Turned off (DEC-ED-121): the first EDA is turned off (DEC-ED-114); this screen stays as the record of what was built. */
+  .turned-off { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 16px; border-radius: var(--radius-callout); background: var(--surface-solid); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; font-family: var(--font-family); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .turned-off > i { flex: none; font-size: 18px; color: var(--text-muted); }
+  .turned-off p { margin: 0; }
+  .turned-off b { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .turned-off a { color: var(--text-primary); text-underline-offset: 3px; }
+</style>
 </head>
 <body>
 <div class="app">
@@ -317,6 +325,7 @@
  </div>
 </aside>
 <main class="main">
+<div class="turned-off" role="note"><i class="ph ph-power" aria-hidden="true"></i><p><b>Turned off.</b> The first EDA is turned off (DEC-ED-114); the EDA of a Resource is its tab EDA, drawn in <a href="edav2-resource.html">edav2-resource</a>.</p></div>
 <div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits · Weekly lead volume</div>
 <div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
  <div style="flex:1;min-width:280px"><h1 class="page-title">Weekly lead volume</h1>
@@ -366,7 +375,7 @@
      <div><dt>Weighed by</dt><dd><label class="cv-weight"><select aria-label="Weighed by"><option selected>The sum of lead_count</option><option>Rows</option></select></label><small>A number that adds up, its role first, or rows. For an aggregate a row is a week and a lead source, so rows would weigh every source alike. A unique count, such as unique_applicants, never adds up, so it is not offered.</small></dd></div>
      <div><dt>Shows</dt><dd>The top 10 of each field, the rest together, and the empty values apart.</dd></div>
      <div><dt>Reads</dt><dd>These fields and lead_count over the whole history: about 2 MB, so it runs at once.</dd></div>
-     <div><dt>Not here</dt><dd>Whether Web and web are one value written two ways: Variants of one category. Whether each lead source exists in Lead sources: Values without a match.</dd></div>
+     <div><dt>Not here</dt><dd>Whether Web and web are one value written two ways: Variants of one category. Whether each lead source finds its row in Lead sources: Relationships hold.</dd></div>
     </dl>
    </div>
    <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:20.</span></div>
@@ -409,7 +418,7 @@
      <div><dt>Weighed by</dt><dd><label class="cv-weight"><select aria-label="Weighed by"><option selected>The sum of lead_count</option><option>Rows</option></select></label><small>A number that adds up, its role first, or rows. For an aggregate a row is a week and a lead source, so rows would weigh every source alike. A unique count, such as unique_applicants, never adds up, so it is not offered.</small></dd></div>
      <div><dt>Shows</dt><dd>The top 10 of each field, the rest together, and the empty values apart.</dd></div>
      <div><dt>Reads</dt><dd>These fields and lead_count over the whole history: about 2 MB, so it runs at once.</dd></div>
-     <div><dt>Not here</dt><dd>Whether Web and web are one value written two ways: Variants of one category. Whether each lead source exists in Lead sources: Values without a match.</dd></div>
+     <div><dt>Not here</dt><dd>Whether Web and web are one value written two ways: Variants of one category. Whether each lead source finds its row in Lead sources: Relationships hold.</dd></div>
     </dl>
    </div>
    <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:20.</span></div>

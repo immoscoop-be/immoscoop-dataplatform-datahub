@@ -30,6 +30,11 @@ import * as parametersIntoKeyFields from './0028-parameters-into-key-fields.js';
 import * as explored from './0029-explored.js';
 import * as descriptionReports from './0030-description-reports.js';
 import * as messageMarks from './0031-message-marks.js';
+import * as pitfallsAsItems from './0032-pitfalls-as-items.js';
+import * as listRequests from './0033-list-requests.js';
+import * as notes from './0034-notes.js';
+import * as notesGoneFields from './0035-notes-gone-fields.js';
+import * as edaStartOver from './0036-eda-start-over.js';
 
 /** The migrations of catalogue, by name; they run in the order of their names (TR-PF-09). */
 export const migrations: Record<string, Migration> = {
@@ -64,4 +69,9 @@ export const migrations: Record<string, Migration> = {
   '0029-explored': explored,
   '0030-description-reports': descriptionReports,
   '0031-message-marks': messageMarks,
+  '0032-pitfalls-as-items': pitfallsAsItems,
+  '0033-list-requests': listRequests,
+  '0034-notes': notes,
+  '0035-notes-gone-fields': notesGoneFields,
+  '0036-eda-start-over': edaStartOver,
 };

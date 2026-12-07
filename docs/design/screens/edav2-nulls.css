@@ -1,0 +1,45 @@
+/* edaV2, the result of Nulls on the page of a cell (edav2-nulls.js, DEC-ED-95 to DEC-ED-105): white frames on the grey
+   of the result pane, the treemap of the empty rows with its selection, and the table Per Key Field; or the rows
+   themselves when they are few. */
+.nl-box { padding: 12px 16px 14px; border-radius: var(--radius-md); background: var(--surface-solid); min-width: 0; }
+.nl-box + .nl-box { margin-top: 12px; }
+.nl-bhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.nl-bhead h3 { margin: 0; font-size: var(--text-section); font-weight: var(--weight-semibold); }
+/* Data Hub's proposal of an Issue, for an empty field that holds a role of its model type (DEC-ED-104). */
+.nl-issue { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; padding: 10px 14px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--signal-urgent) 9%, var(--surface-solid)); font-size: var(--text-small); }
+.nl-issue > i { color: var(--signal-urgent); font-size: 18px; }
+.nl-issue p { flex: 1 1 420px; margin: 0; line-height: 1.5; }
+.nl-issue-acts { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.nl-issue button { display: inline-flex; align-items: center; gap: 6px; }
+/* The tools of the treemap: the legend, and on the right where it is zoomed into and what it is grouped by. */
+.nl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-height: 32px; font-size: var(--text-meta); color: var(--text-secondary); }
+.nl-legend { display: inline-flex; align-items: center; gap: 8px; }
+.nl-size { display: inline-flex; align-items: flex-end; gap: 2px; }
+.nl-size i { display: inline-block; width: 9px; height: 9px; border: 1px solid var(--col-slate); border-radius: 2px; background: color-mix(in srgb, var(--col-slate) 22%, transparent); }
+.nl-size i + i { width: 15px; height: 15px; }
+.nl-ramp { display: inline-block; width: 64px; height: 12px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--col-slate) 10%, transparent), var(--col-slate)); }
+.nl-right { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-left: auto; }
+.nl-right [hidden] { display: none; }
+.nl-right button { display: inline-flex; align-items: center; gap: 6px; }
+.nl-crumb { color: var(--text-muted); }
+.nl-crumb b { font-weight: var(--weight-semibold); }
+.nl-grouped { padding: 0; border: 0; background: none; font: inherit; color: var(--text-muted); cursor: pointer; }
+.nl-grouped:hover { color: var(--text-primary); text-decoration: underline; }
+.nl-ec { width: 100%; height: 440px; margin-top: 8px; }
+.nl-box > .c2-sel { margin: 12px -16px -14px; padding: 10px 16px 12px; }
+/* The numbers: per Key Field, a row that zooms into it and selects the value its empty rows lean to most. */
+.nl-wrap { overflow-x: auto; }
+.nl-table, .nl-rows { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: var(--text-small); font-variant-numeric: tabular-nums; }
+.nl-table th, .nl-table td { padding: 8px; text-align: left; border-bottom: 1px solid var(--tint-hover); white-space: nowrap; }
+.nl-rows th, .nl-rows td { padding: 6px 8px; text-align: left; border-bottom: 1px solid var(--tint-hover); white-space: nowrap; }
+.nl-table thead th, .nl-rows thead th { font-weight: var(--weight-medium); font-size: var(--text-meta); color: var(--text-muted); }
+.nl-table .num, .nl-rows .num { text-align: right; }
+.nl-table tbody tr { cursor: pointer; }
+.nl-table tbody tr:hover td, .nl-table tbody tr.on td { background: var(--tint-hover); }
+.nl-table tbody tr:last-child td, .nl-rows tbody tr:last-child td { border-bottom: 0; }
+.nl-sw { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border: 1px solid; border-radius: 3px; vertical-align: -1px; }
+/* Few empty rows: the rows themselves, the field empty in each. */
+.nl-rows td.nl-empty { color: var(--text-muted); font-style: italic; }
+.nl-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 10px; font-size: var(--text-small); }
+.nl-more button { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 860px) { .nl-ec { height: 360px; } .nl-right { margin-left: 0; } }

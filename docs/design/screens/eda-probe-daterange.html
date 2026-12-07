@@ -10,9 +10,12 @@
   Data Hub reads it as expected when it is up to date, and look at this when it is behind, naming by how much; the
   Owner may read that as known, for a table that stopped on purpose. A date in the future is left to Impossible values,
   a date that stands for nothing to Disguised nulls, periods without rows to Volume over time.
-  Switches: ?run=before (the default), ?run=after, up to date; ?run=stale, 3 weeks behind.
+  While no field holds the date its model type names, it runs on the dates added and stays incomplete, saying where
+  that date is recorded; without a date added Run waits (DEC-ED-58).
+  Switches: ?run=before (the default), ?run=after, up to date; ?run=stale, 3 weeks behind. Its date: ?role=recorded (the
+  default), ?role=added, none recorded and week_start added, ?role=nodate, none recorded and none added.
   Requirements: FR-ED-18
-  Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-34, DEC-UX-266, DEC-UX-268, DEC-UX-323, DEC-UX-324, DEC-UX-325, DEC-UX-326.
+  Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-34, DEC-ED-58, DEC-UX-266, DEC-UX-268, DEC-UX-323, DEC-UX-324, DEC-UX-325, DEC-UX-326.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -271,6 +274,14 @@
   .cv-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--tint-hover); }
 
 </style>
+<style>
+  /* Turned off (DEC-ED-121): the first EDA is turned off (DEC-ED-114); this screen stays as the record of what was built. */
+  .turned-off { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 16px; border-radius: var(--radius-callout); background: var(--surface-solid); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; font-family: var(--font-family); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .turned-off > i { flex: none; font-size: 18px; color: var(--text-muted); }
+  .turned-off p { margin: 0; }
+  .turned-off b { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .turned-off a { color: var(--text-primary); text-underline-offset: 3px; }
+</style>
 </head>
 <body>
 <div class="app">
@@ -307,6 +318,7 @@
  </div>
 </aside>
 <main class="main">
+<div class="turned-off" role="note"><i class="ph ph-power" aria-hidden="true"></i><p><b>Turned off.</b> The first EDA is turned off (DEC-ED-114); the EDA of a Resource is its tab EDA, drawn in <a href="edav2-resource.html">edav2-resource</a>.</p></div>
 <div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits · Weekly lead volume</div>
 <div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
  <div style="flex:1;min-width:280px"><h1 class="page-title">Weekly lead volume</h1>
@@ -356,7 +368,7 @@
      <div><dt>Not here</dt><dd>A date in the future: Impossible values. 1900-01-01 and other dates that stand for nothing: Disguised nulls. Weeks without rows in between: Volume over time.</dd></div>
     </dl>
    </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div>
+   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div><p class="needs" data-pane-group="role" data-pane="added" hidden><i class="ph-fill ph-warning-circle"></i><span>It runs on the dates added, here <span class="mono">week_start</span>, but stays incomplete until a field holds the date its model type names. The Data Team records it in the Resource, by <a class="text-link" href="collection-add-grain.html">Edit Grain and relations</a>.</span></p><p class="needs" data-pane-group="role" data-pane="nodate" hidden><i class="ph-fill ph-warning-circle"></i><span>It cannot run yet: its model type names no date. Add a date to run it on; it stays incomplete until the Data Team records that date in the Resource, by <a class="text-link" href="collection-add-grain.html">Edit Grain and relations</a>.</span></p>
   </div>
   <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
 </section><div><section class="pd-empty">
@@ -396,7 +408,7 @@
      <div><dt>Not here</dt><dd>A date in the future: Impossible values. 1900-01-01 and other dates that stand for nothing: Disguised nulls. Weeks without rows in between: Volume over time.</dd></div>
     </dl>
    </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div>
+   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div><p class="needs" data-pane-group="role" data-pane="added" hidden><i class="ph-fill ph-warning-circle"></i><span>It runs on the dates added, here <span class="mono">week_start</span>, but stays incomplete until a field holds the date its model type names. The Data Team records it in the Resource, by <a class="text-link" href="collection-add-grain.html">Edit Grain and relations</a>.</span></p><p class="needs" data-pane-group="role" data-pane="nodate" hidden><i class="ph-fill ph-warning-circle"></i><span>It cannot run yet: its model type names no date. Add a date to run it on; it stays incomplete until the Data Team records that date in the Resource, by <a class="text-link" href="collection-add-grain.html">Edit Grain and relations</a>.</span></p>
   </div>
   <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
 </section><div><section class="pd-result sub-tile" aria-label="Result">
@@ -441,7 +453,7 @@
      <div><dt>Not here</dt><dd>A date in the future: Impossible values. 1900-01-01 and other dates that stand for nothing: Disguised nulls. Weeks without rows in between: Volume over time.</dd></div>
     </dl>
    </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div>
+   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" data-go="run:after"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 12:40.</span></div><p class="needs" data-pane-group="role" data-pane="added" hidden><i class="ph-fill ph-warning-circle"></i><span>It runs on the dates added, here <span class="mono">week_start</span>, but stays incomplete until a field holds the date its model type names. The Data Team records it in the Resource, by <a class="text-link" href="collection-add-grain.html">Edit Grain and relations</a>.</span></p><p class="needs" data-pane-group="role" data-pane="nodate" hidden><i class="ph-fill ph-warning-circle"></i><span>It cannot run yet: its model type names no date. Add a date to run it on; it stays incomplete until the Data Team records that date in the Resource, by <a class="text-link" href="collection-add-grain.html">Edit Grain and relations</a>.</span></p>
   </div>
   <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
 </section><div><section class="pd-result sub-tile" aria-label="Result">
@@ -463,6 +475,11 @@
  <button class="seg" data-target="after" role="tab" aria-selected="false">Up to date</button>
  <button class="seg" data-target="stale" role="tab" aria-selected="false">Behind</button>
 </div>
+<div class="proto-switch" data-group="role" role="tablist" aria-label="Prototype: whether a field holds the date its model type names" style="bottom:62px">Its date
+ <button class="seg on" data-target="recorded" role="tab" aria-selected="true">Recorded</button>
+ <button class="seg" data-target="added" role="tab" aria-selected="false">None, one added</button>
+ <button class="seg" data-target="nodate" role="tab" aria-selected="false">None, none added</button>
+</div>
 <script src="app.js"></script>
 <script>
 {
@@ -483,6 +500,10 @@
   }
   document.querySelectorAll('.replay').forEach(b => b.addEventListener('click', () => play(b.closest('.pd-left'))));
   grids.forEach(g => play(g));
+  // Without a date added, and none its model type names, Run waits (DEC-ED-58)
+  const waits = target => document.querySelectorAll('.pd-runbtn').forEach(r => { r.disabled = target === 'nodate'; });
+  document.querySelectorAll('[data-group="role"] [data-target]').forEach(b => b.addEventListener('click', () => waits(b.dataset.target)));
+  waits(document.querySelector('[data-group="role"] .on')?.dataset.target);
 }
 </script>
 </body>

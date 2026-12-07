@@ -6,9 +6,12 @@
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
   import OriginTag from '@datahub/ui/marks/OriginTag.svelte';
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
-  import type { Field, KnownGap, ResourceDetail } from '../lib/catalogue.js';
-  import { scopeLine } from '../lib/gaps.js';
+  import { type Note, onField } from '@datahub/contracts/notes';
+  import NoteCodeChip from '@datahub/ui/components/NoteCodeChip.svelte';
+  import { markOf } from '@datahub/ui/components/notes.js';
+  import type { Field, ResourceDetail } from '../lib/catalogue.js';
   import { flowBox, markPlace } from '../lib/flowBox.svelte.js';
+  import { noteDesk } from '../lib/notes.svelte.js';
   import LearningRef from './LearningRef.svelte';
   import ReportedLine from './ReportedLine.svelte';
   import SeemsWrong from './SeemsWrong.svelte';
@@ -19,8 +22,8 @@
    * to its description from dbt, its Entity, and what it serves as, the partition, a cluster column with
    * its place, a Parameter. Its Owner Unit and the Data Team edit the Business Descriptions in place
    * (FR-RC-16), from 2 · Described on (DEC-MR-10); a Data Admin opens step 2 of adding with Edit relations
-   * (DEC-UX-107). A Key Field carries "Key Field" with a key, first (DEC-UX-266). A field a Known Gap names under Fields carries "Known Gap", with the gap on hover and the way to
-   * Known Gaps (FR-RC-26).
+   * (DEC-UX-107). A Key Field carries "Key Field" with a key, first (DEC-UX-266). A field a Note in force is on carries the Note Code chip of each, with its type, status
+   * and title on hover, which opens the Note (FR-RC-45, DEC-UX-423).
    */
   let {
     resource,
@@ -28,7 +31,6 @@
     relate,
     onsave,
     onrelate,
-    ongaps,
     reporting,
   }: {
     resource: ResourceDetail;
@@ -39,8 +41,6 @@
     relate: boolean;
     onsave: (fields: { name: string; businessDescription: string }[]) => Promise<boolean>;
     onrelate: () => void;
-    /** Opens the Known Gaps of its Overview. */
-    ongaps: () => void;
   } = $props();
 
   const details = $derived(resource.details);
@@ -52,15 +52,15 @@
   const changedInDbt = $derived(new Map(resource.descriptionChanges.flatMap((change) => (change.field ? [[change.field, change]] : []))));
   const LOCALES = { nl: 'nl-BE', en: 'en-GB' } as const;
   const day = (value: string) => new Intl.DateTimeFormat(LOCALES[currentLanguage()], { day: 'numeric', month: 'short' }).format(new Date(value));
-  /** The Known Gaps that name a field under Fields, by field (FR-RC-26). */
+  /** The Notes in force on a field under Fields, by field: about it, or with a condition on it (DEC-RC-42). */
   const gapsOf = $derived.by(() => {
-    const by = new Map<string, KnownGap[]>();
-    for (const gap of resource.card.knownGaps) {
-      for (const name of gap.scope?.fields ?? []) by.set(name, [...(by.get(name) ?? []), gap]);
+    const by = new Map<string, Note[]>();
+    for (const field of resource.fields) {
+      const on = resource.card.notes.filter((note) => onField(note, field.name));
+      if (on.length > 0) by.set(field.name, on);
     }
     return by;
   });
-  const gapTitle = (gaps: readonly KnownGap[]) => gaps.map((gap) => `${t('gaps.marker')}: ${gap.text}${gap.scope ? ` (${scopeLine(gap.scope)})` : ''}`).join('\n');
   let show = $state<'all' | 'changed'>('all');
   const listed = $derived(show === 'changed' ? resource.fields.filter((field) => changedInDbt.has(field.name)) : resource.fields);
 
@@ -130,7 +130,7 @@
 {#snippet pills(field: Field)}
   {#each roles(field) as role (role.label)}<span class="pill" class:strong={role.strong} class:warn={role.warn}>{#if role.key}<Icon name="key" />{/if}{role.label}</span>{/each}
   {#if gapsOf.has(field.name)}
-    <button type="button" class="pill gap" title={gapTitle(gapsOf.get(field.name) ?? [])} onclick={ongaps}><Icon name="circle-dashed-fill" />{t('gaps.marker')}</button>
+    {#each gapsOf.get(field.name) ?? [] as note (note.code)}<NoteCodeChip note={markOf(note)} onopen={() => noteDesk.open(note.code, resource)} />{/each}
   {/if}
 {/snippet}
 
@@ -224,8 +224,6 @@
   .none { color: var(--text-muted); }
   .code { display: inline-flex; font: var(--text-meta) var(--font-mono); color: var(--text-secondary); background: var(--surface-sub); padding: 3px 8px; border-radius: var(--radius-chip); }
   .roles { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-  .gap { display: inline-flex; align-items: center; gap: 4px; border: 0; font: inherit; cursor: pointer; }
-  .gap :global(.icon) { font-size: 12px; color: var(--text-muted); }
   .pill { font-size: 10px; color: var(--text-secondary); background: var(--tint-hover); padding: 2px 7px; border-radius: var(--radius-pill); white-space: nowrap; }
   .pill.strong { color: var(--text-primary); background: var(--tint-active); }
   .pill :global(.icon) { font-size: 11px; margin-right: 3px; vertical-align: -1px; }

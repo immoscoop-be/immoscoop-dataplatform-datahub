@@ -92,6 +92,8 @@ export async function projectRoutes(app: FastifyInstance, options: ProjectRouteO
       madeBy: { id: project.madeById, name: project.madeByName },
       createdAt: project.createdAt,
       updatedAt: project.updatedAt,
+      // The Project of the EDA of this Resource, made by Data Hub (DEC-ED-43); null for any other.
+      edaOf: project.edaOf,
       // Archived by this User: its page says so, with Back in your panel (DEC-UX-356); for the others it is as before.
       archivedAt,
       members: members.map((one) => ({

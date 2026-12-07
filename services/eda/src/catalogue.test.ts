@@ -41,7 +41,15 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
       partitionFilter: 'dataHub',
       explored: false,
       reliableSince: '2025-01-01',
+      notes: WEEKLY_ANSWER.card?.notes,
     });
+  });
+
+  it('keeps of its Notes in force what the cells of the EDA read, and says nothing when catalogue does not tell them (DEC-ED-78)', () => {
+    const issue = { code: 'ISS-7', type: 'issue', status: 'open', removed: null, origin: { kind: 'eda', probe: 'grainHolds', field: null, run: null } } as const;
+    const notes = sourceOf({ ...WEEKLY_ANSWER, card: { notes: [{ ...issue, title: 'Two rows for one week', body: '' } as never] } }).notes;
+    expect(notes).toEqual([issue]);
+    expect(sourceOf({ ...WEEKLY_ANSWER, card: { keyFields: [] } }).notes).toBeNull();
   });
 
   it('keeps the day of Reliable Since, which only a later day gives (FR-RC-31)', () => {
@@ -55,7 +63,7 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
   it('reads a Resource without details yet: no model type, no partition, its Key as its full name', () => {
     const { details: _details, card: _card, fullName: _fullName, explored: _explored, ...bare } = WEEKLY_ANSWER;
     const source = sourceOf(bare);
-    expect(source).toMatchObject({ fullName: WEEKLY_ANSWER.key, partition: null, partitionFilter: 'none', explored: null, reliableSince: null });
+    expect(source).toMatchObject({ fullName: WEEKLY_ANSWER.key, partition: null, partitionFilter: 'none', explored: null, reliableSince: null, notes: null });
     expect(source.resource.modelType).toBeNull();
     expect(source.resource.fields.every((field) => !field.keyField && !field.grain && field.role === null)).toBe(true);
   });
@@ -65,20 +73,6 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
       [`GET /resources/${WEEKLY_ANSWER.id}`]: { status: 200, body: { resource: { ...WEEKLY_ANSWER, canEdit: true } } },
       'GET /resources/hidden': { status: 404, body: { error: 'not_found' } },
       [`GET /collections/${CREDIT.id}`]: { status: 200, body: { ...CREDIT, resources: [] } },
-      'GET /collections': {
-        status: 200,
-        body: {
-          collections: [
-            {
-              ...CREDIT,
-              resources: [
-                { id: 'r1', displayName: 'Weekly lead volume', level: 3 },
-                { id: 'r2', displayName: 'Old leads', level: 3, withdrawn: true },
-              ],
-            },
-          ],
-        },
-      },
       'GET /resources/broken': { status: 500 },
     });
     const catalogue = createCatalogue(BASE, request);
@@ -86,8 +80,40 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
     expect(asked[0]?.headers).toEqual({ authorization: 'Bearer an' });
     expect(await catalogue.resource('hidden', 'Bearer an')).toBeNull();
     expect(await catalogue.collectionName(CREDIT.id, 'Bearer an')).toBe('Credit leads');
-    expect(await catalogue.seen('Bearer an')).toEqual([{ id: 'r1', displayName: 'Weekly lead volume', level: 3, collection: CREDIT }]);
     await expect(catalogue.resource('broken', 'Bearer an')).rejects.toThrow(CatalogueUnavailable);
+  });
+
+  it('reads the Resources that carry the identity of each mapping with the token of the User, filling in what an older catalogue does not tell (TR-ED-16)', async () => {
+    const carrier = { id: 'r2', displayName: 'Lead sources', level: 3, field: 'code', kind: 'is', modelType: 'dimension', grain: ['code'] };
+    const { request, asked } = fakeFetch({
+      [`GET /resources/${WEEKLY_ANSWER.id}/related`]: {
+        status: 200,
+        body: {
+          related: [
+            { field: 'lead_source', kind: 'relation', relationType: 'references', identity: 'leadSource.code', cardinality: 'one', resources: [carrier] },
+            // As a catalogue before the lists answered: no cardinality, nor how a Resource carries the identity.
+            { field: 'lead_channel', kind: 'relation', relationType: 'relatesTo', identity: 'channel.code', resources: [{ id: 'r3', displayName: 'Channels', level: 2, field: 'code' }] },
+          ],
+        },
+      },
+      'GET /resources/hidden/related': { status: 404, body: { error: 'not_found' } },
+      'GET /resources/broken/related': { status: 503 },
+    });
+    const catalogue = createCatalogue(BASE, request);
+    expect(await catalogue.related(WEEKLY_ANSWER.id, 'Bearer an')).toEqual([
+      { field: 'lead_source', kind: 'relation', relationType: 'references', identity: 'leadSource.code', cardinality: 'one', resources: [carrier] },
+      {
+        field: 'lead_channel',
+        kind: 'relation',
+        relationType: 'relatesTo',
+        identity: 'channel.code',
+        cardinality: null,
+        resources: [{ id: 'r3', displayName: 'Channels', level: 2, field: 'code', kind: 'relation', modelType: null, grain: [] }],
+      },
+    ]);
+    expect(asked[0]?.headers).toEqual({ authorization: 'Bearer an' });
+    expect(await catalogue.related('hidden', 'Bearer an')).toBeNull();
+    await expect(catalogue.related('broken', 'Bearer an')).rejects.toThrow(CatalogueUnavailable);
   });
 
   it('tells catalogue an EDA is Explored as eda itself, with its Google ID token for catalogue’s address (TR-ED-05)', async () => {

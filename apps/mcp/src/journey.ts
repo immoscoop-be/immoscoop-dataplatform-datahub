@@ -1,4 +1,3 @@
-import type { GapScope } from '@datahub/contracts/gaps';
 import { type Journey, type JourneyMissing, type JourneyStepId, type JourneyStepState, JOURNEY_STEPS, journeyStep, REQUIRED_TO_PUBLISH } from '@datahub/contracts/journey';
 import type { ModelType, TypeField } from '@datahub/contracts/model-types';
 import { dateFieldOf, dateFieldsOf, type ReliableSince } from '@datahub/contracts/reliable';
@@ -8,6 +7,8 @@ import { answer, attempt, refusal } from './answers.js';
 import { type Context, READ, SHOWS, WRITE } from './context.js';
 import { pages } from './datahub.js';
 import { cards } from './learning.js';
+import type { Note } from '@datahub/contracts/notes';
+import { noteLine } from './notes.js';
 
 /** A Resource as the journey reads it: its detail, with the journey the catalogue gives (OP-CL-12). */
 export interface JourneyResource {
@@ -35,8 +36,6 @@ export interface Held {
   text?: string;
   items?: string[];
   chips?: string[];
-  /** The Known Gaps, each with its scope, which the window shows next to its text, as the Summary does (FR-CL-34). */
-  gaps?: { text: string; scope: GapScope | null }[];
   /** Shown when there is nothing: what is missing, or who said there is nothing to add. */
   none?: string;
 }
@@ -139,15 +138,14 @@ export function heldOf(step: JourneyStepState, resource: JourneyResource, journe
     case 'intendedUse':
       return [{ label: 'On the card now', text: text('intendedUse') || undefined, none: 'Nothing yet.' }];
     case 'pitfalls':
-      return [{ label: 'On the card now', text: text('pitfalls') || undefined, none: saidNone ?? 'Nothing yet, and nobody said there are none.' }];
+      // One text in Markdown, as the intended use (FR-RC-23, DEC-RC-43).
+      return [{ label: 'On the card now', origin: 'From the Owner', text: text('pitfalls') || undefined, none: saidNone ?? 'Nothing yet, and nobody said there are none.' }];
     case 'since':
       return sinceHeld(resource);
     case 'gaps': {
-      const gaps = list('knownGaps')
-        .map((gap) => gap as { text?: string; scope?: GapScope | null })
-        .filter((gap) => gap.text)
-        .map((gap) => ({ text: gap.text as string, scope: gap.scope ?? null }));
-      return [{ label: 'Known Gaps', gaps, none: saidNone ?? 'None known: none written.' }];
+      // The Notes in force, one line each with their Note Code, type, status and scope (DEC-RC-42).
+      const notes = list('notes').map((note) => noteLine(note as Note));
+      return [{ label: 'Notes in force', items: notes, none: saidNone ?? 'None known: none written.' }];
     }
     case 'admin':
       return [
@@ -201,19 +199,19 @@ export const GUIDE: Readonly<Record<JourneyStepId, { say: string; present: strin
     ask: 'Whether it still holds, and what to add.',
   },
   pitfalls: {
-    say: 'Where it trips people up when they read it without knowing. A pitfall is in how the data is read: it stays true even when every row is right.',
+    say: 'Where it trips people up when they read it without knowing. A pitfall is in how the data is read: it stays true even when every row is right. The pitfalls are one text in Markdown, each way it is misread with what to do instead, such as a list.',
     present: 'The pitfalls on the card, and any you see in the data.',
-    ask: 'What else goes wrong with it. When a text the User proposes would go away if the data were repaired, it is a Known Gap: say so, and offer to keep it for the next step. "None" is an answer: once the User says so, record "nothing" with record_journey_step.',
+    ask: 'What else goes wrong with it. Write the whole text with update_resource_card, pitfalls. When what the User proposes holds only for some rows or fields, or would go away if the data were repaired, it is a Note: say so, and offer to write it at the step Notes. "None" is an answer: once the User says so, record "nothing" with record_journey_step.',
   },
   since: {
-    say: 'Reliable since: the day from which the whole table can be relied on. Rows before it stay, but nobody should read them as reliable: a trend or a comparison starts there. It may simply be its first row. It is read on one date field, its Date Field, which its table type gives. A hole after that day, or in part of the rows, is a Known Gap: that is the next step.',
+    say: 'Reliable since: the day from which the whole table can be relied on. Rows before it stay, but nobody should read them as reliable: a trend or a comparison starts there. It may simply be its first row. It is read on one date field, its Date Field, which its table type gives. A hole after that day, or in part of the rows, is a Gap, a Note: that is the next step.',
     present: 'What the data says: its first row on the Date Field, and how full its first weeks are against later ones, from a Preview or a small query of your own. The Date Field its table type gives, which the window shows: happened at of an event, occurred at of a fact, the period of an aggregate, created at or updated at of a state. Where none is given, propose one of its date fields and say why; where another one was chosen, say that it is unusual and what it changes.',
     ask: 'Explicitly for one of the two answers: from its first row, or from a later day, with why not earlier in a sentence a colleague understands. Never choose one for the Owner, and never set it by default. Then write it with update_resource_card: reliableSince {"from":"firstRow"} or {"from":"day","day","why"}, and dateField only when the Owner chose another than the one its table type gives, or none is given.',
   },
   gaps: {
-    say: 'Where data is missing after the day it is reliable since, or only for part of the rows. A Known Gap is in the data itself: it would go away if the data were repaired; how the data is misread is a pitfall.',
-    present: 'Its Known Gaps, and holes you find in the data, such as empty periods or fields empty for part of the rows. Propose each gap with the scope where it holds: a period, one day or from until, read on the Date Field unless it names another; fields; rows.',
-    ask: 'Which gaps to write down, each on its own with add_known_gap and its scope. When a proposed gap is a misreading, say so with the test and offer to write it under the pitfalls instead; the User decides. The Known Gaps are optional: a Resource without one has none known, and needs nothing to be published. Once the User went through them, with or without a gap, record "goneThrough" with record_journey_step.',
+    say: 'What is known about specific rows or fields of its data, as Notes: a Gap where data is missing after the day it is reliable since, or only for part of the rows; an Issue where data is wrong and needs fixing; an Observation where the data is as it is, and a colleague should know. How the data is misread in general is a pitfall.',
+    present: 'Its Notes in force (list_notes), and what you find in the data, such as empty periods or fields empty for part of the rows. Propose each Note with its type, a title of one line, a body where there is more to say, and the scope where it holds: conditions on its rows, such as a period on its Date Field, and the fields it is about.',
+    ask: 'Which Notes to write, each on its own with add_note. When a proposed Note is a misreading of the whole table, say so and offer to write it under the pitfalls instead; the User decides. Notes are optional: a Resource without one has none known, and needs nothing to be published. Once the User went through them, with or without a Note, record "goneThrough" with record_journey_step.',
   },
   admin: {
     say: 'The table type, the grain and the mappings, which a Data Admin records in Data Hub. They hold up no publication, but the EDA starts from the table type and the grain.',
@@ -244,15 +242,16 @@ const MARK_WORDS = { required: 'Required', eda: 'For the EDA', advised: 'Optiona
 /**
  * The terms of the dictionary a step writes, whose definitions the window unfolds under its title with a tap on the ⓘ
  * after it (DEC-UX-279, FR-LR-44): at the Business Description and the fields, what the Business Description is beside
- * the description from dbt; at the pitfalls and the Known Gaps, each, which holds the test that tells them apart.
+ * the description from dbt; at the pitfalls and the Notes, the pitfall. The dictionary has no term of a Note yet: the
+ * Known Gap it took the place of is no longer offered (DEC-RC-42).
  */
 export const TERMS_OF: Partial<Record<JourneyStepId, readonly TermKey[]>> = {
   businessDescription: ['businessDescription'],
   keyFields: ['keyField'],
   fields: ['businessDescription'],
-  pitfalls: ['pitfall', 'knownGap'],
-  since: ['reliableSince', 'dateField', 'knownGap'],
-  gaps: ['knownGap', 'pitfall'],
+  pitfalls: ['pitfall'],
+  since: ['reliableSince', 'dateField'],
+  gaps: ['pitfall'],
 };
 /** The terms of a step with their definitions, in English as the conversation is (TR-LR-10). */
 const termsOf = (step: JourneyStepId) => (TERMS_OF[step] ?? []).map((key) => ({ name: TERMS[key].text.en.name, definition: TERMS[key].text.en.definition }));
@@ -262,7 +261,7 @@ const SPOT_NAMES: Record<string, string> = {
   summary: 'its Summary',
   description: 'the Description',
   behaviour: 'Known behaviour',
-  gaps: 'the Known Gaps',
+  gaps: 'the Notes',
   querying: 'Querying',
   entities: 'Entities',
   maturity: 'Maturity',
@@ -272,7 +271,7 @@ const SPOT_NAMES: Record<string, string> = {
 
 /** The spot a step writes, as an address after the Resource, and its link in words; the start opens the Resource. */
 export function spotOf(step: JourneyStepState): { at?: string; label: string } {
-  // Reliable since is the tile on top of the Known Gaps (DEC-UX-296).
+  // Reliable since is the tile on top of the Notes (DEC-UX-296).
   if (step.id === 'since') return { at: 'gaps', label: 'Open Reliable since in Data Hub' };
   const at = step.id === 'start' ? undefined : step.parts[0];
   return at && SPOT_NAMES[at] ? { at, label: `Open ${SPOT_NAMES[at]} in Data Hub` } : { label: 'Open the Resource in Data Hub' };
@@ -344,8 +343,8 @@ function missingText(step: JourneyStepState, missing: JourneyMissing): string {
       return 'no intended use written';
     case 'pitfalls':
       return 'no pitfalls written, and nobody said there are none';
-    case 'knownGaps':
-      return 'no Known Gap written: optional';
+    case 'notes':
+      return 'no Note written: optional';
     case 'reliableSince':
       return 'not set: neither from its first row nor from a later day';
     case 'modelType':
@@ -398,7 +397,7 @@ async function cardsOf(numbers: readonly string[], hub: Context['hub'], environm
 export function journeyTools({ server, hub, permits }: Context, read: (id: string) => Promise<JourneyResource>, environment?: string): void {
   const enc = encodeURIComponent;
   const id = z.string().min(1).describe('The ID of the Resource, from list_resources or search.');
-  const mayDescribe = permits.card.length > 0 || permits.fields || permits.gaps;
+  const mayDescribe = permits.card.length > 0 || permits.fields || permits.notes;
 
   server.registerTool(
     'guide_owner_journey',
@@ -484,7 +483,7 @@ export function journeyTools({ server, hub, permits }: Context, read: (id: strin
       {
         title: 'Record a step of the Owner Journey',
         description:
-          'Keeps what the User said in a step of the Owner Journey where the card cannot tell it, with who and when, in the Log of the Resource: "nothing" for the pitfalls when there are none; "goneThrough" for a step gone through without writing, such as looking at the data, leaving the other fields for later, going through the Known Gaps, asking the Data Team about the table type and grain, or leaving open Messages knowingly. Only once the User said so.',
+          'Keeps what the User said in a step of the Owner Journey where the card cannot tell it, with who and when, in the Log of the Resource: "nothing" for the pitfalls when there are none; "goneThrough" for a step gone through without writing, such as looking at the data, leaving the other fields for later, going through the Notes, asking the Data Team about the table type and grain, or leaving open Messages knowingly. Only once the User said so.',
         inputSchema: {
           id,
           step: z.enum(recordable).describe('The step: data, fields, pitfalls, gaps, admin or messages.'),

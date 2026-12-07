@@ -1,121 +1,122 @@
 <script lang="ts">
-  import { NO_PASSWORD_MANAGER } from '../foundations/fields.js';
-  import { tick } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import type { IconName } from '../foundations/icons.js';
   import { t } from '../foundations/texts.svelte.js';
   import IconButton from '../primitives/IconButton.svelte';
-  import Segmented from '../primitives/Segmented.svelte';
-  import MarkdownText from './MarkdownText.svelte';
+  import type { Format, WrittenText } from './markdownEditor.js';
 
   /**
-   * A text in Markdown being written (Markdown editor, DEC-UX-158): buttons for a heading, bold, italic, a
-   * list and a link, each around what is selected; Write and Preview, which shows it as the page will; and
-   * under it what Markdown it takes, with a note of where it is shown.
+   * A text in Markdown being written, shown as it will read (Markdown editor, DEC-UX-415, TR-CO-11), with Milkdown:
+   * Markdown formats as it is typed, with Milkdown's keys, and four buttons, a heading, bold, italic and a list; no link
+   * can be added, and there is no switch to the Markdown. What it gives is Markdown, and a maximum length counts that
+   * Markdown. Under it, only where the text is shown.
    */
   let {
     id,
     value = $bindable(),
     label,
     note,
+    placeholder = '',
     maxlength,
+    autofocus = false,
+    onkeydown,
   }: {
-    id: string;
+    /** Of the field, for whoever leads to it: focusing it puts the cursor in the text. */
+    id?: string;
     value: string;
     label: string;
-    /** Where the text is shown, after what Markdown it takes. */
+    /** Where the text is shown. */
     note?: string;
+    /** What to write, while it is empty. */
+    placeholder?: string;
     maxlength?: number;
+    autofocus?: boolean;
+    /** Each key pressed in the text, before the editor acts on it. */
+    onkeydown?: (event: KeyboardEvent) => void;
   } = $props();
 
-  let view: 'write' | 'preview' = $state('write');
-  let area: HTMLTextAreaElement | undefined = $state();
+  let host: HTMLDivElement;
+  let text: WrittenText | undefined;
+  /** The cursor asked for in the text before Milkdown was there. */
+  let wanted = false;
+  /** The Markdown as the editor last gave it. */
+  let given = untrack(() => value);
 
-  /** Puts `before` and `after` around the selection, or around `empty` when nothing is selected, and selects it. */
-  async function wrap(before: string, after: string, empty: string) {
-    if (!area) return;
-    const [start, end] = [area.selectionStart, area.selectionEnd];
-    const chosen = value.slice(start, end) || empty;
-    value = `${value.slice(0, start)}${before}${chosen}${after}${value.slice(end)}`;
-    await select(start + before.length, start + before.length + chosen.length);
-  }
-
-  /** Starts every line of the selection with `mark`, or takes it away when each starts with it already. */
-  async function lines(mark: string) {
-    if (!area) return;
-    const from = value.lastIndexOf('\n', area.selectionStart - 1) + 1;
-    const next = value.indexOf('\n', Math.max(area.selectionEnd, area.selectionStart));
-    const to = next === -1 ? value.length : next;
-    const chosen = value.slice(from, to).split('\n');
-    const marked = chosen.every((line) => line.startsWith(mark));
-    const changed = chosen.map((line) => (marked ? line.slice(mark.length) : `${mark}${line.replace(/^(#{1,6}|[-*+]|\d+[.)])\s+/, '')}`)).join('\n');
-    value = `${value.slice(0, from)}${changed}${value.slice(to)}`;
-    await select(from, from + changed.length);
-  }
-
-  async function link() {
-    if (!area) return;
-    const [start, end] = [area.selectionStart, area.selectionEnd];
-    const text = value.slice(start, end) || t('markdown.linkText');
-    const address = 'https://';
-    value = `${value.slice(0, start)}[${text}](${address})${value.slice(end)}`;
-    const at = start + text.length + 3;
-    await select(at, at + address.length);
-  }
-
-  async function select(start: number, end: number) {
-    await tick();
-    area?.focus();
-    area?.setSelectionRange(start, end);
-  }
-
-  const BUTTONS: readonly { icon: IconName; key: string; act: () => Promise<void> }[] = [
-    { icon: 'text-h', key: 'markdown.heading', act: () => lines('### ') },
-    { icon: 'text-b', key: 'markdown.bold', act: () => wrap('**', '**', t('markdown.boldText')) },
-    { icon: 'text-italic', key: 'markdown.italic', act: () => wrap('_', '_', t('markdown.italicText')) },
-    { icon: 'list-bullets', key: 'markdown.list', act: () => lines('- ') },
-    { icon: 'link', key: 'markdown.link', act: link },
+  const BUTTONS: readonly { icon: IconName; key: string; format: Format }[] = [
+    { icon: 'text-h', key: 'markdown.heading', format: 'heading' },
+    { icon: 'text-b', key: 'markdown.bold', format: 'bold' },
+    { icon: 'text-italic', key: 'markdown.italic', format: 'italic' },
+    { icon: 'list-bullets', key: 'markdown.list', format: 'list' },
   ];
+
+  onMount(() => {
+    let gone = false;
+    // Milkdown loads the first time an editor is shown, in a part of the build of its own (TR-CO-11).
+    void import('./markdownEditor.js').then(({ writeMarkdown }) => {
+      if (gone) return;
+      text = writeMarkdown(host, {
+        value: given,
+        label,
+        placeholder,
+        maxlength: () => maxlength,
+        autofocus: autofocus || wanted,
+        onchange: (markdown) => {
+          given = markdown;
+          value = markdown;
+        },
+        onkeydown: (event) => onkeydown?.(event),
+      });
+    });
+    return () => {
+      gone = true;
+      text?.destroy();
+    };
+  });
+
+  // A text given from outside, such as a form that starts again, takes the place of what is written.
+  $effect(() => {
+    const now = value;
+    untrack(() => {
+      if (now !== given) text?.replace(now);
+      given = now;
+    });
+  });
 </script>
 
 <div class="editor">
   <div class="bar" role="toolbar" aria-label={t('markdown.toolbar', { label })}>
     {#each BUTTONS as button (button.key)}
-      <IconButton icon={button.icon} label={t(button.key)} disabled={view === 'preview'} onclick={() => button.act()} />
+      <IconButton icon={button.icon} label={t(button.key)} onclick={() => text?.format(button.format)} />
     {/each}
-    <span class="grow"></span>
-    <Segmented
-      options={[
-        { value: 'write', label: t('markdown.write') },
-        { value: 'preview', label: t('markdown.preview') },
-      ]}
-      bind:value={view}
-      label={t('markdown.view')}
-      surface="sub"
-    />
   </div>
-  {#if view === 'write'}
-    <textarea {...NO_PASSWORD_MANAGER} {id} bind:this={area} bind:value rows="9" {maxlength} aria-label={label} spellcheck="true"></textarea>
-  {:else}
-    <div class="preview">
-      {#if value.trim()}<MarkdownText source={value} />{:else}<p class="empty">{t('markdown.nothing')}</p>{/if}
-    </div>
-  {/if}
+  <div class="body" {id} bind:this={host} tabindex="-1" onfocus={() => (text ? text.focus() : (wanted = true))}></div>
 </div>
-<p class="help">
-  {t('markdown.help')} <code>### {t('markdown.headingText')}</code>, <code>**{t('markdown.boldText')}**</code>, <code>_{t('markdown.italicText')}_</code>, <code>- {t('markdown.listText')}</code>,
-  <code>[{t('markdown.linkText')}]({t('markdown.address')})</code>.{#if note}&nbsp;{note}{/if}
-</p>
+{#if note}<p class="note">{note}</p>{/if}
 
 <style>
-  .editor { border-radius: var(--radius-field); background: var(--surface-solid); outline: 1px solid var(--tint-active); overflow: hidden; }
+  .editor { border-radius: var(--radius-field); background: var(--surface-solid); outline: 1px solid var(--tint-active); }
   .editor:focus-within { outline: 1.5px solid var(--text-muted); }
   .bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--tint-hover); }
   .bar :global(.icon-button) { width: 28px; height: 28px; font-size: 15px; }
-  .grow { flex: 1; }
-  .editor textarea { display: block; width: 100%; box-sizing: border-box; border: 0; resize: vertical; min-height: 170px; padding: 10px 12px; font: var(--text-small) var(--font-mono); line-height: 1.6; background: none; color: var(--text-primary); }
-  .editor textarea:focus { outline: none; }
-  .preview { min-height: 170px; padding: 10px 12px; box-sizing: border-box; }
-  .empty { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
-  .help { margin: 6px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.6; }
-  .help code { font-family: var(--font-mono); }
+  .body { min-height: 150px; padding: 10px 12px; box-sizing: border-box; cursor: text; }
+  .body:focus { outline: none; }
+  /* The text in the look of the Markdown text, every heading one kind of heading. */
+  .body :global(.doc) { position: relative; min-height: 128px; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-small); line-height: 1.6;
+    color: var(--text-secondary); }
+  .body :global(.doc > :first-child) { margin-top: 0; }
+  .body :global(.doc :is(h1, h2, h3, h4, h5, h6)) { font-size: var(--text-body); font-weight: var(--weight-medium); color: var(--text-primary); margin: 12px 0 4px; }
+  .body :global(.doc p) { margin: 0 0 8px; }
+  .body :global(.doc :is(ul, ol)) { margin: 0 0 8px; padding-left: 20px; }
+  .body :global(.doc li), .body :global(.doc li > p) { margin: 0; }
+  .body :global(.doc a) { color: var(--text-primary); text-underline-offset: 3px; }
+  .body :global(.doc strong) { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .body :global(.doc em) { font-style: italic; }
+  .body :global(.doc code) { font-family: var(--font-mono); font-size: .92em; background: var(--surface-sub); padding: 1px 5px; border-radius: var(--radius-pill); }
+  .body :global(.doc pre) { margin: 0 0 8px; padding: 8px 12px; background: var(--surface-sub); border-radius: var(--radius-sm); white-space: pre-wrap; }
+  .body :global(.doc pre code) { background: none; padding: 0; border-radius: 0; }
+  .body :global(.ProseMirror-hideselection *::selection) { background: transparent; }
+  /* Its placeholder, while the text is empty. */
+  .body :global(.doc:has(> p:only-child > br.ProseMirror-trailingBreak:only-child)::before) { content: attr(data-placeholder); position: absolute; color: var(--text-muted); font-style: italic;
+    pointer-events: none; }
+  .note { margin: 6px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.6; }
 </style>

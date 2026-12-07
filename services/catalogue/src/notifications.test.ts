@@ -10,7 +10,7 @@ import { type Collection, createCollections, type Viewer } from './collections.j
 import type { CatalogueDatabase } from './database.js';
 import { createPeople } from './identity.js';
 import { migrations } from './migrations/index.js';
-import { closeCorrected, createMessages, type Messages } from './messages.js';
+import { closeCorrected, closeListed, createMessages, type Messages } from './messages.js';
 import { createNotifications, type Email, htmlOf, type Notifications, type Person, slackOf, type SlackMessage, subjectLine } from './notifications.js';
 import { createSlack, slackTokenFrom } from './slack.js';
 
@@ -496,6 +496,38 @@ describe.skipIf(!url)('notifications by e-mail and in Slack (DEC-LN-02, DEC-LN-0
       ['karel@immoscoop.be', 'De gemelde beschrijving uit dbt van Credit leads per week is aangepast in dbt.'],
       ['an@immoscoop.be', 'The reported description from dbt of Credit leads per week was corrected in dbt.'],
     ]);
+  });
+
+  it('sends a list asked for to the Data Team and the Owner Unit, and tells who asked once Data Hub finds one (DEC-ED-60, MSG-RES-12, MSG-RES-13)', async () => {
+    const insert = (key: string, name: string) =>
+      sql<{ id: string }>`
+        insert into resources (key, project_id, node_id, name, resource_type, requested_name, display_name, level, collection_id, description, published_at)
+        values (${key}, '9367', ${`model.p.${name}`}, ${name}, 'model', ${name}, ${name}, 2, ${credit.id}, 'About it.', now())
+        returning id`.execute(database.db);
+    const resource = (await insert('p.d.credit_lead_offices', 'Credit leads by office')).rows[0]!.id;
+    await database.db.insertInto('resourceFields').values({ resourceId: resource, name: 'office_id', position: 1, dataType: 'STRING', description: '' }).execute();
+    await database.db
+      .insertInto('resourceMappings')
+      .values({ resourceId: resource, field: 'office_id', kind: 'relation', relationType: 'references', identity: 'office.officeId', subject: null, origin: 'here', inDomainModel: true, release: null })
+      .execute();
+    const sent = await messages.askList(await sightOf(karel), resource, { field: 'office_id', identity: 'office.officeId', text: '' });
+    expect(sent.outcome).toBe('sent');
+    await notifications.deliver();
+    expect(mails.map((mail) => mail.to).sort()).toEqual(['an@immoscoop.be', 'datahub-datateam@immoscoop.be', 'jan@immoscoop.be']);
+    expect(mails.find((mail) => mail.to === 'an@immoscoop.be')?.subject).toBe('Karel Leys asks the data team for a list of office, to match office_id of Credit leads by office against.');
+    mails = [];
+    slacked = [];
+
+    // The offices come into Credit: as Karel reads his Messages, Data Hub closes it and tells him alone.
+    const offices = (await insert('p.d.offices', 'Offices')).rows[0]!.id;
+    await database.db
+      .insertInto('resourceMappings')
+      .values({ resourceId: offices, field: 'office_id', kind: 'is', relationType: null, identity: 'office.officeId', subject: null, origin: 'here', inDomainModel: true, release: null })
+      .execute();
+    expect(await closeListed(database.db, await sightOf(karel))).toBe(1);
+    expect(await closeListed(database.db, await sightOf(karel))).toBe(0);
+    await notifications.deliver();
+    expect(mails.map((mail) => [mail.to, mail.subject])).toEqual([['karel@immoscoop.be', 'Er is een lijst van office voor je: Offices. Relationships hold kan office_id van Credit leads by office er nu mee vergelijken.']]);
   });
 
   it('sends what a request wrote before it answers, and lets only the scheduler start a round', async () => {

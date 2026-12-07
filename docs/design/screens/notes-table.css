@@ -1,0 +1,71 @@
+/* The Notes table (notes-table.js): one component wherever Notes are listed (DEC-RC-42, OP-UX-156). Its toolbar with two
+   icons, Add a Note and Filter with its badge (Max, 2026-12-05); the filter form, as that of a panel (DEC-UX-150); the
+   table; and the chip of a Note it shows (notes-components, section 1). Prototype only. */
+
+/* The chip of a Note: its type gives its icon and colour; a Note no longer in force is muted. */
+.ncode { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 7px; border-radius: var(--radius-pill);
+  font: var(--weight-medium) var(--text-meta) var(--font-family); white-space: nowrap; border: 0; cursor: pointer; line-height: 1.6; }
+.ncode i { font-size: 12px; }
+.ncode .mono { font-size: 11px; letter-spacing: .02em; }
+.ncode.t-obs { color: var(--text-secondary); background: var(--tint-hover); }
+.ncode.t-gap { color: var(--col-slate); background: color-mix(in srgb, var(--col-slate) 12%, var(--surface-solid)); }
+.ncode.t-iss { color: var(--signal-urgent); background: color-mix(in srgb, var(--signal-urgent) 11%, var(--surface-solid)); }
+.ncode.past { color: var(--text-muted); background: var(--tint-hover); }
+.ncode.past .mono { text-decoration: line-through; text-decoration-thickness: 1px; }
+.ncode:hover { outline: 1px solid currentColor; outline-offset: -1px; }
+.nstatus { font-size: var(--text-meta); color: var(--text-secondary); white-space: nowrap; }
+.nstatus.open { color: var(--text-primary); }
+.nstatus.none { color: var(--text-muted); }
+
+.ntab .mono { font-family: var(--font-mono, ui-monospace, monospace); }
+
+/* The toolbar: what is listed on the left, the two icons on the right. */
+.ntab-bar { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; min-height: 36px; margin-bottom: 8px; font-size: var(--text-small); }
+.ntab-bar > b { font-weight: var(--weight-medium); }
+.ntab-bar > .meta { color: var(--text-muted); font-size: var(--text-meta); }
+.ntab-icons { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.ntab-icons .icon-btn { width: 36px; height: 36px; font-size: 16px; color: var(--text-secondary); }
+.ntab-icons .icon-btn:hover { color: var(--text-primary); }
+
+/* The filter form: folds open under the icons, as the filter of a panel; its fieldsets side by side where there is room. */
+.ntab-form { margin: 0 0 12px; padding: 14px 16px 10px; border-radius: var(--radius-md); background: var(--surface-sub); }
+.ntab-search { display: flex; align-items: center; gap: 8px; padding: 7px 11px; margin-bottom: 12px; border-radius: var(--radius-field); background: var(--surface-solid); }
+.ntab-search i { color: var(--text-muted); }
+.ntab-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: var(--text-small) var(--font-family); color: var(--text-primary); }
+.ntab-sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px 22px; }
+.ntab-form .q-option:hover { background: var(--tint-hover); }
+.ntab-form .ntab-ti { font-size: 13px; color: var(--text-secondary); }
+.ntab-form .ntab-ti.t-iss { color: var(--signal-urgent); }
+.ntab-form .ntab-ti.t-gap { color: var(--col-slate); }
+.ntab-form select { width: 100%; font: var(--text-small) var(--font-family); color: var(--text-primary); background: var(--surface-solid);
+  border: 1px solid var(--tint-active); border-radius: var(--radius-sm); padding: 6px 8px; }
+.ntab-form .ntab-hint { display: block; margin: 4px 0 12px; }
+.ntab-form .ntab-legend { display: block; margin-bottom: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+.ntab-form .q-filter-foot { margin-top: 10px; }
+.ntab-form .q-filter-foot .meta { margin-left: auto; }
+.ntab-form .text-link:disabled { color: var(--text-muted); text-decoration: none; cursor: default; }
+
+/* The table. */
+.ntab table.nt { width: 100%; border-collapse: collapse; font-size: var(--text-small); }
+.ntab table.nt th { text-align: left; font: var(--text-meta) var(--font-family); color: var(--text-muted); padding: 6px 10px; border-bottom: 1px solid var(--tint-hover); white-space: nowrap; }
+.ntab table.nt td { padding: 10px; border-bottom: 1px solid var(--tint-hover); vertical-align: top; }
+.ntab table.nt tr:last-child td { border-bottom: 0; }
+.ntab table.nt tbody tr { cursor: pointer; }
+.ntab table.nt tbody tr:hover td { background: var(--tint-hover); }
+.ntab table.nt tbody tr:hover td:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.ntab table.nt tbody tr:hover td:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.ntab table.nt tr.past td { color: var(--text-muted); }
+.ntab table.nt tr.past .t-title { color: var(--text-secondary); }
+.ntab tr .rf-chip { background: var(--surface-sub); }
+.ntab .t-title { font-weight: var(--weight-medium); margin-bottom: 5px; line-height: 1.4; }
+.ntab .t-about .mono { font-size: 12px; display: block; line-height: 1.6; }
+.ntab .t-about .whole { font-size: var(--text-meta); color: var(--text-muted); }
+.ntab .t-origin { font-size: var(--text-meta); color: var(--text-secondary); line-height: 1.5; }
+.ntab .t-origin i { font-size: 12px; color: var(--text-muted); margin-right: 3px; vertical-align: -1px; }
+.ntab .t-origin .by { color: var(--text-muted); display: block; }
+.ntab .t-origin .mono { font-size: 11px; }
+.ntab .nt-empty { padding: 26px 10px; text-align: center; color: var(--text-muted); font-size: var(--text-small); }
+.ntab .nt-empty b { display: block; color: var(--text-primary); font-weight: var(--weight-medium); margin-bottom: 4px; }
+.ntab .nt-empty .mono { font-size: 12px; }
+.ntab .linkish { border: 0; background: none; padding: 0; font: inherit; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.ntab .nt-foot { margin: 10px 0 0; font-size: var(--text-meta); color: var(--text-muted); }

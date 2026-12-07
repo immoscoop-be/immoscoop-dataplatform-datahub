@@ -46,6 +46,12 @@ const CLOSABLE: readonly string[] = [WRITTEN.question, WRITTEN.signal];
 export const REPORT = 'MSG-RES-10';
 const CORRECTED = 'MSG-RES-11';
 
+/** A list of an Entity asked for on Relationships hold (MSG-RES-12), and the reply of Data Hub once one is there (MSG-RES-13, DEC-ED-60). */
+export const LIST_ASKED = 'MSG-RES-12';
+const LISTED = 'MSG-RES-13';
+/** A Request for a list stays open while it waits and once accepted, until Data Hub finds a list for its writer. */
+const OPEN_LIST = ['waiting', 'accepted'];
+
 /** A colleague who joined a Request about a description from dbt, with their words if they wrote any (FR-CV-17). */
 export interface Joiner {
   id: string;
@@ -105,6 +111,88 @@ export async function closeCorrected(trx: Database, resourceId: string, changes:
       await trx.updateTable('messages').set({ state: 'corrected', lastAt: now, lastWriterId: null, updatedAt: now }).where('id', '=', row.id).execute();
       closed += 1;
     }
+  }
+  return closed;
+}
+
+/** What a User asks the Data Team a list for (DEC-ED-60): the field, what it is mapped to, and their words. */
+export interface ListAsk {
+  field: string;
+  /** As `entity.identifier`, such as `office.officeId`. */
+  identity: string;
+  text: string;
+}
+
+/**
+ * What asking a list came to: a new Request, or the one that is open for the same writer, Resource and identity; or why
+ * not: no such Resource or field they see, the field is not mapped to that identity, or a list is there for them already.
+ */
+export type ListAsked = { outcome: 'sent' | 'already'; conversation: Conversation } | { outcome: 'not_found' } | { outcome: 'not_mapped' } | { outcome: 'listed'; list: string };
+
+/** A Resource that lists an Entity: one that carries its identity as `is`, the rows it is about, and is not an aggregate (DEC-ED-50). */
+interface Carrier {
+  id: string;
+  displayName: string;
+  identity: string;
+}
+
+/**
+ * The Resources the viewer sees that list one of these identities, the one whose Grain is that field alone first, then the
+ * highest Level, as Relationships hold proposes them (DEC-ED-50).
+ */
+async function carriersOf(db: Database, sight: Pick<Sight, 'viewer' | 'resources'>, identities: readonly string[]): Promise<Carrier[]> {
+  if (identities.length === 0) return [];
+  const all = seesAll(sight.viewer);
+  if (!all && sight.resources.size === 0) return [];
+  return db
+    .selectFrom('resourceMappings as m')
+    .innerJoin('resources as r', 'r.id', 'm.resourceId')
+    .select(['r.id', 'r.displayName', 'm.identity'])
+    .where('m.kind', '=', 'is')
+    .where('m.identity', 'in', identities)
+    .where('r.withdrawnAt', 'is', null)
+    .where((where) => where.or([where('r.modelType', 'is', null), where('r.modelType', '<>', 'aggregate')]))
+    .$if(!all, (query) => query.where('r.id', 'in', [...sight.resources]))
+    .orderBy(sql`r.grain = array[m.field]`, 'desc')
+    .orderBy('r.level', 'desc')
+    .orderBy(sql`lower(r.display_name)`)
+    .execute();
+}
+
+/**
+ * Closes the Requests for a list of an Entity (MSG-RES-12) of the viewer, its writer, once a list is there for them
+ * (DEC-ED-60): waiting or accepted, as soon as a Resource they see, other than the one the Request is on, lists the
+ * Entity. Data Hub replies that the list is there (MSG-RES-13), naming the Resource, which tells its writer. It is
+ * found with the sight of the writer, so it runs where catalogue has it: when they read their Messages, and when they
+ * read the lists of Relationships hold; narrowed to some identities when given. Gives how many it closed.
+ */
+export async function closeListed(db: Kysely<CatalogueDatabase>, sight: Pick<Sight, 'viewer' | 'resources'>, identities?: readonly string[]): Promise<number> {
+  if (!sight.viewer.id) return 0;
+  const open = await db
+    .selectFrom('messages')
+    .select(['id', 'subjectId', 'params'])
+    .where('type', '=', LIST_ASKED)
+    .where('writerId', '=', sight.viewer.id)
+    .where('parentId', 'is', null)
+    .where('state', 'in', OPEN_LIST)
+    .$if(identities !== undefined, (query) => query.where(sql<SqlBool>`params->>'identity' = any(${[...(identities ?? [])]}::text[])`))
+    .execute();
+  if (open.length === 0) return 0;
+  const carriers = await carriersOf(db, sight, [...new Set(open.map((row) => row.params.identity ?? ''))]);
+  let closed = 0;
+  for (const request of open) {
+    const list = carriers.find((carrier) => carrier.identity === request.params.identity && carrier.id !== request.subjectId);
+    if (!list) continue;
+    closed += await db.transaction().execute(async (trx) => {
+      // Read again under a lock: a second reading of the same writer closes nothing twice.
+      const row = await trx.selectFrom('messages').select(['id', 'state']).where('id', '=', request.id).forUpdate().executeTakeFirst();
+      if (!row || !OPEN_LIST.includes(row.state ?? '')) return 0;
+      const now = new Date();
+      const params: Record<string, string> = { field: request.params.field ?? '', identity: request.params.identity ?? '', entity: request.params.entity ?? '', list: list.displayName, listId: list.id };
+      await trx.insertInto('messages').values({ type: LISTED, subjectKind: 'resource', subjectId: request.subjectId, writerId: null, params, state: null, parentId: row.id }).execute();
+      await trx.updateTable('messages').set({ state: 'listed', lastAt: now, lastWriterId: null, updatedAt: now }).where('id', '=', row.id).execute();
+      return 1;
+    });
   }
   return closed;
 }
@@ -294,6 +382,14 @@ export interface Messages {
   report(sight: Sight, resourceId: string, report: DescriptionReport): Promise<Reported>;
   /** Joins a waiting Request about a description from dbt, without words ("Join it", FR-CV-17). */
   join(id: string, sight: Sight): Promise<Reported | { outcome: 'not_a_report' } | { outcome: 'not_waiting' }>;
+  /**
+   * Asks the Data Team a list of an Entity for a field of a Resource the viewer sees, mapped to it, that no Resource they
+   * see lists (DEC-ED-60, MSG-RES-12): to the Data Team, the Owner told. While one is open for the same writer, Resource
+   * and identity, that one is given back.
+   */
+  askList(sight: Sight, resourceId: string, ask: ListAsk): Promise<ListAsked>;
+  /** Closes the Requests for a list of the viewer that a Resource they see now answers (`closeListed`, DEC-ED-60). */
+  closeListed(sight: Sight, identities?: readonly string[]): Promise<number>;
   /** The decision on a waiting Request, by someone with `requests.decide`: its reply, which ends it (FR-CV-08, MSG-CNV-05). */
   decide(id: string, outcome: 'accepted' | 'refused', text: string, decider: Decider, sight?: Sight): Promise<Decided>;
   /** The Request Data Hub sends when a Lens grew into very large; one that waits is given back (MSG-LEN-03). */
@@ -1042,6 +1138,67 @@ export function createMessages(db: Kysely<CatalogueDatabase>): Messages {
       });
     },
 
+    closeListed: (sight, identities) => closeListed(db, sight, identities),
+
+    async askList(sight, resourceId, { field, identity, text }) {
+      if (!UUID.test(resourceId) || !sees(sight, 'resource', resourceId)) return { outcome: 'not_found' };
+      const viewer = sight.viewer;
+      const resource = await db.selectFrom('resources').select(['displayName']).where('id', '=', resourceId).executeTakeFirst();
+      if (!resource) return { outcome: 'not_found' };
+      const known = await db.selectFrom('resourceFields').select('name').where('resourceId', '=', resourceId).where('name', '=', field).executeTakeFirst();
+      if (!known) return { outcome: 'not_found' };
+      const mapped = await db
+        .selectFrom('resourceMappings')
+        .select('field')
+        .where('resourceId', '=', resourceId)
+        .where('field', '=', field)
+        .where('identity', '=', identity)
+        .executeTakeFirst();
+      if (!mapped) return { outcome: 'not_mapped' };
+      // A list they see already needs no Request: the field runs with Run again.
+      const there = (await carriersOf(db, sight, [identity])).find((carrier) => carrier.id !== resourceId);
+      if (there) return { outcome: 'listed', list: there.displayName };
+      const as = standing(sight, 'resource', resourceId);
+      const params: Record<string, string> = {
+        writer: viewer.name,
+        subject: resource.displayName,
+        field,
+        identity,
+        entity: identity.split('.')[0]!,
+        ...(text ? { text } : {}),
+        ...(as ? { as } : {}),
+      };
+      return db.transaction().execute(async (trx): Promise<ListAsked> => {
+        // One stays open per writer, Resource and identity (MSG-RES-12): sending again gives that one back.
+        const row = await trx
+          .insertInto('messages')
+          .values({ type: LIST_ASKED, subjectKind: 'resource', subjectId: resourceId, writerId: viewer.id, params, state: 'waiting', lastWriterId: viewer.id })
+          .onConflict((conflict) =>
+            conflict
+              .expression(sql`subject_id, writer_id, (params->>'identity')`)
+              .where('type', '=', LIST_ASKED)
+              .where(sql<SqlBool>`state in ('waiting', 'accepted')`)
+              .doNothing(),
+          )
+          .returningAll()
+          .executeTakeFirst();
+        if (row) {
+          await markRead(trx, row.id, viewer.id);
+          return { outcome: 'sent', conversation: (await conversations([row], sight, trx))[0]! };
+        }
+        const open = await trx
+          .selectFrom('messages')
+          .selectAll()
+          .where('type', '=', LIST_ASKED)
+          .where('subjectId', '=', resourceId)
+          .where('writerId', '=', viewer.id)
+          .where('state', 'in', OPEN_LIST)
+          .where(sql<SqlBool>`params->>'identity' = ${identity}`)
+          .executeTakeFirstOrThrow();
+        return { outcome: 'already', conversation: (await conversations([open], sight, trx))[0]! };
+      });
+    },
+
     async decide(id, outcome, text, decider, sight) {
       if (!UUID.test(id)) return { outcome: 'not_found' };
       return db.transaction().execute(async (trx): Promise<Decided> => {
@@ -1057,7 +1214,14 @@ export function createMessages(db: Kysely<CatalogueDatabase>): Messages {
             subjectKind: row.subjectKind,
             subjectId: row.subjectId,
             writerId: decider.id,
-            params: { outcome, writer: decider.name, as: 'dataTeam', ...(text ? { text } : {}) },
+            // What a Request on a Resource asked, for the words of its decision (MSG-CNV-05).
+            params: {
+              outcome,
+              writer: decider.name,
+              as: 'dataTeam',
+              ...(text ? { text } : {}),
+              ...(row.type === REPORT ? { about: 'description' } : row.type === LIST_ASKED ? { about: 'list' } : {}),
+            },
             state: null,
             parentId: row.id,
             lastWriterId: decider.id,

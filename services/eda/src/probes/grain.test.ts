@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEADS, WEEKLY } from '../testing.js';
-import { grainResults, grainSql } from './grain.js';
+import { grainHolds, grainResults, grainSql } from './grain.js';
 import type { ProbeContext } from './probe.js';
 
 const weekly: ProbeContext = { source: WEEKLY, fields: ['week_start', 'lead_source'], params: {}, today: '2026-11-21' };
@@ -25,6 +25,8 @@ describe('The grain holds (FR-ED-07, TR-ED-03)', () => {
     expect(grainResults(rows, weekly)).toEqual([
       { subject: '', reading: 'expected', data: { rows: 312, values: 312, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [312, 0, 0, 0], examples: [] } },
     ]);
+    // The rows it read: every row it groups by its grain values (DEC-UX-426).
+    expect(grainHolds.rowsRead(rows, weekly)).toBe(312);
   });
 
   it('reads look at this with grain values on more rows, or empty ones, with the 5 on the most rows', () => {

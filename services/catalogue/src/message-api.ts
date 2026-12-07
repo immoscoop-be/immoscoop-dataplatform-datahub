@@ -179,6 +179,16 @@ export async function messageRoutes(app: FastifyInstance, options: MessageRouteO
     return messages.sight(who, await collections.list(who));
   }
 
+  /**
+   * The sight of the User as they read their Messages: their Requests for a list that a Resource they see now answers
+   * are closed first, so that Data Hub's reply is among them (DEC-ED-60, MSG-RES-13).
+   */
+  async function readingSightOf(request: FastifyRequest): Promise<Sight> {
+    const sight = await sightOf(request);
+    await messages.closeListed(sight);
+    return sight;
+  }
+
   /** The ID of an object as catalogue keeps it: a UUID in lower case, or the number of a Learning Card as it is. */
   const objectId = (kind: string, id: string): string | null => (kind === 'learningCard' ? (/^[0-9A-Za-z.]{2,12}$/.test(id) ? id : null) : UUID.test(id) ? id.toLowerCase() : null);
 
@@ -202,11 +212,11 @@ export async function messageRoutes(app: FastifyInstance, options: MessageRouteO
     if (kind !== undefined && !(FILTER_KINDS as readonly string[]).includes(kind)) return reply.code(400).send({ error: 'invalid_request', message: `The kind is one of ${FILTER_KINDS.join(', ')}.` });
     if (on !== undefined && !(FILTER_ON as readonly string[]).includes(on)) return reply.code(400).send({ error: 'invalid_request', message: `The object is one of ${FILTER_ON.join(', ')}.` });
     if (search.length > 200) return reply.code(400).send({ error: 'invalid_request', message: 'A search has at most 200 characters.' });
-    return messages.list(await sightOf(request), { view: view as View, mark, kind: kind as FilterKind | undefined, on: on as FilterOn | undefined, search: search.trim() || undefined });
+    return messages.list(await readingSightOf(request), { view: view as View, mark, kind: kind as FilterKind | undefined, on: on as FilterOn | undefined, search: search.trim() || undefined });
   });
 
   // The number on Messages in the rail (FR-CV-06).
-  app.get('/messages/unread', async (request) => ({ unread: await messages.unread(await sightOf(request)) }));
+  app.get('/messages/unread', async (request) => ({ unread: await messages.unread(await readingSightOf(request)) }));
 
   /** The kinds of Message the User may write (`messages.write`, DEC-PL-04). */
   const writes = (who: Viewer, kind: string) => canWith(who.permissions, 'messages.write', 'kinds', kind);
@@ -217,7 +227,7 @@ export async function messageRoutes(app: FastifyInstance, options: MessageRouteO
     const { kind } = request.params;
     const id = objectId(kind, request.params.id);
     if (!(kind in WRITTEN_ON) || !id) return reply.code(404).send(NO_MESSAGE);
-    const sight = await sightOf(request);
+    const sight = await readingSightOf(request);
     if (!messages.sees(sight, kind as WrittenOn, id)) return reply.code(404).send({ error: 'not_found', message: 'No such object, or not one you see.' });
     const kinds = WRITTEN_ON[kind as WrittenOn].filter((written) => writes(sight.viewer, written));
     return { messages: await messages.on(kind as WrittenOn, id, sight), kinds };
@@ -313,6 +323,27 @@ export async function messageRoutes(app: FastifyInstance, options: MessageRouteO
     const outcome = await messages.report(await sightOf(request), id, { field, text, should });
     if (outcome.outcome === 'not_found') return reply.code(404).send({ error: 'not_found', message: 'No such Resource or field, or not one you see.' });
     if (outcome.outcome === 'no_description') return reply.code(409).send({ error: 'no_description', message: 'dbt has no description here to report.' });
+    return reply.code(outcome.outcome === 'sent' ? 201 : 200).send({ outcome: outcome.outcome, message: outcome.conversation });
+  });
+
+  // A list of an Entity asked for on Relationships hold (DEC-ED-60, MSG-RES-12): a Request to the Data Team on the
+  // Resource, the Owner told, from whoever may write Messages on it; while one is open for the same field's identity,
+  // that one is given back.
+  app.post<{ Params: { id: string }; Body: unknown }>('/resources/:id/list-requests', async (request, reply) => {
+    const id = objectId('resource', request.params.id);
+    if (!id) return reply.code(404).send({ error: 'not_found', message: 'No such Resource, or not one you see.' });
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const field = typeof body.field === 'string' && body.field.length > 0 && body.field.length <= 1024 ? body.field : null;
+    if (!field) return reply.code(400).send({ error: 'invalid_request', message: 'The field is the name of a field of the Resource.' });
+    const identity = typeof body.identity === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,99}\.[A-Za-z][A-Za-z0-9_]{0,99}$/.test(body.identity) ? body.identity : null;
+    if (!identity) return reply.code(400).send({ error: 'invalid_request', message: 'The identity is what the field is mapped to, as entity.identifier.' });
+    const text = body.text === undefined || body.text === null || body.text === '' ? '' : parseText(body);
+    if (text === null) return reply.code(400).send({ error: 'invalid_request', message: `The words of the Request have at most ${TEXT} characters.` });
+    if (!reports(viewer(request))) return reply.code(403).send(forbidden('messages.write', 'You may not write Messages on a Resource.'));
+    const outcome = await messages.askList(await sightOf(request), id, { field, identity, text });
+    if (outcome.outcome === 'not_found') return reply.code(404).send({ error: 'not_found', message: 'No such Resource or field, or not one you see.' });
+    if (outcome.outcome === 'not_mapped') return reply.code(409).send({ error: 'not_mapped', message: `${field} is not mapped to ${identity}.` });
+    if (outcome.outcome === 'listed') return reply.code(409).send({ error: 'listed', message: `${outcome.list} lists it already, and you see it: run the EDA-Probe again.`, list: outcome.list });
     return reply.code(outcome.outcome === 'sent' ? 201 : 200).send({ outcome: outcome.outcome, message: outcome.conversation });
   });
 

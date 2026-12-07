@@ -1,0 +1,71 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import MarkdownEditor from '@datahub/ui/components/MarkdownEditor.svelte';
+  import { t } from '@datahub/ui/foundations/texts.svelte.js';
+  import Button from '@datahub/ui/primitives/Button.svelte';
+
+  /**
+   * The form of the pitfalls (DEC-RC-43, DEC-UX-390): one text, how the data is easily misread and what to do instead,
+   * in Markdown, never which rows, which a Note holds; the rule shows on a hover over its label (DEC-UX-394). Its text
+   * is written in the Markdown editor, as every text in Markdown is (DEC-UX-415).
+   */
+  let {
+    text = '',
+    busy = false,
+    label,
+    saveLabel = '',
+    onsave = () => {},
+    oncancel = () => {},
+    id,
+  }: {
+    text?: string;
+    busy?: boolean;
+    label: string;
+    saveLabel?: string;
+    onsave?: (text: string) => void;
+    oncancel?: () => void;
+    /** The id of its field, for whoever leads to it. */
+    id?: string;
+  } = $props();
+
+  /** At most this many characters, as catalogue takes them (FR-RC-23). */
+  const PITFALLS_MAX = 4000;
+  // The text it starts from; what the User types is its own from then on.
+  let value = $state(untrack(() => text));
+  const empty = $derived(value.trim() === '');
+
+  function save(event: SubmitEvent) {
+    event.preventDefault();
+    if (!empty) onsave(value.trim());
+  }
+</script>
+
+<form class="form" aria-label={label} onsubmit={save}>
+  <div class="field">
+    <span><b class="hint" title={t('pitfalls.rule')}>{t('pitfalls.text')}</b></span>
+    <MarkdownEditor
+      {id}
+      bind:value
+      label={t('pitfalls.text')}
+      maxlength={PITFALLS_MAX}
+      autofocus
+      placeholder={t('pitfalls.text.hint')}
+      onkeydown={(event) => event.key === 'Escape' && oncancel()}
+    />
+  </div>
+  <div class="foot">
+    <span class="meta">{t('gaps.history')}</span>
+    <Button variant="quiet" onclick={oncancel}>{t('collection.cancel')}</Button>
+    <Button type="submit" disabled={busy || empty}>{saveLabel}</Button>
+  </div>
+</form>
+
+<style>
+  .form { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: var(--radius-md); outline: 1.5px solid var(--text-secondary); outline-offset: -1.5px; background: var(--surface-solid); }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field > span { font-size: var(--text-meta); color: var(--text-muted); }
+  .hint { font-weight: var(--weight-regular); cursor: help; text-decoration: underline dotted var(--text-muted); text-underline-offset: 3px; }
+  .meta { font-size: var(--text-meta); color: var(--text-muted); }
+  .foot { display: flex; align-items: center; gap: 8px; }
+  .foot .meta { flex: 1; }
+</style>
