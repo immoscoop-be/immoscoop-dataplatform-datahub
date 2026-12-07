@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fieldsOfSubject, paramsKept, paramsShown, shownOf, subjectShown } from './hidden.js';
+import type { Run } from './edas.js';
+import { fieldsOfSubject, paramsKept, paramsShown, selectionShown, shownOf, stateShown, subjectShown } from './hidden.js';
 
 describe('Hidden Fields in the EDA (TR-ED-26)', () => {
   const shown = shownOf({ visible: new Set(['lead_count', 'lead_channel', 'week_start']) });
@@ -39,5 +40,19 @@ describe('Hidden Fields in the EDA (TR-ED-26)', () => {
 
     // Settings on no field, such as the lists of Disguised nulls, are given as they are.
     expect(paramsShown('disguisedNulls', { lists: { text: ['n/a'] } }, shown)).toEqual({ lists: { text: ['n/a'] } });
+  });
+
+  it('leaves out a run on rows chosen on a field hidden since, as if it had not run, and keeps it', () => {
+    const run = (field: string) =>
+      ({
+        id: field, probe: 'nullsPerField', fields: ['lead_count'], params: {}, selection: { where: [{ kind: 'equals', field, value: 'partner' }] },
+        results: [{ subject: 'lead_count', data: {}, reading: {} }],
+      }) as unknown as Run;
+    expect(selectionShown({ where: [] }, shown)).toBe(true);
+    expect(selectionShown(run('lead_channel').selection, shown)).toBe(true);
+    expect(selectionShown(run('loaded_at').selection, shown)).toBe(false);
+    const state = { probes: [], lastRuns: [run('lead_channel'), run('loaded_at')], seen: [] };
+    expect(stateShown(state, shown).lastRuns.map((one) => one.id)).toEqual(['lead_channel']);
+    expect(stateShown(state, () => true).lastRuns.map((one) => one.id)).toEqual(['lead_channel', 'loaded_at']);
   });
 });

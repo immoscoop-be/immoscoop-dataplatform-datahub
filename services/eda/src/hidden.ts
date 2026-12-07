@@ -1,4 +1,4 @@
-import { isSegmentSubject, type ProbeKey } from '@datahub/contracts/eda';
+import { isSegmentSubject, type ProbeKey, type Selection } from '@datahub/contracts/eda';
 import type { EdaSource } from './catalogue.js';
 import type { EdaState, Run } from './edas.js';
 
@@ -87,6 +87,13 @@ export function paramsKept(probe: ProbeKey, params: Record<string, unknown>, hel
   return out;
 }
 
+/**
+ * Whether the rows a run ran on are chosen on fields that are shown: a run on a selection with a condition on a field
+ * hidden since stays out altogether, as if it had not run, for its condition names the field and a value of it
+ * (FR-RC-56). Data Hub keeps it, and gives it again once the field is shown.
+ */
+export const selectionShown = (selection: Selection, shown: Shown): boolean => selection.where.every((condition) => shown(condition.field));
+
 /** A run as eda gives it: its fields, parameters and results on the fields that are shown. */
 export function runShown(run: Run, shown: Shown): Run {
   return {
@@ -99,12 +106,13 @@ export function runShown(run: Run, shown: Shown): Run {
 
 /**
  * What an EDA holds, as eda gives it (TR-ED-26): each EDA-Probe set on the fields that are shown, with its settings for
- * those, and its last run with their results and marks of Seen. The rest stays in its tables.
+ * those, and its last run with their results and marks of Seen, unless it ran on rows chosen on a Hidden Field. The
+ * rest stays in its tables.
  */
 export function stateShown(state: EdaState, shown: Shown): EdaState {
   return {
     probes: state.probes.map((probe) => ({ ...probe, fields: probe.fields.filter(shown), params: paramsShown(probe.probe, probe.params, shown) })),
-    lastRuns: state.lastRuns.map((run) => runShown(run, shown)),
+    lastRuns: state.lastRuns.filter((run) => selectionShown(run.selection, shown)).map((run) => runShown(run, shown)),
     seen: state.seen.filter((mark) => subjectShown(mark.subject, shown)),
   };
 }

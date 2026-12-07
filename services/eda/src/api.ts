@@ -25,7 +25,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { explores, forbidden, whoOf } from './access.js';
 import { type Catalogue, CatalogueUnavailable, type EdaSource } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
-import { paramsKept, paramsShown, runShown, shownOf, subjectShown } from './hidden.js';
+import { paramsKept, paramsShown, runShown, selectionShown, shownOf, subjectShown } from './hidden.js';
 import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type ListSource, type Outcome, parseSelection, type RelationField, RUNNERS, settingOf } from './probes/index.js';
@@ -617,7 +617,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       // Only on the fields colleagues see, for everyone (TR-ED-26).
       const shown = shownOf(source);
       const ranLast = state.lastRuns.find((run) => run.probe === probe);
-      const last = ranLast ? runShown(ranLast, shown) : undefined;
+      const last = ranLast && selectionShown(ranLast.selection, shown) ? runShown(ranLast, shown) : undefined;
       if (!ranLast || !last || (last.fields.length === 0 && ranLast.fields.length > 0)) return reply.code(409).send({ error: 'not_run', message: `${name} has not run yet: run it first.` });
       const segment = segmentAsked ? segmentsOf(last.params).find((one) => segmentSubject(one) === asked.field && last.fields.includes(one.field) && subjectShown(asked.field ?? '', shown)) : undefined;
       if (asked.field !== null && (segmentAsked ? !segment : !last.fields.includes(asked.field))) {
