@@ -35,6 +35,7 @@
   import { flowBox } from '../lib/flowBox.svelte.js';
   import type { requestOf } from '../lib/grain.js';
   import { missingWords, roleWords } from '../lib/typeFields.js';
+  import type { Visibility } from '../lib/hiddenFields.js';
   import AddResources from './AddResources.svelte';
   import LearningPop from './LearningPop.svelte';
   import LearningRef from './LearningRef.svelte';
@@ -450,6 +451,27 @@
     related = await catalogue.related(updated.id).catch(() => related);
   }
 
+  /**
+   * Hiding and showing its fields for colleagues, on Columns, for who may (FR-RC-55): what reads a field comes from
+   * query, asked before it is hidden (FR-RC-60); a Lens or a query that cannot be known about does not hold it up.
+   */
+  const visibility = $derived<Visibility | undefined>(
+    resource.canHideFields
+      ? {
+          change: async (change) => {
+            try {
+              await changed(await catalogue.hideFields(resource.id, change));
+              return true;
+            } catch (error) {
+              console.error(`The fields of ${resource.displayName} could not be hidden or shown`, error);
+              return false;
+            }
+          },
+          readers: (fields) => queries.readers(resource.id, fields).catch(() => null),
+        }
+      : undefined,
+  );
+
   async function saveCard(changes: CardChanges): Promise<boolean> {
     try {
       await changed(await catalogue.editResource(resource.id, changes));
@@ -753,6 +775,7 @@
       relate={(assigns || describes('entityMapping')) && resource.collectionId !== null}
       onsave={saveFields}
       onrelate={() => (relating = assigns && resource.details.modelType ? 'grain' : 'type')}
+      {visibility}
     />
   {:else if tab === 'eda' && explore && explores}
     <EdaV2Tab

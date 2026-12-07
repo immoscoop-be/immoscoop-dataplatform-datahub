@@ -490,11 +490,11 @@
       const lens = found.lens;
       if (lens) {
         // Its Lens, overwritten after a size check, greyed as its button is (DEC-UX-77, DEC-UX-232).
-        const why = noLens && lens.state !== 'waiting' ? t(noLens) : lens.state === 'waiting' ? t('lens.update.waiting') : undefined;
+        const why = noLensWhy && lens.state !== 'waiting' ? noLensWhy : lens.state === 'waiting' ? t('lens.update.waiting') : undefined;
         rows.push(command('lens', 'arrows-clockwise', t('lens.update.button'), () => (updating = true), { meta: t('quick.query.update.meta', { name: lens.name }), words: t('quick.query.update.words'), ...(why ? { why } : {}) }));
       } else if (go) {
         const open = go;
-        const why = noLens ? t(noLens) : unpublished.length > 0 ? t('quick.query.lens.unpublished', { names: unpublished.map((resource) => resource.displayName).join(', ') }) : undefined;
+        const why = noLensWhy ?? (unpublished.length > 0 ? t('quick.query.lens.unpublished', { names: unpublished.map((resource) => resource.displayName).join(', ') }) : undefined);
         rows.push(command('lens', 'aperture', t('quick.query.lens'), () => open(newLensPath(found.id)), { meta: t('quick.query.lens.meta'), words: t('quick.query.lens.words'), ...(why ? { why } : {}) }));
       }
     }
@@ -631,6 +631,17 @@
 
   const collectionName = (collectionId: string | null) => collections?.find((collection) => collection.id === collectionId)?.name ?? '';
   const noLens = $derived(part.known.length > 0 ? 'query.known.hint' : query && query.resources.length === 0 ? 'query.noResources.hint' : null);
+  /**
+   * The Hidden Fields it reads, each with the Resource that holds it (DEC-UX-432): a Lens reads only what colleagues see,
+   * so "Make it a Lens" and "Update the Lens" are greyed and name them, and a line under the question links to Columns.
+   */
+  const hiddenReads = $derived.by(() => {
+    const visible = (query?.resources ?? []).flatMap((resource) => (resource.visible ? [resource] : []));
+    return part.hiddenFields.map((name) => ({ name, resource: visible.find((resource) => resource.fields.some((field) => field.name === name)) ?? (visible.length === 1 ? visible[0] : undefined) }));
+  });
+  const hiddenIn = $derived([...new Map(hiddenReads.flatMap(({ resource }) => (resource ? [[resource.id, resource] as const] : []))).values()]);
+  /** Why it cannot become a Lens, as a hover says it: a table outside Data Hub or no Resource first, then a Hidden Field. */
+  const noLensWhy = $derived(noLens ? t(noLens) : hiddenReads.length > 0 ? t('quick.query.lens.hidden', { fields: hiddenReads.map(({ name }) => name).join(', ') }) : null);
 
   const startLine = $derived.by(() => {
     if (!query) return '';
@@ -692,6 +703,14 @@
           >
         </p>
       {/if}
+      {#if query.mine && query.kind === 'query' && hiddenReads.length > 0}
+        <!-- The Hidden Fields it reads, for the Owner Unit and the Data Team, with a link to Columns (FR-RC-59, DEC-UX-432). -->
+        <p class="meta origin hidden-fields">
+          <Icon name="eye-slash" /><span
+            >{#each tParts('query.hidden', {}, { fields: '' }) as piece, index (index)}{#if 'name' in piece}{#each hiddenReads as read, at (read.name)}{#if at > 0}{', '}{/if}<span class="mono">{read.name}</span>{/each}{:else}{piece.text}{/if}{/each}{#each hiddenIn as resource (resource.id)}{' '}<a href={resourcePath(resource.id, 'columns')}>{t('query.hidden.columns', { name: resource.displayName })}</a>{/each}</span
+          >
+        </p>
+      {/if}
       {#if !editable}<p class="meta">{t('query.of', { name: query.ownerName })}</p>{:else if !query.mine}<p class="meta">{t('query.madeBy', { name: query.ownerName })}</p>{/if}
       {#if others.length > 0}
         <!-- Two in one query at once see each other (OP-UX-99). -->
@@ -717,7 +736,7 @@
       <!-- No Hide here: the eye in the panel and the quick window hide a query (DEC-UX-246). -->
       {#if query.mine && query.kind === 'query' && query.lens}
         <!-- A query used as a Lens overwrites it, after its size check (DEC-UX-77); greyed, it says why (DEC-UX-232). -->
-        {#if noLens && query.lens.state !== 'waiting'}
+        {#if (noLens || hiddenReads.length > 0) && query.lens.state !== 'waiting'}
           {@render whyNot(t('lens.update.button'), 'arrows-clockwise')}
         {:else}
           {@const lens = query.lens}
@@ -732,7 +751,7 @@
         {/if}
       {:else if query.mine && query.kind === 'query'}
         <!-- The logical next step once a query answers a question that comes back (DEC-UX-25); greyed on a Resource not published, it says why (DEC-UX-218, DEC-UX-232). -->
-        {#if noLens || unpublished.length > 0}
+        {#if noLens || hiddenReads.length > 0 || unpublished.length > 0}
           {@render whyNot(t('query.makeLens'), null)}
         {:else}
           <Button href={newLensPath(query.id)}>{t('query.makeLens')}</Button>
@@ -751,13 +770,19 @@
     <span class="why-anchor" tabindex="0" role="group" aria-label={label} aria-describedby={`${uid}-why-lens`}>
       <Button disabled>{#if icon}<Icon name={icon} />{/if}{label}</Button>
       <span class="why-pop" id={`${uid}-why-lens`} role="tooltip">
-        <b class="why-title">{t('query.why.title')}</b>
+        <b class="why-title">{t(part.known.length === 0 && hiddenReads.length > 0 ? 'query.why.hidden.title' : 'query.why.title')}</b>
         {#if part.known.length > 0}
           {t('query.why.known', { count: part.known.length })}
           <span class="why-list">
             {#each part.known as table (table.key)}<span class="why-item"><Icon name={table.layer === null ? 'database' : 'cube'} /><span class="mono">{table.name}</span><span class="meta">{table.layer ?? t('query.known.notInDbt')}</span></span>{/each}
           </span>
           {t('query.why.known.then')}
+        {:else if hiddenReads.length > 0}
+          {t('query.why.hidden')}
+          <span class="why-list">
+            {#each hiddenReads as read (read.name)}<span class="why-item"><Icon name="eye-slash" /><span class="mono">{read.name}</span>{#if read.resource}<span class="meta">{read.resource.displayName}</span>{/if}</span>{/each}
+          </span>
+          {t('query.why.hidden.then', { count: hiddenReads.length })}
         {:else if unpublished.length > 0}
           {t('query.why.unpublished')}
           <span class="why-list">
