@@ -92,6 +92,8 @@ import calendarBlank from '@phosphor-icons/core/assets/regular/calendar-blank.sv
 import calendarDots from '@phosphor-icons/core/assets/regular/calendar-dots.svg?raw';
 import caretDoubleLeft from '@phosphor-icons/core/assets/regular/caret-double-left.svg?raw';
 import caretDoubleRight from '@phosphor-icons/core/assets/regular/caret-double-right.svg?raw';
+import caretDoubleUp from '@phosphor-icons/core/assets/regular/caret-double-up.svg?raw';
+import caretDoubleDown from '@phosphor-icons/core/assets/regular/caret-double-down.svg?raw';
 import caretDown from '@phosphor-icons/core/assets/regular/caret-down.svg?raw';
 import caretLeft from '@phosphor-icons/core/assets/regular/caret-left.svg?raw';
 import caretRight from '@phosphor-icons/core/assets/regular/caret-right.svg?raw';
@@ -317,6 +319,8 @@ export const ICONS = {
   'calendar-dots': calendarDots,
   'caret-double-left': caretDoubleLeft,
   'caret-double-right': caretDoubleRight,
+  'caret-double-up': caretDoubleUp,
+  'caret-double-down': caretDoubleDown,
   'caret-down': caretDown,
   'caret-left': caretLeft,
   'caret-right': caretRight,

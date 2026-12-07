@@ -364,12 +364,7 @@
  </div>
  <div class="q-body">
  <div class="q-box sql-fold open" id="sql-box">
-  <div class="q-box-head sql-head">
-   <button class="icon-btn pbox-toggle" aria-expanded="true" aria-label="Fold or unfold the SQL"><i class="ph ph-caret-down"></i></button>
-   <span class="label" style="margin:0">BigQuery SQL</span>
-   <span class="sql-summary meta">36 lines · 3 CTEs</span>
-   <span style="flex:1"></span>
-  </div>
+  <!-- No head: the SQL is always open, and only gets smaller while the Parameters are open (DEC-UX-431) -->
   <!-- Find and replace in the SQL (DEC-UX-376, DEC-UX-378): Cmd+F with the cursor in the SQL opens it at the top of
        the SQL, in place of the find of the browser; it searches the whole query, also the lines out of view -->
   <div class="sql-find" id="sql-find" role="search" aria-label="Find in the SQL" hidden>
@@ -1287,7 +1282,6 @@
     document.querySelectorAll('#scope-chips [data-res]').forEach(c => { c.hidden = true; });
     $('scope-outside').innerHTML = '<span class="meta">No Resources yet</span>';
     document.querySelector('.sql-editor').innerHTML = '<div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="text-cursor"></span><span class="sql-comment">-- Add a Resource with the + above; after from, the editor suggests it</span></span></div>';
-    document.querySelector('.sql-summary').textContent = 'empty';
     $('ptiles').innerHTML = ''; $('pbox-summary').textContent = 'none yet';
     $('run-pf').classList.remove('shown'); $('run-note').classList.add('shown');
     $('run-note-text').textContent = 'Add a Resource first: this query reads none yet.';
@@ -1473,7 +1467,6 @@
       document.querySelector('.sql-editor').innerHTML = spec.map((x) => Array.isArray(x) ? line(x[0])
         : `<div class="ln" data-fold-start="${x.cte}"><span class="ln-no">${++n}</span><button class="ln-fold" type="button" aria-expanded="true" aria-label="Fold ${x.cte}"><i class="ph ph-caret-down"></i></button><span class="ln-code">${x.first ? 'with ' : ''}${R(x.cte)} as (<button class="fold-ph" type="button" aria-label="Unfold ${x.cte}" hidden>⋯ ${x.body.length} lines</button><span class="fold-close" hidden>)${x.comma ? ',' : ''}</span></span></div>`
           + x.body.concat([`)${x.comma ? ',' : ''}`]).map((code) => line(code, ` data-fold-in="${x.cte}"`)).join('')).join('');
-      document.querySelector('.sql-summary').textContent = `${n} lines · ${spec.filter((x) => !Array.isArray(x)).length} CTEs`;
     };
     // No Parameters; its Pre-flight: the whole of what it reads, below what runs without approval.
     const preflight = (size, mb) => {
@@ -1613,7 +1606,6 @@
     // It reads the same Resource, and only that one.
     document.querySelectorAll('#scope-chips [data-res]').forEach((c) => { c.hidden = c.dataset.res !== 'weekly_lead_volume'; });
     document.querySelector('.sql-editor').innerHTML = SQL[which];
-    document.querySelector('.sql-summary').textContent = `${(SQL[which].match(/class="ln"/g) || []).length} lines`;
     // No Parameters: the SQL carries the settings of the EDA-Probe as they were; the box folds to say none.
     $('ptiles').innerHTML = ''; $('pbox-summary').textContent = 'none';
     $('param-box').classList.remove('open'); document.querySelector('.pbox-toggle').setAttribute('aria-expanded', 'false');
