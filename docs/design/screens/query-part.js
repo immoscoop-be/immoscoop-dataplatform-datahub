@@ -28,7 +28,6 @@
     return `<div class="qp-query">
         <div class="q-scope"><span class="label" style="margin:0">Reads only</span><span class="scope-chips">${chips}</span></div>
         <div class="q-box sql-fold open">
-          <div class="q-box-head sql-head"><span class="label" style="margin:0">BigQuery SQL</span><span class="sql-summary meta">${q.sql.length} lines</span></div>
           <div class="sql-editor" aria-label="SQL">${lines}</div>
         </div>
         <div class="run-bar qp-runbar">

@@ -4538,7 +4538,7 @@ describe('Query', () => {
     expect(main.queryByRole('button', { name: 'Alles dichtvouwen' })).toBeNull();
     expect(main.queryByRole('button', { name: 'Opmaken' })).toBeNull();
     // A command for every button of the page that does something to it, in the order of DEC-UX-239.
-    expect(titles().slice(0, 13)).toEqual([
+    expect(titles().slice(0, 14)).toEqual([
       'Uitvoeren',
       'Maak er een Lens van',
       'Aan project toevoegen',
@@ -4551,6 +4551,7 @@ describe('Query', () => {
       'Lenses op deze Resources',
       'De geschiedenis tonen',
       'Deze query verbergen',
+      'De query dichtvouwen',
       'De query naast het resultaat',
     ]);
     // Add a table is for a power user only.
@@ -5274,6 +5275,68 @@ describe('Query', () => {
     expect(main.getByRole('separator').getAttribute('aria-orientation')).toBe('vertical');
     expect(main.getByRole('button', { name: 'De query naast het resultaat' }).getAttribute('aria-pressed')).toBe('true');
     localStorage.removeItem('datahub.query.split.horizontal');
+  });
+
+  it('folds the whole query to a slim bar that says Query, so that the result takes the room, and unfolds it with a click (DEC-UX-429, DEC-UX-430)', async () => {
+    serve({ queries: [{ ...QUERY, lastRun: RUN, runs: 1 }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByText('Resultaat van uitvoering 1', {}, { timeout: 3000 });
+    // The SQL itself has no head that folds it: it is always open (DEC-UX-431).
+    expect(main.queryByText('BigQuery SQL')).toBeNull();
+    expect(main.queryByText(/regels · /)).toBeNull();
+    await fireEvent.click(main.getByRole('button', { name: 'De query dichtvouwen' }));
+    const bar = main.getByRole('button', { name: 'De query openvouwen' });
+    expect(bar.textContent?.trim()).toBe('Query');
+    await vi.waitFor(() => expect(document.activeElement).toBe(bar));
+    // The query, its divider and its Run are out of view; the result stays.
+    expect(main.queryByRole('textbox', { name: /Leads per source name/ })).toBeNull();
+    expect(main.queryByRole('separator', { name: /^Sleep, of gebruik de pijltjestoetsen/ })).toBeNull();
+    expect(main.queryByRole('button', { name: /^Uitvoeren/ })).toBeNull();
+    expect(main.getByText('Resultaat van uitvoering 1')).toBeTruthy();
+    // Folded stays folded in this browser, for this layout only (OP-UX-169).
+    expect(localStorage.getItem('datahub.query.folded.horizontal')).toBe('1');
+    expect(localStorage.getItem('datahub.query.folded.sideBySide')).toBeNull();
+    await fireEvent.click(bar);
+    expect(main.queryByRole('button', { name: 'De query openvouwen' })).toBeNull();
+    expect(main.getByRole('textbox', { name: /Leads per source name/ })).toBeTruthy();
+    expect(main.getByRole('separator', { name: /^Sleep, of gebruik de pijltjestoetsen/ })).toBeTruthy();
+    expect(localStorage.getItem('datahub.query.folded.horizontal')).toBeNull();
+    // The quick window folds it too.
+    await quickDo('de query dichtvouwen');
+    expect(main.getByRole('button', { name: 'De query openvouwen' })).toBeTruthy();
+    localStorage.removeItem('datahub.query.folded.horizontal');
+  });
+
+  it('opens a query folded as the User left it, and unfolds it to go to the line of a run that did not run (DEC-UX-430)', async () => {
+    localStorage.setItem('datahub.query.folded.horizontal', '1');
+    serve({ queries: [{ ...QUERY, lastRun: RUN, runs: 1 }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('button', { name: 'De query openvouwen' }, { timeout: 3000 }));
+    await main.findByRole('button', { name: /Uitvoeren\s*80 MB/ }, { timeout: 3000 });
+    await typeInEditor(main.getByRole('textbox', { name: /Leads per source name/ }), ' -- error');
+    await fireEvent.click(main.getByRole('button', { name: /^Uitvoeren/ }));
+    const why = await main.findByRole('alert');
+    await fireEvent.click(main.getByRole('button', { name: 'De query dichtvouwen' }));
+    expect(main.queryByRole('textbox', { name: /Leads per source name/ })).toBeNull();
+    await fireEvent.click(within(why).getByRole('button', { name: /Naar regel 3/ }));
+    await vi.waitFor(() => expect(main.queryByRole('button', { name: 'De query openvouwen' })).toBeNull());
+    expect(main.getByRole('textbox', { name: /Leads per source name/ })).toBeTruthy();
+    localStorage.removeItem('datahub.query.folded.horizontal');
+  });
+
+  it('opens a query without SQL yet unfolded, even when the User left the layout folded (DEC-UX-430)', async () => {
+    localStorage.setItem('datahub.query.folded.horizontal', '1');
+    serve({ queries: [{ ...QUERY, sql: '' }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('button', { name: 'De query dichtvouwen' }, { timeout: 3000 })).toBeTruthy();
+    expect(main.queryByRole('button', { name: 'De query openvouwen' })).toBeNull();
+    localStorage.removeItem('datahub.query.folded.horizontal');
   });
 
   it('opens a new query for a User who has none yet', async () => {

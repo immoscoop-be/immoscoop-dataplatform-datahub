@@ -49,7 +49,7 @@ These are the behaviours the prototypes repeat across screens. Each belongs to o
 
 | Behaviour | Owned by | What it does | Today in the prototypes | Rules |
 | --- | --- | --- | --- | --- |
-| **Fold** | Fold box | Opens and shuts by its head; folded it shows a summary; remembers its state where the rule says so | Five times over: a Collection in the panel, the Parameters, the SQL, the Parameters of a Lens, the inline Learning Card | [DEC-UX-71](principles.md#dec-ux-71), [DEC-UX-76](principles.md#dec-ux-76), [DEC-UX-79](principles.md#dec-ux-79) |
+| **Fold** | Fold box | Opens and shuts by its head; folded it shows a summary; remembers its state where the rule says so | Four times over: a Collection in the panel, the Parameters, the Parameters of a Lens, the inline Learning Card; the SQL no longer folds ([DEC-UX-431](principles.md#dec-ux-431)) | [DEC-UX-71](principles.md#dec-ux-71), [DEC-UX-79](principles.md#dec-ux-79) |
 | **Lay over** | Layer (sheet, floating window, pop-out, menu) | Opens from what was clicked; closes on Close, Cancel, a click beside it or Escape; a sheet dims the whole window, a floating window does not | Sheets, three floating windows (Message, Learning Card, Parameter), two pop-outs, menus and SQL suggestions | [Sheets](principles.md#sheets), [DEC-UX-30](principles.md#dec-ux-30), [DEC-UX-57](principles.md#dec-ux-57) |
 | **Switch a pane** | Tabs, segmented control | Shows one pane of several; may bring the pane to the top | Generic in `app.js` (`data-group`, `data-pane`) | [Tabs](principles.md#tabs) |
 | **Edit in place** | Loading | Three dots going back and forth where something will show, while it is read; after a moment only, still with Reduce motion; small in a line, such as a count | – | – | every page, panel, tab and sheet that reads what it shows | [DEC-UX-165](principles.md#dec-ux-165) |
@@ -190,7 +190,7 @@ Drawn in [notes-components](screens/notes-components.html), decided as drawn in 
 | Component | What it is | Behaviour | Built from | Used on | Rules |
 | --- | --- | --- | --- | --- | --- |
 | Scope of a query | "Reads only" and the Resources of a query; adding or removing one starts a new query | Opens the sheet for a new query | chip | Query | [DEC-UX-73](principles.md#dec-ux-73) |
-| SQL editor | The SQL at full width, folding its CTEs, with suggestions | **Fold** (box and each CTE), suggestions as a menu | fold box, menu | Query | [DEC-UX-70](principles.md#dec-ux-70), [DEC-UX-76](principles.md#dec-ux-76) |
+| SQL editor | The SQL at full width, always open in a box without a head, folding its CTEs, with suggestions | **Fold** (each CTE), suggestions as a menu | menu | Query | [DEC-UX-70](principles.md#dec-ux-70), [DEC-UX-431](principles.md#dec-ux-431) |
 | Parameters | A Parameter per tile, folded to chips; made in a floating window | **Fold**, **Lay over** | fold box, floating window, chip | Query, Lens | [DEC-UX-71](principles.md#dec-ux-71) |
 | Pre-flight | What a run reads, partitions, and the range: up to 100 MB, warned, Data Team | – | gauge, callout | Query, Preview, Make it a lens | [DEC-SR-29](../requirements/functional/04-stacks-and-resources.md#dec-sr-29) |
 | Run button | Run, with what it reads in the button; red above the approval threshold | **Explain on rest** for how to read less | button, pop-out | Query, Lens | [DEC-UX-28](principles.md#dec-ux-28) |

@@ -157,19 +157,68 @@
     const divider = event.currentTarget as HTMLElement;
     divider.setPointerCapture?.(event.pointerId);
     dragging = true;
+    // Dragged to the edge, the query folds away (DEC-UX-430); the divider keeps the place it had.
+    let edge = false;
+    const before = split;
     const move = (moved: PointerEvent) => {
       const box = work?.getBoundingClientRect();
       if (!box || box.width === 0 || box.height === 0) return;
-      split = clamp(layout === 'sideBySide' ? ((moved.clientX - box.left) / box.width) * 100 : ((moved.clientY - box.top) / box.height) * 100);
+      const at = layout === 'sideBySide' ? ((moved.clientX - box.left) / box.width) * 100 : ((moved.clientY - box.top) / box.height) * 100;
+      edge = at < EDGE;
+      split = clamp(at);
     };
     const up = () => {
       dragging = false;
       divider.removeEventListener('pointermove', move);
       divider.removeEventListener('pointerup', up);
-      keepSplit();
+      if (edge) {
+        split = before;
+        fold(true);
+      } else keepSplit();
     };
     divider.addEventListener('pointermove', move);
     divider.addEventListener('pointerup', up);
+  }
+  /** Dragged closer to the edge than this, in percent, the divider folds the query away (DEC-UX-430). */
+  const EDGE = 8;
+  /**
+   * The whole query folded to a slim bar that says only "Query", so that the result takes the room (DEC-UX-429,
+   * DEC-UX-430): folded stays folded in this browser, per layout, as where the divider stands (OP-UX-169).
+   */
+  const foldKey = (of: Layout) => `datahub.query.folded.${of}`;
+  function storedFold(of: Layout): boolean {
+    try {
+      return localStorage.getItem(foldKey(of)) === '1';
+    } catch {
+      return false;
+    }
+  }
+  let folded = $state(false);
+  let foldBar = $state<HTMLButtonElement | undefined>();
+  // By a function: the part is made further down, and read only once the page runs.
+  const loaded = $derived.by(() => !!part.query);
+  // A query opens as the User left the layout; one without SQL yet opens unfolded, as there is nothing to look at but its editor.
+  $effect(() => {
+    if (!loaded) return;
+    const of = layout;
+    folded = untrack(() => storedFold(of) && part.sql.trim() !== '');
+  });
+  /** Folds the query away, or back; while it is folded, the floating windows it opened close (DEC-UX-430). */
+  function fold(on: boolean): void {
+    folded = on;
+    if (on) {
+      part.parameterWindow = null;
+      part.summaryWindow = null;
+      part.outsideWindow = null;
+      part.fieldExplained = null;
+    }
+    try {
+      if (on) localStorage.setItem(foldKey(layout), '1');
+      else localStorage.removeItem(foldKey(layout));
+    } catch {
+      // Without storage, the query stays folded for this visit only.
+    }
+    if (on) void tick().then(() => foldBar?.focus());
   }
   function nudge(event: KeyboardEvent): void {
     const step = { ArrowUp: -5, ArrowLeft: -5, ArrowDown: 5, ArrowRight: 5 }[event.key];
@@ -193,6 +242,8 @@
     // A run, a preview or an apply shows the result in place of the History.
     reveal: (pane) => {
       if (pane === 'result') tab = 'result';
+      // Go to line of a run that did not run needs the SQL: the query unfolds first (DEC-UX-430).
+      if (pane === 'query' && folded) fold(false);
     },
   });
   const query = $derived(part.query);
@@ -499,6 +550,13 @@
         ? command('hidden', 'eye', t('quick.query.show'), () => void toggleHidden(), { meta: t('quick.query.show.meta'), words: t('quick.query.show.words') })
         : command('hidden', 'eye-slash-fill', t('quick.query.hide'), () => void toggleHidden(), { meta: t('quick.query.hide.meta'), words: t('quick.query.hide.words') }),
     );
+    // Fold the query to a slim bar, so that the result takes the room, or unfold it (DEC-UX-430).
+    const side = layout === 'sideBySide';
+    rows.push(
+      folded
+        ? command('pane', side ? 'caret-double-right' : 'caret-double-down', t('query.pane.unfold'), () => fold(false), { meta: t('quick.query.pane.unfold.meta'), words: t('quick.query.pane.unfold.words') })
+        : command('pane', side ? 'caret-double-left' : 'caret-double-up', t('query.pane.fold'), () => fold(true), { meta: t('quick.query.pane.fold.meta'), words: t('quick.query.pane.fold.words') }),
+    );
     if (onlayout) {
       const choose = onlayout;
       rows.push(
@@ -724,12 +782,19 @@
   {/if}
 
   <!-- The query and its result split the height that is left (DEC-UX-144), above each other or side by side (DEC-UX-143). -->
-  <div class="work" class:side={layout === 'sideBySide'} class:dragging bind:this={work} style:--split="{split}%">
-    <QueryPartQuery {part} {nonce} {collections} {layout} sets {summaryOf} finds={!!findTables} end={!query.lens && query.kind === 'query' ? lensesButton : undefined} />
+  <div class="work" class:side={layout === 'sideBySide'} class:folded class:dragging bind:this={work} style:--split="{split}%">
+    {#if folded}
+      <!-- The query folded (DEC-UX-429, DEC-UX-430): a slim bar that says only "Query"; a click anywhere on it unfolds the query as it was. -->
+      <button type="button" class="fold-bar" bind:this={foldBar} aria-label={t('query.pane.unfold')} title={t('query.pane.unfold')} onclick={() => fold(false)}>
+        <Icon name={layout === 'sideBySide' ? 'caret-double-right' : 'caret-double-down'} /><span>{t('query.pane.name')}</span>
+      </button>
+    {/if}
+    <QueryPartQuery {part} {nonce} {collections} {layout} sets {summaryOf} finds={!!findTables} end={!query.lens && query.kind === 'query' ? lensesButton : undefined} hidden={folded} onfold={() => fold(true)} />
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
       class="divider"
+      hidden={folded}
       role="separator"
       tabindex="0"
       aria-orientation={layout === 'sideBySide' ? 'vertical' : 'horizontal'}
@@ -881,6 +946,18 @@
   .work { flex: 1; min-height: 360px; display: grid; margin-top: 14px; grid-template-rows: minmax(0, var(--split)) 14px minmax(0, 1fr); }
   .work.side { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, var(--split)) 14px minmax(0, 1fr); }
   .work.dragging { user-select: none; }
+  /* The query folded to a slim bar (DEC-UX-430): above the result, a bar along the top with "Query" across; next to it, a
+     bar on the left with the word upright, read from the bottom up. The result takes the rest. */
+  .work.folded { grid-template-rows: 44px minmax(0, 1fr); row-gap: 14px; }
+  .work.side.folded { grid-template-rows: minmax(0, 1fr); grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; }
+  .divider[hidden] { display: none; }
+  .fold-bar { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 0; padding: 0 18px; border: 0; border-radius: var(--radius-xl); background: var(--card);
+    font-family: var(--font-family); font-size: var(--text-small); font-weight: var(--weight-medium); letter-spacing: 0.02em; color: var(--text-secondary); text-align: left; cursor: pointer; overflow: hidden; }
+  .side .fold-bar { flex-direction: column; padding: 18px 0; gap: 14px; }
+  .side .fold-bar span { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .fold-bar :global(svg) { flex: none; font-size: 15px; color: var(--text-muted); }
+  .fold-bar:hover, .fold-bar:hover :global(svg) { color: var(--text-primary); }
+  .fold-bar:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
   .divider { display: flex; align-items: center; justify-content: center; cursor: row-resize; touch-action: none; }
   .side .divider { cursor: col-resize; }
   .divider::before { content: ''; width: 44px; height: 4px; border-radius: var(--radius-pill); background: var(--tint-active); transition: background var(--motion-fold) ease; }

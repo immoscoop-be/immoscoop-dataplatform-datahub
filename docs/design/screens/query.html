@@ -119,6 +119,9 @@
   run that failed and Broken. Dragging a tab changes its place, and its number, for everyone in a Project (OP-UX-95).
   No breadcrumb and no line on a table outside Data Hub under the question (DEC-UX-374). The switch "Row" puts the query in a
   Project or in none; ?rowpop=all opens the list of the row, and ?project=add, move or new the sheet.
+  The whole query folds away (DEC-UX-429, OP-UX-167 to OP-UX-169): the « at the top right of the query, or Fold the query
+  in the quick window, folds it to a slim bar that says only "Query", upright next to the result (?layout=side&pane=folded)
+  or across above it (?pane=folded); a click on the bar unfolds it.
   The panel (DEC-UX-285): the Projects above the history, each with how many queries and who is in it, the active one
   first; the arrow unfolds its queries with their keys; a click opens its details (query-project.html), so it is active.
   The search looks through Projects and queries together.
@@ -338,6 +341,9 @@
 <div class="alert urgent" data-pane-group="qstate" data-pane="broken" hidden><i class="ph-fill ph-link-break"></i><p><b>This query can't run.</b> The column <span class="mono">lead_channel</span> of Weekly lead volume no longer exists, since the dbt run of 28 Oct 2026. Change the SQL so that it no longer reads it and run it, and the query works again; it also works again by itself when the column comes back.</p></div>
 <!-- The query and its result split the height of the page, each scrolling on its own, the divider between them dragged; ?layout=side puts them next to each other (DEC-UX-143, DEC-UX-144). -->
 <div class="q-work" id="q-work">
+<!-- The query folded (DEC-UX-429, OP-UX-167 to OP-UX-169): a slim bar that says only "Query", the result next to it at the
+     full width, or under it at the full height; a click anywhere on it unfolds the query as it was -->
+<button class="q-folded card" type="button" id="q-unfold" aria-label="Unfold the query" title="Unfold the query" hidden><i class="ph ph-caret-double-right"></i><span>Query</span></button>
 <section class="query-card card" aria-label="The query">
  <div class="q-scope" id="q-scope">
   <span class="label" style="margin:0">Reads only</span>
@@ -353,15 +359,12 @@
   <button class="scope-add round" type="button" data-add-res aria-label="Add a Resource" title="Add a Resource"><i class="ph ph-plus"></i></button>
   <button class="scope-add round" type="button" data-find-table data-for="datateam" aria-label="Find a table" title="Find a table: the tables Data Hub knows from the dbt projects it follows, for a power user"><i class="ph ph-magnifying-glass"></i></button>
   <button class="btn-quiet outline" type="button" data-pane-group="lens" data-pane="free unpublished" hidden data-sheet-open="lenses-sheet" id="lenses-btn" title="Lenses on these Resources: see which Lenses already use them (DEC-UX-260)"><i class="ph ph-aperture"></i><span id="lenses-n">3 Lenses</span></button>
+  <!-- Fold the query (DEC-UX-429, OP-UX-167): at its top right, as the panel has its own; the query folds to a slim bar and the result takes the room -->
+  <button class="icon-btn q-fold" type="button" id="q-fold" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-left"></i></button>
  </div>
  <div class="q-body">
  <div class="q-box sql-fold open" id="sql-box">
-  <div class="q-box-head sql-head">
-   <button class="icon-btn pbox-toggle" aria-expanded="true" aria-label="Fold or unfold the SQL"><i class="ph ph-caret-down"></i></button>
-   <span class="label" style="margin:0">BigQuery SQL</span>
-   <span class="sql-summary meta">36 lines · 3 CTEs</span>
-   <span style="flex:1"></span>
-  </div>
+  <!-- No head: the SQL is always open, and only gets smaller while the Parameters are open (DEC-UX-431) -->
   <!-- Find and replace in the SQL (DEC-UX-376, DEC-UX-378): Cmd+F with the cursor in the SQL opens it at the top of
        the SQL, in place of the find of the browser; it searches the whole query, also the lines out of view -->
   <div class="sql-find" id="sql-find" role="search" aria-label="Find in the SQL" hidden>
@@ -582,6 +585,27 @@
     // Next to the result, the Parameters start folded, so the editor keeps the room (DEC-UX-147).
     document.getElementById('param-box').classList.remove('open');
   }
+  // Fold the query to a slim bar and back (DEC-UX-429): kept in the browser per layout, as where the divider stands
+  // (OP-UX-169); ?pane=folded opens it folded. The arrows point where the query goes: left next to the result, up above it.
+  (() => {
+    const work = document.getElementById('q-work');
+    const side = work.classList.contains('side');
+    const fold = document.getElementById('q-fold');
+    const bar = document.getElementById('q-unfold');
+    fold.querySelector('i').className = side ? 'ph ph-caret-double-left' : 'ph ph-caret-double-up';
+    bar.querySelector('i').className = side ? 'ph ph-caret-double-right' : 'ph ph-caret-double-down';
+    window.foldQuery = (on) => {
+      work.classList.toggle('folded', on);
+      bar.hidden = !on;
+      (on ? bar : fold).focus();
+    };
+    window.queryFolded = () => work.classList.contains('folded');
+    fold.addEventListener('click', () => window.foldQuery(true));
+    bar.addEventListener('click', () => window.foldQuery(false));
+    // Go to line 9 of a run that did not run unfolds the query first
+    document.querySelectorAll('[data-goto-line]').forEach((button) => button.addEventListener('click', () => window.foldQuery(false)));
+    if (new URLSearchParams(location.search).get('pane') === 'folded') { work.classList.add('folded'); bar.hidden = false; }
+  })();
 </script>
 </main>
 
@@ -1233,6 +1257,10 @@
         hidden
           ? { icon: 'ph ph-eye', title: 'Show this query again', meta: 'in your panel', run: () => window.toggleHidden(), words: 'unhide show' }
           : { icon: 'ph ph-eye-slash', title: 'Hide this query', meta: 'from your panel; Hidden shows it again', run: () => window.toggleHidden(), words: 'hide remove' },
+        // Fold the query to a slim bar, so that the result takes the room, or unfold it (DEC-UX-429)
+        window.queryFolded?.()
+          ? { icon: side ? 'ph ph-caret-double-right' : 'ph ph-caret-double-down', title: 'Unfold the query', meta: 'back as it was', run: () => window.foldQuery(false), words: 'unfold expand show query editor sql pane open' }
+          : { icon: side ? 'ph ph-caret-double-left' : 'ph ph-caret-double-up', title: 'Fold the query', meta: 'to a slim bar: the result takes the room', run: () => window.foldQuery(true), words: 'fold collapse hide query editor sql pane maximise maximize result full wide' },
         side
           ? { icon: 'ph ph-rows', title: 'Put the query above the result', meta: 'the view, kept for you', run: () => { location.search = ''; }, words: 'view layout portrait orientation above stacked' }
           : { icon: 'ph ph-columns', title: 'Put the query next to the result', meta: 'the view, kept for you', run: () => { location.search = '?layout=side'; }, words: 'view layout landscape orientation side by side' },
@@ -1254,7 +1282,6 @@
     document.querySelectorAll('#scope-chips [data-res]').forEach(c => { c.hidden = true; });
     $('scope-outside').innerHTML = '<span class="meta">No Resources yet</span>';
     document.querySelector('.sql-editor').innerHTML = '<div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="text-cursor"></span><span class="sql-comment">-- Add a Resource with the + above; after from, the editor suggests it</span></span></div>';
-    document.querySelector('.sql-summary').textContent = 'empty';
     $('ptiles').innerHTML = ''; $('pbox-summary').textContent = 'none yet';
     $('run-pf').classList.remove('shown'); $('run-note').classList.add('shown');
     $('run-note-text').textContent = 'Add a Resource first: this query reads none yet.';
@@ -1440,7 +1467,6 @@
       document.querySelector('.sql-editor').innerHTML = spec.map((x) => Array.isArray(x) ? line(x[0])
         : `<div class="ln" data-fold-start="${x.cte}"><span class="ln-no">${++n}</span><button class="ln-fold" type="button" aria-expanded="true" aria-label="Fold ${x.cte}"><i class="ph ph-caret-down"></i></button><span class="ln-code">${x.first ? 'with ' : ''}${R(x.cte)} as (<button class="fold-ph" type="button" aria-label="Unfold ${x.cte}" hidden>⋯ ${x.body.length} lines</button><span class="fold-close" hidden>)${x.comma ? ',' : ''}</span></span></div>`
           + x.body.concat([`)${x.comma ? ',' : ''}`]).map((code) => line(code, ` data-fold-in="${x.cte}"`)).join('')).join('');
-      document.querySelector('.sql-summary').textContent = `${n} lines · ${spec.filter((x) => !Array.isArray(x)).length} CTEs`;
     };
     // No Parameters; its Pre-flight: the whole of what it reads, below what runs without approval.
     const preflight = (size, mb) => {
@@ -1580,7 +1606,6 @@
     // It reads the same Resource, and only that one.
     document.querySelectorAll('#scope-chips [data-res]').forEach((c) => { c.hidden = c.dataset.res !== 'weekly_lead_volume'; });
     document.querySelector('.sql-editor').innerHTML = SQL[which];
-    document.querySelector('.sql-summary').textContent = `${(SQL[which].match(/class="ln"/g) || []).length} lines`;
     // No Parameters: the SQL carries the settings of the EDA-Probe as they were; the box folds to say none.
     $('ptiles').innerHTML = ''; $('pbox-summary').textContent = 'none';
     $('param-box').classList.remove('open'); document.querySelector('.pbox-toggle').setAttribute('aria-expanded', 'false');
