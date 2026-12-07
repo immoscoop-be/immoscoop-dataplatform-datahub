@@ -826,6 +826,165 @@ describe('Resources through Claude', () => {
     expect(saved.content[0]?.text).toContain('Not saved, as a colleague described it after the card opened: lead_count, by An Claes.');
   });
 
+  it('reads which fields colleagues see only for its Owner Unit and the Data Team, and never tells a colleague of a Hidden Field (TR-SR-54, FR-RC-62)', async () => {
+    const at = '2026-12-01T09:00:00.000Z';
+    const fields = [
+      { name: 'week_start', dataType: 'DATE', description: 'Start of the ISO week.', businessDescription: 'The Monday of the week.', hidden: null, locked: [{ reason: 'partition' }] },
+      { name: 'lead_source', dataType: 'STRING', description: 'Source system code.', businessDescription: '', hidden: null, locked: [] },
+      { name: 'loaded_at', dataType: 'TIMESTAMP', description: 'dbt load timestamp', businessDescription: '', hidden: { by: null, at }, locked: [] },
+    ];
+    const details = { partition: { field: 'week_start', unit: 'day' }, clusterBy: [], grain: ['week_start', 'lead_source'], grainSentence: '', modelType: 'aggregate', typeFields: [], mappings: [] };
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields, details, visibleFields: 2, hasHiddenFields: true, canHideFields: true })];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const owner = await issuer.sign({ groups: ['g-credit'] });
+
+    // Its Owner Unit reads who hid a field and why one cannot be hidden, and how many fields colleagues see.
+    const lean = (await tool('get_resource', { id: RESOURCE_ID }, owner)).structuredContent as Record<string, unknown>;
+    expect(lean.fields).toEqual([
+      { name: 'week_start', type: 'DATE', role: 'partition', description: 'The Monday of the week.', locked: ['the partition column'] },
+      { name: 'lead_source', type: 'STRING', description: 'Source system code.' },
+      { name: 'loaded_at', type: 'TIMESTAMP', description: 'dbt load timestamp', hidden: { by: null, at } },
+    ]);
+    expect(lean.visibleToColleagues).toBe('2 of 3 fields');
+    // Whether a Resource has Hidden Fields is for query alone (TR-SR-53): Claude never reads it.
+    expect(JSON.stringify(lean)).not.toContain('hasHiddenFields');
+    const card = (await tool('get_resource', { id: RESOURCE_ID, describe: true }, owner)).structuredContent as { fields: { name: string; hidden: unknown }[] };
+    expect(card).not.toHaveProperty('hasHiddenFields');
+    expect(card.fields.find((field) => field.name === 'loaded_at')?.hidden).toEqual({ by: null, at });
+
+    // A colleague: catalogue gives the visible fields alone, and Claude reads no trace of the others.
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields: fields.slice(0, 2).map((field) => ({ ...field, locked: [] })), details, visibleFields: 2, hasHiddenFields: true, canHideFields: false })];
+    const colleague = await issuer.sign({ as: 'businessAnalyst' });
+    for (const describe of [false, true]) {
+      const read = await tool('get_resource', { id: RESOURCE_ID, describe }, colleague);
+      const data = JSON.stringify(read.structuredContent);
+      for (const word of ['hasHiddenFields', 'visibleFields', 'visibleToColleagues', '"hidden"', '"locked"', 'loaded_at']) expect(data).not.toContain(word);
+      expect(read.content[0]?.text).not.toContain('loaded_at');
+    }
+  });
+
+  it('suggests which fields colleagues see with why, and saves only what the User ticks Visible for in the card (FR-RC-62, DEC-RC-47)', async () => {
+    const owner = await issuer.sign();
+    const at = '2026-12-01T09:00:00.000Z';
+    const fields = [
+      { name: 'week_start', dataType: 'DATE', description: 'Monday of the week', businessDescription: 'The Monday.', hidden: null, locked: [{ reason: 'partition' }] },
+      { name: 'lead_source', dataType: 'STRING', description: 'Where the lead came from', businessDescription: 'The website.', hidden: null, locked: [{ reason: 'keyField' }] },
+      { name: 'unique_applicants', dataType: 'INT64', description: 'count(distinct applicant_id)', businessDescription: '', hidden: { by: null, at }, locked: [] },
+      { name: 'loaded_at', dataType: 'TIMESTAMP', description: 'dbt load timestamp', businessDescription: '', hidden: null, locked: [] },
+    ];
+    const card = { ...detail().resource.card, keyFields: ['lead_source'] };
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields, card, canHideFields: true, visibleFields: 3, hasHiddenFields: true })];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+
+    const shown = await tool('suggest_fields', {
+      id: RESOURCE_ID,
+      basedOn: 'the names and the descriptions from dbt',
+      hide: [{ name: 'loaded_at', why: 'it is technical' }, { name: 'week_start', why: 'it says little' }, { name: 'lead_source', why: 'nobody filters on it' }],
+      show: [{ name: 'unique_applicants', why: 'colleagues count people with it' }],
+    }, owner);
+    const view = shown.structuredContent as { mayHide: boolean; rows: Record<string, unknown>[]; before: { hidden: string[] } };
+    expect(view).toMatchObject({ mayHide: true, before: { hidden: ['unique_applicants'] } });
+    expect(view.rows).toEqual([
+      // What the Resource stands on, and a Key Field, stay visible: Claude cannot suggest to hide them.
+      expect.objectContaining({ name: 'week_start', visible: true, wasVisible: true, lock: { label: 'Partition', title: 'Always visible: the partition column' }, why: null }),
+      expect.objectContaining({ name: 'lead_source', visible: true, key: true, lock: null, why: null }),
+      expect.objectContaining({ name: 'unique_applicants', visible: true, wasVisible: false, why: 'Suggested: show it, colleagues count people with it' }),
+      expect.objectContaining({ name: 'loaded_at', visible: false, wasVisible: true, why: 'Suggested: hide it, it is technical' }),
+    ]);
+    expect(shown.content[0]?.text).toContain('colleagues see 3 of its 4 fields');
+    expect(shown.content[0]?.text).toContain('Always visible, so not suggested to hide: week_start (the partition column); lead_source (a Key Field).');
+    expect(asked.some((one) => one.method !== 'GET')).toBe(false);
+
+    // The User saves: only a field visible when the card opened is hidden, and only one hidden then is shown again.
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields, card, canHideFields: true })];
+    answers[`PUT ${CATALOGUE}/resources/${RESOURCE_ID}/hidden-fields`] = () => [200, detail({ fields, card, canHideFields: true })];
+    const saved = await tool('save_fields', {
+      id: RESOURCE_ID,
+      fields: [],
+      hide: ['loaded_at', 'unique_applicants'],
+      show: ['unique_applicants', 'lead_source'],
+      before: { keyFields: ['lead_source'], fields: fields.map(({ name, businessDescription }) => ({ name, businessDescription })), hidden: ['unique_applicants'] },
+    }, owner);
+    // Only a field visible when the card opened is hidden, and only one hidden then is shown.
+    expect(asked.find((one) => one.method === 'PUT')?.body).toEqual({ hide: ['loaded_at'], show: ['unique_applicants'] });
+    expect(saved.structuredContent).toMatchObject({ saved: { hidden: ['loaded_at'], shown: ['unique_applicants'] } });
+    expect(saved.content[0]?.text).toContain('Hidden from colleagues: 1 (loaded_at); shown to them again: 1 (unique_applicants).');
+
+    // A field that got a role since the card opened stays visible; the rest is written.
+    asked = [];
+    let puts = 0;
+    answers[`PUT ${CATALOGUE}/resources/${RESOURCE_ID}/hidden-fields`] = (body) => {
+      puts += 1;
+      return (body as { hide: string[] }).hide.includes('loaded_at') ? [409, { error: 'locked', message: 'Always visible.', fields: [{ field: 'loaded_at', locked: [{ reason: 'role', role: 'updatedAt' }] }] }] : [200, detail({ fields, card })];
+    };
+    const locked = await tool('save_fields', { id: RESOURCE_ID, hide: ['loaded_at'], show: ['unique_applicants'], before: { keyFields: ['lead_source'], fields: [], hidden: ['unique_applicants'] } }, owner);
+    expect(puts).toBe(2);
+    expect(asked.filter((one) => one.method === 'PUT').at(-1)?.body).toEqual({ hide: [], show: ['unique_applicants'] });
+    expect(locked.content[0]?.text).toContain('Not hidden, as it now holds a role: loaded_at (holds the role updatedAt of its table type).');
+
+    // Who may not hide its fields sees no Visible in the card, and cannot save one.
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields: fields.map((field) => ({ ...field, hidden: null, locked: [] })), card, canHideFields: false })];
+    const colleague = await issuer.sign({ as: 'businessAnalyst' });
+    const theirs = await tool('suggest_fields', { id: RESOURCE_ID, basedOn: 'the names', hide: [{ name: 'loaded_at', why: 'it is technical' }] }, colleague);
+    expect(theirs.structuredContent).toMatchObject({ mayHide: false });
+    expect((theirs.structuredContent as { rows: { why: string | null }[] }).rows.every((row) => row.why === null)).toBe(true);
+    expect(theirs.content[0]?.text).toContain('The User may not hide the fields of this Resource from colleagues');
+    const refused = await tool('save_fields', { id: RESOURCE_ID, hide: ['loaded_at'], before: { keyFields: [], fields: [] } }, colleague);
+    expect(refused.isError).toBe(true);
+  });
+
+  it('hides and shows fields with describe_fields once the User agrees, and says why one stays visible (FR-RC-62, DEC-RC-47)', async () => {
+    const owner = await issuer.sign();
+    const at = '2026-12-01T09:00:00.000Z';
+    const fields = [
+      { name: 'lead_source', dataType: 'STRING', description: 'Where the lead came from', businessDescription: 'The website.', hidden: null, locked: [{ reason: 'keyField' }] },
+      { name: 'loaded_at', dataType: 'TIMESTAMP', description: 'dbt load timestamp', businessDescription: '', hidden: null, locked: [] },
+      { name: 'raw_payload', dataType: 'STRING', description: 'The message as it came in', businessDescription: '', hidden: { by: 'An Claes', at }, locked: [] },
+    ];
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields, canHideFields: true })];
+    answers[`PUT ${CATALOGUE}/resources/${RESOURCE_ID}/fields`] = () => [200, {}];
+    answers[`PUT ${CATALOGUE}/resources/${RESOURCE_ID}/hidden-fields`] = (body) =>
+      (body as { hide: string[]; dropKeyFields?: boolean }).hide.includes('lead_source') && !(body as { dropKeyFields?: boolean }).dropKeyFields
+        ? [409, { error: 'locked', message: 'Always visible.', fields: [{ field: 'lead_source', locked: [{ reason: 'keyField' }] }] }]
+        : [200, detail({ fields, canHideFields: true })];
+
+    // Its description and whether colleagues see it, in one call, once the User agreed to what Claude showed.
+    const written = await tool('describe_fields', {
+      id: RESOURCE_ID,
+      fields: [{ name: 'loaded_at', businessDescription: 'When dbt loaded the row.', hidden: true }, { name: 'raw_payload', hidden: false }],
+      before: [{ name: 'loaded_at', businessDescription: '', hidden: false }, { name: 'raw_payload', hidden: true }],
+    }, owner);
+    expect(written.isError).toBeUndefined();
+    expect(asked.filter((one) => one.method === 'PUT').map((one) => one.body)).toEqual([
+      { fields: [{ name: 'loaded_at', businessDescription: 'When dbt loaded the row.' }] },
+      { hide: ['loaded_at'], show: ['raw_payload'] },
+    ]);
+    expect(written.structuredContent).toMatchObject({ described: ['loaded_at'], hidden: ['loaded_at'], shown: ['raw_payload'] });
+
+    // A colleague hid or showed it meanwhile: Claude shows the User what it is now first.
+    const moved = await tool('describe_fields', { id: RESOURCE_ID, fields: [{ name: 'raw_payload', hidden: false }], before: [{ name: 'raw_payload', hidden: false }] }, owner);
+    expect(moved.isError).toBe(true);
+    expect(moved.content[0]?.text).toContain('raw_payload is now "", hidden from colleagues');
+
+    // A Key Field stays visible unless the User agrees it stops being one.
+    asked = [];
+    const kept = await tool('describe_fields', { id: RESOURCE_ID, fields: [{ name: 'lead_source', hidden: true }] }, owner);
+    expect(kept.structuredContent).toMatchObject({ hidden: [], notHidden: ['lead_source'] });
+    expect(kept.content[0]?.text).toContain('Nothing was hidden or shown: always visible, lead_source (a Key Field).');
+    expect(kept.content[0]?.text).toContain('A Key Field is hidden only with dropKeyFields');
+    const dropped = await tool('describe_fields', { id: RESOURCE_ID, fields: [{ name: 'lead_source', hidden: true }], dropKeyFields: true }, owner);
+    expect(dropped.structuredContent).toMatchObject({ hidden: ['lead_source'] });
+    expect(asked.filter((one) => one.method === 'PUT').at(-1)?.body).toEqual({ hide: ['lead_source'], show: [], dropKeyFields: true });
+
+    // Who may not hide its fields is told so, and nothing is written.
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields: fields.map((field) => ({ ...field, hidden: null, locked: [] })), canHideFields: false })];
+    asked = [];
+    const colleague = await issuer.sign({ as: 'businessAnalyst' });
+    const refused = await tool('describe_fields', { id: RESOURCE_ID, fields: [{ name: 'loaded_at', hidden: true }] }, colleague);
+    expect(refused.isError).toBe(true);
+    expect(asked.some((one) => one.method !== 'GET')).toBe(false);
+  });
+
   it('lists and reads the Notes of a Resource for whoever sees it, with their filters (FR-RC-42, FR-RC-47)', async () => {
     const reader = await issuer.sign({ as: 'lensUser' });
     const names = (await toolsOf(reader)).map((item) => item.name);
@@ -1589,6 +1748,10 @@ describe('a Learning Card in Claude (FR-LR-26, DEC-UX-261)', () => {
     // A colleague's text stays until the User chooses: keep it, or save theirs over it.
     expect(VIEW_PAGE).toContain('data-theirs="');
     expect(VIEW_PAGE).toContain('data-mine="');
+    // For its Owner Unit and the Data Team, Visible per field, or a lock with why it stays visible (FR-RC-62, DEC-RC-47).
+    expect(VIEW_PAGE).toContain('<input type="checkbox" data-vis="');
+    expect(VIEW_PAGE).toContain('<span class="fkey flock" tabindex="0" title="');
+    expect(VIEW_PAGE).toContain("seg('hidden', 'Hidden')");
   });
 
   it('unfolds the definitions of the terms of a step under its title with a tap on the ⓘ, folded at first (FR-LR-44, DEC-UX-279)', () => {

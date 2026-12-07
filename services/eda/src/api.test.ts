@@ -1753,4 +1753,86 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       }
     });
   });
+
+  describe('Hidden Fields (TR-ED-26, FR-RC-61, DEC-RC-51)', () => {
+    /** A Resource of its own, whose lead_origin its Owner Unit hides and shows again. */
+    const HIDING: CatalogueResource = { ...WEEKLY_ANSWER, id: 'c8d9e0f1-4a5b-4c6d-9e7f-8a9b0c1d2e3f', displayName: 'Hiding leads' };
+    const hidden: CatalogueResource = {
+      ...HIDING,
+      hasHiddenFields: true,
+      fields: HIDING.fields.map((field) => (field.name === 'lead_origin' ? { ...field, hidden: { by: 'Dirk Vos', at: '2026-11-21T09:00:00Z' } } : { ...field, hidden: null })),
+    };
+    const categoriesIn = async () => (await call(dirk, 'GET', edaOf(HIDING.id))).json<EdaView>().probes.find((one) => one.key === 'distributionOfCategories');
+    /** What the EDA-Probe is set on in its tables, whatever eda gives. */
+    const setOn = async () =>
+      (
+        await database.db
+          .selectFrom('edaProbes')
+          .innerJoin('edas', 'edas.id', 'edaProbes.edaId')
+          .select(['edaProbes.fields'])
+          .where('edas.resourceId', '=', HIDING.id)
+          .where('edaProbes.probe', '=', 'distributionOfCategories')
+          .executeTakeFirstOrThrow()
+      ).fields;
+
+    beforeAll(async () => {
+      answers.set(HIDING.id, HIDING);
+      visible.get(dirk)?.push(HIDING.id);
+      expect((await call(dirk, 'POST', edaOf(HIDING.id))).statusCode).toBe(201);
+      expect((await call(dirk, 'POST', runOf(HIDING.id, 'distributionOfCategories'), { fields: ['lead_channel', 'lead_origin'] })).statusCode).toBe(200);
+      expect((await call(dirk, 'PUT', seenOf(HIDING.id, 'distributionOfCategories'), { subject: 'lead_origin', seen: true })).statusCode).toBe(200);
+    });
+
+    it('gives nothing of a field hidden later, for everyone, and keeps it in its tables', async () => {
+      answers.set(HIDING.id, hidden);
+      try {
+        const view = (await call(dirk, 'GET', edaOf(HIDING.id))).json<EdaView>();
+        const categories = view.probes.find((one) => one.key === 'distributionOfCategories');
+        expect(categories).toMatchObject({ fields: ['lead_channel'], lastRun: { fields: ['lead_channel'] } });
+        expect(categories?.lastRun?.results.map((result) => result.subject)).toEqual(['lead_channel']);
+        expect(view.resource.fields.map((field) => field.name)).not.toContain('lead_origin');
+        expect(view.coverage.fields.map((field) => field.name)).not.toContain('lead_origin');
+        expect(JSON.stringify(view)).not.toContain('lead_origin');
+        expect(await setOn()).toEqual(['lead_channel', 'lead_origin']);
+      } finally {
+        answers.set(HIDING.id, HIDING);
+      }
+    });
+
+    it('runs an EDA-Probe again without a Hidden Field, which stays set on it, and offers no Hidden Field to add, select, mark, open or take out', async () => {
+      answers.set(HIDING.id, hidden);
+      try {
+        const again = await call(dirk, 'POST', runOf(HIDING.id, 'distributionOfCategories'));
+        expect(again.statusCode).toBe(200);
+        expect(asked.at(-1)?.run.sql).toContain('`lead_channel`');
+        expect(asked.at(-1)?.run.sql).not.toContain('lead_origin');
+        expect(await setOn()).toEqual(['lead_channel', 'lead_origin']);
+        expect(JSON.stringify(again.json())).not.toContain('lead_origin');
+
+        const runs = (await database.db.selectFrom('edaRuns').select('id').execute()).length;
+        const add = await call(dirk, 'POST', runOf(HIDING.id, 'disguisedNulls'), { fields: ['lead_origin'] });
+        expect(add.json()).toEqual({ error: 'invalid_request', message: 'lead_origin is no field of this Resource.' });
+        const select = await call(dirk, 'POST', runOf(HIDING.id, 'distributionOfCategories'), { selection: { where: [{ kind: 'empty', field: 'lead_origin' }] } });
+        expect(select.statusCode).toBe(400);
+        expect((await call(dirk, 'POST', digOf(HIDING.id), { selection: { where: [{ kind: 'empty', field: 'lead_origin' }] } })).statusCode).toBe(400);
+        expect(await database.db.selectFrom('edaRuns').select('id').execute()).toHaveLength(runs);
+        expect((await call(dirk, 'PUT', seenOf(HIDING.id, 'distributionOfCategories'), { subject: 'lead_origin', seen: false })).statusCode).toBe(404);
+        expect((await call(dirk, 'POST', openOf(HIDING.id, 'distributionOfCategories'), { field: 'lead_origin' })).statusCode).toBe(400);
+        const all = await call(dirk, 'POST', openOf(HIDING.id, 'distributionOfCategories'), {});
+        expect(all.statusCode).toBeLessThan(300);
+        expect(opened.at(-1)?.open.sql).not.toContain('lead_origin');
+        expect((await call(dirk, 'DELETE', fieldOf(HIDING.id, 'distributionOfCategories', 'lead_origin'))).statusCode).toBe(404);
+        expect(await setOn()).toEqual(['lead_channel', 'lead_origin']);
+      } finally {
+        answers.set(HIDING.id, HIDING);
+      }
+    });
+
+    it('gives its results again, Seen as it was, once the field is shown', async () => {
+      const categories = await categoriesIn();
+      expect(categories?.fields).toEqual(['lead_channel', 'lead_origin']);
+      const origin = categories?.lastRun?.results.find((result) => result.subject === 'lead_origin');
+      expect(origin).toMatchObject({ reading: 'judge', seen: { by: { id: '103', name: 'Dirk Vos' } } });
+    });
+  });
 });
