@@ -22,6 +22,7 @@ import {
 import { isInForce, strongestOf, writtenOn } from '@datahub/contracts/notes';
 import type { EdaSource, SourceNote } from './catalogue.js';
 import type { Eda, EdaState, RanOf, Run, SeenMark } from './edas.js';
+import { shownOf, stateShown } from './hidden.js';
 import { weighedByOf } from './probes/categories.js';
 import { disguisedOf } from './probes/selection.js';
 
@@ -129,9 +130,11 @@ export function runView(run: Run, seen: readonly SeenMark[], notes: readonly Sou
  * The EDA as the tab Steps and the Maturity of its Resource show it (FR-ED-04, TR-ED-01): its status, the EDA-Probes
  * of its model type with their level, whether Data Hub runs them, added and complete, their last run with its results,
  * marked as seen or not and with their Notes, what it covers per field and in its four places, and the best next step (DEC-ED-16).
+ * Only on the fields colleagues see, for everyone: what it holds on a Hidden Field stays in its tables (TR-ED-26).
  */
-export function viewOf(source: EdaSource, collection: { id: string; name: string } | null, eda: Eda, state: EdaState, needed: NeededOf = NEEDED): EdaView {
+export function viewOf(source: EdaSource, collection: { id: string; name: string } | null, eda: Eda, held: EdaState, needed: NeededOf = NEEDED): EdaView {
   const resource = source.resource;
+  const state = stateShown(held, shownOf(source));
   const covers = coversOf(state);
   const probes = probesFor(resource.modelType).map((key): ProbeView => {
     const added = state.probes.find((probe) => probe.probe === key);

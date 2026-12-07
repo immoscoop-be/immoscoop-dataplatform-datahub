@@ -42,7 +42,23 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
       explored: false,
       reliableSince: '2025-01-01',
       notes: WEEKLY_ANSWER.card?.notes,
+      visible: null,
     });
+  });
+
+  it('works on the fields colleagues see only, for everyone, and knows the Resource has Hidden Fields (TR-ED-26)', () => {
+    const at = '2026-12-01T09:00:00.000Z';
+    // Its Owner Unit reads every field, a Hidden Field with who hid it: the EDA leaves it out all the same.
+    const owner = sourceOf({ ...WEEKLY_ANSWER, hasHiddenFields: true, fields: WEEKLY_ANSWER.fields.map((field) => ({ ...field, hidden: field.name === 'loaded_at' ? { by: null, at } : null })) });
+    const names = WEEKLY_ANSWER.fields.map((field) => field.name).filter((name) => name !== 'loaded_at');
+    expect(owner.resource.fields.map((field) => field.name)).toEqual(names);
+    expect([...(owner.visible ?? [])]).toEqual(names);
+    // A colleague reads the visible fields alone: the same EDA.
+    const colleague = sourceOf({ ...WEEKLY_ANSWER, hasHiddenFields: true, fields: WEEKLY_ANSWER.fields.filter((field) => field.name !== 'loaded_at') });
+    expect(colleague.resource).toEqual(owner.resource);
+    expect([...(colleague.visible ?? [])]).toEqual(names);
+    // Without Hidden Fields nothing is left out.
+    expect(sourceOf({ ...WEEKLY_ANSWER, hasHiddenFields: false }).visible).toBeNull();
   });
 
   it('keeps of its Notes in force what the cells of the EDA read, and says nothing when catalogue does not tell them (DEC-ED-78)', () => {
