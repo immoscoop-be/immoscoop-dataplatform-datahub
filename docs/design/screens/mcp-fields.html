@@ -21,15 +21,14 @@
     field waits for the choice of the User;
   · without rows: the Permission group of the User shows results in a card only, so Claude read no rows and suggested
     from the names and descriptions alone, and says so.
-  Hidden Fields (FR-RC-62, DEC-RC-47, OP-UX-167): for the Owner Unit and the Data Team each row also has "Visible",
+  Hidden Fields (FR-RC-62, DEC-RC-47, DEC-UX-428): for the Owner Unit and the Data Team each row also has "Visible",
   ticked when colleagues see the field; a field that cannot be hidden shows a lock with its reason instead (Partition,
   Grain). Ticking a Key Field ticks Visible; unticking Visible on a Key Field unticks it, as a Hidden Field is no Key
   Field. Claude suggests which fields to show or keep hidden, with why under the name; the filter has Hidden, and the
   count of the fields colleagues see. The Resource is not published yet, so only its Key Field and the fields it stands
   on were visible (DEC-RC-48).
   Requirements: FR-CL-38, FR-RC-62
-  Decisions: DEC-CL-07, DEC-CL-22, DEC-UX-164, DEC-UX-180, DEC-UX-181, DEC-UX-261, DEC-UX-266, DEC-UX-279, DEC-UX-281, DEC-RC-47, DEC-RC-48.
-  Open points: OP-UX-167.
+  Decisions: DEC-CL-07, DEC-CL-22, DEC-UX-164, DEC-UX-180, DEC-UX-181, DEC-UX-261, DEC-UX-266, DEC-UX-279, DEC-UX-281, DEC-RC-47, DEC-RC-48, DEC-UX-428.
   Not in v1: the whole screen, as Claude comes in version 2 (DEC-CH-02). Its rows are those of resource-columns-edit.html.
   ?width=phone shows the frame as Claude on a phone shows it, at 390 px (DEC-UX-180).
   Rules: ../principles.md  ·  Placeholder content only.
