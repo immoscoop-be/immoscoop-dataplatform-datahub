@@ -95,7 +95,7 @@ describe.skipIf(!url)('eda migrations', () => {
       insert into eda_runs (id, eda_id, probe, fields, params, ran_by_id, ran_by_name, ran_at, bytes, query_run_id)
       values (${old}, ${eda}, 'grainHolds', '["lead_id"]', '{}', '103', 'Dirk Vos', '2026-11-20T09:00:00Z', 36000000, 'q-1')`.execute(admin.db);
 
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0007'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0006-run-rows', 'Success']]);
     // A run made before keeps what it read, and has no rows: never guessed.
     expect((await sql`select bytes, rows from eda_runs where id = ${old}`.execute(admin.db)).rows).toEqual([{ bytes: '36000000', rows: null }]);
@@ -111,5 +111,28 @@ describe.skipIf(!url)('eda migrations', () => {
     await expect(sql`select rows from eda_runs`.execute(admin.db)).rejects.toThrow(/rows/);
     await runRows.up(admin.db);
     expect((await sql`select rows from eda_runs where eda_id = ${eda}`.execute(admin.db)).rows).toEqual([{ rows: null }, { rows: null }]);
+  });
+
+  it('start every EDA over: each goes with its EDA-Probes, its runs and their results and its marks of seen (DEC-ED-125)', async () => {
+    const eda = '8e1f7a6b-9ca3-4eb5-9fc6-4a7b8c9daeb5';
+    const run = '9f2a8b7c-adb4-4fc6-a0d7-5b8c9daebfc6';
+    const resource = 'ad5a6f8c-2e5b-4a7c-9d64-5f6a7b8c9da4';
+    await sql`insert into edas (id, resource_id, started_by_id, started_by_name) values (${eda}, ${resource}, '103', 'Dirk Vos')`.execute(admin.db);
+    await sql`insert into eda_probes (eda_id, probe, fields, added_by_id, added_by_name) values (${eda}, 'volumeOverTime', '["lead_date"]', '103', 'Dirk Vos')`.execute(admin.db);
+    await sql`
+      insert into eda_runs (id, eda_id, probe, fields, params, ran_by_id, ran_by_name, bytes, rows, query_run_id)
+      values (${run}, ${eda}, 'volumeOverTime', '["lead_date"]', '{}', '103', 'Dirk Vos', 1100000, 41866, 'q-3')`.execute(admin.db);
+    await sql`insert into eda_results (run_id, subject, position, data, reading) values (${run}, 'lead_date', 0, '{"unit":"day","empty":[]}', 'look')`.execute(admin.db);
+    await sql`insert into eda_seen (eda_id, probe, subject, by_id, by_name) values (${eda}, 'volumeOverTime', 'lead_date', '103', 'Dirk Vos')`.execute(admin.db);
+
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0007-start-over', 'Success']]);
+    // Nothing of any EDA stays, those of the migrations before included.
+    for (const table of ['edas', 'eda_probes', 'eda_runs', 'eda_results', 'eda_seen']) {
+      expect((await sql<{ count: string }>`select count(*) from ${sql.table(table)}`.execute(admin.db)).rows).toEqual([{ count: '0' }]);
+    }
+    // The Resource starts its EDA anew.
+    await sql`insert into edas (resource_id, started_by_id, started_by_name) values (${resource}, '103', 'Dirk Vos')`.execute(admin.db);
+    expect((await sql`select status from edas where resource_id = ${resource}`.execute(admin.db)).rows).toEqual([{ status: 'inProgress' }]);
   });
 });
