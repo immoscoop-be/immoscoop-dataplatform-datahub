@@ -455,8 +455,12 @@ export const LOG_CATALOGUE = {
   },
   'BRK-001': {
     about: 'output',
-    parameters: ['missing', 'run'],
-    text: { en: 'Broken: {missing} no longer exists', nl: 'Broken: {missing} bestaat niet meer' },
+    // A Hidden Field is no longer there for who does not see it (TR-SR-53): who hid it, and when.
+    parameters: ['missing', 'run', 'hidden', 'hiddenBy', 'hiddenAt'],
+    text: {
+      en: 'Broken: {hidden, select, yes {{missing} is a Hidden Field since {hiddenAt}, hidden by {hiddenBy}} other {{missing} no longer exists}}',
+      nl: 'Broken: {hidden, select, yes {{missing} is een Hidden Field sinds {hiddenAt}, verborgen door {hiddenBy}} other {{missing} bestaat niet meer}}',
+    },
   },
   'BRK-002': {
     about: 'output',

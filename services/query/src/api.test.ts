@@ -11,7 +11,7 @@ import { lensFields, parseLens, valuesFor } from './lens-api.js';
 import { createLenses } from './lenses.js';
 import { buildApp } from './app.js';
 import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type DryRun, type RunOptions, ResultExpired } from './bigquery.js';
-import { type BrokenMessage, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource, type SeenCollection } from './catalogue.js';
+import { type BrokenMessage, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource, type SeenCollection, visibleColumns } from './catalogue.js';
 import type { KnownTable } from './registry.js';
 import type { QueryDatabase } from './database.js';
 import { migrations } from './migrations/index.js';
@@ -48,11 +48,17 @@ const WEEKLY: QueryResource = {
     { name: 'lead_source', dataType: 'STRING', description: 'Source system code.', businessDescription: 'Where the lead came in.' },
   ],
   keyFields: ['lead_source'],
+  leftOut: [],
+  hasHiddenFields: false,
+  canHideFields: false,
+  through: null,
 };
 const SOURCES: QueryResource = { ...WEEKLY, id: '7a2d3c5f-9b2e-4d4f-8a31-2c3d4e5f6a71', key: `${PROJECT}.dbt_prod_stacks.lead_sources`, fullName: `${PROJECT}.dbt_prod_stacks.lead_sources`, displayName: 'Lead sources', partition: null, clusterBy: [] };
 const SECRET: QueryResource = { ...SOURCES, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', key: `${PROJECT}.dbt_prod_stacks.salaries`, fullName: `${PROJECT}.dbt_prod_stacks.salaries`, displayName: 'Salaries' };
 /** A Resource of An's unit that is not published yet: a query may read it, but no Lens is made of it (DEC-LE-22). */
 const DRAFT: QueryResource = { ...SOURCES, id: '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', key: `${PROJECT}.dbt_prod_stacks.draft_leads`, fullName: `${PROJECT}.dbt_prod_stacks.draft_leads`, displayName: 'Draft leads', collectionId: AN_WORK, published: false };
+/** A Resource of Credit leads with a Hidden Field, as its Owner Unit sees it (DEC-RC-46); see hidingFor. */
+const HIDING: QueryResource = { ...WEEKLY, id: 'ad5e6f8c-2e5b-4a7c-9d64-5f6a7b8c9da4', key: `${PROJECT}.dbt_prod_stacks.leads_with_phone`, fullName: `${PROJECT}.dbt_prod_stacks.leads_with_phone`, displayName: 'Leads with phone', keyFields: [] };
 /** Tables Data Hub knows from its dbt projects, as registry answers a power user (FR-SR-56): a staging model, no Resource; and one an exposure makes a Resource. */
 const STG: KnownTable = { key: `${PROJECT}.dbt_prod_staging.stg_oltp__leads`, fullName: `${PROJECT}.dbt_prod_staging.STG_OLTP__Leads`, name: 'stg_oltp__leads', resourceType: 'model', layer: 'staging', projectId: '9367', projectName: 'dbt-prod', resource: false, partition: { field: 'created_date', unit: 'day' },
   columns: [{ name: 'lead_id', dataType: 'STRING', description: '' }, { name: 'created_date', dataType: 'DATE', description: '' }] };
@@ -192,9 +198,13 @@ function fakeBigQuery() {
   let gone: { text: string; message: string } | null = null;
   /** BigQuery does not describe a table now (FR-SR-62). */
   let silent = false;
+  /** The column SQL names that a subquery of visible fields does not have, which BigQuery then does not find (TR-SR-53). */
+  let unseen: ((text: string) => string | null) | null = null;
   const bigquery: BigQuery = {
     async dryRun(text): Promise<DryRun> {
       if (gone && text.includes(gone.text)) throw new BigQueryRefused(gone.message);
+      const name = unseen?.(text);
+      if (name) throw new BigQueryRefused(`Unrecognized name: ${name} at [1:8]`);
       const bytes = size ?? Number(/-- reads (\d+)/.exec(text)?.[1] ?? 80_000_000);
       const referencedTables = [WEEKLY, SOURCES, SECRET].filter((resource) => text.includes(resource.key)).map((resource) => resource.key);
       return { statementType: 'SELECT', bytes, referencedTables, partitions: 42, columns: [{ name: 'week_start', type: 'DATE' }, { name: 'lead_source', type: 'STRING' }, { name: 'leads', type: 'INT64' }] };
@@ -303,6 +313,9 @@ function fakeBigQuery() {
     lose: (missing: { text: string; message: string } | null) => {
       gone = missing;
     },
+    hide: (rule: ((text: string) => string | null) | null) => {
+      unseen = rule;
+    },
   };
 }
 
@@ -332,7 +345,32 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   /** The Lenses query told catalogue were deleted (FR-LE-18); while catalogueDown, catalogue does not answer. */
   const deletedTold: { lensId: string; name: string; actor: { id: string; name: string }; reason: string; users: string[] }[] = [];
   let catalogueDown = false;
+  /**
+   * Leads with phone, of Credit leads, with Hidden Fields (DEC-RC-46): its Owner Unit, Mia, and the Data Team get them
+   * marked; anyone else neither them nor a cluster column among them, and reads it through its visible fields.
+   */
+  const hiding = { hidden: ['phone'], published: true, by: 'Mia Peeters', at: '2026-12-01T09:00:00.000Z' };
+  const HIDING_FIELDS = ['week_start', 'lead_source', 'phone'];
+  const hidingFor = (authorization: string): QueryResource => {
+    const sees = authorization === mia || authorization === dataTeam;
+    const fields = HIDING_FIELDS.map((name) => ({ name, dataType: name === 'week_start' ? 'DATE' : 'STRING', description: '', businessDescription: '', hidden: hiding.hidden.includes(name) }));
+    const shown = sees ? fields : fields.filter((field) => !field.hidden);
+    const hasHiddenFields = hiding.hidden.length > 0;
+    return {
+      ...HIDING,
+      published: hiding.published,
+      clusterBy: ['lead_source'].filter((field) => sees || !hiding.hidden.includes(field)),
+      fields: shown,
+      hasHiddenFields,
+      canHideFields: sees,
+      through: hasHiddenFields && !sees ? visibleColumns({ fields: shown, leftOut: [], partition: 'week_start' }) : null,
+    };
+  };
   const catalogue: Catalogue = {
+    async hiddenFields(id) {
+      if (id !== HIDING.id) return null;
+      return { key: HIDING.key, fullName: HIDING.fullName, partition: 'week_start', fields: HIDING_FIELDS, leftOut: [], hidden: hiding.hidden.map((field) => ({ field, by: hiding.by, at: hiding.at })) };
+    },
     async lensDeleted(lensId, fields) {
       if (catalogueDown) throw new CatalogueUnavailable('down');
       deletedTold.push({ lensId, ...fields });
@@ -346,6 +384,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     async resource(id, authorization) {
       const ids = visible.get(authorization);
       if (ids === null) throw new CatalogueUnavailable('down');
+      if (id === HIDING.id) return ids?.includes(id) ? hidingFor(authorization) : null;
       return ids?.includes(id) ? ([WEEKLY, SOURCES, SECRET, DRAFT].find((resource) => resource.id === id) ?? null) : null;
     },
     async requests(queryId, authorization, subjectKind = 'query') {
@@ -385,7 +424,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const ids = visible.get(authorization);
       if (ids === null) throw new CatalogueUnavailable('down');
       const who = writers.get(authorization);
-      const resources = [WEEKLY, SOURCES].filter((resource) => ids?.includes(resource.id)).map(({ id, displayName, level }) => ({ id, displayName, level }));
+      const resources = [WEEKLY, SOURCES, HIDING].filter((resource) => ids?.includes(resource.id)).map(({ id, displayName, level }) => ({ id, displayName, level }));
       const seen: SeenCollection[] = [{ id: CREDIT, name: 'Credit leads', ownerUnitId: CREDIT_UNIT, visibility: 'public', resources }];
       if (who === '101' || who === '103') seen.push({ id: AN_WORK, name: 'An’s lenses', ownerUnitId: AN_UNIT, visibility: 'private', resources: [] });
       return seen;
@@ -2247,6 +2286,138 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         expect(await columns()).toEqual(['queries.eda_of']);
         await migration!.up(db.db);
         expect(await columns()).toEqual(['projects.eda_of', 'queries.eda_key', 'queries.eda_of', 'queries.from_eda']);
+      } finally {
+        await sql`drop schema if exists ${sql.id(other)} cascade`.execute(db.db);
+        await db.close();
+      }
+    });
+  });
+
+  describe('Hidden Fields: query reads a Resource through its visible fields (TR-SR-53)', () => {
+    const subquery = (...columns: string[]) => `(select ${columns.join(', ')} from \`${HIDING.fullName}\`)`;
+    const sources = `select h.week_start, lead_source from \`${HIDING.key}\` h where week_start >= '2026-09-01'`;
+    let karelQuery: string;
+    let hidingLens: string;
+
+    beforeAll(() => {
+      for (const who of [mia, karel, dataTeam]) visible.get(who)?.push(HIDING.id);
+      // BigQuery does not find a Hidden Field that SQL names through the subquery of the visible fields.
+      fake.hide((text) => (text.includes(`from \`${HIDING.fullName}\`)`) ? (hiding.hidden.find((field) => new RegExp(`\\b${field}\\b`).test(text)) ?? null) : null));
+    });
+
+    afterAll(() => {
+      fake.hide(null);
+      hiding.hidden = ['phone'];
+    });
+
+    it('start a new query with its visible fields; every field for its Owner Unit while it is not published', async () => {
+      const mine = (await call(mia, 'POST', '/queries', { name: 'Phones', resources: [HIDING.id] })).json().query;
+      expect(mine.sql).toContain('select week_start,\n       lead_source\nfrom');
+      // Its Owner Unit sees the Hidden Field, marked, in the tables the SQL editor knows.
+      expect(mine.resources[0].fields.map((field: { name: string; hidden: boolean }) => [field.name, field.hidden])).toEqual([
+        ['week_start', false],
+        ['lead_source', false],
+        ['phone', true],
+      ]);
+      expect(mine.resources[0]).not.toHaveProperty('through');
+      hiding.published = false;
+      expect((await call(mia, 'POST', '/queries', { name: 'Draft phones', resources: [HIDING.id] })).json().query.sql).toMatch(/\bphone\b/);
+      hiding.published = true;
+
+      const theirs = (await call(karel, 'POST', '/queries', { name: 'Sources with phone', resources: [HIDING.id] })).json().query;
+      karelQuery = theirs.id;
+      expect(theirs.sql).not.toMatch(/\bphone\b/);
+      expect(theirs.resources[0].fields.map((field: { name: string }) => field.name)).toEqual(['week_start', 'lead_source']);
+      // A CTE added in the SQL editor selects the visible fields too.
+      expect((await call(mia, 'POST', '/queries/ctes', { sql: '', resources: [HIDING.id] })).json().sql).not.toMatch(/\bphone\b/);
+    });
+
+    it('runs the query of a colleague through the visible fields, and keeps its SQL as they wrote it', async () => {
+      const ran = await call(karel, 'POST', `/queries/${karelQuery}/runs`, { sql: sources });
+      expect(ran.statusCode).toBe(201);
+      expect(ran.json().run.sql).toBe(sources);
+      expect(fake.runs.at(-1)?.sql).toBe(`select h.week_start, lead_source from ${subquery('week_start', 'lead_source')} h where week_start >= '2026-09-01'`);
+      // A Hidden Field is not there for them: BigQuery does not find it, and a query that never ran with it is not Broken.
+      const refused = (await call(karel, 'POST', `/queries/${karelQuery}/preflight`, { sql: sources.replace('lead_source', 'phone') })).json();
+      expect(refused).toMatchObject({ preflight: { runnable: false, lensable: true, problems: [{ kind: 'invalid', message: expect.stringContaining('phone') }] }, broken: null });
+    });
+
+    it('tells its Owner Unit which Hidden Fields keep a query from being a Lens, and makes none of it (DEC-RC-50)', async () => {
+      const phones = `select week_start, phone from \`${HIDING.key}\` where week_start >= '2026-09-01'`;
+      const query = (await call(mia, 'POST', '/queries', { name: 'Phones per week', resources: [HIDING.id], sql: phones })).json().query.id;
+      expect((await call(mia, 'POST', `/queries/${query}/preflight`, { sql: phones })).json().preflight).toMatchObject({ runnable: true, lensable: false, hiddenFields: ['phone'] });
+      const refused = await call(mia, 'POST', '/lenses', { queryId: query, collectionId: CREDIT, name: 'Phones per week' });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({ error: 'hidden_fields', fields: ['phone'] });
+      // Its own run reads the table itself.
+      expect((await call(mia, 'POST', `/queries/${query}/runs`, { sql: phones })).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toBe(phones);
+    });
+
+    it('makes a Lens of what reads the visible fields, and runs it through them whoever runs it', async () => {
+      const query = (await call(mia, 'POST', '/queries', { name: 'Sources of leads with phone', resources: [HIDING.id], sql: sources })).json().query.id;
+      expect((await call(mia, 'POST', `/queries/${query}/preflight`, { sql: sources })).json().preflight).toMatchObject({ lensable: true, hiddenFields: [] });
+      const made = await call(mia, 'POST', '/lenses', { queryId: query, collectionId: CREDIT, name: 'Sources of leads with phone' });
+      expect(made.statusCode).toBe(201);
+      hidingLens = made.json().lens.id;
+      // Kept as its author wrote it, against the table.
+      expect((await database.db.selectFrom('lenses').select('sql').where('id', '=', hidingLens).executeTakeFirstOrThrow()).sql).toBe(sources);
+      expect((await call(mia, 'POST', `/lenses/${hidingLens}/runs`, {})).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toContain(`${subquery('week_start', 'lead_source')} h`);
+    });
+
+    it('previews the visible fields for a colleague, and every field, each marked, for its Owner Unit', async () => {
+      expect((await call(karel, 'POST', `/resources/${HIDING.id}/preview/runs`, { window: 4 })).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toContain(subquery('week_start', 'lead_source'));
+      expect(fake.runs.at(-1)?.sql).not.toMatch(/\bphone\b/);
+      const mine = await call(mia, 'POST', `/resources/${HIDING.id}/preview/runs`, { window: 4 });
+      expect(mine.statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toMatch(/\bphone\b/);
+      expect(mine.json().page.columns).toEqual([
+        { name: 'week_start', type: 'DATE', hidden: false },
+        { name: 'leads', type: 'INT64', hidden: false },
+      ]);
+    });
+
+    it('tells its Owner Unit and the Data Team who reads fields before they hide them: Lenses, and queries of others (FR-RC-60)', async () => {
+      expect((await call(karel, 'GET', `/resources/${HIDING.id}/readers?fields=lead_source`)).statusCode).toBe(403);
+      expect((await call(mia, 'GET', `/resources/${HIDING.id}/readers`)).statusCode).toBe(400);
+      // Karel's query ran with lead_source; Mia's own runs and the runs of her Lens are not the queries of others.
+      expect((await call(mia, 'GET', `/resources/${HIDING.id}/readers?fields=lead_source,phone`)).json()).toEqual({
+        lenses: [{ id: hidingLens, name: 'Sources of leads with phone', page: `/lenses/${hidingLens}`, fields: ['lead_source'] }],
+        queries: 1,
+      });
+      // For the Data Team, Mia's query that ran with phone is one of others.
+      expect((await call(dataTeam, 'GET', `/resources/${HIDING.id}/readers?fields=phone`)).json()).toEqual({ lenses: [], queries: 1 });
+    });
+
+    it('calls what ran before Broken when a field it reads is hidden, saying who hid it and when (BRK-001)', async () => {
+      hiding.hidden = ['phone', 'lead_source'];
+      const broken = (await call(karel, 'POST', `/queries/${karelQuery}/preflight`, { sql: sources })).json();
+      expect(broken).toMatchObject({ preflight: { runnable: false }, broken: { kind: 'column', name: 'lead_source', hidden: { by: 'Mia Peeters', at: hiding.at } } });
+      expect(await database.db.selectFrom('queryLog').select(['logId', 'params']).where('queryId', '=', karelQuery).where('logId', '=', 'BRK-001').execute()).toEqual([
+        { logId: 'BRK-001', params: { missing: 'lead_source', run: '', hidden: 'yes', hiddenBy: 'Mia Peeters', hiddenAt: '2026-12-01' } },
+      ]);
+      // The Lens reads it through the visible fields too, even for its Owner Unit.
+      expect((await call(mia, 'POST', `/lenses/${hidingLens}/runs`, {})).json()).toMatchObject({ error: 'broken', broken: { kind: 'column', name: 'lead_source', hidden: { by: 'Mia Peeters' } } });
+      expect(await database.db.selectFrom('lensLog').select(['params']).where('lensId', '=', hidingLens).where('logId', '=', 'BRK-001').execute()).toEqual([
+        { params: { missing: 'lead_source', run: '', hidden: 'yes', hiddenBy: 'Mia Peeters', hiddenAt: '2026-12-01' } },
+      ]);
+    });
+
+    it('migrates down and up again (0017-check-through)', async () => {
+      const migration = migrations['0017-check-through'];
+      const other = `query_through_${randomBytes(4).toString('hex')}`;
+      const db = createDatabase<unknown>({ connectionString: url }, other);
+      try {
+        await migrate({ db: db.db, schema: other, migrations, serviceUser: 'postgres' });
+        const columns = async () =>
+          (await sql<{ columnName: string }>`select column_name from information_schema.columns where table_schema = ${other} and table_name = 'queries' and column_name = 'check_through'`.execute(db.db)).rows.length;
+        expect(await columns()).toBe(1);
+        await migration!.down!(db.db);
+        expect(await columns()).toBe(0);
+        await migration!.up(db.db);
+        expect(await columns()).toBe(1);
       } finally {
         await sql`drop schema if exists ${sql.id(other)} cascade`.execute(db.db);
         await db.close();

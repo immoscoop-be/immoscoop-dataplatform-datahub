@@ -1,7 +1,7 @@
 import { withEnglishTerms } from '@datahub/contracts/search-terms';
 import { askedWords, HEADLINE, type Marked, marked, sharedCount, shares } from '@datahub/db';
 import { type Kysely, type Selectable, sql } from 'kysely';
-import type { LensField, LensLogId, LensParameterRow, LensRange, LensState, Missing, NamedResource, QueryDatabase } from './database.js';
+import { hiddenParams, type LensField, type LensLogId, type LensParameterRow, type LensRange, type LensState, type Missing, type NamedResource, type QueryDatabase } from './database.js';
 import type { Query, Viewer } from './queries.js';
 
 /** A Parameter of a Lens: one of its query, with the name Users see and its value as the default (DEC-LE-01). */
@@ -337,7 +337,7 @@ export function createLenses(db: Kysely<QueryDatabase>): Lenses {
         if (row.broken) return lensOf(row);
         const broken: Missing = { ...missing, since: new Date().toISOString() };
         const updated = await trx.updateTable('lenses').set({ broken: JSON.stringify(broken), updatedAt: new Date() }).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
-        await trx.insertInto('lensLog').values({ lensId: id, logId: 'BRK-001', params: JSON.stringify({ missing: missingText(missing), run: '' }) }).execute();
+        await trx.insertInto('lensLog').values({ lensId: id, logId: 'BRK-001', params: JSON.stringify({ missing: missingText(missing), run: '', ...hiddenParams(missing) }) }).execute();
         return lensOf(updated);
       });
     },

@@ -1470,6 +1470,18 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect((await bert('GET', `/resources/${offers}`)).json().resource.fields.map((field: { name: string }) => field.name)).toEqual(['price']);
       const listed = (await bert('GET', `/collections/${collection.id}/resources`)).json().resources;
       expect(listed[0].lastChange.text).toBe('Key fields updated by An');
+
+      // query asks for them as itself, to read a Lens and a check through the visible fields (TR-SR-53).
+      const internal = (token: string, id = offers) => app.inject({ method: 'GET', url: `/internal/resources/${id}/hidden-fields`, headers: { authorization: `Bearer ${token}` } });
+      expect((await internal('forged')).statusCode).toBe(401);
+      expect((await internal('query-token', '00000000-0000-4000-8000-000000000000')).statusCode).toBe(404);
+      const forQuery = (await internal('query-token')).json();
+      expect(forQuery).toMatchObject({ fields: ['offers_id', 'price', 'seller_phone'], leftOut: [], partition: null });
+      expect(forQuery.key).toMatch(/offers$/);
+      expect(forQuery.hidden.map((field: { field: string; by: string | null; at: string }) => [field.field, field.by, typeof field.at])).toEqual([
+        ['offers_id', 'An', 'string'],
+        ['seller_phone', null, 'string'],
+      ]);
     });
 
     it('checks what registry sends', () => {
