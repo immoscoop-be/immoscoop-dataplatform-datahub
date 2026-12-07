@@ -367,6 +367,8 @@ html[data-role="colleague"] [data-for]:not([data-for~="colleague"]) { display: n
 .query-card { margin-top: 14px; border-radius: var(--radius-xl); padding: 14px 14px 0; display: flex; flex-direction: column; gap: 10px; }
 .q-box { border-radius: var(--radius-lg); background: var(--surface-sub); padding: 10px 14px 14px; }
 .q-box-head { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-bottom: 6px; flex-wrap: wrap; }
+/* The box of the SQL has no head: the SQL is always open (DEC-UX-431) */
+.q-box.sql-fold { padding-top: 14px; }
 /* The Parameters of a query, under it, folding open and shut: folded, a chip each; open, a tile each with its kind, its
    value and what that gives today. A Parameter that is not in the SQL is grey; an @name in the SQL that is not a
    Parameter stands out, there and in the SQL. They are made and changed in a floating window (Proposal) */
@@ -377,13 +379,6 @@ html[data-role="colleague"] [data-for]:not([data-for~="colleague"]) { display: n
 .pbox-summary { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .param-box.open .pbox-summary { display: none; }
 .param-box:not(.open) .ptiles { display: none; }
-/* The box of the SQL folds as the Parameters do (DEC-UX-76) */
-.sql-head { cursor: pointer; }
-.sql-fold:not(.open) .pbox-toggle i { transform: rotate(-90deg); }
-.sql-fold:not(.open) > :not(.q-box-head) { display: none; }
-.sql-fold:not(.open) .q-box-head { margin-bottom: 0; }
-.sql-fold:not(.open) .q-box-head .btn-quiet { display: none; }
-.sql-fold.open .sql-summary { display: none; }
 .pchip { display: inline-flex; align-items: center; gap: 6px; font: var(--text-meta) var(--font-family); color: var(--text-secondary); background: var(--surface-solid);
   border: 0; border-radius: var(--radius-pill); padding: 3px 10px; cursor: pointer; }
 .pchip .mono { color: var(--text-primary); }
@@ -1644,6 +1639,21 @@ button.lin-node:hover { box-shadow: 0 0 0 1.5px var(--tint-active); }
 .q-divider::before { content: ''; width: 44px; height: 4px; border-radius: var(--radius-pill); background: var(--tint-active); }
 .q-work.side .q-divider::before { width: 4px; height: 44px; }
 .q-divider:hover::before, .q-divider:focus-visible::before { background: var(--text-muted); }
+/* The query folded to a slim bar that says only "Query" (DEC-UX-429, OP-UX-167, OP-UX-168): next to the result, a bar
+   on the left with the word upright, read from the bottom up; above it, a bar along the top. The result takes the rest. */
+.q-scope > .q-fold { flex: none; margin-left: auto; width: 28px; height: 28px; font-size: 14px; color: var(--text-muted); }
+.q-scope > .btn-quiet:not([hidden]) + .q-fold { margin-left: 2px; }
+.q-folded { display: none; }
+.q-work.folded { grid-template-rows: 44px minmax(0, 1fr); row-gap: 14px; }
+.q-work.side.folded { grid-template-rows: minmax(0, 1fr); grid-template-columns: 44px minmax(0, 1fr); column-gap: 14px; }
+.q-work.folded > .query-card, .q-work.folded > .q-divider { display: none; }
+.q-work.folded > .q-folded { display: flex; align-items: center; gap: 10px; padding: 0 18px; border: 0; border-radius: var(--radius-xl); cursor: pointer; overflow: hidden;
+  font: var(--weight-medium) 13px/1 var(--font-family); letter-spacing: 0.02em; color: var(--text-secondary); text-align: left; }
+.q-work.side.folded > .q-folded { flex-direction: column; justify-content: flex-start; padding: 18px 0; gap: 14px; }
+.q-work.side.folded > .q-folded span { writing-mode: vertical-rl; transform: rotate(180deg); }
+.q-folded i { font-size: 15px; color: var(--text-muted); }
+.q-folded:hover { color: var(--text-primary); }
+.q-folded:hover i { color: var(--text-primary); }
 .q-layouts { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-sub); }
 .q-layouts button { width: 30px; height: 30px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; }
 .q-layouts button[aria-pressed="true"] { background: var(--card); color: var(--text-primary); }

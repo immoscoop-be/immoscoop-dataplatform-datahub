@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import RunButton from '@datahub/ui/components/RunButton.svelte';
-  import SqlEditor, { CTE_LINE } from '@datahub/ui/components/SqlEditor.svelte';
+  import SqlEditor from '@datahub/ui/components/SqlEditor.svelte';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -36,6 +36,8 @@
     summaryOf,
     finds = false,
     end,
+    hidden = false,
+    onfold,
   }: {
     part: QueryPart;
     /** The nonce of the page, for the styles of the editor. */
@@ -51,24 +53,25 @@
     finds?: boolean;
     /** What stands at the end of the line of its Resources, such as the Lenses on them. */
     end?: Snippet;
+    /** Folded away by the Query page, which shows a slim bar in its place; it stays, so that its SQL keeps its state (DEC-UX-430). */
+    hidden?: boolean;
+    /** On the Query page: the « at the end of the line of its Resources folds the whole query away (DEC-UX-429). */
+    onfold?: () => void;
   } = $props();
 
   const query = $derived(part.query);
-  let boxOpen = $state(true);
   let parametersOpen = $state(true);
   // Under the editor, the Parameters start folded to their line of chips, so the editor keeps the room (DEC-UX-147).
   $effect.pre(() => {
     parametersOpen = layout !== 'sideBySide';
   });
   const collectionName = (collectionId: string | null) => collections?.find((collection) => collection.id === collectionId)?.name ?? '';
-  /** The box of the SQL folded: how many lines and CTEs (DEC-UX-76). */
-  const summary = $derived(t('query.sqlSummary', { lines: part.shownSql.split('\n').length, ctes: part.shownSql.split('\n').filter((line) => CTE_LINE.test(line)).length }));
   /** What the editor suggests after `from`: other Resources only where they can start a new query. */
   const tables = $derived(sets ? part.tables : part.tables.filter((table) => !table.other));
 </script>
 
 {#if query}
-  <section class="frame card" class:side={layout === 'sideBySide'} aria-label={query.name}>
+  <section class="frame card" class:side={layout === 'sideBySide'} {hidden} aria-label={query.name}>
     <div class="scope">
       <span class="label">{t('query.readsOnly')}</span>
       <span class="chips">
@@ -124,19 +127,18 @@
         <button type="button" class="add" aria-label={t('find.button')} title={`${t('find.button')}\n${t('find.button.hint')}`} onclick={() => (part.finding = true)}><Icon name="magnifying-glass" /></button>
       {/if}
       {#if end}<span class="end">{@render end()}</span>{/if}
+      {#if onfold}
+        <!-- At its top right, as the panel has its own: the query folds to a slim bar and the result takes the room (DEC-UX-430). -->
+        <button type="button" class="fold" aria-label={t('query.pane.fold')} title={t('query.pane.fold.hint')} onclick={onfold}><Icon name={layout === 'sideBySide' ? 'caret-double-left' : 'caret-double-up'} /></button>
+      {/if}
     </div>
 
     <!-- The editor takes the height that is left; its Parameters stand to its right, or under it (DEC-UX-147). -->
     <div class="body">
-      <div class="box editor-box" class:open={boxOpen}>
-        <div class="box-head">
-          <button type="button" class="toggle" aria-expanded={boxOpen} aria-label={t(boxOpen ? 'editor.fold' : 'editor.unfold')} onclick={() => (boxOpen = !boxOpen)}><Icon name="caret-down" /></button>
-          <span class="label">BigQuery SQL</span>
-          {#if !boxOpen}<span class="meta">{summary}</span>{/if}
-          <!-- Fold all and Format the SQL are in the quick window, not here (DEC-UX-248). -->
-          <span class="grow"></span>
-        </div>
-        <div class="sql" hidden={!boxOpen}>
+      <!-- No head: the SQL is always open, and only gets smaller while the Parameters are open (DEC-UX-431). Fold all and
+           Format the SQL are in the quick window (DEC-UX-248). -->
+      <div class="box editor-box">
+        <div class="sql">
           {#if part.preview}
             {#key part.preview.run.number}
               <SqlEditor value={part.preview.run.sql} suggestions={part.suggestions} label={t('history.run', { number: part.preview.run.number })} readonly {nonce} />
@@ -340,10 +342,8 @@
   .body { flex: 1 1 auto; min-height: 140px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 32%); gap: 10px; align-items: stretch; }
   .side .body { display: flex; flex-direction: column; }
   .editor-box { min-height: 0; display: flex; flex-direction: column; }
-  .editor-box:not(.open) { align-self: start; }
-  .side .editor-box.open { flex: 1 1 auto; }
+  .side .editor-box { flex: 1 1 auto; }
   .sql { flex: 1 1 auto; min-height: 80px; display: flex; flex-direction: column; }
-  .sql[hidden] { display: none; }
   .sql > :global(.editor) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .sql > :global(.editor .cm-editor) { flex: 1 1 auto; min-height: 0; }
   .params { min-height: 0; overflow: auto; }
@@ -354,6 +354,11 @@
   .chips { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
   .chips > * { flex: none; }
   .scope > .end { margin-left: auto; flex: none; }
+  .scope > .fold { flex: none; margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; }
+  .scope > .end + .fold { margin-left: 2px; }
+  .scope > .fold:hover { background: var(--tint-active); color: var(--text-primary); }
+  .scope > .fold:focus-visible { outline: 2px solid var(--text-secondary); }
+  .frame[hidden] { display: none; }
   .chip { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; font-size: var(--text-meta); color: var(--text-primary); background: var(--surface-sub); padding: 4px 6px 4px 10px; border-radius: var(--radius-pill); }
   .chip > a, .chip > span, .chip > .open { display: inline-flex; align-items: center; gap: 5px; color: inherit; text-decoration: none; padding-right: 4px; }
   .chip > .open { font: inherit; border: 0; background: none; padding: 0 4px 0 0; cursor: pointer; }
@@ -370,14 +375,8 @@
   .add { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; box-sizing: border-box; font-size: 13px; color: var(--text-secondary); background: none; border: 1px dashed var(--tint-active); border-radius: 50%; cursor: pointer; }
   .add:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
   .add:hover { color: var(--text-primary); }
-  .box { border-radius: var(--radius-lg); background: var(--surface-sub); padding: 10px 14px 14px; }
-  .box-head { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-bottom: 6px; flex-wrap: wrap; }
-  .box-head .label { margin: 0; }
-  .toggle { width: 26px; height: 26px; margin-left: -6px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-secondary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; }
-  .toggle:hover { background: var(--tint-active); }
-  .toggle :global(.icon) { transition: transform var(--motion-fold) ease; }
-  .toggle[aria-expanded='false'] :global(.icon) { transform: rotate(-90deg); }
-  .grow { flex: 1; }
+  /* No head: the SQL is always open (DEC-UX-431). */
+  .box { border-radius: var(--radius-lg); background: var(--surface-sub); padding: 14px; }
   .run-bar { position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; margin: 2px -14px 0; padding: 12px 14px;
     border-top: 1px solid var(--tint-hover); border-radius: 0 0 var(--radius-xl) var(--radius-xl); background: var(--card); }
   .frame:not(:has(.run-bar)) { padding-bottom: 14px; }
