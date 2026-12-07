@@ -78,6 +78,12 @@ Pointers to material this domain will build on, collected during the migration. 
 - <a id="dec-rc-43"></a>**DEC-RC-43** · Moving to Notes, in prod: the Known Gaps become Gaps, open, with their scope carried over, a period with its date field as a condition on that field, their fields as the fields they are about, their rows as a condition one of or empty, and with who added them and when; the pitfalls of a Resource are put together into one text; what the EDA recorded is removed. Which of what the EDA recorded is meant is [OP-RC-32](#op-rc-32). *Decided on 2026-12-05, by Max: "In prod, we remove all of the eda comments and concatenate all the pittfalls to one (the current usage is limited so this is not an issue). The know gaps, we convert them to notes the gaps fit the notes model."* *Note of 2026-12-05: what the EDA recorded is settled in [DEC-RC-45](#dec-rc-45).*
 - <a id="dec-rc-44"></a>**DEC-RC-44** · The rows of a scope ([DEC-RC-38](#dec-rc-38)) are picked with a filter of conditions, each of three parts: first a field, chosen from a list of every field of the Resource; then an operator, such as <, >, !=, in or between, from those the data type of the field allows; then the value to match on, which the checks on null and not null do without. The conditions are joined by AND only, without grouping. It is one component, drawn as the Row filter to decide in [OP-UX-157](../../design/principles.md#op-ux-157), and it takes the place of the kinds of conditions listed in [DEC-RC-38](#dec-rc-38). *Decided on 2026-12-05, by Max: "For the filter, more specific a filter, i want the first field to be the drop down on each of the fields the second field an operator (<,>,!=,in, between, etc) the third field the, eventual, value to match upon (no value with null or not null checks) The datatype of a field then limits the operators For now the component is limited to 'and' so no grouping".* *Note of 2026-12-05: the Row filter is decided as drawn ([DEC-UX-422](../../design/principles.md#dec-ux-422)).*
 - <a id="dec-rc-45"></a>**DEC-RC-45** · What the move to Notes does with what the EDA recorded ([DEC-RC-43](#dec-rc-43), [OP-RC-32](#op-rc-32)). (1) The Known Gaps become Gaps, open, written here, with who added them and when. (2) The pitfalls of a Resource are one item each in prod, so each item becomes its one text as it is. (3) Of the readings of the EDA, Expected becomes Seen ([DEC-ED-78](15-eda.md#dec-ed-78)), with who read it and when, as Expected says the result was looked at and is fine; Known and A problem are removed, as Seen without a Note would say the same, and their results are to be read again. (4) A Known Gap or a pitfall recorded from the EDA until the move becomes a Note with that EDA-Probe, field and run as its origin: a Gap where it was a Known Gap, an Issue, open and with its Signal, where it was recorded as an issue. Counted in prod on 2026-12-05: 31 Known Gaps and 16 pitfalls, none of them recorded from the EDA or as an issue, and 16 readings on 4 Resources, 8 Expected, 6 Known and 2 A problem. *Decided on 2026-12-05, by Max: "1 to 4 as proposed".*
+- <a id="dec-rc-46"></a>**DEC-RC-46** · A field of a Resource can be a [Hidden Field](../../definitions.md#hidden-field): its Owner Unit or the Data Team keep it out of Data Hub for every other User. They see every field, the hidden ones marked, and hide or show each; every other User reads the Resource as if the field did not exist: not on its card, in its Preview, a query, a Lens, its EDA or through Claude. A field is hidden in Data Hub, not in dbt: the same tables feed Retool, Looker and the sync with Salesforce, which keep their columns. Hiding chooses what Data Hub offers, not what the data holds; BigQuery keeps the field as it is. *Decided on 2026-12-07, by Max: "provide the owner and the data team the ability to exclude or include fields for usage in the Data-Hub", "so it's completely left out" ([OP-RC-33](#op-rc-33)).* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
+- <a id="dec-rc-47"></a>**DEC-RC-47** · A field that a Resource stands on is never hidden: its partition column, a Grain field, its Date Field, a field that holds a role of its model type and a field mapped to an Entity. It shows locked, with the reason, such as "In the Grain"; a hidden field that gets such a role is shown, and one that loses it stays visible until someone hides it. A Key Field is never hidden either: choosing a hidden field as a Key Field shows it, and hiding a Key Field takes its mark away, after saying so. *Decided on 2026-12-07, by Max, choosing "Always on, locked" ([OP-RC-33](#op-rc-33)); the Key Fields with the assignment: "if a field is flagged out, then the field isn't a key field anymore".* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
+- <a id="dec-rc-48"></a>**DEC-RC-48** · A Resource new to Data Hub starts with every field hidden, except those [DEC-RC-47](#dec-rc-47) keeps visible: its Owner shows the fields colleagues will use. A field that dbt adds later arrives hidden too, also on a published Resource, and the Message to the Owner about the change says so ([MSG-RES-03](message-catalogue.md#msg-res-03)). The move changes nothing for a colleague: a published Resource keeps every field visible; one not published yet keeps its Key Fields and the fields of [DEC-RC-47](#dec-rc-47) visible and hides the others. *Decided on 2026-12-07, by Max: "By default, when a resource isn't published, I would disable all fields, and then an owner should actually flag the fields", and choosing "Keep today, new dbt fields off" ([OP-RC-33](#op-rc-33)).* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
+- <a id="dec-rc-49"></a>**DEC-RC-49** · Hiding a field that others read says so first: the Lenses whose SQL names it, by name, and how many queries of other Users that ran in the last 90 days name it. Once it is hidden they are [Broken](../../definitions.md#broken), as when dbt removes a column ([DEC-DH-67](../../overview/data-hub.md#dec-dh-67)), and they work again by themselves once the field is shown again. The queries of the Owner Unit and the Data Team do not break: they see every field. *Decided on 2026-12-07, by Max, choosing "Warn, then Broken" ([OP-RC-33](#op-rc-33)).* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
+- <a id="dec-rc-50"></a>**DEC-RC-50** · A Lens reads only what every User of it may read. A query that reads a Hidden Field becomes no Lens and updates none, also when the Owner Unit or the Data Team made it, and a Lens runs on the visible fields of its Resources only, whoever runs it. *Decided on 2026-12-07, by Max: "If the owner sets up a query and he selects a field that isn't made available, that query can't be stored as a lens".* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
+- <a id="dec-rc-51"></a>**DEC-RC-51** · The EDA of a Resource leaves its Hidden Fields out, for everyone: no EDA-Probe is offered or run on a Hidden Field, and a result of one on a field hidden later stays out of the EDA while the field is hidden, kept, and comes back once it is shown. *Decided on 2026-12-07, by Max: "if a field is flagged out, then the field isn't a key field anymore, so it shouldn't show up in EDA's".* *Raised in #datahub_feedback on 2026-12-04: [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569), worked out from [an idea](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1795788942758629) of 2026-11-27.*
 
 ## Requirements
 
@@ -606,6 +612,87 @@ When a new Current Version no longer gives a field that a condition of a Note in
 
 **Makes easy:** trusting that a Note in force picks rows a query can still pick, and hearing at once which Notes went and why. **Makes hard:** a Note in force whose condition no query can run, and a Note that disappears without saying which field took it.
 
+<a id="fr-rc-55"></a>
+### FR-RC-55 · The Owner Unit and the Data Team hide and show the fields of a Resource, on Columns
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+
+Columns shows the Owner Unit and the Data Team every field of a Resource, each with a switch "Visible to colleagues". A [Hidden Field](../../definitions.md#hidden-field) is shown greyed, its switch saying Hidden; a field that cannot be hidden has its switch locked, with the reason ([FR-RC-58](#fr-rc-58)). Above the table: how many fields colleagues see, such as "9 of 23 fields visible to colleagues", a filter All, Visible and Hidden, and "Show all" and "Hide all", which leave the locked fields as they are. A switch saves at once and writes into the Log of the Resource who hid or showed which fields; showing a field again undoes hiding it. Hiding a field that others read asks first ([FR-RC-60](#fr-rc-60)).
+
+**Makes easy:** deciding, in the list where each field is described, which fields colleagues get, and undoing it. **Makes hard:** a field that means nothing, always empty or only technical, confusing readers and Claude; and hiding a field without a trace of who did it.
+
+<a id="fr-rc-56"></a>
+### FR-RC-56 · A Hidden Field does not exist for any other User
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46))
+
+For every User outside the Owner Unit and the Data Team, Data Hub leaves a [Hidden Field](../../definitions.md#hidden-field) out everywhere: Columns, the Summary and its fields, a Note that names it ([EC-RC-03](#ec-rc-03)), the Log Entries that name it, search, the Preview, the SQL editor and what it suggests and explains, a query and its Pre-flight, a Lens, the EDA and Claude. A `select *` reads the visible fields only. A query that names a Hidden Field gets what BigQuery says of a column that does not exist; a query of theirs that read it before is Broken ([FR-RC-60](#fr-rc-60)).
+
+**Makes easy:** a colleague and their Claude reading only the fields the Owner stands behind. **Makes hard:** a Hidden Field coming back in through a side door: the Preview, a `select *`, a Lens, the Log or Claude.
+
+<a id="fr-rc-57"></a>
+### FR-RC-57 · A new Resource starts with its fields hidden, and so does a field dbt adds
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48))
+
+A Resource new to Data Hub starts with every field hidden except those that cannot be hidden ([FR-RC-58](#fr-rc-58)), and a field that dbt adds to a Resource later arrives hidden. On a published Resource the Owner is told in the Message about the change, [MSG-RES-03](message-catalogue.md#msg-res-03), which names the fields added as hidden, with the way to Columns. At the move, a published Resource keeps every field visible, and one not published yet keeps its Key Fields and the fields that cannot be hidden visible and hides the others.
+
+**Makes easy:** reaching colleagues only with the fields an Owner looked at. **Makes hard:** a field reaching colleagues because nobody looked, also when dbt adds one after the Publication.
+
+<a id="fr-rc-58"></a>
+### FR-RC-58 · The fields a Resource stands on, and its Key Fields, stay visible
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-47](#dec-rc-47)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+
+The switch of a field that a Resource stands on is locked, with the reason: "Partition column", "In the Grain", "Date Field", its role in the model type, such as "When it happened", or "Mapped to" its Entity and identifier. When a Data Admin gives a hidden field such a role, or the Owner makes it the Date Field, it is shown, and the Log says why; a field that loses its role stays visible. Choosing a hidden field as a Key Field shows it, which the line says. Hiding a Key Field first says that it stops being one, and takes its mark away once confirmed.
+
+**Makes easy:** a colleague always reading what one row is and filtering on the partition column. **Makes hard:** a Resource whose Grain, partition column or Key Fields a colleague cannot read.
+
+<a id="fr-rc-59"></a>
+### FR-RC-59 · A query that reads a Hidden Field does not become a Lens
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-50](#dec-rc-50)) · **Screens:** [query](../../design/screens/query.html)
+
+For the Owner Unit and the Data Team, the Pre-flight of a query finds the Hidden Fields it reads, and a line under its question names them: "Reads `language`, hidden for colleagues: this query cannot become a Lens.", with a link to Columns of the Resource. "Make it a lens" and "Update the Lens" are greyed and name the same fields on a hover, as for a Resource that is not published yet ([DEC-LE-22](09-lenses.md#dec-le-22)). A Lens runs on the visible fields of its Resources only, also for its Owner Unit, and the check of what one run reads, when it is made, measures that.
+
+**Makes easy:** knowing while writing a query that it cannot become a Lens, and why. **Makes hard:** a Lens as a side door to a Hidden Field.
+
+<a id="fr-rc-60"></a>
+### FR-RC-60 · Hiding a field that others read asks first, then breaks what reads it
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-49](#dec-rc-49)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+
+Before a field is hidden, Data Hub says, in place, which Lenses name it in their SQL and how many queries of other Users that ran in the last 90 days name it, with "Hide anyway" and "Cancel"; with none, the field is hidden at once. Once it is hidden, those Lenses and queries are Broken ([FR-SR-53](04-stacks-and-resources.md#fr-sr-53), [FR-LE-17](09-lenses.md#fr-le-17)): their Owners get the Message of Broken, which says that the Owner Unit hid the field, and when. They work again by themselves once the field is shown again.
+
+**Makes easy:** hiding a field knowing what it breaks, and putting it right by showing it again. **Makes hard:** breaking the work of colleagues without a word.
+
+<a id="fr-rc-61"></a>
+### FR-RC-61 · The EDA leaves Hidden Fields out
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-51](#dec-rc-51))
+
+"Add probe" offers no Hidden Field, and the EDA-Setup counts its needed EDA-Probes on the visible fields only, the Key Fields among them ([DEC-ED-07](15-eda.md#dec-ed-07)). The result of an EDA-Probe on a field hidden later stays out of the EDA while the field is hidden, also for the Owner Unit and the Data Team; Data Hub keeps it, and shows it again once the field is shown. A Note made from it follows [EC-RC-03](#ec-rc-03).
+
+**Makes easy:** an EDA that explores the fields colleagues read, no more. **Makes hard:** spending an EDA on a field nobody will read, and showing colleagues a result about a field they cannot see.
+
+<a id="fr-rc-62"></a>
+### FR-RC-62 · Claude shows the Owner which fields are hidden, and leaves them out for others
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46)) · **Screens:** [mcp-fields](../../design/screens/mcp-fields.html)
+
+For every other User, Claude reads a Resource as Data Hub shows it to them, without its Hidden Fields ([FR-RC-56](#fr-rc-56)). For the Owner Unit and the Data Team, Claude reads each field as visible or hidden, or locked with its reason. Claude may propose which fields to hide or show, such as fields always empty in the Preview, with why; the MCP App of the fields shows a switch "Visible to colleagues" per field, next to Key Field, and the User decides there. Claude writes only what the User accepted ([DEC-CL-07](17-claude.md#dec-cl-07)).
+
+**Makes easy:** an Owner deciding with Claude which fields say something. **Makes hard:** Claude naming a Hidden Field to a colleague, and Claude hiding a field nobody chose to hide.
+
+<a id="fr-rc-63"></a>
+### FR-RC-63 · The Owner Journey asks which fields colleagues get
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48)) · **Screens:** [resource-publish](../../design/screens/resource-publish.html)
+
+The step Fields of the Owner Journey asks which fields colleagues get, besides the Key Fields and the fields that cannot be hidden, and what each holds ([FR-MR-17](06-maturity-and-release.md#fr-mr-17)): the Flow Box, Claude and the publication say how many fields colleagues will see, such as "Visible to colleagues: 9 of 23 fields". The publication reads back the visible fields only, and its declaration covers them ([FR-MR-19](06-maturity-and-release.md#fr-mr-19)). Nothing new holds the Publication up: a Resource with only its Key Fields and the fields it stands on visible can be published.
+
+**Makes easy:** seeing, before publishing, exactly which fields colleagues will get. **Makes hard:** publishing without noticing that colleagues get three fields, or all forty.
+
 ## Edge cases
 
 <a id="ec-rc-01"></a>
@@ -625,6 +712,20 @@ When a field that the scope of a Known Gap names is removed or renamed in dbt, t
 **Status:** Implemented · **Source:** Max, 2026-12-06 ([FR-RC-54](#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425))
 
 A run can give a Resource without any field: the catalog of dbt lacks its table, and BigQuery cannot give its columns in that run while its yml names none ([EC-AR-06](01-artifact-registry.md#ec-ar-06)). Such a run removes none of its Notes: a Note removed by Data Hub is never opened again ([FR-RC-54](#fr-rc-54)), and a run without any field is a run that could not read the Resource, not one in which every field left. Its Notes are removed at the first run that gives it fields but not theirs. The rest of what such a run does stays as for any run: every field goes into the Log as removed, and comes back as added at the next run that gives it.
+
+<a id="ec-rc-03"></a>
+### EC-RC-03 · A Note names a Hidden Field
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46))
+
+A Note that names a [Hidden Field](../../definitions.md#hidden-field), among the fields it is about or in a condition of its rows, is left out for every other User while the field is hidden, on the card, in a warning on a query and through Claude. The Owner Unit and the Data Team see it, marked "Not shown to colleagues: names a hidden field". Showing the field shows the Note again.
+
+<a id="ec-rc-04"></a>
+### EC-RC-04 · A Hidden Field is renamed or removed in dbt
+
+**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48))
+
+A Hidden Field that dbt removes takes its mark with it. A rename is a field removed and a field added ([TR-SR-13](../technical/04-stacks-and-resources.md#tr-sr-13)), so the new name arrives hidden, also when the old one was visible, and the Owner is told as for any field added ([FR-RC-57](#fr-rc-57)).
 
 ## Open points
 
@@ -660,6 +761,7 @@ A run can give a Resource without any field: the catalog of dbt lacks its table,
 - [x] <a id="op-rc-30"></a>**OP-RC-30** · Decide the [Date Field](../../definitions.md#date-field) of a Resource whose table type gives none: a `dimension`, another table type, or none recorded yet, as in the Owner Journey, where the Data Admin records the table type only at step 10 ([FR-RC-32](#fr-rc-32)). Proposal: the Owner chooses among its fields of type DATE, DATETIME or TIMESTAMP, and Claude proposes one from the data; once a table type with a time role is recorded and its field differs, the tile of Reliable Since shows the warning, without a Message. A Resource without any date field has no Date Field: Reliable Since can then only be "From its first row", and its gaps no period. *Raised on 2026-11-20, while designing Reliable Since.* *Decided on 2026-11-20, by Max: as proposed ([DEC-RC-32](#dec-rc-32)).*
 - [x] <a id="op-rc-31"></a>**OP-RC-31** · Decide where the first row of a Resource and the line of the time of its data come from ([FR-RC-31](#fr-rc-31)). The storage facts Data Hub keeps have no first day. Proposal: from the partitions BigQuery keeps, which reading costs nothing, when the table is partitioned on its Date Field; otherwise the lowest value of its Date Field, read once a day when the Pre-flight says it reads under 100 MB; otherwise no first row, and the line starts at Reliable Since with "earlier rows" undated. *Raised on 2026-11-20, while designing Reliable Since.* *Decided on 2026-11-20, by Max: as proposed ([DEC-RC-33](#dec-rc-33)).*
 - [x] <a id="op-rc-32"></a>**OP-RC-32** · Decide what moving to Notes does with what the EDA recorded ([DEC-RC-43](#dec-rc-43)): "the eda comments" are removed, the Known Gaps become Gaps and the pitfalls one text. A Known Gap or a pitfall recorded from a result of the EDA is both, and one recorded as A problem is an issue with a Signal ([DEC-ED-39](15-eda.md#dec-ed-39)): putting it into the one text of the pitfalls would lose its Issue and its Signal. Proposal: a Known Gap from the EDA becomes a Gap like any other, keeping the EDA-Probe and field as its origin; a pitfall or Known Gap recorded as an issue becomes an Issue, open, with its Signal; the other pitfalls from the EDA are removed. Count them in prod before deciding. *Raised on 2026-12-05, recording the decision.* *Decided on 2026-12-05 ([DEC-RC-45](#dec-rc-45)), after counting in prod: no Known Gap or pitfall came from the EDA; Expected becomes Seen, Known and A problem are removed.*
+- [x] <a id="op-rc-33"></a>**OP-RC-33** · Decide how a field of a Resource is kept from colleagues ([DEC-RC-46](#dec-rc-46)): (1) its name; (2) whether a field the Resource stands on, its partition column, a Grain field, its Date Field, a field with a role of its model type or a mapped field, can be hidden; (3) what happens to the Lenses and queries that read a field once it is hidden; (4) which fields start hidden, today and when dbt adds one. Proposal: (1) Shared Field, (2) never, locked with the reason, (3) a warning first, then Broken, (4) at the move a published Resource keeps every field and one not published keeps its Key Fields and the locked fields; a field dbt adds arrives hidden. *Raised on 2026-12-07, by Claude, with the assignment of Max on [the remark](https://immoscoopworkspace.slack.com/archives/C0CM086EZLL/p1796398221933569) in #datahub_feedback.* *Decided on 2026-12-07, by Max: (1) Hidden Field, (2) to (4) as proposed ([DEC-RC-46](#dec-rc-46) to [DEC-RC-49](#dec-rc-49)).*
 
 ## Builds on
 
