@@ -615,16 +615,16 @@ When a new Current Version no longer gives a field that a condition of a Note in
 <a id="fr-rc-55"></a>
 ### FR-RC-55 · The Owner Unit and the Data Team hide and show the fields of a Resource, on Columns
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
 
-Columns shows the Owner Unit and the Data Team every field of a Resource, each with a switch "Visible to colleagues". A [Hidden Field](../../definitions.md#hidden-field) is shown greyed, its switch saying Hidden; a field that cannot be hidden has its switch locked, with the reason ([FR-RC-58](#fr-rc-58)). Above the table: how many fields colleagues see, such as "9 of 23 fields visible to colleagues", a filter All, Visible and Hidden, and "Show all" and "Hide all", which leave the locked fields as they are. A switch saves at once and writes into the Log of the Resource who hid or showed which fields; showing a field again undoes hiding it. Hiding a field that others read asks first ([FR-RC-60](#fr-rc-60)).
+Columns shows the Owner Unit and the Data Team every field of a Resource, each with an eye in the column Colleagues that says Visible or Hidden ([DEC-UX-432](../../design/principles.md#dec-ux-432)). A [Hidden Field](../../definitions.md#hidden-field) is shown greyed, its eye saying Hidden; a field that cannot be hidden has a lock in place of its eye, with the reason ([FR-RC-58](#fr-rc-58)). Above the table: how many fields colleagues see, such as "9 of 23 fields visible to colleagues", a filter All, Visible and Hidden, and "Show all" and "Hide all", which leave the locked fields as they are. A click on the eye saves at once and writes into the Log of the Resource who hid or showed which fields; showing a field again undoes hiding it. Hiding a field that others read asks first ([FR-RC-60](#fr-rc-60)).
 
 **Makes easy:** deciding, in the list where each field is described, which fields colleagues get, and undoing it. **Makes hard:** a field that means nothing, always empty or only technical, confusing readers and Claude; and hiding a field without a trace of who did it.
 
 <a id="fr-rc-56"></a>
 ### FR-RC-56 · A Hidden Field does not exist for any other User
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46))
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46))
 
 For every User outside the Owner Unit and the Data Team, Data Hub leaves a [Hidden Field](../../definitions.md#hidden-field) out everywhere: Columns, the Summary and its fields, a Note that names it ([EC-RC-03](#ec-rc-03)), the Log Entries that name it, search, the Preview, the SQL editor and what it suggests and explains, a query and its Pre-flight, a Lens, the EDA and Claude. A `select *` reads the visible fields only. A query that names a Hidden Field gets what BigQuery says of a column that does not exist; a query of theirs that read it before is Broken ([FR-RC-60](#fr-rc-60)).
 
@@ -633,7 +633,7 @@ For every User outside the Owner Unit and the Data Team, Data Hub leaves a [Hidd
 <a id="fr-rc-57"></a>
 ### FR-RC-57 · A new Resource starts with its fields hidden, and so does a field dbt adds
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48))
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48))
 
 A Resource new to Data Hub starts with every field hidden except those that cannot be hidden ([FR-RC-58](#fr-rc-58)), and a field that dbt adds to a Resource later arrives hidden. On a published Resource the Owner is told in the Message about the change, [MSG-RES-03](message-catalogue.md#msg-res-03), which names the fields added as hidden, with the way to Columns. At the move, a published Resource keeps every field visible, and one not published yet keeps its Key Fields and the fields that cannot be hidden visible and hides the others.
 
@@ -642,16 +642,16 @@ A Resource new to Data Hub starts with every field hidden except those that cann
 <a id="fr-rc-58"></a>
 ### FR-RC-58 · The fields a Resource stands on, and its Key Fields, stay visible
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-47](#dec-rc-47)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-47](#dec-rc-47)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
 
-The switch of a field that a Resource stands on is locked, with the reason: "Partition column", "In the Grain", "Date Field", its role in the model type, such as "When it happened", or "Mapped to" its Entity and identifier. When a Data Admin gives a hidden field such a role, or the Owner makes it the Date Field, it is shown, and the Log says why; a field that loses its role stays visible. Choosing a hidden field as a Key Field shows it, which the line says. Hiding a Key Field first says that it stops being one, and takes its mark away once confirmed.
+A field that a Resource stands on has a lock in place of its eye, with the reason: "Partition column", "In the Grain", "Date Field", its role in the model type, such as "When it happened", or "Mapped to" its Entity and identifier. When a Data Admin gives a hidden field such a role, or the Owner makes it the Date Field, it is shown, and the Log says why; a field that loses its role stays visible. Choosing a hidden field as a Key Field shows it, which the line says. Hiding a Key Field first says that it stops being one, and takes its mark away once confirmed.
 
 **Makes easy:** a colleague always reading what one row is and filtering on the partition column. **Makes hard:** a Resource whose Grain, partition column or Key Fields a colleague cannot read.
 
 <a id="fr-rc-59"></a>
 ### FR-RC-59 · A query that reads a Hidden Field does not become a Lens
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-50](#dec-rc-50)) · **Screens:** [query](../../design/screens/query.html)
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-50](#dec-rc-50)) · **Screens:** [query](../../design/screens/query.html)
 
 For the Owner Unit and the Data Team, the Pre-flight of a query finds the Hidden Fields it reads, and a line under its question names them: "Reads `language`, hidden for colleagues: this query cannot become a Lens.", with a link to Columns of the Resource. "Make it a lens" and "Update the Lens" are greyed and name the same fields on a hover, as for a Resource that is not published yet ([DEC-LE-22](09-lenses.md#dec-le-22)). A Lens runs on the visible fields of its Resources only, also for its Owner Unit, and the check of what one run reads, when it is made, measures that.
 
@@ -660,7 +660,7 @@ For the Owner Unit and the Data Team, the Pre-flight of a query finds the Hidden
 <a id="fr-rc-60"></a>
 ### FR-RC-60 · Hiding a field that others read asks first, then breaks what reads it
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-49](#dec-rc-49)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-49](#dec-rc-49)) · **Screens:** [resource-overview](../../design/screens/resource-overview.html)
 
 Before a field is hidden, Data Hub says, in place, which Lenses name it in their SQL and how many queries of other Users that ran in the last 90 days name it, with "Hide anyway" and "Cancel"; with none, the field is hidden at once. Once it is hidden, those Lenses and queries are Broken ([FR-SR-53](04-stacks-and-resources.md#fr-sr-53), [FR-LE-17](09-lenses.md#fr-le-17)): their Owners get the Message of Broken, which says that the Owner Unit hid the field, and when. They work again by themselves once the field is shown again.
 
@@ -669,7 +669,7 @@ Before a field is hidden, Data Hub says, in place, which Lenses name it in their
 <a id="fr-rc-61"></a>
 ### FR-RC-61 · The EDA leaves Hidden Fields out
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-51](#dec-rc-51))
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-51](#dec-rc-51))
 
 "Add probe" offers no Hidden Field, and the EDA-Setup counts its needed EDA-Probes on the visible fields only, the Key Fields among them ([DEC-ED-07](15-eda.md#dec-ed-07)). The result of an EDA-Probe on a field hidden later stays out of the EDA while the field is hidden, also for the Owner Unit and the Data Team; Data Hub keeps it, and shows it again once the field is shown. A Note made from it follows [EC-RC-03](#ec-rc-03).
 
@@ -678,9 +678,9 @@ Before a field is hidden, Data Hub says, in place, which Lenses name it in their
 <a id="fr-rc-62"></a>
 ### FR-RC-62 · Claude shows the Owner which fields are hidden, and leaves them out for others
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46)) · **Screens:** [mcp-fields](../../design/screens/mcp-fields.html)
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46)) · **Screens:** [mcp-fields](../../design/screens/mcp-fields.html)
 
-For every other User, Claude reads a Resource as Data Hub shows it to them, without its Hidden Fields ([FR-RC-56](#fr-rc-56)). For the Owner Unit and the Data Team, Claude reads each field as visible or hidden, or locked with its reason. Claude may propose which fields to hide or show, such as fields always empty in the Preview, with why; the MCP App of the fields shows a switch "Visible to colleagues" per field, next to Key Field, and the User decides there. Claude writes only what the User accepted ([DEC-CL-07](17-claude.md#dec-cl-07)).
+For every other User, Claude reads a Resource as Data Hub shows it to them, without its Hidden Fields ([FR-RC-56](#fr-rc-56)). For the Owner Unit and the Data Team, Claude reads each field as visible or hidden, or locked with its reason. Claude may propose which fields to hide or show, such as fields always empty in the Preview, with why; the MCP App of the fields shows a box Visible per field, next to Key Field ([DEC-UX-432](../../design/principles.md#dec-ux-432)), and the User decides there. Claude writes only what the User accepted ([DEC-CL-07](17-claude.md#dec-cl-07)).
 
 **Makes easy:** an Owner deciding with Claude which fields say something. **Makes hard:** Claude naming a Hidden Field to a colleague, and Claude hiding a field nobody chose to hide.
 
@@ -723,7 +723,7 @@ A Note that names a [Hidden Field](../../definitions.md#hidden-field), among the
 <a id="ec-rc-04"></a>
 ### EC-RC-04 · A Hidden Field is renamed or removed in dbt
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48))
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48))
 
 A Hidden Field that dbt removes takes its mark with it. A rename is a field removed and a field added ([TR-SR-13](../technical/04-stacks-and-resources.md#tr-sr-13)), so the new name arrives hidden, also when the old one was visible, and the Owner is told as for any field added ([FR-RC-57](#fr-rc-57)).
 
