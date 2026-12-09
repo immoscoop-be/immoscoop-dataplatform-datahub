@@ -269,6 +269,7 @@ export default {
   'note.status.fixed': 'Opgelost',
   'note.status.wontfix': 'Niet op te lossen',
   'note.status.removed': 'Verwijderd',
+  'note.hiddenField': 'Niet getoond aan collega’s: noemt een verborgen veld',
   'note.step.fix': 'Markeer opgelost',
   'note.step.wontFix': 'Niet op te lossen',
   'note.step.close': 'Afsluiten',

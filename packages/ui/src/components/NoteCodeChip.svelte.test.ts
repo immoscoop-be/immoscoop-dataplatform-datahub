@@ -4,7 +4,7 @@ import { setLanguage } from '../foundations/texts.svelte.js';
 import MarkdownText from './MarkdownText.svelte';
 import NoteCodeChip from './NoteCodeChip.svelte';
 import NoteCodeText from './NoteCodeText.svelte';
-import { codePieces, codesIn, type NoteMark, NOTES_KEY, type NotesContext } from './notes.js';
+import { codePieces, codesIn, markOf, type NoteMark, NOTES_KEY, type NotesContext } from './notes.js';
 
 const GAP: NoteMark = { code: 'GAP-1', type: 'gap', status: 'open', title: 'No partner leads before March 2024.', inForce: true, removed: false };
 const FIXED: NoteMark = { code: 'ISS-9', type: 'issue', status: 'fixed', title: 'lead_count counted twice in week 12.', inForce: false, removed: false };
@@ -43,6 +43,33 @@ describe('the Note Code chip (DEC-UX-423)', () => {
     expect([...fixed.classList]).toEqual(expect.arrayContaining(['iss', 'past']));
     const removed = screen.getByTitle('Observation · Verwijderd: Fairs bring leads in waves.');
     expect([...removed.classList]).toEqual(expect.arrayContaining(['obs', 'past']));
+  });
+
+  it('carries the eye-slash after its code when it names a Hidden Field, with why on its hover (EC-RC-03, DEC-UX-433)', async () => {
+    setLanguage('en');
+    const onopen = vi.fn();
+    render(NoteCodeChip, { note: { ...GAP, hiddenField: true }, onopen });
+    const eye = screen.getByRole('img', { name: 'Not shown to colleagues: names a hidden field' });
+    expect(eye.getAttribute('title')).toBe('Not shown to colleagues: names a hidden field');
+    const chip = eye.closest('button') as HTMLElement;
+    expect(chip.textContent).toBe('GAP-1');
+    expect(chip.querySelector('.mono')?.nextElementSibling).toBe(eye);
+    await fireEvent.click(chip);
+    expect(onopen).toHaveBeenCalledTimes(1);
+    setLanguage('nl');
+    render(NoteCodeChip, { note: { ...FIXED, hiddenField: true } });
+    // Both chips now say it in Dutch; the one no longer in force is muted, its eye-slash with it.
+    const eyes = screen.getAllByRole('img', { name: 'Niet getoond aan collega’s: noemt een verborgen veld' });
+    expect(eyes.map((one) => one.closest('.ncode')?.classList.contains('past'))).toEqual([false, true]);
+  });
+
+  it('carries no eye-slash on a Note colleagues see, and the mark of a Note keeps whether it names a Hidden Field', () => {
+    setLanguage('en');
+    render(NoteCodeChip, { note: GAP });
+    expect(screen.queryByRole('img')).toBeNull();
+    const note = { code: 'GAP-1', type: 'gap', status: 'open', title: 'No partner leads.', inForce: true, removed: null } as const;
+    expect(markOf({ ...note, hiddenField: true }).hiddenField).toBe(true);
+    expect('hiddenField' in markOf(note)).toBe(false);
   });
 });
 
