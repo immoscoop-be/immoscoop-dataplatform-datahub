@@ -95,4 +95,20 @@ describe('the Flow Box of a Resource (FR-MR-20)', () => {
     expect(published.now).toBeUndefined();
     expect(published.foot).toBeUndefined();
   });
+  it('says under the step Fields how many fields colleagues will see, only while they see fewer than all and only to who may hide them (DEC-UX-433)', () => {
+    const hiding = (fields: ResourceDetail['fields'], canHideFields = true) => ({ ...resource(FACTS), fields, canHideFields }) as ResourceDetail;
+    const [week, source] = resource(FACTS).fields;
+    const fieldsOf = (one: ResourceDetail) => flowOf(one).steps.find((step) => step.id === 'fields')!;
+    const by = { by: 'Sales', at: '2026-12-08T09:00:00Z' } as unknown as NonNullable<ResourceDetail['fields'][number]['hidden']>;
+    expect(fieldsOf(hiding([week!, { ...source!, hidden: by }])).also).toBe('Visible to colleagues: 1 of 2 fields.');
+    // Every field visible: nothing to say.
+    expect(fieldsOf(hiding([week!, { ...source!, hidden: null }])).also).toBeUndefined();
+    // Any other User gets no Hidden Fields, and no line.
+    expect(fieldsOf(hiding([week!, { ...source!, hidden: by }], false)).also).toBeUndefined();
+    // The other steps never carry it.
+    expect(flowOf(hiding([week!, { ...source!, hidden: by }])).steps.filter((step) => step.also).map((step) => step.id)).toEqual(['fields']);
+    setLanguage('nl');
+    expect(fieldsOf(hiding([week!, { ...source!, hidden: by }])).also).toBe('Zichtbaar voor collega’s: 1 van 2 velden.');
+    setLanguage('en');
+  });
 });

@@ -118,4 +118,10 @@ describe('a Flow Box of a flow in groups, with steps still coming (DEC-UX-327)',
     expect(document.querySelectorAll('.dots li.coming')).toHaveLength(1);
     expect(document.querySelectorAll('.dots li.done')).toHaveLength(1);
   });
+  it('says a second line under what a step holds, when it is given one (DEC-UX-433)', () => {
+    box({ steps: [step('a', 1, true, { also: 'Visible to colleagues: 5 of 8 fields.' }), step('b', 2, false)] });
+    const line = screen.getByText('Visible to colleagues: 5 of 8 fields.');
+    expect(line.closest('button')?.textContent).toMatch(/Step a.*a is done.*Visible to colleagues: 5 of 8 fields\./s);
+    expect(within(screen.getByRole('button', { name: /^Step b/ })).queryByText(/Visible to colleagues/)).toBeNull();
+  });
 });

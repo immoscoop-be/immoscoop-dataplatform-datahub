@@ -7,6 +7,8 @@
     name: string;
     /** Done: what it holds; open: what it misses. */
     said: string;
+    /** A second line under what it holds, such as how many fields colleagues will see (DEC-UX-433). */
+    also?: string;
     done: boolean;
     /** Its number on its card, counted in the progress; left out for the step that ends the flow, which shows `icon`. */
     number?: number;
@@ -152,6 +154,7 @@
                   <span class="name">
                     <b>{step.name}</b>
                     <span class="said" class:stacked={step.tag}>{#if coming}<span class="soon"><Icon name="hourglass-medium" /></span>{:else if !step.done && step.warn}<Icon name="warning-circle-fill" />{/if}{#if step.tag}<span class="tag {step.tag.tone}">{step.tag.text}</span>{/if}<span>{step.said}</span></span>
+                    {#if step.also}<span class="said">{step.also}</span>{/if}
                   </span>
                   <span class="sr-only">, {t(step.done ? 'flowbox.done' : coming ? 'flowbox.coming' : 'flowbox.open')}</span>
                   <span class="chev" aria-hidden="true"><Icon name="caret-down" /></span>

@@ -687,7 +687,7 @@ For every other User, Claude reads a Resource as Data Hub shows it to them, with
 <a id="fr-rc-63"></a>
 ### FR-RC-63 · The Owner Journey asks which fields colleagues get
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48)) · **Screens:** [resource-publish](../../design/screens/resource-publish.html), [flow-box](../../design/screens/flow-box.html)
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-48](#dec-rc-48)) · **Screens:** [resource-publish](../../design/screens/resource-publish.html), [flow-box](../../design/screens/flow-box.html)
 
 The step Fields of the Owner Journey asks which fields colleagues get, besides the Key Fields and the fields that cannot be hidden, and what each holds ([FR-MR-17](06-maturity-and-release.md#fr-mr-17)): the Flow Box, Claude and the publication say how many fields colleagues will see, such as "Visible to colleagues: 9 of 23 fields". The publication reads back the visible fields only, and its declaration covers them ([FR-MR-19](06-maturity-and-release.md#fr-mr-19)). Nothing new holds the Publication up: a Resource with only its Key Fields and the fields it stands on visible can be published.
 
@@ -716,7 +716,7 @@ A run can give a Resource without any field: the catalog of dbt lacks its table,
 <a id="ec-rc-03"></a>
 ### EC-RC-03 · A Note names a Hidden Field
 
-**Status:** Specified · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
+**Status:** Implemented · **Source:** Max, 2026-12-07 ([DEC-RC-46](#dec-rc-46)) · **Screens:** [notes-components](../../design/screens/notes-components.html)
 
 A Note that names a [Hidden Field](../../definitions.md#hidden-field), among the fields it is about or in a condition of its rows, is left out for every other User while the field is hidden, on the card, in a warning on a query and through Claude. The Owner Unit and the Data Team see it, marked "Not shown to colleagues: names a hidden field". Showing the field shows the Note again.
 
