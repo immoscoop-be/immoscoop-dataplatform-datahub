@@ -78,6 +78,16 @@ function holds(resource: ResourceDetail, id: FlowStepId): string {
 }
 
 /**
+ * How many fields colleagues will see, in the words of the publication, while they see fewer than all; only for who may
+ * hide fields, the Owner Unit and the Data Team (FR-RC-63, DEC-UX-433).
+ */
+function visibleOf(resource: ResourceDetail): string | undefined {
+  if (resource.canHideFields !== true) return undefined;
+  const visible = resource.fields.filter((field) => !field.hidden).length;
+  return visible < resource.fields.length ? t('publish.visible.title', { visible, total: resource.fields.length }) : undefined;
+}
+
+/**
  * The Flow Box of a Resource, read from its state each time (DEC-UX-306): each step done or open with what it holds or
  * misses, Why, What and How, its Learning Card and the way to its place; the step to do now is the first still open.
  */
@@ -95,10 +105,12 @@ export function flowOf(resource: ResourceDetail, options: { here?: ResourceSpot 
     const said = last ? (published ? t('flow.done.published') : ready ? t('flow.publish.ready') : t('flow.publish.after')) : done ? [holds(resource, id), line?.what].filter(Boolean).join('; ') : line?.what || t('flow.open');
     const texts = TEXTS[id];
     const go = last ? (ready && !published ? t(texts.go) : undefined) : done ? t('flow.go.look') : t(texts.go);
+    const also = id === 'fields' ? visibleOf(resource) : undefined;
     return {
       id,
       name: last ? t('flow.step.publish') : stepName(id),
       said,
+      ...(also ? { also } : {}),
       done,
       ...(last ? { icon: 'globe-simple-fill' as const } : { number: index + 1 }),
       warn: !done && !last,

@@ -46,15 +46,18 @@ export interface NoteMark {
   title: string;
   inForce: boolean;
   removed: boolean;
+  /** It names a Hidden Field, so colleagues do not see it; only the Owner Unit and the Data Team get it (EC-RC-03). */
+  hiddenField?: boolean;
 }
 
-export const markOf = (note: Pick<Note, 'code' | 'type' | 'status' | 'title' | 'inForce' | 'removed'>): NoteMark => ({
+export const markOf = (note: Pick<Note, 'code' | 'type' | 'status' | 'title' | 'inForce' | 'removed' | 'hiddenField'>): NoteMark => ({
   code: note.code,
   type: note.type,
   status: note.status,
   title: note.title,
   inForce: note.inForce,
   removed: note.removed !== null,
+  ...(note.hiddenField ? { hiddenField: true } : {}),
 });
 
 /** The key of the status of a Note as it is shown: removed above all, else its status; null for an Observation. */
