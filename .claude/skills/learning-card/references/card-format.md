@@ -107,7 +107,7 @@ Text may only hold `**bold**` and `` `a name` ``: no links in running text, no t
   | `/query/new` | Open Query | A new query over the Resources the reader may see |
   | `/messages` | Open your Messages | The reader's Messages: Questions, Remarks, Signals and what Data Hub wrote itself |
   | `/me` | Open My page | The reader's own page: their language, their Slack address, what they own and their Groups (their Permission group comes with FR-PL-13) |
-  | `/me/keys` | Open your Excel keys | The reader's Excel keys, where each is used and when it was last used |
+  | `/me/keys` | Open your Excel keys | The reader's Excel keys for every Lens, with when each was last used and ends, to stop one or all; keys are made on the page of the Lens, with Open in Excel |
   | `/charts` | Open Charts | The charts of the Chart Server, each with what it answers and examples |
   | `/learning` | Open the Learning Centre | The Learning Centre, with every card |
 

@@ -14,7 +14,7 @@ The input of the card as the interview gave it: what the author said, what Claud
 
 **Asked:** Not asked: the author asked Claude to write out all the cards on the states of Data Hub, to review them together.
 
-**Answer:** Claude's suggestion, from the places that meet the reader (MSG-KEY-01 "An Excel key expires within a month" and MSG-KEY-02 "The Data Team revoked an Excel key"): "My Excel gets nothing new since this morning. Did someone delete the data?", from a colleague from finance at the month end. Whether colleagues say it this way is for the test reader.
+**Answer:** Claude's suggestion, from the places that meet the reader (MSG-KEY-03 "Excel keys end soon" and MSG-KEY-02 "The Data Team revoked an Excel key"; MSG-KEY-03 replaced MSG-KEY-01 on 2026-12-02, DEC-CH-07): "My Excel gets nothing new since this morning. Did someone delete the data?", from a colleague from finance at the month end. Whether colleagues say it this way is for the test reader.
 
 **In the card:** Why now, the quote and the situation.
 
@@ -22,7 +22,7 @@ The input of the card as the interview gave it: what the author said, what Claud
 
 **Asked:** Not asked: drafted by Claude.
 
-**Answer:** Claude's suggestion, from DEC-DH-79 (the Excel key: personal, made on My page, shown once, lasts a year, stops when its User can no longer sign in, revoked by the Data Team), DEC-CH-03 (Excel gets only the result of a Lens, its Parameters at their defaults, at every refresh) and the two Messages: the finance team refreshes a Lens through Power Query; a month before its key stops, its User gets the Message, makes a new key on My page and puts it in Excel in the place of the old one. Expected misconceptions, none heard yet: the data was deleted; a new copy of the workbook helps; I share my key with a colleague; a whole Resource can go to Excel.
+**Answer:** Claude's suggestion, from DEC-CH-07 (the Excel key: personal, for one Lens and one workbook, made on the page of the Lens with Open in Excel, with an address of its own, shown once, lasts a year, stops when its Lens is deleted, when its User may no longer see the Lens or can no longer sign in, revoked by the Data Team; Excel signs in with Basic, the e-mail address as user name and the key as password), DEC-CH-03 (Excel gets only the result of a Lens, its Parameters at their defaults, at every refresh) and the two Messages: the finance team refreshes a Lens through Power Query; once a month its User gets the Message that lists the keys that end the month after, makes a new key on the page of the Lens and changes the source address and the password in the workbook to those of the new key. Expected misconceptions, none heard yet: the data was deleted; a new copy of the workbook helps; I share my key with a colleague; a whole Resource can go to Excel.
 
 **In the card:** the situation of Why now; Core idea, "At Immoscoop"; the wrong answers of the three questions.
 
@@ -62,7 +62,7 @@ The input of the card as the interview gave it: what the author said, what Claud
 
 **Asked:** Not asked: drafted by Claude.
 
-**Answer:** Claude's suggestion: Next to it K5.8 and K5.10; Apply to the Excel keys on My page (`/me/keys`). Glossary term: Excel key.
+**Answer:** Claude's suggestion: Next to it K5.8 and K5.10; Apply to the Excel keys on My page (`/me/keys`), which lists and stops the keys of every Lens; keys are made on the page of the Lens (DEC-CH-07). Glossary term: Excel key.
 
 **In the card:** Where to next, and the term in bold.
 
@@ -78,7 +78,7 @@ The card has no See it: the third rung is a screen of Data Hub, not a chart. App
 
 The author asked Claude to write out all the cards on the states of Data Hub, without an anchor, and reviews them together. Claude brought everything in the card, from the rules of Data Hub and its Messages. A "yes" to a suggestion weighs less than the author's own words, so the fact check and the test reader carry more weight here than usual.
 
-The author reviewed the cards together: "All good", and asked Claude to check the open facts itself. Checked by Claude in the code on 2026-11-14, at the author's request: My page lists every key with its columns Last used and Expires (the texts of the web app); a key signs in in the name of its User (the Excel key in docs/definitions.md), and a change of Permission group holds in Excel too (MSG-USR-01). The card says both.
+The author reviewed the cards together: "All good", and asked Claude to check the open facts itself. Checked by Claude in the code on 2026-11-14, at the author's request: My page lists every key with its columns Last used and Ends, and Stop all (the texts of the web app, DEC-CH-07); a key signs in in the name of its User (the Excel key in docs/definitions.md), and a change of Permission group holds in Excel too (MSG-USR-01). The card says both. Updated on 2026-12-09 at the author's request to DEC-CH-07: keys are made on the page of the Lens, one per Lens and workbook, with an address of their own; MSG-KEY-03 replaced MSG-KEY-01.
 
 The fact check, by an independent pass of Claude on 2026-11-14, read the card against the requirements, the Message Catalogue and the code. Nothing to change; it noted that a year is the default lifetime of a key, set per Permission group.
 
