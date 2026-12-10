@@ -5,6 +5,8 @@
   Observation, a Gap or an Issue, with a scope a query can use, a Note Code, a title and a body (DEC-RC-37 to DEC-RC-42,
   DEC-ED-78). The page shows each component on its own, in its states, with the data of Weekly lead volume:
   1 · Note Code: the chip of a Note, by type, in force or not. A Note keeps its kind and so its code (DEC-UX-423).
+      For the Owner Unit and the Data Team, the chip of a Note that names a Hidden Field carries the eye-slash of Columns
+      after its code, with "Not shown to colleagues: names a hidden field" on its hover (DEC-UX-433, EC-RC-03).
   2 · Scope: which rows, with the Row filter (row-filter.html, DEC-RC-44), and which fields it is about; and the scope
       as a sentence, with the condition of a query it becomes, folded.
   3 · Notes table: the one table that lists Notes, a component of its own (notes-table.js and notes-table.css): above
@@ -15,7 +17,8 @@
   4 · Note sheet: one sheet from the right to read, write and change a Note, opened from a row or from Add a Note.
   The switches: ?sheet=new, ?sheet=read&note=212, ?sheet=edit&note=188, ?context=eda,
   ?as=reader (who may not write Notes), ?filter=open (the filter form of the table open), ?theme=dark.
-  Requirements: FR-RC-50, FR-RC-51, FR-RC-52, FR-RC-53, FR-RC-41, FR-RC-45
+  Requirements: FR-RC-50, FR-RC-51, FR-RC-52, FR-RC-53, FR-RC-41, FR-RC-45, EC-RC-03
+  Decisions: DEC-UX-423, DEC-UX-433
 -->
 <html lang="en">
 <head>
@@ -43,6 +46,7 @@
   .frame { background: var(--surface-sub); border-radius: var(--radius-lg); padding: 16px 18px; }
   .frame + .frame { margin-top: 12px; }
   .frame-title { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 10px; }
+  .ncode .nc-hidden { font-size: 12px; margin-left: 1px; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
@@ -262,7 +266,7 @@
     const t = TYPES[n.type];
     const past = !inForce(n);
     const title = `${t.name}${n.status ? ` · ${STATUS[n.status]}` : ''}: ${n.title}`;
-    return `<button type="button" class="ncode t-${n.type}${past ? ' past' : ''}" data-open="${n.n}" title="${esc(title)}"><i class="${past ? t.icon.replace('ph-fill', 'ph') : t.icon}" aria-hidden="true"></i><span class="mono">${codeOf(n)}</span></button>`;
+    return `<button type="button" class="ncode t-${n.type}${past ? ' past' : ''}" data-open="${n.n}" title="${esc(title)}"><i class="${past ? t.icon.replace('ph-fill', 'ph') : t.icon}" aria-hidden="true"></i><span class="mono">${codeOf(n)}</span>${n.hidden ? '<i class="ph ph-eye-slash nc-hidden" title="Not shown to colleagues: names a hidden field" aria-label="Not shown to colleagues: names a hidden field"></i>' : ''}</button>`;
   }
   $('#code-spec').innerHTML = [
     ['Issue, open', { n: 212, type: 'iss', status: 'open', title: 'lead_source is empty during the CRM migration' }, 'The data is wrong and needs fixing.'],
@@ -271,6 +275,7 @@
     ['Observation', { n: 214, type: 'obs', title: 'Sources are written in lower case since 2026' }, 'How the data is, without saying it is wrong. No status.'],
     ['Issue, fixed', { n: 176, type: 'iss', status: 'fixed', title: 'Duplicate weeks after the reload of 3 August 2026' }, 'No longer in force: kept as history.'],
     ['Gap, closed', { n: 150, type: 'gap', status: 'closed', title: 'No data for the week of 22 December 2025' }, 'No longer in force: kept as history.'],
+    ['Names a Hidden Field', { n: 221, type: 'gap', status: 'open', title: 'No KBC batch id before March 2026', hidden: true }, 'For the Owner Unit and the Data Team: it names kbc_batch_id, hidden from colleagues, who do not see it (EC-RC-03, DEC-UX-433).'],
   ].map(([k, n, s]) => `<span class="k">${k}</span><span class="row">${chip(n)}<span class="meta">${s}</span></span>`).join('');
   document.querySelectorAll('[data-chip]').forEach((el) => { el.outerHTML = chip(noteOf(+el.dataset.chip)); });
 

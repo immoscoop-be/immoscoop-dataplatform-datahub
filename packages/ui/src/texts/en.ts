@@ -271,6 +271,7 @@ export default {
   'note.status.fixed': 'Fixed',
   'note.status.wontfix': "Won't fix",
   'note.status.removed': 'Removed',
+  'note.hiddenField': 'Not shown to colleagues: names a hidden field',
   'note.step.fix': 'Mark fixed',
   'note.step.wontFix': "Won't fix",
   'note.step.close': 'Close it',

@@ -19,9 +19,11 @@
     it myself". The Publish sheet itself opens only once every step is done (DEC-MR-20). ?flow=warn.
   - ?flow=ready: every step but the last is done, and the Flow Box ends on Publish; ?flow=published: after publishing,
     it says so once and closes.
+  - The step Fields says, under what it holds, how many fields colleagues will see, "Visible to colleagues: 5 of 8
+    fields.", in the words of the publication, only while colleagues see fewer than all fields (DEC-UX-433, FR-RC-63).
   Who sees it: whoever may describe the Resource, its Owner Unit and the Data Team, while it is not published.
-  Requirements: FR-MR-20, FR-MR-21, FR-MR-17
-  Decisions: DEC-UX-299, DEC-UX-300, DEC-UX-301, DEC-UX-302, DEC-UX-303, DEC-UX-304, DEC-UX-305, DEC-UX-306, DEC-UX-307, DEC-UX-308, DEC-MR-15, DEC-MR-16, DEC-MR-20.
+  Requirements: FR-MR-20, FR-MR-21, FR-MR-17, FR-RC-63
+  Decisions: DEC-UX-299, DEC-UX-300, DEC-UX-301, DEC-UX-302, DEC-UX-303, DEC-UX-304, DEC-UX-305, DEC-UX-306, DEC-UX-307, DEC-UX-308, DEC-MR-15, DEC-MR-16, DEC-MR-20, DEC-UX-433.
   Decided by Max on 2026-11-20 (OP-UX-111 to OP-UX-114): the look and the texts as drawn (DEC-UX-305); it keeps nothing,
   reads the state of the Resource and opens from the beginning (DEC-UX-306); below 1360 px the panel folds (DEC-UX-307);
   one at a time (DEC-UX-308).
@@ -291,7 +293,7 @@ const STEPS = [
     what: 'The two to five fields a colleague starts with. Not the key of the table, and not the Grain: that says what makes a row unique.',
     why: 'A colleague knows where to start, the Preview offers them to filter on, and the EDA explores at least these.',
     how: 'On Querying, Edit: choose them from its fields; a field in the Grain is marked so.' },
-  { name: 'Fields', done: 'Every Key Field described; 3 other fields without a Business Description', missing: 'A Key Field without a Business Description', card: ['K5.14', 'The Business Description'], go: 'Go to Columns',
+  { name: 'Fields', done: 'Every Key Field described; 3 other fields without a Business Description', also: 'Visible to colleagues: 5 of 8 fields.', missing: 'A Key Field without a Business Description', card: ['K5.14', 'The Business Description'], go: 'Go to Columns',
     what: 'A Business Description for each Key Field: what it holds, in the words of the business.',
     why: 'A field name says little to a colleague outside your team, and the Key Fields are where they start.',
     how: 'On Columns, Edit: describe each Key Field. Describing the other fields is advised, not required.' },
@@ -343,7 +345,7 @@ function render() {
     const goLabel = isDone && !last ? 'Look at it' : step.go;
     const here = i === s.here ? '<span class="fb-here"><i class="ph-fill ph-map-pin" aria-hidden="true"></i>Open on the page</span>' : '';
     return `<li class="fb-step${isDone ? ' done' : ''}${isNow ? ' now' : ''}${isOpen ? ' open' : ''}">
-      <button class="fb-row" type="button" aria-expanded="${isOpen}" data-step="${i}">${icon}<span class="fb-name"><b>${esc(step.name)}</b><span class="fb-said">${warn ? '<i class="ph-fill ph-warning-circle" aria-hidden="true"></i>' : ''}<span>${mono(said)}</span></span></span><span class="sr-only">${isDone ? ', done' : ', open'}</span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      <button class="fb-row" type="button" aria-expanded="${isOpen}" data-step="${i}">${icon}<span class="fb-name"><b>${esc(step.name)}</b><span class="fb-said">${warn ? '<i class="ph-fill ph-warning-circle" aria-hidden="true"></i>' : ''}<span>${mono(said)}</span></span>${step.also ? `<span class="fb-said">${esc(step.also)}</span>` : ''}</span><span class="sr-only">${isDone ? ', done' : ', open'}</span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
       <div class="fb-detail"${isOpen ? '' : ' hidden'}>${here}
        <dl class="fb-wwh"><dt>Why</dt><dd>${esc(step.why)}</dd><dt>What</dt><dd>${esc(step.what)}</dd><dt>How</dt><dd>${esc(step.how)}</dd></dl>
        <a class="fb-card" href="learning-float.html"><i class="ph-fill ph-graduation-cap" aria-hidden="true"></i><span class="num">${step.card[0]}</span><span class="tt">${esc(step.card[1])}</span><i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>
