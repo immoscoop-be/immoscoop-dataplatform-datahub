@@ -39,7 +39,7 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D7 · Holders.** A Clearance has its holders, and every line applies to all of them. It is for people (Users, Groups, All Users) or for applications, never both. There is no "every application".
 - **CL-D8 · All Users is picked explicitly; the first Clearance is offered as templates.** Every save says in one sentence what it changes, and asks to confirm only when personal data opens to All Users or to an application. Max: *"M ok"*.
 - **CL-D9 · Publication is the gate:** a Clearance reaches a Resource only once it is published.
-- **CL-D10 · Classifications, per Collection, by its Owner,** each saying whether it is personal data; a new Collection starts with `‹collection›.personal-data`. A Classification holds its mask pattern and its hash: *own*, which matches only within the Collection, or *linkable*, shared across Data Hub. Max: *"the owner chooses there are simply to hashes he/she can pick from"*.
+- **CL-D10 · Classifications, per Collection, by its Owner,** each saying whether it is personal data; a new Collection starts with `‹collection›.other-personal-data` (CL-D34). A Classification holds its mask pattern and its hash: *own*, which matches only within the Collection, or *linkable*, shared across Data Hub. Max: *"the owner chooses there are simply to hashes he/she can pick from"*.
 - **CL-D11 · A field is not offered, not personal, or a Classification.** Every new field is not offered until it is labelled; only `.owner` and `.datateam` see it. Max, on the Hidden Field: *"this is basically 'not offered'"*. It stays live until Clearance ships, and is Withdrawn in the same release. The fields a Resource stands on keep [DEC-RC-47](../../../requirements/functional/05-resource-card.md#dec-rc-47), with no extra rules.
 - **CL-D12 · The Owner decides what a Group sees of their data; whoever manages the Group decides who is in it.** Each sees what the other decided.
 
@@ -86,9 +86,16 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D32 · One pure function, in a shared package,** works out each field's form per row condition; the source CTE, Check a User and the sentence on saving all use it. It gets a large table of tests, and its result is cached per runner and Resource. Max: *"agreed, worry 1 is gone (putting a lot of trust into you purely due to the number of tests :))"*. In BigQuery a line with rows `*` gives a fixed form; only a line with a row condition becomes a CASE.
 - **CL-D33 · Migration:** today's public Collections get a Clearance held by All Users granting what colleagues see today; private ones get none. Existing queries come later. Max: *"usage is limited so no worries"*.
 
+### Prototype 1
+
+- **CL-D34 · The starter Classification is called other personal data,** `‹collection›.other-personal-data`: the catch-all for personal fields without a Classification of their own. "All personal data" in a line means every Classification that is personal data, this one included. Max: *"1 ok"*.
+- **CL-D35 · The page is for whoever may change it:** the Owners whose Role holds `clearances.manage` for the Collection, and the Data Admins. Max: *"the owners who have a role containing a proper clearance edit or a data admon"*.
+- **CL-D36 · A Clearance has both:** the summary Data Hub writes from its lines, and a description its Owner writes. Max: *"data hub and owner"*.
+- **CL-D37 · The head of a Collection links to its Clearances,** in the place of Private or Public today. Max: *"a link to the clearances"*.
+
 ## Prototype 1, the Clearances of a Collection
 
-What [clearances.html](clearances.html) draws, as a proposal until Max agrees.
+What [clearances.html](clearances.html) draws, as a proposal until Max agrees. Max: *"still open we will need to iterate cause very complex"*.
 
 - **CL-P1 · A page of its own, "Who sees Credit leads".** It is reached from the head of the Collection, in the place of Private or Public today, and from the quick window. Its head has Check a User or application (prototype 5), and the Classifications and the fields not offered yet (prototype 2).
 - **CL-P2 · The Clearances in a list, one opened beside it,** as Permission groups are. The list has two parts, People and Applications, and is ordered `.owner`, `.datateam`, then A to Z. Each Clearance shows its name, a summary Data Hub writes from its lines, its holders, and *automatic* or *fixed*.
@@ -123,10 +130,10 @@ What [clearances.html](clearances.html) draws, as a proposal until Max agrees.
 
 ## Open questions
 
-- **CL-Q1 · Two things called personal data.** The starter Classification is `credit-leads.personal-data`, and "All personal data" in a line means every Classification that is personal data. Rename the starter, for instance to "other personal data"?
-- **CL-Q2 · Who sees this page?** Only who may change it (`clearances.manage` on this Collection), or everyone who sees the Collection, read only?
-- **CL-Q3 · A description per Clearance:** written by its Owner, as drawn, or only the summary Data Hub writes?
-- **CL-Q4 · The head of a Collection:** what takes the place of Private or Public there? For instance "Who sees it: 8 Clearances", with personal data open or not.
+CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37.
+
+- **CL-Q5 · What a line on Every Resource may still limit.** Max: *"\*. Disallows row level as wel as field level specifications both for the same reason, we don't know the fields so we can assign limits"*. Field names need a named Resource already; the question is whether rows and Classifications do too.
+- **CL-Q6 · Except on a Resource:** Every Resource, except… in grant lines, as Every field, except… is.
 
 ## What it changes in the docs
 
