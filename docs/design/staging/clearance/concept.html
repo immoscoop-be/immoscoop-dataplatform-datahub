@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clearance · who sees which data of a Collection</title>
+<style>
+  :root {
+    --text: #34302C; --text-2: #5E5852; --muted: #8C857E; --line: #D9D2CA; --bg: #FBF9F6; --card: #FFFFFF;
+    --with: #2F5E9E; --with-bg: #E3ECF8;
+    --do: #9A6412;   --do-bg: #FBEFD9;
+    --see: #24724B;  --see-bg: #DDF1E6;
+    --data-bg: #EFE5DA; --data: #6E5A45;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 24px 56px; }
+  h1 { font-size: 26px; margin: 0 0 4px; font-weight: 600; }
+  .sub { color: var(--text-2); margin: 0 0 28px; }
+  h2 { font-size: 17px; margin: 40px 0 6px; font-weight: 600; }
+  h2 .n { color: var(--muted); font-weight: 500; margin-right: 6px; }
+  .lead { color: var(--text-2); margin: 0 0 16px; max-width: 760px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+  .legend { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--text-2); }
+  .pill { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 1px 8px; border-radius: 99px; }
+  .p-with { background: var(--with-bg); color: var(--with); }
+  .p-do { background: var(--do-bg); color: var(--do); }
+  .p-see { background: var(--see-bg); color: var(--see); }
+  svg text { font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .ex { display: grid; grid-template-columns: 260px 1fr; gap: 18px; }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--card); }
+  .card h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .card.with { border-color: #BFD0EA; background: #F6F9FD; }
+  .card.data { border-color: #E2D5C6; background: #FCF8F3; }
+  .muted { color: var(--muted); }
+  .small { font-size: 12.5px; }
+  ul.plain { list-style: none; padding: 0; margin: 0; }
+  ul.plain li { padding: 3px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 600; color: var(--text-2); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 8px; border-bottom: 1px solid #EEE8E1; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.cl { font-weight: 600; color: var(--see); white-space: nowrap; }
+  .auto { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  code, .mono { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 0 7px; border-radius: 6px; background: #F3EEE8; color: var(--text-2); }
+  .tag.diff { background: #FDE8D8; color: #9A4A12; }
+  .stack { display: grid; gap: 18px; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+  .step { position: relative; padding: 16px 18px 16px 18px; border: 1px solid var(--line); background: var(--card); }
+  .step:first-child { border-radius: 12px 0 0 12px; }
+  .step:last-child { border-radius: 0 12px 12px 0; }
+  .step + .step { border-left: 0; }
+  .step .k { font-size: 12px; color: var(--muted); }
+  .step h4 { margin: 2px 0 6px; font-size: 14.5px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+  .step p { margin: 0 0 8px; font-size: 13px; }
+  .step .no { font-size: 12.5px; color: #9A4A12; }
+  .step:not(:last-child)::after { content: "→"; position: absolute; right: -11px; top: 44%; background: var(--bg); color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 0; z-index: 1; }
+  .props { display: grid; gap: 10px; }
+  .prop { display: grid; grid-template-columns: 38px 1fr; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+  .prop b.l { color: var(--see); }
+  .prop p { margin: 0; }
+  .who td:first-child { white-space: nowrap; font-weight: 500; }
+  .note { font-size: 12.5px; color: var(--text-2); margin-top: 10px; }
+  pre.mock { margin: 0; font: 12.5px/1.6 ui-monospace, Menlo, monospace; background: #F7F3EE; border: 1px solid #E6DED4; border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; color: var(--text); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .two > * { min-width: 0; }
+  .q { border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+  .qr { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid #EEE8E1; font-size: 13.5px; }
+  .qr .tw { color: var(--muted); width: 12px; }
+  .qform { padding: 10px 14px 12px 34px; border-bottom: 1px solid #EEE8E1; background: #FCFAF7; display: grid; gap: 6px; font-size: 13px; }
+  .qform .lab { display: inline-block; width: 76px; color: var(--muted); font-size: 12px; }
+  .fixed { display: inline-block; font-size: 12px; padding: 0 7px; border-radius: 6px; background: var(--see-bg); color: var(--see); }
+  .sqlh { display: flex; justify-content: space-between; padding: 8px 14px 2px; font-size: 12px; color: var(--muted); }
+  pre.sql { margin: 0; padding: 4px 14px 14px; font: 12.5px/1.6 ui-monospace, Menlo, monospace; color: var(--text); }
+  .ok { color: var(--see); font-weight: 600; }
+  .ko { color: #9A4A12; font-weight: 600; }
+  .dl { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+  h4.grp { margin: 14px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  h4.grp:first-child { margin-top: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Clearance</h1>
+  <p class="sub">Who sees which data of a Collection, and in which form, in every query, Lens and application · concept sketch, version 6.1, 10 Dec 2026 · the model of AWS IAM, applied to Collections</p>
+
+  <h2><span class="n">1</span>The model</h2>
+  <p class="lead">Three concepts, one verb each: a <b>Group</b> is who you work <i>with</i>, a <b>Role</b> what you may <i>do</i>, a <b>Clearance</b> what you <i>see</i>. A Collection has one Owner Unit, its own Classifications (what a field is) and its own Clearances (who sees what). A Clearance is held by people or by applications, never both, and holds lines that grant, block or aggregate.</p>
+  <div class="panel">
+    <svg viewBox="0 0 980 470" width="100%" role="img" aria-label="Concept map of User, Role, Application, Group, Clearance, Collection, Classification and Resource">
+      <defs>
+        <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8C857E"/></marker>
+        <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#C08A2E"/></marker>
+      </defs>
+      <g fill="none" stroke="#A39B92" stroke-width="1.6" marker-end="url(#a)">
+        <line x1="200" y1="75" x2="358" y2="75"/>
+        <line x1="560" y1="75" x2="758" y2="75"/>
+        <line x1="110" y1="110" x2="110" y2="208"/>
+        <line x1="190" y1="110" x2="400" y2="328"/>
+        <line x1="200" y1="415" x2="388" y2="402"/>
+        <line x1="470" y1="110" x2="490" y2="328"/>
+        <line x1="770" y1="110" x2="614" y2="328"/>
+        <line x1="845" y1="110" x2="845" y2="208"/>
+        <line x1="845" y1="290" x2="845" y2="378"/>
+        <line x1="622" y1="348" x2="758" y2="266"/>
+        <line x1="624" y1="400" x2="758" y2="414"/>
+      </g>
+      <line x1="200" y1="252" x2="388" y2="362" stroke="#C08A2E" stroke-width="1.6" stroke-dasharray="2 4" stroke-linecap="round" marker-end="url(#ad)"/>
+      <g font-size="12.5" fill="#5E5852" stroke="#FFFFFF" stroke-width="5" paint-order="stroke" stroke-linejoin="round">
+        <text x="279" y="66" text-anchor="middle">is a member of · several</text>
+        <text x="659" y="66" text-anchor="middle">is the Owner Unit of</text>
+        <text x="118" y="164">has one</text>
+        <text x="262" y="186" text-anchor="middle">holds</text>
+        <text x="294" y="398" text-anchor="middle">holds</text>
+        <text x="468" y="205" text-anchor="end">holds, as a Group:</text>
+        <text x="468" y="221" text-anchor="end">its members see</text>
+        <text x="702" y="186" text-anchor="end">has its own</text>
+        <text x="702" y="202" text-anchor="end">several</text>
+        <text x="853" y="164">has its own</text>
+        <text x="853" y="338">labels fields</text>
+        <text x="704" y="334">names</text>
+        <text x="704" y="350">Classifications</text>
+        <text x="690" y="436" text-anchor="middle">reaches it,</text>
+        <text x="690" y="452" text-anchor="middle">once published</text>
+      </g>
+      <g font-size="12.5" fill="#9A6412" stroke="#FFFFFF" stroke-width="5" paint-order="stroke" stroke-linejoin="round">
+        <text x="300" y="284" text-anchor="middle">edits it: all,</text>
+        <text x="300" y="300" text-anchor="middle">owned or none</text>
+      </g>
+
+      <rect x="20" y="40" width="180" height="70" rx="10" fill="#FFFFFF" stroke="#BDB6AE"/>
+      <text x="36" y="70" font-size="15" font-weight="600" fill="#34302C">User</text>
+      <text x="36" y="92" font-size="12.5" fill="#5E5852">a colleague</text>
+
+      <rect x="20" y="210" width="180" height="70" rx="10" fill="#FBEFD9" stroke="#E2C48F"/>
+      <text x="36" y="240" font-size="15" font-weight="600" fill="#34302C">Role</text>
+      <rect x="150" y="225" width="36" height="18" rx="9" fill="#FFFFFF" opacity=".8"/>
+      <text x="168" y="238" font-size="10.5" font-weight="700" fill="#9A6412" text-anchor="middle">DO</text>
+      <text x="36" y="262" font-size="12.5" fill="#5E5852">what they may do</text>
+
+      <rect x="20" y="380" width="180" height="70" rx="10" fill="#FFFFFF" stroke="#BDB6AE" stroke-dasharray="4 3"/>
+      <text x="36" y="410" font-size="15" font-weight="600" fill="#34302C">Application</text>
+      <text x="36" y="432" font-size="12.5" fill="#5E5852">only Clearances for applications</text>
+
+      <rect x="360" y="40" width="200" height="70" rx="10" fill="#E3ECF8" stroke="#A9C0E3"/>
+      <text x="376" y="70" font-size="15" font-weight="600" fill="#34302C">Group</text>
+      <rect x="500" y="55" width="46" height="18" rx="9" fill="#FFFFFF" opacity=".8"/>
+      <text x="523" y="68" font-size="10.5" font-weight="700" fill="#2F5E9E" text-anchor="middle">WITH</text>
+      <text x="376" y="92" font-size="12.5" fill="#5E5852">who you work with</text>
+
+      <rect x="390" y="330" width="232" height="86" rx="10" fill="#DDF1E6" stroke="#9DD0B4"/>
+      <text x="406" y="358" font-size="15" font-weight="600" fill="#34302C">Clearance</text>
+      <rect x="568" y="345" width="40" height="18" rx="9" fill="#FFFFFF" opacity=".8"/>
+      <text x="588" y="358" font-size="10.5" font-weight="700" fill="#24724B" text-anchor="middle">SEE</text>
+      <text x="406" y="380" font-size="12.5" fill="#5E5852">of one Collection: lines that</text>
+      <text x="406" y="398" font-size="12.5" fill="#5E5852">grant, block or aggregate</text>
+
+      <rect x="760" y="40" width="170" height="70" rx="10" fill="#EFE5DA" stroke="#D6C4AF"/>
+      <text x="776" y="70" font-size="15" font-weight="600" fill="#34302C">Collection</text>
+      <text x="776" y="92" font-size="12.5" fill="#5E5852">one Owner Unit</text>
+
+      <rect x="760" y="210" width="170" height="80" rx="10" fill="#F7F1EA" stroke="#D6C4AF"/>
+      <text x="776" y="238" font-size="15" font-weight="600" fill="#34302C">Classification</text>
+      <text x="776" y="260" font-size="12.5" fill="#5E5852">of one Collection: what</text>
+      <text x="776" y="277" font-size="12.5" fill="#5E5852">a field is · personal y/n</text>
+
+      <rect x="760" y="380" width="170" height="70" rx="10" fill="#EFE5DA" stroke="#D6C4AF"/>
+      <text x="776" y="410" font-size="15" font-weight="600" fill="#34302C">Resource</text>
+      <text x="776" y="432" font-size="12.5" fill="#5E5852">in one Collection</text>
+    </svg>
+    <div class="legend">
+      <span><span class="pill p-with">with</span> Group: who you work with; its managers decide who is in it</span>
+      <span><span class="pill p-do">do</span> Role: preview, query, publish, edit Clearances…; every User has one, so Roles never contradict</span>
+      <span><span class="pill p-see">see</span> Clearance: lines on resource · rows · fields</span>
+    </div>
+  </div>
+
+  <h2><span class="n">2</span>A Clearance, up close</h2>
+  <p class="lead">A Clearance has its holders and its lines; every line applies to all its holders. A line grants a form, blocks above a ceiling, or keeps a Resource to totals.</p>
+  <div class="two">
+    <div class="card">
+      <h3>A line</h3>
+      <table class="small">
+        <tbody>
+          <tr><td><b>grant</b></td><td>view › masked › hashed</td></tr>
+          <tr><td><b>block</b></td><td>at most masked · at most hashed · nothing</td></tr>
+          <tr><td><b>aggregate</b></td><td>only totals, on a named Resource, with its own lists (section 3)</td></tr>
+          <tr><td><b>resource</b></td><td><span class="mono">*</span>, or one Resource of the Collection. <span class="mono">*</span> includes Resources added later.</td></tr>
+          <tr><td><b>rows</b></td><td><span class="mono">*</span>, or conditions with the Row filter, on Classifications such as Region</td></tr>
+          <tr><td><b>fields</b></td><td><span class="mono">*</span>, personal data, a Classification, or a field name (only on a named Resource)</td></tr>
+          <tr><td><b>except</b></td><td>in a grant only: <span class="mono">* except personal data</span>. A block takes it away from anyone; an except only means this Clearance does not give it.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>The forms</h3>
+      <table class="small">
+        <thead><tr><th>Form</th><th>One customer email</th><th>Set on the Classification</th></tr></thead>
+        <tbody>
+          <tr><td><b>view</b></td><td class="mono">jan@example.com</td><td class="muted">as is</td></tr>
+          <tr><td><b>masked</b></td><td class="mono">j••@example.com</td><td>its mask pattern</td></tr>
+          <tr><td><b>hashed</b></td><td class="mono">9f2c…e1</td><td>its hash, chosen by the Owner: <b>own</b>, which matches only within the Collection, or <b>linkable</b>, shared across Data Hub</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Same email, same hash: hashed values can still be joined and counted, without anyone reading them.</p>
+    </div>
+  </div>
+
+  <div class="card data" style="margin-top:18px">
+    <h3>Collection · Leads <span class="muted small" style="font-weight:400">· Owner Unit: Sales · its Clearances</span></h3>
+    <table>
+      <thead><tr><th>Clearance</th><th>Held by</th><th>Lines</th></tr></thead>
+      <tbody>
+        <tr><td colspan="3" class="small muted" style="padding-top:4px"><b>PEOPLE</b></td></tr>
+        <tr><td class="cl mono">leads.owner <span class="auto">automatic</span></td><td>Group Sales</td><td class="mono small">grant view · * · * · *</td></tr>
+        <tr><td class="cl mono">leads.datateam <span class="auto">fixed</span></td><td>the Data Team</td><td class="mono small">grant view · * · * · *</td></tr>
+        <tr><td class="cl mono">leads.company</td><td>All Users</td><td class="mono small">grant view · * · * · * except personal data</td></tr>
+        <tr><td class="cl mono">leads.sales-be</td><td>Group Sales BE</td><td class="mono small">grant view · * · Region is Flanders · customer-email</td></tr>
+        <tr><td class="cl mono">leads.externals</td><td>Group Externals</td><td class="mono small">block at most masked · * · * · customer-email</td></tr>
+        <tr><td class="cl mono">leads.marketing</td><td>Group Marketing</td><td class="mono small">grant hashed · leads · * · customer-email<br>aggregate · leads · * · * &nbsp;<span class="muted">with its lists, section 3</span></td></tr>
+        <tr><td colspan="3" class="small muted" style="padding-top:10px"><b>APPLICATIONS</b> · nothing unless a Clearance here names it</td></tr>
+        <tr><td class="cl mono">leads.lead-mailer</td><td>lead-mailer</td><td class="mono small">grant view · leads · opted_in is true · customer-email</td></tr>
+        <tr><td class="cl mono">leads.crm-sync</td><td>crm-sync</td><td class="mono small">grant hashed · * · * · customer-email</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Classifications of Leads: <span class="mono">leads.personal-data</span> (the starter), <span class="mono">leads.customer-email</span>, <span class="mono">leads.region</span> (not personal). A field is <i>not offered</i> until it is labelled.</p>
+  </div>
+
+  <h2><span class="n">3</span>Only in totals</h2>
+  <p class="lead">An aggregate line is a ceiling on one named Resource: whoever holds it sees that Resource, or the rows the line names, only in totals. It lists what is possible; anything not listed is not.</p>
+  <div class="two">
+    <div class="card">
+      <h3>The line</h3>
+<pre class="mock">leads.marketing · held by Group Marketing
+grant      hashed · leads · * · customer-email
+aggregate  · leads · * · *
+  smallest group  k = 5
+  group by        region · channel ·
+                  created_at per week
+  measures        count ·
+                  count distinct customer_email
+  filter on       region · channel ·
+                  created_at per day</pre>
+    </div>
+    <div class="card">
+      <h3>What Sofie, in Marketing, can do with Leads</h3>
+<pre class="mock"><span class="ok">✓</span> group by region,
+  count(distinct customer_email)
+  <span class="muted">listed; the email comes hashed</span>
+<span class="ko">✗</span> group by channel, avg(budget)
+  <span class="muted">budget is not a measure</span>
+<span class="ko">✗</span> select lead_id, region
+  <span class="muted">only totals of 5 or more</span>
+<span class="ko">✗</span> where lead_id != 4711
+  <span class="muted">lead_id is not in filter on</span></pre>
+      <p class="note">Grouping and measures also need access to the fields through grants: region and channel come from <span class="mono">leads.company</span>, the email, hashed, from this line.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <ul class="dl small">
+      <li><b>A ceiling, like a block.</b> Sofie sees Leads only in totals, even though <span class="mono">leads.company</span> gives every colleague its rows.</li>
+      <li><b>One line as a whole.</b> A query in totals must fit one aggregate line; the lists of two lines are never mixed.</li>
+      <li><b>Smallest group.</b> Groups under <i>k</i> are left out, and the query says how many. <i>k</i> counts rows; 5 unless the Owner changes it.</li>
+      <li><b>No <i>where not</i> ban.</b> Two runs that differ by one lead can still tell something; that is accepted, and every run in totals is in the Log the Owner sees. Leaving a field out of <i>filter on</i> is what keeps a single lead from being named.</li>
+      <li><b>A Resource added later</b> is not covered: publishing it asks whether it should be (section 5).</li>
+    </ul>
+  </div>
+
+  <h2><span class="n">4</span>How Data Hub decides what someone sees</h2>
+  <p class="lead">The same for every Preview, query, Lens, Excel feed, Claude and application. Per row first, then per field of that row.</p>
+  <div class="flow">
+    <div class="step">
+      <div class="k">Boundary</div>
+      <h4><span class="pill p-do">do</span> Role</h4>
+      <p>May they do this at all: preview, query, run a Lens?</p>
+      <div class="no">No → not offered</div>
+    </div>
+    <div class="step">
+      <div class="k">Boundary</div>
+      <h4>Publication · not offered</h4>
+      <p>An unpublished Resource, or a field not labelled yet?</p>
+      <div class="no">→ only <span class="mono">.owner</span> and <span class="mono">.datateam</span></div>
+    </div>
+    <div class="step">
+      <div class="k">Blocks and aggregate lines</div>
+      <h4><span class="pill p-see">see</span> Ceiling</h4>
+      <p>The most closed ceiling among the blocks and aggregate lines they hold.</p>
+      <div class="no">Never for <span class="mono">.datateam</span></div>
+    </div>
+    <div class="step">
+      <div class="k">Grants</div>
+      <h4><span class="pill p-see">see</span> Result</h4>
+      <p>The most open grant they hold, capped by the ceiling. No grant: not seen.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Customer email, with the Clearances of Leads above</h3>
+    <table class="who small">
+      <thead><tr><th>Who</th><th>Holds</th><th>a lead in Flanders</th><th>a lead in Brussels</th></tr></thead>
+      <tbody>
+        <tr><td>An, in Sales</td><td class="mono">owner, company</td><td>as is</td><td>as is</td></tr>
+        <tr><td>Piet, in Sales BE</td><td class="mono">company, sales-be</td><td>as is</td><td class="muted">not seen: company excepts it</td></tr>
+        <tr><td>Kim, in Sales BE and Externals</td><td class="mono">company, sales-be, externals</td><td>masked: the ceiling</td><td class="muted">not seen</td></tr>
+        <tr><td>Sofie, in Marketing</td><td class="mono">company, marketing</td><td>hashed, only in totals</td><td>hashed, only in totals</td></tr>
+        <tr><td>Marc, in Finance</td><td class="mono">company</td><td class="muted">not seen</td><td class="muted">not seen</td></tr>
+        <tr><td>crm-sync</td><td class="mono">crm-sync</td><td>hashed</td><td>hashed</td></tr>
+      </tbody>
+    </table>
+    <p class="note">One column can come in different forms on different rows: had All Users also been given the email masked, Piet would get it as is in Flanders and masked in Brussels, in one column. Each masked row then says so in its meta, with <span class="mono">MASKED-CUSTOMER_EMAIL</span> (section 8). A field not seen at all on a row comes empty, the same way: Piet's query gets customer email empty in Brussels, with <span class="mono">NOT-SEEN-CUSTOMER_EMAIL</span>.</p>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Seeing why</h3>
+    <p class="small" style="margin:0">A block or an aggregate line held through one Group caps what another gives: joining a Group can take something away. Nobody is surprised by it. Whoever manages the Group sees what a new member loses (section 6). Each field of a query names the Clearance that decided its form. And the Owner has <b>Check a User or application</b>: pick someone, and see per Resource and field what they get, and which line decided it.</p>
+  </div>
+
+  <h2><span class="n">5</span>How a Collection opens</h2>
+  <p class="lead">Nothing is exposed without the Owner's consent: a new Collection is seen by its Owner Unit and the Data Team only, and Clearances reach a Resource only once it is published.</p>
+  <div class="flow" style="grid-template-columns:repeat(5,1fr)">
+    <div class="step"><div class="k">1</div><h4>Made</h4><p><span class="mono">.owner</span> and <span class="mono">.datateam</span>; the starter Classification; the first Clearance offered as templates.</p></div>
+    <div class="step"><div class="k">2</div><h4>Resource added</h4><p>By a Data Admin. Unpublished; every field not offered, but those it stands on (DEC-RC-47, as today).</p></div>
+    <div class="step"><div class="k">3</div><h4>Fields labelled</h4><p>By the Owner: a Classification, or not personal.</p></div>
+    <div class="step"><div class="k">4</div><h4>Published</h4><p>The Clearances whose resource segment reaches it start to apply; the sheet lists them, and asks about aggregate lines.</p></div>
+    <div class="step"><div class="k">5</div><h4>Field added</h4><p>By dbt. Not offered until labelled; the Owner is told, as today.</p></div>
+  </div>
+  <div class="two" style="margin-top:14px">
+    <div class="card">
+      <h3>The first Clearance</h3>
+      <p class="small" style="margin:0 0 6px">Nobody but Sales and the Data Team sees Leads yet. Start from:</p>
+      <ul class="plain small">
+        <li>○ The whole company, without personal data · <span class="muted">All Users · grant view * · * · * except personal data</span></li>
+        <li>○ One Group, without personal data · <span class="muted">a Group you choose</span></li>
+        <li>○ Empty</li>
+      </ul>
+      <p class="small" style="margin:10px 0 0">Every save says what it changes: <i>"This gives 312 Users view on every field of Leads but personal data."</i> It asks to confirm only when personal data opens to All Users or to an application.</p>
+    </div>
+    <div class="card">
+      <h3>Publish leads_v2</h3>
+      <p class="small" style="margin:0 0 6px">Once published, these Clearances reach it:</p>
+      <ul class="plain small">
+        <li><span class="mono">leads.company</span> · All Users · every field except personal data</li>
+        <li><span class="mono">leads.sales-be</span> · Group Sales BE · customer email in Flanders</li>
+      </ul>
+      <p class="small" style="margin:8px 0 0"><b>Marketing sees the other Resources of Leads only in totals. This one too?</b> &nbsp;<span class="tag">Yes, add an aggregate line</span> <span class="tag">No</span></p>
+      <p class="small muted" style="margin:6px 0 0">2 fields are not labelled yet: notes, source_ref. Nobody else sees them until you label them.</p>
+    </div>
+  </div>
+
+  <h2><span class="n">6</span>Two jobs, kept apart</h2>
+  <p class="lead">The Owner decides what a Group sees of their data; whoever manages the Group decides who is in it. Each sees what the other decided.</p>
+  <div class="two">
+    <div class="card with">
+      <h3><span class="pill p-with">with</span> For whoever manages a Group</h3>
+      <div class="small muted">What Sales BE sees</div>
+      <table class="small"><tbody>
+        <tr><td class="mono">leads.sales-be</td><td>Leads · customer email in Flanders</td><td class="muted">from Sales</td></tr>
+        <tr><td class="mono">financial.sales</td><td>Financial · invoices of their customers</td><td class="muted">from Finance</td></tr>
+      </tbody></table>
+      <p class="small" style="margin:10px 0 0">Adding Tom to Sales BE first says: "Tom will see Leads (customer email in Flanders) and Financial (invoices of their customers)."</p>
+      <p class="small" style="margin:6px 0 0">Adding Kim to Externals first says: "Kim: customer email in Leads goes from as is to masked (<span class="mono">leads.externals</span>)."</p>
+    </div>
+    <div class="card data">
+      <h3>For the Owner of Leads</h3>
+      <p class="small" style="margin:0 0 6px"><span class="mono">leads.sales-be</span> · Group Sales BE · 12 members › · managed by Sales management</p>
+      <p class="small" style="margin:0 0 6px"><span class="mono">leads.externals</span> · Group Externals · 4 members › · <b>manages itself:</b> every member can add colleagues</p>
+      <p class="small" style="margin:0">In the Log: "Tom joined Sales BE, and so holds <span class="mono">leads.sales-be</span>."</p>
+    </div>
+  </div>
+
+  <h2><span class="n">7</span>A query reads through source CTEs</h2>
+  <p class="lead">A query adds Resources, as today. Each is read through a <b>source CTE</b>: Data Hub writes it from the choices in the Resource's row and the Clearances of whoever runs it. The SQL below stays typed and reads only its source CTEs, never a table Key.</p>
+  <div class="q">
+    <div class="qr"><span class="tw">▾</span><b>leads</b> <span class="tag">totals</span></div>
+    <div class="qform">
+      <div><span class="lab">Fields</span>group by <span class="mono">region · created_at per week</span> · measures <span class="mono">count(*) as leads · count(distinct customer_email) as people</span></div>
+      <div><span class="lab">Filter</span><span class="mono">created_at</span> recent partitions <span class="muted">as today</span> · <span class="mono">channel = @channel</span></div>
+      <div><span class="lab">Aggregate</span>smallest group <i>k</i> = 5 <span class="muted">· from <span class="mono">leads.marketing</span> · 2 groups under 5 left out</span></div>
+    </div>
+    <div class="qr"><span class="tw">▸</span><b>website_visits</b> <span class="tag">rows</span> <span class="tag">filtered</span></div>
+    <div class="sqlh"><span>SQL</span><span>⋯ quick menu: Runnable by · Show SQL</span></div>
+<pre class="sql"><span class="muted">1</span>  select l.region, l.week, l.leads, l.people, count(v.visit_id) as visits
+<span class="muted">2</span>  from leads l
+<span class="muted">3</span>  left join website_visits v on v.region = l.region and v.week = l.week
+<span class="muted">4</span>  group by 1, 2, 3, 4</pre>
+  </div>
+  <p class="note">Sofie's query, above the SQL editor: one row per Resource, closed to its name and a few tags, open to its fields, filter and aggregate. The rows scroll away with the query.</p>
+
+  <div class="two" style="margin-top:14px">
+    <div class="card">
+      <h3>In the row of a Resource</h3>
+      <ul class="dl small">
+        <li><b>Fields</b>, each in a form: the most open you may see, which you may lower. Lowering is the only way to make a query or Lens runnable for colleagues who may see less: Kim sets the email to hashed, and Piet can run her Lens.</li>
+        <li><b>Filter</b>: structured conditions, with values or Parameters, after the recent partitions as today. Rows you may not see at all come in as a fixed condition: <span class="fixed">from your Clearance: Region is Flanders</span></li>
+        <li><b>Aggregate</b>: rows or totals. Only the source counts: a <span class="mono">count(*)</span> in the SQL below does not make it totals. With an aggregate line, only totals, within its lists.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>When it runs</h3>
+      <ul class="dl small">
+        <li>It runs only when the Clearances of whoever runs it give every row and field what its source CTEs ask: forms, rows, totals and their lists. Otherwise it does not run, and says why. A Quarantine stops it at its next run.</li>
+        <li><b>No partial answers.</b> A Lens is what it is: relative growth per province, read by someone who sees only the Flemish provinces, would score Antwerp differently. So it does not run for them.</li>
+        <li><b>Read, not counted.</b> Data Hub checks the conditions of the source CTEs, with the Parameter values chosen, before anything runs. A Lens's Parameters offer only the values the runner may see. A condition written in the SQL below does not count: the editor suggests moving it into the Filter.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="two" style="margin-top:14px">
+    <div class="card">
+      <h3>The quick menu</h3>
+      <p class="small" style="margin:0 0 6px"><b>Runnable by</b> opens a slide-in: pick a Group, and it works out who can run this query as it stands, and why not.</p>
+<pre class="mock">Runnable by     [ Sales BE ▾ ]
+10 of 12 members can run it
+2 can't: customer email is only masked
+for them (leads.externals)</pre>
+      <p class="small" style="margin:8px 0 0"><b>Show SQL</b> shows the CTEs Data Hub writes, read-only, for advanced users.</p>
+    </div>
+    <div class="card">
+      <h3>Errors, on the right line</h3>
+      <p class="small" style="margin:0 0 6px">BigQuery names a position, <span class="mono">at [7:15]</span>; Data Hub knows how many lines it put before the SQL, so the editor marks the line you wrote. An error inside a source CTE shows on its Resource's row, in words.</p>
+<pre class="mock">3  select region, budget
+                  ^^^^^^
+   budget is not in the fields of leads.
+   Open leads to add it.</pre>
+      <p class="small muted" style="margin:8px 0 0">Tables outside Data Hub (<span class="mono">queries.outside</span>) stay, for Data Admins only: they read past every Clearance, and the Role says so.</p>
+    </div>
+  </div>
+
+  <h2><span class="n">8</span>Meta: what is known about each row</h2>
+  <p class="lead">Every row of a source CTE carries <span class="mono">meta</span>: a list of codes, nothing else. What a code means is in a second CTE, <span class="mono">‹name›_meta</span>, which Data Hub writes inline from its own data, only when the Resource has codes. Notes never leave rows out: they decorate them.</p>
+  <div class="two">
+    <div class="card">
+      <h3>Rows</h3>
+      <table class="small mono">
+        <thead><tr><th>lead_id</th><th>region</th><th>channel</th><th>meta</th></tr></thead>
+        <tbody>
+          <tr><td>4711</td><td>Antwerp</td><td class="muted">∅</td><td>[GAP-26, FROM-RELIABLE-SINCE]</td></tr>
+          <tr><td>4712</td><td>Ghent</td><td>web</td><td>[FROM-RELIABLE-SINCE]</td></tr>
+          <tr><td>3021</td><td>Limburg</td><td>phone</td><td>[GAP-4, BEFORE-RELIABLE-SINCE]</td></tr>
+        </tbody>
+      </table>
+      <h3 style="margin-top:14px">In totals: each code, with how many rows carry it</h3>
+      <table class="small mono">
+        <thead><tr><th>region</th><th>leads</th><th>meta</th></tr></thead>
+        <tbody>
+          <tr><td>Antwerp</td><td>212</td><td>[{GAP-26, 14}, {FROM-RELIABLE-SINCE, 212}]</td></tr>
+          <tr><td>Limburg</td><td>96</td><td>[{GAP-4, &lt; 5}, {BEFORE-RELIABLE-SINCE, 31}, …]</td></tr>
+        </tbody>
+      </table>
+      <p class="note">An amount under <i>k</i> shows as "&lt; 5": otherwise an Issue on one lead would tell which group it is in.</p>
+    </div>
+    <div class="card">
+      <h3><span class="mono">leads_meta</span></h3>
+      <table class="small">
+        <thead><tr><th>code</th><th>kind</th><th>what</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">GAP-26</td><td>Gap</td><td>Channel empty before 3 Mar · fields: channel</td></tr>
+          <tr><td class="mono">GAP-4</td><td>Gap</td><td>Region unknown for imports · fields: region</td></tr>
+          <tr><td class="mono">BEFORE-RELIABLE-SINCE</td><td>Reliable Since</td><td>before 1 Jan 2025: not to be read as reliable · why …</td></tr>
+          <tr><td class="mono">FROM-RELIABLE-SINCE</td><td>Reliable Since</td><td>from 1 Jan 2025: reliable</td></tr>
+          <tr><td class="mono">MASKED-CUSTOMER_EMAIL</td><td>Clearance</td><td>customer_email is masked on this row</td></tr>
+          <tr><td class="mono">NOT-SEEN-CUSTOMER_EMAIL</td><td>Clearance</td><td>customer_email is not seen on this row: empty</td></tr>
+        </tbody>
+      </table>
+<pre class="mock" style="margin-top:12px">select l.lead_id, m.what
+from leads l, unnest(l.meta) code
+join leads_meta m on m.code = code</pre>
+      <p class="note">Later, next to Notes: manipulations, which do change the source CTE.</p>
+    </div>
+  </div>
+
+  <h2><span class="n">9</span>How it is built</h2>
+  <div class="two">
+    <div class="card">
+      <h3>One function, many tests</h3>
+<pre class="mock">runner → their Groups, + All Users  cached
+       → their Clearances here     a handful
+       → the lines for this Resource
+       → per field: (rows, form)   grants up,
+                                   ceilings down</pre>
+      <p class="small" style="margin:8px 0 0">A pure function in a shared package, as <span class="mono">lockedFields</span> is today. The source CTE, Check a User and the sentence on saving all use it, so they never disagree, and it gets a large table of tests. Ten Clearances of five lines on 200 fields is well under a millisecond. Its result is cached per runner and Resource, and refreshed when a Clearance, a Group, a label or a Resource changes: the events of the backend.</p>
+    </div>
+    <div class="card">
+      <h3>In BigQuery</h3>
+<pre class="mock">leads AS (
+  SELECT lead_id, region,     -- view, every row
+    CASE
+      WHEN region = 'Flanders'          -- sales-be
+      THEN mask_email(customer_email)   -- externals
+    END AS customer_email,  -- elsewhere: nothing
+    […] AS meta
+  FROM `…leads.leads`
+)</pre>
+      <p class="small" style="margin:8px 0 0">A line with rows <span class="mono">*</span>, most of them, gives a fixed form: a plain, masked or hashed column, at no cost. Only a line with a row condition becomes a <span class="mono">CASE</span>. BigQuery bills the bytes read: a <span class="mono">CASE</span> reads nothing extra, and a row condition on a column the query did not read adds that one column.</p>
+    </div>
+  </div>
+
+  <h2><span class="n">10</span>The same as AWS IAM</h2>
+  <div class="panel small">
+    <table>
+      <thead><tr><th>AWS IAM</th><th>Data Hub</th></tr></thead>
+      <tbody>
+        <tr><td>Policy</td><td>Clearance</td></tr>
+        <tr><td>Statement: Effect · Resource · Condition</td><td>Line: grant, block or aggregate · resource · rows · fields</td></tr>
+        <tr><td>Implicit deny</td><td>not granted, so not seen</td></tr>
+        <tr><td>Allow</td><td>grant, in degrees: the most open wins (our own: AWS allows are yes or no)</td></tr>
+        <tr><td>Explicit deny</td><td>block and aggregate, as ceilings: the most closed wins</td></tr>
+        <tr><td><span class="mono">NotAction</span>, <span class="mono">NotResource</span></td><td><span class="mono">except</span></td></tr>
+        <tr><td>IAM group with policies attached</td><td>a Group holding Clearances</td></tr>
+        <tr><td>Managed policy</td><td>a template for the first Clearance</td></tr>
+        <tr><td>Permissions boundary</td><td>Publication and <i>not offered</i></td></tr>
+        <tr><td>Policy simulator</td><td>Check a User or application, and Runnable by</td></tr>
+        <tr><td class="muted">not in AWS</td><td>the aggregate line: Snowflake's aggregation policy is the same idea</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2><span class="n">11</span>Decided so far</h2>
+  <div class="panel small">
+    <h4 class="grp">The model</h4>
+    <ol class="dl" start="1">
+      <li>Confidentiality (OP-PL-01) is the work picked up now, and covers personal data.</li>
+      <li>One account reads (DEC-SR-32); everyone goes through Data Hub, people and applications alike. An application is a query run for it, under Clearances as a person is.</li>
+      <li>The concept is called <b>Clearance</b>; Permission group is renamed <b>Role</b>. Group is <i>with</i>, Role is <i>do</i>, Clearance is <i>see</i>. <code>catalogue.see</code>, private and public, and Hidden Field move into Clearance; Roles keep only actions, and never contradict: every User has one.</li>
+      <li>The Owner hands out the Clearances of their own data: what they see and who holds them. Every edit is in the Log, whoever makes it; the Data Team is told when personal data opens to a new Clearance or application. No approval.</li>
+      <li>A Clearance belongs to one Collection, reaches only its Resources, and is named after it, <span class="mono">leads.sales-be</span>. The name follows a renamed Collection; a Resource that moves leaves its Clearances behind.</li>
+      <li>A Collection starts with two automatic Clearances and nothing else: <span class="mono">.owner</span>, held by the members of its Owner Unit through the Group, granting view on everything, which its Owner can narrow; and <span class="mono">.datateam</span>, fixed and never capped. There is no <span class="mono">.everyone</span>.</li>
+      <li><code>clearances.manage</code>, a Permission of the Role: all Clearances (Admin), those of owned Collections (Business analyst), or nothing (Lens user). Narrowing <span class="mono">.owner</span> never takes away who may edit.</li>
+      <li>A Clearance has its holders, and every line applies to all of them. It is for people (Users, Groups, All Users) or for applications, never both. There is no "every application".</li>
+      <li>All Users is a holder the Owner picks explicitly; the first Clearance is offered as templates. Every save of a Clearance says in one sentence what it changes; it asks to confirm only when personal data opens to All Users or to an application.</li>
+      <li>Publication is the gate: a Clearance made by the Owner reaches a Resource only once it is published.</li>
+      <li>The Owner defines the Classifications of the Collection, each saying whether it is personal data; a new Collection starts with one, <span class="mono">‹collection›.personal-data</span>. A Classification holds its mask pattern and its hash: own, matching only within the Collection, or linkable, shared across Data Hub.</li>
+      <li>A field is <i>not offered</i> (every new field, until labelled; only <span class="mono">.owner</span> and <span class="mono">.datateam</span>), <i>not personal</i>, or one of the Collection's Classifications. Hidden Field simply becomes <i>not offered</i>: live until Clearance ships, then Withdrawn in the same release. The fields a Resource stands on keep DEC-RC-47, with no extra rules.</li>
+      <li>A Group can hold a Clearance. The Owner manages Clearances; whoever manages the Group manages its members; each sees what the other decided.</li>
+    </ol>
+    <h4 class="grp">Lines and the result</h4>
+    <ol class="dl" start="14">
+      <li>A line grants a form (view › masked › hashed), blocks above a ceiling (at most masked, at most hashed, or nothing), or aggregates, on resource · rows · fields. <span class="mono">*</span> in any segment; <span class="mono">except</span> in grant lines only; a field name only on a named Resource; otherwise rows and fields through Classifications or personal data.</li>
+      <li>The resource segment replaces the ticks on a Resource; <span class="mono">*</span> includes Resources added later.</li>
+      <li>Per row first, then per field: the most closed ceiling among the blocks and aggregate lines held, the most open grant held, and the result the more closed of the two. No grant: not seen. <span class="mono">.datateam</span> is never capped. A field can so come in different forms on different rows; each such row says so in its meta.</li>
+      <li>A ceiling held through one Group caps a grant held through another. It is made visible: the Group manager sees what a new member loses, each field of a query names the Clearance that decided its form, and the Owner has Check a User or application.</li>
+    </ol>
+    <h4 class="grp">Only in totals</h4>
+    <ol class="dl" start="18">
+      <li>An aggregate line, <span class="mono">aggregate · ‹a named Resource› · rows · *</span>, is a ceiling: its holders see that Resource, or those rows, only in totals. It lists the smallest group <i>k</i> (5, adjustable), the fields to group by, the measures per field (count, count distinct, sum, average) and the fields to filter on; anything not listed is not possible. Grouping and measures also need access to the fields through grants.</li>
+      <li>A query in totals fits one aggregate line as a whole. Groups under <i>k</i> are left out, and the query says how many; <i>k</i> counts rows.</li>
+      <li>Differencing is accepted: no ban on <i>where not</i>, and every run in totals is in the Log the Owner sees.</li>
+      <li>Publishing a Resource asks about the aggregate lines of the others: "Marketing sees the other Resources of Leads only in totals. This one too?"</li>
+    </ol>
+    <h4 class="grp">Queries and Lenses</h4>
+    <ol class="dl" start="22">
+      <li>A query adds Resources, as today; each is read through a source CTE that Data Hub writes. The SQL stays typed, and reads only source CTEs, never a table Key. <code>queries.outside</code> stays, for Data Admins only, and reads past every Clearance.</li>
+      <li>Above the SQL editor, one collapsible row per Resource: closed, its name and a few tags; open, its fields with their forms, its filter and its aggregate. The rows scroll away with the query. Runnable by (a slide-in: pick a Group) and Show SQL are in the quick menu.</li>
+      <li>A source CTE asks a form per field: the most open you may see, which you may lower; lowering is the only way to make a query or Lens runnable for colleagues who may see less. Only the source counts: totals in the SQL below do not make it totals.</li>
+      <li>A query or Lens runs only when the Clearances of whoever runs it give every row and field what its source CTEs ask; otherwise it does not run, and says why. No partial answers, and no per-viewer version of a Lens.</li>
+      <li>Data Hub checks this by reading the conditions of the source CTEs, with the Parameter values chosen, not by counting rows. A Lens's Parameters offer only the values the runner may see. Conditions in the SQL below do not count. Rows someone may not see at all come in as a fixed condition, "from your Clearance".</li>
+      <li>An error is shown on the line you wrote: BigQuery's position, less the lines Data Hub put before it. An error inside a source CTE shows on its Resource's row, in words.</li>
+    </ol>
+    <h4 class="grp">Meta</h4>
+    <ol class="dl" start="28">
+      <li>Every row has <span class="mono">meta</span>: codes only. Its Notes (<span class="mono">GAP-26</span>), <span class="mono">BEFORE-RELIABLE-SINCE</span> or <span class="mono">FROM-RELIABLE-SINCE</span>, and <span class="mono">MASKED-</span>, <span class="mono">HASHED-</span> or <span class="mono">NOT-SEEN-‹FIELD›</span> where a field comes in a lower form on that row, or not at all, in which case it is empty. Notes never leave rows out.</li>
+      <li>What each code means is in <span class="mono">‹name›_meta</span>, a CTE Data Hub writes inline from its own data, only when the Resource has codes.</li>
+      <li>In totals, meta lists each code with the number of rows of the group that carry it; a number under <i>k</i> shows as "&lt; 5".</li>
+    </ol>
+    <h4 class="grp">How it is built</h4>
+    <ol class="dl" start="31">
+      <li>One pure function, in a shared package, works out each field's form per row condition from holders, lines and fields. The source CTE, Check a User and the sentence on saving all use it; it gets a large table of tests, and its result is cached per runner and Resource.</li>
+      <li>In BigQuery, a line with rows <span class="mono">*</span> gives a fixed form; only a line with a row condition becomes a <span class="mono">CASE</span>.</li>
+      <li>Migration: today's public Collections get a Clearance held by All Users granting what colleagues see today; private ones get none.</li>
+    </ol>
+  </div>
+
+  <h2><span class="n">12</span>Still open</h2>
+  <div class="props">
+    <div class="prop"><b class="l">Later</b><p>How the result shows meta · manipulations, next to Notes · existing queries: moved over with today's results, or marked invalid with a migration proposed · the event architecture of the backend, which also refreshes the cache · an application as a concept, and what it may do · knowing that a Resource exists apart from seeing its data, and asking for a Clearance (OP-CO-13).</p></div>
+    <div class="prop"><b class="l">Then</b><p>Prototype pages in <span class="mono">docs/design</span>, then requirements and Defined Terms (Clearance, Classification, Role, not offered), then the build.</p></div>
+  </div>
+</main>
+</body>
+</html>
