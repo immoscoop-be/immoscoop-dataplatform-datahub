@@ -98,10 +98,19 @@ export interface TestResult {
     fields: { field: string; classification: string | null; form: TestForm; by: string | null }[];
     totals: { k: number; by: string }[];
   }[];
+  /** The full names of the Clearances the runner holds. */
+  held?: string[];
+  /** The Groups of the runner that hold a Clearance of the Collection, `.datateam` among them. */
+  through?: string[];
+  /** The User Test ran as, when it started from one User by their ID (DEC-PL-35). */
+  user?: { id: string; name: string; active: boolean };
 }
 
-/** Who Test runs as: a User with their Groups, anyone (no Group: All Users), or an application. */
-export type TestRunner = { user?: string; groups: string[] } | { application: string };
+/**
+ * Who Test runs as: a User with their Groups, anyone (no Group: All Users), or an application; or one User by their ID
+ * alone, whose Groups catalogue asks identity (DEC-PL-35).
+ */
+export type TestRunner = { user?: string; groups: string[] } | { user: string } | { application: string };
 
 /** A change to one Clearance not saved yet, which Test shows (DEC-PL-29). */
 export interface Unsaved {

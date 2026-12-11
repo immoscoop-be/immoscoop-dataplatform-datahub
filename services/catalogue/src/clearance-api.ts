@@ -11,8 +11,9 @@ import {
   type Runner,
 } from '@datahub/contracts/clearance';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { ClassificationChange, ClassificationOutcome, ClearanceChange, ClearanceOutcome, Clearances, HistoryEntry, Label, LabelOutcome, NewClassification } from './clearances.js';
+import { type ClassificationChange, type ClassificationOutcome, type ClearanceChange, type ClearanceOutcome, type Clearances, DATA_ADMIN, type HistoryEntry, type Label, type LabelOutcome, type NewClassification, userRunner } from './clearances.js';
 import type { Collection, Collections } from './collections.js';
+import { IdentityUnavailable, type TestUsers } from './identity.js';
 import { logText } from './log.js';
 import { forbidden, reaches, type Viewer } from './viewer.js';
 
@@ -20,6 +21,8 @@ export interface ClearanceRouteOptions {
   clearances: Clearances;
   collections: Collections;
   viewer: (request: FastifyRequest) => Viewer;
+  /** Who a User of Test is, from identity (DEC-PL-35); absent, Test runs only from Groups and applications. */
+  testUsers?: TestUsers;
 }
 
 const NOT_FOUND = { error: 'not_found', message: 'No such Collection.' };
@@ -136,19 +139,24 @@ export function parseLabels(input: unknown): Label[] | string {
   return labels;
 }
 
-/** Who to test, as a request sends it (FR-PL-29): a User with their Groups, a Group, or an application. */
-export function parseTest(input: unknown): { runner: Runner; changed?: { id: string; holders?: Holder[]; lines?: Line[] } } | string {
+/**
+ * Who to test, as a request sends it (FR-PL-29): a User with their Groups, a Group, or an application; or one User by
+ * their fixed Google ID alone, whose Groups catalogue asks identity (DEC-PL-35).
+ */
+export function parseTest(input: unknown): { runner: Runner | { person: string }; changed?: { id: string; holders?: Holder[]; lines?: Line[] } } | string {
   if (!isObject(input)) return 'Send a JSON object.';
   const wrong = extra(input, ['runner', 'changed']);
   if (wrong) return wrong;
   const raw = input.runner;
-  let runner: Runner;
+  let runner: Runner | { person: string };
   if (isObject(raw) && typeof raw.application === 'string' && Object.keys(raw).length === 1) {
     runner = { application: raw.application };
+  } else if (isObject(raw) && typeof raw.user === 'string' && raw.user.length > 0 && raw.user.length <= 200 && Object.keys(raw).length === 1) {
+    runner = { person: raw.user };
   } else if (isObject(raw) && Array.isArray(raw.groups) && raw.groups.every((one) => typeof one === 'string') && (raw.user === undefined || typeof raw.user === 'string')) {
     runner = { user: (raw.user as string | undefined) ?? '', groups: raw.groups as string[] };
   } else {
-    return 'The runner is { user, groups }, { groups } or { application }.';
+    return 'The runner is { user }, { user, groups }, { groups } or { application }.';
   }
   if (input.changed === undefined) return { runner };
   const changed = input.changed;
@@ -174,7 +182,7 @@ export function parseTest(input: unknown): { runner: Runner; changed?: { id: str
  * anyone sees before Clearance starts for a Collection (DEC-PL-25).
  */
 export async function clearanceRoutes(app: FastifyInstance, options: ClearanceRouteOptions): Promise<void> {
-  const { clearances, collections, viewer } = options;
+  const { clearances, collections, viewer, testUsers } = options;
 
   /** The Collection, if the User sees it and may manage its Clearances; else the answer is sent. */
   async function managed(request: FastifyRequest, reply: FastifyReply, id: string): Promise<Collection | undefined> {
@@ -304,7 +312,21 @@ export async function clearanceRoutes(app: FastifyInstance, options: ClearanceRo
     const input = parseTest(request.body);
     if (typeof input === 'string') return reply.code(400).send({ error: 'invalid_request', message: input });
     if (!(await managed(request, reply, request.params.id))) return reply;
-    return (await clearances.test(request.params.id, input.runner, input.changed)) ?? reply.code(404).send(NOT_FOUND);
+    if (!('person' in input.runner)) return (await clearances.test(request.params.id, input.runner, input.changed)) ?? reply.code(404).send(NOT_FOUND);
+    // One User, by name: their Groups now, from identity; the answer names only those that hold a Clearance here.
+    if (!testUsers) return reply.code(400).send({ error: 'invalid_request', message: 'Test from one User needs identity; send their Groups instead.' });
+    let person: Awaited<ReturnType<TestUsers>>;
+    try {
+      person = await testUsers(input.runner.person);
+    } catch (error) {
+      if (!(error instanceof IdentityUnavailable)) throw error;
+      request.log.error({ err: error }, 'identity did not say who the User of Test is');
+      return reply.code(503).header('retry-after', '30').send({ error: 'temporarily_unavailable', message: 'identity did not say who this User is; try again later.' });
+    }
+    if (!person) return reply.code(404).send({ error: 'unknown_user', message: 'Data Hub does not know this User.' });
+    const runner = userRunner(person.id, person.groups, person.permissions.includes(DATA_ADMIN));
+    const result = await clearances.test(request.params.id, runner, input.changed);
+    return result ? { ...result, user: { id: person.id, name: person.name, active: person.active } } : reply.code(404).send(NOT_FOUND);
   });
 
   /** The Collection of a Resource, if the User may manage its Clearances; else the answer is sent. */

@@ -56,7 +56,7 @@ const app = await buildApp({
   },
   // catalogue says what a Group owns before it is deleted (TR-UM-05).
   owners: createCatalogueOwnerUnits(required('DATAHUB_CATALOGUE_URL'), fetch, metadataIdToken()),
-  // catalogue asks who to notify, and moves its Owner Units, with a Google ID token for identity's own address (DEC-LN-07, TR-UM-04).
+  // catalogue asks who to notify and who a User of Test is, and moves its Owner Units, with a Google ID token for identity's own address (DEC-LN-07, TR-UM-04, DEC-PL-35).
   peopleCallers: createServiceCallerVerifier({ audience: settings.issuer, serviceAccounts: [required('DATAHUB_CATALOGUE_SERVICE_ACCOUNT')] }),
   // query exchanges the Excel key Excel sends for an Access Token (TR-PF-07); Cloud Scheduler asks once a day
   // which keys expire within a month, and catalogue puts the Message (FR-PL-03).

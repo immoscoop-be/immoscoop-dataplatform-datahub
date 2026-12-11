@@ -1,3 +1,4 @@
+import { NotFound } from '../../lib/api.js';
 import type { ClearanceState, ClearanceView, FieldLabel, TestResult, TestRunner } from '../../lib/clearance.js';
 
 /**
@@ -78,9 +79,16 @@ export function creditLeads(): ClearanceState {
   };
 }
 
-/** What catalogue answers to Test, as a holder sees Credit lead funnel: everything for the Data Team, common for the rest. */
+/**
+ * What catalogue answers to Test, as a holder sees Credit lead funnel: everything for the Data Team, common for the rest.
+ * One User by their ID is Sam Example, in Credit team, who holds `.owner` and company; anyone else is unknown.
+ */
 export function testAnswer(runner: TestRunner): TestResult {
-  const datateam = !('application' in runner) && runner.groups.includes('.datateam');
+  if ('user' in runner && !('groups' in runner)) {
+    if (runner.user !== 'u-sam') throw new NotFound('/collections/c-credit/clearance/test');
+    return { ...testAnswer({ groups: ['g-credit'] }), held: ['credit-leads.owner', 'credit-leads.company'], through: ['g-credit'], user: { id: 'u-sam', name: 'Sam Example', active: true } };
+  }
+  const datateam = 'groups' in runner && runner.groups.includes('.datateam');
   const application = 'application' in runner;
   const form = (classification: string | null) => {
     if (datateam) return { form: 'view' as const, by: 'credit-leads.datateam' };

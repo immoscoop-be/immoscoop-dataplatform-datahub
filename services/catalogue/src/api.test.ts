@@ -288,6 +288,13 @@ describe.skipIf(!url)('the routes of Collections', () => {
         resources: createResources(database.db),
         notes: createNotes(database.db),
         clearances: createClearances(database.db, async () => new Map()),
+        // identity, as it tells who a User of Test is: Bo is in Sales and one more Group, Dirk is a Data Admin (DEC-PL-35).
+        async testUsers(userId) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          if (userId === 'u-Bo') return { id: 'u-Bo', name: 'Bo', active: true, groups: ['g-elsewhere', SALES.id], permissions: ['collections.see'] };
+          if (userId === 'u-Dirk') return { id: 'u-Dirk', name: 'Dirk', active: true, groups: [], permissions: ['resources.assign'] };
+          return undefined;
+        },
         serviceCallers: {
           async verify(token) {
             if (token !== 'registry-id-token') {
@@ -2645,8 +2652,20 @@ describe.skipIf(!url)('the routes of Collections', () => {
 
     const tested = await an('POST', `/collections/${id}/clearance/test`, { runner: { groups: [SALES.id] } });
     expect(tested.statusCode).toBe(200);
-    expect(tested.json()).toEqual({ resources: [] });
+    expect(tested.json()).toEqual({ resources: [], held: ['who-sees.sales-be'], through: [SALES.id] });
     expect((await an('POST', `/collections/${id}/clearance/test`, { runner: 'Bo' })).statusCode).toBe(400);
+    // From one User, by their ID alone: catalogue asks identity for their Groups, and never shows them (DEC-PL-35).
+    const asBo = await an('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-Bo' } });
+    expect(asBo.json()).toEqual({ resources: [], held: ['who-sees.sales-be'], through: [SALES.id], user: { id: 'u-Bo', name: 'Bo', active: true } });
+    expect((await an('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-Dirk' } })).json()).toMatchObject({ held: ['who-sees.datateam'], through: ['.datateam'] });
+    expect((await an('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-nobody' } })).json()).toMatchObject({ error: 'unknown_user' });
+    expect((await lu('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-Bo' } })).statusCode).toBe(403);
+    identityDown = true;
+    try {
+      expect((await an('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-Bo' } })).statusCode).toBe(503);
+    } finally {
+      identityDown = false;
+    }
     expect((await an('DELETE', `/collections/${id}/clearances/${clearanceId}`)).statusCode).toBe(200);
 
     expect((await an('POST', `/collections/${id}/classifications`, { name: 'contact-details' })).json().message).toBe('Say whether a new Classification is personal data.');

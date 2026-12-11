@@ -11,6 +11,7 @@ import {
   fullName,
   type HashKind,
   type Holder,
+  holds,
   type Line,
   type MaskPattern,
   nameProblem,
@@ -53,8 +54,15 @@ const EVERYTHING: Line[] = [{ kind: 'grant', resources: { every: true }, rows: [
  * `resources.assign` (the definition of a Data Admin), also holds `.datateam`.
  */
 export function runnerOf(viewer: Viewer): Runner {
-  const dataTeam = viewer.permissions['resources.assign']?.on === true;
-  return { user: viewer.id, groups: dataTeam ? [...viewer.groups, DATA_TEAM_GROUP] : [...viewer.groups] };
+  return userRunner(viewer.id, viewer.groups, viewer.permissions[DATA_ADMIN]?.on === true);
+}
+
+/** The Permission that makes a Data Admin, who holds `.datateam`. */
+export const DATA_ADMIN = 'resources.assign';
+
+/** A User as a runner: with their Groups, and `.datateam` when they are a Data Admin (DEC-PL-17). */
+export function userRunner(user: string, groups: readonly string[], dataAdmin: boolean): Runner {
+  return { user, groups: dataAdmin ? [...groups, DATA_TEAM_GROUP] : [...groups] };
 }
 
 export interface ClearanceView {
@@ -179,6 +187,10 @@ export interface TestResult {
     fields: { field: string; classification: string | null; form: string; by: string | null }[];
     totals: { k: number; by: string }[];
   }[];
+  /** The full names of the Clearances the runner holds. */
+  held: string[];
+  /** The Groups of the runner that hold a Clearance of the Collection, `.datateam` among them: how they reach it. */
+  through: string[];
 }
 
 /** One entry of the Log of a Collection about one Clearance or one Classification (DEC-PL-35). */
@@ -822,6 +834,9 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
               totals: sight.totals.map((one) => ({ k: one.k, by: one.by })),
             };
           }),
+          held: clearances.filter((clearance) => holds(clearance, runner)).map((clearance) => clearance.name),
+          through:
+            'groups' in runner ? runner.groups.filter((group) => clearances.some((clearance) => clearance.holders.some((holder) => 'group' in holder && holder.group === group))) : [],
         };
       });
     },

@@ -99,6 +99,23 @@ describe.skipIf(!url)('who catalogue notifies (DEC-LN-07)', () => {
     await sql`update users set active = true`.execute(database.db);
   });
 
+  it('gives one User with their Groups and Permissions now, for Test from one User (DEC-PL-35)', async () => {
+    const test = (payload: unknown, token = 'catalogue') => app.inject({ method: 'POST', url: '/internal/users/test', headers: { authorization: `Bearer ${token}` }, payload: payload as object });
+    const jan = await test({ user: 'jan' });
+    expect(jan.statusCode).toBe(200);
+    expect(jan.json().user).toMatchObject({ id: 'jan', name: 'Jan Peeters', active: true, groups: ['g-credit', 'g-sales'] });
+    expect(jan.json().user.permissions).not.toContain('resources.assign');
+    expect((await test({ user: 'dirk' })).json().user).toMatchObject({ id: 'dirk', groups: [], permissions: expect.arrayContaining(['resources.assign', 'messages.dataTeam']) });
+    await store.markInactive('an');
+    expect((await test({ user: 'an' })).json().user).toEqual({ id: 'an', name: 'An Claes', active: false, groups: [], permissions: [] });
+    await sql`update users set active = true`.execute(database.db);
+    expect((await test({ user: 'nobody' })).statusCode).toBe(404);
+    expect((await test({ user: 42 })).statusCode).toBe(400);
+    expect((await test({ user: 'jan' }, 'someone')).statusCode).toBe(401);
+    const user = await caller.sign({ sub: 'jan', as: 'admin' });
+    expect((await app.inject({ method: 'POST', url: '/internal/users/test', headers: { authorization: `Bearer ${user}` }, payload: { user: 'jan' } })).statusCode).toBe(401);
+  });
+
   it('answers catalogue only, never an Access Token, and refuses what is no list of IDs', async () => {
     expect((await ask({ groups: ['g-credit'] }, 'someone')).statusCode).toBe(401);
     const user = await caller.sign({ sub: 'jan', as: 'admin' });

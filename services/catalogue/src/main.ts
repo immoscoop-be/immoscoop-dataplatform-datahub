@@ -5,7 +5,7 @@ import { start } from '@datahub/server';
 import { buildApp } from './app.js';
 import { createCollections } from './collections.js';
 import type { CatalogueDatabase } from './database.js';
-import { createGroupMoves, createIdentity, createPeople } from './identity.js';
+import { createGroupMoves, createIdentity, createPeople, createTestUsers } from './identity.js';
 import { createLearning } from './learning.js';
 import { createMail } from './mail.js';
 import { createMessages } from './messages.js';
@@ -66,6 +66,8 @@ const app = await buildApp({
     notes: createNotes(database.db),
     // Clearance ships dark: it decides what someone sees of a Collection only once it started there (DEC-PL-25).
     clearances: createClearances(database.db, (id) => resources.lockedFields(id)),
+    // Test from one User asks identity for their Groups, as catalogue with a Google ID token (DEC-PL-35).
+    testUsers: createTestUsers(identityUrl, idToken),
     // registry tells the exposed tables with a Google ID token for catalogue's own address (TR-SR-01).
     serviceCallers: createServiceCallerVerifier({
       audience: catalogueUrl,

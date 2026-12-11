@@ -44,6 +44,18 @@ export interface Person {
   permissions: string[];
 }
 
+/** One User as Test of Clearance runs as them (FR-PL-29, DEC-PL-35). */
+export interface TestUser {
+  id: string;
+  name: string;
+  /** False once the directory said the account is no longer active (DEC-UM-12): then no Group and no Permission. */
+  active: boolean;
+  /** The Groups of Data Hub they are in now, as their next Access Token carries them (TR-UM-03). */
+  groups: string[];
+  /** The Permissions their Permission group has on (TR-PL-05). */
+  permissions: string[];
+}
+
 /** Why a Refresh Token gives no new Access Token. */
 export type RefreshRefusal = 'unknown' | 'other-client' | 'ended' | 'expired' | 'used-just-now' | 'reused';
 
@@ -112,6 +124,31 @@ export function createStore(db: Kysely<IdentityDatabase>, now: () => Date = () =
     /** Keeps the Groups of a User as they went into their Access Token, at a sign-in or a renewal. */
     async saveGroups(googleId: string, list: string[]): Promise<void> {
       await db.updateTable('users').set({ groups: list }).where('googleId', '=', googleId).execute();
+    },
+
+    /**
+     * One User by their fixed Google ID, with the Groups and the Permissions their next Access Token would carry, for
+     * Test from one User (FR-PL-29, DEC-PL-35); undefined when Data Hub does not know them.
+     */
+    async testUser(googleId: string): Promise<TestUser | undefined> {
+      const row = await db
+        .selectFrom('users')
+        .innerJoin('permissionGroups', 'permissionGroups.id', 'users.permissionGroupId')
+        .select(['users.googleId', 'users.email', 'users.name', 'users.active', 'permissionGroups.permissions'])
+        .where('users.googleId', '=', googleId)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      if (!row.active) return { id: row.googleId, name: row.name, active: false, groups: [], permissions: [] };
+      const permissions = row.permissions as unknown as Record<string, { on?: unknown } | undefined>;
+      return {
+        id: row.googleId,
+        name: row.name,
+        active: true,
+        groups: await groups.groupsOf(row.email),
+        permissions: Object.keys(permissions)
+          .filter((key) => permissions[key]?.on === true)
+          .sort(),
+      };
     },
 
     /** The directory said the account is no longer active (DEC-UM-12): nobody reaches them through a Group any more. */

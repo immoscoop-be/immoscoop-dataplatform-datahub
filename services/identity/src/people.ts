@@ -7,8 +7,9 @@ const MAX = 500;
 
 /**
  * Who catalogue notifies (DEC-LN-03, DEC-LN-07): the Users it names, and the members of the Groups and
- * the Users with the Permissions it names (TR-PL-08) that Data Hub knows, from their last sign-in. Only catalogue asks,
- * with its Google ID token for identity's own address; the route is public to Access Tokens.
+ * the Users with the Permissions it names (TR-PL-08) that Data Hub knows, from their last sign-in. And one User with
+ * their Groups and Permissions, for Test from one User (FR-PL-29, DEC-PL-35). Only catalogue asks, with its Google ID
+ * token for identity's own address; the routes are public to Access Tokens.
  */
 export async function peopleRoutes(app: FastifyInstance, options: { store: Store; callers: ServiceCallerVerifier }): Promise<void> {
   const { store, callers } = options;
@@ -19,7 +20,7 @@ export async function peopleRoutes(app: FastifyInstance, options: { store: Store
       await callers.verify(token);
     } catch (error) {
       request.log.warn({ err: error }, 'a call for people was refused');
-      return reply.code(401).send({ error: 'unauthorized', message: 'Only catalogue asks who to notify.' });
+      return reply.code(401).send({ error: 'unauthorized', message: 'Only catalogue asks about people.' });
     }
   }
 
@@ -33,5 +34,15 @@ export async function peopleRoutes(app: FastifyInstance, options: { store: Store
       return reply.code(400).send({ error: 'invalid_request', message: `Users, groups and Permissions are lists of at most ${MAX} IDs or keys.` });
     }
     return { people: await store.people({ users, groups, permissions }) };
+  });
+
+  // One User as Test of Clearance runs as them: catalogue tests what they see, and names only the Groups that matter (DEC-PL-35).
+  app.post<{ Body: unknown }>('/internal/users/test', { config: { public: true }, onRequest: onlyCatalogue }, async (request, reply) => {
+    const user = ((request.body ?? {}) as Record<string, unknown>).user;
+    if (typeof user !== 'string' || user.length === 0 || user.length > 200) {
+      return reply.code(400).send({ error: 'invalid_request', message: 'Send { user } with the fixed Google ID of one User.' });
+    }
+    const found = await store.testUser(user);
+    return found ? { user: found } : reply.code(404).send({ error: 'not_found', message: 'Data Hub does not know this User.' });
   });
 }

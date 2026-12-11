@@ -86,3 +86,41 @@ export function createPeople(baseUrl: string, idToken: IdTokenSource, request: t
     },
   };
 }
+
+/** One User as identity knows them now, for Test from one User (FR-PL-29, DEC-PL-35). */
+export interface TestUser {
+  id: string;
+  name: string;
+  /** False once their account is no longer active: then no Group and no Permission. */
+  active: boolean;
+  /** The Groups of Data Hub they are in, as their next Access Token carries them. */
+  groups: string[];
+  /** The Permissions their Permission group has on. */
+  permissions: string[];
+}
+
+/** One User by their fixed Google ID; undefined when Data Hub does not know them. */
+export type TestUsers = (userId: string) => Promise<TestUser | undefined>;
+
+/**
+ * Who a User of Test is: their Groups and Permissions now, so that Test runs as them (DEC-PL-35). Asked as catalogue,
+ * with a Google ID token for identity's address; catalogue shows only those of their Groups that hold a Clearance.
+ */
+export function createTestUsers(baseUrl: string, idToken: IdTokenSource, request: typeof fetch = fetch): TestUsers {
+  return async (userId) => {
+    let response: Response;
+    try {
+      response = await request(new URL('/internal/users/test', baseUrl), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await idToken(baseUrl)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ user: userId }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      throw new IdentityUnavailable('identity did not answer', { cause: error });
+    }
+    if (response.status === 404) return undefined;
+    if (!response.ok) throw new IdentityUnavailable(`identity answered ${response.status} for /internal/users/test`);
+    return ((await response.json()) as { user: TestUser }).user;
+  };
+}

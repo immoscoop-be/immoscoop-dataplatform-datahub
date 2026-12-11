@@ -23,6 +23,13 @@ function setup(tab: WhoSeesTab, read: () => Promise<ClearanceState> = async () =
   const identity = {
     group: vi.fn(async (id: string) => ({ id, name: id === 'g-credit' ? 'Credit team' : id, memberCount: 6, managedBy: { id, name: id, isMember: true } })),
     peopleByIds: vi.fn(async () => []),
+    people: vi.fn(async (q: string) =>
+      [
+        { id: 'u-sam', name: 'Sam Example', email: 'sam@example.com' },
+        { id: 'u-kim', name: 'Kim Example', email: 'kim@example.com' },
+        { name: '', email: 'pending@example.com' },
+      ].filter((person) => person.email.startsWith(q.toLowerCase())),
+    ),
   };
   const go = vi.fn();
   render(WhoSees, {
@@ -82,6 +89,25 @@ describe('Who sees a Collection (FR-PL-25)', () => {
     await fireEvent.click(screen.getByRole('menuitem', { name: /^common/ }));
     await waitFor(() => expect(catalogue.labelFields).toHaveBeenCalledWith('r-funnel', [{ field: 'notes', classification: 'common' }]));
     await waitFor(() => expect(catalogue.clearanceState).toHaveBeenCalledTimes(2));
+  });
+
+  it('tests one User picked by name, through the Groups that hold a Clearance here (DEC-PL-35)', async () => {
+    const { catalogue, identity } = setup('test');
+    await screen.findByRole('table', { name: /Credit lead funnel/ });
+    await fireEvent.click(screen.getByRole('radio', { name: 'User' }));
+    expect(screen.getByText('Find a colleague by name to see what they see of Credit leads, from all their Clearances together.')).toBeTruthy();
+    await fireEvent.input(screen.getByLabelText('A User, by name'), { target: { value: 'sa' } });
+    await fireEvent.click(await screen.findByRole('button', { name: /Sam Example/ }));
+    expect(identity.people).toHaveBeenCalledWith('sa');
+    await waitFor(() => expect(catalogue.testClearance).toHaveBeenCalledWith('c-credit', { user: 'u-sam' }, undefined));
+    expect(await screen.findByText('In Credit team, and so in All Users. Holds here: credit-leads.owner, credit-leads.company.')).toBeTruthy();
+    const funnel = screen.getByRole('table', { name: 'Credit lead funnel' });
+    expect(within(funnel).getByText('lead_id · region').closest('tr')?.textContent).toMatch(/viewcredit-leads\.company$/);
+
+    // Someone Data Hub does not know yet.
+    await fireEvent.input(screen.getByLabelText('A User, by name'), { target: { value: 'ki' } });
+    await fireEvent.click(await screen.findByRole('button', { name: /Kim Example/ }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Data Hub does not know Kim Example yet: they have never signed in.');
   });
 
   it('tests every holder on the fields of a Resource, and zooms in on one (FR-PL-29)', async () => {

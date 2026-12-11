@@ -186,7 +186,7 @@
         {:else if tab === 'classifications'}
           <ClassificationList {sees} {catalogue} {ownerUnitName} {go} onlabelled={reload} />
         {:else}
-          <ClearanceTest {sees} {catalogue} {names} {ownerUnitName} start={resource} {unsaved} {go} />
+          <ClearanceTest {sees} {catalogue} {names} {ownerUnitName} findPeople={(q) => identity.people(q)} start={resource} {unsaved} {go} />
         {/if}
       </div>
     </Tabs>
