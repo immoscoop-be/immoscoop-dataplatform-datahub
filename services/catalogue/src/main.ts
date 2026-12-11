@@ -14,6 +14,7 @@ import { createQueryService } from './query.js';
 import { createRegistry } from './registry.js';
 import { createRequests } from './requests.js';
 import { createClearances } from './clearances.js';
+import { createSources } from './sources.js';
 import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 import { createSlackAddresses } from './slack-addresses.js';
@@ -70,6 +71,7 @@ const app = await buildApp({
     testUsers: createTestUsers(identityUrl, idToken),
     // Movements asks identity who joined or left the Groups that hold the Clearances of a Collection (FR-PL-30).
     movements: createMovements(identityUrl, idToken),
+    sources: createSources(database.db),
     // registry tells the exposed tables with a Google ID token for catalogue's own address (TR-SR-01).
     serviceCallers: createServiceCallerVerifier({
       audience: catalogueUrl,

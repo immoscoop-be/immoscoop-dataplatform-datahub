@@ -9,7 +9,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Collection, type CollectionChanges, type Collections, type FolderOutcome, type Movable, NameTaken, NotEmpty, type Viewer } from './collections.js';
 import { type Group, type Identity, IdentityUnavailable, type Movements, type TestUsers } from './identity.js';
 import { clearanceRoutes } from './clearance-api.js';
+import { sourceRoutes } from './source-api.js';
 import type { Clearances } from './clearances.js';
+import type { Sources } from './sources.js';
 import { learningRoutes } from './learning-api.js';
 import type { Learning } from './learning.js';
 import { messageRoutes } from './message-api.js';
@@ -73,6 +75,8 @@ export interface ApiOptions {
   testUsers?: TestUsers;
   /** Who joined or left Groups, from identity (FR-PL-30); absent, Movements is not there. */
   movements?: Movements;
+  /** What query writes a Source CTE from, besides the Sight (TR-SR-56); absent, with clearances, its route is not there. */
+  sources?: Sources;
 }
 
 /** The fields a request may send for a Collection. */
@@ -842,6 +846,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       ...(options.testUsers ? { testUsers: options.testUsers } : {}),
       ...(options.movements ? { movements: options.movements } : {}),
     });
+    // What query writes the Source CTE of a Resource from, for the User who runs (FR-SR-79, DEC-SR-56).
+    if (options.sources) {
+      await sourceRoutes(app, { clearances: options.clearances, sources: options.sources, viewer, seenResource, seesHidden, detail: async (request, id) => typed(request, await resources.detail(id)) });
+    }
   }
 
   // The Notes of a Resource, read by whoever sees it and written by its Owner Unit and the Data Team (DEC-RC-41).

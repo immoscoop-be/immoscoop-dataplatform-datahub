@@ -19,6 +19,7 @@ import { createLearning } from './learning.js';
 import { createMessages } from './messages.js';
 import { createRequests } from './requests.js';
 import { createClearances } from './clearances.js';
+import { createSources } from './sources.js';
 import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 
@@ -308,6 +309,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
             newUsers: asked.allUsers ? [{ day: '2026-12-10', count: 3 }] : [],
           };
         },
+        sources: createSources(database.db),
         serviceCallers: {
           async verify(token) {
             if (token !== 'registry-id-token') {
@@ -1504,6 +1506,42 @@ describe.skipIf(!url)('the routes of Collections', () => {
         ['offers_id', 'An', 'string'],
         ['seller_phone', null, 'string'],
       ]);
+
+      // What query writes the Source CTE of the Resource from, for who runs (FR-SR-79, DEC-SR-56, TR-SR-56). Before
+      // Clearance, what a colleague sees today: the Owner Unit every field, a colleague none of its Hidden Fields.
+      const source = async (who: typeof an) => (await who('GET', `/resources/${offers}/source`)).json().source;
+      const ours = await source(an);
+      expect(ours).toMatchObject({ resource: offers, collectionId: collection.id, started: false, classifications: [] });
+      expect(ours.fullName).toMatch(/offers$/);
+      expect(ours.fields).toEqual([
+        { name: 'offers_id', type: 'STRING' },
+        { name: 'price', type: 'NUMERIC' },
+        { name: 'seller_phone', type: 'STRING' },
+      ]);
+      const forms = (sight: { fields: { field: string; rules: { form: string; rows: unknown[] }[] }[] }) => sight.fields.map((field) => [field.field, field.rules.map((rule) => `${rule.form} ${rule.rows.length}`)]);
+      expect(forms(ours.sight)).toEqual([
+        ['offers_id', ['view 0']],
+        ['price', ['view 0']],
+        ['seller_phone', ['view 0']],
+      ]);
+      const colleagues = await source(bert);
+      expect(colleagues.fields).toEqual([{ name: 'price', type: 'NUMERIC' }]);
+      expect(JSON.stringify(colleagues)).not.toMatch(/offers_id|seller_phone/);
+      expect((await an('GET', '/resources/00000000-0000-4000-8000-000000000000/source')).statusCode).toBe(404);
+
+      // Once Clearance started for its Collection, the Sight comes from its Clearances (TR-PL-11): the Owner Unit holds
+      // `.owner`, a colleague nothing yet, and the names of what they are not offered never leave catalogue.
+      expect((await an('GET', `/collections/${collection.id}/clearance`)).statusCode).toBe(200);
+      await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
+      const started = await source(an);
+      expect(started).toMatchObject({ started: true });
+      expect(started.fields.map((field: { name: string }) => field.name)).toEqual(['offers_id', 'price', 'seller_phone']);
+      expect(started.classifications.map((one: { name: string; mask: string; hash: string }) => [one.name, one.mask, one.hash])).toEqual([
+        ['common', 'everything', 'own'],
+        ['personal-data', 'everything', 'own'],
+      ]);
+      const none = await source(bert);
+      expect(none).toMatchObject({ started: true, fields: [], sight: { fields: [] } });
     });
 
     it('checks what registry sends', () => {
