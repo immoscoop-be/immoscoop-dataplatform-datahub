@@ -20,7 +20,7 @@ Switches of [clearances.html](clearances.html):
 - `?mv=join` and `?mv=leave`: only the members who joined, or who left;
 - `?st=first`: a Collection without Clearances of its own yet; `?st=menu`: the menu that labels a field, open.
 
-Switches of both pages: `?test=square`, `?test=contrast` and `?test=both`, the tests of CL-Q14 on the switch Test, over the governed look of CL-D49. The variants Max chose that look from stay in the address, without a switch: `?look=plain`, `?look=shade` and `?look=rule`.
+Switches of both pages: `?frame=red`, `?frame=orange`, `?frame=ink` and `?frame=navy`, the frame of the page in a solid colour, on the switch Frame; `?test=square`, `?test=contrast` and `?test=both`, the earlier tests, in the address only. All are tests of CL-Q14, over the governed look of CL-D49. The variants Max chose that look from stay in the address, without a switch: `?look=plain`, `?look=shade` and `?look=rule`.
 
 Switches of [clearance.html](clearance.html):
 - `?cl=sales-be`: a Clearance held by a Group, with a row condition (the default);
@@ -189,6 +189,11 @@ CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37. CL-Q7, what the test page is, is d
   - **Square:** no rounded corner in the frame of the page or anything in it; the rail and the panel keep theirs, so the edge of the governed page shows.
   - **High contrast:** a solid frame in place of the glass, darker secondary text, an ink line around the card, the active tab, the chips and the lines, links underlined. It also shows in the dark theme, where the darker frame hardly does.
   - **Both together.**
+
+  Not convinced, Max asked for a strong solid colour on the frame of the page, around the tabs and the card: *"what if we change the bg color to a stronger solid color aka red or something? or orange"*, *"no i mean background of the overlay tabs and stuff"*, *"Can you design it? I would like to see it"*. Drawn on the switch Frame, with ink and navy added by Claude:
+  - The frame solid in red, orange, ink or navy, in both themes; the rail and the panel keep their glass.
+  - On it, the breadcrumb, the title, the line under it and the tabs not chosen turn white; New Clearance turns white with the colour of the frame; the seal turns a white outline. The status chips, the active tab and the card stay as they are.
+  - Claude's concern: red is the urgent colour ([DEC-UX-16](../../principles.md#dec-ux-16)) and orange the colour of a warning, so either would say alarm on every visit, and the red alert box would no longer stand out inside it; ink and navy mean nothing yet. In the dark theme, ink hardly differs from the app around it.
 
 ## What it changes in the docs
 
