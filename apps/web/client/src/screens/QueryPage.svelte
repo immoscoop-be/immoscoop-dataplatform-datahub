@@ -25,6 +25,7 @@
   import { formatted, fromEdaSaid as originSaid, QueryPart } from '../lib/queryPart.svelte.js';
   import { newLensPath, resourcePath } from '../lib/routes.js';
   import NewSetSheet from './NewSetSheet.svelte';
+  import { formSaid, loweringOf, type ResourceSource } from '../lib/sources.js';
   import NotFound from './NotFound.svelte';
   import FindTableSheet from './FindTableSheet.svelte';
   import type { KnownTable } from '../lib/registry.js';
@@ -61,6 +62,7 @@
     hiddenChange,
     onhidden,
     summaryOf,
+    sourceOf,
     findTables,
     layout = 'horizontal',
     onlayout,
@@ -94,6 +96,8 @@
     onhidden?: (id: string, hidden: boolean) => void;
     /** The Summary of a Resource, for Info on its name in the SQL (DEC-UX-372). */
     summaryOf?: (id: string) => Promise<SummaryData>;
+    /** What the User gets of a Resource, for the line of its Source CTE at the top of the SQL (FR-SR-79). */
+    sourceOf?: (id: string) => Promise<ResourceSource | null>;
     /** For a power user, with `queries.outside`: the tables Data Hub knows, to find and add (FR-SR-58). */
     findTables?: (words: string, filter: { layer?: string; project?: string }) => Promise<KnownTable[]>;
     /** The query above the result, or next to it, as the User chose it (DEC-UX-143). */
@@ -239,6 +243,7 @@
     collections: () => collections,
     onran: () => onran(),
     history: true,
+    source: (resource: string) => sourceOf?.(resource) ?? Promise.resolve(null),
     // A run, a preview or an apply shows the result in place of the History.
     reveal: (pane) => {
       if (pane === 'result') tab = 'result';
@@ -505,6 +510,7 @@
     }
     if ((found.editable ?? found.mine)) rows.push(command('rename', 'pencil-simple', t('quick.query.rename'), () => void startRename(), { meta: t('quick.query.rename.meta'), words: t('quick.query.rename.words') }));
     rows.push(command('fold', 'arrows-in-line-vertical', t('quick.query.fold'), () => part.editor?.foldAll(), { meta: t('quick.query.fold.meta'), words: t('quick.query.fold.words') }));
+    // What Data Hub sends to BigQuery, read only, once it reads its Resources through Source CTEs (DEC-UX-446).
     if (own) rows.push(command('format', 'text-align-left', t('quick.query.format'), () => part.editor?.formatSql(), { meta: t('quick.query.format.meta'), keys: mac ? '⇧⌥F' : 'Shift+Alt+F', words: t('quick.query.format.words') }));
     if (writes) rows.push(command('parameter', 'function', t('quick.query.parameter'), () => part.openParameter(null), { meta: t('quick.query.parameter.meta'), words: t('quick.query.parameter.words') }));
     if (own && found.resources.length < 10) rows.push(command('resource', 'plus', t('quick.query.resource'), () => (part.newSet = { mode: 'add', resource: null }), { meta: t('quick.query.resource.meta'), words: t('quick.query.resource.words') }));
@@ -725,6 +731,12 @@
       {/if}
     </div>
     <div class="actions">
+      {#if part.sources && !part.preview && !folded}
+        <!-- With the lines of its Resources, Fold the query stands in the row of the title (DEC-UX-443, DEC-UX-429). -->
+        <button type="button" class="pane-fold" aria-label={t('query.pane.fold')} title={t('query.pane.fold.hint')} onclick={() => fold(true)}
+          ><Icon name={layout === 'sideBySide' ? 'caret-double-left' : 'caret-double-up'} /></button
+        >
+      {/if}
       <span class="layouts" role="group" aria-label={t('query.layout')}>
         {#each [['horizontal', 'rows', t('query.layout.horizontal')], ['sideBySide', 'columns', t('query.layout.sideBySide')]] as const as [option, icon, name] (option)}
           <button type="button" aria-pressed={layout === option} aria-label={name} title={name} onclick={() => onlayout?.(option)}><Icon name={icon} /></button>
@@ -798,9 +810,16 @@
 
   {#if part.broken}
     <!-- A Broken query: Run is off and this names what it misses, and since when (FR-SR-53, DEC-UX-160). -->
+    {@const lowering = part.broken.clearance && editable ? loweringOf(part.broken.clearance, part.broken.name) : null}
     <div class="broken">
       <Callout icon="link-break-fill" tone="urgent">
-        <b>{t('query.broken.title')}</b>
+        {#snippet action()}
+          {#if lowering}
+            <!-- The lowering that lets it run for its User again, in one click; it is never lowered for them (FR-SR-83, DEC-UX-447). -->
+            <Button variant="outline" onclick={() => void part.lower(lowering.source, lowering.field, lowering.form)}>{t('query.lower', { form: formSaid(lowering.form) })}</Button>
+          {/if}
+        {/snippet}
+        <b>{t(part.broken.clearance ? 'query.broken.title.clearance' : 'query.broken.title')}</b>
         {#if clearanceShort(part.broken)}
           <!-- For whoever runs it alone: a field in a form their Clearances do not give now (FR-SR-83). -->
           {clearanceShort(part.broken)}
@@ -940,6 +959,7 @@
     onpreview={part.openPreview}
     onapply={part.apply}
     onmore={() => part.loadHistory(part.history?.at(-1)?.number)}
+    notCleared={(run) => part.notClearedOf(run) !== null}
   />
 {/snippet}
 
@@ -998,6 +1018,9 @@
   .side .divider::before { width: 4px; height: 44px; }
   .divider:hover::before, .divider:focus-visible::before, .dragging .divider::before { background: var(--text-muted); }
   .divider:focus-visible { outline: none; }
+  .pane-fold { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; }
+  .pane-fold:hover { background: var(--tint-active); color: var(--text-primary); }
+  .pane-fold:focus-visible { outline: 2px solid var(--text-secondary); }
   .layouts { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-sub); }
   .layouts button { width: 30px; height: 30px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; }
   .layouts button[aria-pressed='true'] { background: var(--card); color: var(--text-primary); }

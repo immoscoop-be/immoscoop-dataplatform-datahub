@@ -21,6 +21,7 @@
     onpreview,
     onapply,
     onmore,
+    notCleared,
   }: {
     /** The runs read so far, newest first; undefined while they come. */
     runs: readonly Run[] | undefined;
@@ -37,6 +38,8 @@
     onpreview: (run: Run) => void;
     onapply: (run: Run) => void;
     onmore: () => void;
+    /** Whether the User may not see the rows of a run now: it is listed as every run is, saying so (DEC-UX-449). */
+    notCleared?: (run: Run) => boolean;
   } = $props();
 
   const lowest = $derived(runs?.at(-1)?.number ?? 1);
@@ -55,7 +58,7 @@
     {#each runs as run (run.number)}
       <div class="run" class:flash={flash === run.number} data-run={run.number}>
         <span class="number">{t('history.run', { number: run.number })}</span>
-        <span class="meta">{when(run.startedAt)}{#if run.through === 'claude'} · {t('history.throughClaude')}{/if}{#if run.state === 'failed'} · {t('history.failed')}{/if}</span>
+        <span class="meta">{when(run.startedAt)}{#if run.through === 'claude'} · {t('history.throughClaude')}{/if}{#if run.state === 'failed'} · {t('history.failed')}{/if}{#if notCleared?.(run)}{` · ${t('history.notCleared')}`}{/if}</span>
         <span class="acts">
           {#if shown === run.number}
             <span class="pill">{t('history.shown')}</span>

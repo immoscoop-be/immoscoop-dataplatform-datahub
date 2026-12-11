@@ -6,12 +6,13 @@
   import Toast from '@datahub/ui/components/Toast.svelte';
   import MenuButton from '@datahub/ui/containers/MenuButton.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
-  import { t } from '@datahub/ui/foundations/texts.svelte.js';
+  import { t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
   import { ago } from '@datahub/ui/foundations/when.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import CopyButton from '@datahub/ui/primitives/CopyButton.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import type { Page, Run } from '../lib/query.js';
+  import type { Page, Problem, Run } from '../lib/query.js';
+  import { formSaid } from '../lib/sources.js';
   import type { QueryPart } from '../lib/queryPart.svelte.js';
 
   /**
@@ -79,6 +80,8 @@
       </div>
       {#if shown.run.state === 'failed'}
         <p class="empty failed" role="alert"><Icon name="warning-fill" /><span><b>{t('query.failed')}</b> {shown.run.error}</span></p>
+      {:else if part.notClearedOf(shown.run)}
+        {@render notCleared(part.notClearedOf(shown.run) ?? [])}
       {:else if shown.page}
         {@render grid(shown.run, shown.page)}
       {:else if !editable}
@@ -117,6 +120,8 @@
         <Icon name="info" /><span><b>{t('query.expired')}</b> {t('query.expired.text')}</span>
         {#if editable}<Button variant="outline" disabled={part.current !== null && !part.current.runnable} onclick={part.start}>{t('query.runAgain')}</Button>{/if}
       </p>
+    {:else if part.notClearedOf(part.run)}
+      {@render notCleared(part.notClearedOf(part.run) ?? [])}
     {:else if part.page && part.run}
       {@render grid(part.run, part.page)}
     {:else if part.run && !editable}
@@ -132,6 +137,18 @@
     {:else}{t('query.copied.all', { count: part.copied.count, format: part.copied.format.toUpperCase() })}{/if}
   </Toast>
 {/if}
+
+<!-- A result of before the User may not see now: one line in place of its rows, what the run asked more than they see (DEC-UX-449). -->
+{#snippet notCleared(problems: readonly Problem[])}
+  {@const first = problems.find((problem) => problem.kind === 'clearance' && problem.field !== null && problem.asked !== null)}
+  <p class="empty not-cleared">
+    <Icon name="eye-slash" /><span
+      >{#if first && first.kind === 'clearance' && first.field && first.asked}{#each tParts('query.notCleared', { form: formSaid(first.asked) }, { field: first.field }) as piece, index (index)}{#if 'name' in piece}<span
+              class="mono">{piece.name}</span
+            >{:else}{piece.text}{/if}{/each}{:else}{t('query.notCleared.other')}{/if}</span
+    >
+  </p>
+{/snippet}
 
 {#snippet lastResult(of: Run)}
   <p class="last-result">
@@ -173,6 +190,8 @@
   .empty > :global(.icon) { font-size: 22px; color: var(--text-secondary); flex: none; }
   .empty > span { flex: 1; min-width: 200px; }
   .empty b { font-weight: var(--weight-medium); }
+  .not-cleared { color: var(--text-secondary); }
+  .not-cleared .mono { font-family: var(--font-mono); font-size: 12px; }
   .failed > :global(.icon) { color: var(--signal-urgent); }
   /* Why a Run did not run, in place of the result of before (DEC-UX-373) */
   .outcome { display: flex; flex-direction: column; gap: 8px; }

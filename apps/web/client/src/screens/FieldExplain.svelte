@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { At, Suggestion } from '@datahub/ui/components/SqlEditor.svelte';
   import { portal } from '@datahub/ui/foundations/portal.js';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -9,7 +10,18 @@
    * and its descriptions, the Business Description next to the one from dbt, as the suggestions show them (DEC-UX-115);
    * once for each Resource of the query that holds it, and each table outside Data Hub it reads (FR-SR-62). A click elsewhere, Escape, typing or scrolling closes it.
    */
-  let { fields, at, onclose }: { fields: readonly Suggestion[]; at: At; onclose: () => void } = $props();
+  let {
+    fields,
+    at,
+    onclose,
+    more,
+  }: {
+    fields: readonly Suggestion[];
+    at: At;
+    onclose: () => void;
+    /** What follows its descriptions, such as the Classification of a personal field and its form for the User (DEC-UX-450). */
+    more?: Snippet;
+  } = $props();
 
   let box: HTMLDivElement | undefined = $state();
   const WIDTH = 340;
@@ -77,6 +89,7 @@
       <p class="dbt"><OriginTag origin={field.from === 'bigquery' ? 'bigquery' : 'dbt'} /><span>{field.description || '–'}</span></p>
     </div>
   {/each}
+  {#if more}<div class="block">{@render more()}</div>{/if}
 </div>
 
 <style>

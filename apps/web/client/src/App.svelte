@@ -1741,6 +1741,7 @@
                 {collections}
                 nonce={config.styleNonce}
                 {summaryOf}
+                sourceOf={(resource) => catalogue.source(resource)}
                 run={sheetRun?.id === sheet}
                 made={sheetRun?.id === sheet && sheetRun.made}
                 onrun={() => (sheetRun = null)}
@@ -1802,6 +1803,7 @@
                   opened={shown && page.kind === 'query' ? page.run : null}
                   client={queries}
                   {summaryOf}
+                  sourceOf={(resource) => catalogue.source(resource)}
                   findTables={can(permissions, 'queries.outside') ? (words, filter) => registry.findTables(words, filter) : undefined}
                   {collections}
                   nonce={config.styleNonce}

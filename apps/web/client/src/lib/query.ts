@@ -1,4 +1,5 @@
 import type { EdaOrigin } from '@datahub/contracts/eda';
+import type { SourceAsk } from '@datahub/contracts/source-cte';
 import { createCall, Refused } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
@@ -173,7 +174,12 @@ export interface Query {
    * Its Source CTEs, by name: what its SQL reads of each of its Resources, which Data Hub writes before it for whoever
    * runs it (FR-SR-79); null for a query of before them, until it is read again (DEC-SR-55).
    */
-  sources?: { name: string; resource: string }[] | null;
+  sources?: SourceAsk[] | null;
+}
+
+/** The rows of a run its User may not see now: what that run asked more than their Clearances give now (FR-SR-87). */
+export interface NotCleared {
+  notCleared: Problem[];
 }
 
 /** Who else is in a query of a Project now, and who changed its SQL last (OP-UX-99). */
@@ -542,9 +548,14 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
   }
 
   /** The Pre-flight, and whether the query is Broken now: a change that runs makes it work again (FR-SR-53). */
-  async function check(id: string, sql: string, parameters: readonly Parameter[]): Promise<{ preflight: Preflight; broken: Missing | null }> {
-    const body = (await (await call(`${query(id)}/preflight`, { method: 'POST', body: { sql, parameters } })).json()) as { preflight: Preflight; broken?: Missing | null };
-    return { preflight: body.preflight, broken: body.broken ?? null };
+  async function check(id: string, sql: string, parameters: readonly Parameter[]): Promise<{ preflight: Preflight; broken: Missing | null; sources?: SourceAsk[] | null }> {
+    const body = (await (await call(`${query(id)}/preflight`, { method: 'POST', body: { sql, parameters } })).json()) as {
+      preflight: Preflight;
+      broken?: Missing | null;
+      sources?: SourceAsk[] | null;
+    };
+    // Its Source CTEs as they follow the SQL now (FR-SR-79); an older answer leaves them out.
+    return { preflight: body.preflight, broken: body.broken ?? null, ...(body.sources !== undefined ? { sources: body.sources } : {}) };
   }
 
   /** Whether a query is Broken now, when query said so with its answer (FR-SR-53). */
@@ -750,14 +761,22 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
     async lensRequest(id: string, text: string): Promise<QueryRequest> {
       return ((await (await call(`/lenses/${encodeURIComponent(id)}/requests`, { method: 'POST', body: { text } })).json()) as { request: QueryRequest }).request;
     },
-    /** A page of a run, from the same job; null once BigQuery no longer keeps it (DEC-UX-99). */
-    async rows(ref: string, page: number): Promise<Page | null> {
+    /**
+     * A page of a run, from the same job; null once BigQuery no longer keeps it (DEC-UX-99); what that run asked more than
+     * the User gets now, when their Clearances no longer give it, so that its rows are not shown (FR-SR-87).
+     */
+    async rows(ref: string, page: number): Promise<Page | null | NotCleared> {
       try {
         return ((await (await call(`/runs/${encodeURIComponent(ref)}/rows?page=${page}`)).json()) as { page: Page }).page;
       } catch (error) {
         if (error instanceof Refused && error.status === 410) return null;
+        if (error instanceof Refused && error.status === 403 && error.code === 'not_cleared') return { notCleared: (error.body?.problems as Problem[] | undefined) ?? [] };
         throw error;
       }
+    },
+    /** What its Source CTEs ask of each Resource, as the User chose it in their lines (FR-SR-80); answers them as kept. */
+    async changeSources(id: string, sources: readonly SourceAsk[]): Promise<SourceAsk[] | null> {
+      return (((await (await call(query(id), { method: 'PATCH', body: { sources } })).json()) as { query: { sources?: SourceAsk[] | null } | null }).query?.sources ?? null);
     },
   };
 }

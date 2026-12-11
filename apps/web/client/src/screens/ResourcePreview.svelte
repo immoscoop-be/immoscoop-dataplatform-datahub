@@ -141,7 +141,8 @@
     paging = true;
     const found = await client.rows(run.ref, number).catch(() => undefined);
     paging = false;
-    if (found) page = found;
+    // A page turned of a run just shown: its rows are shown to whoever just ran it (FR-SR-87).
+    if (found && !('notCleared' in found)) page = found;
   }
 
   async function send(): Promise<void> {

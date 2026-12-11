@@ -1,4 +1,6 @@
 import type { EdaOrigin } from '@datahub/contracts/eda';
+import type { GrantForm } from '@datahub/contracts/clearance';
+import type { SourceAsk } from '@datahub/contracts/source-cte';
 import type SqlEditor from '@datahub/ui/components/SqlEditor.svelte';
 import type { At, AtCursor, ErrorMark, Explained, ParameterSuggestion, Suggestion, TableSuggestion } from '@datahub/ui/components/SqlEditor.svelte';
 import { formatBigQuery } from '@datahub/ui/components/sqlFormat.js';
@@ -15,6 +17,7 @@ import { PROBE_TEXTS } from './eda.js';
 import { clock, when as whenIn } from './moment.js';
 import { dayOf, describe, formatDay, isFunction, kindOf, lineOf, namesOf } from './parameters.js';
 import type { Missing as Lost, Page, Parameter, ParameterKind, Preflight, Problem, Query, QueryClient, Run, Warning } from './query.js';
+import { type ResourceSource, withForm } from './sources.js';
 
 /**
  * The query and its result (DEC-UX-421): one part, shared by the Query page and the query sheet. The query: its
@@ -50,6 +53,8 @@ export interface QueryPartOptions {
   history?: boolean;
   /** Shows a half of the part where only one shows at a time: Run shows the result, Go to line the query. */
   reveal?: (pane: Pane) => void;
+  /** What the User gets of a Resource, for the line of its Source CTE (FR-SR-79); without it, the lines are not drawn. */
+  source?: (id: string) => Promise<ResourceSource | null>;
 }
 
 /**
@@ -140,6 +145,21 @@ export class QueryPart {
   paging = $state(false);
   /** Its runs, newest first, for its History on the Query page. */
   history = $state<Run[] | undefined>();
+  /**
+   * What its SQL reads of each of its Resources, its Source CTEs, as query keeps them and follows the SQL (FR-SR-79); null
+   * for a query of before them.
+   */
+  sources = $state<SourceAsk[] | null>(null);
+  /** What the User gets of each of its Resources, by ID, for the lines of their Source CTEs; null for one they do not see. */
+  sourceFacts = $state<Record<string, ResourceSource | null>>({});
+  /** The lines of the Resources that are unfolded, by the name of their Source CTE; folded by default (DEC-UX-443). */
+  unfolded = $state<Record<string, boolean>>({});
+  /** Its Source CTEs could not be kept as chosen: the line of the Resource says so. */
+  sourcesFailed = $state(false);
+  /** The runs whose rows the User may not see now, by Query ID, with what each asked more than they get (FR-SR-87). */
+  notCleared = $state<Record<string, Problem[]>>({});
+  /** The fields the User lowered while the query is open, by `source.field`, with the form each asked before. */
+  lowered = $state<Record<string, GrantForm>>({});
   loadingHistory = $state(false);
   /** A run of its history, shown read only, with its result while BigQuery keeps it (OP-UX-27, DEC-UX-99). */
   preview = $state<{ run: Run; page: Page | null; expired: boolean } | null>(null);
@@ -183,6 +203,8 @@ export class QueryPart {
   #reading: Promise<void> = Promise.resolve();
   #windows = 0;
   #sequence = 0;
+  /** Asks the Pre-flight again at once, as after its Source CTEs changed: the SQL itself did not. */
+  #recheck = $state(0);
   /** The SQL of the last Pre-flight asked: a different text was typed. */
   #askedText: string | null = null;
 
@@ -340,6 +362,12 @@ export class QueryPart {
       this.finding = false;
       this.requestOpen = false;
       this.requestText = '';
+      this.sources = null;
+      this.sourceFacts = {};
+      this.unfolded = {};
+      this.sourcesFailed = false;
+      this.notCleared = {};
+      this.lowered = {};
       this.#reading = new Promise((read) => void this.#read(id, read));
     });
 
@@ -348,6 +376,7 @@ export class QueryPart {
     $effect(() => {
       const text = this.sql;
       const values = JSON.parse(JSON.stringify(this.parameters)) as Parameter[];
+      void this.#recheck;
       if (!this.editable) return;
       const typed = !this.atOnce && this.#askedText !== null && text !== this.#askedText;
       if (typed) this.lastTyped = Date.now();
@@ -368,6 +397,8 @@ export class QueryPart {
               this.checked = keyOf(text, values);
               this.checking = false;
               this.brokenNow(result.broken);
+              // Its Source CTEs follow the SQL while the User does not choose their fields (FR-SR-80, OP-SR-29).
+              if (result.sources !== undefined) this.sources = result.sources;
             },
             (error: unknown) => {
               if (asked === this.#sequence) [this.checking, this.checkFailed] = [false, true];
@@ -424,6 +455,8 @@ export class QueryPart {
     }
     this.query = found;
     this.broken = found.broken ?? null;
+    this.sources = found.sources ?? null;
+    void this.#readSources(found);
     this.atOnce = true;
     // It opens formatted, as a click on Format writes it; their own query keeps it through its Pre-flight (DEC-UX-233).
     this.sql = formatted(found.sql);
@@ -464,7 +497,57 @@ export class QueryPart {
     if (this.#loadedId !== id || !this.query) return;
     this.query = { ...found, sql: this.query.sql };
     this.broken = found.broken ?? null;
+    this.sources = found.sources ?? null;
+    void this.#readSources(found);
   }
+
+  /** What the User gets of each Resource of the query, for the lines of their Source CTEs; read once per Resource. */
+  async #readSources(found: Query): Promise<void> {
+    const read = this.#options.source;
+    if (!read || !found.sources) return;
+    const missing = found.resources.filter((resource) => resource.visible && !(resource.id in this.sourceFacts));
+    const got = await Promise.all(
+      missing.map((resource) =>
+        read(resource.id).catch((error: unknown) => {
+          console.error(`What you get of ${resource.displayName} could not be read`, error);
+          return null;
+        }),
+      ),
+    );
+    if (this.#loadedId !== found.id) return;
+    this.sourceFacts = { ...this.sourceFacts, ...Object.fromEntries(missing.map((resource, index) => [resource.id, got[index] ?? null])) };
+  }
+
+  /**
+   * Keeps its Source CTEs as the User chose them in the lines of its Resources (FR-SR-80, FR-SR-81), and asks the
+   * Pre-flight again at once: what runs for whom follows from them (FR-SR-83).
+   */
+  changeSources = async (next: SourceAsk[]): Promise<boolean> => {
+    const before = this.sources;
+    this.sources = next;
+    this.sourcesFailed = false;
+    try {
+      const kept = await this.#options.client().changeSources(this.#options.id(), next);
+      this.sources = kept ?? next;
+      this.atOnce = true;
+      this.#recheck += 1;
+      return true;
+    } catch (error) {
+      console.error('The Source CTEs of the query could not be kept', error);
+      this.sources = before;
+      this.sourcesFailed = true;
+      return false;
+    }
+  };
+
+  /** Lowers a field of a Source CTE to a form the User gets, as the Broken callout and the bar offer (FR-SR-83, DEC-SR-53). */
+  lower = async (source: string, field: string, form: GrantForm): Promise<boolean> => {
+    const was = this.sources?.find((ask) => ask.name === source)?.fields.find((one) => one.field === field)?.form;
+    const kept = await this.changeSources(withForm(this.sources ?? [], source, field, form));
+    const key = `${source}.${field}`;
+    if (kept && was && was !== form) this.lowered = { ...this.lowered, [key]: this.lowered[key] ?? was };
+    return kept;
+  };
 
   /** Changes its Resources in it: "Just add" or "Just take it out" (DEC-UX-287, DEC-UX-289). */
   changeResources = async (resources: string[], next: string): Promise<boolean> => {
@@ -497,7 +580,10 @@ export class QueryPart {
       .finally(() => (this.loadingHistory = false));
   }
 
-  /** A page of a run; null once BigQuery no longer keeps it, undefined when it could not be read. */
+  /**
+   * A page of a run; null once BigQuery no longer keeps it, undefined when it could not be read, or when the User may
+   * not see its rows now, which `notCleared` then says (FR-SR-87).
+   */
   async rowsOf(of: Run, number: number): Promise<Page | null | undefined> {
     this.paging = true;
     const found = await this.#options
@@ -508,8 +594,15 @@ export class QueryPart {
         return undefined;
       });
     this.paging = false;
+    if (found && 'notCleared' in found) {
+      this.notCleared = { ...this.notCleared, [of.ref]: found.notCleared };
+      return undefined;
+    }
     return found;
   }
+
+  /** What a run asked more than the User gets now, when its rows are not shown to them; null when they are (FR-SR-87). */
+  notClearedOf = (run: Run | null | undefined): Problem[] | null => (run ? (this.notCleared[run.ref] ?? null) : null);
 
   /** Turns the result shown to another page. */
   turn = async (number: number): Promise<void> => {
@@ -718,7 +811,8 @@ export class QueryPart {
     const fail = (): void => {
       this.copied = { ...this.copied, key: this.copied.key + 1, format, failed: true };
     };
-    const first = shown.number === 1 ? shown : await this.#options.client().rows(of.ref, 1).catch(() => null);
+    const read = shown.number === 1 ? shown : await this.#options.client().rows(of.ref, 1).catch(() => null);
+    const first = read && 'notCleared' in read ? null : read;
     if (!first) {
       fail();
       return;

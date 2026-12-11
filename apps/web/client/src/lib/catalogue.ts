@@ -8,6 +8,7 @@ import { createCall, NotFound, Refused } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
 import type { Marked } from './query.js';
+import type { ResourceSource } from './sources.js';
 import type { ClassificationView, ClearanceChange, ClearanceState, ClearanceView, Movements, NewClassification, NewClearance, ResourceLabels, TestResult, TestRunner } from './clearance.js';
 
 /** A Resource as catalogue gives it (TR-SR-05). */
@@ -410,6 +411,18 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     },
     async resource(id: string): Promise<ResourceDetail> {
       return ((await (await call(resource(id))).json()) as { resource: ResourceDetail }).resource;
+    },
+    /**
+     * What the User gets of a Resource, for the line of its Source CTE in a query (FR-SR-79, FR-SR-80): its fields with
+     * their types, their own Sight, and the looks of its Classifications; null when they do not see it.
+     */
+    async source(id: string): Promise<ResourceSource | null> {
+      try {
+        return ((await (await call(`${resource(id)}/source`)).json()) as { source: ResourceSource }).source;
+      } catch (error) {
+        if (error instanceof NotFound) return null;
+        throw error;
+      }
     },
     async log(id: string): Promise<LogEntry[]> {
       return ((await (await call(`${resource(id)}/log`)).json()) as { entries: LogEntry[] }).entries;
