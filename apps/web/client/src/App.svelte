@@ -61,6 +61,7 @@
   import AdminUsers from './screens/AdminUsers.svelte';
   import AdminWebhooks from './screens/AdminWebhooks.svelte';
   import AdminWithdrawn from './screens/AdminWithdrawn.svelte';
+  import WhoSees from './screens/clearance/WhoSees.svelte';
   import ChartPage from './screens/ChartPage.svelte';
   import ChartsPanel from './screens/ChartsPanel.svelte';
   import CollectionPage from './screens/CollectionPage.svelte';
@@ -899,6 +900,8 @@
               ? collections?.find((collection) => collection.id === page.id)?.name
               : page.kind === 'folder'
                 ? collections?.find((collection) => collection.id === page.collection)?.folders.find((folder) => folder.id === page.id)?.name
+              : page.kind === 'whoSees'
+                ? t('clearance.title', { collection: collections?.find((collection) => collection.id === page.id)?.name ?? '' })
               : page.kind === 'newCollection'
                 ? t('collections.new')
                 : page.kind === 'newQuery'
@@ -943,6 +946,7 @@
       page.kind === 'resource' ||
       page.kind === 'collection' ||
       page.kind === 'folder' ||
+      page.kind === 'whoSees' ||
       page.kind === 'newCollection' ||
       page.kind === 'newQuery' ||
       page.kind === 'query' ||
@@ -1308,6 +1312,8 @@
       ? page.id
       : page.kind === 'folder'
         ? page.collection
+        : page.kind === 'whoSees'
+        ? page.id
         : page.kind === 'resource'
         ? (opened?.resource?.collectionId ?? undefined)
         : page.kind === 'lens' || page.kind === 'editLens'
@@ -1639,6 +1645,20 @@
         go={(path) => router.go(path)}
         onchanged={refresh}
         onmove={move}
+      />
+    {:else if page.kind === 'whoSees'}
+      <!-- Who sees a Collection (FR-PL-25): by its address only, while Clearance ships dark (OP-UX-175). -->
+      <WhoSees
+        id={page.id}
+        tab={page.tab}
+        open={page.open}
+        making={page.making ?? false}
+        resource={page.resource}
+        collection={collections?.find((collection) => collection.id === page.id)}
+        {catalogue}
+        {identity}
+        groups={(groups ?? []).filter((group) => group.isMember).map(({ id, name }) => ({ id, name }))}
+        go={(path) => router.go(path)}
       />
     {:else if page.kind === 'me'}
       <MyPage

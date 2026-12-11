@@ -233,6 +233,9 @@
     } else if (spot === 'columns' || spot === 'eda' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
       tab = spot;
       part = 'summary';
+    } else if (spot === 'classifications') {
+      tab = 'columns';
+      part = 'summary';
     } else {
       tab = 'overview';
       part = spot ?? 'summary';

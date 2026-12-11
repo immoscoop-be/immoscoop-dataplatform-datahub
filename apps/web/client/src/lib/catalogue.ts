@@ -8,6 +8,7 @@ import { createCall, NotFound, Refused } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
 import type { Marked } from './query.js';
+import type { ClassificationView, ClearanceChange, ClearanceState, ClearanceView, NewClassification, NewClearance, ResourceLabels, TestResult, TestRunner } from './clearance.js';
 
 /** A Resource as catalogue gives it (TR-SR-05). */
 export interface Resource {
@@ -546,6 +547,45 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     /** Takes a Resource out of its Collection: only the Data Team may (FR-CO-14). */
     async removeResource(id: string): Promise<void> {
       await call(`${resource(id)}/collection`, { method: 'DELETE' });
+    },
+    /** Who sees a Collection: its Clearances, Classifications and the labels of its fields (FR-PL-25, TR-PL-14). */
+    async clearanceState(id: string): Promise<ClearanceState> {
+      return (await (await call(`${collection(id)}/clearance`)).json()) as ClearanceState;
+    },
+    /** A new Clearance (FR-PL-28); refused with `problems` when its lines break the rules of a Clearance (TR-PL-12). */
+    async createClearance(id: string, input: NewClearance): Promise<ClearanceView> {
+      return ((await (await call(`${collection(id)}/clearances`, { method: 'POST', body: input })).json()) as { clearance: ClearanceView }).clearance;
+    },
+    /** Changes its name, description, holders or lines (FR-PL-26); catalogue logs every change. */
+    async changeClearance(id: string, clearanceId: string, change: ClearanceChange): Promise<ClearanceView> {
+      return ((await (await call(`${collection(id)}/clearances/${encodeURIComponent(clearanceId)}`, { method: 'PATCH', body: change })).json()) as { clearance: ClearanceView }).clearance;
+    },
+    async removeClearance(id: string, clearanceId: string): Promise<void> {
+      await call(`${collection(id)}/clearances/${encodeURIComponent(clearanceId)}`, { method: 'DELETE' });
+    },
+    /** A new Classification, empty (FR-PL-31). */
+    async createClassification(id: string, input: NewClassification): Promise<ClassificationView> {
+      return ((await (await call(`${collection(id)}/classifications`, { method: 'POST', body: input })).json()) as { classification: ClassificationView }).classification;
+    },
+    async changeClassification(id: string, name: string, change: Partial<NewClassification>): Promise<ClassificationView> {
+      return ((await (await call(`${collection(id)}/classifications/${encodeURIComponent(name)}`, { method: 'PATCH', body: change })).json()) as { classification: ClassificationView })
+        .classification;
+    },
+    /** Deletes an empty Classification that is not fixed (FR-PL-20). */
+    async removeClassification(id: string, name: string): Promise<void> {
+      await call(`${collection(id)}/classifications/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    },
+    /** Gives fields of a Resource their Classification, null for Not Offered (FR-PL-32). */
+    async labelFields(id: string, labels: readonly { field: string; classification: string | null }[]): Promise<{ resource: ResourceLabels; started: boolean }> {
+      return (await (await call(`${resource(id)}/classifications`, { method: 'PUT', body: { labels } })).json()) as { resource: ResourceLabels; started: boolean };
+    },
+    /** Its Owner confirms the Classifications of a Resource, the suggestions of Data Hub among them (DEC-PL-25). */
+    async confirmFields(id: string): Promise<{ resource: ResourceLabels; started: boolean }> {
+      return (await (await call(`${resource(id)}/classifications/confirm`, { method: 'POST' })).json()) as { resource: ResourceLabels; started: boolean };
+    },
+    /** What someone sees of a Collection, with a change to one Clearance not saved yet (FR-PL-29). */
+    async testClearance(id: string, runner: TestRunner, changed?: { id: string; holders?: unknown; lines?: unknown }): Promise<TestResult> {
+      return (await (await call(`${collection(id)}/clearance/test`, { method: 'POST', body: changed ? { runner, changed } : { runner } })).json()) as TestResult;
     },
   };
 }

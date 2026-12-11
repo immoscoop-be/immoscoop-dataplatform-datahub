@@ -17,7 +17,11 @@ export type Talk = { readonly messages?: true; readonly message?: string };
  * A spot on the page of a Resource, at an address of its own after it (DEC-CL-19, DEC-UX-274): a tab, or a part of
  * its Overview. A link from Claude opens the part that a step of the Owner Journey writes, such as its Notes.
  */
-export const RESOURCE_SPOTS = ['columns', 'eda', 'lineage', 'history', 'preview', 'summary', 'description', 'behaviour', 'gaps', 'querying', 'entities', 'maturity', 'changes', 'danger'] as const;
+/**
+ * The spots of a Resource; `classifications` is the tab Columns in the mode of its Owner, labelling each field with a
+ * Classification (FR-PL-32, DEC-UX-442): reached by its address only while Clearance ships dark.
+ */
+export const RESOURCE_SPOTS = ['columns', 'classifications', 'eda', 'lineage', 'history', 'preview', 'summary', 'description', 'behaviour', 'gaps', 'querying', 'entities', 'maturity', 'changes', 'danger'] as const;
 export type ResourceSpot = (typeof RESOURCE_SPOTS)[number];
 
 /** The tabs of the page of the first EDA (DEC-UX-321), whose old addresses lead to the tab EDA (DEC-ED-114). */
@@ -123,8 +127,16 @@ export type Route =
   | { readonly kind: 'admin'; readonly tool: AdminTool; readonly section: Section; readonly user?: string }
   /** A chart of semgraph, in Charts, its gallery (FR-CH-06). */
   | { readonly kind: 'chart'; readonly id: string; readonly section: Section }
+  /**
+   * Who sees a Collection (FR-PL-25), in the section Collections, on one of its tabs; a Clearance or Classification
+   * opened inside its tab, or a new one being made (DEC-UX-438); Test on one Resource (FR-PL-29).
+   */
+  | { readonly kind: 'whoSees'; readonly id: string; readonly tab: WhoSeesTab; readonly open?: string; readonly making?: true; readonly resource?: string; readonly section: Section }
   | { readonly kind: 'redirect'; readonly to: string }
   | { readonly kind: 'notFound' };
+
+/** The tabs of Who sees a Collection that are built; Movements waits for its route (FR-PL-30). */
+export type WhoSeesTab = 'clearances' | 'classifications' | 'test';
 
 export const HOME = '/collections';
 export const myPagePath = (tab: MyPageTab): string => (tab === 'profile' ? '/me' : `/me/${tab}`);
@@ -146,6 +158,16 @@ export const collectionPath = (id: string): string => `/collections/${encodeURIC
 export const NEW_COLLECTION = '/collections/new';
 /** A folder of a Collection, at an address under it (FR-CO-38). */
 export const folderPath = (collection: string, id: string): string => `${collectionPath(collection)}/folders/${encodeURIComponent(id)}`;
+/** Who sees a Collection, on a tab (FR-PL-25). */
+export const whoSeesPath = (collection: string, tab: WhoSeesTab = 'clearances'): string => `${collectionPath(collection)}/clearance${tab === 'clearances' ? '' : `/${tab}`}`;
+/** One Clearance of a Collection, inside the tab Clearances, or a new one (DEC-UX-438). */
+export const clearancePath = (collection: string, id: string | 'new'): string =>
+  id === 'new' ? `${collectionPath(collection)}/clearance/new-clearance` : `${collectionPath(collection)}/clearance/clearances/${encodeURIComponent(id)}`;
+/** One Classification of a Collection, inside the tab Classifications, or a new one; `new` is a name a Classification may have. */
+export const classificationPath = (collection: string, name: string | null): string =>
+  name === null ? `${collectionPath(collection)}/clearance/new-classification` : `${collectionPath(collection)}/clearance/classifications/${encodeURIComponent(name)}`;
+/** The tab Test of Who sees a Collection, on one Resource. */
+export const clearanceTestPath = (collection: string, resource?: string): string => `${whoSeesPath(collection, 'test')}${resource ? `?${new URLSearchParams({ resource })}` : ''}`;
 export const NEW_QUERY = '/query/new';
 export const queryPath = (id: string): string => `/query/${encodeURIComponent(id)}`;
 /** The history of a query, at one of its runs or at all of them, as the panel opens it (DEC-UX-74). */
@@ -383,6 +405,27 @@ export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_
   if (editing) {
     try {
       return { kind: 'editLens', id: decodeURIComponent(editing), section: collections };
+    } catch {
+      return { kind: 'notFound' };
+    }
+  }
+  // Who sees a Collection (FR-PL-25): its tabs, one Clearance or Classification inside its tab, or a new one.
+  const [, seen, seenRest] = /^\/collections\/([^/]+)\/clearance(\/.*)?$/.exec(clean) ?? [];
+  if (seen) {
+    try {
+      const id = decodeURIComponent(seen);
+      const rest = seenRest ?? '';
+      const [, opened, openedName] = /^\/(clearances|classifications)\/([^/]+)$/.exec(rest) ?? [];
+      if (rest === '') return { kind: 'whoSees', id, tab: 'clearances', section: collections };
+      if (rest === '/classifications') return { kind: 'whoSees', id, tab: 'classifications', section: collections };
+      if (rest === '/test') {
+        const resource = asked.get('resource');
+        return { kind: 'whoSees', id, tab: 'test', ...(resource ? { resource } : {}), section: collections };
+      }
+      if (rest === '/new-clearance') return { kind: 'whoSees', id, tab: 'clearances', making: true, section: collections };
+      if (rest === '/new-classification') return { kind: 'whoSees', id, tab: 'classifications', making: true, section: collections };
+      if (opened && openedName) return { kind: 'whoSees', id, tab: opened === 'clearances' ? 'clearances' : 'classifications', open: decodeURIComponent(openedName), section: collections };
+      return { kind: 'notFound' };
     } catch {
       return { kind: 'notFound' };
     }

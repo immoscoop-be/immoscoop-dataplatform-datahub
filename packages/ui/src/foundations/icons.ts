@@ -227,6 +227,14 @@ import arrowClockwise from '@phosphor-icons/core/assets/regular/arrow-clockwise.
 // A Note written by Claude, where it came from (DEC-UX-423).
 import sparkle from '@phosphor-icons/core/assets/regular/sparkle.svg?raw';
 
+// Clearance (DEC-UX-437 to DEC-UX-442): a Classification, personal data, the holders of a Clearance and its forms.
+import fingerprintSimple from '@phosphor-icons/core/assets/regular/fingerprint-simple.svg?raw';
+import eyeClosed from '@phosphor-icons/core/assets/regular/eye-closed.svg?raw';
+import flask from '@phosphor-icons/core/assets/regular/flask.svg?raw';
+import buildingsFill from '@phosphor-icons/core/assets/fill/buildings-fill.svg?raw';
+import databaseFill from '@phosphor-icons/core/assets/fill/database-fill.svg?raw';
+import userFill from '@phosphor-icons/core/assets/fill/user-fill.svg?raw';
+
 export const ICONS = {
   'signpost-fill': signpostFill,
   'arrows-in-simple': arrowsInSimple,
@@ -444,6 +452,12 @@ export const ICONS = {
   'squares-four': squaresFour,
   'arrow-clockwise': arrowClockwise,
   sparkle,
+  'fingerprint-simple': fingerprintSimple,
+  'eye-closed': eyeClosed,
+  flask,
+  'buildings-fill': buildingsFill,
+  'database-fill': databaseFill,
+  'user-fill': userFill,
 } as const;
 
 export type IconName = keyof typeof ICONS;
