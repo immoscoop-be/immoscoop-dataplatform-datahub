@@ -20,7 +20,7 @@ Switches of [clearances.html](clearances.html):
 - `?mv=join` and `?mv=leave`: only the members who joined, or who left;
 - `?st=first`: a Collection without Clearances of its own yet; `?st=menu`: the menu that labels a field, open.
 
-Switches of both pages: `?frame=red`, `?frame=orange`, `?frame=ink` and `?frame=navy`, the frame of the page in a solid colour, on the switch Frame; `?test=square`, `?test=contrast` and `?test=both`, the earlier tests, in the address only. All are tests of CL-Q14, over the governed look of CL-D49. The variants Max chose that look from stay in the address, without a switch: `?look=plain`, `?look=shade` and `?look=rule`.
+Switches of both pages, all tests of CL-Q14 over the governed look of CL-D49: on the switch at the bottom, Title, `?bar=apart`, the title in a panel of its own, apart from the content, and Colour, `?frame=red`, `?frame=orange`, `?frame=ink` and `?frame=navy`, a solid colour on the frame of the page or, with the title apart, on the title panel alone. In the address only: `?test=square`, `?test=contrast` and `?test=both`, the earlier tests, and the variants Max chose the look from, `?look=plain`, `?look=shade` and `?look=rule`.
 
 Switches of [clearance.html](clearance.html):
 - `?cl=sales-be`: a Clearance held by a Group, with a row condition (the default);
@@ -194,6 +194,11 @@ CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37. CL-Q7, what the test page is, is d
   - The frame solid in red, orange, ink or navy, in both themes; the rail and the panel keep their glass.
   - On it, the breadcrumb, the title, the line under it and the tabs not chosen turn white; New Clearance turns white with the colour of the frame; the seal turns a white outline. The status chips, the active tab and the card stay as they are.
   - Claude's concern: red is the urgent colour ([DEC-UX-16](../../principles.md#dec-ux-16)) and orange the colour of a warning, so either would say alarm on every visit, and the red alert box would no longer stand out inside it; ink and navy mean nothing yet. In the dark theme, ink hardly differs from the app around it.
+
+  Max then had another idea (in Dutch, translated): *"Say, another idea: the title on a background entirely of its own, so that, just as the bar on the left is apart from the right, the title bar is apart from the content; then we can isolate the colour to the background of the title. Try it please?"* Drawn on the switch Title, with Colour:
+  - **Apart:** the breadcrumb, the head and the status row in a panel of their own, above the panel with the tabs and the card, with the same gap as between the panel of the Collections and the main area. The title panel stays put; the content scrolls under it.
+  - **The colour on the title panel alone:** the tabs and the card keep the glass, a shade darker as in CL-D49, so the colour no longer surrounds everything you read.
+  - Without a colour, the split alone already sets the page apart. With one, ink now shows in the dark theme too, as a panel of its own.
 
 ## What it changes in the docs
 

@@ -4,7 +4,9 @@
   docs/design/staging so that the builder turns it into decisions and screens (README.md next to this file, and the
   concept it follows in concept.html). Not a screen of docs/design/screens yet.
   Laid out as the page of a Resource: a head, a status row and tabs, at the request of Max. It is a governed page, and
-  shows it: the look is drawn in variants, on the switch Look (?look=plain, shade, seal, rule).
+  shows it: darker, with the seal. Tests for more, on the switch at the bottom: Title, together with the content or apart
+  in a panel of its own (?bar=apart), and Colour, a solid colour on the frame or, apart, on the title panel alone
+  (?frame=red, orange, ink or navy).
   - Clearances: one table, People apart from Applications; a row opens the Clearance (clearance.html).
   - Classifications: each with personal data, how it looks masked and hashed, its fields and the Clearances that name
     it; under them the fields not offered yet, each with the menu that labels it.
@@ -151,19 +153,36 @@
   body[data-frame="orange"] { --frame: var(--fr-orange); }
   body[data-frame="ink"] { --frame: var(--fr-ink); }
   body[data-frame="navy"] { --frame: var(--fr-navy); }
-  body[data-frame]:not([data-frame="none"]) .main { background: var(--frame) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-  body[data-frame]:not([data-frame="none"]) .main > .breadcrumb,
-  body[data-frame]:not([data-frame="none"]) .main > .breadcrumb a { color: rgba(255,255,255,.78); }
-  body[data-frame]:not([data-frame="none"]) .main > .gov-head .page-title,
-  body[data-frame]:not([data-frame="none"]) .main > .gov-head .gov-title-icon { color: #FFFFFF; }
-  body[data-frame]:not([data-frame="none"]) .main > .gov-head .meta { color: rgba(255,255,255,.82); }
-  body[data-frame]:not([data-frame="none"]) .main > .gov-head .btn-primary { background: #FFFFFF; color: var(--frame); }
-  body[data-frame]:not([data-frame="none"]) .main > .gov-head .btn-primary i { color: var(--frame); }
-  body[data-frame]:not([data-frame="none"]) .main > .status-row .gov-seal { background: rgba(255,255,255,.14); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
-  body[data-frame]:not([data-frame="none"]) .main > .status-row .gov-seal i { color: #FFFFFF; }
-  body[data-frame]:not([data-frame="none"]) .main > .tabs .tab:not(.on) { color: rgba(255,255,255,.86); }
-  body[data-frame]:not([data-frame="none"]) .main > .tabs .tab:not(.on):hover { background: rgba(255,255,255,.12); }
-  body[data-frame]:not([data-frame="none"]) .main > .tabs .tab:not(.on) .count { background: rgba(255,255,255,.18); color: #FFFFFF; }
+  body[data-frame]:not([data-frame="none"]):not([data-bar="apart"]) .main { background: var(--frame) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .breadcrumb,
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .breadcrumb a { color: rgba(255,255,255,.78); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .page-title,
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .gov-title-icon { color: #FFFFFF; }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .meta { color: rgba(255,255,255,.82); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .btn-primary { background: #FFFFFF; color: var(--frame); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .btn-primary i { color: var(--frame); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .status-row .gov-seal { background: rgba(255,255,255,.14); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .status-row .gov-seal i { color: #FFFFFF; }
+  body[data-frame]:not([data-frame="none"]):not([data-bar="apart"]) .gov-body > .tabs .tab:not(.on) { color: rgba(255,255,255,.86); }
+  body[data-frame]:not([data-frame="none"]):not([data-bar="apart"]) .gov-body > .tabs .tab:not(.on):hover { background: rgba(255,255,255,.12); }
+  body[data-frame]:not([data-frame="none"]):not([data-bar="apart"]) .gov-body > .tabs .tab:not(.on) .count { background: rgba(255,255,255,.18); color: #FFFFFF; }
+  /* Test of 2026-12-11, at the request of Max: the title in a panel of its own, apart from the content, as the panel of
+     the Collections is apart from the main area; the colour then goes on the title panel alone. The title panel stays
+     put and the content scrolls under it, as the rail and the panel do */
+  :root body[data-bar="apart"] .main { background: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    padding: 0; border-radius: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--space-gap); }
+  body[data-bar="apart"] .gov-bar, body[data-bar="apart"] .gov-body { border-radius: var(--radius-xl); background: linear-gradient(var(--gov-shade), var(--gov-shade)), var(--surface-glass); }
+  html[data-bg] body[data-bar="apart"] .gov-bar, html[data-bg] body[data-bar="apart"] .gov-body { -webkit-backdrop-filter: var(--blur-frame); backdrop-filter: var(--blur-frame); }
+  body[data-bar="apart"] .gov-bar { flex-shrink: 0; padding: 18px 30px 20px; }
+  body[data-bar="apart"] .gov-bar > .gov-head { margin-top: 6px; }
+  body[data-bar="apart"] .gov-body { flex: 1; min-height: 0; overflow: auto; padding: 22px 30px 26px; }
+  body[data-bar="apart"] .gov-body > .tabs { margin-top: 0; }
+  body[data-bar="apart"][data-test~="contrast"] .gov-bar, body[data-bar="apart"][data-test~="contrast"] .gov-body { background: #E2DDD6; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  [data-theme="dark"] body[data-bar="apart"][data-test~="contrast"] .gov-bar, [data-theme="dark"] body[data-bar="apart"][data-test~="contrast"] .gov-body { background: #141210; }
+  html body[data-bar="apart"][data-frame]:not([data-frame="none"]) .gov-bar { background: var(--frame); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .proto-switch.look .seg-set { display: inline-flex; gap: 2px; }
+  .proto-switch.look .meta + .seg-set { margin-right: 8px; }
+  .proto-switch.look .seg-set:last-child { margin-right: 0; }
   .cl-ov td { vertical-align: top; }
   .cl-ov tr.row { cursor: pointer; }
   .cl-ov tr.row:hover td { background: var(--tint-hover); }
@@ -308,6 +327,7 @@
  </div>
 </aside>
 <main class="main">
+<div class="gov-bar">
 <div class="breadcrumb">Collections › <a href="../../screens/collection-overview.html?role=owner">Credit leads</a></div>
 <div class="gov-head">
  <div><h1 class="page-title"><i class="ph-fill ph-shield-check gov-title-icon" aria-hidden="true"></i>Who sees Credit leads</h1>
@@ -320,6 +340,8 @@
  <span class="status"><i class="ph ph-fingerprint-simple"></i>3 Classifications of personal data</span>
  <button class="status" type="button" data-go="tabs:classifications" style="border:0;cursor:pointer;font-family:var(--font-family)"><i class="ph ph-eye-closed"></i>2 fields not offered yet</button>
 </div>
+</div>
+<div class="gov-body">
 <div class="tabs" data-group="tabs" role="tablist">
  <button class="tab on" data-target="clearances" role="tab" aria-selected="true">Clearances<span class="count">8</span></button>
  <button class="tab" data-target="classifications" role="tab" aria-selected="false">Classifications<span class="count">4</span></button>
@@ -622,10 +644,11 @@
  <p class="meta" data-pane-group="st" data-pane="first" hidden>No Group holds a Clearance of Credit leads yet.</p>
 </div>
 </div>
+</div>
 </main>
 </div>
 <div class="proto-switch" data-group="st" role="tablist" aria-label="Prototype: which state"><span class="meta">Prototype</span><button class="seg on" data-target="all" role="tab" aria-selected="true">Credit leads</button><button class="seg" data-target="first" role="tab" aria-selected="false">No Clearances yet</button><button class="seg" data-target="menu" role="tab" aria-selected="false" data-go="tabs:classifications">Label menu open</button></div>
-<div class="proto-switch look" data-group="frame" role="tablist" aria-label="Prototype: the colour of the frame"><span class="meta">Frame</span><button class="seg on" data-target="none" role="tab" aria-selected="true">As decided</button><button class="seg" data-target="red" role="tab" aria-selected="false">Red</button><button class="seg" data-target="orange" role="tab" aria-selected="false">Orange</button><button class="seg" data-target="ink" role="tab" aria-selected="false">Ink</button><button class="seg" data-target="navy" role="tab" aria-selected="false">Navy</button></div><div data-group="test" hidden><button class="seg on" data-target="none" role="tab" aria-selected="true">Rounded</button><button class="seg" data-target="square" role="tab" aria-selected="false">Square</button><button class="seg" data-target="contrast" role="tab" aria-selected="false">High contrast</button><button class="seg" data-target="both" role="tab" aria-selected="false">Square, high contrast</button></div>
+<div class="proto-switch look"><span class="meta">Title</span><span class="seg-set" data-group="bar" role="tablist" aria-label="Prototype: the title together with the content, or apart"><button class="seg on" data-target="together" role="tab" aria-selected="true">Together</button><button class="seg" data-target="apart" role="tab" aria-selected="false">Apart</button></span><span class="meta">Colour</span><span class="seg-set" data-group="frame" role="tablist" aria-label="Prototype: the colour"><button class="seg on" data-target="none" role="tab" aria-selected="true">None</button><button class="seg" data-target="red" role="tab" aria-selected="false">Red</button><button class="seg" data-target="orange" role="tab" aria-selected="false">Orange</button><button class="seg" data-target="ink" role="tab" aria-selected="false">Ink</button><button class="seg" data-target="navy" role="tab" aria-selected="false">Navy</button></span></div><div data-group="test" hidden><button class="seg on" data-target="none" role="tab" aria-selected="true">Rounded</button><button class="seg" data-target="square" role="tab" aria-selected="false">Square</button><button class="seg" data-target="contrast" role="tab" aria-selected="false">High contrast</button><button class="seg" data-target="both" role="tab" aria-selected="false">Square, high contrast</button></div><div data-group="look" hidden><button class="seg" data-target="plain">As now</button><button class="seg" data-target="shade">Darker</button><button class="seg" data-target="seal">Darker and seal</button><button class="seg" data-target="rule">Ink line and seal</button></div>
 <script>
   window.QUICK = {
     group: 'Who sees Credit leads',
@@ -639,6 +662,8 @@
     ],
   };
   document.querySelectorAll('[data-group="frame"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.frame = b.dataset.target; }));
+  document.querySelectorAll('[data-group="bar"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.bar = b.dataset.target; }));
+  document.querySelectorAll('[data-group="look"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.look = b.dataset.target; }));
   document.querySelectorAll('[data-group="test"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.test = b.dataset.target === 'both' ? 'square contrast' : b.dataset.target; }));
 </script>
 <script src="../../screens/app.js"></script>
