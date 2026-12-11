@@ -360,6 +360,70 @@ export function collectionSlug(name: string): string {
 /** The full name, as people read it: `credit-leads.sales-be`. */
 export const fullName = (collectionName: string, name: string): string => `${collectionSlug(collectionName)}.${name}`;
 
+/**
+ * The personal Classifications the grants of these lines give in some form (FR-PL-27, DEC-PL-15): one a grant names, by
+ * its name or as personal, or does not except when it grants every field; and the Classification of a field that a grant
+ * of one Resource names, as `classificationOf` tells it. A block and a line in totals open nothing.
+ */
+export function personalGranted(
+  lines: readonly Line[],
+  personal: readonly string[],
+  classificationOf: (resource: string, field: string) => string | null,
+): Set<string> {
+  const granted = new Set<string>();
+  for (const line of lines) {
+    if (line.kind !== 'grant') continue;
+    const only = 'only' in line.fields ? line.fields.only : null;
+    const except = 'every' in line.fields ? (line.fields.except ?? []) : [];
+    const names = (list: readonly FieldItem[], name: string) => list.some((item) => ('classification' in item && item.classification === name) || 'personal' in item);
+    for (const name of personal) {
+      if (only ? names(only, name) : !names(except, name)) granted.add(name);
+    }
+    if ('resource' in line.resources) {
+      for (const item of only ?? []) {
+        if (!('field' in item)) continue;
+        const name = classificationOf(line.resources.resource, item.field);
+        if (name !== null && personal.includes(name)) granted.add(name);
+      }
+    }
+  }
+  return granted;
+}
+
+/** Whether a holder reaches wide: All Users, or an application (FR-PL-27). */
+export const holdsWide = (holder: Holder): boolean => 'allUsers' in holder || 'application' in holder;
+
+/** What a save opens of personal data, and to whom: the personal Classifications in the order of the Collection. */
+export interface PersonalOpening {
+  classifications: string[];
+  reach: 'allUsers' | 'applications' | 'holders';
+  applications: string[];
+}
+
+/**
+ * What a save of a Clearance opens of personal data (DEC-PL-15, FR-PL-27), null when nothing: the personal
+ * Classifications its grants give and did not give before, a new Clearance giving none before; and every one they give
+ * once All Users or an application comes to hold it. Whether this reaches All Users or an application is what the save
+ * asks to confirm; the Data Team is told of every opening.
+ */
+export function personalOpening(
+  before: Pick<Clearance, 'holders' | 'lines'> | null,
+  after: Pick<Clearance, 'holders' | 'lines'>,
+  personal: readonly string[],
+  classificationOf: (resource: string, field: string) => string | null,
+): PersonalOpening | null {
+  const now = personalGranted(after.lines, personal, classificationOf);
+  if (now.size === 0) return null;
+  const was = before ? personalGranted(before.lines, personal, classificationOf) : new Set<string>();
+  const held = new Set((before?.holders ?? []).map((holder) => JSON.stringify(holder)));
+  const widened = after.holders.some((holder) => holdsWide(holder) && !held.has(JSON.stringify(holder)));
+  const classifications = personal.filter((name) => now.has(name) && (widened || !was.has(name)));
+  if (classifications.length === 0) return null;
+  const applications = after.holders.flatMap((holder) => ('application' in holder ? [holder.application] : []));
+  const reach = after.holders.some((holder) => 'allUsers' in holder) ? 'allUsers' : applications.length > 0 ? 'applications' : 'holders';
+  return { classifications, reach, applications };
+}
+
 const FORM_OF_GRANT: readonly GrantForm[] = ['view', 'masked', 'hashed'];
 const CEILINGS: readonly CeilingForm[] = ['masked', 'hashed', 'none'];
 const MEASURES: readonly MeasureKind[] = ['count', 'countDistinct', 'sum', 'average'];

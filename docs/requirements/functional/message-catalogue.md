@@ -30,7 +30,7 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 | User | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-04](#msg-cnv-04), [MSG-CNV-07](#msg-cnv-07) | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12), [MSG-LRN-01](#msg-lrn-01) | [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12), [MSG-LEN-01](#msg-len-01), [MSG-QRY-01](#msg-qry-01) |
 | Owner | [MSG-RES-07](#msg-res-07) | – | – |
 | Data Team | [MSG-CNV-05](#msg-cnv-05) | – | – |
-| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-RES-13](#msg-res-13), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-KEY-03](#msg-key-03), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-RES-14](#msg-res-14), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
+| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-RES-13](#msg-res-13), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-KEY-03](#msg-key-03), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-RES-14](#msg-res-14), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-COL-02](#msg-col-02), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
 
 ## Overview
 
@@ -44,6 +44,7 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 | [MSG-CNV-06](#msg-cnv-06) | A Request lapsed | Lens or query | Data Hub → its writer and its author | Something to do | Named: K5.6 | Withdrawn |
 | [MSG-CNV-07](#msg-cnv-07) | A Question or Signal closed | Collection, Resource, Lens, query or Learning Card | User → its writer | Nothing | By the writer | Implemented |
 | [MSG-COL-01](#msg-col-01) | A Collection has no Owner any more | Collection | Data Hub → Data Team | Something to do | Proposed: K3.2 | Withdrawn |
+| [MSG-COL-02](#msg-col-02) | Personal data opened through a Clearance | Collection | Data Hub → Data Team | Nothing | Proposed: 4.4.2 | Implemented |
 | [MSG-RES-01](#msg-res-01) | A new Resource waits for a Collection | Resource | Data Hub → Data Team | Something to do | Named: K5.1 | Implemented |
 | [MSG-RES-02](#msg-res-02) | Descriptions changed in dbt | Resource | Data Hub → Owner | Nothing | Named: K3.4 | Implemented |
 | [MSG-RES-03](#msg-res-03) | The schema changed since the last Confirmation | Resource | Data Hub → Owner | Something to do | Named: 4.3.2 | Implemented |
@@ -1437,6 +1438,96 @@ Template, English, laid out:
 **The collection {subject} has no owner any more**
 
 Its owner unit, {group}, {cause, select, dissolved {was dissolved in Workspace} other {has no members left}}. Its resources stay as they are, but nobody vouches for them until the collection has a new owner unit. Choose one with whoever took over the domain.
+```
+
+</details>
+
+<a id="msg-col-02"></a>
+
+### MSG-COL-02 · Personal data opened through a Clearance
+
+| | |
+| --- | --- |
+| Kind | Data Hub |
+| About | Collection |
+| From → to | Data Hub → Data Team |
+| When | Who may manage the Clearances of a Collection saves one, other than `.owner` and `.datateam`, whose grants now give a personal Classification they did not give before, a new Clearance included; or which All Users or an application now holds while its grants give personal data. The same save asks to confirm first when it reaches All Users or an application ([FR-PL-27](12-permissions-and-library-cards.md#fr-pl-27)). |
+| How many | One per save that opens personal data. Who saved it is not told. |
+| Status | Implemented |
+| Comes from | [DEC-PL-15](12-permissions-and-library-cards.md#dec-pl-15), [FR-PL-27](12-permissions-and-library-cards.md#fr-pl-27), [TR-PL-21](../technical/12-permissions-and-library-cards.md#tr-pl-21) |
+| Open points | [OP-PL-11](12-permissions-and-library-cards.md#op-pl-11) |
+
+**What it asks:** Nothing. The Data Team reads who now sees the personal data, and asks the Owner about it where it does not fit; the Owner hands out the Clearances without anyone approving them ([DEC-PL-15](12-permissions-and-library-cards.md#dec-pl-15)).
+
+**How it ends:** When it is read.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| Open in context · *Openen in context* | The page of its object as it is, with the Message in a floating window over it ([FR-CV-09](14-conversations.md#fr-cv-09)) | every recipient |
+
+**Learning Card:** Proposed: **4.4.2 Sensitivity and personal data**. The Message is about personal data that a Clearance opens: what counts as personal data, and why the Data Team keeps an eye on who sees it.
+
+**Dutch, laid out**, with the example:
+
+> **Persoonsgegevens van Credit leads gingen open**
+>
+> Sam Example bewaarde de Clearance `credit-leads.sales-be`: die geeft nu personal-data, contact aan haar houders, in de vorm die de lijnen geven. De wijziging staat in de log van de collection.
+
+**Dutch, plain:**
+
+```text
+Persoonsgegevens van Credit leads gingen open: de Clearance credit-leads.sales-be geeft nu personal-data, contact aan haar houders.
+```
+
+**English, laid out**, with the example:
+
+> **Personal data of Credit leads opened**
+>
+> Sam Example saved the Clearance `credit-leads.sales-be`: it now gives personal-data, contact to its holders, in the form its lines give. The change is in the log of the collection.
+
+**English, plain:**
+
+```text
+Personal data of Credit leads opened: the Clearance credit-leads.sales-be now gives personal-data, contact to its holders.
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `clearance` | name | The Clearance, by its full name, such as `credit-leads.sales-be` |
+| `classifications` | name | The personal Classifications it opens, joined by a comma |
+| `reach` | choice: `allUsers`, `applications`, `holders` | Who it opens to: All Users, its applications, or its other holders, Users or Groups |
+| `applications` | name, optional | The applications that hold it, joined by a comma, when it is for applications |
+| `actor` | person | Who saved it |
+
+Template, Dutch, plain:
+
+```text
+Persoonsgegevens van {subject} gingen open: de Clearance {clearance} geeft nu {classifications} aan {reach, select, allUsers {All Users} applications {de applicaties {applications}} other {haar houders}}.
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**Persoonsgegevens van {subject} gingen open**
+
+{actor} bewaarde de Clearance `{clearance}`: die geeft nu {classifications} aan {reach, select, allUsers {All Users} applications {de applicaties {applications}} other {haar houders}}, in de vorm die de lijnen geven. De wijziging staat in de log van de collection.
+```
+
+Template, English, plain:
+
+```text
+Personal data of {subject} opened: the Clearance {clearance} now gives {classifications} to {reach, select, allUsers {All Users} applications {the applications {applications}} other {its holders}}.
+```
+
+Template, English, laid out:
+
+```markdown
+**Personal data of {subject} opened**
+
+{actor} saved the Clearance `{clearance}`: it now gives {classifications} to {reach, select, allUsers {All Users} applications {the applications {applications}} other {its holders}}, in the form its lines give. The change is in the log of the collection.
 ```
 
 </details>

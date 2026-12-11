@@ -16,6 +16,7 @@ import {
   type MaskPattern,
   nameProblem,
   PERSONAL_DATA,
+  personalOpening,
   type Problem,
   problemsOf,
   type ResourceFacts,
@@ -496,6 +497,46 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
     await log(trx, collection.id, 'COL-004', { visibility }, viewer);
   }
 
+  /**
+   * Tells the Data Team when a save opens personal data (DEC-PL-15, FR-PL-27, `MSG-COL-02`): when the grants of a
+   * Clearance give a personal Classification they did not give before, a new Clearance included, or when All Users or an
+   * application comes to hold one whose grants give personal data. `.owner` and `.datateam` never tell: they hold the
+   * data of the Owner Unit and of the Data Team itself. Who saved it is not told (`actorId`).
+   */
+  async function tellOpened(
+    trx: Database,
+    collection: { id: string; name: string },
+    before: Pick<Clearance, 'holders' | 'lines'> | null,
+    after: { name: string; holders: readonly Holder[]; lines: readonly Line[] },
+    facts: CollectionFacts,
+    viewer: Viewer,
+  ) {
+    const personal = facts.classifications.filter((one) => one.personal).map((one) => one.name);
+    const classificationOf = (resource: string, field: string) =>
+      facts.resources.find((one) => one.id === resource)?.fields.find((one) => one.name === field)?.classification ?? null;
+    const opening = personalOpening(before, after, personal, classificationOf);
+    if (!opening) return;
+    await trx
+      .insertInto('messages')
+      .values({
+        type: 'MSG-COL-02',
+        subjectKind: 'collection',
+        subjectId: collection.id,
+        writerId: null,
+        params: {
+          subject: collection.name,
+          clearance: fullName(collection.name, after.name),
+          classifications: opening.classifications.join(', '),
+          reach: opening.reach,
+          applications: opening.applications.join(', '),
+          actor: viewer.name,
+          actorId: viewer.id,
+        },
+        state: null,
+      })
+      .execute();
+  }
+
   const holdersProblem = (holders: readonly Holder[], forApplications: boolean): string | null =>
     holders.some((holder) => ('application' in holder) !== forApplications)
       ? forApplications
@@ -601,6 +642,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
           .returningAll()
           .executeTakeFirstOrThrow();
         await log(trx, collectionId, 'COL-016', { clearance: fullName(collection.name, input.name) }, viewer);
+        await tellOpened(trx, collection, null, input, facts, viewer);
         await followVisibility(trx, collection, viewer);
         return { outcome: 'done', clearance: viewOf(row, collection, facts) };
       });
@@ -653,6 +695,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
         if (change.holders !== undefined && JSON.stringify(change.holders) !== JSON.stringify(row.holders)) await log(trx, collectionId, 'COL-018', { clearance: was }, viewer);
         if (change.description !== undefined && change.description !== row.description) await log(trx, collectionId, 'COL-020', { clearance: was }, viewer);
         if (change.name !== undefined && change.name !== row.name) await log(trx, collectionId, 'COL-019', { clearance: was, to: fullName(collection.name, change.name) }, viewer);
+        if (row.automatic === null && (change.lines !== undefined || change.holders !== undefined)) await tellOpened(trx, collection, row, next, facts, viewer);
         if (change.holders !== undefined) await followVisibility(trx, collection, viewer);
         return { outcome: 'done', clearance: viewOf(updated, collection, facts) };
       });

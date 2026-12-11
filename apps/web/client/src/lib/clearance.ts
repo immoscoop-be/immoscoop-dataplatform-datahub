@@ -6,10 +6,12 @@ import {
   type FieldsPick,
   type HashKind,
   type Holder,
+  holdsWide,
   type Line,
   type MaskPattern,
   type MeasureKind,
   PERSONAL_DATA,
+  personalGranted,
   type Problem,
   problemsOf,
   type ResourcesPick,
@@ -357,44 +359,24 @@ export function sameHolders(a: readonly Holder[], b: readonly Holder[]): boolean
 /** Whether two lists of lines are the same. */
 export const sameLines = (a: readonly Line[], b: readonly Line[]): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** Whether a Clearance reaches wide: All Users or an application (FR-PL-27). */
-const wide = (holders: readonly Holder[]) => holders.some((holder) => 'allUsers' in holder || 'application' in holder);
-
-/** The personal Classifications a grant of these lines gives in some form, also through a field named on a line of one Resource. */
-function personalGranted(lines: readonly Line[], classifications: readonly Pick<ClassificationView, 'name' | 'personal'>[], resources: readonly ResourceLabels[]): Set<string> {
-  const personal = classifications.filter((one) => one.personal).map((one) => one.name);
-  const granted = new Set<string>();
-  for (const line of lines) {
-    if (line.kind !== 'grant') continue;
-    const items = 'only' in line.fields ? line.fields.only : null;
-    const except = 'every' in line.fields ? (line.fields.except ?? []) : [];
-    for (const name of personal) {
-      const named = (list: readonly FieldItem[]) => list.some((item) => ('classification' in item && item.classification === name) || 'personal' in item);
-      if (items ? named(items) : !named(except)) granted.add(name);
-    }
-    const one = 'resource' in line.resources ? resources.find((resource) => resource.id === (line.resources as { resource: string }).resource) : undefined;
-    for (const item of items ?? []) {
-      if (!('field' in item)) continue;
-      const label = one?.fields.find((field) => field.field === item.field);
-      const name = label ? labelOf(label) : null;
-      if (name !== null && personal.includes(name)) granted.add(name);
-    }
-  }
-  return granted;
-}
-
 /**
  * The personal Classifications that saving opens to All Users or to an application: those a grant gives after and not
- * before, or all it gives once it reaches wide. Saving them asks first, and the Data Team is told (FR-PL-27).
+ * before, or all it gives once it reaches wide, by the rule catalogue tells the Data Team by (`personalGranted`). Saving
+ * them asks first, and the Data Team is told (FR-PL-27, DEC-PL-15).
  */
 export function opensPersonalWide(
   before: { holders: readonly Holder[]; lines: readonly Line[] },
   after: { holders: readonly Holder[]; lines: readonly Line[] },
   state: Pick<ClearanceState, 'classifications' | 'resources'>,
 ): string[] {
-  if (!wide(after.holders)) return [];
-  const now = personalGranted(after.lines, state.classifications, state.resources);
-  const was = wide(before.holders) ? personalGranted(before.lines, state.classifications, state.resources) : new Set<string>();
+  if (!after.holders.some(holdsWide)) return [];
+  const personal = state.classifications.filter((one) => one.personal).map((one) => one.name);
+  const classificationOf = (resource: string, field: string): string | null => {
+    const label = state.resources.find((one) => one.id === resource)?.fields.find((one) => one.field === field);
+    return label ? labelOf(label) : null;
+  };
+  const now = personalGranted(after.lines, personal, classificationOf);
+  const was = before.holders.some(holdsWide) ? personalGranted(before.lines, personal, classificationOf) : new Set<string>();
   return [...now].filter((name) => !was.has(name));
 }
 

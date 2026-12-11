@@ -3,6 +3,7 @@ import {
   type Clearance,
   type Classification,
   type CollectionFacts,
+  type FieldsPick,
   collectionSlug,
   COMMON,
   DEFAULT_K,
@@ -12,13 +13,17 @@ import {
   formOn,
   fullName,
   holds,
+  type Line,
   moreClosed,
   nameProblem,
   parseHolders,
   parseLines,
   PERSONAL_DATA,
+  personalGranted,
+  personalOpening,
   problemsOf,
   type ResourceFacts,
+  type ResourcesPick,
   rowSeen,
   type Runner,
   type Sight,
@@ -448,5 +453,49 @@ describe('names, input and suggestions for the service that keeps Clearances (TR
     expect(suggestClassification({ name: 'emailed_at_count', hidden: false })).toEqual({ classification: COMMON, why: null });
     // A field hidden today stays out of sight: Not Offered.
     expect(suggestClassification({ name: 'region', hidden: true })).toEqual({ classification: null, why: 'hidden' });
+  });
+});
+
+describe('what a save opens of personal data (DEC-PL-15, FR-PL-27)', () => {
+  const PERSONAL = CLASSIFICATIONS.filter((one) => one.personal).map((one) => one.name);
+  const classificationOf = (resource: string, field: string) =>
+    COLLECTION.resources.find((one) => one.id === resource)?.fields.find((one) => one.name === field)?.classification ?? null;
+  const grant = (fields: FieldsPick, resources: ResourcesPick = EVERY): Line => ({ kind: 'grant', resources, rows: [], fields, form: 'masked' });
+
+  it('reads which personal Classifications the grants give: by name, as personal, every field but some, or a field by its name', () => {
+    expect([...personalGranted(COMPANY.lines, PERSONAL, classificationOf)]).toEqual([]);
+    expect([...personalGranted([grant({ only: [{ classification: 'contact' }] })], PERSONAL, classificationOf)]).toEqual(['contact']);
+    expect([...personalGranted([grant({ only: [{ personal: true }] })], PERSONAL, classificationOf)]).toEqual(PERSONAL);
+    expect([...personalGranted([grant({ every: true, except: [{ classification: PERSONAL_DATA }] })], PERSONAL, classificationOf)]).toEqual(['contact']);
+    expect([...personalGranted([grant({ only: [{ field: 'customer_phone' }] }, { resource: 'leads' })], PERSONAL, classificationOf)]).toEqual(['contact']);
+    // A block opens nothing.
+    expect([...personalGranted([{ kind: 'block', resources: EVERY, rows: [], fields: { only: [{ personal: true }] }, ceiling: 'masked' }], PERSONAL, classificationOf)]).toEqual([]);
+  });
+
+  it('opens a personal Classification a Clearance did not give before, to whoever holds it', () => {
+    const sales = { holders: [{ group: 'sales' }], lines: COMPANY.lines };
+    expect(personalOpening(sales, sales, PERSONAL, classificationOf)).toBeNull();
+    expect(personalOpening(sales, { ...sales, lines: [...COMPANY.lines, grant({ only: [{ classification: 'contact' }] })] }, PERSONAL, classificationOf)).toEqual({
+      classifications: ['contact'],
+      reach: 'holders',
+      applications: [],
+    });
+    // A new Clearance gave nothing before.
+    expect(personalOpening(null, { holders: [], lines: [grant({ only: [{ personal: true }] })] }, PERSONAL, classificationOf)).toEqual({
+      classifications: [PERSONAL_DATA, 'contact'],
+      reach: 'holders',
+      applications: [],
+    });
+  });
+
+  it('opens every personal Classification it gives once All Users or an application comes to hold it, and nothing more after', () => {
+    const contact = { holders: [{ group: 'sales' }], lines: [grant({ only: [{ classification: 'contact' }] })] };
+    const wide = { ...contact, holders: [{ group: 'sales' }, { allUsers: true as const }] };
+    expect(personalOpening(contact, wide, PERSONAL, classificationOf)).toEqual({ classifications: ['contact'], reach: 'allUsers', applications: [] });
+    expect(personalOpening(wide, wide, PERSONAL, classificationOf)).toBeNull();
+    const app = { holders: [{ application: 'crm' }], lines: contact.lines };
+    expect(personalOpening({ holders: [], lines: contact.lines }, app, PERSONAL, classificationOf)).toEqual({ classifications: ['contact'], reach: 'applications', applications: ['crm'] });
+    // Common to the whole company opens nothing personal.
+    expect(personalOpening(null, COMPANY, PERSONAL, classificationOf)).toBeNull();
   });
 });

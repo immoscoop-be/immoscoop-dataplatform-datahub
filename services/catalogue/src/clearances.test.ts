@@ -242,6 +242,45 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
     expect(await clearances.holdings('00000000-0000-4000-8000-000000000000')).toBeUndefined();
   });
 
+  it('tells the Data Team when a save opens personal data, in the name of who saved it (DEC-PL-15, FR-PL-27, MSG-COL-02)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'region'] });
+    await clearances.label(ids[0] ?? '', [{ field: 'lead_id', classification: 'common' }, { field: 'email', classification: 'personal-data' }, { field: 'region', classification: 'common' }], owner);
+    const told = async () =>
+      (await database.db.selectFrom('messages').select(['subjectKind', 'writerId', 'params']).where('type', '=', 'MSG-COL-02').where('subjectId', '=', collection.id).orderBy('createdAt').orderBy('id').execute()).map(
+        (message): Record<string, string | null> => ({ kind: message.subjectKind, writer: message.writerId, ...(message.params as Record<string, string>) }),
+      );
+    const common: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ classification: 'common' }] }, form: 'view' };
+    const personal: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ personal: true }] }, form: 'masked' };
+
+    // Common to a Group opens nothing personal.
+    const sales = await clearances.create(collection.id, { name: 'sales', forApplications: false, description: '', holders: [{ group: 'g-sales' }], lines: [common] }, owner);
+    if (sales.outcome !== 'done') throw new Error('not made');
+    expect(await told()).toEqual([]);
+
+    // A personal Classification its grants did not give before opens to its holders; saving it again opens nothing more.
+    await clearances.change(collection.id, sales.clearance.id, { lines: [common, personal] }, owner);
+    await clearances.change(collection.id, sales.clearance.id, { lines: [common, personal], description: 'Sales, with the e-mail masked.' }, owner);
+    const fullSales = sales.clearance.fullName;
+    expect(await told()).toEqual([
+      { kind: 'collection', writer: null, subject: collection.name, clearance: fullSales, classifications: 'personal-data', reach: 'holders', applications: '', actor: 'Olivia', actorId: 'u-owner' },
+    ]);
+
+    // All Users coming to hold it opens what it gives to them; an application likewise, a new Clearance giving none before.
+    await clearances.change(collection.id, sales.clearance.id, { holders: [{ group: 'g-sales' }, { allUsers: true }] }, owner);
+    const crm = await clearances.create(collection.id, { name: 'crm', forApplications: true, description: '', holders: [{ application: 'crm-sync' }], lines: [personal] }, dirk);
+    if (crm.outcome !== 'done') throw new Error('not made');
+    expect((await told()).slice(1).map(({ clearance, classifications, reach, applications, actorId }) => ({ clearance, classifications, reach, applications, actorId }))).toEqual([
+      { clearance: fullSales, classifications: 'personal-data', reach: 'allUsers', applications: '', actorId: 'u-owner' },
+      { clearance: crm.clearance.fullName, classifications: 'personal-data', reach: 'applications', applications: 'crm-sync', actorId: 'u-dt' },
+    ]);
+
+    // .owner holds the data of the Owner Unit itself: narrowing it and widening it again tells nobody.
+    const owners = (await clearances.state(collection.id))?.clearances.find((one) => one.automatic === 'owner');
+    await clearances.change(collection.id, owners?.id ?? '', { lines: [common] }, owner);
+    await clearances.change(collection.id, owners?.id ?? '', { lines: [VIEW_EVERYTHING] }, owner);
+    expect(await told()).toHaveLength(3);
+  });
+
   it('labels fields, but never makes a field the Resource stands on Not Offered (FR-PL-32, DEC-RC-47)', async () => {
     const { ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'notes'] });
     const leads = ids[0] ?? '';

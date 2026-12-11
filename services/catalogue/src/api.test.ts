@@ -2736,6 +2736,15 @@ describe.skipIf(!url)('the routes of Collections', () => {
     } finally {
       identityDown = false;
     }
+
+    // Opening personal data to its holders tells the Data Team, never who opened it (DEC-PL-15, MSG-COL-02).
+    const dirk = await user('Dirk', [], 'admin');
+    const personal = { kind: 'grant', resources: { every: true }, fields: { only: [{ personal: true }] }, form: 'masked' };
+    expect((await an('PATCH', `/collections/${id}/clearances/${clearanceId}`, { lines: [line, personal] })).statusCode).toBe(200);
+    const opened = async (who: typeof an) =>
+      (await who('GET', '/messages?view=forYou')).json().messages.filter((message: { type: string; subject: { id: string } }) => message.type === 'MSG-COL-02' && message.subject.id === id);
+    expect(await opened(dirk)).toEqual([expect.objectContaining({ params: expect.objectContaining({ clearance: 'who-sees.sales-be', classifications: 'personal-data', reach: 'holders', actor: 'An' }) })]);
+    expect(await opened(an)).toEqual([]);
     expect((await an('DELETE', `/collections/${id}/clearances/${clearanceId}`)).statusCode).toBe(200);
 
     expect((await an('POST', `/collections/${id}/classifications`, { name: 'contact-details' })).json().message).toBe('Say whether a new Classification is personal data.');

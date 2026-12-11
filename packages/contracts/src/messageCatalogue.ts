@@ -523,6 +523,63 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
     },
     example: { subject: 'Agencies', group: 'agency-team', cause: 'dissolved' },
   },
+  {
+    id: 'MSG-COL-02',
+    title: 'Personal data opened through a Clearance',
+    kind: 'dataHub',
+    subjects: ['collection'],
+    from: 'dataHub',
+    to: ['dataTeam'],
+    when: 'Who may manage the Clearances of a Collection saves one, other than `.owner` and `.datateam`, whose grants now give a personal Classification they did not give before, a new Clearance included; or which All Users or an application now holds while its grants give personal data. The same save asks to confirm first when it reaches All Users or an application (FR-PL-27).',
+    per: 'One per save that opens personal data. Who saved it is not told.',
+    status: 'Implemented',
+    sources: ['DEC-PL-15', 'FR-PL-27', 'TR-PL-21'],
+    openPoints: ['OP-PL-11'],
+    parameters: [
+      { name: 'clearance', type: 'name', about: 'The Clearance, by its full name, such as `credit-leads.sales-be`' },
+      { name: 'classifications', type: 'name', about: 'The personal Classifications it opens, joined by a comma' },
+      {
+        name: 'reach',
+        type: 'choice',
+        about: 'Who it opens to: All Users, its applications, or its other holders, Users or Groups',
+        values: ['allUsers', 'applications', 'holders'],
+      },
+      { name: 'applications', type: 'name', about: 'The applications that hold it, joined by a comma, when it is for applications', optional: true },
+      { name: 'actor', type: 'person', about: 'Who saved it' },
+    ],
+    text: {
+      nl: {
+        plain:
+          'Persoonsgegevens van {subject} gingen open: de Clearance {clearance} geeft nu {classifications} aan {reach, select, allUsers {All Users} applications {de applicaties {applications}} other {haar houders}}.',
+        rich: lines(
+          '**Persoonsgegevens van {subject} gingen open**',
+          '',
+          '{actor} bewaarde de Clearance `{clearance}`: die geeft nu {classifications} aan {reach, select, allUsers {All Users} applications {de applicaties {applications}} other {haar houders}}, in de vorm die de lijnen geven. De wijziging staat in de log van de collection.',
+        ),
+      },
+      en: {
+        plain:
+          'Personal data of {subject} opened: the Clearance {clearance} now gives {classifications} to {reach, select, allUsers {All Users} applications {the applications {applications}} other {its holders}}.',
+        rich: lines(
+          '**Personal data of {subject} opened**',
+          '',
+          '{actor} saved the Clearance `{clearance}`: it now gives {classifications} to {reach, select, allUsers {All Users} applications {the applications {applications}} other {its holders}}, in the form its lines give. The change is in the log of the collection.',
+        ),
+      },
+    },
+    learningCard: {
+      fit: 'proposed',
+      card: { number: '4.4.2', title: 'Sensitivity and personal data' },
+      why: 'The Message is about personal data that a Clearance opens: what counts as personal data, and why the Data Team keeps an eye on who sees it.',
+    },
+    action: {
+      asks: 'nothing',
+      what: 'The Data Team reads who now sees the personal data, and asks the Owner about it where it does not fit; the Owner hands out the Clearances without anyone approving them (DEC-PL-15).',
+      buttons: [OPEN_IN_CONTEXT],
+      done: 'When it is read.',
+    },
+    example: { subject: 'Credit leads', clearance: 'credit-leads.sales-be', classifications: 'personal-data, contact', reach: 'holders', applications: '', actor: 'Sam Example' },
+  },
 
   // Resources
   {
