@@ -6,10 +6,9 @@
   Who sees Credit leads: its Clearances, for people and for applications, in a list on the left, one opened on the right.
   - A Clearance has its holders and its lines; every line applies to every holder. A line grants a form (view, masked,
     hashed), blocks above a ceiling (at most masked, at most hashed, nothing), or keeps one named Resource to totals,
-    on resource · rows · fields. Rows are conditions of the Row filter (row-filter.html), fields are Every field, all
-    personal data, a Classification, or field names on a line of one Resource.
+    on resource · rows · fields. Rows are conditions of the Row filter (row-filter.html), only on a line of one
+    Resource; fields are Every field, all personal data, a Classification, or field names on a line of one Resource.
   - An aggregate line opens to its lists: the smallest group, group by, measures and filter on.
-  - What it reaches today: per Resource, what its holders get, with the fields as labelled now.
   - Every save says in one sentence what it changes; it asks to confirm only when personal data opens to All Users or to
     an application, with the alert box.
   - .owner is automatic, follows the Owner Unit and can be narrowed; .datateam is fixed.
@@ -65,6 +64,7 @@
   .cl-caret { font-size: 10px; color: var(--text-muted); }
   .cl-only { font-size: var(--text-small); color: var(--text-secondary); margin-left: 4px; }
   .cl-dim { color: var(--text-muted); }
+  .cl-why { margin-left: 8px; font-size: var(--text-meta); color: var(--text-muted); }
   .cl-class { display: inline-flex; align-items: center; gap: 4px; }
   .cl-class + .cl-class::before { content: '·'; color: var(--text-muted); margin-right: 2px; }
   .cl-pd { color: var(--text-secondary); }
@@ -198,7 +198,7 @@
   </a>
   <a class="wh-item on" href="#" data-go="cl:sales-be" data-item="sales-be" data-pane-group="cl" data-pane="owner datateam company sales-be externals marketing lead-mailer crm-sync changed confirm new">
    <i class="ph-fill ph-users-three wh-outcome" aria-hidden="true"></i>
-   <span><b><span class="cl-pre">credit-leads.</span>sales-be</b><span class="meta" style="display:block">Customer email, in Flanders</span><span class="pg-item-sub"><span class="meta">Sales BE · 12 members</span></span></span>
+   <span><b><span class="cl-pre">credit-leads.</span>sales-be</b><span class="meta" style="display:block">Customer email in Flanders, in 2 Resources</span><span class="pg-item-sub"><span class="meta">Sales BE · 12 members</span></span></span>
   </a>
   <a class="wh-item" href="#" data-go="cl:externals" data-item="externals" data-pane-group="cl" data-pane="owner datateam company sales-be externals marketing lead-mailer crm-sync changed confirm new">
    <i class="ph-fill ph-users-three wh-outcome" aria-hidden="true"></i>
@@ -239,7 +239,7 @@
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
-     <span class="cl-l">Rows</span><span><button class="cl-pick " type="button">Every row<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
      <span class="cl-l">Fields</span><span><button class="cl-pick " type="button">Every field<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
@@ -251,10 +251,6 @@
    <span class="meta">Every line applies to every holder.</span>
   </div>
   <div class="notice"><i class="ph ph-info"></i><p>Data Hub made this Clearance with Credit leads, and keeps it: its holders follow the Owner Unit. You may narrow its lines; that changes what the Credit team sees, never who may change these Clearances, which their Role decides.</p></div>
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td>Every Resource</td><td>every field, also those not offered yet</td><td>every row</td></tr><tr class="cl-later"><td colspan="3">also the Resources not published yet: Rejected leads, KBC follow-up</td></tr></tbody></table>
   </div>
 
 </section>
@@ -277,17 +273,13 @@
      <div class="cl-line-head"><span class="cl-pick ro cl-verb">Grant</span> <span class="cl-pick ro "><i class="ph ph-eye"></i>view</span></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><span class="cl-pick ro ">Every Resource</span></span>
-     <span class="cl-l">Rows</span><span><span class="cl-pick ro ">Every row</span></span>
+     <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
      <span class="cl-l">Fields</span><span><span class="cl-pick ro ">Every field</span></span>
      </div>
     </div>
    </div>
 
   <div class="notice"><i class="ph ph-lock-simple"></i><p>Fixed: nobody changes it, and no block or aggregate line caps it. The Data Team sees every Resource, every row and every field, also what is not published or not offered yet, to take the data in and keep it right.</p></div>
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td>Every Resource</td><td>every field</td><td>every row</td></tr></tbody></table>
   </div>
 
 </section>
@@ -310,7 +302,7 @@
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
-     <span class="cl-l">Rows</span><span><button class="cl-pick " type="button">Every row<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
      <span class="cl-l">Fields</span><span><button class="cl-pick " type="button">Every field <span class="cl-except">except</span> <span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>all personal data</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
@@ -322,10 +314,6 @@
    <span class="meta">Every line applies to every holder.</span>
   </div>
 
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td><i class="ph ph-table"></i>Weekly lead volume</td><td>every field</td><td>every row</td></tr><tr><td><i class="ph ph-table"></i>Credit lead funnel</td><td>7 of 10 fields: not customer_email, customer_phone, customer_name</td><td>every row</td></tr><tr><td><i class="ph ph-table"></i>Lead sources</td><td>every field</td><td>every row</td></tr><tr><td><i class="ph ph-table"></i>Lead response time</td><td>4 of 5 fields: not customer_email</td><td>every row</td></tr><tr><td><i class="ph ph-table"></i>Lead quality per source</td><td>every field</td><td>every row</td></tr><tr><td><i class="ph ph-table"></i>Credit simulations</td><td>every field</td><td>every row</td></tr><tr class="cl-later"><td colspan="3">once published: Rejected leads, KBC follow-up</td></tr></tbody></table>
   </div>
   <div class="cl-foot"><button class="text-link" type="button"><i class="ph ph-trash"></i><span>Delete <span class="cl-pre">credit-leads.</span>company</span></button><span class="meta">Its holders lose what it gives, at once; the Log keeps it.</span></div>
 </section>
@@ -347,8 +335,16 @@
     <div class="cl-line cl-k-grant">
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
-     <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
-     <span class="cl-l">Rows</span><span><button class="cl-pick cl-cond" type="button"><i class="ph ph-tag"></i><b>region</b> is <b>Flanders</b><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Resource</span><span><button class="cl-pick " type="button"><i class="ph ph-table"></i>Credit lead funnel<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><button class="cl-pick cl-cond" type="button"><span class="cl-fieldname">region</span> is <b>Flanders</b><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     </div>
+    </div>
+    <div class="cl-line cl-k-grant">
+     <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
+     <div class="cl-line-body">
+     <span class="cl-l">Resource</span><span><button class="cl-pick " type="button"><i class="ph ph-table"></i>Lead response time<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><button class="cl-pick cl-cond" type="button"><span class="cl-fieldname">region</span> is <b>Flanders</b><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
@@ -360,10 +356,6 @@
    <span class="meta">Every line applies to every holder.</span>
   </div>
 
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td><i class="ph ph-table"></i>Credit lead funnel</td><td>customer_email, as is</td><td>region is Flanders</td></tr><tr><td><i class="ph ph-table"></i>Lead response time</td><td>customer_email, as is</td><td>region is Flanders</td></tr></tbody></table>
   </div>
   <div class="cl-foot"><button class="text-link" type="button"><i class="ph ph-trash"></i><span>Delete <span class="cl-pre">credit-leads.</span>sales-be</span></button><span class="meta">Its holders lose what it gives, at once; the Log keeps it.</span></div>
 </section>
@@ -386,7 +378,7 @@
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Block<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-asterisk"></i>at most masked<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
-     <span class="cl-l">Rows</span><span><button class="cl-pick " type="button">Every row<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
      <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
@@ -398,10 +390,6 @@
    <span class="meta">Every line applies to every holder.</span>
   </div>
   <div class="notice"><i class="ph ph-info"></i><p>A block gives nothing: it caps what other Clearances give the members of Externals. Kim is in Sales BE too, and so sees customer email of the leads in Flanders masked, not as is.</p></div>
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td><i class="ph ph-table"></i>Credit lead funnel</td><td>customer_email, at most masked</td><td>every row</td></tr><tr><td><i class="ph ph-table"></i>Lead response time</td><td>customer_email, at most masked</td><td>every row</td></tr></tbody></table>
   </div>
   <div class="cl-foot"><button class="text-link" type="button"><i class="ph ph-trash"></i><span>Delete <span class="cl-pre">credit-leads.</span>externals</span></button><span class="meta">Its holders lose what it gives, at once; the Log keeps it.</span></div>
 </section>
@@ -424,7 +412,7 @@
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-hash"></i>hashed<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
-     <span class="cl-l">Rows</span><span><button class="cl-pick " type="button">Every row<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
      <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
@@ -448,10 +436,6 @@
    <span class="meta">Every line applies to every holder.</span>
   </div>
 
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td><i class="ph ph-table"></i>Credit lead funnel</td><td>only in totals, within the lists of the line</td><td>every row</td></tr><tr><td><i class="ph ph-table"></i>Lead response time</td><td>customer_email, hashed</td><td>every row</td></tr></tbody></table>
   </div>
   <div class="cl-foot"><button class="text-link" type="button"><i class="ph ph-trash"></i><span>Delete <span class="cl-pre">credit-leads.</span>marketing</span></button><span class="meta">Its holders lose what it gives, at once; the Log keeps it.</span></div>
 </section>
@@ -487,10 +471,6 @@
   </div>
 
   </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td><i class="ph ph-table"></i>Credit lead funnel</td><td>lead_id, customer_email, as is</td><td>opted_in is true</td></tr></tbody></table>
-  </div>
   <div class="cl-foot"><button class="text-link" type="button"><i class="ph ph-trash"></i><span>Delete <span class="cl-pre">credit-leads.</span>lead-mailer</span></button><span class="meta">Its holders lose what it gives, at once; the Log keeps it.</span></div>
 </section>
 <section class="card mc-detail pg-detail" aria-label="credit-leads.crm-sync" data-pane-group="cl" data-pane="crm-sync" hidden>
@@ -520,7 +500,7 @@
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-hash"></i>hashed<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
-     <span class="cl-l">Rows</span><span><button class="cl-pick " type="button">Every row<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
      <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
@@ -532,10 +512,6 @@
    <span class="meta">Every line applies to every holder.</span>
   </div>
 
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td><i class="ph ph-table"></i>Credit lead funnel</td><td>lead_id, status, created_at, as is; customer_email, hashed</td><td>every row</td></tr><tr><td><i class="ph ph-table"></i>Lead response time</td><td>customer_email, hashed</td><td>every row</td></tr></tbody></table>
   </div>
   <div class="cl-foot"><button class="text-link" type="button"><i class="ph ph-trash"></i><span>Delete <span class="cl-pre">credit-leads.</span>crm-sync</span></button><span class="meta">Its holders lose what it gives, at once; the Log keeps it.</span></div>
 </section>
@@ -561,8 +537,8 @@
     <div class="cl-line cl-k-grant changed">
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
-     <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
-     <span class="cl-l">Rows</span><span><button class="cl-pick cl-cond" type="button"><i class="ph ph-tag"></i><b>region</b> is <b>Flanders</b><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Resource</span><span><button class="cl-pick " type="button"><i class="ph ph-table"></i>Credit lead funnel<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><button class="cl-pick cl-cond" type="button"><span class="cl-fieldname">region</span> is <b>Flanders</b><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      <span class="cl-l">Fields</span><span><span class="cl-pick-wrap"><button class="cl-pick open" type="button"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer phone</span><span class="chg">added</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><div class="rg-menu cl-menu" role="menu" aria-label="Fields">
  <p class="menu-label meta">Fields of this line</p>
  <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><span>Every field</span></button>
@@ -573,8 +549,21 @@
  <button class="menu-item on" role="menuitemcheckbox" aria-checked="true" type="button"><i class="ph ph-fingerprint-simple"></i><span>customer phone</span><i class="ph ph-check"></i><span class="meta">1 field</span></button>
  <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>other personal data</span><span class="meta">2 fields</span></button>
  <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-tag"></i><span>region</span><span class="meta">4 fields</span></button>
- <p class="rg-menu-note">A field by its name only on a line of one Resource. A Classification reaches its fields in every Resource, also those added later.</p>
+ <p class="menu-label meta cl-menu-sub">Fields of Credit lead funnel</p>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><span class="cl-fieldname">lead_id</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><span class="cl-fieldname">created_at</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><span class="cl-fieldname">requested_amount</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><span class="meta" style="margin-left:0">7 more</span></button>
+ <p class="rg-menu-note">Fields by their name only on a line of one Resource. A Classification reaches its fields in every Resource of the line.</p>
 </div></span></span>
+     </div>
+    </div>
+    <div class="cl-line cl-k-grant">
+     <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
+     <div class="cl-line-body">
+     <span class="cl-l">Resource</span><span><button class="cl-pick " type="button"><i class="ph ph-table"></i>Lead response time<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><button class="cl-pick cl-cond" type="button"><span class="cl-fieldname">region</span> is <b>Flanders</b><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
    </div>
@@ -585,10 +574,6 @@
    <span class="meta">Every line applies to every holder.</span>
   </div>
 
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td><i class="ph ph-table"></i>Credit lead funnel</td><td>customer_email, <b>customer_phone</b> <span class="chg">added</span>, as is</td><td>region is Flanders</td></tr><tr><td><i class="ph ph-table"></i>Lead response time</td><td>customer_email, as is</td><td>region is Flanders</td></tr></tbody></table>
   </div>
   <div class="cl-foot"><button class="text-link" type="button"><i class="ph ph-trash"></i><span>Delete <span class="cl-pre">credit-leads.</span>sales-be</span></button><span class="meta">Its holders lose what it gives, at once; the Log keeps it.</span></div>
 </section>
@@ -615,7 +600,7 @@
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
-     <span class="cl-l">Rows</span><span><button class="cl-pick " type="button">Every row<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
      <span class="cl-l">Fields</span><span><button class="cl-pick " type="button">Every field <del class="cl-except">except <span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>all personal data</span></del><span class="chg">changed</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
@@ -627,10 +612,6 @@
    <span class="meta">Every line applies to every holder.</span>
   </div>
 
-  </div>
-  <div class="pg-section">
-   <div class="pg-section-head"><i class="ph-fill ph-eye"></i>What it reaches today<span class="meta cl-head-meta">with the fields as labelled now</span></div>
-   <table class="cl-reach"><thead><tr><th>Resource</th><th>What its holders get</th><th>Rows</th></tr></thead><tbody><tr><td>Every Resource</td><td>every field, <b>personal data included</b></td><td>every row</td></tr></tbody></table>
   </div>
   <div class="cl-foot"><button class="text-link" type="button"><i class="ph ph-trash"></i><span>Delete <span class="cl-pre">credit-leads.</span>company</span></button><span class="meta">Its holders lose what it gives, at once; the Log keeps it.</span></div>
 </section>

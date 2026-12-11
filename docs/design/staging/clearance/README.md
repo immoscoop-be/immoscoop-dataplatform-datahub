@@ -48,7 +48,7 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D13 · A line grants, blocks or aggregates, on resource · rows · fields.**
   - A grant gives a form: view › masked › hashed.
   - A block is a ceiling: at most masked, at most hashed, or nothing.
-  - `*` works in any segment; `except` in grants only; a field by its name only on a line of one Resource; otherwise rows and fields go through Classifications or personal data.
+  - `*` works in any segment; `except` in grants only; a field by its name, and a row filter, only on a line of one Resource (CL-D38); otherwise fields go through Classifications or personal data.
   - The resource segment replaces the ticks on a Resource; `*` includes Resources added later.
 - **CL-D14 · Per row first, then per field.** The result is the more closed of the most open grant and the most closed ceiling (blocks and aggregate lines). No grant: not seen. `.datateam` is never capped. A field can so come in different forms on different rows, each such row saying so in its meta. Max: *"why not c? she gets emails of flanders unmasked and other masked?"*, then *"agreed, c with meta code"*.
 - **CL-D15 · A ceiling held through one Group caps a grant held through another, and it shows:** the manager of the Group sees what a new member loses, each field of a query names the Clearance that decided its form, and the Owner has Check a User or application. Max: *"G yes idd"*.
@@ -92,6 +92,8 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D35 · The page is for whoever may change it:** the Owners whose Role holds `clearances.manage` for the Collection, and the Data Admins. Max: *"the owners who have a role containing a proper clearance edit or a data admon"*.
 - **CL-D36 · A Clearance has both:** the summary Data Hub writes from its lines, and a description its Owner writes. Max: *"data hub and owner"*.
 - **CL-D37 · The head of a Collection links to its Clearances,** in the place of Private or Public today. Max: *"a link to the clearances"*.
+- **CL-D38 · A row filter only on a line of one Resource.** On a line on Every Resource, Rows is every row, and says why: a Resource may lack the field, or have two that fit. Sales BE so gets a line per Resource, each with `region` is Flanders. Max, on the prototype: *"this is not possible, the row filter only on a spercific resource"*.
+- **CL-D39 · No "What it reaches" on a Clearance; a test page instead.** Max: *"what it reaches, let's remove, i want a test page"*. What the test page is, is CL-Q7.
 
 ## Prototype 1, the Clearances of a Collection
 
@@ -105,7 +107,7 @@ What [clearances.html](clearances.html) draws, as a proposal until Max agrees. M
   - Held by: its holders as chips, with Add a holder. The holder of `.owner` follows the Owner Unit and is locked.
   - Last changed, with a link to the Log.
 - **CL-P4 · A line is a card.** Its verb and form are on top: Grant view, Block at most masked, Aggregate only totals. Resource, Rows and Fields are labelled rows under it, each a choice that opens on a click.
-  - Rows is the Row filter ([row-filter.html](../../screens/row-filter.html)), read as its sentence: "region is Flanders".
+  - Rows is the Row filter ([row-filter.html](../../screens/row-filter.html)), read as its sentence: "`region` is Flanders". On a line on Every Resource it is a fixed "Every row", with "a row filter needs one Resource" beside it (CL-D38).
   - An aggregate line has its lists in the same card: smallest group, group by, measures, filter on, each a row of chips with a +. A sentence under them says what comes from where.
   - Lines have no order, as the result does not depend on it.
 - **CL-P5 · The menu of the fields:**
@@ -115,7 +117,7 @@ What [clearances.html](clearances.html) draws, as a proposal until Max agrees. M
   - the Classifications of the Collection, each with its number of fields.
 
   A note says that a field by its name goes only on a line of one Resource.
-- **CL-P6 · What it reaches today:** per Resource, what its holders get and on which rows, with the fields as labelled now. The Resources not published yet are named apart.
+- **CL-P6 · What it reaches today:** withdrawn, CL-D39.
 - **CL-P7 · Saving.**
   - Changes are marked, and the edit bar carries the sentence of what saving changes, as on Permission groups ([DEC-UX-189](../../principles.md#dec-ux-189)).
   - When personal data opens to All Users or to an application, Save opens the alert box ([DEC-UX-386](../../principles.md#dec-ux-386)). It names the Classifications and fields that open, and says that the Data Team is told.
@@ -132,8 +134,9 @@ What [clearances.html](clearances.html) draws, as a proposal until Max agrees. M
 
 CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37.
 
-- **CL-Q5 · What a line on Every Resource may still limit.** Max: *"\*. Disallows row level as wel as field level specifications both for the same reason, we don't know the fields so we can assign limits"*. Field names need a named Resource already; the question is whether rows and Classifications do too.
+- **CL-Q5 · Fields on a line on Every Resource.** Max: *"\*. Disallows row level as wel as field level specifications both for the same reason, we don't know the fields so we can assign limits"*. Rows are decided (CL-D38), and field names already need one Resource. Open: do Classifications and all personal data stay allowed there? Claude proposes yes, as a field reaches nobody but `.owner` and `.datateam` before it is labelled; without them the template for the whole company needs a line per Resource, and a block on Every Resource, such as Externals', misses new Resources.
 - **CL-Q6 · Except on a Resource:** Every Resource, except… in grant lines, as Every field, except… is.
+- **CL-Q7 · The test page:** Check a User or application (prototype 5), opened from a Clearance with its holders filled in, or a test of its own on each Clearance?
 
 ## What it changes in the docs
 
