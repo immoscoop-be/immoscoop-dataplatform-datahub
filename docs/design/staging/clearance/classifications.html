@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<!--
+  Staging: the Classifications of a Collection, as asked by Max on 2026-12-11, in docs/design/staging so that the
+  builder turns it into decisions and screens (README.md next to this file, and the concept it follows in concept.html).
+  Not a screen of docs/design/screens yet.
+  A table of the Classifications of Credit leads: whether each is personal data, how it looks masked (its mask pattern)
+  and hashed (own or linkable), its fields, and the Clearances that name it. Under it, the fields not offered yet, each
+  with the menu that labels it. Reached from the overview of Clearance (clearances.html) and the quick window.
+  Switches: ?lb=menu (the label menu open on notes).
+  Rules: ../../principles.md  ·  Placeholder content only.
+-->
+<html lang="en" data-role="owner">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../../tokens.css">
+<link rel="stylesheet" href="../../base.css">
+<title>Data Hub — Staging · Classifications of Credit leads</title>
+<style>
+  .cl-pre { color: var(--text-muted); font-weight: var(--weight-regular); }
+  .cl-holders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .cl-holder { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: var(--radius-pill); background: var(--surface-sub); }
+  .cl-holder b { font-weight: var(--weight-medium); white-space: nowrap; }
+  .cl-holder > i { color: var(--text-secondary); }
+  .cl-holder .cl-lock { color: var(--text-muted); margin-right: 6px; font-size: 13px; }
+  .cl-x { border: 0; background: none; color: var(--text-muted); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+  .cl-x:hover { background: var(--tint-active); color: var(--text-primary); }
+  .cl-add-holder { border: 1px dashed var(--tint-active); background: none; border-radius: var(--radius-pill); padding: 4px 10px; font: var(--text-small) var(--font-family); color: var(--text-secondary); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .cl-add-holder:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .cl-lines { display: grid; gap: 8px; margin-top: 12px; }
+  .cl-line { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); }
+  .cl-line.changed { outline: 1.5px solid var(--text-muted); }
+  .cl-line-head { display: flex; align-items: center; gap: 6px; }
+  .cl-dots { width: 28px; height: 28px; margin-left: auto; }
+  .cl-line-body { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; align-items: center; margin-top: 8px; padding-left: 4px; }
+  .cl-l { font-size: var(--text-meta); color: var(--text-muted); }
+  .cl-line-body > .cl-l:has(+ span .cl-num), .cl-line-body > .cl-l:has(+ .cl-list) { align-self: start; padding-top: 4px; }
+  .cl-pick { display: inline-flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 5px; padding: 4px 8px 4px 10px; border-radius: var(--radius-pill); border: 0; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); font: var(--text-small) var(--font-family); color: var(--text-primary); cursor: pointer; text-align: left; line-height: 1.4; }
+  .cl-pick:hover { background: var(--tint-active); }
+  .cl-pick.open { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .cl-pick.ro { background: none; box-shadow: none; padding-left: 0; cursor: default; }
+  .cl-pick > i.ph:not(.cl-caret) { color: var(--text-secondary); }
+  .cl-pick b { font-weight: var(--weight-medium); }
+  .cl-verb { font-weight: var(--weight-medium); }
+  .cl-caret { font-size: 10px; color: var(--text-muted); }
+  .cl-only { font-size: var(--text-small); color: var(--text-secondary); margin-left: 4px; }
+  .cl-dim { color: var(--text-muted); }
+  .cl-why { margin-left: 8px; font-size: var(--text-meta); color: var(--text-muted); }
+  .cl-class { display: inline-flex; align-items: center; gap: 4px; }
+  .cl-class + .cl-class::before { content: '·'; color: var(--text-muted); margin-right: 2px; }
+  .cl-pd { color: var(--text-secondary); }
+  .cl-fieldname { font-family: var(--font-mono); font-size: var(--text-meta); }
+  .cl-pick .cl-fieldname + .cl-fieldname::before { content: '· '; color: var(--text-muted); font-family: var(--font-family); }
+  .cl-except { color: var(--text-muted); }
+  del.cl-except { text-decoration: line-through; display: inline-flex; align-items: center; gap: 5px; }
+  .cl-ref { font-weight: var(--weight-medium); }
+  .cl-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .cl-list > .cl-fieldname, .cl-measure { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-solid); outline: 1px solid var(--tint-active); }
+  .cl-measure { font-size: var(--text-small); }
+  .cl-measure .cl-fieldname { padding: 0; outline: 0; background: none; }
+  .cl-per { font-size: var(--text-meta); color: var(--text-muted); margin-left: -2px; }
+  .cl-plus { width: 24px; height: 24px; border-radius: 50%; border: 1px dashed var(--tint-active); background: none; color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; }
+  .cl-num { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+  .cl-num input { width: 56px; font: var(--text-small) var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: 8px; padding: 4px 8px; outline: 1px solid var(--tint-active); }
+  .cl-agg-note { grid-column: 1 / -1; margin: 4px 0 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .cl-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+  .cl-add .meta { margin-left: 6px; }
+  .cl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--tint-hover); }
+  .cl-foot .text-link { border: 0; background: none; padding: 0; font-family: var(--font-family); }
+  .cl-pick-wrap { position: relative; display: inline-block; }
+  .cl-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: 300px; }
+  .cl-menu .menu-label { margin: 4px 8px 4px; }
+  .cl-menu .cl-menu-sub { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tint-hover); }
+  .cl-menu .menu-item { width: 100%; border: 0; background: none; font: var(--text-small) var(--font-family); color: inherit; text-align: left; }
+  .cl-menu .menu-item.on { background: none; font-weight: var(--weight-medium); }
+  .cl-menu .menu-item:hover { background: var(--tint-hover); }
+  .cl-menu .menu-item .ph-check { margin-left: 2px; }
+  .cl-new { margin-top: 16px; max-width: 620px; }
+  .cl-name-in { display: flex; align-items: center; gap: 2px; padding: 0 0 0 12px; border-radius: var(--radius-sm); background: var(--surface-solid); outline: 1px solid var(--tint-active); font-size: var(--text-small); }
+  .cl-name-in input { flex: 1; min-width: 0; border: 0; outline: 0 !important; padding: 8px 12px 8px 0 !important; background: none !important; font: var(--text-small) var(--font-family); color: var(--text-primary); }
+  .cl-tpls { display: grid; gap: 8px; }
+  .cl-tpl { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); cursor: pointer; }
+  .cl-tpl:has(input:checked) { outline: 2px solid var(--text-secondary); }
+  .cl-tpl input { width: auto; flex: none; margin: 3px 0 0; accent-color: var(--text-primary); }
+  .cl-tpl b { font-weight: var(--weight-medium); }
+  .cl-tpl-line { display: block; margin-top: 6px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .cl-new-foot { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tint-hover); }
+  .cl-new-foot p { flex: 1; margin: 0; }
+  .cl-alert .alert-box-icon { background: color-mix(in srgb, var(--signal-warn) 14%, transparent); color: var(--signal-warn); }
+  .cl-alert .alert-box-what > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 8px; }
+  .cl-alert .alert-box-what .cl-class { font-weight: var(--weight-medium); }
+
+  .cl-pagehead { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .cl-pagehead > div { flex: 1; min-width: 300px; }
+  .cl-pagehead .page-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cl-pagehead a.btn-quiet, .cl-pagehead a.btn-primary { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .cl-intro { display: block; margin-top: 4px; line-height: 1.5; max-width: 760px; }
+  .breadcrumb a { color: inherit; text-decoration: none; }
+  .breadcrumb a:hover, a.cl-ref:hover { text-decoration: underline; text-underline-offset: 3px; }
+  a.cl-ref { color: var(--text-primary); text-decoration: none; }
+  th { white-space: nowrap; }
+  .cls-table td, .cls-nf td { vertical-align: top; }
+  .cls-name { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--weight-medium); white-space: nowrap; }
+  .cls-table td:first-child .meta { white-space: nowrap; }
+  .cls-name .cl-pd { color: var(--text-secondary); }
+  .cls-n { font-weight: var(--weight-medium); }
+  .cls-table td .meta { line-height: 1.45; max-width: 300px; }
+  .cls-named { display: flex; flex-direction: column; gap: 2px; }
+  .ct-pd { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .muted { color: var(--text-muted); }
+  .cl-ov-note { display: block; margin: 8px 10px 4px; line-height: 1.45; }
+  .cls-nf { margin-bottom: 260px; }
+  .cls-nf .cl-pick-wrap { position: relative; display: inline-block; }
+  .cls-menu { position: absolute; top: calc(100% + 6px); right: 0; left: auto; z-index: 5; min-width: 280px; }
+  .cls-table a.cl-ref { white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="app panel-open">
+<nav class="rail" aria-label="Main navigation">
+  <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
+  <a class="nav-btn active" href="../../screens/collections-start.html" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></a>
+  <a class="nav-btn" href="../../screens/query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
+  <a class="nav-btn" href="../../screens/charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
+  <a class="nav-btn" href="../../screens/messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
+  <a class="nav-btn" href="../../screens/learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
+  <div class="spacer"></div>
+  <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
+  <a class="avatar" href="../../screens/my-page.html" aria-label="My page" data-label="My page">RA</a>
+</nav>
+<aside class="panel" aria-label="Collections">
+ <div class="panel-inner">
+  <div style="display:flex;align-items:center;gap:4px">
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Collections</h1>
+   <button class="icon-btn" aria-label="New Collection"><i class="ph-fill ph-plus-circle"></i></button>
+   <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
+  </div>
+  <div class="q-search-row">
+   <label class="search card"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Resources and Lenses"></label>
+  </div>
+  <div style="height:14px"></div>
+  <div class="tree-group card open current">
+   <div class="tree-head"><a class="tree-link" href="../../screens/collection-overview.html?role=owner"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta">3 folders · 8 Resources · 4 Lenses</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <div class="tree-folder"><button class="tree-fold" aria-expanded="false" aria-label="Show what Leads in holds"><i class="ph ph-caret-down"></i></button><a href="#"><i class="ph-fill ph-folder folder-icon"></i><span class="clip">Leads in</span></a><span class="count">6</span></div>
+     <div class="tree-sub"></div>
+     <div class="tree-folder"><button class="tree-fold" aria-expanded="false" aria-label="Show what Funnel and KBC holds"><i class="ph ph-caret-down"></i></button><a href="#"><i class="ph-fill ph-folder folder-icon"></i><span class="clip">Funnel and KBC</span></a><span class="count">4</span></div>
+     <div class="tree-sub"></div>
+     <div class="tree-folder"><button class="tree-fold" aria-expanded="false" aria-label="Show what Response holds"><i class="ph ph-caret-down"></i></button><a href="#"><i class="ph-fill ph-folder folder-icon"></i><span class="clip">Response</span></a><span class="count">1</span></div>
+     <div class="tree-sub"></div>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit simulations">Credit simulations</span></span><span class="maturity" data-level="2"></span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-house-line"></i></span><span class="tree-name"><span class="item-title">Listing leads</span><span class="meta">15 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listing leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children"></div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-buildings"></i></span><span class="tree-name"><span class="item-title">Listings</span><span class="meta">22 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listings holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children"></div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-briefcase"></i></span><span class="tree-name"><span class="item-title">Brokers</span><span class="meta">11 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Brokers holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children"></div>
+  </div>
+ </div>
+</aside>
+<main class="main">
+<div class="breadcrumb">Collections › <a href="../../screens/collection-overview.html?role=owner">Credit leads</a> › <a href="clearances.html">Who sees it</a></div>
+<div class="cl-pagehead">
+ <div><h1 class="page-title">Classifications of Credit leads</h1>
+ <p class="meta cl-intro">What each field of its Resources is, and whether it is personal data. A Clearance names a Classification to reach its fields in every Resource of its line; how a field looks masked or hashed is set here, once, for every Clearance.</p></div>
+ <a class="btn-primary" href="#"><i class="ph ph-plus"></i>New Classification</a>
+</div>
+<div class="status-row">
+ <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Credit team</span>
+ <span class="status"><i class="ph ph-fingerprint-simple"></i>3 personal data</span>
+ <span class="status"><i class="ph ph-check-circle"></i>41 fields not personal</span>
+ <a class="status" href="#not-offered" style="text-decoration:none"><i class="ph ph-eye-closed"></i>2 fields not offered yet</a>
+</div>
+<div class="table-card card cls-table" style="margin-top:18px"><table aria-label="Classifications of Credit leads">
+ <thead><tr><th>Classification</th><th>Personal data</th><th>Masked</th><th>Hashed</th><th>Fields</th><th>Named in</th></tr></thead>
+ <tbody>
+  <tr>
+   <td><span class="cls-name"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span></span><span class="meta" style="display:block">credit-leads.customer-email</span></td>
+   <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span></td>
+   <td><span class="cl-fieldname">j••@example.com</span><span class="meta" style="display:block">first letter and domain</span></td>
+   <td>linkable<span class="meta" style="display:block">matches across Data Hub</span></td>
+   <td><b class="cls-n">2 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">customer_email</span> in Credit lead funnel, <span class="cl-fieldname">customer_email</span> in Lead response time</span></td>
+   <td><span class="cls-named"><a class="cl-ref" href="clearance.html?cl=sales-be">credit-leads.sales-be</a><a class="cl-ref" href="clearance.html?cl=externals">credit-leads.externals</a><a class="cl-ref" href="clearance.html?cl=marketing">credit-leads.marketing</a><a class="cl-ref" href="clearance.html?cl=crm-sync">credit-leads.crm-sync</a></span><span class="meta" style="display:block">left out by <a class="cl-ref" href="clearance.html?cl=company">credit-leads.company</a>, with all personal data</span></td>
+  </tr>
+  <tr>
+   <td><span class="cls-name"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer phone</span></span><span class="meta" style="display:block">credit-leads.customer-phone</span></td>
+   <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span></td>
+   <td><span class="cl-fieldname">+32 4•• •• •• 12</span><span class="meta" style="display:block">last two digits</span></td>
+   <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>
+   <td><b class="cls-n">1 field</b><span class="meta" style="display:block"><span class="cl-fieldname">customer_phone</span> in Credit lead funnel</span></td>
+   <td><span class="muted">no Clearance by name</span><span class="meta" style="display:block">left out by <a class="cl-ref" href="clearance.html?cl=company">credit-leads.company</a>, with all personal data</span></td>
+  </tr>
+  <tr>
+   <td><span class="cls-name"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>other personal data</span><span class="wh-tag"><i class="ph ph-sparkle"></i>starter</span></span><span class="meta" style="display:block">credit-leads.other-personal-data</span></td>
+   <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span></td>
+   <td><span class="cl-fieldname">••••</span><span class="meta" style="display:block">everything</span></td>
+   <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>
+   <td><b class="cls-n">2 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">customer_name</span> in Credit lead funnel, <span class="cl-fieldname">customer_name</span> in Credit simulations</span></td>
+   <td><span class="muted">no Clearance by name</span><span class="meta" style="display:block">left out by <a class="cl-ref" href="clearance.html?cl=company">credit-leads.company</a>, with all personal data</span></td>
+  </tr>
+  <tr>
+   <td><span class="cls-name"><span class="cl-class"><i class='ph ph-tag'></i>region</span></span><span class="meta" style="display:block">credit-leads.region</span></td>
+   <td><span class="muted">no</span></td>
+   <td><span class="cl-fieldname">••••</span><span class="meta" style="display:block">everything</span></td>
+   <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>
+   <td><b class="cls-n">4 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">region</span> in Credit lead funnel, <span class="cl-fieldname">region</span> in Lead response time, <span class="cl-fieldname">region</span> in Credit simulations, and 1 more</span></td>
+   <td><span class="muted">none yet</span></td>
+  </tr>
+ </tbody></table>
+ <p class="meta cl-ov-note">Hashed <b>own</b> matches only within Credit leads; <b>linkable</b> gives the same email the same hash everywhere in Data Hub, so it can be joined and counted with other Collections without anyone reading it. All personal data, in a line, is every Classification marked personal data, other personal data included.</p>
+</div>
+
+<div class="section-head" id="not-offered"><h2>Fields not offered yet</h2></div>
+<p class="meta cl-intro" style="margin:-6px 0 10px">A new field is not offered until it is labelled: only the Credit team, through <a class="cl-ref" href="clearance.html?cl=owner">credit-leads.owner</a>, and the Data Team see it. Label it not personal, or give it a Classification; from then on it goes wherever the Clearances send that Classification.</p>
+<div class="table-card card cls-nf">
+ <table aria-label="Fields not offered yet" data-pane-group="lb" data-pane="closed">
+ <thead><tr><th>Field</th><th>Resource</th><th>What it is</th><th>Label</th></tr></thead>
+ <tbody>
+  <tr>
+   <td><span class="cl-fieldname">notes</span></td>
+   <td><i class="ph ph-table" style="color:var(--text-muted)"></i> Credit lead funnel</td>
+   <td class="muted">free text, added on 4 Dec 2026</td>
+   <td><button class="cl-pick " type="button"><span class="muted">Not offered</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></td>
+  </tr>
+  <tr>
+   <td><span class="cl-fieldname">source_ref</span></td>
+   <td><i class="ph ph-table" style="color:var(--text-muted)"></i> Credit lead funnel</td>
+   <td class="muted">text, added on 4 Dec 2026</td>
+   <td><button class="cl-pick " type="button"><span class="muted">Not offered</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></td>
+  </tr>
+ </tbody></table>
+ <table aria-label="Fields not offered yet" data-pane-group="lb" data-pane="menu" hidden>
+ <thead><tr><th>Field</th><th>Resource</th><th>What it is</th><th>Label</th></tr></thead>
+ <tbody>
+  <tr>
+   <td><span class="cl-fieldname">notes</span></td>
+   <td><i class="ph ph-table" style="color:var(--text-muted)"></i> Credit lead funnel</td>
+   <td class="muted">free text, added on 4 Dec 2026</td>
+   <td><span class="cl-pick-wrap"><button class="cl-pick open" type="button"><span class="muted">Not offered</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><div class="rg-menu cl-menu cls-menu" role="menu" aria-label="Label notes">
+ <p class="menu-label meta">notes is</p>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-check-circle"></i><span>Not personal</span></button>
+ <p class="menu-label meta cl-menu-sub">A Classification of Credit leads</p>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>customer email</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>customer phone</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>other personal data</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-tag"></i><span>region</span></button>
+ <button class="menu-item" type="button"><i class="ph ph-plus"></i><span>New Classification…</span></button>
+ <p class="rg-menu-note">Free text often holds names and numbers: when in doubt, other personal data.</p>
+</div></span></td>
+  </tr>
+  <tr>
+   <td><span class="cl-fieldname">source_ref</span></td>
+   <td><i class="ph ph-table" style="color:var(--text-muted)"></i> Credit lead funnel</td>
+   <td class="muted">text, added on 4 Dec 2026</td>
+   <td><button class="cl-pick " type="button"><span class="muted">Not offered</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></td>
+  </tr>
+ </tbody></table>
+</div>
+</main>
+</div>
+<div class="proto-switch" data-group="lb" role="tablist" aria-label="Prototype: the label menu"><span class="meta">Prototype</span><button class="seg on" data-target="closed" role="tab" aria-selected="true">Labels</button><button class="seg" data-target="menu" role="tab" aria-selected="false">Label menu open</button></div>
+<script>
+  window.QUICK = {
+    group: 'Who sees Credit leads',
+    where: 'Collection · Credit leads',
+    commands: [
+      { icon: 'ph ph-shield-check', title: 'Who sees Credit leads', meta: 'its Clearances', href: 'clearances.html', words: 'clearance who sees access' },
+      { icon: 'ph ph-plus', title: 'New Clearance', meta: 'of Credit leads', href: 'clearance.html?cl=new', words: 'clearance new' },
+      { icon: 'ph ph-flask', title: 'Test who sees what', meta: 'from a Resource, a User, a Group or an application', href: 'clearance-test.html', words: 'test check simulate user group application' },
+      { icon: 'ph ph-tag', title: 'Classifications', meta: 'what each field is', href: 'classifications.html', words: 'classification label personal data mask hash not offered' },
+    ],
+  };
+</script>
+<script src="../../screens/app.js"></script>
+</body>
+</html>

@@ -1,26 +1,39 @@
 # Clearance
 
-**Status:** Draft · **Agreed:** – · **Prototype:** [clearances.html](clearances.html) · **Concept:** [concept.html](concept.html)
+**Status:** Draft · **Agreed:** – · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [clearance-test.html](clearance-test.html), [classifications.html](classifications.html) · **Concept:** [concept.html](concept.html)
 
 Who sees which data of a Collection, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications: the answer to [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01), confidentiality and personal data. Max and Claude worked out the concept in an interview from 2026-12-08 to 2026-12-10; [concept.html](concept.html) is its version 6.1, with the model, the rules, how it is built and what is still open. The prototypes follow it, one at a time, each with screenshots:
 
-1. **The Clearances of a Collection:** [clearances.html](clearances.html), drawn on 2026-12-10.
-2. Classifications, and labelling the fields of a Resource: to come.
+1. **The Clearances of a Collection,** drawn on 2026-12-10 and split into four pages on 2026-12-11 (CL-D40):
+   - [clearances.html](clearances.html): the overview, "Who sees Credit leads", with the movements in its Groups;
+   - [clearance.html](clearance.html): one Clearance, with all its lines;
+   - [clearance-test.html](clearance-test.html): the test page;
+   - [classifications.html](classifications.html): the Classifications, and the fields not offered yet.
+2. Classifications, and labelling the fields of a Resource: the Classifications of a Collection are drawn in prototype 1; opening a Classification, and labelling on the page of a Resource, to come.
 3. A query that reads through source CTEs: the rows of its Resources above the SQL, Runnable by, errors on the right line. To come.
 4. The smaller ones: publishing a Resource (the Clearances that reach it, the question about aggregate lines), a Lens that does not run, adding a member to a Group, Roles. To come.
-5. Check a User or application: to come.
+5. Check a User or application: now the test page of prototype 1 (CL-D41).
 
 The example is Credit leads, of the Credit team, as on the [page of a Collection](../../screens/collection-overview.html). Placeholder data only.
 
 Switches of [clearances.html](clearances.html):
+- `?ov=first`: a Collection without Clearances of its own yet;
+- `?mv=join` and `?mv=leave`: only the members who joined, or who left.
+
+Switches of [clearance.html](clearance.html):
 - `?cl=sales-be`: a Clearance held by a Group, with a row condition (the default);
 - `?cl=changed`: the same with a change not saved yet, its sentence in the edit bar, and the menu of the fields open;
 - `?cl=confirm`: personal data opening to All Users, with the alert box;
 - `?cl=marketing`: an aggregate line, with its lists;
 - `?cl=owner` and `?cl=datateam`: the two automatic Clearances;
 - `?cl=crm-sync`: a Clearance for an application;
+- `?cl=company`, `?cl=externals` and `?cl=lead-mailer`: the other Clearances of the example;
 - `?cl=new`: a new Clearance, from a template;
-- `?cl=first`: a Collection without Clearances of its own yet.
+- `?cl=first`: the first Clearance of a Collection.
+
+Switches of [clearance-test.html](clearance-test.html): `?from=resource` (the default), `?from=user`, `?from=group` and `?from=app`.
+
+Switch of [classifications.html](classifications.html): `?lb=menu`, the menu that labels a field, open.
 
 The theme follows the system, as on every screen.
 
@@ -93,16 +106,21 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D36 · A Clearance has both:** the summary Data Hub writes from its lines, and a description its Owner writes. Max: *"data hub and owner"*.
 - **CL-D37 · The head of a Collection links to its Clearances,** in the place of Private or Public today. Max: *"a link to the clearances"*.
 - **CL-D38 · A row filter only on a line of one Resource.** On a line on Every Resource, Rows is every row, and says why: a Resource may lack the field, or have two that fit. Sales BE so gets a line per Resource, each with `region` is Flanders. Max, on the prototype: *"this is not possible, the row filter only on a spercific resource"*.
-- **CL-D39 · No "What it reaches" on a Clearance; a test page instead.** Max: *"what it reaches, let's remove, i want a test page"*. What the test page is, is CL-Q7.
+- **CL-D39 · No "What it reaches" on a Clearance; a test page instead.** Max: *"what it reaches, let's remove, i want a test page"*. What the test page is, is CL-D41.
+- **CL-D40 · Clearance is split into pages:** an overview of the Clearances of a Collection, a page for each Clearance with all its lines, and the test page. Max: *"also the list of clearances I want it in a seperate page. I would like to split it up in some screens, the overview, (the list now on the left) a detail containing all the grants, test page where you can zoom from a resource or from a user or from a group"*.
+- **CL-D41 · The test page starts from a Resource, a User or a Group, and zooms from one to the other.** It is Check a User or application (CL-D15), so prototype 5 is drawn here. Max: *"test page where you can zoom from a resource or from a user or from a group"*.
+- **CL-D42 · The overview shows the movements in the Groups that hold its Clearances:** who joined and who left. Max: *"also an overview of the movements made in the groups you are using, so i can see who has been added"*.
+- **CL-D43 · The Classifications have a page of their own.** Max: *"ah classification also seperatly"*.
 
 ## Prototype 1, the Clearances of a Collection
 
-What [clearances.html](clearances.html) draws, as a proposal until Max agrees. Max: *"still open we will need to iterate cause very complex"*.
+What the four pages draw, as a proposal until Max agrees. Max: *"still open we will need to iterate cause very complex"*.
 
-- **CL-P1 · A page of its own, "Who sees Credit leads".** It is reached from the head of the Collection, in the place of Private or Public today, and from the quick window. Its head has Check a User or application (prototype 5), and the Classifications and the fields not offered yet (prototype 2).
-- **CL-P2 · The Clearances in a list, one opened beside it,** as Permission groups are. The list has two parts, People and Applications, and is ordered `.owner`, `.datateam`, then A to Z. Each Clearance shows its name, a summary Data Hub writes from its lines, its holders, and *automatic* or *fixed*.
-- **CL-P3 · The opened Clearance.**
-  - Its name, the Collection part grey and fixed, and a description its Owner may write: why it exists.
+- **CL-P1 · The overview, "Who sees Credit leads"** ([clearances.html](clearances.html)). It is reached from the head of the Collection (CL-D37) and from the quick window. Its head has Test and New Clearance; its status row has the Owner, the Classifications and the fields not offered yet, the last two linking to the page of the Classifications.
+- **CL-P2 · The Clearances in one table,** in two parts, People and Applications, ordered `.owner`, `.datateam`, then A to Z. A row has the name with *automatic* or *fixed* and the description of its Owner, its holder, what it gives (the summary Data Hub writes from its lines), its number of lines and when it last changed. A click opens the Clearance.
+- **CL-P3 · One Clearance, a page of its own** ([clearance.html](clearance.html)), under Who sees it.
+  - Its name, the Collection part grey and fixed, with Rename, and a description its Owner may write: why it exists.
+  - Test, which opens the test page from its holder, and Duplicate.
   - For: people or applications.
   - Held by: its holders as chips, with Add a holder. The holder of `.owner` follows the Owner Unit and is locked.
   - Last changed, with a link to the Log.
@@ -129,14 +147,23 @@ What [clearances.html](clearances.html) draws, as a proposal until Max agrees. M
 
   The first Clearance of a Collection says that nobody but the Owner Unit and the Data Team sees it yet.
 - **CL-P9 · Delete is at the foot.** It says that its holders lose what it gives at once. `.owner` and `.datateam` have no Delete; `.datateam` has no choices at all.
+- **CL-P10 · The test page, "Test who sees what"** ([clearance-test.html](clearance-test.html)). What someone sees of the Collection from all their Clearances together. It starts from a Resource, a User, a Group or an application, each with a picker:
+  - **A Resource:** its fields against every holder, each cell the form it comes in (view, masked, hashed, totals, or nothing). A click on a cell says which line decided it; a click on a column zooms in on that Group or application.
+  - **A User:** per Resource what they get, the fields with the same result together, with the rows and the Clearance that decided it.
+  - **A Group:** what its members get through it, and which members get something else through another Group (CL-D15), each with a zoom on that User.
+  - **An application,** as a User. Max named a Resource, a User and a Group; the application is added as a Clearance can be held by one.
+- **CL-P11 · Movements in the Groups,** on the overview, under the table: who joined or left a Group that holds a Clearance of the Collection, when, who did it, and what it changes here, with a link to the Clearance. A movement that opens personal data is tagged. All, Joined or Left; every movement is in the Log. New Users of All Users come counted, not by name.
+- **CL-P12 · The Classifications** ([classifications.html](classifications.html)), under Who sees it, in one table. A row has the Classification with its full name, whether it is personal data, how it looks masked (its mask pattern, with an example) and hashed (own or linkable), its fields, and the Clearances that name it, or leave it out. Other personal data is tagged *starter*.
+- **CL-P13 · Fields not offered yet,** on the same page: each with its Resource, what it is and when it came, and a menu that labels it not personal, a Classification, or a new one.
 
 ## Open questions
 
-CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37.
+CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37. CL-Q7, what the test page is, is decided by CL-D41.
 
 - **CL-Q5 · Fields on a line on Every Resource.** Max: *"\*. Disallows row level as wel as field level specifications both for the same reason, we don't know the fields so we can assign limits"*. Rows are decided (CL-D38), and field names already need one Resource. Open: do Classifications and all personal data stay allowed there? Claude proposes yes, as a field reaches nobody but `.owner` and `.datateam` before it is labelled; without them the template for the whole company needs a line per Resource, and a block on Every Resource, such as Externals', misses new Resources.
 - **CL-Q6 · Except on a Resource:** Every Resource, except… in grant lines, as Every field, except… is.
-- **CL-Q7 · The test page:** Check a User or application (prototype 5), opened from a Clearance with its holders filled in, or a test of its own on each Clearance?
+- **CL-Q8 · Testing a change not saved yet.** Does Test on a changed Clearance show the result with the change, before it is saved? Claude proposes yes: the sentence in the edit bar comes from the same function (CL-D32), so it costs little and catches a mistake before anyone sees it.
+- **CL-Q9 · Opening a Classification:** a page of its own, as a Clearance has, or edited in its row on the Classifications page? Claude proposes a page of its own, with its fields per Resource.
 
 ## What it changes in the docs
 
@@ -151,6 +178,6 @@ Once agreed, the builder:
 - **Ends the Hidden Field.** It becomes not offered ([DEC-RC-46](../../../requirements/functional/05-resource-card.md#dec-rc-46) to [DEC-RC-48](../../../requirements/functional/05-resource-card.md#dec-rc-48)), live until Clearance ships, then Withdrawn in that release.
 - **Changes the Query requirements** for source CTEs in prototype 3: [FR-SR-58](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-58), [FR-SR-59](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-59), [DEC-UX-249](../../principles.md#dec-ux-249) and [DEC-SR-48](../../../requirements/functional/04-stacks-and-resources.md#dec-sr-48).
 - **Keeps** [DEC-PL-09](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-09), `queries.outside` for Data Admins, which now also says that it reads past every Clearance.
-- **Adds a screen** in `docs/design/screens/` for this page, with its requirements and decisions, and a command in the quick window of a Collection.
+- **Adds the screens** in `docs/design/screens/` for the four pages, with their requirements and decisions, and their commands in the quick window of a Collection.
 
 Still open, for later: how the result shows meta; manipulations next to Notes; existing queries; the event architecture of the backend; an application as a concept; knowing that a Resource exists apart from seeing its data, and asking for a Clearance ([OP-CO-13](../../../requirements/functional/03-collections.md#op-co-13)).
