@@ -3911,4 +3911,23 @@ export default {
   'classification.notOffered.none': 'Every field of a confirmed Resource has a Classification.',
   // What a line of a Clearance reaches (DEC-PL-28)
   'clearance.fields.of': 'every {classifications} field',
+  // The tab Columns in the mode of its Owner: a Classification per field (FR-PL-32, DEC-UX-442)
+  'labelling.intro': 'Every field with its Classification, its Business Description from the Owner, and its description from dbt.',
+  'labelling.failed': 'The Classifications of this Resource could not be read. Try again in a moment.',
+  'labelling.notHere': 'This Resource is not in a Collection whose Clearances you manage.',
+  'labelling.started': 'Clearance started for {collection}: every Resource is confirmed.',
+  'labelling.notice': 'Clearance starts for {collection} once every field has a Classification. Data Hub suggests one for each field of {resource}, from its name: personal-data for emails, phone numbers and names, common for the rest, and Not Offered for what is hidden today. Check them, change what is wrong, and confirm. Until every Resource is confirmed, {collection} works as today; {confirmed} of its {total} are.',
+  'labelling.confirm': '{count, plural, one {Confirm # field} other {Confirm # fields}}',
+  'labelling.toConfirm': '{count, plural, one {# suggestion to confirm} other {# suggestions to confirm}}: {common} common, {personal} personal, {notOffered} Not Offered',
+  'labelling.done': '{count, plural, one {# field} other {# fields}}: {common} common, {personal} personal, {notOffered} Not Offered',
+  'labelling.confirmedBy': 'confirmed by {name} on {date}',
+  'labelling.show': 'Show',
+  'labelling.show.all': 'All',
+  'labelling.show.personal': 'Personal',
+  'labelling.test': 'Who sees what of it',
+  'labelling.locked': 'This field cannot be Not Offered: the Resource stands on it.',
+  'labelling.labelFailed': 'The Classification could not be saved. Try again.',
+  'labelling.label': 'Classifications of {resource}',
+  'labelling.new': 'new from dbt, not offered yet',
+  'labelling.none': 'No fields to show.',
 } as const satisfies Record<keyof typeof nl, string>;

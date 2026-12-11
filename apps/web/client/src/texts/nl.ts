@@ -3910,4 +3910,23 @@ export default {
   'classification.notOffered.none': 'Elk veld van een bevestigde Resource heeft een Classification.',
   // What a line of a Clearance reaches (DEC-PL-28)
   'clearance.fields.of': 'elk veld in {classifications}',
+  // The tab Columns in the mode of its Owner: a Classification per field (FR-PL-32, DEC-UX-442)
+  'labelling.intro': 'Elk veld met zijn Classification, zijn Business Description van de Owner en zijn beschrijving uit dbt.',
+  'labelling.failed': 'De Classifications van deze Resource konden niet gelezen worden. Probeer het straks opnieuw.',
+  'labelling.notHere': 'Deze Resource zit niet in een Collection waarvan je de Clearances beheert.',
+  'labelling.started': 'Clearance is gestart voor {collection}: elke Resource is bevestigd.',
+  'labelling.notice': 'Clearance start voor {collection} zodra elk veld een Classification heeft. Data Hub stelt er een voor voor elk veld van {resource}, uit zijn naam: personal-data voor e-mailadressen, telefoonnummers en namen, common voor de rest, en Not Offered voor wat vandaag verborgen is. Kijk ze na, wijzig wat niet klopt, en bevestig. Tot elke Resource bevestigd is, werkt {collection} zoals vandaag; {confirmed} van de {total} zijn het.',
+  'labelling.confirm': '{count, plural, one {Bevestig # veld} other {Bevestig # velden}}',
+  'labelling.toConfirm': '{count, plural, one {# voorstel te bevestigen} other {# voorstellen te bevestigen}}: {common} common, {personal} persoonlijk, {notOffered} Not Offered',
+  'labelling.done': '{count, plural, one {# veld} other {# velden}}: {common} common, {personal} persoonlijk, {notOffered} Not Offered',
+  'labelling.confirmedBy': 'bevestigd door {name} op {date}',
+  'labelling.show': 'Toon',
+  'labelling.show.all': 'Alle',
+  'labelling.show.personal': 'Persoonlijk',
+  'labelling.test': 'Wie ziet wat ervan',
+  'labelling.locked': 'Dit veld kan niet Not Offered zijn: de Resource steunt erop.',
+  'labelling.labelFailed': 'De Classification kon niet bewaard worden. Probeer het opnieuw.',
+  'labelling.label': 'Classifications van {resource}',
+  'labelling.new': 'nieuw uit dbt, nog niet aangeboden',
+  'labelling.none': 'Geen velden om te tonen.',
 } as const;

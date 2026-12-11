@@ -1717,6 +1717,7 @@
           }}
           onrun={() => refreshQueries()}
           onguide={() => guide(resource.id)}
+          go={(path) => router.go(path)}
           explore={mayExplore
             ? {
                 client: edaClient,

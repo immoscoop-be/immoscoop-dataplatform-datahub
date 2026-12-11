@@ -42,6 +42,8 @@
   import PublishSheet from './PublishSheet.svelte';
   import RelationsSheet, { type RelationsStart } from './RelationsSheet.svelte';
   import ResourceColumns from './ResourceColumns.svelte';
+  import FieldLabelling from './clearance/FieldLabelling.svelte';
+  import { mayManageClearances } from '../lib/clearance.js';
   import ResourceHistory from './ResourceHistory.svelte';
   import ResourceLineage from './ResourceLineage.svelte';
   import ResourceOverview, { type OverviewPart } from './ResourceOverview.svelte';
@@ -81,6 +83,7 @@
     dig,
     marked,
     onguide,
+    go,
     explore,
   }: {
     resource: ResourceDetail;
@@ -121,6 +124,8 @@
     marked?: string;
     /** Opens the Flow Box on it, which takes whoever may describe it through the steps required to publish (FR-MR-20). */
     onguide?: () => void;
+    /** Goes to another page of the app, such as a new Classification from the mode of its Owner on Columns. */
+    go?: (path: string) => void;
     /**
      * Its EDA, for a User who may explore Resources (`eda.use`, FR-ED-01): read from eda whatever its Level, for its
      * maturity ladder, where Start the EDA creates it from 3 · Confirmed and opens its tab EDA (FR-ED-02, DEC-ED-114),
@@ -226,7 +231,13 @@
    * Opens a spot: one of its tabs, or a part of its Overview; with none, the Overview on its Summary. The tab EDA opens
    * only for who may explore it, as it shows (FR-ED-01): a link to it opens the Overview for anyone else.
    */
+  /**
+   * The tab Columns in the mode of its Owner, labelling each field with a Classification (FR-PL-32, DEC-UX-442): opened
+   * by its address only while Clearance ships dark, for whoever may manage the Clearances of its Collection.
+   */
+  let labelling = $state(false);
   function goTo(spot: ResourceSpot | undefined) {
+    labelling = spot === 'classifications';
     if (spot === 'eda' && !explores && !edaUnknown) {
       tab = 'overview';
       part = 'summary';
@@ -740,7 +751,10 @@
   label={resource.displayName}
   current={tab}
   tabs={tabs.map(({ id, label }) => ({ id, label: t(label), ...(id === 'eda' ? { href: edaTabPath(resource.id), count: edaCount, countNeeds: true, title: t('resource.tab.eda.title') } : {}) }))}
-  onselect={(id) => (tab = id)}
+  onselect={(id) => {
+    tab = id;
+    labelling = false;
+  }}
 >
   {#if tab === 'overview'}
     <ResourceOverview
@@ -770,6 +784,8 @@
       eda={ladder}
       bind:part
     />
+  {:else if tab === 'columns' && labelling && collection && go && mayManageClearances(permissions, collection.ownerUnit.id, groups)}
+    <FieldLabelling {resource} {collection} {catalogue} {go} />
   {:else if tab === 'columns'}
     <ResourceColumns
       {resource}
