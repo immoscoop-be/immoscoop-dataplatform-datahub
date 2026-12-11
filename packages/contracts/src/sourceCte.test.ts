@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import type { FieldSight, Form, Rule, Sight } from './clearance.js';
+import type { Condition, FilterField } from './rowFilter.js';
+import { checkAsk, hashSql, maskSql, seenRows, type SourceAsk, standsOn, worstForm, writeSourceCte } from './sourceCte.js';
+
+// Credit leads, as a seller sees it. Placeholder names only.
+const BE: Condition = { field: 'region', operator: 'eq', values: ['BE'] };
+const NL: Condition = { field: 'region', operator: 'eq', values: ['NL'] };
+const BENELUX: Condition = { field: 'region', operator: 'in', values: ['BE', 'NL', 'LU'] };
+
+const rule = (kind: Rule['kind'], form: Form, rows: Condition[] = [], by = 'credit-leads.sales'): Rule => ({ kind, rows, form, by });
+const field = (name: string, classification: string | null, ...rules: Rule[]): FieldSight => ({ field: name, classification, rules });
+const sightOf = (...fields: FieldSight[]): Sight => ({ resource: 'r-leads', fields, totals: [] });
+
+/** Sales: every field as it is, personal data masked, the phone of the Netherlands hashed. */
+const sales = sightOf(
+  field('lead_id', 'common', rule('grant', 'view')),
+  field('region', 'common', rule('grant', 'view')),
+  field('email', 'personal-data', rule('grant', 'masked')),
+  field('phone', 'personal-data', rule('grant', 'view'), rule('ceiling', 'hashed', [NL], 'credit-leads.no-nl-phones')),
+  field('notes', null),
+);
+
+const rows = (fields: SourceAsk['fields'], filter: Condition[] = []): SourceAsk => ({ name: 'leads', resource: 'r-leads', rows: filter, fields });
+
+describe('reading conditions, never rows (DEC-SR-52)', () => {
+  it('knows what holds on every row that meets the Filter', () => {
+    expect(standsOn([BE], [])).toBe('always');
+    expect(standsOn([BE], [BE])).toBe('always');
+    expect(standsOn([BE], [BENELUX])).toBe('always');
+    expect(standsOn([{ field: 'region', operator: 'in', values: ['BE', 'NL'] }], [BENELUX])).toBe('always');
+    expect(standsOn([BENELUX], [BE])).toBe('maybe');
+    expect(standsOn([BE], [NL])).toBe('never');
+    expect(standsOn([BE], [{ field: 'region', operator: 'notIn', values: ['BE'] }])).toBe('never');
+    expect(standsOn([], [BE])).toBe('maybe');
+    expect(standsOn([{ field: 'city', operator: 'eq', values: ['Gent'] }], [BE])).toBe('maybe');
+  });
+
+  it('reads ranges and values that are none', () => {
+    const year = (from: string, to: string): Condition => ({ field: 'day', operator: 'between', values: [from, to] });
+    expect(standsOn([year('2026-03-01', '2026-03-31')], [year('2026-01-01', '2026-12-31')])).toBe('always');
+    expect(standsOn([year('2025-01-01', '2025-12-31')], [year('2026-01-01', '2026-12-31')])).toBe('never');
+    expect(standsOn([{ field: 'day', operator: 'eq', values: ['2026-05-01'] }], [{ field: 'day', operator: 'ge', values: ['2026-01-01'] }])).toBe('always');
+    expect(standsOn([BE], [{ field: 'region', operator: 'notNull', values: [] }])).toBe('always');
+    expect(standsOn([BE], [{ field: 'region', operator: 'isNull', values: [] }])).toBe('never');
+    expect(standsOn([{ field: 'region', operator: 'isNull', values: [] }], [BE])).toBe('never');
+  });
+
+  it('takes the most closed form a row may have: a grant only where sure, a ceiling wherever it may hold', () => {
+    const phone = sales.fields.find((one) => one.field === 'phone') as FieldSight;
+    expect(worstForm(phone, [BE])).toEqual({ form: 'view', by: 'credit-leads.sales' });
+    expect(worstForm(phone, [])).toEqual({ form: 'hashed', by: 'credit-leads.no-nl-phones' });
+    const onlyBelgium = field('lead_id', 'common', rule('grant', 'view', [BE]));
+    expect(worstForm(onlyBelgium, [BE])).toEqual({ form: 'view', by: 'credit-leads.sales' });
+    expect(worstForm(onlyBelgium, [BENELUX])).toEqual({ form: 'none', by: null });
+  });
+});
+
+describe('a Source CTE runs whole or not at all (FR-SR-83)', () => {
+  it('runs when every field gets at least its form', () => {
+    expect(checkAsk(rows([{ field: 'lead_id', form: 'view' }, { field: 'email', form: 'masked' }, { field: 'email', form: 'hashed' }]), sales)).toEqual({ runs: true, problems: [], seen: [], k: null });
+  });
+
+  it('names the field that asks more than its runner gets, and what they get', () => {
+    expect(checkAsk(rows([{ field: 'email', form: 'view' }]), sales).problems).toEqual([{ problem: 'field', field: 'email', asked: 'view', gets: 'masked' }]);
+    expect(checkAsk(rows([{ field: 'phone', form: 'view' }]), sales).problems).toEqual([{ problem: 'field', field: 'phone', asked: 'view', gets: 'hashed' }]);
+    // Its Filter keeps the ceiling out: only Belgian rows are read.
+    expect(checkAsk(rows([{ field: 'phone', form: 'view' }], [BE]), sales).runs).toBe(true);
+    // A condition written in the SQL is only SQL; only the Filter of the Source CTE counts.
+  });
+
+  it('refuses a field Not Offered, of another Resource, or a Filter on one', () => {
+    expect(checkAsk(rows([{ field: 'notes', form: 'view' }]), sales).problems).toEqual([{ problem: 'unknownField', field: 'notes' }]);
+    expect(checkAsk(rows([{ field: 'lead_score', form: 'view' }]), sales).problems).toEqual([{ problem: 'unknownField', field: 'lead_score' }]);
+    expect(checkAsk(rows([{ field: 'lead_id', form: 'view' }], [{ field: 'notes', operator: 'notNull', values: [] }]), sales).problems).toEqual([{ problem: 'unknownField', field: 'notes' }]);
+    expect(checkAsk({ ...rows([{ field: 'lead_id', form: 'view' }]), name: 'leads; drop' }, sales).problems).toEqual([{ problem: 'name', name: 'leads; drop' }]);
+  });
+
+  it('leaves out the rows not seen at all with a fixed condition, from the Clearance', () => {
+    const belgium = sightOf(field('lead_id', 'common', rule('grant', 'view', [BE])), field('region', 'common', rule('grant', 'view', [BE])));
+    expect(seenRows(belgium)).toEqual([[BE]]);
+    expect(checkAsk(rows([{ field: 'lead_id', form: 'view' }]), belgium)).toEqual({ runs: true, problems: [], seen: [[BE]], k: null });
+    // Two teams, each its own country: both read whole in their own rows.
+    const benelux = sightOf(field('lead_id', 'common', rule('grant', 'view', [BE]), rule('grant', 'view', [NL])), field('region', 'common', rule('grant', 'view')));
+    expect(seenRows(benelux)).toEqual([]);
+    const two = sightOf(field('lead_id', 'common', rule('grant', 'view', [BE]), rule('grant', 'masked', [NL])), field('region', 'common', rule('grant', 'view', [BE]), rule('grant', 'view', [NL])));
+    expect(seenRows(two)).toEqual([[BE], [NL]]);
+    expect(checkAsk(rows([{ field: 'lead_id', form: 'masked' }]), two).runs).toBe(true);
+    expect(checkAsk(rows([{ field: 'lead_id', form: 'view' }]), two).problems).toEqual([{ problem: 'field', field: 'lead_id', asked: 'view', gets: 'masked' }]);
+    expect(checkAsk(rows([{ field: 'lead_id', form: 'view' }], [BE]), two).runs).toBe(true);
+  });
+
+  it('runs totals that a line in totals allows, with its smallest group, and never more (FR-SR-82)', () => {
+    const counting: Sight = {
+      ...sightOf(field('lead_id', 'personal-data', rule('ceiling', 'totals')), field('region', 'common', rule('ceiling', 'totals')), field('email', 'personal-data', rule('ceiling', 'none'))),
+      totals: [{ rows: [], k: 10, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'countDistinct' }], filterOn: ['region'], by: 'credit-leads.marketing' }],
+    };
+    const totals = (groupBy: string[], filter: Condition[] = []): SourceAsk => ({ ...rows([], filter), totals: { groupBy, measures: [{ field: 'lead_id', measure: 'countDistinct', as: 'leads' }] } });
+    expect(checkAsk(totals(['region'], [BE]), counting)).toEqual({ runs: true, problems: [], seen: [], k: 10 });
+    expect(checkAsk(totals(['email']), counting).problems).toEqual([{ problem: 'totals' }]);
+    expect(checkAsk(rows([{ field: 'lead_id', form: 'hashed' }]), counting).problems).toEqual([{ problem: 'field', field: 'lead_id', asked: 'hashed', gets: 'none' }]);
+    // Who sees the rows as they are counts them as they like.
+    expect(checkAsk(totals(['region']), sales)).toEqual({ runs: true, problems: [], seen: [], k: null });
+  });
+});
+
+describe('the SQL of a Source CTE (FR-SR-85)', () => {
+  const fields: FilterField[] = [
+    { name: 'lead_id', type: 'STRING' },
+    { name: 'region', type: 'STRING' },
+    { name: 'email', type: 'STRING' },
+    { name: 'phone', type: 'STRING' },
+  ];
+  const input = { sight: sales, key: 'immoscoop-dataplatform.dbt_marts.credit_leads', fields, classifications: [{ name: 'personal-data', mask: 'firstLetterAndDomain' as const, hash: 'own' as const }], collection: 'c-credit', prefix: 'leads' };
+
+  it('writes its fields in their forms, its Filter and the rows seen, every value a parameter', () => {
+    const written = writeSourceCte({ ...input, ask: rows([{ field: 'lead_id', form: 'view' }, { field: 'email', form: 'masked' }, { field: 'phone', form: 'hashed' }], [BE]) });
+    expect(written.sql).toBe(
+      [
+        'leads as (',
+        '  select',
+        '    lead_id,',
+        `    ${maskSql('email', 'firstLetterAndDomain')} as email,`,
+        `    ${hashSql('phone', 'own', 'leads_collection')} as phone`,
+        '  from `immoscoop-dataplatform.dbt_marts.credit_leads`',
+        '  where region = @leads_f1',
+        ')',
+      ].join('\n'),
+    );
+    expect(written.hashes).toBe(true);
+    expect(written.parameters).toEqual([
+      { name: 'leads_f1', parameterType: { type: 'STRING' }, parameterValue: { value: 'BE' } },
+      { name: 'leads_collection', parameterType: { type: 'STRING' }, parameterValue: { value: 'c-credit' } },
+    ]);
+    expect(written.sql).not.toContain("'BE'");
+  });
+
+  it('adds the rows seen as a fixed condition, and groups under the smallest group are left out', () => {
+    const belgium: Sight = {
+      ...sightOf(field('lead_id', 'common', rule('grant', 'view', [BE])), field('region', 'common', rule('grant', 'view', [BE]))),
+    };
+    const fixed = writeSourceCte({ ...input, sight: belgium, ask: rows([{ field: 'lead_id', form: 'view' }]) });
+    expect(fixed.sql).toContain('where (region = @leads_s1_1)');
+    expect(fixed.hashes).toBe(false);
+
+    const counting: Sight = {
+      ...sightOf(field('lead_id', 'personal-data', rule('ceiling', 'totals')), field('region', 'common', rule('ceiling', 'totals'))),
+      totals: [{ rows: [], k: 10, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'countDistinct' }], filterOn: [], by: 'credit-leads.marketing' }],
+    };
+    const totals = writeSourceCte({ ...input, sight: counting, ask: { ...rows([]), totals: { groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'countDistinct', as: 'leads' }] } } });
+    expect(totals.sql).toBe(
+      ['leads as (', '  select', '    region,', '    count(distinct lead_id) as leads', '  from `immoscoop-dataplatform.dbt_marts.credit_leads`', '  group by region', '  having count(*) >= 10', ')'].join('\n'),
+    );
+  });
+
+  it('writes nothing its runner may not have, and no table but a Key', () => {
+    expect(() => writeSourceCte({ ...input, ask: rows([{ field: 'email', form: 'view' }]) })).toThrow(/asks more than its runner sees/);
+    expect(() => writeSourceCte({ ...input, key: 'project.dataset.table` where true --', ask: rows([{ field: 'lead_id', form: 'view' }]) })).toThrow(/Not the Key of a table/);
+  });
+
+  it('masks with a fixed number of dots, and hashes with the key that never shows (FR-PL-31, DEC-PL-19)', () => {
+    expect(maskSql('email', 'everything')).toBe("if(email is null, null, '••••')");
+    expect(maskSql('name', 'firstLetter')).toBe("if(name is null, null, concat(left(cast(name as string), 1), '•••'))");
+    expect(hashSql('phone', 'linkable', 'x')).toBe("if(phone is null, null, to_hex(sha256(concat(@clearance_hash_key, ':', cast(phone as string)))))");
+    expect(hashSql('phone', 'own', 'leads_collection')).toContain('@leads_collection');
+  });
+});
