@@ -955,7 +955,7 @@ A link to any page of Data Hub can ask the quick window to search: the page open
 <a id="fr-sr-79"></a>
 ### FR-SR-79 · A query reads its Resources through Source CTEs
 
-**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-51](#dec-sr-51), [DEC-UX-443](../../design/principles.md#dec-ux-443)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+**Status:** Implemented · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-51](#dec-sr-51), [DEC-UX-443](../../design/principles.md#dec-ux-443)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
 
 Each Resource of a query is a Source CTE that Data Hub writes before the SQL of the query, with what the query reads of it: its fields ([FR-SR-80](#fr-sr-80)), its Filter ([FR-SR-81](#fr-sr-81)) and whether it reads rows or totals ([FR-SR-82](#fr-sr-82)). The SQL of the query, typed as today, reads the Source CTEs by their names, never the Key of a table: it is the only SQL its User writes, and its line 1 is their first line. A Source CTE gives only what the Clearances of whoever runs the query give ([FR-PL-23](12-permissions-and-library-cards.md#fr-pl-23)), worked out by the one function of Clearance ([DEC-PL-24](12-permissions-and-library-cards.md#dec-pl-24)). A Resource added to the query comes in as a Source CTE; taking it out takes its Source CTE out. A table outside Data Hub, for a User with `queries.outside`, still comes in as a CTE in the SQL, and reads past every Clearance ([DEC-PL-09](12-permissions-and-library-cards.md#dec-pl-09)).
 
@@ -963,6 +963,8 @@ Each Resource of a query is a Source CTE that Data Hub writes before the SQL of 
 **Makes hard:** reading a Resource past its Clearances by naming its table.
 
 *Note of 2026-12-11: query reads every query and Lens through Source CTEs, as [TR-SR-56](../technical/04-stacks-and-resources.md#tr-sr-56) to [TR-SR-61](../technical/04-stacks-and-resources.md#tr-sr-61), queries of before converted as they are read ([TR-SR-58](../technical/04-stacks-and-resources.md#tr-sr-58)); the editor shows only the SQL of the User until the screen query-sources is built.*
+
+*Note of 2026-12-11: the screen query-sources is built in the web app: each Source CTE is a line at the top of the SQL editor, folded by default, with Add a Resource as the last line and line 1 the User's first. The rest of the line "Reads only" stays on a row of its own above the lines ([OP-UX-178](../../design/principles.md#op-ux-178)).*
 
 <a id="fr-sr-80"></a>
 ### FR-SR-80 · A Source CTE chooses its fields, each personal one in a form
@@ -976,6 +978,8 @@ A Source CTE reads the fields its User chooses, from those their Clearances give
 
 *Note of 2026-12-11: a Source CTE keeps a form per field ([TR-SR-57](../technical/04-stacks-and-resources.md#tr-sr-57)); until the fields are chosen in the editor, they follow the SQL ([OP-SR-29](#op-sr-29)).*
 
+*Note of 2026-12-11: the line of a Resource shows its fields as words, and a personal field its form, a word that opens the list of as is, masked and hashed, each with its example, a form above what the User may see greyed with why; lowering it is kept at once. Ticking fields, leave it out, and a field not cleared greyed in that list wait on [OP-SR-29](#op-sr-29), as query works the fields out from the SQL.*
+
 <a id="fr-sr-81"></a>
 ### FR-SR-81 · The Filter of a Source CTE is a Row filter, with Parameters and days counted from today
 
@@ -985,6 +989,8 @@ A Source CTE filters its rows with the Row filter, one condition a line, read as
 
 **Makes easy:** filtering a Resource at its source, readable without SQL, with a Parameter of the query in it.
 **Makes hard:** a first run that reads every partition of a Resource; a filter only the SQL knows of, which then counts for nothing in who can run it.
+
+*Note of 2026-12-11: the line of a Resource shows its Filter as the Row filter, changed there and kept on the query, with values typed or picked as on the Row filter of a Resource. A Parameter and a day counted from today as values are not built yet: the Source CTE, how query writes it and the Row filter need them first.*
 
 <a id="fr-sr-82"></a>
 ### FR-SR-82 · A Source CTE reads rows or totals
@@ -996,10 +1002,12 @@ A Source CTE reads rows, or totals. In totals it names the fields to group by an
 **Makes easy:** a team counting in a query of its own what it may not read row by row.
 **Makes hard:** reading single rows through totals that the SQL works out from rows.
 
+*Note of 2026-12-11: the line of a Resource shows rows or totals, Group by and Measures in words, read only, and for a User who sees the Resource only in totals that rows is not theirs, with why; changing it waits on [OP-UX-177](../../design/principles.md#op-ux-177).*
+
 <a id="fr-sr-83"></a>
 ### FR-SR-83 · A query runs whole or not at all, and says why
 
-**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-52](#dec-sr-52), [DEC-UX-447](../../design/principles.md#dec-ux-447)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+**Status:** Implemented · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-52](#dec-sr-52), [DEC-UX-447](../../design/principles.md#dec-ux-447)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
 
 A query or a Lens runs only when the Clearances of whoever runs it give every row and field what its Source CTEs ask. Data Hub checks it before every run, by reading the conditions of the Source CTEs, never by counting rows; a condition written in the SQL counts for nothing. Rows someone does not see at all come into the Source CTE as a fixed condition, from their Clearance. A query that does not run for its User shows as a Broken query: it names the field that asks more than they see now, offers to lower it, and Run is off. It is never lowered for them, as that would change what it answers.
 
@@ -1007,6 +1015,8 @@ A query or a Lens runs only when the Clearances of whoever runs it give every ro
 **Makes hard:** an answer that silently leaves out what its runner may not see; a query that changes what it answers when its maker's Clearances change.
 
 *Note of 2026-12-11: the check before every Pre-flight and run is built as [TR-SR-61](../technical/04-stacks-and-resources.md#tr-sr-61), and the callout of the web app names the field and the form its runner gets; offering to lower it follows with the screen query-sources.*
+
+*Note of 2026-12-11: built with the screen query-sources: the callout of a Broken query offers Lower it to the form its runner gets, applied in one click, the form word of the field carries a warning, and the bar names the field with the same way to lower it. When it stopped running and what changed is not said ([OP-UX-179](../../design/principles.md#op-ux-179)).*
 
 <a id="fr-sr-84"></a>
 ### FR-SR-84 · Runnable by says who of a Group can run a query
@@ -1018,10 +1028,12 @@ From the quick window, Runnable by opens a slide-in: a Group is picked, and it s
 **Makes easy:** making a query a whole team can run, before sharing it in a Project or making it a Lens.
 **Makes hard:** learning the Clearances of a colleague, such as being among the Externals, through a query.
 
+*Note of 2026-12-11: not built with the screen query-sources: it needs the members of a Group from identity, what the Clearances give each of them from catalogue, and a way in query to work it out, none of which exist yet.*
+
 <a id="fr-sr-85"></a>
 ### FR-SR-85 · Show SQL shows what Data Hub sends to BigQuery
 
-**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-UX-446](../../design/principles.md#dec-ux-446)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+**Status:** Implemented · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-UX-446](../../design/principles.md#dec-ux-446)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
 
 From the quick window, Show SQL opens a slide-in with the SQL that runs, read only: the Source CTEs Data Hub writes for its User, then the SQL of the query, with two columns of line numbers, BigQuery's and the User's. A form with a row condition shows as its condition per row.
 
@@ -1029,6 +1041,8 @@ From the quick window, Show SQL opens a slide-in with the SQL that runs, read on
 **Makes hard:** a query whose real SQL nobody can see; changing what Data Hub writes by hand.
 
 *Note of 2026-12-11: query gives that SQL as [TR-SR-63](../technical/04-stacks-and-resources.md#tr-sr-63); the slide-in follows with the screen query-sources.*
+
+*Note of 2026-12-11: built with the screen query-sources: Show SQL in the quick window opens the slide-in, read only, with both columns of line numbers and Copy; a query that does not run for its User says why in place of the SQL.*
 
 <a id="fr-sr-86"></a>
 ### FR-SR-86 · An error shows on the line the User wrote
@@ -1042,6 +1056,8 @@ An error is caught before a run, so the last result stays and Run is off. An err
 
 *Note of 2026-12-11: BigQuery's line numbers come back as the User's ([TR-SR-60](../technical/04-stacks-and-resources.md#tr-sr-60)), which the editor marks as before; offering to add a field and the error on the line of a Source CTE follow with the screen query-sources.*
 
+*Note of 2026-12-11: an error in a Source CTE now unfolds its line and shows there in one sentence, with a tag on the folded line, and in the bar. Offering to add a field the SQL reads waits on [OP-SR-29](#op-sr-29): as long as query works the fields out from the SQL, there is no field the line does not choose.*
+
 <a id="fr-sr-87"></a>
 ### FR-SR-87 · A result of before shows only to whoever could run that run now
 
@@ -1053,6 +1069,8 @@ A result kept from an earlier run, in the History of the User, on the run of a c
 **Makes hard:** reading, through a colleague's run or one's own of this morning, what one's Clearances do not give now.
 
 *Note of 2026-12-11: query keeps what each run asked and shows its rows only so, as [TR-SR-62](../technical/04-stacks-and-resources.md#tr-sr-62); the run saying why in History follows with the screen query-sources.*
+
+*Note of 2026-12-11: built with the screen query-sources: a result whose rows are not shown says in one line what that run asked more than its User sees now, in the query and in its preview. History says so in quiet words only for a run whose rows were asked in that visit: for every run it needs the list of runs from query to say it.*
 
 ## Log Catalogue
 
