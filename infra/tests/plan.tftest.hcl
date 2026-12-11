@@ -125,8 +125,54 @@ run "only_the_right_service_reads_each_secret" {
   }
 
   assert {
-    condition     = length(google_secret_manager_secret_iam_member.reader) == 4
+    condition     = google_secret_manager_secret_iam_member.reader["datahub-clearance-hash-key"].role == "roles/secretmanager.secretAccessor"
+    error_message = "query must be able to read the key of the hashes of Clearance (DEC-PL-34)."
+  }
+
+  assert {
+    condition     = length(google_secret_manager_secret_iam_member.reader) == 5
     error_message = "Each secret has exactly one reader."
+  }
+}
+
+run "only_query_reads_the_key_of_the_hashes_of_clearance" {
+  command = plan
+
+  override_resource {
+    target          = google_service_account.service["query"]
+    override_during = plan
+    values = {
+      email  = "datahub-query@test-project.iam.gserviceaccount.com"
+      member = "serviceAccount:datahub-query@test-project.iam.gserviceaccount.com"
+    }
+  }
+
+  override_resource {
+    target          = google_secret_manager_secret.secret["datahub-clearance-hash-key"]
+    override_during = plan
+    values = {
+      id = "projects/test-project/secrets/datahub-clearance-hash-key"
+    }
+  }
+
+  assert {
+    condition     = google_secret_manager_secret_iam_member.reader["datahub-clearance-hash-key"].member == "serviceAccount:datahub-query@test-project.iam.gserviceaccount.com"
+    error_message = "The key of the hashes of Clearance is read by query, which writes the Source CTEs, and by no other service (DEC-PL-34)."
+  }
+
+  assert {
+    condition = contains(
+      [for env in google_cloud_run_v2_service.service["query"].template[0].containers[0].env : "${env.name}=${env.value}"],
+      "DATAHUB_CLEARANCE_HASH_KEY=projects/test-project/secrets/datahub-clearance-hash-key/versions/latest",
+    )
+    error_message = "query reads the key of the hashes of this environment from its secret, its latest version (DEC-PL-34, TR-SR-59)."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, service in google_cloud_run_v2_service.service : name == "query" || !contains([for env in service.template[0].containers[0].env : env.name], "DATAHUB_CLEARANCE_HASH_KEY")
+    ])
+    error_message = "No service but query is told where the key of the hashes of Clearance is."
   }
 }
 
