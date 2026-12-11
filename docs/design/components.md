@@ -236,6 +236,7 @@ Drawn in [notes-components](screens/notes-components.html), decided as drawn in 
 
 | Component | What it is | Behaviour | Built from | Used on | Rules |
 | --- | --- | --- | --- | --- | --- |
+| Way to Who sees | A chip that is a link, in the place of private or public: the shield, "Who sees it", how many Clearances, and the warning dot while a field is not offered yet; before Clearance starts, private or public "as before". Only for whoever may change the Clearances | Opens Who sees a Collection | chip | the head of a Collection | [DEC-UX-437](principles.md#dec-ux-437), [OP-UX-175](principles.md#op-ux-175) |
 | Clearance row | A Clearance in the list: its name with automatic or fixed and its Owner's description, its holders, what it gives, its number of lines and when it last changed | Opens it inside the tab | tag, chip | Who sees a Collection | [FR-PL-25](../requirements/functional/12-permissions-and-library-cards.md#fr-pl-25) |
 | Line card | A line of a Clearance: its verb and form on top; Resource, Rows and Fields as labelled rows, each a choice; an aggregate line with its lists | Each choice opens a menu on a click | card, menu, Row filter, chip | one Clearance | [DEC-UX-441](principles.md#dec-ux-441) |
 | Holder chip | A holder of a Clearance, a User, a Group, All Users or an application, with ×; locked for the holder of `.owner` | – | chip | one Clearance | [FR-PL-26](../requirements/functional/12-permissions-and-library-cards.md#fr-pl-26) |

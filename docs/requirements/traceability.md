@@ -9,13 +9,13 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 
 | File | Requirements | Edge cases | Decisions | Open points |
 | --- | --- | --- | --- | --- |
-| [Data Hub design principles](../design/principles.md) | – | – | 440 | 172 (29 open, 143 done) |
+| [Data Hub design principles](../design/principles.md) | – | – | 440 | 173 (30 open, 143 done) |
 | [Backlog](../overview/backlog.md) | – | – | – | 7 (5 open, 2 done) |
 | [Data Hub](../overview/data-hub.md) | – | – | 78 | – |
 | [Open themes](../overview/open-themes.md) | – | – | 6 | 47 (7 open, 40 done) |
 | [Artifact registry](functional/01-artifact-registry.md) | 20 (1 proposed, 19 implemented) | 6 (1 specified, 5 implemented) | 13 | 12 (3 open, 9 done) |
 | [User management](functional/02-user-management.md) | 21 (14 implemented, 7 withdrawn) | 5 (1 implemented, 4 withdrawn) | 12 | 8 (1 open, 7 done) |
-| [Collections](functional/03-collections.md) | 46 (1 proposed, 41 implemented, 4 withdrawn) | 2 (2 specified) | 28 | 19 (1 open, 18 done) |
+| [Collections](functional/03-collections.md) | 48 (1 proposed, 2 specified, 41 implemented, 4 withdrawn) | 2 (2 specified) | 28 | 19 (1 open, 18 done) |
 | [Resources](functional/04-stacks-and-resources.md) | 87 (14 specified, 65 implemented, 8 withdrawn) | 6 (2 specified, 1 implemented, 3 withdrawn) | 56 | 27 (4 open, 23 done) |
 | [Resource card](functional/05-resource-card.md) | 63 (3 proposed, 2 specified, 47 implemented, 11 withdrawn) | 4 (3 implemented, 1 withdrawn) | 51 | 34 (4 open, 30 done) |
 | [Maturity and release](functional/06-maturity-and-release.md) | 22 (3 specified, 13 implemented, 6 withdrawn) | – | 22 | 9 (2 open, 7 done) |
@@ -147,6 +147,8 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [FR-CO-45](functional/03-collections.md#fr-co-45) | Resources to complete | Implemented | – | [collection-overview](../design/screens/collection-overview.html), [resource-overview](../design/screens/resource-overview.html) | [TR-CO-09](technical/03-collections.md#tr-co-09) | [85c402b1](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/85c402b1191849fe174c990dcc4f0521f09be1c1) refs, 2026-11-16<br>[9b6039a7](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/9b6039a700d6e2683baf9ffecd42210d9cf8dc72) implements, 2026-11-16<br>[05100dde](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/05100dde2b73756debaa491b46ecfd73e08f9915) refs, 2026-11-16<br>[5450f0ee](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/5450f0eed5b0225532cd4ca77a02e34fffd1071e) refs, 2026-11-16<br>[c6d4f3e2](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/c6d4f3e24c21c99674227c7392753a62c4001d52) refs, 2026-11-16 |
 | [FR-CO-35](functional/03-collections.md#fr-co-35) | The Data Team hands a Collection to any group | Implemented | – | – | [TR-CO-03](technical/03-collections.md#tr-co-03) | [081a5626](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/081a56267b62dc6710d67615813f5cff52a9a4ab) implements, 2026-10-28<br>[cebbeb5f](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/cebbeb5f297347a9f81b511279ca1dec61662c55) refs, 2026-10-28 |
 | [FR-CO-46](functional/03-collections.md#fr-co-46) | A Dutch question finds the English texts about the data | Implemented | – | [collections-start](../design/screens/collections-start.html) | [TR-CO-10](technical/03-collections.md#tr-co-10) | [606b929d](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/606b929d2be49150811ab92d3f92ebe4ff1250b2) implements, 2026-11-28<br>[0dace8c4](https://github.com/immoscoop-be/immoscoop-dataplatform-datahub/commit/0dace8c4878da9f817c76a0bb2ce4787e3e48108) refs, 2026-11-28 |
+| [FR-CO-47](functional/03-collections.md#fr-co-47) | The head of a Collection leads to Who sees it | Specified | – | [collection-overview](../design/screens/collection-overview.html) | – | – |
+| [FR-CO-48](functional/03-collections.md#fr-co-48) | Once Clearance started, Edit more no longer makes a Collection private or public | Specified | – | [collection-edit](../design/screens/collection-edit.html) | – | – |
 
 ### [Resources](functional/04-stacks-and-resources.md)
 

@@ -355,6 +355,8 @@ On the tab Columns of a Resource, its Owner Unit and the Data Team give each fie
 **Makes easy:** labelling a Resource in a few clicks, starting from what Data Hub suggests.
 **Makes hard:** a field labelled by nobody reaching colleagues; confirming a Resource without seeing which fields Data Hub took for personal.
 
+*Note of 2026-12-11: while the column Colleagues is still on the tab Columns, whoever may change the Clearances of the Collection reaches this with "Classifications" next to Edit, and the tab Columns brings back the tab as it is; a colleague sees nothing new (proposal, [OP-UX-176](../../design/principles.md#op-ux-176)).*
+
 <a id="the-permissions"></a>
 ## The Permissions
 

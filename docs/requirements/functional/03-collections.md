@@ -28,11 +28,11 @@ In library terms: just as a library arranges its shelves into collections, each 
 - <a id="dec-co-05"></a>**DEC-CO-05** · A Resource is in at most one Collection. It can be added and removed, but not moved. *Confirmed on 2026-10-19: one Owner Unit vouches for a Resource; everyone who can see it can still use it.*
 - <a id="dec-co-06"></a>**DEC-CO-06** · When the Owner Unit of a Collection changes, the existing Confirmations remain valid.
 - <a id="dec-co-07"></a>**DEC-CO-07** · The colour of a Collection comes from a researched, colour-blind-safe palette for charts: the "muted" palette by Paul Tol. *Note of 2026-10-22: the [design](../../design/principles.md#colour) has a palette of six colours; which one applies is open ([OP-UX-08](../../design/principles.md#op-ux-08)).* *Note of 2026-10-25: the palette now lives in a configuration file that grows over time; it keeps the nine colours of the muted palette next to the six of the design, until testing on uat shows which stay ([DEC-UX-60](../../design/principles.md#dec-ux-60)).* *Replaced on 2026-10-28: a Collection has no colour ([DEC-CO-23](#dec-co-23)).*
-- <a id="dec-co-08"></a>**DEC-CO-08** · Anyone who can sign in to Data Hub can create a Collection. Its Owner Unit and the Data Team manage it: they change its fields, its Owner Unit and whether it is public, and dissolve it. Adding and removing Resources stays with the Data Team, as part of the Registration ([DEC-SR-03](04-stacks-and-resources.md#dec-sr-03)). This replaces [DEC-CO-03](#dec-co-03). Whoever creates a Collection owns Resources only once the Data Team adds them to it. *Note of 2026-10-22: confirmed after the workshop proposed that the Owner chooses the Resources ([OP-CO-10](#op-co-10)).*
+- <a id="dec-co-08"></a>**DEC-CO-08** · Anyone who can sign in to Data Hub can create a Collection. Its Owner Unit and the Data Team manage it: they change its fields, its Owner Unit and whether it is public, and dissolve it. Adding and removing Resources stays with the Data Team, as part of the Registration ([DEC-SR-03](04-stacks-and-resources.md#dec-sr-03)). This replaces [DEC-CO-03](#dec-co-03). Whoever creates a Collection owns Resources only once the Data Team adds them to it. *Note of 2026-10-22: confirmed after the workshop proposed that the Owner chooses the Resources ([OP-CO-10](#op-co-10)).* *Note of 2026-12-11: once Clearance started for a Collection, whether it is public is no longer changed here: its Clearances decide who sees it, and changing them is `clearances.manage` ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), [DEC-PL-27](12-permissions-and-library-cards.md#dec-pl-27), [FR-CO-48](#fr-co-48)).*
 - <a id="dec-co-09"></a>**DEC-CO-09** · The Owner Unit of a Collection is one Google group of the own Workspace domain, chosen from the groups the person choosing it is in, nested groups included. It needs no Naming Convention. It stays exactly one Owner Unit ([DEC-CO-04](#dec-co-04)); the Owner Unit can be changed, again to one of the groups of whoever changes it. This replaces the Naming Convention for Owner Units of [DEC-UM-04](02-user-management.md#dec-um-04).
-- <a id="dec-co-10"></a>**DEC-CO-10** · A Collection is private or public. A private Collection is visible to the members of its Owner Unit and to the Data Team; a public Collection is visible to every User. Whoever creates a Collection chooses; the Owner Unit and the Data Team can switch it later.
-- <a id="dec-co-11"></a>**DEC-CO-11** · The Data Team sees every Collection, private ones included, so that it can add Resources to them and help their Owners. *Note of 2026-10-22: confirmed after the workshop proposed that only the owners see a private Collection ([OP-CO-09](#op-co-09)).*
-- <a id="dec-co-12"></a>**DEC-CO-12** · A Resource is visible to everyone who sees its Collection only once its Owner has published it: the first Publication is the first Confirmation ([DEC-SR-07](04-stacks-and-resources.md#dec-sr-07)). Until then, only the Owner Unit and the Data Team see it. In a public Collection, the Publication thus opens a Resource to the whole company. This replaces "visible to the whole company" in [DEC-SR-06](04-stacks-and-resources.md#dec-sr-06) and [DEC-DH-40](../../overview/data-hub.md#dec-dh-40).
+- <a id="dec-co-10"></a>**DEC-CO-10** · A Collection is private or public. A private Collection is visible to the members of its Owner Unit and to the Data Team; a public Collection is visible to every User. Whoever creates a Collection chooses; the Owner Unit and the Data Team can switch it later. *Note of 2026-12-11: holds until Clearance starts for the Collection. Private and public then move into Clearance ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14)): its Clearances decide who sees what of it. Clearance starts in every Collection at once ([DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32)); a Collection without a confirmed Resource works as here until its first one is confirmed ([OP-PL-04](12-permissions-and-library-cards.md#op-pl-04)). From the start, catalogue keeps private or public in step with the Clearances, and nobody switches it by hand ([FR-CO-48](#fr-co-48)).*
+- <a id="dec-co-11"></a>**DEC-CO-11** · The Data Team sees every Collection, private ones included, so that it can add Resources to them and help their Owners. *Note of 2026-10-22: confirmed after the workshop proposed that only the owners see a private Collection ([OP-CO-09](#op-co-09)).* *Note of 2026-12-11: once Clearance starts, the Data Team sees every Collection through `.datateam`, fixed and never capped ([DEC-PL-17](12-permissions-and-library-cards.md#dec-pl-17)).*
+- <a id="dec-co-12"></a>**DEC-CO-12** · A Resource is visible to everyone who sees its Collection only once its Owner has published it: the first Publication is the first Confirmation ([DEC-SR-07](04-stacks-and-resources.md#dec-sr-07)). Until then, only the Owner Unit and the Data Team see it. In a public Collection, the Publication thus opens a Resource to the whole company. This replaces "visible to the whole company" in [DEC-SR-06](04-stacks-and-resources.md#dec-sr-06) and [DEC-DH-40](../../overview/data-hub.md#dec-dh-40). *Note of 2026-12-11: once Clearance starts, "everyone who sees its Collection" is whoever holds a Clearance that reaches the Resource, and they see what that Clearance gives ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14)); a Clearance still reaches a Resource only once it is published.*
 - <a id="dec-co-13"></a>**DEC-CO-13** · The icon of a Collection comes from Tabler Icons (MIT licence), the outline icons on a 24-pixel grid with a 2-pixel line, as the icons of the web app itself. Not the whole set of some 5,000 icons, but a list chosen for the functional domains of Immoscoop, kept in one place for catalogue and the web app; a new icon is a change to that list. Tabler has a Figma plugin, so designs can use the same set. This answers [OP-CO-01](#op-co-01). *Note of 2026-10-19: the chosen list is replaced by [DEC-CO-14](#dec-co-14): every outline icon but the logos of brands.* *Note of 2026-10-25: the family is replaced by [DEC-CO-19](#dec-co-19): Phosphor.*
 - <a id="dec-co-14"></a>**DEC-CO-14** · A Collection can carry any outline icon of Tabler Icons except the logos of brands (Tabler's category Brand): some 4,800 icons, so that every functional domain finds its own. The web app does not take them all on board: it loads the drawing of an icon only where it shows one, and the list to choose from only when a Collection is created or edited. Choosing is searching, by the name of an icon and the words Tabler gives it, so that "house" finds the home and "money" finds coins and the wallet; the results are grouped by Tabler's category. Before anything is typed, the choice shows a short list of suggestions for the functional domains of Immoscoop. This replaces the chosen list of [DEC-CO-13](#dec-co-13). *Note of 2026-10-22: the [design](../../design/principles.md#icons) takes Phosphor for every icon; which family applies is open ([OP-UX-07](../../design/principles.md#op-ux-07)).* *Note of 2026-10-25: replaced by [DEC-CO-19](#dec-co-19) for the family; choosing by searching, and leaving out the logos of brands, stay.*
 - <a id="dec-co-15"></a>**DEC-CO-15** · A Collection also holds Lenses. Only its Owner Unit adds Lenses to it, changes them, and edits the Collection: a User who does not own a Collection cannot change it. This extends [DEC-DH-64](../../overview/data-hub.md#dec-dh-64), where a Collection groups Resources only. Adding and removing Resources stays with the Data Admins ([DEC-CO-08](#dec-co-08)); whether the Data Team keeps editing every Collection is open ([OP-CO-12](#op-co-12)). *Decided on 2026-10-23, with the page of a Collection.* *Note of 2026-10-25: the Data Team may do the same in every Collection ([DEC-CO-18](#dec-co-18)).*
@@ -44,7 +44,7 @@ In library terms: just as a library arranges its shelves into collections, each 
 - <a id="dec-co-21"></a>**DEC-CO-21** · A Data Admin may map a field to an Entity and its identity that the Domain Model does not have, such as `review.reviewId`, as written. Data Hub keeps it marked as not in the Domain Model, and does one thing with it: it links the Resources that carry the same Entity and identity ([FR-RC-09](05-resource-card.md#fr-rc-09)). *Decided on 2026-10-28, by Max ([OP-CO-14](#op-co-14)).*
 - <a id="dec-co-22"></a>**DEC-CO-22** · After a Resource is added, only a Data Admin changes its Grain and the mappings of its fields, on the page of the Resource. Its Owner does not. *Decided on 2026-10-28, by Max ([OP-CO-15](#op-co-15)).*
 - <a id="dec-co-23"></a>**DEC-CO-23** · A Collection has no colour. Its icon is the only thing chosen to recognise it. This replaces the colour of [DEC-CO-07](#dec-co-07) and [FR-CO-04](#fr-co-04), the Collection palette, and the stripe on the edge of its card ([DEC-UX-105](../../design/principles.md#dec-ux-105)). *Decided on 2026-10-28, by Max: the colour does not work.*
-- <a id="dec-co-24"></a>**DEC-CO-24** · When the author of a Lens owns no Collection yet, "Make it a lens" offers to make one in the same step: a name, one of their groups as its Owner Unit, and an icon; it is private, and can be shared later. The Lens then goes into it ([DEC-CO-20](#dec-co-20), [FR-CO-12](#fr-co-12)). Someone who is in no group can own no Collection, and keeps their query as a query. *Decided on 2026-10-28, by Max ([OP-CO-19](#op-co-19)).*
+- <a id="dec-co-24"></a>**DEC-CO-24** · When the author of a Lens owns no Collection yet, "Make it a lens" offers to make one in the same step: a name, one of their groups as its Owner Unit, and an icon; it is private, and can be shared later. The Lens then goes into it ([DEC-CO-20](#dec-co-20), [FR-CO-12](#fr-co-12)). Someone who is in no group can own no Collection, and keeps their query as a query. *Decided on 2026-10-28, by Max ([OP-CO-19](#op-co-19)).* *Note of 2026-12-11: a Collection made here holds no Resource, so Clearance does not start for it until one is confirmed there ([OP-PL-04](12-permissions-and-library-cards.md#op-pl-04)); until then it is private, as here.*
 - <a id="dec-co-25"></a>**DEC-CO-25** · The icon of a Collection is required, as it is the only thing that sets a Collection apart ([DEC-CO-23](#dec-co-23)). This replaces [FR-CO-05](#fr-co-05). *Decided on 2026-10-28, by Max ([OP-CO-20](#op-co-20)).*
 - <a id="dec-co-26"></a>**DEC-CO-26** · A Collection keeps what it holds in folders, inside the Collection: each folder, Resource and Lens sits at its top or in one folder of it, and folders nest without a limit. Folders keep things in order and change nothing else: who sees a Resource or a Lens, who owns it and what it is built on stay as they are. Its Owner Unit and the Data Team manage the folders; everyone who sees the Collection sees them. Only an empty folder is deleted, and new Resources and Lenses come in at the top. *Decided on 2026-10-31, by Max.*
 - <a id="dec-co-27"></a>**DEC-CO-27** · The Resources added before their model type asked for its fields ([FR-CO-44](#fr-co-44)) are listed for the Data Team as "to complete", each with the fields Data Hub can suggest. "Edit relations" on the Columns tab reopens the steps Model type, Grain and storage, and Fields and relations for that Resource ([DEC-UX-107](../../design/principles.md#dec-ux-107)). An EDA-Setup starts only on a Resource whose model type has every field it asks for ([DEC-ED-07](15-eda.md#dec-ed-07)). *Decided on 2026-11-16, by Max.*
@@ -58,7 +58,7 @@ In library terms: just as a library arranges its shelves into collections, each 
 | Description | Yes | Short: which functional domain of Immoscoop the Collection covers |
 | Icon | Yes ([DEC-CO-25](#dec-co-25)) | Any icon of Phosphor but the logos of brands, the light weight by default ([DEC-CO-19](#dec-co-19)) |
 | Owner | Yes | Exactly one Owner Unit: a Google group of the own Workspace domain that the one choosing it is in ([DEC-CO-09](#dec-co-09)) |
-| Visibility | Yes | Private or public ([DEC-CO-10](#dec-co-10)) |
+| Visibility | Yes | Private or public ([DEC-CO-10](#dec-co-10)); once Clearance started for the Collection, its Clearances decide who sees what of it, and this follows them ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), [FR-CO-48](#fr-co-48)) |
 
 ## Colour palette
 
@@ -86,6 +86,8 @@ The "muted" palette by Paul Tol is designed for qualitative series: the colours 
 4. **Manage.** The Owner Unit and the Data Team change the fields, hand the Collection to another Owner Unit, or switch it between private and public.
 5. **Remove Resources.** The Data Team can take a Resource out of the Collection again.
 6. **Dissolve.** An empty Collection can be dissolved.
+
+*Note of 2026-12-11: once Clearance started for a Collection ([DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32)), private or public is chosen only at its creation and kept until then (step 1); a published Resource is visible to whoever holds a Clearance that reaches it (step 3); and who sees it changes on Who sees it, with its Clearances, no longer by switching it between private and public (step 4) ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), [FR-CO-47](#fr-co-47), [FR-CO-48](#fr-co-48)).*
 
 ## Requirements
 
@@ -188,6 +190,8 @@ Every User can create a Collection. Creating one gives no Resources: those come 
 
 The members of the Owner Unit of a Collection and the members of the Role Group of the Data Team can change its name, description and icon, hand it to another Owner Unit, make it private or public, and dissolve it. Nobody else can.
 
+*Note of 2026-12-11: once Clearance started for a Collection, making it private or public is no longer part of this: who sees it changes with its Clearances, for whoever holds `clearances.manage` for it ([DEC-PL-27](12-permissions-and-library-cards.md#dec-pl-27), [FR-CO-48](#fr-co-48)).*
+
 <a id="fr-co-14"></a>
 ### FR-CO-14 · Only the Data Team adds and removes Resources
 
@@ -211,12 +215,16 @@ The Owner is required: exactly one Owner Unit, a Google group of the own Workspa
 
 Every Collection is private or public. Whoever creates it chooses, private unless they choose otherwise; afterwards the Owner Unit and the Data Team can switch it ([FR-CO-13](#fr-co-13)).
 
+*Note of 2026-12-11: holds until Clearance starts for the Collection ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), [DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32)). From then on its Clearances decide; catalogue keeps private or public in step with them and refuses to switch it ([FR-CO-48](#fr-co-48)).*
+
 <a id="fr-co-17"></a>
 ### FR-CO-17 · Who sees a Collection
 
 **Status:** Implemented · **Screens:** [collection-edit](../../design/screens/collection-edit.html), [not-found](../../design/screens/not-found.html)
 
 A public Collection is visible to every User. A private Collection is visible only to the members of its Owner Unit and to the Data Team. To anyone else, a private Collection does not exist: it is not listed, and asking for it gives the same answer as for a Collection that does not exist. Which of its Resources someone sees is set by [FR-SR-31](04-stacks-and-resources.md#fr-sr-31).
+
+*Note of 2026-12-11: once Clearance started for a Collection, whoever holds one of its Clearances sees it, and what of it that Clearance gives ([FR-PL-18](12-permissions-and-library-cards.md#fr-pl-18), [FR-PL-23](12-permissions-and-library-cards.md#fr-pl-23)); to anyone else it still does not exist.*
 
 ## The panel of Collections
 
@@ -376,6 +384,8 @@ The page shows the icon, name and description of the Collection, its Owner Unit,
 
 *Note of 2026-10-28: built with what exists: the Resources not published yet need attention; a Level that dropped and open Signals join with parts 4 and 7, and the number of Lenses with part 6.*
 
+*Note of 2026-12-11: once Clearance started for the Collection, the page no longer says whether it is private or public; whoever may change its Clearances finds the way to Who sees it in that place ([FR-CO-47](#fr-co-47)).*
+
 <a id="fr-co-27"></a>
 ### FR-CO-27 · The page lists the Resources of the Collection
 
@@ -419,6 +429,8 @@ From the page of a Collection, its Owner Unit starts a new Lens in it ([DEC-CO-1
 The Owner Unit edits the details of the Collection on its page ([DEC-CO-15](#dec-co-15)); whether the Data Team does too, as [FR-CO-13](#fr-co-13) has it, is open ([OP-CO-12](#op-co-12)). The details are the name, description, icon, Owner Unit and whether it is private or public. Dissolving is offered there too, and only possible for an empty Collection ([FR-CO-10](#fr-co-10)).
 
 *Note of 2026-10-25: the Data Team edits the details too, on every Collection ([DEC-CO-18](#dec-co-18)).*
+
+*Note of 2026-12-11: once Clearance started for the Collection, private or public is no longer among the details ([FR-CO-48](#fr-co-48)).*
 
 <a id="fr-co-31"></a>
 ### FR-CO-31 · A Data Admin adds Resources from the page
@@ -532,6 +544,26 @@ In the form to edit a Collection, a member of the Data Team can choose any Googl
 The texts about the data are in English ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85)), while colleagues often ask in Dutch. The search of Data Hub, on its start screen and for Claude, therefore knows the Dutch words of the business with their English term: a question with "kredietleads per bron" also searches "credit leads" and "source", so that it finds *Credit leads, attributed* as an English question does. Common Dutch words, such as "hoeveel", "per" and "de", count for nothing, as common English words already do. Names stay as they are: a name of a field or a Resource is searched as it is written. The term pairs are a list the Data Team keeps in the code ([DEC-CO-28](#dec-co-28)).
 
 **Makes easy:** a colleague finding the right Resource in their own words, in Dutch or English. **Makes hard:** a Resource hidden from a Dutch question because its description is English, and an unrelated result found on a word as common as "hoeveel".
+
+<a id="fr-co-47"></a>
+### FR-CO-47 · The head of a Collection leads to Who sees it
+
+**Status:** Specified · **Source:** [DEC-UX-437](../../design/principles.md#dec-ux-437), [DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), redrawn on 2026-12-11 for Max to agree ([OP-UX-175](../../design/principles.md#op-ux-175)) · **Screens:** [collection-overview](../../design/screens/collection-overview.html)
+
+Once Clearance started for a Collection, its head no longer says whether it is private or public. In that place, whoever may change its Clearances (`clearances.manage` for the Collection, [DEC-PL-27](12-permissions-and-library-cards.md#dec-pl-27)) finds the way to Who sees it ([FR-PL-25](12-permissions-and-library-cards.md#fr-pl-25)), with the shield, how many Clearances it has, and a mark while a field of a confirmed Resource is not offered yet. The quick window of the page opens Who sees it, each of its tabs and New Clearance, for them alone. A colleague who may not change them sees the Owner Unit, and nothing in the place of private or public. Before Clearance starts for the Collection ([OP-PL-04](12-permissions-and-library-cards.md#op-pl-04)), the way in says private or public, as before ([DEC-PL-35](12-permissions-and-library-cards.md#dec-pl-35)).
+
+**Makes easy:** an Owner finding who sees their Collection, and what needs labelling, from the page they already use.
+**Makes hard:** a colleague reading "public" as "I see all of it", and an Owner looking in Edit more for a switch that no longer decides anything.
+
+<a id="fr-co-48"></a>
+### FR-CO-48 · Once Clearance started, Edit more no longer makes a Collection private or public
+
+**Status:** Specified · **Source:** [DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), [DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32), redrawn on 2026-12-11 for Max to agree ([OP-UX-175](../../design/principles.md#op-ux-175)) · **Screens:** [collection-edit](../../design/screens/collection-edit.html)
+
+Once Clearance started for a Collection, Edit more has no field for private or public: a line says that its Clearances decide who sees it, with the way to Who sees it for whoever may change them. catalogue keeps private or public in step with the Clearances and refuses a change of it. Until Clearance starts for the Collection, as for one without a confirmed Resource ([OP-PL-04](12-permissions-and-library-cards.md#op-pl-04)), the field stays as before ([FR-CO-16](#fr-co-16)).
+
+**Makes easy:** changing who sees a Collection in one place, where the change is tested and kept in the Log.
+**Makes hard:** opening a Collection to the whole company with one click past every Clearance, and two answers to who sees it that disagree.
 
 ## Edge cases
 
