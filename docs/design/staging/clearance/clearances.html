@@ -235,6 +235,8 @@
   .cls-nf .cl-pick-wrap { position: relative; display: inline-block; }
   .cls-menu { position: absolute; top: calc(100% + 6px); right: 0; left: auto; z-index: 5; min-width: 280px; }
   .cls-table a.cl-ref { white-space: nowrap; }
+  a.cls-link { color: inherit; text-decoration: none; }
+  a.cls-link:hover { text-decoration: underline; text-underline-offset: 3px; }
   .seg-group { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-sub); }
   .seg-group .seg { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; }
   .seg-group .seg.on { background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
@@ -292,6 +294,9 @@
   .cl-moves .cl-move:last-of-type { border-bottom: 0; }
   .tab-content [data-pane="classifications"] { padding-bottom: 0; }
   body:has([data-pane="menu"]:not([hidden])) .tab-content { margin-bottom: 240px; }
+  .pane-intro-row { display: flex; align-items: flex-start; gap: 14px; }
+  .pane-intro-row .pane-intro { flex: 1; }
+  .pane-intro-row .btn-quiet { white-space: nowrap; text-decoration: none; margin-top: 2px; }
   .ct-unsaved { margin: 0 4px 14px; align-items: center; }
   .ct-unsaved p { flex: 1; }
   .ct-unsaved .btn-quiet { text-decoration: none; white-space: nowrap; }
@@ -437,36 +442,36 @@
  <p class="meta cl-ov-note">An application sees nothing of Credit leads unless a Clearance here names it. What it gives is written by Data Hub from the lines; the line under a name is its Owner's.</p>
 </div>
 <div data-pane-group="tabs" data-pane="classifications" hidden>
- <p class="meta pane-intro">What each field of its Resources is, and whether it is personal data. Every Collection starts with two, common and personal-data. A Clearance names a Classification to reach its fields in every Resource of its line; how a field looks masked or hashed is set here, once, for every Clearance.</p>
+ <div class="pane-intro-row"><p class="meta pane-intro">What each field of its Resources is, and whether it is personal data. Every Collection starts with two, common and personal-data. A Clearance names a Classification to reach its fields in every Resource of its line; how a field looks masked or hashed is set here, once, for every Clearance. A row opens the Classification.</p><a class="btn-quiet outline" href="classification.html?cs=new"><i class="ph ph-plus"></i>New Classification</a></div>
  <div class="cls-table"><table aria-label="Classifications of Credit leads">
  <thead><tr><th>Classification</th><th>Personal data</th><th>Masked</th><th>Hashed</th><th>Fields</th><th>Named in</th></tr></thead>
  <tbody>
-  <tr>
-   <td><span class="cls-name"><span class="cl-class"><i class='ph ph-tag'></i>common</span><span class="wh-tag" title="Comes with every Collection: it cannot be renamed or deleted"><i class="ph ph-lock-simple"></i>fixed</span></span><span class="meta" style="display:block">credit-leads.common</span></td>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='classification.html?cs=common'">
+   <td><span class="cls-name"><a class="cls-link" href="classification.html?cs=common"><span class="cl-class"><i class='ph ph-tag'></i>common</span></a><span class="wh-tag" title="Comes with every Collection: it cannot be renamed or deleted"><i class="ph ph-lock-simple"></i>fixed</span></span><span class="meta" style="display:block">credit-leads.common</span></td>
    <td><span class="muted">no</span><span class="meta" style="display:block">never</span></td>
    <td><span class="cl-fieldname">••••</span><span class="meta" style="display:block">everything</span></td>
    <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>
    <td><b class="cls-n">45 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">lead_id</span> in Credit lead funnel, <span class="cl-fieldname">region</span> in Credit lead funnel, <span class="cl-fieldname">created_at</span> in Weekly lead volume, and 42 more</span></td>
    <td><span class="cls-named"><a class="cl-ref" href="clearance.html?cl=company">credit-leads.company</a></span></td>
   </tr>
-  <tr>
-   <td><span class="cls-name"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>personal-data</span><span class="wh-tag" title="Comes with every Collection: it cannot be renamed or deleted"><i class="ph ph-lock-simple"></i>fixed</span></span><span class="meta" style="display:block">credit-leads.personal-data</span></td>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='classification.html?cs=personal-data'">
+   <td><span class="cls-name"><a class="cls-link" href="classification.html?cs=personal-data"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>personal-data</span></a><span class="wh-tag" title="Comes with every Collection: it cannot be renamed or deleted"><i class="ph ph-lock-simple"></i>fixed</span></span><span class="meta" style="display:block">credit-leads.personal-data</span></td>
    <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span><span class="meta" style="display:block">always</span></td>
    <td><span class="cl-fieldname">••••</span><span class="meta" style="display:block">everything</span></td>
    <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>
    <td><b class="cls-n">2 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">customer_name</span> in Credit lead funnel, <span class="cl-fieldname">customer_name</span> in Credit simulations</span></td>
    <td><span class="muted">none yet</span><span class="meta" style="display:block">only .owner and .datateam see its fields</span></td>
   </tr>
-  <tr>
-   <td><span class="cls-name"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span></span><span class="meta" style="display:block">credit-leads.customer-email</span></td>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='classification.html?cs=customer-email'">
+   <td><span class="cls-name"><a class="cls-link" href="classification.html?cs=customer-email"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span></a></span><span class="meta" style="display:block">credit-leads.customer-email</span></td>
    <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span></td>
    <td><span class="cl-fieldname">j••@example.com</span><span class="meta" style="display:block">first letter and domain</span></td>
    <td>linkable<span class="meta" style="display:block">matches across Data Hub</span></td>
    <td><b class="cls-n">2 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">customer_email</span> in Credit lead funnel, <span class="cl-fieldname">customer_email</span> in Lead response time</span></td>
    <td><span class="cls-named"><a class="cl-ref" href="clearance.html?cl=sales-be">credit-leads.sales-be</a><a class="cl-ref" href="clearance.html?cl=externals">credit-leads.externals</a><a class="cl-ref" href="clearance.html?cl=marketing">credit-leads.marketing</a><a class="cl-ref" href="clearance.html?cl=crm-sync">credit-leads.crm-sync</a></span></td>
   </tr>
-  <tr>
-   <td><span class="cls-name"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer phone</span></span><span class="meta" style="display:block">credit-leads.customer-phone</span></td>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='classification.html?cs=customer-phone'">
+   <td><span class="cls-name"><a class="cls-link" href="classification.html?cs=customer-phone"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer phone</span></a></span><span class="meta" style="display:block">credit-leads.customer-phone</span></td>
    <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span></td>
    <td><span class="cl-fieldname">+32 4•• •• •• 12</span><span class="meta" style="display:block">last two digits</span></td>
    <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>

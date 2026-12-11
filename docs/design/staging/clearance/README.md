@@ -1,13 +1,15 @@
 # Clearance
 
-**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototype 1; prototypes 2 to 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html) · **Concept:** [concept.html](concept.html)
+**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototype 1; prototype 2 drawn, to agree; prototypes 3 and 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [classification.html](classification.html), [labelling.html](labelling.html) · **Concept:** [concept.html](concept.html)
 
 Who sees which data of a Collection, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications: the answer to [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01), confidentiality and personal data. Max and Claude worked out the concept in an interview from 2026-12-08 to 2026-12-10; [concept.html](concept.html) is its version 6.1, with the model, the rules, how it is built and what is still open. The prototypes follow it, one at a time, each with screenshots:
 
 1. **The Clearances of a Collection,** drawn on 2026-12-10, split into screens on 2026-12-11 (CL-D40), and laid out the same day as the page of a Resource, with a look of its own as a governed page (CL-D44, CL-D49, CL-D51):
    - [clearances.html](clearances.html): "Who sees Credit leads", with the tabs Clearances, Classifications, Test and Movements;
    - [clearance.html](clearance.html): one Clearance, opened inside the tab Clearances, with its parts on the left: Lines, Holders, History and the Danger zone (CL-D45, CL-D46).
-2. Classifications, and labelling the fields of a Resource: the Classifications of a Collection are drawn in prototype 1; opening a Classification, and labelling on the page of a Resource, with the suggestions of Data Hub confirmed per Resource (CL-D54), to come.
+2. **Classifications, and labelling the fields of a Resource,** drawn on 2026-12-11: the Classifications of a Collection are the tab of prototype 1; now also
+   - [classification.html](classification.html): one Classification, opened inside the tab Classifications (CL-D59);
+   - [labelling.html](labelling.html): the Classification of each field on the tab Columns of a Resource, with the suggestions of Data Hub to confirm (CL-D54).
 3. A query that reads through source CTEs: the rows of its Resources above the SQL, Runnable by, errors on the right line. To come.
 4. The smaller ones: publishing a Resource (the Clearances that reach it, the question about aggregate lines), a Lens that does not run, adding a member to a Group, Roles. To come.
 5. Check a User or application: now the tab Test of prototype 1 (CL-D41).
@@ -34,6 +36,17 @@ Switches of [clearance.html](clearance.html):
 - `?cl=new`: a new Clearance, from a template;
 - `?cl=first`: the first Clearance of a Collection;
 - `?part=lines` (the default), `?part=holders`, `?part=history` and `?part=danger`: the part of the Clearance.
+
+Switches of [classification.html](classification.html):
+- `?cs=customer-email` (the default): a Classification of the Owner;
+- `?cs=personal-data` and `?cs=common`: the fixed pair; `?cs=customer-phone`, opened from the table;
+- `?cs=new`: a new Classification;
+- `?part=fields` (the default), `?part=looks`, `?part=named`, `?part=history` and `?part=danger`: the part of the Classification.
+
+Switches of [labelling.html](labelling.html), the tab Columns of Credit lead funnel:
+- `?lb=suggest` (the default): the suggestions of Data Hub, before Clearance starts for Credit leads;
+- `?lb=menu`: the same, with the menu of `customer_email` open;
+- `?lb=done`: confirmed, later, with two new fields from dbt not offered yet.
 
 
 The theme follows the system, as on every screen.
@@ -182,9 +195,36 @@ What the two pages draw, as a proposal until Max agrees. Max: *"still open we wi
 - **CL-P12 · The tab Classifications, one table.** A row has the Classification with its full name, whether it is personal data, how it looks masked (its mask pattern, with an example) and hashed (own or linkable), its fields, and the Clearances that name it, or leave it out. `common` and `personal-data` come first and are tagged *fixed* (CL-D47, CL-D53, CL-D55), with *never* or *always* under personal data. A Classification no Clearance names says that only `.owner` and `.datateam` see its fields. Redrawn on 2026-12-11 for the closed model: the field `region` is now in `common`, as a Classification of its own that is not personal stays shut until a line names it (CL-D53), and the example needed none.
 - **CL-P13 · Fields not offered yet,** under it, in the same tab: each with its Resource, what it is and when it came, and a menu that gives it a Classification: `common` or `personal-data` first, then the others, or a new one. Free text: when in doubt, `personal-data`. The suggestions of Data Hub and confirming them per Resource (CL-D54) are drawn with labelling, in prototype 2.
 
+## Prototype 2, Classifications and labelling
+
+What the two pages draw, as a proposal until Max agrees.
+
+- **CL-P14 · One Classification, inside the tab Classifications** ([classification.html](classification.html)), as a Clearance opens inside the tab Clearances (CL-D59). Above it, All Classifications. Its head: the fingerprint when it is personal data, the tag when not; its name, the Collection part grey and fixed; *fixed* for `common` and `personal-data`, Rename for the others; its description; Test. Its parts:
+  - **Fields:** per Resource, each with since when and Move to…. `common` lists them per Resource, with their number and a way to the Columns of each.
+  - **Masked and hashed:** whether it is personal data (for the fixed pair *always* and *never*); its mask pattern, with an example of each; its hash, own or linkable. Making a Classification not personal takes it out of Every personal Classification, and asks first.
+  - **Named in:** the Clearances whose lines name it, each line, and what it gives its fields; whether a line names Every personal Classification; a way to Test. A Classification no line reaches says that only `.owner` and `.datateam` see its fields.
+  - **History,** from the Log.
+  - **Danger zone,** but for the fixed pair: Delete, as CL-Q15 proposes.
+- **CL-P15 · A new Classification:** a name after the fixed `credit-leads.`, a description, personal data, masked and hashed. It starts empty: nothing changes for anyone until a field is in it and a line names it.
+- **CL-P16 · The tab Classifications** opens a Classification from its row, and has New Classification.
+- **CL-P17 · The Classification of each field, on the tab Columns of a Resource** ([labelling.html](labelling.html)), for the Owner and the Data Team. The column Colleagues, the Hidden Field, gives way to it (CL-D11).
+  - Each is a menu: `common`, `personal-data`, the other Classifications of the Collection, New Classification…, or Not offered.
+  - A field the Resource stands on is never not offered ([DEC-RC-47](../../../requirements/functional/05-resource-card.md#dec-rc-47)): it shows locked, with its reason.
+  - A line above the table counts them, with a way to Test that carries the shield (CL-D60).
+- **CL-P18 · Suggested, then confirmed** (CL-D54). Before Clearance starts for a Collection, Data Hub suggests a Classification for each field, from its name and its values:
+  - `personal-data` for emails, phone numbers and names;
+  - `common` for the rest;
+  - not offered for a field hidden today.
+
+  Each shows *suggested*, and why when it is personal or kept out. A notice says that Clearance starts once every Resource of the Collection is confirmed and how many are, and confirms the Resource in one go.
+- **CL-P19 · A new field from dbt arrives not offered** (CL-D11), as a field arrives hidden today ([DEC-RC-48](../../../requirements/functional/05-resource-card.md#dec-rc-48)). The head of the Resource says so, with a way to give it a Classification; the tab Columns carries the warning dot.
+
 ## Open questions
 
-None left: CL-Q1 to CL-Q4 are decided by CL-D34 to CL-D37; CL-Q5 by CL-D56; CL-Q6 by CL-D57; CL-Q7 by CL-D41; CL-Q8 by CL-D58; CL-Q9 by CL-D59; CL-Q10 by CL-D49; CL-Q11 by CL-D52; CL-Q12 by CL-D53 and CL-D54; CL-Q13 by CL-D55; CL-Q14 by CL-D51 and CL-D60. What is still open for later is at the end.
+- **CL-Q15 · Deleting a Classification that still has fields.** Claude proposes: only an empty Classification can be deleted, so its fields are moved first, one by one, and none of them opens or closes by accident; the lines that name it then lose it, and a line left with nothing goes too. The other way: Delete makes its fields not offered at once, after saying which Clearances lose them. Drawn as proposed in the Danger zone of [classification.html](classification.html) (`?part=danger`).
+- **CL-Q16 · What a colleague sees on the tab Columns, for later.** Prototype 2 draws it for the Owner. A colleague could see only the fields they are cleared for, each with its form (masked, hashed), or every field, with the ones they do not get marked. Open for the takeover of the page of a Resource.
+
+Decided: CL-Q1 to CL-Q4 by CL-D34 to CL-D37; CL-Q5 by CL-D56; CL-Q6 by CL-D57; CL-Q7 by CL-D41; CL-Q8 by CL-D58; CL-Q9 by CL-D59; CL-Q10 by CL-D49; CL-Q11 by CL-D52; CL-Q12 by CL-D53 and CL-D54; CL-Q13 by CL-D55; CL-Q14 by CL-D51 and CL-D60. What is still open for later is at the end.
 
 ## What it changes in the docs
 
