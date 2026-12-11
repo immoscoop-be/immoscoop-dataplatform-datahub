@@ -47,6 +47,7 @@ Pointers to material this domain will build on, collected during the migration. 
 - <a id="dec-pl-23"></a>**DEC-PL-23** · Only in totals is per line, on one named Resource or its rows. The line lists the smallest group k, 5 unless set otherwise and counted in rows, the fields to group by, the measures per field (count, count distinct, sum, average) and the fields to filter on; anything not listed is not possible, and grouping and measuring a field also need a grant of it. Groups under k are left out, and the query says how many. A query in totals fits one such line as a whole. Differencing is accepted: every run in totals is in the Log its Owner sees. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "it is better to apply it per line/resource reusing the agggregation is I think very difficult because you need to specify exact fields from a resource"; "you can only run the aggretion if you have access on the fields"; "k adjustable but 5 is a good default"; "i think one line as a hole is sufficient, mixing wil get complex both on input as wel as on evaluation"; "C accept idd".*
 - <a id="dec-pl-24"></a>**DEC-PL-24** · One pure function, in a shared package, works out what someone sees of a Resource, per field and per row condition; the query, the test page and the sentence on saving all use it. It gets a large table of tests, and its result is cached per runner and Resource. A line on every row gives a fixed form; only a line with a row filter becomes a condition per row in BigQuery. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "agreed, worry 1 is gone (putting a lot of trust into you purely due to the number of tests :))".*
 - <a id="dec-pl-25"></a>**DEC-PL-25** · Clearance starts per Collection, once its fields are confirmed. Data Hub suggests a Classification per field of today: an email, a phone number or a name `personal-data`, the rest `common`; the Owner confirms them per Resource; until all are confirmed, the Collection works as today. At the start, every public Collection gets a Clearance held by All Users that grants what colleagues see today; a private one gets none. Existing queries follow later. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "usage is limited so no worries"; on the suggestions, "Yes go".*
+- <a id="dec-pl-26"></a>**DEC-PL-26** · Only an empty Classification can be deleted: its fields move to another Classification first, one by one, so that none of them opens or closes by accident. Once it is deleted, the lines that name it lose it, and a line left with nothing goes too. `common` and `personal-data` are never deleted ([DEC-PL-19](#dec-pl-19)). *Decided on 2026-12-11, by Max, on the proposal of Claude: "Yes go, only empty ones can be deleted".*
 
 ## Requirements
 
@@ -214,10 +215,10 @@ A Clearance belongs to one Collection and reaches only its Resources. It is name
 
 **Status:** Specified · **Source:** the interview on Clearance with Max ([DEC-PL-19](#dec-pl-19))
 
-The Owner keeps the Classifications of a Collection: what a field is, such as contact details or margins, and whether it is personal data. A Classification holds how its fields look masked, its mask pattern, and hashed: *own*, which matches only within the Collection, or *linkable*, the same hash everywhere in Data Hub, so that it can be joined and counted across Collections without anyone reading it. Every Collection starts with two that cannot be renamed or deleted: `common`, for what is not personal, never personal data; and `personal-data`, the default, always personal data. Their mask and hash are the Owner's choice. A grant lists what opens: the template for the whole company grants `common`, so a new Classification stays shut for All Users until someone grants it.
+The Owner keeps the Classifications of a Collection: what a field is, such as contact details or margins, and whether it is personal data. A Classification holds how its fields look masked, its mask pattern, and hashed: *own*, which matches only within the Collection, or *linkable*, the same hash everywhere in Data Hub, so that it can be joined and counted across Collections without anyone reading it. Every Collection starts with two that cannot be renamed or deleted: `common`, for what is not personal, never personal data; and `personal-data`, the default, always personal data. Their mask and hash are the Owner's choice. A grant lists what opens: the template for the whole company grants `common`, so a new Classification stays shut for All Users until someone grants it. Any other Classification can be deleted once it is empty, its fields moved to another first ([DEC-PL-26](#dec-pl-26)).
 
 **Makes easy:** saying once what a field is, so that every Clearance follows; a kind of field that is sensitive but not personal, such as margins, shut by default.
-**Makes hard:** a field that opens because nobody said what it is; a personal field that passes for any other.
+**Makes hard:** a field that opens because nobody said what it is; a personal field that passes for any other; fields that open or close at once because their Classification was deleted.
 
 <a id="fr-pl-21"></a>
 ### FR-PL-21 · A field is Not Offered until it has a Classification
@@ -425,6 +426,13 @@ Its Clearances stay behind: a line on that Resource reaches nothing any more, an
 **Status:** Specified · **Source:** proposed on 2026-12-11, with the core of Clearance
 
 A line saved before its check, or changed outside Data Hub, is read the most closed way: a grant with a row filter or a field by its name on every Resource gives nothing; a block applies to every row, without its except, and a field by its name to every Resource that has it; a line in totals without a whole k from 1 takes 5. A field named that left its Resource simply reaches nothing.
+
+<a id="ec-pl-08"></a>
+### EC-PL-08 · A Classification that lines name is deleted
+
+**Status:** Specified · **Source:** the interview on Clearance with Max ([DEC-PL-26](#dec-pl-26))
+
+It is empty by then, so no field changes form. Every line that names it loses it in the same change, each in the Log; a line that named nothing else is removed, as is a block that capped only it. The sentence before Delete names the Clearances whose lines change.
 
 ## Open points
 

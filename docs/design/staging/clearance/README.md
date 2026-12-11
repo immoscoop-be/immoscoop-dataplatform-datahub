@@ -145,6 +145,7 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
   - **The way in carries the shield:** the link in the head of the Collection (CL-D37), the commands of the quick window and the breadcrumb, so that you know it before you enter.
   - **The moment of change in the secondary colour:** the edit bar of a governed page in indigo, the colour of the title panel ([DEC-UX-435](../../principles.md#dec-ux-435)) in place of the ink first proposed, with "Save · in the Log with your name"; the page at rest stays calm.
   - **No chip "You edit as Owner":** CL-D50 took the status chips out of the head, so the third suggestion is left out.
+- **CL-D61 · Only an empty Classification can be deleted.** Its fields move to another Classification first, one by one, so that none of them opens or closes by accident; the lines that name it then lose it, and a line left with nothing goes too. Proposed by Claude in CL-Q15; Max: *"Yes go, only empty ones can be deleted"*. Taken into [DEC-PL-26](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-26), [FR-PL-20](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-20) and [EC-PL-08](../../../requirements/functional/12-permissions-and-library-cards.md#ec-pl-08).
 
 ## Prototype 1, the Clearances of a Collection
 
@@ -204,7 +205,7 @@ What the two pages draw, as a proposal until Max agrees.
   - **Masked and hashed:** whether it is personal data (for the fixed pair *always* and *never*); its mask pattern, with an example of each; its hash, own or linkable. Making a Classification not personal takes it out of Every personal Classification, and asks first.
   - **Named in:** the Clearances whose lines name it, each line, and what it gives its fields; whether a line names Every personal Classification; a way to Test. A Classification no line reaches says that only `.owner` and `.datateam` see its fields.
   - **History,** from the Log.
-  - **Danger zone,** but for the fixed pair: Delete, as CL-Q15 proposes.
+  - **Danger zone,** but for the fixed pair: Delete, only once it is empty (CL-D61). Until then it says how many fields to move first.
 - **CL-P15 · A new Classification:** a name after the fixed `credit-leads.`, a description, personal data, masked and hashed. It starts empty: nothing changes for anyone until a field is in it and a line names it.
 - **CL-P16 · The tab Classifications** opens a Classification from its row, and has New Classification.
 - **CL-P17 · The Classification of each field, on the tab Columns of a Resource** ([labelling.html](labelling.html)), for the Owner and the Data Team. The column Colleagues, the Hidden Field, gives way to it (CL-D11).
@@ -221,10 +222,9 @@ What the two pages draw, as a proposal until Max agrees.
 
 ## Open questions
 
-- **CL-Q15 · Deleting a Classification that still has fields.** Claude proposes: only an empty Classification can be deleted, so its fields are moved first, one by one, and none of them opens or closes by accident; the lines that name it then lose it, and a line left with nothing goes too. The other way: Delete makes its fields not offered at once, after saying which Clearances lose them. Drawn as proposed in the Danger zone of [classification.html](classification.html) (`?part=danger`).
 - **CL-Q16 · What a colleague sees on the tab Columns, for later.** Prototype 2 draws it for the Owner. A colleague could see only the fields they are cleared for, each with its form (masked, hashed), or every field, with the ones they do not get marked. Open for the takeover of the page of a Resource.
 
-Decided: CL-Q1 to CL-Q4 by CL-D34 to CL-D37; CL-Q5 by CL-D56; CL-Q6 by CL-D57; CL-Q7 by CL-D41; CL-Q8 by CL-D58; CL-Q9 by CL-D59; CL-Q10 by CL-D49; CL-Q11 by CL-D52; CL-Q12 by CL-D53 and CL-D54; CL-Q13 by CL-D55; CL-Q14 by CL-D51 and CL-D60. What is still open for later is at the end.
+Decided: CL-Q1 to CL-Q4 by CL-D34 to CL-D37; CL-Q5 by CL-D56; CL-Q6 by CL-D57; CL-Q7 by CL-D41; CL-Q8 by CL-D58; CL-Q9 by CL-D59; CL-Q10 by CL-D49; CL-Q11 by CL-D52; CL-Q12 by CL-D53 and CL-D54; CL-Q13 by CL-D55; CL-Q14 by CL-D51 and CL-D60; CL-Q15 by CL-D61. What is still open for later is at the end.
 
 ## What it changes in the docs
 
