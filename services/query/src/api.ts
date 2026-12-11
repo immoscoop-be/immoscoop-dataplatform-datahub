@@ -835,7 +835,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       // Whether it is Broken now, for the callout on top of it and Run (FR-SR-53, DEC-UX-160); for its User alone when a
       // Source CTE asks more than they get now (FR-SR-83).
       const after = await kept(request, now, body, resources, checked);
-      return { preflight: checked, broken: after.broken ?? shortOf(checked) };
+      // Its Source CTEs as they follow the SQL now, for the lines of its Resources at the top of the editor (FR-SR-79).
+      return { preflight: checked, broken: after.broken ?? shortOf(checked), sources: now.sources };
     } catch (error) {
       return unavailable(error, reply, request);
     }

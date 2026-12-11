@@ -8,15 +8,18 @@ import type { CatalogueDatabase } from './database.js';
  * Clearance, which keep their own module.
  */
 export interface Sources {
-  /** How each Classification of a Collection masks and hashes (DEC-PL-19); empty for a Collection without any yet. */
-  looks(collectionId: string): Promise<ClassificationLook[]>;
+  /**
+   * How each Classification of a Collection masks and hashes (DEC-PL-19), and whether it is personal data, which the
+   * line of a Resource in a query asks a form of (FR-SR-80); empty for a Collection without any yet.
+   */
+  looks(collectionId: string): Promise<(ClassificationLook & { personal: boolean })[]>;
 }
 
 export function createSources(db: Kysely<CatalogueDatabase>): Sources {
   return {
     async looks(collectionId) {
-      const rows = await db.selectFrom('classifications').select(['name', 'mask', 'hash']).where('collectionId', '=', collectionId).orderBy('name').execute();
-      return rows.map(({ name, mask, hash }) => ({ name, mask, hash }));
+      const rows = await db.selectFrom('classifications').select(['name', 'mask', 'hash', 'personal']).where('collectionId', '=', collectionId).orderBy('name').execute();
+      return rows.map(({ name, mask, hash, personal }) => ({ name, mask, hash, personal }));
     },
   };
 }

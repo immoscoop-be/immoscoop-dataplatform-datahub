@@ -1539,9 +1539,10 @@ describe.skipIf(!url)('the routes of Collections', () => {
       const started = await source(an);
       expect(started).toMatchObject({ started: true, hidden: [] });
       expect(started.fields.map((field: { name: string }) => field.name)).toEqual(['offers_id', 'price', 'seller_phone']);
-      expect(started.classifications.map((one: { name: string; mask: string; hash: string }) => [one.name, one.mask, one.hash])).toEqual([
-        ['common', 'everything', 'own'],
-        ['personal-data', 'everything', 'own'],
+      // Whether each Classification is personal data comes along, for the form word of its fields in a query (FR-SR-80).
+      expect(started.classifications.map((one: { name: string; mask: string; hash: string; personal: boolean }) => [one.name, one.mask, one.hash, one.personal])).toEqual([
+        ['common', 'everything', 'own', false],
+        ['personal-data', 'everything', 'own', true],
       ]);
       const none = await source(bert);
       expect(none).toMatchObject({ started: true, fields: [], sight: { fields: [] } });

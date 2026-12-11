@@ -185,6 +185,18 @@ export function seenRows(sight: Sight): Condition[][] {
 }
 
 /**
+ * The form a field has on every row a Source CTE with this Filter reads, for whoever the Sight is of, and the Clearance
+ * that decides it (FR-SR-80): the most open form it may ask of that field. Each set of rows they see, with the Filter,
+ * counts: a field holds its form on all of them when it holds it on each.
+ */
+export function formOnEveryRow(field: FieldSight, filter: readonly Condition[], sight: Sight): Seen {
+  const seen = seenRows(sight);
+  const parts = seen.length === 0 ? [filter] : seen.map((rows) => [...filter, ...rows]).filter((rows) => standsOn(filter, rows) !== 'never');
+  const each = parts.map((rows) => worstForm(field, rows));
+  return each.reduce<Seen>((acc, here) => (rank(here.form) > rank(acc.form) ? here : acc), each[0] ?? { form: 'none', by: null });
+}
+
+/**
  * Whether a Source CTE may run for whoever the Sight is of (FR-SR-83, DEC-SR-52): every field it reads in at least its
  * form, on every row it reads that they see at all; for totals, a line in totals that allows them, or their fields seen
  * as they are. A row they do not see at all is left out by a fixed condition, never by counting.
@@ -193,14 +205,8 @@ export function checkAsk(ask: SourceAsk, sight: Sight): AskCheck {
   const problems: AskProblem[] = [];
   if (!PLAIN.test(ask.name)) problems.push({ problem: 'name', name: ask.name });
   const seen = seenRows(sight);
-  // Each set of rows seen, with the Filter: a field holds its form on all of them when it holds it on each.
-  const parts = seen.length === 0 ? [ask.rows] : seen.map((rows) => [...ask.rows, ...rows]).filter((rows) => standsOn(ask.rows, rows) !== 'never');
   const byName = new Map(sight.fields.map((field) => [field.field, field]));
-  const worst = (field: FieldSight): Seen =>
-    parts.reduce<Seen>((acc, rows) => {
-      const here = worstForm(field, rows);
-      return rank(here.form) > rank(acc.form) ? here : acc;
-    }, parts.length === 0 ? { form: 'none', by: null } : { form: 'view', by: null });
+  const worst = (field: FieldSight): Seen => formOnEveryRow(field, ask.rows, sight);
   const fieldSeen = (name: string): FieldSight | undefined => {
     const field = byName.get(name);
     if (!field || field.rules.length === 0) problems.push({ problem: 'unknownField', field: name });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { FieldSight, Form, Rule, Sight } from './clearance.js';
 import type { Condition, FilterField } from './rowFilter.js';
-import { checkAsk, hashSql, maskSql, seenRows, type SourceAsk, standsOn, worstForm, writeSourceCte } from './sourceCte.js';
+import { checkAsk, formOnEveryRow, hashSql, maskSql, seenRows, type SourceAsk, standsOn, worstForm, writeSourceCte } from './sourceCte.js';
 
 // Credit leads, as a seller sees it. Placeholder names only.
 const BE: Condition = { field: 'region', operator: 'eq', values: ['BE'] };
@@ -44,6 +44,15 @@ describe('reading conditions, never rows (DEC-SR-52)', () => {
     expect(standsOn([BE], [{ field: 'region', operator: 'notNull', values: [] }])).toBe('always');
     expect(standsOn([BE], [{ field: 'region', operator: 'isNull', values: [] }])).toBe('never');
     expect(standsOn([{ field: 'region', operator: 'isNull', values: [] }], [BE])).toBe('never');
+  });
+
+  it('gives the most open form a Source CTE may ask of a field, on every row its Filter reads (FR-SR-80)', () => {
+    const phone = sales.fields.find((one) => one.field === 'phone') as FieldSight;
+    expect(formOnEveryRow(phone, [], sales)).toEqual({ form: 'hashed', by: 'credit-leads.no-nl-phones' });
+    expect(formOnEveryRow(phone, [BE], sales)).toEqual({ form: 'view', by: 'credit-leads.sales' });
+    const two = sightOf(field('lead_id', 'common', rule('grant', 'view', [BE]), rule('grant', 'masked', [NL])), field('region', 'common', rule('grant', 'view', [BE]), rule('grant', 'view', [NL])));
+    expect(formOnEveryRow(two.fields[0] as FieldSight, [], two).form).toBe('masked');
+    expect(formOnEveryRow(two.fields[0] as FieldSight, [BE], two).form).toBe('view');
   });
 
   it('takes the most closed form a row may have: a grant only where sure, a ceiling wherever it may hold', () => {

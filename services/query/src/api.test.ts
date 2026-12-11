@@ -2522,6 +2522,8 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const told = brokenTold.length;
       const ran = fake.runs.length;
       const checked = (await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading })).json();
+      // With its Source CTEs as they follow the SQL now, for the lines of its Resources in the editor (FR-SR-79).
+      expect(checked.sources).toEqual([{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] }]);
       expect(checked.preflight).toMatchObject({
         runnable: false,
         problems: [{ kind: 'clearance', resource: { id: WEEKLY.id, displayName: 'Weekly lead volume' }, source: 'weekly_lead_volume', reason: 'field', field: 'lead_source', asked: 'view', gets: 'masked', started: true }],
