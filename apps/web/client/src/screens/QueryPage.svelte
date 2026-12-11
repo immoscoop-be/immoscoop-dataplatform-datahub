@@ -25,6 +25,7 @@
   import { formatted, fromEdaSaid as originSaid, QueryPart } from '../lib/queryPart.svelte.js';
   import { newLensPath, resourcePath } from '../lib/routes.js';
   import NewSetSheet from './NewSetSheet.svelte';
+  import ShowSqlSheet from './ShowSqlSheet.svelte';
   import { formSaid, loweringOf, type ResourceSource } from '../lib/sources.js';
   import NotFound from './NotFound.svelte';
   import FindTableSheet from './FindTableSheet.svelte';
@@ -296,6 +297,8 @@
   /** The Lenses on its Resources, to reuse while writing (DEC-UX-73); not for a query used as a Lens (DEC-UX-77). */
   let lensesOn = $state<Found | undefined>();
   let lensesOpen = $state(false);
+  /** Show SQL, from the quick window only (DEC-UX-446). */
+  let sqlShown = $state(false);
 
   // What belongs to the query as a thing starts again when another query opens in its place; the part reads it.
   let pageOf: string | undefined;
@@ -306,6 +309,7 @@
     updating = false;
     lensesOn = undefined;
     lensesOpen = false;
+    sqlShown = false;
     tab = 'result';
   });
 
@@ -511,6 +515,7 @@
     if ((found.editable ?? found.mine)) rows.push(command('rename', 'pencil-simple', t('quick.query.rename'), () => void startRename(), { meta: t('quick.query.rename.meta'), words: t('quick.query.rename.words') }));
     rows.push(command('fold', 'arrows-in-line-vertical', t('quick.query.fold'), () => part.editor?.foldAll(), { meta: t('quick.query.fold.meta'), words: t('quick.query.fold.words') }));
     // What Data Hub sends to BigQuery, read only, once it reads its Resources through Source CTEs (DEC-UX-446).
+    if (part.sources) rows.push(command('sql', 'code', t('quick.query.shownSql'), () => (sqlShown = true), { meta: t('quick.query.shownSql.meta'), words: t('quick.query.shownSql.words') }));
     if (own) rows.push(command('format', 'text-align-left', t('quick.query.format'), () => part.editor?.formatSql(), { meta: t('quick.query.format.meta'), keys: mac ? '⇧⌥F' : 'Shift+Alt+F', words: t('quick.query.format.words') }));
     if (writes) rows.push(command('parameter', 'function', t('quick.query.parameter'), () => part.openParameter(null), { meta: t('quick.query.parameter.meta'), words: t('quick.query.parameter.words') }));
     if (own && found.resources.length < 10) rows.push(command('resource', 'plus', t('quick.query.resource'), () => (part.newSet = { mode: 'add', resource: null }), { meta: t('quick.query.resource.meta'), words: t('quick.query.resource.words') }));
@@ -897,6 +902,10 @@
       }}
       onclose={() => (part.finding = false)}
     />
+  {/if}
+
+  {#if sqlShown}
+    <ShowSqlSheet load={() => client.shownSql(id)} said={(problem) => part.said(problem)} onclose={() => (sqlShown = false)} />
   {/if}
 
   {#if lensesOpen && lensesOn}

@@ -177,6 +177,15 @@ export interface Query {
   sources?: SourceAsk[] | null;
 }
 
+/** Show SQL (FR-SR-85): what Data Hub sends to BigQuery for the User now, each line with BigQuery's number and theirs. */
+export interface ShownSql {
+  sql: string;
+  /** How many lines Data Hub writes before line 1 of the User. */
+  offset: number;
+  lines: { bigQuery: number; yours: number | null; text: string }[];
+  ctes: { name: string; from: number; to: number }[];
+}
+
 /** The rows of a run its User may not see now: what that run asked more than their Clearances give now (FR-SR-87). */
 export interface NotCleared {
   notCleared: Problem[];
@@ -777,6 +786,18 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
     /** What its Source CTEs ask of each Resource, as the User chose it in their lines (FR-SR-80); answers them as kept. */
     async changeSources(id: string, sources: readonly SourceAsk[]): Promise<SourceAsk[] | null> {
       return (((await (await call(query(id), { method: 'PATCH', body: { sources } })).json()) as { query: { sources?: SourceAsk[] | null } | null }).query?.sources ?? null);
+    },
+    /**
+     * Show SQL (FR-SR-85): the SQL Data Hub sends to BigQuery for the User now; or, when a Source CTE asks more than they
+     * get, why it writes none.
+     */
+    async shownSql(id: string): Promise<{ kind: 'sql'; sql: ShownSql } | { kind: 'refused'; problems: Problem[] }> {
+      try {
+        return { kind: 'sql', sql: (await (await call(`${query(id)}/sql`)).json()) as ShownSql };
+      } catch (error) {
+        if (error instanceof Refused && error.status === 409) return { kind: 'refused', problems: (error.body?.problems as Problem[] | undefined) ?? [] };
+        throw error;
+      }
     },
   };
 }
