@@ -1,10 +1,19 @@
 <!DOCTYPE html>
 <!--
-  Screen: the page of a Collection, editing its details
-  The Owner Unit or the Data Team clicked "Edit": the head of the page turns into fields, in place.
+  Screen: the page of a Collection, editing its details (Edit more)
+  The Owner Unit or the Data Team clicked "Edit more" beside Save and Cancel of the name and description, or chose it in
+  the quick window (DEC-UX-309): the head of the page turns into fields, in place; under them the one table of the page.
+  Once Clearance started for the Collection, private and public are no field here: its Clearances decide who sees what
+  of it, on Who sees it (DEC-PL-14, DEC-PL-32). A quiet line says so where the field was, with the way to Who sees it
+  for whoever may change its Clearances (DEC-UX-437, DEC-UX-440, PROPOSAL, OP-UX-175). Before Clearance starts, as for a
+  new Collection until its first Resource is confirmed (OP-PL-04), the field stays, private or public, as before
+  (DEC-PL-35).
+  Prototype: the switch at the bottom right shows whether Clearance started (?cs=started, the default, or ?cs=before).
+  Still drawn as before: the mark Private in the panel; Public goes from the panel here once Clearance started.
   Requirements: FR-UM-12, FR-CO-02, FR-CO-03, FR-CO-09, FR-CO-10, FR-CO-11, FR-CO-13, FR-CO-15, FR-CO-16, FR-CO-17, FR-CO-30, FR-CO-41
-  Decisions: DEC-CO-09, DEC-CO-18, DEC-CO-19, DEC-CO-23, DEC-CO-25, DEC-UX-105, DEC-UX-200 (the Owner Unit is a group of Data Hub). Log: COL-002 to COL-004.
-  Related screens: collection-overview.html (Cancel and Save go back there).
+  Decisions: DEC-CO-09, DEC-CO-18, DEC-CO-19, DEC-CO-23, DEC-CO-25, DEC-UX-105, DEC-UX-200 (the Owner Unit is a group of Data Hub), DEC-UX-309, DEC-UX-311, DEC-UX-437, DEC-UX-440, DEC-PL-14, DEC-PL-27, DEC-PL-32, DEC-PL-35. Log: COL-002 to COL-004.
+  Open points: OP-UX-175 (this redraw, for Max to agree).
+  Related screens: collection-overview.html (Cancel and Save go back there), collection-clearances.html (Who sees it).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -17,6 +26,12 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
 <title>Data Hub — Editing Credit leads</title>
+<style>
+  /* Where who sees it went, once Clearance started (OP-UX-175) */
+  .who-sees-field .who-line { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 6px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.5; }
+  .who-sees-field .who-line i { font-size: 17px; margin-top: 1px; flex: none; }
+  .who-sees-field .text-link { align-self: flex-start; }
+</style>
 </head>
 <body>
 <div class="app panel-open">
@@ -50,7 +65,7 @@
    </div>
   </div>
   <div class="tree-group card open current">
-   <div class="tree-head"><a class="tree-link" href="collection-overview.html" aria-current="page"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta"><span data-for="owner datateam">6</span><span data-for="colleague">4</span> Resources · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-head"><a class="tree-link" href="collection-overview.html" aria-current="page"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta"><span data-for="owner datateam">6</span><span data-for="colleague">4</span> Resources<span data-pane-group="cs" data-pane="before" hidden> · <i class="ph-fill ph-globe-simple"></i>Public</span></span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
    <div class="tree-children">
      <a class="tree-res" href="resource-detail.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Weekly lead volume">Weekly lead volume</span></span><span class="maturity" data-level="4"></span></a>
      <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit lead funnel">Credit lead funnel</span></span><span class="maturity" data-level="4"></span></a>
@@ -118,7 +133,7 @@
    <label class="field"><span>Name</span><input value="Credit leads" maxlength="80"></label>
    <label class="field"><span>Description</span><textarea rows="3">The credit leads Immoscoop sends to KBC: how many come in, where they come from, and what happens to them after.</textarea></label>
    <!-- The intro: Markdown, with buttons for what is used most and a preview, shown on the page of the Collection (DEC-UX-158). -->
-   <div class="field" id="intro"><span>Intro</span>
+   <div class="field" id="intro-field"><span>Intro</span>
     <div class="md-editor">
      <div class="md-bar" role="toolbar" aria-label="Format the intro">
       <button type="button" class="icon-btn" aria-label="Heading" title="Heading"><i class="ph ph-text-h"></i></button>
@@ -142,11 +157,22 @@ Questions? Ask the credit team in the `#credit-data` channel, or with Messages a
     <span class="meta" style="margin-top:6px;display:block">Markdown: <span class="mono">### heading</span>, <span class="mono">**bold**</span>, <span class="mono">_italic_</span>, <span class="mono">- list</span>, <span class="mono">[link](address)</span>. Shown on the page of the Collection, under its head.</span>
    </div>
    <label class="field"><span>Owner Unit</span><select><option>Credit team</option><option>Data Team</option><option>Sales</option></select></label>
-   <div class="meta" style="margin:-6px 0 12px">Only groups you are in, kept in Data Hub on <a class="text-link" href="groups.html">Groups</a>. The Owner Unit answers for the Resources of the Collection.</div>
-   <div class="field"><span>Who sees it</span>
+   <div class="meta" style="display:block;margin:-6px 0 12px">Only groups you are in, kept in Data Hub on <a class="text-link" href="groups.html" style="display:inline"><span>Groups</span></a>. The Owner Unit answers for the Resources of the Collection.</div>
+   <!-- Who sees it: once Clearance started for the Collection, its Clearances decide who sees what of it, and private and
+        public are no field here any more (DEC-PL-14, DEC-PL-32, OP-UX-175). In their place a quiet line that says where
+        it went, with the way to Who sees it, with the shield, for whoever may change its Clearances (DEC-UX-437,
+        DEC-UX-440); a User who may change the Collection but not its Clearances reads the line without the link
+        (PROPOSAL). Before Clearance starts, as for a new Collection until its first Resource is confirmed (OP-PL-04),
+        the field stays as before (DEC-PL-35). -->
+   <div class="field who-sees-field" data-pane-group="cs" data-pane="started"><span>Who sees it</span>
+    <p class="who-line"><i class="ph ph-shield-check" aria-hidden="true"></i><span>Its 8 Clearances decide who sees Credit leads, and what of it. They change on Who sees it, not here, and every change is in the Log.</span></p>
+    <a class="text-link" href="collection-clearances.html"><span>Who sees Credit leads</span><i class="ph ph-arrow-right"></i></a>
+   </div>
+   <div class="field" data-pane-group="cs" data-pane="before" hidden><span>Who sees it</span>
     <div data-group="vis" role="tablist" style="display:flex;gap:4px"><button type="button" class="seg" data-target="private" role="tab" aria-selected="false"><i class="ph-fill ph-lock-simple"></i> Private</button><button type="button" class="seg on" data-target="public" role="tab" aria-selected="true"><i class="ph-fill ph-globe-simple"></i> Public</button></div>
     <p class="meta" data-pane-group="vis" data-pane="public" style="margin-top:6px">Every colleague sees the Collection, and the Resources in it once they are published.</p>
     <p class="meta" data-pane-group="vis" data-pane="private" style="margin-top:6px" hidden>Only the credit team and the Data Team see the Collection.</p>
+    <p class="meta" style="margin-top:4px">As before, until Clearance starts for Credit leads, once its first Resource is confirmed. From then on its Clearances decide, on Who sees it.</p>
    </div>
   </div>
   <div class="sub-tile">
@@ -160,32 +186,29 @@ Questions? Ask the credit team in the `#credit-data` channel, or with Messages a
  </div>
  <div class="notice" style="margin-top:12px;background:var(--surface-sub)" data-for="owner datateam"><i class="ph-fill ph-trash"></i><p style="flex:1;margin:0;font-size:var(--text-small)"><b style="font-weight:500">Dissolve the Collection.</b> Only an empty Collection can be dissolved; this one still holds 6 Resources. The Data Team removes them first.</p><button type="button" class="btn-quiet" disabled style="opacity:.5;cursor:not-allowed">Dissolve</button></div>
 </form>
-<div class="section-head"><h2>Resources</h2><a class="text-link" href="collection-add-resources.html" data-for="datateam"><i class="ph-fill ph-plus-circle"></i><span>Add Resources</span></a></div>
-<div class="table-card card"><table>
- <thead><tr><th>Name</th><th>Level</th><th>Publication</th><th>Signals</th><th>Last change</th><th data-for="datateam"></th></tr></thead>
+<!-- Under the form, the one table of the page of the Collection, as it is while it is not edited (DEC-UX-311). -->
+<div class="table-card card files" style="margin-top:18px"><table aria-label="In Credit leads">
+ <thead><tr><th>Name</th><th>Level</th><th>Status</th><th>Last change</th><th data-for="owner datateam" style="width:1%"></th></tr></thead>
  <tbody>
-  <tr><td><a class="name-cell" href="resource-detail.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Weekly lead volume</span></a></td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td>Published</td><td><span class="warn">1 open</span></td><td class="muted">Field added · 2 days ago</td><td data-for="datateam" style="width:1%"><button class="icon-btn" aria-label="Remove Weekly lead volume from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></td></tr>
-  <tr><td><a class="name-cell" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Credit lead funnel</span></a></td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td>Published</td><td><span class="muted">—</span></td><td class="muted">Check passed · today</td><td data-for="datateam" style="width:1%"><button class="icon-btn" aria-label="Remove Credit lead funnel from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></td></tr>
-  <tr><td><a class="name-cell" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Lead sources</span></a></td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td>Published</td><td><span class="muted">—</span></td><td class="muted">EDA linked · 1 week ago</td><td data-for="datateam" style="width:1%"><button class="icon-btn" aria-label="Remove Lead sources from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></td></tr>
-  <tr><td><a class="name-cell" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Lead response time</span></a></td><td><span class="level-cell"><span class="maturity" data-level="3"></span>3 · Confirmed</span></td><td>Published</td><td><span class="muted">—</span></td><td class="muted">Confirmed · 3 weeks ago</td><td data-for="datateam" style="width:1%"><button class="icon-btn" aria-label="Remove Lead response time from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></td></tr>
-  <tr class="unpublished" data-for="owner datateam"><td><a class="name-cell" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Rejected leads</span></a></td><td><span class="level-cell"><span class="maturity" data-level="2"></span>2 · Described</span></td><td><span class="muted">Not published</span></td><td><span class="muted">—</span></td><td class="muted">Added · 5 days ago</td><td data-for="datateam" style="width:1%"><button class="icon-btn" aria-label="Remove Rejected leads from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></td></tr>
-  <tr class="unpublished" data-for="owner datateam"><td><a class="name-cell" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>KBC follow-up</span></a></td><td><span class="level-cell"><span class="maturity" data-level="1"></span>1 · Available</span></td><td><span class="muted">Not published</span></td><td><span class="muted">—</span></td><td class="muted">Added · 2 days ago</td><td data-for="datateam" style="width:1%"><button class="icon-btn" aria-label="Remove KBC follow-up from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></td></tr>
+  <tr class="row folder-row" draggable="true" tabindex="0" role="link"><td><span class="name-cell" data-href="collection-folder.html"><i class="ph-fill ph-folder folder-icon" role="img" aria-label="Folder"></i><span>Funnel and KBC</span></span></td><td class="muted"></td><td class="muted">1 folder · 1 Resource</td><td class="muted">Made by An Claes · 2 weeks ago</td><td data-for="owner datateam"></td></tr>
+  <tr class="row folder-row" draggable="true" tabindex="0" role="link"><td><span class="name-cell" data-href="collection-folder.html"><i class="ph-fill ph-folder folder-icon" role="img" aria-label="Folder"></i><span>Leads in</span></span></td><td class="muted"></td><td class="muted">1 folder · 3 Resources · 2 Lenses</td><td class="muted">Weekly lead volume moved in by An Claes · today</td><td data-for="owner datateam"></td></tr>
+  <tr class="row folder-row" draggable="true" tabindex="0" role="link"><td><span class="name-cell" data-href="collection-folder.html"><i class="ph-fill ph-folder folder-icon" role="img" aria-label="Folder"></i><span>Response</span></span></td><td class="muted"></td><td class="muted">1 Lens</td><td class="muted">Made by Dirk Vos · 3 weeks ago</td><td data-for="owner datateam"></td></tr>
+  <tr class="row" draggable="true" tabindex="0" role="link"><td><span class="name-cell" data-href="resource-overview.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Credit simulations</span></span></td><td><span class="level-cell"><span class="maturity" data-level="2"></span>2 · Described</span></td><td>Published</td><td class="muted">Added by Dirk Vos · 3 days ago</td><td data-for="owner datateam" style="width:1%"><span data-for="datateam"><button class="icon-btn" aria-label="Remove Credit simulations from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></span></td></tr>
+  <tr class="row" draggable="true" tabindex="0" role="link"><td><span class="name-cell" data-href="lens.html"><i class="ph ph-aperture kind-icon" role="img" aria-label="Lens"></i><span>Monthly credit simulations</span></span></td><td><span class="level-cell"><span class="maturity" data-level="2"></span>2 · Described</span></td><td class="muted">Lens on Credit simulations</td><td class="muted">Made by Mia Peeters · last week</td><td data-for="owner datateam"></td></tr>
+  <tr class="row quiet" draggable="true" tabindex="0" role="link" data-for="owner datateam"><td><span class="name-cell" data-href="resource-overview.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Rejected leads</span></span></td><td><span class="level-cell"><span class="maturity" data-level="1"></span>1 · Available</span></td><td>Not published</td><td class="muted">Added by Dirk Vos · 5 days ago</td><td data-for="owner datateam" style="width:1%"><button class="icon-btn" aria-label="Remove Rejected leads from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></td></tr>
  </tbody></table></div>
-<div class="section-head"><h2>Lenses</h2><a class="text-link" href="#" data-for="owner"><i class="ph-fill ph-plus-circle"></i><span>Add a Lens: start a query</span></a></div>
-<div class="table-card card"><table>
- <thead><tr><th>Name</th><th>Built on</th><th>Level</th><th>Made by</th></tr></thead>
- <tbody>
-  <tr><td><a class="name-cell" href="lens.html"><i class="ph ph-aperture lens-icon" role="img" aria-label="Lens"></i><span>Leads per source name</span></a></td><td style="color:var(--text-secondary)">Weekly lead volume, Lead sources</td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td class="muted nowrap">Mia Peeters</td></tr>
-  <tr><td><a class="name-cell" href="lens.html"><i class="ph ph-aperture lens-icon" role="img" aria-label="Lens"></i><span>Leads per source, week by week</span></a></td><td style="color:var(--text-secondary)">Weekly lead volume</td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td class="muted nowrap">An Claes</td></tr>
-  <tr><td><a class="name-cell" href="lens.html"><i class="ph ph-aperture lens-icon" role="img" aria-label="Lens"></i><span>From request to KBC</span></a></td><td style="color:var(--text-secondary)">Credit lead funnel, Lead sources</td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td class="muted nowrap">Mia Peeters</td></tr>
-  <tr><td><a class="name-cell" href="lens.html"><i class="ph ph-aperture lens-icon" role="img" aria-label="Lens"></i><span>Response time and conversion</span></a></td><td style="color:var(--text-secondary)">Lead response time, Credit lead funnel</td><td><span class="level-cell"><span class="maturity" data-level="3"></span>3 · Confirmed</span></td><td class="muted nowrap">An Claes</td></tr>
- </tbody></table>
- <p class="meta" style="padding:8px 10px 2px">The Lenses the credit team added to this Collection. Only the Owner Unit adds and changes them. A Lens takes the lowest Level of what it is built on.</p></div>
 <div style="height:30px"></div>
 </main>
 </div>
-
+<div class="proto-switch" data-group="cs" role="tablist" aria-label="Prototype: whether Clearance started for Credit leads">Clearance
+ <button class="seg on" data-target="started" role="tab" aria-selected="true">Started</button>
+ <button class="seg" data-target="before" role="tab" aria-selected="false">Not started yet</button>
+</div>
 
 <script src="app.js"></script>
+<script>
+  // A row opens what it is, as a link would (DEC-UX-157).
+  document.querySelectorAll('tr.row').forEach((row) => row.addEventListener('click', () => { const to = row.querySelector('[data-href]')?.dataset.href; if (to && to !== '#') location.href = to; }));
+</script>
 </body>
 </html>
