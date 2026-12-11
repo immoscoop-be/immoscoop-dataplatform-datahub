@@ -7,6 +7,7 @@ import {
   type ClearanceState,
   type ClearanceView,
   confirmProgress,
+  draftProblems,
   type FieldLabel,
   givesOf,
   groupedForms,
@@ -22,6 +23,12 @@ import {
   templateHolders,
   templateLines,
   testColumns,
+  toggleExceptResource,
+  toggleItem,
+  withFieldsMode,
+  withKind,
+  withMeasure,
+  withResources,
 } from './clearance.js';
 
 beforeAll(() => {
@@ -210,5 +217,54 @@ describe('one Classification (FR-PL-31)', () => {
     const nameOf = (id: string) => (id === 'r-1' ? 'Credit lead funnel' : id);
     expect(lineWords(email, nameOf)).toBe('Grant view · Credit lead funnel · on some rows');
     expect(lineWords(block, nameOf)).toBe('Block at most masked · Every Resource');
+  });
+});
+
+describe('editing a line (DEC-UX-441)', () => {
+  const rows = [{ field: 'region', operator: 'eq' as const, values: ['Flanders'] }];
+  const one: Line = { kind: 'grant', resources: { resource: 'r-1' }, rows, fields: { only: [{ field: 'customer_email' }, { classification: 'common' }] }, form: 'hashed' };
+
+  it('changes its verb, a block without except and an aggregate line on one Resource', () => {
+    const block = withKind({ ...one, resources: { every: true, except: ['r-2'] }, rows: [], fields: { every: true, except: [{ classification: 'common' }] } }, 'block', 'r-1');
+    expect(block).toEqual({ kind: 'block', resources: { every: true }, rows: [], fields: { every: true }, ceiling: 'hashed' });
+    expect(withKind(block, 'grant', 'r-1')).toEqual({ kind: 'grant', resources: { every: true }, rows: [], fields: { every: true }, form: 'hashed' });
+    expect(withKind(one, 'totals', 'r-9')).toEqual({ kind: 'totals', resource: 'r-1', rows, k: 5, groupBy: [], measures: [], filterOn: [] });
+    expect(withKind(block, 'totals', 'r-9')).toMatchObject({ resource: 'r-9', rows: [] });
+  });
+
+  it('drops the Row filter and the fields by name on Every Resource', () => {
+    expect(withResources(one, { every: true })).toEqual({ ...one, resources: { every: true }, rows: [], fields: { only: [{ classification: 'common' }] } });
+    expect(withResources(one, { resource: 'r-1' })).toBe(one);
+    expect(withResources(one, { resource: 'r-2' })).toMatchObject({ resources: { resource: 'r-2' }, rows: [], fields: { only: [{ classification: 'common' }] } });
+    expect(toggleExceptResource({ every: true, except: ['r-1'] }, 'r-1')).toEqual({ every: true, except: [] });
+    expect(toggleExceptResource({ every: true }, 'r-2')).toEqual({ every: true, except: ['r-2'] });
+  });
+
+  it('chooses fields: every field, except some, or only some', () => {
+    expect(toggleItem({ every: true }, { personal: true })).toEqual({ only: [{ personal: true }] });
+    expect(toggleItem({ only: [{ personal: true }] }, { personal: true })).toEqual({ only: [] });
+    const except = withFieldsMode({ only: [{ personal: true }] }, 'except');
+    expect(except).toEqual({ every: true, except: [] });
+    expect(toggleItem(except, { classification: 'common' })).toEqual({ every: true, except: [{ classification: 'common' }] });
+    expect(withFieldsMode(except, 'every')).toEqual({ every: true });
+  });
+
+  it('changes, adds and takes off the measures of an aggregate line', () => {
+    const measures = [{ field: 'customer_email', measure: 'countDistinct' as const }];
+    expect(withMeasure(measures, 1, { field: 'amount', measure: 'sum' })).toHaveLength(2);
+    expect(withMeasure(measures, 0, { field: 'customer_email', measure: 'count' })).toEqual([{ field: 'customer_email', measure: 'count' }]);
+    expect(withMeasure(measures, 0, null)).toEqual([]);
+  });
+
+  it('finds what Save would refuse, as catalogue does', () => {
+    const state = {
+      classifications: [{ name: 'common', fullName: 'x.common', description: '', personal: false, mask: 'everything' as const, hash: 'own' as const, fixed: true, fields: 1, namedIn: [] }],
+      resources: [{ id: 'r-1', displayName: 'Funnel', published: true, confirmed: null, fields: [{ field: 'region', classification: 'common', labelled: true, suggestion: null, locked: [] }] }],
+    };
+    expect(draftProblems({ name: 'x', automatic: null, holders: [{ allUsers: true }], lines: [{ ...one, fields: { only: [{ field: 'region' }] } }] }, state)).toEqual([]);
+    expect(draftProblems({ name: 'x', automatic: null, holders: [{ allUsers: true }, { application: 'crm' }], lines: [one] }, state).map((problem) => problem.problem)).toEqual([
+      'mixedHolders',
+      'unknownField',
+    ]);
   });
 });

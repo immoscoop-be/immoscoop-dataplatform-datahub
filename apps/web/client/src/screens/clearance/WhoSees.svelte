@@ -15,13 +15,14 @@
   import ClassificationList from './ClassificationList.svelte';
   import ClassificationPage from './ClassificationPage.svelte';
   import ClearanceList from './ClearanceList.svelte';
+  import ClearancePage from './ClearancePage.svelte';
   import ClearanceTest from './ClearanceTest.svelte';
   import { type HolderInfo, holderKey } from './holders.js';
 
   /**
    * Who sees a Collection (FR-PL-25, DEC-UX-437): a governed secondary page, for whoever may manage its Clearances
    * (DEC-PL-27). Its tabs Clearances, Classifications and Test; a Clearance or a Classification opens inside its tab
-   * (DEC-UX-438). It ships dark: reached by its address only, as the way in from the head of a Collection is still to
+   * (DEC-UX-438), and a change to a Clearance not saved yet shows in Test (DEC-PL-29). It ships dark: reached by its address only, as the way in from the head of a Collection is still to
    * draw (OP-UX-175). Movements waits for a route of its own (FR-PL-30).
    */
   let {
@@ -47,7 +48,7 @@
     /** The Collection as the panel has it, for the name of its Owner Unit. */
     collection: Collection | undefined;
     catalogue: Catalogue;
-    identity: Pick<Identity, 'group' | 'peopleByIds'>;
+    identity: Pick<Identity, 'group' | 'peopleByIds' | 'people'>;
     /** The Groups of the User, for the template One Group (FR-PL-28). */
     groups: readonly { id: string; name: string }[];
     go: (path: string) => void;
@@ -152,7 +153,23 @@
       ]}
     >
       <div class="pane">
-        {#if tab === 'clearances'}
+        {#if tab === 'clearances' && (open !== undefined || making)}
+          {#key `${open}:${making}`}
+            <ClearancePage
+              {sees}
+              clearanceId={making ? undefined : open}
+              {catalogue}
+              {names}
+              {ownerUnitName}
+              {groups}
+              findPeople={(q) => identity.people(q)}
+              {unsaved}
+              {go}
+              onunsaved={(change) => (unsaved = change)}
+              onsaved={reload}
+            />
+          {/key}
+        {:else if tab === 'clearances'}
           <ClearanceList {sees} {names} {ownerUnitName} {nameOf} {go} />
         {:else if tab === 'classifications' && (open !== undefined || making)}
           <ClassificationPage {sees} name={making ? undefined : open} {catalogue} {go} onsaved={reload} />

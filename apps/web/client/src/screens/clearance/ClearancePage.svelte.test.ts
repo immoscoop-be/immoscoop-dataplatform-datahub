@@ -1,0 +1,164 @@
+import type { Line } from '@datahub/contracts/clearance';
+import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Catalogue } from '../../lib/catalogue.js';
+import type { ClearanceChange, NewClearance, Unsaved } from '../../lib/clearance.js';
+import { TEXTS } from '../../texts/index.js';
+import ClearancePage from './ClearancePage.svelte';
+import { clearanceOf, creditLeads } from './clearance.testing.js';
+
+beforeAll(() => {
+  addTexts(TEXTS);
+  setLanguage('en');
+});
+
+function setup(clearanceId: string | undefined, unsaved?: Unsaved) {
+  const sees = creditLeads();
+  const catalogue = {
+    createClearance: vi.fn(async (_id: string, input: NewClearance) => clearanceOf({ id: 'cl-new', name: input.name, fullName: `credit-leads.${input.name}` })),
+    changeClearance: vi.fn(async (_id: string, clearanceId: string, change: ClearanceChange) => ({ ...sees.clearances.find((one) => one.id === clearanceId)!, ...change })),
+    removeClearance: vi.fn(async () => undefined),
+    resource: vi.fn(async () => {
+      throw new Error('not here');
+    }),
+  };
+  const go = vi.fn();
+  const onunsaved = vi.fn();
+  const onsaved = vi.fn(async () => undefined);
+  render(ClearancePage, {
+    props: {
+      sees,
+      clearanceId,
+      catalogue: catalogue as unknown as Catalogue,
+      names: { [JSON.stringify({ group: 'g-credit' })]: { name: 'Credit team', members: 6, managedBy: null } },
+      ownerUnitName: 'Credit team',
+      groups: [{ id: 'g-sales', name: 'Sales BE' }],
+      findPeople: async () => [],
+      unsaved,
+      go,
+      onunsaved,
+      onsaved,
+    },
+  });
+  return { sees, catalogue, go, onunsaved, onsaved };
+}
+
+describe('one Clearance (FR-PL-26, FR-PL-27, DEC-UX-441)', () => {
+  it('shows its lines as cards with what they give, and no edit bar at rest', () => {
+    setup('cl-company');
+    expect(screen.getByRole('heading', { name: /credit-leads\.company/ })).toBeTruthy();
+    expect(screen.getByText('What every colleague sees of Credit leads')).toBeTruthy();
+    expect(screen.getByText('Every common field')).toBeTruthy();
+    expect(screen.getByText('a row filter needs one Resource')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Change not saved yet' })).toBeNull();
+  });
+
+  it('marks a change in the governed edit bar, and asks before personal data opens to All Users', async () => {
+    const { catalogue, onsaved } = setup('cl-company');
+    await fireEvent.click(screen.getByTitle('Fields'));
+    await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /customer-email/ }));
+    const bar = screen.getByRole('region', { name: 'Change not saved yet' });
+    expect(within(bar).getByText('1 change, not saved yet: its lines.')).toBeTruthy();
+    expect(within(bar).getByText(/All Users also see the personal data of customer-email/)).toBeTruthy();
+    expect(within(bar).getByText('Save puts it in the Log, with your name')).toBeTruthy();
+    expect(screen.getByText('changed')).toBeTruthy();
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alertdialog', { name: 'Open the personal data of Credit leads to All Users?' })).toBeTruthy();
+    expect(catalogue.changeClearance).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Open to All Users' }));
+    await waitFor(() =>
+      expect(catalogue.changeClearance).toHaveBeenCalledWith('c-credit', 'cl-company', {
+        lines: [{ kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ classification: 'common' }, { classification: 'customer-email' }] }, form: 'view' }],
+      }),
+    );
+    expect(onsaved).toHaveBeenCalled();
+  });
+
+  it('discards a change, and hands it to Test before it is saved (DEC-PL-29)', async () => {
+    const { go, onunsaved } = setup('cl-company');
+    await fireEvent.click(screen.getByRole('button', { name: 'Block' }));
+    expect(screen.getByText('Every personal Classification')).toBeTruthy();
+    const bar = screen.getByRole('region', { name: 'Change not saved yet' });
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Test' }));
+    expect(onunsaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'cl-company', fullName: 'credit-leads.company', lines: expect.arrayContaining([expect.objectContaining({ kind: 'block', ceiling: 'masked' })]) }));
+    expect(go).toHaveBeenCalledWith('/collections/c-credit/clearance/test');
+    await fireEvent.click(within(bar).getByRole('button', { name: 'Discard' }));
+    expect(screen.queryByRole('region', { name: 'Change not saved yet' })).toBeNull();
+    expect(screen.queryByText('Every personal Classification')).toBeNull();
+  });
+
+  it('starts from a change not saved yet, back from Test', () => {
+    const lines: Line[] = [{ kind: 'totals', resource: 'r-funnel', rows: [], k: 10, groupBy: ['region'], measures: [], filterOn: [] }];
+    setup('cl-company', { id: 'cl-company', fullName: 'credit-leads.company', lines });
+    expect(screen.getByRole('region', { name: 'Change not saved yet' })).toBeTruthy();
+    expect((screen.getByRole('spinbutton', { name: 'Smallest group' }) as HTMLInputElement).value).toBe('10');
+    expect(screen.getByText('Credit lead funnel only in totals')).toBeTruthy();
+  });
+
+  it('adds a Group as a holder and takes All Users off', async () => {
+    const { catalogue } = setup('cl-company');
+    await fireEvent.click(screen.getByTitle('Add a holder'));
+    await fireEvent.click(screen.getByRole('menuitemradio', { name: 'Sales BE' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Take All Users off' }));
+    expect(screen.getByText('1 change, not saved yet: its holders.')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(catalogue.changeClearance).toHaveBeenCalledWith('c-credit', 'cl-company', { holders: [{ group: 'g-sales' }] }));
+  });
+
+  it('keeps the holders of .owner and has no Danger zone for it', () => {
+    setup('cl-owner');
+    expect(screen.getByText('automatic')).toBeTruthy();
+    expect(screen.getByText('Credit team')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Take .* off$/ })).toBeNull();
+    expect(screen.queryByTitle('Add a holder')).toBeNull();
+    expect(screen.queryByText('Danger zone')).toBeNull();
+    expect(screen.getByText(/its holders follow the Owner Unit/)).toBeTruthy();
+  });
+
+  it('shows .datateam read-only', () => {
+    setup('cl-datateam');
+    expect(screen.getByText('fixed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Rename or describe' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Grant' })).toBeNull();
+    expect(screen.queryByTitle('Fields')).toBeNull();
+    expect(screen.getByText(/Fixed: nobody changes it/)).toBeTruthy();
+  });
+
+  it('deletes one its Owner made, after asking', async () => {
+    const { catalogue, go } = setup('cl-company');
+    await fireEvent.click(screen.getByRole('button', { name: 'Delete credit-leads.company' }));
+    await fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(catalogue.removeClearance).toHaveBeenCalledWith('c-credit', 'cl-company'));
+    expect(go).toHaveBeenCalledWith('/collections/c-credit/clearance');
+  });
+});
+
+describe('a new Clearance (FR-PL-28)', () => {
+  it('starts from one Group, what is common', async () => {
+    const { catalogue, go } = setup(undefined);
+    expect(screen.getByRole('heading', { name: 'New Clearance' })).toBeTruthy();
+    await fireEvent.input(screen.getByLabelText('Name, after credit-leads.'), { target: { value: 'sales-be' } });
+    await fireEvent.click(screen.getByRole('radio', { name: /One Group, what is common/ }));
+    await fireEvent.change(screen.getByRole('combobox', { name: 'Choose a Group' }), { target: { value: 'g-sales' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Make it' }));
+    await waitFor(() =>
+      expect(catalogue.createClearance).toHaveBeenCalledWith('c-credit', {
+        name: 'sales-be',
+        forApplications: false,
+        description: '',
+        holders: [{ group: 'g-sales' }],
+        lines: [{ kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ classification: 'common' }] }, form: 'view' }],
+      }),
+    );
+    expect(go).toHaveBeenCalledWith('/collections/c-credit/clearance/clearances/cl-new');
+  });
+
+  it('refuses a name that is not one, or that of .owner', async () => {
+    const { catalogue } = setup(undefined);
+    await fireEvent.input(screen.getByLabelText('Name, after credit-leads.'), { target: { value: 'owner' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Make it' }));
+    expect(await screen.findByText('This Collection has a Clearance by that name.')).toBeTruthy();
+    expect(catalogue.createClearance).not.toHaveBeenCalled();
+  });
+});

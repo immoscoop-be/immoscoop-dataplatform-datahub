@@ -1,13 +1,17 @@
 import {
+  type Clearance,
   COMMON,
+  DEFAULT_K,
   type FieldItem,
   type FieldsPick,
   type HashKind,
   type Holder,
   type Line,
   type MaskPattern,
+  type MeasureKind,
   PERSONAL_DATA,
   type Problem,
+  problemsOf,
   type ResourcesPick,
   type Suggestion,
 } from '@datahub/contracts/clearance';
@@ -394,6 +398,112 @@ export function newLine(kind: Line['kind'], firstResource: string | undefined): 
   if (kind === 'grant') return { kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ classification: COMMON }] }, form: 'view' };
   if (kind === 'block') return { kind: 'block', resources: { every: true }, rows: [], fields: { only: [{ personal: true }] }, ceiling: 'masked' };
   return { kind: 'totals', resource: firstResource ?? '', rows: [], k: 5, groupBy: [], measures: [], filterOn: [] };
+}
+
+// ----------------------------------------------------------------------------------------------------------------
+// Editing a line (DEC-UX-441)
+
+/** Whether two field items are the same. */
+export const sameItem = (a: FieldItem, b: FieldItem): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/** How a line picks its Resources: every one, every one but some, or one. */
+export type ResourcesMode = 'every' | 'except' | 'one';
+export const resourcesMode = (resources: ResourcesPick): ResourcesMode => ('resource' in resources ? 'one' : resources.except !== undefined ? 'except' : 'every');
+
+/** How a line picks its fields: every field, every field but some, or only some. */
+export type FieldsMode = 'every' | 'except' | 'only';
+export const fieldsMode = (fields: FieldsPick): FieldsMode => ('only' in fields ? 'only' : fields.except !== undefined ? 'except' : 'every');
+
+/** The one Resource of a line, or none for a line on Every Resource. */
+export const lineResource = (line: Line): string | null => (line.kind === 'totals' ? line.resource : 'resource' in line.resources ? line.resources.resource : null);
+
+/** Fields by their name and a Row filter need one Resource: a line on Every Resource drops them. */
+function onEvery(fields: FieldsPick): FieldsPick {
+  if ('only' in fields) return { only: fields.only.filter((item) => !('field' in item)) };
+  return fields.except === undefined ? fields : { every: true, except: fields.except.filter((item) => !('field' in item)) };
+}
+
+/** A block names what it caps: it has no except (TR-PL-12). */
+const withoutExcept = <T extends ResourcesPick | FieldsPick>(pick: T): T => ('every' in pick ? ({ every: true } as T) : pick);
+
+/**
+ * The line as another kind, as its verb is changed: a grant and a block keep their Resources, rows and fields, a block
+ * without except; an aggregate line keeps one Resource and its rows, and gets the fields of a new line when it goes.
+ */
+export function withKind(line: Line, kind: Line['kind'], firstResource: string | undefined): Line {
+  if (line.kind === kind) return line;
+  if (kind === 'totals') {
+    const one = lineResource(line);
+    return { kind: 'totals', resource: one ?? firstResource ?? '', rows: one ? line.rows : [], k: DEFAULT_K, groupBy: [], measures: [], filterOn: [] };
+  }
+  const fresh = newLine(kind, firstResource) as Exclude<Line, { kind: 'totals' }>;
+  const base = line.kind === 'totals' ? { resources: { resource: line.resource }, rows: line.rows, fields: fresh.fields } : { resources: line.resources, rows: line.rows, fields: line.fields };
+  if (kind === 'grant') return { kind: 'grant', ...base, form: line.kind === 'block' && line.ceiling !== 'none' ? line.ceiling : 'view' };
+  return {
+    kind: 'block',
+    resources: withoutExcept(base.resources),
+    rows: base.rows,
+    fields: withoutExcept(base.fields),
+    ceiling: line.kind === 'grant' && line.form !== 'view' ? line.form : 'masked',
+  };
+}
+
+/** The line on other Resources: on Every Resource without its Row filter and its fields by name; an aggregate line starts over on another. */
+export function withResources(line: Line, resources: ResourcesPick): Line {
+  if (line.kind === 'totals') {
+    if (!('resource' in resources) || resources.resource === line.resource) return line;
+    return { ...line, resource: resources.resource, rows: [], groupBy: [], measures: [], filterOn: [] };
+  }
+  const before = lineResource(line);
+  if ('resource' in resources) {
+    if (before === resources.resource) return line;
+    return { ...line, resources, rows: [], fields: before === null ? line.fields : onEvery(line.fields) };
+  }
+  return { ...line, resources: line.kind === 'block' ? withoutExcept(resources) : resources, rows: [], fields: onEvery(line.fields) };
+}
+
+/** The Resource in or out of the except of a line on Every Resource. */
+export function toggleExceptResource(resources: ResourcesPick, id: string): ResourcesPick {
+  if ('resource' in resources) return resources;
+  const except = resources.except ?? [];
+  return { every: true, except: except.includes(id) ? except.filter((one) => one !== id) : [...except, id] };
+}
+
+/** The fields of a line in another mode: every field, every field except (none yet), or only some, starting with none. */
+export function withFieldsMode(fields: FieldsPick, mode: FieldsMode): FieldsPick {
+  if (fieldsMode(fields) === mode) return fields;
+  if (mode === 'every') return { every: true };
+  if (mode === 'except') return { every: true, except: [] };
+  return { only: [] };
+}
+
+/** One item in or out of the fields of a line: of its only, or of its except; on every field, it becomes the only item. */
+export function toggleItem(fields: FieldsPick, item: FieldItem): FieldsPick {
+  const flip = (list: readonly FieldItem[]) => (list.some((one) => sameItem(one, item)) ? list.filter((one) => !sameItem(one, item)) : [...list, item]);
+  if ('only' in fields) return { only: flip(fields.only) };
+  if (fields.except !== undefined) return { every: true, except: flip(fields.except) };
+  return { only: [item] };
+}
+
+/** Whether the fields of a line name an item, in its only or its except. */
+export const namesItem = (fields: FieldsPick, item: FieldItem): boolean => ('only' in fields ? fields.only : (fields.except ?? [])).some((one) => sameItem(one, item));
+
+/** A field in or out of a list of an aggregate line: group by or filter on. */
+export const toggleName = (list: readonly string[], name: string): string[] => (list.includes(name) ? list.filter((one) => one !== name) : [...list, name]);
+
+/** The measures of an aggregate line with one changed, added or taken off. */
+export function withMeasure(measures: readonly { field: string; measure: MeasureKind }[], at: number, measure: { field: string; measure: MeasureKind } | null): { field: string; measure: MeasureKind }[] {
+  if (at >= measures.length) return measure ? [...measures, measure] : [...measures];
+  return measure ? measures.map((one, index) => (index === at ? measure : one)) : measures.filter((_, index) => index !== at);
+}
+
+/** What the rules of a Clearance say of a draft, worked out as catalogue does it on Save (TR-PL-12). */
+export function draftProblems(draft: Pick<ClearanceView, 'holders' | 'lines' | 'automatic'> & { name: string }, state: Pick<ClearanceState, 'resources' | 'classifications'>): Problem[] {
+  const clearance: Clearance = { name: draft.name, automatic: draft.automatic, holders: draft.holders, lines: draft.lines };
+  return problemsOf(clearance, {
+    resources: state.resources.map((resource) => ({ id: resource.id, published: resource.published, fields: resource.fields.map((field) => ({ name: field.field, classification: field.classification })) })),
+    classifications: state.classifications.map((one) => ({ name: one.name, personal: one.personal })),
+  });
 }
 
 // ----------------------------------------------------------------------------------------------------------------
