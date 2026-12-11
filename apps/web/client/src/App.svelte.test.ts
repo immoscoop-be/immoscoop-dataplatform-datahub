@@ -10,6 +10,7 @@ import { NO_PERMISSIONS, STARTING_GROUPS, type Permissions, type StartingGroup }
 import { flowBox } from './lib/flowBox.svelte.js';
 import App from './App.svelte';
 import type { Config } from './lib/config.js';
+import { ADMIN_TOOLS } from './lib/sections.js';
 
 const CONFIG: Config = {
   identityUrl: 'https://identity.test',
@@ -2032,6 +2033,27 @@ const WITHDRAWN = [
 ];
 
 describe('Admin, for the Data Team', () => {
+  it('lays out every tool of Admin as a secondary page: the title in a panel of its own, with the icon of the tool (DEC-UX-434, DEC-UX-436)', async () => {
+    for (const tool of ADMIN_TOOLS) {
+      serve({ as: 'admin' });
+      open(tool.path);
+      const { unmount } = render(App, { config: { ...CONFIG, environment: 'uat' } });
+      const main = await screen.findByRole('main');
+      const head = (await within(main).findByRole('heading', { level: 1 })).closest('header') as HTMLElement;
+      const page = head.parentElement as HTMLElement;
+      // Two panels in the main area: the title, then the content, apart.
+      expect(page.parentElement).toBe(main);
+      expect([...page.children]).toEqual([head, expect.objectContaining({ className: expect.stringContaining('body') })]);
+      expect(within(head).getByRole('navigation').textContent).toBe('Admin');
+      expect(head.textContent).toContain('Data Hub uat');
+      // The big icon is the icon of the tool where it is chosen, in the panel of Admin.
+      const chosen = within(screen.getByRole('complementary', { name: 'Admin' })).getByRole('link', { name: new RegExp(tool.name) });
+      expect(head.querySelector('.mark svg')?.outerHTML).toBe(chosen.querySelector('svg')?.outerHTML);
+      unmount();
+      cleanup();
+    }
+  });
+
   it('lists every withdrawn Resource in Withdrawn, also without a Collection, filters them and opens one (FR-SR-55, DEC-UX-213)', async () => {
     serve({ as: 'admin' });
     open('/admin/withdrawn');

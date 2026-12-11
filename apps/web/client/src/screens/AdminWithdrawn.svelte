@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
   import Search from '@datahub/ui/components/Search.svelte';
   import Table from '@datahub/ui/containers/Table.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
@@ -14,6 +13,7 @@
   import type { Catalogue, WithdrawnResource } from '../lib/catalogue.js';
   import { resourcePath } from '../lib/routes.js';
   import { rowOf } from '../lib/rows.js';
+  import SecondaryPage from '../templates/SecondaryPage.svelte';
 
   /**
    * Withdrawn, a tool of Admin (FR-SR-55, DEC-UX-213): every Resource that dbt withdrew, the newest first, also those
@@ -65,75 +65,68 @@
   const when = (at: string) => (Date.now() - new Date(at).getTime() < 24 * 60 * 60 * 1000 ? ago(at, currentLanguage()) : day(at, currentLanguage()));
 </script>
 
-<Breadcrumb steps={[{ label: 'Admin' }]} />
-<div class="head">
-  <div class="what">
-    <h1 class="page-title">Withdrawn</h1>
-    <p class="meta lead">{t('admin.withdrawn.lead', { environment })}</p>
-  </div>
-  <Chip><Icon name="cloud-fill" />Data Hub {environment}</Chip>
-</div>
+<SecondaryPage icon="archive" steps={[{ label: 'Admin' }]} title="Withdrawn">
+  {#snippet lead()}{t('admin.withdrawn.lead', { environment })}{/snippet}
+  {#snippet chips()}<Chip><Icon name="cloud-fill" />Data Hub {environment}</Chip>{/snippet}
 
-{#if resources === null}
-  <p class="meta problem" role="alert">{t('admin.withdrawn.failed')}</p>
-{:else if resources && resources.length === 0}
-  <p class="meta empty">{t('admin.withdrawn.none', { environment })}</p>
-{:else if resources}
-  <div class="tools">
-    <div class="find"><Search bind:value={search} placeholder={t('admin.withdrawn.search')} surface="solid" /></div>
-    <Segmented
-      options={[
-        { value: 'all', label: `${t('admin.withdrawn.all')} ${count('all')}` },
-        { value: 'inCollection', label: `${t('admin.withdrawn.inCollection')} ${count('inCollection')}` },
-        { value: 'without', label: `${t('collections.unassigned')} ${count('without')}` },
-      ]}
-      value={shown}
-      onchange={(value) => (shown = value)}
-      label={t('admin.withdrawn.which')}
-    />
-  </div>
-  <Table label="Withdrawn">
-    {#snippet head()}
-      <tr>
-        <th>Resource</th>
-        <th>{t('admin.withdrawn.column.project')}</th>
-        <th>Collection</th>
-        <th>Level</th>
-        <th>{t('admin.withdrawn.column.when')}</th>
-      </tr>
-    {/snippet}
-    {#each listed as resource (resource.id)}
-      <tr class="row" {...rowOf(resourcePath(resource.id), go)}>
-        <td>
-          <span class="name">
-            <KindIcon kind="resource" />
-            <span class="clip">{resource.displayName}<span class="meta key" title={resource.key}>{resource.key}</span></span>
-          </span>
-        </td>
-        <td class="muted">{resource.project}</td>
-        <td>
-          {#if resource.collection}<span class="collection"><Icon name="stack" />{resource.collection.name}</span>
-          {:else}<span class="muted">{t('collections.unassigned')}</span>{/if}
-        </td>
-        <td><span class="level"><MaturityIcon level={resource.level} tooltip={false} />{levelName(resource.level)}</span></td>
-        <td class="nowrap">
-          {when(resource.withdrawnAt)}
-          {#if resource.run}<span class="meta run">{t('admin.withdrawn.run', { run: resource.run })}</span>{/if}
-        </td>
-      </tr>
-    {:else}
-      <tr><td colspan="5" class="muted none">{t('admin.withdrawn.noMatch')}</td></tr>
-    {/each}
-    {#snippet after()}<p class="meta foot">{t('admin.withdrawn.foot')}</p>{/snippet}
-  </Table>
-{:else}
-  <Loading />
-{/if}
+  {#if resources === null}
+    <p class="meta problem" role="alert">{t('admin.withdrawn.failed')}</p>
+  {:else if resources && resources.length === 0}
+    <p class="meta empty">{t('admin.withdrawn.none', { environment })}</p>
+  {:else if resources}
+    <div class="tools">
+      <div class="find"><Search bind:value={search} placeholder={t('admin.withdrawn.search')} surface="solid" /></div>
+      <Segmented
+        options={[
+          { value: 'all', label: `${t('admin.withdrawn.all')} ${count('all')}` },
+          { value: 'inCollection', label: `${t('admin.withdrawn.inCollection')} ${count('inCollection')}` },
+          { value: 'without', label: `${t('collections.unassigned')} ${count('without')}` },
+        ]}
+        value={shown}
+        onchange={(value) => (shown = value)}
+        label={t('admin.withdrawn.which')}
+      />
+    </div>
+    <Table label="Withdrawn">
+      {#snippet head()}
+        <tr>
+          <th>Resource</th>
+          <th>{t('admin.withdrawn.column.project')}</th>
+          <th>Collection</th>
+          <th>Level</th>
+          <th>{t('admin.withdrawn.column.when')}</th>
+        </tr>
+      {/snippet}
+      {#each listed as resource (resource.id)}
+        <tr class="row" {...rowOf(resourcePath(resource.id), go)}>
+          <td>
+            <span class="name">
+              <KindIcon kind="resource" />
+              <span class="clip">{resource.displayName}<span class="meta key" title={resource.key}>{resource.key}</span></span>
+            </span>
+          </td>
+          <td class="muted">{resource.project}</td>
+          <td>
+            {#if resource.collection}<span class="collection"><Icon name="stack" />{resource.collection.name}</span>
+            {:else}<span class="muted">{t('collections.unassigned')}</span>{/if}
+          </td>
+          <td><span class="level"><MaturityIcon level={resource.level} tooltip={false} />{levelName(resource.level)}</span></td>
+          <td class="nowrap">
+            {when(resource.withdrawnAt)}
+            {#if resource.run}<span class="meta run">{t('admin.withdrawn.run', { run: resource.run })}</span>{/if}
+          </td>
+        </tr>
+      {:else}
+        <tr><td colspan="5" class="muted none">{t('admin.withdrawn.noMatch')}</td></tr>
+      {/each}
+      {#snippet after()}<p class="meta foot">{t('admin.withdrawn.foot')}</p>{/snippet}
+    </Table>
+  {:else}
+    <Loading />
+  {/if}
+</SecondaryPage>
 
 <style>
-  .head { display: flex; align-items: flex-end; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
-  .what { flex: 1; min-width: 280px; }
-  .lead { display: block; margin-top: 4px; line-height: 1.5; max-width: 720px; }
   .tools { display: flex; align-items: center; gap: 10px; margin: 18px 0 12px; flex-wrap: wrap; }
   .find { flex: 1; max-width: 420px; min-width: 220px; }
   .problem, .empty { display: block; margin: 18px 0; }
