@@ -1,6 +1,6 @@
 # Clearance
 
-**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototype 1; prototype 2 drawn, to agree; prototypes 3 and 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [classification.html](classification.html), [labelling.html](labelling.html) · **Concept:** [concept.html](concept.html)
+**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototypes 1 and 2; prototypes 3 and 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [classification.html](classification.html), [labelling.html](labelling.html) · **Concept:** [concept.html](concept.html)
 
 Who sees which data of a Collection, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications: the answer to [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01), confidentiality and personal data. Max and Claude worked out the concept in an interview from 2026-12-08 to 2026-12-10; [concept.html](concept.html) is its version 6.1, with the model, the rules, how it is built and what is still open. The prototypes follow it, one at a time, each with screenshots:
 
@@ -146,6 +146,7 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
   - **The moment of change in the secondary colour:** the edit bar of a governed page in indigo, the colour of the title panel ([DEC-UX-435](../../principles.md#dec-ux-435)) in place of the ink first proposed, with "Save · in the Log with your name"; the page at rest stays calm.
   - **No chip "You edit as Owner":** CL-D50 took the status chips out of the head, so the third suggestion is left out.
 - **CL-D61 · Only an empty Classification can be deleted.** Its fields move to another Classification first, one by one, so that none of them opens or closes by accident; the lines that name it then lose it, and a line left with nothing goes too. Proposed by Claude in CL-Q15; Max: *"Yes go, only empty ones can be deleted"*. Taken into [DEC-PL-26](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-26), [FR-PL-20](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-20) and [EC-PL-08](../../../requirements/functional/12-permissions-and-library-cards.md#ec-pl-08).
+- **CL-D62 · Prototype 2 is agreed:** one Classification inside the tab Classifications (CL-P14 to CL-P16), and the Classification of each field on the tab Columns of a Resource, with the suggestions of Data Hub to confirm (CL-P17 to CL-P19). A field hidden today is suggested not offered, taken into [DEC-PL-25](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-25) and [FR-PL-21](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-21). In the example, `region` is in `common` rather than a Classification of its own, as one that is not personal stays shut until a line names it (CL-D53). Max: *"agree"*.
 
 ## Prototype 1, the Clearances of a Collection
 
@@ -198,7 +199,7 @@ What the two pages draw, as a proposal until Max agrees. Max: *"still open we wi
 
 ## Prototype 2, Classifications and labelling
 
-What the two pages draw, as a proposal until Max agrees.
+What the two pages draw, agreed by Max on 2026-12-11 (CL-D62).
 
 - **CL-P14 · One Classification, inside the tab Classifications** ([classification.html](classification.html)), as a Clearance opens inside the tab Clearances (CL-D59). Above it, All Classifications. Its head: the fingerprint when it is personal data, the tag when not; its name, the Collection part grey and fixed; *fixed* for `common` and `personal-data`, Rename for the others; its description; Test. Its parts:
   - **Fields:** per Resource, each with since when and Move to…. `common` lists them per Resource, with their number and a way to the Columns of each.
