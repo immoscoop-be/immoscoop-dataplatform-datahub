@@ -26,7 +26,7 @@
     fullName: string;
     /** Not one of the query's: picking it starts a new query with it (DEC-UX-73). */
     other?: boolean;
-    /** A table outside Data Hub that a power user's query reads: a double-click explains it, never suggested (FR-SR-62). */
+    /** A table outside Data Hub that a power user's query reads: Info explains it, never suggested (FR-SR-62). */
     outside?: boolean;
   }
 
@@ -60,7 +60,7 @@
   }
 
   /**
-   * What a double-click on a word of the SQL explains (DEC-UX-221): a Parameter, a Resource the User sees by the
+   * What Info on a selected word of the SQL explains (DEC-UX-372): a Parameter, a Resource the User sees by the
    * name of its table, or a field of the Resources of the query. Each such word has a dotted line (DEC-UX-222).
    */
   export type Explained =
@@ -68,7 +68,7 @@
     | { kind: 'table'; table: TableSuggestion; at: At }
     | { kind: 'field'; name: string; at: At };
 
-  /** The word the cursor is on that a double-click explains, by its kind and the name it is shown by (DEC-UX-238). */
+  /** The word the cursor is on that Info explains, by its kind and the name it is shown by (DEC-UX-238). */
   export interface AtCursor {
     kind: Explained['kind'];
     name: string;
@@ -113,11 +113,12 @@
   import { autocompletion, type Completion, type CompletionContext, completionKeymap, snippetCompletion } from '@codemirror/autocomplete';
   import { defaultKeymap, history, historyKeymap, indentWithTab, insertNewlineKeepIndent } from '@codemirror/commands';
   import { SQLDialect } from '@codemirror/lang-sql';
-  import { codeFolding, foldedRanges, foldEffect, foldGutter, foldKeymap, foldNodeProp, foldService, HighlightStyle, indentUnit, LanguageSupport, syntaxHighlighting, syntaxTree } from '@codemirror/language';
+  import { codeFolding, foldedRanges, foldEffect, foldGutter, foldKeymap, foldNodeProp, foldService, HighlightStyle, indentUnit, LanguageSupport, syntaxHighlighting, syntaxTree, unfoldEffect } from '@codemirror/language';
   import { EditorState, type Range, StateEffect, StateField } from '@codemirror/state';
   import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers, type ViewUpdate, ViewPlugin } from '@codemirror/view';
   import { tags } from '@lezer/highlight';
   import { formatBigQuery, INDENT } from './sqlFormat.js';
+  import { findAndReplace, findKeymap } from './sqlFind.js';
   import { onMount } from 'svelte';
   import { ICONS } from '../foundations/icons.js';
   import { t } from '../foundations/texts.svelte.js';
@@ -130,7 +131,8 @@
    * and cluster columns first and marked, and beside the list the type and descriptions of the one that
    * is selected (FR-SR-42, DEC-UX-115); after `@`, the Parameters. It formats on request, Shift+Alt+F, in the house
    * layout of the Data Team (DEC-UX-228). What stands out as an error is given by the Pre-flight; a click on
-   * an `@name` that is not a Parameter defines it (DEC-UX-71).
+   * an `@name` that is not a Parameter defines it (DEC-UX-71). Cmd+F (Ctrl+F) in it opens its own find and replace, in
+   * place of the find of the browser (DEC-UX-376, DEC-UX-378).
    */
   let {
     value = $bindable(),
@@ -165,9 +167,9 @@
     onnewtable?: () => void;
     /** Another Resource picked among the suggestions, after its name is written: it starts a new query (DEC-UX-155). */
     onothertable?: (table: TableSuggestion) => void;
-    /** A double-click on a word the editor explains: a Parameter, a Resource or a field (DEC-UX-221). */
+    /** Info on a selected word the editor explains: a Parameter, a Resource or a field (DEC-UX-372). */
     onexplain?: (explained: Explained) => void;
-    /** The cursor came on, or left, a word a double-click explains: for "Show info" in the quick window (DEC-UX-238). */
+    /** The cursor came on, or left, a word Info explains: for "Show info" in the quick window (DEC-UX-238). */
     oncursor?: (word: AtCursor | null) => void;
     label: string;
     readonly?: boolean;
@@ -242,7 +244,7 @@
     provide: (field) => EditorView.decorations.from(field, (value) => value.decorations),
   });
 
-  /** What a double-click explains, as the props give it: the Parameters, the fields of the Resources of the query, the Resources the User sees. */
+  /** What a selected word explains, as the props give it: the Parameters, the fields of the Resources of the query, the Resources the User sees. */
   interface Explaining {
     parameters: ReadonlySet<string>;
     fields: ReadonlySet<string>;
@@ -260,7 +262,7 @@
   type Item = { from: number; to: number } & ({ kind: 'parameter'; name: string } | { kind: 'table'; table: TableSuggestion } | { kind: 'field'; name: string });
   const TITLES = { parameter: 'editor.explain.parameter', table: 'editor.explain.table', field: 'editor.explain.field' } as const;
 
-  /** The words a double-click explains, from the syntax of the SQL; never one that stands out as an error. */
+  /** The words Data Hub explains, from the syntax of the SQL; never one that stands out as an error. */
   function explainables(state: EditorState): Item[] {
     const { parameters, fields, tables: known } = state.field(explaining);
     const marked = state.field(errors).marks;
@@ -287,7 +289,7 @@
     return items.filter((item) => !marked.some((mark) => mark.from < item.to && mark.to > item.from));
   }
 
-  /** A dotted line under each word a double-click explains, and on a hover what it opens (DEC-UX-222). */
+  /** A dotted line under each word Data Hub explains, and on a hover how to open what it names (DEC-UX-222, DEC-UX-372). */
   const explained = ViewPlugin.fromClass(
     class {
       items: Item[] = [];
@@ -307,6 +309,119 @@
       }
     },
     { decorations: (plugin) => plugin.decorations },
+  );
+
+  /** A selection that Data Hub explains: one of its words, or an @name that is no Parameter, to define (DEC-UX-372). */
+  type Picked = { from: number; to: number } & ({ item: Item } | { mark: ErrorMark });
+  const WHAT = { parameter: 'editor.info.parameter', table: 'editor.info.table', field: 'editor.info.field' } as const;
+
+  /** The selection, when it lies within one word Data Hub explains: never across words or lines. */
+  function pickedIn(state: EditorState, items: readonly Item[]): Picked | null {
+    const { from, to, empty } = state.selection.main;
+    if (empty || /\s/.test(state.sliceDoc(from, to))) return null;
+    const item = items.find((candidate) => candidate.from <= from && to <= candidate.to);
+    if (item) return { from: item.from, to: item.to, item };
+    const mark = state.field(errors).marks.find((candidate) => candidate.kind === 'undefined' && candidate.from <= from && to <= candidate.to);
+    return mark ? { from: mark.from, to: mark.to, mark } : null;
+  }
+
+  /**
+   * "Info" for a selected word Data Hub explains (DEC-UX-372): a double-click only selects it, as in any editor; a small
+   * button at the end of its line, or at the right edge of the SQL when the line runs further, opens what the word names,
+   * and only a click on it does. It keeps the selection, and goes with it, with typing and with Escape.
+   */
+  const infoButton = ViewPlugin.fromClass(
+    class {
+      button: HTMLButtonElement;
+      picked: Picked | null = null;
+      /** The selection the button stands for, to tell when it changes. */
+      shownFor = '';
+      dismissed = '';
+      scrolled = () => this.place();
+      view: EditorView;
+      constructor(view: EditorView) {
+        this.view = view;
+        this.button = document.createElement('button');
+        this.button.type = 'button';
+        this.button.className = 'cm-info';
+        this.button.innerHTML = `${ICONS.info}<span>${t('editor.info')}</span>`;
+        // A mousedown would move the selection, and the focus: the word stays selected.
+        this.button.addEventListener('mousedown', (event) => event.preventDefault());
+        this.button.addEventListener('click', () => this.open());
+        view.dom.appendChild(this.button);
+        view.scrollDOM.addEventListener('scroll', this.scrolled);
+        this.refresh(view.state);
+      }
+      update(update: ViewUpdate) {
+        if (update.selectionSet || update.docChanged || update.geometryChanged || update.viewportChanged || update.transactions.some((transaction) => transaction.effects.length > 0)) this.refresh(update.state);
+      }
+      refresh(state: EditorState) {
+        const picked = pickedIn(state, this.view.plugin(explained)?.items ?? []);
+        const key = picked ? `${picked.from}:${picked.to}:${state.selection.main.from}:${state.selection.main.to}` : '';
+        if (key !== this.shownFor) this.button.setAttribute('aria-pressed', 'false');
+        if (key !== this.dismissed) this.dismissed = '';
+        this.shownFor = key;
+        this.picked = picked;
+        if (picked) {
+          const name = 'item' in picked && picked.item.kind === 'table' ? picked.item.table.name : state.sliceDoc(picked.from, picked.to);
+          const title = t('editor.info.title', { name, what: t(this.what(picked)) });
+          this.button.title = title;
+          this.button.setAttribute('aria-label', title);
+        }
+        this.place();
+      }
+      what(picked: Picked): string {
+        if ('mark' in picked) return 'editor.info.undefined';
+        return picked.item.kind === 'table' && picked.item.table.outside ? 'editor.info.outside' : WHAT[picked.item.kind];
+      }
+      place() {
+        const shown = this.picked !== null && this.dismissed === '';
+        if (!shown) {
+          this.button.classList.remove('cm-info-shown');
+          return;
+        }
+        this.view.requestMeasure({
+          read: (view) => {
+            const picked = this.picked;
+            if (!picked) return null;
+            const line = view.state.doc.lineAt(picked.from);
+            const word = view.coordsAtPos(picked.from, 1);
+            const end = view.coordsAtPos(line.to, -1);
+            return word && end ? { word, end, scroller: view.scrollDOM.getBoundingClientRect(), editor: view.dom.getBoundingClientRect(), width: this.button.offsetWidth, height: this.button.offsetHeight } : null;
+          },
+          write: (measured) => {
+            // Out of view, up or down: no button.
+            if (!measured || measured.word.bottom < measured.scroller.top || measured.word.top > measured.scroller.bottom) {
+              this.button.classList.remove('cm-info-shown');
+              return;
+            }
+            const { word, end, scroller, editor, width, height } = measured;
+            const left = Math.min(end.right + 14, scroller.right - width - 6);
+            this.button.style.left = `${left - editor.left}px`;
+            this.button.style.top = `${(word.top + word.bottom) / 2 - height / 2 - editor.top}px`;
+            this.button.classList.add('cm-info-shown');
+          },
+        });
+      }
+      open() {
+        const picked = this.picked;
+        if (!picked) return;
+        this.button.setAttribute('aria-pressed', 'true');
+        if ('item' in picked) explain(this.view, picked.item);
+        else onmark?.(picked.mark);
+      }
+      /** Escape: the button goes, until the selection changes. */
+      dismiss(): boolean {
+        if (!this.picked || this.dismissed) return false;
+        this.dismissed = this.shownFor;
+        this.place();
+        return true;
+      }
+      destroy() {
+        this.view.scrollDOM.removeEventListener('scroll', this.scrolled);
+        this.button.remove();
+      }
+    },
   );
 
   /** "⋯ n lines" in the place of a folded CTE, marked when an error is in it. */
@@ -428,13 +543,13 @@
     return { from: word?.from ?? context.pos, options: [...options, ...templates], validFor: /^\w*$/ };
   }
 
-  /** The word a double-click explains that the cursor is on, or at the end of. */
+  /** The word Data Hub explains that the cursor is on, or at the end of. */
   function itemAtCursor(editorView: EditorView): Item | undefined {
     const { head } = editorView.state.selection.main;
     return editorView.plugin(explained)?.items.find((candidate) => candidate.from <= head && head <= candidate.to);
   }
 
-  /** Opens what a word names beside it, as a double-click does (DEC-UX-221): its place on screen, or else the editor's. */
+  /** Opens what a word names beside it, as its Info does (DEC-UX-372): its place on screen, or else the editor's. */
   function explain(editorView: EditorView, item: Item, fallback?: At): void {
     if (!onexplain) return;
     const start = editorView.coordsAtPos(item.from, 1);
@@ -445,12 +560,25 @@
     else onexplain({ kind: item.kind, name: item.name, at: where });
   }
 
-  /** "Show info" in the quick window: opens what the word at the cursor names, as a double-click on it does (DEC-UX-238). */
+  /** "Show info" in the quick window: opens what the word at the cursor names, as its Info does (DEC-UX-238, DEC-UX-372). */
   export function explainAtCursor(): boolean {
     const item = view && itemAtCursor(view);
     if (!view || !item || !onexplain) return false;
     explain(view, item);
     return true;
+  }
+
+  /** Puts the cursor on a line and column, unfolded and in view: where a Run that did not run has its error (DEC-UX-373). */
+  export function goTo(line: number, column = 1): void {
+    if (!view) return;
+    const at = view.state.doc.line(Math.min(Math.max(1, line), view.state.doc.lines));
+    const pos = Math.min(at.from + Math.max(0, column - 1), at.to);
+    const effects: StateEffect<unknown>[] = [EditorView.scrollIntoView(pos, { y: 'center' })];
+    foldedRanges(view.state).between(pos, pos, (from, to) => {
+      effects.push(unfoldEffect.of({ from, to }));
+    });
+    view.dispatch({ selection: { anchor: pos }, effects });
+    view.focus();
   }
 
   /** Writes the SQL in the house layout of the Data Team (DEC-UX-228); SQL it cannot read stays as it is. */
@@ -496,10 +624,12 @@
           errors,
           explaining,
           explained,
+          infoButton,
           folding,
           ctes,
           foldGutter({ markerDOM: arrow }),
           history(),
+          findAndReplace(readonly),
           language,
           syntaxHighlighting(style),
           autocompletion({
@@ -531,6 +661,10 @@
               },
             },
             indentWithTab, ...completionKeymap,
+            // Escape takes away the Info of a selected word (DEC-UX-372), after the suggestions have closed theirs
+            { key: 'Escape', run: (editorView) => editorView.plugin(infoButton)?.dismiss() ?? false },
+            // Cmd+F opens the find and replace of the editor, in place of the find of the browser (DEC-UX-376)
+            ...findKeymap(readonly),
             // Enter starts the new line at the indent of the line above, never more or less (DEC-UX-234)
             { key: 'Enter', run: insertNewlineKeepIndent },
             ...foldKeymap, ...historyKeymap, ...defaultKeymap]),
@@ -544,14 +678,6 @@
               if (!mark || !onmark) return false;
               onmark(mark);
               return true;
-            },
-            // The word is selected as in any editor; what it names opens beside it (DEC-UX-221).
-            dblclick(event, editorView) {
-              const at = editorView.posAtCoords({ x: event.clientX, y: event.clientY });
-              const item = at === null ? undefined : editorView.plugin(explained)?.items.find((candidate) => candidate.from <= at && at <= candidate.to);
-              if (!item || !onexplain) return false;
-              explain(editorView, item, { left: event.clientX, right: event.clientX, top: event.clientY, bottom: event.clientY });
-              return false;
             },
           }),
           EditorView.updateListener.of((update) => {
@@ -625,6 +751,48 @@
   .editor :global(.cm-string) { color: var(--code-string); }
   .editor :global(.cm-explain) { text-decoration: underline dotted color-mix(in srgb, currentColor 50%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
   .editor :global(.cm-explain:hover) { text-decoration-color: currentColor; }
+  /* Info at the end of the line of a selected word Data Hub explains (DEC-UX-372); hidden, it still has its size to measure */
+  .editor :global(.cm-info) { position: absolute; z-index: 5; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px 0 7px; visibility: hidden; pointer-events: none;
+    border-radius: var(--radius-pill); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-secondary);
+    font: var(--weight-medium) var(--text-meta) var(--font-family); cursor: pointer; }
+  .editor :global(.cm-info.cm-info-shown) { visibility: visible; pointer-events: auto; }
+  .editor :global(.cm-info svg) { width: 13px; height: 13px; fill: currentColor; }
+  .editor :global(.cm-info:hover), .editor :global(.cm-info:focus-visible), .editor :global(.cm-info[aria-pressed='true']) { color: var(--text-primary); background: var(--surface-float-hover); border-color: var(--text-muted); }
+  /* Find and replace at the top of the SQL, in place of the find of the browser (DEC-UX-376, DEC-UX-378) */
+  .editor :global(.cm-panels) { background: none; color: inherit; }
+  .editor :global(.cm-panels-top) { border: 0; }
+  .editor :global(.cm-find) { display: flex; flex-direction: column; gap: 6px; margin: 0 0 8px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--surface-solid);
+    border: 1px solid var(--tint-active); font-family: var(--font-family); }
+  .editor :global(.cm-find-row) { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .editor :global(.cm-find-row[hidden]) { display: none; }
+  .editor :global(.cm-find-gap) { width: 28px; flex: none; }
+  .editor :global(.cm-find-field) { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 300px; min-width: 140px; box-sizing: border-box; padding: 4px 10px;
+    border-radius: var(--radius-sm); background: var(--surface-sub); border: 1px solid var(--tint-hover); cursor: text; }
+  .editor :global(.cm-find-field:focus-within) { border-color: var(--text-muted); }
+  .editor :global(.cm-find-field svg) { width: 14px; height: 14px; fill: var(--text-muted); flex: none; }
+  .editor :global(.cm-find-input) { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: 12.5px var(--font-mono); color: var(--text-primary); outline: none; }
+  .editor :global(.cm-find-input[aria-invalid]) { color: var(--signal-urgent); }
+  .editor :global(.cm-find-count) { white-space: nowrap; font-size: var(--text-meta); color: var(--text-muted); }
+  .editor :global(.cm-find-options) { display: inline-flex; gap: 2px; }
+  .editor :global(.cm-find-option) { min-width: 26px; height: 26px; padding: 0 5px; border: 0; border-radius: var(--radius-sm); background: none;
+    font: var(--weight-medium) 11px var(--font-mono); color: var(--text-muted); cursor: pointer; }
+  .editor :global(.cm-find-option:hover) { background: var(--tint-hover); color: var(--text-primary); }
+  .editor :global(.cm-find-option[aria-pressed='true']) { background: var(--tint-active); color: var(--text-primary); }
+  .editor :global(.cm-find-icon) { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex: none; padding: 0; border: 0;
+    border-radius: var(--radius-sm); background: none; color: var(--text-secondary); cursor: pointer; }
+  .editor :global(.cm-find-icon:hover) { background: var(--surface-float-hover); color: var(--text-primary); }
+  .editor :global(.cm-find-icon svg) { width: 16px; height: 16px; fill: currentColor; }
+  .editor :global(.cm-find-fold svg) { transition: transform var(--motion-fold) ease; }
+  .editor :global(.cm-find-fold[aria-expanded='true'] svg) { transform: rotate(90deg); }
+  .editor :global(.cm-find-spacer) { flex: 1; }
+  .editor :global(.cm-find-button) { padding: 5px 12px; border: 0; border-radius: var(--radius-pill); background: var(--card); color: var(--text-primary);
+    font: var(--weight-medium) var(--text-small) var(--font-family); white-space: nowrap; cursor: pointer; }
+  .editor :global(.cm-find-button:hover) { background: var(--tint-active); }
+  .editor :global(.cm-find :focus-visible) { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .editor :global(.cm-find-input:focus-visible) { outline: none; }
+  /* Every match lightly in the warning colour, the current one more strongly */
+  .editor :global(.cm-searchMatch) { background: color-mix(in srgb, var(--signal-warn) 22%, transparent); border-radius: var(--radius-mark); }
+  .editor :global(.cm-searchMatch-selected) { background: color-mix(in srgb, var(--signal-warn) 48%, transparent); outline: 1px solid var(--signal-warn); }
   .editor :global(.cm-outside), .editor :global(.cm-undefined) { color: var(--signal-warn); text-decoration: underline wavy var(--signal-warn); text-underline-offset: 3px; background: color-mix(in srgb, var(--signal-warn) 12%, transparent); border-radius: var(--radius-sm); }
   .editor :global(.cm-undefined) { cursor: pointer; }
   .editor :global(.cm-tooltip) { border: 0; background: none; }

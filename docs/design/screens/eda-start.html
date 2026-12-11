@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<!--
+  Screen: the start of a new EDA, drawn on 2026-12-02 for Max and approved (DEC-UX-404, DEC-UX-405). Started from the maturity ladder
+  of a Resource, the EDA opens here, on its own page, in place of its tabs, until the User starts on the first EDA-Probe.
+  Two steps:
+  - ?step=intro (the default): what an EDA is and why, in a short text, with its Learning Card; a row of five cells,
+    one per EDA-Step, what it asks and how many of its EDA-Probes this table needs; the box "Set up the guide", ticked,
+    with how the guide stays beside every screen so the User can cross over between them; and Next: the table.
+  - ?step=table: the table in short: its model type in a sentence; its rows and size, its fields and Key Fields, what
+    one row is and its partition; the fields that matter, its Key Fields, each with its role and Business Description;
+    and an invitation to start on the first EDA-Probe, the best next step, The Grain holds, with Start; the guide open
+    in the Flow Box once the box was ticked; Back.
+  Switches: ?step=intro or table.
+  Requirements: FR-ED-24.
+  Decisions: DEC-UX-405, DEC-UX-404, DEC-UX-327, DEC-UX-321, DEC-ED-11, DEC-ED-16, DEC-ED-37.
+  Open points: none: OP-UX-151 is decided as DEC-UX-405.
+  Rules: ../principles.md  ·  Placeholder content only.
+-->
+<html lang="en" data-role="owner">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<title>Data Hub — EDA · Weekly lead volume · Start</title>
+<style>
+  :root {
+    --sk-line: color-mix(in srgb, var(--text-muted) 45%, transparent);
+    --sk-head: color-mix(in srgb, var(--text-secondary) 70%, transparent);
+    --sk-ink: color-mix(in srgb, var(--text-muted) 38%, transparent);
+    --sk-paper: var(--surface-solid);
+  }
+
+  .eda-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+  .tone[data-tone="warmup-chip"] { color: var(--text-secondary); background: none; outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
+  .tab.soon { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
+  .eda-layout { display: block; }
+  /* A thin line on top of Steps: how far the EDA-Setup is, the whole picture on Overview (DEC-UX-402). */
+  .steps-line { display: flex; align-items: center; gap: 12px; margin: 0 0 18px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); color: var(--text-secondary); }
+  .steps-line b { color: var(--text-primary); font-weight: 500; }
+  .steps-line .prog { width: 180px; flex: none; }
+  .steps-line a { margin-left: auto; color: var(--text-secondary); font-size: var(--text-meta); white-space: nowrap; }
+  .step + .step { margin-top: 24px; }
+  .step-head { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; margin-bottom: 10px; }
+  .step-head h3 { font-size: 16px; font-weight: 500; margin: 0; }
+  .step-head p { grid-column: 1 / -1; margin: 0; font-size: var(--text-small); color: var(--text-secondary); }
+  .step-need { display: inline-flex; gap: 5px; align-items: center; font-size: var(--text-meta); }
+  .step-done { color: var(--col-teal-ink); } .step-part { color: var(--signal-warn); } .step-none { color: var(--text-muted); }
+  .pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+  .pc { display: flex; flex-direction: column; padding: 12px 14px 10px; min-height: 300px; }
+  .pc-head { display: flex; gap: 8px; align-items: flex-start; }
+  .pc-head h4 { flex: 1; font-size: 14px; font-weight: 500; margin: 0; line-height: 1.3; }
+  .pc-draw { width: 100%; height: auto; display: block; margin: 4px 0 2px; }
+  .pc-result { font-size: var(--text-small); line-height: 1.5; margin: 2px 0 8px; }
+  .pc-result b { font-weight: 500; } .pc-result .warn { color: var(--signal-warn); }
+  .pc-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--tint-active); font-size: var(--text-meta); color: var(--text-muted); }
+  .pc-foot span:first-child { flex: 1; min-width: 0; }
+  .pc-need { display: inline-flex; gap: 4px; align-items: center; color: var(--text-secondary); margin-right: 6px; }
+  .add-tile { all: unset; box-sizing: border-box; cursor: pointer; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px 22px; text-align: center; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); background: color-mix(in srgb, var(--text-muted) 8%, transparent); color: var(--text-secondary); }
+  .add-tile i { font-size: 28px; color: var(--text-muted); }
+  .add-tile b { font-size: 15px; font-weight: 500; color: var(--text-primary); }
+  .add-tile span { font-size: var(--text-small); line-height: 1.5; max-width: 30ch; }
+  .add-tile small { font-size: var(--text-meta); color: var(--text-muted); }
+  .add-tile:hover { background: color-mix(in srgb, var(--text-muted) 14%, transparent); }
+  .add-tile:focus-visible { outline: 2px solid var(--text-secondary); }
+  .side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; }
+  .side h3 { font-size: 14px; font-weight: 500; margin: 0; }
+  .side-top { display: flex; align-items: center; gap: 8px; } .side-top h3 { flex: 1; }
+  .side-meta { display: block; margin: 6px 0 0; line-height: 1.5; }
+  .big { margin: 10px 0 8px; font-size: var(--text-small); color: var(--text-secondary); } .big b { font-size: 22px; font-weight: 500; color: var(--text-primary); margin-right: 4px; }
+  .prog { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
+  .prog span { height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--text-muted) 22%, transparent); }
+  .prog span.on { background: var(--col-teal); }
+  .cov { list-style: none; margin: 12px 0 0; padding: 0; }
+  .cov li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint-active); font-size: var(--text-small); }
+  .cov li i { color: var(--text-muted); font-size: 15px; }
+  .cov b { font-weight: 500; font-size: var(--text-meta); }
+  .cov-part b { color: var(--signal-warn); } .cov-none b { color: var(--signal-warn); } .cov-muted b { color: var(--text-muted); font-weight: 400; } .cov-done b { color: var(--col-teal-ink); }
+  .next { margin-top: 12px; padding: 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
+  .next .meta { display: block; margin-bottom: 2px; } .next b { font-weight: 500; } .next p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.5; }
+  .next .btn-primary { display: inline-flex; gap: 6px; align-items: center; }
+  .tw { list-style: none; margin: 8px 0 0; padding: 0; }
+  .tw li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; font-size: var(--text-small); }
+  .tw small { font-size: var(--text-meta); color: var(--text-muted); }
+  .tw-done i { color: var(--col-teal-ink); } .tw-need i, .tw-need small { color: var(--signal-warn); } .tw-sugg i, .tw-req i { color: var(--text-muted); }
+  .tw-req span { color: var(--text-muted); }
+  .fhead { display: grid; grid-template-columns: repeat(4, 14px); gap: 4px; font-size: 10px; color: var(--text-muted); text-align: center; }
+  .fl { list-style: none; margin: 10px 0 0; padding: 0; }
+  .fr { display: grid; grid-template-columns: 14px 16px 1fr auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint-active); }
+  .fkey { font-size: 12px; color: var(--text-primary); }
+  .fkind { font-size: 14px; color: var(--text-muted); }
+  .fname { min-width: 0; font-size: 12.5px; color: var(--text-muted); }
+  .fname small { display: flex; gap: 4px; align-items: center; font-family: var(--font-family); font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fr.key .fname > .mono { color: var(--text-primary); font-weight: 500; }
+  .fr:not(.key) .fkind { opacity: .6; }
+  .fcells { display: grid; grid-template-columns: repeat(4, 14px); gap: 4px; }
+  .fc { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
+  .fc-done { background: var(--col-teal); }
+  .fc-need { border: 1.5px dashed var(--signal-warn); box-sizing: border-box; }
+  .fc-free { background: color-mix(in srgb, var(--text-muted) 16%, transparent); }
+  .fc-na { background: none; border: 1px solid color-mix(in srgb, var(--text-muted) 25%, transparent); box-sizing: border-box; background-image: linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--text-muted) 45%, transparent) 45%, color-mix(in srgb, var(--text-muted) 45%, transparent) 55%, transparent 55%); }
+  .flegend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 10.5px; color: var(--text-muted); }
+  .flegend > span { display: inline-flex; gap: 5px; align-items: center; } .flegend .fc { width: 11px; height: 11px; }
+  .soon-pane { padding: 40px 20px; text-align: center; color: var(--text-secondary); }
+  .soon-pane i { font-size: 34px; color: var(--text-muted); }
+  .soon-pane h3 { font-size: 17px; font-weight: 500; margin: 10px 0 6px; color: var(--text-primary); }
+  .soon-pane p { max-width: 560px; margin: 0 auto; line-height: 1.55; font-size: var(--text-small); }
+  @media (max-width: 1180px) { .eda-layout { grid-template-columns: 1fr; } .side { position: static; } }
+  .contents:not([hidden]) { display: contents; }
+
+  /* The guide of an EDA in the Flow Box (DEC-UX-327): one step per needed EDA-Probe, grouped by EDA-Step */
+  .eda-flow .fb-group { margin: 6px 4px -2px; font-size: var(--text-meta); font-weight: var(--weight-medium); color: var(--text-muted); list-style: none; }
+  .eda-flow .fb-group:first-child { margin-top: 0; }
+  .fb-bar span.coming { background: repeating-linear-gradient(135deg, var(--tint-active) 0 3px, transparent 3px 5px); }
+  .fs-dots li.coming { outline-style: dashed; }
+  .fb-num.coming { outline-style: dashed; color: var(--text-muted); }
+  .fb-step.coming .fb-name b { color: var(--text-secondary); font-weight: var(--weight-regular); }
+  .fb-said .fb-soon { color: var(--text-muted); }
+  .fb-reading { flex: none; font-size: 10.5px; font-weight: var(--weight-medium); }
+  .fb-reading[data-tone="expected"] { color: var(--col-teal-ink); } .fb-reading[data-tone="look"] { color: var(--signal-warn); } .fb-reading[data-tone="judge"] { color: var(--col-slate); }
+  /* The list to add an EDA-Probe (DEC-UX-328) */
+  .pl-sheet { width: max(520px, var(--sheet-width)); }
+  .pl-why { margin: 10px 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .pl-chips { margin: 10px 0 0; }
+  .pl-group { padding: 10px 6px 6px; border-radius: var(--radius-md); }
+  .pl-group + .pl-group { margin-top: 6px; }
+  .pl-group.at { background: color-mix(in srgb, var(--surface-sub) 70%, transparent); }
+  .pl-head { display: flex; align-items: baseline; gap: 10px; padding: 0 6px; }
+  .pl-head b { font-size: var(--text-body); font-weight: var(--weight-medium); }
+  .pl-count { font-size: var(--text-meta); color: var(--signal-warn); }
+  .pl-from { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); }
+  .pl-gq { margin: 2px 6px 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .pl-row { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: start; padding: 9px 8px; border-radius: var(--radius-md); color: inherit; text-decoration: none; }
+  a.pl-row:hover { background: var(--tint-hover); }
+  .pl-ic { font-size: 18px; color: var(--text-secondary); margin-top: 1px; } .pl-ic.done { color: var(--col-teal-ink); } .pl-ic.part { color: var(--signal-warn); }
+  .pl-text { display: grid; gap: 2px; min-width: 0; }
+  .pl-text b { font-size: var(--text-small); font-weight: var(--weight-medium); }
+  .pl-q { font-size: var(--text-meta); line-height: 1.45; color: var(--text-secondary); }
+  .pl-meta { font-size: 10.5px; }
+  .pl-level.pl-must { color: var(--signal-warn); } .pl-level.pl-should, .pl-level.pl-could { color: var(--text-muted); }
+  .pl-row.added .pl-level { color: var(--text-muted); }
+  .pl-row.coming b, .pl-row.coming .pl-q { color: var(--text-muted); } .pl-row.coming .pl-ic { color: var(--text-muted); opacity: .7; }
+  .pl-state { display: grid; justify-items: end; gap: 2px; padding-top: 1px; white-space: nowrap; }
+  .pl-state small { font-size: 10.5px; color: var(--text-muted); }
+  .pl-open { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-primary); }
+  .pl-coming { display: inline-flex; align-items: center; gap: 4px; }
+
+
+  /* The start of a new EDA (DEC-UX-404): what an EDA is, its five EDA-Steps and the guide; then the table in short and
+     the first EDA-Probe. It takes the place of the tabs until the User starts on the first EDA-Probe. */
+  .start { max-width: 1060px; }
+  .start .kicker { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
+  .start .kicker .dots { display: inline-flex; gap: 4px; }
+  .start .kicker .dots span { width: 18px; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text-muted) 25%, transparent); }
+  .start .kicker .dots span.on { background: var(--text-primary); }
+  .start h2 { font-size: 22px; font-weight: 500; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .start .lead { font-size: 15px; line-height: 1.65; color: var(--text-secondary); max-width: 78ch; margin: 0 0 10px; }
+  .start .lead b { color: var(--text-primary); font-weight: 500; }
+  .start .card-link { display: inline-flex; gap: 6px; align-items: center; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; margin-top: 2px; }
+  .start .card-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  /* The five EDA-Steps, a cell each. */
+  .domains { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 26px 0 26px; }
+  .domain { padding: 14px 14px 12px; border-radius: var(--radius-md); background: var(--surface-sub); display: flex; flex-direction: column; gap: 6px; }
+  .domain .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 500; background: var(--surface-solid); color: var(--text-secondary); }
+  .domain b { font-size: 14px; font-weight: 500; }
+  .domain p { margin: 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .domain small { margin-top: auto; padding-top: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  /* The guide to set up, ticked by default. */
+  .guide-pick { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; align-items: start; padding: 14px 16px; border-radius: var(--radius-md); outline: 1px solid var(--tint-active); outline-offset: -1px; }
+  .guide-pick input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--text-primary); }
+  .guide-pick b { font-weight: 500; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+  .guide-pick p { margin: 4px 0 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); max-width: 80ch; }
+  .start-foot { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+  .start-foot .meta { flex: 1; }
+  /* The table in short. */
+  .table-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0 14px; }
+  .fact { padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-sub); display: flex; flex-direction: column; gap: 3px; }
+  .fact .meta { display: flex; gap: 6px; align-items: center; }
+  .fact b { font-size: 20px; font-weight: 500; }
+  .fact p { margin: 0; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.45; }
+  .key-fields { margin: 0 0 8px; padding: 0; list-style: none; border-top: 1px solid var(--tint-active); }
+  .key-fields li { display: grid; grid-template-columns: 16px 18px 180px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 9px 2px; border-bottom: 1px solid var(--tint-active); font-size: var(--text-small); }
+  .key-fields li i { color: var(--text-muted); }
+  .key-fields .mono { font-weight: 500; }
+  .key-fields small { color: var(--text-muted); font-size: var(--text-meta); }
+  .key-fields .what { color: var(--text-secondary); }
+  .section-label { font-size: var(--text-meta); color: var(--text-muted); margin: 18px 0 6px; }
+  /* The invitation to start on the first EDA-Probe. */
+  .first { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 18px; align-items: center; margin-top: 22px; padding: 16px 18px; border-radius: var(--radius-lg);
+    background: var(--surface-solid); outline: 1.5px solid var(--text-secondary); outline-offset: -1.5px; }
+  .first .meta { display: block; margin-bottom: 2px; }
+  .first b { font-size: 16px; font-weight: 500; }
+  .first p { margin: 4px 0 0; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.5; }
+  .first .draw { border-radius: var(--radius-md); background: var(--surface-sub); padding: 8px; }
+  .first .actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+  .first .actions a.quiet { font-size: var(--text-meta); color: var(--text-secondary); }
+</style>
+<style>
+  /* Turned off (DEC-ED-121): the first EDA is turned off (DEC-ED-114); this screen stays as the record of what was built. */
+  .turned-off { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 16px; border-radius: var(--radius-callout); background: var(--surface-solid); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; font-family: var(--font-family); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .turned-off > i { flex: none; font-size: 18px; color: var(--text-muted); }
+  .turned-off p { margin: 0; }
+  .turned-off b { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .turned-off a { color: var(--text-primary); text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="rail" aria-label="Main navigation">
+  <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
+  <a class="nav-btn" href="collections-start.html" data-label="Collections" aria-label="Collections"><i class="ph-fill ph-stack"></i></a>
+  <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
+  <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
+  <a class="nav-btn active" href="eda.html" data-label="EDA" aria-label="EDA" aria-current="page"><i class="ph-fill ph-binoculars"></i><span class="flare top"></span><span class="flare bottom"></span></a>
+  <a class="nav-btn" href="monitoring-start.html" data-label="Monitoring" aria-label="Monitoring"><i class="ph-fill ph-pulse"></i></a>
+  <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
+  <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
+  <div class="spacer"></div>
+  <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
+</nav>
+<aside class="panel" aria-label="EDA">
+ <div class="panel-inner">
+  <div style="display:flex;align-items:center;gap:4px">
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0"><a href="eda.html" style="color:inherit;text-decoration:none">EDA</a></h1>
+   <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
+  </div>
+  <label class="search" style="margin-top:12px"><i class="ph ph-magnifying-glass"></i><input type="search" placeholder="Search Resources" aria-label="Search Resources"></label>
+  <div class="panel-label">Credits</div>
+  <a class="mc-filter on" aria-current="page" href="eda.html"><span class="tone-dot" data-tone="warmup" aria-label="In progress"></span><span>Weekly lead volume</span></a>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Credit leads</span></a>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Lead sources</span></a>
+  <div class="panel-label">Listings</div>
+  <a class="mc-filter" href="eda.html"><span class="tone-dot" data-tone="healthy" aria-label="Explored"></span><span>Asking prices</span></a>
+  <div class="panel-label">Ready for an EDA</div>
+  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>Listing states</span></a>
+  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>Views</span></a>
+  <a class="mc-filter" href="eda.html" style="color:var(--text-muted)"><i class="ph ph-plus-circle"></i><span>CTAs</span></a>
+ </div>
+</aside>
+<main class="main">
+<div class="turned-off" role="note"><i class="ph ph-power" aria-hidden="true"></i><p><b>Turned off.</b> The first EDA is turned off (DEC-ED-114); the EDA of a Resource is its tab EDA, drawn in <a href="edav2-resource.html">edav2-resource</a>.</p></div>
+<div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits</div>
+<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
+ <div style="flex:1;min-width:280px"><h1 class="page-title">Weekly lead volume</h1>
+ <p class="meta" style="display:block;margin-top:4px;line-height:1.5">Its EDA, started on 21 November by An Claes, its Owner. An aggregate: one row per week and lead source.</p></div>
+ <button class="btn-quiet outline" type="button" hidden style="display:inline-flex;gap:6px;align-items:center"><i class="ph-fill ph-signpost"></i>Guide me</button>
+ <a class="btn-quiet outline" href="query.html?from=eda&amp;q=project" data-pane-group="state" data-pane="progress" hidden title="The Project EDA · Weekly lead volume, in Query" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-folders"></i>Its queries · 3</a>
+ <a class="btn-quiet outline" href="resource-overview.html?ov=maturity&amp;lvl=eda" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-arrow-square-out"></i>Open the Resource</a>
+</div>
+<div class="eda-facts">
+ <span class="tone" data-tone="warmup-chip"><i class="ph ph-hourglass-medium"></i>In progress</span>
+ <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
+ <span class="status" data-pane-group="state" data-pane="progress" hidden title="Counted by The Grain holds, 21 Nov"><i class="ph ph-rows"></i>16,224 rows</span>
+ <span class="status" data-pane-group="state" data-pane="new"><i class="ph ph-play-circle"></i>No run yet</span>
+ <span class="status" data-pane-group="state" data-pane="progress" hidden><i class="ph-fill ph-check-circle"></i>Each EDA-Probe ran when it was added</span>
+</div>
+
+<div class="tab-content card start" data-pane-group="step" data-pane="intro">
+ <p class="kicker"><span class="dots"><span class="on"></span><span></span></span>Before you start · 1 of 2</p>
+ <h2>What an EDA is, and why</h2>
+ <p class="lead">An <b>EDA</b>, an exploratory data analysis, is a first good look at a table before anyone builds on it. Data Hub asks the data a few questions, each an <b>EDA-Probe</b>: is every row one thing, what is missing, where does the weight lie, are the values right, do the fields agree. Each answers on a small table and in a sentence.</p>
+ <p class="lead">Why: a table can look fine and still mislead. A week that stopped loading, a field that says "unknown" on half its rows, an average pulled up by a few large values. You read each answer as <b>Expected</b>, <b>Known</b> or <b>A problem</b>, and what you record goes onto the Resource Card, for everyone who uses Weekly lead volume. Once every needed EDA-Probe is complete, it is <b>4 · Explored</b>.</p>
+ <a class="card-link" href="learning-card.html"><i class="ph ph-graduation-cap"></i>The Learning Card on the EDA</a>
+ <div class="domains" role="list" aria-label="The five EDA-Steps"><div class="domain"><span class="n">1</span><b>Basis</b><p>The rows: is every row one thing, how many are there, and how do they come in over time?</p><small>3 needed here</small></div><div class="domain"><span class="n">2</span><b>Gaps</b><p>One column: how much is missing in the fields that matter?</p><small>3 needed here</small></div><div class="domain"><span class="n">3</span><b>Weight</b><p>One column: how do the values spread, and where does the weight lie?</p><small>3 needed here</small></div><div class="domain"><span class="n">4</span><b>Correctness</b><p>One column, and what it points to: are the values right?</p><small>1 needed here</small></div><div class="domain"><span class="n">5</span><b>Relations between fields</b><p>Two columns together: do fields agree with each other?</p><small>None needed here</small></div></div>
+ <label class="guide-pick">
+  <input type="checkbox" checked>
+  <span><b><i class="ph-fill ph-signpost"></i>Set up the guide</b>
+  <p>The guide lists what to do, one EDA-Probe at a time, in the Flow Box beside every screen of Data Hub. It stays with you when you jump to the Resource, to Query or to the Learning Centre and back, so you can cross over between screens and pick up where you were. Close it any time; Guide me brings it back.</p></span>
+ </label>
+ <div class="start-foot"><span class="meta">Nothing runs yet: each EDA-Probe runs when you start it, through Query, as you.</span><a class="btn-primary" href="eda-start.html?step=table" style="display:inline-flex;gap:8px;align-items:center;text-decoration:none">Next: the table<i class="ph ph-arrow-right"></i></a></div>
+</div>
+
+
+<div class="tab-content card start" data-pane-group="step" data-pane="table" hidden>
+ <p class="kicker"><span class="dots"><span class="on"></span><span class="on"></span></span>Before you start · 2 of 2</p>
+ <h2>Weekly lead volume, in short</h2>
+ <p class="lead">An <b>aggregate</b>: one row per week and lead source, with its counts already made. Add up its sums, never its unique counts. The EDA starts from this.</p>
+ <div class="table-facts">
+  <div class="fact"><span class="meta"><i class="ph ph-rows"></i>Rows</span><b>16,224</b><p>3.8 MB in all, as BigQuery keeps it today.</p></div>
+  <div class="fact"><span class="meta"><i class="ph ph-columns"></i>Fields</span><b>6</b><p>4 of them Key Fields, which the EDA looks at most.</p></div>
+  <div class="fact"><span class="meta"><i class="ph ph-fingerprint"></i>One row is</span><b style="font-size:16px;line-height:1.35;padding-top:3px"><span class="mono">week_start</span>, <span class="mono">lead_source</span></b><p>The Grain: every pair once.</p></div>
+  <div class="fact"><span class="meta"><i class="ph ph-calendar-blank"></i>Partition</span><b style="font-size:16px;line-height:1.35;padding-top:3px"><span class="mono">week_start</span>, per day</b><p>275 partitions: a query filters on it, so the EDA reads little.</p></div>
+ </div>
+ <p class="section-label">The fields that matter, its Key Fields</p>
+ <ul class="key-fields"><li><i class="ph-fill ph-key"></i><i class="ph ph-calendar-blank"></i><span><span class="mono">week_start</span><br><small>period · a date</small></span><span class="what">The Monday of the week the leads came in.</span></li><li><i class="ph-fill ph-key"></i><i class="ph ph-tag"></i><span><span class="mono">lead_source</span><br><small>grouped by · a text</small></span><span class="what">Where the lead came from: the website, the app or a partner.</span></li><li><i class="ph-fill ph-key"></i><i class="ph ph-hash"></i><span><span class="mono">lead_count</span><br><small>adds up · a number</small></span><span class="what">How many leads came in that week from that source.</span></li><li><i class="ph-fill ph-key"></i><i class="ph ph-tag"></i><span><span class="mono">lead_channel</span><br><small>a text</small></span><span class="what">The channel within the source, such as search or a banner.</span></li></ul>
+ <p class="meta" style="display:block">And 2 more: <span class="mono">unique_applicants</span>, <span class="mono">loaded_at</span>. <a href="resource-overview.html?ov=columns" style="color:inherit">All its fields</a></p>
+ <div class="first">
+  <div class="draw"><svg class="pc-draw" viewBox="0 0 260 186" role="img" aria-label="The Grain holds"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="18" y="26" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
+<line x1="74" y1="26" x2="74" y2="158" stroke="var(--sk-line)"/>
+<line x1="130" y1="26" x2="130" y2="158" stroke="var(--sk-line)"/>
+<line x1="186" y1="26" x2="186" y2="158" stroke="var(--sk-line)"/>
+<line x1="18" y1="50" x2="242" y2="50" stroke="var(--sk-head)" stroke-width="1.2"/>
+<line x1="18" y1="68" x2="242" y2="68" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="18" y1="86" x2="242" y2="86" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="18" y1="104" x2="242" y2="104" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="18" y1="122" x2="242" y2="122" stroke="var(--sk-line)" stroke-width=".6"/>
+<line x1="18" y1="140" x2="242" y2="140" stroke="var(--sk-line)" stroke-width=".6"/>
+<svg x="39.5" y="31.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-primary)"><path d="M72,128a134.63,134.63,0,0,1-14.16,60.47,8,8,0,1,1-14.32-7.12A118.8,118.8,0,0,0,56,128,71.73,71.73,0,0,1,83,71.8,8,8,0,1,1,93,84.29,55.76,55.76,0,0,0,72,128Zm56-8a8,8,0,0,0-8,8,184.12,184.12,0,0,1-23,89.1,8,8,0,0,0,14,7.76A200.19,200.19,0,0,0,136,128,8,8,0,0,0,128,120Zm0-32a40,40,0,0,0-40,40,8,8,0,0,0,16,0,24,24,0,0,1,48,0,214.09,214.09,0,0,1-20.51,92A8,8,0,1,0,146,226.83,230,230,0,0,0,168,128,40,40,0,0,0,128,88Zm0-64A104.11,104.11,0,0,0,24,128a87.76,87.76,0,0,1-5,29.33,8,8,0,0,0,15.09,5.33A103.9,103.9,0,0,0,40,128a88,88,0,0,1,176,0,282.24,282.24,0,0,1-5.29,54.45,8,8,0,0,0,6.3,9.4,8.22,8.22,0,0,0,1.55.15,8,8,0,0,0,7.84-6.45A298.37,298.37,0,0,0,232,128,104.12,104.12,0,0,0,128,24ZM94.4,152.17A8,8,0,0,0,85,158.42a151,151,0,0,1-17.21,45.44,8,8,0,0,0,13.86,8,166.67,166.67,0,0,0,19-50.25A8,8,0,0,0,94.4,152.17ZM128,56a72.85,72.85,0,0,0-9,.56,8,8,0,0,0,2,15.87A56.08,56.08,0,0,1,184,128a252.12,252.12,0,0,1-1.92,31A8,8,0,0,0,189,168a8.39,8.39,0,0,0,1,.06,8,8,0,0,0,7.92-7,266.48,266.48,0,0,0,2-33A72.08,72.08,0,0,0,128,56Zm57.93,128.25a8,8,0,0,0-9.75,5.75c-1.46,5.69-3.15,11.4-5,17a8,8,0,0,0,5,10.13,7.88,7.88,0,0,0,2.55.42,8,8,0,0,0,7.58-5.46c2-5.92,3.79-12,5.35-18.05A8,8,0,0,0,185.94,184.26Z"/></svg></div>
+  <div><span class="meta">Your first EDA-Probe · Basis</span><b>The Grain holds</b><p>Every other result leans on what one row is: is there one row per <span class="mono">week_start</span>, <span class="mono">lead_source</span>? It reads the table once, about 3.8 MB, and answers in a few seconds.</p></div>
+  <div class="actions"><a class="btn-primary" href="eda-probe.html?probe=grain" style="display:inline-flex;gap:8px;align-items:center;text-decoration:none"><i class="ph-fill ph-play"></i>Start with The Grain holds</a><a class="quiet" href="eda.html">Or see all EDA-Steps first</a></div>
+ </div>
+ <div class="start-foot"><a class="btn-quiet outline" href="eda-start.html" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-arrow-left"></i>Back</a><span class="meta"></span></div>
+</div>
+
+<div style="height:60px" aria-hidden="true"></div>
+</main>
+<div class="contents" id="start-guide" hidden><aside class="flowbox eda-flow" aria-label="Flow Box: set up the EDA of Weekly lead volume">
+ <div class="fb-inner">
+  <div class="fb-head">
+   <span class="fb-icon" aria-hidden="true"><i class="ph-fill ph-binoculars"></i></span>
+   <div class="fb-titles"><b class="fb-title">Set up its EDA</b><a class="fb-object" href="eda.html?state=new"><i class="ph ph-table" aria-hidden="true"></i>Weekly lead volume</a></div>
+   <button class="icon-btn" type="button" data-go="guide:min" aria-label="Minimize" title="Minimize"><i class="ph ph-arrows-in-simple"></i></button>
+   <button class="icon-btn" type="button" data-go="guide:closed" aria-label="Close" title="Close: Guide me on its EDA brings it back"><i class="ph ph-x"></i></button>
+  </div>
+  <div class="fb-progress"><div class="fb-bar" aria-hidden="true"><span class="now"></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span><span class=""></span></div><span class="meta">0 of 10 needed EDA-Probes complete</span></div>
+  <div class="fb-body-scroll"><ol class="fb-steps">
+   <li class="fb-group" aria-hidden="true">Basis</li><li class="fb-step now open open">
+      <button class="fb-row" type="button" aria-expanded="true"><span class="fb-num" aria-hidden="true">1</span><span class="fb-name"><b>The Grain holds</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      <div class="fb-detail">
+       <dl class="fb-wwh"><dt>What</dt><dd>It checks that every row is one thing: one row per week_start, lead_source, as the Grain of the Resource says.</dd><dt>Why</dt><dd>When a Grain value is on two rows, every count and sum over it doubles up, and a join on it gives too many rows. Every other result of the EDA leans on it.</dd><dt>How</dt><dd>On its detail: it is set on the whole Grain. Run reads the table once, through Query, as you.</dd></dl>
+       <a class="fb-card" href="learning-float.html"><i class="ph-fill ph-graduation-cap" aria-hidden="true"></i><span class="num">2.3.5</span><span class="tt">The Grain question</span><i class="ph ph-arrow-up-right" aria-hidden="true"></i></a><a class="btn-primary fb-go" href="eda-probe.html" style="text-decoration:none">Open the EDA-Probe<i class="ph ph-arrow-right" aria-hidden="true"></i></a></div></li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">2</span><span class="fb-name"><b>Date range</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">3</span><span class="fb-name"><b>Volume over time, with empty periods</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-group" aria-hidden="true">Gaps</li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">4</span><span class="fb-name"><b>Nulls per Key Field</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Set on 3 of 4 Key Fields: lead_channel still missing</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">5</span><span class="fb-name"><b>Disguised nulls</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-group" aria-hidden="true">Weight</li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">6</span><span class="fb-name"><b>Distribution of numbers</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">7</span><span class="fb-name"><b>Distribution of categories</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">8</span><span class="fb-name"><b>Spread</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-group" aria-hidden="true">Correctness</li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">9</span><span class="fb-name"><b>Impossible values</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li><li class="fb-step">
+      <button class="fb-row" type="button" aria-expanded="false"><span class="fb-num" aria-hidden="true">10</span><span class="fb-name"><b>Relationships hold</b><span class="fb-said"><i class="ph-fill ph-warning-circle" aria-hidden="true"></i><span>Not added yet</span></span></span><i class="ph ph-caret-down chev" aria-hidden="true"></i></button>
+      </li>
+  </ol></div>
+  <div class="fb-foot"><span class="meta">10 to go, of which 0 are coming: they still count. Every run reads the table through Query, as you, and what it reads is in your Query Log.</span></div>
+ </div>
+</aside></div>
+<div class="proto-switch" data-group="step" role="tablist" aria-label="Prototype: the step of the start">Start
+ <button data-go="step:intro" aria-selected="true">The EDA</button>
+ <button data-go="step:table" aria-selected="false">The table</button>
+</div>
+<script src="app.js"></script>
+<script>
+{
+  // ?step=table shows the second step, with the guide open beside it (the box was ticked).
+  const step = new URLSearchParams(location.search).get('step') === 'table' ? 'table' : 'intro';
+  document.querySelectorAll('[data-pane-group="step"]').forEach((el) => { el.hidden = el.dataset.pane !== step; });
+  document.querySelectorAll('[data-go^="step:"]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.go === 'step:' + step)));
+  const guide = document.getElementById('start-guide');
+  if (guide) guide.hidden = step !== 'table';
+}
+</script>
+</body>
+</html>

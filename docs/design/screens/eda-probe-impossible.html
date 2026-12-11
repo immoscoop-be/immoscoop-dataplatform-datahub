@@ -1,31 +1,39 @@
 <!DOCTYPE html>
 <!--
-  Screen: the detail of a complex EDA-Probe, Impossible values, on Weekly lead volume, drawn on 2026-11-21 as a proposal,
-  in the layout of The Grain holds (eda-probe.html, DEC-UX-324): what it does and its parameters on the left, 40%, folding to
-  a strip; the result on the right, 60%. What makes it complex: it is set on several fields, each with its own rule,
-  and its result is a block per field.
-  On the left, a rule per field: filled in where Data Hub knows enough, from the type of the field and its role (a date:
-  not in the future; a period of a week: a Monday; a number that adds up: not negative); asked where it does not (the
-  values a category can have, Data Hub proposing the values it found); optional where only the Owner can say (a highest
-  number, a first date). Run waits until every field has a rule.
-  On the right, the conclusion over all its fields on top, then a block per field in the order of the Resource Card: its
-  rules, a sentence, its own small chart with what cannot be shaded on it, examples, Data Hub's reading and the Owner's.
-  Decided by Max on 2026-11-21: a field without a rule is not covered (DEC-ED-30); a field mapped to an Entity is left
-  to Values without a match, needed once a Key Field is mapped (DEC-ED-31); a highest number is never invented by Data
-  Hub (DEC-ED-28). Its charts are illustrations drawn for the EDA, not charts of semgraph (DEC-UX-325).
-  An EDA-Probe is complete once it has run (DEC-ED-21).
-  Adding a rule: each field ends with Add a rule, which opens the floating window of a rule, the same as the window of a
-  Parameter of a query: the field, the rules its kind of field can have as a grid, a blank where the rule has one, an
-  optional condition, and how it reads; Add the rule, or Save and Remove when an existing rule is opened. The rules per kind: a date not in the future, not before or after a date, always a weekday, never on a weekend; a number not
-  negative, not zero, not below or above a number, a whole number; a category only or never these values; a text not
-  longer than a length, always in the form of an example. Those already in its list are marked. A rule can get unless or
-  only when another field has a value. What no sentence says, the Data Team writes in SQL, kept in the EDA, never in dbt,
-  and read as a sentence; the Owner asks for it with a Message. A rule added runs with Run again; the EDA-Probe stays
-  complete. Drawn on lead_count: ?rule=menu, the window open; ?rule=added, Not zero, unless lead_source is partner.
-  Switches: ?run=before (the default), a rule still to give, Run waiting; ?run=after, its result; ?rule=none, menu or added.
-  Requirements: none yet: an EDA-Probe becomes a requirement once its detail is designed.
-  Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-28, DEC-ED-30, DEC-ED-31, DEC-UX-266, DEC-UX-268, DEC-UX-323, DEC-UX-324, DEC-UX-325.
-  Open points: OP-UX-119.
+  Screen: the whole screen of Impossible values on Weekly lead volume, redrawn on 2026-12-03 for Max in the layout of
+  DEC-UX-385 and DEC-UX-397, as eda-probe-volume.html draws one EDA-Probe: in the tab Steps of its EDA, one column. It
+  replaces the two columns of the proposal of 2026-11-21 (DEC-UX-324).
+  - Its name; no concept between brackets, as none is planned for it (OP-ED-16).
+  - The introduction box: the drawing of its card, animated once with Replay; Why; What; and What you get: per field,
+    the rows that break its rules, how many, which values and where, with the rows as an example.
+  - The line of the run. Before its first run: Not run yet, what it will read, and Run, which waits until every field has
+    a rule (DEC-ED-30): here lead_channel, whose values are still to tick. After it: Look at this, the conclusion over its
+    three fields, what waits for a reading; when it ran, by whom and what it read, Open in Query and Run again.
+  - A row per field, in the order of the Resource Card: week_start, lead_count and lead_channel, its Key Fields, each
+    needed, so "needed: a Key Field" stands where Remove would. On the grey, the rules of the field: those Data Hub
+    fills in from its type and role, ticked, each saying why (a date: not in the future; a period of a week: a Monday; a
+    number that adds up: not negative); those only the Owner can give, optional, as a highest number or a first date,
+    which Data Hub never invents (DEC-ED-28); for a category the values it may have, ticked from the values Data Hub
+    found; and Add a rule. On the white card, its result: on the left its chart, with what cannot be shaded on it and
+    the rows as an example; on the right its numbers; then its conclusion and its readings. week_start and lead_channel
+    wait for a reading; lead_count is as expected, with nothing to read.
+  - Add a field, under the rows: a field that is not a Key Field, its rules filled in from its type, removable. Under it,
+    lead_source, mapped to Lead sources, left to Relationships hold (DEC-ED-31, DEC-ED-53).
+  Adding a rule: Add a rule opens the floating window of a rule, drawn on lead_count: the rules a number can have, those
+  in its list marked, and a condition, unless or only when another field has a value (DEC-ED-49), with how it reads.
+  A rule of one's own in SQL is not offered for now (DEC-ED-48). A rule added runs with Run again; the EDA-Probe stays
+  complete. Known… and A problem… select the reading and open its sheet, as on every EDA-Probe (DEC-UX-388).
+  Any value can be true (DEC-ED-57), drawn on lead_channel as built: the window of a rule offers it beside Only these
+  values, without a condition, with a Why row in its place, the why of the Owner for whoever reads the EDA; once added
+  it stands alone on the grey, with its why, its values no longer to tick and no Add a rule, and Run no longer waits for
+  the field. After the run its card says only that no rule limits it, with the why in place of a chart, its rows and
+  how many are empty; the conclusion over the fields names it apart, and it has nothing to read.
+  Switches: Run, A rule to give (the default, ?run=before) or Its result (?run=after); Add a rule, Closed, The window
+  (?rule=menu), A rule added (?rule=added), the window of Any value can be true (?rule=anymenu) or Any value can be
+  true added (?rule=any), its card with ?run=after; ?sheet=known or ?sheet=problem, with ?run=after; ?theme=dark.
+  Requirements: FR-ED-25.
+  Decisions: DEC-ED-17, DEC-ED-21, DEC-ED-28, DEC-ED-30, DEC-ED-31, DEC-ED-45, DEC-ED-48, DEC-ED-49, DEC-ED-57,
+  DEC-UX-325, DEC-UX-332, DEC-UX-382, DEC-UX-385, DEC-UX-386, DEC-UX-388, DEC-UX-397.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -45,171 +53,288 @@
     --sk-ink: color-mix(in srgb, var(--text-muted) 38%, transparent);
     --sk-paper: var(--surface-solid);
   }
-
   .eda-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
   .tone[data-tone="warmup-chip"] { color: var(--text-secondary); background: none; outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; }
   .tab.soon { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
-  .eda-layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr); gap: 22px; align-items: start; }
-  .step + .step { margin-top: 24px; }
-  .step-head { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; align-items: baseline; margin-bottom: 10px; }
-  .step-head h3 { font-size: 16px; font-weight: 500; margin: 0; }
-  .step-head p { grid-column: 1 / -1; margin: 0; font-size: var(--text-small); color: var(--text-secondary); }
-  .step-need { display: inline-flex; gap: 5px; align-items: center; font-size: var(--text-meta); }
-  .step-done { color: var(--col-teal-ink); } .step-part { color: var(--signal-warn); } .step-none { color: var(--text-muted); }
-  .pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
-  .pc { display: flex; flex-direction: column; padding: 12px 14px 10px; min-height: 300px; }
-  .pc-head { display: flex; gap: 8px; align-items: flex-start; }
-  .pc-head h4 { flex: 1; font-size: 14px; font-weight: 500; margin: 0; line-height: 1.3; }
-  .pc-draw { width: 100%; height: auto; display: block; margin: 4px 0 2px; }
-  .pc-result { font-size: var(--text-small); line-height: 1.5; margin: 2px 0 8px; }
-  .pc-result b { font-weight: 500; } .pc-result .warn { color: var(--signal-warn); }
-  .pc-foot { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--tint-active); font-size: var(--text-meta); color: var(--text-muted); }
-  .pc-foot span:first-child { flex: 1; min-width: 0; }
-  .pc-need { display: inline-flex; gap: 4px; align-items: center; color: var(--text-secondary); margin-right: 6px; }
-  .add-tile { all: unset; box-sizing: border-box; cursor: pointer; min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 18px 22px; text-align: center; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); background: color-mix(in srgb, var(--text-muted) 8%, transparent); color: var(--text-secondary); }
-  .add-tile i { font-size: 28px; color: var(--text-muted); }
-  .add-tile b { font-size: 15px; font-weight: 500; color: var(--text-primary); }
-  .add-tile span { font-size: var(--text-small); line-height: 1.5; max-width: 30ch; }
-  .add-tile small { font-size: var(--text-meta); color: var(--text-muted); }
-  .add-tile:hover { background: color-mix(in srgb, var(--text-muted) 14%, transparent); }
-  .add-tile:focus-visible { outline: 2px solid var(--text-secondary); }
-  .side { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 0; }
-  .side h3 { font-size: 14px; font-weight: 500; margin: 0; }
-  .side-top { display: flex; align-items: center; gap: 8px; } .side-top h3 { flex: 1; }
-  .side-meta { display: block; margin: 6px 0 0; line-height: 1.5; }
-  .big { margin: 10px 0 8px; font-size: var(--text-small); color: var(--text-secondary); } .big b { font-size: 22px; font-weight: 500; color: var(--text-primary); margin-right: 4px; }
-  .prog { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
-  .prog span { height: 8px; border-radius: 3px; background: color-mix(in srgb, var(--text-muted) 22%, transparent); }
-  .prog span.on { background: var(--col-teal); }
-  .cov { list-style: none; margin: 12px 0 0; padding: 0; }
-  .cov li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint-active); font-size: var(--text-small); }
-  .cov li i { color: var(--text-muted); font-size: 15px; }
-  .cov b { font-weight: 500; font-size: var(--text-meta); }
-  .cov-part b { color: var(--signal-warn); } .cov-none b { color: var(--signal-warn); } .cov-muted b { color: var(--text-muted); font-weight: 400; } .cov-done b { color: var(--col-teal-ink); }
-  .next { margin-top: 12px; padding: 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .next .meta { display: block; margin-bottom: 2px; } .next b { font-weight: 500; } .next p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.5; }
-  .next .btn-primary { display: inline-flex; gap: 6px; align-items: center; }
-  .tw { list-style: none; margin: 8px 0 0; padding: 0; }
-  .tw li { display: grid; grid-template-columns: 18px 1fr auto; gap: 8px; align-items: center; padding: 5px 0; font-size: var(--text-small); }
-  .tw small { font-size: var(--text-meta); color: var(--text-muted); }
-  .tw-done i { color: var(--col-teal-ink); } .tw-need i, .tw-need small { color: var(--signal-warn); } .tw-sugg i, .tw-req i { color: var(--text-muted); }
-  .tw-req span { color: var(--text-muted); }
-  .fhead { display: grid; grid-template-columns: repeat(4, 14px); gap: 4px; font-size: 10px; color: var(--text-muted); text-align: center; }
-  .fl { list-style: none; margin: 10px 0 0; padding: 0; }
-  .fr { display: grid; grid-template-columns: 14px 16px 1fr auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--tint-active); }
-  .fkey { font-size: 12px; color: var(--text-primary); }
-  .fkind { font-size: 14px; color: var(--text-muted); }
-  .fname { min-width: 0; font-size: 12.5px; color: var(--text-muted); }
-  .fname small { display: flex; gap: 4px; align-items: center; font-family: var(--font-family); font-size: 10.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fr.key .fname > .mono { color: var(--text-primary); font-weight: 500; }
-  .fr:not(.key) .fkind { opacity: .6; }
-  .fcells { display: grid; grid-template-columns: repeat(4, 14px); gap: 4px; }
-  .fc { display: inline-block; width: 14px; height: 14px; border-radius: 4px; }
-  .fc-done { background: var(--col-teal); }
-  .fc-need { border: 1.5px dashed var(--signal-warn); box-sizing: border-box; }
-  .fc-free { background: color-mix(in srgb, var(--text-muted) 16%, transparent); }
-  .fc-na { background: none; border: 1px solid color-mix(in srgb, var(--text-muted) 25%, transparent); box-sizing: border-box; background-image: linear-gradient(135deg, transparent 45%, color-mix(in srgb, var(--text-muted) 45%, transparent) 45%, color-mix(in srgb, var(--text-muted) 45%, transparent) 55%, transparent 55%); }
-  .flegend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 10.5px; color: var(--text-muted); }
-  .flegend > span { display: inline-flex; gap: 5px; align-items: center; } .flegend .fc { width: 11px; height: 11px; }
-  .soon-pane { padding: 40px 20px; text-align: center; color: var(--text-secondary); }
-  .soon-pane i { font-size: 34px; color: var(--text-muted); }
-  .soon-pane h3 { font-size: 17px; font-weight: 500; margin: 10px 0 6px; color: var(--text-primary); }
-  .soon-pane p { max-width: 560px; margin: 0 auto; line-height: 1.55; font-size: var(--text-small); }
-  @media (max-width: 1180px) { .eda-layout { grid-template-columns: 1fr; } .side { position: static; } }
-
-  .back { margin-bottom: 10px; }
-  .pd-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-  .pd-head h2 { font-size: 20px; font-weight: 500; margin: 0; }
-  .pd-head .meta { width: 100%; }
-  .pd-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 16px; align-items: start; transition: grid-template-columns .2s; }
-  .pd-grid.folded { grid-template-columns: 44px minmax(0, 1fr); }
-  .pd-left { position: relative; padding: 14px 16px 16px; }
-  .pd-fold { all: unset; cursor: pointer; position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); }
-  .pd-fold:hover, .pd-unfold:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pd-unfold { all: unset; cursor: pointer; display: none; writing-mode: vertical-rl; gap: 8px; align-items: center; font-size: var(--text-small); color: var(--text-secondary); padding: 10px 0; border-radius: var(--radius-md); }
-  .pd-unfold i { writing-mode: horizontal-tb; }
-  .pd-grid.folded .pd-left { padding: 6px 0; display: flex; justify-content: center; }
-  .pd-grid.folded .pd-left-body, .pd-grid.folded .pd-fold { display: none; }
-  .pd-grid.folded .pd-unfold { display: inline-flex; }
-  .pd-left h4 { font-size: var(--text-small); font-weight: 500; margin: 12px 0 4px; }
-  .pd-left p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
   .pd-ill { margin: 0 32px 0 0; padding: 8px; border-radius: var(--radius-md); background: var(--surface-solid); position: relative; max-width: 300px; }
   .pd-ill-svg { width: 100%; height: auto; display: block; }
   .replay { all: unset; cursor: pointer; position: absolute; right: 8px; top: 6px; display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-meta); color: var(--text-muted); padding: 2px 6px; border-radius: var(--radius-pill); }
   .replay:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pd-params { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--tint-active); }
-  .pd-params dl { margin: 6px 0 0; display: grid; gap: 8px; }
-  .pd-params dl > div { display: grid; grid-template-columns: 64px 1fr; gap: 10px; font-size: var(--text-small); }
-  .pd-params dt { color: var(--text-muted); } .pd-params dd { margin: 0; color: var(--text-secondary); line-height: 1.5; }
-  .pd-params dd small { display: block; color: var(--text-muted); font-size: var(--text-meta); margin-top: 4px; }
-  .fchip { display: inline-flex; gap: 5px; align-items: center; margin: 0 6px 4px 0; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-solid); font-family: var(--font-mono); font-size: 12px; color: var(--text-primary); }
-  .pd-run { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
-  .pd-runbtn { display: inline-flex; gap: 6px; align-items: center; }
-  .lbl-again { display: none; } .ran .lbl-again { display: inline; } .ran .lbl-first { display: none; }
-  .ran .pd-runbtn { background: var(--surface-solid); color: var(--text-primary); }
-  .pd-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 420px; padding: 24px; text-align: center; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); color: var(--text-secondary); }
-  .pd-empty i { font-size: 30px; color: var(--text-muted); } .pd-empty b { font-weight: 500; color: var(--text-primary); } .pd-empty p { margin: 0; max-width: 40ch; font-size: var(--text-small); line-height: 1.5; }
-  .pd-result { margin: 0; }
-  .res-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .res-head .meta { margin-left: auto; }
-  .res-sentence { font-size: 17px; line-height: 1.45; margin: 10px 0 16px; } .res-sentence b { font-weight: 500; }
-  .res-chart { margin: 0; padding: 12px 14px 8px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .res-chart figcaption { font-size: var(--text-small); font-weight: 500; }
-  .res-svg { width: 100%; height: auto; display: block; margin-top: 6px; }
-  .res-low { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 14px; align-items: flex-start; }
-  .res-nums { margin: 0; display: grid; grid-template-columns: repeat(3, auto); gap: 8px 22px; }
-  .res-nums dt { font-size: var(--text-meta); color: var(--text-muted); } .res-nums dd { margin: 2px 0 0; font-size: 18px; font-weight: 500; } .res-nums dd.warn { color: var(--signal-warn); }
-  .res-ex { flex: 1; min-width: 260px; }
-  .ex { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 12px; }
-  .ex th { text-align: left; font-weight: 400; color: var(--text-muted); font-size: var(--text-meta); padding: 3px 6px; } .ex td { padding: 4px 6px; border-top: 1px solid var(--tint-active); } .ex .num { text-align: right; }
-  .res-reading { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-active); }
-  .rd-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
-  .rd { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 20px 1fr; gap: 0 6px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); }
-  .rd i { grid-row: span 2; font-size: 16px; color: var(--text-secondary); margin-top: 1px; } .rd b { font-weight: 500; } .rd small { color: var(--text-muted); font-size: var(--text-meta); }
-  .rd:hover { outline: 1.5px solid var(--text-secondary); outline-offset: -1.5px; }
-  @media (prefers-reduced-motion: reduce) { [data-a] { opacity: 1 !important; } }
+  .vol-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .vb-chart, .vb-calm { margin-top: 10px; }
+  .vb-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--text-small); } .vb-top b { font-weight: 500; }
+  .calm-svg { width: 100%; height: auto; display: block; margin-top: 4px; }
+  .calm-row:hover rect:first-of-type { fill: color-mix(in srgb, var(--col-teal) 30%, transparent); }
+  .calm-key { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .calm-key > span { display: inline-flex; gap: 6px; align-items: center; }
+  .calm-key i { display: inline-block; }
+  .k-line { width: 18px; height: 1.5px; background: var(--col-slate); } .k-box { width: 14px; height: 9px; border: 1.2px solid var(--col-slate); border-radius: 2px; }
+  .k-med { width: 2px; height: 12px; background: var(--text-primary); } .k-sd { width: 18px; height: 11px; border-radius: 3px; background: color-mix(in srgb, var(--col-teal) 25%, transparent); }
+  .unit { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-solid); }
+  .unit .seg[disabled] { color: color-mix(in srgb, var(--text-muted) 60%, transparent); cursor: not-allowed; }
+  .ut-note { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
 
-  .rules { display: grid; gap: 10px; margin-top: 6px; }
-  .rf { padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .rf-head { display: flex; align-items: center; gap: 6px; font-size: var(--text-small); margin-bottom: 6px; }
-  .rf-head .ph-key { font-size: 12px; } .rf-head .ph:not(.ph-key) { color: var(--text-muted); }
-  .rf-head .mono { font-weight: 500; } .rf-head small { color: var(--text-muted); font-size: var(--text-meta); margin-left: 4px; }
+
+  .rc-conclusion { font-size: 15px; line-height: 1.5; margin: 8px 0 4px; }
+  .rc-waiting { margin: 0 0 12px; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-waiting b { color: var(--signal-warn); font-weight: 500; }
+  .rc-tone { display: inline-flex; align-items: center; gap: 5px; font-size: var(--text-meta); font-weight: 500; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-primary); }
+  .rc-cards { display: flex; flex-direction: column; gap: 10px; }
+
+  /* The card of a result: title, line, body (chart left, numbers right), line, conclusion, foot. */
+  .rc-card { border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); container-type: inline-size; }
+  .rc-rule { height: 1px; margin: 0 16px; background: var(--tint-active); }
+  .rc-card-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; align-items: center; padding: 14px 16px; }
+  @container (max-width: 620px) { .rc-card-body { grid-template-columns: 1fr; gap: 14px; } }
+  .rc-chart { min-width: 0; max-width: 560px; }
+  .rc-nums { border-collapse: collapse; width: 100%; font-size: var(--text-small); }
+  .rc-nums th { text-align: left; font-weight: 400; color: var(--text-secondary); padding: 4px 0; }
+  .rc-nums td { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; padding: 4px 0 4px 12px; white-space: nowrap; }
+  .rc-nums td.warn { color: var(--signal-warn); }
+  .rc-nums th, .rc-nums td { border: 0; }
+  .rc-nums tr + tr th, .rc-nums tr + tr td { border-top: 1px solid var(--tint-hover); }
+  .rc-nums th small { display: block; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-card-conclusion { margin: 0; padding: 10px 16px 12px; font-size: var(--text-small); line-height: 1.55; }
+  .rc-card-conclusion .warn { color: var(--signal-warn); font-weight: 500; }
+  .rc-card-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 16px 12px; border-top: 1px solid var(--tint-active); }
+  .rc-ask { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; font-size: var(--text-small); }
+  .rc-ask i { font-size: 17px; flex: none; }
+  .rc-ask b { font-weight: 500; white-space: nowrap; }
+  .rc-ask span { color: var(--text-secondary); }
+  .rc-row.open .rc-ask i, .rc-row.open .rc-ask b { color: var(--signal-warn); }
+  .rc-ask .done { color: var(--col-teal-ink); }
+  .rc-ask .muted { color: var(--text-muted); }
+  .rc-readings { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+  @container (max-width: 560px) {
+    .rc-card-foot { flex-direction: column; align-items: stretch; }
+    .rc-readings { flex-direction: column; }
+    .rc-readings .rc-reading { justify-content: center; }
+  }
+  .rc-reading { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 13px; border-radius: var(--radius-pill); font-size: var(--text-small); font-weight: 500; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .rc-reading:hover { box-shadow: 0 0 0 1.5px var(--text-secondary); }
+  .rc-reading:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-reading.on { background: var(--text-primary); color: var(--surface-solid); box-shadow: none; }
+  .rc-row:not(.open) .rc-reading:not(.on) { color: var(--text-muted); box-shadow: 0 0 0 1px var(--tint-hover); }
+
+  /* Charts. */
+  .rc-timeline { position: relative; height: 54px; }
+  .rc-timeline .span { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: var(--col-teal); }
+  .rc-timeline .gap { position: absolute; top: 22px; height: 8px; border-radius: var(--radius-pill); background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 40%, transparent) 3px 6px); }
+  .rc-timeline .today { position: absolute; top: 12px; height: 28px; border-left: 1.5px solid var(--text-primary); }
+  .rc-timeline .lbl { position: absolute; top: 36px; font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+  .rc-timeline .lbl.top { top: -2px; transform: translateX(-100%); color: var(--text-primary); }
+  .rc-timeline .lbl.end { transform: translateX(-100%); }
+  .rc-bars { display: flex; align-items: flex-end; gap: 10px; height: 110px; }
+  .rc-bars div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; font-size: 10px; color: var(--text-muted); }
+  .rc-bars i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--col-teal); }
+  .rc-bars i.warn { background: var(--signal-warn); }
+  .rc-stack { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--col-teal); }
+  .rc-stack i { display: block; margin-left: auto; background: repeating-linear-gradient(45deg, var(--signal-warn) 0 3px, color-mix(in srgb, var(--signal-warn) 45%, transparent) 3px 6px); }
+  .rc-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .rc-chip { font-size: var(--text-meta); padding: 1px 7px; border-radius: var(--radius-pill); outline: 1px dashed var(--signal-warn); outline-offset: -1px; color: var(--text-secondary); }
+  .rc-legend { display: flex; gap: 12px; margin-top: 8px; font-size: 10px; color: var(--text-muted); }
+  .rc-legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; background: var(--col-teal); }
+  .rc-legend span.w::before { background: var(--signal-warn); }
+  svg.rc-spark { width: 100%; height: 110px; display: block; }
+  svg.rc-spark .line { fill: none; stroke: var(--col-teal-ink); stroke-width: 1.6; }
+  svg.rc-spark .hole { fill: color-mix(in srgb, var(--signal-warn) 25%, transparent); }
+  svg.rc-spark .axis { fill: var(--text-muted); font-size: 10px; }
+  svg.rc-spark .mark { stroke: var(--text-primary); stroke-width: 1.2; stroke-dasharray: 3 3; }
+
+  /* What was recorded, once saved, under the foot of the card. */
+  .rc-badge { display: inline-flex; align-items: center; font-size: var(--text-meta); font-weight: 500; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--tint-active); color: var(--text-secondary); }
+  .rc-badge.issue { background: var(--signal-urgent); color: var(--text-on-urgent); }
+  .rc-made { padding: 0 16px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rc-made div { display: flex; gap: 8px; align-items: baseline; font-size: var(--text-small); line-height: 1.5; }
+  .rc-made div .rc-badge { flex: none; }
+  .rc-made small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rc-made a { margin-left: auto; flex: none; font-size: var(--text-meta); color: var(--text-secondary); }
+  .rc-ask .issue { color: var(--signal-urgent); }
+
+  /* The sheet of a reading (DEC-UX-388): Known… and A problem… open it from the right; the card stays as it is.
+     On top what it is about, the result in a sentence; then a Known Gap and a pitfall, flat, each a box to tick that
+     opens the form of the Resource Card without its own frame and buttons; one Save and Cancel at its foot. */
+  .rd-kicker { display: flex; align-items: center; gap: 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rd-kicker code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+  .rd-kicker .issue { color: var(--signal-urgent); }
+  .rd-sheet h2 { margin-top: 4px; }
+  .rd-result { margin: 12px 0 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rd-result b { color: var(--text-primary); font-weight: 500; }
+  .rd-lead { margin: 12px 0 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rd-body { flex: 1; overflow: auto; margin: 6px -22px 0; padding: 0 22px; }
+  .rd-sec { padding: 14px 0; }
+  .rd-sec + .rd-sec { border-top: 1px solid var(--tint-hover); }
+  .rd-sec-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--text-small); cursor: pointer; }
+  .rd-sec-head input { margin: 0; accent-color: var(--text-primary); }
+  .rd-sec-head b { font-weight: 500; }
+  .rd-sec-head small { color: var(--text-muted); font-size: var(--text-meta); }
+  .rd-sheet .sheet-foot p { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
+  .rc-fits { margin-left: auto; font-size: var(--text-meta); color: var(--text-muted); padding: 1px 8px; border-radius: var(--radius-pill); background: var(--tint-hover); }
+  .text-link { all: unset; cursor: pointer; font-size: var(--text-meta); color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+  /* The date field, the date field of a period and the hint of a title are in base.css (DEC-UX-393, 394, 395). */
+  /* The GapForm is the Resource Card's own, .gap-form of base.css (DEC-UX-390). In the sheet it is bare: no frame and no
+     buttons of its own, as the sheet has one Save (DEC-UX-388). A locked part shows its value, with why, and no ×. */
+  .gap-form.bare { outline: 0; padding: 0 0 0 24px; margin-top: 10px; }
+  .gap-form .value-chips select { flex: 1; min-width: 100px; width: auto; border: 0; padding: 2px 0; background: none; font: var(--text-small) var(--font-family); color: var(--text-secondary); }
+  .gap-form .value-chips .code { display: inline-flex; align-items: center; font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-sub); padding: 2px 4px 2px 8px; border-radius: var(--radius-chip); }
+  .scope-edit.locked .scope-edit-head .locked-why { flex: 1; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-muted); }
+  .scope-locked { margin: 0; font-size: var(--text-small); color: var(--text-primary); }
+  .scope-locked .code { font: var(--text-meta) var(--font-mono, ui-monospace, monospace); background: var(--surface-solid); padding: 2px 8px; border-radius: var(--radius-chip); margin-right: 4px; }
+  .text-locked { margin: 0; padding: 8px 10px; border-radius: var(--radius-field); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+
+  /* The page of an EDA-Probe: head, introduction box, the line of the run, the rows, Add. */
+  .rc-page { background: var(--surface-solid); border-radius: var(--radius-lg); padding: 18px 22px 24px; }
+  .rc-back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); text-decoration: none; }
+  .rc-kicker { margin-top: 10px; font-size: var(--text-meta); color: var(--text-muted); }
+  .rc-title { font-size: 20px; font-weight: 500; margin: 2px 0 14px; }
+  .rc-concept { font-size: 15px; font-weight: 400; color: var(--text-secondary); }
+  .rc-concept a { color: inherit; text-decoration: underline dotted; text-underline-offset: 4px; }
+  .rc-concept sup { font-size: 11px; color: var(--text-muted); margin-left: 1px; }
+  .rc-intro { display: grid; grid-template-columns: 240px repeat(3, minmax(0, 1fr)); gap: 22px; align-items: start; padding: 16px; border-radius: var(--radius-md); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  @media (max-width: 1100px) { .rc-intro { grid-template-columns: 200px 1fr 1fr; } .rc-intro > :last-child { grid-column: 2 / -1; } }
+  .rc-intro h3 { font-size: var(--text-small); font-weight: 500; margin: 0 0 4px; }
+  .rc-intro p { margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+  .rc-intro-draw { border-radius: var(--radius-sm); background: var(--surface-sub); padding: 10px; }
+  .rc-intro-draw svg { width: 100%; height: auto; display: block; }
+  .rc-runline { display: flex; align-items: flex-start; gap: 16px; margin: 18px 0 12px; }
+  .rc-runline-left { flex: 1; min-width: 0; }
+  .rc-runline-left .rc-conclusion { margin: 6px 0 2px; }
+  .rc-runline-left .rc-waiting { margin: 0; }
+  .rc-runline-right { display: flex; align-items: center; gap: 12px; flex: none; }
+  /* A row per field: its head, the field and what it is, with Remove in the top right corner; then its form and its card. */
+  .rc-row { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
+  .rc-row-head { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 0 8px 4px; }
+  .rc-row-head code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; }
+  .rc-row-head .plus { color: var(--text-muted); font-size: var(--text-small); }
+  .rc-row-head small { font-size: var(--text-meta); color: var(--text-muted); white-space: nowrap; }
+  /* The tools of a row, on the right of its title: Open in Query, then Remove (DEC-ED-45). */
+  .rc-row-tools { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; }
+  .rc-row-q { box-sizing: border-box; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; text-decoration: none; }
+  .rc-row-q:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-q-all { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .rc-row-x { all: unset; box-sizing: border-box; cursor: pointer; width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--radius-pill); color: var(--text-muted); font-size: 16px; }
+  .rc-row-x:hover { background: var(--tint-hover); color: var(--text-primary); }
+  .rc-row-x:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  /* The alert box is in base.css (DEC-UX-386); the chips in its list are those of this screen. */
+  .alert-box-what .rc-badge { flex: none; }
+  .rc-pick { font: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 14px; font-weight: 500; padding: 4px 8px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  /* A field not run yet: a text in the middle of the white card, nothing else. */
+  .rc-notrun { display: flex; align-items: center; justify-content: center; min-height: 180px; padding: 16px; text-align: center; }
+  .rc-notrun p { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+  .rc-row-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+  .rc-row.with-form .rc-row-body { grid-template-columns: 260px minmax(0, 1fr); }
+  /* A row that waits for a reading: the dashed edge and the warm colour go around the whole row; the card inside looks the same in every state. */
+  .rc-row.open { background: color-mix(in srgb, var(--signal-warn) 7%, var(--surface-sub)); outline: 1.5px dashed var(--signal-warn); outline-offset: -1.5px; }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .rc-form { padding: 2px 4px; font-size: var(--text-small); }
+  .rc-form label { display: block; margin-bottom: 10px; }
+  .rc-form label > span { display: block; font-size: var(--text-meta); color: var(--text-muted); margin-bottom: 4px; }
+  .rc-form input[type=number], .rc-form select { font: inherit; font-size: var(--text-small); width: 100%; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: var(--radius-sm); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); }
+  .rc-form .check { display: flex; gap: 8px; align-items: center; font-size: var(--text-small); }
+  .rc-form .hint { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; margin: 0; }
+  .rc-form .lists { display: flex; flex-wrap: wrap; gap: 4px; }
+  .rc-form .lists span { font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; padding: 2px 7px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); }
+  .rc-addrow { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 14px; border-radius: var(--radius-md); border: 1.5px dashed color-mix(in srgb, var(--text-muted) 55%, transparent); color: var(--text-secondary); font-size: var(--text-small); font-weight: 500; }
+  .rc-addrow:hover { background: var(--tint-hover); }
+  .rc-addrow:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .rc-addrow[hidden] { display: none; }
+  .rc-notes { margin-top: 24px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.6; }
+  .rc-notes b { color: var(--text-primary); font-weight: 500; }
+
+  /* This screen: the page sits in the tab Steps; the drawing of the card in the introduction box. */
+  .tab-content .rc-page { padding: 0; background: none; }
+  .rc-intro .pd-ill { margin: 0; max-width: none; padding: 0; background: none; }
+  .rc-intro .replay { top: -4px; right: -4px; }
+  .rc-form .lbl { display: block; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 6px; }
+  .rc-form .check + .check { margin-top: 6px; }
+  .rc-form .check select { width: auto; padding: 3px 8px; }
+  .rc-form .unit-line { margin: 0 0 12px; }
+  .rc-form .group + .group { margin-top: 14px; }
+  .rc-chart .vb-chart { margin-top: 0; }
+  .rc-card-body:has(.vb-chart) { align-items: start; }
+  .rc-chart .vb-calm { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--tint-hover); }
+  /* How calm, per unit opens on a click (DEC-UX-387); closed, its line gives the range from 7 to 28 days. */
+  .calm-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); font-weight: 500; color: var(--text-primary); border-radius: var(--radius-sm); }
+  .calm-toggle i { transition: transform .15s; }
+  .calm-toggle:hover { color: var(--text-secondary); }
+  .calm-toggle:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 2px; }
+  .vb-calm.open .calm-toggle i { transform: rotate(90deg); }
+  .vb-calm:not(.open) > :not(.vb-top) { display: none; }
+  .vb-calm:not(.open) .vb-top .meta:not(.calm-sum), .vb-calm.open .calm-sum { display: none; }
+  .vb-calm .calm-sum { font-variant-numeric: tabular-nums; }
+  /* The switches of the prototype stay out of the way of a sheet or the alert box. */
+  body:has(.sheet:not([hidden])) .proto-switch, body:has(.alert-box:not([hidden])) .proto-switch { display: none; }
+  /* A finding on a chart: the period without rows, a click offers Open in Query, narrowed to it (DEC-ED-45). */
+  .rc-finding { cursor: pointer; }
+  rect.rc-finding:hover { stroke: var(--signal-warn); stroke-width: 1.5; }
+  .finding-pop { position: fixed; z-index: 50; width: 300px; padding: 12px 14px; border-radius: var(--radius-lg); background: var(--surface-solid); box-shadow: var(--glass-shadow), 0 0 0 1px var(--tint-active); font-size: var(--text-small); }
+  .finding-pop[hidden] { display: none; }
+  .finding-pop b { font-weight: 500; }
+  .finding-pop p { margin: 4px 0 10px; color: var(--text-secondary); line-height: 1.45; }
+  .finding-pop a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+  .rc-row-head .needed { font-size: var(--text-meta); color: var(--text-muted); margin-left: auto; padding-right: 6px; }
+  /* Impossible values: the rules of a field on the grey, its charts on the card, the window of a rule. */
+  .rc-row.with-form .rc-row-body { grid-template-columns: 280px minmax(0, 1fr); }
+  @media (max-width: 1000px) { .rc-row.with-form .rc-row-body { grid-template-columns: 1fr; } }
+  .rules .lbl { display: block; font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 4px; }
   .rule { display: grid; grid-template-columns: 18px 1fr; gap: 6px; padding: 4px 0; font-size: var(--text-small); cursor: pointer; }
-  .rule > i { font-size: 16px; color: var(--text-primary); margin-top: 1px; } .rule.off > i { color: var(--text-muted); }
-  .rule small { display: block; color: var(--text-muted); font-size: var(--text-meta); }
+  .rc-form .rule { display: grid; margin: 0; }
+  .rc-form .rule > span { display: block; margin: 0; font-size: var(--text-small); color: var(--text-primary); line-height: 1.4; }
+  .rc-form .rule.off > span { color: var(--text-secondary); }
+  .rc-form .val { display: inline-flex; margin: 0; }
+  .rc-form .val > span { display: inline; margin: 0; font-size: 12px; color: var(--text-primary); }
+  .rule > i { font-size: 16px; color: var(--text-primary); margin-top: 1px; }
+  .rule.off > i { color: var(--text-muted); }
   .rule.off > span { color: var(--text-secondary); }
-  .inp { display: inline-block; min-width: 70px; padding: 0 8px; margin-left: 4px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); color: var(--text-muted); font-size: var(--text-meta); }
-  .rule-vals { font-size: var(--text-small); } .rule-vals > small { display: block; color: var(--text-muted); font-size: var(--text-meta); margin: 2px 0 6px; }
+  .rule small { display: block; color: var(--text-muted); font-size: var(--text-meta); line-height: 1.45; }
+  .rule.new { grid-template-columns: 18px 1fr 24px; background: color-mix(in srgb, var(--col-teal) 10%, var(--surface-solid)); border-radius: var(--radius-sm); padding: 6px; margin: 4px -6px; }
+  .inp { display: inline-block; min-width: 64px; padding: 0 8px; margin-left: 4px; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-muted); font-size: var(--text-meta); }
+  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .cond > i { color: var(--text-muted); }
+  .cond-word { font-style: italic; }
+  .inp-filled { display: inline-block; padding: 0 8px; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); color: var(--text-primary); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11.5px; }
+  .rule-x { all: unset; cursor: pointer; color: var(--text-muted); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); }
+  .rule-x:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .rule-vals { font-size: var(--text-small); }
+  .rule-vals > small { display: block; color: var(--text-muted); font-size: var(--text-meta); line-height: 1.45; margin: 2px 0 8px; }
   .vals { display: flex; flex-wrap: wrap; gap: 6px; }
-  .val { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: var(--radius-chip); border: 1px solid var(--tint-active); font-size: 12px; cursor: pointer; }
-  .val i { font-size: 14px; color: var(--text-muted); } .val.on i { color: var(--text-primary); } .val small { color: var(--text-muted); font-size: 10.5px; }
-  .needs { display: flex; gap: 6px; align-items: center; margin: 8px 0 0 !important; font-size: var(--text-meta) !important; color: var(--signal-warn) !important; }
-  .rf-note { display: flex; gap: 8px; align-items: flex-start; font-size: var(--text-meta) !important; color: var(--text-muted) !important; margin: 2px 2px 0 !important; }
-  .pd-runbtn[disabled] { opacity: .45; cursor: not-allowed; }
-  .rf { position: relative; }
-  .add-rule { all: unset; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; margin-top: 6px; padding: 4px 8px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-secondary); }
+  .val { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font-size: 12px; cursor: pointer; }
+  .val .code { font-family: var(--font-mono, ui-monospace, monospace); }
+  .val i { font-size: 14px; color: var(--text-muted); }
+  .val.on i { color: var(--text-primary); }
+  .val small { color: var(--text-muted); font-size: 10.5px; }
+  .needs { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0 0; font-size: var(--text-meta); line-height: 1.45; color: var(--signal-warn); }
+  .needs i { margin-top: 2px; }
+  .add-rule { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; margin: 8px 0 0 -8px; padding: 4px 8px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-secondary); }
   .add-rule:hover, .add-rule.on { background: var(--tint-hover); color: var(--text-primary); }
   .add-rule:focus-visible { outline: 2px solid var(--text-secondary); }
+  .rc-chart svg.mini { width: 100%; height: auto; display: block; }
+  .rc-ex { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; margin: 10px 0 0; font-size: var(--text-small); color: var(--text-secondary); }
+  .rc-ex .meta { color: var(--text-muted); }
+  .rc-ex code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-primary); }
+  .rc-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 4px 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .rc-note i { margin-top: 2px; }
+  .rc-note code { font-family: var(--font-mono, ui-monospace, monospace); color: var(--text-secondary); }
+  .rc-runline-right .meta.waits { color: var(--text-muted); }
   .rule-win { right: 24px; bottom: 24px; }
-  .rule-win .kind-opt.had { color: var(--text-muted); cursor: default; } .rule-win .kind-opt.had:hover { background: none; }
+  .rule-win .kind-opt.had { color: var(--text-muted); cursor: default; }
+  .rule-win .kind-opt.had:hover { background: none; }
   .rule-win .pe-opts > label { gap: 6px; }
   .rw-reads { margin: 0; font-size: var(--text-small); font-weight: 500; }
-  .rule.new { grid-template-columns: 18px 1fr 24px; background: color-mix(in srgb, var(--col-teal) 9%, transparent); border-radius: var(--radius-field); padding: 6px; margin: 2px -6px; }
-  .cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: var(--text-meta); color: var(--text-secondary); }
-  .cond > i { color: var(--text-muted); } .cond-word { font-style: italic; }
-  .inp-filled { display: inline-block; padding: 0 8px; border-radius: var(--radius-field); border: 1px solid var(--tint-active); background: var(--surface-solid); color: var(--text-primary); font-size: 11.5px; }
-  .cond-x, .rule-x { all: unset; cursor: pointer; color: var(--text-muted); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-pill); }
-  .cond-x:hover, .rule-x:hover { color: var(--text-primary); background: var(--tint-hover); }
-  .pfbs { display: grid; gap: 10px; }
-  .pfb { padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-solid); }
-  .pfb-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--text-small); }
-  .pfb-head .ph-key { font-size: 12px; } .pfb-head .ph:not(.ph-key) { color: var(--text-muted); }
-  .pfb-head .mono { font-weight: 500; } .pfb-head small { color: var(--text-muted); font-size: var(--text-meta); margin-left: 4px; flex: 1; }
-  .pfb-sentence { margin: 8px 0 4px; font-size: var(--text-small); line-height: 1.5; } .pfb-sentence b { font-weight: 500; }
-  .mini { width: 100%; height: auto; display: block; margin: 4px 0; }
-  .pfb-ex { margin: 2px 0 0; font-size: var(--text-meta); color: var(--text-secondary); } .pfb-ex .meta { display: inline; margin-right: 8px; }
-  .pfb-read { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tint-active); }
-  .pfb-read .meta { margin-right: 6px; } .pfb-read .seg { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--tint-active); }
-
+  .fchip { display: inline-flex; gap: 5px; align-items: center; padding: 2px 8px; border-radius: var(--radius-chip); background: var(--surface-sub); font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--text-primary); }
+  .rw-why { box-sizing: border-box; width: 100%; padding: 6px 10px; border: 0; border-radius: var(--radius-field); background: var(--surface-solid); box-shadow: inset 0 0 0 1px var(--tint-active); font: inherit; font-size: var(--text-small); color: var(--text-primary); }
+  .rc-free { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-sub); font-size: var(--text-small); color: var(--text-primary); }
+  .rc-free > i { font-size: 16px; margin-top: 2px; color: var(--text-muted); }
+  .rc-free small { display: block; color: var(--text-secondary); font-size: var(--text-meta); line-height: 1.45; }
+  body:has(.rule-win:not([hidden])) .proto-switch { display: none; }
+</style>
+<style>
+  /* Turned off (DEC-ED-121): the first EDA is turned off (DEC-ED-114); this screen stays as the record of what was built. */
+  .turned-off { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 16px; border-radius: var(--radius-callout); background: var(--surface-solid); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; font-family: var(--font-family); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .turned-off > i { flex: none; font-size: 18px; color: var(--text-muted); }
+  .turned-off p { margin: 0; }
+  .turned-off b { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .turned-off a { color: var(--text-primary); text-underline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -247,10 +372,12 @@
  </div>
 </aside>
 <main class="main">
+<div class="turned-off" role="note"><i class="ph ph-power" aria-hidden="true"></i><p><b>Turned off.</b> The first EDA is turned off (DEC-ED-114); the EDA of a Resource is its tab EDA, drawn in <a href="edav2-resource.html">edav2-resource</a>.</p></div>
 <div class="breadcrumb"><a href="eda.html" style="color:inherit">EDA</a> · Credits · Weekly lead volume</div>
 <div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
  <div style="flex:1;min-width:280px"><h1 class="page-title">Weekly lead volume</h1>
  <p class="meta" style="display:block;margin-top:4px;line-height:1.5">Its EDA, started on 21 November by An Claes, its Owner. An aggregate: one row per week and lead source.</p></div>
+ <a class="btn-quiet outline" href="query.html?from=eda&amp;q=project" title="The Project EDA · Weekly lead volume, in Query" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-folders"></i>Its queries · 3</a>
  <a class="btn-quiet outline" href="resource-overview.html?ov=maturity&amp;lvl=eda" style="display:inline-flex;gap:6px;align-items:center;text-decoration:none"><i class="ph ph-arrow-square-out"></i>Open the Resource</a>
 </div>
 <div class="eda-facts">
@@ -263,10 +390,14 @@
  <a class="tab soon" href="eda.html?tab=profile" role="tab" aria-selected="false" style="text-decoration:none" title="Opens once the EDA-Setup is complete">Profile</a>
 </div>
 <div class="tab-content card">
- <div data-pane-group="run" data-pane="before"><a class="text-link back" href="eda.html"><i class="ph ph-arrow-left"></i><span>All EDA-Steps</span></a><header class="pd-head"><span class="meta">Correctness · one column · needed for 4 · Explored</span><h2>Impossible values</h2></header><div class="pd-grid"><section class="pd-left sub-tile">
-  <button class="pd-fold" type="button" aria-expanded="true" title="Fold away what it does"><i class="ph ph-caret-double-left"></i></button>
-  <div class="pd-left-body">
-   <figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="A week that has not begun, a negative count and a channel that does not exist, each circled"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="14" y="28" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
+ <div class="rc-page">
+  <a class="rc-back" href="eda.html"><i class="ph ph-arrow-left"></i>All EDA-Steps</a>
+  <div class="rc-kicker" id="kicker"></div>
+  <h2 class="rc-title"><span id="title"></span> <span class="rc-concept" id="concept"></span></h2>
+
+  <!-- The introduction box: the drawing of its card, animated once with Replay; why, what, and what you get. -->
+  <section class="rc-intro" aria-label="About this EDA-Probe">
+   <div class="rc-intro-draw" id="drawing"><figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="A week that has not begun, a negative count and a channel that does not exist, each circled"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="14" y="28" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
 <line x1="70" y1="28" x2="70" y2="160" stroke="var(--sk-line)"/>
 <line x1="126" y1="28" x2="126" y2="160" stroke="var(--sk-line)"/>
 <line x1="182" y1="28" x2="182" y2="160" stroke="var(--sk-line)"/>
@@ -283,137 +414,75 @@
 <text x="42.0" y="24" font-size="7" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="500">week_start</text>
 <text x="154.0" y="24" font-size="7" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">lead_count</text>
 <text x="210.0" y="24" font-size="7" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">lead_channel</text>
-</g><g data-t="250" data-a="fade"><text x="42.0" y="63.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-02</text><text x="154.0" y="63.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">41</text><text x="210.0" y="63.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="450" data-a="fade"><text x="42.0" y="81.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-09</text><text x="154.0" y="81.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">38</text><text x="210.0" y="81.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">app</text><rect x="85.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="650" data-a="fade"><text x="42.0" y="99.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-16</text><text x="154.0" y="99.736" font-size="7.6" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">−3</text><text x="210.0" y="99.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="850" data-a="fade"><text x="42.0" y="117.304" font-size="6.4" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">2026-12-07</text><text x="154.0" y="117.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">12</text><text x="210.0" y="117.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">partner</text><rect x="85.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1050" data-a="fade"><text x="42.0" y="135.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-16</text><text x="154.0" y="135.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">40</text><text x="210.0" y="135.736" font-size="7.6" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">tv</text><rect x="85.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1250" data-a="fade"><text x="42.0" y="153.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-09</text><text x="154.0" y="153.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">35</text><text x="210.0" y="153.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1700" data-a="fade"><rect x="17" y="108" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/><rect x="185" y="126" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/><rect x="129" y="90" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/></g><g data-t="2300" data-a="fade"><g><rect x="23.615999999999985" y="166.6" width="204.76800000000003" height="14.4" rx="7.2" fill="color-mix(in srgb, var(--signal-warn) 14%, var(--sk-paper))"/><text x="126.0" y="176.5" font-size="7.4" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">a week to come · fewer than 0 · no such channel</text></g></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
-   <h4>What it does</h4>
-   <p>It checks every value against what can be true for its field: a week that has not begun yet, a number of leads below zero, a channel that does not exist. Each field gets its own rule.</p>
-   <h4>Why it matters</h4>
-   <p>An impossible value is wrong for certain, unlike an outlier, which may be real. It skews every sum and average it is in, and often points to a fault in how the data is made.</p>
-   <div class="pd-params">
-    <h4>Parameters</h4>
-    <dl><div><dt>Set on</dt><dd><span class="fchip"><i class="ph ph-key"></i>week_start</span><span class="fchip"><i class="ph ph-key"></i>lead_count</span><span class="fchip"><i class="ph ph-key"></i>lead_channel</span><small>Its Key Fields this probe applies to. <a class="text-link" href="#" style="font-size:inherit">Add a field</a></small></dd></div>
-    <div><dt>Reads</dt><dd>These three fields over the whole history: about 1 MB, so it runs at once.</dd></div></dl>
-    <h4 style="margin-top:14px">A rule per field</h4>
-    <div class="rules">
-     <div class="rf"><div class="rf-head"><i class="ph ph-key"></i><i class="ph ph-calendar-blank"></i><span class="mono">week_start</span><small>a date · its period</small></div>
-      <label class="rule"><i class="ph-fill ph-check-square"></i><span>Not in the future<small>Filled in: it is a date.</small></span></label>
-      <label class="rule"><i class="ph-fill ph-check-square"></i><span>A Monday<small>Filled in: its period is a week, Monday to Sunday.</small></span></label>
-      <label class="rule off"><i class="ph ph-square"></i><span>Not before <span class="inp">a date</span><small>Optional.</small></span></label>
-      <button class="add-rule" type="button" data-go="rule:menu"><i class="ph ph-plus"></i>Add a rule</button>
-     </div>
-     <div class="rf"><div class="rf-head"><i class="ph ph-key"></i><i class="ph ph-hash"></i><span class="mono">lead_count</span><small>a number · adds up</small></div>
-      <label class="rule"><i class="ph-fill ph-check-square"></i><span>Not negative<small>Filled in: it adds up, so it counts.</small></span></label>
-      <label class="rule off"><i class="ph ph-square"></i><span>Not above <span class="inp">a number</span><small>Optional, yours to give: the highest now is 412.</small></span></label>
-      <div data-pane-group="rule" data-pane="none"><button class="add-rule" type="button" data-go="rule:menu"><i class="ph ph-plus"></i>Add a rule</button></div><div data-pane-group="rule" data-pane="menu" hidden><button class="add-rule on" type="button" data-go="rule:none"><i class="ph ph-plus"></i>Add a rule</button></div><div data-pane-group="rule" data-pane="added" hidden><label class="rule new"><i class="ph-fill ph-check-square"></i><span>Not zero<span class="cond"><i class="ph ph-arrow-bend-down-right"></i><span class="cond-word">unless</span><span class="inp-filled mono">lead_source</span>is<span class="inp-filled mono">partner</span><button class="cond-x" type="button" aria-label="Remove the condition"><i class="ph ph-x"></i></button></span><small>Added by you, today. It runs with Run again.</small></span><button class="rule-x" type="button" data-go="rule:none" aria-label="Remove this rule"><i class="ph ph-trash"></i></button></label><button class="add-rule" type="button" data-go="rule:menu"><i class="ph ph-plus"></i>Add a rule</button></div>
-     </div>
-     <div class="rf"><div class="rf-head"><i class="ph ph-key"></i><i class="ph ph-tag"></i><span class="mono">lead_channel</span><small>a category</small></div>
-      <div class="rule-vals"><span>Only these values</span><small>The values Data Hub found, most first. Tick those that can be; an empty one counts in Nulls.</small><div class="vals"><label class="val"><i class="ph ph-square"></i><span class="mono">web</span><small>61%</small></label><label class="val"><i class="ph ph-square"></i><span class="mono">app</span><small>27%</small></label><label class="val"><i class="ph ph-square"></i><span class="mono">partner</span><small>12%</small></label><label class="val"><i class="ph ph-square"></i><span class="mono">tv</span><small>4 rows</small></label></div></div>
-      <p class="needs"><i class="ph-fill ph-warning-circle"></i>Tick the values lead_channel can have. Run waits for it.</p>
-      <button class="add-rule" type="button" data-go="rule:menu"><i class="ph ph-plus"></i>Add a rule</button>
-     </div>
-     <p class="rf-note"><i class="ph ph-link"></i><span><span class="mono">lead_source</span> is mapped to Lead sources: whether its values exist there is for Values without a match, not this probe.</span></p>
-    </div>
-   </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button" disabled aria-disabled="true"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Waits until every field has a rule.</span><span class="meta lbl-again">Last run today at 11:05.</span></div>
+</g><g data-t="250" data-a="fade"><text x="42.0" y="63.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-02</text><text x="154.0" y="63.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">41</text><text x="210.0" y="63.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="450" data-a="fade"><text x="42.0" y="81.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-09</text><text x="154.0" y="81.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">38</text><text x="210.0" y="81.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">app</text><rect x="85.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="650" data-a="fade"><text x="42.0" y="99.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-16</text><text x="154.0" y="99.736" font-size="7.6" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">−3</text><text x="210.0" y="99.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="850" data-a="fade"><text x="42.0" y="117.304" font-size="6.4" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">2026-12-07</text><text x="154.0" y="117.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">12</text><text x="210.0" y="117.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">partner</text><rect x="85.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1050" data-a="fade"><text x="42.0" y="135.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-16</text><text x="154.0" y="135.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">40</text><text x="210.0" y="135.736" font-size="7.6" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">tv</text><rect x="85.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1250" data-a="fade"><text x="42.0" y="153.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-09</text><text x="154.0" y="153.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">35</text><text x="210.0" y="153.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1700" data-a="fade"><rect x="17" y="108" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/><rect x="185" y="126" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/><rect x="129" y="90" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/></g><g data-t="2300" data-a="fade"><g><rect x="23.615999999999985" y="166.6" width="204.76800000000003" height="14.4" rx="7.2" fill="color-mix(in srgb, var(--signal-warn) 14%, var(--sk-paper))"/><text x="126.0" y="176.5" font-size="7.4" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">a week to come · fewer than 0 · no such channel</text></g></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure></div>
+   <div><h3>Why</h3><p id="why"></p></div>
+   <div><h3>What</h3><p id="what"></p></div>
+   <div><h3>What you get</h3><p id="deliver"></p></div>
+  </section>
+
+  <!-- The line of the run: Data Hub's reading and the conclusion over its fields; when it ran, and Run again. -->
+  <div class="rc-runline">
+   <div class="rc-runline-left"><span class="rc-tone" id="tone"></span><p class="rc-conclusion" id="conclusion"></p><p class="rc-waiting" id="waiting"></p></div>
+   <div class="rc-runline-right" id="runright"></div>
   </div>
-  <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
-</section><div><section class="pd-empty">
-  <i class="ph ph-play-circle"></i>
-  <b>The result comes here</b>
-  <p>Once every field has a rule, run it: a conclusion on top, then a block per field with what breaks its rule.</p>
-</section></div></div></div>
- <div data-pane-group="run" data-pane="after" hidden><a class="text-link back" href="eda.html"><i class="ph ph-arrow-left"></i><span>All EDA-Steps</span></a><header class="pd-head"><span class="meta">Correctness · one column · needed for 4 · Explored</span><h2>Impossible values</h2></header><div class="pd-grid ran"><section class="pd-left sub-tile">
-  <button class="pd-fold" type="button" aria-expanded="true" title="Fold away what it does"><i class="ph ph-caret-double-left"></i></button>
-  <div class="pd-left-body">
-   <figure class="pd-ill"><svg class="pd-ill-svg" viewBox="0 0 252 190" role="img" aria-label="A week that has not begun, a negative count and a channel that does not exist, each circled"><defs><pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="var(--signal-warn)" stroke-width="1.2" opacity=".5"/></pattern></defs><g><rect x="14" y="28" width="224" height="132" fill="var(--sk-paper)" stroke="var(--sk-line)"/>
-<line x1="70" y1="28" x2="70" y2="160" stroke="var(--sk-line)"/>
-<line x1="126" y1="28" x2="126" y2="160" stroke="var(--sk-line)"/>
-<line x1="182" y1="28" x2="182" y2="160" stroke="var(--sk-line)"/>
-<line x1="14" y1="52" x2="238" y2="52" stroke="var(--sk-head)" stroke-width="1.2"/>
-<line x1="14" y1="70" x2="238" y2="70" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="88" x2="238" y2="88" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="106" x2="238" y2="106" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="124" x2="238" y2="124" stroke="var(--sk-line)" stroke-width=".6"/>
-<line x1="14" y1="142" x2="238" y2="142" stroke="var(--sk-line)" stroke-width=".6"/>
-<svg x="35.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-primary)"><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"/></svg>
-<svg x="91.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<svg x="147.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M224,88H175.4l8.47-46.57a8,8,0,0,0-15.74-2.86l-9,49.43H111.4l8.47-46.57a8,8,0,0,0-15.74-2.86L95.14,88H48a8,8,0,0,0,0,16H92.23L83.5,152H32a8,8,0,0,0,0,16H80.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,80,224a8,8,0,0,0,7.86-6.57l9-49.43H144.6l-8.47,46.57a8,8,0,0,0,6.44,9.3A7.79,7.79,0,0,0,144,224a8,8,0,0,0,7.86-6.57l9-49.43H208a8,8,0,0,0,0-16H163.77l8.73-48H224a8,8,0,0,0,0-16Zm-76.5,64H99.77l8.73-48h47.73Z"/></svg>
-<svg x="203.5" y="33.5" width="13" height="13" viewBox="0 0 256 256" fill="var(--text-muted)"><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/></svg>
-<text x="42.0" y="24" font-size="7" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="500">week_start</text>
-<text x="154.0" y="24" font-size="7" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">lead_count</text>
-<text x="210.0" y="24" font-size="7" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">lead_channel</text>
-</g><g data-t="250" data-a="fade"><text x="42.0" y="63.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-02</text><text x="154.0" y="63.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">41</text><text x="210.0" y="63.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="58.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="450" data-a="fade"><text x="42.0" y="81.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-09</text><text x="154.0" y="81.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">38</text><text x="210.0" y="81.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">app</text><rect x="85.0" y="76.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="650" data-a="fade"><text x="42.0" y="99.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-16</text><text x="154.0" y="99.736" font-size="7.6" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">−3</text><text x="210.0" y="99.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="94.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="850" data-a="fade"><text x="42.0" y="117.304" font-size="6.4" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">2026-12-07</text><text x="154.0" y="117.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">12</text><text x="210.0" y="117.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">partner</text><rect x="85.0" y="112.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1050" data-a="fade"><text x="42.0" y="135.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-16</text><text x="154.0" y="135.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">40</text><text x="210.0" y="135.736" font-size="7.6" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-mono)" font-weight="600">tv</text><rect x="85.0" y="130.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1250" data-a="fade"><text x="42.0" y="153.304" font-size="6.4" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">2026-11-09</text><text x="154.0" y="153.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">35</text><text x="210.0" y="153.736" font-size="7.6" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="85.0" y="148.0" width="26" height="6.0" rx="3.0" fill="var(--sk-ink)"/></g><g data-t="1700" data-a="fade"><rect x="17" y="108" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/><rect x="185" y="126" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/><rect x="129" y="90" width="50" height="14" rx="4" fill="none" stroke="var(--signal-warn)" stroke-width="1.3"/></g><g data-t="2300" data-a="fade"><g><rect x="23.615999999999985" y="166.6" width="204.76800000000003" height="14.4" rx="7.2" fill="color-mix(in srgb, var(--signal-warn) 14%, var(--sk-paper))"/><text x="126.0" y="176.5" font-size="7.4" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">a week to come · fewer than 0 · no such channel</text></g></g></svg><button class="replay" type="button"><i class="ph ph-arrow-counter-clockwise"></i>Replay</button></figure>
-   <h4>What it does</h4>
-   <p>It checks every value against what can be true for its field: a week that has not begun yet, a number of leads below zero, a channel that does not exist. Each field gets its own rule.</p>
-   <h4>Why it matters</h4>
-   <p>An impossible value is wrong for certain, unlike an outlier, which may be real. It skews every sum and average it is in, and often points to a fault in how the data is made.</p>
-   <div class="pd-params">
-    <h4>Parameters</h4>
-    <dl><div><dt>Set on</dt><dd><span class="fchip"><i class="ph ph-key"></i>week_start</span><span class="fchip"><i class="ph ph-key"></i>lead_count</span><span class="fchip"><i class="ph ph-key"></i>lead_channel</span><small>Its Key Fields this probe applies to. <a class="text-link" href="#" style="font-size:inherit">Add a field</a></small></dd></div>
-    <div><dt>Reads</dt><dd>These three fields over the whole history: about 1 MB, so it runs at once.</dd></div></dl>
-    <h4 style="margin-top:14px">A rule per field</h4>
-    <div class="rules">
-     <div class="rf"><div class="rf-head"><i class="ph ph-key"></i><i class="ph ph-calendar-blank"></i><span class="mono">week_start</span><small>a date · its period</small></div>
-      <label class="rule"><i class="ph-fill ph-check-square"></i><span>Not in the future<small>Filled in: it is a date.</small></span></label>
-      <label class="rule"><i class="ph-fill ph-check-square"></i><span>A Monday<small>Filled in: its period is a week, Monday to Sunday.</small></span></label>
-      <label class="rule off"><i class="ph ph-square"></i><span>Not before <span class="inp">a date</span><small>Optional.</small></span></label>
-      <button class="add-rule" type="button" data-go="rule:menu"><i class="ph ph-plus"></i>Add a rule</button>
-     </div>
-     <div class="rf"><div class="rf-head"><i class="ph ph-key"></i><i class="ph ph-hash"></i><span class="mono">lead_count</span><small>a number · adds up</small></div>
-      <label class="rule"><i class="ph-fill ph-check-square"></i><span>Not negative<small>Filled in: it adds up, so it counts.</small></span></label>
-      <label class="rule off"><i class="ph ph-square"></i><span>Not above <span class="inp">a number</span><small>Optional, yours to give: the highest now is 412.</small></span></label>
-      <div data-pane-group="rule" data-pane="none"><button class="add-rule" type="button" data-go="rule:menu"><i class="ph ph-plus"></i>Add a rule</button></div><div data-pane-group="rule" data-pane="menu" hidden><button class="add-rule on" type="button" data-go="rule:none"><i class="ph ph-plus"></i>Add a rule</button></div><div data-pane-group="rule" data-pane="added" hidden><label class="rule new"><i class="ph-fill ph-check-square"></i><span>Not zero<span class="cond"><i class="ph ph-arrow-bend-down-right"></i><span class="cond-word">unless</span><span class="inp-filled mono">lead_source</span>is<span class="inp-filled mono">partner</span><button class="cond-x" type="button" aria-label="Remove the condition"><i class="ph ph-x"></i></button></span><small>Added by you, today. It runs with Run again.</small></span><button class="rule-x" type="button" data-go="rule:none" aria-label="Remove this rule"><i class="ph ph-trash"></i></button></label><button class="add-rule" type="button" data-go="rule:menu"><i class="ph ph-plus"></i>Add a rule</button></div>
-     </div>
-     <div class="rf"><div class="rf-head"><i class="ph ph-key"></i><i class="ph ph-tag"></i><span class="mono">lead_channel</span><small>a category</small></div>
-      <div class="rule-vals"><span>Only these values</span><small>The values Data Hub found, most first. Tick those that can be; an empty one counts in Nulls.</small><div class="vals"><label class="val on"><i class="ph-fill ph-check-square"></i><span class="mono">web</span><small>61%</small></label><label class="val on"><i class="ph-fill ph-check-square"></i><span class="mono">app</span><small>27%</small></label><label class="val on"><i class="ph-fill ph-check-square"></i><span class="mono">partner</span><small>12%</small></label><label class="val"><i class="ph ph-square"></i><span class="mono">tv</span><small>4 rows</small></label></div></div>
-      
-      <button class="add-rule" type="button" data-go="rule:menu"><i class="ph ph-plus"></i>Add a rule</button>
-     </div>
-     <p class="rf-note"><i class="ph ph-link"></i><span><span class="mono">lead_source</span> is mapped to Lead sources: whether its values exist there is for Values without a match, not this probe.</span></p>
-    </div>
-   </div>
-   <div class="pd-run"><button class="btn-primary pd-runbtn" type="button"><i class="ph-fill ph-play"></i><span class="lbl-first">Run</span><span class="lbl-again">Run again</span></button><span class="meta lbl-first">Adds it to the EDA and runs it now.</span><span class="meta lbl-again">Last run today at 11:05.</span></div>
-  </div>
-  <button class="pd-unfold" type="button" title="Show what it does"><i class="ph ph-caret-double-right"></i><span>What it does</span></button>
-</section><div><section class="pd-result sub-tile" aria-label="Result">
-  <div class="res-head"><span class="tone" data-tone="attention"><i class="ph-fill ph-warning-circle"></i>Look at this</span><span class="meta">Ran today at 11:05 · read 1 MB · in its first EDA-Profile</span></div>
-  <p class="res-sentence"><b>2 of its 3 fields have impossible values</b>: a week that has not begun yet in week_start, and tv in lead_channel. lead_count is as expected.</p>
-  <div class="pfbs">
-  <article class="pfb">
-  <header class="pfb-head"><i class="ph ph-key"></i><i class="ph ph-calendar-blank"></i><span class="mono">week_start</span><small>not in the future · a Monday</small><span class="tone" data-tone="attention"><i class="ph-fill ph-warning-circle"></i>Look at this</span></header>
-  <p class="pfb-sentence"><b>1 week starts after today</b>: 2026-12-07, on 3 rows. Every week starts on a Monday.</p>
-  <svg class="mini" viewBox="0 0 470 96" role="img" aria-label="Rows per week from 2021 to today, and one week after today"><rect x="385.59999999999997" y="6" width="70.40000000000003" height="72" rx="4" fill="color-mix(in srgb, var(--signal-warn) 11%, transparent)"/><text x="391.59999999999997" y="17" font-size="8" fill="var(--signal-warn)" text-anchor="start" font-family="var(--font-family)" font-weight="500">not begun yet</text><polyline points="16.0,48.4 17.2,47.5 18.5,44.5 19.7,48.2 20.9,47.8 22.2,47.1 23.4,50.3 24.7,47.7 25.9,46.7 27.1,45.4 28.4,50.9 29.6,49.2 30.8,50.9 32.1,45.1 33.3,46.0 34.5,51.2 35.8,43.6 37.0,43.7 38.3,46.2 39.5,46.4 40.7,50.1 42.0,51.2 43.2,47.0 44.4,50.8 45.7,49.7 46.9,49.2 48.1,50.9 49.4,47.4 50.6,47.5 51.8,44.3 53.1,46.8 54.3,45.8 55.6,46.9 56.8,45.6 58.0,47.2 59.3,48.6 60.5,42.8 61.7,42.8 63.0,44.0 64.2,45.0 65.4,48.1 66.7,48.8 67.9,48.3 69.2,50.0 70.4,44.4 71.6,47.3 72.9,43.7 74.1,47.3 75.3,42.7 76.6,43.6 77.8,50.3 79.0,48.6 80.3,43.0 81.5,46.5 82.8,42.4 84.0,47.0 85.2,49.5 86.5,45.1 87.7,43.8 88.9,47.9 90.2,49.3 91.4,47.3 92.6,42.2 93.9,43.8 95.1,48.9 96.3,47.9 97.6,49.0 98.8,49.3 100.1,43.4 101.3,48.3 102.5,45.2 103.8,46.1 105.0,48.1 106.2,43.7 107.5,48.5 108.7,44.4 109.9,48.5 111.2,46.1 112.4,47.7 113.7,47.2 114.9,41.6 116.1,42.9 117.4,46.8 118.6,42.2 119.8,47.5 121.1,46.0 122.3,42.3 123.5,44.0 124.8,48.3 126.0,41.1 127.3,47.3 128.5,46.9 129.7,42.8 131.0,46.3 132.2,46.5 133.4,48.2 134.7,48.1 135.9,44.1 137.1,46.8 138.4,43.9 139.6,45.7 140.8,45.0 142.1,40.9 143.3,44.7 144.6,43.9 145.8,41.6 147.0,47.0 148.3,47.2 149.5,41.1 150.7,41.8 152.0,46.3 153.2,46.8 154.4,42.4 155.7,40.7 156.9,46.6 158.2,40.6 159.4,41.1 160.6,43.3 161.9,44.7 163.1,47.2 164.3,47.7 165.6,40.3 166.8,46.0 168.0,42.3 169.3,45.8 170.5,41.2 171.8,43.0 173.0,45.4 174.2,46.3 175.5,41.9 176.7,47.1 177.9,45.8 179.2,43.1 180.4,40.7 181.6,42.6 182.9,45.3 184.1,40.1 185.3,45.8 186.6,47.3 187.8,45.2 189.1,43.8 190.3,46.8 191.5,45.9 192.8,44.3 194.0,42.6 195.2,46.1 196.5,44.2 197.7,40.0 198.9,39.2 200.2,41.8 201.4,41.5 202.7,42.3 203.9,45.8 205.1,46.6 206.4,46.7 207.6,39.6 208.8,41.2 210.1,39.1 211.3,46.6 212.5,41.6 213.8,42.8 215.0,40.8 216.3,44.0 217.5,38.6 218.7,45.9 220.0,42.1 221.2,40.6 222.4,39.2 223.7,40.5 224.9,40.7 226.1,40.0 227.4,39.0 228.6,43.5 229.8,40.8 231.1,39.0 232.3,39.2 233.6,42.8 234.8,39.8 236.0,39.2 237.3,41.5 238.5,41.0 239.7,42.9 241.0,41.3 242.2,41.0 243.4,45.2 244.7,40.7 245.9,37.9 247.2,38.7 248.4,39.9 249.6,42.6 250.9,39.8 252.1,41.0 253.3,42.1 254.6,38.9 255.8,44.9 257.0,39.5 258.3,45.2 259.5,40.6 260.8,41.6 262.0,43.5 263.2,39.7 264.5,41.3 265.7,40.4 266.9,37.9 268.2,43.2 269.4,45.1 270.6,42.7 271.9,39.7 273.1,43.4 274.3,43.7 275.6,37.8 276.8,39.7 278.1,41.4 279.3,37.8 280.5,42.3 281.8,39.5 283.0,43.2 284.2,41.3 285.5,38.3 286.7,37.4 287.9,37.6 289.2,41.6 290.4,39.9 291.7,42.0 292.9,43.4 294.1,40.5 295.4,37.8 296.6,37.6 297.8,38.7 299.1,36.8 300.3,42.1 301.5,42.9 302.8,40.7 304.0,42.0 305.3,42.5 306.5,40.9 307.7,39.1 309.0,40.1 310.2,41.5 311.4,37.3 312.7,36.1 313.9,40.3 315.1,43.3 316.4,43.6 317.6,36.9 318.8,43.5 320.1,38.1 321.3,39.2 322.6,41.3 323.8,37.4 325.0,43.5 326.3,42.5 327.5,40.0 328.7,43.4 330.0,36.9 331.2,41.6 332.4,42.3 333.7,43.1 334.9,38.4 336.2,39.8 337.4,38.3 338.6,38.1 339.9,36.8 341.1,35.6 342.3,37.7 343.6,41.6 344.8,39.3 346.0,41.7 347.3,43.0 348.5,39.3 349.8,37.3 351.0,41.5 352.2,40.8 353.5,40.1 354.7,37.3 355.9,38.7 357.2,37.9 358.4,36.7 359.6,39.6 360.9,36.4 362.1,35.4 363.3,41.9 364.6,35.1 365.8,36.8 367.1,41.5 368.3,38.9 369.5,37.5 370.8,35.2 372.0,39.4 373.2,37.8 374.5,35.3 375.7,35.9 376.9,34.7 378.2,38.5 379.4,37.0 380.7,40.5 381.9,36.4 383.1,35.6 384.4,36.9 385.6,36.3" fill="none" stroke="var(--col-teal)" stroke-width="1.4"/><line x1="385.59999999999997" y1="6" x2="385.59999999999997" y2="78" stroke="var(--text-primary)" stroke-dasharray="2 2"/><text x="381.59999999999997" y="17" font-size="8" fill="var(--text-secondary)" text-anchor="end" font-family="var(--font-family)" font-weight="400">today</text><line x1="16" y1="78.5" x2="456" y2="78.5" stroke="var(--sk-line)"/><circle cx="417.28" cy="66" r="4" fill="var(--signal-warn)"/><text x="417.28" y="56" font-size="8" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">2026-12-07</text><text x="16.0" y="90" font-size="8" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2021</text><text x="78.64406779661016" y="90" font-size="8" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2022</text><text x="141.28813559322032" y="90" font-size="8" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2023</text><text x="203.93220338983048" y="90" font-size="8" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2024</text><text x="266.57627118644064" y="90" font-size="8" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2025</text><text x="329.2203389830508" y="90" font-size="8" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2026</text></svg>
-  <p class="pfb-ex"><span class="meta">The rows</span><span class="mono">2026-12-07</span> · partner · 3 rows</p>
-  <div class="pfb-read"><span class="meta">Your reading</span><button class="seg" type="button"><i class="ph ph-check"></i>Expected</button><button class="seg" type="button"><i class="ph ph-bookmark-simple"></i>Known</button><button class="seg" type="button"><i class="ph ph-flag"></i>A problem</button></div>
-</article>
-  <article class="pfb">
-  <header class="pfb-head"><i class="ph ph-key"></i><i class="ph ph-hash"></i><span class="mono">lead_count</span><small>not negative</small><span class="tone" data-tone="healthy"><i class="ph-fill ph-check-circle"></i>As expected</span></header>
-  <p class="pfb-sentence"><b>No count below 0.</b> The lowest is 1, the highest 412.</p>
-  <svg class="mini" viewBox="0 0 470 96" role="img" aria-label="How many rows have each lead_count, none below 0"><rect x="16" y="6" width="50" height="72" rx="4" fill="color-mix(in srgb, var(--signal-warn) 11%, transparent)"/><text x="20" y="17" font-size="8" fill="var(--signal-warn)" text-anchor="start" font-family="var(--font-family)" font-weight="500">below 0</text><text x="43.0" y="72" font-size="8" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">none</text><rect x="70.0" y="69.56756756756756" width="23.333333333333332" height="8.432432432432432" rx="2" fill="var(--col-slate)"/><rect x="95.33333333333333" y="49.89189189189189" width="23.333333333333332" height="28.10810810810811" rx="2" fill="var(--col-slate)"/><rect x="120.66666666666666" y="31.62162162162162" width="23.333333333333332" height="46.37837837837838" rx="2" fill="var(--col-slate)"/><rect x="146.0" y="26.0" width="23.333333333333332" height="52.0" rx="2" fill="var(--col-slate)"/><rect x="171.33333333333331" y="35.13513513513514" width="23.333333333333332" height="42.86486486486486" rx="2" fill="var(--col-slate)"/><rect x="196.66666666666666" y="47.08108108108108" width="23.333333333333332" height="30.91891891891892" rx="2" fill="var(--col-slate)"/><rect x="222.0" y="56.91891891891892" width="23.333333333333332" height="21.08108108108108" rx="2" fill="var(--col-slate)"/><rect x="247.33333333333331" y="63.945945945945944" width="23.333333333333332" height="14.054054054054054" rx="2" fill="var(--col-slate)"/><rect x="272.66666666666663" y="68.86486486486487" width="23.333333333333332" height="9.135135135135135" rx="2" fill="var(--col-slate)"/><rect x="298.0" y="72.37837837837837" width="23.333333333333332" height="5.621621621621622" rx="2" fill="var(--col-slate)"/><rect x="323.3333333333333" y="74.48648648648648" width="23.333333333333332" height="3.5135135135135136" rx="2" fill="var(--col-slate)"/><rect x="348.66666666666663" y="75.89189189189189" width="23.333333333333332" height="2.108108108108108" rx="2" fill="var(--col-slate)"/><rect x="374.0" y="76.5945945945946" width="23.333333333333332" height="1.4054054054054055" rx="2" fill="var(--col-slate)"/><rect x="399.3333333333333" y="77.29729729729729" width="23.333333333333332" height="0.7027027027027027" rx="2" fill="var(--col-slate)"/><rect x="424.66666666666663" y="77.29729729729729" width="23.333333333333332" height="0.7027027027027027" rx="2" fill="var(--col-slate)"/><line x1="16" y1="78.5" x2="456" y2="78.5" stroke="var(--sk-line)"/><text x="70" y="90" font-size="8" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">0</text><text x="450" y="90" font-size="8" fill="var(--text-muted)" text-anchor="end" font-family="var(--font-family)" font-weight="400">412, the highest</text></svg>
-  
-  <div class="pfb-read"><span class="meta">Your reading</span><button class="seg" type="button"><i class="ph ph-check"></i>Expected</button><button class="seg" type="button"><i class="ph ph-bookmark-simple"></i>Known</button><button class="seg" type="button"><i class="ph ph-flag"></i>A problem</button></div>
-</article>
-  <article class="pfb">
-  <header class="pfb-head"><i class="ph ph-key"></i><i class="ph ph-tag"></i><span class="mono">lead_channel</span><small>only web, app or partner</small><span class="tone" data-tone="attention"><i class="ph-fill ph-warning-circle"></i>Look at this</span></header>
-  <p class="pfb-sentence"><b>4 rows have tv</b>, which is not one of its values.</p>
-  <svg class="mini" viewBox="0 0 470 96" role="img" aria-label="The share of each lead_channel, tv not one of its values"><rect x="291.0" y="6" width="165.0" height="72" rx="4" fill="color-mix(in srgb, var(--signal-warn) 11%, transparent)"/><text x="297.0" y="17" font-size="8" fill="var(--signal-warn)" text-anchor="start" font-family="var(--font-family)" font-weight="500">not one of its values</text><rect x="16" y="28.0" width="70" height="50.0" rx="3" fill="var(--col-teal)"/><text x="51.0" y="24.0" font-size="8" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">61%</text><text x="51.0" y="90" font-size="8.5" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="112" y="55.868852459016395" width="70" height="22.131147540983605" rx="3" fill="var(--col-teal)"/><text x="147.0" y="51.868852459016395" font-size="8" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">27%</text><text x="147.0" y="90" font-size="8.5" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">app</text><rect x="208" y="68.1639344262295" width="70" height="9.836065573770492" rx="3" fill="var(--col-teal)"/><text x="243.0" y="64.1639344262295" font-size="8" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">12%</text><text x="243.0" y="90" font-size="8.5" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">partner</text><rect x="304" y="75" width="70" height="3" rx="3" fill="var(--signal-warn)"/><text x="339.0" y="71" font-size="8" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">4 rows</text><text x="339.0" y="90" font-size="8.5" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">tv</text><line x1="12" y1="78.5" x2="456" y2="78.5" stroke="var(--sk-line)"/></svg>
-  <p class="pfb-ex"><span class="meta">Where</span>lead_channel <span class="mono">tv</span> on 4 rows, all lead_source <span class="mono">partner</span>, weeks of September 2026</p>
-  <div class="pfb-read"><span class="meta">Your reading</span><button class="seg" type="button"><i class="ph ph-check"></i>Expected</button><button class="seg" type="button"><i class="ph ph-bookmark-simple"></i>Known</button><button class="seg" type="button"><i class="ph ph-flag"></i>A problem</button></div>
-</article>
-  </div>
-</section></div></div></div>
+
+  <!-- A row per field: its rules on the grey, its result in a white card. -->
+  <div class="rc-cards" id="cards"></div>
+  <button class="rc-addrow" id="addrow"><i class="ph ph-plus"></i><span></span></button>
+  <p class="rc-note"><i class="ph ph-link"></i><span><code>lead_source</code> is mapped to Lead sources: whether each value finds its row there is for Relationships hold, not this probe.</span></p>
+ </div>
 </div>
 <div style="height:90px" aria-hidden="true"></div>
 </main>
 </div>
-<div class="proto-switch" data-group="rule" role="tablist" aria-label="Prototype: adding a rule to lead_count" style="bottom:72px">Add a rule
+<div class="alert-box-backdrop" id="alertback" hidden></div>
+<div class="alert-box" id="alertbox" role="alertdialog" aria-modal="true" aria-labelledby="alertbox-title" hidden></div>
+<div class="sheet-backdrop" id="readback" hidden></div>
+<aside class="sheet rd-sheet" id="readsheet" role="dialog" aria-modal="true" aria-labelledby="readsheet-title" hidden></aside>
+<div class="cal" id="cal" role="dialog" aria-label="Choose a day" hidden></div>
+<div class="finding-pop" id="finding" role="dialog" aria-label="A finding" hidden></div>
+
+<!-- The charts of each field, as drawn in the proposal: what cannot be shaded, and the rows as an example. -->
+<template id="chart-week_start"><svg class="mini" viewBox="0 0 470 96" role="img" aria-label="Rows per week from 2021 to today, and one week after today"><rect x="385.59999999999997" y="6" width="70.40000000000003" height="72" rx="4" fill="color-mix(in srgb, var(--signal-warn) 11%, transparent)"/><text x="391.59999999999997" y="17" font-size="10" fill="var(--signal-warn)" text-anchor="start" font-family="var(--font-family)" font-weight="500">not begun yet</text><polyline points="16.0,48.4 17.2,47.5 18.5,44.5 19.7,48.2 20.9,47.8 22.2,47.1 23.4,50.3 24.7,47.7 25.9,46.7 27.1,45.4 28.4,50.9 29.6,49.2 30.8,50.9 32.1,45.1 33.3,46.0 34.5,51.2 35.8,43.6 37.0,43.7 38.3,46.2 39.5,46.4 40.7,50.1 42.0,51.2 43.2,47.0 44.4,50.8 45.7,49.7 46.9,49.2 48.1,50.9 49.4,47.4 50.6,47.5 51.8,44.3 53.1,46.8 54.3,45.8 55.6,46.9 56.8,45.6 58.0,47.2 59.3,48.6 60.5,42.8 61.7,42.8 63.0,44.0 64.2,45.0 65.4,48.1 66.7,48.8 67.9,48.3 69.2,50.0 70.4,44.4 71.6,47.3 72.9,43.7 74.1,47.3 75.3,42.7 76.6,43.6 77.8,50.3 79.0,48.6 80.3,43.0 81.5,46.5 82.8,42.4 84.0,47.0 85.2,49.5 86.5,45.1 87.7,43.8 88.9,47.9 90.2,49.3 91.4,47.3 92.6,42.2 93.9,43.8 95.1,48.9 96.3,47.9 97.6,49.0 98.8,49.3 100.1,43.4 101.3,48.3 102.5,45.2 103.8,46.1 105.0,48.1 106.2,43.7 107.5,48.5 108.7,44.4 109.9,48.5 111.2,46.1 112.4,47.7 113.7,47.2 114.9,41.6 116.1,42.9 117.4,46.8 118.6,42.2 119.8,47.5 121.1,46.0 122.3,42.3 123.5,44.0 124.8,48.3 126.0,41.1 127.3,47.3 128.5,46.9 129.7,42.8 131.0,46.3 132.2,46.5 133.4,48.2 134.7,48.1 135.9,44.1 137.1,46.8 138.4,43.9 139.6,45.7 140.8,45.0 142.1,40.9 143.3,44.7 144.6,43.9 145.8,41.6 147.0,47.0 148.3,47.2 149.5,41.1 150.7,41.8 152.0,46.3 153.2,46.8 154.4,42.4 155.7,40.7 156.9,46.6 158.2,40.6 159.4,41.1 160.6,43.3 161.9,44.7 163.1,47.2 164.3,47.7 165.6,40.3 166.8,46.0 168.0,42.3 169.3,45.8 170.5,41.2 171.8,43.0 173.0,45.4 174.2,46.3 175.5,41.9 176.7,47.1 177.9,45.8 179.2,43.1 180.4,40.7 181.6,42.6 182.9,45.3 184.1,40.1 185.3,45.8 186.6,47.3 187.8,45.2 189.1,43.8 190.3,46.8 191.5,45.9 192.8,44.3 194.0,42.6 195.2,46.1 196.5,44.2 197.7,40.0 198.9,39.2 200.2,41.8 201.4,41.5 202.7,42.3 203.9,45.8 205.1,46.6 206.4,46.7 207.6,39.6 208.8,41.2 210.1,39.1 211.3,46.6 212.5,41.6 213.8,42.8 215.0,40.8 216.3,44.0 217.5,38.6 218.7,45.9 220.0,42.1 221.2,40.6 222.4,39.2 223.7,40.5 224.9,40.7 226.1,40.0 227.4,39.0 228.6,43.5 229.8,40.8 231.1,39.0 232.3,39.2 233.6,42.8 234.8,39.8 236.0,39.2 237.3,41.5 238.5,41.0 239.7,42.9 241.0,41.3 242.2,41.0 243.4,45.2 244.7,40.7 245.9,37.9 247.2,38.7 248.4,39.9 249.6,42.6 250.9,39.8 252.1,41.0 253.3,42.1 254.6,38.9 255.8,44.9 257.0,39.5 258.3,45.2 259.5,40.6 260.8,41.6 262.0,43.5 263.2,39.7 264.5,41.3 265.7,40.4 266.9,37.9 268.2,43.2 269.4,45.1 270.6,42.7 271.9,39.7 273.1,43.4 274.3,43.7 275.6,37.8 276.8,39.7 278.1,41.4 279.3,37.8 280.5,42.3 281.8,39.5 283.0,43.2 284.2,41.3 285.5,38.3 286.7,37.4 287.9,37.6 289.2,41.6 290.4,39.9 291.7,42.0 292.9,43.4 294.1,40.5 295.4,37.8 296.6,37.6 297.8,38.7 299.1,36.8 300.3,42.1 301.5,42.9 302.8,40.7 304.0,42.0 305.3,42.5 306.5,40.9 307.7,39.1 309.0,40.1 310.2,41.5 311.4,37.3 312.7,36.1 313.9,40.3 315.1,43.3 316.4,43.6 317.6,36.9 318.8,43.5 320.1,38.1 321.3,39.2 322.6,41.3 323.8,37.4 325.0,43.5 326.3,42.5 327.5,40.0 328.7,43.4 330.0,36.9 331.2,41.6 332.4,42.3 333.7,43.1 334.9,38.4 336.2,39.8 337.4,38.3 338.6,38.1 339.9,36.8 341.1,35.6 342.3,37.7 343.6,41.6 344.8,39.3 346.0,41.7 347.3,43.0 348.5,39.3 349.8,37.3 351.0,41.5 352.2,40.8 353.5,40.1 354.7,37.3 355.9,38.7 357.2,37.9 358.4,36.7 359.6,39.6 360.9,36.4 362.1,35.4 363.3,41.9 364.6,35.1 365.8,36.8 367.1,41.5 368.3,38.9 369.5,37.5 370.8,35.2 372.0,39.4 373.2,37.8 374.5,35.3 375.7,35.9 376.9,34.7 378.2,38.5 379.4,37.0 380.7,40.5 381.9,36.4 383.1,35.6 384.4,36.9 385.6,36.3" fill="none" stroke="var(--col-teal)" stroke-width="1.4"/><line x1="385.59999999999997" y1="6" x2="385.59999999999997" y2="78" stroke="var(--text-primary)" stroke-dasharray="2 2"/><text x="381.59999999999997" y="17" font-size="10" fill="var(--text-secondary)" text-anchor="end" font-family="var(--font-family)" font-weight="400">today</text><line x1="16" y1="78.5" x2="456" y2="78.5" stroke="var(--sk-line)"/><circle class="rc-finding" data-finding="w" cx="417.28" cy="66" r="5" fill="var(--signal-warn)"><title>2026-12-07 · 3 rows</title></circle><text x="417.28" y="56" font-size="10" fill="var(--signal-warn)" text-anchor="middle" font-family="var(--font-family)" font-weight="600">2026-12-07</text><text x="16.0" y="90" font-size="10" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2021</text><text x="78.64406779661016" y="90" font-size="10" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2022</text><text x="141.28813559322032" y="90" font-size="10" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2023</text><text x="203.93220338983048" y="90" font-size="10" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2024</text><text x="266.57627118644064" y="90" font-size="10" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2025</text><text x="329.2203389830508" y="90" font-size="10" fill="var(--text-muted)" text-anchor="start" font-family="var(--font-family)" font-weight="400">2026</text></svg><p class="rc-ex"><span class="meta">The rows</span><code>2026-12-07</code> · partner · 3 rows</p></template>
+<template id="chart-lead_count"><svg class="mini" viewBox="0 0 470 96" role="img" aria-label="How many rows have each lead_count, none below 0"><rect x="16" y="6" width="50" height="72" rx="4" fill="color-mix(in srgb, var(--signal-warn) 11%, transparent)"/><text x="20" y="17" font-size="10" fill="var(--signal-warn)" text-anchor="start" font-family="var(--font-family)" font-weight="500">below 0</text><text x="43.0" y="72" font-size="10" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">none</text><rect x="70.0" y="69.56756756756756" width="23.333333333333332" height="8.432432432432432" rx="2" fill="var(--col-slate)"/><rect x="95.33333333333333" y="49.89189189189189" width="23.333333333333332" height="28.10810810810811" rx="2" fill="var(--col-slate)"/><rect x="120.66666666666666" y="31.62162162162162" width="23.333333333333332" height="46.37837837837838" rx="2" fill="var(--col-slate)"/><rect x="146.0" y="26.0" width="23.333333333333332" height="52.0" rx="2" fill="var(--col-slate)"/><rect x="171.33333333333331" y="35.13513513513514" width="23.333333333333332" height="42.86486486486486" rx="2" fill="var(--col-slate)"/><rect x="196.66666666666666" y="47.08108108108108" width="23.333333333333332" height="30.91891891891892" rx="2" fill="var(--col-slate)"/><rect x="222.0" y="56.91891891891892" width="23.333333333333332" height="21.08108108108108" rx="2" fill="var(--col-slate)"/><rect x="247.33333333333331" y="63.945945945945944" width="23.333333333333332" height="14.054054054054054" rx="2" fill="var(--col-slate)"/><rect x="272.66666666666663" y="68.86486486486487" width="23.333333333333332" height="9.135135135135135" rx="2" fill="var(--col-slate)"/><rect x="298.0" y="72.37837837837837" width="23.333333333333332" height="5.621621621621622" rx="2" fill="var(--col-slate)"/><rect x="323.3333333333333" y="74.48648648648648" width="23.333333333333332" height="3.5135135135135136" rx="2" fill="var(--col-slate)"/><rect x="348.66666666666663" y="75.89189189189189" width="23.333333333333332" height="2.108108108108108" rx="2" fill="var(--col-slate)"/><rect x="374.0" y="76.5945945945946" width="23.333333333333332" height="1.4054054054054055" rx="2" fill="var(--col-slate)"/><rect x="399.3333333333333" y="77.29729729729729" width="23.333333333333332" height="0.7027027027027027" rx="2" fill="var(--col-slate)"/><rect x="424.66666666666663" y="77.29729729729729" width="23.333333333333332" height="0.7027027027027027" rx="2" fill="var(--col-slate)"/><line x1="16" y1="78.5" x2="456" y2="78.5" stroke="var(--sk-line)"/><text x="70" y="90" font-size="10" fill="var(--text-muted)" text-anchor="middle" font-family="var(--font-family)" font-weight="400">0</text><text x="450" y="90" font-size="10" fill="var(--text-muted)" text-anchor="end" font-family="var(--font-family)" font-weight="400">412, the highest</text></svg></template>
+<template id="chart-lead_channel"><svg class="mini" viewBox="0 0 470 96" role="img" aria-label="The share of each lead_channel, tv not one of its values"><rect x="291.0" y="6" width="165.0" height="72" rx="4" fill="color-mix(in srgb, var(--signal-warn) 11%, transparent)"/><text x="297.0" y="17" font-size="10" fill="var(--signal-warn)" text-anchor="start" font-family="var(--font-family)" font-weight="500">not one of its values</text><rect x="16" y="28.0" width="70" height="50.0" rx="3" fill="var(--col-teal)"/><text x="51.0" y="24.0" font-size="10" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">61%</text><text x="51.0" y="90" font-size="10.5" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">web</text><rect x="112" y="55.868852459016395" width="70" height="22.131147540983605" rx="3" fill="var(--col-teal)"/><text x="147.0" y="51.868852459016395" font-size="10" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">27%</text><text x="147.0" y="90" font-size="10.5" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">app</text><rect x="208" y="68.1639344262295" width="70" height="9.836065573770492" rx="3" fill="var(--col-teal)"/><text x="243.0" y="64.1639344262295" font-size="10" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">12%</text><text x="243.0" y="90" font-size="10.5" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">partner</text><rect class="rc-finding" data-finding="t" x="304" y="66" width="70" height="12" rx="3" fill="transparent"><title>tv · 4 rows</title></rect><rect x="304" y="75" width="70" height="3" rx="3" fill="var(--signal-warn)"/><text x="339.0" y="71" font-size="10" fill="var(--text-primary)" text-anchor="middle" font-family="var(--font-family)" font-weight="500">4 rows</text><text x="339.0" y="90" font-size="10.5" fill="var(--text-secondary)" text-anchor="middle" font-family="var(--font-mono)" font-weight="400">tv</text><line x1="12" y1="78.5" x2="456" y2="78.5" stroke="var(--sk-line)"/></svg><p class="rc-ex"><span class="meta">Where</span>lead_channel <code>tv</code> on 4 rows, all lead_source <code>partner</code>, weeks of September 2026</p></template>
+
+<div class="proto-switch" data-group="rule" role="tablist" aria-label="Prototype: adding a rule to lead_count" style="bottom:72px;left:110px;right:auto">Add a rule
  <button class="seg on" data-target="none" role="tab" aria-selected="true">Closed</button>
  <button class="seg" data-target="menu" role="tab" aria-selected="false">The window</button>
  <button class="seg" data-target="added" role="tab" aria-selected="false">A rule added</button>
+ <button class="seg" data-target="anymenu" role="tab" aria-selected="false">Any value: the window</button>
+ <button class="seg" data-target="any" role="tab" aria-selected="false">Any value added</button>
 </div>
-<div class="proto-switch" data-group="run" role="tablist" aria-label="Prototype: before or after its first run">Run
+<div class="proto-switch" data-group="run" role="tablist" aria-label="Prototype: before or after its first run" style="left:110px;right:auto">Run
  <button class="seg on" data-target="before" role="tab" aria-selected="true">A rule to give</button>
  <button class="seg" data-target="after" role="tab" aria-selected="false">Its result</button>
 </div>
+<section class="float-win pm-win rule-win" id="rwa" role="dialog" aria-modal="false" aria-labelledby="rwa-title" data-pane-group="rule" data-pane="anymenu" hidden>
+ <div class="float-head" title="Drag to move">
+  <i class="ph ph-dots-six-vertical float-grip" aria-hidden="true"></i>
+  <i class="ph ph-list-checks" style="font-size:17px;color:var(--text-secondary)" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta">Rule of lead_channel · Impossible values</div><div class="float-title" id="rwa-title">New rule</div></div>
+  <button class="icon-btn float-fold" aria-label="Fold" aria-expanded="true"><i class="ph ph-minus"></i></button>
+  <button class="icon-btn" type="button" data-go="rule:none" aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <div class="float-body pm-body">
+  <div class="pm-form">
+   <div class="pe-row"><span class="pe-label">Field</span><div><span class="fchip"><i class="ph ph-key"></i>lead_channel</span><p class="pe-hint">The rules a text can have.</p></div></div>
+   <div class="pe-row"><span class="pe-label">Rule</span><div><div class="kind-grid" role="radiogroup" aria-label="Rule">
+    <button class="kind-opt had" type="button" role="radio" aria-checked="false" disabled title="In its list, yours to give"><i class="ph ph-check"></i>Only these values</button>
+    <button class="kind-opt on" type="button" role="radio" aria-checked="true"><i class="ph ph-asterisk"></i>Any value can be true</button>
+   </div><p class="pe-hint">Ticked: already in its list.</p></div></div>
+   <div class="pe-row"><label class="pe-label" for="rwa-why">Why</label><div><input class="rw-why" id="rwa-why" type="text" maxlength="200" placeholder="such as: an identifier from the tracker" value="Free text of the partner form: any channel a partner names can be true."><p class="pe-hint">Say why no value of it can be impossible, for whoever reads the EDA. It is its only rule, without a condition.</p></div></div>
+   <div class="pe-row"><span class="pe-label">It reads</span><div><p class="rw-reads">Any value can be true.</p><p class="pe-hint" data-any-runs>It runs with Run.</p></div></div>
+  </div>
+ </div>
+ <div class="float-foot">
+  <span style="flex:1"></span>
+  <button class="btn-quiet" type="button" data-go="rule:none">Cancel</button>
+  <button class="btn-primary" type="button" data-go="rule:any">Add the rule</button>
+ </div>
+</section>
 <section class="float-win pm-win rule-win" id="rw" role="dialog" aria-modal="false" aria-labelledby="rw-title" data-pane-group="rule" data-pane="menu" hidden>
  <div class="float-head" title="Drag to move">
   <i class="ph ph-dots-six-vertical float-grip" aria-hidden="true"></i>
@@ -429,13 +498,12 @@
     <button class="kind-opt had" type="button" role="radio" aria-checked="false" disabled title="In its list"><i class="ph ph-check"></i>Not negative</button>
     <button class="kind-opt on" type="button" role="radio" aria-checked="true"><i class="ph ph-circle"></i>Not zero</button>
     <button class="kind-opt" type="button" role="radio" aria-checked="false"><i class="ph ph-arrow-line-down"></i>Not below …</button>
-    <button class="kind-opt had" type="button" role="radio" aria-checked="false" disabled title="In its list"><i class="ph ph-check"></i>Not above …</button>
+    <button class="kind-opt had" type="button" role="radio" aria-checked="false" disabled title="In its list, yours to give"><i class="ph ph-check"></i>Not above …</button>
     <button class="kind-opt" type="button" role="radio" aria-checked="false"><i class="ph ph-number-circle-one"></i>A whole number</button>
-    <button class="kind-opt" type="button" role="radio" aria-checked="false"><i class="ph ph-code"></i>Your own, in SQL</button>
-   </div><p class="pe-hint">Ticked: already in its list. Your own: what no sentence says, the Data Team writes in SQL, kept in the EDA, never in dbt; you ask them with a Message.</p></div></div>
+   </div><p class="pe-hint">Ticked: already in its list.</p></div></div>
    <div class="pe-row"><span class="pe-label">Condition</span><div class="pe-opts">
     <label><input type="radio" name="rw-cond">None</label>
-    <label><input type="radio" name="rw-cond" checked><select><option>unless</option><option>only when</option></select><select><option>lead_source</option><option>lead_channel</option><option>week_start</option></select>is<select><option>partner</option><option>website</option><option>app</option></select></label>
+    <label><input type="radio" name="rw-cond" checked><select aria-label="Unless or only when"><option>unless</option><option>only when</option></select><select aria-label="The field"><option>lead_source</option><option>lead_channel</option><option>week_start</option></select>is<select aria-label="The value"><option>partner</option><option>website</option><option>app</option></select></label>
    </div></div>
    <div class="pe-row"><span class="pe-label">It reads</span><div><p class="rw-reads">Not zero, unless lead_source is partner.</p><p class="pe-hint">It runs with Run again; Impossible values stays complete.</p></div></div>
   </div>
@@ -450,23 +518,572 @@
 <script src="app.js"></script>
 <script>
 {
-  // One form per state, folded once it has run; the drawing comes in once, again on Replay
-  const grids = [...document.querySelectorAll('.pd-grid')];
-  grids.forEach(grid => {
-    const fold = on => { grid.classList.toggle('folded', on); grid.querySelector('.pd-fold').setAttribute('aria-expanded', String(!on)); };
-    grid.querySelector('.pd-fold').addEventListener('click', () => fold(true));
-    grid.querySelector('.pd-unfold').addEventListener('click', () => { fold(false); play(grid); });
+
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const PROBES = ['daterange', 'grain', 'volume', 'distribution', 'disguised'];
+  const NAMES = { impossible: 'Impossible values', daterange: 'Date range', grain: 'The Grain holds', volume: 'Volume over time, with empty periods', distribution: 'Distribution of numbers', disguised: 'Disguised nulls' };
+  const probe = 'impossible';
+  // Before its first run (the default) or after it; the rule added to lead_count, its window open or not; and Any value
+  // can be true on lead_channel, its window open or added (DEC-ED-57).
+  let notRun = params.get('run') !== 'after';
+  let ruleState = ['menu', 'added', 'anymenu', 'any'].includes(params.get('rule')) ? params.get('rule') : 'none';
+  const WHY = 'Free text of the partner form: any channel a partner names can be true.';
+  document.getElementById('title').textContent = NAMES[probe];
+
+  // A card: its title, chart, numbers, conclusion, and its state: open, read (with the reading) or nothing to read.
+  const timeline = (from, to, gap, labels) => `<div class="rc-timeline"><span class="span" style="left:${from}%;width:${to - from}%"></span>${gap ? `<span class="gap" style="left:${gap[0]}%;width:${gap[1] - gap[0]}%"></span>` : ''}<span class="today" style="left:97%"></span>${labels.map(([t, x, c]) => `<span class="lbl ${c || ''}" style="left:${x}%">${t}</span>`).join('')}</div>`;
+  const bars = (vals, labels, warnFrom) => { const max = Math.max(...vals); return `<div class="rc-bars">${vals.map((v, i) => `<div><i class="${i >= warnFrom ? 'warn' : ''}" style="height:${Math.max(2, (v / max) * 86)}%"></i>${labels[i]}</div>`).join('')}</div>`; };
+  const spark = (hole) => {
+    const pts = []; for (let i = 0; i <= 60; i++) { if (hole && i >= 38 && i <= 39) continue; const y = 60 - 22 * Math.sin(i / 6) - (i % 7 === 3 ? 8 : 0) - i * 0.3; pts.push(`${(i / 60) * 100},${y}`); }
+    const split = hole ? [pts.slice(0, 38).join(' '), pts.slice(38).join(' ')] : [pts.join(' ')];
+    return `<svg class="rc-spark" viewBox="0 0 100 90" preserveAspectRatio="none">${hole ? '<rect class="hole" x="62.5" y="0" width="3.3" height="80"/>' : ''}${split.map((s) => `<polyline class="line" vector-effect="non-scaling-stroke" points="${s}"/>`).join('')}</svg><div class="rc-legend"><span>leads per week</span>${hole ? '<span class="w">a week without rows</span>' : ''}</div>`;
+  };
+  const histogram = (vals) => { const max = Math.max(...vals); return `<div class="rc-bars">${vals.map((v, i) => `<div><i style="height:${Math.max(2, (v / max) * 86)}%"></i>${i * 20}</div>`).join('')}</div><div class="rc-legend"><span>rows per value, in bins of 20</span></div>`; };
+  const stack = (share, chips) => `<div class="rc-stack">${share ? `<i style="width:${Math.max(share, 1.5)}%"></i>` : ''}</div>${chips.length ? `<div class="rc-chips">${chips.map((c) => `<span class="rc-chip">${c}</span>`).join('')}</div>` : ''}<div class="rc-legend"><span>says something</span><span class="w">says nothing</span></div>`;
+
+  const chartOf = (field) => document.getElementById('chart-' + field).innerHTML;
+  const DATA = {
+    tone: 'Look at this',
+    conclusion: '<b>2 of its 3 fields have impossible values</b>: a week that has not begun yet in <b>week_start</b>, and <b>tv</b> in <b>lead_channel</b>. <b>lead_count</b> is as expected.',
+    cards: [
+      { title: ['week_start'], what: 'a date · its period is a week', needed: 'a Key Field', state: 'open', ask: 'A week that has not begun yet. What is it?',
+        chart: chartOf('week_start'),
+        nums: [['Weeks', '310'], ['After today', '1', 'warn'], ['Rows in it', '3', 'warn'], ['Not on a Monday', '0'], ['First week', '4 Jan 2021'], ['Last week', '7 Dec 2026', 'warn']],
+        conclusion: '<b>1 week starts after today</b>: 2026-12-07, on 3 rows, all lead_source partner. Every week starts on a Monday.' },
+      { title: ['lead_count'], what: 'a number · adds up', needed: 'a Key Field', state: 'nothing', ask: 'Nothing to read: no count breaks its rules.',
+        chart: chartOf('lead_count'),
+        nums: [['Rows', '16,016'], ['Below 0', '0'], ['Lowest', '1'], ['Median', '38'], ['Highest', '412']],
+        conclusion: '<b>No count below 0.</b> The lowest is 1, the highest 412. Whether 412 can be, only you can say, with Not above.' },
+      { title: ['lead_channel'], what: 'a category', needed: 'a Key Field', state: 'open', ask: 'tv is not one of its values. What is it?',
+        chart: chartOf('lead_channel'),
+        nums: [['Values found', '4'], ['It may have', '3'], ['Not one of them', 'tv', 'warn'], ['Rows with tv', '4', 'warn'], ['Empty', '0 · in Nulls']],
+        conclusion: '<b>4 rows have tv</b>, which is not one of its values: all lead_source partner, in weeks of September 2026.' },
+    ],
+  };
+
+  // Any value can be true on lead_channel (DEC-ED-57): its card says only that no rule limits it, with the why of the
+  // Owner in place of a chart; the conclusion over the fields names it apart.
+  const FREE = { title: ['lead_channel'], what: 'a category', needed: 'a Key Field', state: 'nothing', ask: 'Nothing to read.',
+    chart: `<div class="rc-free"><i class="ph ph-asterisk"></i><span><b>Any value can be true</b><small>${WHY}</small></span></div>`,
+    nums: [['Rows', '16,016'], ['Empty', '0 · in Nulls']],
+    conclusion: '<b>No rule limits it</b>: any value can be true.' };
+  const FREE_CONCLUSION = '<b>1 of its 3 fields has impossible values</b>: a week that has not begun yet in <b>week_start</b>. <b>lead_count</b> is as expected. No rule limits <b>lead_channel</b>: any value can be true.';
+
+  // The rules of each field (DEC-ED-28, DEC-ED-30): those Data Hub fills in from its type and role, ticked, saying why;
+  // those only the Owner can give, optional; for a category, the values it may have, ticked from those Data Hub found.
+  const RULES = {
+    week_start: [
+      { on: true, name: 'Not in the future', why: 'Filled in: it is a date.' },
+      { on: true, name: 'A Monday', why: 'Filled in: its period is a week, Monday to Sunday.' },
+      { on: false, name: 'Not before', blank: 'a date', why: 'Optional, yours to give: the first week now is 4 Jan 2021.' },
+    ],
+    lead_count: [
+      { on: true, name: 'Not negative', why: 'Filled in: it adds up, so it counts.' },
+      { on: false, name: 'Not above', blank: 'a number', why: 'Optional, yours to give: the highest now is 412.' },
+    ],
+    loaded_at: [
+      { on: true, name: 'Not in the future', why: 'Filled in: it is a date.' },
+      { on: false, name: 'Not before', blank: 'a date', why: 'Optional, yours to give.' },
+    ],
+    unique_applicants: [
+      { on: true, name: 'Not negative', why: 'Filled in: it is a count.' },
+      { on: false, name: 'Not above', blank: 'a number', why: 'Optional, yours to give.' },
+    ],
+  };
+  const VALUES = [['web', '61%'], ['app', '27%'], ['partner', '12%'], ['tv', '4 rows']];
+
+  // The introduction box, the concept behind the name (DEC-ED-42), and what the row of a field offers to set.
+  const INTRO = {
+    impossible: { kicker: 'Correctness · one column · needed for 4 · Explored', concept: null, add: 'Add a field',
+      why: 'An impossible value is wrong for certain, unlike an outlier, which may be real. It skews every sum and average it is in, and often points to a fault in how the data is made.',
+      what: 'It checks every value against what can be true for its field: a week that has not begun yet, a number of leads below zero, a channel that does not exist. Each field gets its own rules.',
+      deliver: 'Per field: the rows that break its rules, how many, which values and where, with the rows as an example.' },
+    daterange: { kicker: 'Basis · the rows · needed for 4 · Explored', concept: null, add: 'Add a date',
+      why: 'A table that stopped three weeks ago looks just like one loaded this morning. Every report on it shows a calm last month, and nobody sees the load stopped.',
+      what: 'It finds the first and the last value of a date, how many periods lie between, and sets the last against today.',
+      deliver: 'Per date: from when to when the table runs, and whether its last period is today, or how far it is behind.' },
+    grain: { kicker: 'Basis · the table as a whole · needed for 4 · Explored', concept: ['Grain', '2.3.5', true], add: null,
+      why: 'If a row is not one thing, every count and sum over the table doubles up where it repeats, and nobody sees it in a total.',
+      what: 'It counts the values of the Grain, and how many of them stand on more than one row.',
+      deliver: 'Whether one row is one thing: how many Grain values repeat, on how many rows, with examples.' },
+    volume: { kicker: 'Basis · the rows · needed for 4 · Explored', concept: ['Time series', 'R1', false], add: 'Add a date',
+      why: 'A period without rows is almost always a break: tracking that stopped, a load that failed. It looks like a calm period, and every trend and comparison over it is off.',
+      what: 'It counts what comes in per period of a date, from its first period to the current one: the rows, and for an aggregate the sum of the field that adds up. It finds the periods without a single row.',
+      deliver: 'Per date: which periods are covered, with how many records, which periods have none, and how calm the volume is per 7, 14, 21 and 28 days.' },
+    distribution: { kicker: 'Weight · one column · needed for 4 · Explored', concept: ['Distribution', 'R7', false], add: 'Add a field',
+      why: 'An average alone hides the shape. When a few rows bring very much, the average lies far above what most rows bring, and a report tells a story that fits almost no row.',
+      what: 'It shows how the values of a number spread: how many rows hold small values and how many large, where the middle lies, how long the tail runs.',
+      deliver: 'Per number: where most values lie, the median against the mean, and how long its tail is.' },
+    disguised: { kicker: 'Gaps · one column · needed for 4 · Explored', concept: ['Empty, zero and unknown', '3.2.5', false], add: 'Add a field',
+      why: 'An empty value you see as missing; "unknown" counts as a value. It becomes a lead source of its own in every report, and a date in 1900 skews every average.',
+      what: 'It counts, per field, the rows that say nothing: no value at all, or a value that fills the cell but stands for nothing.',
+      deliver: 'Per field: how many rows say nothing, and which values they hide behind.' },
+  }[probe];
+  const ADDABLE = {
+    impossible: [['loaded_at', 'a day'], ['unique_applicants', 'a number · a unique count']],
+    daterange: [['created_at', 'a day'], ['updated_at', 'a day']],
+    volume: [['updated_at', 'a day']],
+    distribution: [['lead_value', 'a number'], ['days_to_first_contact', 'a number']],
+    disguised: [['lead_type', 'grouped by'], ['postcode', 'grouped by'], ['created_at', 'a day']],
+  }[probe] || [];
+  const FORMS = {
+    impossible: (c) => {
+      const f = c.title[0];
+      const rule = (r) => `<label class="rule ${r.on ? '' : 'off'}"><i class="${r.on ? 'ph-fill ph-check-square' : 'ph ph-square'}"></i><span>${r.name}${r.blank ? ` <span class="inp">${r.blank}</span>` : ''}<small>${r.why}</small></span></label>`;
+      // Only the rule of lead_count opens the window, drawn on it.
+      const add = f === 'lead_count'
+        ? `<button class="add-rule ${ruleState === 'menu' ? 'on' : ''}" type="button" data-rule-go="${ruleState === 'menu' ? 'none' : 'menu'}"><i class="ph ph-plus"></i>Add a rule</button>`
+        : '<button class="add-rule" type="button" title="The window of a rule is drawn on lead_count"><i class="ph ph-plus"></i>Add a rule</button>';
+      if (f === 'lead_channel') {
+        // Any value can be true, alone on the grey with its why: no values to tick and no Add a rule (DEC-ED-57).
+        if (ruleState === 'any') {
+          return `<div class="rules"><span class="lbl">Its rules</span><div class="rule ${notRun ? 'new' : ''}"><i class="ph-fill ph-check-square"></i><span>Any value can be true<small>${WHY}</small>${notRun ? '<small>Added by you, today. It runs with Run.</small>' : ''}</span><button class="rule-x" type="button" data-rule-go="none" aria-label="Remove Any value can be true" title="Remove Any value can be true"><i class="ph ph-trash"></i></button></div></div>`;
+        }
+        const ticked = !notRun;
+        const addAny = `<button class="add-rule ${ruleState === 'anymenu' ? 'on' : ''}" type="button" data-rule-go="${ruleState === 'anymenu' ? 'none' : 'anymenu'}"><i class="ph ph-plus"></i>Add a rule</button>`;
+        return `<div class="rules"><span class="lbl">Its rules</span><div class="rule-vals"><span>Only these values</span><small>The values Data Hub found, most first. Tick those it can have; an empty one counts in Nulls.</small>
+          <div class="vals">${VALUES.map(([v, share]) => { const on = ticked && v !== 'tv'; return `<label class="val ${on ? 'on' : ''}"><i class="${on ? 'ph-fill ph-check-square' : 'ph ph-square'}"></i><span class="code">${v}</span><small>${share}</small></label>`; }).join('')}</div></div>
+          ${ticked ? '' : '<p class="needs"><i class="ph-fill ph-warning-circle"></i><span>Tick the values lead_channel can have, or add Any value can be true. Run waits for it.</span></p>'}${addAny}</div>`;
+      }
+      // The rule added to lead_count, with its condition (DEC-ED-49).
+      const added = f === 'lead_count' && ruleState === 'added'
+        ? `<div class="rule new"><i class="ph-fill ph-check-square"></i><span>Not zero<span class="cond"><i class="ph ph-arrow-bend-down-right"></i><span class="cond-word">unless</span><span class="inp-filled">lead_source</span>is<span class="inp-filled">partner</span></span><small>Added by you, today. It runs with ${notRun ? 'Run' : 'Run again'}.</small></span><button class="rule-x" type="button" data-rule-go="none" aria-label="Remove this rule" title="Remove this rule"><i class="ph ph-trash"></i></button></div>`
+        : '';
+      return `<div class="rules"><span class="lbl">Its rules</span>${(RULES[f] || []).map(rule).join('')}${added}${add}</div>`;
+    },
+    volume: (c) => {
+      const f = c.title[0];
+      const day = f !== 'week_start';
+      return `<p class="hint unit-line">Counted per ${day ? 'day, as it says when something happened' : 'week, its period'}; the chart also gives 7, 14, 21 and 28 days, from a Monday.</p>
+        <div class="group"><span class="lbl">Counts</span>
+          <div class="check"><input type="checkbox" checked id="rows-${f}"><label for="rows-${f}" style="margin:0">Rows</label></div>
+          <div class="check"><input type="checkbox" checked id="sum-${f}"><label for="sum-${f}" style="margin:0">The sum of</label><select aria-label="The field that adds up"><option>lead_count</option></select></div>
+          ${day ? '' : '<p class="hint" style="margin-top:6px">unique_applicants, a unique count, does not add up: it would be counted per week only.</p>'}</div>
+        ${day ? `<div class="group"><span class="lbl">May be empty</span><div class="check"><input type="checkbox" ${f === 'loaded_at' ? 'checked' : ''} id="we-${f}"><label for="we-${f}" style="margin:0">Weekends</label></div><p class="hint" style="margin-top:6px">A weekend without rows is then expected, not a break.</p></div>` : ''}`;
+    },
+    distribution: (c) => `<label><span>Width of a bin</span><input type="number" value="20"></label><label><span>The tail from</span><input type="number" value="${c.title[0] === 'unique_applicants' ? 120 : 240}"></label><p class="hint">Chosen by Data Hub, round, so that about twenty bins fit; change it where the shape hides.</p>`,
+    disguised: (c) => {
+      const kind = c.title[0] === 'lead_count' ? 'number' : /week_start|_at$/.test(c.title[0]) ? 'date' : 'text';
+      const list = { number: ['-1', '999…9'], date: ['1900-01-01', '1970-01-01', '0001-01-01', '9999-12-31'], text: ['empty text', 'n/a', 'na', 'null', 'none', 'unknown', 'onbekend', '-', '?', 'tbd'] }[kind];
+      return `<span class="hint" style="display:block;margin-bottom:6px">Looks for, in a ${kind}</span><div class="lists">${list.map((v) => `<span>${v}</span>`).join('')}</div><p class="hint" style="margin-top:8px">The same list for every ${kind} of this EDA; change it here or on any of them.</p>`;
+    },
+  };
+  document.getElementById('kicker').textContent = INTRO.kicker;
+  document.getElementById('why').textContent = INTRO.why;
+  document.getElementById('what').textContent = INTRO.what;
+  document.getElementById('deliver').textContent = INTRO.deliver;
+  document.getElementById('concept').innerHTML = INTRO.concept
+    ? (INTRO.concept[2] ? `(<a href="learning-card.html" title="Learning Card ${INTRO.concept[1]}">${INTRO.concept[0]}</a><sup>ⓘ</sup>)` : `(<span title="Learning Card ${INTRO.concept[1]}, coming">${INTRO.concept[0]}</span>)`)
+    : '';
+  const addrow = document.getElementById('addrow');
+  if (INTRO.add) addrow.querySelector('span').textContent = INTRO.add; else addrow.hidden = true;
+
+  // What Known and A problem propose per field, as the Resource Card keeps it: a Known Gap with its scope (the
+  // GapForm of the Resource Card), and a pitfall (its own form, the same on the Resource Card); and which fits first.
+  const PROPOSE = {
+    week_start: { fits: 'gap',
+      gap: { text: '', period: null, fields: [], rows: { field: 'week_start', values: ['2026-12-07'] } },
+      pitfall: { text: 'week_start can hold a week that has not begun yet: count up to the current week.', fields: ['week_start'] } },
+    lead_channel: { fits: 'gap',
+      gap: { text: '', period: null, fields: [], rows: { field: 'lead_channel', values: ['tv'] } },
+      pitfall: { text: 'lead_channel tv is not a channel of its own: read it as partner.', fields: ['lead_channel'] } },
+  };
+  const EMPTY = { fits: 'gap', gap: { text: '', period: null, fields: [], rows: null }, pitfall: { text: '', fields: [] } };
+  const keyOf = (c) => c.title.join(' + ');
+  const day = (iso) => (iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+  const scopeLine = (g) => [
+    g.period ? `${g.period.from && g.period.to ? `${day(g.period.from)} – ${day(g.period.to)}` : g.period.from ? `from ${day(g.period.from)}` : `until ${day(g.period.to)}`}, on ${g.period.field}` : '',
+    g.fields && g.fields.length ? `fields ${g.fields.join(', ')}` : '',
+    g.rows ? `${g.rows.field} is ${g.rows.values.join(' or ')}` : '',
+  ].filter(Boolean).join(' · ');
+
+  // What was recorded already, for the cards that are read: the same items as on the Resource Card, its text the why.
+  const RECORDED = {
+    loaded_at: 'The nightly load failed that week, as the source was down; the Data Team caught it up on 15 Sep.',
+    lead_source: 'The CRM import writes "unknown" when a lead comes without a source, since its migration in 2024.',
+  };
+  DATA.cards.forEach((c) => {
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    c.items = { gap: null, pitfall: null };
+    if (c.reading === 'known') c.items.gap = { ...pr.gap, text: RECORDED[keyOf(c)] || '' };
+    if (c.reading === 'problem') c.items.gap = { ...pr.gap, text: RECORDED[keyOf(c)] || '', issue: true };
+    c.by = c.reading ? 'An Claes on 25 Nov' : null;
   });
+
+  // ?run=none: the EDA-Probe is added, with its fields and their settings, and has not run yet.
+  const RAN = DATA.cards.map((c) => ({ ...c }));
+  const setRun = () => { DATA.cards.forEach((c) => { const ran = ruleState === 'any' && keyOf(c) === 'lead_channel' ? FREE : RAN.find((r) => keyOf(r) === keyOf(c)); Object.assign(c, notRun || !ran ? { state: 'notrun', reading: null, by: null, items: { gap: null, pitfall: null } } : { ...ran, items: { gap: null, pitfall: null } }); }); };
+  setRun();
+
+  // Known… and A problem… end in an ellipsis: they open the sheet of a reading (DEC-UX-388).
+  const READINGS = [['expected', 'ph ph-check', 'Expected'], ['known', 'ph ph-bookmark-simple', 'Known…'], ['problem', 'ph ph-flag', 'A problem…']];
+  const LABEL = { known: 'Known', problem: 'A problem' };
+  const cardsEl = document.getElementById('cards');
+  const saved = (c) => ['gap', 'pitfall'].map((k) => (c.items || {})[k]).filter(Boolean);
+
+  function askOf(c) {
+    if (c.state === 'nothing') return `<i class="ph ph-check muted"></i><span class="muted">${c.ask}</span>`;
+    // Chosen, but nothing recorded yet: the result still waits.
+    if (c.state === 'open' && (c.reading === 'known' || c.reading === 'problem')) return `<i class="ph-fill ph-hand-pointing"></i><b>${LABEL[c.reading]}</b><span>· nothing recorded yet: ${LABEL[c.reading]}… opens it again.</span>`;
+    if (c.state === 'open') return `<i class="ph-fill ph-hand-pointing"></i><b>Your reading</b><span>${c.ask}</span>`;
+    if (c.reading === 'expected') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Expected</b><span>· read by ${c.by}</span>`;
+    if (c.reading === 'known') return `<i class="ph-fill ph-check-circle done"></i><b class="done">Known</b><span>· recorded by ${c.by}</span>`;
+    return `<i class="ph-fill ph-flag issue"></i><b class="issue">A problem</b><span>· recorded as an issue by ${c.by}, until a run again shows it fixed and it is read as Expected</span>`;
+  }
+
+  // The GapForm, the Resource Card's own (DEC-UX-390), with its parameters:
+  // - applies: the kinds that apply here, of period, fields and rows; a kind that does not apply is not offered;
+  // - locked: the parts the User may not change, each with why: shown as their value, without input or ×;
+  // - bare: without its frame and buttons, in the sheet of a reading, which has one Save.
+  // By default everything applies and nothing is locked: the Owner decides (DEC-UX-389).
+  // The date field of Data Hub (DEC-UX-393): the date as Data Hub writes it, or what an empty side means.
+  const EMPTY_SIDE = { from: 'from the start', to: 'until now' };
+  const dateField = (g, side) => {
+    const v = g.period[side];
+    return `<button type="button" class="date-field ${v ? '' : 'empty'}" data-date="${side}" aria-haspopup="dialog" aria-expanded="false" aria-label="${side === 'from' ? 'From' : 'Until'}: ${v ? day(v) : EMPTY_SIDE[side]}"><span>${v ? day(v) : EMPTY_SIDE[side]}</span><i class="ph ph-calendar-blank"></i></button>`;
+  };
+  const KINDS = [['period', 'ph-calendar-blank', 'Period'], ['fields', 'ph-columns', 'Fields'], ['rows', 'ph-rows', 'Rows']];
+  const lockOf = (why) => `<span class="locked-why"><i class="ph ph-lock-simple"></i>${why}</span>`;
+  function gapForm(g, opts = {}) {
+    const applies = opts.applies || ['period', 'fields', 'rows'];
+    const locked = opts.locked || {};
+    const has = { period: !!g.period, fields: !!(g.fields && g.fields.length), rows: !!g.rows };
+    const head = (k, icon, name, hint) => `<div class="scope-edit-head"><i class="ph ${icon}" aria-hidden="true"></i><b class="has-hint" title="${hint}">${name}</b>${locked[k] ? lockOf(locked[k]) : `<button class="icon-btn" type="button" aria-label="Remove the ${name.toLowerCase()}"><i class="ph ph-x"></i></button>`}</div>`;
+    const period = applies.includes('period') && has.period ? `<div class="scope-edit ${locked.period ? 'locked' : ''}">${head('period', 'ph-calendar-blank', 'Period', 'The time it holds for')}
+        ${locked.period ? `<p class="scope-locked">${scopeLine({ period: g.period })}</p>` : `<div class="gap-when-row"><span class="gap-when" role="tablist" aria-label="One day or a period"><button type="button" class="seg">One day</button><button type="button" class="seg on">A period</button></span><span class="gap-when-in">${dateField(g, 'from')}<span class="meta">until</span>${dateField(g, 'to')}</span></div>
+        <div class="gap-field"><label class="field"><span>On the date field · optional</span><span class="gap-field-pick"><select data-datefield aria-label="The date field">${['week_start', 'loaded_at'].map((f) => `<option ${f === g.period.field ? 'selected' : ''}>${f}</option>`).join('')}</select><span class="meta" data-df-note ${g.period.field === 'week_start' ? '' : 'hidden'}>the Date Field of the Resource</span></span></label></div>`}</div>` : '';
+    const fields = applies.includes('fields') && has.fields ? `<div class="scope-edit ${locked.fields ? 'locked' : ''}">${head('fields', 'ph-columns', 'Fields', 'The fields that are empty or unreliable where it holds')}
+        ${locked.fields ? `<p class="scope-locked">${g.fields.map((f) => `<span class="code">${f}</span>`).join('')}</p>` : `<div class="value-chips">${g.fields.map((f) => `<span class="code">${f}<button type="button" aria-label="Remove ${f}">×</button></span>`).join('')}<select aria-label="Add a field"><option>+ Add a field</option><option>lead_source</option><option>lead_count</option></select></div>`}</div>` : '';
+    const rows = applies.includes('rows') && has.rows ? `<div class="scope-edit ${locked.rows ? 'locked' : ''}">${head('rows', 'ph-rows', 'Rows', 'The rows it holds for: where a field has these values, or is empty')}
+        ${locked.rows ? `<p class="scope-locked">${scopeLine({ rows: g.rows })}</p>` : `<div class="scope-row"><label class="field"><span>Field</span><select><option>${g.rows.field}</option></select></label><label class="field"><span>Is</span><select><option>one of</option><option>empty</option></select></label><div class="field"><span>Values</span><div class="value-chips">${g.rows.values.map((v) => `<span class="code">${v}<button type="button" aria-label="Remove ${v}">×</button></span>`).join('')}<input type="text" aria-label="Add a value" placeholder="Add a value"></div></div></div>`}</div>` : '';
+    // Only what can still be added, never greyed (DEC-UX-398): an added kind is its block, removed with its ×.
+    const offered = KINDS.filter(([k]) => applies.includes(k) && !locked[k] && !has[k]);
+    const add = offered.length ? `<div class="scope-add"><span class="meta">Narrow it down</span>${offered.map(([k, icon, name]) => `<button class="btn-quiet outline sm" type="button"><i class="ph ph-plus"></i>${name}</button>`).join('')}</div>` : '';
+    // The text asks for the why: the what is in its scope, filled in by Data Hub (DEC-UX-392). Without a scope, the
+    // text says the what as well.
+    const scoped = has.period || has.fields || has.rows;
+    const ask = scoped ? 'Why, and what you know about it' : 'What is missing, and why';
+    const hint = scoped ? 'Why is it so? What happened, will it come back, what to do about it.' : 'What is missing or holds only in part, and why.';
+    const text = locked.text ? `<div class="field"><span>${ask} ${lockOf(locked.text)}</span><p class="text-locked">${g.text}</p></div>`
+      : `<label class="field"><span>${ask}</span><textarea rows="2" placeholder="${hint}">${g.text}</textarea></label>`;
+    const foot = opts.bare ? '' : `<div class="gap-form-foot"><span class="meta">Goes into the history, with your name.</span><button class="btn-quiet" type="button">Cancel</button><button class="btn-primary sm" type="button">Save</button></div>`;
+    return `<div class="gap-form ${opts.bare ? 'bare' : ''}">${text}${add}${period}${fields}${rows}${foot}</div>`;
+  }
+  // The form of a pitfall, the Resource Card's own: its text alone (DEC-ED-41).
+  function pitfallForm(p, opts = {}) {
+    return `<div class="gap-form ${opts.bare ? 'bare' : ''}"><label class="field"><span class="has-hint" title="About how the data is read, never which rows: rows that are missing or wrong are a Known Gap.">How it is easily misread, and what to do instead</span><textarea rows="2">${p.text}</textarea></label>
+</div>`;
+  }
+  // The prototype shows the parameters: ?only=period,rows offers only those kinds; ?lock=fields locks the fields, as an
+  // EDA-Probe could, its field being the one it looked at.
+  const ONLY = params.get('only') ? params.get('only').split(',') : null;
+  const LOCK = Object.fromEntries((params.get('lock') || '').split(',').filter(Boolean).map((k) => [k, k === 'text' ? 'written by Data Hub' : 'set by this EDA-Probe']));
+  // The sheet of a reading: what it is about, then a Known Gap and a pitfall, each a box to tick that opens the form of
+  // the Resource Card, filled in from the result or with what was recorded; one Save for both.
+  const sheet = document.getElementById('readsheet');
+  const sheetBack = document.getElementById('readback');
+  function sheetSection(c, i, kind, reading) {
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    const item = c.items[kind];
+    const ticked = sheet.dataset.ticks.split(',').includes(kind);
+    const name = kind === 'gap' ? 'Known Gap' : 'Pitfall';
+    const hint = kind === 'gap' ? 'what is missing in the data' : 'how the data is easily misread';
+    const fits = pr.fits === kind ? '<span class="rc-fits">fits this EDA-Probe</span>' : '';
+    const badge = reading === 'problem' ? '<span class="rc-badge issue">Issue</span>' : '';
+    return `<section class="rd-sec" data-kind="${kind}">
+        <label class="rd-sec-head"><input type="checkbox" data-tick="${kind}" ${ticked ? 'checked' : ''}>${badge}<b>${name}</b><small>${hint}</small>${fits}</label>
+        ${ticked ? (kind === 'gap' ? gapForm(item || c.items.gapDraft || pr.gap, { bare: true, applies: ONLY, locked: LOCK }) : pitfallForm(item || pr.pitfall, { bare: true })) : ''}
+      </section>`;
+  }
+  function drawSheet() {
+    const i = Number(sheet.dataset.row);
+    const c = DATA.cards[i];
+    const reading = sheet.dataset.reading;
+    const problem = reading === 'problem';
+    const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
+    sheet.innerHTML = `<div class="rd-kicker">${problem ? '<i class="ph-fill ph-flag issue"></i>' : '<i class="ph ph-bookmark-simple"></i>'}${LABEL[reading]} · <code>${keyOf(c)}</code> · ${NAMES[probe]}</div>
+      <h2 id="readsheet-title">${problem ? 'Record the problem, as an issue' : 'Record what is known'}</h2>
+      <p class="rd-result">${c.conclusion}</p>
+      <p class="rd-lead">${problem
+        ? 'Tick what it is: a Known Gap, a pitfall or both, each marked as an <b>issue</b>. It goes with Weekly lead volume everywhere it is used, until a run again shows it fixed and the Owner or the Data Team reads it as Expected. The Data Team gets a Signal.'
+        : 'Tick what it is: a Known Gap, a pitfall or both, filled in from the result. Each is the same item as on the Resource Card: a change on either side shows on both.'}</p>
+      <div class="rd-body">${sheetSection(c, i, 'gap', reading)}${sheetSection(c, i, 'pitfall', reading)}</div>
+      <div class="sheet-foot"><p>Goes into the history, with your name; on the Resource Card, linked to ${NAMES[probe]} · ${keyOf(c)}.</p><button class="btn-quiet" data-sheet="cancel">Cancel</button><button class="btn-primary" data-sheet="save" ${any ? '' : 'disabled'}>Save</button></div>`;
+  }
+  // Known… or A problem… selects the reading and opens the sheet; chosen already, it only opens it.
+  function openSheet(i, reading) {
+    const c = DATA.cards[i];
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    const has = Object.entries(c.items).filter(([, it]) => it).map(([k]) => k);
+    Object.assign(sheet.dataset, { row: i, reading, ticks: (has.length ? has : [pr.fits]).join(',') });
+    drawSheet();
+    canSave();
+    sheet.hidden = false; sheetBack.hidden = false;
+    (sheet.querySelector('textarea') || sheet.querySelector('input'))?.focus();
+  }
+  // Closing drops a draft of dates that was not saved.
+  const closeSheet = () => { const c = DATA.cards[Number(sheet.dataset.row)]; if (c && c.items) delete c.items.gapDraft; sheet.hidden = true; sheetBack.hidden = true; render(); };
+  // The mark of the Date Field of the Resource follows the field chosen.
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-datefield]')) return;
+    e.target.parentElement.querySelector('[data-df-note]').hidden = e.target.value !== 'week_start';
+  });
+  const canSave = () => {
+    const empty = [...sheet.querySelectorAll('.rd-sec textarea')].some((t) => !t.value.trim());
+    const any = sheet.dataset.ticks.split(',').filter(Boolean).length;
+    const save = sheet.querySelector('[data-sheet="save"]');
+    save.disabled = !any || empty;
+    sheet.querySelector('.sheet-foot p').textContent = empty ? 'Write why it is so, then Save.' : `Goes into the history, with your name; on the Resource Card, linked to ${NAMES[probe]} · ${keyOf(DATA.cards[Number(sheet.dataset.row)])}.`;
+  };
+  sheet.addEventListener('input', canSave);
+  sheet.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-tick]')) return;
+    const ticks = new Set(sheet.dataset.ticks.split(',').filter(Boolean));
+    if (e.target.checked) ticks.add(e.target.dataset.tick); else ticks.delete(e.target.dataset.tick);
+    sheet.dataset.ticks = [...ticks].join(',');
+    drawSheet();
+    canSave();
+  });
+  sheet.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-sheet]');
+    if (!b) return;
+    if (b.dataset.sheet === 'save') {
+      const c = DATA.cards[Number(sheet.dataset.row)];
+      const pr = PROPOSE[keyOf(c)] || EMPTY;
+      const ticks = sheet.dataset.ticks.split(',').filter(Boolean);
+      ['gap', 'pitfall'].forEach((k) => {
+        const sec = sheet.querySelector(`[data-kind="${k}"] textarea, [data-kind="${k}"] .text-locked`);
+        c.items[k] = ticks.includes(k) ? { ...(c.items[k] || (k === 'gap' && c.items.gapDraft) || pr[k]), text: (sec.value ?? sec.textContent).trim(), issue: sheet.dataset.reading === 'problem' } : null;
+      });
+      Object.assign(c, { reading: sheet.dataset.reading, state: 'read', by: 'An Claes on 2 Dec' });
+    }
+    closeSheet();
+  });
+  sheetBack.addEventListener('click', closeSheet);
+  // The calendar of the date field: Monday first, the month in words, the chosen day and the period between marked;
+  // its foot empties the side, which then means from the start or until now, or takes today.
+  const cal = document.getElementById('cal');
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const iso = (d) => d.toISOString().slice(0, 10);
+  let calAt = null;
+  function drawCal() {
+    const { g, side, month } = calAt;
+    const first = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth(), 1));
+    const start = new Date(first); start.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));
+    const days = Array.from({ length: 42 }, (_, n) => { const d = new Date(start); d.setUTCDate(start.getUTCDate() + n); return d; });
+    const [from, to] = [g.period.from, g.period.to];
+    cal.innerHTML = `<div class="cal-head"><button type="button" data-cal="prev" aria-label="The month before"><i class="ph ph-caret-left"></i></button><b>${MONTHS[first.getUTCMonth()]} ${first.getUTCFullYear()}</b><button type="button" data-cal="next" aria-label="The month after"><i class="ph ph-caret-right"></i></button></div>
+      <div class="cal-grid">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((w) => `<span class="wd">${w}</span>`).join('')}${days.map((d) => {
+        const v = iso(d);
+        const cls = [d.getUTCMonth() !== first.getUTCMonth() ? 'out' : '', v === '2026-12-02' ? 'today' : '', v === g.period[side] ? 'on' : '', from && to && v > from && v < to ? 'in' : ''].join(' ');
+        return `<button type="button" class="${cls}" data-cal-day="${v}">${d.getUTCDate()}</button>`;
+      }).join('')}</div>
+      <div class="cal-foot"><button type="button" data-cal="empty">${side === 'from' ? 'From the start' : 'Until now'}</button><button type="button" class="end" data-cal="today">Today</button></div>`;
+  }
+  function openCal(btn, g) {
+    const side = btn.dataset.date;
+    const v = g.period[side] || (side === 'from' ? g.period.to : g.period.from) || '2026-12-02';
+    calAt = { g, side, btn, month: new Date(v + 'T00:00:00Z') };
+    drawCal();
+    const r = btn.getBoundingClientRect();
+    cal.style.left = `${Math.min(r.left, innerWidth - 290)}px`;
+    cal.style.top = `${r.bottom + 6}px`;
+    cal.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+  }
+  const closeCal = () => { if (calAt) calAt.btn.setAttribute('aria-expanded', 'false'); cal.hidden = true; calAt = null; };
+  cal.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || !calAt) return;
+    const { g, side, btn } = calAt;
+    const set = (v) => {
+      g.period[side] = v;
+      btn.outerHTML = dateField(g, side);
+      closeCal();
+    };
+    if (b.dataset.calDay) return set(b.dataset.calDay);
+    if (b.dataset.cal === 'empty') return set('');
+    if (b.dataset.cal === 'today') return set('2026-12-02');
+    calAt.month.setUTCMonth(calAt.month.getUTCMonth() + (b.dataset.cal === 'prev' ? -1 : 1));
+    drawCal();
+  });
+  // A click beside the calendar closes it; its own buttons are redrawn, so the path of the click is what counts.
+  document.addEventListener('click', (e) => { if (calAt && !e.composedPath().some((n) => n === cal || (n.dataset && n.dataset.date))) closeCal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && calAt) { e.stopImmediatePropagation(); closeCal(); } }, true);
+  sheet.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-date]');
+    if (!btn) return;
+    const c = DATA.cards[Number(sheet.dataset.row)];
+    const pr = PROPOSE[keyOf(c)] || EMPTY;
+    if (!c.items.gap) c.items.gapDraft = c.items.gapDraft || JSON.parse(JSON.stringify(pr.gap));
+    openCal(btn, c.items.gap || c.items.gapDraft);
+  });
+
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) closeSheet(); });
+  function madeOf(c) {
+    if (!saved(c).length) return '';
+    return `<div class="rc-made">${['gap', 'pitfall'].map((k) => [k, c.items[k]]).filter(([, it]) => it).map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}${kind === 'gap' && scopeLine(it) ? ` <small>${scopeLine(it)}</small>` : ''}</span><a href="#">On the Resource Card</a></div>`).join('')}</div>`;
+  }
+  function render() {
+    const open = DATA.cards.filter((c) => c.state === 'open').length;
+    const issues = DATA.cards.filter((c) => c.reading === 'problem').length;
+    const notrun = DATA.cards.filter((c) => c.state === 'notrun').length;
+    const never = notrun === DATA.cards.length;
+    const fields = DATA.cards.map((c) => `<b>${keyOf(c)}</b>`);
+    const list = fields.length > 1 ? `${fields.slice(0, -1).join(', ')} and ${fields[fields.length - 1]}` : fields[0];
+    document.getElementById('tone').textContent = never ? 'Not run yet' : DATA.tone;
+    document.getElementById('conclusion').innerHTML = !DATA.cards.length ? `${INTRO.add} to run it on.` : never ? `Run it to see what it finds${probe === 'grain' ? ' for the Grain' : ''}: ${list}.` : ruleState === 'any' ? FREE_CONCLUSION : DATA.conclusion;
+    const noRule = never && ruleState !== 'any' && DATA.cards.some((c) => c.title[0] === 'lead_channel');
+    document.getElementById('waiting').innerHTML = never
+      ? 'It reads these fields over the whole history, about 1 MB, so it runs without approval.' + (noRule ? ' <b>It waits until every field has a rule: tick the values of lead_channel.</b>' : '')
+      : (open ? `<b>${open} result${open > 1 ? 's wait' : ' waits'} for your reading.</b>` : 'Every result is read.') + (issues ? ` ${issues} issue with the Data Team.` : '')
+        + (notrun ? ` ${notrun} field${notrun > 1 ? 's' : ''} not run yet: Run again runs ${notrun > 1 ? 'them' : 'it'}.` : '')
+        + (!never && ruleState === 'added' ? ' A rule added to lead_count runs with Run again.' : '');
+    document.getElementById('runright').innerHTML = never
+      ? (noRule ? '<span class="meta waits">Waits until every field has a rule</span><button class="btn-primary" disabled aria-disabled="true"><i class="ph-fill ph-play"></i> Run</button>'
+        : `<span class="meta">Adds it to the EDA and runs it</span><button class="btn-primary" ${DATA.cards.length ? '' : 'disabled'}><i class="ph-fill ph-play"></i> Run</button>`)
+      : `<span class="meta">Ran today, 11:05 by An Claes · read 1 MB</span><a class="btn-quiet outline rc-q-all" href="query.html?from=eda&amp;q=all"><i class="ph ph-terminal-window"></i>Open in Query</a><button class="btn-primary"><i class="ph-fill ph-play"></i> Run again</button>`;
+    addrow.hidden = !INTRO.add || !ADDABLE.some(([f]) => !DATA.cards.map(keyOf).includes(f));
+    cardsEl.innerHTML = DATA.cards.map((c, i) => {
+      const chosen = c.reading;
+      const buttons = c.state === 'nothing' ? '' : `<div class="rc-readings" role="group" aria-label="Your reading">${READINGS.map(([k, icon, label]) => `<button class="rc-reading ${chosen === k ? 'on' : ''}" aria-pressed="${chosen === k}" ${k === 'expected' ? '' : 'aria-haspopup="dialog"'} data-read="${i}:${k}"><i class="${icon}"></i>${label}</button>`).join('')}</div>`;
+      const form = FORMS[probe] ? FORMS[probe](c) : null;
+      // The Grain is the Resource's own: its row cannot be removed here.
+      const x = probe === 'grain' ? '' : c.needed ? `<span class="needed">needed: ${c.needed}</span>` : `<button class="rc-row-x" data-ask-remove="${i}" aria-haspopup="dialog" aria-label="Remove ${keyOf(c)} from this EDA-Probe" title="Remove this field"><i class="ph ph-x"></i></button>`;
+      const taken = DATA.cards.filter((o) => o !== c).map(keyOf);
+      const name = c.added
+        ? `<select class="rc-pick" data-pick="${i}" aria-label="The field">${ADDABLE.filter(([f]) => !taken.includes(f)).map(([f]) => `<option ${f === c.title[0] ? 'selected' : ''}>${f}</option>`).join('')}</select>`
+        : c.title.map((t) => `<code>${t}</code>`).join('<span class="plus">+</span>');
+      // Open in Query, for this field (DEC-ED-45): beside Remove, once it has run.
+      const qb = c.state === 'notrun' ? '' : `<a class="rc-row-q" href="query.html?from=eda&amp;q=field" title="Open in Query" aria-label="Open ${keyOf(c)} in Query"><i class="ph ph-terminal-window"></i></a>`;
+      const head = `<div class="rc-row-head">${name}<small>${c.what}</small><span class="rc-row-tools">${c.needed ? x + qb : qb + x}</span></div>`;
+      if (c.state === 'notrun') {
+        const empty = `<section class="rc-card rc-notrun" aria-label="${keyOf(c)}, not run yet"><p>Not run yet: its result comes here once it runs.</p></section>`;
+        return `<div class="rc-row ${form ? 'with-form' : ''}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}${empty}</div></div>`;
+      }
+      return `<div class="rc-row ${form ? 'with-form' : ''} ${c.state === 'open' ? 'open' : ''}" data-row="${i}">${head}<div class="rc-row-body">${form ? `<div class="rc-form">${form}</div>` : ''}<section class="rc-card" aria-label="${keyOf(c)}">
+        <div class="rc-card-body"><div class="rc-chart">${c.chart}</div><table class="rc-nums">${c.nums.map(([k, v, w]) => `<tr><th>${k}</th><td class="${w || ''}">${v}</td></tr>`).join('')}</table></div>
+        <div class="rc-rule"></div>
+        <p class="rc-card-conclusion">${c.conclusion}</p>
+        <div class="rc-card-foot"><div class="rc-ask">${askOf(c)}</div>${buttons}</div>
+        ${madeOf(c)}
+      </section></div></div>`;
+    }).join('');
+    // The unit chosen on a chart stays when the page draws again.
+    DATA.cards.forEach((c, i) => {
+      const row = cardsEl.querySelector(`[data-row="${i}"]`);
+      if (!row) return;
+      row.querySelectorAll('.vb-calm').forEach((v) => { v.classList.toggle('open', !!c.calmOpen); v.querySelector('.calm-toggle').setAttribute('aria-expanded', String(!!c.calmOpen)); });
+      if (!c.unit) return;
+      row.querySelectorAll('.unit .seg').forEach((b) => b.classList.toggle('on', b.dataset.target === c.unit));
+      row.querySelectorAll('[data-unit-pane]').forEach((p) => { p.hidden = p.dataset.pane !== c.unit; });
+    });
+  }
+  const at = (v) => { const [i, k] = v.split(':'); return [DATA.cards[Number(i)], k, Number(i)]; };
+  cardsEl.addEventListener('click', (e) => {
+    const t = (sel) => e.target.closest(sel);
+    if (t('[data-read]')) {
+      const [c, k, i] = at(t('[data-read]').dataset.read);
+      if (k === 'expected') { Object.assign(c, { reading: 'expected', state: 'read', items: { gap: null, pitfall: null }, by: 'An Claes on 2 Dec' }); return render(); }
+      // Known… and A problem… select and open; chosen already, they only open. Until something is saved, it waits.
+      // Switching between Known and A problem on what was recorded marks it as an issue, or no longer, at once.
+      if (c.reading !== k) { c.reading = k; if (!saved(c).length) c.state = 'open'; else Object.values(c.items).forEach((it) => { if (it) it.issue = k === 'problem'; }); render(); }
+      return openSheet(i, k);
+    }
+    if (t('.calm-toggle')) { const c = DATA.cards[Number(t('.rc-row').dataset.row)]; c.calmOpen = !c.calmOpen; return render(); }
+    if (t('.unit .seg')) { const row = t('.rc-row'); DATA.cards[Number(row.dataset.row)].unit = t('.unit .seg').dataset.target; return render(); }
+    if (t('[data-ask-remove]')) return askRemove(Number(t('[data-ask-remove]').dataset.askRemove));
+  });
+  // Remove asks in the alert box: what goes with the field, and what was recorded from it, an issue too (DEC-ED-40).
+  const box = document.getElementById('alertbox');
+  const back = document.getElementById('alertback');
+  const closeBox = () => { box.hidden = true; back.hidden = true; };
+  function askRemove(i) {
+    const c = DATA.cards[i];
+    const items = Object.entries(c.items || {}).filter(([, it]) => it);
+    const issue = items.some(([, it]) => it.issue);
+    box.innerHTML = `<div class="alert-box-icon"><i class="ph-fill ph-trash"></i></div>
+      <h2 id="alertbox-title">Remove <code>${keyOf(c)}</code> from ${NAMES[probe]}?</h2>
+      <p>${c.state === 'notrun' ? 'It has not run yet: nothing else goes with it.' : items.length ? 'Its result goes with it, and so does what was recorded from it, on the Resource Card too:' : 'Its result goes with it.'}</p>
+      ${items.length ? `<div class="alert-box-what">${items.map(([kind, it]) => `<div>${it.issue ? '<span class="rc-badge issue">Issue</span>' : ''}<span class="rc-badge">${kind === 'gap' ? 'Known Gap' : 'Pitfall'}</span><span>${it.text}</span></div>`).join('')}</div>` : ''}
+      ${issue ? '<p>The issue ends with it. Keep the field if the issue still matters.</p>' : ''}
+      <div class="alert-box-foot"><button class="btn-quiet" data-box="cancel">Cancel</button><button class="btn-primary is-urgent" data-box="remove">Remove</button></div>`;
+    box.dataset.row = i;
+    box.hidden = false; back.hidden = false;
+    box.querySelector('[data-box="cancel"]').focus();
+  }
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-box]');
+    if (!b) return;
+    if (b.dataset.box === 'remove') { DATA.cards.splice(Number(box.dataset.row), 1); render(); }
+    closeBox();
+  });
+  back.addEventListener('click', closeBox);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !box.hidden) closeBox(); });
+  addrow.addEventListener('click', () => {
+    const free = ADDABLE.find(([f]) => !DATA.cards.map(keyOf).includes(f));
+    if (!free) return;
+    DATA.cards.push({ title: [free[0]], what: free[1], state: 'notrun', added: true, items: { gap: null, pitfall: null } });
+    render();
+  });
+  cardsEl.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-pick]')) return;
+    const c = DATA.cards[Number(e.target.dataset.pick)];
+    c.title = [e.target.value]; c.what = (ADDABLE.find(([f]) => f === e.target.value) || [, c.what])[1];
+    render();
+  });
+  render();
+  // ?sheet=known or ?sheet=problem opens the sheet on the first card that waits, as Known… or A problem… does.
+  const asked = params.get('sheet') || params.get('fold');
+  if (asked === 'known' || asked === 'problem') {
+    const i = DATA.cards.findIndex((x) => x.state === 'open');
+    if (i >= 0) { DATA.cards[i].reading = asked; render(); openSheet(i, asked); }
+  }
+
+  // The drawing comes in once, and again on Replay; still for whoever asks for less motion.
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function play(root) {
     if (still) return;
-    root.querySelectorAll('[data-a]').forEach(el => {
-      el.getAnimations().forEach(a => a.cancel());
+    root.querySelectorAll('[data-a]').forEach((el) => {
+      el.getAnimations().forEach((a) => a.cancel());
       el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 380, delay: Number(el.dataset.t), fill: 'backwards', easing: 'ease-out' });
     });
   }
-  document.querySelectorAll('.replay').forEach(b => b.addEventListener('click', () => play(b.closest('.pd-left'))));
-  grids.forEach(g => play(g));
+  document.querySelector('#drawing .replay').addEventListener('click', () => play(document.getElementById('drawing')));
+  play(document.getElementById('drawing'));
+
+  // A finding on a chart opens in Query, narrowed to it: the weeks around a period without rows, per day (DEC-ED-45).
+  const findingPop = document.getElementById('finding');
+  const FINDINGS = {
+    w: ['The week of 7 Dec 2026 · 3 rows', 'Open in Query these rows, with their lead source: where a week that has not begun comes from.'],
+    t: ['lead_channel tv · 4 rows', 'Open in Query the rows with tv, per week and lead source.'],
+  };
+  cardsEl.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-finding]');
+    if (!f) return;
+    e.stopPropagation();
+    const [title, what] = FINDINGS[f.dataset.finding];
+    findingPop.innerHTML = `<b>${title}</b><p>${what}</p><a class="btn-primary" href="query.html?from=eda&amp;q=gap"><i class="ph ph-terminal-window"></i>Open in Query</a>`;
+    const r = f.getBoundingClientRect();
+    findingPop.style.left = `${Math.min(r.right + 8, innerWidth - 316)}px`;
+    findingPop.style.top = `${Math.max(r.top, 12)}px`;
+    findingPop.hidden = false;
+  });
+  document.addEventListener('click', (e) => { if (!findingPop.hidden && !e.target.closest('#finding') && !e.target.closest('[data-finding]')) findingPop.hidden = true; });
+
+  // The switches of the prototype: before or after its first run; the rule added to lead_count, its window open or not.
+  const pick = (g, t) => document.querySelector(`[data-group="${g}"] [data-target="${t}"]`)?.click();
+  document.querySelectorAll('[data-group="run"] [data-target]').forEach((b) => b.addEventListener('click', () => { notRun = b.dataset.target === 'before'; setRun(); render(); document.querySelector('[data-any-runs]').textContent = notRun ? 'It runs with Run.' : 'It runs with Run again; Impossible values stays complete.'; }));
+  document.querySelectorAll('[data-group="rule"] [data-target]').forEach((b) => b.addEventListener('click', () => {
+    ruleState = b.dataset.target;
+    document.querySelector('[data-any-runs]').textContent = notRun ? 'It runs with Run.' : 'It runs with Run again; Impossible values stays complete.';
+    setRun();
+    render();
+  }));
+  cardsEl.addEventListener('click', (e) => { const g = e.target.closest('[data-rule-go]'); if (g) pick('rule', g.dataset.ruleGo); });
+  pick('run', notRun ? 'before' : 'after');
+  pick('rule', ruleState);
 }
 </script>
 </body>

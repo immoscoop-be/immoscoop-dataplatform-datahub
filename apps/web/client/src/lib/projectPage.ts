@@ -1,5 +1,4 @@
 import { digitOf } from './flags.js';
-import type { ProjectQuery } from './projects.js';
 
 /**
  * What the page of a Project works out from its queries (DEC-UX-285): the key of a place in its one order, what a
@@ -15,15 +14,6 @@ export function keyAt(at: number): string | null {
 export function readsOf(resources: readonly { displayName: string }[] | undefined): { first: string; more: number } | null {
   const [first] = resources ?? [];
   return first ? { first: first.displayName, more: (resources?.length ?? 1) - 1 } : null;
-}
-
-/** The last run of any query of the Project, for its line of facts. */
-export function lastRunOf(queries: readonly ProjectQuery[]): NonNullable<ProjectQuery['lastRun']> | null {
-  let last: NonNullable<ProjectQuery['lastRun']> | null = null;
-  for (const query of queries) {
-    if (query.lastRun && (!last || Date.parse(query.lastRun.startedAt) > Date.parse(last.startedAt))) last = query.lastRun;
-  }
-  return last;
 }
 
 /** The order with a query put back at the place it had, as Undo does after it was taken out (OP-UX-106). */

@@ -1,0 +1,32 @@
+/* edaV2, the result of Date range on the page of a cell (edav2-daterange.js, DEC-ED-87 to DEC-ED-92): two white frames
+   on the grey of the result pane, the dates and the last 8 weeks. */
+.dr-box { padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface-solid); min-width: 0; }
+.dr-box + .dr-box { margin-top: 12px; }
+.dr-bhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.dr-bhead h3 { margin: 0; font-size: var(--text-section); font-weight: var(--weight-semibold); }
+.dr-bright { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-left: auto; font-size: var(--text-small); }
+.dr-bright label { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.dr-bright select { font: inherit; font-size: var(--text-small); color: var(--text-primary); padding: 4px 8px; border: 1px solid var(--tint-active); border-radius: var(--radius-sm, 6px); background: var(--surface-solid); }
+/* The dates: tiles for the dates, links for the periods between them. */
+.dr-dates { display: grid; align-items: center; gap: 0 10px; margin-top: 14px; }
+.dr-tile { padding: 10px 14px 11px; border: 1px solid var(--tint-active); border-radius: var(--radius-md); background: var(--surface-sub); min-width: 0; }
+.dr-tile .meta { display: block; }
+.dr-tile b { display: block; margin: 2px 0 1px; font-size: var(--text-section); font-weight: var(--weight-semibold); }
+.dr-tile a { color: var(--text-link, var(--col-slate)); text-decoration: none; font-size: var(--text-meta); }
+.dr-link { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; text-align: center; }
+.dr-link-t { font-size: var(--text-small); font-weight: var(--weight-medium); }
+.dr-link-t.none { color: var(--text-muted); font-weight: var(--weight-regular); }
+.dr-line { align-self: stretch; height: 0; border-top: 3px solid var(--col-olive); }
+.dr-link[data-kind="before"] .dr-line { border-top: 2px dashed var(--text-muted); }
+.dr-link[data-kind="none"] .dr-line { border-top: 1px dotted var(--tint-active); }
+.dr-link button { margin-top: 4px; display: inline-flex; align-items: center; gap: 6px; }
+/* The step, in one line under the dates. */
+.dr-step { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 14px -16px 0; padding: 10px 16px 0; border-top: 1px solid var(--tint-hover); font-size: var(--text-small); }
+.dr-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--tint-hover); color: var(--text-secondary); font-size: var(--text-meta); font-weight: var(--weight-medium); }
+.dr-off { display: inline-flex; align-items: center; gap: 8px; padding: 2px 4px 2px 10px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--tone-attention) 12%, var(--surface-solid)); color: var(--tone-attention); font-size: var(--text-meta); font-weight: var(--weight-medium); }
+.dr-off button { display: inline-flex; align-items: center; gap: 4px; }
+.dr-step .dr-then { margin-left: auto; }
+/* The last 8 weeks, with the bar of a selection under it in the same frame. */
+.dr-ec { width: 100%; height: 290px; margin-top: 6px; }
+.dr-box > .c2-sel { margin: 0 -16px -14px; padding: 10px 16px 12px; }
+@media (max-width: 860px) { .dr-dates { grid-template-columns: 1fr !important; gap: 8px; } .dr-line { display: none; } }

@@ -18,7 +18,7 @@ const FACTS: JourneyFacts = {
   ],
   intendedUse: 'Weekly trends.',
   pitfalls: '',
-  knownGaps: 0,
+  notes: 0,
   reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.' },
   modelType: null,
   grain: [],
@@ -38,7 +38,7 @@ function resource(facts: JourneyFacts, published = false): ResourceDetail {
       { name: 'lead_source', dataType: 'STRING', description: '', businessDescription: '' },
     ],
     details: { modelType: 'aggregate', typeFields: [{ field: 'week_start', role: 'period' }] },
-    card: { keyFields: ['week_start'], pitfalls: '', knownGaps: [], reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.' }, dateField: null },
+    card: { keyFields: ['week_start'], pitfalls: '', notes: [], reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.' }, dateField: null },
     journey: journeyOf(facts),
   } as unknown as ResourceDetail;
 }
@@ -85,14 +85,30 @@ describe('the Flow Box of a Resource (FR-MR-20)', () => {
   });
 
   it('ends on publishing once every step is done, and is through once it is published', () => {
-    const ready = flowOf(resource({ ...FACTS, pitfalls: 'The current week is incomplete.', knownGaps: 1 } as JourneyFacts));
+    const ready = flowOf(resource({ ...FACTS, pitfalls: 'A week still grows on Monday.', notes: 1 } as JourneyFacts));
     expect(ready.now).toBe('publish');
     expect(ready.ready).toBe(true);
     expect(ready.steps.at(-1)).toMatchObject({ said: 'Every step above is done', go: 'Publish' });
     expect(ready.foot).toMatch(/^Every step required to publish is done/);
-    const published = flowOf(resource({ ...FACTS, pitfalls: 'x', knownGaps: 1, published: true } as JourneyFacts, true));
+    const published = flowOf(resource({ ...FACTS, pitfalls: 'A week still grows on Monday.', notes: 1, published: true } as JourneyFacts, true));
     expect(published.published).toBe(true);
     expect(published.now).toBeUndefined();
     expect(published.foot).toBeUndefined();
+  });
+  it('says under the step Fields how many fields colleagues will see, only while they see fewer than all and only to who may hide them (DEC-UX-433)', () => {
+    const hiding = (fields: ResourceDetail['fields'], canHideFields = true) => ({ ...resource(FACTS), fields, canHideFields }) as ResourceDetail;
+    const [week, source] = resource(FACTS).fields;
+    const fieldsOf = (one: ResourceDetail) => flowOf(one).steps.find((step) => step.id === 'fields')!;
+    const by = { by: 'Sales', at: '2026-12-08T09:00:00Z' } as unknown as NonNullable<ResourceDetail['fields'][number]['hidden']>;
+    expect(fieldsOf(hiding([week!, { ...source!, hidden: by }])).also).toBe('Visible to colleagues: 1 of 2 fields.');
+    // Every field visible: nothing to say.
+    expect(fieldsOf(hiding([week!, { ...source!, hidden: null }])).also).toBeUndefined();
+    // Any other User gets no Hidden Fields, and no line.
+    expect(fieldsOf(hiding([week!, { ...source!, hidden: by }], false)).also).toBeUndefined();
+    // The other steps never carry it.
+    expect(flowOf(hiding([week!, { ...source!, hidden: by }])).steps.filter((step) => step.also).map((step) => step.id)).toEqual(['fields']);
+    setLanguage('nl');
+    expect(fieldsOf(hiding([week!, { ...source!, hidden: by }])).also).toBe('Zichtbaar voor collega’s: 1 van 2 velden.');
+    setLanguage('en');
   });
 });

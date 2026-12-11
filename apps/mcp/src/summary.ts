@@ -1,6 +1,8 @@
-import { type GapScope, hasScope, scopeText } from '@datahub/contracts/gaps';
 import type { FieldOfType, ModelType, TypeField } from '@datahub/contracts/model-types';
 import { dateFieldOf, reliableText } from '@datahub/contracts/reliable';
+import type { Note } from '@datahub/contracts/notes';
+import { listItem } from './eda-words.js';
+import { noteLine } from './notes.js';
 import { reliableOf } from './journey.js';
 import { curate, SUMMARY, type SummaryPart, WEIGHT_MEANS, type Weight, WEIGHTS } from '@datahub/contracts/summary';
 
@@ -17,9 +19,10 @@ export interface SummaryFacts {
   card: {
     businessDescription: string;
     intendedUse: string;
+    /** One text in Markdown (DEC-RC-45). */
     pitfalls: string;
-    /** Each with where it holds, when narrowed down (FR-RC-24). */
-    knownGaps: { text: string; scope?: GapScope | null }[];
+    /** Its Notes in force, the strongest first (DEC-RC-40). */
+    notes: Note[];
     /** From its first row, or from a later day with why not earlier; null while not set (FR-RC-31). */
     reliableSince: { from: 'firstRow' | 'day'; day: string | null; why: string } | null;
     /** The Date Field chosen; null takes the one its table type gives (FR-RC-32). */
@@ -112,7 +115,7 @@ const TITLE: Record<SummaryPart, string> = {
   joins: 'What it joins',
   fields: 'Its fields',
   watchOut: 'Watch out',
-  knownGaps: 'Reliable since, Known Gaps',
+  notes: 'Reliable since, Notes',
   qa: 'Q&A of the Owner and the Data Team',
   standing: 'Where it stands',
   colleagues: 'What colleagues noted',
@@ -134,11 +137,13 @@ export function summaryParts(given: SummaryFacts): SummaryBlock[] {
     changes: given.changes ?? [],
   };
   const { card, details, storage } = facts;
+  const pitfalls = typeof card.pitfalls === 'string' ? card.pitfalls.trim() : '';
+  const notes = Array.isArray(card.notes) ? card.notes : [];
   const { qa, colleagues } = curate(facts.threads);
   const plain = (text: string): SummaryLine => ({ text });
   const item = (text: string): SummaryLine => ({ kind: 'item', text });
   const gap: SummaryLine = { text: '' };
-  // Reliable Since, read on its Date Field, stands first in the part of the Known Gaps (DEC-UX-296, FR-RC-31).
+  // Reliable Since, read on its Date Field, stands first in the part of the Notes (DEC-UX-296, FR-RC-31).
   const reliable = reliableOf(card.reliableSince);
   const dateField = dateFieldOf(card.dateField ?? null, details.modelType, details.typeFields ?? [], facts.fields.map((field) => ({ name: field.name, dataType: field.dataType ?? null })) as FieldOfType[]).field;
   const body: Record<SummaryPart, SummaryLine[]> = {
@@ -172,12 +177,13 @@ export function summaryParts(given: SummaryFacts): SummaryBlock[] {
       // A Resource that carries the identity in two fields is named once (FR-RC-09).
       .map((entry) => item(`${entry.identity} on ${entry.field}: ${[...new Set(entry.resources.map((resource) => resource.displayName))].join(', ')}`)),
     fields: facts.fields.length ? [plain(`${facts.fields.length} fields, each in \`fields\` with its type, its Business Description and its description from dbt.`)] : [],
-    watchOut: [
-      ...(card.pitfalls ? [{ kind: 'label', text: 'Pitfalls, from the Owner, in Markdown:' } as SummaryLine, { kind: 'markdown', text: card.pitfalls } as SummaryLine] : []),
-    ],
-    knownGaps: [
+    // The pitfalls as one text in Markdown (DEC-RC-45).
+    watchOut: pitfalls ? [{ kind: 'label', text: 'Pitfalls, from the Owner, in Markdown:' } as SummaryLine, { kind: 'markdown', text: pitfalls } as SummaryLine] : [],
+    // The Notes in force one item each, with their Note Code, its body nested under it (DEC-RC-42, FR-RC-47).
+    notes: [
       ...(reliable ? [plain(`Reliable since: ${reliableText(reliable, dateField).replace(/\.$/, '')}.${reliable.from === 'day' ? ' Do not read earlier data as reliable.' : ''}`)] : []),
-      ...card.knownGaps.map((known) => item(`${known.text}${hasScope(known.scope) ? ` ${scopeText(known.scope)}` : ''}`)),
+      ...(notes.length ? [{ kind: 'label', text: 'Notes in force, from the Owner Unit and the Data Team; read one in full with get_note:', shown: 'Notes in force' } as SummaryLine] : []),
+      ...notes.map((note) => item(note.body ? `${noteLine(note)}\n${note.body}` : noteLine(note))),
     ],
     qa: qa.flatMap(threadLines),
     standing: [
@@ -204,8 +210,11 @@ export function summaryParts(given: SummaryFacts): SummaryBlock[] {
   }));
 }
 
-/** A line as Claude reads it: an item and a reply under it as a list in Markdown. */
-const asText = (line: SummaryLine) => (line.kind === 'item' ? `- ${line.text}` : line.kind === 'reply' ? `  - ${line.text}` : line.text);
+/**
+ * A line as Claude reads it: an item and a reply under it as a list in Markdown, an item of several lines nested under
+ * its first, such as a Note with its body.
+ */
+const asText = (line: SummaryLine) => (line.kind === 'item' ? listItem(line.text) : line.kind === 'reply' ? listItem(line.text, 1) : line.text);
 
 /**
  * The Summary of a Resource as Claude reads it (FR-CL-25): its parts in the order of the Summary, each with its weight,

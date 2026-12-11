@@ -1,7 +1,7 @@
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TEXTS } from '../texts/index.js';
-import { adminOptions, changedKeys, changesBetween, keysOf, mayQuery, PARTS, PERMISSION_KEYS, PERMISSION_TEXTS, PERMISSIONS, shownValue, summaryOf } from './permissions.js';
+import { adminOptions, can, changedKeys, changesBetween, keysOf, mayQuery, PARTS, PERMISSION_KEYS, PERMISSION_TEXTS, PERMISSIONS, shownValue, summaryOf } from './permissions.js';
 import { route } from './routes.js';
 import { sectionFor, SECTIONS, toolsFor } from './sections.js';
 import { NO_PERMISSIONS, startingPermissions } from '@datahub/contracts/permissions';
@@ -36,10 +36,10 @@ describe('the Permissions in the web app (FR-PL-05, FR-PL-14)', () => {
     expect([mayQuery(lensUser), mayQuery(analyst)]).toEqual([false, true]);
     expect([sectionFor(query, lensUser), sectionFor(query, analyst)]).toEqual([false, true]);
     expect([sectionFor(adminSection, analyst), sectionFor(adminSection, admin)]).toEqual([false, true]);
-    // EDA, for who may explore Resources: only Admin, to start (FR-ED-01, DEC-ED-25).
-    const eda = SECTIONS.find((section) => section.id === 'eda')!;
-    expect([sectionFor(eda, lensUser), sectionFor(eda, analyst), sectionFor(eda, admin)]).toEqual([false, false, true]);
-    expect(SECTIONS.map((section) => section.id).indexOf('eda')).toBe(SECTIONS.map((section) => section.id).indexOf('charts') + 1);
+    // No section EDA any more: the EDA is the tab EDA of a Resource, for who may explore Resources, only Admin to start
+    // (FR-ED-01, DEC-ED-25, DEC-ED-114).
+    expect(SECTIONS.map((section) => section.id)).toEqual(['collections', 'query', 'charts', 'messages', 'learning', 'admin']);
+    expect([can(lensUser, 'eda.use'), can(analyst, 'eda.use'), can(admin, 'eda.use')]).toEqual([false, false, true]);
     expect(toolsFor(admin)).toEqual(['webhooks', 'keys', 'users', 'permissionGroups', 'withdrawn']);
     analyst['admin.open'] = { on: true, values: { tools: ['permissionGroups', 'excelKeys'] } };
     expect(toolsFor(analyst)).toEqual(['keys', 'permissionGroups']);
@@ -58,8 +58,8 @@ describe('the Permissions in the web app (FR-PL-05, FR-PL-14)', () => {
     expect(shownValue('messages.write', 'kinds', ['question', 'signal'])).toBe('Questions and Signals');
     expect(shownValue('messages.write', 'kinds', [])).toBe('none');
     expect(summaryOf('runs.ranges', startingPermissions('businessAnalyst')['runs.ranges'])).toBe('Runs freely up to: 100 MB · Runs once they approve, up to: 1 GB · Above that: They send a Request to the Data Team');
-    // Admin runs without a limit, after a warning (DEC-PL-12).
-    expect(summaryOf('runs.ranges', startingPermissions('admin')['runs.ranges'])).toBe('Runs freely up to: 100 MB · Runs once they approve, up to: 1 GB · Above that: They approve it themselves, without a limit, after a warning');
+    // Admin runs freely up to 1 GB (DEC-PL-13), and above it without a limit, after a warning (DEC-PL-12).
+    expect(summaryOf('runs.ranges', startingPermissions('admin')['runs.ranges'])).toBe('Runs freely up to: 1,000 MB · Runs once they approve, up to: 1 GB · Above that: They approve it themselves, without a limit, after a warning');
   });
 
   it('count the Permissions changed, a several choice in any order the same', () => {

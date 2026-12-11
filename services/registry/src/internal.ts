@@ -1,5 +1,6 @@
 import type { ServiceCallerVerifier } from '@datahub/auth';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { type DomainModel, DomainModelUnavailable, relationCardinalities } from './domain-model.js';
 import type { Direction, NodeSummary, Reading } from './reading.js';
 import { SchemasUnavailable, type TableSchemas } from './table-schemas.js';
 
@@ -9,6 +10,8 @@ export interface InternalOptions {
   serviceCallers: ServiceCallerVerifier;
   /** The schema of a table as BigQuery keeps it, for a Resource whose fields lack their types (EC-AR-06, DEC-AR-13). */
   schemas?: TableSchemas;
+  /** The Domain Model in use, read from the collector each time (DEC-AR-05): the cardinality of its relation types. */
+  domainModel?: () => Promise<DomainModel>;
 }
 
 /** How far the lineage around a Resource reaches: as far as registry walks one (TR-AR-06). */
@@ -84,6 +87,30 @@ export async function internalRoutes(app: FastifyInstance, options: InternalOpti
         edges: lineage.edges.filter((edge) => kept.has(edge.parentId) && kept.has(edge.childId)),
         truncated: lineage.truncated,
       };
+    },
+  );
+
+  // The cardinality of every relation type of the Domain Model, inverses too, `either` while it gives both: catalogue
+  // asks it for the kind of a relationship that Relationships hold draws (DEC-ED-62, TR-ED-16).
+  app.get(
+    '/internal/relation-types',
+    {
+      config: { public: true },
+      onRequest: onlyCatalogue('the relation types'),
+    },
+    async (request, reply) => {
+      if (!options.domainModel) {
+        return reply.code(404).send({ error: 'not_found', message: 'registry reads no Domain Model here.' });
+      }
+      try {
+        return { relationTypes: relationCardinalities(await options.domainModel()) };
+      } catch (error) {
+        if (!(error instanceof DomainModelUnavailable)) {
+          throw error;
+        }
+        request.log.warn({ err: error }, 'the collector did not give the Domain Model');
+        return reply.code(503).header('retry-after', '30').send({ error: 'domain_model_unavailable', message: 'The collector of Colleciónes did not answer; ask again later.' });
+      }
     },
   );
 

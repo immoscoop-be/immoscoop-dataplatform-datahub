@@ -108,6 +108,8 @@ Metadata people write, such as the definition, open questions, Known Gaps and th
 
 *Note of 2026-10-28: it stays a guideline, without validation: colleagues and Claude understand both Dutch and English ([OP-DH-41](../../overview/open-themes.md#op-dh-41)).*
 
+*Note of 2026-11-28: the guideline is English now for texts people write about the data, the Business Description, Known Gaps and the texts of a Lens among them; Messages stay in the language of their writer ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85)).*
+
 <a id="nfr-loc-10"></a>
 ### NFR-LOC-10 · The texts of the Log are sentences
 

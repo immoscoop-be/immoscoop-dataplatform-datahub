@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <!--
-  Screen: a new Edition of a Feed (OP-UX-144)
+  Screen: a new Edition of a Feed (OP-UX-177)
   Opens from "New Edition" on the page of a Feed, for its Owner Unit only. An Edition never changes once an Application
   reads it (DEC-AP-14): a Feed changes by a new Edition, made from the query of the current one, editable here. The
   example: Edition 3 of "Price statistics per area", which adds price_sd, the standard deviation the SEO pages lacked.
   The section is Collections, as for the Feed itself: the Collection Website unfolds in the panel, the Feed marked as
-  open after the Lenses of its Collection (DEC-AP-19, OP-UX-151).
+  open after the Lenses of its Collection (DEC-AP-19, OP-UX-184).
   Built as making a Lens (lens-new.html): the left the query and its fields, the right what the change means.
   - Left: the SQL of Edition 2, changed: the added lines marked; then its fields against Edition 2, each Same, Added,
     Removed or Changed in type; the search keys and the Minimum Volume, unchanged here.
@@ -19,7 +19,7 @@
   ?ed=newresource (also adds active_agencies, from Agencies of Agency success, which must then say yes).
   Requirements: FR-AP-16, FR-AP-17, FR-AP-41, EC-AP-03
   Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-07, DEC-AP-12, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-19.
-  Open points: OP-UX-144, OP-UX-151, OP-AP-02, OP-AP-03, OP-AP-13.
+  Open points: OP-UX-177, OP-UX-184, OP-AP-02, OP-AP-03, OP-AP-13.
   Related screens: feed.html (the Feed, New Edition), lens-new.html (the pattern), application.html (an Application that moves to it).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -132,7 +132,7 @@ a.status:hover { color: var(--text-primary); }
 }
 </style>
 <style>
-/* A new Edition (OP-UX-144) */
+/* A new Edition (OP-UX-177) */
 .fen-p { display: block; line-height: 1.5; margin: 6px 0 0; }
 .fen-sql .ln.add { background: color-mix(in srgb, var(--text-secondary) 10%, transparent); }
 .fen-sql .ln.add .ln-fold::before { content: "+"; color: var(--text-secondary); font-weight: 500; }
@@ -165,7 +165,7 @@ a.status:hover { color: var(--text-primary); }
   <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
   <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
 </nav>
-<!-- The panel of Collections: the Collection of the Feed unfolds, and the Feed is marked as open, after the Lenses of its Collection (OP-UX-151). -->
+<!-- The panel of Collections: the Collection of the Feed unfolds, and the Feed is marked as open, after the Lenses of its Collection (OP-UX-184). -->
 <aside class="panel" aria-label="Collections">
  <div class="panel-inner">
   <div style="display:flex;align-items:center;gap:4px">

@@ -28,13 +28,13 @@
       "types": "./dist/permissions.d.ts",
       "default": "./dist/permissions.js"
     },
-    "./gaps": {
-      "types": "./dist/gaps.d.ts",
-      "default": "./dist/gaps.js"
-    },
     "./reliable": {
       "types": "./dist/reliable.d.ts",
       "default": "./dist/reliable.js"
+    },
+    "./hidden-fields": {
+      "types": "./dist/hiddenFields.d.ts",
+      "default": "./dist/hiddenFields.js"
     },
     "./log": {
       "types": "./dist/log.d.ts",
@@ -71,6 +71,18 @@
     "./model-types": {
       "types": "./dist/modelTypes.d.ts",
       "default": "./dist/modelTypes.js"
+    },
+    "./search-terms": {
+      "types": "./dist/searchTerms.d.ts",
+      "default": "./dist/searchTerms.js"
+    },
+    "./row-filter": {
+      "types": "./dist/rowFilter.d.ts",
+      "default": "./dist/rowFilter.js"
+    },
+    "./notes": {
+      "types": "./dist/notes.d.ts",
+      "default": "./dist/notes.js"
     }
   },
   "files": [

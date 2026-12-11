@@ -8,7 +8,7 @@ import type { ResourceSpot } from './routes.js';
 
 /**
  * The steps of the Flow Box of a Resource (DEC-UX-304): the steps required to publish, the same list as its Maturity,
- * then reading it back and publishing it, which ends the flow. The Known Gaps are advised, so not in it (DEC-MR-22).
+ * then reading it back and publishing it, which ends the flow. The Notes are advised, so not in it (DEC-MR-22).
  */
 export type FlowStepId = 'businessDescription' | 'keyFields' | 'fields' | 'intendedUse' | 'pitfalls' | 'since' | 'publish';
 export const FLOW_STEPS: readonly FlowStepId[] = [...(REQUIRED_TO_PUBLISH as readonly Exclude<FlowStepId, 'publish'>[]), 'publish'];
@@ -63,7 +63,7 @@ function holds(resource: ResourceDetail, id: FlowStepId): string {
       return t('flow.done.fields');
     case 'pitfalls': {
       const said = none('pitfalls');
-      return card.pitfalls || !said ? t('flow.done.written') : t('flow.done.none', { by: said.by });
+      return card.pitfalls.trim() !== '' || !said ? t('flow.done.written') : t('flow.done.none', { by: said.by });
     }
     case 'since': {
       const reliable = card.reliableSince;
@@ -75,6 +75,16 @@ function holds(resource: ResourceDetail, id: FlowStepId): string {
     default:
       return t('flow.done.written');
   }
+}
+
+/**
+ * How many fields colleagues will see, in the words of the publication, while they see fewer than all; only for who may
+ * hide fields, the Owner Unit and the Data Team (FR-RC-63, DEC-UX-433).
+ */
+function visibleOf(resource: ResourceDetail): string | undefined {
+  if (resource.canHideFields !== true) return undefined;
+  const visible = resource.fields.filter((field) => !field.hidden).length;
+  return visible < resource.fields.length ? t('publish.visible.title', { visible, total: resource.fields.length }) : undefined;
 }
 
 /**
@@ -95,10 +105,12 @@ export function flowOf(resource: ResourceDetail, options: { here?: ResourceSpot 
     const said = last ? (published ? t('flow.done.published') : ready ? t('flow.publish.ready') : t('flow.publish.after')) : done ? [holds(resource, id), line?.what].filter(Boolean).join('; ') : line?.what || t('flow.open');
     const texts = TEXTS[id];
     const go = last ? (ready && !published ? t(texts.go) : undefined) : done ? t('flow.go.look') : t(texts.go);
+    const also = id === 'fields' ? visibleOf(resource) : undefined;
     return {
       id,
       name: last ? t('flow.step.publish') : stepName(id),
       said,
+      ...(also ? { also } : {}),
       done,
       ...(last ? { icon: 'globe-simple-fill' as const } : { number: index + 1 }),
       warn: !done && !last,

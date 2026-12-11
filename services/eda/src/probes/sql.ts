@@ -1,5 +1,6 @@
 import { DISGUISED_DEFAULTS, type DisguisedLists, type EdaField, type RowCondition, SELECTION_LIMITS, type Selection } from '@datahub/contracts/eda';
 import { kindOf } from '@datahub/contracts/model-types';
+import { baseType as filterType, compareValues, isValue, kindOf as filterKind } from '@datahub/contracts/row-filter';
 import type { EdaSource } from '../catalogue.js';
 
 /**
@@ -127,6 +128,36 @@ export function numberLiteral(value: number): string {
   return text;
 }
 
+/**
+ * Whether a value is a whole number or an exact decimal given as text, as the Row filter keeps it: the digits of an
+ * `INT64` within its range, or of a `NUMERIC` or `BIGNUMERIC` it holds, canonical. A value beyond 2^53, such as an id,
+ * keeps every digit so, where a number of JavaScript would lose some (DEC-ED-115).
+ */
+export function isNumberText(value: unknown, dataType: string | null): value is string {
+  const kind = filterKind(dataType ?? '');
+  return (kind === 'int' || kind === 'decimal') && isValue(value, dataType ?? '');
+}
+
+/**
+ * A whole number or an exact decimal given as text as a literal of the type of its field: an `INT64` by its digits, a
+ * `NUMERIC` or a `BIGNUMERIC` typed, `numeric '2.5'`, so that it is compared exactly; anything else is refused.
+ */
+export function numberTextLiteral(value: string, dataType: string | null): string {
+  if (!isNumberText(value, dataType)) throw new UnsafeValue(`${JSON.stringify(value)} is no whole number or exact decimal of a ${dataType ?? 'field without a type'}`);
+  const type = filterType(dataType ?? '');
+  return type === 'INT64' ? value : `${type.toLowerCase()} '${value}'`;
+}
+
+/**
+ * Compares two numbers of a condition, each a number or its digits as text, exactly: below zero when the first is
+ * smaller. Digits beyond 2^53 are compared as digits, never as numbers of JavaScript.
+ */
+export function compareNumbers(a: string | number, b: string | number): number {
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  const digits = (value: string | number) => (typeof value === 'string' ? value : value.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 }));
+  return compareValues(digits(a), digits(b));
+}
+
 /** A day as a `DATE` literal of BigQuery. */
 export function dayLiteral(value: string): string {
   if (!isDay(value)) throw new UnsafeValue('a day of a condition is no day, YYYY-MM-DD');
@@ -139,10 +170,14 @@ export function booleanLiteral(value: boolean): string {
   return value ? 'true' : 'false';
 }
 
-/** A value of a condition as a literal of the kind of its field; what does not fit that kind is refused. */
-function literalOf(kind: ConditionKind, value: string | number | boolean): string {
+/**
+ * A value of a condition as a literal of the kind of its field; what does not fit that kind is refused. A number is a
+ * number, or the digits of a whole number or an exact decimal as text (DEC-ED-115).
+ */
+function literalOf(field: EdaField, kind: ConditionKind, value: string | number | boolean): string {
   if (kind === 'text' && typeof value === 'string') return textLiteral(value);
   if (kind === 'number' && typeof value === 'number') return numberLiteral(value);
+  if (kind === 'number' && typeof value === 'string') return numberTextLiteral(value, field.dataType);
   if (kind === 'date' && typeof value === 'string') return dayLiteral(value);
   if (kind === 'boolean' && typeof value === 'boolean') return booleanLiteral(value);
   throw new UnsafeValue(`a ${kind} cannot be compared with ${JSON.stringify(value)}`);
@@ -191,8 +226,9 @@ export function saysNothingOf(field: EdaField, disguised: DisguisedLists = DISGU
 
 /**
  * One condition of a selection as SQL (OP-ED-12): the field is empty, without a value; says nothing; equals a value of
- * its kind; or lies in a range, from inclusive and before exclusive, of numbers or of days. A date is compared on its
- * day.
+ * its kind; or lies in a range, from inclusive and before exclusive, of numbers or of days. The filter of a segment adds
+ * one of several values, none of them, which keeps the rows without a value, and has a value (DEC-ED-69). A date is
+ * compared on its day.
  */
 export function conditionOf(condition: RowCondition, source: EdaSource, disguised: DisguisedLists = DISGUISED_DEFAULTS): string {
   const field = fieldOf(source, condition.field);
@@ -203,18 +239,28 @@ export function conditionOf(condition: RowCondition, source: EdaSource, disguise
     case 'saysNothing':
       return saysNothingOf(field, disguised);
     case 'equals':
-      return `${comparedOf(field, kind)} = ${literalOf(kind, condition.value)}`;
+      return `${comparedOf(field, kind)} = ${literalOf(field, kind, condition.value)}`;
+    case 'oneOf':
+    case 'notOneOf': {
+      if (condition.values.length === 0) throw new UnsafeValue(`${condition.kind} has at least one value`);
+      const compared = comparedOf(field, kind);
+      const values = condition.values.map((value) => literalOf(field, kind, value)).join(', ');
+      // None of them keeps the rows without a value: they are none of these values (DEC-ED-69).
+      return condition.kind === 'oneOf' ? `${compared} in (${values})` : `(${compared} is null or ${compared} not in (${values}))`;
+    }
+    case 'hasValue':
+      return `${quote(field.name)} is not null`;
     case 'range': {
       if (kind !== 'number' && kind !== 'date') throw new UnsafeValue(`a range is on a number or a date, not on a ${kind}`);
       const bounds = [
-        ...(condition.from === undefined ? [] : [`${comparedOf(field, kind)} >= ${literalOf(kind, condition.from)}`]),
-        ...(condition.before === undefined ? [] : [`${comparedOf(field, kind)} < ${literalOf(kind, condition.before)}`]),
+        ...(condition.from === undefined ? [] : [`${comparedOf(field, kind)} >= ${literalOf(field, kind, condition.from)}`]),
+        ...(condition.before === undefined ? [] : [`${comparedOf(field, kind)} < ${literalOf(field, kind, condition.before)}`]),
       ];
       if (bounds.length === 0) throw new UnsafeValue('a range has from, before or both');
       return joined(bounds, 'and');
     }
     default:
-      throw new UnsafeValue('a condition is empty, saysNothing, equals or range');
+      throw new UnsafeValue('a condition is empty, saysNothing, equals, range, oneOf, notOneOf or hasValue');
   }
 }
 

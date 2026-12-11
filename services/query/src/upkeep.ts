@@ -1,12 +1,13 @@
 import type { FastifyBaseLogger } from 'fastify';
 import { type BigQuery, BigQueryRefused } from './bigquery.js';
 import { missingOf } from './broken.js';
-import type { BrokenMessage, Catalogue } from './catalogue.js';
+import { type BrokenMessage, type Catalogue, visibleColumns } from './catalogue.js';
 import type { Missing, NamedResource } from './database.js';
 import { valuesFor } from './lens-api.js';
 import type { Lens, Lenses } from './lenses.js';
 import { bind, type Parameter } from './parameters.js';
 import type { Queries, Query } from './queries.js';
+import { forBigQuery, type ReadAs } from './sql.js';
 
 /** What no longer exists, before Data Hub dates it. */
 export type Lost = Omit<Missing, 'since'>;
@@ -54,8 +55,8 @@ async function eachAtOnce<T>(items: readonly T[], work: (item: T) => Promise<voi
  * (FR-SR-52, FR-SR-53, FR-LE-17): each change of state in their Log, and a Message to who made the query or to
  * the Owner Unit of the Lens (MSG-QRY-02, MSG-LEN-05), sent once per time it breaks.
  */
-export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue: Catalogue; bigquery: BigQuery; now?: () => number }) {
-  const { queries, lenses, catalogue, bigquery, now = Date.now } = deps;
+export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue: Catalogue; bigquery: BigQuery; project?: string; now?: () => number }) {
+  const { queries, lenses, catalogue, bigquery, project = '', now = Date.now } = deps;
   /** When each Resource was last checked because a User's query did not find what it reads. */
   const lately = new Map<string, number>();
 
@@ -80,10 +81,51 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
     }
   }
 
+  /**
+   * The SQL with these of its Resources read through their visible fields, as catalogue gives them to query itself now
+   * (TR-SR-53), and their Hidden Fields: a Lens reads every Resource so, a query those its User reads so. A Resource
+   * without Hidden Fields is read as it was.
+   */
+  async function readThrough(sql: string, resources: readonly NamedResource[], through: (resource: NamedResource) => boolean = () => true): Promise<string> {
+    const read = resources.filter(through);
+    if (read.length === 0 || !catalogue.hiddenFields) return sql;
+    const found = (await Promise.all(read.map((resource) => catalogue.hiddenFields?.(resource.id)))).flatMap((entry) => (entry && entry.hidden.length > 0 ? [entry] : []));
+    if (found.length === 0) return sql;
+    const reads: ReadAs[] = found.map((entry) => ({
+      key: entry.key,
+      fullName: entry.fullName,
+      through: visibleColumns({ fields: entry.fields.map((name) => ({ name })), leftOut: entry.leftOut, partition: entry.partition }, new Set(entry.hidden.map((field) => field.field))),
+    }));
+    return forBigQuery(sql, reads, project);
+  }
+
+  /**
+   * What is missing, and for a column that is a Hidden Field of one of these Resources who hid it and when, from
+   * catalogue (TR-SR-53), as `BRK-001` names it. Without catalogue it is what BigQuery said.
+   */
+  async function named(missing: Lost, resources: readonly NamedResource[], log: FastifyBaseLogger): Promise<Lost> {
+    if (missing.kind !== 'column' || missing.hidden || !catalogue.hiddenFields) return missing;
+    try {
+      const found = await Promise.all(resources.map((resource) => catalogue.hiddenFields?.(resource.id)));
+      const hidden = found.flatMap((entry) => entry?.hidden ?? []).find((field) => field.field.toLowerCase() === missing.name.toLowerCase());
+      return hidden ? { ...missing, hidden: { by: hidden.by, at: hidden.at } } : missing;
+    } catch (error) {
+      log.warn({ err: error }, 'catalogue could not say whether a missing column is a Hidden Field');
+      return missing;
+    }
+  }
+
+  /** A dry run of the SQL a query kept at its last Pre-flight that passed, through the visible fields where its User reads so (TR-SR-53). */
+  async function checkOf(found: Query): Promise<DryOutcome> {
+    if (!found.checkSql) return { works: true };
+    const through = new Set(found.checkThrough ?? []);
+    return dryRun(await readThrough(found.checkSql, found.resources, (resource) => through.has(resource.key)), found.checkParameters);
+  }
+
   /** The query misses what it reads, or works again (FR-SR-53). */
   async function query(found: Query, missing: Lost | null, log: FastifyBaseLogger): Promise<Query> {
     if (missing) {
-      const { query: kept, changed } = await queries.breaks(found.id, missing);
+      const { query: kept, changed } = await queries.breaks(found.id, found.broken ? missing : await named(missing, found.resources, log));
       if (changed && kept.broken) {
         const broken = kept.broken;
         await tell(() => catalogue.broken({ kind: 'query', id: kept.id, name: kept.name, ownerId: kept.ownerId }, messageOf(broken, kept.resources)), log, { query: kept.id });
@@ -98,7 +140,7 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
   /** The Lens misses what it reads, or works again (FR-LE-17). */
   async function lens(found: Lens, missing: Lost | null, log: FastifyBaseLogger): Promise<Lens> {
     if (missing) {
-      const kept = await lenses.breaks(found.id, missing);
+      const kept = await lenses.breaks(found.id, found.broken ? missing : await named(missing, found.resources, log));
       if (!found.broken && kept.broken) {
         const broken = kept.broken;
         await tell(() => catalogue.broken({ kind: 'lens', id: kept.id }, messageOf(broken, kept.resources)), log, { lens: kept.id });
@@ -118,7 +160,7 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
       if (!found.checkSql) return;
       outcome.checked += 1;
       try {
-        const dry = await dryRun(found.checkSql, found.checkParameters);
+        const dry = await checkOf(found);
         if (dry.works && found.broken) {
           await query(found, null, log);
           outcome.works += 1;
@@ -135,7 +177,7 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
     return outcome;
   }
 
-  /** Dry-runs every Lens that runs and reads one of these Resources, with its defaults. */
+  /** Dry-runs every Lens that runs and reads one of these Resources, with its defaults, through their visible fields (TR-SR-53). */
   async function checkLenses(resourceIds: readonly string[], log: FastifyBaseLogger): Promise<CheckOutcome> {
     const outcome: CheckOutcome = { checked: 0, broken: 0, works: 0 };
     const ids = new Set(resourceIds);
@@ -143,7 +185,7 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
     await eachAtOnce(reading, async (found) => {
       outcome.checked += 1;
       try {
-        const dry = await dryRun(found.sql, valuesFor(found, undefined) as Parameter[]);
+        const dry = await dryRun(await readThrough(found.sql, found.resources), valuesFor(found, undefined) as Parameter[]);
         if (dry.works && found.broken) {
           await lens(found, null, log);
           outcome.works += 1;
@@ -167,6 +209,8 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
 
   return {
     dryRun,
+    readThrough,
+    checkOf,
     query,
     lens,
     checkQueries,

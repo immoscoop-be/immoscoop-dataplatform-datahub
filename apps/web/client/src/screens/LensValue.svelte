@@ -2,6 +2,7 @@
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
+  import DateField from '@datahub/ui/primitives/DateField.svelte';
   import { dayOf, formatDay, isDay, SUGGESTED, suggestedOf } from '../lib/parameters.js';
 
   /**
@@ -43,7 +44,9 @@
   }
 
   function outside(event: MouseEvent): void {
-    if (open && anchor && !anchor.contains(event.target as Node)) open = false;
+    // The calendar of the date field hangs on the page itself: a click in it stays in the list.
+    const target = event.target as Element;
+    if (open && anchor && !anchor.contains(target) && !target.closest?.('[data-calendar]')) open = false;
   }
 </script>
 
@@ -57,7 +60,8 @@
     {#if open}
       <div class="list" role="listbox" aria-label={label} tabindex="-1" onkeydown={(event) => event.key === 'Escape' && (open = false)}>
         <div class="group">{t('lens.value.date')}</div>
-        <input {...NO_PASSWORD_MANAGER} type="date" aria-label={t('lens.value.date')} value={typeof value === 'string' && isDay(value) ? value : ''} onchange={(event) => event.currentTarget.value && choose(event.currentTarget.value)} />
+        <!-- The date field of Data Hub, in place of the browser's (DEC-UX-393). -->
+        <span class="day"><DateField label={t('lens.value.date')} value={typeof value === 'string' && isDay(value) ? value : ''} onchange={(day) => day && choose(day)} /></span>
         <div class="group">{t('lens.value.function')}</div>
         {#each SUGGESTED as suggested (suggested.key)}
           {@const day = dayOf(suggested.sql)}
@@ -104,8 +108,7 @@
   .list { position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; width: 280px; padding: 8px; border-radius: var(--radius-md); background: var(--surface-solid);
     box-shadow: var(--sheet-shadow); outline: 1px solid var(--tint-active); display: grid; gap: 2px; }
   .group { font-size: var(--text-meta); color: var(--text-muted); padding: 6px 6px 2px; }
-  .list input[type='date'] { margin: 0 6px 4px; padding: 5px 8px; border: 1px solid var(--tint-active); border-radius: var(--radius-field); font: var(--text-small) var(--font-family);
-    color: var(--text-primary); background: var(--surface-solid); }
+  .day { display: grid; margin: 0 6px 4px; }
   .option { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: var(--radius-sm); cursor: pointer; font-size: var(--text-small); }
   .option .what { flex: 1; }
   .option:hover, .option:focus-visible, .option[aria-selected='true'] { background: var(--tint-hover); }

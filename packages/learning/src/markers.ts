@@ -23,6 +23,8 @@ export const MARKERS = {
   knownBehaviour: ['3.3.3'],
   reliableSince: ['K5.17'],
   dateField: ['K5.17'],
+  /** A term of the dictionary with no card yet: its marker gives its definition alone (DEC-UX-432). */
+  hiddenField: [],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
 
 export type MarkerPlace = keyof typeof MARKERS;
@@ -41,4 +43,5 @@ export const MARKER_PLACES = {
   knownBehaviour: 'Known behaviour of a Resource, on its overview',
   reliableSince: 'Reliable since of a Resource, on top of its Known Gaps and in the Owner Journey in Claude',
   dateField: 'the Date Field of a Resource, where Reliable since is set and in the Owner Journey in Claude',
+  hiddenField: 'the count of the fields colleagues see, above the Columns of a Resource, for its Owner Unit and the Data Team',
 } as const satisfies Readonly<Record<MarkerPlace, string>>;

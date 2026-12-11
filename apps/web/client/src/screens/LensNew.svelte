@@ -390,7 +390,9 @@
       // A Lens is made only on published Resources (DEC-LE-22): not on one not published, a table outside Data Hub or none (FR-SR-56).
       const why = { not_published: 'query.unpublished.hint', reads_outside: 'query.known.hint', no_resources: 'query.noResources.hint' } as const;
       const code = error instanceof Refused ? error.code : undefined;
-      failed = code && code in why ? t(why[code as keyof typeof why]) : t('lens.make.failed');
+      // A Lens reads only what colleagues see: a field hidden since the Pre-flight refuses it, by name (FR-RC-59).
+      const hidden = error instanceof Refused && code === 'hidden_fields' && Array.isArray(error.body?.fields) ? (error.body.fields as string[]) : null;
+      failed = hidden ? t('query.hidden.hint', { fields: hidden.join(', ') }) : code && code in why ? t(why[code as keyof typeof why]) : t('lens.make.failed');
     } finally {
       busy = false;
     }

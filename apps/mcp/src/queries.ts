@@ -118,6 +118,33 @@ export function queryTools({ server, hub, user, permits }: Context): void {
       }),
   );
 
+  /** A Lens the suggestions give, with how many words it shares with the question (FR-SR-48). */
+  type LensHit = { id: string; name?: string; shared?: number; [key: string]: unknown };
+  /** What the User says when, offered a Lens, they want their own query (DEC-CL-24). */
+  const ownQuery = z.boolean().optional().describe('True only when the User, offered a Lens that may answer the question, wants their own query instead.');
+  /**
+   * A Lens first, enforced (DEC-CL-10, DEC-CL-24): before a query of the User is made on Resources, the Lenses on exactly
+   * these Resources, or on these and more that share words with the question, come back instead, unless the User wants
+   * their own. When the Lenses cannot be read, no query is made: the check is never skipped.
+   */
+  async function lensFirst(resources: readonly string[], question: string | undefined, own: boolean | undefined) {
+    if (resources.length === 0 || own) return null;
+    const found = await hub.get<{ exact: LensHit[]; more: LensHit[] }>(
+      'query',
+      `/lenses/suggestions?resources=${resources.map(enc).join(',')}${question ? `&question=${enc(question)}` : ''}`,
+    );
+    const link = (lens: LensHit) => ({ ...lens, page: hub.page(pages.lens(lens.id)) });
+    const exact = found.exact.map(link);
+    const more = found.more.filter((lens) => (lens.shared ?? 0) > 0).map(link);
+    if (exact.length + more.length === 0) return null;
+    // The MCP App of a tool that shows a result says so too, with each Lens and its link (DEC-CL-24).
+    const lenses = [...exact, ...more].map((lens) => ({ id: lens.id, name: lens.name ?? '', page: lens.page }));
+    return answer(
+      { view: 'lensFirst', outcome: 'lensFirst', exact, more, lenses },
+      'No query was made: a Lens may answer this question. Offer it to the User, with what it shows and its link; once they want it, read its Parameters with get_lens and run it with run_lens. Make a query only when the User wants their own: call again with ownQuery true.',
+    );
+  }
+
   if (permits.query) {
     server.registerTool(
       'create_query',
@@ -127,7 +154,7 @@ export function queryTools({ server, hub, user, permits }: Context): void {
           permits.outside
             ? 'Makes a query of the User on up to 10 Resources, with a name and their question. Without SQL, Data Hub writes a start that filters on the partition column. To add a Resource later, make a new query with startedFrom. The User is a power user: the query also reads every table Data Hub knows from dbt that is no Resource, and any other table BigQuery has in the project of Data Hub, such as one a CI/CD job just built, and may be made without Resources, on SQL alone (FR-SR-56, DEC-SR-50). Prefer the Resources: a table that is a Resource is read as that Resource, and a query that reads a table outside Data Hub never becomes a Lens.'
             : 'Makes a query of the User on 1 to 10 Resources, with a name and their question; it reads only those Resources, so choose them first. Without SQL, Data Hub writes a start that filters on the partition column. To add a Resource later, make a new query with startedFrom.'
-        } With project, it is made in a Project the User is in, at the end of its row; there it may start empty, without Resources, which it gets later (FR-SR-68).`,
+        } With project, it is made in a Project the User is in, at the end of its row; there it may start empty, without Resources, which it gets later (FR-SR-68). A Lens comes first: when one may answer the question, it comes back instead of a query (DEC-CL-24). To make and run a query in one call, use create_and_run_query.`,
         inputSchema: {
           name: z.string().min(1).max(120).describe('A short name, such as "Partner share per week".'),
           question: z.string().max(500).optional().describe('The question of the User, in their words.'),
@@ -144,14 +171,17 @@ export function queryTools({ server, hub, user, permits }: Context): void {
           parameters,
           startedFrom: z.string().optional().describe('The ID of the query this one starts from, when it needs another set of Resources.'),
           project: z.string().optional().describe('The ID of a Project the User is in: the query is made in it, at the end of its row.'),
+          ownQuery,
         },
         annotations: WRITE,
       },
-      (args) =>
+      ({ ownQuery: own, ...args }) =>
         attempt(async () => {
           if (args.resources.length === 0 && !args.project && !permits.outside) {
             return refusal('A query reads 1 to 10 Resources: name them by their ID. Only an empty query in a Project, made with project, starts without them.');
           }
+          const lens = await lensFirst(args.resources, args.question, own);
+          if (lens) return lens;
           const { query } = await hub.send<{ query: Query }>('query', 'POST', '/queries', args);
           const inProject = (query.project ?? null) as { id: string; name: string } | null;
           const empty = args.resources.length === 0;
@@ -274,6 +304,39 @@ export function queryTools({ server, hub, user, permits }: Context): void {
           _meta: SHOWS,
         },
         ({ id: queryId, sql, parameters: given }) => attempt(async () => runAnswer(await run(queryId, { sql, parameters: given }, false))),
+      );
+
+      // Made and run in one call, after the Lens check it cannot skip (DEC-CL-24, FR-CL-41): the run goes through the
+      // Pre-flight as every run, and above the free range only the User approves it, in the window.
+      server.registerTool(
+        'create_and_run_query',
+        {
+          title: 'Make and run a query',
+          description: `Makes a query of the User and runs it at once, as create_query and run_query do, in one call. A Lens comes first: when one may answer the question, it comes back instead, and no query is made; call again with ownQuery true only when the User wants their own. The query is in the panel of Query of the User. Up to ${free} it runs${card ? ' and you get the shape of its result, never its values' : ' and you get the first 100 rows'}; above, only the User approves it, or sends a Request to the Data Team above ${large}, in the window. When it cannot run, fix what the Pre-flight names with check_query and run it with run_query.`,
+          inputSchema: {
+            name: z.string().min(1).max(120).describe('A short name, such as "Partner share per week".'),
+            question: z.string().max(500).optional().describe('The question of the User, in their words.'),
+            resources: z
+              .array(z.string())
+              .max(10)
+              .describe(permits.outside ? 'The IDs of the Resources it reads, 1 to 10; none for SQL alone on tables outside Data Hub.' : 'The IDs of the Resources it reads, 1 to 10.'),
+            sql: z.string().min(1).max(100_000).describe('The SQL; name a Resource by its Key, in backticks.'),
+            parameters,
+            startedFrom: z.string().optional().describe('The ID of the query this one starts from, when it needs another set of Resources.'),
+            project: z.string().optional().describe('The ID of a Project the User is in: the query is made in it, at the end of its row.'),
+            ownQuery,
+          },
+          annotations: { ...WRITE, idempotentHint: false },
+          _meta: SHOWS,
+        },
+        ({ ownQuery: own, ...args }) =>
+          attempt(async () => {
+            if (args.resources.length === 0 && !permits.outside) return refusal('A query reads 1 to 10 Resources: name them by their ID.');
+            const lens = await lensFirst(args.resources, args.question, own);
+            if (lens) return lens;
+            const { query } = await hub.send<{ query: Query }>('query', 'POST', '/queries', args);
+            return runAnswer(await run(query.id, { sql: args.sql, parameters: args.parameters ?? [] }, false));
+          }),
       );
 
       server.registerTool(

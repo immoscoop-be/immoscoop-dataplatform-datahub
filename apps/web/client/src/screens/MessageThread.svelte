@@ -30,6 +30,7 @@
     withdrawn: 'prohibit-fill',
     closed: 'minus-circle',
     corrected: 'check-circle',
+    listed: 'check-circle',
   };
 </script>
 
@@ -40,8 +41,9 @@
   import { ago } from '@datahub/ui/foundations/when.js';
   import Avatar from '@datahub/ui/primitives/Avatar.svelte';
   import Button from '@datahub/ui/primitives/Button.svelte';
+  import NoteCodeText from '@datahub/ui/components/NoteCodeText.svelte';
   import { initialsOf } from '../lib/initials.js';
-  import { cardOfType, type Conversation, joinersOf, type MessageMark, messageText, REPORT, STATE_TEXTS, SUBJECT_TITLES } from '../lib/messages.js';
+  import { cardOfType, type Conversation, joinersOf, LIST_ASKED, type MessageMark, messageText, REPORT, STATE_TEXTS, SUBJECT_TITLES } from '../lib/messages.js';
   import MarksButton from './MarksButton.svelte';
   import MessageComposer from './MessageComposer.svelte';
   import LearningInline from './LearningInline.svelte';
@@ -123,6 +125,9 @@
 
   /** A description from dbt reported as wrong (FR-CV-17): what it quotes, what is wrong, and who joined it. */
   const report = $derived(message.type === REPORT);
+  /** A list of an Entity asked for on Relationships hold (DEC-ED-60): what it asks, and, while it is open, how it ends. */
+  const listAsk = $derived(message.type === LIST_ASKED);
+  const listOpen = $derived(listAsk && (message.state === 'waiting' || message.state === 'accepted'));
   const joiners = $derived(report ? joinersOf(message.params) : []);
   const joinable = $derived(report && message.mayJoin === true && onjoin !== undefined);
   let joining = $state(false);
@@ -166,13 +171,17 @@
     {#if report}
       <p class="meta about">{message.params.field ? t('messages.report.aboutField', { field: message.params.field }) : t('messages.report.about')}</p>
       <blockquote class="quoted">{message.params.quoted}</blockquote>
-      <p class="words"><b class="label">{t('messages.report.wrong')}</b>{message.params.text}</p>
+      <p class="words"><b class="label">{t('messages.report.wrong')}</b><NoteCodeText text={message.params.text ?? ''} /></p>
       {#if message.params.should}<p class="words"><b class="label">{t('messages.report.should')}</b>{message.params.should}</p>{/if}
       {#each joiners as joiner (joiner.id)}
         <p class="joined"><Icon name="users" /><span>{t('messages.report.joined', { name: joiner.name })}{#if joiner.text}: “{joiner.text}”{/if}</span></p>
       {/each}
+    {:else if listAsk}
+      <p class="meta about">{t('messages.listAsk.about', { entity: message.params.entity ?? '' })}</p>
+      {#if message.params.text}<p class="words"><NoteCodeText text={message.params.text} /></p>{/if}
+      {#if listOpen && message.mine}<p class="meta about">{t('messages.listAsk.answers')}</p>{/if}
     {:else if person && message.params.text}
-      <p class="words">{message.params.text}</p>
+      <p class="words"><NoteCodeText text={message.params.text} /></p>
     {:else if rich}
       <div class="rich"><MessageText text={rich} /></div>
     {/if}
@@ -199,11 +208,12 @@
             <!-- What Data Hub replies, such as a description corrected in dbt (MSG-RES-11), in the texts of the Message Catalogue. -->
             {@const said = messageText({ ...reply, subject: message.subject }, language, 'rich')}
             {#if said}<div class="rich"><MessageText text={said} /></div>{/if}
-          {:else if reply.params.text}<p class="words">{reply.params.text}</p>{/if}
+          {:else if reply.params.text}<p class="words"><NoteCodeText text={reply.params.text} /></p>{/if}
           {#if deleting === reply.id}{@render confirm(reply.id, t('messages.delete.reply'))}{/if}
         </div>
       </div>
     {/each}
+    {#if listOpen && message.mine}<p class="meta after">{t('messages.listAsk.after', { entity: message.params.entity ?? '', field: message.params.field ?? '' })}</p>{/if}
     {#if closing && onclose}
       <div class="inline">
         <MessageComposer
@@ -271,6 +281,7 @@
   .words { margin: 6px 0 0; font-size: var(--text-small); line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
   .rich { margin-top: 6px; }
   .about { display: block; margin: 2px 0 6px; }
+  .after { display: block; margin: 8px 0 0; line-height: 1.5; }
   .quoted { margin: 0 0 8px; padding: 2px 0 2px 10px; border-left: 2px solid var(--tint-active); color: var(--text-secondary); font-size: var(--text-small); line-height: 1.5; white-space: pre-line; }
   .label { display: block; font-size: var(--text-meta); font-weight: var(--weight-medium); color: var(--text-muted); }
   .joined { display: flex; align-items: baseline; gap: 6px; margin: 6px 0 0; font-size: var(--text-meta); color: var(--text-secondary); line-height: 1.5; }

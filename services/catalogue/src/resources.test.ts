@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { startingPermissions } from '@datahub/contracts';
+import type { Condition } from '@datahub/contracts/row-filter';
 import { createDatabase, migrate, type Database } from '@datahub/db';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type Collections, createCollections, NotEmpty, type Viewer } from './collections.js';
 import type { CatalogueDatabase } from './database.js';
 import { migrations } from './migrations/index.js';
+import { createNotes } from './notes.js';
 import {
   checkDetails,
   createResources,
@@ -14,6 +16,7 @@ import {
   incomplete,
   missingSentence,
   type Resources,
+  type ResourcesOptions,
   type ResourcesUpdate,
   whatDetailsChange,
 } from './resources.js';
@@ -82,8 +85,8 @@ describe.skipIf(!url)('Resources in Postgres', () => {
     const known = await byKey();
     expect(known.orders).toMatchObject({ displayName: 'Orders', key: 'immoscoop-dataplatform.dbt_marts.orders', description: 'About orders.', collectionId: null, withdrawn: false });
     expect(known.customers?.displayName).toBe('customers');
-    // The first entries of its Log: the Registration and the Level (FR-SR-09).
-    expect(await texts(known.orders!.id)).toEqual(['Maturity assessed at Level 2', 'Registered through exposure datahub_marts']);
+    // The first entries of its Log: the Registration, its fields hidden for colleagues, and the Level (FR-SR-09, DEC-RC-48).
+    expect(await texts(known.orders!.id)).toEqual(['Maturity assessed at Level 2', 'Hidden for colleagues by Data Hub: orders_id, created_at', 'Registered through exposure datahub_marts']);
   });
 
   it('assesses the Level at Registration from the descriptions in dbt, at most Described (FR-SR-07)', async () => {
@@ -165,6 +168,7 @@ describe.skipIf(!url)('Resources in Postgres', () => {
       'Back through exposure datahub_customers',
       'Withdrawn: no exposure with the tag datahub depends on it any more',
       'Maturity assessed at Level 2',
+      'Hidden for colleagues by Data Hub: customers_id, created_at',
       'Registered through exposure datahub_customers',
     ]);
     // Its description changed, and changed back: each goes into its Log (FR-RC-17).
@@ -173,6 +177,7 @@ describe.skipIf(!url)('Resources in Postgres', () => {
       'Renamed from Orders to All orders',
       'Description changed in orders',
       'Maturity assessed at Level 2',
+      'Hidden for colleagues by Data Hub: orders_id, created_at',
       'Registered through exposure datahub_marts',
     ]);
     // Coming back is no new Registration: no second Message (DEC-CV-10).
@@ -278,7 +283,8 @@ describe.skipIf(!url)('Resources in Postgres', () => {
 
     expect(await resources.add([{ id: simulations!.id, details }, { id: reviews!.id }], credit, dirk)).toEqual({ outcome: 'added', added: 2 });
     expect((await resources.detail(simulations!.id))?.details).toEqual({ ...details, mappings: details.mappings });
-    expect((await texts(simulations!.id))[0]).toBe('Grain and mappings recorded by Dirk: 1 of 2 fields mapped');
+    // What the grain and the mappings stand on is shown again, with why (FR-RC-58).
+    expect((await texts(simulations!.id)).slice(0, 2)).toEqual(['Visible to colleagues again, by Dirk: simulations_id, created_at', 'Grain and mappings recorded by Dirk: 1 of 2 fields mapped']);
     // Added without them: nothing recorded, and no entry that says so.
     expect((await resources.detail(reviews!.id))?.details).toMatchObject({ grain: [], partition: null, mappings: [], partitionFilter: 'none' });
     expect((await texts(reviews!.id))[0]).toBe('Added to the Collection Credit by Dirk');
@@ -516,6 +522,41 @@ describe.skipIf(!url)('Resources in Postgres', () => {
     expect((await resources.detail(weeklyLeads!.id))?.details).toMatchObject({ modelType: 'other', typeFields: [] });
   });
 
+  it('relates a mapping to the Resources that carry its identity, with how they carry it and the cardinality of its type (FR-RC-09, DEC-ED-50, DEC-ED-62)', async () => {
+    const related = (registry: ResourcesOptions['relationTypes']) => createResources(database.db, { relationTypes: registry });
+    await resources.apply({ projectId: '7777', projectName: 'loans', runId: '1', generatedAt: '2026-12-03T06:00:00Z', tables: [table('credit'), table('loan'), table('loan_week')] });
+    const known = await byKey();
+    const base: Details = { partition: null, clusterBy: [], partitionFilter: 'none', grain: [], grainSentence: '', modelType: null, typeFields: [], origins: {}, release: null, mappings: [] };
+    const mapping = (field: string, kind: 'is' | 'relation', relationType: string | null = null) => ({ field, kind, relationType, identity: 'loan.loanId', subject: null, origin: 'here' as const, inDomainModel: true });
+    await resources.relate(known.credit!.id, { ...base, mappings: [mapping('credit_id', 'relation', 'references')] }, dirk);
+    await resources.relate(known.loan!.id, { ...base, grain: ['loan_id'], modelType: 'state', mappings: [mapping('loan_id', 'is')] }, dirk);
+    await resources.relate(known.loan_week!.id, { ...base, grain: ['loan_week_id', 'created_at'], modelType: 'aggregate', mappings: [mapping('loan_week_id', 'is')] }, dirk);
+    const asked: string[] = [];
+    const answered = await related(async () => {
+      asked.push('relation types');
+      return new Map([['references', 'one' as const]]);
+    }).related(known.credit!.id, dirk);
+    expect(answered).toEqual([
+      {
+        field: 'credit_id',
+        kind: 'relation',
+        relationType: 'references',
+        identity: 'loan.loanId',
+        inDomainModel: true,
+        cardinality: 'one',
+        resources: [
+          { id: known.loan!.id, displayName: 'loan', level: 2, field: 'loan_id', kind: 'is', modelType: 'state', grain: ['loan_id'] },
+          { id: known.loan_week!.id, displayName: 'loan_week', level: 2, field: 'loan_week_id', kind: 'is', modelType: 'aggregate', grain: ['loan_week_id', 'created_at'] },
+        ],
+      },
+    ]);
+    // Without a relation, registry is not asked; when it does not answer, the cardinality stays unknown.
+    expect((await related(async () => Promise.reject(new Error('down'))).related(known.loan!.id, dirk))[0]).toMatchObject({ kind: 'is', cardinality: null });
+    expect(asked).toEqual(['relation types']);
+    expect((await related(async () => Promise.reject(new Error('down'))).related(known.credit!.id, dirk))[0]?.cardinality).toBeNull();
+    expect((await resources.related(known.credit!.id, dirk))[0]?.cardinality).toBeNull();
+  });
+
   it('warns when a field of its model type is gone, tells the Data Team once, and keeps the Level (FR-RC-29, DEC-RC-23, MSG-RES-09)', async () => {
     const typed = (runId: string, tables: ExposedTable[]): ResourcesUpdate => ({ projectId: '5151', projectName: 'typed', runId, generatedAt: '2026-11-16T06:00:00Z', tables });
     const renamed = table('older_leads', {
@@ -625,6 +666,120 @@ describe.skipIf(!url)('Resources in Postgres', () => {
 
     expect(await resources.explore('00000000-0000-4000-8000-000000000000', true)).toEqual({ outcome: 'not_found' });
     expect(await resources.explore('explored_leads', true)).toEqual({ outcome: 'not_found' });
+  });
+
+  it('removes every Note in force whose condition names a field that left, as Data Hub, and tells its Owner Unit once (DEC-UX-425, FR-RC-54, NTE-009, MSG-RES-14)', async () => {
+    const column = (name: string, position: number, dataType: string) => ({ name, position, dataType, description: '' });
+    const all = [column('week_start', 1, 'DATE'), column('lead_source', 2, 'STRING'), column('lead_channel', 3, 'STRING'), column('lead_count', 4, 'INT64')];
+    const run = (runId: string, columns = all, extra: ExposedTable[] = []): ResourcesUpdate => ({
+      projectId: '8484',
+      projectName: 'noted',
+      runId,
+      generatedAt: '2026-12-05T06:00:00Z',
+      tables: [table('noted_leads', { columns }), ...extra],
+    });
+    const unowned = table('noted_waiting', { columns: all });
+    await resources.apply(run('1', all, [unowned]));
+    const collection = await collections.create({ name: 'Noted', description: 'Noted.', icon: 'globe', ownerUnit: DIGIKOM, visibility: 'private' }, dirk);
+    const { id } = (await resources.withoutCollection()).find((resource) => resource.name === 'noted_leads')!;
+    const waiting = (await resources.withoutCollection()).find((resource) => resource.name === 'noted_waiting')!.id;
+    expect(await resources.add([{ id }], collection, dirk)).toEqual({ outcome: 'added', added: 1 });
+
+    const notes = createNotes(database.db);
+    const an: Viewer = { id: 'u-an', name: 'An', groups: [], permissions: startingPermissions('admin') };
+    const source: Condition = { field: 'lead_source', operator: 'eq', values: ['partner'] };
+    const write = async (on: string, type: 'gap' | 'issue' | 'observation', title: string, conditions: Condition[], about: string[] = []) => {
+      const outcome = await notes.add(on, { type, title, body: '', conditions, about, origin: { kind: 'web' }, signal: null }, an);
+      if (outcome.outcome !== 'done') throw new Error(outcome.outcome);
+      return outcome.note.code;
+    };
+    // On the rows of one source; on two fields that both leave; only about the field; on a field that stays.
+    const onSource = await write(id, 'gap', 'No partner leads before March.', [{ field: 'week_start', operator: 'lt', values: ['2025-03-01'] }, source]);
+    const onBoth = await write(id, 'issue', 'Partner leads by phone count twice.', [source, { field: 'lead_channel', operator: 'eq', values: ['phone'] }]);
+    const about = await write(id, 'observation', 'Most leads come from the website.', [], ['lead_source']);
+    const stays = await write(id, 'issue', 'Week 1 is short.', [{ field: 'week_start', operator: 'eq', values: ['2025-01-06'] }]);
+    // No longer in force: removed by a person, or closed.
+    const removed = await write(id, 'gap', 'Removed by hand.', [source]);
+    await notes.remove(id, removed, an);
+    const closed = await write(id, 'gap', 'Closed before.', [source]);
+    await notes.step(id, closed, 'close', an);
+    await notes.change(id, onSource, { body: 'Loaded from April on.' }, { ...an, id: 'u-dirk', name: 'Dirk' });
+    // A Resource that waits for a Collection has its Notes removed too, and tells nobody.
+    const unownedNote = await write(waiting, 'gap', 'Waiting.', [source]);
+
+    const told = () => database.db.selectFrom('messages').select(['subjectId', 'writerId', 'params', 'state']).where('type', '=', 'MSG-RES-14').orderBy('createdAt').execute();
+    const goneLog = () => database.db.selectFrom('resourceLog').select(['resourceId', 'params', 'actorId']).where('logId', '=', 'NTE-009').orderBy('id').execute();
+
+    // lead_source and lead_channel leave the Resource in dbt.
+    const without = all.filter((one) => !['lead_source', 'lead_channel'].includes(one.name));
+    await resources.apply(run('2', without, [table('noted_waiting', { columns: without })]));
+
+    const note = async (code: string) => (await notes.get(code))!;
+    expect(await note(onSource)).toMatchObject({ inForce: false, status: 'open', changedBy: 'Dirk', removed: { by: 'Data Hub', at: expect.any(String), goneFields: ['lead_source'] } });
+    expect((await note(onBoth)).removed).toEqual({ by: 'Data Hub', at: expect.any(String), goneFields: ['lead_source', 'lead_channel'] });
+    expect(await note(about)).toMatchObject({ inForce: true, removed: null, about: ['lead_source'] });
+    expect(await note(stays)).toMatchObject({ inForce: true, removed: null });
+    expect((await note(removed)).removed).toEqual({ by: 'An', at: expect.any(String) });
+    expect(await note(closed)).toMatchObject({ status: 'closed', removed: null });
+    expect((await note(unownedNote)).removed).toMatchObject({ by: 'Data Hub', goneFields: ['lead_source'] });
+    // Kept as removed: the trigger refuses any change to it now.
+    await expect(database.db.updateTable('notes').set({ goneFields: ['week_start'] }).where('number', '=', String((await note(onSource)).number)).execute()).rejects.toThrow(/stays as it was removed/);
+
+    // Each in the Log of its Resource by Data Hub, with the fields that left, and in its history.
+    expect((await goneLog()).map((entry) => [entry.resourceId, entry.params, entry.actorId])).toEqual([
+      [id, { code: onSource, fields: 'lead_source', title: 'No partner leads before March.' }, null],
+      [id, { code: onBoth, fields: 'lead_source, lead_channel', title: 'Partner leads by phone count twice.' }, null],
+      [waiting, { code: unownedNote, fields: 'lead_source', title: 'Waiting.' }, null],
+    ]);
+    expect((await notes.detail(onSource))!.history[0]).toMatchObject({ logId: 'NTE-009', text: `${onSource} removed by Data Hub, as lead_source left the Resource: No partner leads before March.` });
+
+    // One Message to the Owner Unit for the run, naming every Note removed and its fields; none for a Resource without a Collection.
+    expect(await told()).toEqual([
+      {
+        subjectId: id,
+        writerId: null,
+        state: null,
+        params: {
+          run: '2026-12-05',
+          count: '2',
+          notes: JSON.stringify([
+            { code: onSource, title: 'No partner leads before March.', fields: 'lead_source' },
+            { code: onBoth, title: 'Partner leads by phone count twice.', fields: 'lead_source, lead_channel' },
+          ]),
+        },
+      },
+    ]);
+
+    // The next run without them removes nothing more and tells nobody again.
+    await resources.apply(run('3', without, [table('noted_waiting', { columns: without })]));
+    expect(await told()).toHaveLength(1);
+    expect(await goneLog()).toHaveLength(3);
+
+    // A Note that already held a condition on a field the Resource lacks, as the move to Notes may have made, goes at
+    // the next run too, though no field left in it; so does a closed Note opened again.
+    const { rows } = await sql<{ number: string }>`
+      insert into notes (resource_id, type, status, title, conditions, origin, added_by, added_by_name, added_at)
+      values (${id}, 'gap', 'open', 'Moved from a Known Gap.', ${JSON.stringify([source])}::jsonb, 'web', 'u-an', 'An', now()) returning number`.execute(database.db);
+    const moved = `GAP-${rows[0]!.number}`;
+    await notes.step(id, closed, 'reopen', an);
+    await resources.apply(run('4', without, [table('noted_waiting', { columns: without })]));
+    expect((await note(moved)).removed).toMatchObject({ by: 'Data Hub', goneFields: ['lead_source'] });
+    expect((await note(closed)).removed).toMatchObject({ by: 'Data Hub', goneFields: ['lead_source'] });
+    expect((await told()).map((message) => [message.params.count, JSON.parse(message.params.notes as string).map((one: { code: string }) => one.code)])).toEqual([
+      ['2', [onSource, onBoth]],
+      ['2', [closed, moved]],
+    ]);
+    expect(await note(about)).toMatchObject({ inForce: true });
+
+    // A run that gives the Resource no field at all removes none of its Notes and tells nobody (EC-RC-02); the next run
+    // with its fields finds them in force still.
+    await resources.apply(run('5', [], [table('noted_waiting', { columns: [] })]));
+    expect(await note(stays)).toMatchObject({ inForce: true, removed: null });
+    expect(await told()).toHaveLength(2);
+    expect(await goneLog()).toHaveLength(5);
+    await resources.apply(run('6', without, [table('noted_waiting', { columns: without })]));
+    expect(await note(stays)).toMatchObject({ inForce: true, removed: null });
+    expect(await told()).toHaveLength(2);
   });
 
   it('never lets a Log Entry of a Resource be changed or removed (FR-SR-11)', async () => {

@@ -92,6 +92,8 @@ import calendarBlank from '@phosphor-icons/core/assets/regular/calendar-blank.sv
 import calendarDots from '@phosphor-icons/core/assets/regular/calendar-dots.svg?raw';
 import caretDoubleLeft from '@phosphor-icons/core/assets/regular/caret-double-left.svg?raw';
 import caretDoubleRight from '@phosphor-icons/core/assets/regular/caret-double-right.svg?raw';
+import caretDoubleUp from '@phosphor-icons/core/assets/regular/caret-double-up.svg?raw';
+import caretDoubleDown from '@phosphor-icons/core/assets/regular/caret-double-down.svg?raw';
 import caretDown from '@phosphor-icons/core/assets/regular/caret-down.svg?raw';
 import caretLeft from '@phosphor-icons/core/assets/regular/caret-left.svg?raw';
 import caretRight from '@phosphor-icons/core/assets/regular/caret-right.svg?raw';
@@ -111,6 +113,7 @@ import dotsSixVertical from '@phosphor-icons/core/assets/regular/dots-six-vertic
 import folderSimplePlus from '@phosphor-icons/core/assets/regular/folder-simple-plus.svg?raw';
 import dotsThree from '@phosphor-icons/core/assets/regular/dots-three.svg?raw';
 import eye from '@phosphor-icons/core/assets/regular/eye.svg?raw';
+import eyeSlash from '@phosphor-icons/core/assets/regular/eye-slash.svg?raw';
 import fileText from '@phosphor-icons/core/assets/regular/file-text.svg?raw';
 import flag from '@phosphor-icons/core/assets/regular/flag.svg?raw';
 import functionIcon from '@phosphor-icons/core/assets/regular/function.svg?raw';
@@ -128,12 +131,17 @@ import listBullets from '@phosphor-icons/core/assets/regular/list-bullets.svg?ra
 import listChecks from '@phosphor-icons/core/assets/regular/list-checks.svg?raw';
 import lockSimple from '@phosphor-icons/core/assets/regular/lock-simple.svg?raw';
 import magnifyingGlass from '@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw';
+import magnifyingGlassPlus from '@phosphor-icons/core/assets/regular/magnifying-glass-plus.svg?raw';
+import cursorClick from '@phosphor-icons/core/assets/regular/cursor-click.svg?raw';
+import prohibit from '@phosphor-icons/core/assets/regular/prohibit.svg?raw';
+import shovel from '@phosphor-icons/core/assets/regular/shovel.svg?raw';
 import minus from '@phosphor-icons/core/assets/regular/minus.svg?raw';
 import minusCircle from '@phosphor-icons/core/assets/regular/minus-circle.svg?raw';
 import monitor from '@phosphor-icons/core/assets/regular/monitor.svg?raw';
 import paperPlaneTilt from '@phosphor-icons/core/assets/regular/paper-plane-tilt.svg?raw';
 import slackLogo from '@phosphor-icons/core/assets/regular/slack-logo.svg?raw';
 import pencilSimpleLine from '@phosphor-icons/core/assets/regular/pencil-simple-line.svg?raw';
+import notePencil from '@phosphor-icons/core/assets/regular/note-pencil.svg?raw';
 import percent from '@phosphor-icons/core/assets/regular/percent.svg?raw';
 import plant from '@phosphor-icons/core/assets/regular/plant.svg?raw';
 import play from '@phosphor-icons/core/assets/regular/play.svg?raw';
@@ -201,6 +209,23 @@ import plusCircle from '@phosphor-icons/core/assets/regular/plus-circle.svg?raw'
 import questionFill from '@phosphor-icons/core/assets/fill/question-fill.svg?raw';
 import signpost from '@phosphor-icons/core/assets/regular/signpost.svg?raw';
 import tag from '@phosphor-icons/core/assets/regular/tag.svg?raw';
+// Previous and next match of find in the SQL (DEC-UX-376).
+import arrowUp from '@phosphor-icons/core/assets/regular/arrow-up.svg?raw';
+import arrowDown from '@phosphor-icons/core/assets/regular/arrow-down.svg?raw';
+// The kinds of rule of Impossible values in the window of a rule (FR-ED-25).
+import arrowLineDown from '@phosphor-icons/core/assets/regular/arrow-line-down.svg?raw';
+import arrowLineLeft from '@phosphor-icons/core/assets/regular/arrow-line-left.svg?raw';
+import arrowLineUp from '@phosphor-icons/core/assets/regular/arrow-line-up.svg?raw';
+import numberCircleOne from '@phosphor-icons/core/assets/regular/number-circle-one.svg?raw';
+import asterisk from '@phosphor-icons/core/assets/regular/asterisk.svg?raw';
+// The states of a cell of edaV2, the grid of an EDA on the page of its Resource.
+import bookmarkSimpleFill from '@phosphor-icons/core/assets/fill/bookmark-simple-fill.svg?raw';
+import dotOutlineFill from '@phosphor-icons/core/assets/fill/dot-outline-fill.svg?raw';
+import linkSimple from '@phosphor-icons/core/assets/regular/link-simple.svg?raw';
+import squaresFour from '@phosphor-icons/core/assets/regular/squares-four.svg?raw';
+import arrowClockwise from '@phosphor-icons/core/assets/regular/arrow-clockwise.svg?raw';
+// A Note written by Claude, where it came from (DEC-UX-423).
+import sparkle from '@phosphor-icons/core/assets/regular/sparkle.svg?raw';
 
 export const ICONS = {
   'signpost-fill': signpostFill,
@@ -295,6 +320,8 @@ export const ICONS = {
   'calendar-dots': calendarDots,
   'caret-double-left': caretDoubleLeft,
   'caret-double-right': caretDoubleRight,
+  'caret-double-up': caretDoubleUp,
+  'caret-double-down': caretDoubleDown,
   'caret-down': caretDown,
   'caret-left': caretLeft,
   'caret-right': caretRight,
@@ -313,6 +340,7 @@ export const ICONS = {
   'dots-six-vertical': dotsSixVertical,
   'dots-three': dotsThree,
   eye,
+  'eye-slash': eyeSlash,
   'file-text': fileText,
   flag,
   function: functionIcon,
@@ -330,12 +358,17 @@ export const ICONS = {
   'list-checks': listChecks,
   'lock-simple': lockSimple,
   'magnifying-glass': magnifyingGlass,
+  'magnifying-glass-plus': magnifyingGlassPlus,
+  'cursor-click': cursorClick,
+  prohibit,
+  shovel,
   minus,
   'minus-circle': minusCircle,
   monitor,
   'paper-plane-tilt': paperPlaneTilt,
   'slack-logo': slackLogo,
   'pencil-simple-line': pencilSimpleLine,
+  'note-pencil': notePencil,
   percent,
   plant,
   play,
@@ -398,6 +431,19 @@ export const ICONS = {
   'question-fill': questionFill,
   signpost,
   tag,
+  'arrow-up': arrowUp,
+  'arrow-down': arrowDown,
+  'arrow-line-down': arrowLineDown,
+  'arrow-line-left': arrowLineLeft,
+  'arrow-line-up': arrowLineUp,
+  'number-circle-one': numberCircleOne,
+  asterisk,
+  'bookmark-simple-fill': bookmarkSimpleFill,
+  'dot-outline-fill': dotOutlineFill,
+  'link-simple': linkSimple,
+  'squares-four': squaresFour,
+  'arrow-clockwise': arrowClockwise,
+  sparkle,
 } as const;
 
 export type IconName = keyof typeof ICONS;

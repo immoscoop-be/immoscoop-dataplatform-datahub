@@ -11,7 +11,7 @@ import { lensFields, parseLens, valuesFor } from './lens-api.js';
 import { createLenses } from './lenses.js';
 import { buildApp } from './app.js';
 import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type DryRun, type RunOptions, ResultExpired } from './bigquery.js';
-import { type BrokenMessage, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource, type SeenCollection } from './catalogue.js';
+import { type BrokenMessage, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource, type SeenCollection, visibleColumns } from './catalogue.js';
 import type { KnownTable } from './registry.js';
 import type { QueryDatabase } from './database.js';
 import { migrations } from './migrations/index.js';
@@ -48,11 +48,17 @@ const WEEKLY: QueryResource = {
     { name: 'lead_source', dataType: 'STRING', description: 'Source system code.', businessDescription: 'Where the lead came in.' },
   ],
   keyFields: ['lead_source'],
+  leftOut: [],
+  hasHiddenFields: false,
+  canHideFields: false,
+  through: null,
 };
 const SOURCES: QueryResource = { ...WEEKLY, id: '7a2d3c5f-9b2e-4d4f-8a31-2c3d4e5f6a71', key: `${PROJECT}.dbt_prod_stacks.lead_sources`, fullName: `${PROJECT}.dbt_prod_stacks.lead_sources`, displayName: 'Lead sources', partition: null, clusterBy: [] };
 const SECRET: QueryResource = { ...SOURCES, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', key: `${PROJECT}.dbt_prod_stacks.salaries`, fullName: `${PROJECT}.dbt_prod_stacks.salaries`, displayName: 'Salaries' };
 /** A Resource of An's unit that is not published yet: a query may read it, but no Lens is made of it (DEC-LE-22). */
 const DRAFT: QueryResource = { ...SOURCES, id: '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', key: `${PROJECT}.dbt_prod_stacks.draft_leads`, fullName: `${PROJECT}.dbt_prod_stacks.draft_leads`, displayName: 'Draft leads', collectionId: AN_WORK, published: false };
+/** A Resource of Credit leads with a Hidden Field, as its Owner Unit sees it (DEC-RC-46); see hidingFor. */
+const HIDING: QueryResource = { ...WEEKLY, id: 'ad5e6f8c-2e5b-4a7c-9d64-5f6a7b8c9da4', key: `${PROJECT}.dbt_prod_stacks.leads_with_phone`, fullName: `${PROJECT}.dbt_prod_stacks.leads_with_phone`, displayName: 'Leads with phone', keyFields: [] };
 /** Tables Data Hub knows from its dbt projects, as registry answers a power user (FR-SR-56): a staging model, no Resource; and one an exposure makes a Resource. */
 const STG: KnownTable = { key: `${PROJECT}.dbt_prod_staging.stg_oltp__leads`, fullName: `${PROJECT}.dbt_prod_staging.STG_OLTP__Leads`, name: 'stg_oltp__leads', resourceType: 'model', layer: 'staging', projectId: '9367', projectName: 'dbt-prod', resource: false, partition: { field: 'created_date', unit: 'day' },
   columns: [{ name: 'lead_id', dataType: 'STRING', description: '' }, { name: 'created_date', dataType: 'DATE', description: '' }] };
@@ -192,9 +198,13 @@ function fakeBigQuery() {
   let gone: { text: string; message: string } | null = null;
   /** BigQuery does not describe a table now (FR-SR-62). */
   let silent = false;
+  /** The column SQL names that a subquery of visible fields does not have, which BigQuery then does not find (TR-SR-53). */
+  let unseen: ((text: string) => string | null) | null = null;
   const bigquery: BigQuery = {
     async dryRun(text): Promise<DryRun> {
       if (gone && text.includes(gone.text)) throw new BigQueryRefused(gone.message);
+      const name = unseen?.(text);
+      if (name) throw new BigQueryRefused(`Unrecognized name: ${name} at [1:8]`);
       const bytes = size ?? Number(/-- reads (\d+)/.exec(text)?.[1] ?? 80_000_000);
       const referencedTables = [WEEKLY, SOURCES, SECRET].filter((resource) => text.includes(resource.key)).map((resource) => resource.key);
       return { statementType: 'SELECT', bytes, referencedTables, partitions: 42, columns: [{ name: 'week_start', type: 'DATE' }, { name: 'lead_source', type: 'STRING' }, { name: 'leads', type: 'INT64' }] };
@@ -303,6 +313,9 @@ function fakeBigQuery() {
     lose: (missing: { text: string; message: string } | null) => {
       gone = missing;
     },
+    hide: (rule: ((text: string) => string | null) | null) => {
+      unseen = rule;
+    },
   };
 }
 
@@ -332,7 +345,32 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   /** The Lenses query told catalogue were deleted (FR-LE-18); while catalogueDown, catalogue does not answer. */
   const deletedTold: { lensId: string; name: string; actor: { id: string; name: string }; reason: string; users: string[] }[] = [];
   let catalogueDown = false;
+  /**
+   * Leads with phone, of Credit leads, with Hidden Fields (DEC-RC-46): its Owner Unit, Mia, and the Data Team get them
+   * marked; anyone else neither them nor a cluster column among them, and reads it through its visible fields.
+   */
+  const hiding = { hidden: ['phone'], published: true, by: 'Mia Peeters', at: '2026-12-01T09:00:00.000Z' };
+  const HIDING_FIELDS = ['week_start', 'lead_source', 'phone'];
+  const hidingFor = (authorization: string): QueryResource => {
+    const sees = authorization === mia || authorization === dataTeam;
+    const fields = HIDING_FIELDS.map((name) => ({ name, dataType: name === 'week_start' ? 'DATE' : 'STRING', description: '', businessDescription: '', hidden: hiding.hidden.includes(name) }));
+    const shown = sees ? fields : fields.filter((field) => !field.hidden);
+    const hasHiddenFields = hiding.hidden.length > 0;
+    return {
+      ...HIDING,
+      published: hiding.published,
+      clusterBy: ['lead_source'].filter((field) => sees || !hiding.hidden.includes(field)),
+      fields: shown,
+      hasHiddenFields,
+      canHideFields: sees,
+      through: hasHiddenFields && !sees ? visibleColumns({ fields: shown, leftOut: [], partition: 'week_start' }) : null,
+    };
+  };
   const catalogue: Catalogue = {
+    async hiddenFields(id) {
+      if (id !== HIDING.id) return null;
+      return { key: HIDING.key, fullName: HIDING.fullName, partition: 'week_start', fields: HIDING_FIELDS, leftOut: [], hidden: hiding.hidden.map((field) => ({ field, by: hiding.by, at: hiding.at })) };
+    },
     async lensDeleted(lensId, fields) {
       if (catalogueDown) throw new CatalogueUnavailable('down');
       deletedTold.push({ lensId, ...fields });
@@ -346,6 +384,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     async resource(id, authorization) {
       const ids = visible.get(authorization);
       if (ids === null) throw new CatalogueUnavailable('down');
+      if (id === HIDING.id) return ids?.includes(id) ? hidingFor(authorization) : null;
       return ids?.includes(id) ? ([WEEKLY, SOURCES, SECRET, DRAFT].find((resource) => resource.id === id) ?? null) : null;
     },
     async requests(queryId, authorization, subjectKind = 'query') {
@@ -385,7 +424,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const ids = visible.get(authorization);
       if (ids === null) throw new CatalogueUnavailable('down');
       const who = writers.get(authorization);
-      const resources = [WEEKLY, SOURCES].filter((resource) => ids?.includes(resource.id)).map(({ id, displayName, level }) => ({ id, displayName, level }));
+      const resources = [WEEKLY, SOURCES, HIDING].filter((resource) => ids?.includes(resource.id)).map(({ id, displayName, level }) => ({ id, displayName, level }));
       const seen: SeenCollection[] = [{ id: CREDIT, name: 'Credit leads', ownerUnitId: CREDIT_UNIT, visibility: 'public', resources }];
       if (who === '101' || who === '103') seen.push({ id: AN_WORK, name: 'An’s lenses', ownerUnitId: AN_UNIT, visibility: 'private', resources: [] });
       return seen;
@@ -415,6 +454,9 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     },
   };
   let an: string;
+  /** The Lens of An's key for one Lens, and the Lenses whose keys identity was told to stop (DEC-CH-07). */
+  let keyLens: string | undefined;
+  const keysStopped: string[] = [];
   let karel: string;
   let dataTeam: string;
   let mia: string;
@@ -469,7 +511,12 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         },
         // identity, as it would exchange the Excel key of An and of Mia (TR-PF-07).
         excel: {
-          exchanger: { accessToken: async (key) => ({ dhx_an: an, dhx_mia: mia })[key]?.slice('Bearer '.length) },
+          exchanger: {
+            accessToken: async (key) => ({ dhx_an: an, dhx_mia: mia })[key]?.slice('Bearer '.length),
+            // An's key for one Lens, at its own address (DEC-CH-07).
+            exchange: async (key, ref) => (key === 'dhx_an_lens' && ref === '9b2e41d7c35a' && keyLens ? { accessToken: an.slice('Bearer '.length), lensId: keyLens } : undefined),
+            lensDeleted: async (lensId) => void keysStopped.push(lensId),
+          },
           verifier: issuer.verifier,
         },
       },
@@ -915,6 +962,51 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(history.summary.lenses).toBe(1);
   });
 
+  it('gives Excel a Lens as an OData feed at the address of a key for it alone, which Excel for Mac opens too (DEC-CH-07, TR-LE-11)', async () => {
+    const basic = (key: string) => `Basic ${Buffer.from(`an.claes@immoscoop.be:${key}`).toString('base64')}`;
+    const odata = (path: string, authorization?: string) => app.inject({ method: 'GET', url: `/odata/k/${path}`, headers: { host: 'query.test', 'x-forwarded-proto': 'https', ...(authorization ? { authorization } : {}) } });
+    keyLens = lensId;
+    const key = basic('dhx_an_lens');
+    // Without a key, Excel is asked for one; the key of another address, or a key of before, opens nothing here.
+    const asked = await odata('9b2e41d7c35a/Rows');
+    expect(asked.statusCode).toBe(401);
+    expect(asked.headers['www-authenticate']).toMatch(/^Basic realm="Data Hub"/);
+    expect((await odata('aaaaaaaaaaaa/Rows', key)).statusCode).toBe(401);
+    expect((await odata('9b2e41d7c35a/Rows', basic('dhx_an'))).statusCode).toBe(401);
+    // And a key for one Lens does not open the address of a Lens, as CSV.
+    expect((await app.inject({ method: 'GET', url: `/excel/lenses/${lensId}`, headers: { authorization: key } })).statusCode).toBe(401);
+
+    const service = await odata('9b2e41d7c35a', key);
+    expect(service.statusCode).toBe(200);
+    expect(service.headers['odata-version']).toBe('4.0');
+    expect(service.json()).toEqual({ '@odata.context': 'https://query.test/odata/k/9b2e41d7c35a/$metadata', value: [{ name: 'Rows', kind: 'EntitySet', url: 'Rows' }] });
+    const metadata = await odata('9b2e41d7c35a/$metadata', key);
+    expect(metadata.headers['content-type']).toMatch(/^application\/xml/);
+    expect(metadata.body).toContain('<Property Name="week_start" Type="Edm.Date"/>');
+    expect(metadata.body).toContain('<PropertyValue Property="Filterable" Bool="false"/>');
+
+    const before = fake.runs.length;
+    const rows = await odata('9b2e41d7c35a/Rows?$top=2', key);
+    expect(rows.statusCode).toBe(200);
+    expect(rows.headers['x-datahub-query-id']).toMatch(/^q-\d{8}-[0-9a-f]{6}$/);
+    const body = rows.json();
+    expect(body['@odata.context']).toBe('https://query.test/odata/k/9b2e41d7c35a/$metadata#Rows');
+    expect(body.value).toHaveLength(2);
+    expect(body.value[0]).toMatchObject({ dataHub_meta_Row: 1, week_start: '2026-10-19' });
+    // When Data Hub ran the Lens for this refresh, the same on every row (DEC-CH-08).
+    expect(Date.parse(body.value[0].dataHub_meta_loadDateTime)).toBeGreaterThan(Date.now() - 60_000);
+    expect(body.value[1].dataHub_meta_loadDateTime).toBe(body.value[0].dataHub_meta_loadDateTime);
+    // What Excel asks right after, such as the count, runs nothing again: one run, with its defaults.
+    expect((await odata('9b2e41d7c35a/Rows/$count', key)).body).toBe('210');
+    expect(fake.runs.length).toBe(before + 1);
+    expect(fake.runs.at(-1)?.options.parameters?.find((parameter) => parameter.name === 'leadChannel')?.parameterValue).toEqual({ value: 'Form' });
+    // Excel filters itself: asked to filter, Data Hub says so, rather than give rows Excel thinks it filtered.
+    const filtered = await odata('9b2e41d7c35a/Rows?$filter=leads%20gt%201', key);
+    expect(filtered.statusCode).toBe(501);
+    expect(filtered.json().error.message).toMatch(/Excel filters/);
+    keyLens = undefined;
+  });
+
   it('lets its Owner Unit change what a Lens tells, never its SQL (FR-LE-06, DEC-LE-16)', async () => {
     const changed = await call(an, 'PATCH', `/lenses/${lensId}`, { shows: 'Leads per source, a row a week.', labels: { leadChannel: 'Channel' } });
     expect(changed.statusCode).toBe(200);
@@ -1351,6 +1443,8 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(deleted.json()).toEqual({ lens: { id: lens, name: 'Weekly leads to delete', collectionId: CREDIT }, told: 2 });
     expect(deletedTold.at(-1)).toEqual({ lensId: lens, name: 'Weekly leads to delete', actor: { id: '104', name: 'Mia Peeters' }, reason: 'Replaced by the weekly report.', users: expect.arrayContaining(['102', '103']) });
     expect(deletedTold.at(-1)?.users).toHaveLength(2);
+    // Its Excel keys stop at once (DEC-CH-07).
+    expect(keysStopped).toContain(lens);
 
     // Its address says so to whoever saw it; it is listed nowhere, runs for nobody, and changes no more.
     expect((await call(karel, 'GET', `/lenses/${lens}`)).json()).toMatchObject({
@@ -1631,6 +1725,35 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       // Only who explores, and only these kinds.
       expect((await runs(an, WEEKLY.id, dig(grain))).statusCode).toBe(403);
       expect((await runs(els, WEEKLY.id, { probe: 'dig', sql: grain })).statusCode).toBe(400);
+    });
+
+    it('read the lists of Relationships hold beside their Resource, each one the User sees, in one Pre-flight (TR-ED-16)', async () => {
+      const relationships = (sql: string, resources: string[]) => ({ probe: 'relationshipsHold', sql, resources });
+      const joined = `select count(*) as rows from \`${WEEKLY.key}\` full join \`${SOURCES.key}\` using (lead_source)`;
+      const matched = `${joined} -- reads 5000000`;
+      // Els sees Weekly lead volume, not Lead sources: the list is not found, as the Resource would not be.
+      const els = await explorer();
+      const before = fake.runs.length;
+      const hidden = await runs(els, WEEKLY.id, relationships(matched, [SOURCES.id]));
+      expect(hidden.statusCode).toBe(404);
+      expect(hidden.json()).toEqual({ error: 'not_found', message: 'There is no such Resource, or you may not see it.' });
+      expect(fake.runs).toHaveLength(before);
+      // Only Relationships hold names other Resources, and only by their IDs.
+      expect((await runs(els, WEEKLY.id, { ...relationships(matched, [SOURCES.id]), probe: 'grainHolds' })).json()).toEqual({ error: 'invalid_request', message: 'Only Relationships hold reads other Resources.' });
+      expect((await runs(els, WEEKLY.id, relationships(matched, ['lead_sources']))).statusCode).toBe(400);
+
+      // Wout sees both: it runs, reading the two together.
+      const wout = await userOf('113', 'Wout Claes', 'admin', (permissions) => {
+        permissions['runs.ranges'].values = { freeMb: 10, approveGb: 1, above: 'request' };
+      }, [], [WEEKLY.id, SOURCES.id]);
+      const ran = await runs(wout, WEEKLY.id, relationships(matched, [SOURCES.id.toUpperCase()]));
+      expect(ran.statusCode).toBe(201);
+      expect(ran.json()).toMatchObject({ state: 'ran', runId: expect.stringMatching(/^q-\d{8}-[0-9a-f]{6}$/) });
+      expect(fake.runs.at(-1)?.options.labels).toMatchObject({ 'datahub-user': '113', 'datahub-purpose': 'eda', 'datahub-eda-probe': 'relationshipshold' });
+      // Without naming it, the list is a table outside the Resource; a table that is no list is refused all the same.
+      expect((await runs(wout, WEEKLY.id, relationships(matched, []))).json()).toMatchObject({ state: 'refused', reason: expect.stringContaining('not the table of this Resource') });
+      const third = await runs(wout, WEEKLY.id, relationships(`${joined} join \`${STG.key}\` using (lead_id) -- reads 5000000`, [SOURCES.id]));
+      expect(third.json()).toMatchObject({ state: 'refused', reason: expect.stringContaining('nor of a list it is matched against') });
     });
 
     it('keep a run BigQuery refused in the Query Log as failed, and say why', async () => {
@@ -1952,6 +2075,353 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const alone = (await call(mia, 'POST', '/projects', { name: 'Alone' })).json().project.id;
       expect((await call(mia, 'DELETE', `/projects/${alone}/members/104`)).json()).toEqual({ left: 0, deleted: true });
       expect((await call(mia, 'GET', '/projects')).json().projects).toEqual([]);
+    });
+  });
+  describe('the queries behind an EDA, opened from it (DEC-ED-43 to DEC-ED-47, TR-ED-13)', () => {
+    /** Data Admins, who explore and make queries, and see Weekly lead volume. */
+    const sienOf = () => userOf('111', 'Sien Wouters', 'admin', undefined, [], [WEEKLY.id]);
+    const jonasOf = () => userOf('112', 'Jonas Peeters', 'admin', undefined, [], [WEEKLY.id]);
+    const open = (authorization: string, payload: unknown, id = WEEKLY.id) => call(authorization, 'POST', `/resources/${id}/eda/query`, payload);
+    const origin = (field: string | null, finding: unknown = null, ranAt = '2026-12-02T09:30:00.000Z') => ({ resource: WEEKLY.id, probe: 'disguisedNulls', field, finding, ranAt });
+    const sqlOf = (field: string, day = '2 Dec 2026') => `-- From the EDA: Disguised nulls · ${field}, as it ran on ${day}\nselect count(*) as row_count from \`${WEEKLY.key}\``;
+    const asked = (field: string, extra: Record<string, unknown> = {}) => ({
+      origin: origin(field),
+      name: `Disguised nulls · ${field}`,
+      question: `How many rows of ${field} say nothing?`,
+      sql: sqlOf(field),
+      ...extra,
+    });
+    let first: { queryId: string; projectId: string; created: boolean };
+
+    it('makes the Project of the EDA the first time, and in it the query of the User, saying where it came from', async () => {
+      const sien = await sienOf();
+      const made = await open(sien, asked('lead_source'));
+      expect(made.statusCode).toBe(201);
+      first = made.json();
+      expect(first).toEqual({ queryId: expect.any(String), projectId: expect.any(String), created: true });
+
+      const project = (await call(sien, 'GET', `/projects/${first.projectId}`)).json().project;
+      expect(project).toMatchObject({
+        name: 'EDA · Weekly lead volume',
+        description: 'The queries behind the EDA-Probes of Weekly lead volume',
+        madeBy: { id: '111', name: 'Sien Wouters' },
+        edaOf: WEEKLY.id,
+        members: [{ id: '111', name: 'Sien Wouters', addedBy: null, queriesMade: 1 }],
+      });
+      expect(project.queries).toMatchObject([{ id: first.queryId, name: 'Disguised nulls · lead_source', position: 0, locked: false }]);
+      expect((await call(sien, 'GET', '/projects')).json().projects).toMatchObject([{ id: first.projectId, edaOf: WEEKLY.id, queries: 1 }]);
+
+      // Her own query of the kind query, reading that Resource, with where it came from under its question.
+      const query = (await call(sien, 'GET', `/queries/${first.queryId}`)).json().query;
+      expect(query).toMatchObject({
+        kind: 'query',
+        mine: true,
+        editable: true,
+        ownerName: 'Sien Wouters',
+        name: 'Disguised nulls · lead_source',
+        question: 'How many rows of lead_source say nothing?',
+        sql: sqlOf('lead_source'),
+        fromEda: origin('lead_source'),
+        project: { id: first.projectId, name: 'EDA · Weekly lead volume' },
+        resources: [{ id: WEEKLY.id, displayName: 'Weekly lead volume', visible: true }],
+      });
+      expect(query).not.toHaveProperty('edaKey');
+      // In her panel, as any query of hers; a query made in the web app otherwise is not from the EDA.
+      expect((await call(sien, 'GET', '/queries')).json().queries.map((one: { id: string }) => one.id)).toContain(first.queryId);
+      const plain = (await call(sien, 'POST', '/queries', { name: 'Plain', resources: [WEEKLY.id] })).json().query;
+      expect(plain.fromEda).toBeNull();
+      expect((await call(sien, 'GET', '/projects')).json().projects).toHaveLength(1);
+    });
+
+    it('makes a second User who opens the same a member, without telling, and answers the same query', async () => {
+      const jonas = await jonasOf();
+      expect((await call(jonas, 'GET', `/projects/${first.projectId}`)).statusCode).toBe(404);
+      const same = await open(jonas, asked('lead_source', { sql: 'select 2', name: 'Another name' }));
+      expect(same.statusCode).toBe(200);
+      expect(same.json()).toEqual({ ...first, created: false });
+      // Without again, the query stays as it is.
+      const query = (await call(jonas, 'GET', `/queries/${first.queryId}`)).json().query;
+      expect(query).toMatchObject({ mine: false, editable: true, name: 'Disguised nulls · lead_source', sql: sqlOf('lead_source'), sqlChanged: null });
+      const members = (await call(jonas, 'GET', `/projects/${first.projectId}`)).json().project.members;
+      expect(members.map((one: { id: string; addedBy: string | null }) => [one.id, one.addedBy])).toEqual([
+        ['111', null],
+        ['112', null],
+      ]);
+      expect((await call(jonas, 'GET', '/projects')).json().projects).toMatchObject([{ id: first.projectId, edaOf: WEEKLY.id }]);
+    });
+
+    it('makes another field, and a finding, a query of their own in the same Project, at its end', async () => {
+      const jonas = await jonasOf();
+      const other = await open(jonas, asked('lead_channel'));
+      expect(other.statusCode).toBe(201);
+      expect(other.json()).toMatchObject({ projectId: first.projectId, created: true });
+      const gap = { label: 'the rows from the app', selection: { where: [{ kind: 'equals', field: 'lead_source', value: 'app' }, { kind: 'range', field: 'week_start', from: '2026-11-02', before: '2026-11-09' }] } };
+      const found = await open(jonas, { ...asked('lead_source'), origin: origin('lead_source', gap), name: 'Disguised nulls · lead_source · the rows from the app' });
+      expect(found.statusCode).toBe(201);
+      // The same finding, its keys in another order, is the same query.
+      const reordered = { label: 'the rows from the app', selection: { where: [{ field: 'lead_source', value: 'app', kind: 'equals' }, { before: '2026-11-09', kind: 'range', from: '2026-11-02', field: 'week_start' }] } };
+      expect((await open(jonas, { ...asked('lead_source'), origin: origin('lead_source', reordered) })).json()).toEqual({ ...found.json(), created: false });
+      const queries = (await call(jonas, 'GET', `/projects/${first.projectId}`)).json().project.queries;
+      expect(queries.map((one: { id: string; position: number }) => [one.id, one.position])).toEqual([
+        [first.queryId, 0],
+        [other.json().queryId, 1],
+        [found.json().queryId, 2],
+      ]);
+      expect((await call(jonas, 'GET', `/queries/${found.json().queryId}`)).json().query).toMatchObject({ mine: true, fromEda: { field: 'lead_source', finding: gap } });
+    });
+
+    it('takes the SQL of the EDA-Probe as it is now into the query with again, as a change by who asked', async () => {
+      const jonas = await jonasOf();
+      const again = await open(jonas, { ...asked('lead_source'), origin: origin('lead_source', null, '2026-12-09T08:00:00.000Z'), sql: sqlOf('lead_source', '9 Dec 2026'), again: true });
+      expect(again.statusCode).toBe(200);
+      expect(again.json()).toEqual({ ...first, created: false });
+      const query = (await call(jonas, 'GET', `/queries/${first.queryId}`)).json().query;
+      expect(query).toMatchObject({
+        ownerName: 'Sien Wouters',
+        sql: sqlOf('lead_source', '9 Dec 2026'),
+        fromEda: { ranAt: '2026-12-09T08:00:00.000Z' },
+        sqlChanged: { by: { id: '112', name: 'Jonas Peeters' } },
+      });
+    });
+
+    it('answers a query someone moved to another Project there, and puts one out of any Project back at the end of the EDA', async () => {
+      const sien = await sienOf();
+      const jonas = await jonasOf();
+      // Sien moves her query to a Project of her own, which Jonas is not in.
+      const own = (await call(sien, 'POST', '/projects', { name: 'Sources, by Sien' })).json().project.id;
+      expect((await call(sien, 'PUT', `/projects/${own}/queries/${first.queryId}`)).json()).toEqual({ added: true });
+      const moved = await open(jonas, { ...asked('lead_source'), sql: 'select 3', again: true });
+      expect(moved.json()).toEqual({ ...first, created: false });
+      // Not his to write any more: again changes nothing there.
+      expect((await call(sien, 'GET', `/queries/${first.queryId}`)).json().query).toMatchObject({ sql: sqlOf('lead_source', '9 Dec 2026'), project: { id: own } });
+
+      // Out of any Project, it goes back to the end of the Project of the EDA.
+      expect((await call(sien, 'DELETE', `/projects/${own}/queries/${first.queryId}`)).json()).toEqual({ removed: true });
+      await open(jonas, asked('lead_source'));
+      expect((await call(jonas, 'GET', `/projects/${first.projectId}`)).json().project.queries.at(-1)).toMatchObject({ id: first.queryId, position: 3 });
+
+      // A deleted Project of the EDA leaves room for a new one, its queries taken in it as they are opened.
+      expect((await call(jonas, 'DELETE', `/projects/${first.projectId}`)).statusCode).toBe(204);
+      const anew = await open(jonas, asked('lead_channel'));
+      expect(anew.json()).toMatchObject({ created: false });
+      expect(anew.json().projectId).not.toBe(first.projectId);
+      expect((await call(jonas, 'GET', `/projects/${anew.json().projectId}`)).json().project).toMatchObject({ edaOf: WEEKLY.id, madeBy: { id: '112' }, queries: [{ name: 'Disguised nulls · lead_channel' }] });
+    });
+
+    it('is only for who explores and makes queries, on a Resource they see, as it was asked', async () => {
+      const sien = await sienOf();
+      const noEda = await open(an, asked('lead_source'));
+      expect(noEda.statusCode).toBe(403);
+      expect(noEda.json()).toMatchObject({ error: 'forbidden', permission: 'eda.use' });
+      const noQueries = await userOf('113', 'Ruben Claes', 'admin', (permissions) => (permissions['queries.make'].on = false), [], [WEEKLY.id]);
+      expect((await open(noQueries, asked('lead_source'))).json()).toMatchObject({ error: 'forbidden', permission: 'queries.make' });
+      const elsewhere = await userOf('114', 'Lise Maes', 'admin', undefined, [], [SOURCES.id]);
+      expect((await open(elsewhere, asked('lead_source'))).statusCode).toBe(404);
+      expect((await open(sien, { ...asked('lead_source'), origin: { ...origin('lead_source'), resource: SOURCES.id } }, SOURCES.id)).statusCode).toBe(404);
+
+      for (const wrong of [
+        { ...asked('lead_source'), origin: { ...origin('lead_source'), resource: SOURCES.id } },
+        { ...asked('lead_source'), origin: { ...origin('lead_source'), probe: 'everything' } },
+        { ...asked('lead_source'), origin: { ...origin('lead_source'), ranAt: 'yesterday' } },
+        { ...asked('lead_source'), origin: { ...origin('lead_source'), extra: 1 } },
+        { ...asked('lead_source'), origin: origin('lead_source', { label: 'a gap', selection: { where: [] } }) },
+        { ...asked('lead_source'), origin: origin('lead_source', { label: '', selection: { where: [{ kind: 'empty', field: 'lead_source' }] } }) },
+        { ...asked('lead_source'), name: 'x'.repeat(121) },
+        { ...asked('lead_source'), question: 'x'.repeat(501) },
+        { ...asked('lead_source'), sql: ' ' },
+        { ...asked('lead_source'), again: 'yes' },
+        { ...asked('lead_source'), kind: 'eda' },
+      ]) {
+        expect((await open(sien, wrong)).statusCode, JSON.stringify(wrong).slice(0, 120)).toBe(400);
+      }
+    });
+
+    it('reads the lists of Relationships hold too: a finding names a part of the relationship, and a list the User does not see is not found (TR-ED-16)', async () => {
+      const lotte = await userOf('114', 'Lotte Wouters', 'admin', undefined, [], [WEEKLY.id, SOURCES.id]);
+      const none = { label: 'Without a lead source', selection: { where: [] }, relation: { kind: 'none' } };
+      const relation = (finding: unknown, more: Record<string, unknown> = {}) => ({
+        origin: { ...origin('lead_source', finding), probe: 'relationshipsHold' },
+        name: 'Relationships hold · lead_source · Without a lead source',
+        question: 'Does every value of lead_source find exactly one row in the list it is matched against?',
+        sql: `select v from \`${WEEKLY.key}\` join \`${SOURCES.key}\` using (lead_source)`,
+        resources: [SOURCES.id],
+        ...more,
+      });
+      const made = await open(lotte, relation(none));
+      expect(made.statusCode).toBe(201);
+      const query = (await call(lotte, 'GET', `/queries/${made.json().queryId}`)).json().query;
+      expect(query).toMatchObject({
+        fromEda: { probe: 'relationshipsHold', field: 'lead_source', finding: none },
+        resources: [
+          { id: WEEKLY.id, displayName: 'Weekly lead volume', visible: true },
+          { id: SOURCES.id, displayName: 'Lead sources', visible: true },
+        ],
+      });
+      // The same part is the same query; another part, another query.
+      expect((await open(lotte, relation({ ...none, label: 'None' }))).json()).toEqual({ ...made.json(), created: false });
+      expect((await open(lotte, relation({ ...none, relation: { kind: 'twice' } }))).statusCode).toBe(201);
+      // Sien does not see Lead sources: not found, and nothing is made.
+      expect((await open(await sienOf(), relation({ ...none, relation: { kind: 'never' } }))).statusCode).toBe(404);
+      expect((await open(lotte, relation({ ...none, relation: { kind: 'never' } }, { resources: [] }))).statusCode).toBe(201);
+      // A finding of a relation names no rows; only Relationships hold reads other Resources.
+      expect((await open(lotte, relation({ ...none, selection: { where: [{ kind: 'empty', field: 'lead_source' }] } }))).json()).toEqual({
+        error: 'invalid_request',
+        message: 'The selection of a finding of a relation is the whole table, { where: [] }.',
+      });
+      expect((await open(lotte, { ...asked('lead_source'), resources: [SOURCES.id] })).json()).toEqual({ error: 'invalid_request', message: 'Only Relationships hold reads other Resources.' });
+    });
+
+    it('migrates down and up again (0016-eda-queries)', async () => {
+      const migration = migrations['0016-eda-queries'];
+      const other = `query_eda_${randomBytes(4).toString('hex')}`;
+      const db = createDatabase<unknown>({ connectionString: url }, other);
+      try {
+        await migrate({ db: db.db, schema: other, migrations, serviceUser: 'postgres' });
+        await migration!.down!(db.db);
+        const columns = async () =>
+          (
+            await sql<{ tableName: string; columnName: string }>`select table_name, column_name from information_schema.columns where table_schema = ${other} and column_name in ('eda_of', 'from_eda', 'eda_key') order by table_name, column_name`.execute(db.db)
+          ).rows.map((row) => `${row.tableName}.${row.columnName}`);
+        // The kind eda of 0014 keeps its own eda_of on queries.
+        expect(await columns()).toEqual(['queries.eda_of']);
+        await migration!.up(db.db);
+        expect(await columns()).toEqual(['projects.eda_of', 'queries.eda_key', 'queries.eda_of', 'queries.from_eda']);
+      } finally {
+        await sql`drop schema if exists ${sql.id(other)} cascade`.execute(db.db);
+        await db.close();
+      }
+    });
+  });
+
+  describe('Hidden Fields: query reads a Resource through its visible fields (TR-SR-53)', () => {
+    const subquery = (...columns: string[]) => `(select ${columns.join(', ')} from \`${HIDING.fullName}\`)`;
+    const sources = `select h.week_start, lead_source from \`${HIDING.key}\` h where week_start >= '2026-09-01'`;
+    let karelQuery: string;
+    let hidingLens: string;
+
+    beforeAll(() => {
+      for (const who of [mia, karel, dataTeam]) visible.get(who)?.push(HIDING.id);
+      // BigQuery does not find a Hidden Field that SQL names through the subquery of the visible fields.
+      fake.hide((text) => (text.includes(`from \`${HIDING.fullName}\`)`) ? (hiding.hidden.find((field) => new RegExp(`\\b${field}\\b`).test(text)) ?? null) : null));
+    });
+
+    afterAll(() => {
+      fake.hide(null);
+      hiding.hidden = ['phone'];
+    });
+
+    it('start a new query with its visible fields; every field for its Owner Unit while it is not published', async () => {
+      const mine = (await call(mia, 'POST', '/queries', { name: 'Phones', resources: [HIDING.id] })).json().query;
+      expect(mine.sql).toContain('select week_start,\n       lead_source\nfrom');
+      // Its Owner Unit sees the Hidden Field, marked, in the tables the SQL editor knows.
+      expect(mine.resources[0].fields.map((field: { name: string; hidden: boolean }) => [field.name, field.hidden])).toEqual([
+        ['week_start', false],
+        ['lead_source', false],
+        ['phone', true],
+      ]);
+      expect(mine.resources[0]).not.toHaveProperty('through');
+      hiding.published = false;
+      expect((await call(mia, 'POST', '/queries', { name: 'Draft phones', resources: [HIDING.id] })).json().query.sql).toMatch(/\bphone\b/);
+      hiding.published = true;
+
+      const theirs = (await call(karel, 'POST', '/queries', { name: 'Sources with phone', resources: [HIDING.id] })).json().query;
+      karelQuery = theirs.id;
+      expect(theirs.sql).not.toMatch(/\bphone\b/);
+      expect(theirs.resources[0].fields.map((field: { name: string }) => field.name)).toEqual(['week_start', 'lead_source']);
+      // A CTE added in the SQL editor selects the visible fields too.
+      expect((await call(mia, 'POST', '/queries/ctes', { sql: '', resources: [HIDING.id] })).json().sql).not.toMatch(/\bphone\b/);
+    });
+
+    it('runs the query of a colleague through the visible fields, and keeps its SQL as they wrote it', async () => {
+      const ran = await call(karel, 'POST', `/queries/${karelQuery}/runs`, { sql: sources });
+      expect(ran.statusCode).toBe(201);
+      expect(ran.json().run.sql).toBe(sources);
+      expect(fake.runs.at(-1)?.sql).toBe(`select h.week_start, lead_source from ${subquery('week_start', 'lead_source')} h where week_start >= '2026-09-01'`);
+      // A Hidden Field is not there for them: BigQuery does not find it, and a query that never ran with it is not Broken.
+      const refused = (await call(karel, 'POST', `/queries/${karelQuery}/preflight`, { sql: sources.replace('lead_source', 'phone') })).json();
+      expect(refused).toMatchObject({ preflight: { runnable: false, lensable: true, problems: [{ kind: 'invalid', message: expect.stringContaining('phone') }] }, broken: null });
+    });
+
+    it('tells its Owner Unit which Hidden Fields keep a query from being a Lens, and makes none of it (DEC-RC-50)', async () => {
+      const phones = `select week_start, phone from \`${HIDING.key}\` where week_start >= '2026-09-01'`;
+      const query = (await call(mia, 'POST', '/queries', { name: 'Phones per week', resources: [HIDING.id], sql: phones })).json().query.id;
+      expect((await call(mia, 'POST', `/queries/${query}/preflight`, { sql: phones })).json().preflight).toMatchObject({ runnable: true, lensable: false, hiddenFields: ['phone'] });
+      const refused = await call(mia, 'POST', '/lenses', { queryId: query, collectionId: CREDIT, name: 'Phones per week' });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({ error: 'hidden_fields', fields: ['phone'] });
+      // Its own run reads the table itself.
+      expect((await call(mia, 'POST', `/queries/${query}/runs`, { sql: phones })).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toBe(phones);
+    });
+
+    it('makes a Lens of what reads the visible fields, and runs it through them whoever runs it', async () => {
+      const query = (await call(mia, 'POST', '/queries', { name: 'Sources of leads with phone', resources: [HIDING.id], sql: sources })).json().query.id;
+      expect((await call(mia, 'POST', `/queries/${query}/preflight`, { sql: sources })).json().preflight).toMatchObject({ lensable: true, hiddenFields: [] });
+      const made = await call(mia, 'POST', '/lenses', { queryId: query, collectionId: CREDIT, name: 'Sources of leads with phone' });
+      expect(made.statusCode).toBe(201);
+      hidingLens = made.json().lens.id;
+      // Kept as its author wrote it, against the table.
+      expect((await database.db.selectFrom('lenses').select('sql').where('id', '=', hidingLens).executeTakeFirstOrThrow()).sql).toBe(sources);
+      expect((await call(mia, 'POST', `/lenses/${hidingLens}/runs`, {})).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toContain(`${subquery('week_start', 'lead_source')} h`);
+    });
+
+    it('previews the visible fields for a colleague, and every field, each marked, for its Owner Unit', async () => {
+      expect((await call(karel, 'POST', `/resources/${HIDING.id}/preview/runs`, { window: 4 })).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toContain(subquery('week_start', 'lead_source'));
+      expect(fake.runs.at(-1)?.sql).not.toMatch(/\bphone\b/);
+      const mine = await call(mia, 'POST', `/resources/${HIDING.id}/preview/runs`, { window: 4 });
+      expect(mine.statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toMatch(/\bphone\b/);
+      expect(mine.json().page.columns).toEqual([
+        { name: 'week_start', type: 'DATE', hidden: false },
+        { name: 'leads', type: 'INT64', hidden: false },
+      ]);
+    });
+
+    it('tells its Owner Unit and the Data Team who reads fields before they hide them: Lenses, and queries of others (FR-RC-60)', async () => {
+      expect((await call(karel, 'GET', `/resources/${HIDING.id}/readers?fields=lead_source`)).statusCode).toBe(403);
+      expect((await call(mia, 'GET', `/resources/${HIDING.id}/readers`)).statusCode).toBe(400);
+      // Karel's query ran with lead_source; Mia's own runs and the runs of her Lens are not the queries of others.
+      expect((await call(mia, 'GET', `/resources/${HIDING.id}/readers?fields=lead_source,phone`)).json()).toEqual({
+        lenses: [{ id: hidingLens, name: 'Sources of leads with phone', page: `/lenses/${hidingLens}`, fields: ['lead_source'] }],
+        queries: 1,
+      });
+      // For the Data Team, Mia's query that ran with phone is one of others.
+      expect((await call(dataTeam, 'GET', `/resources/${HIDING.id}/readers?fields=phone`)).json()).toEqual({ lenses: [], queries: 1 });
+    });
+
+    it('calls what ran before Broken when a field it reads is hidden, saying who hid it and when (BRK-001)', async () => {
+      hiding.hidden = ['phone', 'lead_source'];
+      const broken = (await call(karel, 'POST', `/queries/${karelQuery}/preflight`, { sql: sources })).json();
+      expect(broken).toMatchObject({ preflight: { runnable: false }, broken: { kind: 'column', name: 'lead_source', hidden: { by: 'Mia Peeters', at: hiding.at } } });
+      expect(await database.db.selectFrom('queryLog').select(['logId', 'params']).where('queryId', '=', karelQuery).where('logId', '=', 'BRK-001').execute()).toEqual([
+        { logId: 'BRK-001', params: { missing: 'lead_source', run: '', hidden: 'yes', hiddenBy: 'Mia Peeters', hiddenAt: '2026-12-01' } },
+      ]);
+      // The Lens reads it through the visible fields too, even for its Owner Unit.
+      expect((await call(mia, 'POST', `/lenses/${hidingLens}/runs`, {})).json()).toMatchObject({ error: 'broken', broken: { kind: 'column', name: 'lead_source', hidden: { by: 'Mia Peeters' } } });
+      expect(await database.db.selectFrom('lensLog').select(['params']).where('lensId', '=', hidingLens).where('logId', '=', 'BRK-001').execute()).toEqual([
+        { params: { missing: 'lead_source', run: '', hidden: 'yes', hiddenBy: 'Mia Peeters', hiddenAt: '2026-12-01' } },
+      ]);
+    });
+
+    it('migrates down and up again (0017-check-through)', async () => {
+      const migration = migrations['0017-check-through'];
+      const other = `query_through_${randomBytes(4).toString('hex')}`;
+      const db = createDatabase<unknown>({ connectionString: url }, other);
+      try {
+        await migrate({ db: db.db, schema: other, migrations, serviceUser: 'postgres' });
+        const columns = async () =>
+          (await sql<{ columnName: string }>`select column_name from information_schema.columns where table_schema = ${other} and table_name = 'queries' and column_name = 'check_through'`.execute(db.db)).rows.length;
+        expect(await columns()).toBe(1);
+        await migration!.down!(db.db);
+        expect(await columns()).toBe(0);
+        await migration!.up(db.db);
+        expect(await columns()).toBe(1);
+      } finally {
+        await sql`drop schema if exists ${sql.id(other)} cascade`.execute(db.db);
+        await db.close();
+      }
     });
   });
 });

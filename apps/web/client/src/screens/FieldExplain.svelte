@@ -31,7 +31,7 @@
     const keys = (event: KeyboardEvent) => {
       if (event.key === 'Escape' || event.key.length === 1) onclose();
     };
-    // After the double-click that opened it.
+    // After the click on Info that opened it (DEC-UX-372).
     const timer = setTimeout(() => {
       document.addEventListener('mousedown', away, true);
       document.addEventListener('scroll', away, true);

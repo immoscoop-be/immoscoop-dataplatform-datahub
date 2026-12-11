@@ -25,6 +25,10 @@ const WEEKLY: QueryResource = {
     { name: 'leadId', dataType: 'STRING', description: '', businessDescription: '' },
   ],
   keyFields: ['week_start', 'lead_count', 'created_at', 'is_partner', 'lead_source', 'lead_status', 'leadId'],
+  leftOut: [],
+  hasHiddenFields: false,
+  canHideFields: false,
+  through: null,
 };
 
 describe('the window of a Preview (DEC-SR-39)', () => {

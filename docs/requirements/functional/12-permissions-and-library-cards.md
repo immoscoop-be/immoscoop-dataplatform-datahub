@@ -32,6 +32,7 @@ Pointers to material this domain will build on, collected during the migration. 
 - <a id="dec-pl-09"></a>**DEC-PL-09** · Querying tables outside Data Hub is a Permission of its own, `queries.outside`, for power users ([DEC-SR-46](04-stacks-and-resources.md#dec-sr-46)): only Admin has it to start; Business analyst and Lens user do not. A group of power users is a Permission group made in Admin, with this Permission on. *Decided on 2026-11-13, by Max.* *Note of 2026-11-28: with it, a query reads any table BigQuery has in the project of Data Hub ([DEC-SR-50](04-stacks-and-resources.md#dec-sr-50)).*
 - <a id="dec-pl-10"></a>**DEC-PL-10** · Exploring Resources is a Permission of its own, `eda.use`, for the EDA ([DEC-ED-25](15-eda.md#dec-ed-25)): only Admin has it to start; Business analyst and Lens user do not, until the EDA is opened up to business. *Decided on 2026-11-21, by Max.*
 - <a id="dec-pl-11"></a>**DEC-PL-11** · A User of Admin sets another User active or inactive, on their sheet in Users. Inactive, they no longer sign in: not in the web app, not in Claude, not with an Excel key. Only signing in changes, never what is theirs, and the sheet says so. *Decided on 2026-11-26, by Max, in Dutch: Users can be set active or inactive, to switch them off, with a toggle in the detail of a User on Users, with the note that it affects only their signing in, not their Resources and the rest; built without a prototype, as he asked.*
+- <a id="dec-pl-13"></a>**DEC-PL-13** · Admin runs freely up to 1 GB: a run of a Data Admin that reads up to 1 GB runs at once, without an approval; above 1 GB they approve it themselves, after its warning ([DEC-PL-12](#dec-pl-12)). Admin, which is locked ([DEC-PL-07](#dec-pl-07)), runs freely up to 1,000 MB in `runs.ranges`; the other Permission groups keep 100 MB. *Decided on 2026-11-30, by Max: "for data admin the threshold for the red button is I think 100mb, make it a gig".*
 - <a id="dec-pl-12"></a>**DEC-PL-12** · Admin runs without a limit: above the ranges of one run, a Data Admin approves a query, a Preview or an EDA-Probe themselves, at any size, after a warning, instead of sending a Request to the Data Team. It is a third choice of what happens above the ranges of `runs.ranges`, the widest, so Admin, which holds every Permission at its widest ([DEC-PL-07](#dec-pl-07)), has it; another Permission group can be given it in Admin. A run of a Lens keeps the ranges of Data Hub ([FR-LE-08](09-lenses.md#fr-le-08)). *Decided on 2026-11-26, by Max, in Dutch: for the fixed Permission group of the Data Admins, no limit on the number of GB a run reads, but a warning of course; built at once, without a prototype, and straight to prod.*
 - <a id="dec-pl-07"></a>**DEC-PL-07** · Three Permission groups to start with. **Admin:** the Data Admins of today, every Permission at its widest, locked. **Business analyst:** what every other User can do today. **Lens user:** only Lenses: they find and run them, write Questions and Signals but no Remarks, reply to no Messages of others, take a result to Excel, and see a result of Claude in a card only. Lens user is the default for new Users; at the start, the members of `datahub-datateam@` get Admin and every other User Business analyst, so that nothing changes for anyone. *Decided on 2026-11-06, by Max: "admin (data-admin today), business-analist (what is currently available …) and a new user role with only lens usage"; on the default, "ok"; on the Lens user, "correct".*
 
@@ -46,12 +47,16 @@ On My page, a User makes an Excel key and gives it a name that says where it is 
 
 *Note of 2026-10-31: built as [TR-PL-01](../technical/12-permissions-and-library-cards.md#tr-pl-01); the page of a Lens has "Open in Excel" with its address ([DEC-UX-159](../../design/principles.md#dec-ux-159)).*
 
+*Note of 2026-12-02: a key is made on the page of a Lens, with Open in Excel, for that Lens and one workbook, with an address of its own; My page no longer makes keys ([DEC-CH-07](13-channels.md#dec-ch-07), [DEC-UX-381](../../design/principles.md#dec-ux-381), [FR-CH-07](13-channels.md#fr-ch-07)).*
+
 <a id="fr-pl-02"></a>
 ### FR-PL-02 · My page lists the Excel keys of its User, and revokes one
 
 **Status:** Implemented · **Source:** Max, 2026-10-28 ([DEC-DH-79](../../overview/data-hub.md#dec-dh-79)) · [design](../../design/principles.md#my-page) · **Screens:** [my-page](../../design/screens/my-page.html)
 
 My page lists every Excel key of its User: its name, when it was made, when it was last used and when it expires. Revoking one stops it at once, after a confirmation; the list keeps it, marked revoked. Renewing a key is revoking it and making a new one.
+
+*Note of 2026-12-02: My page lists every key with its Lens and workbook, stops one, or all at once with Stop all, for a lost laptop; for a User it is Stop, for the Data Team Revoke ([DEC-UX-381](../../design/principles.md#dec-ux-381)).*
 
 <a id="fr-pl-03"></a>
 ### FR-PL-03 · An Excel key lasts a year, and stops with its User
@@ -61,6 +66,8 @@ My page lists every Excel key of its User: its name, when it was made, when it w
 An Excel key expires a year after it was made; a month before, its User gets a notification. It stops at once when its User can no longer sign in with Google, for example after leaving. The Data Team can revoke any key, and its User gets a notification of that.
 
 *Note of 2026-10-31: built as [TR-PL-01](../technical/12-permissions-and-library-cards.md#tr-pl-01) and [TR-PL-02](../technical/12-permissions-and-library-cards.md#tr-pl-02), the notifications as [MSG-KEY-01](message-catalogue.md#msg-key-01) and [MSG-KEY-02](message-catalogue.md#msg-key-02). The Data Team revokes a key on the page Excel keys in Admin ([admin-keys](../../design/screens/admin-keys.html)).*
+
+*Note of 2026-12-02: one Message a month, in its first days, lists the keys of a User that end before the end of the next month, in place of one per key ([MSG-KEY-03](message-catalogue.md#msg-key-03)); a key also stops at once when its Lens is deleted ([DEC-CH-07](13-channels.md#dec-ch-07)).*
 
 <a id="fr-pl-04"></a>
 ### FR-PL-04 · A User is in one Permission group, and a new User gets the default
@@ -212,7 +219,7 @@ Each Permission has a key, the name the services use. The column Today says who 
 | `resources.preview` | Preview a Resource, on its page and in Claude | – | Every User who sees it | yes | yes | no |
 | `queries.make` | Make and run queries, in Query and through Claude | – | Every User | yes | yes | no |
 | `queries.outside` | Query tables outside Data Hub: also read, in a query, the tables Data Hub knows that are no Resource, and start a query from SQL without Resources ([FR-SR-56](04-stacks-and-resources.md#fr-sr-56)); needs `queries.make` | – | Nobody | yes | no | no |
-| `runs.ranges` | How much one run of a query or a Preview may read, always on | Runs freely up to (whole number, MB); runs once they approve, up to (whole number, GB); above that (choice): a Request to the Data Team, it cannot run, or they approve it themselves, without a limit, after a warning ([DEC-PL-12](#dec-pl-12)) | 100 MB, 1 GB, a Request, for everyone ([DEC-SR-29](04-stacks-and-resources.md#dec-sr-29)) | 100 MB, 1 GB, they approve it themselves | 100 MB, 1 GB, a Request | – |
+| `runs.ranges` | How much one run of a query or a Preview may read, always on | Runs freely up to (whole number, MB); runs once they approve, up to (whole number, GB); above that (choice): a Request to the Data Team, it cannot run, or they approve it themselves, without a limit, after a warning ([DEC-PL-12](#dec-pl-12)) | 100 MB, 1 GB, a Request, for everyone ([DEC-SR-29](04-stacks-and-resources.md#dec-sr-29)) | 1,000 MB, 1 GB, they approve it themselves ([DEC-PL-13](#dec-pl-13)) | 100 MB, 1 GB, a Request | – |
 | `queries.seeOthers` | See the queries of others, with who ran them | Which (choice): those on the Resources of their Owner Units, or every query | The Owner of a Resource sees the queries on it; the Data Team lists every query ([DEC-CL-12](17-claude.md#dec-cl-12)) | every | on their Owner Units | no |
 | `requests.decide` | Decide on a Request: accept or refuse a query, a Preview or a Lens that reads more than the ranges allow | – | Data Team | yes | no | no |
 
@@ -231,7 +238,7 @@ Who sees a Lens runs it, with its Parameters, on its page, in Claude and in Exce
 
 | Key | Permission: what it allows | Values | Today | Admin | Business analyst | Lens user |
 | --- | --- | --- | --- | --- | --- | --- |
-| `eda.use` | Explore Resources: see the section EDA, start the EDA of a Resource they see at 3 · Confirmed or above, and add, run and read its EDA-Probes ([FR-ED-01](15-eda.md#fr-ed-01)) | – | Nobody | yes | no | no |
+| `eda.use` | Explore Resources: see the tab EDA of a Resource, which took the place of the section EDA ([DEC-ED-114](15-eda.md#dec-ed-114)), start the EDA of a Resource they see at 3 · Confirmed or above, and add, run and read its EDA-Probes ([FR-ED-01](15-eda.md#fr-ed-01)) | – | Nobody | yes | no | no |
 
 ### Monitoring
 

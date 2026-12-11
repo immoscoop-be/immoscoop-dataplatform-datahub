@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<!--
+  Screen: edaV2 on the page of a Resource, drawn on 2026-12-04 for Max: the EDA of a Resource is a tab of its page, EDA,
+  with the grid of its fields and EDA-Probes, and a click on a cell opens the page of that cell in the same tab. Since the
+  screens of the first EDA are turned off (DEC-ED-114), it is the EDA of Data Hub, no longer an exercise next to it nor a
+  draft, and its head carries no tag (DEC-ED-121). What it was decided from, with Max on 2026-12-04:
+  - The EDA of a Resource is a tab of its page, EDA, after Columns: both go field by field. Its count is the number of
+    results that need you: needed, to read and an Issue (A problem until DEC-ED-78), a group counted once (Max: yes). There is no separate
+    overview of the EDA any more: the EDA in the rail becomes a list of the Resources whose EDA is in progress, not
+    drawn yet (Max: yes).
+  - Lineage leaves the tabs, and moves under the sub menu of the Overview, if the EDA tab works (Max). That sub menu is
+    not drawn again here: the Overview tab opens the current one, resource-overview.html.
+  - The grid: a row per field, a column per EDA-Probe that applies to at least one field, grouped by EDA-Step; every
+    EDA-Probe is applied to a field, or to a group of fields that share one result. The field and its type stay on the
+    left and the head on top; the names of the EDA-Probes are turned. Eleven states per cell. The legend above it is the
+    filter on states, in three groups, Needs you, Done and Not done yet, each with its count of results; there is no
+    filter on the EDA-Step (Max). The icons have no background, and the grid has no note under it (Max).
+  - A run from a cell runs on that field alone; the other fields keep the result of their own last run (DEC-ED-77).
+    A setting that holds for every field, what Distribution of categories weighs by and the lists of Disguised nulls,
+    changed on one field, leaves the result of another field made with the old one Changed since its run, in Not done
+    yet, with Run again as the main button on its page; it is not in the count of the tab (office_id on Disguised
+    nulls here). Volume over time has no such setting any more (DEC-ED-81).
+  - Hovering a cell lights up that cell and the name of its EDA-Probe, without a border in the cell; the other cells of
+    the column stay white (Max). A cell of a group also lights up the other fields of that group.
+  - A click on a cell opens its page (?cell=probe.field), one EDA-Probe on one field: its own settings, its own query,
+    its own result and its Notes. Above both steps: its name on the field, its EDA-Step and why it is there (needed for
+    this model type on a Key Field before 4 · Explored, suggested, or on request) and the state of the cell; for a
+    group, a notice: one result with the other fields, named and linked, the same result and Notes on each.
+    Applying it is one screen in two steps (Max, 2026-12-04), reworked the same day (Max):
+    - One head line: the back arrow in front of its name, back to the overview of the fields, the grid, on the row of
+      this field (?field=), and the state of the cell after its name; on the right, the previous and the next
+      EDA-Probe on this field, in the order of the grid, with their states, and where this one stands among them. The
+      row of the field as in the grid is gone from this page.
+    - The tab stays white; the block and the result pane are grey frames on it, and what lies inside a frame is white
+      again, such as the table of the drawing and the Notes table (Max).
+    - One block that folds, reworked on 2026-12-05 (Max: "move te form next to header row with explenation. this then
+      should be 1 block that folds unfolds, this one block is split up right, the explanation (icon + why + what +
+      what you get) right side the form / the result takes up 100% witdh"): on the left the explanation, as in the
+      current EDA, its drawing, a small table that comes in row after row, then Why, What and What you get; on the
+      right, apart by a line, the form with its settings for this field; each takes half of the block (Max: "the left
+      pane 50% size"). The drawing takes the width of its column, which grows and shrinks with the page, without
+      Replay and without what it says under it (Max: "can we make it width 100% so dynamic and also can we lsoe the
+      'opnieuw'? alo the text underneath may be gone"). Folded, it is one line: about the EDA-Probe and its settings,
+      with the settings in short. Open in the first step and folded in the second; its drawing plays again when it
+      unfolds. Drawn by edav2-draw.js, after the drawing of the current EDA, for all 23 EDA-Probes: the nine of the
+      current EDA as there, the others new.
+    - Step 1, before it has a result (not applied, or applied and not run yet): the block open, the form with its
+      defaults chosen by Data Hub, and Apply and run (or Run) with what a run reads. Its query is no longer in the
+      form: investigating it becomes part of the result pane (Max).
+    - Step 2, once the settings are sent: the block folded, and under it the result pane over the whole width of the
+      tab, as the result is what matters and a complex EDA-Probe needs the room (Max). Unfolded, the form has Run
+      again and Take it off the field. While it runs, the result pane shows that it runs.
+    - The result pane is two parts (Max, 2026-12-05: "the top part is everything in regard tothe charts and info we
+      get from the probe on the field (to be filled in later per probe) / the second part is everything that has been
+      documented on this field so the table we designed eralier. on this table, by default the filter apply of this
+      specific field and this probe as it's source"):
+      - On top, the result: what the EDA-Probe found on this field, in one skeleton for every EDA-Probe (DEC-UX-420;
+        Max, 2026-12-05: "1 keep it, a to d yes, start with volume"): Data Hub's sentence first, its chart on a white
+        frame over the whole width, its numbers in a strip under it. In its head, when and by whom it ran,
+        Investigate in Query and Mark as seen, which stays. Designed one EDA-Probe at a time, the needed ones first;
+        the others keep their illustration in the skeleton until theirs is designed (DEC-UX-417).
+      - Volume over time is the first, as agreed with Max on 2026-12-05 in the design conversation (DEC-ED-81 to
+        DEC-ED-86, FR-ED-09), drawn by edav2-volume.js with edav2-volume.css and ECharts, vendored as
+        vendor/echarts-6.1.0.js (DEC-PF-35, DEC-UX-417), in a theme made from the tokens as the page has them, light
+        or dark (DEC-UX-418). On Credit leads, created_at (?resource=leads&cell=volume.created_at):
+        - The volume of the date itself, its rows per day, never the sum of a field, and no settings (DEC-ED-81; Max:
+          "this probe is all about looking at volume for the given field, not at sums of certain fields"). The
+          sentence names the days, those without rows, the usual range of a day (P25 to P75) and how many strange
+          cases there are.
+        - The chart over the whole width of its white frame (DEC-ED-82). Its tools: Drawn per day, the default, or per
+          7, 14, 21 or 28 days from a Monday, which changes only the drawing, a block a point on its first day on an
+          axis in calendar days; the legend; and on the right Zoom into this, naming the period the chart shows, with
+          Back to 365 days after a Zoom in. At most 365 points at a time; the zoom chart under it, the slider of
+          ECharts, always shows the whole history as a filled line with the window of what the chart shows. Today,
+          not complete, dashed. A day without rows is not hatched: the line falls to 0 (DEC-ED-85). On top the lane
+          of the Notes the table under it lists that hold on a period of the date, each over that period in the
+          colour of its type, its code where it fits; pointed at, its days light up over the chart; a click opens it
+          (DEC-UX-420).
+        - The standard tooltip of ECharts names the day or the block, its rows, and that a click selects it. A click
+          or a drag selects whole blocks of the drawing, read under the chart as a condition of the Row filter, with
+          its days and rows: Zoom into this, Write a Note with its Scope filled in, Dig into it and a cross to clear
+          it (DEC-ED-79, DEC-ED-86).
+        - Under the frame two halves (DEC-ED-83). On the left the common numbers per block size over the whole
+          history, complete blocks only: the average, the standard deviation also as a share of it, P25, the median
+          and P75; the block drawn now marked. On the right the strange cases, found on the days whatever the chart is
+          drawn per (DEC-ED-84): with the weekly rhythm taken out first, each day divided by how busy its weekday
+          usually is over the 13 weeks around it (DEC-ED-93), a day outside P25 − 2 × IQR to P75 + 2 × IQR of the
+          days around it (DEC-ED-117), the 45 days before it and the 45 after, without the 7 next to it on either
+          side (DEC-ED-118), the band at least 3 × the square root of their mean on either side of that mean
+          (DEC-ED-119); strange days of one kind in a row join into one period, judged against the 45 days before its
+          first day and the 45 after its last, without the 7 next to it on either side. Days without rows in a row
+          are a case only when the days around them would usually have given at least 5 rows over them (DEC-ED-119).
+          Each Higher, Lower or Without rows, filtered by chips with their counts, the most strange first, with why it
+          is strange in rows, against a usual day of that weekday around then, and Zoom in: drawn per day, the case
+          and a quarter of its length on either side, at least 7 days, the case selected (DEC-ED-85). On these
+          figures the rule finds the six cases put in: the peaks of 18 Jun 2025, 10 Mar 2026 and 14 Sep 2026, the dip
+          of 22 Jan 2026, the day without rows of 6 Jun 2026 and the five busy days of 26 – 30 Oct 2026; the four
+          small cases by chance that 1.5 × IQR of the 28 days around found are gone.
+        - Drawn as proposals, to confirm with Max: Zoom in draws per day; the tooltip as above; a selection snaps to
+          whole blocks, so that what is selected is what its query returns; most strange first by how far a case lies
+          outside the middle half of its window, counted in its IQRs; a strange case outside what the chart shows
+          says so; a strange case a Note of this EDA-Probe on this date holds on shows the code of that Note (GAP-235
+          on the day without rows, OBS-236 on the five busy days); the lane of the Notes stays on top. Its open
+          questions OP-ED-47 to OP-ED-49 are decided in DEC-ED-117 to DEC-ED-119, the weekly rhythm in DEC-ED-93;
+          Zoom into this beside Investigate in Query is decided in DEC-UX-424.
+        - A date whose rows come once a period is counted per the period it holds (DEC-ED-120, deciding OP-ED-50),
+          drawn on week_start of Weekly lead volume, which holds Mondays only (?cell=volume.week_start), in the same
+          skeleton: the sentence, the chart in its white frame, and the two halves under it.
+          - The step is found from its own days by the rule of Date range (DEC-ED-94): a month when at least 99% of its
+            days with rows are the 1st of a month, a week when at least 99% fall on one weekday, else a day. A week or
+            a month says so in one line on top of the frame, as Date range says its step (DEC-ED-91): Step · A week,
+            on Mondays · all 313 of its days with rows are a Monday · so its rows are counted per week. A date counted
+            per day has no such line.
+          - The sentence names its weeks from the first to the last with rows, those without rows, the usual range of
+            a week and how many strange cases there are. The weeks after its last value are not drawn: Date range says
+            it is 3 weeks behind.
+          - The chart draws a point per week, on its Monday; Drawn per week or per 2, 3 or 4 weeks; the zoom chart
+            under it as for days, at most 365 points, here all 315 weeks; a click or a drag selects whole weeks, read
+            as a condition from the Monday of the first to the Sunday of the last, so that its query counts the rows
+            the chart shows (DEC-ED-126 (1)). The common numbers are per 1, 2, 3 and 4 weeks.
+          - The strange cases are weeks, a run of strange weeks of one kind joined into one case, each judged against
+            the 6 weeks before it and the 6 after, without the one on either side, by the band and the rule for weeks
+            without rows of DEC-ED-117 to DEC-ED-119, without a weekly rhythm; as Weekly lead volume is an aggregate,
+            its rows its lead sources, the band has no smallest width (DEC-ED-123 (1)). Zoom in draws per week, the
+            case and a quarter of its length on either side, at least 7 weeks. On these figures 4 cases: the weeks of
+            21 and 28 Jul 2025, Without rows; the week of 26 Oct 2026, 23 rows (GAP-225), that of 22 Dec 2025, 28
+            rows, and that of 10 Feb 2025, 12 rows, each Lower.
+          - Its queries count per week: Investigate in Query and Zoom into this on what the chart shows, its rows per
+            week, a week without rows included; Zoom into this on a selection, per week and per lead source.
+          - A month is counted the same way, per 1 to 4 months; it is not drawn. loaded_at of Weekly lead volume says
+            that Volume over time is drawn on week_start.
+          - Drawn as proposals, to confirm with Max: where the step line stands, and none for a day; the weeks after
+            the last value left off the chart; Zoom in at least 7 weeks; Zoom into this on a selection per week and
+            per lead source; the dashed last block when it is not a whole one.
+      - Date range is the second, as agreed with Max on 2026-12-05 in the design conversation (DEC-ED-87 to DEC-ED-92,
+        FR-ED-18), drawn by edav2-daterange.js with edav2-daterange.css and ECharts, in the same theme. On Credit
+        leads, created_at, up to date (?resource=leads&cell=daterange.created_at), and on Weekly lead volume,
+        week_start, three weeks behind (?cell=daterange.week_start):
+        - Three questions on one field: is it still loaded, since when can it be trusted, what step does it take; the
+          shape of its history is for Volume over time (DEC-ED-87). The sentence gives the three answers in one line.
+        - The dates, not a chart, in a white frame (DEC-ED-88): three tiles, the first value, the Reliable Since of
+          the Resource Card and today, in the order they come; between two tiles the period with its length, its
+          rows and its share of the rows, and Zoom into this on it. The Today tile names the last value and the rows
+          so far. Reliable Since before the first value: "nothing before the first value". Under them the step the
+          date takes in one line, with its evidence and what follows from it, the default of the setting (DEC-ED-91);
+          a value off the step is a finding of its own with Zoom into this (&case=almost, 3 rows on Tue 2 Apr 2024).
+        - The last 8 weeks in a second white frame (DEC-ED-89): a bar a step, a day or a week, the limit of the
+          setting and today; what is behind in orange, naming the weeks missing; the current step, not complete,
+          dashed. At its head the verdict, Up to date · expected or Behind · 3 weeks · look at this, counted in whole
+          steps, and the setting Behind when older than beside it, its default following the step: two days for a
+          day, two weeks for a week (DEC-ED-90). The form of the settings only says where it is; folded, the block
+          names its value.
+        - A click or a drag selects whole steps, read under the chart as a condition of the Row filter with its
+          steps and rows, a week naming its ISO weeks: Zoom into this, Write a Note, Dig into it and a cross
+          (DEC-ED-92). There is no zoom chart and no strip of numbers (DEC-UX-420).
+        - Its queries open in the query sheet (DEC-ED-92): Investigate in Query, its first and last value, its rows
+          before Reliable Since and what its values show of its step; Zoom into this on a period, its rows per month;
+          on a value off the step, its rows; on a selection, on a day per day and lead source as Volume over time
+          does, on a week per week, a week without rows included.
+        - Drawn as proposals, to confirm with Max: no Reliable Since on the Resource Card gives one period, "no
+          Reliable Since on its Resource Card" (&rs=none); a length in months under two years, in years and months
+          from two years; the share of a period is that of the rows; a week names its ISO week; the current step
+          dashed, a week without rows yet drawing nothing, its tooltip saying "no rows yet"; no lane of Notes on this
+          chart; the setting changes the verdict at once, from the result as it is, without Run again; what each query
+          holds. The step in figures, a value after today and a selection without rows, which has no Zoom into this,
+          are decided in DEC-ED-94; Zoom into this beside Investigate in Query in DEC-UX-424.
+        - updated_at of Credit leads and loaded_at of Weekly lead volume say where Date range is drawn instead.
+      - Nulls is the third, as agreed with Max on 2026-12-05 in the design conversation (DEC-ED-95 to DEC-ED-105,
+        FR-ED-08), drawn by edav2-nulls.js with edav2-nulls.css and ECharts, in the same theme. On Credit leads,
+        asking_price, empty in 1,412 of its 41,866 rows (?resource=leads&cell=nulls.asking_price):
+        - Not only how often the field is empty, but what its empty rows have in common; Where gaps cluster is gone
+          (DEC-ED-95). The sentence names the share empty and the Key Field whose empty rows differ most, with the
+          value they lean to most: lead_source, 51%, app holding 64% of the empty rows against 15% of the filled.
+        - A treemap of the empty rows in a white frame: a box per Key Field ticked, all equally big, each in its own
+          hue, the box that differs most first (DEC-ED-97); in each box its values as tiles, at most 10, sized by
+          their share of the empty rows and shaded by how much more that is than their share of the filled rows, full
+          from +30 points (DEC-ED-96): created_at in five forks rounded to months, their rows those of Volume over
+          time; loan_amount in bins with round bounds; lead_source in its 9 values with the most empty rows and the
+          rest of its 23; an empty property_type a value of its own, hatched (DEC-ED-99). In the overview a label only
+          on a tile of at least 14% of the empty rows.
+        - A click on a box or a value zooms into its Key Field, the breadcrumb naming it beside All Key Fields; there
+          a click on a value selects it, read under the chart as a condition of the Row filter with its rows and both
+          shares: Zoom into this, Write a Note with its Scope filled in, Dig into it and a cross (DEC-ED-98).
+          &zoom=lead_source zooms in and &sel=app selects; both are kept in the address.
+        - Under it the table Per Key Field: how much its empty rows differ, the value they lean to most, and its share
+          of the empty and of the filled rows; a row zooms into its Key Field and selects that value (DEC-ED-100).
+        - The setting Group the empty rows by, in the form of the cell, every other Key Field ticked (DEC-ED-101);
+          "Grouped by all 6 Key Fields · in the settings" above the treemap unfolds the form. None ticked, after Run
+          again: the sentence asks to tick one, without treemap or table.
+        - &case=few: 23 empty rows, no treemap, the first 8 rows with Zoom into this on all 23; &case=none: only the
+          sentence, never empty, as on a field the grid has as Nothing found, such as nulls.lead_count (DEC-ED-102).
+          No chart of the share empty over time (DEC-ED-103).
+        - On created_at, &case=role, were it empty in 1,400 rows, one batch of the partner feed: it holds the role
+          When it happened, so Data Hub proposes an Issue in a band under the sentence, with Write this Issue and Not
+          now; it writes no Note itself (DEC-ED-104). Its Key Fields hold asking_price in bins, with an empty value of
+          its own. Real NULL only (DEC-ED-105).
+        - Its queries open in the query sheet (DEC-ED-98): Investigate in Query, its empty and filled rows per value
+          of each Key Field ticked, all in one read; Zoom into this on a selection, its empty rows where the value
+          holds, with the grain and every Key Field ticked, the oldest first; on the few rows, all of them.
+        - Drawn as proposals, to confirm with Max: the band of a box as loud as it differs, never paler than a light
+          tint; the breadcrumb; the tooltip with the difference in points; the conditions of a selection as the Row
+          filter reads them, a fork as from … until …, a bin as at least … and less than …, an empty value as is
+          null, the rest as none of the values shown; under it its rows and both shares; a row of the table selecting
+          the value its empty rows lean to most; the sentence; the first 8 of the few rows; the band of the proposed
+          Issue; no Key Field ticked; the field never one of its own Key Fields; the grain lead_id grouped by as any
+          id with many values, its 9 leads of one empty row each and the rest, last and pale, as every Key Field is
+          ticked by default, where it might rather be left out by default; a change of the setting asking Run again,
+          as any setting; a Key Field keeping its hue in every treemap; a share under 1% with a decimal; what each
+          query holds; Write a Note and Write this Issue as a toast, as elsewhere in edaV2. Its open points are
+          OP-ED-54 to OP-ED-58; Zoom into this beside Investigate in Query is decided in DEC-UX-424.
+        - The Notes on the treemap (DEC-ED-113): a Note the Notes table lists whose Scope is one value of a Key Field,
+          its conditions those of the tile, marks that tile with its Note Code as a small chip on paper in the colour
+          of its kind, in the overview as in the zoom; the strongest first when several hold on one value, the others
+          counted (+1); on a tile too small to name, its kind alone; the tooltip names each Note by its code and title.
+          &notes=nulls gives Credit leads GAP-237 on lead_source app and OBS-238 on an empty property_type, both written
+          from Nulls on asking_price, which makes that cell a Gap. Drawn as proposals, to confirm with Max: the chip with
+          its code rather than a dot, as a slate dot of a Gap vanishes on the slate of lead_source; its kind alone on a
+          small tile; only a Scope of exactly one value marks a tile, not one of several conditions.
+      - Under it, the Notes: the shared Notes table (notes-table.js, OP-UX-156), filled by edav2-notes.js. Its toolbar
+        stands on the grey as the head of the result, with its two icons on the right, Add a Note and Filter (Max,
+        2026-12-05: "this is a component on it's own that will be reused on different places. I want a table as seen
+        today, above the table right hand side, 2 icons; add note and filter. if a filter is applied you see a badge
+        with the amount of filters. openning the filter you get a form with all the fields you can filter on"); the
+        table on a white frame. It starts with two filters set, on this field and from this EDA-Probe, so Filter shows
+        2; in the form each is taken off as any other filter: without the second, every Note on the field; without
+        both, every Note on the Resource. Add a Note starts about this field, from this EDA-Probe and its run; a row
+        and Add a Note open the sheet of a Note, as drawn in notes-components.
+    - The reading, Expected, Known or A problem, is gone: the result is the Notes written on it, and Seen says it was
+      looked at, fine without a Note (DEC-ED-78). The blocks of where to go under it, to the next EDA-Probe, to its
+      query and back to the overview of the fields, are gone too (Max, 2026-12-05: "also the next step below,
+      underneath the 3 blocks, you may remove them"): the head line holds the first and the last.
+    - Drawn as a proposal, to confirm with Max: the folded block shows the settings in short; once a setting changed
+      since the result, the head of the result says so with Run again, so that it shows with the block folded; Seen
+      as a button in the head of the result, Mark as seen, then who saw it and when, with Undo.
+    - The states of the grid and of the head line, redrawn to DEC-ED-78 (Max, 2026-12-05: "redraw pls"): a cell that
+      ran shows its strongest Note in force written on it, from this EDA-Probe on this field (or on a field of its
+      group): an Issue, then a Gap, then an Observation, with the icon and colour of the chip of a Note (OP-UX-156);
+      without one, To read until it is looked at, then Seen; Nothing found stays Data Hub's own check, with no Mark as
+      seen. Needs you holds Needed, To read and Issue, as A problem was; Done holds Gap, Observation, Seen and
+      Nothing found, as Known and Expected were; Not done yet is unchanged. Needed became a circle with a plus and To
+      read a dot, as an unread item, so that neither looks like a Gap or an Observation. The title of a cell names
+      its Notes. After the name on the page of a cell, the kind of its strongest Note and how many are in force.
+      Proposed, to confirm with Max: a Note in force wins over Changed since its run, as a changed setting does not
+      take an Issue away; the Notes table on the page of a cell may list more than the cell counts, a Note from this
+      EDA-Probe written on another field whose rows name this one (nulls.week_start shows ISS-212). On a field of a
+      group the table starts from the EDA-Probe alone, as the group shares its Notes.
+    - Its query opens in the query sheet, over the page of the cell, no longer on the Query page (DEC-ED-80,
+      DEC-UX-421; Max, 2026-12-05: "each of the 'query's' in the eda are opennend in a slide in at 70%. this window has
+      a title and 2 tabs; query and result the result is open by default and contains the result table. the query
+      holds the query editor. these are the same as the query page and also create queryes in the proper eda project
+      for you. the user has the possibilty to jump to the query"): Investigate in Query in the head of the result, the
+      query of the EDA-Probe on this field with its settings as they are; on Volume over time, Zoom into this on what
+      the chart shows, its rows per day of that period, and Zoom into this in the bar of a selection, its rows per day
+      and per lead source, the parts adding up to the rows of each day (DEC-ED-86), drawn as a proposal. Data Hub makes the query in
+      the Project of the EDA when the button is clicked, and that click runs it as the sheet opens, never before (Max:
+      "it only runs when you click on the query-button so when the slide in opens"); above 100 MB the sheet waits
+      for Approve and run, as Query does. The sheet takes 70% of the window: in its head the name of the query, its
+      question, where it came from and in which Project, Open in Query and Close; two tabs, Result, open, and Query,
+      the same query and result as on the Query page (query-part.js), the result of 100 rows a page with Copy, the
+      query with what it reads, its SQL, the Pre-flight and Run. Run in Query runs it again and shows Result. The same
+      period opens the same query again, with a run more. Open in Query goes to the query on the Query page; the
+      back of the browser comes back to this page with the sheet open on its last run, without running it again.
+      Each click on the button runs the query again, as a run more of the same query (DEC-ED-80; Max: "a"); the way
+      back shows the last run, without running.
+  The grid is drawn by edav2-grid.js with edav2-grid.css, the page of a cell by edav2-cell.js and edav2-draw.js with
+  edav2-cell.css, the result of Volume over time by edav2-volume.js, that of Date range by edav2-daterange.js, that of Nulls by
+  edav2-nulls.js, the query sheet by query-sheet.js and
+  query-part.js with query-sheet.css, the queries of the EDA by edav2-queries.js.
+  Switches: the Resource, Weekly lead volume, an aggregate of 6 fields (the default), or Credit leads, an event of 16
+  fields (?resource=leads); also from the panel. A cell: ?cell=spread.lead_count (needed, not applied),
+  numbers.lead_count (an Issue and an Observation), volume.week_start (a Gap, and a closed one in its history; its
+  result counted per week, DEC-ED-120), disguised.office_id (changed since its run), categories.lead_source (an Observation),
+  impossible.lead_count (Seen), nulls.lead_count (nothing found), nulls.office_id (not run), grain.week_start (a
+  group, Seen); on Credit leads, numbers.surface_m2 (to read), correlations.loan_amount (a group of three, an
+  Observation), relationships.applicant_id (an Issue) and volume.created_at (a Gap and an Observation; the result of
+  Volume over time over three years, 1,098 days and 41,866 rows), daterange.created_at (Date range, up to date) and,
+  on Weekly lead volume, daterange.week_start (Date range, three weeks behind; &case=almost a value on a Tuesday,
+  &rs=none no Reliable Since); on Credit leads, nulls.asking_price (Nulls, to read; &zoom=lead_source&sel=app zooms in
+  and selects, &case=few 23 empty rows, &case=none never empty, &notes=nulls two Notes on its tiles) and
+  nulls.created_at&case=role (empty while it holds a role, an Issue proposed).
+  Every cell of the grid opens its page; cells beyond these show the place of their result. ?filter=open opens the
+  filter form of the Notes table. &query=field opens the query sheet on the query of the cell, showing its last run,
+  as the back of the browser does after Open in Query; on volume.created_at of Credit leads,
+  &query=view:2026-09-01~2026-12-05 shows that period and opens its Zoom into this, and
+  &query=sel:2026-10-26~2026-10-30 selects the five busy days and opens theirs; on volume.week_start,
+  &query=sel:2025-07-21~2025-07-28 selects the two weeks without rows and opens theirs; on daterange.week_start,
+  &query=sel:2026-11-09~2026-11-23 selects the three weeks behind and &query=period:2020-10-26~2026-12-05 opens the query of
+  its whole period; on nulls.asking_price, &zoom=lead_source&sel=app&query=sel opens the query of that selection, and
+  &case=few&query=few that of its few rows. &big=1 makes a query read 840 MB, so
+  that it waits for Approve and run.
+  ?theme=dark.
+  Requirements: FR-ED-08, FR-ED-09, FR-ED-18, FR-ED-29, FR-ED-30
+  The rest of edaV2 starts from zero; its decisions are named above.
+  Rules: ../principles.md  ·  Placeholder content only.
+-->
+<html lang="en" data-role="owner">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<link rel="stylesheet" href="edav2-grid.css">
+<link rel="stylesheet" href="row-filter.css">
+<link rel="stylesheet" href="notes-table.css">
+<link rel="stylesheet" href="edav2-cell.css">
+<link rel="stylesheet" href="edav2-volume.css">
+<link rel="stylesheet" href="edav2-daterange.css">
+<link rel="stylesheet" href="edav2-nulls.css">
+<link rel="stylesheet" href="query-sheet.css">
+<title>Data Hub — Weekly lead volume · EDA</title>
+<style>
+  /* The head of the EDA tab: who started it, and what it still needs before 4 · Explored. */
+  .ed-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 2px 2px 14px; }
+  .ed-head .meta { flex: 1 1 320px; line-height: 1.5; }
+  .ed-facts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ed-facts .need { color: var(--signal-warn); }
+  /* The page scrolls to the grid, and the grid then fills what is left of the window. */
+  .ed .v2-wrap { max-height: max(320px, calc(100vh - 150px)); }
+  .tab .count.need { background: color-mix(in srgb, var(--signal-warn) 18%, transparent); color: var(--text-primary); }
+</style>
+</head>
+<body>
+<div class="app panel-open">
+<nav class="rail" aria-label="Main navigation">
+  <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
+  <button class="nav-btn active" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></button>
+  <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
+  <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
+  <a class="nav-btn" href="#" data-label="EDA" aria-label="EDA, the Resources whose EDA is in progress (not drawn yet)"><i class="ph-fill ph-binoculars"></i></a>
+  <a class="nav-btn" href="monitoring-start.html" data-label="Monitoring" aria-label="Monitoring"><i class="ph-fill ph-pulse"></i></a>
+  <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
+  <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
+  <div class="spacer"></div>
+  <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">MP</a>
+</nav>
+<aside class="panel" aria-label="Collections">
+ <div class="panel-inner">
+  <div style="display:flex;align-items:center;gap:4px">
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Collections</h1>
+   <button class="icon-btn" aria-label="New Collection"><i class="ph-fill ph-plus-circle"></i></button>
+   <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
+  </div>
+  <label class="search card" style="margin:16px 0 4px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Resources and Lenses"></label>
+  <div class="tree-group card open">
+   <div class="tree-head"><a class="tree-link" href="collection-overview.html"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta">7 Resources · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <a class="tree-res" id="nav-weekly" href="edav2-resource.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Weekly lead volume">Weekly lead volume</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" id="nav-leads" href="edav2-resource.html?resource=leads"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit leads">Credit leads</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit lead funnel">Credit lead funnel</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead sources">Lead sources</span></span><span class="maturity" data-level="4"></span></a>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead response time">Lead response time</span></span><span class="maturity" data-level="3"></span></a>
+     <a class="tree-res unpublished" data-for="owner datateam" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Rejected leads · not published">Rejected leads<span class="hidden-label">, not published</span></span></span><span class="maturity" data-level="2"></span></a>
+     <a class="tree-res" href="lens.html"><i class="ph ph-aperture kind-icon" role="img" aria-label="Lens"></i><span class="tree-res-name"><span class="clip" title="Leads per source name">Leads per source name</span></span><span class="maturity" data-level="4"></span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-house-line"></i></span><span class="tree-name"><span class="item-title">Listing leads</span><span class="meta">15 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listing leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-buildings"></i></span><span class="tree-name"><span class="item-title">Listings</span><span class="meta">22 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listings holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+  </div>
+ </div>
+</aside>
+<main class="main">
+ <div class="breadcrumb">Collections / <span id="collection">Credit leads</span></div>
+ <div style="display:flex;align-items:flex-start;gap:14px;margin-top:8px">
+  <div style="flex:1;min-width:0"><h1 class="page-title" id="title">Weekly lead volume</h1><div class="meta mono" style="margin-top:4px"><span id="key">immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume</span> <button class="icon-btn" aria-label="Copy key" style="width:22px;height:22px;font-size:13px"><i class="ph-fill ph-copy"></i></button></div></div>
+  <a class="btn-quiet outline" href="query-new.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-terminal-window"></i>Query</a>
+  <a class="btn-quiet outline" href="resource-messages.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" title="Messages on this, and start one"><i class="ph-fill ph-chat-circle-text"></i>Messages<span class="count">5</span></a>
+  <a class="btn-primary" href="resource-messages.html" style="text-decoration:none"><i class="ph-fill ph-chat-circle-dots" style="font-size:15px"></i>Ask a question</a>
+ </div>
+ <div class="status-row">
+  <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
+  <span class="status"><i class="ph-fill ph-globe-simple"></i>Published</span>
+  <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Credit team</span>
+  <span class="status"><i class="ph-fill ph-warning-circle"></i>1 open signal</span>
+ </div>
+ <!-- The tabs: EDA is new, after Columns; Lineage moves under the sub menu of the Overview. -->
+ <div class="tabs" role="tablist">
+  <a class="tab" href="resource-overview.html" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
+  <a class="tab" href="resource-overview.html?tabs=columns" role="tab" aria-selected="false" style="text-decoration:none">Columns</a>
+  <button class="tab on" role="tab" aria-selected="true">EDA <span class="count need" id="tab-count" title="Results that need you"></span></button>
+  <a class="tab" data-for="owner datateam" href="resource-history.html" role="tab" aria-selected="false" style="text-decoration:none">History <span class="count">12</span></a>
+  <a class="tab" href="resource-preview.html" role="tab" aria-selected="false" style="text-decoration:none">Preview</a>
+  <a class="tab" href="resource-monitor.html" role="tab" aria-selected="false" style="text-decoration:none">Monitor</a>
+ </div>
+ <div class="tab-content card ed">
+  <div class="ed-head" id="ed-head">
+   <p class="meta" id="about"></p>
+   <div class="ed-facts"><span id="facts" style="display:contents"></span></div>
+  </div>
+  <section id="eda" aria-label="The EDA, a field per row and an EDA-Probe per column"></section>
+ </div>
+</main>
+</div>
+
+<div class="proto-switch" role="group" aria-label="Prototype: the Resource" style="left:110px;right:auto">Resource
+ <a class="seg" id="sw-weekly" href="?">Weekly lead volume · 6 fields</a>
+ <a class="seg" id="sw-leads" href="?resource=leads">Credit leads · 16 fields</a>
+</div>
+<div class="proto-switch" role="group" aria-label="Prototype: a cell" id="sw-cells" style="left:110px;right:auto;bottom:62px">Cell
+ <a class="seg" href="?cell=spread.lead_count">Needed</a>
+ <a class="seg" href="?resource=leads&amp;cell=numbers.surface_m2">To read</a>
+ <a class="seg" href="?cell=numbers.lead_count">Issue</a>
+ <a class="seg" href="?resource=leads&amp;cell=volume.created_at">Gap</a>
+ <a class="seg" href="?cell=daterange.week_start">Behind</a>
+ <a class="seg" href="?cell=categories.lead_source">Observation</a>
+ <a class="seg" href="?cell=impossible.lead_count">Seen</a>
+ <a class="seg" href="?cell=nulls.lead_count">Nothing found</a>
+ <a class="seg" href="?cell=nulls.office_id">Not run</a>
+ <a class="seg" href="?cell=disguised.office_id">Changed since its run</a>
+ <a class="seg" href="?cell=grain.week_start">Group of two</a>
+ <a class="seg" href="?resource=leads&amp;cell=correlations.loan_amount">Group of three</a>
+</div>
+<script src="app.js"></script>
+<script src="edav2-grid.js"></script>
+<script src="edav2-draw.js"></script>
+<script src="row-filter.js"></script>
+<script src="notes-table.js"></script>
+<script src="edav2-notes.js"></script>
+<script src="vendor/echarts-6.1.0.js"></script>
+<script src="edav2-volume.js"></script>
+<script src="edav2-daterange.js"></script>
+<script src="edav2-nulls.js"></script>
+<script src="query-part.js"></script>
+<script src="query-sheet.js"></script>
+<script src="edav2-queries.js"></script>
+<script src="edav2-cell.js"></script>
+<script>
+{
+  const params = new URLSearchParams(location.search);
+  if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
+  const which = params.get('resource') === 'leads' ? 'leads' : 'weekly';
+  // The EDA tab shows the grid, or the page of one cell when one is opened.
+  const at = params.get('cell');
+  const eda = at ? EDAV2.model(which) : EDAV2.mount(document.getElementById('eda'), which);
+  const R = eda.R;
+  if (at) {
+    const c = EDAV2.cell(document.getElementById('eda'), which, at);
+    document.getElementById('ed-head').hidden = true;
+    document.title = `Data Hub — ${R.title} · ${c.p.name} on ${c.f.name}`;
+    document.querySelectorAll('#sw-cells .seg').forEach((a) => {
+      const q = new URLSearchParams(a.getAttribute('href').slice(1));
+      if (q.get('cell') === at && (q.get('resource') || 'weekly') === which) a.classList.add('on');
+    });
+  } else {
+    document.title = `Data Hub — ${R.title} · EDA`;
+    // Back from the page of a cell, the grid marks the row of its field (?field=).
+    const row = params.get('field') && document.querySelector(`#eda td[data-field="${params.get('field')}"]`)?.closest('tr');
+    if (row) { row.classList.add('here'); row.scrollIntoView({ block: 'nearest' }); }
+  }
+  document.getElementById('title').textContent = R.title;
+  document.getElementById('key').textContent = R.key;
+  document.getElementById('collection').textContent = R.collection;
+  document.getElementById('about').textContent = R.about;
+  document.getElementById(`nav-${which}`).classList.add('current');
+  document.getElementById(`nav-${which}`).setAttribute('aria-current', 'page');
+  document.getElementById(`sw-${which}`).classList.add('on');
+
+  // The count of the tab: the results that need you, over all its columns.
+  const n = eda.counts();
+  const needsYou = n.needed + n.toread + n.iss;
+  const tabCount = document.getElementById('tab-count');
+  tabCount.textContent = needsYou;
+  tabCount.hidden = !needsYou;
+  document.getElementById('facts').innerHTML = (n.needed ? `<span class="status need"><i class="ph ph-plus-circle"></i>${n.needed} needed EDA-Probe${n.needed > 1 ? 's' : ''} to apply before 4 · Explored</span>` : '<span class="status">Every needed EDA-Probe applied</span>')
+    + `<span class="status"><i class="ph ph-columns"></i>${R.fields.length} fields · ${eda.columns.length} EDA-Probes that apply</span>`;
+}
+</script>
+</body>
+</html>

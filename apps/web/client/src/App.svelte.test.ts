@@ -1,12 +1,13 @@
+import { cursorAtEnd, writeIn } from '@datahub/ui/components/markdownEditor.testing.js';
 import { formatBigQuery } from '@datahub/ui/components/sqlFormat.js';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appliesTo, bestNext, coverage, isComplete, isNeeded, levelOf, neededOf, PROBES, probesFor, type EdaResource, type EdaView, type ProbeKey, type RunView } from '@datahub/contracts/eda';
 import { journeyOf, type JourneyFacts } from '@datahub/contracts/journey';
+import { filterNotes, isInForce, type Note, type NoteShow, type NoteStep, noteCode, STEP_TO } from '@datahub/contracts/notes';
 import { NO_PERMISSIONS, STARTING_GROUPS, type Permissions, type StartingGroup } from '@datahub/contracts/permissions';
 import { flowBox } from './lib/flowBox.svelte.js';
-import { proposeGap } from './lib/gaps.js';
 import App from './App.svelte';
 import type { Config } from './lib/config.js';
 
@@ -19,8 +20,11 @@ const CONFIG: Config = {
   semgraphUrl: 'https://semgraph.test',
 };
 
-/** The why of a Known Gap, in its form (FR-RC-24). */
-const WHY = 'Wat ontbreekt of maar deels aanwezig is, en waarom · gewone tekst';
+/** Types a day in the date field of Data Hub (DEC-UX-393) and takes it with Enter. */
+async function typeDay(field: HTMLElement, day: string): Promise<void> {
+  await fireEvent.input(field, { target: { value: day } });
+  await fireEvent.keyDown(field, { key: 'Enter' });
+}
 
 const ME = { sub: '1', email: 'max@thenextimmoscoop.be', name: 'Max Verstraete', groups: [] as string[] };
 const ME_ID = ME.sub;
@@ -115,7 +119,7 @@ const SAVED_SEARCHES = {
   ],
   leftOut: [],
   details: { partition: null, clusterBy: [], partitionFilter: 'none', grain: [], grainSentence: '', modelType: null, origins: {}, release: null, mappings: [] },
-  card: { businessDescription: '', intendedUse: '', pitfalls: '', knownGaps: [], reliableSince: null, dateField: null, keyFields: [] },
+  card: { businessDescription: '', intendedUse: '', pitfalls: '', notes: [], reliableSince: null, dateField: null, keyFields: [] },
   published: false,
   deprecated: false,
   publication: null,
@@ -284,7 +288,7 @@ const READY: JourneyFacts = {
   ],
   intendedUse: 'Weekly trends.',
   pitfalls: 'The current week is incomplete.',
-  knownGaps: 1,
+  notes: 1,
   reliableSince: { from: 'day', day: '2025-01-01', why: 'Earlier weeks are incomplete.' },
   modelType: null,
   grain: [],
@@ -682,6 +686,8 @@ function serve({
   presence = { others: [], sqlChanged: null } as Record<string, unknown>,
   /** eda, by what it answers a call; without it, eda knows no EDA (TR-ED-01). */
   edaService = undefined as ((method: string, path: string, body?: unknown) => Response | undefined) | undefined,
+  /** Every Note of Weekly lead volume, in force or not; without it, those of its Resource Card. */
+  notes = undefined as Note[] | undefined,
 } = {}): Saved[] {
   const calls: Saved[] = [];
   // The Users and Permission groups as identity keeps them, changed by what the page asks (TR-PL-07).
@@ -700,6 +706,17 @@ function serve({
   let sourceJob = { ...SOURCE_JOB_TILE };
   // Weekly lead volume as catalogue keeps it, changed by what the page asks.
   let resource: Record<string, unknown> = { ...WEEKLY_DETAIL, ...weekly };
+  // Its Notes as catalogue keeps them, changed by what the page asks; its Resource Card lists those in force (FR-RC-40 to FR-RC-44).
+  let noteList = structuredClone(notes ?? ((resource.card as { notes?: Note[] }).notes ?? []));
+  const changedNote = (code: string, change: (note: Note) => Note): Note | undefined => {
+    const found = noteList.find((note) => note.code === code);
+    if (!found) return undefined;
+    const changed = change(found);
+    const now = { ...changed, inForce: isInForce(changed), changedBy: 'Max Verstraete', changedAt: '2026-12-05T09:00:00Z' };
+    noteList = noteList.map((note) => (note.code === code ? now : note));
+    resource = { ...resource, card: { ...(resource.card as object), notes: filterNotes(noteList, {}).notes } };
+    return now;
+  };
   // Its Owner Journey, from the same facts catalogue reads (DEC-MR-16).
   let facts = journey;
   if (facts) resource = { ...resource, journey: journeyOf(facts) };
@@ -880,22 +897,51 @@ function serve({
     if (path === '/resources/r1' && dataTeam) {
       return json({ resource: SAVED_SEARCHES });
     }
+    if (path.startsWith('/resources/r2/notes?') && method === 'GET') {
+      return json(filterNotes(noteList, { show: (new URLSearchParams(path.slice(path.indexOf('?') + 1)).get('show') ?? 'inForce') as NoteShow }));
+    }
+    if (path === '/resources/r2/notes' && method === 'POST') {
+      const body = JSON.parse(init.body as string) as Pick<Note, 'type' | 'title' | 'body' | 'conditions' | 'about' | 'origin' | 'signal'>;
+      const number = 10 + noteList.length;
+      const note: Note = {
+        ...body,
+        code: noteCode(body.type, number),
+        number,
+        resourceId: 'r2',
+        status: body.type === 'observation' ? null : 'open',
+        addedBy: 'Max Verstraete',
+        addedAt: '2026-12-05T09:00:00Z',
+        changedBy: null,
+        changedAt: null,
+        removed: null,
+        inForce: true,
+      };
+      noteList = [...noteList, note];
+      resource = { ...resource, card: { ...(resource.card as object), notes: filterNotes(noteList, {}).notes } };
+      return json({ note }, 201);
+    }
+    const [, noteAt, noteStep] = /^\/resources\/r2\/notes\/([A-Z]+-\d+)(\/status)?$/.exec(path) ?? [];
+    if (noteAt) {
+      const body = init.body ? (JSON.parse(init.body as string) as Partial<Note> & { step?: NoteStep }) : {};
+      const note =
+        method === 'DELETE'
+          ? changedNote(noteAt, (one) => ({ ...one, removed: { by: 'Max Verstraete', at: '2026-12-05T09:00:00Z' } }))
+          : noteStep
+            ? changedNote(noteAt, (one) => ({ ...one, status: STEP_TO[body.step as NoteStep] }))
+            : changedNote(noteAt, (one) => ({ ...one, ...body }));
+      return note ? json({ note }) : json({ error: 'not_found' }, 404);
+    }
+    const [, openedNote] = /^\/notes\/([A-Za-z]+-\d+)$/.exec(path) ?? [];
+    if (openedNote) {
+      const note = noteList.find((one) => one.code === openedNote.toUpperCase());
+      return note
+        ? json({ note: { ...note, query: null, history: [] }, resource: { id: 'r2', displayName: (resource as { displayName: string }).displayName }, canWrite: groups.includes('g1') || dataTeam })
+        : json({ error: 'not_found' }, 404);
+    }
     if (path === '/resources/r2') {
       const changes = method === 'PATCH' ? (JSON.parse(init.body as string) as Record<string, unknown>) : {};
       resource = { ...resource, card: { ...(resource.card as object), ...changes } };
       return json({ resource });
-    }
-    const gapOn = /^\/resources\/r2\/gaps(?:\/([^/]+))?$/.exec(path);
-    if (gapOn) {
-      // Its Known Gaps, one by one, with who added them and where each holds (FR-RC-21, FR-RC-24).
-      const card = resource.card as { knownGaps: { id: string; text: string; scope: unknown; addedBy: string | null; addedAt: string | null }[] };
-      const body = init.body ? (JSON.parse(init.body as string) as { text: string; scope?: unknown }) : undefined;
-      const added = { id: `gap-${card.knownGaps.length + 1}`, text: body?.text ?? '', scope: body?.scope ?? null, addedBy: 'Max Verstraete', addedAt: '2026-11-04T09:00:00Z' };
-      const changed = (gap: (typeof card.knownGaps)[number]) => ({ ...gap, text: body?.text ?? '', ...(body && 'scope' in body ? { scope: body.scope ?? null } : {}) });
-      const knownGaps =
-        method === 'POST' ? [...card.knownGaps, added] : method === 'PATCH' ? card.knownGaps.map((gap) => (gap.id === gapOn[1] ? changed(gap) : gap)) : card.knownGaps.filter((gap) => gap.id !== gapOn[1]);
-      resource = { ...resource, card: { ...card, knownGaps } };
-      return method === 'DELETE' ? new Response(null, { status: 204 }) : json({ gap: knownGaps.find((gap) => gap.id === (gapOn[1] ?? added.id)) }, method === 'POST' ? 201 : 200);
     }
     const step = path.match(/^\/resources\/r2\/journey\/(pitfalls|gaps)$/);
     if (step && method === 'POST' && facts) {
@@ -987,6 +1033,8 @@ function serve({
     }
     if (path === '/lenses' && method === 'POST') {
       const body = JSON.parse(init.body as string) as { name: string; collectionId: string; steps: string[] };
+      // A field hidden since the Pre-flight: a Lens reads only what colleagues see (FR-RC-59).
+      if (body.name.includes('batch')) return json({ error: 'hidden_fields', message: 'It reads a Hidden Field.', fields: ['kbc_batch_id'] }, 409);
       const made = { ...LENS, id: 'l-made', name: body.name, collectionId: body.collectionId, steps: body.steps };
       lenses.push(made);
       return json({ lens: made }, 201);
@@ -1178,7 +1226,7 @@ function serve({
       return json({ query: made }, 201);
     }
     // The Projects of Query (TR-SR-33).
-    const listItem = (one: FakeProject) => ({ id: one.id, name: one.name, description: one.description, updatedAt: '2026-11-19T09:00:00Z', queries: one.queries.length, members: one.members.map(({ id, name }) => ({ id, name })), archivedAt: one.archivedAt ?? null });
+    const listItem = (one: FakeProject) => ({ id: one.id, name: one.name, description: one.description, updatedAt: '2026-11-19T09:00:00Z', queries: one.queries.length, members: one.members.map(({ id, name }) => ({ id, name })), archivedAt: one.archivedAt ?? null, edaOf: one.edaOf ?? null });
     if (path === '/projects' && method === 'GET') return json({ projects: projects.map(listItem) });
     if (path === '/projects' && method === 'POST') {
       const body = JSON.parse(init.body as string) as { name: string; description?: string; queries?: string[] };
@@ -1247,6 +1295,8 @@ function serve({
         return json({ preflight: { ...preflightOf(body.sql), runnable: false, bytes: null, range: null, problems: [{ kind: 'invalid', message: `Unrecognized name: ${lost.name}` }] }, broken: lost });
       }
       query.broken = null;
+      // A query of the Owner Unit that reads a Hidden Field cannot become a Lens (FR-RC-59, DEC-RC-50).
+      if (body.sql.includes('kbc_batch_id')) return json({ preflight: { ...preflightOf(body.sql, body.parameters), hiddenFields: ['kbc_batch_id'], lensable: false }, broken: null });
       return json({ preflight: preflightOf(body.sql, body.parameters), broken: null });
     }
     if (query && path.startsWith(`/queries/${query.id as string}/runs?`)) {
@@ -1259,6 +1309,10 @@ function serve({
     }
     if (query && path.endsWith('/runs')) {
       const body = JSON.parse(init.body as string) as { sql: string; approve: boolean };
+      // Checked before it runs, BigQuery finds an error in it: it does not run (DEC-UX-373).
+      if (body.sql.includes('-- error')) {
+        return json({ error: 'cannot_run', message: 'It cannot run.', preflight: { ...preflightOf(body.sql), runnable: false, bytes: null, range: null, problems: [{ kind: 'invalid', message: 'Unrecognized name: lead_sourc at [3:5]' }] } }, 409);
+      }
       const checked = preflightOf(body.sql);
       if (checked.range === 'approve' && !body.approve) {
         return json({ error: 'approval_needed', message: 'Approve it.', preflight: checked }, 409);
@@ -1319,10 +1373,26 @@ function serve({
       return json({ keys: excelKeys });
     }
     if (path === '/me/excel-keys' && method === 'POST') {
-      const body = JSON.parse(init.body as string) as { name: string };
-      const key = { id: `k-${excelKeys.length + 1}`, name: body.name, createdAt: '2026-10-31T08:00:00Z', lastUsedAt: null, expiresAt: '2027-10-31T08:00:00Z', revokedAt: null, revokedBy: null };
+      // For one Lens and one workbook, with the reference of its own address (DEC-CH-07).
+      const body = JSON.parse(init.body as string) as { name: string; lensId: string; lensName: string };
+      const key = {
+        id: `k-${excelKeys.length + 1}`,
+        name: body.name,
+        lens: { id: body.lensId, name: body.lensName },
+        ref: '9b2e41d7c35a',
+        createdAt: new Date().toISOString(),
+        lastUsedAt: null,
+        expiresAt: new Date(Date.now() + 365 * 86_400_000).toISOString(),
+        revokedAt: null,
+        revokedBy: null,
+      };
       excelKeys.unshift(key);
       return json({ key, secret: 'dhx_once-and-never-again-0123456' }, 201);
+    }
+    if (path === '/me/excel-keys/stop-all' && method === 'POST') {
+      const working = excelKeys.filter((key) => !key.revokedAt && new Date(String(key.expiresAt)).getTime() > Date.now());
+      working.forEach((key) => Object.assign(key, { revokedAt: new Date().toISOString(), revokedBy: 'Max Verstraete' }));
+      return json({ stopped: working.length });
     }
     const keyOn = /^\/me\/excel-keys\/([^/]+)$/.exec(path);
     if (keyOn && method === 'DELETE') {
@@ -1545,8 +1615,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // The Flow Box lives in the open app only (DEC-UX-306).
+  // The Flow Box lives in the open app only (DEC-UX-306), and the start of an EDA led past in a browser session too (DEC-UX-405).
   flowBox.close();
+  sessionStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   setLanguage('nl');
@@ -1783,45 +1854,47 @@ describe('the web app, signed in', () => {
     expect(screen.getByRole('radio', { checked: true }).textContent).toContain('Tide');
   });
 
-  it('lists the Excel keys of the User on My page, makes one shown only once, and revokes one after asking (FR-PL-01, FR-PL-02)', async () => {
+  it('lists every Excel key of the User with its Lens on My page, stops one after asking, and all with Stop all (FR-PL-02, DEC-UX-381, DEC-CH-07)', async () => {
+    const soon = new Date(Date.now() + 10 * 86_400_000).toISOString();
     const calls = serve({
       settings: { language: 'en' },
-      excelKeys: [{ id: 'k-old', name: 'Old laptop', createdAt: '2025-11-20T08:00:00Z', lastUsedAt: null, expiresAt: '2026-11-20T08:00:00Z', revokedAt: null, revokedBy: null }],
+      excelKeys: [
+        { id: 'k-lens', name: 'Q4 review.xlsx', lens: { id: 'l1', name: 'Leads per source, week by week' }, ref: '9b2e41d7c35a', createdAt: '2026-10-20T08:00:00Z', lastUsedAt: null, expiresAt: '2027-10-20T08:00:00Z', revokedAt: null, revokedBy: null },
+        { id: 'k-old', name: 'Old laptop', lens: null, ref: null, createdAt: '2025-11-20T08:00:00Z', lastUsedAt: null, expiresAt: soon, revokedAt: null, revokedBy: null },
+      ],
     });
     open('/me/keys');
     render(App, { config: CONFIG });
     const table = within(await screen.findByRole('table', { name: 'Excel keys' }));
-    const old = (await table.findByText('Old laptop')).closest('tr')!;
-    expect(within(old).getByText('not yet')).toBeTruthy();
-    // It expires within a month: its date in the warning colour.
+    const ofLens = (await table.findByText('Q4 review.xlsx')).closest('tr')!;
+    expect(within(ofLens).getByRole('link', { name: 'Leads per source, week by week' }).getAttribute('href')).toBe('/lenses/l1');
+    const old = table.getByText('Old laptop').closest('tr')!;
+    expect(within(old).getByText('Every Lens, an older key')).toBeTruthy();
+    // It ends within a month: its date in the warning colour.
     expect(old.querySelector('.soon')).toBeTruthy();
+    // A key is made on the page of its Lens, not here.
+    expect(screen.queryByRole('button', { name: 'New Excel key' })).toBeNull();
 
-    await fireEvent.click(screen.getByRole('button', { name: 'New Excel key' }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'New Excel key' }));
-    await fireEvent.click(sheet.getByRole('button', { name: 'Make the key' }));
-    expect(sheet.getByText('A name has 1 to 80 characters.')).toBeTruthy();
-    await fireEvent.input(sheet.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Excel on my laptop' } });
-    await fireEvent.click(sheet.getByRole('button', { name: 'Make the key' }));
-    expect(await sheet.findByText('dhx_once-and-never-again-0123456')).toBeTruthy();
-    expect(sheet.getByText('You see it only now.')).toBeTruthy();
-    expect(calls).toContainEqual({ method: 'POST', path: '/me/excel-keys', body: { name: 'Excel on my laptop' } });
-    await fireEvent.click(sheet.getByRole('button', { name: 'Done' }));
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    // Once closed, the key itself is gone for good: only its name is in the list.
-    expect(await table.findByText('Excel on my laptop')).toBeTruthy();
-    expect(screen.queryByText('dhx_once-and-never-again-0123456')).toBeNull();
-
-    // Revoke asks first, in the place of the row.
-    await fireEvent.click(within(table.getByText('Old laptop').closest('tr')!).getByRole('button', { name: 'Revoke' }));
-    expect(table.getByText('Revoke “Old laptop”?')).toBeTruthy();
+    // Stop asks first, in an alert box (DEC-UX-400); Cancel leaves the key as it is.
+    await fireEvent.click(within(ofLens).getByRole('button', { name: 'Stop Q4 review.xlsx' }));
+    let alert = within(screen.getByRole('alertdialog', { name: 'Stop “Q4 review.xlsx”?' }));
+    await fireEvent.click(alert.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
-    await fireEvent.click(table.getAllByRole('button', { name: 'Revoke' }).find((button) => button.closest('tr')?.classList.contains('confirm'))!);
-    expect(calls).toContainEqual({ method: 'DELETE', path: '/me/excel-keys/k-old' });
-    // It stays in the list, struck through.
-    await vi.waitFor(() => expect(table.getByText('Old laptop').closest('tr')!.classList.contains('revoked')).toBe(true));
-    const revoked = table.getByText('Old laptop').closest('tr')!;
-    expect(within(revoked).getByText(/^revoked /)).toBeTruthy();
-    expect(within(revoked).queryByRole('button', { name: 'Revoke' })).toBeNull();
+    await fireEvent.click(within(ofLens).getByRole('button', { name: 'Stop Q4 review.xlsx' }));
+    alert = within(screen.getByRole('alertdialog', { name: 'Stop “Q4 review.xlsx”?' }));
+    await fireEvent.click(alert.getByRole('button', { name: 'Stop' }));
+    expect(calls).toContainEqual({ method: 'DELETE', path: '/me/excel-keys/k-lens' });
+    await vi.waitFor(() => expect(table.getByText('Q4 review.xlsx').closest('tr')!.classList.contains('stopped')).toBe(true));
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    // Stop all, for a lost laptop: asks in an alert box, naming how many still work.
+    await fireEvent.click(screen.getByRole('button', { name: 'Stop all' }));
+    alert = within(screen.getByRole('alertdialog', { name: 'Stop your one key?' }));
+    await fireEvent.click(alert.getByRole('button', { name: 'Stop it' }));
+    expect(calls).toContainEqual({ method: 'POST', path: '/me/excel-keys/stop-all' });
+    await vi.waitFor(() => expect(table.getByText('Old laptop').closest('tr')!.classList.contains('stopped')).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Stop all' })).toBeNull();
   });
 
   it('shows three dots where a page will show, while it is read (DEC-UX-165)', async () => {
@@ -2312,47 +2385,87 @@ const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body
 /** Weekly lead volume, published: 3 · Confirmed. */
 const CONFIRMED = { level: 3, published: true, publication: { publishedAt: '2026-11-02T09:00:00Z', publishedBy: 'An Claes', confirmedAt: '2026-11-02T09:00:00Z', confirmedBy: 'An Claes' } };
 
-describe('the section EDA (FR-ED-01 to FR-ED-04, TR-ED-07)', () => {
-  it('is in the rail after Charts only for who may explore Resources; to anyone else it is what may not be seen (FR-ED-01)', async () => {
-    const calls = serve();
-    open('/eda');
+describe('the EDA of a Resource, on its tab EDA, the screens of the first EDA turned off (DEC-ED-114, TR-ED-25)', () => {
+  const GRID = 'De EDA, een veld per rij en een EDA-Probe per kolom';
+  /** eda with the EDA of Weekly lead volume, and Dig into waiting for the approval of the User. */
+  function serveEda() {
+    return serve({
+      as: 'admin',
+      weekly: CONFIRMED,
+      edaService: (method, path) => {
+        if (method === 'GET' && path === '/resources/r2/eda') return answer(edaWith());
+        if (method === 'POST' && path === '/resources/r2/eda/dig') return answer({ state: 'approve', bytes: 340_000_000 });
+        return undefined;
+      },
+    });
+  }
+
+  it('has no section EDA in the rail, and leads its address to Collections, for who may explore Resources and anyone else (FR-ED-01)', async () => {
+    for (const as of ['admin', undefined] as const) {
+      const calls = serve(as ? { as } : {});
+      open('/eda');
+      const { unmount } = render(App, { config: CONFIG });
+      await vi.waitFor(() => expect(location.pathname).toBe('/collections'));
+      const rail = within(await screen.findByRole('navigation', { name: 'Hoofdnavigatie' }));
+      expect(rail.queryByRole('link', { name: 'EDA' })).toBeNull();
+      expect(rail.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).not.toContain('EDA');
+      // Its panel, the list of EDAs, is not read any more (FR-ED-03).
+      expect(calls.some((call) => call.path === 'eda /edas')).toBe(false);
+      unmount();
+      cleanup();
+    }
+  });
+
+  it('leads the page of an EDA, its tabs Overview and Profile and the detail of an EDA-Probe to the tab EDA of its Resource, without the guide', async () => {
+    for (const path of ['/eda/r2', '/eda/r2/overview', '/eda/r2/profile', '/eda/r2/probes/grainHolds']) {
+      serveEda();
+      open(path);
+      const { unmount } = render(App, { config: CONFIG });
+      await vi.waitFor(() => expect(location.pathname).toBe('/resources/r2/eda'));
+      const main = within(await screen.findByRole('main'));
+      expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+      expect(await main.findByRole('table', { name: GRID })).toBeTruthy();
+      // Neither the start of the first EDA, nor its tabs, nor its guide in the Flow Box.
+      expect(main.queryByRole('heading', { level: 2, name: 'Wat een EDA is, en waarom' })).toBeNull();
+      expect(main.queryByRole('link', { name: 'Stappen' })).toBeNull();
+      expect(main.queryByRole('button', { name: 'Begeleid me' })).toBeNull();
+      expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
+      expect(document.title).not.toContain('— EDA');
+      unmount();
+      cleanup();
+    }
+  });
+
+  it('leads there to the Overview for who may not explore Resources, as the tab EDA does, and reads nothing of eda (FR-ED-01)', async () => {
+    const calls = serve({ weekly: CONFIRMED });
+    open('/eda/r2/probes/grainHolds');
     render(App, { config: CONFIG });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hier is niets voor jou' })).toBeTruthy();
-    expect(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).queryByRole('link', { name: 'EDA' })).toBeNull();
+    await vi.waitFor(() => expect(location.pathname).toBe('/resources/r2/eda'));
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+    expect(main.queryByRole('table', { name: GRID })).toBeNull();
     expect(calls.some((call) => call.path.startsWith('eda '))).toBe(false);
   });
 
-  it('lists the EDAs by Collection, with where each stands and how many needed EDA-Probes it still has to go, and the Resources ready for one (FR-ED-03)', async () => {
-    serve({
-      as: 'admin',
-      edaService: (method, path) =>
-        method === 'GET' && path === '/edas'
-          ? answer({
-              edas: [{ resource: { id: 'r2', displayName: 'Weekly lead volume', collection: { id: 'c1', name: 'Credit leads' } }, status: 'inProgress', needed: { total: 10, complete: 4 } }],
-              ready: [{ resource: { id: 'r7', displayName: 'Listing states', collection: { id: 'c2', name: 'Listings' } }, level: 3 }],
-            })
-          : undefined,
-    });
-    open('/eda');
+  it('leads Dig into at its old address to Dig into on the tab EDA, without the tabs of the first EDA, its way back to the grid (FR-ED-20)', async () => {
+    const calls = serveEda();
+    const selection = { where: [{ kind: 'saysNothing', field: 'lead_channel' }] };
+    open(`/eda/r2/dig?${new URLSearchParams({ from: 'disguisedNulls', selection: JSON.stringify(selection) })}`);
     render(App, { config: CONFIG });
-    const rail = within(await screen.findByRole('navigation', { name: 'Hoofdnavigatie' }));
-    const eda = await rail.findByRole('link', { name: 'EDA' });
-    expect(eda.getAttribute('aria-current')).toBe('page');
-    const links = rail.getAllByRole('link').map((link) => link.getAttribute('aria-label'));
-    expect(links.indexOf('EDA')).toBe(links.indexOf('Grafieken') + 1);
-    const panel = within(screen.getByRole('complementary', { name: 'EDA' }));
-    const weekly = await panel.findByRole('link', { name: /Weekly lead volume/ });
-    expect(weekly.getAttribute('href')).toBe('/eda/r2');
-    expect(weekly.textContent).toContain('nog 6');
-    expect(within(weekly).getByRole('img', { name: 'Bezig' })).toBeTruthy();
-    expect(panel.getByText('Credit leads')).toBeTruthy();
-    expect(panel.getByText('Klaar voor een EDA')).toBeTruthy();
-    expect(panel.getByRole('link', { name: /Listing states/ }).getAttribute('href')).toBe('/resources/r7/maturity');
-    expect(within(screen.getByRole('main')).getByRole('heading', { level: 1, name: 'EDA' })).toBeTruthy();
-    expect(document.title).toBe('local · Data Hub — EDA');
+    await vi.waitFor(() => expect(location.pathname).toBe('/resources/r2/eda/dig'));
+    expect(new URLSearchParams(location.search).get('from')).toBe('disguisedNulls');
+    expect(JSON.parse(new URLSearchParams(location.search).get('selection') ?? '')).toEqual(selection);
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 2, name: 'De rijen waar lead_channel niets zegt' })).toBeTruthy();
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/dig', body: { selection } }));
+    expect(await main.findByText(/Hij leest 340 MB/)).toBeTruthy();
+    // The old address named no field, so its way back is the grid of the tab EDA.
+    expect(main.getByRole('link', { name: 'Het overzicht van de velden' }).getAttribute('href')).toBe('/resources/r2/eda');
+    expect(main.queryByRole('link', { name: 'Stappen' })).toBeNull();
+    expect(main.queryByRole('table', { name: GRID })).toBeNull();
   });
 
-  it('starts the EDA from the maturity ladder at 3 · Confirmed, and opens it in the section EDA (FR-ED-02, DEC-UX-320)', async () => {
+  it('starts the EDA from the maturity ladder at 3 · Confirmed, the EDA step of the Owner Journey, and opens it on its tab EDA (FR-ED-02, DEC-UX-320)', async () => {
     let started = false;
     const calls = serve({
       as: 'admin',
@@ -2360,10 +2473,9 @@ describe('the section EDA (FR-ED-01 to FR-ED-04, TR-ED-07)', () => {
       edaService: (method, path) => {
         if (path === '/resources/r2/eda' && method === 'POST') {
           started = true;
-          return answer(edaOf(), 201);
+          return answer(edaWith(), 201);
         }
-        if (path === '/resources/r2/eda') return started ? answer(edaOf()) : answer({ error: 'not_found' }, 404);
-        if (path === '/edas') return answer({ edas: [], ready: [] });
+        if (path === '/resources/r2/eda') return started ? answer(edaWith()) : answer({ error: 'not_found' }, 404);
         return undefined;
       },
     });
@@ -2373,21 +2485,45 @@ describe('the section EDA (FR-ED-01 to FR-ED-04, TR-ED-07)', () => {
     const start = await main.findByRole('button', { name: 'Start de EDA' });
     expect(main.getByText(/Vraagt een EDA: Data Hub neemt de Resource door zijn EDA-Steps/)).toBeTruthy();
     await fireEvent.click(start);
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2'));
+    await vi.waitFor(() => expect(location.pathname).toBe('/resources/r2/eda'));
     expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda' });
-    expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
-    expect(main.getByRole('tab', { name: 'Stappen' }).getAttribute('aria-selected')).toBe('true');
-    expect(main.getByText('0 van 10')).toBeTruthy();
+    expect(await main.findByRole('table', { name: GRID })).toBeTruthy();
+    // Not the start of the first EDA, and no guide waiting in the Flow Box.
+    expect(main.queryByRole('heading', { level: 2, name: 'Wat een EDA is, en waarom' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
+    expect(flowBox.open).toBeNull();
   });
 
-  it('shows on the ladder how far its EDA is, with a bar and Open its EDA; without eda.use the Levels read as before (FR-ED-01, FR-ED-02)', async () => {
+  it('shows the tab EDA below 3 · Confirmed whenever the Resource has an EDA, and leads it to the Overview when it has none (DEC-ED-121)', async () => {
+    // Weekly lead volume at 2 · Described, with an EDA started before its Level went down.
+    serve({ as: 'admin', edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
+    open('/resources/r2/eda');
+    const { unmount } = render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('table', { name: GRID })).toBeTruthy();
+    expect(location.pathname).toBe('/resources/r2/eda');
+    expect(main.getByRole('tab', { name: /EDA/ })).toBeTruthy();
+    unmount();
+    cleanup();
+
+    // Without an EDA, below 3 · Confirmed, there is no tab EDA and its address opens the Overview.
+    serve({ as: 'admin', edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer({ error: 'not_found' }, 404) : undefined) });
+    open('/resources/r2/eda');
+    render(App, { config: CONFIG });
+    const page = within(await screen.findByRole('main'));
+    expect(await page.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+    await vi.waitFor(() => expect(page.queryByRole('tab', { name: /EDA/ })).toBeNull());
+    expect(page.queryByRole('table', { name: GRID })).toBeNull();
+  });
+
+  it('shows on the ladder how far its EDA is, with a bar and Open its EDA on its tab EDA; without eda.use the Levels read as before (FR-ED-01, FR-ED-02)', async () => {
     serve({ as: 'admin', weekly: CONFIRMED, edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaOf(4)) : undefined) });
     open('/resources/r2/maturity');
     const { unmount } = render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
     expect(await main.findByText(/Zijn EDA, gestart op .* door An Claes: 4 van 10 nodige EDA-Probes af\./)).toBeTruthy();
     expect(main.getByRole('img', { name: '4 van 10 nodige EDA-Probes af' }).querySelectorAll('span.on')).toHaveLength(4);
-    expect(main.getByRole('link', { name: /Open zijn EDA/ }).getAttribute('href')).toBe('/eda/r2');
+    expect(main.getByRole('link', { name: /Open zijn EDA/ }).getAttribute('href')).toBe('/resources/r2/eda');
     expect(main.queryByRole('button', { name: 'Start de EDA' })).toBeNull();
     unmount();
     cleanup();
@@ -2432,144 +2568,64 @@ const GRAIN_RUN: RunView = {
   bytes: 1000,
   fields: ['week_start', 'lead_source'],
   params: {},
-  results: [{ subject: '', data: { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, reading: 'expected', yours: null }],
+  results: [{ subject: '', data: { rows: 16224, values: 16224, onMoreThanOne: 0, rowsCovered: 0, emptyGrain: 0, buckets: [16224, 0, 0, 0], examples: [] }, reading: 'expected', seen: null }],
 };
 
-describe('the guide of an EDA, in the Flow Box (FR-ED-14, DEC-UX-327, TR-ED-09)', () => {
-  /** eda with the EDA of Weekly lead volume, which a run of The Grain holds changes. */
-  function serveEda(options: { started?: boolean } = {}) {
-    let view = edaWith();
-    let started = options.started ?? true;
+describe('a query opened from the EDA (DEC-ED-43 to DEC-ED-47, DEC-ED-114)', () => {
+  it('says where it came from as plain text, opens no guide, and takes its SQL again after a new run', async () => {
+    const fromEda = { resource: 'r2', probe: 'grainHolds', field: null, finding: null, ranAt: GRAIN_RUN.ranAt };
+    let view = edaWith({ grainHolds: GRAIN_RUN });
     const calls = serve({
       as: 'admin',
       weekly: CONFIRMED,
+      queries: [{ ...QUERY, id: 'q9', name: 'The Grain holds', fromEda }],
+      projects: [{ id: 'p9', name: 'EDA · Weekly lead volume', description: '', members: [{ id: ME_ID, name: ME.name }], queries: ['q9'], edaOf: 'r2' }],
       edaService: (method, path) => {
-        if (path === '/resources/r2/eda' && method === 'POST') {
-          started = true;
-          return answer(view, 201);
-        }
-        if (path === '/resources/r2/eda') return started ? answer(view) : answer({ error: 'not_found' }, 404);
-        if (path === '/resources/r2/eda/probes/grainHolds/runs' && method === 'POST') {
-          view = edaWith({ grainHolds: GRAIN_RUN });
-          return answer({ state: 'ran', eda: view });
-        }
-        if (path === '/edas') return answer({ edas: [], ready: [] });
+        if (path === '/resources/r2/eda') return answer(view);
+        if (path === '/resources/r2/eda/probes/grainHolds/query' && method === 'POST') return answer({ queryId: 'q9', projectId: 'p9', created: false });
         return undefined;
       },
     });
-    return calls;
-  }
-  const box = () => screen.findByRole('complementary', { name: 'Zijn EDA opzetten · Weekly lead volume' });
-
-  it('opens as the EDA starts, folded to its strip on the tab Steps, until it is opened there', async () => {
-    serveEda({ started: false });
-    open('/resources/r2/maturity');
-    render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    await fireEvent.click(await main.findByRole('button', { name: 'Start de EDA' }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2'));
-    const strip = within(await screen.findByRole('complementary', { name: 'Zijn EDA opzetten · Weekly lead volume · 0 van 10 nodige EDA-Probes af' }));
-    expect(strip.getByText('0')).toBeTruthy();
-    expect(document.querySelectorAll('.dots li')).toHaveLength(10);
-    expect(document.querySelectorAll('.dots li.coming')).toHaveLength(3);
-    // Its guide is open: Guide me is not there.
-    expect(main.queryByRole('button', { name: 'Begeleid me' })).toBeNull();
-    await fireEvent.click(strip.getByRole('button', { name: 'Maximaliseren' }));
-    const guide = within(await box());
-    // One step per needed EDA-Probe, grouped under its EDA-Step, the coming ones counted.
-    expect([...document.querySelectorAll('.box li.group')].map((group) => group.textContent)).toEqual(['Basis', 'Hiaten', 'Gewicht', 'Juistheid']);
-    expect(guide.getByText('0 van 10 nodige EDA-Probes af')).toBeTruthy();
-    // Date range and Disguised nulls run now (FR-ED-18, FR-ED-19); Values without a match is still coming.
-    expect(guide.getByRole('button', { name: /^Datumbereik/ }).textContent).toContain('Nog niet toegevoegd');
-    expect(guide.getByRole('button', { name: /^Verkapte lege waarden/ }).textContent).toContain('Nog niet toegevoegd');
-    expect(guide.getByRole('button', { name: /^Waarden zonder match/ }).textContent).toContain('Komt eraan: Data Hub voert hem nog niet uit');
-    expect(guide.getByRole('button', { name: /^De Grain klopt/ }).textContent).toContain('Nog niet toegevoegd');
-    // The step to do now is the best next step, as the page proposes it, unfolded: The grain holds, while it is open,
-    // whatever else misses more (DEC-ED-37).
-    expect(guide.getByRole('button', { name: /^De Grain klopt/ }).getAttribute('aria-expanded')).toBe('true');
-    expect(guide.getByRole('button', { name: /^Lege waarden per Key Field/ }).getAttribute('aria-expanded')).toBe('false');
-    expect(guide.getByText(/Nog 10 te gaan, waarvan 3 eraan komen: ze tellen toch mee/)).toBeTruthy();
-    // It stays open on every other page; its Resource leads back to its EDA, where, opened there, it stays open.
-    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Query' }));
-    const away = within(await box());
-    await fireEvent.click(away.getByRole('button', { name: 'Weekly lead volume' }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2'));
-    expect(await box()).toBeTruthy();
-    // Minimized there, it stays so elsewhere, as the User left it.
-    await fireEvent.click(within(await box()).getByRole('button', { name: 'Minimaliseren' }));
-    await fireEvent.click(within(screen.getByRole('navigation', { name: 'Hoofdnavigatie' })).getByRole('link', { name: 'Query' }));
-    expect(await screen.findByRole('complementary', { name: /^Zijn EDA opzetten · Weekly lead volume · 0 van 10/ })).toBeTruthy();
-  });
-
-  it('leads to the detail of the EDA-Probe, says there that it is open on the page, and follows its run', async () => {
-    const calls = serveEda();
-    open('/eda/r2');
-    render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    // Closed, Guide me beside the title brings it back, open.
-    await fireEvent.click(await main.findByRole('button', { name: 'Begeleid me' }));
-    const guide = within(await box());
-    expect(main.queryByRole('button', { name: 'Begeleid me' })).toBeNull();
-    // The step to do now is The grain holds, while it is open (DEC-ED-37).
-    await fireEvent.click(guide.getByRole('button', { name: /Open de EDA-Probe/ }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2/probes/grainHolds'));
-    // On the detail it is open as the User left it, its step open on the page, without a way there.
-    const here = within(await box());
-    const grain = here.getByRole('button', { name: /^De Grain klopt/ });
-    expect(grain.getAttribute('aria-expanded')).toBe('true');
-    expect(here.getByText('Open op de pagina')).toBeTruthy();
-    expect(within(document.getElementById('flow-step-grainHolds') as HTMLElement).queryByRole('button', { name: /Open de EDA-Probe/ })).toBeNull();
-    // A run changes the EDA: the step ticks with Data Hub's reading, and the next step unfolds: Nulls per Key Field,
-    // which misses all four Key Fields, first of those that miss as much (DEC-ED-16).
-    await fireEvent.click(await main.findByRole('button', { name: /^Uitvoeren$/ }));
-    await vi.waitFor(() => expect(calls).toContainEqual(expect.objectContaining({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/runs' })));
-    await vi.waitFor(() => expect(here.getByText('1 van 10 nodige EDA-Probes af')).toBeTruthy());
-    expect(here.getByRole('button', { name: /^De Grain klopt/ }).textContent).toContain('Zoals verwacht');
-    expect(here.getByRole('button', { name: /^Lege waarden per Key Field/ }).getAttribute('aria-expanded')).toBe('true');
-    // Close takes it away; Guide me brings it back.
-    await fireEvent.click(here.getByRole('button', { name: 'Sluiten' }));
+    open('/query/q9');
+    const { unmount } = render(App, { config: CONFIG });
+    // Under its question, where it came from, as plain text without a link back (DEC-ED-47). Query loads as its own part
+    // of the page, and the query is read after it: longer than the default wait on a busy machine.
+    const origin = await screen.findByText(/^Uit de EDA: De Grain klopt, zoals hij liep op 21 nov/, {}, { timeout: 3000 });
+    expect(origin.closest('a')).toBeNull();
+    // The guide of the EDA, its way back before, is turned off.
     expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
-    await fireEvent.click(main.getByRole('link', { name: /Alle EDA-Steps/ }));
-    expect(await main.findByRole('button', { name: 'Begeleid me' })).toBeTruthy();
+    expect(flowBox.open).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Zijn SQL opnieuw overnemen' })).toBeNull();
+    unmount();
+    cleanup();
+
+    // The EDA-Probe ran again since: the query says so, and takes its SQL again only when the User asks.
+    view = edaWith({ grainHolds: { ...GRAIN_RUN, ranAt: '2026-11-25T09:00:00Z' } });
+    open('/query/q9');
+    render(App, { config: CONFIG });
+    const again = await screen.findByRole('button', { name: 'Zijn SQL opnieuw overnemen' }, { timeout: 3000 });
+    expect(again.closest('[role="status"]')?.textContent).toContain('De Grain klopt liep opnieuw op 25 nov');
+    await fireEvent.click(again);
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: 'eda /resources/r2/eda/probes/grainHolds/query', body: { field: null, finding: null, again: true } }));
   });
 
-  it('opens the detail of an EDA-Probe from the list to add one, which then closes (FR-ED-13)', async () => {
-    serveEda();
-    open('/eda/r2');
-    render(App, { config: CONFIG });
-    const gaps = within(await screen.findByRole('region', { name: 'Hiaten' }));
-    await fireEvent.click(gaps.getByRole('button', { name: /Probe toevoegen/ }));
-    const sheet = within(await screen.findByRole('dialog', { name: 'Een EDA-Probe toevoegen' }));
-    await fireEvent.click(sheet.getByRole('link', { name: /Lege waarden per Key Field/ }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/eda/r2/probes/nullsPerKeyField'));
-    expect(screen.queryByRole('dialog', { name: 'Een EDA-Probe toevoegen' })).toBeNull();
-    expect(await within(screen.getByRole('main')).findByRole('heading', { level: 2, name: /^Lege waarden per Key Field/ })).toBeTruthy();
-  });
+  it('names its EDA-Probe on its field as plain text, also to who may not explore Resources, without reading eda', async () => {
+    const fromEda = { resource: 'r2', probe: 'nullsPerKeyField', field: 'lead_channel', finding: null, ranAt: GRAIN_RUN.ranAt };
+    const query = { ...QUERY, id: 'q9', name: 'Nulls per Key Field', fromEda };
+    serve({ as: 'admin', weekly: CONFIRMED, queries: [query], edaService: (method, path) => (path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
+    open('/query/q9');
+    const { unmount } = render(App, { config: CONFIG });
+    const origin = await screen.findByText(/^Uit de EDA: /, {}, { timeout: 3000 });
+    expect(origin.closest('a')).toBeNull();
+    unmount();
+    cleanup();
 
-  it('is there only while the EDA is in progress', async () => {
-    serve({ as: 'admin', edaService: (method, path) => (path === '/resources/r2/eda' ? answer({ ...edaWith(), status: 'explored', exploredAt: '2026-11-21T12:00:00Z' }) : undefined) });
-    flowBox.show('r2', 'eda');
-    open('/eda/r2');
+    const calls = serve({ weekly: CONFIRMED, queries: [query] });
+    open('/query/q9');
     render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
-    await vi.waitFor(() => expect(flowBox.open).toBeNull());
-    expect(main.queryByRole('button', { name: 'Begeleid me' })).toBeNull();
-    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
-  });
-
-  it('is one Flow Box at a time: the guide of an EDA takes the place of the publication, and back', async () => {
-    serveEda();
-    flowBox.show('r2');
-    open('/eda/r2');
-    render(App, { config: CONFIG });
-    expect(await screen.findByRole('complementary', { name: 'Beschrijven en publiceren · Weekly lead volume' })).toBeTruthy();
-    await fireEvent.click(await within(screen.getByRole('main')).findByRole('button', { name: 'Begeleid me' }));
-    expect(await box()).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: /Beschrijven en publiceren/ })).toBeNull();
-    flowBox.show('r2');
-    expect(await screen.findByRole('complementary', { name: 'Beschrijven en publiceren · Weekly lead volume' })).toBeTruthy();
-    expect(screen.queryByRole('complementary', { name: /Zijn EDA opzetten/ })).toBeNull();
+    const plain = await screen.findByText(/^Uit de EDA: /, {}, { timeout: 3000 });
+    expect(plain.closest('a')).toBeNull();
+    expect(calls.some((call) => call.path.startsWith('eda '))).toBe(false);
   });
 });
 
@@ -3145,18 +3201,20 @@ describe('the page of a Resource', () => {
     await fireEvent.click(main.getByRole('tab', { name: 'Beschrijving' }));
     await fireEvent.click(main.getByRole('button', { name: 'Voeg een Business Description toe' }));
     expect(main.getByRole('toolbar', { name: /Business Description/ })).toBeTruthy();
-    await fireEvent.input(main.getByRole('textbox', { name: 'Business Description' }), { target: { value: 'The credit leads **we send** to KBC.' } });
+    await writeIn(await main.findByRole('textbox', { name: 'Business Description' }), 'The credit leads **we send** to KBC.');
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { businessDescription: 'The credit leads **we send** to KBC.' } }));
     expect((await main.findByText('we send')).tagName).toBe('STRONG');
+    // The page has loaded again after the save, its related Resources last, before the next part is edited.
+    await vi.waitFor(() => expect(calls.at(-1)).toEqual({ method: 'GET', path: '/resources/r2/related' }));
     await fireEvent.click(main.getByRole('tab', { name: 'Known Behaviour' }));
     await fireEvent.click(main.getByRole('button', { name: /Bewerken/ }));
-    // Intended use and pitfalls are Markdown too, each in the Markdown editor (FR-RC-23).
+    // Intended use is Markdown too, in the Markdown editor (FR-RC-23); the pitfalls are one text in a form of their own (DEC-RC-37).
     expect(main.getByRole('toolbar', { name: /Beoogd gebruik/ })).toBeTruthy();
-    expect(main.getByRole('toolbar', { name: /Pitfalls/ })).toBeTruthy();
-    await fireEvent.input(main.getByRole('textbox', { name: 'Beoogd gebruik' }), { target: { value: 'Weekly **trends**.' } });
+    expect(main.queryByRole('toolbar', { name: /Pitfalls/ })).toBeNull();
+    await writeIn(await main.findByRole('textbox', { name: 'Beoogd gebruik' }), 'Weekly **trends**.');
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { intendedUse: 'Weekly **trends**.', pitfalls: '' } }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { intendedUse: 'Weekly **trends**.' } }));
     expect((await main.findByText('trends')).tagName).toBe('STRONG');
 
     await fireEvent.click(main.getByRole('tab', { name: 'Kolommen' }));
@@ -3227,141 +3285,151 @@ describe('the page of a Resource', () => {
     expect(parts.getByRole('tab', { name: 'Bevragen' }).getAttribute('aria-selected')).toBe('true');
   });
 
-  it('goes straight to what its Owner Unit fills in from the quick window: a Known Gap, the intended use, a key field (DEC-UX-258)', async () => {
+  it('goes straight to what its Owner Unit fills in from the quick window: the pitfalls, the intended use, a key field (DEC-UX-258)', async () => {
     serve({ groups: ['g1'] });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
-    await main.findByRole('tab', { name: /^Known Gaps/ }, { timeout: 3000 });
-    await quickDo('een known gap toevoegen');
-    const adding = within(await main.findByRole('form', { name: 'Een nieuwe Known Gap' }));
-    await vi.waitFor(() => expect(document.activeElement).toBe(adding.getByRole('textbox', { name: WHY })));
+    await main.findByRole('tab', { name: /^Notes/ }, { timeout: 3000 });
+    await quickDo('de Pitfalls schrijven');
+    const adding = within(await main.findByRole('form', { name: 'De Pitfalls' }));
+    await vi.waitFor(() => expect(document.activeElement).toBe(adding.getByRole('textbox')));
+    await fireEvent.click(adding.getByRole('button', { name: 'Annuleren' }));
     await quickDo('het beoogde gebruik bijwerken');
-    await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.id).toBe('intended-use'));
+    // The cursor in the text of the Markdown editor whose field is intended-use (TR-CO-11).
+    await vi.waitFor(() => {
+      expect(document.activeElement?.closest('#intended-use')).toBeTruthy();
+      expect(document.activeElement?.getAttribute('role')).toBe('textbox');
+    });
     await fireEvent.click(main.getByRole('button', { name: 'Annuleren' }));
     await quickDo('een Key Field toevoegen');
     await vi.waitFor(() => expect((document.activeElement as HTMLElement | null)?.getAttribute('data-pick')).toBe('keyFields'));
   });
 
-  it('lets its Owner Unit add, change and remove a Known Gap one at a time, with who added it (FR-RC-21)', async () => {
+  it('lets its Owner Unit write the pitfalls as one text in Markdown, and change it with its pencil (FR-RC-23, DEC-RC-37)', async () => {
     const calls = serve({ groups: ['g1'] });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
-    await fireEvent.click(await main.findByRole('tab', { name: /^Known Gaps/ }));
-    expect(main.getByText('Geen Known Gaps vastgelegd.')).toBeTruthy();
-    // The line at the bottom opens the form; its why is plain text, and it holds everywhere until narrowed down.
-    await fireEvent.click(main.getByRole('button', { name: /^Voeg een Known Gap toe/ }));
-    const adding = within(main.getByRole('form', { name: 'Een nieuwe Known Gap' }));
-    expect((adding.getByRole('button', { name: 'Voeg toe' }) as HTMLButtonElement).disabled).toBe(true);
-    await fireEvent.input(adding.getByRole('textbox', { name: WHY }), { target: { value: 'No partner leads before 2024.' } });
-    await fireEvent.click(adding.getByRole('button', { name: 'Voeg toe' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/gaps', body: { text: 'No partner leads before 2024.', scope: null } }));
-    expect(await main.findByText('No partner leads before 2024.')).toBeTruthy();
-    expect(main.queryByRole('form', { name: 'Een nieuwe Known Gap' })).toBeNull();
-    expect(main.getByText('Toegevoegd door Max Verstraete · 4 nov 2026')).toBeTruthy();
-    expect(main.getByRole('tab', { name: /^Known Gaps/ }).textContent).toContain('1');
-    await fireEvent.click(main.getByRole('button', { name: 'Wijzig deze Known Gap' }));
-    const changing = within(main.getByRole('form', { name: 'Wijzig deze Known Gap' }));
-    await fireEvent.input(changing.getByRole('textbox', { name: WHY }), { target: { value: 'No partner leads before March 2024.' } });
+    await fireEvent.click(await main.findByRole('tab', { name: 'Known Behaviour' }));
+    const pitfalls = within(await main.findByRole('region', { name: 'Pitfalls' }));
+    await fireEvent.click(pitfalls.getByRole('button', { name: /^Schrijf de Pitfalls/ }));
+    const adding = within(pitfalls.getByRole('form', { name: 'De Pitfalls' }));
+    await writeIn(await adding.findByRole('textbox'), 'Compare **whole** weeks only.');
+    await fireEvent.click(adding.getByRole('button', { name: 'Bewaren' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { pitfalls: 'Compare **whole** weeks only.' } }));
+    // The form closes once it is saved, and the pitfalls show as they read.
+    await vi.waitFor(() => expect(pitfalls.queryByRole('form')).toBeNull());
+    expect((await pitfalls.findByText('whole')).tagName).toBe('STRONG');
+    // The pencil opens the same text to change.
+    await fireEvent.click(pitfalls.getByRole('button', { name: 'Wijzig de Pitfalls' }));
+    const changing = within(pitfalls.getByRole('form', { name: 'Wijzig de Pitfalls' }));
+    expect((await changing.findByRole('textbox')).textContent).toBe('Compare whole weeks only.');
+    await writeIn(await changing.findByRole('textbox'), 'Compare whole weeks only, never the current one.');
     await fireEvent.click(changing.getByRole('button', { name: 'Bewaren' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2/gaps/gap-1', body: { text: 'No partner leads before March 2024.', scope: null } }));
-    expect(await main.findByText('No partner leads before March 2024.')).toBeTruthy();
-    await fireEvent.click(main.getByRole('button', { name: 'Verwijder deze Known Gap' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', path: '/resources/r2/gaps/gap-1' }));
-    expect(await main.findByText('Geen Known Gaps vastgelegd.')).toBeTruthy();
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2', body: { pitfalls: 'Compare whole weeks only, never the current one.' } }));
+    await vi.waitFor(() => expect(pitfalls.queryByRole('form')).toBeNull());
+    expect(await pitfalls.findByText('Compare whole weeks only, never the current one.')).toBeTruthy();
   });
 
-  it('opens a Known Gap proposed by Dig into in the form of a new gap, filled in, for the User to save or not (FR-ED-20)', async () => {
-    const calls = serve({ groups: ['g1'] });
-    const scope = { period: { from: null, to: '2025-01-05' }, fields: ['lead_channel'], rows: { field: 'lead_source', is: 'oneOf' as const, values: ['app'] } };
-    proposeGap('r2', { text: 'lead_channel is niet ingevuld waar lead_source app is vóór 6 jan 2025.', scope });
-    open('/resources/r2/gaps');
-    render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    const form = within(await main.findByRole('form', { name: 'Een nieuwe Known Gap' }));
-    expect((form.getByRole('textbox', { name: WHY }) as HTMLTextAreaElement).value).toBe('lead_channel is niet ingevuld waar lead_source app is vóór 6 jan 2025.');
-    expect((form.getByLabelText('Tot') as HTMLInputElement).value).toBe('2025-01-05');
-    expect(form.getByRole('button', { name: 'Verwijder lead_channel' })).toBeTruthy();
-    expect(form.getByRole('button', { name: 'Verwijder app' })).toBeTruthy();
-    // Nothing is saved until the User adds it there.
-    expect(calls.some((call) => call.method === 'POST' && call.path === '/resources/r2/gaps')).toBe(false);
-    await fireEvent.click(form.getByRole('button', { name: 'Voeg toe' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/gaps', body: { text: 'lead_channel is niet ingevuld waar lead_source app is vóór 6 jan 2025.', scope } }));
-    // A gap added later starts empty.
-    await vi.waitFor(() => expect(main.queryByRole('form', { name: 'Een nieuwe Known Gap' })).toBeNull());
-    await fireEvent.click(main.getByRole('button', { name: /^Voeg een Known Gap toe/ }));
-    expect((within(main.getByRole('form', { name: 'Een nieuwe Known Gap' })).getByRole('textbox', { name: WHY }) as HTMLTextAreaElement).value).toBe('');
-  });
-
-  it('narrows a Known Gap down to a period, fields and rows, shown as chips, in the Summary and on its fields (FR-RC-24, FR-RC-25, FR-RC-26)', async () => {
-    const calls = serve({ groups: ['g1'] });
+  it('lists its Notes in the Notes table where the Known Gaps were, and opens, adds and changes them in the Note sheet (DEC-RC-42, DEC-UX-423)', async () => {
+    const gap: Note = {
+      code: 'GAP-1',
+      number: 1,
+      resourceId: 'r2',
+      type: 'gap',
+      status: 'open',
+      title: 'No partner leads before March 2024.',
+      body: 'The partner feed started in March 2024.',
+      conditions: [{ field: 'week_start', operator: 'lt', values: ['2024-03-01'] }],
+      about: ['lead_source'],
+      origin: { kind: 'web' },
+      signal: null,
+      addedBy: 'An Claes',
+      addedAt: '2026-11-25T10:00:00Z',
+      changedBy: null,
+      changedAt: null,
+      removed: null,
+      inForce: true,
+    };
+    const fixed: Note = { ...gap, code: 'ISS-2', number: 2, type: 'issue', status: 'fixed', title: 'lead_source empty in week 3.', body: '', conditions: [], inForce: false, addedBy: 'Dirk Vos' };
+    const calls = serve({ groups: ['g1'], weekly: { card: { ...WEEKLY_DETAIL.card, notes: [gap] } }, notes: [gap, fixed] });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
-    await fireEvent.click(await main.findByRole('tab', { name: /^Known Gaps/ }));
-    await fireEvent.click(main.getByRole('button', { name: /^Voeg een Known Gap toe/ }));
-    const form = within(main.getByRole('form', { name: 'Een nieuwe Known Gap' }));
-    await fireEvent.input(form.getByRole('textbox', { name: WHY }), { target: { value: 'No partner leads before March 2024.' } });
-    // A period is a from and a to, with no field of its own (DEC-UX-178); it needs a start, an end or both.
-    await fireEvent.click(form.getByRole('button', { name: 'Periode' }));
-    expect(form.queryByRole('combobox', { name: 'Op het veld' })).toBeNull();
-    expect(form.getByRole('status').textContent).toBe('Een periode heeft een begin, een einde of beide.');
-    expect((form.getByRole('button', { name: 'Voeg toe' }) as HTMLButtonElement).disabled).toBe(true);
-    await fireEvent.input(form.getByLabelText('Tot'), { target: { value: '2024-02-29' } });
-    // Fields, chosen from the Resource.
-    await fireEvent.click(form.getByRole('button', { name: 'Velden' }));
-    await fireEvent.change(form.getByRole('combobox', { name: 'Voeg een veld toe' }), { target: { value: 'lead_source' } });
-    // Rows: a field with one of some values, typed.
-    await fireEvent.click(form.getByRole('button', { name: 'Rijen' }));
-    await fireEvent.change(form.getByRole('combobox', { name: 'Veld' }), { target: { value: 'lead_source' } });
-    expect(form.getByRole('status').textContent).toBe('Voeg minstens één waarde toe, of kies leeg.');
-    await fireEvent.input(form.getByRole('textbox', { name: 'Voeg een waarde toe' }), { target: { value: 'partner' } });
-    await fireEvent.keyDown(form.getByRole('textbox', { name: 'Voeg een waarde toe' }), { key: 'Enter' });
-    expect(form.getByRole('button', { name: 'Verwijder partner' })).toBeTruthy();
-    // Each kind goes with its ×, and comes back with its button.
-    await fireEvent.click(form.getByRole('button', { name: 'Verwijder de velden' }));
-    expect(form.queryByRole('region', { name: 'Velden' })).toBeNull();
-    await fireEvent.click(form.getByRole('button', { name: 'Velden' }));
-    await fireEvent.change(form.getByRole('combobox', { name: 'Voeg een veld toe' }), { target: { value: 'lead_source' } });
-    await fireEvent.click(form.getByRole('button', { name: 'Voeg toe' }));
-    const scope = { period: { from: null, to: '2024-02-29' }, fields: ['lead_source'], rows: { field: 'lead_source', is: 'oneOf', values: ['partner'] } };
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/gaps', body: { text: 'No partner leads before March 2024.', scope } }));
-    // On its line, where it holds as chips.
-    const line = (await main.findByText('No partner leads before March 2024.')).closest('li')!;
-    expect(line.textContent).toContain('Periode tot 29 feb 2024');
-    expect(line.textContent).not.toContain('week_start');
-    expect(line.textContent).toContain('Velden lead_source');
-    expect(line.textContent).toContain('Rijen lead_source is partner');
-    // Changing it keeps its scope, and can take a kind away.
-    await fireEvent.click(main.getByRole('button', { name: 'Wijzig deze Known Gap' }));
-    const changing = within(main.getByRole('form', { name: 'Wijzig deze Known Gap' }));
-    expect((changing.getByLabelText('Tot') as HTMLInputElement).value).toBe('2024-02-29');
-    await fireEvent.click(changing.getByRole('button', { name: 'Verwijder de rijen' }));
-    await fireEvent.click(changing.getByRole('button', { name: 'Bewaren' }));
-    const narrower = { period: scope.period, fields: scope.fields };
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/resources/r2/gaps/gap-1', body: { text: 'No partner leads before March 2024.', scope: narrower } }));
-    // In the Summary, as a line under its text.
+    const tab = await main.findByRole('tab', { name: /^Notes/ });
+    expect(tab.textContent).toContain('1');
+    await fireEvent.click(tab);
+    // The Notes table, without a filter on every Note in force, read with those in its history.
+    const rows = () => main.getAllByRole('row').slice(1).map((row) => row.querySelector('.ncode')?.textContent);
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'GET', path: '/resources/r2/notes?show=all' }));
+    expect(rows()).toEqual(['GAP-1']);
+    const filter = main.getByRole('button', { name: /^Filter de Notes/ });
+    expect(filter.querySelector('.badge')).toBeNull();
+    await fireEvent.click(filter);
+    await fireEvent.click(main.getByRole('radio', { name: /^Alle/ }));
+    expect(rows()).toEqual(['GAP-1', 'ISS-2']);
+    expect(filter.querySelector('.badge')?.textContent).toBe('1');
+    // A row opens the Note in its sheet, over the page.
+    await fireEvent.click(main.getByText('No partner leads before March 2024.'));
+    const sheet = within(await screen.findByRole('dialog', { name: 'No partner leads before March 2024.' }));
+    expect(calls).toContainEqual({ method: 'GET', path: '/notes/GAP-1' });
+    expect(sheet.getByText('The partner feed started in March 2024.')).toBeTruthy();
+    await fireEvent.click(sheet.getByRole('button', { name: 'Afsluiten' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/notes/GAP-1/status', body: { step: 'close' } }));
+    // Closed, it leaves the Notes in force: the table and the Resource Card follow.
+    expect(await sheet.findByText('Gesloten', { selector: '.marks .status' })).toBeTruthy();
+    await vi.waitFor(() => expect(main.getByRole('tab', { name: /^Notes/ }).textContent).not.toContain('1'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Sluiten' }));
+    // Add a Note: its kind, a title, then Save; it opens to be read, and the table lists it.
+    await fireEvent.click(main.getByRole('button', { name: 'Voeg een Note toe' }));
+    const adding = within(await screen.findByRole('dialog', { name: 'Een Note toevoegen' }));
+    await fireEvent.click(adding.getByRole('radio', { name: /^Observation/ }));
+    await fireEvent.input(adding.getByRole('textbox', { name: 'Titel' }), { target: { value: 'Fairs bring leads in waves.' } });
+    await fireEvent.click(adding.getByRole('button', { name: 'Bewaren' }));
+    await vi.waitFor(() =>
+      expect(calls).toContainEqual({
+        method: 'POST',
+        path: '/resources/r2/notes',
+        body: { type: 'observation', title: 'Fairs bring leads in waves.', body: '', conditions: [], about: [], origin: { kind: 'web' }, signal: null },
+      }),
+    );
+    expect(await screen.findByRole('dialog', { name: 'Fairs bring leads in waves.' })).toBeTruthy();
+    // In force first, then Issues, Gaps and Observations.
+    await vi.waitFor(() => expect(rows()).toEqual(['OBS-12', 'ISS-2', 'GAP-1']));
+    // In the Summary, as its chip, which opens it.
+    await fireEvent.click(screen.getByRole('button', { name: 'Sluiten' }));
     await fireEvent.click(main.getByRole('tab', { name: /^Samenvatting/ }));
     const summary = within(main.getByRole('tabpanel', { name: 'Samenvatting' }));
-    const inSummary = (await summary.findByText('No partner leads before March 2024.', { exact: false })).textContent;
-    expect(inSummary).toContain('tot 29 feb 2024');
-    expect(inSummary).not.toContain('week_start');
-    // On the field it names, under Columns, with the way back to it.
+    expect(summary.getByRole('button', { name: 'OBS-12' }).closest('li')?.textContent).toBe('OBS-12 Fairs bring leads in waves.');
+    // Its Columns name the Notes in force on each field: the closed Gap no longer.
     await fireEvent.click(main.getByRole('tab', { name: 'Kolommen' }));
-    const marker = main.getByRole('button', { name: 'Known Gap' });
-    expect(marker.closest('tr')?.textContent).toContain('lead_source');
-    expect(marker.getAttribute('title')).toBe('Known Gap: No partner leads before March 2024. (tot 29 feb 2024 · velden lead_source)');
-    await fireEvent.click(marker);
-    expect(main.getByRole('tab', { name: /^Known Gaps/ }).getAttribute('aria-selected')).toBe('true');
+    expect(main.queryAllByRole('button', { name: 'GAP-1' })).toHaveLength(0);
   });
 
-  it('asks for Reliable since on top of the Known Gaps, nothing chosen, and keeps a later day with why on its Date Field (FR-RC-31, FR-RC-32, DEC-UX-297)', async () => {
+  it('shows a Note on the fields it names in its Columns, as its chip that opens it (DEC-RC-42)', async () => {
+    const gap = { code: 'GAP-1', number: 1, resourceId: 'r2', type: 'gap', status: 'open', title: 'No partner leads before March 2024.', body: '', conditions: [{ field: 'week_start', operator: 'lt', values: ['2024-03-01'] }], about: ['lead_source'], origin: { kind: 'web' }, signal: null, addedBy: 'An Claes', addedAt: '2026-11-25T10:00:00Z', changedBy: null, changedAt: null, removed: null, inForce: true } as Note;
+    const calls = serve({ groups: ['g1'], weekly: { card: { ...WEEKLY_DETAIL.card, notes: [gap] } } });
+    open('/resources/r2');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('tab', { name: 'Kolommen' }));
+    const chips = main.getAllByRole('button', { name: 'GAP-1' });
+    expect(chips.map((chip) => chip.closest('tr')?.textContent)).toEqual([expect.stringContaining('week_start'), expect.stringContaining('lead_source')]);
+    expect(chips[0]?.getAttribute('title')).toBe('Gap · Open: No partner leads before March 2024.');
+    await fireEvent.click(chips[0]!);
+    expect(await screen.findByRole('dialog', { name: 'No partner leads before March 2024.' })).toBeTruthy();
+    expect(calls).toContainEqual({ method: 'GET', path: '/notes/GAP-1' });
+    // Read from the Resource it is on: not read a second time.
+    expect(calls.filter((call) => call.method === 'GET' && call.path === '/resources/r2')).toHaveLength(1);
+  });
+
+  it('asks for Reliable since on top of the Notes, nothing chosen, and keeps a later day with why on its Date Field (FR-RC-31, FR-RC-32, DEC-UX-297)', async () => {
     const calls = serve({ groups: ['g1'] });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
-    await fireEvent.click(await main.findByRole('tab', { name: /^Known Gaps/ }));
+    await fireEvent.click(await main.findByRole('tab', { name: /^Notes/ }));
     // Not set is empty, never one of the two: both choices unchosen, Save off until one is.
     const form = within(main.getByRole('form', { name: 'Reliable since' }));
     expect(form.getByText('Vanaf welke dag is zijn data betrouwbaar? Kies er een.')).toBeTruthy();
@@ -3369,7 +3437,7 @@ describe('the page of a Resource', () => {
     expect((form.getByRole('button', { name: 'Bewaren' }) as HTMLButtonElement).disabled).toBe(true);
     // A later day: its day, a date field, as no table type gives one (DEC-RC-32), and why not earlier, required.
     await fireEvent.click(form.getByRole('radio', { name: /Vanaf een latere dag/ }));
-    await fireEvent.input(form.getByLabelText('Dag'), { target: { value: '2025-01-01' } });
+    await typeDay(form.getByLabelText('Dag'), '1 jan 2025');
     await fireEvent.change(form.getByRole('combobox', { name: 'Op het datumveld' }), { target: { value: 'week_start' } });
     expect((form.getByRole('button', { name: 'Bewaren' }) as HTMLButtonElement).disabled).toBe(true);
     await fireEvent.input(form.getByRole('textbox', { name: 'Waarom niet eerder · verplicht' }), { target: { value: '2024 was loaded once from the old CRM export.' } });
@@ -3387,28 +3455,6 @@ describe('the page of a Resource', () => {
     expect(main.getByText('Zijn eerste rij')).toBeTruthy();
     expect(main.getByText('Voor Reliable since: rijen die er zijn, maar niet betrouwbaar te lezen')).toBeTruthy();
     expect(main.getByRole('button', { name: /Wijzigen/ })).toBeTruthy();
-  });
-
-  it('takes the period of a Known Gap as one day, the date right behind the choice, and an optional date field of its own (FR-RC-33, FR-RC-34)', async () => {
-    const calls = serve({ groups: ['g1'] });
-    open('/resources/r2');
-    render(App, { config: CONFIG });
-    const main = within(await screen.findByRole('main'));
-    await fireEvent.click(await main.findByRole('tab', { name: /^Known Gaps/ }));
-    await fireEvent.click(main.getByRole('button', { name: /^Voeg een Known Gap toe/ }));
-    const form = within(main.getByRole('form', { name: 'Een nieuwe Known Gap' }));
-    await fireEvent.input(form.getByRole('textbox', { name: WHY }), { target: { value: 'Fair leads entered a week late.' } });
-    await fireEvent.click(form.getByRole('button', { name: 'Periode' }));
-    await fireEvent.click(form.getByRole('radio', { name: 'Eén dag' }));
-    expect(form.getByRole('status').textContent).toBe('Kies de dag.');
-    await fireEvent.input(form.getByLabelText('De dag'), { target: { value: '2026-10-21' } });
-    await fireEvent.change(form.getByRole('combobox', { name: 'Op het datumveld · optioneel' }), { target: { value: 'week_start' } });
-    await fireEvent.click(form.getByRole('button', { name: 'Voeg toe' }));
-    await vi.waitFor(() =>
-      expect(calls).toContainEqual({ method: 'POST', path: '/resources/r2/gaps', body: { text: 'Fair leads entered a week late.', scope: { period: { from: '2026-10-21', to: '2026-10-21', dateField: 'week_start' } } } }),
-    );
-    // One day reads as one day, and the date field it names.
-    expect(await main.findByText(/op 21 okt 2026/)).toBeTruthy();
   });
 
   it('marks the Key Fields in its Columns, first among what a field serves as (DEC-UX-266)', async () => {
@@ -3439,7 +3485,7 @@ describe('the page of a Resource', () => {
     expect(sheet.getByText(/Voor de EDA, later:/).closest('p')?.textContent).toContain('geen modeltype vastgelegd; geen Grain vastgelegd.');
     // The card, read back: what the declaration accepts (DEC-MR-17).
     expect(sheet.getByText('Wat je bevestigt · de kaart, voorgelezen')).toBeTruthy();
-    // Reliable since on a line of its own, with why not earlier, before the Known Gaps (FR-RC-31).
+    // Reliable since on a line of its own, with why not earlier, before the Notes (FR-RC-31).
     expect(sheet.getByText(/^Reliable since · 1 jan 2025/)).toBeTruthy();
     expect(sheet.getByText('Earlier weeks are incomplete.')).toBeTruthy();
     expect(sheet.getByText('week_start')).toBeTruthy();
@@ -3480,7 +3526,7 @@ describe('the page of a Resource', () => {
   });
 
   it('warns before it can be published while a step is open, and leads to each; Nothing to add records who said so (DEC-MR-16, DEC-MR-20, FR-MR-21)', async () => {
-    const calls = serve({ groups: ['g1'], journey: { ...READY, pitfalls: '', knownGaps: 0 } });
+    const calls = serve({ groups: ['g1'], journey: { ...READY, pitfalls: '', notes: 0 } });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
@@ -3494,8 +3540,8 @@ describe('the page of a Resource', () => {
     const warning = within(await main.findByRole('dialog', { name: 'Nog niet klaar om te publiceren' }));
     expect(warning.getByText('1 van de 6 stappen die nodig zijn om te publiceren is nog open:')).toBeTruthy();
     expect(warning.getByRole('button', { name: /^Pitfalls/ }).textContent).toContain('geen geschreven, en niemand zei dat er geen zijn');
-    // The Known Gaps are advised: they hold nothing up (DEC-MR-22).
-    expect(warning.queryByRole('button', { name: /^Known Gaps/ })).toBeNull();
+    // The Notes are advised: they hold nothing up (DEC-MR-22).
+    expect(warning.queryByRole('button', { name: /^Notes/ })).toBeNull();
     expect(warning.getByRole('button', { name: 'Begeleid me' })).toBeTruthy();
     expect(screen.queryByRole('dialog', { name: 'Weekly lead volume' })).toBeNull();
     // "I'll do it myself" closes it.
@@ -3516,7 +3562,7 @@ describe('the page of a Resource', () => {
   });
 
   it('guides through the steps in the Flow Box, beside every page, until it is closed (FR-MR-20, DEC-UX-299 to DEC-UX-308)', async () => {
-    serve({ groups: ['g1'], journey: { ...READY, pitfalls: '', knownGaps: 0 } });
+    serve({ groups: ['g1'], journey: { ...READY, pitfalls: '', notes: 0 } });
     open('/resources/r2');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
@@ -4496,7 +4542,7 @@ describe('Query', () => {
     expect(main.queryByRole('button', { name: 'Alles dichtvouwen' })).toBeNull();
     expect(main.queryByRole('button', { name: 'Opmaken' })).toBeNull();
     // A command for every button of the page that does something to it, in the order of DEC-UX-239.
-    expect(titles().slice(0, 13)).toEqual([
+    expect(titles().slice(0, 14)).toEqual([
       'Uitvoeren',
       'Maak er een Lens van',
       'Aan project toevoegen',
@@ -4509,6 +4555,7 @@ describe('Query', () => {
       'Lenses op deze Resources',
       'De geschiedenis tonen',
       'Deze query verbergen',
+      'De query dichtvouwen',
       'De query naast het resultaat',
     ]);
     // Add a table is for a power user only.
@@ -4522,6 +4569,28 @@ describe('Query', () => {
     await fireEvent.keyDown(again.getByRole('combobox'), { key: 'Enter' });
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PUT', path: '/queries/q1/hidden' }));
     expect(screen.queryByRole('dialog', { name: 'Snelvenster' })).toBeNull();
+  });
+
+  it('opens the page of a link with ?quick-search=, then the quick window with its words typed in, and does nothing by itself (DEC-UX-379)', async () => {
+    const calls = serve({ queries: [{ ...QUERY }] });
+    open('/query/q1?quick-search=verberg');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByRole('heading', { level: 1, name: 'Leads per source name' }, { timeout: 3000 });
+    const quick = within(await screen.findByRole('dialog', { name: 'Snelvenster' }));
+    const search = quick.getByRole('combobox') as HTMLInputElement;
+    expect(search.value).toBe('verberg');
+    expect(quick.getAllByRole('option').map((option) => option.querySelector('.title')?.textContent)).toContain('Deze query verbergen');
+    // The address loses it: reloading or going back does not open it again.
+    expect(location.pathname + location.search).toBe('/query/q1');
+    // Nothing was done: Enter does the row.
+    expect(calls.some((call) => call.method === 'PUT' && call.path === '/queries/q1/hidden')).toBe(false);
+    // Closed and opened again with the keys, it is empty.
+    await fireEvent.keyDown(search, { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Snelvenster' })).toBeNull());
+    await fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
+    const again = within(await screen.findByRole('dialog', { name: 'Snelvenster' }));
+    expect((again.getByRole('combobox') as HTMLInputElement).value).toBe('');
   });
 
   it('shows the info of the word at the cursor from the quick window, as a double-click does (DEC-UX-238)', async () => {
@@ -4685,6 +4754,26 @@ describe('Query', () => {
     expect(lens.nextElementSibling?.textContent).toBe('Nog niet gepubliceerd: Weekly lead volume. Een Lens wordt alleen op gepubliceerde Resources gemaakt.');
   });
 
+  it('names the Hidden Fields a query of the Owner Unit reads under its question, and greys Make it a Lens with why (FR-RC-59, DEC-UX-432)', async () => {
+    const resource = { ...QUERY.resources[0]!, fields: [...QUERY.resources[0]!.fields, { name: 'kbc_batch_id', dataType: 'STRING', description: 'Id of the export batch to KBC', businessDescription: '' }] };
+    serve({ queries: [{ ...QUERY, sql: 'select week_start, kbc_batch_id\nfrom `immoscoop-dataplatform-398214.dbt_prod_leads.weekly_lead_volume`', resources: [resource] }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const line = await main.findByText(/verborgen voor collega’s: deze query kan geen Lens worden/, {}, { timeout: 3000 });
+    expect(line.closest('p')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Leest kbc_batch_id, verborgen voor collega’s: deze query kan geen Lens worden. Kolommen van Weekly lead volume');
+    expect(main.getByRole('link', { name: 'Kolommen van Weekly lead volume' }).getAttribute('href')).toBe('/resources/r2/columns');
+    const greyed = main.getByRole('group', { name: 'Maak er een Lens van' });
+    expect(within(greyed).getByRole('button', { name: 'Maak er een Lens van' }).hasAttribute('disabled')).toBe(true);
+    const why = within(greyed).getByRole('tooltip');
+    expect(why.textContent).toContain('Een Lens leest enkel wat collega’s zien.');
+    expect(why.textContent).toContain('kbc_batch_idWeekly lead volume');
+    expect(why.textContent).toContain('Haal het uit de query, of toon het op Kolommen; dan werkt deze knop.');
+    const lens = await quickRow('Maak er een Lens van');
+    expect(lens.getAttribute('aria-disabled')).toBe('true');
+    expect(lens.nextElementSibling?.textContent).toBe('Leest kbc_batch_id, verborgen voor collega’s: een Lens leest enkel wat collega’s zien.');
+  });
+
   it('goes to a Resource the User may see from the quick window, anywhere in Data Hub (DEC-UX-237, OP-UX-88)', async () => {
     serve({ queries: [{ ...QUERY }] });
     open('/collections');
@@ -4818,14 +4907,13 @@ describe('Query', () => {
     const chip = (await main.findByText('stg_oltp__leads', { selector: '.chip .mono' }, { timeout: 3000 })).closest('.chip') as HTMLElement;
     expect(chip.textContent?.trim()).toBe('stg_oltp__leads');
     expect(chip.title).toMatch(/^staging · een tabel die Data Hub kent uit een dbt-project dat het volgt/);
-    // It runs, but cannot become a Lens: greyed, with why, and a line under the question.
+    // It runs, but cannot become a Lens: greyed, with why; no line under the question says so (DEC-UX-374).
     expect(await main.findByRole('button', { name: /Uitvoeren\s*80 MB/ })).toBeTruthy();
     const button = main.getByRole('button', { name: 'Maak er een Lens van' }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     const why = (document.getElementById(button.closest('[aria-describedby]')?.getAttribute('aria-describedby') ?? '')?.textContent ?? '').replace(/\s+/g, ' ').trim();
     expect(why).toBe('Een Lens wordt alleen gemaakt op gepubliceerde Resources. Hij leest een tabel buiten Data Hub: stg_oltp__leadsstaging Lees er een Resource in de plaats; dan werkt deze knop.');
-    const line = main.getByText(/Leest een tabel buiten Data Hub:/).closest('p') as HTMLElement;
-    expect(line.textContent?.replace(/\s+/g, ' ').trim()).toBe('Leest een tabel buiten Data Hub: stg_oltp__leads. Een Lens maak je enkel op gepubliceerde Resources, dus deze query kan er geen worden.');
+    expect(main.queryByText(/Leest een tabel buiten Data Hub:/)).toBeNull();
   });
 
   it('lets a power user start a query from SQL, without Resources, and nobody else (FR-SR-56, DEC-UX-220)', async () => {
@@ -5013,7 +5101,7 @@ describe('Query', () => {
     const main = within(await screen.findByRole('main'));
     const editor = await main.findByRole('textbox', { name: /Leads per source name/ }, { timeout: 3000 });
     // Its name has the dotted line of a word a double-click explains, and says what it opens.
-    await vi.waitFor(() => expect([...editor.querySelectorAll('.cm-explain')].some((word) => word.getAttribute('title') === 'Dubbelklik voor wat dbt en BigQuery ervan weten')).toBe(true), { timeout: 3000 });
+    await vi.waitFor(() => expect([...editor.querySelectorAll('.cm-explain')].some((word) => word.getAttribute('title') === 'Selecteer het, dan Info, voor wat dbt en BigQuery ervan weten')).toBe(true), { timeout: 3000 });
     editor.focus();
     await fireEvent.keyDown(editor, { key: 'End', code: 'End', ctrlKey: true });
     const row = await quickRow('Info tonen');
@@ -5052,8 +5140,7 @@ describe('Query', () => {
     expect(chip.textContent?.trim()).toBe('intm_touch__touchDate');
     expect(chip.title).toMatch(/^Niet in dbt · een tabel die BigQuery heeft, maar die geen dbt-project dat Data Hub volgt kent, of nog niet/);
     expect(await main.findByRole('button', { name: /Uitvoeren\s*40 MB/ })).toBeTruthy();
-    const line = main.getByText(/Leest een tabel buiten Data Hub:/).closest('p') as HTMLElement;
-    expect(line.textContent).toContain('intm_touch__touchDate');
+    expect(main.queryByText(/Leest een tabel buiten Data Hub:/)).toBeNull();
 
     // Its window: nothing from dbt, its dataset, its columns from BigQuery, asked by its full name in its own case.
     await fireEvent.click(chip);
@@ -5137,12 +5224,37 @@ describe('Query', () => {
     await fireEvent.click(main.getByRole('button', { name: /^Uitvoeren/ }));
     const approve = await vi.waitFor(() => main.getByRole('button', { name: /Goedkeuren en uitvoeren/ }) as HTMLButtonElement);
     await vi.waitFor(() => expect(document.activeElement).toBe(approve));
+    // The result says it waits for the approval (DEC-UX-373).
+    expect(main.getByRole('status').textContent).toMatch(/Nog niet uitgevoerd: ze leest .*, meer dan .*\./);
     const runs = () => calls.filter((call) => call.method === 'POST' && call.path === '/queries/q1/runs');
     expect(runs()).toHaveLength(1);
     expect(runs()[0]?.body).toMatchObject({ approve: false });
     await fireEvent.click(approve);
     await vi.waitFor(() => expect(runs()).toHaveLength(2));
     expect(runs()[1]?.body).toMatchObject({ approve: true });
+  });
+
+  it('shows why a Run did not run in place of the result of before, which stays a click away (DEC-UX-373)', async () => {
+    serve({ queries: [{ ...QUERY, lastRun: RUN, runs: 1 }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByRole('button', { name: /Uitvoeren\s*80 MB/ }, { timeout: 3000 });
+    await main.findByText('Resultaat van uitvoering 1');
+    await typeInEditor(main.getByRole('textbox', { name: /Leads per source name/ }), ' -- error');
+    await fireEvent.click(main.getByRole('button', { name: /^Uitvoeren/ }));
+    // Not the result of run 1, but why: the error of BigQuery on its line, and where to go.
+    const why = await main.findByRole('alert');
+    expect(why.textContent).toContain('Niet uitgevoerd: de SQL heeft een fout op regel 3.');
+    expect(why.textContent).toContain('Unrecognized name: lead_sourc at [3:5]');
+    expect(within(why).getByRole('button', { name: /Naar regel 3/ })).toBeTruthy();
+    expect(main.getByText('Niet uitgevoerd')).toBeTruthy();
+    expect(main.queryByText('Resultaat van uitvoering 1')).toBeNull();
+    expect(main.queryByRole('button', { name: 'Kopieer het resultaat' })).toBeNull();
+    // The result of run 1 is a click away, previewed from its history.
+    expect(main.getByText(/Het resultaat van uitvoering 1, .*, staat nog in de Geschiedenis\./)).toBeTruthy();
+    await fireEvent.click(main.getByRole('button', { name: 'Toon het' }));
+    await main.findByText(/^Uitvoering 1 bekijken,/);
   });
 
   it('says when the Pre-flight could not be read, and still runs (DEC-UX-280, EC-SR-05)', async () => {
@@ -5187,6 +5299,68 @@ describe('Query', () => {
     expect(main.getByRole('separator').getAttribute('aria-orientation')).toBe('vertical');
     expect(main.getByRole('button', { name: 'De query naast het resultaat' }).getAttribute('aria-pressed')).toBe('true');
     localStorage.removeItem('datahub.query.split.horizontal');
+  });
+
+  it('folds the whole query to a slim bar that says Query, so that the result takes the room, and unfolds it with a click (DEC-UX-429, DEC-UX-430)', async () => {
+    serve({ queries: [{ ...QUERY, lastRun: RUN, runs: 1 }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByText('Resultaat van uitvoering 1', {}, { timeout: 3000 });
+    // The SQL itself has no head that folds it: it is always open (DEC-UX-431).
+    expect(main.queryByText('BigQuery SQL')).toBeNull();
+    expect(main.queryByText(/regels · /)).toBeNull();
+    await fireEvent.click(main.getByRole('button', { name: 'De query dichtvouwen' }));
+    const bar = main.getByRole('button', { name: 'De query openvouwen' });
+    expect(bar.textContent?.trim()).toBe('Query');
+    await vi.waitFor(() => expect(document.activeElement).toBe(bar));
+    // The query, its divider and its Run are out of view; the result stays.
+    expect(main.queryByRole('textbox', { name: /Leads per source name/ })).toBeNull();
+    expect(main.queryByRole('separator', { name: /^Sleep, of gebruik de pijltjestoetsen/ })).toBeNull();
+    expect(main.queryByRole('button', { name: /^Uitvoeren/ })).toBeNull();
+    expect(main.getByText('Resultaat van uitvoering 1')).toBeTruthy();
+    // Folded stays folded in this browser, for this layout only (OP-UX-169).
+    expect(localStorage.getItem('datahub.query.folded.horizontal')).toBe('1');
+    expect(localStorage.getItem('datahub.query.folded.sideBySide')).toBeNull();
+    await fireEvent.click(bar);
+    expect(main.queryByRole('button', { name: 'De query openvouwen' })).toBeNull();
+    expect(main.getByRole('textbox', { name: /Leads per source name/ })).toBeTruthy();
+    expect(main.getByRole('separator', { name: /^Sleep, of gebruik de pijltjestoetsen/ })).toBeTruthy();
+    expect(localStorage.getItem('datahub.query.folded.horizontal')).toBeNull();
+    // The quick window folds it too.
+    await quickDo('de query dichtvouwen');
+    expect(main.getByRole('button', { name: 'De query openvouwen' })).toBeTruthy();
+    localStorage.removeItem('datahub.query.folded.horizontal');
+  });
+
+  it('opens a query folded as the User left it, and unfolds it to go to the line of a run that did not run (DEC-UX-430)', async () => {
+    localStorage.setItem('datahub.query.folded.horizontal', '1');
+    serve({ queries: [{ ...QUERY, lastRun: RUN, runs: 1 }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('button', { name: 'De query openvouwen' }, { timeout: 3000 }));
+    await main.findByRole('button', { name: /Uitvoeren\s*80 MB/ }, { timeout: 3000 });
+    await typeInEditor(main.getByRole('textbox', { name: /Leads per source name/ }), ' -- error');
+    await fireEvent.click(main.getByRole('button', { name: /^Uitvoeren/ }));
+    const why = await main.findByRole('alert');
+    await fireEvent.click(main.getByRole('button', { name: 'De query dichtvouwen' }));
+    expect(main.queryByRole('textbox', { name: /Leads per source name/ })).toBeNull();
+    await fireEvent.click(within(why).getByRole('button', { name: /Naar regel 3/ }));
+    await vi.waitFor(() => expect(main.queryByRole('button', { name: 'De query openvouwen' })).toBeNull());
+    expect(main.getByRole('textbox', { name: /Leads per source name/ })).toBeTruthy();
+    localStorage.removeItem('datahub.query.folded.horizontal');
+  });
+
+  it('opens a query without SQL yet unfolded, even when the User left the layout folded (DEC-UX-430)', async () => {
+    localStorage.setItem('datahub.query.folded.horizontal', '1');
+    serve({ queries: [{ ...QUERY, sql: '' }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('button', { name: 'De query dichtvouwen' }, { timeout: 3000 })).toBeTruthy();
+    expect(main.queryByRole('button', { name: 'De query openvouwen' })).toBeNull();
+    localStorage.removeItem('datahub.query.folded.horizontal');
   });
 
   it('opens a new query for a User who has none yet', async () => {
@@ -5419,8 +5593,8 @@ describe('Query', () => {
     // Its details tab names the Project, and how many are in it.
     expect(row.getByRole('link', { name: /^Credit leads Q4/ }).textContent).toContain('2');
     expect((await row.findByRole('link', { name: /Partner share per week/ })).getAttribute('href')).toBe('/query/q2');
-    // The breadcrumb of the query names its Project.
-    expect((await main.findByRole('link', { name: 'Credit leads Q4' })).getAttribute('href')).toBe('/query/projects/p1');
+    // No breadcrumb: the row names the Project (DEC-UX-374).
+    expect(main.queryByRole('link', { name: 'Credit leads Q4' })).toBeNull();
     // The panel lists the Project above the history, the active one standing out.
     const panel = within(screen.getByRole('complementary', { name: 'Query' }));
     const item = await panel.findByRole('link', { name: /Credit leads Q4/ });
@@ -5870,19 +6044,36 @@ describe('Folders', () => {
     // No link of its own on the page: Edit more, or the quick window (OP-UX-116).
     expect(about.queryByRole('button')).toBeNull();
     await quickDo('bewerk de intro');
-    const field = (await main.findByRole('textbox', { name: 'Intro' })) as HTMLTextAreaElement;
-    expect(field.value).toBe(intro);
-    field.setSelectionRange(field.value.length, field.value.length);
-    await fireEvent.click(main.getByRole('button', { name: 'Lijst' }));
-    expect(field.value.endsWith('- <b>not bold</b>')).toBe(true);
-    await fireEvent.click(main.getByRole('radio', { name: 'Voorbeeld' }));
-    expect(main.getByRole('listitem').textContent).toBe('<b>not bold</b>');
+    // Shown as it will read, in the Markdown editor (DEC-UX-415): the HTML as the text it is, the cursor in the text.
+    const field = await main.findByRole('textbox', { name: 'Intro' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(field));
+    expect(field.querySelector('h3')?.textContent).toBe('Start here');
+    expect(field.querySelector('p:last-child')?.textContent).toBe('<b>not bold</b>');
+    await cursorAtEnd(field, field.querySelector('p:last-child')!);
+    await fireEvent.click(main.getByRole('button', { name: 'Een lijst' }));
+    expect(field.querySelector('li')?.textContent).toBe('<b>not bold</b>');
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
-    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { intro: intro.replace('<b>not bold</b>', '- <b>not bold</b>') } }));
+    // Kept in Milkdown's way of writing it, the HTML behind a backslash; read as it was, the HTML still as its text (TR-CO-12).
+    const written = '### Start here\n\n**Weekly** volumes first; see [Leads in](/collections/c1/folders/f1).\n\n* \\<b>not bold\\</b>';
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { intro: written } }));
   });
 });
 
 describe('Lenses', () => {
+  it('names the Hidden Field when making a Lens is refused for one (FR-RC-59, DEC-RC-50)', async () => {
+    serve({ groups: ['g1'], queries: [{ ...QUERY }] });
+    open('/query/q1/lens');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const name = (await main.findByRole('textbox', { name: 'Naam' })) as HTMLInputElement;
+    await vi.waitFor(() => expect(name.value).toBe('Leads per source name'));
+    await fireEvent.input(name, { target: { value: 'Leads per batch' } });
+    expect(await main.findByText('Binnen de grenzen.')).toBeTruthy();
+    await fireEvent.click(main.getByRole('button', { name: 'Lens publiceren' }));
+    expect(await main.findByText('Een Lens leest enkel wat collega’s zien: deze query leest kbc_batch_id, verborgen voor collega’s.')).toBeTruthy();
+    expect(location.pathname).toBe('/query/q1/lens');
+  });
+
   it('makes a Lens of a query, with what it does step by step, into a Collection its author owns (FR-LE-07, FR-LE-08, DEC-UX-121)', async () => {
     const calls = serve({ groups: ['g1'], queries: [{ ...QUERY, sql: `${QUERY.sql} where 1 = 1`, parameters: [{ name: 'dateFrom', kind: 'date', value: 'DATE_TRUNC(CURRENT_DATE(), YEAR)' }] }] });
     open('/query/q1/lens');
@@ -5989,18 +6180,51 @@ describe('Lenses', () => {
     expect(its.getByText('Geschreven door wie hem maakte')).toBeTruthy();
   });
 
-  it('gives the address of a Lens for Excel, with the steps and a way to an Excel key (FR-PL-01, DEC-UX-159)', async () => {
-    serve({ groups: ['g1'], lenses: [{ ...LENS }] });
+  it('makes an Excel key for a Lens and a workbook in Open in Excel: its own address, the user name and the key once, with the steps through OData (FR-PL-01, DEC-UX-381, DEC-CH-07)', async () => {
+    const calls = serve({ groups: ['g1'], lenses: [{ ...LENS }] });
     open('/lenses/l1');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
     await fireEvent.click(await main.findByRole('button', { name: /Open in Excel/ }));
     const sheet = within(await screen.findByRole('dialog', { name: 'Open in Excel' }));
-    expect(sheet.getByText('https://query.test/excel/lenses/l1')).toBeTruthy();
     expect(sheet.getByText(/hoogstens 10.000 rijen/)).toBeTruthy();
-    expect(sheet.getByRole('link', { name: 'Nog geen key? Maak er een op Mijn pagina.' }).getAttribute('href')).toBe('/me/keys');
+    expect(await sheet.findByText('Nog geen. Maak er een voor elk werkboek dat deze Lens moet ophalen.')).toBeTruthy();
+
+    await fireEvent.click(sheet.getByRole('button', { name: 'Nieuwe Excel key' }));
+    await fireEvent.click(sheet.getByRole('button', { name: 'Maak de key' }));
+    expect(sheet.getByText('Geef het werkboek een naam van 1 tot 80 tekens.')).toBeTruthy();
+    await fireEvent.input(sheet.getByRole('textbox', { name: /Voor welk werkboek/ }), { target: { value: 'Q4 review.xlsx' } });
+    await fireEvent.click(sheet.getByRole('button', { name: 'Maak de key' }));
+    expect(await sheet.findByText('dhx_once-and-never-again-0123456')).toBeTruthy();
+    expect(calls).toContainEqual({ method: 'POST', path: '/me/excel-keys', body: { name: 'Q4 review.xlsx', lensId: 'l1', lensName: 'Leads per source, week by week' } });
+    // The three things Excel asks for: the key's own address, the user name and the key, each to copy.
+    expect(sheet.getByText('https://query.test/odata/k/9b2e41d7c35a/Rows')).toBeTruthy();
+    expect(sheet.getByText('max@thenextimmoscoop.be')).toBeTruthy();
+    expect(sheet.getAllByRole('button', { name: /^Kopieer/ })).toHaveLength(3);
+    expect(sheet.getByText(/Van OData-feed/)).toBeTruthy();
+    expect(sheet.getByText(/Kies het volledige adres: het hoort bij deze key alleen/)).toBeTruthy();
+
+    // Done: the key is in the list, the key itself is gone for good.
     await fireEvent.click(sheet.getByRole('button', { name: 'Klaar' }));
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await sheet.findByText('Q4 review.xlsx')).toBeTruthy();
+    expect(sheet.queryByText('dhx_once-and-never-again-0123456')).toBeNull();
+    expect(sheet.getByRole('link', { name: 'Al mijn Excel keys' }).getAttribute('href')).toBe('/me/keys');
+    // Stop asks in an alert box over the sheet (DEC-UX-400).
+    await fireEvent.click(sheet.getByRole('button', { name: 'Stoppen Q4 review.xlsx' }));
+    const alert = within(screen.getByRole('alertdialog', { name: '“Q4 review.xlsx” stoppen?' }));
+    await fireEvent.click(alert.getByRole('button', { name: 'Stoppen' }));
+    expect(calls.some((call) => call.method === 'DELETE' && call.path.startsWith('/me/excel-keys/'))).toBe(true);
+  });
+
+  it('says that Excel cannot get a Lens that reads above what a run may read without approval, and makes no key for it (OP-CH-04, DEC-UX-381)', async () => {
+    serve({ groups: ['g1'], lenses: [{ ...LENS, reads: 840_000_000 }] });
+    open('/lenses/l1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await fireEvent.click(await main.findByRole('button', { name: /Open in Excel/ }));
+    const sheet = within(await screen.findByRole('dialog', { name: 'Open in Excel' }));
+    expect(sheet.getByText('Excel kan deze Lens niet ophalen.')).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'Nieuwe Excel key' })).toBeNull();
   });
 
   it('lists the Lenses of a Collection on its page and in the panel (FR-CO-28, FR-CO-36)', async () => {
@@ -6185,7 +6409,9 @@ describe('Lenses', () => {
     const update = await main.findByRole('button', { name: 'De Lens bijwerken' });
     expect(main.queryByRole('link', { name: 'Maak er een Lens van' })).toBeNull();
     expect(main.queryByRole('button', { name: /^(\d+ )?Lens(es)?$/ })).toBeNull();
-    expect(main.getByText(/overschrijft hem met deze query/)).toBeTruthy();
+    // Which Lens it is used as is on the hover of the button, not under the question (DEC-UX-374).
+    expect(update.getAttribute('title')).toMatch(/^Gebruikt als de Lens .+, sinds .+\. “De Lens bijwerken” overschrijft hem met deze query\.$/);
+    expect(main.queryByText(/Gebruikt als de Lens/)).toBeNull();
     await fireEvent.click(update);
     const sheet = within(await screen.findByRole('dialog'));
     expect(sheet.getByText('Wat hij vervangt')).toBeTruthy();
@@ -6996,6 +7222,8 @@ interface FakeProject {
   queries: string[];
   /** When the User archived it, out of their panel (DEC-UX-354). */
   archivedAt?: string | null;
+  /** The Resource whose EDA it holds the queries of, made by Data Hub (DEC-ED-43). */
+  edaOf?: string | null;
 }
 
 /** The page of a Project, as query answers it (TR-SR-33). */

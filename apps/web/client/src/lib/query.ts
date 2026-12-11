@@ -1,3 +1,4 @@
+import type { EdaOrigin } from '@datahub/contracts/eda';
 import { createCall, Refused } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
@@ -162,6 +163,8 @@ export interface Query {
   broken?: Missing | null;
   /** The Project it is in, if any (FR-SR-63). */
   project?: { id: string; name: string } | null;
+  /** Where it came from when it was opened from the EDA, said under its question as plain text (DEC-ED-44, DEC-ED-47). */
+  fromEda?: EdaOrigin | null;
   /** Whether the User writes and runs it: theirs, or of a Project they are in, and they may make queries (DEC-SR-47). */
   editable?: boolean;
   /** Who changed its SQL last, and when (OP-UX-99). */
@@ -186,6 +189,14 @@ export interface Missing {
   kind: 'table' | 'column';
   name: string;
   since: string;
+  /** For a column that is a Hidden Field of a Resource it reads: who hid it, null for Data Hub, and when (TR-SR-54). */
+  hidden?: { by: string | null; at: string };
+}
+
+/** What reads fields of a Resource: its Lenses by name, and how many queries of colleagues (FR-RC-60). */
+export interface Readers {
+  lenses: { id: string; name: string }[];
+  queries: number;
 }
 
 /** A Parameter of a Lens: one of its query, with the name Users see and its default (DEC-LE-01). */
@@ -362,6 +373,12 @@ export interface Preflight {
   tables?: OutsideTable[];
   /** The columns of its result, as the dry run says them (FR-LE-19). */
   columns?: ResultColumn[];
+  /**
+   * For the Owner Unit and the Data Team: the Hidden Fields its SQL reads, which keep it from becoming a Lens
+   * (FR-RC-59, DEC-RC-50); `lensable` false then. Left out by an older query.
+   */
+  hiddenFields?: string[];
+  lensable?: boolean;
 }
 
 /**
@@ -374,7 +391,7 @@ export interface OutsideTable {
   name: string;
   /** Null for a table only BigQuery knows: dbt does not know it, or not yet. */
   layer: string | null;
-  /** Its columns from dbt, or from BigQuery for a table only BigQuery knows: a double-click on one explains it (FR-SR-62); older answers may lack them. */
+  /** Its columns from dbt, or from BigQuery for a table only BigQuery knows: Info on one explains it (FR-SR-62, DEC-UX-372); older answers may lack them. */
   columns?: { name: string; dataType: string | null; description: string }[];
   partition?: { field: string; unit: string | null } | null;
 }
@@ -555,6 +572,13 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
     /** Changes its name or question, for who made it (DEC-UX-119). */
     async rename(id: string, fields: { name: string; question: string }): Promise<void> {
       await call(query(id), { method: 'PATCH', body: fields });
+    },
+    /**
+     * The Lenses and how many queries of colleagues in the last 90 days read one of these fields of a Resource: what
+     * Columns says before it hides one (FR-RC-60). Only for its Owner Unit and the Data Team.
+     */
+    async readers(resourceId: string, fields: readonly string[]): Promise<Readers> {
+      return (await (await call(`${resource(resourceId)}/readers?fields=${encodeURIComponent(fields.join(','))}`)).json()) as Readers;
     },
     /** The size and partitions of a Resource; null where BigQuery does not tell them. */
     async storage(resourceId: string): Promise<Storage | null> {

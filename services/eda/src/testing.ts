@@ -37,10 +37,16 @@ export const WEEKLY_ANSWER: CatalogueResource = {
     ],
     mappings: [{ field: 'lead_source' }],
   },
-  // Chosen in another order than the fields: the Resource Card keeps the order of the fields (DEC-UX-323).
+  // Chosen in another order than the fields: the Resource Card keeps the order of the fields (DEC-UX-323). Its Notes in
+  // force: an Issue and an Observation written from the empty values of lead_channel, a Gap written in the web app.
   card: {
     keyFields: ['lead_count', 'week_start', 'lead_source', 'lead_channel'],
     reliableSince: { from: 'day', day: '2025-01-01', why: '2024 was loaded once from the old CRM export.' },
+    notes: [
+      { code: 'ISS-1', type: 'issue', status: 'open', removed: null, origin: { kind: 'eda', probe: 'nullsPerKeyField', field: 'lead_channel', run: null } },
+      { code: 'OBS-2', type: 'observation', status: null, removed: null, origin: { kind: 'eda', probe: 'nullsPerKeyField', field: 'lead_channel', run: null } },
+      { code: 'GAP-3', type: 'gap', status: 'open', removed: null, origin: { kind: 'web' } },
+    ],
   },
 };
 

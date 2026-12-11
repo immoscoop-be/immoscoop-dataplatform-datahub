@@ -6,10 +6,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { forbidden, ownerUnitsOf, permissionsOf } from './access.js';
 import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type Finished, type Page, ResultExpired } from './bigquery.js';
 import { missingIn, missingOf } from './broken.js';
-import { type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource } from './catalogue.js';
+import { asLens, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource } from './catalogue.js';
 import type { NamedResource, QueryKind } from './database.js';
 import { edaRoutes } from './eda-api.js';
-import { lensRoutes } from './lens-api.js';
+import { type ExcelRun, lensRoutes } from './lens-api.js';
 import { bigQueryTable, outsideTable } from './outside.js';
 import type { Lenses } from './lenses.js';
 import { bind, type Parameter, parseParameters } from './parameters.js';
@@ -19,7 +19,7 @@ import type { Projects } from './projects.js';
 import { type Choice, choicesOf, chosenParameters, previewSql, type StorageReader, valuesSql, type Window, WINDOWS, windowFilter } from './preview.js';
 import { type ListOptions, type Queries, type Query, type QueryOnResource, type Run, SHOWN, type Shown, type Viewer } from './queries.js';
 import { type KnownTable, type Registry, RegistryUnavailable } from './registry.js';
-import { inOwnCase, template, withCtes } from './sql.js';
+import { forBigQuery, inOwnCase, namesIn, template, withCtes } from './sql.js';
 import { createUpkeep, type Lost } from './upkeep.js';
 
 export interface ApiOptions {
@@ -33,7 +33,7 @@ export interface ApiOptions {
   catalogue: Catalogue;
   bigquery: BigQuery;
   /** The tables beneath a Resource, or a table outside Data Hub, as BigQuery reads them (see createBeneath). */
-  beneath: (resource: Pick<QueryResource, 'key' | 'fullName' | 'partition'>) => Promise<string[]>;
+  beneath: (resource: Pick<QueryResource, 'key' | 'fullName' | 'partition'> & { through?: readonly string[] | null }) => Promise<string[]>;
   /** Which tables Data Hub knows besides its Resources, for a power user's query (FR-SR-56); without it, none. */
   registry?: Registry;
   /** The project the jobs run in: a Key in it may be written without its project. */
@@ -57,11 +57,25 @@ const NO_QUERY = { error: 'not_found', message: 'There is no such query, or it i
 const NO_RESOURCE = { error: 'not_found', message: 'There is no such Resource, or you may not see it.' };
 /** The numbers on top of the tab History count the last 30 days (FR-SR-44). */
 const MONTH = 30 * 86_400_000;
+/** How far back Columns looks for queries of others that read a field before it is hidden (FR-RC-60). */
+const READERS_SINCE = 90 * 86_400_000;
+
+/**
+ * A Resource as a new query, or a CTE added to one, selects it (TR-SR-53): its visible fields, and every field for its
+ * Owner Unit and the Data Team while it is not published yet.
+ */
+const asStarted = (resource: QueryResource): QueryResource => (resource.published ? { ...resource, fields: resource.fields.filter((field) => !field.hidden) } : resource);
+
+/** A Resource as the web app gets it with a query: without the columns query reads it through, which are its own. */
+const withoutThrough = ({ through: _through, ...resource }: QueryResource) => resource;
 const NOT_YOURS = { error: 'forbidden', message: 'Only who made a query, or who is in its Project, writes and runs it.' };
 const ALL_QUERIES = 'Only who sees every query lists the queries of everyone.';
 
-/** A query as the web app gets it: without the SQL Data Hub keeps for its own checks (DEC-SR-44). */
-const shown = ({ checkSql: _checkSql, checkParameters: _checkParameters, ...query }: Query) => query;
+/**
+ * A query as the web app gets it: without the SQL Data Hub keeps for its own checks (DEC-SR-44), nor the key of a query
+ * opened from the EDA; with where such a query came from, `fromEda`, said under its question (DEC-ED-47).
+ */
+const shown = ({ checkSql: _checkSql, checkParameters: _checkParameters, checkThrough: _checkThrough, edaKey: _edaKey, ...query }: Query) => query;
 
 /**
  * A run as the web app shows it: its SQL and values, what it read, its result's columns and how many rows.
@@ -184,7 +198,7 @@ const same = (a: readonly Parameter[], b: readonly Parameter[]) => JSON.stringif
 export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Promise<void> {
   const { queries, projects, lenses, catalogue, bigquery, beneath, project, thresholds, storage, checkers, excel, registry } = options;
   /** What keeps queries and Lenses Broken while what they read is missing, and working again (FR-SR-52). */
-  const upkeep = createUpkeep({ queries, lenses, catalogue, bigquery });
+  const upkeep = createUpkeep({ queries, lenses, catalogue, bigquery, project });
 
   function viewer(request: FastifyRequest): Viewer {
     const user = request.user;
@@ -271,9 +285,17 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     return query;
   }
 
-  /** Its Resources as catalogue gives them to this User now. */
-  async function resourcesOf(request: FastifyRequest, query: { resources: NamedResource[] }): Promise<ResourceOfQuery[]> {
-    return Promise.all(query.resources.map(async (named) => ({ named, resource: await catalogue.resource(named.id, authorization(request)) })));
+  /**
+   * Its Resources as catalogue gives them to this User now; for a Lens, and the runs of one, read through their visible
+   * fields whoever runs it (TR-SR-53).
+   */
+  async function resourcesOf(request: FastifyRequest, query: { resources: NamedResource[]; kind?: QueryKind }, lens = query.kind === 'lens'): Promise<ResourceOfQuery[]> {
+    return Promise.all(
+      query.resources.map(async (named) => {
+        const resource = await catalogue.resource(named.id, authorization(request));
+        return { named, resource: resource && lens ? asLens(resource) : resource };
+      }),
+    );
   }
 
   /**
@@ -300,6 +322,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   const ownCase = (sql: string, resources: ResourceOfQuery[], outside: Preflight['tables'] = []): string =>
     inOwnCase(sql, [...resources.flatMap((entry) => (entry.resource ? [entry.resource] : [])), ...outside], project);
 
+  /** The SQL as BigQuery runs it: in its own case, and through the visible fields where this User or a Lens reads so (TR-SR-53). */
+  const toBigQuery = (sql: string, resources: ResourceOfQuery[], outside: Preflight['tables'] = []): string =>
+    forBigQuery(sql, [...resources.flatMap((entry) => (entry.resource ? [entry.resource] : [])), ...outside], project);
+
   /**
    * The Requests on the query of who runs it, newest first (DEC-SR-36): a query runs with the rights of whoever runs
    * it, its maker or someone of its Project (FR-SR-65).
@@ -318,7 +344,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   /** A query as its page shows it: its Resources as the User may see them now, its last run, its Request and where it started. */
   async function queryView(request: FastifyRequest, query: Query) {
     const resources = (await resourcesOf(request, query)).map(({ named, resource }) =>
-      resource ? { visible: true, ...resource } : { visible: false, id: named.id, displayName: named.displayName },
+      resource ? { visible: true, ...withoutThrough(resource) } : { visible: false, id: named.id, displayName: named.displayName },
     );
     const [last, runs, requests, startedFrom, lens, hidden, inProject, mayWrite] = await Promise.all([
       queries.lastRun(query.id),
@@ -445,7 +471,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         name: fields.name as string,
         question: fields.question ?? '',
         resources: named,
-        sql: fields.sql ?? template(resources),
+        sql: fields.sql ?? template(resources.map(asStarted)),
         parameters: fields.parameters ?? [],
         startedFrom,
         forCollection: fields.forCollection,
@@ -479,7 +505,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const outside = keys.map((key) => known.find((table) => table.key === key && !table.resource));
       if (outside.some((table) => table === undefined)) return reply.code(400).send({ error: 'invalid_request', message: 'Add only tables Data Hub knows that are no Resource.' });
       const added = withCtes(sql, [
-        ...(found as QueryResource[]),
+        ...(found as QueryResource[]).map(asStarted),
         ...(outside as KnownTable[]).map((table) => ({ key: table.key, fullName: table.fullName, fields: (table.columns ?? []).map(({ name, dataType }) => ({ name, dataType })), partition: table.partition })),
       ]);
       return added;
@@ -582,7 +608,9 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     // SQL that reads more than one run of this User may is still SQL that runs: it is kept, and works (runs.ranges).
     if (sound(checked)) {
       if (query.kind !== 'query') return query;
-      await queries.keepCheck(query.id, ownCase(run.sql, resources, checked.tables), run.parameters);
+      // The check reads through the visible fields where its User does, as catalogue gives them when it runs (TR-SR-53).
+      const through = resources.flatMap((entry) => (entry.resource?.through ? [entry.resource.key] : []));
+      await queries.keepCheck(query.id, ownCase(run.sql, resources, checked.tables), run.parameters, through);
       return query.broken ? upkeep.query(query, null, request.log) : query;
     }
     const missing = missingIn(checked);
@@ -598,7 +626,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       request.log,
     );
     if (query.kind !== 'query' || !query.checkSql) return (await queries.get(query.id)) ?? query;
-    const again = await upkeep.dryRun(query.checkSql, query.checkParameters);
+    const again = await upkeep.checkOf(query);
     if (!again.works && again.missing) return upkeep.query(query, again.missing, request.log);
     return (await queries.get(query.id)) ?? query;
   }
@@ -633,9 +661,10 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
 
   /**
    * Runs a query of the User: checked again, then a job of BigQuery, the run kept in the Query Log. For Excel,
-   * its first rows as CSV, at most `excel.rows` (DEC-CH-06), instead of the first page.
+   * its first rows, at most `excel.rows`, instead of the first page: as CSV (DEC-CH-06), or as `excel.send` sends them, as
+   * OData (DEC-CH-07).
    */
-  async function execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean }, excel?: { rows: number }) {
+  async function execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean }, excel?: ExcelRun) {
     let checked: Preflight;
     let resources: ResourceOfQuery[];
     let accepted = false;
@@ -663,7 +692,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const estimated = checked.bytes ?? 0;
     const run = await queries.startRun({ query, user: who, sql: body.sql, parameters: body.parameters, estimatedBytes: estimated, approved: checked.range !== 'free' });
     try {
-      const finished = await bigquery.run(ownCase(bound.sql, resources, checked.tables), {
+      const finished = await bigquery.run(toBigQuery(bound.sql, resources, checked.tables), {
         // Never more than the second threshold without an accepted Request (DEC-SR-29); with one, or for a User who
         // approves any run themselves (DEC-PL-12), a little above the Pre-flight.
         maximumBytesBilled: billedAtMost(estimated, ranges, accepted || (ranges.above === 'approve' && estimated > ranges.request)),
@@ -681,7 +710,17 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         rowCount: finished.totalRows,
         columns: finished.columns,
       });
-      if (excel) return sendCsv(reply, finished, excel.rows, done.queryRef);
+      if (excel) {
+        const rows = await firstRows(finished, excel.rows);
+        if (excel.send) return excel.send(reply, { columns: finished.columns, rows, total: finished.totalRows, queryRef: done.queryRef });
+        return sendCsv(reply, finished, rows, done.queryRef);
+      }
+      // A Preview gives each column with whether it is a Hidden Field, which only its Owner Unit and the Data Team read (TR-SR-53).
+      if (query.kind === 'preview') {
+        const hidden = new Set(resources.flatMap((entry) => (entry.resource?.fields ?? []).filter((field) => field.hidden).map((field) => field.name.toLowerCase())));
+        const page = pageView(finished, 1);
+        return reply.code(201).send({ run: runView(done), page: { ...page, columns: page.columns.map((column) => ({ ...column, hidden: hidden.has(column.name.toLowerCase()) })) } });
+      }
       return reply.code(201).send({ run: runView(done), page: pageView(finished, 1) });
     } catch (error) {
       const failed = await queries.failRun(run.id, error instanceof Error ? error.message : String(error));
@@ -695,18 +734,22 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
   }
 
-  /**
-   * The result for Excel as CSV with a header of its column names: its first rows, read on from the same job
-   * where BigQuery gave fewer, at most `limit` (DEC-CH-06). Its Query ID is in a header, so that the run can be
-   * traced back (FR-LN-06).
-   */
-  async function sendCsv(reply: FastifyReply, finished: Finished, limit: number, queryRef: string) {
+  /** The first rows of a result for Excel, read on from the same job where BigQuery gave fewer, at most `limit` (DEC-CH-06). */
+  async function firstRows(finished: Finished, limit: number): Promise<(string | null)[][]> {
     const rows = finished.rows.slice(0, limit);
     while (rows.length < Math.min(limit, finished.totalRows)) {
       const page = await bigquery.page(finished, rows.length, limit - rows.length);
       if (page.rows.length === 0) break;
       rows.push(...page.rows.slice(0, limit - rows.length));
     }
+    return rows;
+  }
+
+  /**
+   * The result for Excel as CSV with a header of its column names (DEC-CH-06). Its Query ID is in a header, so that the
+   * run can be traced back (FR-LN-06).
+   */
+  async function sendCsv(reply: FastifyReply, finished: Finished, rows: (string | null)[][], queryRef: string) {
     const cell = (value: string | null) => (value === null ? '' : /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
     const lines = [finished.columns.map((column) => cell(column.name)).join(','), ...rows.map((row) => row.map(cell).join(','))];
     return reply
@@ -829,7 +872,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const query = await queries.previewFor(who, named(resource), previewName(resource));
     const run = await queries.startRun({ query, user: who, sql, parameters: [], estimatedBytes: checked.bytes ?? 0, approved: false, purpose: 'values' });
     try {
-      const finished = await bigquery.run(sql, { maximumBytesBilled: ranges.approve, labels: { 'datahub-user': label(who.id), 'datahub-query': run.queryRef }, requestId: randomUUID(), pageSize: 1 });
+      const finished = await bigquery.run(forBigQuery(sql, [resource], project), { maximumBytesBilled: ranges.approve, labels: { 'datahub-user': label(who.id), 'datahub-query': run.queryRef }, requestId: randomUUID(), pageSize: 1 });
       await queries.finishRun(run.id, {
         jobId: finished.jobId,
         jobLocation: finished.location,
@@ -917,6 +960,30 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
   });
 
+  // Who reads these fields of a Resource, for its Owner Unit and the Data Team before they hide them (FR-RC-60): the
+  // Lenses whose SQL names one as a word, and how many queries of other Users, no Previews, ran in the last 90 days
+  // with SQL that names one (TR-SR-53).
+  app.get<{ Params: { id: string }; Querystring: { fields?: string } }>('/resources/:id/readers', async (request, reply) => {
+    const fields = [...new Set((request.query.fields ?? '').split(',').map((field) => field.trim()).filter((field) => field.length > 0))];
+    if (fields.length === 0 || fields.length > 1000 || fields.some((field) => field.length > 300)) {
+      return reply.code(400).send({ error: 'invalid_request', message: 'Name 1 to 1000 fields, separated by commas.' });
+    }
+    const resource = await resourceOf(request, reply);
+    if (!resource) return reply;
+    if (!resource.canHideFields) return reply.code(403).send({ error: 'forbidden', message: 'Only its Owner Unit and the Data Team see who reads the fields of a Resource.' });
+    try {
+      const [all, ran] = await Promise.all([lenses.list(), queries.ranOn(resource.id, new Date(Date.now() - READERS_SINCE), viewer(request).id)]);
+      const reading = all.filter((lens) => lens.resources.some((named) => named.id === resource.id) && namesIn(lens.sql, fields).length > 0);
+      const naming = new Set(ran.filter((run) => namesIn(run.sql, fields).length > 0).map((run) => run.queryId));
+      return {
+        lenses: reading.map((lens) => ({ id: lens.id, name: lens.name, page: `/lenses/${encodeURIComponent(lens.id)}`, fields: namesIn(lens.sql, fields) })),
+        queries: naming.size,
+      };
+    } catch (error) {
+      return unavailable(error, reply, request);
+    }
+  });
+
   // The queries on a Resource, for its tab History: for who sees every query, and on the Resources of their Owner Units
   // for who sees those (DEC-SR-41, FR-SR-44, `queries.seeOthers`).
   app.get<{ Params: { id: string } }>('/resources/:id/queries', async (request, reply) => {
@@ -981,7 +1048,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   // The EDA-Probes of a Resource, which eda has query run as the User (TR-ED-04).
-  await edaRoutes(app, { queries, bigquery, viewer, resourceOf, check, ownCase, unavailable, label });
+  await edaRoutes(app, { queries, bigquery, viewer, resourceOf, check, toBigQuery, unavailable, label });
 
   // Lenses: made from a query, run on their own page (DEC-PF-30).
   await lensRoutes(app, { lenses, queries, catalogue, thresholds, bigquery, checkers, upkeep, viewer, authorization, readable, resourcesOf, check, ownCase, unavailable, execute, excel });

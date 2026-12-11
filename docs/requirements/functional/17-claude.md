@@ -39,6 +39,7 @@ In library terms: Claude is an assistant in the reading room who carries the lib
 - <a id="dec-cl-21"></a>**DEC-CL-21** · Claude runs a Lens, and its result shows in an MCP App with its Parameters as on the page of the Lens: Claude chooses their values from the question, and the User can change them in the MCP App and run it again, as in the Preview ([FR-CL-09](#fr-cl-09)). A query keeps the MCP App without an editor ([FR-CL-21](#fr-cl-21), [OP-CL-09](#op-cl-09)). *Decided on 2026-11-18, by Max: "the mcp server does not have the run lens function. Can you implement it pls? Also including the card"; on its Parameters: "Editable, like Preview".*
 - <a id="dec-cl-22"></a>**DEC-CL-22** · Claude may suggest the Key Fields of a Resource and a Business Description for its fields, and shows them in one MCP App where the User ticks, edits and saves ([FR-CL-38](#fr-cl-38), [DEC-UX-281](../../design/principles.md#dec-ux-281)): one card for both, Key Fields and descriptions; a suggestion only for a field that has no Business Description, as a text on the card is kept; and to suggest, Claude reads the fields, their types, their descriptions from dbt, the Business Description and Grain of the Resource and, where it may, a small Preview of its rows: only when the Permission group of the User lets Claude read rows, and a Preview runs without an approval, up to 100 MB. Otherwise it suggests from the names and descriptions alone, and says so. Only the click of the User on "Save to Data Hub" writes, never Claude ([DEC-CL-07](#dec-cl-07)). *Decided on 2026-11-18, by Max: "when describing a resource trough the mcp, is it possible to 'ask claude' to do a suggestion on which fields to declare as important and create a description for each field BUT to visualize all this in a card and enable the user to check/uncheck fields as important and to 'edit' the description claude has suggested? I think this is much user friendly instead of typing it"; then, of the choices put to him: one card for both, Key Fields and descriptions; a suggestion only for a field without a description, as a text on the card is kept; and Claude may also read a small Preview of rows.*
 - <a id="dec-cl-23"></a>**DEC-CL-23** · Claude sets up and manages a Project for the User: it makes one, makes queries in it, adds a query of the User to it or moves one there from another Project, takes one out, renames and describes it and orders its queries ([FR-CL-39](#fr-cl-39)). Sharing a Project with colleagues, taking someone out of it, leaving it and deleting it stay with the User in Data Hub: each tells or changes it for others ([FR-SR-65](04-stacks-and-resources.md#fr-sr-65), [FR-SR-66](04-stacks-and-resources.md#fr-sr-66)). *Decided on 2026-11-19, by Max: "add on the mcp the ability to add queries to a project (i want claude to do so)", and "when I analyze a project … there are a lot of queries that we need to run, and what I want is that, within this analysis, Claude is able to set up and manage an entire project"; of the tools put to him, all four: add or move a query, make a query in a Project, take a query out, make a new Project. Leaving sharing and deleting to the User is proposed.*
+- <a id="dec-cl-24"></a>**DEC-CL-24** · Claude makes and runs a query in one call, still after the Lens check, which Data Hub enforces: making a query on Resources, with or without running it, first looks for a Lens on these Resources and the question, and a Lens that may answer comes back instead of a query, until the User wants their own ([FR-CL-41](#fr-cl-41), [DEC-CL-10](#dec-cl-10)). The run goes through the Pre-flight as every run, and above the free range only the User approves it, in the window ([DEC-CL-07](#dec-cl-07)). A query Claude makes stays a query of the User, in their panel of Query. *Decided on 2026-11-28, by Max: "I would agree to do create and run but it's imperative to always run check lens first", so "the only gain is to build and run in 1 step"; asked whether Data Hub enforces the Lens check: "Enforce it"; and where the queries of Claude land: "In the panel, as today".*
 
 ## Terms
 
@@ -147,7 +148,8 @@ Free SQL over the Resources a User sees ([FR-SR-26](04-stacks-and-resources.md#f
 | 1 · Find the Resources | `list_resources`, `search` | catalogue `GET /resources`, to add ([FR-CL-04](#fr-cl-04)); `GET /search` | Every User | Text |
 | 2 · Know them: fields, partition, Grain, what joins | `get_resource`, `get_related_resources` | catalogue `GET /resources/:id`, `GET /resources/:id/related`; query `GET /resources/:id/storage` | Whoever sees them | Text |
 | 3 · A Lens first | `suggest_lenses` | query `GET /lenses/suggestions` | Every User | Text ([FR-CL-17](#fr-cl-17)) |
-| 4 · Make the query | `create_query` | query `POST /queries` | Every User | Text ([FR-CL-18](#fr-cl-18)) |
+| 4 · Make the query, after the Lens check | `create_query` | query `GET /lenses/suggestions`, `POST /queries` | Every User | Text ([FR-CL-18](#fr-cl-18), [FR-CL-41](#fr-cl-41)) |
+| 4 to 6 in one call · Make and run it, after the Lens check | `create_and_run_query` | query `GET /lenses/suggestions`, `POST /queries`, `POST /queries/:id/runs` | Every User whose results reach Claude | MCP App: the result, or the Lens that may answer ([FR-CL-41](#fr-cl-41)) |
 | 5 · Check it until it can run | `check_query` | query `POST /queries/:id/preflight` | Its author | Text ([FR-CL-19](#fr-cl-19)) |
 | 6 · Run it | `run_query` | query `POST /queries/:id/runs`, `POST /queries/:id/requests`; catalogue `GET /requests` | Its author | MCP App: the result ([FR-CL-20](#fr-cl-20), [FR-CL-21](#fr-cl-21)) |
 | 7 · Read further | `get_result_page` | query `GET /runs/:ref/rows` | Who ran it | Text |
@@ -384,6 +386,8 @@ The server instructions tell Claude what Data Hub is, its concepts in a sentence
 
 Before Claude writes a new query, `suggest_lenses` gives the Lenses that use its Resources: first those on exactly these Resources, then those on these and more, only Lenses that run now ([FR-SR-47](04-stacks-and-resources.md#fr-sr-47), [DEC-SR-43](04-stacks-and-resources.md#dec-sr-43)), in each group those that share most words with the question first ([FR-SR-48](04-stacks-and-resources.md#fr-sr-48)). When one answers the question, Claude offers it, with what it shows and a link to it, and writes a query only when the User wants their own. Running a Lens through Claude is the chapter Lenses. This works out [DEC-CL-10](#dec-cl-10).
 
+*Note of 2026-11-28: Data Hub enforces it, when Claude makes a query ([FR-CL-41](#fr-cl-41), [DEC-CL-24](#dec-cl-24)).*
+
 *Could, not in v1: Claude comes in version 2 ([DEC-CH-02](13-channels.md#dec-ch-02)).*
 
 <a id="fr-cl-18"></a>
@@ -392,6 +396,8 @@ Before Claude writes a new query, `suggest_lenses` gives the Lenses that use its
 **Status:** Implemented · **Screens:** [mcp-query](../../design/screens/mcp-query.html)
 
 `create_query` makes a query of the User, with a name, the question in the words of the User, and the 1 to 10 Resources it reads ([FR-SR-45](04-stacks-and-resources.md#fr-sr-45), [DEC-UX-73](../../design/principles.md#dec-ux-73)). It reads only those, so Claude chooses them before it writes the SQL; when it needs another Resource, it makes a new query started from this one, as Query does. The query is in the panel of Query of the User at once.
+
+*Note of 2026-11-28: a Lens that may answer comes back instead of the query, until the User wants their own; `create_and_run_query` makes and runs it in one call ([FR-CL-41](#fr-cl-41), [DEC-CL-24](#dec-cl-24)).*
 
 *Could, not in v1: Claude comes in version 2 ([DEC-CH-02](13-channels.md#dec-ch-02)).*
 
@@ -539,7 +545,9 @@ The window of the Start step says what the Owner is about to do and why, what th
 <a id="fr-cl-34"></a>
 ### FR-CL-34 · Claude writes a Known Gap with its scope
 
-**Status:** Implemented · **Source:** Max, 2026-11-17 ([DEC-CL-20](#dec-cl-20)) · **Screens:** [owner-journey](../../design/screens/owner-journey.html)
+**Status:** Withdrawn · **Source:** Max, 2026-11-17 ([DEC-CL-20](#dec-cl-20))
+
+*Withdrawn on 2026-12-05: Claude writes Notes one at a time in place of Known Gaps, each with the conditions of its rows and the fields it is about ([FR-RC-47](05-resource-card.md#fr-rc-47)).*
 
 The MCP server has tools to add, change and remove one Known Gap of a Resource, each with its scope: a period, the fields that are empty or unreliable in it, and the rows it holds for ([FR-RC-24](05-resource-card.md#fr-rc-24)). They write through the same routes as the web app, check the same rules, and keep who added a gap when its text or scope changes. `update_resource_card` no longer takes the Known Gaps. At the step Known Gaps of the Owner Journey, Claude proposes a scope for every gap it proposes, from what it found in the data, and the window shows the scope of each gap next to its text, as the Summary does ([FR-RC-25](05-resource-card.md#fr-rc-25)).
 
@@ -553,6 +561,8 @@ The MCP server has tools to add, change and remove one Known Gap of a Resource, 
 At the steps Pitfalls and Known Gaps of the Owner Journey, the ⓘ after the title of the window gives the definitions of both terms, which hold the test that tells them apart ([FR-LR-44](16-learning.md#fr-lr-44)): a Known Gap would go away if the data were repaired; a Pitfall stays true even when every row is right. When the Owner proposes a text that reads as the other one, Claude says so, with the test, and offers to write it there instead; the Owner decides.
 
 **Makes easy:** a card where the gaps are in the data and the pitfalls in how it is read. **Makes hard:** a misreading filed as a gap, which nobody will ever repair, and a hole in the data filed as a pitfall, which nobody looks for in the data.
+
+*Note of 2026-12-05: the test now tells a Gap, a Note, from a Pitfall; Claude offers to write a misplaced pitfall as a Note with `add_note`, and a Note that is a pitfall into the one text of the pitfalls ([FR-RC-47](05-resource-card.md#fr-rc-47), [FR-RC-48](05-resource-card.md#fr-rc-48)).*
 
 <a id="fr-cl-36"></a>
 ### FR-CL-36 · Claude runs a Lens, with its result in an MCP App
@@ -598,6 +608,33 @@ For a User who may make queries, Claude lists the Projects they are in, reads on
 Claude sees the marks of the User, Follow up, Important and Starred, on every Message it reads, and reads the Messages that hold one mark, such as what the User still has to follow up ([FR-CV-19](14-conversations.md#fr-cv-19)). It sets or takes off a mark on a Message only when the User asks for it; as a mark is the User's alone and changes nothing for anyone else, the words of the User are their agreement, and Claude does not first show what it writes, as it does for a change others see.
 
 **Makes easy:** asking Claude what is still to be done, and marking a Message while talking about it. **Makes hard:** Claude sorting the Messages of the User on its own, and a mark that someone else sees.
+
+<a id="fr-cl-41"></a>
+### FR-CL-41 · Claude makes and runs a query in one call, after a Lens check it cannot skip
+
+**Status:** Implemented · **Source:** Max, 2026-11-28 ([DEC-CL-24](#dec-cl-24), [DEC-UX-371](../../design/principles.md#dec-ux-371)) · **Screens:** [mcp-query](../../design/screens/mcp-query.html)
+
+Once no Lens answers the question, Claude makes a query of the User and runs it in one call, `create_and_run_query`, where it took three: make it, check it, run it. Before a query is made on Resources, in this call and in `create_query`, Data Hub looks for the Lenses on exactly these Resources, and on these and more that share words with the question; when there is one, it comes back instead, and no query is made, until Claude says the User wants their own. When the Lenses cannot be read, no query is made. The run goes through the Pre-flight as every run: up to the free range it runs and shows its result, above it only the User approves it, or sends a Request to the Data Team, in the window; a query that cannot run is fixed with `check_query` and run with `run_query`. The query is in the panel of Query of the User. A User whose results do not reach Claude has no such call ([FR-CL-28](#fr-cl-28)).
+
+**Makes easy:** an answer from a new query in one step, and a Lens offered every time one may answer. **Makes hard:** Claude writing a query where a Lens answers, by skipping or forgetting the check, and a run past the Pre-flight.
+
+<a id="fr-cl-42"></a>
+### FR-CL-42 · Claude finds a Resource with less to read
+
+**Status:** Implemented · **Source:** Max, 2026-11-28 ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85))
+
+Finding the Resource for a question takes Claude two calls, and what they return is what it needs, not everything Data Hub knows. `search` gives the Resources and Lenses that best share words with the question, at most eight Resources and five Lenses, each with its Level, its Collection and the first sentence of its description, as `list_resources` does for one Collection; a Resource that shares only a common word does not come back. `get_resource` gives the Summary of the Resource, which holds everything that decides how to query it and read its result ([FR-CL-25](#fr-cl-25)), and its fields, one line each: name, type, partition or cluster column, and the Business Description, else the description from dbt. The whole Resource Card as data, which the work of an Owner needs, comes only when Claude reads the Resource for that work, before it changes it; the Owner Journey comes from its own tool ([FR-CL-30](#fr-cl-30)), and the mappings of the Domain Model and the old texts of the descriptions from dbt that changed come with neither.
+
+**Makes easy:** Claude reaching the right Resource and its rules in two short reads, and leaving room in the conversation for the question itself. **Makes hard:** Claude reading the same Business Description three times, and a search answer of every Resource Data Hub holds.
+
+<a id="fr-cl-43"></a>
+### FR-CL-43 · Claude writes the texts about the data in English
+
+**Status:** Implemented · **Source:** Max, 2026-11-28 ([DEC-DH-85](../../overview/data-hub.md#dec-dh-85))
+
+What Claude writes about the data, the Business Description, intended use, pitfalls, Known Gaps, why a Resource is reliable since a day, the descriptions of fields and the texts of a Lens, it writes in English, whatever language the Owner speaks to it in; it shows it first and writes it once the User agrees, as every change ([FR-CL-10](#fr-cl-10)). When such a text is in Dutch, Claude offers its Owner an English version, and writes it only once they agree; the meaning stays theirs, word for word where it can. Messages Claude writes for the User stay in their language.
+
+**Makes easy:** an Owner describing their data in Dutch to Claude and getting it in English, and the Dutch texts of before brought into English one Resource at a time. **Makes hard:** a text about the data in two languages, and a translation that changes what the Owner meant.
 
 ## Edge cases
 

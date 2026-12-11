@@ -1,0 +1,102 @@
+/* The Row filter (DEC-RC-44, proposed in OP-UX-157): which rows, as conditions joined by and. A condition reads as a
+   sentence on one line (DEC-UX-413): the field, then how, then the value. A word with an arrow opens a list; a day keeps
+   the icon of its calendar; a text or a number is typed where it stands. The parts have no background of their own: the
+   white box shows on hover, while a list is open and while a value is typed in; a part still to fill in has a dashed
+   outline. One component: the scope of a Note uses it, and so may anything else that picks rows. Drawn in
+   row-filter.html; it sits on grey, as in a frame or a sheet. */
+.rf { display: flex; flex-direction: column; gap: 6px; }
+.rf-cond { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rf-row { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; min-width: 0; min-height: 32px; }
+.rf-slot { position: relative; display: inline-flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+
+/* A word that opens a list: the field, how, true or false */
+.rf-tok { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 6px 0 8px;
+  border: 0; border-radius: 7px; background: none; font: var(--text-small) var(--font-family); color: var(--text-primary); cursor: pointer; white-space: nowrap; }
+.rf-tok .rf-t { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rf-tok .caret { font-size: 10px; color: var(--text-muted); flex: none; }
+/* The white box only on hover, while its list is open, or while it is typed in */
+.rf-tok:hover, .rf-tok[aria-expanded="true"], .rf-vin:hover, .rf-vin:focus, .rf-day:hover, .rf-day:focus-within,
+.rf-chipsin:hover, .rf-chipsin:focus-within { background: var(--surface-solid); }
+.rf-tok[aria-expanded="true"], .rf-tok:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+.rf-tok-field .rf-t, .rf-tok-val .rf-t { font: 12.5px var(--font-mono); }
+/* How reads as the verb of the sentence: plain words in the colour of the text around them */
+.rf-tok-op { color: var(--text-secondary); padding: 0 4px 0 5px; }
+.rf-tok-op:hover, .rf-tok-op[aria-expanded="true"] { color: var(--text-primary); }
+/* A part still to fill in: a dashed outline, the placeholder in italics */
+.rf-tok.empty .rf-t { font: italic var(--text-small) var(--font-family); color: var(--text-muted); }
+.rf-tok.empty:not([aria-expanded="true"]), .rf-vin:placeholder-shown:not(:focus), .rf-day:has(input:placeholder-shown):not(:focus-within),
+.rf-chipsin:not(:has(.rf-tag)):not(:focus-within) { outline: 1px dashed color-mix(in srgb, var(--text-muted) 45%, transparent); outline-offset: -1px; }
+
+/* A value typed where it stands, as wide as what it holds */
+.rf-vin { field-sizing: content; min-width: 6ch; max-width: 240px; height: 28px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 7px;
+  background: none; font: var(--text-small) var(--font-family); color: var(--text-primary); flex: 0 1 auto; }
+.rf-vin.mono, .rf-chipsin input { font: 12.5px var(--font-mono); }
+.rf-vin:focus, .rf-day:focus-within, .rf-chipsin:focus-within { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+.rf-vin::placeholder, .rf-day input::placeholder, .rf-chipsin input::placeholder { color: var(--text-muted); font: italic var(--text-small) var(--font-family); }
+/* A day: typed day first, or chosen in its calendar */
+.rf-day { height: 28px; box-sizing: border-box; padding-right: 2px; border-radius: 7px; background: none; flex: none; }
+.rf-day input { field-sizing: content; min-width: 7ch; max-width: 130px; border: 0; background: none; outline: none; padding: 0 2px 0 8px; font: var(--text-small) var(--font-family); color: var(--text-primary); }
+.rf-calbtn { flex: none; width: 24px; height: 24px; border: 0; background: none; border-radius: 5px; color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
+.rf-calbtn:hover, .rf-calbtn[aria-expanded="true"] { color: var(--text-primary); background: var(--tint-hover); }
+/* A list of values, for is one of and is none of: chips on the same line, Enter or a comma after each */
+.rf-chipsin { display: inline-flex; align-items: center; gap: 3px; flex-wrap: nowrap; min-width: 0; max-width: 340px; height: 28px; box-sizing: border-box; padding: 0 3px;
+  border-radius: 7px; background: none; overflow-x: auto; scrollbar-width: none; cursor: text; flex: 0 1 auto; }
+.rf-chipsin input { field-sizing: content; min-width: 5ch; border: 0; background: none; outline: none; padding: 0 4px; color: var(--text-primary); }
+.rf-tag { flex: none; display: inline-flex; align-items: center; gap: 1px; height: 22px; box-sizing: border-box; padding: 0 1px 0 7px; border-radius: 5px;
+  background: var(--tint-hover); font: 12px var(--font-mono); color: var(--text-primary); }
+.rf-word { flex: none; font-size: var(--text-small); color: var(--text-secondary); padding: 0 2px; }
+.rf-tok.bad, .rf-vin.bad, .rf-day.bad, .rf-chipsin.bad { box-shadow: inset 0 0 0 1px var(--signal-warn); }
+
+/* What to know, what is missing, remove and add */
+.rf-info { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; color: var(--text-muted); cursor: help; font-size: 14px; }
+.rf-info:hover, .rf-info:focus-visible { color: var(--text-primary); background: var(--tint-hover); outline: none; }
+.rf-x { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 0; background: none; color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
+.rf-row > .rf-x { margin-left: auto; }
+.rf-x:hover { background: var(--tint-active); color: var(--text-primary); }
+.rf-tag .rf-x { width: 18px; height: 18px; font-size: 10px; }
+.rf-msg { margin: 0 0 2px 4px; display: flex; align-items: center; gap: 5px; font-size: var(--text-meta); line-height: 1.45; color: var(--signal-warn); }
+.rf-msg[hidden] { display: none; }
+.rf-msg i { font-size: 13px; flex: none; }
+.rf-empty { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
+.rf-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 5px 8px; margin-left: -4px; border-radius: var(--radius-pill);
+  font: var(--weight-medium) var(--text-small) var(--font-family); color: var(--text-secondary); cursor: pointer; }
+.rf-add:hover { background: var(--tint-active); color: var(--text-primary); }
+
+/* The lists under a word */
+.rf-pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; width: max-content; min-width: 160px; max-width: 330px; box-sizing: border-box; padding: 6px;
+  border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: 0 10px 30px rgba(0,0,0,.16); outline: 1px solid var(--tint-active); font-size: var(--text-small); }
+.rf-fmenu { width: 320px; }
+.rf-search { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 6px 9px; border-radius: 8px; background: var(--surface-sub); }
+.rf-search i { color: var(--text-muted); }
+.rf-search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: var(--text-small) var(--font-family); color: var(--text-primary); }
+.rf-opts { max-height: 392px; overflow: auto; }
+.rf-opt { width: 100%; display: grid; align-items: baseline; gap: 1px 10px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit;
+  text-align: left; cursor: pointer; }
+.rf-opt:hover, .rf-opt.active { background: var(--tint-hover); }
+.rf-opt:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: -2px; }
+.rf-opt[aria-selected="true"] { background: var(--tint-active); }
+.rf-opt[aria-disabled="true"] { cursor: not-allowed; }
+.rf-opt[aria-disabled="true"] > :not(.rf-d) { opacity: .5; }
+.rf-opt .rf-d { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.4; }
+.rf-name { font: 12px var(--font-mono); }
+.rf-type { font: 10.5px var(--font-mono); color: var(--text-muted); white-space: nowrap; }
+.rf-sym { font: 13px var(--font-mono); color: var(--text-primary); white-space: nowrap; }
+.rf-fopt { grid-template-columns: minmax(0, 1fr) auto; }
+.rf-fopt .rf-name { display: inline-flex; align-items: center; gap: 5px; overflow: hidden; text-overflow: ellipsis; }
+.rf-fopt .rf-name i { font-size: 12px; color: var(--text-secondary); }
+.rf-fopt .rf-d { grid-column: 1 / -1; }
+.rf-oopt { grid-template-columns: 92px minmax(0, 1fr) 14px; }
+.rf-oopt .rf-d { grid-column: 2 / 3; }
+.rf-oopt .ph-check, .rf-bopt .ph-check { grid-column: 3; grid-row: 1; font-size: 12px; }
+.rf-bopt { grid-template-columns: minmax(0, 1fr) 0 14px; }
+.rf-none { margin: 0; padding: 10px 8px; color: var(--text-muted); font-size: var(--text-small); }
+.rf .cal { position: absolute; top: calc(100% + 6px); left: 0; }
+.rf-day[data-side="1"] .cal { left: auto; right: 0; }
+
+/* The scope read back: one short chip per condition */
+.rf-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.rf-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 9px;
+  border-radius: var(--radius-pill); background: var(--surface-solid); font-size: var(--text-meta); color: var(--text-secondary); }
+.rf-chip .mono { font-size: 11px; color: var(--text-primary); }
+.rf-chip .rf-sym { font-size: 11.5px; color: var(--text-muted); }
+.rf-chip i { font-size: 11px; color: var(--text-muted); }

@@ -18,11 +18,12 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import MessagesButton from './MessagesButton.svelte';
   import OpenInExcel from './OpenInExcel.svelte';
+  import type { Identity } from '../lib/identity.js';
   import Chip from '@datahub/ui/primitives/Chip.svelte';
   import CopyButton from '@datahub/ui/primitives/CopyButton.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import type { Collection } from '../lib/catalogue.js';
-  import { missingText } from '../lib/broken.js';
+  import { hiddenMissing, missingText } from '../lib/broken.js';
   import { when } from '../lib/moment.js';
   import { describe, formatDay, isFunction, kindOf, suggestedOf } from '../lib/parameters.js';
   import type { Lens, LensParameter, LensValue as Value, Page, Parameter, Preflight, QueryClient, Run } from '../lib/query.js';
@@ -50,7 +51,7 @@
     onchanged,
     onopened,
     messages,
-    excelAddress,
+    excel: excelOf,
     canQuery = true,
   }: {
     /** The User may make queries (`queries.make`): "Open in Query" and "Open its query" (FR-PL-14). */
@@ -64,8 +65,17 @@
     onopened: (queryId: string) => void;
     /** "Messages" with their number, which opens the slide-in (FR-CV-07); left out while they are read. */
     messages?: { count: number | null; href: string };
-    /** The address Power Query fetches the result of the Lens from (DEC-UX-159, DEC-CH-06). */
-    excelAddress?: string;
+    /**
+     * Open in Excel (DEC-UX-380, DEC-CH-07): the User's e-mail, their Excel keys, the address of the feed of a key, how long
+     * a key lasts and what a run may read without approval; left out without `excel.keys`.
+     */
+    excel?: {
+      email: string;
+      identity: Pick<Identity, 'excelKeys' | 'makeExcelKey' | 'revokeExcelKey'>;
+      feedOf: (ref: string) => string;
+      lifetimeDays: number;
+      approve: number;
+    };
   } = $props();
 
   let excel = $state(false);
@@ -232,6 +242,8 @@
   const day = (at: string) => formatDay(at.slice(0, 10), language);
   /** What a Broken Lens misses, as people read it: a table or a column (FR-LE-17). */
   const missing = $derived(missingText(lens.broken) ?? '');
+  // A Hidden Field it reads: who hid it and when, rather than gone (TR-SR-54).
+  const hiddenField = $derived(hiddenMissing(lens.broken));
   /** Its history, newest first: every version, from which query (DEC-LE-18), when it stopped, and its Log (FR-SR-52). */
   const history = $derived(
     [
@@ -270,7 +282,7 @@
         ...(why ? { why } : {}),
       }),
     );
-    if (excelAddress) rows.push(command('lens:excel', 'file-xls', t('excel.title'), () => (excel = true), { meta: t('quick.lens.excel.meta'), words: t('quick.lens.excel.words') }));
+    if (excelOf) rows.push(command('lens:excel', 'file-xls', t('excel.title'), () => (excel = true), { meta: t('quick.lens.excel.meta'), words: t('quick.lens.excel.words') }));
     if (messages) {
       const href = messages.href;
       rows.push(place('lens:messages', 'chat-circle-dots-fill', 'Messages', () => go(href), { meta: t('quick.messages.meta', { count: messages.count ?? 0 }), words: t('quick.messages.words') }));
@@ -314,7 +326,7 @@
     {#if lens.shows}<p class="shows">{lens.shows}</p>{/if}
   </div>
   <div class="actions">
-    {#if excelAddress}<Button variant="outline" title={t('excel.hint')} onclick={() => (excel = true)}><Icon name="file-xls" />{t('excel.title')}</Button>{/if}
+    {#if excelOf}<Button variant="outline" title={t('excel.hint')} onclick={() => (excel = true)}><Icon name="file-xls" />{t('excel.title')}</Button>{/if}
     {#if messages}<MessagesButton href={messages.href} count={messages.count} />{/if}
     {#if lens.canManage}
       {#if canQuery}<Button variant="outline" disabled={opening} title={t('lens.openInQuery.hint')} onclick={openQuery}><Icon name="terminal-window-fill" />{t('lens.openInQuery')}</Button>{/if}
@@ -326,7 +338,7 @@
 {#if lens.broken}
   <Callout icon="link-break-fill" tone="urgent" action={lens.canManage && canQuery ? openAction : undefined}>
     <b>{t('lens.broken.title')}</b>
-    {t('lens.broken.text', { missing, date: day(lens.broken.since) })}
+    {hiddenField ? t('lens.broken.hidden', { name: hiddenField.name, by: hiddenField.by, date: day(hiddenField.at) }) : t('lens.broken.text', { missing, date: day(lens.broken.since) })}
     {lens.canManage ? t('lens.broken.owner') : ''}
   </Callout>
 {:else if lens.state === 'stopped'}
@@ -401,7 +413,7 @@
     <section class="result" aria-label={t('query.result')}>
       {#if lens.broken}
         <!-- Its last result is not shown, so that nobody takes it for today's (DEC-UX-81). -->
-        <Callout icon="link-break-fill" tone="urgent"><b>{t('lens.result.broken')}</b> {t('lens.result.broken.text', { missing })}</Callout>
+        <Callout icon="link-break-fill" tone="urgent"><b>{t('lens.result.broken')}</b> {hiddenField ? t('lens.result.broken.hidden', { name: hiddenField.name }) : t('lens.result.broken.text', { missing })}</Callout>
       {:else if lens.state === 'stopped'}
         <Callout icon="hourglass-medium-fill"><b>{t('lens.result.stopped')}</b> {t('lens.result.stopped.text')}</Callout>
       {:else if failure}
@@ -507,7 +519,17 @@
   {/if}
 </Tabs>
 
-{#if excel && excelAddress}<OpenInExcel lens={lens.name} address={excelAddress} onclose={() => (excel = false)} />{/if}
+{#if excel && excelOf}
+  <OpenInExcel
+    lens={{ id: lens.id, name: lens.name }}
+    email={excelOf.email}
+    identity={excelOf.identity}
+    feedOf={excelOf.feedOf}
+    lifetimeDays={excelOf.lifetimeDays}
+    large={lens.reads > excelOf.approve ? { reads: lens.reads, limit: excelOf.approve } : undefined}
+    onclose={() => (excel = false)}
+  />
+{/if}
 
 <style>
   b { font-weight: var(--weight-medium); }

@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import { answer, attempt, firstSentence, levelName, plain, refusal } from './answers.js';
 import { rangesOf } from '@datahub/contracts';
-import { type GapScope, gapScopeSchema } from '@datahub/contracts/gaps';
 import type { FieldOfType, ModelType, TypeField } from '@datahub/contracts/model-types';
 import { dateFieldOf, reliableSinceSchema } from '@datahub/contracts/reliable';
 import { APP_ONLY, bytes, type Context, READ, SHARE, SHOWS, WRITE } from './context.js';
@@ -11,6 +10,10 @@ import { CARD_RULE, cardAnswer, notInClaude, runShape, shapeOf, shapeText } from
 import { type SummaryFacts, summaryParts, summaryText } from './summary.js';
 import type { Journey } from '@datahub/contracts/journey';
 import { checklist, type JourneyResource, journeyTools } from './journey.js';
+import { noteLine, noteTools } from './notes.js';
+import type { Note } from '@datahub/contracts/notes';
+import type { LockReason } from '@datahub/contracts/hidden-fields';
+import { forClaude, lockWords, seesHidden, type Visibility, visibilityOf, visibleCount } from './hidden.js';
 
 /** A Resource as a Collection lists it. */
 interface Item {
@@ -35,7 +38,8 @@ interface Collection {
   resources: Item[];
 }
 
-interface Field {
+/** A field, and for the Owner Unit and the Data Team whether colleagues see it (TR-SR-54). */
+interface Field extends Visibility {
   name: string;
   dataType: string | null;
   description: string;
@@ -47,6 +51,8 @@ interface Detail extends Item {
   collectionId: string | null;
   fields: Field[];
   card: Record<string, unknown>;
+  /** Who may hide its fields from colleagues: its Owner Unit and the Data Team (FR-RC-55). */
+  canHideFields?: boolean;
   deprecation: { at: string; by: string; reason: string; insteadOf: { id: string; displayName: string } | null } | null;
   /** The descriptions from dbt reported as wrong, while the Data Team decides or once it accepted: no field for the table (FR-CV-17). */
   reports?: { field: string | null; state: 'waiting' | 'accepted' }[];
@@ -54,6 +60,10 @@ interface Detail extends Item {
 }
 
 const id = z.string().min(1).describe('The ID of the Resource, from list_resources or search.');
+/** How many of each a search gives Claude: the best few, not every match (FR-CL-42). */
+const SEARCH_RESOURCES = 8;
+const SEARCH_LENSES = 5;
+const SEARCH_COLLECTIONS = 5;
 const WINDOWS = [1, 4, 12] as const;
 const window = z
   .union([z.literal(1), z.literal(4), z.literal(12)])
@@ -129,7 +139,7 @@ export function resourceTools(context: Context): void {
     {
       title: 'Search Data Hub',
       description:
-        'The Collections, Resources and Lenses the User sees that share words with a question, those that share most first, at most 20 of each. For everything the User sees, use list_resources.',
+        'The Resources and Lenses the User sees that best share words with a question, in Dutch or English: at most 8 Resources and 5 Lenses, each with its Level and the first sentence of its description, and the Collections that match. Read the one you need with get_resource. For everything the User sees, use list_resources.',
       inputSchema: { question: z.string().min(1).max(500).describe('The question or the words to search for.') },
       annotations: READ,
     },
@@ -137,30 +147,37 @@ export function resourceTools(context: Context): void {
       attempt(async () => {
         const asked = enc(question);
         const [found, lenses] = await Promise.all([
-          hub.get<{ collections: { id: string; name: unknown; description: unknown; resources: number }[]; resources: { id: string; displayName: unknown; description: unknown; collectionName: string; level: number }[] }>(
+          hub.get<{ collections: { id: string; name: unknown; description: unknown; resources: number; shared?: number }[]; resources: { id: string; displayName: unknown; description: unknown; collectionName: string; level: number; shared?: number }[] }>(
             'catalogue',
             `/search?question=${asked}`,
           ),
           hub.get<{ lenses: { id: string; name: string; question: string; shows: string; level: number | null; state: string }[] }>('query', `/lenses/search?question=${asked}`).catch(() => ({ lenses: [] })),
         ]);
+        // The best few, without those that share far fewer words than the best one: a word in common is no match (FR-CL-42).
+        const best = Math.max(0, ...found.resources.map((item) => item.shared ?? 0));
+        const near = (shared: number | undefined) => best < 2 || (shared ?? 0) * 2 >= best;
+        const sentence = (text: unknown) => firstSentence(plain(text));
         return answer({
-          resources: found.resources.map((item) => ({
-            id: item.id,
-            displayName: plain(item.displayName),
-            description: plain(item.description),
-            collection: item.collectionName,
-            level: levelName(item.level),
-            page: hub.page(pages.resource(item.id)),
-          })),
-          collections: found.collections.map((item) => ({ id: item.id, name: plain(item.name), description: plain(item.description), resources: item.resources, page: hub.page(pages.collection(item.id)) })),
-          lenses: lenses.lenses.map((item) => ({ id: item.id, name: item.name, question: item.question, shows: item.shows, state: item.state, page: hub.page(pages.lens(item.id)) })),
+          resources: found.resources
+            .filter((item) => near(item.shared))
+            .slice(0, SEARCH_RESOURCES)
+            .map((item) => ({
+              id: item.id,
+              displayName: plain(item.displayName),
+              description: sentence(item.description),
+              collection: item.collectionName,
+              level: levelName(item.level),
+              page: hub.page(pages.resource(item.id)),
+            })),
+          collections: found.collections.slice(0, SEARCH_COLLECTIONS).map((item) => ({ id: item.id, name: plain(item.name), description: sentence(item.description), resources: item.resources, page: hub.page(pages.collection(item.id)) })),
+          lenses: lenses.lenses.slice(0, SEARCH_LENSES).map((item) => ({ id: item.id, name: item.name, question: item.question, shows: item.shows, state: item.state, page: hub.page(pages.lens(item.id)) })),
         });
       }),
   );
 
   /** A Resource as Claude and the MCP App read it: its card, its size, its Collection and what the User may do with it. */
   async function readResource(resourceId: string) {
-    const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
+    const resource = forClaude((await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`)).resource);
     const [storage, collection] = await Promise.all([
       hub
         .get<{ storage: Record<string, unknown> | null }>('query', `/resources/${enc(resourceId)}/storage`)
@@ -189,6 +206,67 @@ export function resourceTools(context: Context): void {
       mayPublish: permits.publish && collection !== null && user.groups.includes(collection.ownerUnit.id),
       page: hub.page(pages.resource(resource.id)),
       journey: resource.journey as Journey,
+    };
+  }
+
+  /**
+   * A Resource as querying needs it, next to its Summary (FR-CL-42): who it is, its Level and state, and its fields one line
+   * each, the Business Description of a field, else its description from dbt.
+   */
+  function leanOf(resource: Awaited<ReturnType<typeof readResource>>) {
+    const raw = resource as unknown as Record<string, unknown>;
+    const details = (raw.details ?? null) as { partition?: { field: string } | null; clusterBy?: string[] } | null;
+    const partition = details?.partition?.field ?? null;
+    const clusterBy = details?.clusterBy ?? [];
+    const leftOut = (raw.leftOut ?? []) as { name: string }[];
+    // For the Owner Unit and the Data Team, which fields colleagues do not see, and which they always see (TR-SR-54).
+    const sees = seesHidden(resource);
+    return {
+      id: resource.id,
+      key: resource.key,
+      fullName: raw.fullName as string | undefined,
+      displayName: resource.displayName,
+      levelName: resource.levelName,
+      published: resource.published,
+      deprecated: resource.deprecated,
+      deprecation: resource.deprecation,
+      collection: resource.collection ? { id: resource.collection.id, name: resource.collection.name, owner: resource.collection.owner } : null,
+      fields: resource.fields.map((field) => {
+        const cluster = clusterBy.indexOf(field.name);
+        return {
+          name: field.name,
+          type: field.dataType,
+          ...(field.name === partition ? { role: 'partition' } : cluster >= 0 ? { role: `cluster ${cluster + 1}` } : {}),
+          description: field.businessDescription || field.description,
+          ...visibilityOf(field, sees),
+        };
+      }),
+      ...visibleCount(resource),
+      ...(leftOut.length ? { leftOut: leftOut.filter((field) => !field.name.includes('.')).map((field) => field.name) } : {}),
+      // Its Notes in force, one line each with their Note Code, to read before querying it (FR-RC-47).
+      notes: (Array.isArray(resource.card.notes) ? (resource.card.notes as Note[]) : []).map(noteLine),
+      size: resource.storage?.size ?? null,
+      // Whether the User may change or publish it, so that Claude knows what to offer (FR-CL-07).
+      mayChange: resource.mayChange,
+      mayPublish: resource.mayPublish,
+      page: resource.page,
+    };
+  }
+
+  /**
+   * A Resource as the work of an Owner needs it (FR-CL-42): the card as data, with the texts as they are now to pass as
+   * before, without what has a tool of its own (the Owner Journey) or serves only the web app (the icon, the mappings).
+   */
+  function cardOf(resource: Awaited<ReturnType<typeof readResource>>) {
+    const raw = resource as unknown as Record<string, unknown>;
+    const rest = Object.fromEntries(Object.entries(raw).filter(([key]) => !['journey', 'typeState', 'exposures', 'nodeId'].includes(key)));
+    const details = (raw.details ?? null) as Record<string, unknown> | null;
+    const changed = (raw.descriptionChanges ?? []) as { field: string | null; at: string }[];
+    return {
+      ...rest,
+      collection: resource.collection ? { id: resource.collection.id, name: resource.collection.name, owner: resource.collection.owner, visibility: resource.collection.visibility } : null,
+      details: details ? Object.fromEntries(Object.entries(details).filter(([key]) => key !== 'mappings')) : null,
+      descriptionChanges: changed.map(({ field, at }) => ({ field, at })),
     };
   }
 
@@ -238,18 +316,23 @@ export function resourceTools(context: Context): void {
     {
       title: 'Read a Resource',
       description:
-        'The Summary of a Resource, the general instruction on it, first: everything Data Hub knows about it in the order to read it, each part with its weight (Read first, Before you query, When interpreting results, Context), among them the Q&A of its Owner and the Data Team. Then the Resource Card as data: the description of every field (the Business Description and the one from dbt, each marked), its grain, partition and cluster columns, size, Known Gaps and Key Fields. Read it before you query the Resource, and follow its weights.',
-      inputSchema: { id },
+        'The Summary of a Resource, the general instruction on it, first: everything Data Hub knows about it in the order to read it, each part with its weight (Read first, Before you query, When interpreting results, Context), among them the Q&A of its Owner and the Data Team. Then its fields, one line each: name, type, partition or cluster column, and its description. Its Notes in force are in the Summary, one line each with their Note Code: read them before you query, and read one in full with get_note. Read it before you query the Resource, and follow its weights. With describe true, for the work of an Owner, also the Resource Card as data: the texts as they are now, to pass as before, its Notes in force, and the description from dbt next to the Business Description of every field. For its Owner Unit and the Data Team, a field colleagues do not see carries hidden, with who hid it and when, and one that cannot be hidden carries locked, with why; visibleToColleagues counts the fields colleagues see. Never tell a colleague about fields they do not see.',
+      inputSchema: {
+        id,
+        describe: z.boolean().optional().describe('True when you will change what Data Hub keeps about it: adds the Resource Card as data.'),
+      },
       annotations: READ,
     },
-    ({ id: resourceId }) =>
+    ({ id: resourceId, describe }) =>
       attempt(async () => {
         const resource = await readResource(resourceId);
         const summary = await summaryOf(resource);
-        // The Summary first, as Markdown, so that Claude reads it as written; the card as data after it (FR-CL-25, DEC-CL-16).
+        // The Summary first, as Markdown, so that Claude reads it as written (FR-CL-25, DEC-CL-16); then what querying needs,
+        // or with describe the card as data for the work of an Owner (FR-CL-42).
+        const data = describe ? cardOf(resource) : leanOf(resource);
         return {
-          content: [{ type: 'text', text: `${stateNote(resource)}\n\n${summary.text}` }, { type: 'text', text: JSON.stringify(resource) }],
-          structuredContent: { summary: summary.text, ...resource },
+          content: [{ type: 'text', text: `${stateNote(resource)}\n\n${summary.text}` }, { type: 'text', text: JSON.stringify(data) }],
+          structuredContent: { summary: summary.text, ...data },
         };
       }),
   );
@@ -335,7 +418,13 @@ export function resourceTools(context: Context): void {
   const card = {
     businessDescription: z.string().max(4000).optional().describe('The Business Description of the table, next to the one from dbt, in Markdown.'),
     intendedUse: z.string().max(2000).optional().describe('What it is meant for, in Markdown (FR-RC-23).'),
-    pitfalls: z.string().max(2000).optional().describe('Where it trips people up, in Markdown (FR-RC-23).'),
+    pitfalls: z
+      .string()
+      .max(4000)
+      .optional()
+      .describe(
+        'Its pitfalls, one text in Markdown (DEC-RC-45): where it trips people up when they read it without knowing, each a way it is misread and what to do instead, such as a list. A pitfall stays true even when every row is right; what holds for some rows or fields only is a Note, written with add_note. An empty text removes them.',
+      ),
     reliableSince: reliableSinceSchema
       .nullable()
       .optional()
@@ -353,7 +442,7 @@ export function resourceTools(context: Context): void {
   const CARD_NAMES: Record<keyof typeof card, string> = {
     businessDescription: 'the Business Description',
     intendedUse: 'intended use',
-    pitfalls: 'pitfalls',
+    pitfalls: 'the pitfalls',
     reliableSince: 'Reliable since',
     dateField: 'its Date Field',
     keyFields: 'key fields',
@@ -377,7 +466,7 @@ export function resourceTools(context: Context): void {
       'update_resource_card',
       {
         title: 'Describe a Resource',
-        description: `Writes what Data Hub keeps about a Resource the User may describe: ${permits.card.map((key) => CARD_NAMES[key]).join(', ')}. Show the User what you will write first, and call this only once they agree. Pass in before the values you showed as they were.${permits.card.includes('reliableSince') ? ` ${RELIABLE}` : ''}`,
+        description: `Writes what Data Hub keeps about a Resource the User may describe: ${permits.card.map((key) => CARD_NAMES[key]).join(', ')}. Write it in English, whatever language the User speaks (FR-CL-43). Read the Resource with get_resource and describe true for the values as they are. Show the User what you will write first, and call this only once they agree. Pass in before the values you showed as they were.${permits.card.includes('reliableSince') ? ` ${RELIABLE}` : ''}`,
         inputSchema: {
           id,
           ...writable,
@@ -392,7 +481,8 @@ export function resourceTools(context: Context): void {
           if (before) {
             const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
             const now = (key: string) => resource.card[key];
-            const moved = Object.entries(before).filter(([key, value]) => JSON.stringify(comparable(key, now(key))) !== JSON.stringify(comparable(key, value)));
+            // Only what this tool writes is compared: Notes have tools of their own (DEC-RC-41).
+            const moved = Object.entries(before).filter(([key, value]) => key in writable && JSON.stringify(comparable(key, now(key))) !== JSON.stringify(comparable(key, value)));
             if (moved.length > 0) {
               return refusal(
                 `Changed since you showed it, by someone else: ${moved.map(([key]) => `${key} is now ${JSON.stringify(now(key) ?? null)}`).join('; ')}. Show the User the new text, and ask again before you write.`,
@@ -405,120 +495,88 @@ export function resourceTools(context: Context): void {
     );
   }
 
-  // The Known Gaps one at a time, each with its scope, through the routes of the web app: a gap keeps who added it
-  // when its text or scope changes (DEC-CL-20, FR-CL-34).
-  if (permits.gaps) {
-    interface Gap {
-      id: string;
-      text: string;
-      scope: GapScope | null;
-      addedBy?: string | null;
-      addedAt?: string | null;
-    }
-    const gapId = z.string().min(1).describe('The ID of the Known Gap, from card.knownGaps of get_resource.');
-    const scope = gapScopeSchema
-      .nullable()
-      .optional()
-      .describe(
-        'Where the gap holds, each part optional and combined as they apply: period {from, to} as YYYY-MM-DD, one side null when it is open, both the same day for one day, and dateField, optional, the date field it holds on when it is another than the Date Field of the Resource, such as when rows were loaded; fields, the fields that are empty or unreliable in it; rows, the rows it holds for: {field, is: "oneOf", values} or {field, is: "empty"}. Propose one from what you found in the data. null takes it away.',
-      );
-    const gapsOf = async (resourceId: string) => {
-      const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
-      return (resource.card.knownGaps ?? []) as Gap[];
-    };
-    const shown = (gap: Gap) => ({ text: gap.text, scope: gap.scope ?? null });
-    const TEST = 'A Known Gap is in the data itself: it would go away if the data were repaired. How the data is misread is a pitfall, written with update_resource_card.';
+  // The Notes of a Resource, one at a time: listed and read by whoever sees it, written for its Owner Unit and the Data Team (DEC-RC-41).
+  noteTools(context);
 
-    server.registerTool(
-      'add_known_gap',
-      {
-        title: 'Add a Known Gap',
-        description: `Adds one Known Gap to a Resource the User may describe: what is missing from its data, or holds only in part, and why, with the scope where it holds. ${TEST} Show the User the text and the scope first, and call this only once they agree.`,
-        inputSchema: { id, text: z.string().min(1).max(1000).describe('What is missing, or holds only in part, and why, in plain text.'), scope },
-        annotations: WRITE,
-      },
-      ({ id: resourceId, text, scope: where }) =>
-        attempt(async () => {
-          const { gap } = await hub.send<{ gap: Gap }>('catalogue', 'POST', `/resources/${enc(resourceId)}/gaps`, { text, ...(where === undefined ? {} : { scope: where }) });
-          return answer({ added: gap, page: hub.page(pages.resource(resourceId, 'gaps')) }, 'Added, with your name.');
-        }),
-    );
-
-    server.registerTool(
-      'change_known_gap',
-      {
-        title: 'Change a Known Gap',
-        description:
-          'Changes the text or the scope of one Known Gap of a Resource the User may describe; who added it stays. Leave out the text to keep it, the scope to keep it, or pass null to take the scope away. Show the User the change first, and call this only once they agree. Pass in before the gap as you showed it.',
-        inputSchema: {
-          id,
-          gap: gapId,
-          text: z.string().min(1).max(1000).optional().describe('Its new text; left out, it stays.'),
-          scope,
-          before: z.object({ text: z.string(), scope: z.unknown().optional() }).optional().describe('The gap as you showed it to the User, before the change.'),
-        },
-        annotations: WRITE,
-      },
-      ({ id: resourceId, gap: which, text, scope: where, before }) =>
-        attempt(async () => {
-          if (text === undefined && where === undefined) return refusal('Name a new text, a new scope, or both.');
-          const found = (await gapsOf(resourceId)).find((gap) => gap.id === which);
-          if (!found) return refusal('This Resource has no such Known Gap. Read it again with get_resource.');
-          if (before && JSON.stringify(shown(found)) !== JSON.stringify({ text: before.text, scope: before.scope ?? null })) {
-            return refusal(`Changed since you showed it, by someone else: it is now ${JSON.stringify(shown(found))}. Show the User the gap as it is, and ask again before you write.`);
-          }
-          const { gap } = await hub.send<{ gap: Gap }>('catalogue', 'PATCH', `/resources/${enc(resourceId)}/gaps/${enc(which)}`, { text: text ?? found.text, ...(where === undefined ? {} : { scope: where }) });
-          return answer({ changed: gap, page: hub.page(pages.resource(resourceId, 'gaps')) }, 'Changed; who added it stays.');
-        }),
-    );
-
-    server.registerTool(
-      'remove_known_gap',
-      {
-        title: 'Remove a Known Gap',
-        description: 'Removes one Known Gap of a Resource the User may describe. Ask the User first, and pass in before its text as you showed it.',
-        inputSchema: { id, gap: gapId, before: z.string().optional().describe('The text of the gap as you showed it to the User.') },
-        annotations: WRITE,
-      },
-      ({ id: resourceId, gap: which, before }) =>
-        attempt(async () => {
-          if (before !== undefined) {
-            const found = (await gapsOf(resourceId)).find((gap) => gap.id === which);
-            if (!found) return refusal('This Resource has no such Known Gap. Read it again with get_resource.');
-            if (found.text !== before) return refusal(`Changed since you showed it, by someone else: it now reads ${JSON.stringify(found.text)}. Show the User the gap as it is, and ask again.`);
-          }
-          await hub.send('catalogue', 'DELETE', `/resources/${enc(resourceId)}/gaps/${enc(which)}`);
-          return answer({ removed: which, page: hub.page(pages.resource(resourceId, 'gaps')) }, 'Removed.');
-        }),
-    );
-  }
-
-  if (permits.fields) {
+  // The Business Descriptions of fields, and whether colleagues see them, for who may write either (FR-RC-16, FR-RC-62).
+  const mayHideAny = permits.card.includes('keyFields');
+  if (permits.fields || mayHideAny) {
     server.registerTool(
       'describe_fields',
       {
         title: 'Describe the fields of a Resource',
-        description:
-          'Writes the Business Description of fields of a Resource the User may describe, next to their description from dbt; an empty text removes one. Show the User what you will write first, and call this only once they agree. Pass in before the texts you showed as they were.',
+        description: [
+          'Writes the Business Description of fields of a Resource the User may describe, next to their description from dbt, in English (FR-CL-43); an empty text removes one. Read the Resource with get_resource and describe true for the descriptions as they are. Show the User what you will write first, and call this only once they agree. Pass in before the texts you showed as they were.',
+          'For its Owner Unit and the Data Team, hidden true hides a field from every colleague outside them, and hidden false shows it again (FR-RC-55). Propose to hide a field only with why, such as a field empty in every row or a technical one, and never one get_resource marks locked: what the Resource stands on stays visible. A Key Field is hidden only with dropKeyFields, which takes it out of the Key Fields as well: say so to the User first.',
+        ].join(' '),
         inputSchema: {
           id,
-          fields: z.array(z.object({ name: z.string(), businessDescription: z.string().max(2000) })).min(1).max(1000),
-          before: z.array(z.object({ name: z.string(), businessDescription: z.string() })).optional().describe('The Business Descriptions as you showed them, before the change.'),
+          fields: z
+            .array(
+              z.object({
+                name: z.string(),
+                businessDescription: z.string().max(2000).optional(),
+                hidden: z.boolean().optional().describe('True hides the field from colleagues, false shows it again; left out, it stays as it is.'),
+              }),
+            )
+            .min(1)
+            .max(1000),
+          dropKeyFields: z.boolean().optional().describe('True when a Key Field is hidden, which then stops being one.'),
+          before: z
+            .array(z.object({ name: z.string(), businessDescription: z.string().optional(), hidden: z.boolean().optional() }))
+            .optional()
+            .describe('The Business Descriptions, and whether each was hidden, as you showed them, before the change.'),
         },
         annotations: WRITE,
       },
-      ({ id: resourceId, fields, before }) =>
+      ({ id: resourceId, fields, dropKeyFields, before }) =>
         attempt(async () => {
-          if (before) {
-            const { resource } = await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`);
-            const now = new Map(resource.fields.map((field) => [field.name, field.businessDescription]));
-            const moved = before.filter((field) => (now.get(field.name) ?? '') !== field.businessDescription);
+          const texts = fields.filter((field): field is typeof field & { businessDescription: string } => field.businessDescription !== undefined);
+          const visibility = fields.filter((field) => field.hidden !== undefined);
+          if (texts.length + visibility.length === 0) return refusal('Give each field a businessDescription, hidden, or both.');
+          if (texts.length > 0 && !permits.fields) return refusal('Your Permission group does not let you write the descriptions of fields.');
+          const needsRead = !!before || visibility.length > 0;
+          const resource = needsRead ? (await hub.get<{ resource: Detail }>('catalogue', `/resources/${enc(resourceId)}`)).resource : null;
+          if (resource && visibility.length > 0 && !(resource.canHideFields === true && seesHidden(resource))) {
+            return refusal('Your Permission group does not let you hide the fields of this Resource from colleagues.');
+          }
+          if (before && resource) {
+            const now = new Map(resource.fields.map((field) => [field.name, field]));
+            const moved = before.filter(
+              (field) =>
+                (field.businessDescription !== undefined && (now.get(field.name)?.businessDescription ?? '') !== field.businessDescription) ||
+                (field.hidden !== undefined && !!now.get(field.name)?.hidden !== field.hidden),
+            );
             if (moved.length > 0) {
-              return refusal(`Changed since you showed it, by someone else: ${moved.map((field) => `${field.name} is now ${JSON.stringify(now.get(field.name) ?? '')}`).join('; ')}. Show the User the new text, and ask again before you write.`);
+              const words = (name: string) => {
+                const field = now.get(name);
+                return `${name} is now ${JSON.stringify(field?.businessDescription ?? '')}${field ? `, ${field.hidden ? 'hidden from' : 'visible to'} colleagues` : ''}`;
+              };
+              return refusal(`Changed since you showed it, by someone else: ${moved.map((field) => words(field.name)).join('; ')}. Show the User what it is now, and ask again before you write.`);
             }
           }
-          await hub.send('catalogue', 'PUT', `/resources/${enc(resourceId)}/fields`, { fields });
-          return answer({ described: fields.map((field) => field.name), page: hub.page(pages.resource(resourceId)) }, 'Written.');
+          if (texts.length > 0) {
+            await hub.send('catalogue', 'PUT', `/resources/${enc(resourceId)}/fields`, { fields: texts.map(({ name, businessDescription }) => ({ name, businessDescription })) });
+          }
+          const hide = visibility.filter((field) => field.hidden).map((field) => field.name);
+          const show = visibility.filter((field) => !field.hidden).map((field) => field.name);
+          const written = { described: texts.map((field) => field.name), hidden: [] as string[], shown: [] as string[], page: hub.page(pages.resource(resourceId)) };
+          if (hide.length + show.length > 0) {
+            try {
+              await hub.send('catalogue', 'PUT', `/resources/${enc(resourceId)}/hidden-fields`, { hide, show, ...(dropKeyFields ? { dropKeyFields: true } : {}) });
+              Object.assign(written, { hidden: hide, shown: show });
+            } catch (error) {
+              // Nothing of the visibility is written when one field cannot be hidden: say which and why (DEC-RC-47).
+              if (!(error instanceof Refused) || error.code !== 'locked') throw error;
+              const locked = (error.body.fields ?? []) as { field: string; locked: LockReason[] }[];
+              const why = locked.map((one) => `${one.field} (${one.locked.map(lockWords).join(', ')})`).join('; ');
+              return answer(
+                { ...written, notHidden: locked.map((one) => one.field) },
+                `${texts.length > 0 ? 'The descriptions are written. ' : ''}Nothing was hidden or shown: always visible, ${why}.${locked.some((one) => one.locked.every((lock) => lock.reason === 'keyField')) ? ' A Key Field is hidden only with dropKeyFields, which takes it out of the Key Fields: ask the User first.' : ''}`,
+              );
+            }
+          }
+          return answer(written, 'Written.');
         }),
     );
   }
@@ -604,7 +662,10 @@ export function resourceTools(context: Context): void {
                 : !ready
                   ? `It is not ready to publish: still open, ${checks.open.map((step) => `${step.name} (${step.what})`).join('; ')}. Do not ask the User to publish: take them through these steps with guide_owner_journey first (DEC-CL-17).`
                   : `The publication is shown to the User, with the whole card read back. Only they can publish it, by ticking the declaration in the window; you cannot. If they see no window, they publish it on its page: ${resource.page}`;
-          return answer({ view: 'publish', resource, ready, checks }, note);
+          // The pitfalls read back as one text, the Notes in force one line each, with their Note Code (DEC-RC-45).
+          const pitfalls = typeof resource.card.pitfalls === 'string' ? resource.card.pitfalls : '';
+          const notes = (Array.isArray(resource.card.notes) ? (resource.card.notes as Note[]) : []).map(noteLine);
+          return answer({ view: 'publish', resource, ready, checks, readBack: { pitfalls, notes } }, note);
         }),
     );
 

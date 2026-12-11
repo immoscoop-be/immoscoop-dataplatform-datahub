@@ -108,6 +108,167 @@ export const LOG_CATALOGUE = {
       nl: 'Known Gap verwijderd door {actor}: {gap}',
     },
   },
+  'RES-014': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall'],
+    text: {
+      en: 'Pitfall added by {actor}: {pitfall}',
+      nl: 'Pitfall toegevoegd door {actor}: {pitfall}',
+    },
+  },
+  'RES-015': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall'],
+    text: {
+      en: 'Pitfall changed by {actor}: {pitfall}',
+      nl: 'Pitfall gewijzigd door {actor}: {pitfall}',
+    },
+  },
+  'RES-016': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall'],
+    text: {
+      en: 'Pitfall removed by {actor}: {pitfall}',
+      nl: 'Pitfall verwijderd door {actor}: {pitfall}',
+    },
+  },
+  'RES-017': {
+    about: 'resource',
+    parameters: ['actor', 'gap', 'probe', 'field'],
+    text: {
+      en: 'Known Gap dropped, its result of the EDA read as Expected by {actor}: {gap}',
+      nl: 'Known Gap weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {gap}',
+    },
+  },
+  'RES-018': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall', 'probe', 'field'],
+    text: {
+      en: 'Pitfall dropped, its result of the EDA read as Expected by {actor}: {pitfall}',
+      nl: 'Pitfall weggevallen, zijn resultaat van de EDA als Verwacht gelezen door {actor}: {pitfall}',
+    },
+  },
+  'RES-019': {
+    about: 'resource',
+    parameters: ['actor', 'gap', 'probe', 'field'],
+    text: {
+      en: 'Known Gap dropped, its field taken out of the EDA-Probe by {actor}: {gap}',
+      nl: 'Known Gap weggevallen, zijn veld uit de EDA-Probe gehaald door {actor}: {gap}',
+    },
+  },
+  'RES-020': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall', 'probe', 'field'],
+    text: {
+      en: 'Pitfall dropped, its field taken out of the EDA-Probe by {actor}: {pitfall}',
+      nl: 'Pitfall weggevallen, zijn veld uit de EDA-Probe gehaald door {actor}: {pitfall}',
+    },
+  },
+  'RES-021': {
+    about: 'resource',
+    parameters: ['actor', 'gap', 'probe', 'field'],
+    text: {
+      en: 'Known Gap marked as an issue, its result of the EDA read as A problem by {actor}: {gap}',
+      nl: 'Known Gap als issue gemarkeerd, zijn resultaat van de EDA als Een probleem gelezen door {actor}: {gap}',
+    },
+  },
+  'RES-022': {
+    about: 'resource',
+    parameters: ['actor', 'gap', 'probe', 'field'],
+    text: {
+      en: 'Known Gap no longer an issue, its result of the EDA read as Known by {actor}: {gap}',
+      nl: 'Known Gap niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {gap}',
+    },
+  },
+  'RES-023': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall', 'probe', 'field'],
+    text: {
+      en: 'Pitfall marked as an issue, its result of the EDA read as A problem by {actor}: {pitfall}',
+      nl: 'Pitfall als issue gemarkeerd, zijn resultaat van de EDA als Een probleem gelezen door {actor}: {pitfall}',
+    },
+  },
+  'RES-024': {
+    about: 'resource',
+    parameters: ['actor', 'pitfall', 'probe', 'field'],
+    text: {
+      en: 'Pitfall no longer an issue, its result of the EDA read as Known by {actor}: {pitfall}',
+      nl: 'Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall}',
+    },
+  },
+  // Hidden Fields (TR-SR-52): `reason` is empty when a person chose, else why Data Hub did, such as a field that got a
+  // role (`grain`, `dateField`, `role`, `mapped`, `keyField`); `actor` is empty when Data Hub did it.
+  'RES-025': {
+    about: 'resource',
+    parameters: ['actor', 'fields', 'reason'],
+    text: {
+      en: 'Hidden for colleagues by {actor}: {fields}',
+      nl: "Verborgen voor collega's door {actor}: {fields}",
+    },
+  },
+  'RES-026': {
+    about: 'resource',
+    parameters: ['actor', 'fields', 'reason'],
+    text: {
+      en: 'Visible to colleagues again, by {actor}: {fields}',
+      nl: "Weer zichtbaar voor collega's, door {actor}: {fields}",
+    },
+  },
+  'NTE-001': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title', 'origin'],
+    text: {
+      en: '{code} added by {actor}{origin, select, claude { through Claude} eda { from the EDA} other {}}: {title}',
+      nl: '{code} toegevoegd door {actor}{origin, select, claude { via Claude} eda { vanuit de EDA} other {}}: {title}',
+    },
+  },
+  'NTE-002': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} changed by {actor}: {title}', nl: '{code} gewijzigd door {actor}: {title}' },
+  },
+  'NTE-003': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} marked fixed by {actor}: {title}', nl: '{code} als opgelost gemarkeerd door {actor}: {title}' },
+  },
+  'NTE-004': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: "{code} marked won't fix by {actor}: {title}", nl: '{code} als niet op te lossen gemarkeerd door {actor}: {title}' },
+  },
+  'NTE-005': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} closed by {actor}: {title}', nl: '{code} gesloten door {actor}: {title}' },
+  },
+  'NTE-006': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} opened again by {actor}: {title}', nl: '{code} opnieuw geopend door {actor}: {title}' },
+  },
+  'NTE-007': {
+    about: 'resource',
+    parameters: ['code', 'actor', 'title'],
+    text: { en: '{code} removed by {actor}: {title}', nl: '{code} verwijderd door {actor}: {title}' },
+  },
+  'NTE-008': {
+    about: 'resource',
+    parameters: ['code', 'from', 'title'],
+    text: {
+      en: '{code} made from {from, select, knownGap {a Known Gap} pitfall {a pitfall} other {{from}}} with the move to Notes: {title}',
+      nl: '{code} gemaakt van {from, select, knownGap {een Known Gap} pitfall {een pitfall} other {{from}}} bij de overgang naar Notes: {title}',
+    },
+  },
+  'NTE-009': {
+    about: 'resource',
+    // The fields of its conditions that left the Resource, joined by a comma (DEC-UX-425).
+    parameters: ['code', 'fields', 'title'],
+    text: {
+      en: '{code} removed by Data Hub, as {fields} left the Resource: {title}',
+      nl: '{code} verwijderd door Data Hub, omdat de Resource {fields} verloor: {title}',
+    },
+  },
   'COL-001': {
     about: 'collection',
     parameters: ['actor', 'name', 'ownerUnit', 'visibility'],
@@ -294,8 +455,12 @@ export const LOG_CATALOGUE = {
   },
   'BRK-001': {
     about: 'output',
-    parameters: ['missing', 'run'],
-    text: { en: 'Broken: {missing} no longer exists', nl: 'Broken: {missing} bestaat niet meer' },
+    // A Hidden Field is no longer there for who does not see it (TR-SR-53): who hid it, and when.
+    parameters: ['missing', 'run', 'hidden', 'hiddenBy', 'hiddenAt'],
+    text: {
+      en: 'Broken: {hidden, select, yes {{missing} is a Hidden Field since {hiddenAt}, hidden by {hiddenBy}} other {{missing} no longer exists}}',
+      nl: 'Broken: {hidden, select, yes {{missing} is een Hidden Field sinds {hiddenAt}, verborgen door {hiddenBy}} other {{missing} bestaat niet meer}}',
+    },
   },
   'BRK-002': {
     about: 'output',

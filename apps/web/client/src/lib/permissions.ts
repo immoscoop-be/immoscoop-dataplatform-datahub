@@ -5,6 +5,7 @@ import {
   PERMISSION_KEYS,
   PERMISSIONS,
   permissionValue,
+  rangesOf,
   reach,
   sees,
   type PermissionKey,
@@ -24,7 +25,7 @@ import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
  * and what changes for a User between two Permission groups (FR-PL-07).
  */
 
-export { can, canWith, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSIONS, permissionValue, reach, sees };
+export { can, canWith, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSIONS, permissionValue, rangesOf, reach, sees };
 export type { PermissionKey, PermissionPart, Permissions, PermissionSetting, PermissionValue, ValueSpec };
 
 /** The tools of Admin a User may open, by the option of `admin.open` that names them. */

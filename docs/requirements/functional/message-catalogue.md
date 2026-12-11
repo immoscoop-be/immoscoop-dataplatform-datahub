@@ -27,10 +27,10 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 
 | From ↓ to → | User | Owner | Data Team |
 | --- | --- | --- | --- |
-| User | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-04](#msg-cnv-04), [MSG-CNV-07](#msg-cnv-07) | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-LRN-01](#msg-lrn-01) | [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-LEN-01](#msg-len-01), [MSG-QRY-01](#msg-qry-01) |
+| User | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-04](#msg-cnv-04), [MSG-CNV-07](#msg-cnv-07) | [MSG-CNV-01](#msg-cnv-01), [MSG-CNV-02](#msg-cnv-02), [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12), [MSG-LRN-01](#msg-lrn-01) | [MSG-CNV-03](#msg-cnv-03), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12), [MSG-LEN-01](#msg-len-01), [MSG-QRY-01](#msg-qry-01) |
 | Owner | [MSG-RES-07](#msg-res-07) | – | – |
 | Data Team | [MSG-CNV-05](#msg-cnv-05) | – | – |
-| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
+| Data Hub | [MSG-CNV-06](#msg-cnv-06), [MSG-RES-11](#msg-res-11), [MSG-RES-13](#msg-res-13), [MSG-LEN-02](#msg-len-02), [MSG-LEN-06](#msg-len-06), [MSG-KEY-01](#msg-key-01), [MSG-KEY-02](#msg-key-02), [MSG-KEY-03](#msg-key-03), [MSG-USR-01](#msg-usr-01), [MSG-QRY-03](#msg-qry-03), [MSG-QRY-04](#msg-qry-04), [MSG-QRY-05](#msg-qry-05) | [MSG-RES-02](#msg-res-02), [MSG-RES-03](#msg-res-03), [MSG-RES-04](#msg-res-04), [MSG-RES-05](#msg-res-05), [MSG-RES-06](#msg-res-06), [MSG-RES-08](#msg-res-08), [MSG-RES-14](#msg-res-14), [MSG-LEN-03](#msg-len-03), [MSG-LEN-04](#msg-len-04), [MSG-LEN-05](#msg-len-05), [MSG-QRY-02](#msg-qry-02), [MSG-RPT-01](#msg-rpt-01) | [MSG-COL-01](#msg-col-01), [MSG-RES-01](#msg-res-01), [MSG-RES-09](#msg-res-09), [MSG-LEN-03](#msg-len-03), [MSG-USR-02](#msg-usr-02), [MSG-USR-03](#msg-usr-03) |
 
 ## Overview
 
@@ -55,14 +55,18 @@ Every type of Message, by who sends it and which of the actors receive it. Data 
 | [MSG-RES-09](#msg-res-09) | A field of its model type is gone | Resource | Data Hub → Data Team | Something to do | Named: 2.3.6 | Implemented |
 | [MSG-RES-10](#msg-res-10) | A description from dbt seems wrong | Resource | User → Data Team and Owner | A decision | By the writer | Implemented |
 | [MSG-RES-11](#msg-res-11) | A reported description was corrected in dbt | Resource | Data Hub → its writer and who joined it | Nothing | Proposed: K2.4 | Implemented |
+| [MSG-RES-12](#msg-res-12) | A list of an Entity is asked for | Resource | User → Data Team and Owner | A decision | By the writer | Implemented |
+| [MSG-RES-13](#msg-res-13) | A list asked for is there | Resource | Data Hub → its writer | Nothing | Proposed: 3.1.1 | Implemented |
+| [MSG-RES-14](#msg-res-14) | Notes removed as their field left | Resource | Data Hub → Owner | Nothing | Proposed: K5.3 | Implemented |
 | [MSG-LEN-01](#msg-len-01) | Request to accept a very large Lens | Lens | User → Data Team | A decision | By the writer | Implemented |
 | [MSG-LEN-02](#msg-len-02) | A Lens grew into large | Lens | Data Hub → its author | Nothing | Named: K5.6 | Implemented |
 | [MSG-LEN-03](#msg-len-03) | A Lens grew into very large | Lens | Data Hub → Data Team and Owner | A decision | Named: K5.6 | Implemented |
 | [MSG-LEN-04](#msg-len-04) | A Lens on your Resource became public | Lens | Data Hub → Owners of its Resources | Nothing | Proposed: 4.5.1 | Proposed |
 | [MSG-LEN-05](#msg-len-05) | A Lens is Broken | Lens | Data Hub → Owner | Something to do | Named: K5.7 | Implemented |
 | [MSG-LEN-06](#msg-len-06) | A Lens was deleted | Lens | Data Hub → who used the Lens lately | Nothing | Named: K5.8 | Implemented |
-| [MSG-KEY-01](#msg-key-01) | An Excel key expires within a month | Excel key | Data Hub → its author | Nothing | Named: K5.9 | Implemented |
+| [MSG-KEY-01](#msg-key-01) | An Excel key expires within a month | Excel key | Data Hub → its author | Nothing | Named: K5.9 | Withdrawn |
 | [MSG-KEY-02](#msg-key-02) | The Data Team revoked an Excel key | Excel key | Data Hub → its author | Nothing | Named: K5.9 | Implemented |
+| [MSG-KEY-03](#msg-key-03) | Excel keys end soon | User | Data Hub → its author | Nothing | Named: K5.9 | Implemented |
 | [MSG-USR-01](#msg-usr-01) | A User was moved to another Permission group | User | Data Hub → its author | Nothing | Named: K5.10 | Implemented |
 | [MSG-USR-02](#msg-usr-02) | A member of the Data Team got Admin back | User | Data Hub → Data Team | Nothing | Named: K5.10 | Implemented |
 | [MSG-USR-03](#msg-usr-03) | A new User signed in for the first time | User | Data Hub → Data Team | Nothing | Named: K5.10 | Implemented |
@@ -417,9 +421,9 @@ Template, English, laid out:
 | Kind | decision |
 | About | Resource, Lens or query |
 | From → to | Data Team → its writer, who joined it and its author |
-| When | A member of the Data Team accepts or refuses a Request ([MSG-LEN-01](#msg-len-01), [MSG-LEN-03](#msg-len-03), [MSG-QRY-01](#msg-qry-01), [MSG-RES-10](#msg-res-10)). The decision is its reply. |
+| When | A member of the Data Team accepts or refuses a Request ([MSG-LEN-01](#msg-len-01), [MSG-LEN-03](#msg-len-03), [MSG-QRY-01](#msg-qry-01), [MSG-RES-10](#msg-res-10), [MSG-RES-12](#msg-res-12)). The decision is its reply. |
 | Status | Implemented |
-| Comes from | [FR-CV-08](14-conversations.md#fr-cv-08), [FR-LE-09](09-lenses.md#fr-le-09), [DEC-SR-29](04-stacks-and-resources.md#dec-sr-29), [DEC-SR-36](04-stacks-and-resources.md#dec-sr-36), [FR-CV-17](14-conversations.md#fr-cv-17) |
+| Comes from | [FR-CV-08](14-conversations.md#fr-cv-08), [FR-LE-09](09-lenses.md#fr-le-09), [DEC-SR-29](04-stacks-and-resources.md#dec-sr-29), [DEC-SR-36](04-stacks-and-resources.md#dec-sr-36), [FR-CV-17](14-conversations.md#fr-cv-17), [DEC-ED-60](15-eda.md#dec-ed-60) |
 
 **What it asks:** Nothing. It tells the writer of the Request, and who joined it, the decision; a refused Lens or query is theirs to change.
 
@@ -468,6 +472,7 @@ Dirk Vos accepted the request on the lens Credit funnel by region.
 | --- | --- | --- |
 | `outcome` | choice: `accepted`, `refused` | The decision |
 | `text` | text, optional | The reason; needed for a refusal |
+| `about` | choice: `description`, `list`, optional | What a Request on a Resource asked: a description from dbt corrected ([MSG-RES-10](#msg-res-10)), or a list of an Entity ([MSG-RES-12](#msg-res-12)) |
 
 Template, Dutch, plain:
 
@@ -483,7 +488,7 @@ Template, Dutch, laid out:
 
 > {text}
 
-{outcome, select, accepted {{subjectKind, select, lens {De lens is gepubliceerd.} resource {De beschrijving wordt aangepast in dbt.} other {De query mag draaien.}}} other {{subjectKind, select, lens {De lens blijft ongepubliceerd: pas hem aan en stuur hem opnieuw.} resource {De beschrijving blijft zoals ze is.} other {De query draait niet: laat hem minder lezen en draai hem opnieuw.}}}}
+{outcome, select, accepted {{subjectKind, select, lens {De lens is gepubliceerd.} resource {{about, select, list {Het datateam voegt een lijst toe of zet er een voor de aanvrager open; Data Hub sluit de aanvraag zodra ze er is.} other {De beschrijving wordt aangepast in dbt.}}} other {De query mag draaien.}}} other {{subjectKind, select, lens {De lens blijft ongepubliceerd: pas hem aan en stuur hem opnieuw.} resource {{about, select, list {Er komt geen lijst: het veld blijft buiten de EDA-Probe.} other {De beschrijving blijft zoals ze is.}}} other {De query draait niet: laat hem minder lezen en draai hem opnieuw.}}}}
 ```
 
 Template, English, plain:
@@ -500,7 +505,7 @@ Template, English, laid out:
 
 > {text}
 
-{outcome, select, accepted {{subjectKind, select, lens {The lens is published.} resource {The description is to be corrected in dbt.} other {The query may run.}}} other {{subjectKind, select, lens {The lens stays unpublished: change it and send it again.} resource {The description stays as it is.} other {The query does not run: make it read less and run it again.}}}}
+{outcome, select, accepted {{subjectKind, select, lens {The lens is published.} resource {{about, select, list {The data team adds a list or opens one to its writer; Data Hub closes the request once it is there.} other {The description is to be corrected in dbt.}}} other {The query may run.}}} other {{subjectKind, select, lens {The lens stays unpublished: change it and send it again.} resource {{about, select, list {No list comes: the field stays out of the EDA-Probe.} other {The description stays as it is.}}} other {The query does not run: make it read less and run it again.}}}}
 ```
 
 </details>
@@ -656,7 +661,7 @@ An Claes of credit-team tells you that Weekly lead volume changed: lead_count re
 | `group` | group | The Owner Unit the writer is in |
 | `changes` | list | The fields that changed, filled in from the warning |
 | `changes[].field` | name | The field, by its name now |
-| `changes[].change` | choice: `added`, `removed`, `renamed`, `retyped` | What happened to it |
+| `changes[].change` | choice: `added`, `addedHidden`, `removed`, `renamed`, `retyped` | What happened to it; a field added that arrived hidden for colleagues is addedHidden ([FR-RC-57](05-resource-card.md#fr-rc-57)) |
 | `changes[].old` | name, optional | Its former name, or its former type |
 | `changes[].new` | name, optional | Its new type |
 
@@ -701,25 +706,25 @@ Template, English, laid out:
 One item of `changes`, Dutch, plain:
 
 ```text
-{field} {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}
+{field} {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}
 ```
 
 One item of `changes`, Dutch, laid out:
 
 ```markdown
-- `{field}`: {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}
+- `{field}`: {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's tot je het toont bij Kolommen} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}
 ```
 
 One item of `changes`, English, plain:
 
 ```text
-{field} {change, select, added {added} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}
+{field} {change, select, added {added} addedHidden {added, hidden for colleagues} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}
 ```
 
 One item of `changes`, English, laid out:
 
 ```markdown
-- `{field}`: {change, select, added {added} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}
+- `{field}`: {change, select, added {added} addedHidden {added, hidden for colleagues until you show it on Columns} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}
 ```
 
 </details>
@@ -839,6 +844,115 @@ Template, English, laid out:
 **What it should say:** {should}
 
 The data team accepts it, to correct the description in dbt, or refuses it with why. Until then, everyone sees at the description that it is reported.
+```
+
+</details>
+
+<a id="msg-res-12"></a>
+
+### MSG-RES-12 · A list of an Entity is asked for
+
+| | |
+| --- | --- |
+| Kind | Request |
+| About | Resource |
+| From → to | User → Data Team and Owner |
+| When | On Relationships hold, a field mapped to an Entity finds no Resource that lists that Entity among those its User may see, and the User presses Ask the Data Team and sends the form ([DEC-ED-60](15-eda.md#dec-ed-60), [FR-ED-26](15-eda.md#fr-ed-26)). |
+| How many | One per writer, Resource and identity while it is open, waiting or accepted: sending again gives that one back. |
+| Status | Implemented |
+| Comes from | [FR-ED-26](15-eda.md#fr-ed-26), [DEC-ED-60](15-eda.md#dec-ed-60) |
+
+**What it asks:** A decision, of the Data Team. A member of the Data Team adds a Resource that lists the Entity to a Collection, or has the Owner of one let the writer see it, and accepts; or refuses, with why, when none exists. The Owner of the Resource is told, and asked nothing ([DEC-ED-60](15-eda.md#dec-ed-60)).
+
+**How it ends:** The decision is its reply ([MSG-CNV-05](#msg-cnv-05)), which notifies its writer. Once a Resource that lists the Entity is there for its writer, while it waits or once accepted, Data Hub closes it itself ([MSG-RES-13](#msg-res-13)); until then the field stays out of the run, not covered. It starts `waiting` and ends `accepted`, `refused` or `listed`.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| Open in context · *Openen in context* | The page of the Resource, with the Request in a floating window over it ([FR-CV-09](14-conversations.md#fr-cv-09)) | every recipient |
+| Accept · *Aanvaarden* | Decides in the floating window: a list is added or opened to its writer | Data Team |
+| Refuse · *Weigeren* | Decides in the floating window, after a reason, which is needed for a refusal: no list comes | Data Team |
+
+**Learning Card:** By the writer. Its writer says what the EDA needs; Data Hub fills it in from the field and its mapping, and the Data Team can add a card to its answer.
+
+**Dutch, laid out**, with the example:
+
+> **An Claes vraagt het datateam een lijst van `office`**
+>
+> > The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?
+>
+> - Relationships hold legt `office_id` van Credit leads, gekoppeld aan `office.officeId`, naast een resource met één rij per `office`: An Claes ziet er geen.
+>
+> Het datateam antwoordt met wat het deed: een lijst toegevoegd, er een opengezet voor wie ze vroeg, of dat er geen bestaat. Data Hub sluit de aanvraag zelf zodra er een lijst van `office` is voor wie ze vroeg.
+
+**Dutch, plain:**
+
+```text
+An Claes vraagt het datateam een lijst van office, om office_id van Credit leads mee te vergelijken.
+“The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?”
+```
+
+**English, laid out**, with the example:
+
+> **An Claes asks the data team for a list of `office`**
+>
+> > The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?
+>
+> - Relationships hold matches `office_id` of Credit leads, mapped to `office.officeId`, against a resource with one row per `office`: An Claes sees none.
+>
+> The data team answers with what it did: a list added, one opened to who asked, or that none exists. Data Hub closes the request itself once a list of `office` is there for who asked.
+
+**English, plain:**
+
+```text
+An Claes asks the data team for a list of office, to match office_id of Credit leads against.
+“The EDA of Credit leads needs a list of office to match office_id against: a resource with one row per office.officeId. I see none. Can one be added to a collection, or opened to me?”
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `field` | name | The field of the Resource that Relationships hold matches against a list |
+| `identity` | name | What the field is mapped to, as entity.identifier, such as office.officeId |
+| `entity` | name | The Entity of that identity, such as office: the rows of the list asked for |
+
+Template, Dutch, plain:
+
+```text
+{writer} vraagt het datateam een lijst van {entity}, om {field} van {subject} mee te vergelijken.
+“{text}”
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**{writer} vraagt het datateam een lijst van `{entity}`**
+
+> {text}
+
+- Relationships hold legt `{field}` van {subject}, gekoppeld aan `{identity}`, naast een resource met één rij per `{entity}`: {writer} ziet er geen.
+
+Het datateam antwoordt met wat het deed: een lijst toegevoegd, er een opengezet voor wie ze vroeg, of dat er geen bestaat. Data Hub sluit de aanvraag zelf zodra er een lijst van `{entity}` is voor wie ze vroeg.
+```
+
+Template, English, plain:
+
+```text
+{writer} asks the data team for a list of {entity}, to match {field} of {subject} against.
+“{text}”
+```
+
+Template, English, laid out:
+
+```markdown
+**{writer} asks the data team for a list of `{entity}`**
+
+> {text}
+
+- Relationships hold matches `{field}` of {subject}, mapped to `{identity}`, against a resource with one row per `{entity}`: {writer} sees none.
+
+The data team answers with what it did: a list added, one opened to who asked, or that none exists. Data Hub closes the request itself once a list of `{entity}` is there for who asked.
 ```
 
 </details>
@@ -1631,7 +1745,7 @@ One item of `changes`, English, laid out:
 | `count` | count | How many fields changed |
 | `changes` | list | Every field that changed |
 | `changes[].field` | name | The field, by its name now |
-| `changes[].change` | choice: `added`, `removed`, `renamed`, `retyped` | What happened to it |
+| `changes[].change` | choice: `added`, `addedHidden`, `removed`, `renamed`, `retyped` | What happened to it; a field added that arrived hidden for colleagues is addedHidden ([FR-RC-57](05-resource-card.md#fr-rc-57)) |
 | `changes[].old` | name, optional | Its former name, or its former type |
 | `changes[].new` | name, optional | Its new type |
 
@@ -1670,25 +1784,25 @@ Everyone who sees the resource sees a warning with what changed, until you or th
 One item of `changes`, Dutch, plain:
 
 ```text
-{field} {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}
+{field} {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's} removed {verwijderd} renamed {hernoemd, was {old}} other {van type {old} naar {new}}}
 ```
 
 One item of `changes`, Dutch, laid out:
 
 ```markdown
-- `{field}`: {change, select, added {toegevoegd} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}
+- `{field}`: {change, select, added {toegevoegd} addedHidden {toegevoegd, verborgen voor collega's tot je het toont bij Kolommen} removed {verwijderd} renamed {hernoemd; het heette `{old}`} other {het type veranderde van `{old}` naar `{new}`}}
 ```
 
 One item of `changes`, English, plain:
 
 ```text
-{field} {change, select, added {added} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}
+{field} {change, select, added {added} addedHidden {added, hidden for colleagues} removed {removed} renamed {renamed, was {old}} other {retyped from {old} to {new}}}
 ```
 
 One item of `changes`, English, laid out:
 
 ```markdown
-- `{field}`: {change, select, added {added} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}
+- `{field}`: {change, select, added {added} addedHidden {added, hidden for colleagues until you show it on Columns} removed {removed} renamed {renamed; it was `{old}`} other {its type changed from `{old}` to `{new}`}}
 ```
 
 </details>
@@ -2288,6 +2402,232 @@ The dbt run of {run} changed the description that was reported as wrong. Data Hu
 
 </details>
 
+<a id="msg-res-13"></a>
+
+### MSG-RES-13 · A list asked for is there
+
+| | |
+| --- | --- |
+| Kind | Data Hub |
+| About | Resource |
+| From → to | Data Hub → its writer |
+| When | A Resource that lists the Entity a Request asked a list of ([MSG-RES-12](#msg-res-12)) is there for its writer, while it waits or once it was accepted: Data Hub finds it when its writer opens their Messages, or reads the lists of Relationships hold ([DEC-ED-60](15-eda.md#dec-ed-60)). |
+| How many | One per Request: its last reply, which closes it. |
+| Status | Implemented |
+| Comes from | [FR-ED-26](15-eda.md#fr-ed-26), [DEC-ED-60](15-eda.md#dec-ed-60) |
+
+**What it asks:** Nothing. It tells who sent the Request that a list is there; the field runs on Relationships hold with Run again.
+
+**How it ends:** When it is read.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| Open in context · *Openen in context* | The page of its object as it is, with the Message in a floating window over it ([FR-CV-09](14-conversations.md#fr-cv-09)) | every recipient |
+
+**Learning Card:** Proposed: **3.1.1 Entities and relations**. A list of an Entity is a Resource whose rows are that Entity, which a field relates to; the card explains Entities and the relations between them.
+
+**Dutch, laid out**, with the example:
+
+> **Er is een lijst van `office` voor je**
+>
+> Offices heeft één rij per `office.officeId`. Data Hub sloot je aanvraag daarmee.
+>
+> `office_id` van Credit leads loopt mee met Opnieuw uitvoeren op Relationships hold.
+
+**Dutch, plain:**
+
+```text
+Er is een lijst van office voor je: Offices. Relationships hold kan office_id van Credit leads er nu mee vergelijken.
+```
+
+**English, laid out**, with the example:
+
+> **A list of `office` is there for you**
+>
+> Offices has one row per `office.officeId`. Data Hub closed your request with it.
+>
+> `office_id` of Credit leads runs with Run again on Relationships hold.
+
+**English, plain:**
+
+```text
+A list of office is there for you: Offices. Relationships hold can now match office_id of Credit leads against it.
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `field` | name | The field of the Resource that Relationships hold matches against a list |
+| `identity` | name | What the field is mapped to, as entity.identifier |
+| `entity` | name | The Entity of that identity |
+| `list` | name | The Display Name of a Resource that lists it, which its writer sees |
+
+Template, Dutch, plain:
+
+```text
+Er is een lijst van {entity} voor je: {list}. Relationships hold kan {field} van {subject} er nu mee vergelijken.
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**Er is een lijst van `{entity}` voor je**
+
+{list} heeft één rij per `{identity}`. Data Hub sloot je aanvraag daarmee.
+
+`{field}` van {subject} loopt mee met Opnieuw uitvoeren op Relationships hold.
+```
+
+Template, English, plain:
+
+```text
+A list of {entity} is there for you: {list}. Relationships hold can now match {field} of {subject} against it.
+```
+
+Template, English, laid out:
+
+```markdown
+**A list of `{entity}` is there for you**
+
+{list} has one row per `{identity}`. Data Hub closed your request with it.
+
+`{field}` of {subject} runs with Run again on Relationships hold.
+```
+
+</details>
+
+<a id="msg-res-14"></a>
+
+### MSG-RES-14 · Notes removed as their field left
+
+| | |
+| --- | --- |
+| Kind | Data Hub |
+| About | Resource |
+| From → to | Data Hub → Owner |
+| When | An Artifact Set leaves a Resource in a Collection without a field that a condition of one of its Notes in force names, and Data Hub removes those Notes ([DEC-UX-425](../../design/principles.md#dec-ux-425), [FR-RC-54](05-resource-card.md#fr-rc-54)). |
+| How many | One per Resource and Artifact Set that removed Notes; it names every Note removed. |
+| Status | Implemented |
+| Comes from | [FR-RC-54](05-resource-card.md#fr-rc-54), [DEC-UX-425](../../design/principles.md#dec-ux-425) |
+
+**What it asks:** Nothing. It tells the Owner Unit which Notes Data Hub removed and why; a Note that still holds is written anew ([DEC-UX-425](../../design/principles.md#dec-ux-425)).
+
+**How it ends:** When it is read; a removed Note is never opened again.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| Open the resource · *Resource openen* | The page of the Resource | every recipient |
+
+**Learning Card:** Proposed: **K5.3 The Known Gaps of a Resource**. The Notes took the place of the Known Gaps ([DEC-RC-42](05-resource-card.md#dec-rc-42)): the card explains why what is known about the rows of a Resource is written down, and where it shows.
+
+**Dutch, laid out**, with the example:
+
+> **Data Hub verwijderde een note van Weekly lead volume**
+>
+> Bij de dbt-run van 5 december 2026 had de resource geen veld meer dat een voorwaarde van deze note noemt:
+>
+> - `GAP-142` op `lead_source`: No source for fair leads before 2025.
+>
+> Een verwijderde note blijft in de geschiedenis, met haar code, die voorgoed bezet blijft; ze wordt nooit opnieuw geopend. Geldt een note nog, bijvoorbeeld voor een veld dat hernoemd werd? Schrijf ze dan opnieuw.
+
+**Dutch, plain:**
+
+```text
+Data Hub verwijderde een note van Weekly lead volume, omdat de resource een veld van haar voorwaarden verloor: GAP-142 op lead_source: No source for fair leads before 2025.
+```
+
+**English, laid out**, with the example:
+
+> **Data Hub removed a note of Weekly lead volume**
+>
+> At the dbt run of 5 December 2026, the resource no longer had a field that a condition of this note names:
+>
+> - `GAP-142` on `lead_source`: No source for fair leads before 2025.
+>
+> A removed note stays in the history, with its code, which stays taken for good; it is never opened again. Does a note still hold, for instance on a field that was renamed? Then write it anew.
+
+**English, plain:**
+
+```text
+Data Hub removed a note of Weekly lead volume, as a field of its conditions left the resource: GAP-142 on lead_source: No source for fair leads before 2025.
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `run` | date | The day of the run of the Source Job |
+| `count` | count | How many Notes Data Hub removed |
+| `notes` | list | Every Note removed, with the fields of its conditions that left |
+| `notes[].code` | name | Its Note Code, which stays taken |
+| `notes[].title` | text | Its title |
+| `notes[].fields` | name | The fields of its conditions that left the Resource, by their names before, joined by a comma |
+
+Template, Dutch, plain:
+
+```text
+Data Hub verwijderde {count, plural, one {een note} other {# notes}} van {subject}, omdat de resource een veld van {count, plural, one {haar voorwaarden} other {hun voorwaarden}} verloor: {notes}
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**Data Hub verwijderde {count, plural, one {een note} other {# notes}} van {subject}**
+
+Bij de dbt-run van {run} had de resource geen veld meer dat een voorwaarde van {count, plural, one {deze note} other {deze notes}} noemt:
+
+{notes}
+
+Een verwijderde note blijft in de geschiedenis, met haar code, die voorgoed bezet blijft; ze wordt nooit opnieuw geopend. Geldt een note nog, bijvoorbeeld voor een veld dat hernoemd werd? Schrijf ze dan opnieuw.
+```
+
+Template, English, plain:
+
+```text
+Data Hub removed {count, plural, one {a note} other {# notes}} of {subject}, as a field of {count, plural, one {its conditions} other {their conditions}} left the resource: {notes}
+```
+
+Template, English, laid out:
+
+```markdown
+**Data Hub removed {count, plural, one {a note} other {# notes}} of {subject}**
+
+At the dbt run of {run}, the resource no longer had a field that a condition of {count, plural, one {this note} other {these notes}} names:
+
+{notes}
+
+A removed note stays in the history, with its code, which stays taken for good; it is never opened again. Does a note still hold, for instance on a field that was renamed? Then write it anew.
+```
+
+One item of `notes`, Dutch, plain:
+
+```text
+{code} op {fields}: {title}
+```
+
+One item of `notes`, Dutch, laid out:
+
+```markdown
+- `{code}` op `{fields}`: {title}
+```
+
+One item of `notes`, English, plain:
+
+```text
+{code} on {fields}: {title}
+```
+
+One item of `notes`, English, laid out:
+
+```markdown
+- `{code}` on `{fields}`: {title}
+```
+
+</details>
+
 <a id="msg-len-02"></a>
 
 ### MSG-LEN-02 · A Lens grew into large
@@ -2802,10 +3142,10 @@ It no longer runs, also not in Excel, and is listed nowhere. Its runs and the me
 | Kind | Data Hub |
 | About | Excel key |
 | From → to | Data Hub → its author |
-| When | An Excel key that is not revoked expires within a month; Data Hub looks once a day. |
+| When | An Excel key that is not revoked expires within a month; Data Hub looks once a day. Replaced on 2026-12-02 by [MSG-KEY-03](#msg-key-03), one Message a month for every key that ends ([DEC-CH-07](13-channels.md#dec-ch-07)). |
 | How many | One per key. |
-| Status | Implemented |
-| Comes from | [FR-PL-03](12-permissions-and-library-cards.md#fr-pl-03), [DEC-DH-79](../../overview/data-hub.md#dec-dh-79) |
+| Status | Withdrawn |
+| Comes from | [FR-PL-03](12-permissions-and-library-cards.md#fr-pl-03), [DEC-DH-79](../../overview/data-hub.md#dec-dh-79), [DEC-CH-07](13-channels.md#dec-ch-07) |
 
 **What it asks:** Nothing. Its User can make a new key on My page and put it in Excel, before this one stops.
 
@@ -2892,7 +3232,7 @@ After that, Excel no longer gets data with it. Make a new key on My page and put
 | Status | Implemented |
 | Comes from | [FR-PL-03](12-permissions-and-library-cards.md#fr-pl-03), [DEC-DH-79](../../overview/data-hub.md#dec-dh-79) |
 
-**What it asks:** Nothing. Its User makes a new key on My page if they still need one.
+**What it asks:** Nothing. Its User makes a new key on the page of its Lens, with Open in Excel, if they still need one.
 
 **How it ends:** When it is read.
 
@@ -2906,7 +3246,7 @@ After that, Excel no longer gets data with it. Make a new key on My page and put
 
 > **Dirk Vos van het Data Team trok je Excel key Sales dashboard, shared drive in**
 >
-> Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan op My page een nieuwe, of vraag Dirk Vos waarom.
+> Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan een nieuwe op de pagina van zijn Lens, met Open in Excel, of vraag Dirk Vos waarom.
 
 **Dutch, plain:**
 
@@ -2918,7 +3258,7 @@ Dirk Vos van het Data Team trok je Excel key Sales dashboard, shared drive in. E
 
 > **Dirk Vos of the Data Team revoked your Excel key Sales dashboard, shared drive**
 >
-> From now on, Excel gets no data with it. If you still need it, make a new one on My page, or ask Dirk Vos why.
+> From now on, Excel gets no data with it. If you still need it, make a new one on the page of its Lens, with Open in Excel, or ask Dirk Vos why.
 
 **English, plain:**
 
@@ -2944,7 +3284,7 @@ Template, Dutch, laid out:
 ```markdown
 **{actor} van het Data Team trok je Excel key {subject} in**
 
-Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan op My page een nieuwe, of vraag {actor} waarom.
+Excel haalt er vanaf nu geen gegevens meer mee op. Heb je hem nog nodig, maak dan een nieuwe op de pagina van zijn Lens, met Open in Excel, of vraag {actor} waarom.
 ```
 
 Template, English, plain:
@@ -2958,7 +3298,131 @@ Template, English, laid out:
 ```markdown
 **{actor} of the Data Team revoked your Excel key {subject}**
 
-From now on, Excel gets no data with it. If you still need it, make a new one on My page, or ask {actor} why.
+From now on, Excel gets no data with it. If you still need it, make a new one on the page of its Lens, with Open in Excel, or ask {actor} why.
+```
+
+</details>
+
+<a id="msg-key-03"></a>
+
+### MSG-KEY-03 · Excel keys end soon
+
+| | |
+| --- | --- |
+| Kind | Data Hub |
+| About | User |
+| From → to | Data Hub → its author |
+| When | In the first days of a month, a User has Excel keys that are not stopped and end before the end of the next month; Data Hub looks once a day and lists each key once. |
+| How many | One per User and month in which a key of theirs ends; only that User sees it. |
+| Status | Implemented |
+| Comes from | [FR-PL-03](12-permissions-and-library-cards.md#fr-pl-03), [DEC-CH-07](13-channels.md#dec-ch-07), [OP-UX-144](../../design/principles.md#op-ux-144) |
+
+**What it asks:** Nothing. Its User makes a new key on the page of each Lens, with Open in Excel, and puts it in its workbook, before the old one ends.
+
+**How it ends:** When it is read; each key stops on its day whatever happens.
+
+| Button | Opens | For |
+| --- | --- | --- |
+| My Excel keys · *Mijn Excel keys* | My page, at its Excel keys | every recipient |
+
+**Learning Card:** Named: **K5.9 A Lens in Excel**. The Message is about the keys with which Excel gets the result of a Lens: the Excel key, OData and refreshing ([DEC-CH-03](13-channels.md#dec-ch-03), [DEC-LR-35](16-learning.md#dec-lr-35)).
+
+**Dutch, laid out**, with the example:
+
+> **2 Excel keys van je eindigen binnenkort**
+>
+> - **Q4 review.xlsx**, voor Leads per source name: tot 31 oktober 2027
+> - **Old laptop**, voor elke Lens: tot 12 november 2027
+>
+> Daarna haalt dat werkboek geen gegevens meer op. Maak op de pagina van de Lens een nieuwe key, met Open in Excel, en zet die in het werkboek in de plaats van de oude.
+
+**Dutch, plain:**
+
+```text
+2 Excel keys van je eindigen binnenkort: Q4 review.xlsx (Leads per source name, tot 31 oktober 2027); Old laptop (elke Lens, tot 12 november 2027). Maak een nieuwe op de pagina van de Lens, met Open in Excel.
+```
+
+**English, laid out**, with the example:
+
+> **2 of your Excel keys end soon**
+>
+> - **Q4 review.xlsx**, for Leads per source name: until 31 October 2027
+> - **Old laptop**, for every Lens: until 12 November 2027
+>
+> After that, the workbook gets no more data. Make a new key on the page of the Lens, with Open in Excel, and put it in the workbook in the place of the old one.
+
+**English, plain:**
+
+```text
+2 of your Excel keys end soon: Q4 review.xlsx (Leads per source name, until 31 October 2027); Old laptop (every Lens, until 12 November 2027). Make a new one on the page of the Lens, with Open in Excel.
+```
+
+<details>
+<summary>Parameters and templates</summary>
+
+| Parameter | Type | Holds |
+| --- | --- | --- |
+| `count` | count | How many of their keys end |
+| `keys` | list | Each key that ends: its workbook, its Lens and its last day |
+| `keys[].name` | name | The workbook the key is for |
+| `keys[].scope` | choice: `lens`, `every` | Whether it opens one Lens, or every Lens, as a key of before |
+| `keys[].lens` | object, optional | The Lens it opens |
+| `keys[].ends` | date | Its last day |
+
+Template, Dutch, plain:
+
+```text
+{count, plural, one {Je Excel key eindigt binnenkort} other {# Excel keys van je eindigen binnenkort}}: {keys}. Maak een nieuwe op de pagina van de Lens, met Open in Excel.
+```
+
+Template, Dutch, laid out:
+
+```markdown
+**{count, plural, one {Je Excel key eindigt binnenkort} other {# Excel keys van je eindigen binnenkort}}**
+
+{keys}
+
+Daarna haalt dat werkboek geen gegevens meer op. Maak op de pagina van de Lens een nieuwe key, met Open in Excel, en zet die in het werkboek in de plaats van de oude.
+```
+
+Template, English, plain:
+
+```text
+{count, plural, one {Your Excel key ends soon} other {# of your Excel keys end soon}}: {keys}. Make a new one on the page of the Lens, with Open in Excel.
+```
+
+Template, English, laid out:
+
+```markdown
+**{count, plural, one {Your Excel key ends soon} other {# of your Excel keys end soon}}**
+
+{keys}
+
+After that, the workbook gets no more data. Make a new key on the page of the Lens, with Open in Excel, and put it in the workbook in the place of the old one.
+```
+
+One item of `keys`, Dutch, plain:
+
+```text
+{name} ({scope, select, lens {{lens}} other {elke Lens}}, tot {ends})
+```
+
+One item of `keys`, Dutch, laid out:
+
+```markdown
+- **{name}**, {scope, select, lens {voor {lens}} other {voor elke Lens}}: tot {ends}
+```
+
+One item of `keys`, English, plain:
+
+```text
+{name} ({scope, select, lens {{lens}} other {every Lens}}, until {ends})
+```
+
+One item of `keys`, English, laid out:
+
+```markdown
+- **{name}**, {scope, select, lens {for {lens}} other {for every Lens}}: until {ends}
 ```
 
 </details>

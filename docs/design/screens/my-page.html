@@ -2,18 +2,18 @@
 <!--
   Screen: My page, behind the initials at the foot of the rail (DEC-UX-84)
   Three tabs (DEC-UX-85, DEC-UX-108). Profile: who the User is in Data Hub, their name and Google account, the language of Data Hub
-  (DEC-UX-85), the Collections their groups own, their groups, kept in Data Hub (DEC-UX-200), and what they read (DEC-DH-78). Excel keys: the personal keys with which Excel signs in through Power
-  Query (DEC-DH-79). "New Excel key" opens a sheet: a name that says where the key is used, then the key, shown once, to
-  copy, with how to use it. The list shows each key with when it was made, last used and expires; revoking one asks to
-  confirm, and the list keeps it, marked revoked. The switch at the bottom shows the states: ?metab=keys&keys=new,
-  ?metab=keys&keys=made, ?metab=keys&keys=revoking. Background: one line on day and night, then a tile per
+  (DEC-UX-85), the Collections their groups own, their groups, kept in Data Hub (DEC-UX-200), and what they read (DEC-DH-78). Excel keys (DEC-UX-380, DEC-UX-381):
+  every key of the User, one for each workbook and Lens, with its Lens, its workbook, when it was made, last used and
+  ends, and Stop; Stop all on top asks to confirm and stops them all. A key is made on the page of its Lens, with Open in
+  Excel, no longer here; the older keys, for every Lens, keep working until their end (DEC-CH-07). The switch at the
+  bottom shows ?metab=keys&keys=list, stopall and stopped. Background: one line on day and night, then a tile per
   background of the current theme, Random first, the chosen one with a ring (?metab=background).
   Slack, on Profile, where the Slack app of Data Hub is set up (DEC-UX-209, FR-LN-07): the account Data Hub finds in Slack
   by the Google address, or "Data Hub does not find you" with a field for another address; Look it up names the Slack
   account of that address; Send the code sends six digits to it as a direct message, which the User types within
   10 minutes; then that account gets the direct messages, until Back to your Google address. The switch shows ?slack=found,
   absent, look, nomatch, code, wrong, other and off, the last without the tile, as where Slack is not set up.
-  Requirements: FR-UM-18, FR-PL-01, FR-PL-02, FR-PL-03, FR-LN-07, NFR-LOC-01, NFR-LOC-06, NFR-LOC-12
+  Requirements: FR-CH-07, FR-UM-18, FR-PL-01, FR-PL-02, FR-PL-03, FR-LN-07, NFR-LOC-01, NFR-LOC-06, NFR-LOC-12
   Decisions: DEC-DH-78, DEC-DH-79, DEC-UX-84, DEC-UX-85, DEC-UX-96, DEC-UX-108, DEC-UX-109, DEC-UX-209, DEC-LN-08.
   Open points: OP-LN-08, OP-UX-78.
   Rules: ../principles.md  ·  Placeholder content only.
@@ -158,62 +158,34 @@
 </div>
 </div>
 <div data-pane-group="metab" data-pane="keys" hidden>
-<div class="section-head" style="margin-top:4px"><h2>Excel keys</h2><button class="btn-primary" data-sheet-open="newkey"><i class="ph-fill ph-key" style="font-size:15px"></i>New Excel key</button></div>
-<p class="meta" style="display:block;line-height:1.5;max-width:720px;margin:-4px 0 12px">An Excel key lets Excel fetch the result of a Lens in your name, through Power Query, with its Parameters at their defaults. Make one for every place you use, so that you can stop one without the others.</p>
+<!-- Excel keys (DEC-UX-380, DEC-UX-381): every key of the User, for every Lens, with Stop all; a key is made on the
+     page of its Lens, with Open in Excel. The older keys, for every Lens, run out at their end. -->
+<div class="section-head" style="margin-top:4px"><h2>Excel keys</h2><button class="btn-quiet outline" data-go="keys:stopall" data-pane-group="keys" data-pane="list stopped"><i class="ph ph-prohibit"></i>Stop all</button></div>
+<p class="meta" style="display:block;line-height:1.5;max-width:760px;margin:-4px 0 12px">Each key lets one workbook get one Lens in your name. You make one on the page of the Lens, with <b>Open in Excel</b>. Lost a laptop? Stop all, and make new keys where you need them.</p>
 <div class="table-card">
  <table>
- <thead><tr><th>Name</th><th>Made</th><th>Last used</th><th>Expires</th><th></th></tr></thead>
+ <thead><tr><th>Lens</th><th>Workbook</th><th>Made</th><th>Last used</th><th>Ends</th><th></th></tr></thead>
  <tbody>
-  <tr data-pane-group="keys" data-pane="made" hidden><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Monthly KBC report</span></span></td><td class="muted nowrap">today</td><td class="muted">not yet</td><td class="muted nowrap">28 Oct 2027</td><td style="text-align:right"><button class="btn-quiet outline">Revoke</button></td></tr>
-  <tr><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Excel on my laptop</span></span></td><td class="muted nowrap">2 Sep 2026</td><td class="nowrap">today, 08:12</td><td class="muted nowrap">2 Sep 2027</td><td style="text-align:right"><button class="btn-quiet outline" data-go="keys:revoking">Revoke</button></td></tr>
-  <tr data-pane-group="keys" data-pane="list new made"><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Sales dashboard, shared drive</span></span></td><td class="muted nowrap">14 Mar 2026</td><td class="muted nowrap">3 weeks ago</td><td class="nowrap"><span class="key-soon">14 Mar 2027</span></td><td style="text-align:right"><button class="btn-quiet outline" data-go="keys:revoking">Revoke</button></td></tr>
-  <tr data-pane-group="keys" data-pane="revoking" hidden class="key-confirm"><td colspan="5"><span class="key-confirm-row"><i class="ph-fill ph-warning"></i><span style="flex:1"><b>Revoke "Sales dashboard, shared drive"?</b> Excel stops getting data with it at once. This cannot be undone: to use Excel there again, make a new key.</span><button class="btn-quiet outline" data-go="keys:list">Cancel</button><button class="btn-primary danger" data-go="keys:revoked">Revoke</button></span></td></tr>
-  <tr data-pane-group="keys" data-pane="revoked" hidden class="key-revoked"><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Sales dashboard, shared drive</span></span></td><td class="muted nowrap">14 Mar 2026</td><td class="muted nowrap">3 weeks ago</td><td class="muted">revoked today</td><td></td></tr>
-  <tr class="key-revoked"><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Old laptop</span></span></td><td class="muted nowrap">20 Jan 2026</td><td class="muted nowrap">31 Aug 2026</td><td class="muted">revoked 2 Sep 2026</td><td></td></tr>
+  <tr data-pane-group="keys" data-pane="stopall" hidden class="key-confirm"><td colspan="6"><span class="key-confirm-row"><i class="ph-fill ph-warning"></i><span style="flex:1"><b>Stop all 5 keys?</b> Every workbook stops getting its Lens at once. This cannot be undone: make a new key on a Lens to use it again.</span><button class="btn-quiet outline" data-go="keys:list">Cancel</button><button class="btn-primary danger" data-go="keys:stopped">Stop all 5</button></span></td></tr>
+  <tr data-pane-group="keys" data-pane="list stopall"><td><a class="name-cell" href="lens.html"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>Leads per source name</span></a></td><td>Monthly KBC report.xlsx</td><td class="muted nowrap">2 Sep 2026</td><td class="nowrap">today, 08:12</td><td class="muted nowrap">2 Sep 2027</td><td style="text-align:right"><button class="btn-quiet outline">Stop</button></td></tr>
+  <tr data-pane-group="keys" data-pane="list stopall"><td><a class="name-cell" href="lens.html"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>Leads per source name</span></a></td><td>Sales dashboard, shared drive</td><td class="muted nowrap">14 Mar 2026</td><td class="muted nowrap">3 weeks ago</td><td class="nowrap"><span class="key-soon">14 Mar 2027</span></td><td style="text-align:right"><button class="btn-quiet outline">Stop</button></td></tr>
+  <tr data-pane-group="keys" data-pane="list stopall"><td><a class="name-cell" href="lens.html"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>From request to KBC</span></a></td><td>Credit follow-up.xlsx</td><td class="muted nowrap">20 Nov 2026</td><td class="muted nowrap">yesterday</td><td class="muted nowrap">20 Nov 2027</td><td style="text-align:right"><button class="btn-quiet outline">Stop</button></td></tr>
+  <tr data-pane-group="keys" data-pane="list stopall"><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span class="muted">Every Lens, an older key</span></span></td><td>Excel on my laptop</td><td class="muted nowrap">2 Sep 2026</td><td class="muted nowrap">5 days ago</td><td class="muted nowrap">2 Sep 2027</td><td style="text-align:right"><button class="btn-quiet outline">Stop</button></td></tr>
+  <tr data-pane-group="keys" data-pane="list stopall"><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span class="muted">Every Lens, an older key</span></span></td><td>Old laptop</td><td class="muted nowrap">20 Jan 2026</td><td class="muted nowrap">31 Aug 2026</td><td class="nowrap"><span class="key-soon">20 Jan 2027</span></td><td style="text-align:right"><button class="btn-quiet outline">Stop</button></td></tr>
+  <tr data-pane-group="keys" data-pane="stopped" hidden class="key-revoked"><td><span class="name-cell"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>Leads per source name</span></span></td><td>Monthly KBC report.xlsx</td><td class="muted nowrap">2 Sep 2026</td><td class="muted nowrap">today, 08:12</td><td class="muted">stopped today</td><td></td></tr>
+  <tr data-pane-group="keys" data-pane="stopped" hidden class="key-revoked"><td><span class="name-cell"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>Leads per source name</span></span></td><td>Sales dashboard, shared drive</td><td class="muted nowrap">14 Mar 2026</td><td class="muted nowrap">3 weeks ago</td><td class="muted">stopped today</td><td></td></tr>
+  <tr data-pane-group="keys" data-pane="stopped" hidden class="key-revoked"><td><span class="name-cell"><i class="ph ph-aperture kind-icon" aria-hidden="true"></i><span>From request to KBC</span></span></td><td>Credit follow-up.xlsx</td><td class="muted nowrap">20 Nov 2026</td><td class="muted nowrap">yesterday</td><td class="muted">stopped today</td><td></td></tr>
+  <tr data-pane-group="keys" data-pane="stopped" hidden class="key-revoked"><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Every Lens, an older key</span></span></td><td>Excel on my laptop</td><td class="muted nowrap">2 Sep 2026</td><td class="muted nowrap">5 days ago</td><td class="muted">stopped today</td><td></td></tr>
+  <tr data-pane-group="keys" data-pane="stopped" hidden class="key-revoked"><td><span class="name-cell"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>Every Lens, an older key</span></span></td><td>Old laptop</td><td class="muted nowrap">20 Jan 2026</td><td class="muted nowrap">31 Aug 2026</td><td class="muted">stopped today</td><td></td></tr>
  </tbody>
  </table>
- <p class="meta" style="display:block;padding:8px 10px 2px;line-height:1.5">A key lasts a year; a month before, you get a Message. It stops at once when you can no longer sign in with Google. The Data Team can revoke any key, and tells you when it does.</p>
+ <p class="meta" style="display:block;padding:8px 10px 2px;line-height:1.5">A key lasts a year. On the first of each month, one Message lists your keys that end the month after, each with its Lens. A key stops at once when its Lens is deleted, when you may no longer see it, or when you can no longer sign in with Google. An older key, for every Lens, keeps working until its end. The Data Team can stop any key, and tells you when it does.</p>
 </div>
 </div>
 </div>
 </main>
 </div>
 
-<div class="sheet-wrap" id="newkey" data-pane-group="keys" data-pane="new made" hidden>
-<div class="sheet-backdrop" data-sheet-close></div>
-<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="newkey-title">
- <div style="display:flex;align-items:flex-start;gap:10px">
-  <i class="ph ph-key" style="font-size:22px;color:var(--text-secondary);margin-top:2px" aria-hidden="true"></i>
-  <div style="flex:1;min-width:0"><div class="meta">My page</div><h2 id="newkey-title">New Excel key</h2></div>
-  <button class="icon-btn" data-sheet-close aria-label="Close"><i class="ph ph-x"></i></button>
- </div>
- <div class="sheet-list" data-pane-group="keys" data-pane="list new">
-  <label class="field" style="margin-top:6px"><span>Name</span><input value="Monthly KBC report" placeholder="Where you use it, such as Excel on my laptop"></label>
-  <p class="meta" style="display:block;line-height:1.5">The name tells your keys apart in the list. Make one for every place you use: one key can then stop without the others.</p>
-  <div class="check-line"><i class="ph ph-calendar-blank"></i><span>It lasts a year, until 28 Oct 2027.</span></div>
- </div>
- <div class="sheet-list" data-pane-group="keys" data-pane="made" hidden>
-  <div class="key-once">
-   <div class="label">Your key</div>
-   <div class="key-box"><span class="mono">dhx_7Kq2-mP9v-Xc4R-8tLw-Zn3e-Hb6Y</span><button class="btn-quiet outline"><i class="ph ph-copy"></i>Copy</button></div>
-   <p class="key-warn"><i class="ph-fill ph-eye-slash"></i><span><b>You see it only now.</b> Data Hub keeps only a fingerprint of it, and cannot show it again. Lost it? Revoke it and make a new one.</span></p>
-  </div>
-  <div class="label" style="margin-top:16px">In Excel</div>
-  <ol class="steps-plain">
-   <li>Data › Get data › From web, with the address of a Lens: "Open in Excel" on its page.</li>
-   <li>Choose Basic as how to sign in: your e-mail as user name, and the key as password.</li>
-   <li>Refresh whenever you like: Excel gets the result with the Parameters at their defaults.</li>
-  </ol>
- </div>
- <div class="sheet-foot">
-  <p class="meta" data-pane-group="keys" data-pane="list new">Keys are personal: they act in your name.</p>
-  <p class="meta" data-pane-group="keys" data-pane="made" hidden>The key is in your list now.</p>
-  <button class="btn-quiet outline" data-sheet-close data-pane-group="keys" data-pane="list new">Cancel</button>
-  <button class="btn-primary" data-go="keys:made" data-pane-group="keys" data-pane="list new"><i class="ph-fill ph-key" style="font-size:15px"></i>Make the key</button>
-  <button class="btn-primary" data-sheet-close data-go="keys:list" data-pane-group="keys" data-pane="made" hidden>Done</button>
- </div>
-</section>
-</div>
 
 <div class="proto-switch" data-group="slack" role="tablist" aria-label="Prototype: Slack" style="bottom:64px">Slack
  <button class="seg on" data-target="found" role="tab" aria-selected="true">Found</button>
@@ -227,10 +199,8 @@
 </div>
 <div class="proto-switch" data-group="keys" role="tablist" aria-label="Prototype: Excel keys">Excel keys
  <button class="seg on" data-target="list" role="tab" aria-selected="true">The list</button>
- <button class="seg" data-target="new" role="tab" aria-selected="false">Making one</button>
- <button class="seg" data-target="made" role="tab" aria-selected="false">Made, shown once</button>
- <button class="seg" data-target="revoking" role="tab" aria-selected="false">Revoking</button>
- <button class="seg" data-target="revoked" role="tab" aria-selected="false">Revoked</button>
+ <button class="seg" data-target="stopall" role="tab" aria-selected="false">Stop all</button>
+ <button class="seg" data-target="stopped" role="tab" aria-selected="false">All stopped</button>
 </div>
 <script src="app.js"></script>
 </body>

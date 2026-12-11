@@ -1,5 +1,6 @@
 import type { CollectionIcon, CollectionVisibility } from '@datahub/contracts';
 import { isCollectionIcon } from '@datahub/contracts/collection-icons';
+import { withEnglishTerms } from '@datahub/contracts/search-terms';
 import { askedWords, HEADLINE, type Marked, marked, sharedCount, shares } from '@datahub/db';
 import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { CatalogueDatabase } from './database.js';
@@ -361,10 +362,12 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
       const collectionIds = seen.map((collection) => collection.id);
       const items = seen.flatMap((collection) => collection.resources.filter((item) => !item.withdrawn).map((item) => ({ ...item, collection })));
       if (collectionIds.length === 0) return { collections: [], resources: [] };
-      // A word of the question by its stem, and the last one, still being typed, as the start of a word (DEC-UX-267).
+      // A word of the question by its stem, and the last one, still being typed, as the start of a word (DEC-UX-267);
+      // a Dutch word of the business also by its English term, the common Dutch words left out (FR-CO-46).
+      const asked = withEnglishTerms(question);
       const collectionText = sql`concat_ws(' ', c.name, c.description)`;
       const { rows: collections } = await sql<{ id: string; shared: string; name: string; description: string; last: string | null }>`
-        with query as ${askedWords('search_words', question)}
+        with query as ${askedWords('search_words', asked)}
         select c.id, query.last,
           ${sharedCount('search_words', collectionText)} as shared,
           ts_headline('search_words', c.name, query.q, ${HEADLINE}) as name,
@@ -376,7 +379,7 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
       const resourceText = sql`concat_ws(' ', r.display_name, r.description, r.business_description)`;
       const { rows: resources } = resourceIds.length
         ? await sql<{ id: string; shared: string; name: string; description: string; last: string | null }>`
-            with query as ${askedWords('search_words', question)}
+            with query as ${askedWords('search_words', asked)}
             select r.id, query.last,
               ${sharedCount('search_words', resourceText)} as shared,
               ts_headline('search_words', r.display_name, query.q, ${HEADLINE}) as name,

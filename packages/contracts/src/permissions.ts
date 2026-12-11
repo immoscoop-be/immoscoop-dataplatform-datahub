@@ -133,8 +133,9 @@ const ADMIN: Permissions = {
   'resources.preview': on(),
   'queries.make': on(),
   'queries.outside': on(),
-  // Without a limit: above 1 GB a Data Admin approves the run themselves, after its warning (DEC-PL-12).
-  'runs.ranges': on({ ...RANGES, above: 'approve' }),
+  // A Data Admin runs freely up to 1 GB (DEC-PL-13), and above it approves the run themselves, without a limit, after
+  // its warning (DEC-PL-12).
+  'runs.ranges': on({ ...RANGES, freeMb: 1000, above: 'approve' }),
   'queries.seeOthers': on({ reach: 'every' }),
   'requests.decide': on(),
   'lenses.make': on(),

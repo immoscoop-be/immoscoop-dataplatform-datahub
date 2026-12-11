@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Realises | [Collections](../functional/03-collections.md) |
-| Status | Implemented: Collections, their Log, their Resources ([Resources](04-stacks-and-resources.md)), the groups of the domain for the Data Team, the search of the start screen, folders and the intro |
+| Status | Implemented: Collections, their Log, their Resources ([Resources](04-stacks-and-resources.md)), the groups of the domain for the Data Team, the search of the start screen, also in Dutch, folders, the intro and the Markdown editor |
 | Source of truth | This file |
 
 How Collections are kept and guarded, in the service [catalogue](../../architecture/services/catalogue.md), with the Groups of the User from [identity](../../architecture/services/identity.md).
@@ -91,7 +91,7 @@ catalogue keeps them on the Resource and in `resource_mappings`, one row per map
 
 **Status:** Implemented · **Realises:** [FR-CO-37](../functional/03-collections.md#fr-co-37), [DEC-UX-127](../../design/principles.md#dec-ux-127), [FR-SR-48](../functional/04-stacks-and-resources.md#fr-sr-48)
 
-`GET /search?question=…` of catalogue gives the Collections and the Resources the User sees that share words with a question: the Collections as `GET /collections` gives them, and in them the Resources the User sees, without the withdrawn ones. The words are those of the full-text search of Postgres in the configuration `search_words`, English with `unaccent` before the stemmer, made in migration `0010-search-words`, as query finds Lenses ([TR-LE-07](09-lenses.md#tr-le-07)): common words left out, every word by its stem, accents not counted; the last word, still being typed, also as the start of a word, unaccented and unstemmed, so that "cre" finds Credits ([DEC-UX-267](../../design/principles.md#dec-ux-267)). They are matched against the name and description of a Collection, and the name, description and Business Description of a Resource. Each comes with how many words it shares and its texts in pieces with the shared words marked; a Resource with its Business Description, or else its description from dbt, its Collection and its Level. Those that share most words come first, at most 20 of each. `GET /lenses/search?question=…` of query gives the Lenses the User sees in the same way, at most 20. The web app asks both at once and shows Lenses, then Resources, then Collections. The configuration and its helpers are shared in `@datahub/db`: `askedWords`, `shares` and `sharedCount`, and `marked`, which also marks the words that start with the last word.
+`GET /search?question=…` of catalogue gives the Collections and the Resources the User sees that share words with a question: the Collections as `GET /collections` gives them, and in them the Resources the User sees, without the withdrawn ones. The words are those of the full-text search of Postgres in the configuration `search_words`, English with `unaccent` before the stemmer, made in migration `0010-search-words`, as query finds Lenses ([TR-LE-07](09-lenses.md#tr-le-07)): common words left out, every word by its stem, accents not counted; the last word, still being typed, also as the start of a word, unaccented and unstemmed, so that "cre" finds Credits ([DEC-UX-267](../../design/principles.md#dec-ux-267)). They are matched against the name and description of a Collection, and the name, description and Business Description of a Resource. Each comes with how many words it shares and its texts in pieces with the shared words marked; a Resource with its Business Description, or else its description from dbt, its Collection and its Level. Those that share most words come first, at most 20 of each. `GET /lenses/search?question=…` of query gives the Lenses the User sees in the same way, at most 20. Both search the English terms of the Dutch words of a question too ([TR-CO-10](#tr-co-10)). The web app asks both at once and shows Lenses, then Resources, then Collections. The configuration and its helpers are shared in `@datahub/db`: `askedWords`, `shares` and `sharedCount`, and `marked`, which also marks the words that start with the last word.
 
 <a id="tr-co-07"></a>
 ### TR-CO-07 · Folders live in the schema of catalogue, and only the Owner Unit and the Data Team change them
@@ -134,6 +134,41 @@ The model types and the roles their fields hold are defined once, in `@datahub/c
 - **A field that is gone.** When an Artifact Set removes or renames a field that holds a role of the model type of a Resource in a Collection, catalogue writes [MSG-RES-09](../functional/message-catalogue.md#msg-res-09) for the Data Team, one per Resource and Artifact Set, with the roles and the fields that held them; the Level stays.
 
 registry suggests no model type ([DEC-RC-25](../functional/05-resource-card.md#dec-rc-25), [TR-AR-10](01-artifact-registry.md#tr-ar-10)).
+
+<a id="tr-co-10"></a>
+### TR-CO-10 · A Dutch question also searches the English terms of the business
+
+**Status:** Implemented · **Realises:** [FR-CO-46](../functional/03-collections.md#fr-co-46), [DEC-CO-28](../functional/03-collections.md#dec-co-28)
+
+`@datahub/contracts/search-terms` holds the Dutch search terms of the business, each with its English term or terms (`DUTCH_TERMS`, such as `kredietlead` → `credit lead`, `bron` → `source`, `makelaar` → `agency`), and the common Dutch words that count for nothing (`DUTCH_COMMON`, such as `hoeveel`, `per`, `de`). `withEnglishTerms(question)` turns a question into the words to search: the common Dutch words left out, the English terms of the Dutch words put before the words of the question, which stay as they were written, so that the last word is still the one being typed ([DEC-UX-267](../../design/principles.md#dec-ux-267)). A word is matched in lowercase without accents. A question of common Dutch words only searches nothing. The search of catalogue (`GET /search`, [TR-CO-06](#tr-co-06)) and of query (`GET /lenses/search` and `GET /lenses/suggestions`, [TR-LE-07](09-lenses.md#tr-le-07)) apply it before `askedWords`, so the configurations `search_words` and `lens_words` stay English. The Data Team extends the list with a pull request; a test holds that every term is lowercase and that a Dutch question finds what its English question finds.
+
+<a id="tr-co-11"></a>
+### TR-CO-11 · The Markdown editor is the core of Milkdown, and what it keeps is Markdown
+
+**Status:** Implemented · **Realises:** [DEC-UX-415](../../design/principles.md#dec-ux-415) · **Screens:** [markdown-editor](../../design/screens/markdown-editor.html)
+
+The Markdown editor of `@datahub/ui` shows a text as it will read while it is written, and is the one editor for every text in Markdown the web app writes: the intro of a Collection, the Business Description and the intended use of a Resource, and a pitfall, in its Known Behaviour and in the sheet of an EDA-Probe. `markdownEditor.ts` wires Milkdown, and `MarkdownEditor.svelte` draws it with the tokens, as in [markdown-editor](../../design/screens/markdown-editor.html).
+
+- **Milkdown.** Version 7.23.1, pinned exactly: `@milkdown/core` with the commonmark preset, history and clipboard. Not Crepe, its link window or its listener plugin, which waits 200 ms before it gives a change. The web app loads it the first time an editor is shown, as a part of the build of its own of some 380 kB, 115 kB sent compressed, so that a page without an editor does not load it.
+- **What it offers.** Only the parts of the commonmark preset that the Markdown text shows ([TR-CO-08](#tr-co-08)): headings, paragraphs, lists, bold, italic, code, code blocks and links, with Milkdown's own input rules and keys for them. Left out are the parts for a quote, a rule, an image, HTML and a hard line break, the commands that add or change a link, and the plugin that keeps an empty line as `<br />`, which Data Hub would show as that text. A heading is drawn without the id Milkdown gives it, so that it never repeats an id of the page.
+- **The buttons.** There are four, each calling Milkdown's own command: a heading of level 3, or back to a paragraph on a heading; bold; italic; and a list, or the item out of its list when the cursor is in one. Their labels are in the translation files.
+- **What it keeps.** The value is the Markdown that Milkdown's serializer writes, without white space at its ends, never HTML. It is given at each change of the User, not when a text is opened: a text written before is written anew in Milkdown's way only at its first change. A text given from outside replaces what is shown and is not given back. A maximum length counts that Markdown: a change that makes it longer than the maximum is refused, as a text area does, while a change that shortens it is always taken.
+- **Focus.** The `id` of the field sits on the box around the text, which passes the focus to the text, so that a label and a jump to the field put the cursor in it, also while Milkdown is still loading. Tab and Shift+Tab move the focus, as anywhere on the page.
+
+<a id="tr-co-12"></a>
+### TR-CO-12 · A text in the Markdown editor keeps to what Data Hub shows
+
+**Status:** Implemented · **Realises:** [DEC-UX-416](../../design/principles.md#dec-ux-416) · **Screens:** [markdown-editor](../../design/screens/markdown-editor.html)
+
+The steps of Data Hub's own in the Markdown editor ([TR-CO-11](#tr-co-11)), each with tests:
+
+- **A text opened or pasted** becomes what the Markdown text shows of it, by a remark plugin on the tree that Milkdown parses (`markdownShown.ts`): a quote, a rule and HTML become the text they were written as, an image an exclamation mark and a link with its alt text (an image without one stays its text), a list in a list items of the one list, and a line break within a paragraph a space.
+- **A web page pasted** is read by the editor's own parts: a quote comes in as its text, a rule and an image do not come in, and a line break becomes a space.
+- **A pasted link** keeps only its text: after a paste, the mark of a link is taken off what was pasted. A link already in the text stays and works.
+- **No list in a list.** Tab and Shift+Tab do nothing to the text: Milkdown's keys to put an item in a list in a list, or out of one, are taken off, so that the browser moves the focus. Ctrl+] in a list does nothing. Milkdown's keys for a list and `- ` typed make no list in an item, which starts with its text. Whatever else brings a list in a list, such as a list pasted into an item, a web page pasted or a drag, its items become items of the one list at once.
+- **The Markdown text** keeps any ASCII punctuation mark after a backslash, as CommonMark has it, so that `R\&D` and `\<b>`, as Milkdown writes them, read as R&D and `<b>`. A backslash before a letter, a digit or a space stays the backslash it is.
+
+How the Markdown text shows a Note Code does not change here.
 
 ## Open points
 

@@ -10,7 +10,7 @@
 
 **In one sentence:** an application that needs data of Immoscoop gets it through Data Hub as an Application the Data Team registers, reading a Feed made from a Query into a Collection, once every Owner of the Resources under it has said yes, and only the slice its user may see, from a copy that never depends on BigQuery.
 
-*Functional domain 18 of Data Hub. Overview of all domains: [Functional domains](README.md). It narrows [DEC-DH-43](../../overview/data-hub.md#dec-dh-43) and [DEC-DH-44](../../overview/data-hub.md#dec-dh-44) through [DEC-DH-85](../../overview/data-hub.md#dec-dh-85); exports to people and tools stay as [Channels](13-channels.md) describes them.*
+*Functional domain 18 of Data Hub. Overview of all domains: [Functional domains](README.md). It narrows [DEC-DH-43](../../overview/data-hub.md#dec-dh-43) and [DEC-DH-44](../../overview/data-hub.md#dec-dh-44) through [DEC-DH-86](../../overview/data-hub.md#dec-dh-86); exports to people and tools stay as [Channels](13-channels.md) describes them.*
 
 ## Decisions
 
@@ -269,7 +269,7 @@ Before an Application reads a Feed, the Owner Unit of every Resource under it sa
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-04](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-04), [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09) · **Screens:** [application-consent](../../design/screens/application-consent.html)
 
-The Request for consent opens in the Message Centre ([OP-UX-147](../../design/principles.md#op-ux-147)) and shows, in this order: the Application and what it does, internal or external; who reads, the user pool or no users; the Binding Rule written out, and for one user; the Feed and its Edition, and the fields of the Owner's Resources that leave, those of other Owners greyed; the aggregates and their Minimum Volume; how often, prepared or live; the statement of [FR-AP-06](#fr-ap-06); and the answers of the other Owners.
+The Request for consent opens in the Message Centre ([OP-UX-180](../../design/principles.md#op-ux-180)) and shows, in this order: the Application and what it does, internal or external; who reads, the user pool or no users; the Binding Rule written out, and for one user; the Feed and its Edition, and the fields of the Owner's Resources that leave, those of other Owners greyed; the aggregates and their Minimum Volume; how often, prepared or live; the statement of [FR-AP-06](#fr-ap-06); and the answers of the other Owners.
 
 **Makes easy:** an informed yes, from what the Owner can read in one screen. **Makes hard:** a yes to "an app wants your data" without knowing which rows, for whom, how often.
 
@@ -412,7 +412,7 @@ The front door answers a question to a prepared Feed from its copy alone: when B
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-09](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-09), [REQ-DH-APP-12](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-12) · **Screens:** [feed](../../design/screens/feed.html), [application](../../design/screens/application.html), [admin-applications](../../design/screens/admin-applications.html)
 
-Wherever a Feed or an Application is listed, its state shows in a word and a colour: Up to date, Late, Held, Cut off, Waiting for consent, Phasing out, or Draft ([OP-UX-143](../../design/principles.md#op-ux-143)). Late, Held and Phasing out are in the colour of a warning, Cut off in the urgent red.
+Wherever a Feed or an Application is listed, its state shows in a word and a colour: Up to date, Late, Held, Cut off, Waiting for consent, Phasing out, or Draft ([OP-UX-176](../../design/principles.md#op-ux-176)). Late, Held and Phasing out are in the colour of a warning, Cut off in the urgent red.
 
 **Makes easy:** seeing what needs attention in any list. **Makes hard:** a Feed that is cut off looking the same as one that is fine.
 
@@ -500,7 +500,7 @@ Admin has a tool Applications for the Data Team, where Applications live ([DEC-A
 
 **Status:** Withdrawn · **Source:** [REQ-DH-APP-02](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-02)
 
-Docks open on a start screen: an intro that says how an application gets data, with "Register an Application"; for an Owner, the Requests for consent waiting for their answer; the Docks of the User's Owner Units with what needs attention; and what happened lately ([OP-UX-140](../../design/principles.md#op-ux-140)).
+Docks open on a start screen: an intro that says how an application gets data, with "Register an Application"; for an Owner, the Requests for consent waiting for their answer; the Docks of the User's Owner Units with what needs attention; and what happened lately ([OP-UX-173](../../design/principles.md#op-ux-173)).
 
 **Makes easy:** an Owner finding their pending answers first. **Makes hard:** a Request for consent waiting for weeks in a list nobody opens.
 
@@ -511,7 +511,7 @@ Docks open on a start screen: an intro that says how an application gets data, w
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7) · **Screens:** [feed-new](../../design/screens/feed-new.html), [feed](../../design/screens/feed.html), [feed-edition-new](../../design/screens/feed-edition-new.html)
 
-A Feed goes into a Collection that an Owner Unit of its maker owns, as a Lens does, and that Owner Unit owns it ([DEC-AP-19](#dec-ap-19)). It is listed in its Collection, in the panel after its Lenses and in the table of its page, with its kind icon, Level and state ([OP-UX-151](../../design/principles.md#op-ux-151)). Everyone who sees the Collection sees the Feed, its fields and its query: what leaves Immoscoop is never hidden.
+A Feed goes into a Collection that an Owner Unit of its maker owns, as a Lens does, and that Owner Unit owns it ([DEC-AP-19](#dec-ap-19)). It is listed in its Collection, in the panel after its Lenses and in the table of its page, with its kind icon, Level and state ([OP-UX-184](../../design/principles.md#op-ux-184)). Everyone who sees the Collection sees the Feed, its fields and its query: what leaves Immoscoop is never hidden.
 
 **Makes easy:** finding what goes out next to the data it comes from, owned by the team that answers for that domain. **Makes hard:** a Feed that nobody finds, or that nobody owns.
 

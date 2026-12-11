@@ -259,7 +259,7 @@ describe.skipIf(!url)('identity migration 0014-admin-without-limit', () => {
     // Admin as it was before: a Request to the Data Team above its ranges.
     await sql`update ${groups} set permissions = jsonb_set(permissions, '{runs.ranges,values,above}', '"request"'::jsonb)`.execute(admin.db);
 
-    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    const results = await migrate({ db: admin.db, schema, migrations: before('0015'), serviceUser: 'postgres' });
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0014-admin-without-limit', 'Success']]);
     const held = await sql<{ name: string; above: string }>`
       select name, permissions #>> '{runs.ranges,values,above}' as above from ${groups} order by name`.execute(admin.db);
@@ -268,5 +268,61 @@ describe.skipIf(!url)('identity migration 0014-admin-without-limit', () => {
       { name: 'Business analyst', above: 'request' },
       { name: 'Lens user', above: 'request' },
     ]);
+  });
+});
+
+describe.skipIf(!url)('identity migration 0015-admin-free-up-to-a-gigabyte', () => {
+  const schema = `identity_test_${randomBytes(4).toString('hex')}`;
+  const admin = createDatabase<unknown>({ connectionString: url }, schema);
+
+  afterAll(async () => {
+    await sql`drop schema if exists ${sql.id(schema)} cascade`.execute(admin.db);
+    await admin.close();
+  });
+
+  it('lets Admin run freely up to 1 GB, and leaves every other group at 100 MB (DEC-PL-13)', async () => {
+    await migrate({ db: admin.db, schema, migrations: before('0015'), serviceUser: 'postgres' });
+    const groups = sql.id(schema, 'permission_groups');
+    // Every group as it was before: free up to 100 MB.
+    await sql`update ${groups} set permissions = jsonb_set(permissions, '{runs.ranges,values,freeMb}', '100'::jsonb)`.execute(admin.db);
+
+    const results = await migrate({ db: admin.db, schema, migrations: before('0016'), serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0015-admin-free-up-to-a-gigabyte', 'Success']]);
+    const held = await sql<{ name: string; free: string; above: string }>`
+      select name, permissions #>> '{runs.ranges,values,freeMb}' as free, permissions #>> '{runs.ranges,values,above}' as above from ${groups} order by name`.execute(admin.db);
+    expect(held.rows).toEqual([
+      { name: 'Admin', free: '1000', above: 'approve' },
+      { name: 'Business analyst', free: '100', above: 'request' },
+      { name: 'Lens user', free: '100', above: 'request' },
+    ]);
+  });
+});
+
+describe.skipIf(!url)('identity migration 0016-excel-keys-per-lens', () => {
+  const schema = `identity_test_${randomBytes(4).toString('hex')}`;
+  const admin = createDatabase<unknown>({ connectionString: url }, schema);
+
+  afterAll(async () => {
+    await sql`drop schema if exists ${sql.id(schema)} cascade`.execute(admin.db);
+    await admin.close();
+  });
+
+  it('keeps a key of before for every Lens, and lets a new one name its Lens and the reference of its address together (DEC-CH-07)', async () => {
+    await migrate({ db: admin.db, schema, migrations: before('0016'), serviceUser: 'postgres' });
+    const users = sql.id(schema, 'users');
+    const keys = sql.id(schema, 'excel_keys');
+    const groups = sql.id(schema, 'permission_groups');
+    await sql`insert into ${users} (google_id, email, name, permission_group_id) select 'u-1', 'an@immoscoop.be', 'An', id from ${groups} where is_default`.execute(admin.db);
+    await sql`insert into ${keys} (google_id, name, key_hash, expires_at) values ('u-1', 'Old laptop', 'h-1', now() + interval '1 year')`.execute(admin.db);
+
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0016-excel-keys-per-lens', 'Success']]);
+    const old = await sql<{ lensId: string | null; ref: string | null }>`select lens_id, ref from ${keys}`.execute(admin.db);
+    expect(old.rows).toEqual([{ lensId: null, ref: null }]);
+    await sql`insert into ${keys} (google_id, name, key_hash, expires_at, lens_id, lens_name, ref)
+      values ('u-1', 'Q4 review.xlsx', 'h-2', now() + interval '1 year', '7f3c2a91-0b4e-4c1d-9a55-2e8f61d0c7ab', 'Leads per source name', '9b2e41d7c35a')`.execute(admin.db);
+    // A Lens without the reference of an address, or one that is not twelve hexadecimal characters, is refused.
+    await expect(sql`insert into ${keys} (google_id, name, key_hash, expires_at, lens_id, lens_name) values ('u-1', 'x', 'h-3', now(), '7f3c2a91-0b4e-4c1d-9a55-2e8f61d0c7ab', 'L')`.execute(admin.db)).rejects.toThrow();
+    await expect(sql`insert into ${keys} (google_id, name, key_hash, expires_at, lens_id, lens_name, ref) values ('u-1', 'x', 'h-4', now(), '7f3c2a91-0b4e-4c1d-9a55-2e8f61d0c7ab', 'L', 'NOTHEX')`.execute(admin.db)).rejects.toThrow();
   });
 });

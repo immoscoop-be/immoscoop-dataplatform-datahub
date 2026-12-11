@@ -192,6 +192,11 @@ details[open] > summary .chev { transform: rotate(180deg); }
 .fkey { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 7px; border-radius: var(--radius-pill); font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
 .fkey input { margin: 0; padding: 0; accent-color: var(--text-primary); }
 .fkey:has(input:checked) { color: var(--text-primary); background: var(--surface-sub); }
+.fflags { display: grid; gap: 4px; justify-items: start; }
+.flock { cursor: help; }
+.fwhy { margin-top: 3px; font-size: var(--text-meta); line-height: 1.45; color: var(--col-teal-ink); }
+.fvis { margin-left: auto; align-self: center; font-size: var(--text-meta); color: var(--text-secondary); }
+.frow[data-hidden] .fname code { color: var(--text-muted); }
 .fname { display: grid; gap: 3px; min-width: 0; }
 .fname code { font: var(--weight-medium) var(--text-small) var(--font-mono); overflow-wrap: anywhere; }
 .fdbt { margin-top: 3px; font-size: var(--text-meta); line-height: 1.45; color: var(--text-secondary); }
@@ -262,7 +267,7 @@ blockquote.quote .meta { margin-top: 4px; }
 .link { font: inherit; background: none; border: 0; padding: 0; color: var(--text-secondary); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 /* The EDA of a Resource (FR-ED-15, FR-ED-16, DEC-UX-329): where it stands with the bar of its EDA-Setup, what needs a
    look first, and per EDA-Step its EDA-Probes in words and numbers, without charts; the result of one EDA-Probe per
-   field with the buttons of the User's reading; and the run the User approves, with its gauge */
+   field with the button Seen of the User; and the run the User approves, with its gauge */
 .ed-bar { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
 .ed-bar i { height: 5px; border-radius: 3px; background: var(--tint-active); }
 .ed-bar i.ed-done { background: var(--col-teal); }
@@ -361,7 +366,8 @@ blockquote.quote .meta { margin-top: 4px; }
   .params label { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .lp { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .frow { grid-template-columns: minmax(0, 1fr) auto; }
-  .frow .fkey { grid-column: 2; grid-row: 1; min-height: 44px; }
+  .frow > .fkey, .frow .fflags { grid-column: 2; grid-row: 1; }
+  .frow .fkey { min-height: 44px; }
   .frow .fname { grid-column: 1; grid-row: 1; }
   .frow .ftext, .theirs { grid-column: 1 / -1; }
   .fsave button.primary { width: 100%; min-height: 44px; }
@@ -416,6 +422,7 @@ const PATHS = {
   tick: 'M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z',
   bookmark: 'M184,32H72A16,16,0,0,0,56,48V224a8,8,0,0,0,12.24,6.78L128,193.43l59.77,37.35A8,8,0,0,0,200,224V48A16,16,0,0,0,184,32Zm0,177.57-51.77-32.35a8,8,0,0,0-8.48,0L72,209.57V48H184Z',
   flag: 'M42.76,50A8,8,0,0,0,40,56V224a8,8,0,0,0,16,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18a8,8,0,0,0,2.76-6V56A8,8,0,0,0,218.76,50c-28,24.23-51.72,12.49-79.21-1.12C111.07,34.76,78.78,18.79,42.76,50ZM216,172.25c-26.79,21.16-49.87,9.74-76.45-3.41-25-12.35-52.81-26.13-83.55-8.4V59.79c26.79-21.16,49.87-9.75,76.45,3.4,25,12.35,52.82,26.13,83.55,8.4Z',
+  lock: 'M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z',
   play: 'M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z',
 };
 const ic = (name, cls = '') => '<span class="ic' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path d="' + PATHS[name] + '"/></svg></span>';
@@ -446,13 +453,16 @@ function markdown(text) {
   if (list) out.push('<ul>' + list.join('') + '</ul>');
   return '<div class="md">' + out.join('') + '</div>';
 }
+// An item of a list, such as a Note or a Message: one of several lines, such as one written before as a list of its
+// own, is drawn as Markdown under its bullet, nested, rather than run together on one line (DEC-RC-36).
+const itemHtml = (text) => (String(text ?? '').includes('\n') ? markdown(text) : inline(text));
 /** The lines of a part of the Summary: labels as chips, Markdown rendered, items and their replies as lists. */
 function partLines(lines) {
   const out = [];
   let items = null;
   const close = () => { if (items) { out.push('<ul>' + items.map((item) => '<li>' + item.text + (item.replies.length ? '<ul>' + item.replies.map((reply) => '<li>' + reply + '</li>').join('') + '</ul>' : '') + '</li>').join('') + '</ul>'); items = null; } };
   for (const line of lines ?? []) {
-    if (line.kind === 'item') { items = items ?? []; items.push({ text: inline(line.text), replies: [] }); continue; }
+    if (line.kind === 'item') { items = items ?? []; items.push({ text: itemHtml(line.text), replies: [] }); continue; }
     if (line.kind === 'reply' && items?.length) { items[items.length - 1].replies.push(inline(line.text)); continue; }
     close();
     if (line.kind === 'label') { if (line.shown) out.push('<span class="origin">' + esc(line.shown) + '</span>'); }
@@ -577,8 +587,10 @@ function renderPublish(v) {
   // What you confirm: the whole card, read back as a colleague will see it (DEC-MR-17)
   const card = r.card || {};
   const part = (label, text) => (text ? '<span class="label">' + esc(label) + '</span><p style="margin:2px 0 8px">' + esc(text) + '</p>' : '');
-  const gaps = (card.knownGaps || []).map((gap) => gap.text).join(' ');
-  // Reliable since on a line of its own, with its Date Field and why not earlier, before the Known Gaps (FR-RC-31)
+  // The pitfalls as one text, the Notes in force one line each with their Note Code, as the server reads them back (DEC-RC-45).
+  const back = v.readBack || { pitfalls: '', notes: [] };
+  const items = (label, list, none) => (list.length ? '<span class="label">' + esc(label) + '</span><ul style="margin:2px 0 8px">' + list.map((item) => '<li>' + itemHtml(item) + '</li>').join('') + '</ul>' : none ? part(label, none) : '');
+  // Reliable since on a line of its own, with its Date Field and why not earlier, before the Notes (FR-RC-31)
   const reliable = (since, field) => {
     if (!since) return '';
     const on = field ? ', on ' + field : '';
@@ -587,8 +599,8 @@ function renderPublish(v) {
   };
   const read = '<div><div class="label">What you confirm · the card, read back</div><p class="meta">Publishing is also the first Confirmation: for ' + esc(owner) + ', you confirm what this Resource is and what it stands for, in every text on it; not the figures in it.</p><div class="tile">' +
     part('Business Description', card.businessDescription) + '<span class="label">Description</span><span class="origin">From dbt</span><p style="margin:2px 0 8px">' + esc(r.description) + '</p>' +
-    part('Intended use', card.intendedUse) + part('Pitfalls', card.pitfalls) +
-    reliable(card.reliableSince, r.dateField && r.dateField.field) + part('Known Gaps', gaps || 'None known.') +
+    part('Intended use', card.intendedUse) + (back.pitfalls ? '<span class="label">Pitfalls</span>' + markdown(back.pitfalls) : '') +
+    reliable(card.reliableSince, r.dateField && r.dateField.field) + items('Notes in force', back.notes, 'None known.') +
     part('Key Fields', (card.keyFields || []).join(', ') || 'none') + '</div></div>';
   const declaration = 'For ' + owner + ', I have read this card and confirm that this Resource is correct: what it is and what it stands for, in every text on it.';
   root.innerHTML = head('Publish · Resource', r.displayName, null, level(r.levelName), r.collection) +
@@ -662,20 +674,10 @@ function renderLens(v) {
   root.innerHTML = head('Lens', l.name, l.question, '', v.collection) + reads + alert + bar + body + foot('In your Query Log, as a run of this Lens', l.page, 'Open the Lens in Data Hub');
 }
 
-// The scope of a Known Gap, as the Summary shows it after its text (FR-RC-25, FR-CL-34).
-const scopeChips = (scope) => {
-  if (!scope) return '';
-  const chips = [];
-  if (scope.period) chips.push(['Period', scope.period.from && scope.period.to ? day(scope.period.from) + ' – ' + day(scope.period.to) : scope.period.from ? 'from ' + day(scope.period.from) : 'until ' + day(scope.period.to)]);
-  if (scope.fields && scope.fields.length) chips.push(['Fields', scope.fields.join(', ')]);
-  if (scope.rows) chips.push(['Rows', scope.rows.field + (scope.rows.is === 'empty' ? ' is empty' : ' is ' + scope.rows.values.join(', '))]);
-  return chips.length ? '<div>' + chips.map(([k, v]) => '<span class="scope"><span class="k">' + esc(k) + '</span>' + esc(v) + '</span>').join('') + '</div>' : '';
-};
-// What a step of the Owner Journey holds now: a text, lines, chips, gaps with their scope, or what is not there.
+// What a step of the Owner Journey holds now: a text, lines, chips, or what is not there.
 const heldPart = (h) => '<div class="held"><div class="label">' + esc(h.label) + (h.origin ? '<span class="origin">' + esc(h.origin) + '</span>' : '') + '</div>' +
   (h.text ? markdown(h.text)
-    : h.gaps && h.gaps.length ? h.gaps.map((gap) => '<div class="gap">' + markdown(gap.text) + scopeChips(gap.scope) + '</div>').join('')
-    : h.items && h.items.length ? '<ul>' + h.items.map((item) => '<li>' + inline(item) + '</li>').join('') + '</ul>'
+    : h.items && h.items.length ? '<ul>' + h.items.map((item) => '<li>' + itemHtml(item) + '</li>').join('') + '</ul>'
     : h.chips && h.chips.length ? '<div>' + h.chips.map((chip) => '<span class="chip">' + esc(chip) + '</span>').join('') + '</div>'
     : '<p class="none">' + esc(h.none || '') + '</p>') + '</div>';
 // A Learning Card of a step, folded to one line: its icon, number and title; unfolded, its core idea, what it brings,
@@ -771,26 +773,38 @@ function renderCard(v) {
 
 // The fields suggested by Claude, decided by the User in one card (DEC-UX-281, FR-CL-38): a row per field with the box
 // Key Field, its name, type and description from dbt, and its Business Description to edit, marked by where it comes
-// from. The filter only shows or hides rows, so that what the User typed stays.
+// from. The filter only shows or hides rows, so that what the User typed stays. For its Owner Unit and the Data Team a
+// row also has the box Visible, ticked when colleagues see the field, or a lock with why it always stays visible; a Key
+// Field is visible, so ticking one ticks Visible and unticking Visible unticks it (FR-RC-62, DEC-RC-47).
 let fieldsShow = 'all';
 const FIELD_MARKS = { suggested: 'Suggested', card: 'On the card', unsaved: 'Not saved', empty: '' };
 const clock = (at) => (at ? new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+const and = (parts) => (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts.join(''));
 function renderFields(v) {
   const r = v.resource;
   const rows = v.rows || [];
   const conflicts = v.conflicts || [];
-  const counts = { all: rows.length, suggested: rows.filter((x) => x.mark === 'suggested').length, key: rows.filter((x) => x.key).length };
+  const counts = { all: rows.length, suggested: rows.filter((x) => x.mark === 'suggested').length, key: rows.filter((x) => x.key).length, hidden: rows.filter((x) => !x.visible).length };
   const seg = (k, label) => '<button data-show="' + k + '" class="' + (fieldsShow === k ? 'on' : '') + '" aria-pressed="' + (fieldsShow === k) + '">' + label + '<span class="n" data-count="' + k + '">' + counts[k] + '</span></button>';
-  const segs = '<div class="fseg" role="group" aria-label="Which fields">' + seg('all', 'All fields') + (counts.suggested ? seg('suggested', 'Suggested') : '') + (v.mayKey ? seg('key', 'Key Fields') : '') + '</div>';
+  const seeing = v.mayHide ? '<span class="fvis"><span data-visible>' + (rows.length - counts.hidden) + ' of ' + rows.length + '</span> visible to colleagues</span>' : '';
+  const segs = '<div class="fseg" role="group" aria-label="Which fields">' + seg('all', 'All fields') + (counts.suggested ? seg('suggested', 'Suggested') : '') + (v.mayKey ? seg('key', 'Key Fields') : '') + (v.mayHide ? seg('hidden', 'Hidden') : '') + seeing + '</div>';
   const basis = v.basedOn ? '<p class="basis">Suggested by Claude from ' + esc(String(v.basedOn).replace(/[.\s]+$/, '')) + '.</p>' : '';
   const s = v.saved;
-  const done = s ? '<div class="done">' + ic('check') + '<span><b>Saved to Data Hub</b> at ' + esc(clock(s.at)) + ': ' + esc(many(s.descriptions.length, 'description', 'descriptions')) + ', and ' + esc(many(s.keyFields.length, 'Key Field', 'Key Fields')) + ' on the card, with your name in its history.</span></div>' : '';
+  const seen = s ? [...((s.hidden || []).length ? [many(s.hidden.length, 'field', 'fields') + ' hidden from colleagues'] : []), ...((s.shown || []).length ? [many(s.shown.length, 'field', 'fields') + ' shown to them'] : [])] : [];
+  const done = s ? '<div class="done">' + ic('check') + '<span><b>Saved to Data Hub</b> at ' + esc(clock(s.at)) + ': ' + esc(and([many(s.descriptions.length, 'description', 'descriptions'), many(s.keyFields.length, 'Key Field', 'Key Fields') + ' on the card', ...seen])) + ', with your name in its history.</span></div>' : '';
   const alert = conflicts.length ? '<div class="alert"><span><b>Saved, except ' + (conflicts.length === 1 ? 'one field' : conflicts.length + ' fields') + '.</b> ' + (conflicts.length === 1 ? 'A colleague described it' : 'Colleagues described them') + ' after this window opened. Choose which text ' + (conflicts.length === 1 ? 'it keeps' : 'each keeps') + '.</span></div>' : '';
   const row = (x) => {
     const conflict = conflicts.find((c) => c.name === x.name);
-    const key = v.mayKey ? '<label class="fkey" title="Key Field: a field that matters most"><input type="checkbox" data-key="' + esc(x.name) + '"' + (x.key ? ' checked' : '') + '>Key Field</label>' : '<span></span>';
-    const name = '<div class="fname"><code>' + esc(x.name) + '</code><span class="meta">' + esc(x.type || '') + (x.pills || []).map((p) => ' <span class="pill">' + esc(p) + '</span>').join('') + '</span><span class="fdbt">' + (x.dbt ? '<span class="meta">From dbt</span>' + esc(x.dbt) : '<i>No description in dbt</i>') + '</span></div>';
+    const box = v.mayKey ? '<label class="fkey" title="Key Field: a field that matters most"><input type="checkbox" data-key="' + esc(x.name) + '"' + (x.key ? ' checked' : '') + '>Key Field</label>' : '';
+    // A Key Field the User may not untick stays visible as a lock does (DEC-RC-47).
+    const lock = x.lock || (!v.mayKey && x.key ? { label: 'Key Field', title: 'Always visible: a Key Field' } : null);
+    const vis = !v.mayHide ? ''
+      : lock ? '<span class="fkey flock" tabindex="0" title="' + esc(lock.title) + '">' + ic('lock') + esc(lock.label) + '</span>'
+      : '<label class="fkey" title="Visible to colleagues; unticked, a Hidden Field"><input type="checkbox" data-vis="' + esc(x.name) + '"' + (x.visible ? ' checked' : '') + '>Visible</label>';
+    const key = v.mayHide ? '<div class="fflags">' + box + vis + '</div>' : box || '<span></span>';
+    const why = x.why ? '<span class="fwhy">' + esc(x.why) + '</span>' : '';
+    const name = '<div class="fname"><code>' + esc(x.name) + '</code><span class="meta">' + esc(x.type || '') + (x.pills || []).map((p) => ' <span class="pill">' + esc(p) + '</span>').join('') + '</span><span class="fdbt">' + (x.dbt ? '<span class="meta">From dbt</span>' + esc(x.dbt) : '<i>No description in dbt</i>') + '</span>' + why + '</div>';
     const mark = FIELD_MARKS[x.mark] ? '<span class="fmark ' + esc(x.mark) + '" data-mark>' + FIELD_MARKS[x.mark] + '</span>' : '<span class="fmark" data-mark hidden></span>';
     const text = v.mayText
       ? '<label class="ftext">' + mark + '<textarea rows="3" data-text="' + esc(x.name) + '" aria-label="Business Description of ' + esc(x.name) + '" placeholder="What it holds, in the words of the business"' + NO_FILL + '>' + esc(x.text) + '</textarea><span class="fneeds" data-needs hidden>A Key Field needs a description to be published.</span></label>'
@@ -809,17 +823,23 @@ function showFields() {
   for (const el of root.querySelectorAll('[data-row]')) {
     const x = view.rows.find((one) => one.name === el.dataset.row);
     const key = el.querySelector('[data-key]')?.checked ?? x.key;
-    el.hidden = fieldsShow === 'suggested' ? x.mark !== 'suggested' : fieldsShow === 'key' ? !key : false;
+    const visible = el.querySelector('[data-vis]')?.checked ?? x.visible;
+    el.hidden = fieldsShow === 'suggested' ? x.mark !== 'suggested' : fieldsShow === 'key' ? !key : fieldsShow === 'hidden' ? visible : false;
   }
   root.querySelectorAll('[data-show]').forEach((b) => { b.classList.toggle('on', b.dataset.show === fieldsShow); b.setAttribute('aria-pressed', String(b.dataset.show === fieldsShow)); });
 }
-/** What Save would write, as the User ticked and typed it: a text edited, a suggestion kept, a Key Field added or taken away. */
+/**
+ * What Save would write, as the User ticked and typed it: a text edited, a suggestion kept, a Key Field added or taken
+ * away, a field hidden from colleagues or shown to them.
+ */
 function fieldChanges() {
   const conflicted = new Set((view.conflicts || []).map((c) => c.name));
-  const out = { added: 0, removed: 0, fields: [] };
+  const out = { added: 0, removed: 0, fields: [], hide: [], show: [] };
   for (const x of view.rows) {
     const box = root.querySelector('[data-key="' + CSS.escape(x.name) + '"]');
     if (box && box.checked !== x.wasKey) out[box.checked ? 'added' : 'removed'] += 1;
+    const vis = root.querySelector('[data-vis="' + CSS.escape(x.name) + '"]');
+    if (vis && vis.checked !== x.wasVisible) out[vis.checked ? 'show' : 'hide'].push(x.name);
     const area = root.querySelector('[data-text="' + CSS.escape(x.name) + '"]');
     if (!area || conflicted.has(x.name)) continue;
     const value = area.value.trim();
@@ -832,6 +852,7 @@ function syncFields() {
     const el = root.querySelector('[data-row="' + CSS.escape(x.name) + '"]');
     const area = el?.querySelector('[data-text]');
     const key = el?.querySelector('[data-key]')?.checked ?? x.key;
+    el?.toggleAttribute('data-hidden', !(el.querySelector('[data-vis]')?.checked ?? x.visible));
     if (area) {
       const mark = el.querySelector('[data-mark]');
       if (area.value !== x.text) { mark.hidden = false; mark.className = 'fmark edited'; mark.textContent = 'Edited'; }
@@ -839,19 +860,27 @@ function syncFields() {
     }
   }
   const c = fieldChanges();
-  const parts = [...(c.added ? [many(c.added, 'Key Field', 'Key Fields')] : []), ...(c.fields.length ? [many(c.fields.length, 'description', 'descriptions')] : [])];
+  const seen = c.hide.length + c.show.length;
+  const parts = [...(c.added ? [many(c.added, 'Key Field', 'Key Fields')] : []), ...(c.fields.length ? [many(c.fields.length, 'description', 'descriptions')] : []), ...(seen ? [many(seen, 'field', 'fields') + ' shown or hidden'] : [])];
   const took = c.removed ? (parts.length ? ', and takes ' : 'Takes ') + many(c.removed, 'Key Field', 'Key Fields') + ' away' : '';
   const line = root.querySelector('[data-saves]');
-  if (line) line.textContent = parts.length || c.removed ? (parts.length ? 'Saves ' + parts.join(' and ') : '') + took + ', as yours.' : view.saved ? 'Saved. Change something to save again.' : 'Nothing to save yet.';
+  if (line) line.textContent = parts.length || c.removed ? (parts.length ? 'Saves ' + and(parts) : '') + took + ', as yours.' : view.saved ? 'Saved. Change something to save again.' : 'Nothing to save yet.';
   const button = root.querySelector('[data-act="save-fields"]');
   if (button) button.disabled = !(parts.length || c.removed);
   const keys = root.querySelector('[data-count="key"]');
   if (keys) keys.textContent = String([...root.querySelectorAll('[data-key]')].filter((b) => b.checked).length);
+  if (view.mayHide) {
+    const hidden = view.rows.filter((x) => root.querySelector('[data-row="' + CSS.escape(x.name) + '"]')?.hasAttribute('data-hidden')).length;
+    const count = root.querySelector('[data-count="hidden"]');
+    if (count) count.textContent = String(hidden);
+    const visible = root.querySelector('[data-visible]');
+    if (visible) visible.textContent = (view.rows.length - hidden) + ' of ' + view.rows.length;
+  }
 }
 const fieldsArgs = () => {
   const c = fieldChanges();
   const keyFields = view.mayKey ? [...root.querySelectorAll('[data-key]')].filter((b) => b.checked).map((b) => b.dataset.key) : undefined;
-  return { id: view.resource.id, ...(keyFields && (c.added || c.removed) ? { keyFields } : {}), fields: c.fields, before: view.before };
+  return { id: view.resource.id, ...(keyFields && (c.added || c.removed) ? { keyFields } : {}), fields: c.fields, ...(c.hide.length ? { hide: c.hide } : {}), ...(c.show.length ? { show: c.show } : {}), before: view.before };
 };
 
 // begin eda
@@ -859,11 +888,10 @@ const fieldsArgs = () => {
 // card; the card draws them. Its head says where the EDA stands, with the rows of its table once a run counted them
 // (DEC-ED-32) and the bar of its EDA-Setup. The whole EDA says what needs a look first, then per EDA-Step each EDA-Probe
 // added with its reading, its result in a sentence and what it is set on, then the needed ones Coming, named once; its
-// charts stay in Data Hub. A run shows that EDA-Probe, its conclusion, its result per field and the buttons of the
-// User's reading, which only the User presses (DEC-ED-29); a run above what runs freely waits for the User to approve
-// it, with its gauge, as a query does.
+// charts stay in Data Hub. A run shows that EDA-Probe, its conclusion, its result per field with the Notes in force
+// written from it, and the button Seen, which only the User presses (DEC-ED-29, DEC-ED-78); a run above what runs
+// freely waits for the User to approve it, with its gauge, as a query does.
 const ED_ICON = { expected: 'ok', look: 'warn', judge: 'ask' };
-const ED_YOURS = [['expected', 'Expected', 'tick'], ['known', 'Known', 'bookmark'], ['problem', 'A problem', 'flag']];
 const edCount = (n, one, more) => n + ' ' + (n === 1 ? one : more);
 const edTone = (reading, name) => (reading ? '<span class="ed-tone ed-' + esc(reading) + '">' + esc(name) + '</span>' : '');
 const edField = (name) => '<code>' + esc(name) + '</code>';
@@ -881,13 +909,13 @@ function edHead(v) {
   const bar = parts.length ? '<div class="ed-bar" role="img" aria-label="' + esc((e ? e.needed.complete : 0) + ' of ' + parts.length + ' needed EDA-Probes complete') + '">' + parts.map((p) => '<i class="ed-' + esc(p.state) + '" title="' + esc(p.name + (p.state === 'done' ? ' · complete' : p.state === 'coming' ? ' · Coming' : ' · open')) + '"></i>').join('') + '</div>' : '';
   return head('EDA', r.displayName, sub, '', r.collection) + '<div class="row">' + status + level(r.levelName) + rows + needed + '</div>' + bar;
 }
-// What needs a look first: the results Data Hub reads as look at this, then those for the User to judge, and whether they read them.
+// What needs a look first: the results Data Hub reads as look at this, then those for the User to judge, and whether they saw them.
 function edAttention(a) {
   const asked = a.look + a.judge;
   if (a.ran === 0) return '<div class="ed-att quiet">' + ic('hourglass') + '<span>No EDA-Probe has run yet.</span></div>';
   if (asked === 0) return '<div class="ed-att quiet">' + ic('ok', 'ed-expected') + '<span>Nothing to look at: every result Data Hub read is as expected.</span></div>';
   const what = a.look ? '<b>' + esc(edCount(a.look, 'result', 'results')) + ' to look at</b>' + (a.judge ? ', ' + a.judge + ' for you to judge' : '') : '<b>' + esc(edCount(a.judge, 'result', 'results')) + ' for you to judge</b>';
-  const read = a.read === 0 ? 'No reading of yours yet.' : a.read === asked ? 'You read them all.' : 'You read ' + a.read + ' of them.';
+  const read = a.seen === 0 ? 'None marked Seen yet.' : a.seen === asked ? 'You saw them all.' : 'You saw ' + a.seen + ' of them.';
   return '<div class="ed-att" role="status">' + ic(a.look ? 'warn' : 'ask', a.look ? 'ed-look' : 'ed-judge') + '<span>' + what + '. ' + esc(read) + '</span></div>';
 }
 const edProbe = (p) => '<div class="ed-probe">' + ic(ED_ICON[p.reading] || 'hourglass', p.reading ? 'ed-' + p.reading : '') + '<div><b>' + esc(p.name) + '</b>' + edTone(p.reading, p.readingName) +
@@ -903,26 +931,28 @@ function edWhole(v) {
 // them only when the values of the data may reach Claude (FR-CL-28).
 const edShare = (t) => '<li' + (t.kind === 'value' ? '' : ' class="ed-' + esc(t.kind) + '"') + '><span>' + (t.kind === 'value' ? edField(t.label) : esc(t.label)) + '</span>' +
   '<span class="ed-share"><i style="width:' + Math.min(100, Math.max(t.width > 0 ? 1 : 0, Math.round(t.width * 100))) + '%"></i></span><span>' + esc(t.share) + '</span></li>';
-// The result of one EDA-Probe per field: its numbers, Data Hub's reading with why, and the reading of the User.
+// The result of one EDA-Probe per field: its numbers, Data Hub's reading with why, the Notes in force written from it,
+// and whether the User saw it.
 function edRun(v) {
   const r = v.run;
-  const ran = [r.ranAt ? 'ran ' + edWhen(r.ranAt) : '', r.reads ? 'read ' + r.reads : ''].filter(Boolean).join(' · ');
+  // What it read: its bytes and its rows, those of a run made before eda counted them unknown (DEC-UX-426).
+  const read = [r.reads, r.rowsRead].filter(Boolean).join(' · ');
+  const ran = [r.ranAt ? 'ran ' + edWhen(r.ranAt) : '', read ? 'read ' + read : ''].filter(Boolean).join(' · ');
   const heads = r.columns.map((c, i) => '<th>' + esc(c) + '</th>').join('') + '<th>Data Hub</th>';
   const rows = r.rows.map((row) => {
     const name = row.subject ? edField(row.subject) : esc(row.label);
     const fill = r.bar ? '<td data-label="' + esc(r.columns[1] || '') + '"><span class="ed-fill" title="' + esc(row.cells[0]) + '"><i style="width:' + (row.empty > 0 ? Math.max(2, Math.round(row.empty * 100)) : 0) + '%"></i></span></td>' : '';
     const cells = row.cells.map((cell, i) => '<td data-label="' + esc(r.columns[i + (r.bar ? 2 : 1)] || '') + '">' + esc(cell) + '</td>').join('');
-    const why = row.why && !(row.reading === 'expected' && r.probe === 'nullsPerKeyField') ? '<span class="meta">' + esc(row.why) + '</span>' : '';
+    const why = (row.why && !(row.reading === 'expected' && r.probe === 'nullsPerKeyField') ? '<span class="meta">' + esc(row.why) + '</span>' : '') +
+      (row.notesText ? '<span class="meta">' + esc(row.notesText) + '</span>' : '');
     const top = row.top && row.top.length ? '<tr class="ed-sub"><td colspan="' + (r.columns.length + 1) + '"><ul class="ed-top" aria-label="' + esc('The heaviest values of ' + row.subject) + '">' + row.top.map(edShare).join('') + '</ul></td></tr>' : '';
     return '<tr><td class="name">' + name + '</td>' + fill + cells + '<td data-label="Data Hub" class="ed-' + esc(row.reading) + '">' + esc(row.readingName) + why + '</td></tr>' + top;
   }).join('');
-  const asks = r.rows.filter((row) => row.asks);
-  const reads = asks.length ? '<div class="ed-reads">' + asks.map((row) => '<div class="ed-read"><span class="ed-of">Your reading of ' + (row.subject ? edField(row.subject) : 'the table as a whole') + '</span>' +
-    ED_YOURS.map(([key, word, icon]) => {
-      const on = row.yours && row.yours.reading === key;
-      return '<button class="quiet' + (on ? ' on' : '') + '" type="button" data-reading="' + key + '" data-subject="' + esc(row.subject) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + ic(icon) + esc(word) + '</button>';
-    }).join('') + (row.yours ? '<span class="meta">Read by ' + esc(row.yours.by) + ' on ' + esc(day(row.yours.at)) + '</span>' : '') + '</div>').join('') +
-    '<span class="meta">You give it here, or in Data Hub; Claude does not give it for you.</span></div>' : '';
+  // Seen, on every result: looked at and fine, or what is known about it written as a Note (DEC-ED-78).
+  const reads = r.rows.length ? '<div class="ed-reads">' + r.rows.map((row) => '<div class="ed-read"><span class="ed-of">' + (row.subject ? edField(row.subject) : 'The table as a whole') + '</span>' +
+    '<button class="quiet' + (row.seen ? ' on' : '') + '" type="button" data-seen="' + (row.seen ? 'false' : 'true') + '" data-subject="' + esc(row.subject) + '" aria-pressed="' + (row.seen ? 'true' : 'false') + '">' + ic('tick') + 'Seen</button>' +
+    (row.seen ? '<span class="meta">Seen by ' + esc(row.seen.by) + ' on ' + esc(day(row.seen.at)) + '</span>' : '') + '</div>').join('') +
+    '<span class="meta">You mark it here, or in Data Hub; Claude does not mark it for you.</span></div>' : '';
   return '<div class="ed-sec"><h3>' + esc(r.name) + (ran ? '<small>' + esc(ran) + '</small>' : '') + '</h3>' +
     '<p class="ed-lead">' + edTone(r.reading, r.readingName) + inline(r.conclusion) + '</p>' +
     '<table class="stack ed-rows"><thead><tr>' + heads + '</tr></thead><tbody>' + rows + '</tbody></table>' + reads + '</div>' +
@@ -935,8 +965,10 @@ function edApprove(v) {
   const fill = Math.min(100, Math.round((a.bytes / top) * 100));
   const mark = Math.min(100, Math.round((a.thresholds.approve / top) * 100));
   const free = a.free || '100 MB';
-  const gauge = '<span class="ed-gauge" aria-hidden="true"><span class="ed-track"><span class="ed-gfill" style="width:' + fill + '%"></span><span class="ed-mark" style="left:' + mark + '%"></span><span class="ed-mark" style="left:100%"></span></span>' +
-    '<span class="ed-legend"><span>0</span><span style="left:' + mark + '%">' + esc(free) + '</span><span style="left:100%">' + esc(a.large || '1 GB') + '</span></span></span>';
+  // Where both thresholds are one, as for a Data Admin (DEC-PL-13), only the end has a mark and a label.
+  const between = mark < 100;
+  const gauge = '<span class="ed-gauge" aria-hidden="true"><span class="ed-track"><span class="ed-gfill" style="width:' + fill + '%"></span>' + (between ? '<span class="ed-mark" style="left:' + mark + '%"></span>' : '') + '<span class="ed-mark" style="left:100%"></span></span>' +
+    '<span class="ed-legend"><span>0</span>' + (between ? '<span style="left:' + mark + '%">' + esc(free) + '</span>' : '') + '<span style="left:100%">' + esc(a.large || '1 GB') + '</span></span></span>';
   const names = a.setOn.length ? a.setOn.map(edField).join(', ') : 'the table';
   return '<div class="ed-sec"><h3>' + esc(a.name) + '<small>on ' + esc(a.setOn.length ? a.setOn.join(', ') : 'the table') + '</small></h3><div class="tile"><div class="ed-go">' + gauge +
     '<button class="primary high" data-act="approve-eda">' + ic('play') + 'Approve and run · ' + esc(a.reads) + '</button></div>' +
@@ -975,6 +1007,8 @@ function render() {
   else if (view.view === 'fields') renderFields(view);
   else if (view.view === 'eda') renderEda(view);
   else if (view.view === 'sent') root.innerHTML = '<div>Sent to the Data Team. Their answer comes in your Message Centre.</div>';
+  // The Lens check stopped a new query: no query was made, the Lens that may answer comes first (DEC-CL-24).
+  else if (view.view === 'lensFirst') root.innerHTML = '<div><p>No query was made: a Lens may answer this question.</p>' + view.lenses.map((lens) => '<p>' + link(lens.page, lens.name) + '</p>').join('') + '</div>';
   setFold();
 }
 
@@ -1124,11 +1158,11 @@ root.addEventListener('click', (event) => {
     render();
     return;
   }
-  // The reading of a result of the EDA, which only the User gives, with these buttons or in Data Hub (DEC-ED-29).
-  if (target.dataset.reading && view?.view === 'eda' && view.run) {
+  // Seen on a result of the EDA, which only the User marks, with this button or in Data Hub (DEC-ED-29, DEC-ED-78).
+  if (target.dataset.seen && view?.view === 'eda' && view.run) {
     const subject = target.dataset.subject ?? '';
-    const word = ED_YOURS.find(([key]) => key === target.dataset.reading)?.[1] ?? target.dataset.reading;
-    call('give_eda_reading', { id: view.resource.id, probe: view.run.probe, subject, reading: target.dataset.reading }, 'The User gave their reading of ' + (subject || 'the table as a whole') + ' in ' + view.run.name + ': ' + word + '.');
+    const seen = target.dataset.seen === 'true';
+    call('mark_eda_seen', { id: view.resource.id, probe: view.run.probe, subject, seen }, 'The User marked ' + (subject || 'the table as a whole') + ' in ' + view.run.name + (seen ? ' Seen.' : ' not seen.'));
     return;
   }
   if (target.dataset.open) { event.preventDefault(); app.openLink({ url: target.dataset.open }); return; }
@@ -1180,7 +1214,12 @@ const lensChanged = (event) => {
 root.addEventListener('change', lensChanged);
 // What the User ticks and types in the fields card: the marks and what Save writes follow (DEC-UX-281).
 const fieldsChanged = (event) => {
-  if (view?.view === 'fields' && event.target.closest('[data-key],[data-text]')) syncFields();
+  if (view?.view !== 'fields') return;
+  // A Key Field is visible: ticking one shows it, hiding one takes it away (DEC-RC-47).
+  const row = event.target.closest('[data-row]');
+  if (event.type === 'change' && event.target.matches('[data-key]') && event.target.checked) { const vis = row?.querySelector('[data-vis]'); if (vis) vis.checked = true; }
+  if (event.type === 'change' && event.target.matches('[data-vis]') && !event.target.checked) { const key = row?.querySelector('[data-key]'); if (key) key.checked = false; }
+  if (event.target.closest('[data-key],[data-text],[data-vis]')) syncFields();
 };
 root.addEventListener('input', fieldsChanged);
 root.addEventListener('change', fieldsChanged);

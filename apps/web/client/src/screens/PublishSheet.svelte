@@ -1,10 +1,12 @@
 <script lang="ts">
   import { dateFieldOf } from '@datahub/contracts/reliable';
   import DescriptionPair from '@datahub/ui/components/DescriptionPair.svelte';
+  import NoteCodeChip from '@datahub/ui/components/NoteCodeChip.svelte';
+  import { markOf } from '@datahub/ui/components/notes.js';
   import ConfirmBar from '@datahub/ui/containers/ConfirmBar.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
-  import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
+  import { currentLanguage, t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import type { Collection, ResourceDetail } from '../lib/catalogue.js';
   import { checklistOf, type StepPlace } from '../lib/journey.js';
@@ -17,7 +19,8 @@
    * be published (DEC-MR-10). What Data Hub checked is the one list of what makes it ready to publish (DEC-MR-15,
    * DEC-MR-16): each open step leads to its part, and Claude takes the Owner through them (DEC-CL-17). What the Owner
    * confirms is the whole card, read back; the declaration accepts every text on it, and goes with the Confirmation
-   * (DEC-MR-17).
+   * (DEC-MR-17). Who will see it says how many fields colleagues see and names the Hidden Fields, and the read-back
+   * ends on the visible fields (FR-RC-63, DEC-UX-432).
    */
   let {
     resource,
@@ -45,6 +48,11 @@
   const ready = $derived(described && (checks?.ready ?? true));
   const card = $derived(resource.card);
   const dbtFields = $derived(resource.fields.filter((field) => field.description.trim() !== '').length);
+  /** The fields colleagues will see, and the Hidden Fields, for who may hide them (FR-RC-63). */
+  const hides = $derived(resource.canHideFields === true);
+  const seen = $derived(hides ? resource.fields.filter((field) => !field.hidden) : resource.fields);
+  const hiddenNames = $derived(hides ? resource.fields.filter((field) => field.hidden).map((field) => field.name) : []);
+  const seenDescribed = $derived(seen.filter((field) => field.description.trim() !== '').length);
   const owner = $derived(collection.ownerUnit.name);
   const day = (value: string) => new Intl.DateTimeFormat(currentLanguage() === 'nl' ? 'nl-BE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(value));
   let busy = $state(false);
@@ -67,6 +75,17 @@
         <Icon name="globe-simple-fill" />
         <span><b>{t('publish.who.title', { collection: collection.name })}</b> {t(collection.visibility === 'public' ? 'publish.who.public' : 'publish.who.private', { owner })}</span>
       </p>
+      {#if hides}
+        <!-- Which fields they get (FR-RC-63, DEC-RC-48, DEC-UX-432): the Hidden Fields stay out. -->
+        <p class="line">
+          <Icon name="eye" />
+          <span
+            ><b>{t('publish.visible.title', { visible: seen.length, total: resource.fields.length })}</b> {t('publish.visible.text')}
+            {#if hiddenNames.length > 0}{#each tParts('publish.visible.hidden', {}, { fields: '' }) as piece, index (index)}{#if 'name' in piece}{#each hiddenNames as name, at (name)}{#if at > 0}{', '}{/if}<span class="mono">{name}</span>{/each}{:else}{piece.text}{/if}{/each}{/if}
+            <button type="button" class="text-link inline" onclick={onfields}>{t('publish.visible.choose')}</button></span
+          >
+        </p>
+      {/if}
     </section>
     <section class="block">
       <div class="label">{t('publish.checked')}</div>
@@ -112,7 +131,7 @@
           <DescriptionPair business={card.businessDescription} dbt={resource.description} none={t('resource.noDescription')} />
           <!-- The rest of the card, read back as a colleague will see it (DEC-MR-17). -->
           {#if card.intendedUse}<div class="label">{t('resource.intendedUse')}</div><p class="read">{card.intendedUse}</p>{/if}
-          {#if card.pitfalls}<div class="label">{t('resource.pitfalls')}</div><p class="read">{card.pitfalls}</p>{/if}
+          {#if card.pitfalls.trim() !== ''}<div class="label">{t('resource.pitfalls')}</div><p class="read">{card.pitfalls}</p>{/if}
           <!-- Reliable since on a line of its own, with its Date Field and why not earlier (FR-RC-31). -->
           {#if card.reliableSince}
             {@const on = dateFieldOf(card.dateField, resource.details.modelType, resource.details.typeFields ?? [], resource.fields).field}
@@ -120,10 +139,17 @@
             {#if card.reliableSince.from === 'day'}<p class="read">{card.reliableSince.why || t('reliable.whyMissing')}</p>{/if}
           {/if}
           <div class="label">{t('resource.gaps')}</div>
-          <p class="read">{card.knownGaps.length > 0 ? card.knownGaps.map((gap) => gap.text).join(' ') : t('publish.gapsNone')}</p>
+          <!-- Each Note in force with its chip and title; read back here, opened from the Resource Card (DEC-UX-423). -->
+          {#each card.notes as note (note.code)}<p class="read"><NoteCodeChip note={markOf(note)} /> {note.title}</p>{:else}<p class="read">{t('publish.gapsNone')}</p>{/each}
           <div class="label">{t('resource.keyFields')}</div>
           <p class="read">{card.keyFields.join(', ') || t('publish.none')}</p>
-          <button type="button" class="text-link" onclick={onfields}>{t('publish.fields', { count: resource.fields.length, described: dbtFields })}<Icon name="arrow-right" /></button>
+          <button type="button" class="text-link" onclick={onfields}
+            >{hides
+              ? seenDescribed === seen.length
+                ? t('publish.fields.visible.each', { count: seen.length })
+                : t('publish.fields.visible', { count: seen.length, described: seenDescribed })
+              : t('publish.fields', { count: resource.fields.length, described: dbtFields })}<Icon name="arrow-right" /></button
+          >
         </div>
         <p class="meta text">{t('publish.notData')} {t('publish.changeLater')}</p>
       </section>

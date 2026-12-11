@@ -156,6 +156,14 @@ export function offeredTypes(model: DomainModel): OfferedType[] {
     }));
 }
 
+/**
+ * The cardinality of every relation type of the Domain Model, its inverses too: one or many, `either` while it gives
+ * both or none, as `offeredTypes` counts it (DEC-RC-05, DEC-ED-62).
+ */
+export function relationCardinalities(model: DomainModel): { name: string; cardinality: Cardinality | 'either' }[] {
+  return Object.entries(model.relationTypes).map(([name, type]) => ({ name, cardinality: type.cardinality.length === 1 ? type.cardinality[0]! : 'either' }));
+}
+
 /** Every identity an `is` or a relation can point at: `entity.identifier`, and an event as `entity.action`. */
 export function identitiesOf(model: DomainModel): string[] {
   return Object.entries(model.entities).flatMap(([name, entity]) => [
