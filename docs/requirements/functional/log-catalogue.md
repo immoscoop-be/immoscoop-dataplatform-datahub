@@ -38,6 +38,8 @@ The prefix of a Log ID says which domain the entry comes from. Every template ha
 
 *Changed on 2026-12-11, while building the storage of Clearance: `COL-016` to `COL-026` are new, for a Clearance or a Classification of a Collection made, changed, renamed or deleted, and the start of Clearance for it, in the Log of the Collection; `RES-027` to `RES-029` are new, for fields given a Classification or made Not Offered and their Confirmation, in the Log of the Resource ([TR-PL-14](../technical/12-permissions-and-library-cards.md#tr-pl-14)). As with every Log Entry that names fields, a colleague outside the Owner Unit and the Data Team gets none that names a Hidden Field.*
 
+*Changed on 2026-12-11, while starting Clearance in every Collection: the start writes `COL-026` in the Log of every Collection, `RES-029` in the Log of every Resource it confirms, `COL-016` for the Clearance `company` of a public Collection, and `COL-004` where private or public follows its Clearances, each with Data Hub as its actor ([DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32)).*
+
 Most Log Entries are about a Resource. The entries with a Log ID from `COL-001` to `COL-029` are about a Collection itself, and appear in the Log of that Collection.
 
 Log IDs are not requirement IDs: they are codes in the app itself. Requirement IDs are described in the [requirements conventions](../README.md).

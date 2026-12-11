@@ -302,7 +302,8 @@ export interface CatalogueDatabase {
   /** The Resources whose Classifications their Owner confirmed (FR-PL-32). */
   clearanceConfirmations: {
     resourceId: string;
-    confirmedBy: string;
+    /** The fixed Google ID of who confirmed; null when Data Hub did, as at the start of Clearance (DEC-PL-32). */
+    confirmedBy: string | null;
     confirmedByName: string;
     confirmedAt: Timestamp;
   };

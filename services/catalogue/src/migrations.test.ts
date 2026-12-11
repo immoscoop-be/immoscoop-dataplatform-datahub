@@ -8,6 +8,7 @@ import * as pitfallsAsItems from './migrations/0032-pitfalls-as-items.js';
 import * as notesMove from './migrations/0034-notes.js';
 import * as notesGoneFields from './migrations/0035-notes-gone-fields.js';
 import * as hiddenFields from './migrations/0037-hidden-fields.js';
+import * as clearanceEverywhere from './migrations/0039-clearance-everywhere.js';
 
 // A Postgres to run against: CI starts one; locally, set DATAHUB_TEST_DATABASE_URL.
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -599,6 +600,7 @@ describe.skipIf(!url)('catalogue migrations', () => {
       ['0036-eda-start-over', 'Success'],
       ['0037-hidden-fields', 'Success'],
       ['0038-clearance', 'Success'],
+      ['0039-clearance-everywhere', 'Success'],
     ]);
     const levels = await sql<{ key: string; level: number; explored: boolean }>`select key, level, explored from resources where id in (${sql.join(ids)}) order by key`.execute(admin.db);
     expect(levels.rows).toEqual([
@@ -642,5 +644,120 @@ describe.skipIf(!url)('catalogue migrations', () => {
     ]);
     const log = await sql<{ resourceId: string; params: unknown }>`select resource_id as "resourceId", params from resource_log where log_id = 'RES-025' and resource_id in (${shown}, ${draft})`.execute(admin.db);
     expect(log.rows).toEqual([{ resourceId: draft, params: { actor: 'Data Hub', fields: 'agent_id, price', reason: 'move' } }]);
+  });
+
+  it('starts Clearance in every Collection at once: every field common, a hidden one Not Offered, every Resource confirmed by Data Hub (DEC-PL-32)', async () => {
+    await clearanceEverywhere.down(admin.db);
+    const collection = async (name: string, visibility: 'private' | 'public', dissolved = false) =>
+      (
+        await sql<{ id: string }>`
+          insert into collections (name, description, icon, owner_unit_id, owner_unit_email, owner_unit_name, created_by, created_by_name, visibility, dissolved_at)
+          values (${name}, 'About it.', 'house', 'g-owner', null, 'Owners', 'u-an', 'An Claes', ${visibility}, ${dissolved ? new Date('2026-11-01T09:00:00Z') : null}) returning id`.execute(admin.db)
+      ).rows[0]!.id;
+    const resource = async (key: string, collectionId: string, withdrawn = false) => {
+      const id = (
+        await sql<{ id: string }>`insert into resources (key, display_name, name, requested_name, resource_type, project_id, node_id, level, key_fields, partition_field, collection_id, published_at, withdrawn_at)
+          values (${key}, ${key}, ${key}, ${key}, 'model', 'dbt-prod', ${`model.p.${key}`}, 3, ${['lead_id']}, 'day', ${collectionId}, ${new Date('2026-11-20T09:00:00Z')}, ${withdrawn ? new Date('2026-12-01T09:00:00Z') : null})
+          returning id`.execute(admin.db)
+      ).rows[0]!.id;
+      for (const [position, name] of ['lead_id', 'day', 'email', 'notes'].entries()) {
+        await sql`insert into resource_fields (resource_id, name, position, data_type) values (${id}, ${name}, ${position + 1}, 'STRING')`.execute(admin.db);
+      }
+      return id;
+    };
+    const open = await collection('Open leads', 'public');
+    const closed = await collection('Closed leads', 'private');
+    const shared = await collection('Shared leads', 'public');
+    const everyone = await collection('Everyone leads', 'public');
+    const gone = await collection('Gone leads', 'public', true);
+    const empty = await collection('Empty leads', 'public');
+    const leads = await resource('p.d.open_leads', open);
+    const withdrawn = await resource('p.d.withdrawn_leads', open, true);
+    const confirmed = await resource('p.d.closed_leads', closed);
+    const sharedLeads = await resource('p.d.shared_leads', shared);
+    const goneLeads = await resource('p.d.gone_leads', gone);
+    // Hidden today: notes, and day, which the Resource stands on as its partition column, so it is never Not Offered.
+    await sql`insert into hidden_fields (resource_id, field) values (${leads}, 'notes'), (${leads}, 'day')`.execute(admin.db);
+    // An Owner labelled and confirmed one already; their label stays, and Data Hub confirms nothing again.
+    await sql`insert into classifications (collection_id, name, personal) values (${closed}, 'common', false), (${closed}, 'personal-data', true)`.execute(admin.db);
+    await sql`insert into field_classifications (resource_id, field, classification, set_by, set_by_name) values (${confirmed}, 'email', 'personal-data', 'u-an', 'An Claes')`.execute(admin.db);
+    await sql`insert into clearance_confirmations (resource_id, confirmed_by, confirmed_by_name) values (${confirmed}, 'u-an', 'An Claes')`.execute(admin.db);
+    // Clearances of their own: one for a Group, one for All Users.
+    await sql`insert into clearances (collection_id, name, holders, lines) values (${shared}, 'sales', ${JSON.stringify([{ group: 'g-sales' }])}::jsonb, '[]'::jsonb),
+      (${everyone}, 'all', ${JSON.stringify([{ allUsers: true }])}::jsonb, '[]'::jsonb)`.execute(admin.db);
+
+    await clearanceEverywhere.up(admin.db);
+
+    const ids = [open, closed, shared, everyone, gone, empty];
+    const started = await sql<{ id: string; visibility: string; started: boolean }>`
+      select id, visibility, clearance_started_at is not null as started from collections where id in (${sql.join(ids)})`.execute(admin.db);
+    expect(Object.fromEntries(started.rows.map((row) => [row.id, [row.visibility, row.started]]))).toEqual({
+      [open]: ['public', true],
+      [closed]: ['private', true],
+      // Its own Clearance says who sees it, and none is held by All Users: private from now on.
+      [shared]: ['private', true],
+      [everyone]: ['public', true],
+      [gone]: ['public', false],
+      [empty]: ['public', true],
+    });
+    const clearances = await sql<{ collectionId: string; name: string; holders: unknown }>`
+      select collection_id as "collectionId", name, holders from clearances where collection_id in (${sql.join(ids)}) and deleted_at is null order by collection_id, name`.execute(admin.db);
+    const named = (id: string) => clearances.rows.filter((row) => row.collectionId === id).map((row) => [row.name, row.holders]);
+    expect(named(open)).toEqual([
+      ['company', [{ allUsers: true }]],
+      ['datateam', []],
+      ['owner', []],
+    ]);
+    expect(named(closed).map(([name]) => name)).toEqual(['datateam', 'owner']);
+    expect(named(shared).map(([name]) => name)).toEqual(['datateam', 'owner', 'sales']);
+    expect(named(everyone).map(([name]) => name)).toEqual(['all', 'datateam', 'owner']);
+    expect(named(gone)).toEqual([]);
+    expect(named(empty).map(([name]) => name)).toEqual(['company', 'datateam', 'owner']);
+    const fixed = await sql<{ collectionId: string; name: string }>`select collection_id as "collectionId", name from classifications where collection_id in (${sql.join(ids)}) order by name`.execute(admin.db);
+    expect(fixed.rows.filter((row) => row.collectionId === shared).map((row) => row.name)).toEqual(['common', 'personal-data']);
+    expect(fixed.rows.filter((row) => row.collectionId === gone)).toEqual([]);
+
+    const labels = await sql<{ resourceId: string; field: string; classification: string | null; setByName: string | null }>`
+      select resource_id as "resourceId", field, classification, set_by_name as "setByName" from field_classifications
+      where resource_id in (${sql.join([leads, withdrawn, confirmed, sharedLeads, goneLeads])}) order by field`.execute(admin.db);
+    const labelsOf = (id: string) => Object.fromEntries(labels.rows.filter((row) => row.resourceId === id).map((row) => [row.field, row.classification]));
+    expect(labelsOf(leads)).toEqual({ day: 'common', email: 'common', lead_id: 'common', notes: null });
+    expect(labelsOf(confirmed)).toEqual({ day: 'common', email: 'personal-data', lead_id: 'common', notes: 'common' });
+    expect(labelsOf(sharedLeads)).toEqual({ day: 'common', email: 'common', lead_id: 'common', notes: 'common' });
+    expect(labelsOf(withdrawn)).toEqual({});
+    expect(labelsOf(goneLeads)).toEqual({});
+    expect(labels.rows.find((row) => row.resourceId === confirmed && row.field === 'email')?.setByName).toBe('An Claes');
+
+    const confirmations = await sql<{ resourceId: string; confirmedBy: string | null; confirmedByName: string }>`
+      select resource_id as "resourceId", confirmed_by as "confirmedBy", confirmed_by_name as "confirmedByName" from clearance_confirmations
+      where resource_id in (${sql.join([leads, withdrawn, confirmed, sharedLeads, goneLeads])})`.execute(admin.db);
+    expect(Object.fromEntries(confirmations.rows.map((row) => [row.resourceId, [row.confirmedBy, row.confirmedByName]]))).toEqual({
+      [leads]: [null, 'Data Hub'],
+      [confirmed]: ['u-an', 'An Claes'],
+      [sharedLeads]: [null, 'Data Hub'],
+    });
+    const resourceLog = await sql<{ resourceId: string; params: unknown }>`
+      select resource_id as "resourceId", params from resource_log where log_id = 'RES-029' and resource_id in (${sql.join([leads, withdrawn, confirmed, sharedLeads, goneLeads])}) order by resource_id`.execute(admin.db);
+    expect(resourceLog.rows).toEqual([leads, sharedLeads].sort().map((resourceId) => ({ resourceId, params: { actor: 'Data Hub' } })));
+    const collectionLog = await sql<{ collectionId: string; logId: string; params: unknown; actorId: string | null }>`
+      select collection_id as "collectionId", log_id as "logId", params, actor_id as "actorId" from collection_log where collection_id in (${sql.join(ids)}) order by id`.execute(admin.db);
+    const entries = (id: string) => collectionLog.rows.filter((row) => row.collectionId === id).map((row) => [row.logId, row.params, row.actorId]);
+    expect(entries(open)).toEqual([
+      ['COL-026', { actor: 'Data Hub' }, null],
+      ['COL-016', { actor: 'Data Hub', clearance: 'open-leads.company' }, null],
+    ]);
+    expect(entries(closed)).toEqual([['COL-026', { actor: 'Data Hub' }, null]]);
+    expect(entries(shared)).toEqual([
+      ['COL-026', { actor: 'Data Hub' }, null],
+      ['COL-004', { actor: 'Data Hub', visibility: 'private' }, null],
+    ]);
+    expect(entries(everyone)).toEqual([['COL-026', { actor: 'Data Hub' }, null]]);
+    expect(entries(gone)).toEqual([]);
+
+    // Run again, it starts nothing again: a Collection started stays as it is.
+    await clearanceEverywhere.down(admin.db);
+    expect((await sql<{ count: number }>`select count(*)::int as count from clearance_confirmations where confirmed_by is null`.execute(admin.db)).rows).toEqual([{ count: 0 }]);
+    await clearanceEverywhere.up(admin.db);
+    expect((await sql<{ count: number }>`select count(*)::int as count from clearances where collection_id = ${open} and name = 'company' and deleted_at is null`.execute(admin.db)).rows).toEqual([{ count: 1 }]);
   });
 });
