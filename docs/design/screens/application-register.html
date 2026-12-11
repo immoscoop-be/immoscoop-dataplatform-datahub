@@ -17,16 +17,21 @@
   A live Feed is for internal Applications only, so an external one cannot choose it (DEC-AP-08). 4, Delivery: prepared
   or live, as its Feeds allow, and how often (OP-AP-07). 5, What it knows: one box, required, that the data is
   analytical, may come late or not at all, and that the transactional system stays the master (DEC-AP-11, DEC-AP-10).
-  On the right, under the steps, "Ask for consent": who will be asked, the Owner Unit of each Feed and every Owner Unit of
-  every Resource under its Feeds, with the Feeds and the Resources (DEC-AP-04, OP-AP-13); it sends each a Request in
-  Messages and opens the page of the Application, waiting for its Owners (drawn in application.html?app=waiting). The
-  key comes only once all of them said yes.
+  The Data Team registers at the request of the builder, made outside Data Hub: Data Hub has no form for it (DEC-AP-23).
+  On the right, under the steps, "Register": registering makes the test key of the Application at once, shown once,
+  which reads only Synthetic Data, so its build starts while its Owners decide (DEC-AP-21, DEC-AP-22); and who will be
+  asked for its live key, the Owner Unit of each Feed and every Owner Unit of every Resource under its Feeds, with the
+  Feeds and the Resources (DEC-AP-04, OP-AP-13). "Register and ask for consent" sends each a Request in Messages and
+  shows the test key once (?step=done, as the key shown once on the page of an Application or an Excel key), then opens
+  the page of the Application, Synthetic while it waits for its Owners (drawn in application.html?app=waiting). The live
+  key comes only once all of them said yes (OP-UX-187).
   States: ?from=json, the default, pasted and filled; ?from=empty, nothing pasted, typed in by hand; ?from=unknown, a JSON
-  that names the pool partner-agents, refused with why. ?step=1 to ?step=5 opens a step, with any of them.
-  Requirements: FR-AP-01, FR-AP-02, FR-AP-03, FR-AP-04, FR-AP-05, FR-AP-06, FR-AP-42
-  Decisions: DEC-AP-01, DEC-AP-03, DEC-AP-04, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-10, DEC-AP-11, DEC-AP-16, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-UX-229.
-  Open points: OP-UX-178, OP-AP-04, OP-AP-07, OP-AP-08, OP-AP-09, OP-AP-13.
-  Related screens: admin-applications.html (Register an Application, and Cancel), application.html (the page it opens), application-consent.html (the Request each Owner gets), feed.html, lens-new.html (the same layout of steps).
+  that names the pool partner-agents, refused with why. ?step=1 to ?step=5 opens a step, with any of them; ?step=done,
+  just registered from the JSON: the test key shown once, with what it reads and what comes next.
+  Requirements: FR-AP-01, FR-AP-02, FR-AP-03, FR-AP-04, FR-AP-05, FR-AP-06, FR-AP-42, FR-AP-45
+  Decisions: DEC-AP-01, DEC-AP-03, DEC-AP-04, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-10, DEC-AP-11, DEC-AP-16, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-AP-21, DEC-AP-22, DEC-AP-23, DEC-UX-229.
+  Open points: OP-UX-178, OP-UX-187, OP-AP-04, OP-AP-07, OP-AP-08, OP-AP-09, OP-AP-13, OP-AP-15.
+  Related screens: admin-applications.html (Register an Application, and Cancel), application.html (the page it opens, with its two keys), application-consent.html (the Request each Owner gets), feed.html (?tab=developers, the contract and the Synthetic Data the test key reads), my-page.html (an Excel key shown once, the same pattern), lens-new.html (the same layout of steps).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -87,6 +92,13 @@
 .ar-knows { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.6; cursor: pointer; }
 .ar-knows input { margin: 4px 0 0; accent-color: var(--text-primary); flex: none; }
 .ar-knows:has(input:not(:checked)) { outline: 1.5px solid color-mix(in srgb, var(--signal-warn) 45%, transparent); }
+/* Register: the test key comes at once, Synthetic Data only (DEC-AP-22), marked with a dotted outline */
+.ar-test { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; padding: 10px 12px; border-radius: var(--radius-md); outline: 1.5px dotted var(--text-muted); outline-offset: -1.5px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+.ar-test > i { font-size: 17px; margin-top: 1px; }
+.ar-test p { margin: 0; }
+.ar-test b { font-weight: var(--weight-medium); color: var(--text-primary); }
+.ar-synth { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-secondary); padding: 1px 9px; border-radius: var(--radius-pill); outline: 1.5px dotted var(--text-muted); outline-offset: -1.5px; white-space: nowrap; }
+.ar-done-p { margin: 0; font-size: var(--text-small); line-height: 1.6; color: var(--text-secondary); max-width: 720px; }
 /* Ask for consent: who will be asked */
 .ar-who { display: grid; gap: 2px; margin-top: 10px; }
 .ar-who-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; padding: 8px 0; border-top: 1px solid var(--tint-active); font-size: var(--text-small); }
@@ -137,11 +149,13 @@
 </aside>
 <main class="main">
 <div class="breadcrumb"><a href="admin-applications.html" style="color:inherit;text-decoration:none">Admin</a> / <a href="admin-applications.html" style="color:inherit;text-decoration:none">Applications</a></div>
+<!-- Registering, in five steps; ?step=done below shows the test key once, right after "Register and ask for consent" -->
+<div data-pane-group="step" data-pane="1 2 3 4 5">
 <div class="ar-head" style="display:flex;align-items:center;gap:12px;margin-top:8px">
  <h1 class="page-title" style="flex:1">Register an Application</h1>
  <a class="btn-quiet outline" href="admin-applications.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph ph-x"></i>Cancel</a>
 </div>
-<p class="meta" style="display:block;margin-top:6px;line-height:1.5;max-width:780px">An app gets data of Immoscoop only as an Application, registered here by the Data Team: it says what it is and how it uses the data, and the Owner of each of its Feeds and every Owner of the Resources under them say yes before it gets its key.</p>
+<p class="meta" style="display:block;margin-top:6px;line-height:1.5;max-width:780px">An app gets data of Immoscoop only as an Application, registered here by the Data Team: it says what it is and how it uses the data. It gets its test key at once, for Synthetic Data only; the Owner of each of its Feeds and every Owner of the Resources under them say yes before it gets its live key.</p>
 
 <!-- Fill it from the platform: the JSON of the Footprint, pasted or dropped (OP-AP-08) -->
 <section class="card ar-fill" aria-labelledby="ar-fill-title">
@@ -361,7 +375,7 @@
    <li><b style="font-weight:500;color:var(--text-primary)">Late:</b> a run did not succeed, or an Owner's Rule holds the deliveries. The last good delivery is served, with its date in the answer. Not an error.</li>
    <li><b style="font-weight:500;color:var(--text-primary)">Never:</b> a question gets an error, with its cause: Cut off by an Owner, Not allowed, or Data Hub unavailable.</li>
   </ul>
-  <div class="ml-nav"><button class="btn-quiet outline" type="button" data-step-go="4"><i class="ph ph-arrow-left"></i>Back</button><span style="flex:1"></span><span class="meta">Ask for consent on the right, once every step is done.</span></div>
+  <div class="ml-nav"><button class="btn-quiet outline" type="button" data-step-go="4"><i class="ph ph-arrow-left"></i>Back</button><span style="flex:1"></span><span class="meta">Register on the right, once every step is done.</span></div>
   </div>
  </section>
 
@@ -373,29 +387,69 @@
   <button class="ml-stepbtn" type="button" data-target="3" aria-selected="false"><span class="ml-n">3</span><span class="ml-t"><b>Feeds</b><span class="meta"><span data-pane-group="from" data-pane="json">2 Feeds · 2 Binding Rules</span><span class="ml-warn" data-pane-group="from" data-pane="empty unknown" hidden>No Feed yet</span></span></span></button>
   <button class="ml-stepbtn" type="button" data-target="4" aria-selected="false"><span class="ml-n">4</span><span class="ml-t"><b>Delivery</b><span class="meta"><span data-pane-group="from" data-pane="json">Prepared · daily</span><span data-pane-group="from" data-pane="empty unknown" hidden>Prepared · daily, the default</span></span></span></button>
   <button class="ml-stepbtn" type="button" data-target="5" aria-selected="false"><span class="ml-n">5</span><span class="ml-t"><b>What it knows</b><span class="meta"><span data-pane-group="from" data-pane="json">Signed by Jonas Peeters</span><span class="ml-warn" data-pane-group="from" data-pane="empty unknown" hidden>Required, not ticked</span></span></span></button>
+  <button type="button" data-target="done" hidden aria-hidden="true" tabindex="-1"></button>
  </nav>
  <aside class="card nq-right" aria-labelledby="ar-ask">
-  <h2 id="ar-ask" class="nq-title">Ask for consent</h2>
+  <h2 id="ar-ask" class="nq-title">Register</h2>
+  <div class="ar-test"><i class="ph ph-flask" aria-hidden="true"></i><p><b>Its test key, at once.</b> Registering makes it, shown once: it reads only the Synthetic Data of its Feeds, with their contract, so the app can be built while its Owners decide. Nothing real leaves, so nobody is asked for it.</p></div>
   <div data-pane-group="from" data-pane="json">
-   <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">The Owner of each Feed and every Owner of a Resource under them say yes first. They will be asked:</p>
+   <p class="meta" style="display:block;line-height:1.5;margin:12px 0 0">Its <b style="font-weight:500;color:var(--text-primary)">live key</b> needs the yes of the Owner of each Feed and of every Owner of a Resource under them. They will be asked:</p>
    <div class="ar-who">
     <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Agency success</b><span class="meta">both Feeds, its own · Agencies, for Agency performance per month</span></div>
     <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Sales</b><span class="meta">Leads per agency · for both Feeds</span></div>
     <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Listings team</b><span class="meta">Listing views per day · for Agency performance per month</span></div>
    </div>
-   <a class="btn-primary" href="application.html?app=waiting" style="width:100%;justify-content:center;margin-top:12px;text-decoration:none;box-sizing:border-box"><i class="ph ph-paper-plane-tilt" style="font-size:15px"></i>Ask for consent</a>
-   <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">Each gets a Request in Messages, with this Footprint, the Binding Rule written out and the fields of their Resources that leave. The Application gets its key once all three said yes; until then it reads nothing.</p>
+   <button class="btn-primary" type="button" data-go="step:done" style="width:100%;justify-content:center;margin-top:12px"><i class="ph ph-paper-plane-tilt" style="font-size:15px"></i>Register and ask for consent</button>
+   <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">Each gets a Request in Messages, with this Footprint, the Binding Rule written out and the fields of their Resources that leave. The Application gets its live key once all three said yes; until then it reads Synthetic Data only.</p>
   </div>
   <div data-pane-group="from" data-pane="empty unknown" hidden>
    <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">Who will be asked is read from the Feeds it reads: the Owner Unit of each Feed, and of every Resource under them.</p>
    <div class="empty-run" style="margin:12px 0 0"><i class="ph ph-users-three"></i>No Feed chosen yet.</div>
-   <button class="btn-primary" type="button" disabled style="width:100%;justify-content:center;margin-top:12px"><i class="ph ph-paper-plane-tilt" style="font-size:15px"></i>Ask for consent</button>
+   <button class="btn-primary" type="button" disabled style="width:100%;justify-content:center;margin-top:12px"><i class="ph ph-paper-plane-tilt" style="font-size:15px"></i>Register and ask for consent</button>
    <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0" data-pane-group="from" data-pane="empty">Still to do: its name, its users, its Feeds, and the box of What it knows.</p>
    <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0" data-pane-group="from" data-pane="unknown" hidden>Nothing was filled: Data Hub does not know the user pool of the JSON. Paste another, or type it in.</p>
   </div>
   <p class="meta" style="display:block;line-height:1.5;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--tint-hover)">An Owner can say no, with why, and withdraw later: by a date, or at once.</p>
  </aside>
  </div>
+</div>
+</div>
+<!-- ?step=done: registered just now. The test key, shown once (as on the page of an Application, or an Excel key on My page),
+     Synthetic Data only (DEC-AP-22); the Owners asked for the live key (OP-UX-187) -->
+<div data-pane-group="step" data-pane="done" hidden>
+<div class="ar-head" style="display:flex;align-items:center;gap:12px;margin-top:8px">
+ <h1 class="page-title" style="flex:1">Agents' portal is registered</h1>
+ <a class="btn-quiet outline" href="application.html?app=waiting" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph ph-app-window"></i>Open its page</a>
+</div>
+<p class="meta" style="display:block;margin-top:6px;line-height:1.5;max-width:780px">Registered just now, from the platform. Its test key is made: the portal can be built on the Synthetic Data of its two Feeds today. Agency success, Sales and Listings team each got a Request in Messages for its live key.</p>
+<div class="make-lens">
+ <section class="card nq-left" aria-labelledby="ar-done-key">
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h2 id="ar-done-key" class="nq-title">Its test key</h2><span class="ar-synth"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic Data only</span></div>
+  <div class="key-once" style="margin-top:12px">
+   <div class="label">The test key of the Agents' portal, made just now</div>
+   <div class="key-box"><span class="mono">dhk_test_8Jd2-Qx7R-Tn4c-Hv9L-Pz3W-a81K</span><button class="btn-quiet outline" type="button"><i class="ph ph-copy"></i>Copy</button></div>
+   <p class="key-warn"><i class="ph-fill ph-eye-slash"></i><span><b style="font-weight:500">You see it only now.</b> Data Hub keeps only a fingerprint of it, and cannot show it again. Lost it? Renew it on the page of the Application.</span></p>
+  </div>
+  <div class="label" style="margin-top:16px">What it reads</div>
+  <p class="ar-done-p">Only Synthetic Data: rows with the contract of Agency performance per month and Leads per agency per week, their fields, search keys and Minimum Volume, made up by Agency success, never real data. Every answer says <span class="mono">"synthetic": true</span>. The rows hold ten test identities, <span class="mono">company_id</span> 9001 to 9010, one for each test user IT makes in Agencies.</p>
+  <div class="label" style="margin-top:16px">Next</div>
+  <ol class="steps-plain">
+   <li>Put it in the secret store of the platform of IT, as the test Data Hub key of <span class="mono">agents-portal</span>, or send it to Jonas Peeters there.</li>
+   <li>The portal is built against the tab For developers of each Feed, such as <a class="text-link" href="feed.html?feed=held&amp;tab=developers" style="display:inline;font-size:inherit"><span>Agency performance per month</span></a>, and sends the key with every question, with the token of a test user.</li>
+   <li>Once all three Owners said yes, the Data Team makes its live key, on its page. The test key stays, for the portal's own UAT.</li>
+  </ol>
+  <a class="btn-primary" href="application.html?app=waiting" style="margin-top:16px;text-decoration:none;display:inline-flex">Done</a>
+ </section>
+ <aside class="card nq-right" aria-labelledby="ar-done-ask">
+  <h2 id="ar-done-ask" class="nq-title">Asked for its live key</h2>
+  <div class="ar-who">
+   <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Agency success</b><span class="meta">Request sent · both Feeds, its own · Agencies</span></div>
+   <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Sales</b><span class="meta">Request sent · Leads per agency</span></div>
+   <div class="ar-who-row"><i class="ph-fill ph-users-three"></i><b>Listings team</b><span class="meta">Request sent · Listing views per day</span></div>
+  </div>
+  <p class="meta" style="display:block;line-height:1.5;margin:10px 0 0">Until all three said yes, it reads Synthetic Data only, and its page says Synthetic.</p>
+ </aside>
+</div>
 </div>
 <div style="height:60px"></div>
 </main>

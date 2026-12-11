@@ -10,7 +10,9 @@
   in words and in code, with what it means for one user, or that there is none; the Feeds and their Edition, with the
   fields of the Owner's Resources that leave, those of other Owners' Resources greyed; the aggregates and their Minimum
   Volume (DEC-AP-12); how often; prepared or live (DEC-AP-08); the line the Application signed on what it knows
-  (DEC-AP-11); and the answers of the other Owners. Under the Request, the Learning Cards still to make (OP-UX-183).
+  (DEC-AP-11); and the answers of the other Owners. Under the facts of the Application, one line says it already
+  builds on Synthetic Data with its test key, so that nothing real has left (DEC-AP-21, DEC-AP-22): the yes is for its
+  live key. Under the Request, the Learning Cards still to make (OP-UX-183).
   Then the answer: Yes is the obvious button, with a word if you like; "No, because…" opens a form whose reason is
   required, as closing a Question does. The answer is the reply on the Request; it holds for every Feed of the Request,
   on its Edition, and goes to the Data Team, to the Owner Unit of the Feeds and into the Log of the Application. A no can still become a
@@ -24,7 +26,7 @@
   no Binding Rule). ?answer=open (the default, not answered yet), ?answer=no (No chosen, the reason box filled),
   ?answer=yes (the answer given: yes) and ?answer=saidno (the answer given: no, with its reason).
   Requirements: FR-AP-05, FR-AP-06, FR-AP-10, FR-AP-18, FR-AP-19, FR-AP-20, FR-AP-25, FR-AP-38
-  Decisions: DEC-DH-86, DEC-AP-03, DEC-AP-04, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-10, DEC-AP-11, DEC-AP-12, DEC-AP-20, DEC-CV-06, DEC-UX-29, DEC-UX-179.
+  Decisions: DEC-DH-86, DEC-AP-03, DEC-AP-04, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-10, DEC-AP-11, DEC-AP-12, DEC-AP-20, DEC-AP-21, DEC-AP-22, DEC-CV-06, DEC-UX-29, DEC-UX-179.
   Open points: OP-UX-180, OP-UX-183, OP-AP-02, OP-AP-03, OP-AP-09, OP-AP-10, OP-AP-13.
   Related screens: messages.html (the Message Centre and a Request), application.html (Open in context: every answer per Owner), application-register.html (Ask for consent sends it), resource-applications.html (where to withdraw later), feed.html.
   Rules: ../principles.md  ·  Placeholder content only.
@@ -55,6 +57,9 @@
   .ac-txt .facts dd { color: var(--text-primary); }
   .ac-one { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px !important; padding: 8px 12px; border-radius: var(--radius-sm); outline: 1px dashed var(--tint-active); }
   .ac-one > i { margin-top: 3px; color: var(--text-secondary); }
+  /* Already building on Synthetic Data, with its test key: marked with a dotted outline, as Synthetic Data is everywhere */
+  .ac-synth { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0 !important; padding: 8px 12px; border-radius: var(--radius-sm); outline: 1.5px dotted var(--text-muted); outline-offset: -1.5px; }
+  .ac-synth > i { margin-top: 3px; color: var(--text-secondary); }
   .ac-txt .binding-rule span { color: var(--text-primary); }
   /* A Feed and its fields: the Owner's in full, those only of other Owners' Resources greyed */
   .ac-feed { margin-top: 10px; }
@@ -244,6 +249,7 @@
     <div class="ac-txt">
      <p>The portal where each agency follows its results on Immoscoop: its leads, the views of its listings, its contact rate and how fast it answers, per month and per week.</p>
      <dl class="facts"><dt>Internal or external</dt><dd>External: agencies outside Immoscoop use it</dd><dt>Owner at IT</dt><dd>Jonas Peeters</dd><dt>Registered by</dt><dd>Sam De Wit, Data Team, at the request of Agency success</dd></dl>
+     <p class="ac-synth"><i class="ph ph-flask" aria-hidden="true"></i><span>Already building on Synthetic Data since its registration, with its test key: nothing real has left. Your yes is for its live key.</span></p>
      <p class="meta" style="display:block;margin-top:6px">From its Footprint, as the Data Team registered it on 1 Nov 2026.</p>
     </div>
    </section>
@@ -352,7 +358,7 @@
     <button class="btn-quiet" type="button" data-go="answer:open">Cancel</button>
     <button class="btn-primary" type="submit" data-go="answer:saidno"><i class="ph ph-x" style="font-size:15px"></i>Say no</button></div>
   </form>
-  <div class="size-state fine" data-pane-group="answer" data-pane="yes" hidden><i class="ph-fill ph-check-circle"></i><p><b>Sales said yes.</b> Leads per agency per week has every yes it needs: the Agents' portal can get its key and read it. Agency performance per month still waits for the Listings team. You can withdraw at any time, on the tab Applications of Leads per agency.</p></div>
+  <div class="size-state fine" data-pane-group="answer" data-pane="yes" hidden><i class="ph-fill ph-check-circle"></i><p><b>Sales said yes.</b> Leads per agency per week has every yes it needs: the Agents' portal can get its live key and read it. Agency performance per month still waits for the Listings team. You can withdraw at any time, on the tab Applications of Leads per agency.</p></div>
   <div class="size-state caution" data-pane-group="answer" data-pane="saidno" hidden><i class="ph-fill ph-x-circle"></i><p><b>Sales said no.</b> Neither Feed goes to the Agents' portal while you say no. The Data Team and Agency success read why, and so does the Log of the Application; they can change the Feeds in a new Edition and ask you again. A no can still become a yes, here.</p><button class="btn-quiet outline" type="button" data-go="answer:yes" style="flex:none">Say yes after all</button></div>
  </section>
 
@@ -388,6 +394,7 @@
     <div class="ac-txt">
      <p>The search result pages of the website: above the listings of a street or municipality, its price statistics, the same as on the SEO pages.</p>
      <dl class="facts"><dt>Internal or external</dt><dd>External: the backend of the website, which shows them to every visitor</dd><dt>Owner at IT</dt><dd>Jonas Peeters</dd><dt>Registered by</dt><dd>Sam De Wit, Data Team, at the request of the Website team</dd></dl>
+     <p class="ac-synth"><i class="ph ph-flask" aria-hidden="true"></i><span>Already building on Synthetic Data since 20 Nov, with its test key: nothing real has left. Your yes is for its live key.</span></p>
      <p class="meta" style="display:block;margin-top:6px">From its Footprint, as the Data Team registered it on 20 Nov 2026.</p>
     </div>
    </section>
@@ -451,7 +458,7 @@
       <li><i class="ph ph-users-three" aria-hidden="true"></i><span class="who"><b>Website team</b><span class="meta">for Price statistics per area, its own Feed</span></span><span class="ac-said"><i class="ph ph-check-circle" aria-hidden="true"></i>Yes · Tom Maes · 20 Nov, 15:20</span></li>
       <li><i class="ph ph-users-three" aria-hidden="true"></i><span class="who"><b>Data Team</b><span class="meta">for Streets and municipalities</span></span><span class="ac-said"><i class="ph ph-check-circle" aria-hidden="true"></i>Yes · Sam De Wit · 20 Nov, 15:02</span></li>
      </ul>
-     <p class="meta" style="display:block;margin-top:4px">You are the last to answer: with your yes, Search result pages can get its key.</p>
+     <p class="meta" style="display:block;margin-top:4px">You are the last to answer: with your yes, Search result pages can get its live key.</p>
     </div>
    </section>
   </div>
@@ -487,8 +494,8 @@
     <button class="btn-quiet" type="button" data-go="answer:open">Cancel</button>
     <button class="btn-primary" type="submit" data-go="answer:saidno"><i class="ph ph-x" style="font-size:15px"></i>Say no</button></div>
   </form>
-  <div class="size-state fine" data-pane-group="answer" data-pane="yes" hidden><i class="ph-fill ph-check-circle"></i><p><b>Every Owner said yes.</b> Search result pages can get its key now; the Data Team is told, and makes it. You can withdraw at any time, on <a class="text-link" href="resource-applications.html" style="display:inline"><span>the tab Applications of Sales prices</span></a>.</p></div>
-  <div class="size-state caution" data-pane-group="answer" data-pane="saidno" hidden><i class="ph-fill ph-x-circle"></i><p><b>The Listings team said no.</b> Search result pages gets no key while you say no. The Data Team and the Website team read why, and so does the Log of the Application; a new Edition with a Minimum Volume of 10 for streets would ask you again. A no can still become a yes, here.</p><button class="btn-quiet outline" type="button" data-go="answer:yes" style="flex:none">Say yes after all</button></div>
+  <div class="size-state fine" data-pane-group="answer" data-pane="yes" hidden><i class="ph-fill ph-check-circle"></i><p><b>Every Owner said yes.</b> Search result pages can get its live key now; the Data Team is told, and makes it. You can withdraw at any time, on <a class="text-link" href="resource-applications.html" style="display:inline"><span>the tab Applications of Sales prices</span></a>.</p></div>
+  <div class="size-state caution" data-pane-group="answer" data-pane="saidno" hidden><i class="ph-fill ph-x-circle"></i><p><b>The Listings team said no.</b> Search result pages gets no live key while you say no, and keeps reading Synthetic Data only. The Data Team and the Website team read why, and so does the Log of the Application; a new Edition with a Minimum Volume of 10 for streets would ask you again. A no can still become a yes, here.</p><button class="btn-quiet outline" type="button" data-go="answer:yes" style="flex:none">Say yes after all</button></div>
  </section>
 </div>
 <div style="height:120px"></div>

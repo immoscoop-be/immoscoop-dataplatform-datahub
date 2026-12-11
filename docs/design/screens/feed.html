@@ -23,14 +23,28 @@
     that counts the observations behind each aggregated field, and the Minimum Volume, never below 5.
   - Query: its SQL, read only, as Query shows SQL (DEC-UX-70): what it reads and on whose rights. Everyone who sees the
     Feed sees it: what leaves Immoscoop is never hidden.
+  - For developers (OP-UX-185, OP-AP-14): the contract an Application builds against, the same for its test key and its
+    live key (DEC-AP-22), each part with Copy: the address of the front door, with the Edition; a question with its
+    search keys as parameters; the headers, the key of the Application and, for an Application with users, the Cognito
+    token of its user; the shape of an answer, with edition, delivered_at, synthetic and rows, and a withheld value; the
+    errors per cause, Cut off by an Owner, Not allowed and Data Hub unavailable (Late and Held are no errors); and an
+    example answer drawn from its Synthetic Data; "Download as JSON schema" for the platform of IT. Under it the
+    Synthetic Data itself (DEC-AP-21), marked Synthetic: per field how it is made, the test identities when a Binding
+    Rule slices it (OP-AP-15), and the rows, with a row in edit mode, Add a row and Regenerate, which asks to confirm in
+    place as the rows edited by hand are lost. Everyone who sees the Feed sees the tab; only its Owner Unit edits.
+    "Price statistics per area" has no Application with users, so no token and no test identities; "Agency performance
+    per month" has both, company_id 9001 to 9010. Edition 3 of "Price statistics per area", a Draft, serves Synthetic
+    Data too, with its new field price_sd; Edition 1, ended, serves nothing.
   - Log: every delivery, hold, consent, key and Edition, newest first.
   The switches at the bottom: the Feed "Price statistics per area" Up to date, ?state=late or ?state=cutoff; ?feed=held,
   the Feed "Agency performance per month" of the Agents' portal, held by a Rule of Sales on Leads per agency;
-  ?role=owner (its Owner Unit) or ?role=colleague. In the page: ?tab=fields, ?tab=query, ?tab=log; ?edition=1 shows
-  the Fields and Query of Edition 1, which ended on 9 Nov 2026.
-  Requirements: FR-AP-09, FR-AP-10, FR-AP-11, FR-AP-13, FR-AP-14, FR-AP-15, FR-AP-16, FR-AP-17, FR-AP-27, FR-AP-28, FR-AP-29, FR-AP-31, FR-AP-32, FR-AP-37, FR-AP-41, EC-AP-01, EC-AP-06
-  Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-05, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-10, DEC-AP-12, DEC-AP-13, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-DH-72, DEC-UX-26, DEC-UX-70, DEC-UX-162.
-  Open points: OP-UX-176, OP-UX-184, OP-AP-02, OP-AP-03, OP-AP-07, OP-AP-11, OP-AP-12, OP-AP-13.
+  ?role=owner (its Owner Unit) or ?role=colleague. In the page: ?tab=fields, ?tab=query, ?tab=developers, ?tab=log;
+  ?edition=1 shows the Fields and Query of Edition 1, which ended on 9 Nov 2026; ?edition=3 shows Edition 3, a Draft
+  saved today. With ?tab=developers: ?synth=edit shows a row of the Synthetic Data in edit mode, ?synth=regen
+  Regenerate asking to confirm in place (for its Owner Unit).
+  Requirements: FR-AP-09, FR-AP-10, FR-AP-11, FR-AP-13, FR-AP-14, FR-AP-15, FR-AP-16, FR-AP-17, FR-AP-27, FR-AP-28, FR-AP-29, FR-AP-31, FR-AP-32, FR-AP-37, FR-AP-41, FR-AP-43, FR-AP-44, FR-AP-46, FR-AP-47, FR-AP-48, EC-AP-01, EC-AP-06
+  Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-05, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-10, DEC-AP-12, DEC-AP-13, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-AP-21, DEC-AP-22, DEC-DH-72, DEC-UX-26, DEC-UX-70, DEC-UX-162.
+  Open points: OP-UX-176, OP-UX-184, OP-UX-185, OP-AP-02, OP-AP-03, OP-AP-04, OP-AP-07, OP-AP-11, OP-AP-12, OP-AP-13, OP-AP-14, OP-AP-15.
   Related screens: collection-overview.html (the page of a Collection, where a Feed would be a row of its table; not redrawn yet), feed-edition-new.html (New Edition), application.html (an Application that reads it, read-only with ?seen=owner), resource-applications.html (where a Resource goes, withdrawing), lens.html and resource-overview.html (the patterns).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -107,6 +121,82 @@ a.status:hover { color: var(--text-primary); }
 .fe-q-note i { font-size: 16px; }
 .fe-sql .sql-editor { overflow-x: auto; }
 
+/* An Application with only its test key reads Synthetic Data: muted, with a dotted outline dot (DEC-AP-22) */
+.app-state.synthetic { color: var(--text-muted); }
+.app-state.synthetic::before { background: transparent; border: 2px dotted var(--text-secondary); width: 5px; height: 5px; }
+
+/* For developers (OP-UX-185): the contract, each part with Copy; under it the Synthetic Data, marked Synthetic (DEC-AP-21) */
+.fd-top { display: flex; align-items: flex-start; gap: 10px 16px; flex-wrap: wrap; margin: 2px 2px 14px; }
+.fd-top > p { flex: 1; min-width: 260px; max-width: 720px; margin: 0; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+.fd-top b { font-weight: var(--weight-medium); color: var(--text-primary); }
+.fd-dl { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-left: auto; }
+.fd-dl .btn-quiet { display: inline-flex; align-items: center; gap: 6px; }
+.fd-ended { margin: 0; flex-wrap: wrap; }
+.fd-ended span { flex: 1; min-width: 220px; line-height: 1.5; }
+.fd-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.fd-wide { grid-column: 1 / -1; }
+.fd-block { min-width: 0; }
+.fd-block .q-box-head .label { flex: 1; margin: 0; font-size: var(--text-small); color: var(--text-primary); font-weight: var(--weight-medium); }
+.fd-copy { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; font-size: var(--text-meta); }
+.fd-code { margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font: 12px/1.6 var(--font-mono); color: var(--text-primary); white-space: pre; overflow-x: auto; }
+.fd-code.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fd-null { color: var(--text-muted); }
+.fd-note { margin: 8px 2px 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+.fd-keys { width: 100%; margin-top: 8px; font-size: var(--text-small); }
+.fd-keys td { padding: 5px 6px; border-top-color: var(--tint-active); }
+.fd-keys tr:first-child td { border-top: 0; }
+.fd-keys td.mono { font-size: 12px; white-space: nowrap; }
+.fd-facts { margin: 10px 2px 0; gap: 5px 12px; }
+.fd-facts dt.mono { font-size: 12px; color: var(--text-secondary); }
+.fd-facts dd { line-height: 1.5; }
+.fd-errs-scroll { position: relative; overflow-x: auto; }
+.fd-errs { min-width: 560px; font-size: var(--text-small); }
+.fd-errs th, .fd-errs td { padding: 7px 8px; vertical-align: top; border-top-color: var(--tint-active); }
+.fd-errs td.mono { font-size: 12px; white-space: nowrap; }
+.fd-cause { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: var(--weight-medium); }
+.fd-cause i { font-size: 14px; }
+.fd-c-cut { color: var(--signal-urgent); }
+.fd-c-deny { color: var(--signal-warn); }
+.fd-c-down, .fd-c-ok { color: var(--text-secondary); }
+.fd-synth { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); font-weight: var(--weight-regular); color: var(--text-secondary); padding: 1px 9px; border-radius: var(--radius-pill); outline: 1.5px dotted var(--text-muted); outline-offset: -1.5px; white-space: nowrap; }
+.fd-synth-sec { margin-top: 18px; padding: 16px 18px 18px; border-radius: var(--radius-lg); outline: 1.5px dotted var(--text-muted); outline-offset: -1.5px; }
+.fd-synth-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fd-lead { margin: 8px 0 0; max-width: 780px; font-size: var(--text-small); line-height: 1.55; color: var(--text-secondary); }
+.fd-sub { margin-top: 16px; }
+.fd-box { position: relative; overflow-x: auto; padding: 4px 10px; border-radius: var(--radius-md); background: var(--surface-sub); }
+.fd-box tr:first-child td { border-top: 0; }
+.fd-gens { min-width: 680px; font-size: var(--text-small); }
+.fd-gens td { padding-top: 8px; padding-bottom: 8px; vertical-align: top; border-top-color: var(--tint-active); }
+.fd-gens td.mono { font-size: 12px; white-space: nowrap; }
+.fd-gens td:nth-child(3) { white-space: nowrap; }
+.fd-gens .text-link { all: unset; cursor: pointer; font-size: var(--text-small); color: var(--text-secondary); }
+.fd-gens .text-link:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.fd-from { font-size: var(--text-meta); color: var(--text-muted); line-height: 1.45; }
+.fd-ids-none { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+.fd-ids-none > i { font-size: 18px; margin-top: 1px; }
+.fd-ids-none p { margin: 0; }
+.fd-ids { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.fd-ids .code-chip { margin: 0; background: var(--surface-solid); }
+.fd-rows-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.fd-rows-head .label { margin: 0; }
+.fd-rows-head > .meta, .fd-synth-head > .meta, .fd-block .q-box-head > .meta { display: block; line-height: 1.45; }
+.fd-small { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; }
+.fd-regen { flex-wrap: wrap; margin-bottom: 8px; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--signal-warn) 10%, var(--surface-solid)); }
+.fd-regen > i { color: var(--signal-warn); }
+.fd-rows { min-width: 1000px; font: 12px/1.45 var(--font-mono); }
+.fd-rows.fd-rows-held { min-width: 680px; }
+.fd-rows th { font-family: var(--font-mono); white-space: nowrap; }
+.fd-rows td { padding-top: 5px; padding-bottom: 5px; white-space: nowrap; border-top-color: var(--tint-active); }
+.fd-rows .num { text-align: right; font-variant-numeric: tabular-nums; }
+.fd-rows .pill { margin-left: 4px; font-family: var(--font-family); }
+.fd-rows td.fd-acts { text-align: right; padding-top: 1px; padding-bottom: 1px; }
+.fd-acts .icon-btn { display: inline-flex; vertical-align: middle; width: 26px; height: 26px; font-size: 13px; }
+.fd-rows tr.fd-editing td { background: var(--surface-solid); padding: 4px 3px; }
+.fd-rows input { width: 100%; min-width: 62px; box-sizing: border-box; font: 12px/1.4 var(--font-mono); color: var(--text-primary); background: var(--surface-sub); border: 1px solid var(--tint-active); border-radius: 6px; padding: 3px 6px; }
+.fd-rows input.num { text-align: right; }
+.fd-editbar { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 8px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--surface-solid); font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+.fd-editbar > span { flex: 1; min-width: 200px; }
+
 /* Log */
 .fe-log-row { display: grid; grid-template-columns: 108px 104px minmax(0, 1fr); gap: 12px; align-items: start; padding: 9px 4px; border-top: 1px solid var(--tint-active); font-size: var(--text-small); line-height: 1.5; }
 .fe-log-row:first-child { border-top: 0; }
@@ -122,6 +212,7 @@ a.status:hover { color: var(--text-primary); }
 .fe-switches > .proto-switch, .fe-switches > .role-switch { position: static; }
 
 @media (max-width: 900px) {
+  .fd-grid { grid-template-columns: minmax(0, 1fr); }
   .fe-app .about-grid, .fe-fields-top { grid-template-columns: minmax(0, 1fr); }
   .fe-app .about-tile[style*="grid-column"] { grid-column: auto !important; }
 }
@@ -138,6 +229,8 @@ a.status:hover { color: var(--text-primary); }
   .fe-log-when { grid-row: 1; grid-column: 2; }
   .fe-app .alert { flex-wrap: wrap; }
   .fe-app .alert p { flex-basis: calc(100% - 40px); }
+  .fd-dl { align-items: flex-start; margin-left: 0; }
+  .fd-synth-sec { padding: 12px; }
   .fe-switches { left: 10px; right: 10px; bottom: 10px; align-items: stretch; }
   .fe-switches > * { flex-wrap: wrap; border-radius: 16px; }
 }
@@ -248,8 +341,9 @@ a.status:hover { color: var(--text-primary); }
   <span class="status" title="The lowest Level of its Resources: Sales prices 4 · Explored, Streets and municipalities 5 · Monitored"><span class="maturity" data-level="4" data-no-tooltip></span>4 · Explored</span>
   <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Website team</span>
   <span class="status"><i class="ph-fill ph-arrows-clockwise"></i>Prepared · daily, after dbt-prod</span>
-  <span class="fe-editions" data-group="edition" role="tablist" aria-label="The Edition shown">Edition<button class="seg on" data-target="2" role="tab" aria-selected="true">2 · live</button><button class="seg" data-target="1" role="tab" aria-selected="false">1 · ended</button></span>
+  <span class="fe-editions" data-group="edition" role="tablist" aria-label="The Edition shown">Edition<button class="seg" data-target="3" role="tab" aria-selected="false">3 · draft</button><button class="seg on" data-target="2" role="tab" aria-selected="true">2 · live</button><button class="seg" data-target="1" role="tab" aria-selected="false">1 · ended</button></span>
  </div>
+ <div class="alert fe-quiet" data-pane-group="edition" data-pane="3" hidden role="status"><i class="ph-fill ph-note-pencil"></i><p><b>You see Edition 3, a Draft.</b> Saved today at 10:15 by Tom Maes: Edition 2 with the spread of the prices, <span class="mono">price_sd</span>. No Application reads it yet, so it can still change; its Synthetic Data is there already, on the tab For developers, for an Application to build on.</p><button class="alert-btn" type="button" data-go="edition:2">Show Edition 2</button></div>
  <div class="alert fe-quiet" data-pane-group="edition" data-pane="1" hidden role="status"><i class="ph-fill ph-clock-counter-clockwise"></i><p><b>You see Edition 1.</b> It ended on 9 Nov 2026, when Edition 2 went live and no Application read it any more. It is kept as it was, and no longer delivered.</p><button class="alert-btn" type="button" data-go="edition:2">Show Edition 2</button></div>
  <div class="alert" data-pane-group="state" data-pane="late" hidden role="status"><i class="ph-fill ph-clock-countdown"></i><p><b>Late since today at 06:40.</b> The run of dbt-prod failed, so nothing new was delivered. SEO pages gets the delivery of 22 Nov, with its date in every answer: late is no error. The next run that succeeds delivers again; the Data Team sees the failed run.</p></div>
  <div class="alert urgent" data-pane-group="state" data-pane="cutoff" hidden role="status"><i class="ph-fill ph-prohibit" style="color:var(--signal-urgent)"></i><p><b>Cut off since today at 06:41.</b> A Rule of Listings team on Sales prices fired after the run of dbt-prod and put Sales prices in Quarantine. Every Application of this Feed gets an error, "Cut off by an Owner", and nothing is served until Listings team lifts it.</p><a class="alert-btn" href="resource-messages.html">Messages on Sales prices</a></div>
@@ -278,6 +372,7 @@ a.status:hover { color: var(--text-primary); }
  <button class="tab on" data-target="overview" role="tab" aria-selected="true">Overview</button>
  <button class="tab" data-target="fields" role="tab" aria-selected="false">Fields</button>
  <button class="tab" data-target="query" role="tab" aria-selected="false">Query</button>
+ <button class="tab" data-target="developers" role="tab" aria-selected="false">For developers</button>
  <button class="tab" data-target="log" role="tab" aria-selected="false">Log</button>
 </div>
 <div class="tab-content card">
@@ -327,7 +422,7 @@ a.status:hover { color: var(--text-primary); }
      <thead><tr><th>Application</th><th>Edition</th><th>Users</th><th>Reads</th><th>State</th></tr></thead>
      <tbody>
       <tr><td><a class="name-cell" href="application.html?seen=owner"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>SEO pages</span></a><span class="fe-sub">External, the backend of the website</span></td><td>Edition 2</td><td class="muted">No users</td><td class="muted">since 10 Nov</td><td><span data-pane-group="state" data-pane="ok"><span class="app-state ok">Up to date</span></span><span data-pane-group="state" data-pane="late" hidden><span class="app-state late">Late</span><span class="fe-sub">gets the delivery of 22 Nov</span></span><span data-pane-group="state" data-pane="cutoff" hidden><span class="app-state cutoff">Cut off</span><span class="fe-sub">gets an error</span></span></td></tr>
-      <tr><td><a class="name-cell" href="application.html?app=waiting&amp;seen=owner"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>Search result pages</span></a><span class="fe-sub">External, the backend of the website</span></td><td>asks Edition 2</td><td class="muted">No users</td><td class="muted">not yet: no key</td><td><span class="app-state waiting">Waiting for consent</span></td></tr>
+      <tr><td><a class="name-cell" href="application.html?app=waiting&amp;seen=owner"><i class="ph ph-app-window kind-icon" role="img" aria-label="Application"></i><span>Search result pages</span></a><span class="fe-sub">External, the backend of the website</span></td><td>asks Edition 2</td><td class="muted">No users</td><td class="muted">Synthetic Data only<span class="fe-sub">test key since 20 Nov</span></td><td><span class="app-state synthetic" title="Only its test key: it reads Synthetic Data until every Owner said yes">Synthetic</span><span class="fe-sub">waiting for consent</span></td></tr>
      </tbody>
     </table></div>
    </section>
@@ -392,15 +487,16 @@ a.status:hover { color: var(--text-primary); }
  <!-- ═════════════ Fields: frozen per Edition ═════════════ -->
  <div data-pane-group="tab" data-pane="fields" hidden>
   <div data-pane-group="feed" data-pane="prices">
-   <!-- Edition 2 -->
-   <div data-pane-group="edition" data-pane="2">
+   <!-- Edition 2, and Edition 3, a Draft (?edition=3), which adds price_sd -->
+   <div data-pane-group="edition" data-pane="2 3">
     <div class="fe-fields-top">
      <div class="sub-tile">
       <div class="label">Minimum Volume</div>
       <div class="fe-mv-n">5 <span>sales behind every price</span></div>
-      <p class="meta" style="display:block;line-height:1.5;margin-top:6px">The floor of Data Hub is 5. Below it a price is left empty, with why: too few observations. Last run: in 1,184 of 38,950 street rows, and no municipality row.</p>
+      <p class="meta" style="display:block;line-height:1.5;margin-top:6px">The floor of Data Hub is 5. Below it a price is left empty, with why: too few observations.<span data-pane-group="edition" data-pane="2"> Last run: in 1,184 of 38,950 street rows, and no municipality row.</span></p>
      </div>
-     <div class="fe-frozen"><i class="ph ph-snowflake" aria-hidden="true"></i><div><p><b style="font-weight:500;color:var(--text-primary)">Frozen.</b> Edition 2 never changes, since SEO pages reads it: its fields, search keys and Minimum Volume stay as they are. A change is a new Edition, next to this one.</p><p>An Application searches only on the search keys, and finds the street or municipality it needs with <span class="mono">area_level</span>: a street with too few sales falls back on its municipality.</p></div></div>
+     <div class="fe-frozen" data-pane-group="edition" data-pane="2"><i class="ph ph-snowflake" aria-hidden="true"></i><div><p><b style="font-weight:500;color:var(--text-primary)">Frozen.</b> Edition 2 never changes, since SEO pages reads it: its fields, search keys and Minimum Volume stay as they are. A change is a new Edition, next to this one.</p><p>An Application searches only on the search keys, and finds the street or municipality it needs with <span class="mono">area_level</span>: a street with too few sales falls back on its municipality.</p></div></div>
+     <div class="fe-frozen" data-pane-group="edition" data-pane="3" hidden><i class="ph ph-note-pencil" aria-hidden="true"></i><div><p><b style="font-weight:500;color:var(--text-primary)">A Draft.</b> Edition 3 can still change, in New Edition, until an Application reads it; from then on it is frozen. It adds <span class="mono">price_sd</span> to the fields of Edition 2, counted by <span class="mono">n_sales</span>, and keeps its search keys and Minimum Volume.</p></div></div>
     </div>
     <div class="fe-scroll"><table class="data-table fe-fields">
      <thead><tr><th>Field</th><th>Type</th><th>Description</th><th>Role</th><th>From</th></tr></thead>
@@ -415,6 +511,7 @@ a.status:hover { color: var(--text-primary); }
       <tr><td class="mono">price_median</td><td class="muted">NUMERIC</td><td>The median sale price, in euro: half sold for less.</td><td><span class="meta">counted by <span class="mono">n_sales</span></span></td><td class="fe-from">Sales prices · <span class="mono">price</span></td></tr>
       <tr><td class="mono">price_p25</td><td class="muted">NUMERIC</td><td>The sale price a quarter of the sales stayed under, in euro.</td><td><span class="meta">counted by <span class="mono">n_sales</span></span></td><td class="fe-from">Sales prices · <span class="mono">price</span></td></tr>
       <tr><td class="mono">price_p75</td><td class="muted">NUMERIC</td><td>The sale price three quarters of the sales stayed under, in euro.</td><td><span class="meta">counted by <span class="mono">n_sales</span></span></td><td class="fe-from">Sales prices · <span class="mono">price</span></td></tr>
+      <tr data-pane-group="edition" data-pane="3" hidden><td class="mono">price_sd <span class="pill" style="font-family:var(--font-family)">new</span></td><td class="muted">FLOAT64</td><td>The standard deviation of the sale prices, in euro: how far they spread.</td><td><span class="meta">counted by <span class="mono">n_sales</span></span></td><td class="fe-from">Sales prices · <span class="mono">price</span></td></tr>
      </tbody>
     </table></div>
    </div>
@@ -475,7 +572,7 @@ a.status:hover { color: var(--text-primary); }
     <span class="scope-chip"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i>Sales prices<span class="muted">· Listings</span><span class="maturity" data-level="4"></span></span>
     <span class="scope-chip"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i>Streets and municipalities<span class="muted">· Geography</span><span class="maturity" data-level="5"></span></span>
    </div>
-   <p class="fe-q-note"><i class="ph ph-lock-simple" aria-hidden="true"></i><span>Read only, on the rights of Website team, never of a person: Edition <span data-pane-group="edition" data-pane="2">2</span><span data-pane-group="edition" data-pane="1" hidden>1</span> never changes. <span data-for="owner">New Edition starts from a copy of this query.</span></span></p>
+   <p class="fe-q-note"><i class="ph ph-lock-simple" aria-hidden="true"></i><span>Read only, on the rights of Website team, never of a person: <span data-pane-group="edition" data-pane="2">Edition 2 never changes.</span><span data-pane-group="edition" data-pane="1" hidden>Edition 1 never changes.</span><span data-pane-group="edition" data-pane="3" hidden>Edition 3, a Draft, changes in New Edition until an Application reads it.</span> <span data-for="owner"><span data-pane-group="edition" data-pane="1 2">New Edition starts from a copy of this query.</span></span></span></p>
    <div class="q-box fe-sql" data-pane-group="edition" data-pane="2">
     <div class="q-box-head"><span class="label" style="margin:0">BigQuery SQL · Edition 2</span><span class="meta">64 lines · 3 CTEs</span></div>
     <div class="sql-editor" aria-label="SQL of Edition 2, read only">
@@ -581,6 +678,25 @@ a.status:hover { color: var(--text-primary); }
     <div class="ln"><span class="ln-no">31</span><span class="ln-fold"></span><span class="ln-code">    period_month</span></div>
     </div>
    </div>
+   <div class="q-box fe-sql" data-pane-group="edition" data-pane="3" hidden>
+    <div class="q-box-head"><span class="label" style="margin:0">BigQuery SQL · Edition 3, a Draft</span><span class="meta">Edition 2, with 1 line added</span></div>
+    <div class="sql-editor" aria-label="SQL of Edition 3, read only" data-colour>
+    <div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-comment">-- Prices of sales per street and per municipality, per month and type of property</span></span></div>
+    <div class="ln"><span class="ln-no">2</span><span class="ln-fold"></span><span class="ln-code">with</span></div>
+    <div class="ln"><span class="ln-no">3</span><span class="ln-fold"></span><span class="ln-code">sales as (select street_id, street_name, municipality_id, municipality_name, property_type,</span></div>
+    <div class="ln"><span class="ln-no">4</span><span class="ln-fold"></span><span class="ln-code">    date_trunc(sale_date, month) as period_month, price</span></div>
+    <div class="ln"><span class="ln-no">5</span><span class="ln-fold"></span><span class="ln-code">  from <span class="sql-key">`dbt_prod_listings.sales_prices`</span> inner join <span class="sql-key">`dbt_prod_geo.streets_and_municipalities`</span> using (street_id)),</span></div>
+    <div class="ln"><span class="ln-no">6</span><span class="ln-fold"></span><span class="ln-code">per_area as (select 'street' as area_level, cast(street_id as string) as area_id, street_name as area_name,</span></div>
+    <div class="ln"><span class="ln-no">7</span><span class="ln-fold"></span><span class="ln-code">    property_type, period_month, count(*) as n_sales, avg(price) as price_mean,</span></div>
+    <div class="ln"><span class="ln-no">8</span><span class="ln-fold"></span><span class="ln-code">    approx_quantiles(price, 4)[offset(2)] as price_median, approx_quantiles(price, 4)[offset(1)] as price_p25,</span></div>
+    <div class="ln"><span class="ln-no">9</span><span class="ln-fold"></span><span class="ln-code">    approx_quantiles(price, 4)[offset(3)] as price_p75,</span></div>
+    <div class="ln"><span class="ln-no">10</span><span class="ln-fold"></span><span class="ln-code">    stddev_samp(price) as price_sd</span></div>
+    <div class="ln"><span class="ln-no">11</span><span class="ln-fold"></span><span class="ln-code">  from sales group by 1, 2, 3, 4, 5</span></div>
+    <div class="ln"><span class="ln-no">12</span><span class="ln-fold"></span><span class="ln-code">  <span class="sql-comment">-- … the same per municipality, union all</span></span></div>
+    <div class="ln"><span class="ln-no">13</span><span class="ln-fold"></span><span class="ln-code">)</span></div>
+    <div class="ln"><span class="ln-no">14</span><span class="ln-fold"></span><span class="ln-code">select per_area.* from per_area</span></div>
+    </div>
+   </div>
   </div>
   <div data-pane-group="feed" data-pane="held" hidden>
    <div class="fe-q-top">
@@ -650,19 +766,308 @@ a.status:hover { color: var(--text-primary); }
   </div>
  </div>
 
+ <!-- ═════════════ For developers (OP-UX-185, OP-AP-14): the contract to build against, each part to copy, and under it
+      the Synthetic Data (DEC-AP-21), which its Owner Unit edits; everyone who sees the Feed sees it ═════════════ -->
+ <div data-pane-group="tab" data-pane="developers" hidden>
+
+  <!-- Price statistics per area: Edition 2, and Edition 3, a Draft (?edition=3), which serves Synthetic Data too; Edition 1 ended, and serves nothing -->
+  <div data-pane-group="feed" data-pane="prices">
+   <div class="empty-run fd-ended" data-pane-group="edition" data-pane="1" hidden><i class="ph ph-clock-counter-clockwise"></i><span>Edition 1 ended on 9 Nov 2026: no key reads it any more, not even a test key, and it serves no Synthetic Data. Build on Edition 2.</span><button class="btn-quiet outline" type="button" data-go="edition:2">Show Edition 2</button></div>
+   <div data-pane-group="edition" data-pane="2 3">
+    <div class="fd-top">
+     <p>What an Application builds against, for Edition <span data-pane-group="edition" data-pane="2">2</span><span data-pane-group="edition" data-pane="3" hidden>3, a Draft</span>: the same with its <b>test key</b>, which gets Synthetic Data from the day it is registered, as with its <b>live key</b>, which gets the real data once every Owner said yes. Everyone who sees this Feed sees it.</p>
+     <div class="fd-dl"><button class="btn-quiet outline" type="button"><i class="ph ph-download-simple"></i>Download as JSON schema</button><span class="meta">for the platform of IT</span></div>
+    </div>
+    <div class="fd-grid">
+     <section class="q-box fd-block fd-wide" aria-labelledby="fd-p-addr">
+      <div class="q-box-head"><span class="label" id="fd-p-addr">The front door</span><span class="meta">Edition <span data-pane-group="edition" data-pane="2">2</span><span data-pane-group="edition" data-pane="3" hidden>3</span> · prepared, daily</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-p-addr-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+      <pre class="fd-code wrap" id="fd-p-addr-c">https://feeds.datahub.immoscoop.be/v1/feeds/price-statistics-per-area/editions/<span data-pane-group="edition" data-pane="2">2</span><span data-pane-group="edition" data-pane="3" hidden>3</span></pre>
+      <p class="fd-note">An Application names the Edition it reads in the address: an Edition never changes under it, and a new one is a new address.</p>
+     </section>
+     <section class="q-box fd-block" aria-labelledby="fd-p-q">
+      <div class="q-box-head"><span class="label" id="fd-p-q">A question</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-p-q-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+      <pre class="fd-code wrap" id="fd-p-q-c">GET /v1/feeds/price-statistics-per-area/editions/<span data-pane-group="edition" data-pane="2">2</span><span data-pane-group="edition" data-pane="3" hidden>3</span><wbr>?area_id=99012<wbr>&amp;property_type=house<wbr>&amp;period_month=2026-10-01</pre>
+      <table class="fd-keys" aria-label="Its search keys">
+       <tr><td class="mono">area_id</td><td class="muted">STRING</td><td>the street or the municipality</td></tr>
+       <tr><td class="mono">property_type</td><td class="muted">STRING</td><td>the type of property</td></tr>
+       <tr><td class="mono">period_month</td><td class="muted">DATE</td><td>as <span class="mono">2026-10-01</span></td></tr>
+      </table>
+      <p class="fd-note">An Application asks only by its search keys, as parameters of the address: the copy is searchable on those alone.</p>
+     </section>
+     <section class="q-box fd-block" aria-labelledby="fd-p-h">
+      <div class="q-box-head"><span class="label" id="fd-p-h">The headers</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-p-h-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+      <pre class="fd-code wrap" id="fd-p-h-c">X-Datahub-Key: &lt;the key of the Application&gt;</pre>
+      <p class="fd-note">Its test key gets Synthetic Data, its live key the real data: the same address, the same answer. No Application reads this Feed with users, so no token goes with it. One with users adds <span class="mono">Authorization: Bearer &lt;Cognito token&gt;</span>, the token of its user.</p>
+     </section>
+     <section class="q-box fd-block" aria-labelledby="fd-p-shape">
+      <div class="q-box-head"><span class="label" id="fd-p-shape">The shape of an answer</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-p-shape-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+      <pre class="fd-code" id="fd-p-shape-c">{
+  "edition": <span data-pane-group="edition" data-pane="2">2</span><span data-pane-group="edition" data-pane="3" hidden>3</span>,
+  "delivered_at": "2026-11-23T06:52:00+01:00",
+  "synthetic": false,
+  "rows": [
+    {
+      "area_level": "street",
+      "area_id": "…",
+      "area_name": "…",
+      "property_type": "house",
+      "period_month": "2026-10-01",
+      "n_sales": 3,
+      "price_mean": <span class="fd-null">null</span>,
+      "price_median": <span class="fd-null">null</span>,
+      "price_p25": <span class="fd-null">null</span>,
+      "price_p75": <span class="fd-null">null</span>,<span data-pane-group="edition" data-pane="3" hidden>
+      "price_sd": <span class="fd-null">null</span>,</span>
+      "withheld": "too few observations"
+    }
+  ]
+}</pre>
+      <dl class="facts fd-facts">
+       <dt class="mono">edition</dt><dd>The Edition that answers.</dd>
+       <dt class="mono">delivered_at</dt><dd>When the delivery it answers from was made: an older date while the Feed is Late or Held.</dd>
+       <dt class="mono">synthetic</dt><dd><span class="mono">true</span> with the test key, <span class="mono">false</span> with the live key.</dd>
+       <dt class="mono">rows</dt><dd>Its fields, as on the tab Fields. A value the Minimum Volume withholds is <span class="mono">null</span>, and the row says why in <span class="mono">withheld</span>.</dd>
+      </dl>
+     </section>
+     <section class="q-box fd-block" aria-labelledby="fd-p-ex">
+      <div class="q-box-head"><span class="label" id="fd-p-ex">An example answer</span><span class="fd-synth"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-p-ex-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+      <pre class="fd-code" id="fd-p-ex-c">{
+  "edition": <span data-pane-group="edition" data-pane="2">2</span><span data-pane-group="edition" data-pane="3" hidden>3</span>,
+  "delivered_at": "<span data-pane-group="edition" data-pane="2">2026-11-12T14:05:00+01:00</span><span data-pane-group="edition" data-pane="3" hidden>2026-11-23T10:15:00+01:00</span>",
+  "synthetic": true,
+  "rows": [
+    {
+      "area_level": "street",
+      "area_id": "99012",
+      "area_name": "Test area 012",
+      "property_type": "house",
+      "period_month": "2026-10-01",
+      "n_sales": 14,
+      "price_mean": 318400,
+      "price_median": 305000,
+      "price_p25": 262500,
+      "price_p75": 371000<span data-pane-group="edition" data-pane="3" hidden>,
+      "price_sd": 41200</span>
+    }
+  ]
+}</pre>
+      <p class="fd-note">The question above, with a test key: a row of its Synthetic Data, below. With the test key, <span class="mono">delivered_at</span> is when the Synthetic Data last changed.</p>
+     </section>
+     <section class="q-box fd-block fd-wide" aria-labelledby="fd-p-err">
+      <div class="q-box-head"><span class="label" id="fd-p-err">The errors, per cause</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-p-err-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+      <div class="fd-errs-scroll"><table class="fd-errs" aria-label="Errors per cause">
+       <thead><tr><th>Cause</th><th>Status</th><th><span class="mono">error</span></th><th>What the Application does</th></tr></thead>
+       <tbody>
+        <tr><td><span class="fd-cause fd-c-cut"><i class="ph-fill ph-prohibit" aria-hidden="true"></i>Cut off by an Owner</span></td><td class="mono">403</td><td class="mono">cut_off</td><td>An Owner stopped it, or put a Resource under it in Quarantine. Nothing is served until that Owner lifts it: show nothing from this Feed.</td></tr>
+        <tr><td><span class="fd-cause fd-c-deny"><i class="ph-fill ph-lock-key" aria-hidden="true"></i>Not allowed</span></td><td class="mono">403</td><td class="mono">not_allowed</td><td>A wrong or revoked key, a token of another user pool, or a Feed or Edition without every yes. The answer names what it may read.</td></tr>
+        <tr><td><span class="fd-cause fd-c-down"><i class="ph-fill ph-cloud-slash" aria-hidden="true"></i>Data Hub unavailable</span></td><td class="mono">503</td><td class="mono">unavailable</td><td>Data Hub could not answer. Ask again later.</td></tr>
+        <tr><td><span class="fd-cause fd-c-ok"><i class="ph-fill ph-clock-countdown" aria-hidden="true"></i>Late or Held</span></td><td class="mono">200</td><td class="muted">no error</td><td>The last good delivery, with its date in <span class="mono">delivered_at</span>: show it, with that date.</td></tr>
+       </tbody>
+      </table></div>
+      <pre class="fd-code wrap" id="fd-p-err-c" style="margin-top:10px">{ "error": "cut_off", "cause": "Cut off by an Owner" }</pre>
+     </section>
+    </div>
+
+    <!-- The Synthetic Data (DEC-AP-21): how each field is made, the test identities, the rows; only its Owner Unit edits -->
+    <section class="fd-synth-sec" aria-labelledby="fd-p-synth">
+     <div class="fd-synth-head"><h2 id="fd-p-synth" class="nq-title">Synthetic Data</h2><span class="fd-synth"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic</span><span class="meta">Edition <span data-pane-group="edition" data-pane="2">2</span><span data-pane-group="edition" data-pane="3" hidden>3, a Draft</span> · 120 rows</span></div>
+     <p class="fd-lead">What the test key of every Application gets: rows with the contract of this Edition exactly, its fields, types, search keys and Minimum Volume, made up from what Website team gives for each field, never from the data. No real minimum, maximum or list of values is used.<span data-pane-group="edition" data-pane="3" hidden> While Edition 3 is a Draft, its Synthetic Data follows every change to its fields.</span></p>
+     <div class="hint" data-for="colleague" style="margin-top:10px"><i class="ph ph-eye"></i><p>Only Website team, the Owner Unit of this Feed, changes how its Synthetic Data is made, and its rows.</p></div>
+     <div class="fd-sub">
+      <div class="label">How each field is made</div>
+      <div class="fd-box"><table class="fd-gens" aria-label="How the Synthetic Data of each field is made">
+       <thead><tr><th>Field</th><th>Type</th><th>Made as</th><th>Values</th><th>From</th><th data-for="owner"><span class="sr-only">Change</span></th></tr></thead>
+       <tbody>
+       <tr><td class="mono">area_level</td><td class="muted">STRING</td><td>List of values</td><td><span class="mono">street</span>, <span class="mono">municipality</span></td><td class="fd-from">Given by Website team</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">area_id</td><td class="muted">STRING</td><td>Pattern</td><td><span class="mono">99###</span>, # a digit</td><td class="fd-from">Proposed by Data Hub, from the name: an id</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">area_name</td><td class="muted">STRING</td><td>Pattern</td><td><span class="mono">Test area ###</span></td><td class="fd-from">Proposed by Data Hub, from the name: a name</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">property_type</td><td class="muted">STRING</td><td>List of values</td><td><span class="mono">house</span>, <span class="mono">apartment</span>, <span class="mono">building_plot</span>, <span class="mono">other</span></td><td class="fd-from">Given by Website team</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">period_month</td><td class="muted">DATE</td><td>Range</td><td>2025-11-01 to 2026-10-01, the first day of each month</td><td class="fd-from">Proposed by Data Hub, from the type and the name</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">n_sales</td><td class="muted">INT64</td><td>Range</td><td>0 to 250, some rows below the Minimum Volume of 5</td><td class="fd-from">Proposed by Data Hub, from its role: it counts the prices</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">price_mean</td><td class="muted">NUMERIC</td><td>Range</td><td>50,000 to 1,500,000</td><td class="fd-from">Given by Website team</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">price_median</td><td class="muted">NUMERIC</td><td>Range</td><td>50,000 to 1,500,000</td><td class="fd-from">Given by Website team</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">price_p25</td><td class="muted">NUMERIC</td><td>Range</td><td>50,000 to 1,500,000</td><td class="fd-from">Given by Website team</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">price_p75</td><td class="muted">NUMERIC</td><td>Range</td><td>50,000 to 1,500,000</td><td class="fd-from">Given by Website team</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr data-pane-group="edition" data-pane="3" hidden><td class="mono">price_sd <span class="pill" style="font-family:var(--font-family)">new</span></td><td class="muted">FLOAT64</td><td>Range</td><td>0 to 250,000</td><td class="fd-from">Proposed by Data Hub, from the type</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       </tbody>
+      </table></div>
+     </div>
+     <div class="fd-sub">
+      <div class="label">Test identities</div>
+      <div class="fd-ids-none"><i class="ph ph-identification-badge" aria-hidden="true"></i><p>None. Its Applications, SEO pages and Search result pages, have no users, so no Binding Rule slices this Feed: every row goes to every test key. Were one to read it with users, its Synthetic Data would get rows for the test identities agreed with IT.</p></div>
+     </div>
+     <div class="fd-sub">
+      <div class="fd-rows-head"><span class="label">The rows</span><span class="meta">8 of 120 · <span data-pane-group="edition" data-pane="2">made 9 Nov 2026 · 2 edited by Tom Maes, 12 Nov</span><span data-pane-group="edition" data-pane="3" hidden>Edition 3, a Draft · 2 edited by hand, kept from Edition 2</span></span><span style="flex:1"></span><button class="btn-quiet outline fd-small" type="button" data-for="owner"><i class="ph ph-plus"></i>Add a row</button><button class="btn-quiet outline fd-small" type="button" data-for="owner" data-go="synth:regen"><i class="ph ph-arrows-clockwise"></i>Regenerate</button></div>
+      <div class="key-confirm-row fd-regen" data-pane-group="synth" data-pane="regen" data-for="owner" hidden><i class="ph-fill ph-warning"></i><span style="flex:1;min-width:220px"><b style="font-weight:500">Regenerate all 120 rows?</b> They are made again from how each field is made, above. The 2 rows edited by hand are lost. Every test key gets the new rows at its next question.</span><span style="display:flex;gap:8px;margin-left:auto"><button class="btn-quiet outline" type="button" data-go="synth:rows">Cancel</button><button class="btn-primary" type="button" data-go="synth:rows">Regenerate</button></span></div>
+      <div class="fd-box fd-rows-box"><table class="fd-rows" aria-label="Synthetic rows, 8 of 120">
+       <thead><tr><th>area_level</th><th>area_id</th><th>area_name</th><th>property_type</th><th>period_month</th><th class="num">n_sales</th><th class="num">price_mean</th><th class="num">price_median</th><th class="num">price_p25</th><th class="num">price_p75</th><th class="num" data-pane-group="edition" data-pane="3" hidden>price_sd</th><th data-for="owner"><span class="sr-only">Edit or remove</span></th></tr></thead>
+       <tbody>
+      <tr><td>street</td><td>99012</td><td>Test area 012</td><td>house</td><td>2026-10-01</td><td class="num">14</td><td class="num">318,400</td><td class="num">305,000</td><td class="num">262,500</td><td class="num">371,000</td><td class="num" data-pane-group="edition" data-pane="3" hidden>41,200</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr class="fd-edited"><td>street <span class="pill" title="Edited by Tom Maes, 12 Nov: a street with too few sales">edited</span></td><td>99012</td><td>Test area 012</td><td>apartment</td><td>2026-10-01</td><td class="num">3</td><td class="num fd-null" title="Withheld: too few observations">null</td><td class="num fd-null" title="Withheld: too few observations">null</td><td class="num fd-null" title="Withheld: too few observations">null</td><td class="num fd-null" title="Withheld: too few observations">null</td><td class="num fd-null" data-pane-group="edition" data-pane="3" hidden title="Withheld: too few observations">null</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>municipality</td><td>99001</td><td>Test area 001</td><td>house</td><td>2026-10-01</td><td class="num">212</td><td class="num">356,900</td><td class="num">339,000</td><td class="num">281,000</td><td class="num">412,500</td><td class="num" data-pane-group="edition" data-pane="3" hidden>96,300</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>municipality</td><td>99001</td><td>Test area 001</td><td>building_plot</td><td>2026-09-01</td><td class="num">27</td><td class="num">148,200</td><td class="num">139,500</td><td class="num">98,000</td><td class="num">187,000</td><td class="num" data-pane-group="edition" data-pane="3" hidden>38,700</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr class="fd-edited" data-pane-group="synth" data-pane="rows regen"><td>street <span class="pill" title="Edited by Tom Maes, 12 Nov: a very high price">edited</span></td><td>99047</td><td>Test area 047</td><td>house</td><td>2026-09-01</td><td class="num">6</td><td class="num">1,490,000</td><td class="num">1,450,000</td><td class="num">1,180,000</td><td class="num">1,500,000</td><td class="num" data-pane-group="edition" data-pane="3" hidden>162,000</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row" data-go="synth:edit"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr class="fd-editing" data-pane-group="synth" data-pane="edit" data-for="owner" hidden><td><input value="street" aria-label="area_level"></td><td><input value="99047" aria-label="area_id"></td><td><input value="Test area 047" aria-label="area_name"></td><td><input value="house" aria-label="property_type"></td><td><input value="2026-09-01" aria-label="period_month"></td><td><input class="num" value="6" aria-label="n_sales"></td><td><input class="num" value="1490000" aria-label="price_mean"></td><td><input class="num" value="1450000" aria-label="price_median"></td><td><input class="num" value="1180000" aria-label="price_p25"></td><td><input class="num" value="1500000" aria-label="price_p75"></td><td data-pane-group="edition" data-pane="3" hidden><input class="num" value="162000" aria-label="price_sd"></td><td class="fd-acts"><button class="icon-btn" type="button" aria-label="Save this row" data-go="synth:rows"><i class="ph ph-check"></i></button><button class="icon-btn" type="button" aria-label="Cancel" data-go="synth:rows"><i class="ph ph-x"></i></button></td></tr>
+      <tr><td>street</td><td>99047</td><td>Test area 047</td><td>apartment</td><td>2026-09-01</td><td class="num">9</td><td class="num">241,300</td><td class="num">236,000</td><td class="num">205,000</td><td class="num">268,500</td><td class="num" data-pane-group="edition" data-pane="3" hidden>27,900</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>municipality</td><td>99002</td><td>Test area 002</td><td>apartment</td><td>2026-08-01</td><td class="num">88</td><td class="num">262,700</td><td class="num">249,000</td><td class="num">214,000</td><td class="num">296,000</td><td class="num" data-pane-group="edition" data-pane="3" hidden>55,100</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>street</td><td>99103</td><td>Test area 103</td><td>other</td><td>2026-08-01</td><td class="num">5</td><td class="num">189,000</td><td class="num">176,000</td><td class="num">151,000</td><td class="num">224,000</td><td class="num" data-pane-group="edition" data-pane="3" hidden>31,400</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+       </tbody>
+      </table></div>
+      <div class="fd-editbar" data-pane-group="synth" data-pane="edit" data-for="owner" hidden><i class="ph ph-pencil-simple" aria-hidden="true"></i><span>Editing a row: <span class="mono">99047</span>, house, September 2026. It stays as you leave it until the rows are regenerated.</span><button class="btn-quiet outline fd-small" type="button" data-go="synth:rows">Cancel</button><button class="btn-primary fd-small" type="button" data-go="synth:rows">Save the row</button></div>
+      <p class="fd-note">Each price is <span class="mono">null</span>, with <span class="mono">"withheld": "too few observations"</span>, where <span class="mono">n_sales</span> is below 5, as in the real data. An edited row stays as it was left until the rows are regenerated. <a class="text-link" style="display:inline;font-size:inherit"><span>Show all 120</span></a></p>
+     </div>
+    </section>
+   </div>
+  </div>
+
+  <!-- Agency performance per month (?feed=held): read with users, so a token and test identities -->
+  <div data-pane-group="feed" data-pane="held" hidden>
+   <div class="fd-top">
+    <p>What an Application builds against, for Edition 1: the same with its <b>test key</b>, which gets Synthetic Data from the day it is registered, as with its <b>live key</b>, which gets the real data once every Owner said yes. Everyone who sees this Feed sees it.</p>
+    <div class="fd-dl"><button class="btn-quiet outline" type="button"><i class="ph ph-download-simple"></i>Download as JSON schema</button><span class="meta">for the platform of IT</span></div>
+   </div>
+   <div class="fd-grid">
+    <section class="q-box fd-block fd-wide" aria-labelledby="fd-h-addr">
+     <div class="q-box-head"><span class="label" id="fd-h-addr">The front door</span><span class="meta">Edition 1 · prepared, daily</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-h-addr-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+     <pre class="fd-code wrap" id="fd-h-addr-c">https://feeds.datahub.immoscoop.be/v1/feeds/agency-performance-per-month/editions/1</pre>
+     <p class="fd-note">An Application names the Edition it reads in the address: an Edition never changes under it, and a new one is a new address.</p>
+    </section>
+    <section class="q-box fd-block" aria-labelledby="fd-h-q">
+     <div class="q-box-head"><span class="label" id="fd-h-q">A question</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-h-q-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+     <pre class="fd-code wrap" id="fd-h-q-c">GET /v1/feeds/agency-performance-per-month/editions/1<wbr>?month=2026-10-01</pre>
+     <table class="fd-keys" aria-label="Its search keys">
+      <tr><td class="mono">company_id</td><td class="muted">INT64</td><td>only within the slice of the user: their own agency</td></tr>
+      <tr><td class="mono">month</td><td class="muted">DATE</td><td>as <span class="mono">2026-10-01</span></td></tr>
+     </table>
+     <p class="fd-note">An Application asks only by its search keys, as parameters of the address: the copy is searchable on those alone.</p>
+    </section>
+    <section class="q-box fd-block" aria-labelledby="fd-h-h">
+     <div class="q-box-head"><span class="label" id="fd-h-h">The headers</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-h-h-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+     <pre class="fd-code wrap" id="fd-h-h-c">X-Datahub-Key: &lt;the key of the Application&gt;
+Authorization: Bearer &lt;Cognito token of the user&gt;</pre>
+     <p class="fd-note">The Agents' portal reads it with users of the pool Agencies: Data Hub checks the token and answers only with the rows of the agency it names, by the Binding Rule <span class="mono">company_id = company_id</span>. Its test key gets Synthetic Data, with the token of a test user of Agencies; its live key the real data, with the token of a real agent.</p>
+    </section>
+    <section class="q-box fd-block" aria-labelledby="fd-h-shape">
+     <div class="q-box-head"><span class="label" id="fd-h-shape">The shape of an answer</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-h-shape-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+     <pre class="fd-code" id="fd-h-shape-c">{
+  "edition": 1,
+  "delivered_at": "2026-11-21T06:55:00+01:00",
+  "synthetic": false,
+  "rows": [
+    {
+      "company_id": 1042,
+      "month": "2026-10-01",
+      "leads": 4,
+      "views": 615,
+      "contact_rate": 0.65,
+      "response_time_median_h": <span class="fd-null">null</span>,
+      "n_leads": 3,
+      "withheld": "too few observations"
+    }
+  ]
+}</pre>
+     <dl class="facts fd-facts">
+      <dt class="mono">edition</dt><dd>The Edition that answers.</dd>
+      <dt class="mono">delivered_at</dt><dd>When the delivery it answers from was made. Held now: every answer carries the delivery of 21 Nov.</dd>
+      <dt class="mono">synthetic</dt><dd><span class="mono">true</span> with the test key, <span class="mono">false</span> with the live key.</dd>
+      <dt class="mono">rows</dt><dd>Only the rows of the agency of the user. A median the Minimum Volume withholds is <span class="mono">null</span>, and the row says why in <span class="mono">withheld</span>.</dd>
+     </dl>
+    </section>
+    <section class="q-box fd-block" aria-labelledby="fd-h-ex">
+     <div class="q-box-head"><span class="label" id="fd-h-ex">An example answer</span><span class="fd-synth"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-h-ex-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+     <pre class="fd-code" id="fd-h-ex-c">{
+  "edition": 1,
+  "delivered_at": "2026-11-16T11:20:00+01:00",
+  "synthetic": true,
+  "rows": [
+    {
+      "company_id": 9004,
+      "month": "2026-10-01",
+      "leads": 118,
+      "views": 9950,
+      "contact_rate": 1.19,
+      "response_time_median_h": 1.5,
+      "n_leads": 102
+    }
+  ]
+}</pre>
+     <p class="fd-note">The question above, with a test key and the token of the test user of <span class="mono">9004</span>: only the rows of 9004, as an agent of that agency would get. With the test key, <span class="mono">delivered_at</span> is when the Synthetic Data last changed.</p>
+    </section>
+    <section class="q-box fd-block fd-wide" aria-labelledby="fd-h-err">
+     <div class="q-box-head"><span class="label" id="fd-h-err">The errors, per cause</span><button class="btn-quiet outline fd-copy" type="button" data-copy="fd-h-err-c"><i class="ph ph-copy"></i><span>Copy</span></button></div>
+      <div class="fd-errs-scroll"><table class="fd-errs" aria-label="Errors per cause">
+       <thead><tr><th>Cause</th><th>Status</th><th><span class="mono">error</span></th><th>What the Application does</th></tr></thead>
+       <tbody>
+        <tr><td><span class="fd-cause fd-c-cut"><i class="ph-fill ph-prohibit" aria-hidden="true"></i>Cut off by an Owner</span></td><td class="mono">403</td><td class="mono">cut_off</td><td>An Owner stopped it, or put a Resource under it in Quarantine. Nothing is served until that Owner lifts it: show nothing from this Feed.</td></tr>
+        <tr><td><span class="fd-cause fd-c-deny"><i class="ph-fill ph-lock-key" aria-hidden="true"></i>Not allowed</span></td><td class="mono">403</td><td class="mono">not_allowed</td><td>A wrong or revoked key, a token of another user pool, or a Feed or Edition without every yes. The answer names what it may read.</td></tr>
+        <tr><td><span class="fd-cause fd-c-down"><i class="ph-fill ph-cloud-slash" aria-hidden="true"></i>Data Hub unavailable</span></td><td class="mono">503</td><td class="mono">unavailable</td><td>Data Hub could not answer. Ask again later.</td></tr>
+        <tr><td><span class="fd-cause fd-c-ok"><i class="ph-fill ph-clock-countdown" aria-hidden="true"></i>Late or Held</span></td><td class="mono">200</td><td class="muted">no error</td><td>The last good delivery, with its date in <span class="mono">delivered_at</span>: show it, with that date.</td></tr>
+       </tbody>
+      </table></div>
+      <pre class="fd-code wrap" id="fd-h-err-c" style="margin-top:10px">{ "error": "cut_off", "cause": "Cut off by an Owner" }</pre>
+    </section>
+   </div>
+
+   <section class="fd-synth-sec" aria-labelledby="fd-h-synth">
+    <div class="fd-synth-head"><h2 id="fd-h-synth" class="nq-title">Synthetic Data</h2><span class="fd-synth"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic</span><span class="meta">Edition 1 · 120 rows, 12 months for each of 10 test identities</span></div>
+    <p class="fd-lead">What the test key of every Application gets: rows with the contract of Edition 1 exactly, its fields, types, search keys and Minimum Volume, made up from what Agency success gives for each field, never from the data. No real agency, minimum, maximum or list of values is used.</p>
+    <div class="hint" data-for="colleague" style="margin-top:10px"><i class="ph ph-eye"></i><p>Only Agency success, the Owner Unit of this Feed, changes how its Synthetic Data is made, and its rows.</p></div>
+    <div class="fd-sub">
+     <div class="label">How each field is made</div>
+     <div class="fd-box"><table class="fd-gens" aria-label="How the Synthetic Data of each field is made">
+      <thead><tr><th>Field</th><th>Type</th><th>Made as</th><th>Values</th><th>From</th><th data-for="owner"><span class="sr-only">Change</span></th></tr></thead>
+      <tbody>
+       <tr><td class="mono">company_id</td><td class="muted">INT64</td><td>Test identities</td><td>9001 to 9010</td><td class="fd-from">Agreed with IT, for the Binding Rule</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">month</td><td class="muted">DATE</td><td>Range</td><td>2025-11-01 to 2026-10-01, the first day of each month</td><td class="fd-from">Proposed by Data Hub, from the type and the name</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">leads</td><td class="muted">INT64</td><td>Range</td><td>0 to 150</td><td class="fd-from">Given by Agency success</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">views</td><td class="muted">INT64</td><td>Range</td><td>0 to 12,000</td><td class="fd-from">Given by Agency success</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">contact_rate</td><td class="muted">FLOAT64</td><td>Range</td><td>0.00 to 5.00</td><td class="fd-from">Given by Agency success</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">response_time_median_h</td><td class="muted">FLOAT64</td><td>Range</td><td>0.5 to 72</td><td class="fd-from">Given by Agency success</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+       <tr><td class="mono">n_leads</td><td class="muted">INT64</td><td>Range</td><td>0 to 120, some rows below the Minimum Volume of 5</td><td class="fd-from">Proposed by Data Hub, from its role: it counts the median</td><td data-for="owner" style="text-align:right"><button class="text-link" type="button"><span>Change</span></button></td></tr>
+      </tbody>
+     </table></div>
+    </div>
+    <div class="fd-sub">
+     <div class="label">Test identities</div>
+     <div class="fd-ids-none"><i class="ph ph-identification-badge" aria-hidden="true"></i><div><p>Every row belongs to one of ten test identities, <span class="mono">company_id</span> 9001 to 9010, agreed with IT, which makes a test user for each in the user pool Agencies. A question with the test key and the token of the test user of 9004 gets only the rows of 9004, as with real data: the slices are tested before any agent sees one.</p><div class="fd-ids"><span class="code-chip">9001</span><span class="code-chip">9002</span><span class="code-chip">9003</span><span class="code-chip">9004</span><span class="code-chip">9005</span><span class="code-chip">9006</span><span class="code-chip">9007</span><span class="code-chip">9008</span><span class="code-chip">9009</span><span class="code-chip">9010</span></div></div></div>
+    </div>
+    <div class="fd-sub">
+     <div class="fd-rows-head"><span class="label">The rows</span><span class="meta">8 of 120 · made 29 Oct 2026 · 2 edited by Nora Willems, 16 Nov</span><span style="flex:1"></span><button class="btn-quiet outline fd-small" type="button" data-for="owner"><i class="ph ph-plus"></i>Add a row</button><button class="btn-quiet outline fd-small" type="button" data-for="owner" data-go="synth:regen"><i class="ph ph-arrows-clockwise"></i>Regenerate</button></div>
+     <div class="key-confirm-row fd-regen" data-pane-group="synth" data-pane="regen" data-for="owner" hidden><i class="ph-fill ph-warning"></i><span style="flex:1;min-width:220px"><b style="font-weight:500">Regenerate all 120 rows?</b> They are made again from how each field is made, above, for the same ten test identities. The 2 rows edited by hand are lost. Every test key gets the new rows at its next question.</span><span style="display:flex;gap:8px;margin-left:auto"><button class="btn-quiet outline" type="button" data-go="synth:rows">Cancel</button><button class="btn-primary" type="button" data-go="synth:rows">Regenerate</button></span></div>
+     <div class="fd-box fd-rows-box"><table class="fd-rows fd-rows-held" aria-label="Synthetic rows, 8 of 120">
+      <thead><tr><th>company_id</th><th>month</th><th class="num">leads</th><th class="num">views</th><th class="num">contact_rate</th><th class="num">response_time_median_h</th><th class="num">n_leads</th><th data-for="owner"><span class="sr-only">Edit or remove</span></th></tr></thead>
+      <tbody>
+      <tr><td>9001</td><td>2026-10-01</td><td class="num">42</td><td class="num">3,810</td><td class="num">1.10</td><td class="num">3.5</td><td class="num">31</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>9001</td><td>2026-09-01</td><td class="num">37</td><td class="num">3,402</td><td class="num">1.09</td><td class="num">4.0</td><td class="num">28</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>9002</td><td>2026-10-01</td><td class="num">4</td><td class="num">615</td><td class="num">0.65</td><td class="num fd-null" title="Withheld: too few observations">null</td><td class="num">3</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr class="fd-edited"><td>9003 <span class="pill" title="Edited by Nora Willems, 16 Nov: an agency without views">edited</span></td><td>2026-10-01</td><td class="num">0</td><td class="num">0</td><td class="num fd-null">null</td><td class="num fd-null" title="Withheld: too few observations">null</td><td class="num">0</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>9004</td><td>2026-10-01</td><td class="num">118</td><td class="num">9,950</td><td class="num">1.19</td><td class="num">1.5</td><td class="num">102</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>9005</td><td>2026-10-01</td><td class="num">23</td><td class="num">2,870</td><td class="num">0.80</td><td class="num">26.0</td><td class="num">19</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr class="fd-edited"><td>9009 <span class="pill" title="Edited by Nora Willems, 16 Nov: an agency that answers after three days">edited</span></td><td>2026-10-01</td><td class="num">61</td><td class="num">4,105</td><td class="num">1.49</td><td class="num">71.5</td><td class="num">44</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      <tr><td>9010</td><td>2026-10-01</td><td class="num">9</td><td class="num">1,240</td><td class="num">0.73</td><td class="num">6.0</td><td class="num">7</td><td class="fd-acts" data-for="owner"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+      </tbody>
+     </table></div>
+     <p class="fd-note">The median is <span class="mono">null</span>, with <span class="mono">"withheld": "too few observations"</span>, where <span class="mono">n_leads</span> is below 5, as in the real data. An edited row stays as it was left until the rows are regenerated. <a class="text-link" style="display:inline;font-size:inherit"><span>Show all 120</span></a></p>
+    </div>
+   </section>
+  </div>
+ </div>
+
  <!-- ═════════════ Log ═════════════ -->
  <div data-pane-group="tab" data-pane="log" hidden>
   <div data-pane-group="feed" data-pane="prices">
+   <div class="fe-log-row"><span class="fe-log-when">today, 10:15</span><span class="fe-log-kind"><i class="ph ph-stack-simple" aria-hidden="true"></i>Edition</span><p>Edition 3 saved as a Draft by Tom Maes: Edition 2 with <span class="mono">price_sd</span>. Its Synthetic Data follows its fields until an Application reads it.</p></div>
    <div class="fe-log-row" data-pane-group="state" data-pane="late" hidden><span class="fe-log-when">today, 06:40</span><span class="fe-log-kind warn"><i class="ph-fill ph-clock-countdown" aria-hidden="true"></i>Late</span><p>The run of dbt-prod failed: nothing new was delivered. The delivery of 22 Nov stays served, with its date.</p></div>
    <div class="fe-log-row" data-pane-group="state" data-pane="cutoff" hidden><span class="fe-log-when">today, 06:41</span><span class="fe-log-kind urgent"><i class="ph-fill ph-prohibit" aria-hidden="true"></i>Cut off</span><p>A Rule of Listings team put Sales prices in Quarantine: "Sales per day above twice the 4-week average". Every Application gets an error, "Cut off by an Owner".</p></div>
    <div class="fe-log-row" data-pane-group="state" data-pane="ok"><span class="fe-log-when">today, 06:52</span><span class="fe-log-kind"><i class="ph ph-rss-simple" aria-hidden="true"></i>Delivered</span><p>Edition 2, after the run of dbt-prod of 06:31: 38,950 street rows, prices left empty in 1,184 of them for too few sales.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">22 Nov, 06:49</span><span class="fe-log-kind"><i class="ph ph-rss-simple" aria-hidden="true"></i>Delivered</span><p>Edition 2, after the run of dbt-prod of 06:30.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">20 Nov, 15:20</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Website team to Search result pages, for this Feed: Tom Maes.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">20 Nov, 14:12</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Data Team to Search result pages, for Streets and municipalities: Sam De Wit.</p></div>
-   <div class="fe-log-row"><span class="fe-log-when">20 Nov, 10:30</span><span class="fe-log-kind"><i class="ph ph-seal-question" aria-hidden="true"></i>Asked</span><p>Search result pages asks to read Edition 2, registered by Sam De Wit, Data Team. Website team, Listings team and Data Team asked.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">20 Nov, 10:30</span><span class="fe-log-kind"><i class="ph ph-seal-question" aria-hidden="true"></i>Asked</span><p>Search result pages asks to read Edition 2, registered by Sam De Wit, Data Team: its test key reads the Synthetic Data at once. Website team, Listings team and Data Team asked.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">19 Nov, 06:47</span><span class="fe-log-kind"><i class="ph ph-rss-simple" aria-hidden="true"></i>Delivered</span><p>Edition 2, after a run of dbt-prod that succeeded again.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">18 Nov, 06:40</span><span class="fe-log-kind warn"><i class="ph-fill ph-clock-countdown" aria-hidden="true"></i>Late</span><p>The run of dbt-prod failed: nothing new was delivered. The delivery of 17 Nov stayed served, with its date.</p></div>
-   <div class="fe-log-row"><span class="fe-log-when">10 Nov, 09:14</span><span class="fe-log-kind"><i class="ph ph-key" aria-hidden="true"></i>Key</span><p>SEO pages got its key, and reads Edition 2.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">12 Nov, 14:05</span><span class="fe-log-kind"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic</span><p>2 rows of the Synthetic Data of Edition 2 edited by Tom Maes: a street with too few sales, and a very high price.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">10 Nov, 09:14</span><span class="fe-log-kind"><i class="ph ph-key" aria-hidden="true"></i>Key</span><p>SEO pages got its live key, and reads Edition 2.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">9 Nov, 16:05</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Listings team to SEO pages, for Sales prices: Lotte Janssens. Every Owner had said yes.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">9 Nov, 11:20</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Data Team to SEO pages, for Streets and municipalities: Sam De Wit.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">9 Nov, 09:40</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Website team to SEO pages, for this Feed: Tom Maes.</p></div>
@@ -673,7 +1078,8 @@ a.status:hover { color: var(--text-primary); }
    <div class="fe-log-row"><span class="fe-log-when">today, 07:02</span><span class="fe-log-kind warn"><i class="ph-fill ph-pause-circle" aria-hidden="true"></i>Held</span><p>Not delivered: the Hold of Sales on Leads per agency still stands. The delivery of 21 Nov stays served.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">22 Nov, 07:10</span><span class="fe-log-kind warn"><i class="ph-fill ph-pause-circle" aria-hidden="true"></i>Held</span><p>A Rule of Sales on Leads per agency fired after the run of dbt-prod: "Leads per day below half of the 4-week average", with the Action Hold the deliveries. The delivery of 21 Nov stays served.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">21 Nov, 06:55</span><span class="fe-log-kind"><i class="ph ph-rss-simple" aria-hidden="true"></i>Delivered</span><p>Edition 1: 21,840 rows; the median response time left empty in 2,306 of them for too few answered leads.</p></div>
-   <div class="fe-log-row"><span class="fe-log-when">4 Nov, 10:02</span><span class="fe-log-kind"><i class="ph ph-key" aria-hidden="true"></i>Key</span><p>The Agents' portal got its key, and reads Edition 1 for the users of the pool Agencies.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">16 Nov, 11:20</span><span class="fe-log-kind"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic</span><p>2 rows of the Synthetic Data edited by Nora Willems: an agency without views, and one that answers after three days.</p></div>
+   <div class="fe-log-row"><span class="fe-log-when">4 Nov, 10:02</span><span class="fe-log-kind"><i class="ph ph-key" aria-hidden="true"></i>Key</span><p>The Agents' portal got its live key, and reads Edition 1 for the users of the pool Agencies.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">3 Nov, 15:40</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Listings team to the Agents' portal, for Listing views per day: Lotte Janssens. Every Owner had said yes.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">2 Nov</span><span class="fe-log-kind"><i class="ph ph-check-circle" aria-hidden="true"></i>Said yes</span><p>Sales, for Leads per agency: Elif Kaya; and Agency success, for this Feed and for Agencies: Nora Willems.</p></div>
    <div class="fe-log-row"><span class="fe-log-when">30 Oct</span><span class="fe-log-kind"><i class="ph ph-seal-question" aria-hidden="true"></i>Asked</span><p>The Agents' portal asks to read Edition 1, with the Binding Rule <span class="mono">leads.company_id = agencies.company_id</span>, registered by Sam De Wit, Data Team. Agency success, Sales and Listings team asked.</p></div>
@@ -684,6 +1090,8 @@ a.status:hover { color: var(--text-primary); }
 <div style="height:150px"></div>
 </main>
 </div>
+<!-- Prototype only: the Synthetic Data on the tab For developers, a row in edit mode (?synth=edit) or Regenerate asking to confirm (?synth=regen) -->
+<div data-group="synth" hidden><button data-target="rows"></button><button data-target="edit"></button><button data-target="regen"></button></div>
 <div class="fe-switches">
  <div class="proto-switch" data-group="state" data-pane-group="feed" data-pane="prices" role="tablist" aria-label="Prototype: the state of the Feed">State
   <button class="seg on" data-target="ok" role="tab" aria-selected="true">Up to date</button>
@@ -724,6 +1132,13 @@ a.status:hover { color: var(--text-primary); }
   };
   document.querySelectorAll('[data-group="feed"] .seg').forEach((b) => b.addEventListener('click', showFeed));
   showFeed();
+  // Copy, on each part of the contract: its text as shown, then "Copied" for a moment (prototype only).
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
+    navigator.clipboard?.writeText(document.getElementById(b.dataset.copy).innerText).catch(() => {});
+    const label = b.querySelector('span');
+    label.textContent = 'Copied';
+    setTimeout(() => { label.textContent = 'Copy'; }, 1500);
+  }));
   // The commands of the page in the quick window (DEC-UX-240).
   const tab = (name) => () => document.querySelector(`[data-group="tab"] [data-target="${name}"]`).click();
   window.QUICK = {
@@ -734,6 +1149,7 @@ a.status:hover { color: var(--text-primary); }
       { icon: 'ph ph-squares-four', title: 'Overview', meta: 'its state, deliveries and who said yes', run: tab('overview'), words: 'overview state consent' },
       { icon: 'ph ph-columns', title: 'Fields', meta: 'frozen per Edition', run: tab('fields'), words: 'fields search keys minimum volume' },
       { icon: 'ph ph-terminal-window', title: 'Query', meta: 'its SQL, read only', run: tab('query'), words: 'sql query' },
+      { icon: 'ph ph-brackets-curly', title: 'For developers', meta: 'the contract to build against, and its Synthetic Data', run: tab('developers'), words: 'developers api contract address json schema synthetic test key example' },
       { icon: 'ph ph-list-bullets', title: 'Log', meta: 'every delivery, consent and Edition', run: tab('log'), words: 'log history deliveries' },
     ],
   };

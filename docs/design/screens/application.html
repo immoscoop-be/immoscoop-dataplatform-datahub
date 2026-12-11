@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Screen: Admin, the page of an Application, and its key (a proposal of 2026-11-23, OP-UX-179)
+  Screen: Admin, the page of an Application, and its keys (a proposal of 2026-11-23, OP-UX-179)
   Where the Data Team looks after an Application, in Admin (DEC-AP-20): it opens from a row of the tool Applications,
   whose item stays marked in the panel. The Owner Units whose Resources or Feeds it reads open it too, from their Feed
   or the tab Applications of their Resource, read-only: without the panel of Admin, no Change, no key, no Revoke.
@@ -12,22 +12,29 @@
   Feeds: each with its Edition, its state, its Binding Rule written out (none without users), and the answer of the
   Owner Unit of the Feed and of every Resource under it (OP-AP-13): waiting, yes with when and by whom, no with why, or
   cut off (DEC-AP-05).
-  Its key, for the Data Team: none until every Owner said yes; then "Make the key", and Renew later, show it once, to
-  copy into the secret store of the platform of IT; Revoke asks to confirm in place, as an Excel key (OP-AP-04,
-  DEC-DH-79). Renew keeps the old key working for 24 hours, so that the Application switches without going down.
-  How it reads: the questions of the last 14 days per day, and under them the errors per cause, each in its own word and
+  Its keys (OP-UX-187), for the Data Team, side by side: the test key, made at once when it was registered, without any
+  yes, which reads only Synthetic Data, every answer flagged "synthetic": true, and stays as the test data of its own UAT
+  (DEC-AP-21, DEC-AP-22); and the live key, none until every Owner said yes, then "Make the live key". Each is shown
+  once, to copy into the secret store of the platform of IT, and renewed or revoked on its own; Revoke asks to confirm
+  in place, as an Excel key (OP-AP-04, DEC-DH-79). Renew keeps the old key working for 24 hours, so that the
+  Application switches without going down. An Application with only its test key has the state Synthetic.
+  How it reads: the questions of the last 14 days per day, per key, the live key as bars and the test key counted
+  apart, so that a test key in production shows; and under them the errors per cause, each in its own word and
   colour: Cut off by an Owner, Not allowed, Data Hub unavailable (DEC-AP-10). Late and Held are no errors: the question
   gets the last good delivery, with its date. Then its Log: every consent, key, hold, cut off and error of note.
-  States: ?app=portal, the default: the Agents' portal, consent complete, key active, one Feed held, 7 questions not
-  allowed yesterday (a token of the pool Website users); ?app=waiting: Search result pages, no users, waiting for the
-  Listings team, no key, "Make the key" off with why; ?app=cutoff: the Agents' portal after Sales cut it off today, every
-  question since gets "Cut off by an Owner". The key, with the portal: ?key=new, a key made just now, shown once with
-  Copy; ?key=revoking, Revoke asking to confirm in place; ?key=revoked, the key revoked, with "Make the key" again.
-  Seen as: ?seen=datateam, the default, and ?seen=owner, an Owner Unit whose Resource or Feed it reads, read-only.
-  Requirements: FR-AP-02, FR-AP-05, FR-AP-18, FR-AP-21, FR-AP-22, FR-AP-23, FR-AP-24, FR-AP-25, FR-AP-26, FR-AP-28, FR-AP-30, FR-AP-32, FR-AP-35, FR-AP-37, FR-AP-38, FR-AP-42, EC-AP-04, EC-AP-05
-  Decisions: DEC-AP-03, DEC-AP-04, DEC-AP-05, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-10, DEC-AP-11, DEC-AP-13, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-20, DEC-DH-79, DEC-DH-86.
-  Open points: OP-UX-179, OP-AP-04, OP-AP-11, OP-AP-12, OP-AP-13.
-  Related screens: admin-applications.html (every Application, where a row opens this page; the Data Team revokes a key there too), application-register.html (Change), feed.html, application-consent.html (the Request an Owner answers), resource-applications.html (where an Owner withdraws), my-page.html and admin-keys.html (the Excel keys this follows).
+  States: ?app=portal, the default: the Agents' portal, consent complete, test key since 2 Nov and live key since 4 Nov,
+  one Feed held, 7 questions not allowed yesterday (a token of the pool Website users); ?app=waiting: Search result
+  pages, no users, waiting for the Listings team, Synthetic: its test key since 20 Nov, no live key, "Make the live
+  key" off with why; ?app=cutoff: the Agents' portal after Sales cut it off today, every question since gets "Cut off
+  by an Owner". The keys, with the portal: ?key=new, a new live key made just now, shown once with Copy;
+  ?key=revoking, Revoke of the live key asking to confirm in place; ?key=revoked, the live key revoked, with "Make the
+  live key" again; ?key=testrevoking, Revoke of the test key asking to confirm in place.
+  Seen as: ?seen=datateam, the default, and ?seen=owner, an Owner Unit whose Resource or Feed it reads, read-only: of
+  its keys it sees only that it has a test key and a live key.
+  Requirements: FR-AP-02, FR-AP-05, FR-AP-18, FR-AP-21, FR-AP-22, FR-AP-23, FR-AP-24, FR-AP-25, FR-AP-26, FR-AP-28, FR-AP-30, FR-AP-32, FR-AP-35, FR-AP-37, FR-AP-38, FR-AP-42, FR-AP-45, FR-AP-46, FR-AP-47, EC-AP-04, EC-AP-05, EC-AP-07
+  Decisions: DEC-AP-03, DEC-AP-04, DEC-AP-05, DEC-AP-06, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-10, DEC-AP-11, DEC-AP-13, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-20, DEC-AP-21, DEC-AP-22, DEC-DH-79, DEC-DH-86.
+  Open points: OP-UX-179, OP-UX-187, OP-AP-04, OP-AP-11, OP-AP-12, OP-AP-13, OP-AP-15.
+  Related screens: admin-applications.html (every Application, where a row opens this page; the Data Team revokes a key there too), application-register.html (Change; ?step=done shows the test key made at registration), feed.html (?tab=developers, the contract and the Synthetic Data its test key reads), application-consent.html (the Request an Owner answers), resource-applications.html (where an Owner withdraws), my-page.html and admin-keys.html (the Excel keys this follows).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -47,8 +54,6 @@
 .ap-sec-head .nq-title { flex: 1; }
 .ap-sec-head p { flex-basis: 100%; margin: 0; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.5; }
 .ap-grid { display: block; }
-.ap-key-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 28px; align-items: start; }
-.ap-key-body > p { margin: 0 !important; }
 .ap-head-state { display: inline-flex; vertical-align: middle; margin-left: 4px; }
 .ap-foot .facts { grid-template-columns: 170px minmax(0, 1fr); gap: 9px 16px; }
 .ap-foot .facts dd { line-height: 1.5; }
@@ -69,13 +74,31 @@
 .ap-yes i { color: var(--text-secondary); }
 .ap-wait { color: var(--text-secondary); }
 .ap-cut { color: var(--signal-urgent); }
-/* Its key */
+/* An Application with only its test key reads Synthetic Data: muted, with a dotted outline dot (DEC-AP-22) */
+.app-state.synthetic { color: var(--text-muted); }
+.app-state.synthetic::before { background: transparent; border: 2px dotted var(--text-secondary); width: 5px; height: 5px; }
+/* Its keys (OP-UX-187): the test key and the live key side by side, each renewed or revoked on its own */
 .ap-key .facts { grid-template-columns: 96px minmax(0, 1fr); }
-.ap-key-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.ap-keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.ap-keytile { display: grid; gap: 12px; align-content: start; min-width: 0; padding: 14px 16px 16px; }
+.ap-keytile-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ap-keytile-head > i { font-size: 17px; color: var(--text-secondary); }
+.ap-keytile-head b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+.ap-keytile > p { margin: 0; }
+.ap-keytile .key-once { padding: 0; background: none; }
+.ap-keytile .key-box { margin-top: 6px; }
+.ap-synth { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-secondary); padding: 1px 9px; border-radius: var(--radius-pill); outline: 1.5px dotted var(--text-muted); outline-offset: -1.5px; white-space: nowrap; }
+.ap-real { font-size: var(--text-meta); color: var(--text-secondary); padding: 1px 9px; border-radius: var(--radius-pill); background: var(--surface-solid); white-space: nowrap; }
+.ap-key-acts { display: flex; gap: 8px; flex-wrap: wrap; }
 .ap-key .key-confirm-row { flex-wrap: wrap; align-items: flex-start; padding: 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--signal-urgent) 8%, var(--surface-solid)); }
 .ap-key .key-confirm-row > span { flex-basis: 220px; }
 /* How it reads: questions per day as bars, the errors per cause under them, in one table that scrolls in its own box */
-.ap-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.ap-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.ap-stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ap-bar.test span { background: color-mix(in srgb, var(--text-secondary) 16%, transparent); outline: 1.5px dotted var(--text-secondary); outline-offset: -1.5px; }
+.ap-c-test { color: var(--text-secondary); }
+.ap-reads tr.ap-testrow td { border-top: 1px solid var(--tint-hover); padding: 6px 2px; }
+.ap-reads tr.ap-testrow .ap-n { font-weight: var(--weight-regular); }
 .ap-stat { padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
 .ap-stat b { display: block; font-size: 20px; font-weight: var(--weight-medium); letter-spacing: -.2px; }
 .ap-stat .meta { display: block; line-height: 1.4; }
@@ -102,14 +125,14 @@
 .ap-notes { display: grid; gap: 6px; margin-top: 12px; }
 .ap-notes .hint p { margin: 0; }
 /* A narrow window: one column, the panel over the page when opened (the prototype only; DEC-UX-91 asks for a message below 900 px) */
-@media (max-width: 1100px) { .ap-key-body { grid-template-columns: minmax(0, 1fr); } .ap-legend { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .ap-keys { grid-template-columns: minmax(0, 1fr); } .ap-legend { grid-template-columns: minmax(0, 1fr); } .ap-stats, .ap-stats.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
   .app { padding: 10px; gap: 8px; }
   .app .main { padding: 18px 14px 24px; }
   .app.panel-open .panel { position: fixed; z-index: 25; top: 10px; bottom: 10px; left: 70px; width: min(300px, calc(100vw - 80px)); }
   .proto-switch { position: static; margin: 10px; flex-wrap: wrap; border-radius: 16px; }
   .ap-feeds { grid-template-columns: minmax(0, 1fr); }
-  .ap-stats { grid-template-columns: minmax(0, 1fr); }
+  .ap-stats, .ap-stats.three { grid-template-columns: minmax(0, 1fr); }
   .ap-foot .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .ap-foot .facts dd { margin-bottom: 8px; }
   .coll-head { flex-wrap: wrap; }
@@ -167,10 +190,11 @@
  <span class="status"><i class="ph-fill ph-globe-simple"></i>External</span>
  <span class="status"><i class="ph-fill ph-users-three"></i>Users of the pool Agencies</span>
  <span class="status"><i class="ph-fill ph-user"></i>At IT: Jonas Peeters</span>
+ <span class="status" data-for="owner" title="Kept by the Data Team: the test key reads only Synthetic Data, the live key what its Owners said yes to"><i class="ph-fill ph-key"></i>A test key and a live key</span>
  <span class="app-state held" data-pane-group="app" data-pane="portal" title="One of its Feeds is held: the last good delivery is served">Held</span>
  <span class="app-state cutoff" data-pane-group="app" data-pane="cutoff" hidden title="Sales cut it off today at 09:14">Cut off</span>
 </div>
-<div class="hint" data-for="owner" style="margin-top:12px"><i class="ph ph-eye"></i><p>You see it read-only, as an Owner Unit whose Resource or Feed it reads. The Data Team registered it, and changes it and its key, in Admin; your own answer stays yours to give or withdraw.</p></div>
+<div class="hint" data-for="owner" style="margin-top:12px"><i class="ph ph-eye"></i><p>You see it read-only, as an Owner Unit whose Resource or Feed it reads. The Data Team registered it, and changes it and its keys, in Admin; your own answer stays yours to give or withdraw.</p></div>
 <div class="alert" data-pane-group="app" data-pane="portal"><i class="ph-fill ph-pause-circle"></i><p><b style="font-weight:500">Agency performance per month is held since 22 Nov 2026, 07:10.</b> A Rule of Sales on Leads per agency fired: "Leads per day below half of the 4-week average". The portal gets the delivery of 21 Nov, with its date, until Sales releases it. Its agents see figures a day older; no question gets an error.</p></div>
 <div class="alert urgent" data-pane-group="app" data-pane="cutoff" hidden><i class="ph-fill ph-prohibit" style="color:var(--signal-urgent)"></i><p><b style="font-weight:500">Sales cut off the Agents' portal today at 09:14.</b> Both its Feeds read Leads per agency, so every question since gets the error "Cut off by an Owner". Why, from Elif Kaya: "The agreement with the agencies on lead figures is being reviewed by Legal; no lead figures leave until it is signed." Only Sales lifts it, on Leads per agency.</p><a class="alert-btn" href="messages.html">Ask Sales</a></div>
 
@@ -223,47 +247,65 @@
 </section>
 
 <div class="ap-grid">
- <!-- Its key: shown once; Renew and Revoke, as an Excel key (OP-AP-04); for the Data Team only (DEC-AP-20) -->
+ <!-- Its keys (OP-UX-187): the test key from its registration, Synthetic Data only (DEC-AP-22), and the live key after
+      every yes; each shown once, renewed and revoked on its own, as an Excel key (OP-AP-04); for the Data Team only (DEC-AP-20) -->
  <section class="card ap-sec ap-key" aria-labelledby="ap-key-p" data-for="datateam">
-  <div class="ap-sec-head"><h2 id="ap-key-p" class="nq-title">Its key</h2></div>
-  <div data-pane-group="key" data-pane="active revoking">
-   <div class="ap-key-body"><div>
-   <dl class="facts">
-    <dt>State</dt><dd><span class="ap-yes"><i class="ph-fill ph-key"></i>Active</span></dd>
-    <dt>Made</dt><dd>3 Nov 2026, by Sam De Wit</dd>
-    <dt>Last used</dt><dd>today, 21:12</dd>
-    <dt>Expires</dt><dd>3 Nov 2027</dd>
-    <dt>Ends in</dt><dd class="mono" style="font-size:12px">…7Q2f</dd>
-   </dl>
-   <p class="meta" style="display:block;line-height:1.5;margin:10px 0 0" data-pane-group="app" data-pane="cutoff" hidden>The key still works: the cut off is the answer of Sales, not of the key.</p>
-   <div class="ap-key-acts" data-pane-group="key" data-pane="active"><button class="btn-quiet outline" type="button" data-go="key:new"><i class="ph ph-arrows-clockwise"></i> Renew</button><button class="btn-quiet outline" type="button" data-go="key:revoking">Revoke</button></div>
-   <div class="key-confirm-row" data-pane-group="key" data-pane="revoking" hidden style="margin-top:14px"><i class="ph-fill ph-warning"></i><span style="flex:1"><b style="font-weight:500">Revoke the key of the Agents' portal?</b> Every question with it gets "Not allowed" at once, and its agents see nothing until a new key is in the secret store of the platform. Jonas Peeters gets a Message that you did.</span><span style="display:flex;gap:8px;margin-left:auto"><button class="btn-quiet outline" type="button" data-go="key:active">Cancel</button><button class="btn-primary danger" type="button" data-go="key:revoked">Revoke</button></span></div>
-   </div>
-   <p class="meta" style="display:block;line-height:1.5;margin:12px 0 0">It lives in the secret store of the platform of IT, never in the code of the app. Renew makes a new one, shown once; the old one keeps working for 24 hours, so that the portal switches without going down. Revoke stops it at once, as for a lost laptop with an Excel key.</p>
-   </div>
-  </div>
-  <div data-pane-group="key" data-pane="revoked" hidden>
-   <dl class="facts">
-    <dt>State</dt><dd><span class="ap-cut"><i class="ph-fill ph-prohibit"></i>Revoked</span> <span class="meta" style="display:inline">today, by you</span></dd>
-    <dt>Made</dt><dd>3 Nov 2026, by Sam De Wit</dd>
-    <dt>Last used</dt><dd>today, 21:12</dd>
-   </dl>
-   <p class="meta" style="display:block;line-height:1.5;margin:10px 0 0">Every question with it now gets "Not allowed". Jonas Peeters got a Message. Its Owners still said yes, so a new key can be made at once.</p>
-   <div class="ap-key-acts"><button class="btn-primary" type="button" data-go="key:new"><i class="ph-fill ph-key" style="font-size:15px"></i>Make the key</button></div>
-  </div>
-  <div data-pane-group="key" data-pane="new" hidden style="max-width:720px">
-   <div class="key-once">
-    <div class="label">The new key of the Agents' portal, made just now</div>
-    <div class="key-box"><span class="mono">dhk_live_4Rt9-Vb2Q-Lm7x-Kc3P-Wy8N-Ha5e</span><button class="btn-quiet outline" type="button"><i class="ph ph-copy"></i>Copy</button></div>
-    <p class="key-warn"><i class="ph-fill ph-eye-slash"></i><span><b style="font-weight:500">You see it only now.</b> Data Hub keeps only a fingerprint of it, and cannot show it again. Lost it? Renew it.</span></p>
-   </div>
-   <div class="label" style="margin-top:14px">Next</div>
-   <ol class="steps-plain">
-    <li>Put it in the secret store of the platform of IT, as the Data Hub key of <span class="mono">agents-portal</span>, or send it to Jonas Peeters there.</li>
-    <li>The portal sends it with every question, with the token of the agent.</li>
-    <li>The old key keeps working until tomorrow, 21:40; then only this one does.</li>
-   </ol>
-   <button class="btn-primary" type="button" data-go="key:active" style="margin-top:14px">Done</button>
+  <div class="ap-sec-head"><h2 id="ap-key-p" class="nq-title">Its keys</h2>
+   <p>Both live in the secret store of the platform of IT, never in the code of the app. Renew makes a new one, shown once; the old one keeps working for 24 hours, so that the portal switches without going down. Revoke stops one at once, as for a lost laptop with an Excel key; the other keeps working.</p></div>
+  <div class="ap-keys">
+   <!-- The test key: made at registration, without any yes; Synthetic Data only -->
+   <section class="sub-tile ap-keytile" aria-label="Test key">
+    <div class="ap-keytile-head"><i class="ph ph-flask" aria-hidden="true"></i><b>Test key</b><span class="ap-synth">Synthetic Data only</span></div>
+    <dl class="facts">
+     <dt>State</dt><dd><span class="ap-yes"><i class="ph-fill ph-key"></i>Active</span></dd>
+     <dt>Made</dt><dd>2 Nov 2026, at its registration, by Sam De Wit</dd>
+     <dt>Last used</dt><dd>today, 16:48</dd>
+     <dt>Expires</dt><dd>2 Nov 2027</dd>
+     <dt>Ends in</dt><dd class="mono" style="font-size:12px">…a81K</dd>
+    </dl>
+    <p class="meta" style="display:block;line-height:1.5">It reads the Synthetic Data of both Feeds, every answer marked <span class="mono">"synthetic": true</span>, never real data. It stays as the test data of the portal's own UAT.</p>
+    <div class="ap-key-acts" data-pane-group="key" data-pane="active revoking revoked new"><button class="btn-quiet outline" type="button"><i class="ph ph-arrows-clockwise"></i> Renew</button><button class="btn-quiet outline" type="button" data-go="key:testrevoking">Revoke</button></div>
+    <div class="key-confirm-row" data-pane-group="key" data-pane="testrevoking" hidden><i class="ph-fill ph-warning"></i><span style="flex:1"><b style="font-weight:500">Revoke the test key of the Agents' portal?</b> Its UAT gets "Not allowed" at once, until a new test key is in the secret store. The live key keeps reading the real data. Jonas Peeters gets a Message that you did.</span><span style="display:flex;gap:8px;margin-left:auto"><button class="btn-quiet outline" type="button" data-go="key:active">Cancel</button><button class="btn-primary danger" type="button" data-go="key:active">Revoke</button></span></div>
+   </section>
+   <!-- The live key: made once every Owner said yes; the real data -->
+   <section class="sub-tile ap-keytile" aria-label="Live key">
+    <div class="ap-keytile-head"><i class="ph ph-key" aria-hidden="true"></i><b>Live key</b><span class="ap-real">the real data</span></div>
+    <div data-pane-group="key" data-pane="active revoking testrevoking" style="display:grid;gap:12px">
+     <dl class="facts">
+      <dt>State</dt><dd><span class="ap-yes"><i class="ph-fill ph-key"></i>Active</span></dd>
+      <dt>Made</dt><dd>4 Nov 2026, after the third yes, by Sam De Wit</dd>
+      <dt>Last used</dt><dd>today, 21:12</dd>
+      <dt>Expires</dt><dd>4 Nov 2027</dd>
+      <dt>Ends in</dt><dd class="mono" style="font-size:12px">…7Q2f</dd>
+     </dl>
+     <p class="meta" style="display:block;line-height:1.5;margin:0" data-pane-group="app" data-pane="cutoff" hidden>The key still works: the cut off is the answer of Sales, not of the key.</p>
+     <div class="ap-key-acts" data-pane-group="key" data-pane="active testrevoking"><button class="btn-quiet outline" type="button" data-go="key:new"><i class="ph ph-arrows-clockwise"></i> Renew</button><button class="btn-quiet outline" type="button" data-go="key:revoking">Revoke</button></div>
+     <div class="key-confirm-row" data-pane-group="key" data-pane="revoking" hidden><i class="ph-fill ph-warning"></i><span style="flex:1"><b style="font-weight:500">Revoke the live key of the Agents' portal?</b> Every question with it gets "Not allowed" at once, and its agents see nothing until a new live key is in the secret store of the platform. The test key keeps reading Synthetic Data. Jonas Peeters gets a Message that you did.</span><span style="display:flex;gap:8px;margin-left:auto"><button class="btn-quiet outline" type="button" data-go="key:active">Cancel</button><button class="btn-primary danger" type="button" data-go="key:revoked">Revoke</button></span></div>
+    </div>
+    <div data-pane-group="key" data-pane="revoked" hidden style="display:grid;gap:12px">
+     <dl class="facts">
+      <dt>State</dt><dd><span class="ap-cut"><i class="ph-fill ph-prohibit"></i>Revoked</span> <span class="meta" style="display:inline">today, by you</span></dd>
+      <dt>Made</dt><dd>4 Nov 2026, by Sam De Wit</dd>
+      <dt>Last used</dt><dd>today, 21:12</dd>
+     </dl>
+     <p class="meta" style="display:block;line-height:1.5;margin:0">Every question with it now gets "Not allowed". Jonas Peeters got a Message. Its Owners still said yes, so a new live key can be made at once.</p>
+     <div class="ap-key-acts"><button class="btn-primary" type="button" data-go="key:new"><i class="ph-fill ph-key" style="font-size:15px"></i>Make the live key</button></div>
+    </div>
+    <div data-pane-group="key" data-pane="new" hidden>
+     <div class="key-once">
+      <div class="label">The new live key of the Agents' portal, made just now</div>
+      <div class="key-box"><span class="mono">dhk_live_4Rt9-Vb2Q-Lm7x-Kc3P-Wy8N-Ha5e</span><button class="btn-quiet outline" type="button"><i class="ph ph-copy"></i>Copy</button></div>
+      <p class="key-warn"><i class="ph-fill ph-eye-slash"></i><span><b style="font-weight:500">You see it only now.</b> Data Hub keeps only a fingerprint of it, and cannot show it again. Lost it? Renew it.</span></p>
+     </div>
+     <div class="label" style="margin-top:14px">Next</div>
+     <ol class="steps-plain">
+      <li>Put it in the secret store of the platform of IT, as the live Data Hub key of <span class="mono">agents-portal</span>, next to its test key, or send it to Jonas Peeters there.</li>
+      <li>The portal sends it with every question, with the token of the agent.</li>
+      <li>The old live key keeps working until tomorrow, 21:40; then only this one does.</li>
+     </ol>
+     <button class="btn-primary" type="button" data-go="key:active" style="margin-top:14px">Done</button>
+    </div>
+   </section>
   </div>
  </section>
 
@@ -271,39 +313,43 @@
  <section class="card ap-sec" aria-labelledby="ap-reads-p">
   <div class="ap-sec-head"><h2 id="ap-reads-p" class="nq-title">How it reads</h2><span class="meta">the last 14 days</span></div>
   <div class="ap-stats" data-pane-group="app" data-pane="portal">
-   <div class="ap-stat"><span class="meta">Questions yesterday</span><b>5,930</b><span class="meta">5,923 answered</span></div>
+   <div class="ap-stat"><span class="meta">Questions yesterday</span><b>5,930</b><span class="meta">live key · 5,923 answered</span></div>
    <div class="ap-stat"><span class="meta">Errors yesterday</span><b>7</b><span class="meta"><span class="ap-c-deny">Not allowed</span> · none cut off</span></div>
    <div class="ap-stat"><span class="meta">From an older delivery</span><b>3,402</b><span class="meta">held, so not an error</span></div>
+   <div class="ap-stat"><span class="meta">Test key, last 14 days</span><b>1,643</b><span class="meta">Synthetic Data, from its UAT</span></div>
   </div>
   <div class="ap-stats" data-pane-group="app" data-pane="cutoff" hidden>
    <div class="ap-stat"><span class="meta">Questions today, so far</span><b>6,104</b><span class="meta">714 answered before 09:14</span></div>
    <div class="ap-stat"><span class="meta">Errors today</span><b>5,390</b><span class="meta"><span class="ap-c-cut">5,388 Cut off by an Owner</span> · 2 not allowed</span></div>
    <div class="ap-stat"><span class="meta">Questions yesterday</span><b>5,930</b><span class="meta">7 errors, none cut off</span></div>
+   <div class="ap-stat"><span class="meta">Test key, last 14 days</span><b>1,643</b><span class="meta">Synthetic Data, from its UAT</span></div>
   </div>
   <div class="ap-scroll">
-  <table class="ap-reads" aria-label="Questions per day and errors per cause, 10 to 23 Nov 2026">
+  <table class="ap-reads" aria-label="Questions per day per key, and errors per cause, 10 to 23 Nov 2026">
    <thead>
-    <tr><th></th>
-     <td title="Tue 10 Nov: 8,912 questions"><div class="ap-bar"><span style="height:89%"></span></div></td>
-     <td title="Wed 11 Nov, a holiday: 5,488 questions"><div class="ap-bar"><span style="height:55%"></span></div></td>
-     <td title="Thu 12 Nov: 9,104 questions"><div class="ap-bar"><span style="height:91%"></span></div></td>
-     <td title="Fri 13 Nov: 8,640 questions"><div class="ap-bar"><span style="height:86%"></span></div></td>
-     <td title="Sat 14 Nov: 6,215 questions"><div class="ap-bar"><span style="height:62%"></span></div></td>
-     <td title="Sun 15 Nov: 5,702 questions"><div class="ap-bar"><span style="height:57%"></span></div></td>
-     <td title="Mon 16 Nov: 9,380 questions"><div class="ap-bar"><span style="height:94%"></span></div></td>
-     <td title="Tue 17 Nov: 9,021 questions"><div class="ap-bar"><span style="height:90%"></span></div></td>
-     <td title="Wed 18 Nov: 8,877 questions"><div class="ap-bar"><span style="height:89%"></span></div></td>
-     <td title="Thu 19 Nov: 9,240 questions"><div class="ap-bar"><span style="height:92%"></span></div></td>
-     <td title="Fri 20 Nov: 8,515 questions"><div class="ap-bar"><span style="height:85%"></span></div></td>
-     <td title="Sat 21 Nov: 6,402 questions"><div class="ap-bar"><span style="height:64%"></span></div></td>
-     <td title="Sun 22 Nov: 5,930 questions"><div class="ap-bar"><span style="height:59%"></span></div></td>
-     <td title="Today, so far: 6,104 questions"><div class="ap-bar today"><span style="height:61%"></span></div></td>
+    <tr><th class="meta" style="font-weight:400;text-align:left;vertical-align:bottom">Live key</th>
+     <td title="Tue 10 Nov: 8,912 questions with the live key"><div class="ap-bar"><span style="height:89%"></span></div></td>
+     <td title="Wed 11 Nov, a holiday: 5,488 questions with the live key"><div class="ap-bar"><span style="height:55%"></span></div></td>
+     <td title="Thu 12 Nov: 9,104 questions with the live key"><div class="ap-bar"><span style="height:91%"></span></div></td>
+     <td title="Fri 13 Nov: 8,640 questions with the live key"><div class="ap-bar"><span style="height:86%"></span></div></td>
+     <td title="Sat 14 Nov: 6,215 questions with the live key"><div class="ap-bar"><span style="height:62%"></span></div></td>
+     <td title="Sun 15 Nov: 5,702 questions with the live key"><div class="ap-bar"><span style="height:57%"></span></div></td>
+     <td title="Mon 16 Nov: 9,380 questions with the live key"><div class="ap-bar"><span style="height:94%"></span></div></td>
+     <td title="Tue 17 Nov: 9,021 questions with the live key"><div class="ap-bar"><span style="height:90%"></span></div></td>
+     <td title="Wed 18 Nov: 8,877 questions with the live key"><div class="ap-bar"><span style="height:89%"></span></div></td>
+     <td title="Thu 19 Nov: 9,240 questions with the live key"><div class="ap-bar"><span style="height:92%"></span></div></td>
+     <td title="Fri 20 Nov: 8,515 questions with the live key"><div class="ap-bar"><span style="height:85%"></span></div></td>
+     <td title="Sat 21 Nov: 6,402 questions with the live key"><div class="ap-bar"><span style="height:64%"></span></div></td>
+     <td title="Sun 22 Nov: 5,930 questions with the live key"><div class="ap-bar"><span style="height:59%"></span></div></td>
+     <td title="Today, so far: 6,104 questions with the live key"><div class="ap-bar today"><span style="height:61%"></span></div></td>
     </tr>
-    <tr><th class="meta" style="font-weight:400;text-align:left">Questions, Nov</th>
+    <tr><th class="meta" style="font-weight:400;text-align:left">Nov</th>
      <td class="ap-day"><b>10</b>Tu</td><td class="ap-day"><b>11</b>We</td><td class="ap-day"><b>12</b>Th</td><td class="ap-day"><b>13</b>Fr</td><td class="ap-day"><b>14</b>Sa</td><td class="ap-day"><b>15</b>Su</td><td class="ap-day"><b>16</b>Mo</td><td class="ap-day"><b>17</b>Tu</td><td class="ap-day"><b>18</b>We</td><td class="ap-day"><b>19</b>Th</td><td class="ap-day"><b>20</b>Fr</td><td class="ap-day"><b>21</b>Sa</td><td class="ap-day"><b>22</b>Su</td><td class="ap-day"><b>23</b>today</td>
     </tr>
    </thead>
    <tbody>
+    <tr class="ap-testrow"><td><span class="ap-cause"><i class="ph ph-flask ap-c-test"></i>Test key</span></td>
+     <td class="ap-n ap-c-test">214</td><td class="ap-zero">·</td><td class="ap-n ap-c-test">188</td><td class="ap-n ap-c-test">241</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-n ap-c-test">302</td><td class="ap-n ap-c-test">176</td><td class="ap-n ap-c-test">95</td><td class="ap-n ap-c-test">220</td><td class="ap-n ap-c-test">143</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-n ap-c-test">64</td></tr>
     <tr class="ap-err"><td><span class="ap-cause"><i class="ph-fill ph-prohibit ap-c-cut"></i>Cut off by an Owner</span></td>
      <td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td><td class="ap-zero">·</td>
      <td><span class="ap-zero" data-pane-group="app" data-pane="portal">·</span><span class="ap-n ap-c-cut" data-pane-group="app" data-pane="cutoff" hidden>5,388</span></td></tr>
@@ -321,6 +367,7 @@
   </div>
   <div class="ap-notes">
    <div class="hint" data-pane-group="app" data-pane="portal"><i class="ph ph-lock-key"></i><p>Not allowed yesterday: 7 questions carried a token of the user pool Website users; the portal takes only Agencies. Each got that cause as its answer; which user it was, Data Hub does not say.</p></div>
+   <div class="hint"><i class="ph ph-flask"></i><p>The test key is counted apart: Synthetic Data, from the UAT of the portal on working days. A test key used in production would show here as many questions as the live key gets; Data Hub answers it with Synthetic Data all the same, flagged as such.</p></div>
    <div class="hint" data-pane-group="app" data-pane="portal"><i class="ph ph-clock-counter-clockwise"></i><p>Late and Held are no errors: the question gets the last good delivery, with its date. Since 22 Nov 07:10, questions on Agency performance per month get the delivery of 21 Nov.</p></div>
    <div class="hint" data-pane-group="app" data-pane="cutoff" hidden><i class="ph ph-prohibit"></i><p>Since 09:14 every question gets "Cut off by an Owner", on both Feeds, as both read Leads per agency. A hold, or a late run, would have served the last good delivery instead: a cut off serves nothing.</p></div>
   </div>
@@ -335,15 +382,15 @@
   <thead><tr><th style="width:150px">When</th><th>What</th><th style="width:170px">Who</th></tr></thead>
   <tbody>
    <tr data-pane-group="app" data-pane="cutoff" hidden><td class="nowrap">today, 09:14</td><td><span class="ap-cut" style="white-space:normal">Cut off by Sales,</span> on Leads per agency: every question gets "Cut off by an Owner". "The agreement with the agencies on lead figures is being reviewed by Legal."</td><td>Elif Kaya</td></tr>
-   <tr data-pane-group="key" data-pane="new" hidden><td class="nowrap">today, 21:40</td><td>Key renewed. The old one works until tomorrow, 21:40.</td><td>You</td></tr>
+   <tr data-pane-group="key" data-pane="new" hidden><td class="nowrap">today, 21:40</td><td>Live key renewed. The old one works until tomorrow, 21:40.</td><td>You</td></tr>
    <tr><td class="nowrap">22 Nov 2026</td><td>7 questions not allowed: a token of the user pool Website users.</td><td class="muted">Data Hub</td></tr>
    <tr><td class="nowrap">22 Nov 2026, 07:10</td><td>Agency performance per month held by the Rule "Leads per day below half of the 4-week average" of Sales on Leads per agency. The delivery of 21 Nov is served.</td><td class="muted">A Rule of Sales</td></tr>
    <tr><td class="nowrap">13 Nov 2026, 14:02</td><td>Data Hub unavailable for 3 minutes: 41 questions got that answer.</td><td class="muted">Data Hub</td></tr>
-   <tr><td class="nowrap">3 Nov 2026, 16:20</td><td>Key made, once every Owner said yes.</td><td>Sam De Wit</td></tr>
+   <tr><td class="nowrap">4 Nov 2026, 10:02</td><td>Live key made, once every Owner said yes.</td><td>Sam De Wit</td></tr>
    <tr><td class="nowrap">3 Nov 2026, 11:05</td><td>Listings team said yes, for Agency performance per month.</td><td>Lotte Janssens</td></tr>
    <tr><td class="nowrap">2 Nov 2026, 15:40</td><td>Sales said yes, for both Feeds.</td><td>Elif Kaya</td></tr>
    <tr><td class="nowrap">2 Nov 2026, 10:12</td><td>Agency success said yes, for both Feeds, its own, and for Agencies.</td><td>Nora Willems</td></tr>
-   <tr><td class="nowrap">2 Nov 2026, 09:30</td><td>Registered from the platform, at the request of Agency success. Consent asked of Agency success, Sales and Listings team.</td><td>Sam De Wit</td></tr>
+   <tr><td class="nowrap">2 Nov 2026, 09:30</td><td>Registered from the platform, at the request of Agency success. Test key made at once: Synthetic Data only. Consent asked of Agency success, Sales and Listings team.</td><td>Sam De Wit</td></tr>
   </tbody>
  </table>
  </div>
@@ -364,9 +411,11 @@
  <span class="status"><i class="ph-fill ph-globe-simple"></i>External</span>
  <span class="status"><i class="ph-fill ph-user-minus"></i>No users</span>
  <span class="status"><i class="ph-fill ph-user"></i>At IT: Jonas Peeters</span>
- <span class="app-state waiting" title="Listings team has not answered yet">Waiting for consent</span>
+ <span class="status" data-for="owner" title="Kept by the Data Team: its test key reads only Synthetic Data"><i class="ph-fill ph-key"></i>A test key · the live key after every yes</span>
+ <span class="app-state synthetic" title="Only its test key: it reads Synthetic Data until every Owner said yes">Synthetic</span>
 </div>
-<div class="hint" data-for="owner" style="margin-top:12px"><i class="ph ph-eye"></i><p>You see it read-only, as an Owner Unit whose Resource or Feed it reads. The Data Team registered it, and changes it and its key, in Admin; you answer in its Request, in Messages.</p></div>
+<div class="hint" style="margin-top:12px"><i class="ph ph-flask"></i><p><b style="font-weight:500;color:var(--text-primary)">Building on Synthetic Data.</b> Its test key, made when it was registered on 20 Nov, reads the Synthetic Data of Price statistics per area, with the contract of Edition 2, while the Listings team decides. Nothing real has left. Its live key comes after every yes: 2 of 3 so far.</p></div>
+<div class="hint" data-for="owner" style="margin-top:12px"><i class="ph ph-eye"></i><p>You see it read-only, as an Owner Unit whose Resource or Feed it reads. The Data Team registered it, and changes it and its keys, in Admin; you answer in its Request, in Messages.</p></div>
 
 <section class="card ap-sec ap-foot" aria-labelledby="ap-foot-w">
  <div class="ap-sec-head"><h2 id="ap-foot-w" class="nq-title">Footprint</h2><a class="btn-quiet outline" data-for="datateam" href="application-register.html?step=1" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-pencil-simple"></i>Change</a>
@@ -398,15 +447,68 @@
 
 <div class="ap-grid">
  <section class="card ap-sec ap-key" aria-labelledby="ap-key-w" data-for="datateam">
-  <div class="ap-sec-head"><h2 id="ap-key-w" class="nq-title">Its key</h2></div>
-  <div class="empty-run" style="margin:0"><i class="ph ph-key"></i>No key yet.</div>
-  <p class="meta" style="display:block;line-height:1.5;margin:10px 0 0">An Application gets its key once every Owner said yes. Still waiting for: Listings team, on Sales prices.</p>
-  <span class="why-anchor" tabindex="0" aria-describedby="ap-why-key" style="margin-top:14px"><button class="btn-primary" type="button" disabled><i class="ph-fill ph-key" style="font-size:15px"></i>Make the key</button>
-   <span class="run-pop why-pop" id="ap-why-key" role="tooltip" style="left:0;right:auto"><span class="why-title">Not yet: one Owner has not answered.</span> Listings team decides on Sales prices. Once they say yes, the key is made here, and shown once.</span></span>
+  <div class="ap-sec-head"><h2 id="ap-key-w" class="nq-title">Its keys</h2>
+   <p>Both live in the secret store of the platform of IT, never in the code of the app, and each is renewed or revoked on its own.</p></div>
+  <div class="ap-keys">
+   <section class="sub-tile ap-keytile" aria-label="Test key">
+    <div class="ap-keytile-head"><i class="ph ph-flask" aria-hidden="true"></i><b>Test key</b><span class="ap-synth">Synthetic Data only</span></div>
+    <dl class="facts">
+     <dt>State</dt><dd><span class="ap-yes"><i class="ph-fill ph-key"></i>Active</span></dd>
+     <dt>Made</dt><dd>20 Nov 2026, at its registration, by Sam De Wit</dd>
+     <dt>Last used</dt><dd>today, 16:05</dd>
+     <dt>Expires</dt><dd>20 Nov 2027</dd>
+     <dt>Ends in</dt><dd class="mono" style="font-size:12px">…3mQe</dd>
+    </dl>
+    <p class="meta" style="display:block;line-height:1.5">It reads the Synthetic Data of Price statistics per area, every answer marked <span class="mono">"synthetic": true</span>, without any yes: nothing real leaves. It stays as the test data of its own UAT once the live key comes.</p>
+    <div class="ap-key-acts"><button class="btn-quiet outline" type="button"><i class="ph ph-arrows-clockwise"></i> Renew</button><button class="btn-quiet outline" type="button">Revoke</button></div>
+   </section>
+   <section class="sub-tile ap-keytile" aria-label="Live key">
+    <div class="ap-keytile-head"><i class="ph ph-key" aria-hidden="true"></i><b>Live key</b><span class="ap-real">the real data</span></div>
+    <div class="empty-run" style="margin:0;background:var(--surface-solid)"><i class="ph ph-hourglass-medium"></i>After every yes: 2 of 3 so far.</div>
+    <p class="meta" style="display:block;line-height:1.5">Still waiting for: Listings team, on Sales prices. Then the live key is made here, and shown once.</p>
+    <span class="why-anchor" tabindex="0" aria-describedby="ap-why-key"><button class="btn-primary" type="button" disabled><i class="ph-fill ph-key" style="font-size:15px"></i>Make the live key</button>
+     <span class="run-pop why-pop" id="ap-why-key" role="tooltip" style="left:0;right:auto"><span class="why-title">Not yet: one Owner has not answered.</span> Listings team decides on Sales prices. Once they say yes, the live key is made here, and shown once.</span></span>
+   </section>
+  </div>
  </section>
  <section class="card ap-sec" aria-labelledby="ap-reads-w">
   <div class="ap-sec-head"><h2 id="ap-reads-w" class="nq-title">How it reads</h2><span class="meta">the last 14 days</span></div>
-  <div class="empty-run" style="margin:0"><i class="ph ph-chart-bar"></i>Nothing read yet: without a key, it cannot ask.</div>
+  <div class="ap-stats three">
+   <div class="ap-stat"><span class="meta">Test key, since 20 Nov</span><b>1,046</b><span class="meta">Synthetic Data, every answer flagged</span></div>
+   <div class="ap-stat"><span class="meta">Live key</span><b>None yet</b><span class="meta">after every yes: 2 of 3 so far</span></div>
+   <div class="ap-stat"><span class="meta">Errors since 20 Nov</span><b>0</b><span class="meta">none cut off, none not allowed</span></div>
+  </div>
+  <div class="ap-scroll">
+  <table class="ap-reads" aria-label="Questions per day with the test key, 10 to 23 Nov 2026">
+   <thead>
+    <tr><th class="meta" style="font-weight:400;text-align:left;vertical-align:bottom">Test key</th>
+     <td title="Tue 10 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Wed 11 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Thu 12 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Fri 13 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Sat 14 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Sun 15 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Mon 16 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Tue 17 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Wed 18 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Thu 19 Nov: not registered yet"><div class="ap-bar"></div></td>
+     <td title="Fri 20 Nov: 212 questions with the test key"><div class="ap-bar test"><span style="height:25%"></span></div></td>
+     <td title="Sat 21 Nov: no questions"><div class="ap-bar test"></div></td>
+     <td title="Sun 22 Nov: no questions"><div class="ap-bar test"></div></td>
+     <td title="Today, so far: 834 questions with the test key"><div class="ap-bar test"><span style="height:100%"></span></div></td>
+    </tr>
+    <tr><th class="meta" style="font-weight:400;text-align:left">Nov</th>
+     <td class="ap-day"><b>10</b>Tu</td><td class="ap-day"><b>11</b>We</td><td class="ap-day"><b>12</b>Th</td><td class="ap-day"><b>13</b>Fr</td><td class="ap-day"><b>14</b>Sa</td><td class="ap-day"><b>15</b>Su</td><td class="ap-day"><b>16</b>Mo</td><td class="ap-day"><b>17</b>Tu</td><td class="ap-day"><b>18</b>We</td><td class="ap-day"><b>19</b>Th</td><td class="ap-day"><b>20</b>Fr</td><td class="ap-day"><b>21</b>Sa</td><td class="ap-day"><b>22</b>Su</td><td class="ap-day"><b>23</b>today</td>
+    </tr>
+   </thead>
+   <tbody>
+    <tr class="ap-testrow"><td><span class="ap-cause"><i class="ph ph-key ap-c-test"></i>Live key</span></td><td colspan="14" class="muted" style="text-align:left;padding-left:8px">None yet: no question can read the real data before every yes.</td></tr>
+   </tbody>
+  </table>
+  </div>
+  <div class="ap-notes">
+   <div class="hint"><i class="ph ph-flask"></i><p>Registered on 20 Nov, it asks with its test key only: Synthetic Data of Price statistics per area, from the UAT of the website while it is being built. No question has had an error.</p></div>
+  </div>
  </section>
 </div>
 
@@ -418,7 +520,7 @@
   <tbody>
    <tr><td class="nowrap">20 Nov 2026, 15:20</td><td>Website team said yes, for Price statistics per area, its own.</td><td>Tom Maes</td></tr>
    <tr><td class="nowrap">20 Nov 2026, 14:30</td><td>Data Team said yes, for Price statistics per area.</td><td>Sam De Wit</td></tr>
-   <tr><td class="nowrap">20 Nov 2026, 11:02</td><td>Registered from the platform, at the request of the Website team. Consent asked of Website team, Listings team and Data Team.</td><td>Sam De Wit</td></tr>
+   <tr><td class="nowrap">20 Nov 2026, 11:02</td><td>Registered from the platform, at the request of the Website team. Test key made at once: Synthetic Data only. Consent asked of Website team, Listings team and Data Team.</td><td>Sam De Wit</td></tr>
   </tbody>
  </table>
  </div>
@@ -427,11 +529,12 @@
 <div style="height:110px"></div>
 </main>
 </div>
-<div class="proto-switch" data-group="key" data-pane-group="app" data-pane="portal cutoff" data-for="datateam" role="tablist" aria-label="Prototype: the key of the Agents' portal" style="bottom:72px">Key
- <button class="seg on" data-target="active" role="tab" aria-selected="true">Active</button>
- <button class="seg" data-target="new" role="tab" aria-selected="false">Made, shown once</button>
- <button class="seg" data-target="revoking" role="tab" aria-selected="false">Revoking</button>
- <button class="seg" data-target="revoked" role="tab" aria-selected="false">Revoked</button>
+<div class="proto-switch" data-group="key" data-pane-group="app" data-pane="portal cutoff" data-for="datateam" role="tablist" aria-label="Prototype: the keys of the Agents' portal" style="bottom:72px">Keys
+ <button class="seg on" data-target="active" role="tab" aria-selected="true">Both active</button>
+ <button class="seg" data-target="new" role="tab" aria-selected="false">New live key, shown once</button>
+ <button class="seg" data-target="revoking" role="tab" aria-selected="false">Revoking the live key</button>
+ <button class="seg" data-target="revoked" role="tab" aria-selected="false">Live key revoked</button>
+ <button class="seg" data-target="testrevoking" role="tab" aria-selected="false">Revoking the test key</button>
 </div>
 <div class="proto-switch role-switch" data-group="seen" role="tablist" aria-label="Prototype: seen as" style="bottom:118px">Seen as
  <button class="seg on" data-target="datateam" role="tab" aria-selected="true">The Data Team</button>

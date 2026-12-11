@@ -4,22 +4,23 @@
   Applications live in Admin: registering and managing them is the work of the Data Team (DEC-AP-20). Every Application
   of this environment of Data Hub, in one table, so that the Data Team sees at a glance what reads data from outside and
   can stop it: its name and owner at IT, whether it is internal or external and who reads (its user pool, no users, or
-  colleagues signed in at IT), its state, its last question, its errors of the last day per cause, and its key; the
-  last question newest on top. Late and Held are no errors: the last good delivery is served (DEC-AP-10). Admin gets a
+  colleagues signed in at IT), its state, its last question, its errors of the last day per cause, and its keys: "test ·
+  live" with when each was made, or "test only" for an Application whose Owners did not all say yes yet, which has the
+  state Synthetic (DEC-AP-22, OP-UX-187); the last question newest on top. Late and Held are no errors: the last good delivery is served (DEC-AP-10). Admin gets a
   third tool, Applications, after Excel keys; its panel counts the Applications. "Register an Application", in the
   head, opens application-register.html; a row opens the page of its Application.
   The Data Team revokes a key at once, for example after a key seen where it should not be, as it revokes an Excel key
-  (admin-keys): it asks to confirm in the place of the row, and the Owner Units of its Feeds and its owner at IT get a
-  Message that it did. A revoked key stays, struck through, with when and by whom. An Application without a key yet,
-  waiting for consent, has nothing to revoke. The search finds an Application, a Feed or an owner at IT; the filter
+  (admin-keys): it asks to confirm in the place of the row, and which key, the live key, the test key or both, as each
+  is revoked on its own; the Owner Units of its Feeds and its owner at IT get a Message that it did. A revoked key
+  stays, struck through, with when and by whom. An Application waiting for consent has only its test key to revoke. The search finds an Application, a Feed or an owner at IT; the filter
   shows all, those waiting for consent, those with errors in the last day, or those whose key is revoked.
   The example is prod, where the Applications read: Admin names the environment in its head, as every tool of Admin.
   The switch at the bottom shows the list, revoking and revoked: ?aapps=list, ?aapps=revoking, ?aapps=revoked; the
   filter opens with ?aafilter=all, ?aafilter=waiting, ?aafilter=errors, ?aafilter=revoked.
-  Requirements: FR-AP-01, FR-AP-22, FR-AP-23, FR-AP-30, FR-AP-32, FR-AP-39, FR-AP-42
-  Decisions: DEC-DH-86, DEC-AP-01, DEC-AP-04, DEC-AP-06, DEC-AP-08, DEC-AP-10, DEC-AP-20, DEC-UX-130, DEC-DH-79.
-  Open points: OP-UX-182, OP-AP-04, OP-AP-11.
-  Related screens: admin-keys.html (the same pattern, for Excel keys), application.html (a row opens it, with its key and errors per cause), application-register.html (Register an Application).
+  Requirements: FR-AP-01, FR-AP-22, FR-AP-23, FR-AP-30, FR-AP-32, FR-AP-39, FR-AP-42, FR-AP-45
+  Decisions: DEC-DH-86, DEC-AP-01, DEC-AP-04, DEC-AP-06, DEC-AP-08, DEC-AP-10, DEC-AP-20, DEC-AP-22, DEC-UX-130, DEC-DH-79.
+  Open points: OP-UX-182, OP-UX-187, OP-AP-04, OP-AP-11.
+  Related screens: admin-keys.html (the same pattern, for Excel keys), application.html (a row opens it, with its two keys and errors per cause), application-register.html (Register an Application, which makes its test key).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -42,6 +43,13 @@
   .aa-table .name-cell > span { white-space: nowrap; }
   .aa-err { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
   .aa-err i { font-size: 14px; }
+  /* An Application with only its test key reads Synthetic Data: muted, with a dotted outline dot (DEC-AP-22) */
+  .app-state.synthetic { color: var(--text-muted); }
+  .app-state.synthetic::before { background: transparent; border: 2px dotted var(--text-secondary); width: 5px; height: 5px; }
+  /* Revoking asks which key: the live key, the test key or both */
+  .aa-which { display: flex; flex-wrap: wrap; gap: 4px 16px; flex-basis: 100%; margin: 2px 0 2px 28px; }
+  .aa-which label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .aa-which input { margin: 0; accent-color: var(--signal-urgent); }
   /* Below 760 pixels the panel folds away, as if collapsed, so that the main area keeps its width (DEC-UX-91 leaves
      small windows out; the prototype still reads there). */
   @media (max-width: 760px) {
@@ -88,7 +96,7 @@
 <div class="breadcrumb">Admin</div>
 <div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
  <div style="flex:1;min-width:260px"><h1 class="page-title">Applications</h1>
- <p class="meta" style="display:block;margin-top:4px;line-height:1.5;max-width:720px">Every Application of Data Hub prod: what reads data through a Feed, and with which key. Revoke a key at once when it should stop, such as a key seen where it should not be: its Application gets "Not allowed" from then on, and the Owner Units of its Feeds get a Message that you did.</p></div>
+ <p class="meta" style="display:block;margin-top:4px;line-height:1.5;max-width:720px">Every Application of Data Hub prod: what reads data through a Feed, and with which keys, a test key for Synthetic Data from its registration and a live key after every yes. Revoke a key at once when it should stop, such as a key seen where it should not be: its Application gets "Not allowed" from then on, and the Owner Units of its Feeds get a Message that you did.</p></div>
  <span class="status"><i class="ph-fill ph-cloud"></i>Data Hub prod</span>
  <a class="btn-primary" href="application-register.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph ph-plus"></i>Register an Application</a>
 </div>
@@ -104,14 +112,14 @@
 <div class="table-card">
  <div class="aa-scroll">
  <table class="aa-table">
- <thead><tr><th>Application</th><th>Who reads</th><th>State</th><th>Last question</th><th>Errors, last day</th><th>Key</th><th></th></tr></thead>
+ <thead><tr><th>Application</th><th>Who reads</th><th>State</th><th>Last question</th><th>Errors, last day</th><th>Keys</th><th></th></tr></thead>
  <tbody data-pane-group="aafilter" data-pane="all errors">
   <tr><td><a class="name-cell" href="application.html"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>Agents' portal<span class="meta" style="font-weight:400">Jonas Peeters, IT</span></span></a></td>
    <td>External<span class="meta">user pool Agencies</span></td>
    <td><span class="app-state held">Held</span><span class="meta">1 of its 2 Feeds, since 22 Nov</span></td>
    <td class="nowrap">today, 21:31</td>
    <td><span class="aa-err warn"><i class="ph ph-prohibit" aria-hidden="true"></i>7 Not allowed</span><span class="meta">a token of the pool Website users · of 5,930 questions</span></td>
-   <td class="nowrap"><span class="name-cell" style="font-weight:400"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>made 4 Nov 2026</span></span></td>
+   <td class="nowrap"><span class="name-cell" style="font-weight:400"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>test · live</span></span><span class="meta">made 2 Nov · 4 Nov 2026</span></td>
    <td style="text-align:right"><button class="btn-quiet outline">Revoke</button></td></tr>
  </tbody>
  <tbody data-pane-group="aafilter" data-pane="all">
@@ -120,9 +128,10 @@
    <td><span class="app-state ok">Up to date</span><span class="meta">live</span></td>
    <td class="nowrap">today, 17:12</td>
    <td><span class="muted">None</span><span class="meta">of 214 questions</span></td>
-   <td class="nowrap"><span class="name-cell" style="font-weight:400"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>made 13 Nov 2026</span></span></td>
+   <td class="nowrap"><span class="name-cell" style="font-weight:400"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>test · live</span></span><span class="meta">made 12 Nov · 13 Nov 2026</span></td>
    <td style="text-align:right"><button class="btn-quiet outline" data-go="aapps:revoking">Revoke</button></td></tr>
-  <tr data-pane-group="aapps" data-pane="revoking" hidden class="key-confirm"><td colspan="7"><span class="key-confirm-row" style="flex-wrap:wrap"><i class="ph-fill ph-warning"></i><span style="flex:1;min-width:240px"><b>Revoke the key of CS cockpit?</b> Every question with it gets "Not allowed" at once, and Customer success, the Owner Unit of its Feed, and Jonas Peeters, its owner at IT, get a Message that you did. This cannot be undone: CS cockpit reads again only with a new key, made on its page.</span><button class="btn-quiet outline" data-go="aapps:list">Cancel</button><button class="btn-primary danger" data-go="aapps:revoked">Revoke</button></span></td></tr>
+  <tr data-pane-group="aapps" data-pane="revoking" hidden class="key-confirm"><td colspan="7"><span class="key-confirm-row" style="flex-wrap:wrap"><i class="ph-fill ph-warning"></i><span style="flex:1;min-width:240px"><b>Revoke which key of CS cockpit?</b> Every question with it gets "Not allowed" at once, and Customer success, the Owner Unit of its Feed, and Jonas Peeters, its owner at IT, get a Message that you did. This cannot be undone: a new key is made on its page.</span><button class="btn-quiet outline" data-go="aapps:list">Cancel</button><button class="btn-primary danger" data-go="aapps:revoked">Revoke</button>
+    <span class="aa-which" role="radiogroup" aria-label="Which key"><label><input type="radio" name="aa-which" checked>The live key, made 13 Nov 2026: it stops reading the real data</label><label><input type="radio" name="aa-which">The test key, made 12 Nov 2026: its UAT stops getting Synthetic Data</label><label><input type="radio" name="aa-which">Both</label></span></span></td></tr>
  </tbody>
  <tbody data-pane-group="aafilter" data-pane="all revoked">
   <tr data-pane-group="aapps" data-pane="revoked" hidden class="key-revoked"><td><span class="name-cell"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>CS cockpit</span></span><span class="meta">Jonas Peeters, IT</span></td>
@@ -130,8 +139,17 @@
    <td><span class="app-state ok">Up to date</span><span class="meta">live</span></td>
    <td class="nowrap">today, 17:12</td>
    <td>None<span class="meta">of 214 questions</span></td>
-   <td class="muted">revoked today by you</td>
+   <td class="muted">live revoked today by you<span class="meta">test, made 12 Nov 2026, still works</span></td>
    <td></td></tr>
+ </tbody>
+ <tbody data-pane-group="aafilter" data-pane="all waiting">
+  <tr><td><a class="name-cell" href="application.html?app=waiting"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>Search result pages<span class="meta" style="font-weight:400">Jonas Peeters, IT</span></span></a></td>
+   <td>External<span class="meta">no users</span></td>
+   <td><span class="app-state synthetic" title="Only its test key: it reads Synthetic Data until every Owner said yes">Synthetic</span><span class="meta">waiting for the Listings team, asked 20 Nov</span></td>
+   <td class="nowrap">today, 16:05</td>
+   <td><span class="muted">None</span><span class="meta">of 834 questions, all with the test key</span></td>
+   <td class="nowrap"><span class="name-cell" style="font-weight:400"><i class="ph ph-flask kind-icon" aria-hidden="true"></i><span>test only</span></span><span class="meta">made 20 Nov 2026</span><span class="meta">live after every yes: 2 of 3</span></td>
+   <td style="text-align:right"><button class="btn-quiet outline">Revoke</button></td></tr>
  </tbody>
  <tbody data-pane-group="aafilter" data-pane="all">
   <tr><td><a class="name-cell" href="application.html"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>SEO pages<span class="meta" style="font-weight:400">Jonas Peeters, IT</span></span></a></td>
@@ -139,24 +157,15 @@
    <td><span class="app-state ok">Up to date</span></td>
    <td class="nowrap">today, 06:58</td>
    <td><span class="muted">None</span><span class="meta">of 38,412 questions</span></td>
-   <td class="nowrap"><span class="name-cell" style="font-weight:400"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>made 10 Nov 2026</span></span></td>
+   <td class="nowrap"><span class="name-cell" style="font-weight:400"><i class="ph ph-key kind-icon" aria-hidden="true"></i><span>test · live</span></span><span class="meta">made 28 Oct · 10 Nov 2026</span></td>
    <td style="text-align:right"><button class="btn-quiet outline">Revoke</button></td></tr>
- </tbody>
- <tbody data-pane-group="aafilter" data-pane="all waiting">
-  <tr><td><a class="name-cell" href="application.html?app=waiting"><i class="ph ph-app-window kind-icon" aria-hidden="true"></i><span>Search result pages<span class="meta" style="font-weight:400">Jonas Peeters, IT</span></span></a></td>
-   <td>External<span class="meta">no users</span></td>
-   <td><span class="app-state waiting">Waiting for consent</span><span class="meta">the Listings team, asked 20 Nov</span></td>
-   <td class="muted nowrap">never</td>
-   <td class="muted">–</td>
-   <td><span class="muted">none yet</span><span class="meta">made once every Owner said yes</span></td>
-   <td></td></tr>
  </tbody>
  <tbody data-pane-group="aafilter" data-pane="revoked" hidden>
   <tr data-pane-group="aapps" data-pane="list revoking"><td colspan="7" class="muted" style="padding:18px 10px">No key of an Application is revoked.</td></tr>
  </tbody>
  </table>
  </div>
- <p class="meta" style="display:block;padding:8px 10px 2px;line-height:1.5">An Application gets its key once one of its Feeds has the yes of its Owner and of every Owner under it; the key is shown once, on its page. Late and Held are no errors: the last good delivery is served, with its date in the answer. Errors are cut off by an Owner, not allowed (a revoked key, a token of another user pool, a Feed not consented), and Data Hub unavailable.</p>
+ <p class="meta" style="display:block;padding:8px 10px 2px;line-height:1.5">An Application gets its test key when it is registered: it reads only Synthetic Data, so nothing real leaves. It gets its live key once one of its Feeds has the yes of its Owner and of every Owner under it. Each key is shown once, on its page, and revoked on its own. Late and Held are no errors: the last good delivery is served, with its date in the answer. Errors are cut off by an Owner, not allowed (a revoked key, a token of another user pool, a Feed not consented), and Data Hub unavailable.</p>
 </div>
 <div style="height:60px"></div>
 </main>

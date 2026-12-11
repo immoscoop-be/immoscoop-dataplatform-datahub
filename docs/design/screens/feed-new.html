@@ -5,7 +5,7 @@
   as making a Lens does: a Lens is for people, a Feed for applications (DEC-AP-02). The SQL and the Resources of the query
   come along; Cancel goes back to it. The example is the query behind the Feed "Price statistics per area", which the SEO
   pages read (DEC-AP-17), made by a member of the Website team.
-  The layout of making a Lens: the left one step at a time, with Back and Next; the right the five steps by title, each
+  The layout of making a Lens: the left one step at a time, with Back and Next; the right the six steps by title, each
   with how far it is, and under them the size check, with Save. A click on a step opens it, in any order.
   1, What it is: its name, what it is for, and the Collection it goes into, one that an Owner Unit of the User owns,
   chosen as for a Lens (lens-new.html); that Owner Unit owns the Feed, and everyone who sees the Collection sees it
@@ -22,14 +22,21 @@
   5, Who must say yes: the Owner Unit of the Feed, as the Data Team registers the Application and not its maker
   (OP-AP-13), and every Owner Unit of a Resource the query reads, with the Resource and its fields that leave; each is
   asked once an Application wants the Feed, not now (DEC-AP-04).
+  6, Synthetic Data (OP-UX-186): the rows the test key of every Application gets, with the contract of the Feed exactly
+  (DEC-AP-21, DEC-AP-22). Per field how they are made: a range for a number or a date, a list of values for a category
+  (area_level, property_type), a pattern for an id (area_id); Data Hub proposes one from the type and the name of the
+  field, never from the data, and its maker changes it. The test identities of a Binding Rule: none here, as no
+  Application reads the Feed yet (OP-AP-15). A preview of 8 of the rows, each to edit or remove, Add a row, and
+  Regenerate, which asks to confirm in place, as the rows edited by hand are lost. Marked Synthetic throughout.
   The size check measures what one delivery reads (prepared) or one question (live), with the two thresholds of every
   query. Save makes Edition 1, a draft until an Application reads it, frozen from then on (DEC-AP-14, OP-AP-03).
-  States: ?step=1 to ?step=5 opens a step; ?delivery=refused shows live chosen and refused for a query that reads
-  640 MB a question (with ?step=4 to see the step itself); ?delivery=prepared is the default.
-  Requirements: FR-AP-08, FR-AP-09, FR-AP-10, FR-AP-11, FR-AP-12, FR-AP-13, FR-AP-15, FR-AP-41
-  Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-12, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-UX-229, DEC-UX-227, DEC-UX-25, DEC-SR-29.
-  Open points: OP-UX-175, OP-UX-184, OP-AP-02, OP-AP-03, OP-AP-06, OP-AP-07, OP-AP-13.
-  Related screens: lens-new.html (the same layout, for a Lens, and the same choice of a Collection), query.html (where "Make it a Feed" would stand, beside "Make it a Lens"), feed.html (the Feed once saved, in its Collection), application-register.html (where the Data Team registers an Application on it, in Admin).
+  States: ?step=1 to ?step=6 opens a step; ?delivery=refused shows live chosen and refused for a query that reads
+  640 MB a question (with ?step=4 to see the step itself); ?delivery=prepared is the default; ?step=6&synth=regen shows
+  Regenerate asking to confirm in place.
+  Requirements: FR-AP-08, FR-AP-09, FR-AP-10, FR-AP-11, FR-AP-12, FR-AP-13, FR-AP-15, FR-AP-41, FR-AP-43, FR-AP-44
+  Decisions: DEC-AP-02, DEC-AP-04, DEC-AP-07, DEC-AP-08, DEC-AP-09, DEC-AP-12, DEC-AP-14, DEC-AP-17, DEC-AP-18, DEC-AP-19, DEC-AP-20, DEC-AP-21, DEC-AP-22, DEC-UX-229, DEC-UX-227, DEC-UX-25, DEC-SR-29.
+  Open points: OP-UX-175, OP-UX-184, OP-UX-186, OP-AP-02, OP-AP-03, OP-AP-06, OP-AP-07, OP-AP-13, OP-AP-15.
+  Related screens: lens-new.html (the same layout, for a Lens, and the same choice of a Collection), query.html (where "Make it a Feed" would stand, beside "Make it a Lens"), feed.html (the Feed once saved, in its Collection; its tab For developers shows and edits the Synthetic Data), application-register.html (where the Data Team registers an Application on it, in Admin).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -56,7 +63,7 @@
 /* Minimum Volume: the number, then what the last run would withhold per field */
 .fn-min { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .fn-min input { width: 84px; font: var(--weight-medium) var(--text-body)/1.5 var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 1px solid var(--tint-active); border-radius: 8px; padding: 6px 10px; }
-.fn-table { overflow-x: auto; margin-top: 12px; border-radius: var(--radius-md); background: var(--surface-sub); padding: 4px 10px; }
+.fn-table { position: relative; overflow-x: auto; margin-top: 12px; border-radius: var(--radius-md); background: var(--surface-sub); padding: 4px 10px; }
 .fn-table table { min-width: 460px; }
 .fn-table td { border-top-color: var(--tint-active); }
 .fn-table tr:first-child td { border-top: 0; }
@@ -74,6 +81,34 @@
 .fn-owner-head b { font-weight: var(--weight-medium); font-size: var(--text-body); }
 .fn-owner ul { margin: 0; padding-left: 18px; font-size: var(--text-small); line-height: 1.6; }
 .fn-owner .status { background: var(--surface-solid); }
+/* Synthetic Data (OP-UX-186): marked Synthetic with a dotted outline; per field how it is made; the rows it gives */
+.fn-synth { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); font-weight: var(--weight-regular); color: var(--text-secondary); padding: 1px 9px; border-radius: var(--radius-pill); outline: 1.5px dotted var(--text-muted); outline-offset: -1.5px; white-space: nowrap; vertical-align: 2px; }
+.fn-synth-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fn-gens table { min-width: 620px; }
+.fn-gens td { vertical-align: top; }
+.fn-gens td:first-child, .fn-gens td:nth-child(2) { padding-top: 12px; white-space: nowrap; }
+.fn-gens select, .fn-gen input { font: var(--text-small)/1.4 var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: 8px; padding: 4px 8px; }
+.fn-gen { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.fn-gen input { width: 96px; box-sizing: border-box; }
+.fn-gen input.mono { font-family: var(--font-mono); font-size: 12px; width: 140px; }
+.fn-gen input.wide { width: 100%; max-width: 320px; }
+.fn-from { display: block; margin-top: 4px; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.45; }
+.fn-ids { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+.fn-ids > i { font-size: 18px; margin-top: 1px; }
+.fn-ids p { margin: 0; }
+.fn-rows-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 18px 0 0; }
+.fn-small { padding: 5px 11px; display: inline-flex; align-items: center; gap: 5px; }
+.fn-regen { margin-top: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--signal-warn) 10%, var(--surface-solid)); }
+.fn-regen > i { color: var(--signal-warn); }
+.fn-rows { outline: 1.5px dotted var(--tint-active); outline-offset: -1.5px; }
+.fn-rows table { min-width: 940px; font: 12px/1.45 var(--font-mono); }
+.fn-rows th { font-family: var(--font-mono); white-space: nowrap; }
+.fn-rows td { white-space: nowrap; padding-top: 5px; padding-bottom: 5px; }
+.fn-rows .num { text-align: right; font-variant-numeric: tabular-nums; }
+.fn-rows .fn-null { color: var(--text-muted); }
+.fn-rows .pill { font-family: var(--font-family); margin-left: 4px; }
+.fn-rows td.fn-acts { text-align: right; padding-top: 1px; padding-bottom: 1px; }
+.fn-acts .icon-btn { display: inline-flex; vertical-align: middle; width: 26px; height: 26px; font-size: 13px; }
 /* A narrow window: one column, the panel over the page when opened (the prototype only; DEC-UX-91 asks for a message below 900 px) */
 @media (max-width: 1100px) { .make-lens { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 900px) {
@@ -134,7 +169,7 @@
  <section class="card nq-left" aria-labelledby="fn-feed">
   <!-- 1 · What it is -->
   <div data-pane-group="step" data-pane="1">
-  <div class="meta">Step 1 of 5</div>
+  <div class="meta">Step 1 of 6</div>
   <h2 id="fn-feed" class="nq-title">What it is</h2>
   <label class="field" style="margin-top:12px"><span>Name</span><input value="Price statistics per area" required></label>
   <label class="field"><span>What it is for</span><textarea rows="3">Price statistics per street and per municipality, per type of property and per month, for the structured data of the SEO pages: the same figures on every kind of page.</textarea></label>
@@ -150,7 +185,7 @@
 
   <!-- 2 · Fields: type, description, search key (at most three), and the count of each aggregate -->
   <div data-pane-group="step" data-pane="2" hidden>
-  <div class="meta">Step 2 of 5</div>
+  <div class="meta">Step 2 of 6</div>
   <h2 class="nq-title">Fields</h2>
   <p class="meta" style="display:block;line-height:1.5;margin:6px 0 10px">Each field of its result, as an Application gets it. A field named as a field of its Resources takes that description; write one for the others. An Application asks only by its search keys: the copy is kept searchable on those, so they are chosen now, and changed only by a new Edition.</p>
   <p class="fn-keys"><i class="ph-fill ph-magnifying-glass"></i><span><b>3 of at most 3 search keys:</b> <span class="mono">area_id</span>, <span class="mono">property_type</span>, <span class="mono">period_month</span>. Untick one to choose another.</span></p>
@@ -202,7 +237,7 @@
 
   <!-- 3 · Minimum Volume: never below the floor of 5; what the last run would withhold now, per field -->
   <div data-pane-group="step" data-pane="3" hidden>
-  <div class="meta">Step 3 of 5</div>
+  <div class="meta">Step 3 of 6</div>
   <h2 class="nq-title">Minimum Volume</h2>
   <p class="meta" style="display:block;line-height:1.5;margin:6px 0 12px">The fewest observations behind one aggregated value before it is delivered, so that an average of two sales does not give away one house.</p>
   <div class="field"><span>Minimum Volume</span>
@@ -228,7 +263,7 @@
 
   <!-- 4 · Delivery: prepared or live; how often. Live only for internal Applications, refused above 100 MB a question -->
   <div data-pane-group="step" data-pane="4" hidden>
-  <div class="meta">Step 4 of 5</div>
+  <div class="meta">Step 4 of 6</div>
   <h2 class="nq-title">Delivery</h2>
   <div data-pane-group="delivery" data-pane="prepared">
    <div class="fn-choice" role="radiogroup" aria-label="How it is delivered" style="margin-top:12px">
@@ -257,7 +292,7 @@
 
   <!-- 5 · Who must say yes: every Owner Unit of a Resource the query reads, with the fields that leave -->
   <div data-pane-group="step" data-pane="5" hidden>
-  <div class="meta">Step 5 of 5</div>
+  <div class="meta">Step 5 of 6</div>
   <h2 class="nq-title">Who must say yes</h2>
   <p class="meta" style="display:block;line-height:1.5;margin:6px 0 12px">Read from its Collection and its Resources: the Owner Unit of the Feed, and every Owner Unit of a Resource this query reads. Nobody is asked now. Once an Application asks to read this Feed, each gets a Request in Messages with what leaves, and the Feed delivers nothing to it until all of them said yes.</p>
   <div style="display:grid;gap:8px">
@@ -286,7 +321,47 @@
    </section>
   </div>
   <p class="meta" style="display:block;line-height:1.5;margin:12px 0 0">The Website team owns the Feed and reads these Resources on its rights; it owns none of them, so it is asked for the Feed alone. A Resource added in a later Edition asks its Owner again; the others carry over.</p>
-  <div class="ml-nav"><button class="btn-quiet outline" type="button" data-step-go="4"><i class="ph ph-arrow-left"></i>Back</button><span style="flex:1"></span><span class="meta">Save from the size check, on the right.</span></div>
+  <div class="ml-nav"><button class="btn-quiet outline" type="button" data-step-go="4"><i class="ph ph-arrow-left"></i>Back</button><span style="flex:1"></span><button class="btn-quiet outline" type="button" data-step-go="6">Next: Synthetic Data<i class="ph ph-arrow-right"></i></button></div>
+  </div>
+
+  <!-- 6 · Synthetic Data (OP-UX-186): per field how it is made, never from the data; the rows it gives, to edit, add, remove or regenerate -->
+  <div data-pane-group="step" data-pane="6" hidden>
+  <div class="meta">Step 6 of 6</div>
+  <h2 class="nq-title fn-synth-title">Synthetic Data <span class="fn-synth"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic</span></h2>
+  <p class="meta" style="display:block;line-height:1.5;margin:6px 0 12px">Rows with the contract of this Feed exactly: its fields and types, search keys, count field and Minimum Volume. An Application reads them with its test key from the day it is registered, before any Owner said yes, and every answer says <span class="mono">"synthetic": true</span>. They are made from what you give for each field, never from the data: Data Hub reads no minimum, maximum or list of values of Sales prices for it.</p>
+  <div class="label" style="margin-bottom:0">How each field is made</div>
+  <div class="fn-table fn-gens"><table aria-label="How the Synthetic Data of each field is made">
+   <thead><tr><th>Field</th><th>Type</th><th>Made as</th><th>Values</th></tr></thead>
+   <tbody>
+    <tr><td class="mono">area_level</td><td class="muted">STRING</td><td><select aria-label="How area_level is made"><option>Range</option><option selected>List of values</option><option>Pattern</option></select></td><td><div class="fn-gen"><input class="wide" value="street, municipality" aria-label="Values of area_level"></div><span class="fn-from">Given by you</span></td></tr>
+    <tr><td class="mono">area_id</td><td class="muted">STRING</td><td><select aria-label="How area_id is made"><option>Range</option><option>List of values</option><option selected>Pattern</option></select></td><td><div class="fn-gen"><input class="mono" value="99###" aria-label="Pattern of area_id"><span class="meta"># is a digit</span></div><span class="fn-from">Proposed by Data Hub, from the name: an id</span></td></tr>
+    <tr><td class="mono">area_name</td><td class="muted">STRING</td><td><select aria-label="How area_name is made"><option>Range</option><option>List of values</option><option selected>Pattern</option></select></td><td><div class="fn-gen"><input class="mono" value="Test area ###" aria-label="Pattern of area_name"></div><span class="fn-from">Proposed by Data Hub, from the name: a name</span></td></tr>
+    <tr><td class="mono">property_type</td><td class="muted">STRING</td><td><select aria-label="How property_type is made"><option>Range</option><option selected>List of values</option><option>Pattern</option></select></td><td><div class="fn-gen"><input class="wide" value="house, apartment, building_plot, other" aria-label="Values of property_type"></div><span class="fn-from">Given by you</span></td></tr>
+    <tr><td class="mono">period_month</td><td class="muted">DATE</td><td><select aria-label="How period_month is made"><option selected>Range</option><option>List of values</option><option>Pattern</option></select></td><td><div class="fn-gen"><input value="2025-11-01" aria-label="period_month from"><span class="meta">to</span><input value="2026-10-01" aria-label="period_month to"></div><span class="fn-from">Proposed by Data Hub, from the type and the name: the first day of a month</span></td></tr>
+    <tr><td class="mono">n_sales</td><td class="muted">INT64</td><td><select aria-label="How n_sales is made"><option selected>Range</option><option>List of values</option><option>Pattern</option></select></td><td><div class="fn-gen"><input value="0" aria-label="n_sales from"><span class="meta">to</span><input value="250" aria-label="n_sales to"></div><span class="fn-from">Proposed by Data Hub, from its role: it counts the prices, so some rows fall below the Minimum Volume of 5 and show a withheld price</span></td></tr>
+    <tr><td class="mono">price_mean</td><td class="muted">NUMERIC</td><td><select aria-label="How price_mean is made"><option selected>Range</option><option>List of values</option><option>Pattern</option></select></td><td><div class="fn-gen"><input value="50000" aria-label="price_mean from"><span class="meta">to</span><input value="1500000" aria-label="price_mean to"></div><span class="fn-from">Changed by you: Data Hub proposed 0 to 1,000,000</span></td></tr>
+    <tr><td class="mono">price_median</td><td class="muted">NUMERIC</td><td><select aria-label="How price_median is made"><option selected>Range</option><option>List of values</option><option>Pattern</option></select></td><td><div class="fn-gen"><input value="50000" aria-label="price_median from"><span class="meta">to</span><input value="1500000" aria-label="price_median to"></div><span class="fn-from">Changed by you</span></td></tr>
+    <tr><td class="mono">price_p25</td><td class="muted">NUMERIC</td><td><select aria-label="How price_p25 is made"><option selected>Range</option><option>List of values</option><option>Pattern</option></select></td><td><div class="fn-gen"><input value="50000" aria-label="price_p25 from"><span class="meta">to</span><input value="1500000" aria-label="price_p25 to"></div><span class="fn-from">Changed by you</span></td></tr>
+    <tr><td class="mono">price_p75</td><td class="muted">NUMERIC</td><td><select aria-label="How price_p75 is made"><option selected>Range</option><option>List of values</option><option>Pattern</option></select></td><td><div class="fn-gen"><input value="50000" aria-label="price_p75 from"><span class="meta">to</span><input value="1500000" aria-label="price_p75 to"></div><span class="fn-from">Changed by you</span></td></tr>
+   </tbody></table></div>
+  <div class="label" style="margin:16px 0 6px">Test identities</div>
+  <div class="sub-tile fn-ids"><i class="ph ph-identification-badge" aria-hidden="true"></i><p>None now: no Application reads this Feed yet, so no Binding Rule slices it. When an Application with users reads it, its Synthetic Data gets rows for the test identities agreed with IT, such as <span class="mono">company_id</span> 9001 to 9010, one slice for each test user.</p></div>
+  <div class="fn-rows-head"><span class="label" style="margin:0">The rows it gives</span><span class="fn-synth"><i class="ph ph-flask" aria-hidden="true"></i>Synthetic</span><span class="meta">8 of 120 · 1 edited by you</span><span style="flex:1"></span><button class="btn-quiet outline fn-small" type="button"><i class="ph ph-plus"></i>Add a row</button><button class="btn-quiet outline fn-small" type="button" data-go="synth:regen"><i class="ph ph-arrows-clockwise"></i>Regenerate</button></div>
+  <div class="key-confirm-row fn-regen" data-pane-group="synth" data-pane="regen" hidden><i class="ph-fill ph-warning"></i><span style="flex:1;min-width:220px"><b style="font-weight:500">Regenerate all 120 rows?</b> They are made again from the fields above. The row you edited by hand is lost.</span><span style="display:flex;gap:8px;margin-left:auto"><button class="btn-quiet outline" type="button" data-go="synth:rows">Cancel</button><button class="btn-primary" type="button" data-go="synth:rows">Regenerate</button></span></div>
+  <div class="fn-table fn-rows"><table aria-label="Synthetic rows, 8 of 120">
+   <thead><tr><th>area_level</th><th>area_id</th><th>area_name</th><th>property_type</th><th>period_month</th><th class="num">n_sales</th><th class="num">price_mean</th><th class="num">price_median</th><th class="num">price_p25</th><th class="num">price_p75</th><th><span class="sr-only">Edit or remove</span></th></tr></thead>
+   <tbody>
+    <tr><td>street</td><td>99012</td><td>Test area 012</td><td>house</td><td>2026-10-01</td><td class="num">14</td><td class="num">318,400</td><td class="num">305,000</td><td class="num">262,500</td><td class="num">371,000</td><td class="fn-acts"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+    <tr><td>street</td><td>99012</td><td>Test area 012</td><td>apartment</td><td>2026-10-01</td><td class="num">3</td><td class="num fn-null" title="Withheld: too few observations">null</td><td class="num fn-null" title="Withheld: too few observations">null</td><td class="num fn-null" title="Withheld: too few observations">null</td><td class="num fn-null" title="Withheld: too few observations">null</td><td class="fn-acts"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+    <tr><td>municipality</td><td>99001</td><td>Test area 001</td><td>house</td><td>2026-10-01</td><td class="num">212</td><td class="num">356,900</td><td class="num">339,000</td><td class="num">281,000</td><td class="num">412,500</td><td class="fn-acts"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+    <tr><td>municipality</td><td>99001</td><td>Test area 001</td><td>building_plot</td><td>2026-09-01</td><td class="num">27</td><td class="num">148,200</td><td class="num">139,500</td><td class="num">98,000</td><td class="num">187,000</td><td class="fn-acts"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+    <tr class="fn-edited"><td>street <span class="pill" title="Edited by you: a very high price">edited</span></td><td>99047</td><td>Test area 047</td><td>house</td><td>2026-09-01</td><td class="num">6</td><td class="num">1,490,000</td><td class="num">1,450,000</td><td class="num">1,180,000</td><td class="num">1,500,000</td><td class="fn-acts"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+    <tr><td>street</td><td>99047</td><td>Test area 047</td><td>apartment</td><td>2026-09-01</td><td class="num">9</td><td class="num">241,300</td><td class="num">236,000</td><td class="num">205,000</td><td class="num">268,500</td><td class="fn-acts"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+    <tr><td>municipality</td><td>99002</td><td>Test area 002</td><td>apartment</td><td>2026-08-01</td><td class="num">88</td><td class="num">262,700</td><td class="num">249,000</td><td class="num">214,000</td><td class="num">296,000</td><td class="fn-acts"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+    <tr><td>street</td><td>99103</td><td>Test area 103</td><td>other</td><td>2026-08-01</td><td class="num">5</td><td class="num">189,000</td><td class="num">176,000</td><td class="num">151,000</td><td class="num">224,000</td><td class="fn-acts"><button class="icon-btn" type="button" aria-label="Edit this row"><i class="ph ph-pencil-simple"></i></button><button class="icon-btn" type="button" aria-label="Remove this row"><i class="ph ph-trash"></i></button></td></tr>
+   </tbody></table></div>
+  <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">A price is <span class="mono">null</span>, with <span class="mono">"withheld": "too few observations"</span>, wherever <span class="mono">n_sales</span> is below the Minimum Volume, as with the real data. An edited row stays as you left it until you regenerate. Until an Application reads Edition 1, its Synthetic Data follows every change to its fields.</p>
+  <div class="ml-nav"><button class="btn-quiet outline" type="button" data-step-go="5"><i class="ph ph-arrow-left"></i>Back</button><span style="flex:1"></span><span class="meta">Save from the size check, on the right.</span></div>
   </div>
  </section>
  <div class="ml-side">
@@ -297,6 +372,7 @@
   <button class="ml-stepbtn" type="button" data-target="3" aria-selected="false"><span class="ml-n">3</span><span class="ml-t"><b>Minimum Volume</b><span class="meta">5 · withholds 1,184 street rows</span></span></button>
   <button class="ml-stepbtn" type="button" data-target="4" aria-selected="false"><span class="ml-n">4</span><span class="ml-t"><b>Delivery</b><span class="meta"><span data-pane-group="delivery" data-pane="prepared">Prepared · daily</span><span class="ml-warn" data-pane-group="delivery" data-pane="refused" hidden>Live refused · 640 MB a question</span></span></span></button>
   <button class="ml-stepbtn" type="button" data-target="5" aria-selected="false"><span class="ml-n">5</span><span class="ml-t"><b>Who must say yes</b><span class="meta">3 Owner Units, yours too</span></span></button>
+  <button class="ml-stepbtn" type="button" data-target="6" aria-selected="false"><span class="ml-n">6</span><span class="ml-t"><b>Synthetic Data</b><span class="meta">120 rows · 1 edited by you</span></span></button>
  </nav>
  <aside class="card nq-right" aria-labelledby="fn-size">
   <h2 id="fn-size" class="nq-title">Size check</h2>
@@ -326,6 +402,8 @@
 <div style="height:60px"></div>
 </main>
 </div>
+<!-- Prototype only: Regenerate asks to confirm in place (?synth=regen) -->
+<div data-group="synth" hidden><button data-target="rows"></button><button data-target="regen"></button></div>
 <div class="proto-switch" data-group="delivery" role="tablist" aria-label="Prototype: how the Feed is delivered">Delivery
  <button class="seg on" data-target="prepared" role="tab" aria-selected="true">Prepared</button>
  <button class="seg" data-target="refused" role="tab" aria-selected="false">Live, refused</button>
