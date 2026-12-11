@@ -4,9 +4,9 @@
   docs/design/staging so that the builder turns it into decisions and screens (README.md next to this file, and the
   concept it follows in concept.html). Not a screen of docs/design/screens yet.
   Laid out as the page of a Resource: a head, a status row and tabs, at the request of Max. It is a governed page, and
-  shows it: darker, with the seal. Tests for more, on the switch at the bottom: Title, together with the content or apart
-  in a panel of its own (?bar=apart), and Colour, a solid colour on the frame or, apart, on the title panel alone
-  (?frame=red, orange, ink or navy).
+  shows it, as decided with Max on 2026-12-11: the title in a panel of its own, in ink, apart from the content, with a
+  big shield and everything beside it, and the seal; the content in the glass of every page. The tests it came from stay
+  in the address: ?bar=together, ?frame=none, red, orange or navy, ?test=square, contrast or both.
   - Clearances: one table, People apart from Applications; a row opens the Clearance (clearance.html).
   - Classifications: each with personal data, how it looks masked and hashed, its fields and the Clearances that name
     it; under them the fields not offered yet, each with the menu that labels it.
@@ -171,7 +171,15 @@
      put and the content scrolls under it, as the rail and the panel do */
   :root body[data-bar="apart"] .main { background: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     padding: 0; border-radius: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--space-gap); }
-  body[data-bar="apart"] .gov-bar, body[data-bar="apart"] .gov-body { border-radius: var(--radius-xl); background: linear-gradient(var(--gov-shade), var(--gov-shade)), var(--surface-glass); }
+  body[data-bar="apart"] .gov-bar, body[data-bar="apart"] .gov-body { border-radius: var(--radius-xl); background: var(--surface-glass); }
+  body[data-bar="apart"][data-frame="none"] .gov-bar { background: linear-gradient(var(--gov-shade), var(--gov-shade)), var(--surface-glass); }
+  /* Decided with Max on 2026-12-11 (CL-D51): a big shield, and the breadcrumb, the head and the seal beside it */
+  .gov-mark { display: none; }
+  body[data-bar="apart"] .gov-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 22px; align-items: center; }
+  body[data-bar="apart"] .gov-bar > .gov-mark { display: block; grid-column: 1; grid-row: 1 / span 3; font-size: 84px; line-height: 1; align-self: center; }
+  body[data-bar="apart"] .gov-bar > :not(.gov-mark) { grid-column: 2; }
+  body[data-bar="apart"][data-look] .gov-title-icon { display: none !important; }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-mark { color: #FFFFFF; }
   html[data-bg] body[data-bar="apart"] .gov-bar, html[data-bg] body[data-bar="apart"] .gov-body { -webkit-backdrop-filter: var(--blur-frame); backdrop-filter: var(--blur-frame); }
   body[data-bar="apart"] .gov-bar { flex-shrink: 0; padding: 18px 30px 20px; }
   body[data-bar="apart"] .gov-bar > .gov-head { margin-top: 6px; }
@@ -276,7 +284,7 @@
   body:has([data-pane="menu"]:not([hidden])) .tab-content { margin-bottom: 240px; }
 </style>
 </head>
-<body data-look="seal">
+<body data-look="seal" data-bar="apart" data-frame="ink">
 <div class="app panel-open">
 <nav class="rail" aria-label="Main navigation">
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
@@ -328,6 +336,7 @@
 </aside>
 <main class="main">
 <div class="gov-bar">
+<i class="ph-fill ph-shield-check gov-mark" aria-hidden="true"></i>
 <div class="breadcrumb">Collections › <a href="../../screens/collection-overview.html?role=owner">Credit leads</a></div>
 <div class="gov-head">
  <div><h1 class="page-title"><i class="ph-fill ph-shield-check gov-title-icon" aria-hidden="true"></i>Who sees Credit leads</h1>
@@ -645,7 +654,7 @@
 </main>
 </div>
 <div class="proto-switch" data-group="st" role="tablist" aria-label="Prototype: which state"><span class="meta">Prototype</span><button class="seg on" data-target="all" role="tab" aria-selected="true">Credit leads</button><button class="seg" data-target="first" role="tab" aria-selected="false">No Clearances yet</button><button class="seg" data-target="menu" role="tab" aria-selected="false" data-go="tabs:classifications">Label menu open</button></div>
-<div class="proto-switch look"><span class="meta">Title</span><span class="seg-set" data-group="bar" role="tablist" aria-label="Prototype: the title together with the content, or apart"><button class="seg on" data-target="together" role="tab" aria-selected="true">Together</button><button class="seg" data-target="apart" role="tab" aria-selected="false">Apart</button></span><span class="meta">Colour</span><span class="seg-set" data-group="frame" role="tablist" aria-label="Prototype: the colour"><button class="seg on" data-target="none" role="tab" aria-selected="true">None</button><button class="seg" data-target="red" role="tab" aria-selected="false">Red</button><button class="seg" data-target="orange" role="tab" aria-selected="false">Orange</button><button class="seg" data-target="ink" role="tab" aria-selected="false">Ink</button><button class="seg" data-target="navy" role="tab" aria-selected="false">Navy</button></span></div><div data-group="test" hidden><button class="seg on" data-target="none" role="tab" aria-selected="true">Rounded</button><button class="seg" data-target="square" role="tab" aria-selected="false">Square</button><button class="seg" data-target="contrast" role="tab" aria-selected="false">High contrast</button><button class="seg" data-target="both" role="tab" aria-selected="false">Square, high contrast</button></div><div data-group="look" hidden><button class="seg" data-target="plain">As now</button><button class="seg" data-target="shade">Darker</button><button class="seg" data-target="seal">Darker and seal</button><button class="seg" data-target="rule">Ink line and seal</button></div>
+<div hidden><span class="seg-set" data-group="bar" role="tablist" aria-label="Prototype: the title together with the content, or apart"><button class="seg on" data-target="apart" role="tab" aria-selected="true">Apart</button><button class="seg" data-target="together" role="tab" aria-selected="false">Together</button></span><span class="seg-set" data-group="frame" role="tablist" aria-label="Prototype: the colour"><button class="seg on" data-target="ink" role="tab" aria-selected="true">Ink</button><button class="seg" data-target="none" role="tab" aria-selected="false">None</button><button class="seg" data-target="red" role="tab" aria-selected="false">Red</button><button class="seg" data-target="orange" role="tab" aria-selected="false">Orange</button><button class="seg" data-target="navy" role="tab" aria-selected="false">Navy</button></span></div><div data-group="test" hidden><button class="seg on" data-target="none" role="tab" aria-selected="true">Rounded</button><button class="seg" data-target="square" role="tab" aria-selected="false">Square</button><button class="seg" data-target="contrast" role="tab" aria-selected="false">High contrast</button><button class="seg" data-target="both" role="tab" aria-selected="false">Square, high contrast</button></div><div data-group="look" hidden><button class="seg" data-target="plain">As now</button><button class="seg" data-target="shade">Darker</button><button class="seg" data-target="seal">Darker and seal</button><button class="seg" data-target="rule">Ink line and seal</button></div>
 <script>
   window.QUICK = {
     group: 'Who sees Credit leads',

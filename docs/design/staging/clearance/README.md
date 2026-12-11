@@ -4,7 +4,7 @@
 
 Who sees which data of a Collection, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications: the answer to [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01), confidentiality and personal data. Max and Claude worked out the concept in an interview from 2026-12-08 to 2026-12-10; [concept.html](concept.html) is its version 6.1, with the model, the rules, how it is built and what is still open. The prototypes follow it, one at a time, each with screenshots:
 
-1. **The Clearances of a Collection,** drawn on 2026-12-10, split into screens on 2026-12-11 (CL-D40), and laid out the same day as the page of a Resource, with a look of its own as a governed page (CL-D44, CL-D49):
+1. **The Clearances of a Collection,** drawn on 2026-12-10, split into screens on 2026-12-11 (CL-D40), and laid out the same day as the page of a Resource, with a look of its own as a governed page (CL-D44, CL-D49, CL-D51):
    - [clearances.html](clearances.html): "Who sees Credit leads", with the tabs Clearances, Classifications, Test and Movements;
    - [clearance.html](clearance.html): one Clearance, opened inside the tab Clearances, with its parts on the left: Lines, Holders, History and the Danger zone (CL-D45, CL-D46).
 2. Classifications, and labelling the fields of a Resource: the Classifications of a Collection are drawn in prototype 1; opening a Classification, and labelling on the page of a Resource, to come.
@@ -20,7 +20,7 @@ Switches of [clearances.html](clearances.html):
 - `?mv=join` and `?mv=leave`: only the members who joined, or who left;
 - `?st=first`: a Collection without Clearances of its own yet; `?st=menu`: the menu that labels a field, open.
 
-Switches of both pages, all tests of CL-Q14 over the governed look of CL-D49: on the switch at the bottom, Title, `?bar=apart`, the title in a panel of its own, apart from the content, and Colour, `?frame=red`, `?frame=orange`, `?frame=ink` and `?frame=navy`, a solid colour on the frame of the page or, with the title apart, on the title panel alone. In the address only: `?test=square`, `?test=contrast` and `?test=both`, the earlier tests, and the variants Max chose the look from, `?look=plain`, `?look=shade` and `?look=rule`.
+Switches of both pages, in the address only: the variants the look of CL-D51 was chosen from, `?bar=together` (the title with the content, in one frame), `?frame=none`, `?frame=red`, `?frame=orange` and `?frame=navy` (the colour of the title panel, or of the whole frame with `?bar=together`), and `?test=square`, `?test=contrast` and `?test=both`; and those of CL-D49, `?look=plain`, `?look=shade` and `?look=rule`.
 
 Switches of [clearance.html](clearance.html):
 - `?cl=sales-be`: a Clearance held by a Group, with a row condition (the default);
@@ -116,15 +116,17 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D46 · The parts of a Clearance use the navigation of the Overview of a Resource** ([DEC-UX-168](../../principles.md#dec-ux-168)), on the left: Lines, Holders, History and, apart, the Danger zone with Delete. Max: *"when we need sub-items in the detail of a clearance we do it with the navigation as seen on the overview of a resource"*.
 - **CL-D47 · The default Classification is locked:** made with the Collection, it cannot be renamed, deleted or made not personal. Max: *"regarding the classifications, we should have a default, locked being personal-data"*. Its name is CL-Q13.
 - **CL-D48 · Every field has a Classification before it can be used,** so that a field nobody gave a thought stays out on purpose. Max: *"as a requirement, I think that each field should have a classification before it can be used so that we deliberatly exclude fields that wern't given any thoughts"*. How a field that is not personal gets one is CL-Q12.
-- **CL-D49 · The look of a governed page: darker, with the seal.** The frame a shade darker, a shield before the title, and the dark first chip "Governed · every change is in the Log". Max: *"the look, the shield, yes let's go, not sure if this is sufficient, any suggestions? first talk then design"*. What more it needs is CL-Q14.
+- **CL-D49 · The look of a governed page: darker, with the seal.** The frame a shade darker, a shield before the title, and the dark first chip "Governed · every change is in the Log". Max: *"the look, the shield, yes let's go, not sure if this is sufficient, any suggestions? first talk then design"*. What more it needs is CL-Q14. The darker frame gave way to the title panel in ink: CL-D51.
 - **CL-D50 · No status chips but the seal.** The chips Owner, Classifications of personal data and fields not offered yet leave the head of both pages; the seal of CL-D49 stays. Max (in Dutch, translated): *"The cards/tags, so owner, 2 fields not offered etc. You can just remove those."* The fields not offered yet keep a sign: a warning dot on the tab Classifications (CL-P1).
+- **CL-D51 · The look of a governed page: the title apart, in ink.** The breadcrumb, the head and the seal stand in a panel of their own, in ink, the colour of the seal, apart from the content as the panel of the Collections is apart from the main area, with the same gap. It stays put while the content scrolls under it. In it a big shield, with everything else beside it, the text in white and New Clearance white. The content keeps the glass of every page, no longer darker than it, and the rounded corners stay. Max, on the title apart in ink: *"This is very very good, this is it"*, with *"the body pane may remain the color as is so not light grey anymore"*, *"the icon of the shield, bigger and all the content (title etc) aside the icon"*, *"border radius remains as is no corner"* and *"seal may remain"*.
+- **CL-D52 · The secondary page layout, for every admin page.** The layout of CL-D51 is the secondary page layout: every admin page uses it, and the pages of the Data Admins are laid out again with it. Max: *"this is a secondary page layout so we are going to use this on all admin pages (also the data a[dm]in pages need to be reformed)"*. Which pages those are is listed with Max before they are drawn.
 
 ## Prototype 1, the Clearances of a Collection
 
 What the two pages draw, as a proposal until Max agrees. Max: *"still open we will need to iterate cause very complex"*.
 
 - **CL-P1 · "Who sees Credit leads"** ([clearances.html](clearances.html)), laid out as the page of a Resource. It is reached from the head of the Collection (CL-D37) and from the quick window, which also opens each tab.
-  - Its head: the title, a line on what it holds, and New Clearance.
+  - Its head, in the title panel (CL-D51): the shield, the breadcrumb, the title, a line on what it holds, and New Clearance.
   - Its status row: the seal alone (CL-D49, CL-D50).
   - Its tabs: Clearances, Classifications, Test and Movements, each with its number where it has one. While a field is not offered yet, Classifications carries the warning dot of a tab that needs a look, as the tab Health does in [monitor.html](../../screens/monitor.html).
 - **CL-P2 · The tab Clearances, one table,** in two parts, People and Applications, ordered `.owner`, `.datateam`, then A to Z. A row has the name with *automatic* or *fixed* and the description of its Owner, its holder, what it gives (the summary Data Hub writes from its lines), its number of lines and when it last changed. A click opens the Clearance.
@@ -168,20 +170,19 @@ What the two pages draw, as a proposal until Max agrees. Max: *"still open we wi
 
 ## Open questions
 
-CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37. CL-Q7, what the test page is, is decided by CL-D41; CL-Q10, the governed look, by CL-D49.
+CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37. CL-Q7, what the test page is, is decided by CL-D41; CL-Q10, the governed look, by CL-D49; CL-Q11, which pages are governed, by CL-D52; the look of CL-Q14 by CL-D51, its three suggestions still open.
 
 - **CL-Q5 · Fields on a line on Every Resource.** Max: *"\*. Disallows row level as wel as field level specifications both for the same reason, we don't know the fields so we can assign limits"*. Rows are decided (CL-D38), and field names already need one Resource. Open: do Classifications and all personal data stay allowed there? Claude proposes yes, as a field reaches nobody but `.owner` and `.datateam` before it is labelled; without them the template for the whole company needs a line per Resource, and a block on Every Resource, such as Externals', misses new Resources.
 - **CL-Q6 · Except on a Resource:** Every Resource, except… in grant lines, as Every field, except… is.
 - **CL-Q8 · Testing a change not saved yet.** Does Test on a changed Clearance show the result with the change, before it is saved? Claude proposes yes: the sentence in the edit bar comes from the same function (CL-D32), so it costs little and catches a mistake before anyone sees it.
 - **CL-Q9 · Opening a Classification:** a page of its own, as a Clearance has, or edited in its row on the tab Classifications? Claude proposes a page of its own, with its fields per Resource.
-- **CL-Q11 · Which pages are governed?** Only Who sees it and a Clearance, or also the pages that decide who may do what, such as Admin, Roles and Groups? Asked after CL-Q14.
 - **CL-Q12 · A fixed Classification for what is not personal: `common`.** Max: *"so I believe we need a fixed classification for 'common', your thoughts on this please?"* Claude agrees:
   - It closes the hole: without it, not personal is a label outside the Classifications, and CL-D48 has an exception.
   - It makes a grant a list of what opens, not of what stays shut: the template for the whole company grants `common`, in place of every field except all personal data. A new Classification that is not personal but sensitive, such as margins, then stays shut until someone grants it, where the except would open it to every User at once.
   - Locked as the default is: not renamed, not deleted, never personal. Its mask and hash, and those of the default, stay the Owner's choice.
   - It raises how today's fields get their first Classification without closing everything on the first day. Claude proposes that Data Hub suggests one per field (an email, a phone number or a name personal data, the rest `common`), the Owner confirms them per Resource, and Clearance starts for a Collection once its fields are confirmed; until then it runs as today. Labelling everything `common` at the migration would break nothing, but give every field a Classification nobody thought about.
 - **CL-Q13 · The name of the default.** Max wrote personal-data; CL-D34 chose other-personal-data, because "All personal data" in a line means every Classification that is personal data, and the two would read as one in the menu of the fields. Keep other-personal-data, or rename it personal-data and call the choice in a line "every personal Classification"?
-- **CL-Q14 · More for the governed look,** talked through before it is designed. Claude suggests:
+- **CL-Q14 · More for the governed look.** The look itself is decided by CL-D51, after the tests below. Still open, the three suggestions of Claude:
   - **The way in carries the shield:** the link in the head of the Collection (CL-D37), the commands of the quick window and the breadcrumb, so that you know it before you enter.
   - **The moment of change in ink:** the edit bar of a governed page dark, as the seal, with "Save · in the Log with your name"; the page at rest stays calm.
   - **Why you may:** a chip in the status row, "You edit as Owner" or "You edit as Data Admin".
@@ -215,6 +216,6 @@ Once agreed, the builder:
 - **Changes the Query requirements** for source CTEs in prototype 3: [FR-SR-58](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-58), [FR-SR-59](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-59), [DEC-UX-249](../../principles.md#dec-ux-249) and [DEC-SR-48](../../../requirements/functional/04-stacks-and-resources.md#dec-sr-48).
 - **Keeps** [DEC-PL-09](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-09), `queries.outside` for Data Admins, which now also says that it reads past every Clearance.
 - **Adds the screens** in `docs/design/screens/` for the two pages, with their requirements and decisions, and their commands in the quick window of a Collection.
-- **Adds a rule for governed pages** to [principles.md](../../principles.md), with its tokens in `tokens.css`, once CL-Q11 and CL-Q14 are decided.
+- **Adds the secondary page layout** to [principles.md](../../principles.md) (CL-D51, CL-D52), with the ink of its title panel in `tokens.css`, and lays out the admin pages and the pages of the Data Admins with it, once they are drawn.
 
 Still open, for later: how the result shows meta; manipulations next to Notes; existing queries; the event architecture of the backend; an application as a concept; knowing that a Resource exists apart from seeing its data, and asking for a Clearance ([OP-CO-13](../../../requirements/functional/03-collections.md#op-co-13)).
