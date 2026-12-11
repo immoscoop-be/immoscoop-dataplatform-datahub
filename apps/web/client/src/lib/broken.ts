@@ -1,5 +1,16 @@
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
+import { formWord } from './clearance.js';
 import type { Missing } from './query.js';
+
+/**
+ * A query Broken for whoever runs it alone: a Source CTE asks a field in a form their Clearances do not give now, said
+ * with the form they get, never which Clearance (FR-SR-83); null for anything else.
+ */
+export function clearanceShort(missing: Missing | null): string | null {
+  if (!missing?.clearance) return null;
+  const { resource, asked, gets } = missing.clearance;
+  return t('query.broken.clearance', { field: missing.name, name: resource.displayName, asked: formWord(asked ?? 'view'), gets: formWord(gets ?? 'none') });
+}
 
 /**
  * What a Broken query misses, as its callout names it (FR-SR-53, DEC-UX-160): a table by the Resource it is the

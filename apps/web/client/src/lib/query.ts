@@ -169,6 +169,11 @@ export interface Query {
   editable?: boolean;
   /** Who changed its SQL last, and when (OP-UX-99). */
   sqlChanged?: { at: string; by: { id: string; name: string } } | null;
+  /**
+   * Its Source CTEs, by name: what its SQL reads of each of its Resources, which Data Hub writes before it for whoever
+   * runs it (FR-SR-79); null for a query of before them, until it is read again (DEC-SR-55).
+   */
+  sources?: { name: string; resource: string }[] | null;
 }
 
 /** Who else is in a query of a Project now, and who changed its SQL last (OP-UX-99). */
@@ -191,7 +196,15 @@ export interface Missing {
   since: string;
   /** For a column that is a Hidden Field of a Resource it reads: who hid it, null for Data Hub, and when (TR-SR-54). */
   hidden?: { by: string | null; at: string };
+  /**
+   * For whoever runs it alone: a Source CTE asks a field in a form their Clearances do not give now, and the form they
+   * get, never which Clearance (FR-SR-83).
+   */
+  clearance?: { resource: { id: string; displayName: string }; source: string; asked: SourceForm | null; gets: SourceForm | 'totals' | 'none' | null };
 }
+
+/** How a Source CTE asks a field: as it is, masked or hashed (FR-SR-80). */
+export type SourceForm = 'view' | 'masked' | 'hashed';
 
 /** What reads fields of a Resource: its Lenses by name, and how many queries of colleagues (FR-RC-60). */
 export interface Readers {
@@ -345,7 +358,22 @@ export type Problem =
   | { kind: 'filterRequired'; resource: { id: string; displayName: string }; column: string; fix: string | null }
   | { kind: 'invalid'; message: string }
   /** It reads more than the Permission group of the User lets one run read, and theirs sends no Request (`runs.ranges`). */
-  | { kind: 'tooLarge'; bytes: number; limit: number };
+  | { kind: 'tooLarge'; bytes: number; limit: number }
+  /** It names the Key of one of its Resources, which it reads only through its Source CTE, with the SQL that does (FR-SR-79). */
+  | { kind: 'key'; name: string; source: string; start: number | null; end: number | null; fix: string }
+  /** A Source CTE asks more than whoever runs gets now: the field, what it asks and what they get (FR-SR-83). */
+  | {
+      kind: 'clearance';
+      resource: { id: string; displayName: string };
+      source: string;
+      reason: 'field' | 'unknownField' | 'totals' | 'name';
+      field: string | null;
+      asked: SourceForm | null;
+      gets: SourceForm | 'totals' | 'none' | null;
+      started: boolean;
+    }
+  /** A CTE of its SQL named as one of its Source CTEs. */
+  | { kind: 'sourceName'; name: string };
 
 export interface Warning {
   kind: 'noPartitionFilter';

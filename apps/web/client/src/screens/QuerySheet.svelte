@@ -7,7 +7,7 @@
   import Callout from '@datahub/ui/containers/Callout.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
   import Tabs from '@datahub/ui/containers/Tabs.svelte';
-  import { missingOfQuery } from '../lib/broken.js';
+  import { clearanceShort, missingOfQuery } from '../lib/broken.js';
   import type { Collection } from '../lib/catalogue.js';
   import { formatDay } from '../lib/parameters.js';
   import type { QueryClient } from '../lib/query.js';
@@ -112,7 +112,8 @@
       <div class="broken">
         <Callout icon="link-break-fill" tone="urgent">
           <b>{t('query.broken.title')}</b>
-          {t('query.broken.text', { missing: missingOfQuery(part.broken, query.resources) ?? '', date: formatDay(part.broken.since.slice(0, 10), currentLanguage()) })}
+          {clearanceShort(part.broken) ??
+            t('query.broken.text', { missing: missingOfQuery(part.broken, query.resources) ?? '', date: formatDay(part.broken.since.slice(0, 10), currentLanguage()) })}
         </Callout>
       </div>
     {/if}

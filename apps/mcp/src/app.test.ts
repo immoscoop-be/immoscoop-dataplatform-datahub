@@ -1136,8 +1136,9 @@ describe('queries through Claude', () => {
 
   it('makes and runs a query in one call, but only after the Lens check, which it never skips (FR-CL-41, DEC-CL-24)', async () => {
     const token = await issuer.sign();
-    const asks = { name: 'Partner share per week', question: 'What share came from partners?', resources: [RESOURCE_ID], sql: 'select 1' };
-    const made = { ...query, id: QUERY_ID };
+    const asks = { name: 'Partner share per week', question: 'What share came from partners?', resources: [RESOURCE_ID], sql: 'select share from `proj.marts.leads`' };
+    // The query keeps its SQL reading its Source CTE by name, its Key turned into it (DEC-SR-55).
+    const made = { ...query, id: QUERY_ID, sql: 'select share from leads' };
     let suggested: { exact: unknown[]; more: unknown[] } = { exact: [{ id: 'l-1', name: 'Partner share per week', shared: 3 }], more: [] };
     answers[`GET ${QUERY}/lenses/suggestions`] = () => [200, suggested];
     answers[`POST ${QUERY}/queries`] = () => [201, { query: made }];
@@ -1159,8 +1160,8 @@ describe('queries through Claude', () => {
     const own = await tool('create_and_run_query', { ...asks, ownQuery: true }, token);
     expect(own.structuredContent).toMatchObject({ view: 'query', outcome: 'ran', run: { ref: 'q-1' }, reads: '12 MB', resources: [{ levelName: '4 · Explored' }] });
     expect(asked.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual(['POST /queries', `GET /queries/${QUERY_ID}`, `POST /queries/${QUERY_ID}/runs`]);
-    expect(asked[0]?.body).toEqual({ name: asks.name, question: asks.question, resources: asks.resources, sql: 'select 1' });
-    expect(asked[2]?.body).toMatchObject({ sql: 'select 1', parameters: [], approve: false });
+    expect(asked[0]?.body).toEqual({ name: asks.name, question: asks.question, resources: asks.resources, sql: asks.sql });
+    expect(asked[2]?.body).toMatchObject({ sql: 'select share from leads', parameters: [], approve: false });
 
     // A Lens on these and more that shares no word with the question does not stop it; without Lenses it runs at once.
     asked = [];

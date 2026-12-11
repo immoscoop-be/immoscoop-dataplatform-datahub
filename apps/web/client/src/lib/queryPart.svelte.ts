@@ -9,6 +9,7 @@ import { day } from '@datahub/ui/foundations/when.js';
 import { tick } from 'svelte';
 import { NotFound as Missing } from './api.js';
 import type { Collection } from './catalogue.js';
+import { formWord } from './clearance.js';
 import { asCsv, asJson, type CopyFormat, ROWS_COPIED } from './copyResult.js';
 import { PROBE_TEXTS } from './eda.js';
 import { clock, when as whenIn } from './moment.js';
@@ -294,7 +295,9 @@ export class QueryPart {
   readonly tables: TableSuggestion[] = $derived.by(() => {
     const query = this.query;
     if (!query) return [];
-    const own = query.resources.flatMap((resource) => (resource.visible ? [{ id: resource.id, name: resource.displayName, fullName: resource.fullName ?? resource.key }] : []));
+    // Its own Resources by the names of their Source CTEs, which its SQL reads (FR-SR-79).
+    const sourceOf = (id: string) => query.sources?.find((source) => source.resource === id)?.name;
+    const own = query.resources.flatMap((resource) => (resource.visible ? [{ id: resource.id, name: resource.displayName, fullName: sourceOf(resource.id) ?? resource.fullName ?? resource.key }] : []));
     if (!this.editable || query.resources.length >= 10) return [...own, ...this.outsideTables];
     const taken = new Set(query.resources.map((resource) => resource.id));
     const others = (this.#options.collections() ?? [])
@@ -305,7 +308,8 @@ export class QueryPart {
         taken.add(item.id);
         return true;
       })
-      .map((item) => ({ id: item.id, name: item.displayName, fullName: item.key, other: true }));
+      // By the name its Source CTE gets once the query reads it: the table of its Key.
+      .map((item) => ({ id: item.id, name: item.displayName, fullName: query.sources ? (item.key.split('.').at(-1) ?? item.key) : item.key, other: true }));
     return [...own, ...others, ...this.outsideTables];
   });
 
@@ -858,6 +862,20 @@ export class QueryPart {
         return t('query.problem.invalid', { message: problem.message });
       case 'tooLarge':
         return t('query.problem.tooLarge', { bytes: this.bytes(problem.bytes), limit: this.bytes(problem.limit) });
+      case 'key':
+        return t('query.problem.key', { name: problem.name, source: problem.source });
+      case 'sourceName':
+        return t('query.problem.sourceName', { name: problem.name });
+      case 'clearance':
+        if (problem.reason === 'totals') return t('query.problem.clearance.totals', { source: problem.source, name: problem.resource.displayName });
+        if (problem.reason === 'name') return t('query.problem.clearance.name', { source: problem.source, field: problem.field ?? '' });
+        return t('query.problem.clearance', {
+          source: problem.source,
+          field: problem.field ?? '',
+          name: problem.resource.displayName,
+          asked: formWord(problem.asked ?? 'view'),
+          gets: formWord(problem.gets ?? 'none'),
+        });
       case 'noPartitionFilter':
         return problem.bytesWithFilter === null
           ? t('query.warning.noFilter', { name: problem.resource.displayName, column: problem.column })
