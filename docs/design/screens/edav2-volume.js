@@ -486,11 +486,12 @@
       const bs = blocks();
       const first = bs.filter((b) => b.end > range[0])[0]; const lastB = bs.filter((b) => b.t < range[1]).pop();
       if (!first || !lastB || lastB.t < first.t) return;
-      // The first and the last period selected, by their first day: a day, or the Monday of a week.
-      const from = first.t; const to = Math.min(s.last, S.next(lastB.end, -1));
+      // The first day of the first period selected, and the last day of its last: a day, or a week or a month as a whole,
+      // up to the day before the period after it, so that its query counts the rows the chart shows (DEC-ED-126 (1)).
+      const from = first.t; const to = S.next(Math.min(s.last, S.next(lastB.end, -1))) - DAY;
       const inside = s.periods.filter((d) => d.t >= from && d.t <= to);
       chart.dispatchAction({ type: 'brush', areas: [{ brushType: 'lineX', xAxisIndex: 0, coordRange: [from, lastB.end] }] });
-      const rows = inside.reduce((x, d) => x + d.rows, 0); const current = S.next(to) > s.today;
+      const rows = inside.reduce((x, d) => x + d.rows, 0); const current = to + DAY > s.today;
       const words = (x, w) => `${x.toLocaleString('en-GB')} ${x === 1 ? w : `${w}s`}`;
       const sel = { range: [from, lastB.end], from: iso(from), to: iso(to),
         conds: [from === to ? { field, op: 'eq', values: [iso(from)] } : { field, op: 'between', values: [iso(from), iso(to)] }],
