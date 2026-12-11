@@ -1527,6 +1527,9 @@ describe.skipIf(!url)('the routes of Collections', () => {
       const colleagues = await source(bert);
       expect(colleagues.fields).toEqual([{ name: 'price', type: 'NUMERIC' }]);
       expect(JSON.stringify(colleagues)).not.toMatch(/offers_id|seller_phone/);
+      // Which of them are hidden, for who sees them: a Lens reads none of them, whoever runs it (DEC-RC-50).
+      expect(ours.hidden).toEqual(['offers_id', 'seller_phone']);
+      expect(colleagues.hidden).toEqual([]);
       expect((await an('GET', '/resources/00000000-0000-4000-8000-000000000000/source')).statusCode).toBe(404);
 
       // Once Clearance started for its Collection, the Sight comes from its Clearances (TR-PL-11): the Owner Unit holds
@@ -1534,7 +1537,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect((await an('GET', `/collections/${collection.id}/clearance`)).statusCode).toBe(200);
       await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
       const started = await source(an);
-      expect(started).toMatchObject({ started: true });
+      expect(started).toMatchObject({ started: true, hidden: [] });
       expect(started.fields.map((field: { name: string }) => field.name)).toEqual(['offers_id', 'price', 'seller_phone']);
       expect(started.classifications.map((one: { name: string; mask: string; hash: string }) => [one.name, one.mask, one.hash])).toEqual([
         ['common', 'everything', 'own'],

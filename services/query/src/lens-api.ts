@@ -1,5 +1,6 @@
 import { excelKeyFrom, type ExcelKeyExchanger, type ServiceCallerVerifier, type TokenVerifier } from '@datahub/auth';
 import { can, type Permissions, reach, sees } from '@datahub/contracts';
+import type { SourceAsk } from '@datahub/contracts/source-cte';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { forbidden, ownerUnitsOf, permissionsOf } from './access.js';
 import { type BigQuery, BigQueryRefused } from './bigquery.js';
@@ -41,11 +42,14 @@ export interface LensContext {
   readable(request: FastifyRequest, query: Query): Promise<boolean>;
   /** Its Resources as catalogue gives them to this User now; for a Lens, through their visible fields (TR-SR-53). */
   resourcesOf(request: FastifyRequest, of: { resources: NamedResource[] }, lens?: boolean): Promise<ResourceOfQuery[]>;
-  check(sql: string, parameters: Parameter[], resources: ResourceOfQuery[], ranges: Thresholds, request?: FastifyRequest): Promise<Preflight>;
+  /** The Pre-flight; with Source CTEs, as the User who runs gets them now (FR-SR-79, FR-SR-83). */
+  check(sql: string, parameters: Parameter[], resources: ResourceOfQuery[], ranges: Thresholds, request?: FastifyRequest, sources?: { asks: readonly SourceAsk[] | null; for: FastifyRequest; lens?: boolean }): Promise<Preflight>;
+  /** A Lens of before Source CTEs, turned into one that reads them (DEC-SR-55). */
+  currentLens(lens: Lens): Promise<Lens>;
   /** The SQL with each Resource by its full name in its own case, as BigQuery gets it (DEC-SR-44). */
   ownCase(sql: string, resources: ResourceOfQuery[]): string;
   unavailable(error: unknown, reply: FastifyReply, request: FastifyRequest): FastifyReply | undefined;
-  execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean }, excel?: ExcelRun): Promise<unknown>;
+  execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean; sources?: readonly SourceAsk[] | null }, excel?: ExcelRun): Promise<unknown>;
   excel?: { exchanger: ExcelKeyExchanger; verifier: TokenVerifier } | undefined;
 }
 
@@ -258,7 +262,7 @@ function readsOutside(checked: Preflight) {
  * one with its Parameters, every run a query in the Query Log (FR-LE-12).
  */
 export async function lensRoutes(app: FastifyInstance, context: LensContext): Promise<void> {
-  const { lenses, queries, catalogue, thresholds, bigquery, checkers, upkeep: broken, viewer, authorization, readable, resourcesOf, check, ownCase, unavailable, execute, excel } = context;
+  const { lenses, queries, catalogue, thresholds, bigquery, checkers, upkeep: broken, viewer, authorization, readable, resourcesOf, check, currentLens, ownCase, unavailable, execute, excel } = context;
 
   /**
    * The Pre-flight of a query to make a Lens of, or update one with, with the ranges of Data Hub: it is about the Lens,
@@ -266,8 +270,10 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
    * the query of the Owner Unit or the Data Team reads a Hidden Field, its Pre-flight says first (TR-SR-53, DEC-RC-50).
    */
   async function asLensChecked(query: Query, resources: ResourceOfQuery[], request: FastifyRequest): Promise<Preflight> {
-    const checked = await check(query.sql, query.parameters, resources, thresholds, request);
-    if (!checked.runnable || !checked.lensable || !resources.some(({ resource }) => resource?.hasHiddenFields && !resource.through)) return checked;
+    const sources = { asks: query.sources, for: request };
+    const checked = await check(query.sql, query.parameters, resources, thresholds, request, sources);
+    // With Source CTEs, what a Lens reads is what they ask, whoever runs it: no second look.
+    if (query.sources || !checked.runnable || !checked.lensable || !resources.some(({ resource }) => resource?.hasHiddenFields && !resource.through)) return checked;
     return check(query.sql, query.parameters, resources.map(({ named, resource }) => ({ named, resource: resource && asLens(resource) })), thresholds, request);
   }
 
@@ -422,7 +428,12 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       void reply.code(404).send(NO_LENS);
       return undefined;
     }
-    return { lens, sight };
+    try {
+      return { lens: await currentLens(lens), sight };
+    } catch (error) {
+      unavailable(error, reply, request);
+      return undefined;
+    }
   }
 
   // A query becomes a Lens (FR-LE-07, `lenses.make`): its SQL, Parameters and Resources, measured now (FR-LE-08). Within
@@ -649,7 +660,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     const run = await runnable(request, reply);
     if (!run) return reply;
     try {
-      const checked = await check(run.lens.sql, run.parameters, await resourcesOf(request, run.lens, true), thresholds);
+      const checked = await check(run.lens.sql, run.parameters, await resourcesOf(request, run.lens, true), thresholds, undefined, { asks: run.lens.sources, for: request, lens: true });
       if (!(await upkeep(request, reply, run.lens, checked, run.defaults))) return reply;
       return { preflight: checked };
     } catch (error) {
@@ -662,13 +673,13 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     const run = await runnable(request, reply);
     if (!run) return reply;
     try {
-      const checked = await check(run.lens.sql, run.parameters, await resourcesOf(request, run.lens, true), thresholds);
+      const checked = await check(run.lens.sql, run.parameters, await resourcesOf(request, run.lens, true), thresholds, undefined, { asks: run.lens.sources, for: request, lens: true });
       if (!(await upkeep(request, reply, run.lens, checked, run.defaults))) return reply;
     } catch (error) {
       return unavailable(error, reply, request);
     }
     const query = await queries.lensFor(viewer(request), run.lens);
-    return execute(request, reply, query, { sql: run.lens.sql, parameters: run.parameters, approve: run.approve });
+    return execute(request, reply, query, { sources: run.lens.sources, sql: run.lens.sql, parameters: run.parameters, approve: run.approve });
   });
 
   // Excel (DEC-CH-03, DEC-CH-06): the result of a Lens as CSV, with its Parameters at their defaults, at most
@@ -702,13 +713,13 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       const parameters = valuesFor(lens, undefined);
       if (typeof parameters === 'string') return reply.code(400).send({ error: 'invalid_request', message: parameters });
       try {
-        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens, true), thresholds);
+        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens, true), thresholds, undefined, { asks: lens.sources, for: request, lens: true });
         if (!(await upkeep(request, reply, lens, checked, true))) return reply;
       } catch (error) {
         return unavailable(error, reply, request);
       }
       const query = await queries.lensFor(viewer(request), lens);
-      return execute(request, reply, query, { sql: lens.sql, parameters, approve: false }, { rows: EXCEL_ROWS });
+      return execute(request, reply, query, { sources: lens.sources, sql: lens.sql, parameters, approve: false }, { rows: EXCEL_ROWS });
     });
 
     // Excel per Lens (DEC-CH-07, TR-LE-11): an Excel key for one Lens and one workbook, at an address of its own,
@@ -748,7 +759,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
     /** The columns of its result with the Parameters at their defaults, from its Pre-flight, which reads nothing. */
     async function columnsOf(request: FastifyRequest, reply: FastifyReply, lens: Lens, parameters: Parameter[]) {
       try {
-        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens, true), thresholds);
+        const checked = await check(lens.sql, parameters, await resourcesOf(request, lens, true), thresholds, undefined, { asks: lens.sources, for: request, lens: true });
         if (!(await upkeep(request, reply, lens, checked, true))) return undefined;
         return checked.columns;
       } catch (error) {
@@ -784,7 +795,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       if (fresh && fresh.until > Date.now()) return send(fresh);
       if (!(await columnsOf(request, reply, found.lens, found.parameters))) return reply;
       const query = await queries.lensFor(viewer(request), found.lens);
-      return execute(request, reply, query, { sql: found.lens.sql, parameters: found.parameters, approve: false }, {
+      return execute(request, reply, query, { sources: found.lens.sources, sql: found.lens.sql, parameters: found.parameters, approve: false }, {
         rows: EXCEL_ROWS,
         send: (_reply, result) => {
           if (kept.size >= KEPT) kept.delete(kept.keys().next().value!);
@@ -835,7 +846,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       let columns: ResultColumn[] = seen.lens.fields.map(({ name, type }) => ({ name, type }));
       if (columns.length === 0) {
         try {
-          columns = (await check(seen.lens.sql, valuesFor(seen.lens, undefined) as Parameter[], await resourcesOf(request, seen.lens, true), thresholds)).columns;
+          columns = (await check(seen.lens.sql, valuesFor(seen.lens, undefined) as Parameter[], await resourcesOf(request, seen.lens, true), thresholds, undefined, { asks: seen.lens.sources, for: request, lens: true })).columns;
         } catch (error) {
           return unavailable(error, reply, request);
         }
@@ -959,7 +970,7 @@ export async function lensRoutes(app: FastifyInstance, context: LensContext): Pr
       outcome.checked += 1;
       try {
         // Through the visible fields of its Resources, whoever runs it (TR-SR-53).
-        const bound = bind(await broken.readThrough(lens.sql, lens.resources), valuesFor(lens, undefined) as Parameter[]);
+        const bound = bind(await broken.lensSql(lens), valuesFor(lens, undefined) as Parameter[]);
         const dry = await bigquery.dryRun(bound.sql, bound.parameters);
         if (lens.broken) {
           await broken.lens(lens, null, request.log);

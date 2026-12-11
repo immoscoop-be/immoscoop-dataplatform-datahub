@@ -2,24 +2,42 @@ import { randomUUID } from 'node:crypto';
 import type { ExcelKeyExchanger, ServiceCallerVerifier, TokenVerifier } from '@datahub/auth';
 import { can, rangesOf, reach } from '@datahub/contracts';
 import { kindOf } from '@datahub/contracts/model-types';
+import type { SourceAsk } from '@datahub/contracts/source-cte';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { forbidden, ownerUnitsOf, permissionsOf } from './access.js';
 import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type Finished, type Page, ResultExpired } from './bigquery.js';
 import { missingIn, missingOf } from './broken.js';
 import { asLens, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource } from './catalogue.js';
-import type { NamedResource, QueryKind } from './database.js';
+import type { Missing, NamedResource, QueryKind } from './database.js';
 import { edaRoutes } from './eda-api.js';
 import { type ExcelRun, lensRoutes } from './lens-api.js';
 import { bigQueryTable, outsideTable } from './outside.js';
-import type { Lenses } from './lenses.js';
+import type { Lens, Lenses } from './lenses.js';
 import { bind, type Parameter, parseParameters } from './parameters.js';
-import { billedAtMost, type Preflight, preflight, type ResourceOfQuery, sound, type Thresholds } from './preflight.js';
+import { billedAtMost, type Preflight, preflight, type Problem, problemsOfSources, type ResourceOfQuery, sentOf, sentParameters, type Sourced, sound, type Thresholds } from './preflight.js';
 import { projectRoutes } from './project-api.js';
 import type { Projects } from './projects.js';
 import { type Choice, choicesOf, chosenParameters, previewSql, type StorageReader, valuesSql, type Window, WINDOWS, windowFilter } from './preview.js';
 import { type ListOptions, type Queries, type Query, type QueryOnResource, type Run, SHOWN, type Shown, type Viewer } from './queries.js';
 import { type KnownTable, type Registry, RegistryUnavailable } from './registry.js';
-import { forBigQuery, inOwnCase, namesIn, template, withCtes } from './sql.js';
+import {
+  assemble,
+  convert,
+  derive,
+  inUserLines,
+  newSource,
+  numbered,
+  parseSources,
+  type ResourceSource,
+  type SourceResource,
+  shapeCte,
+  sourcesRead,
+  sourceTemplate,
+  takenNames,
+  withoutHidden,
+  writeSources,
+} from './sources.js';
+import { ctesIn, forBigQuery, inOwnCase, namesIn, withCtes } from './sql.js';
 import { createUpkeep, type Lost } from './upkeep.js';
 
 export interface ApiOptions {
@@ -47,6 +65,11 @@ export interface ApiOptions {
   storage: StorageReader;
   /** Excel, which signs in with an Excel key, exchanged at identity for an Access Token (TR-PF-07, DEC-CH-06). */
   excel?: { exchanger: ExcelKeyExchanger; verifier: TokenVerifier };
+  /**
+   * The key of the hashes of Clearance, one per environment (DEC-PL-34, TR-SR-59): read when a Source CTE hashes, never
+   * shown nor kept. Without it, or when it gives null, a Source CTE that hashes does not run.
+   */
+  hashKey?: () => Promise<string | null>;
 }
 
 /** A page of a result has 100 rows (FR-SR-51). */
@@ -104,6 +127,21 @@ function runView(run: Run) {
   };
 }
 
+/**
+ * A Source CTE that asks more than the User who runs gets now, as the callout of a Broken query shows it to them alone
+ * (FR-SR-83): the field, what it asks and what they get. Per runner, so it is never kept and no Message goes.
+ */
+function shortOf(checked: Preflight): Missing | null {
+  const problem = checked.problems.find((one) => one.kind === 'clearance' && one.started);
+  if (problem?.kind !== 'clearance') return null;
+  return {
+    kind: 'column',
+    name: problem.field ?? problem.source,
+    since: new Date().toISOString(),
+    clearance: { resource: problem.resource, source: problem.source, asked: problem.asked, gets: problem.gets },
+  };
+}
+
 /** A Request as the bar of the Pre-flight and the panel show it (DEC-UX-116). */
 const requestView = (request: QueryRequest | undefined) => (request ? { state: request.state, sentAt: request.createdAt, reads: request.reads, text: request.text } : null);
 
@@ -115,6 +153,8 @@ export interface QueryFields {
   parameters?: Parameter[];
   /** The query a new one is started from, with another set of Resources (DEC-UX-73). */
   startedFrom?: string;
+  /** What it asks of each of its Resources, as Source CTEs (FR-SR-79); without it, what its SQL reads, each field as it is. */
+  sources?: SourceAsk[];
   /** The Project a new query is made in, at the end of its row (FR-SR-68). */
   project?: string;
   /** The Collection whose page started it with "New Lens", offered first when it becomes a Lens (DEC-UX-123). */
@@ -128,7 +168,7 @@ export function parseQuery(body: unknown, creating: boolean): QueryFields | stri
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return 'Send a JSON object.';
   const fields = body as Record<string, unknown>;
   // Its Resources change in it too (FR-SR-67, DEC-SR-48).
-  const known = new Set(creating ? ['name', 'question', 'resources', 'sql', 'parameters', 'startedFrom', 'forCollection', 'project'] : ['name', 'question', 'resources', 'sql', 'parameters']);
+  const known = new Set(creating ? ['name', 'question', 'resources', 'sql', 'parameters', 'sources', 'startedFrom', 'forCollection', 'project'] : ['name', 'question', 'resources', 'sql', 'parameters', 'sources']);
   const unknown = Object.keys(fields).find((key) => !known.has(key));
   if (unknown) return `A query has no field ${unknown} here.`;
   const result: QueryFields = {};
@@ -157,6 +197,11 @@ export function parseQuery(body: unknown, creating: boolean): QueryFields | stri
     const parameters = parseParameters(fields.parameters);
     if (typeof parameters === 'string') return parameters;
     result.parameters = parameters;
+  }
+  if (fields.sources !== undefined) {
+    const sources = parseSources(fields.sources);
+    if (typeof sources === 'string') return sources;
+    result.sources = sources;
   }
   if (fields.startedFrom !== undefined) {
     if (typeof fields.startedFrom !== 'string' || !UUID.test(fields.startedFrom)) return 'A query is started from another by its ID.';
@@ -199,6 +244,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   const { queries, projects, lenses, catalogue, bigquery, beneath, project, thresholds, storage, checkers, excel, registry } = options;
   /** What keeps queries and Lenses Broken while what they read is missing, and working again (FR-SR-52). */
   const upkeep = createUpkeep({ queries, lenses, catalogue, bigquery, project });
+  const hashKey = options.hashKey ?? (async () => null);
 
   function viewer(request: FastifyRequest): Viewer {
     const user = request.user;
@@ -246,11 +292,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         void reply.code(404).send(NO_QUERY);
         return undefined;
       }
+      return await current(request, query);
     } catch (error) {
       unavailable(error, reply, request);
       return undefined;
     }
-    return query;
   }
 
   /** Whether the User writes and runs this query: they made it, or they are in its Project (DEC-SR-47). */
@@ -298,14 +344,95 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     );
   }
 
+  /** A Resource as a Source CTE is made for it: its fields as the User sees them, and its partition column. */
+  const sourceResource = (resource: QueryResource): SourceResource => ({
+    id: resource.id,
+    key: resource.key,
+    fields: resource.fields.map((field) => field.name),
+    partition: resource.partition?.field ?? null,
+  });
+
+  /**
+   * What each Resource of these Source CTEs gives the User who runs, now (TR-SR-56). A Lens reads no Hidden Field, whoever
+   * runs it (DEC-RC-50): before Clearance, they are Not Offered to its runs.
+   */
+  async function sourcedFor(request: FastifyRequest, asks: readonly SourceAsk[], lens = false): Promise<Sourced> {
+    const ids = [...new Set(asks.map((ask) => ask.resource))];
+    const facts = new Map<string, ResourceSource | null>(
+      await Promise.all(
+        ids.map(async (id) => {
+          const source = await catalogue.source(id, authorization(request));
+          return [id, source && lens ? withoutHidden(source) : source] as const;
+        }),
+      ),
+    );
+    return { asks, facts, hashKey };
+  }
+
+  /**
+   * A query of before Source CTEs, turned into one that reads them as it is first read again (DEC-SR-55), with the fields
+   * its reader sees: only once each of its Resources is seen, so that none loses a field it read.
+   */
+  async function current(request: FastifyRequest, query: Query): Promise<Query> {
+    if (query.kind !== 'query' || query.sources !== null) return query;
+    const resources = await resourcesOf(request, query);
+    if (resources.some((entry) => entry.resource === null)) return query;
+    const { sql, sources } = convert(query.sql, resources.map(({ resource }) => sourceResource(resource as QueryResource)), project);
+    return (await queries.convert(query.id, sql, sources)) ?? query;
+  }
+
+  /**
+   * A Lens of before Source CTEs, turned into one that reads them as it is first read again (DEC-SR-55): through the
+   * visible fields of its Resources, as every Lens reads whoever runs it (DEC-RC-50), as catalogue gives them to query
+   * itself. Only once each of its Resources is found.
+   */
+  async function currentLens(lens: Lens): Promise<Lens> {
+    if (lens.sources !== null || !catalogue.hiddenFields) return lens;
+    const found = await Promise.all(lens.resources.map((named) => catalogue.hiddenFields?.(named.id) ?? Promise.resolve(null)));
+    const resources: SourceResource[] = [];
+    for (const [index, named] of lens.resources.entries()) {
+      const entry = found[index];
+      if (!entry) return lens;
+      const hidden = new Set(entry.hidden.map((field) => field.field));
+      resources.push({ id: named.id, key: named.key, fields: entry.fields.filter((field) => !hidden.has(field)), partition: entry.partition });
+    }
+    const { sql, sources } = convert(lens.sql, resources, project);
+    return (await lenses.convert(lens.id, sql, sources)) ?? lens;
+  }
+
+  /** The fields a Source CTE of one of these Resources can read: those the User sees of it. */
+  const fieldsIn = (resources: ResourceOfQuery[]) => (id: string) => {
+    const resource = resources.find((entry) => entry.named.id === id)?.resource;
+    return resource ? sourceResource(resource) : undefined;
+  };
+
+  /**
+   * The SQL and Parameters of the User kept, when they changed, with its Source CTEs following what the SQL reads now
+   * (FR-SR-80): until the User chooses their fields one by one, each field the SQL names, a new one as it is.
+   */
+  async function saved(request: FastifyRequest, query: Query, body: { sql: string; parameters: Parameter[] }, resources: ResourceOfQuery[]): Promise<Query> {
+    if (body.sql === query.sql && same(body.parameters, query.parameters)) return query;
+    const sources = query.sources ? derive(body.sql, query.sources, fieldsIn(resources)) : undefined;
+    return (await queries.update(query.id, { sql: body.sql, parameters: body.parameters, ...(sources ? { sources } : {}) }, viewer(request))) ?? query;
+  }
+
   /**
    * The Pre-flight of SQL on these Resources. Given the request of a power user, who has `queries.outside`, it also
-   * reads the tables Data Hub knows that are no Resource, as registry answers them for that User (FR-SR-56).
+   * reads the tables Data Hub knows that are no Resource, as registry answers them for that User (FR-SR-56). With Source
+   * CTEs, it reads them as the User who runs gets them now, and checks them first (FR-SR-79, FR-SR-83).
    */
-  const check = (sql: string, parameters: Parameter[], resources: ResourceOfQuery[], ranges: Thresholds, request?: FastifyRequest): Promise<Preflight> => {
+  const check = async (
+    sql: string,
+    parameters: Parameter[],
+    resources: ResourceOfQuery[],
+    ranges: Thresholds,
+    request?: FastifyRequest,
+    sources?: { asks: readonly SourceAsk[] | null; for: FastifyRequest; lens?: boolean },
+  ): Promise<Preflight> => {
     const outside = request && registry && can(permissionsOf(request), 'queries.outside');
     const known = outside ? (keys: string[]) => registry.knownTables(keys, authorization(request)) : undefined;
-    return preflight(sql, resources, { bigquery, beneath, project, thresholds: ranges, known }, parameters);
+    const sourced = sources?.asks ? await sourcedFor(sources.for, sources.asks, sources.lens) : undefined;
+    return preflight(sql, resources, { bigquery, beneath, project, thresholds: ranges, known, sources: sourced }, parameters);
   };
 
   /**
@@ -443,6 +570,31 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     });
   }
 
+  /**
+   * The SQL and Source CTEs a new query starts with (FR-SR-46, FR-SR-79): as sent; the SQL sent, with the Source CTEs of
+   * the query it is started from for the Resources they share and a new one for each other (DEC-UX-73); SQL that names
+   * the Keys of its Resources, turned to read their Source CTEs (DEC-SR-55); or else the fields of its first Resource.
+   */
+  function startedWith(fields: QueryFields, resources: QueryResource[], from: SourceAsk[] | null): { sql: string; sources: SourceAsk[] } {
+    if (fields.sources) return { sql: fields.sql ?? '', sources: fields.sources };
+    if (fields.sql !== undefined && from) {
+      const kept = from.filter((ask) => resources.some((resource) => resource.id === ask.resource));
+      const taken = takenNames(fields.sql, kept);
+      const added = resources.filter((resource) => !kept.some((ask) => ask.resource === resource.id)).map((resource) => newSource(fields.sql as string, sourceResource(resource), taken));
+      return { sql: fields.sql, sources: derive(fields.sql, [...kept, ...added], (id) => sourceOf(resources, id)) };
+    }
+    if (fields.sql !== undefined) return convert(fields.sql, resources.map(sourceResource), project);
+    const taken = new Set<string>();
+    const shown = resources.map(asStarted);
+    const sources = shown.map((resource) => newSource('select *', sourceResource(resource), taken));
+    const first = shown[0];
+    return { sql: sourceTemplate(first && { name: (sources[0] as SourceAsk).name, fields: first.fields, partition: first.partition }, shown.length > 1), sources };
+  }
+  const sourceOf = (resources: QueryResource[], id: string) => {
+    const resource = resources.find((one) => one.id === id);
+    return resource ? sourceResource(resource) : undefined;
+  };
+
   app.post<{ Body: unknown }>('/queries', async (request, reply) => {
     if (!can(permissionsOf(request), 'queries.make')) return forbidden(reply, 'queries.make', 'Only who may make queries makes one.');
     const fields = parseQuery(request.body, true);
@@ -457,8 +609,9 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     try {
       // Another set of Resources is a new query, started from one the User may read, after its last run (DEC-UX-73).
       let startedFrom: { id: string; afterRun: number | null } | undefined;
+      let from: Query | undefined;
       if (fields.startedFrom) {
-        const from = await queries.get(fields.startedFrom);
+        from = await queries.get(fields.startedFrom);
         if (!from || !(await readable(request, from))) return reply.code(400).send({ error: 'invalid_request', message: 'A query is started from one you may see.' });
         startedFrom = { id: from.id, afterRun: (await queries.lastRun(from.id))?.number ?? null };
       }
@@ -466,12 +619,17 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const resources = found.filter((resource): resource is QueryResource => resource !== null);
       if (resources.length !== found.length) return reply.code(400).send({ error: 'invalid_request', message: 'A query reads only Resources you may see.' });
       const named: NamedResource[] = resources.map(({ id, key, displayName }) => ({ id, key, displayName }));
+      if (fields.sources?.some((source) => !named.some((resource) => resource.id === source.resource))) {
+        return reply.code(400).send({ error: 'invalid_request', message: 'A Source CTE reads one of the Resources of its query.' });
+      }
+      const started = startedWith(fields, resources, from?.sources ?? null);
       const query = await queries.create({
         owner: who,
         name: fields.name as string,
         question: fields.question ?? '',
         resources: named,
-        sql: fields.sql ?? template(resources.map(asStarted)),
+        sql: started.sql,
+        sources: started.sources,
         parameters: fields.parameters ?? [],
         startedFrom,
         forCollection: fields.forCollection,
@@ -504,11 +662,15 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const known = keys.length > 0 && registry ? await registry.knownTables(keys, authorization(request)) : [];
       const outside = keys.map((key) => known.find((table) => table.key === key && !table.resource));
       if (outside.some((table) => table === undefined)) return reply.code(400).send({ error: 'invalid_request', message: 'Add only tables Data Hub knows that are no Resource.' });
-      const added = withCtes(sql, [
-        ...(found as QueryResource[]).map(asStarted),
-        ...(outside as KnownTable[]).map((table) => ({ key: table.key, fullName: table.fullName, fields: (table.columns ?? []).map(({ name, dataType }) => ({ name, dataType })), partition: table.partition })),
-      ]);
-      return added;
+      // A table outside Data Hub comes in as a CTE in the SQL; a Resource as a Source CTE, which its SQL reads by name and
+      // the sheet shows as Data Hub writes it (FR-SR-79).
+      const added = withCtes(
+        sql,
+        (outside as KnownTable[]).map((table) => ({ key: table.key, fullName: table.fullName, fields: (table.columns ?? []).map(({ name, dataType }) => ({ name, dataType })), partition: table.partition })),
+      );
+      const taken = ctesIn(added.sql);
+      const sources = (found as QueryResource[]).map(asStarted).map((resource) => ({ resource, ask: newSource('select *', sourceResource(resource), taken) }));
+      return { sql: added.sql, ctes: [...sources.map(({ resource, ask }) => shapeCte(ask, resource.fullName).sql), ...added.ctes], sources: sources.map(({ ask }) => ({ resource: ask.resource, name: ask.name })) };
     } catch (error) {
       return unavailable(error, reply, request);
     }
@@ -580,20 +742,39 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   app.patch<{ Params: { id: string }; Body: unknown }>('/queries/:id', async (request, reply) => {
     const fields = parseQuery(request.body, false);
     if (typeof fields === 'string') return reply.code(400).send({ error: 'invalid_request', message: fields });
-    if (!(await own(request, reply))) return reply;
-    const { resources: ids, ...rest } = fields;
+    const before = await own(request, reply);
+    if (!before) return reply;
+    const { resources: ids, sources: given, ...rest } = fields;
     // Its Resources change in it, each one the User may see (FR-SR-67, DEC-SR-48); each run keeps those it read.
     let resources: NamedResource[] | undefined;
-    if (ids) {
-      try {
+    let sources: SourceAsk[] | undefined;
+    try {
+      let seenNow: QueryResource[] | undefined;
+      if (ids) {
         const found = await Promise.all(ids.map((id) => catalogue.resource(id, authorization(request))));
         if (found.some((resource) => resource === null)) return reply.code(400).send({ error: 'invalid_request', message: 'A query reads only Resources you may see.' });
-        resources = (found as QueryResource[]).map(({ id, key, displayName }) => ({ id, key, displayName }));
-      } catch (error) {
-        return unavailable(error, reply, request);
+        seenNow = found as QueryResource[];
+        resources = seenNow.map(({ id, key, displayName }) => ({ id, key, displayName }));
       }
+      const set = resources ?? before.resources;
+      if (given) {
+        if (given.some((source) => !set.some((resource) => resource.id === source.resource))) {
+          return reply.code(400).send({ error: 'invalid_request', message: 'A Source CTE reads one of the Resources of its query.' });
+        }
+        sources = given;
+      } else if (before.sources && (ids || rest.sql !== undefined)) {
+        // A Resource added comes in as a Source CTE, one taken out takes its Source CTE with it (FR-SR-79).
+        const sql = rest.sql ?? before.sql;
+        const visible = seenNow ?? (await resourcesOf(request, before)).flatMap((entry) => (entry.resource ? [entry.resource] : []));
+        const kept = before.sources.filter((source) => set.some((resource) => resource.id === source.resource));
+        const taken = takenNames(sql, kept);
+        const added = visible.filter((resource) => !kept.some((source) => source.resource === resource.id)).map((resource) => newSource(sql, sourceResource(resource), taken));
+        sources = derive(sql, [...kept, ...added], (id) => sourceOf(visible, id));
+      }
+    } catch (error) {
+      return unavailable(error, reply, request);
     }
-    const query = await queries.update(request.params.id, { ...rest, ...(resources ? { resources } : {}) }, viewer(request));
+    const query = await queries.update(before.id, { ...rest, ...(resources ? { resources } : {}), ...(sources ? { sources } : {}) }, viewer(request));
     return { query: query && shown(query) };
   });
 
@@ -610,6 +791,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (query.kind !== 'query') return query;
       // The check reads through the visible fields where its User does, as catalogue gives them when it runs (TR-SR-53).
       const through = resources.flatMap((entry) => (entry.resource?.through ? [entry.resource.key] : []));
+      const sent = sentOf.get(checked);
+      if (sent) {
+        // The check without its User reads the shape of its Source CTEs: the tables and fields they read (FR-SR-52).
+        const shapes = sent.asked.flatMap((ask) => {
+          const resource = resources.find((entry) => entry.named.id === ask.resource)?.resource;
+          return resource ? [shapeCte(ask, resource.fullName)] : [];
+        });
+        await queries.keepCheck(query.id, assemble(ownCase(run.sql, resources, checked.tables), shapes).sql, run.parameters, through);
+        return query.broken ? upkeep.query(query, null, request.log) : query;
+      }
       await queries.keepCheck(query.id, ownCase(run.sql, resources, checked.tables), run.parameters, through);
       return query.broken ? upkeep.query(query, null, request.log) : query;
     }
@@ -638,13 +829,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const query = await own(request, reply);
     if (!query) return reply;
     try {
-      const changed = body.sql !== query.sql || !same(body.parameters, query.parameters);
-      const current = changed ? ((await queries.update(query.id, { sql: body.sql, parameters: body.parameters }, viewer(request))) ?? query) : query;
-      const resources = await resourcesOf(request, current);
-      const checked = await check(body.sql, body.parameters, resources, rangesFor(request, current.kind), request);
-      // Whether it is Broken now, for the callout on top of it and Run (FR-SR-53, DEC-UX-160).
-      const after = await kept(request, current, body, resources, checked);
-      return { preflight: checked, broken: after.broken };
+      const resources = await resourcesOf(request, query);
+      const now = await saved(request, query, body, resources);
+      const checked = await check(body.sql, body.parameters, resources, rangesFor(request, now.kind), request, { asks: now.sources, for: request });
+      // Whether it is Broken now, for the callout on top of it and Run (FR-SR-53, DEC-UX-160); for its User alone when a
+      // Source CTE asks more than they get now (FR-SR-83).
+      const after = await kept(request, now, body, resources, checked);
+      return { preflight: checked, broken: after.broken ?? shortOf(checked) };
     } catch (error) {
       return unavailable(error, reply, request);
     }
@@ -656,7 +847,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (typeof body === 'string') return reply.code(400).send({ error: 'invalid_request', message: body });
     const query = await own(request, reply);
     if (!query) return reply;
-    return execute(request, reply, query, body);
+    // SQL run without a Pre-flight of it is kept first, with its Source CTEs following it (FR-SR-80).
+    let now = query;
+    if (query.sources && body.sql !== query.sql) {
+      try {
+        now = await saved(request, query, body, await resourcesOf(request, query));
+      } catch (error) {
+        return unavailable(error, reply, request);
+      }
+    }
+    return execute(request, reply, now, body);
   });
 
   /**
@@ -664,7 +864,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
    * its first rows, at most `excel.rows`, instead of the first page: as CSV (DEC-CH-06), or as `excel.send` sends them, as
    * OData (DEC-CH-07).
    */
-  async function execute(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; approve: boolean }, excel?: ExcelRun) {
+  async function execute(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    query: Query,
+    body: { sql: string; parameters: Parameter[]; approve: boolean; sources?: readonly SourceAsk[] | null },
+    excel?: ExcelRun,
+  ) {
     let checked: Preflight;
     let resources: ResourceOfQuery[];
     let accepted = false;
@@ -672,14 +878,15 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const ranges = rangesFor(request, query.kind);
     try {
       resources = await resourcesOf(request, query);
-      checked = await check(body.sql, body.parameters, resources, ranges, request);
+      // A Lens runs with its own Source CTEs; a query with those it keeps (FR-SR-79).
+      checked = await check(body.sql, body.parameters, resources, ranges, request, { asks: body.sources !== undefined ? body.sources : query.sources, for: request });
       now = await kept(request, query, body, resources, checked);
       // Above its ranges it runs once the Data Team accepted a Request of its author: every run after, also with other SQL (DEC-SR-36).
       if (checked.runnable && checked.range === 'request') accepted = (await requestsOf(request, query)).some((sent) => sent.state === 'accepted');
     } catch (error) {
       return unavailable(error, reply, request);
     }
-    if (!checked.runnable) return reply.code(409).send({ error: 'not_runnable', message: 'This query cannot run as it is.', preflight: checked, broken: now.broken });
+    if (!checked.runnable) return reply.code(409).send({ error: 'not_runnable', message: 'This query cannot run as it is.', preflight: checked, broken: now.broken ?? shortOf(checked) });
     if (checked.range === 'request' && !accepted) {
       return reply.code(409).send({ error: 'request_needed', message: 'This query reads more than one run may without the Data Team: they accept it first.', preflight: checked });
     }
@@ -690,16 +897,19 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const who = viewer(request);
     const bound = bind(body.sql, body.parameters);
     const estimated = checked.bytes ?? 0;
-    const run = await queries.startRun({ query, user: who, sql: body.sql, parameters: body.parameters, estimatedBytes: estimated, approved: checked.range !== 'free' });
+    // With Source CTEs, BigQuery gets them first, as written for the User who runs (FR-SR-79), and the run keeps what it
+    // asked, so that its result shows only to whoever could run it again (FR-SR-87).
+    const sent = sentOf.get(checked);
+    const run = await queries.startRun({ query, user: who, sql: body.sql, parameters: body.parameters, estimatedBytes: estimated, approved: checked.range !== 'free', sources: sent?.asked ?? null });
     try {
-      const finished = await bigquery.run(toBigQuery(bound.sql, resources, checked.tables), {
+      const finished = await bigquery.run(sent ? sent.sql : toBigQuery(bound.sql, resources, checked.tables), {
         // Never more than the second threshold without an accepted Request (DEC-SR-29); with one, or for a User who
         // approves any run themselves (DEC-PL-12), a little above the Pre-flight.
         maximumBytesBilled: billedAtMost(estimated, ranges, accepted || (ranges.above === 'approve' && estimated > ranges.request)),
         labels: { 'datahub-user': label(who.id), 'datahub-query': run.queryRef },
         requestId: randomUUID(),
         pageSize: excel ? excel.rows : PAGE_SIZE,
-        parameters: bound.parameters,
+        parameters: sent ? sentParameters(sent) : bound.parameters,
       });
       const done = await queries.finishRun(run.id, {
         jobId: finished.jobId,
@@ -723,12 +933,14 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       }
       return reply.code(201).send({ run: runView(done), page: pageView(finished, 1) });
     } catch (error) {
-      const failed = await queries.failRun(run.id, error instanceof Error ? error.message : String(error));
+      // Its places on the lines of the User (FR-SR-86).
+      const message = error instanceof Error ? (sent ? inUserLines(error.message, sent) : error.message) : String(error);
+      const failed = await queries.failRun(run.id, message);
       if (error instanceof BigQueryRefused) {
         // What the run did not find, as its Pre-flight might have (FR-SR-52, the third moment).
         const missing = missingOf(error.message);
         const after = missing ? await lost(request, now, missing) : now;
-        return reply.code(422).send({ error: 'failed', message: error.message, run: runView(failed), broken: after.broken });
+        return reply.code(422).send({ error: 'failed', message, run: runView(failed), broken: after.broken });
       }
       return unavailable(error, reply, request);
     }
@@ -776,7 +988,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const ranges = rangesFor(request, query.kind);
     if (ranges.above === 'refuse') return forbidden(reply, 'runs.ranges', 'Your Permission group sends no query to the Data Team: above its ranges, a query does not run.');
     try {
-      const checked = await check(body.sql, body.parameters, await resourcesOf(request, query), ranges, request);
+      const checked = await check(body.sql, body.parameters, await resourcesOf(request, query), ranges, request, { asks: query.sources, for: request });
       if (!checked.runnable) return reply.code(409).send({ error: 'not_runnable', message: 'This query cannot run as it is.', preflight: checked });
       if (checked.range !== 'request') return reply.code(409).send({ error: 'not_needed', message: 'This query runs without the Data Team.', preflight: checked });
       if (body.sql !== query.sql || !same(body.parameters, query.parameters)) await queries.update(query.id, { sql: body.sql, parameters: body.parameters }, viewer(request));
@@ -1040,9 +1252,84 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (!Number.isInteger(page) || page < 1 || page > pages) return reply.code(400).send({ error: 'invalid_request', message: `The page is a number from 1 to ${pages}.` });
     if (run.state !== 'done' || !run.jobId || !run.jobLocation) return reply.code(409).send({ error: 'not_done', message: 'This run has no result.' });
     try {
+      // Its rows show only to whoever could run that run now: the check of a run, on what it asked (FR-SR-87, DEC-SR-54).
+      const short = await notCleared(request, run);
+      if (short.length > 0) {
+        return reply.code(403).send({ error: 'not_cleared', message: 'Your Clearances do not give everything this run asked, now: its rows are not shown.', problems: short });
+      }
       return { page: pageView(await bigquery.page({ jobId: run.jobId, location: run.jobLocation }, (page - 1) * PAGE_SIZE, PAGE_SIZE), page) };
     } catch (error) {
       if (error instanceof ResultExpired) return reply.code(410).send({ error: 'expired', message: 'BigQuery no longer keeps the result of this run.' });
+      return unavailable(error, reply, request);
+    }
+  });
+
+  /**
+   * What keeps a run of before from showing its rows to whoever opens it now (FR-SR-87): what it asked of each Resource
+   * that their Clearances do not give now, or a Resource they no longer see. A run of before Source CTEs asked what its
+   * SQL reads, every field it names, Hidden Fields included (DEC-SR-55). A Preview and an EDA-Probe read as they did.
+   */
+  async function notCleared(request: FastifyRequest, run: Run): Promise<Problem[]> {
+    const query = await queries.get(run.queryId);
+    if (!query || (query.kind !== 'query' && query.kind !== 'lens')) return [];
+    let asks = run.sources;
+    if (!asks) {
+      const all = await Promise.all(run.resources.map(async (named) => ({ named, found: catalogue.hiddenFields ? await catalogue.hiddenFields(named.id) : null })));
+      const seen = await resourcesOf(request, run, false);
+      const resources = all.map(({ named, found }, index) => ({
+        id: named.id,
+        key: named.key,
+        fields: found?.fields ?? seen[index]?.resource?.fields.map((field) => field.name) ?? [],
+        partition: found?.partition ?? seen[index]?.resource?.partition?.field ?? null,
+      }));
+      const converted = convert(run.sql, resources, project);
+      asks = sourcesRead(converted.sql, converted.sources);
+    }
+    if (asks.length === 0) return [];
+    // A run of a Lens read no Hidden Field, whoever ran it (DEC-RC-50).
+    const sourced = await sourcedFor(request, asks, query.kind === 'lens');
+    const gone: Problem[] = run.resources.flatMap((named) =>
+      asks.some((ask) => ask.resource === named.id) && !sourced.facts.get(named.id) ? [{ kind: 'notVisible' as const, resource: { id: named.id, displayName: named.displayName } }] : [],
+    );
+    const written = writeSources(asks, (id) => sourced.facts.get(id));
+    return [
+      ...gone,
+      ...problemsOfSources(
+        written.problems,
+        (id) => run.resources.find((named) => named.id === id),
+        (id) => sourced.facts.get(id)?.started ?? true,
+      ),
+    ];
+  }
+
+  // Show SQL (FR-SR-85): what Data Hub sends to BigQuery for the User who asks, read only, the Source CTEs written from
+  // their Sight before the SQL of the query, with BigQuery's line numbers and theirs. The key of the hashes shows only as
+  // its name, `@clearance_hash_key`; the values of the conditions Data Hub writes come with it.
+  app.get<{ Params: { id: string } }>('/queries/:id/sql', async (request, reply) => {
+    const query = await seen(request, reply);
+    if (!query) return reply;
+    if (!query.sources) {
+      const plain = { sql: query.sql, offset: 0 };
+      return { sql: plain.sql, offset: 0, lines: numbered(plain), ctes: [], parameters: [] };
+    }
+    try {
+      const asked = sourcesRead(bind(query.sql, query.parameters).sql, query.sources);
+      const sourced = await sourcedFor(request, asked);
+      const written = writeSources(asked, (id) => sourced.facts.get(id));
+      const problems = [
+        ...query.resources.flatMap((named) =>
+          asked.some((ask) => ask.resource === named.id) && !sourced.facts.get(named.id) ? [{ kind: 'notVisible' as const, resource: { id: named.id, displayName: named.displayName } }] : [],
+        ),
+        ...problemsOfSources(
+          written.problems,
+          (id) => query.resources.find((named) => named.id === id),
+          (id) => sourced.facts.get(id)?.started ?? true,
+        ),
+      ];
+      if (problems.length > 0) return reply.code(409).send({ error: 'not_runnable', message: 'Data Hub writes no Source CTE for you that asks more than you get now.', problems });
+      const assembled = assemble(query.sql, written.ctes);
+      return { sql: assembled.sql, offset: assembled.offset, lines: numbered(assembled), ctes: assembled.ctes, parameters: written.parameters };
+    } catch (error) {
       return unavailable(error, reply, request);
     }
   });
@@ -1051,7 +1338,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   await edaRoutes(app, { queries, bigquery, viewer, resourceOf, check, toBigQuery, unavailable, label });
 
   // Lenses: made from a query, run on their own page (DEC-PF-30).
-  await lensRoutes(app, { lenses, queries, catalogue, thresholds, bigquery, checkers, upkeep, viewer, authorization, readable, resourcesOf, check, ownCase, unavailable, execute, excel });
+  await lensRoutes(app, { lenses, queries, catalogue, thresholds, bigquery, checkers, upkeep, viewer, authorization, readable, resourcesOf, check, currentLens, ownCase, unavailable, execute, excel });
   await projectRoutes(app, { projects, queries, catalogue, viewer, authorization, writable, unavailable });
 }
 

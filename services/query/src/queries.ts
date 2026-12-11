@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { EdaOrigin } from '@datahub/contracts/eda';
+import type { SourceAsk } from '@datahub/contracts/source-cte';
 import { type Kysely, sql } from 'kysely';
 import { hiddenParams, type Missing, type NamedResource, type QueryDatabase, type QueryKind, type ResultColumn, type RunPurpose, type RunState } from './database.js';
 import type { Parameter } from './parameters.js';
@@ -55,6 +56,11 @@ export interface Query {
   fromEda: EdaOrigin | null;
   /** Opened from the EDA: its Resource, EDA-Probe, field and finding, one query each (TR-ED-13). */
   edaKey: string | null;
+  /**
+   * What it asks of each of its Resources, as Source CTEs (FR-SR-79): its SQL reads them by their names. Null for a query
+   * kept before them, until it is first read again (DEC-SR-55), and for a Preview and the query of an EDA-Probe.
+   */
+  sources: SourceAsk[] | null;
 }
 
 /** A query in the panel of Query: one item per query, with how many runs (DEC-UX-74). */
@@ -126,6 +132,8 @@ export interface Run {
   columns: ResultColumn[] | null;
   startedAt: Date;
   finishedAt: Date | null;
+  /** What it asked of each Resource; null for a run of before Source CTEs, checked by what its SQL reads (FR-SR-87). */
+  sources: SourceAsk[] | null;
 }
 
 export interface Finish {
@@ -148,6 +156,8 @@ export interface NewQuery {
   parameters?: Parameter[];
   startedFrom?: { id: string; afterRun: number | null };
   forCollection?: string;
+  /** What it asks of each of its Resources, as Source CTEs (FR-SR-79). */
+  sources?: SourceAsk[];
 }
 
 /** The query of an EDA-Probe as eda asks to keep it, opened from the EDA by its User (DEC-ED-43, DEC-ED-44, TR-ED-13). */
@@ -186,7 +196,9 @@ export interface Queries {
   hidden(queryId: string, userId: string): Promise<boolean>;
   get(id: string): Promise<Query | undefined>;
   /** Changes it; with who changes it, a new SQL says who changed it last (OP-UX-99). */
-  update(id: string, fields: Partial<Pick<Query, 'name' | 'question' | 'sql' | 'parameters' | 'resources'>>, by?: Viewer): Promise<Query | undefined>;
+  update(id: string, fields: Partial<Pick<Query, 'name' | 'question' | 'sql' | 'parameters' | 'resources'>> & { sources?: SourceAsk[] }, by?: Viewer): Promise<Query | undefined>;
+  /** Turns a query of before into one that reads Source CTEs, once: only while it has none (DEC-SR-55). */
+  convert(id: string, sql: string, sources: SourceAsk[]): Promise<Query | undefined>;
   /**
    * Marks the User as having the query open now, unless mark is false, and answers the others who had it open in the
    * last 40 seconds (OP-UX-99).
@@ -209,7 +221,7 @@ export interface Queries {
   lensRuns(ownerId: string): Promise<Map<string, Date>>;
   /** Who ran a Lens since then, on its page or from Excel, by their IDs (FR-LE-18). */
   lensUsers(lensId: string, since: Date): Promise<string[]>;
-  forLens(owner: Viewer, lens: { id: string; name: string; question: string; resources: NamedResource[]; sql: string; parameters: Parameter[] }): Promise<{ query: Query; created: boolean }>;
+  forLens(owner: Viewer, lens: { id: string; name: string; question: string; resources: NamedResource[]; sql: string; parameters: Parameter[]; sources?: SourceAsk[] | null }): Promise<{ query: Query; created: boolean }>;
   /** The runs of a Lens by this User, a query made the first time they run it (FR-LE-12). */
   lensFor(owner: Viewer, lens: { id: string; name: string; resources: NamedResource[]; sql: string }): Promise<Query>;
   /** Every query with a run on this Resource, its last run first (FR-SR-44). */
@@ -218,7 +230,7 @@ export interface Queries {
    * Starts a run: its number in its query and its Query ID (FR-LN-05). A read of values is numbered apart
    * and leaves the query as it is (DEC-SR-40).
    */
-  startRun(fields: { query: Query; user: Viewer; sql: string; parameters: Parameter[]; estimatedBytes: number; approved: boolean; purpose?: RunPurpose }): Promise<Run>;
+  startRun(fields: { query: Query; user: Viewer; sql: string; parameters: Parameter[]; estimatedBytes: number; approved: boolean; purpose?: RunPurpose; sources?: SourceAsk[] | null }): Promise<Run>;
   finishRun(id: string, finish: Finish): Promise<Run>;
   failRun(id: string, error: string): Promise<Run>;
   /** A run by its Query ID. */
@@ -281,7 +293,7 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
     db.selectFrom('queries').selectAll().where('kind', '=', 'preview').where('ownerId', '=', owner.id).where('previewOf', '=', resourceId).executeTakeFirst();
 
   return {
-    async create({ owner, name, question, resources, sql: text, parameters = [], startedFrom, forCollection }) {
+    async create({ owner, name, question, resources, sql: text, parameters = [], startedFrom, forCollection, sources }) {
       return db
         .insertInto('queries')
         .values({
@@ -296,6 +308,7 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
           startedFrom: startedFrom?.id ?? null,
           startedAfterRun: startedFrom?.afterRun ?? null,
           forCollection: forCollection ?? null,
+          sources: sources ? JSON.stringify(sources) : null,
         })
         .returningAll()
         .executeTakeFirstOrThrow();
@@ -363,7 +376,8 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
         }
 
         // Again: the SQL of the EDA-Probe as it is now, as the User would write it in, who changed it last and when it
-        // ran; only in a query they write, theirs or of a Project they are in (DEC-SR-47).
+        // ran; only in a query they write, theirs or of a Project they are in (DEC-SR-47). It reads its Resource by its
+        // Key, so it is converted to its Source CTEs again when it is read next (DEC-SR-55).
         const writes =
           !placed ||
           placed.projectId === projectId ||
@@ -374,7 +388,7 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
           const changed = text !== query.sql ? { sqlChangedById: owner.id, sqlChangedByName: owner.name, sqlChangedAt: now } : {};
           query = await trx
             .updateTable('queries')
-            .set({ sql: text, fromEda: JSON.stringify(origin), ...changed, updatedAt: now })
+            .set({ sql: text, sources: null, fromEda: JSON.stringify(origin), ...changed, updatedAt: now })
             .where('id', '=', query.id)
             .returningAll()
             .executeTakeFirstOrThrow();
@@ -460,7 +474,7 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
 
     get: queryById,
 
-    async update(id, { parameters, resources, ...fields }, by) {
+    async update(id, { parameters, resources, sources, ...fields }, by) {
       const found = await queryById(id);
       if (!found) return undefined;
       const now = new Date();
@@ -468,10 +482,22 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
       const changed = by && fields.sql !== undefined && fields.sql !== found.sql ? { sqlChangedById: by.id, sqlChangedByName: by.name, sqlChangedAt: now } : {};
       return db
         .updateTable('queries')
-        .set({ ...fields, ...changed, ...(parameters ? { parameters: JSON.stringify(parameters) } : {}), ...(resources ? { resources: JSON.stringify(resources) } : {}), updatedAt: now })
+        .set({
+          ...fields,
+          ...changed,
+          ...(parameters ? { parameters: JSON.stringify(parameters) } : {}),
+          ...(resources ? { resources: JSON.stringify(resources) } : {}),
+          ...(sources ? { sources: JSON.stringify(sources) } : {}),
+          updatedAt: now,
+        })
         .where('id', '=', id)
         .returningAll()
         .executeTakeFirstOrThrow();
+    },
+
+    async convert(id, text, sources) {
+      await db.updateTable('queries').set({ sql: text, sources: JSON.stringify(sources) }).where('id', '=', id).where('sources', 'is', null).execute();
+      return queryById(id);
     },
 
     async present(queryId, viewer, mark = true) {
@@ -560,6 +586,7 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
           sql: lens.sql,
           parameters: JSON.stringify(lens.parameters),
           forLens: lens.id,
+          sources: lens.sources ? JSON.stringify(lens.sources) : null,
         })
         .onConflict((conflict) => conflict.columns(['ownerId', 'forLens']).where('forLens', 'is not', null).doNothing())
         .returningAll()
@@ -627,7 +654,7 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
       }));
     },
 
-    async startRun({ query, user, sql: text, parameters, estimatedBytes, approved, purpose = 'run' }) {
+    async startRun({ query, user, sql: text, parameters, estimatedBytes, approved, purpose = 'run', sources = null }) {
       for (let attempt = 0; ; attempt += 1) {
         try {
           return await db.transaction().execute(async (trx) => {
@@ -654,6 +681,7 @@ export function createQueries(db: Kysely<QueryDatabase>): Queries {
                 resources: JSON.stringify(query.resources),
                 estimatedBytes,
                 approved,
+                sources: sources ? JSON.stringify(sources) : null,
               })
               .returningAll()
               .executeTakeFirstOrThrow();

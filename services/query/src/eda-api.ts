@@ -254,6 +254,11 @@ export function reasonOf(problem: Problem | undefined, withLists = false): strin
       return `It does not filter on ${problem.column}, the partition column of this Resource, which every query of it must.`;
     case 'invalid':
       return `BigQuery refused it: ${problem.message}`;
+    // An EDA-Probe reads its table as it is, not through Source CTEs: these come only with a query that reads them.
+    case 'key':
+    case 'clearance':
+    case 'sourceName':
+      return 'It cannot run for you as it is.';
     case 'empty':
     case undefined:
       return 'There is no SQL to run.';

@@ -1,0 +1,211 @@
+import type { Sight } from '@datahub/contracts/clearance';
+import { describe, expect, it } from 'vitest';
+import {
+  assemble,
+  clashes,
+  convert,
+  derive,
+  inUserLines,
+  numbered,
+  parseSources,
+  type ResourceSource,
+  shapeCte,
+  sourcesRead,
+  WRITTEN_BY_DATA_HUB,
+  withoutHidden,
+  writeSources,
+  YOUR_SQL,
+} from './sources.js';
+
+const LEADS = { id: '11111111-1111-4111-8111-111111111111', key: 'proj.marts.leads', fields: ['lead_id', 'agency', 'created_on', 'email'], partition: 'created_on' };
+const VISITS = { id: '22222222-2222-4222-8222-222222222222', key: 'proj.marts.visits', fields: ['visit_id', 'lead_id', 'visited_on'], partition: null };
+
+/** Every field as it is, on every row: what a colleague sees before Clearance (DEC-SR-56). */
+const sightOf = (resource: string, fields: string[], form: 'view' | 'masked' = 'view'): Sight => ({
+  resource,
+  fields: fields.map((field) => ({ field, classification: field === 'email' ? 'personal-data' : 'common', rules: [{ kind: 'grant', rows: [], form: field === 'email' ? form : 'view', by: 'x.y' }] })),
+  totals: [],
+});
+
+const factsOf = (resource: typeof LEADS, form: 'view' | 'masked' = 'view'): ResourceSource => ({
+  resource: resource.id,
+  key: resource.key,
+  fullName: resource.key.replace('leads', 'Leads'),
+  collectionId: 'c1',
+  started: form !== 'view',
+  fields: resource.fields.map((name) => ({ name, type: name.endsWith('_on') ? 'DATE' : 'STRING' })),
+  sight: sightOf(resource.id, resource.fields, form),
+  hidden: [],
+  classifications: [{ name: 'personal-data', mask: 'firstLetterAndDomain', hash: 'own' }],
+});
+
+describe('turning a query of before into one that reads Source CTEs (DEC-SR-55)', () => {
+  it('reads the Source CTE in the place of the table, with the fields the SQL reads, each as it is', () => {
+    const { sql, sources } = convert('select lead_id, agency\nfrom `proj.marts.leads`\nwhere created_on >= date_sub(current_date(), interval 28 day)\n', [LEADS], 'proj');
+    expect(sql).toBe('select lead_id, agency\nfrom leads\nwhere created_on >= date_sub(current_date(), interval 28 day)\n');
+    expect(sources).toEqual([
+      {
+        name: 'leads',
+        resource: LEADS.id,
+        rows: [],
+        fields: [
+          { field: 'lead_id', form: 'view' },
+          { field: 'agency', form: 'view' },
+          { field: 'created_on', form: 'view' },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps a CTE Data Hub wrote in the SQL, reading the Source CTE under a name of its own, with the alias of the table', () => {
+    const before = 'with\n\nleads as (\n    select\n        lead_id\n    from\n        `proj.marts.leads`\n)\n\nselect l.lead_id from leads l join marts.visits using (lead_id)';
+    const { sql, sources } = convert(before, [LEADS, VISITS], 'proj');
+    expect(sql).toContain('from\n        leads_2 leads\n)');
+    expect(sql).toContain('join visits using (lead_id)');
+    expect(sources.map((source) => source.name)).toEqual(['leads_2', 'visits']);
+    // `lead_id` is named, and each Source CTE reads at least one field.
+    expect(sources[1]?.fields).toEqual([{ field: 'lead_id', form: 'view' }]);
+  });
+
+  it('reads every field where the SQL selects *, and at least the partition column', () => {
+    expect(convert('select * from proj.marts.leads', [LEADS], 'proj').sources[0]?.fields.map((field) => field.field)).toEqual(LEADS.fields);
+    expect(convert('select count(*) from proj.marts.leads', [LEADS], 'proj').sources[0]?.fields.map((field) => field.field)).toEqual(['created_on']);
+  });
+});
+
+describe('the Source CTEs after the SQL changed', () => {
+  it('follows the fields the SQL reads, keeping the form a field asked', () => {
+    const sources = [{ name: 'leads', resource: LEADS.id, rows: [], fields: [{ field: 'email', form: 'hashed' as const }] }];
+    const derived = derive('select email, agency from leads', sources, (id) => (id === LEADS.id ? LEADS : undefined));
+    expect(derived[0]?.fields).toEqual([
+      { field: 'agency', form: 'view' },
+      { field: 'email', form: 'hashed' },
+    ]);
+    // One of a Resource the User no longer sees stays as it was.
+    expect(derive('select 1 from leads', sources, () => undefined)).toEqual(sources);
+  });
+
+  it('knows which Source CTEs the SQL reads, and a CTE of its own named as one', () => {
+    const sources = [
+      { name: 'leads', resource: LEADS.id, rows: [], fields: [{ field: 'lead_id', form: 'view' as const }] },
+      { name: 'visits', resource: VISITS.id, rows: [], fields: [{ field: 'visit_id', form: 'view' as const }] },
+    ];
+    expect(sourcesRead('select * from LEADS', sources).map((source) => source.name)).toEqual(['leads']);
+    expect(clashes('with visits as (select 1) select * from visits', sources)).toEqual(['visits']);
+  });
+});
+
+describe('the SQL BigQuery gets (FR-SR-79, FR-SR-85, FR-SR-86)', () => {
+  const ctes = [
+    { name: 'leads', sql: 'leads as (\n  select\n    lead_id\n  from `proj.marts.Leads`\n)' },
+    { name: 'visits', sql: 'visits as (\n  select\n    visit_id\n  from `proj.marts.visits`\n)' },
+  ];
+
+  it('writes the Source CTEs first, then the SQL of the User on lines of its own', () => {
+    const assembled = assemble('select *\nfrom leads', ctes);
+    expect(assembled.sql.split('\n')).toEqual([
+      WRITTEN_BY_DATA_HUB,
+      'with leads as (',
+      '  select',
+      '    lead_id',
+      '  from `proj.marts.Leads`',
+      '),',
+      'visits as (',
+      '  select',
+      '    visit_id',
+      '  from `proj.marts.visits`',
+      ')',
+      YOUR_SQL,
+      'select *',
+      'from leads',
+    ]);
+    expect(assembled.offset).toBe(12);
+    expect(assembled.ctes).toEqual([
+      { name: 'leads', from: 2, to: 6 },
+      { name: 'visits', from: 7, to: 11 },
+    ]);
+    expect(numbered(assembled).slice(11)).toEqual([
+      { bigQuery: 12, yours: null, text: YOUR_SQL },
+      { bigQuery: 13, yours: 1, text: 'select *' },
+      { bigQuery: 14, yours: 2, text: 'from leads' },
+    ]);
+  });
+
+  it('goes on in the `with` of SQL that starts with its own, every word of the User where it was', () => {
+    const user = '-- mine\nWITH RECURSIVE\n  x as (select 1 as n)\nselect * from x';
+    const assembled = assemble(user, ctes.slice(0, 1));
+    const lines = assembled.sql.split('\n');
+    expect(lines[1]).toBe('with recursive leads as (');
+    expect(lines.slice(assembled.offset)).toEqual(['-- mine', '              ', '  x as (select 1 as n)', 'select * from x']);
+    expect(lines[assembled.offset - 2]).toBe('),');
+    expect(assemble(user, [])).toEqual({ sql: user, offset: 0, ctes: [] });
+  });
+
+  it('says the place of an error on the line of the User, or in which Source CTE it is', () => {
+    const assembled = assemble('select lead_idd\nfrom leads', ctes);
+    expect(inUserLines('Unrecognized name: lead_idd; Did you mean lead_id? at [13:8]', assembled)).toBe('Unrecognized name: lead_idd; Did you mean lead_id? at [1:8]');
+    expect(inUserLines('Unrecognized name: lead_id at [4:5]', assembled)).toBe('Unrecognized name: lead_id in the Source CTE leads');
+  });
+});
+
+describe('writing the Source CTEs for whoever runs (FR-SR-83)', () => {
+  const ask = { name: 'leads', resource: LEADS.id, rows: [], fields: [{ field: 'lead_id', form: 'view' as const }, { field: 'email', form: 'view' as const }] };
+
+  it('writes what the Sight gives, from the table in its own case', () => {
+    const written = writeSources([ask], (id) => (id === LEADS.id ? factsOf(LEADS) : undefined));
+    expect(written.problems).toEqual([]);
+    expect(written.ctes).toEqual([{ name: 'leads', sql: 'leads as (\n  select\n    lead_id,\n    email\n  from `proj.marts.Leads`\n)' }]);
+    expect(written.hashes).toBe(false);
+  });
+
+  it('writes nothing for a Source CTE that asks more than its runner gets, and says the field and the form they get', () => {
+    const written = writeSources([ask], () => factsOf(LEADS, 'masked'));
+    expect(written.ctes).toEqual([]);
+    expect(written.problems).toEqual([{ source: ask, problems: [{ problem: 'field', field: 'email', asked: 'view', gets: 'masked' }] }]);
+    // Lowered to masked, it runs, masked as its Classification says, a hash with the key that never shows.
+    const lowered = writeSources([{ ...ask, fields: [{ field: 'email', form: 'masked' }] }], () => factsOf(LEADS, 'masked'));
+    expect(lowered.ctes[0]?.sql).toContain("concat(left(cast(email as string), 1), '••'");
+    const hashed = writeSources([{ ...ask, fields: [{ field: 'email', form: 'hashed' }] }], () => factsOf(LEADS, 'masked'));
+    expect(hashed.hashes).toBe(true);
+    expect(hashed.parameters.map((parameter) => parameter.name)).toEqual(['_dh1_collection']);
+    expect(hashed.ctes[0]?.sql).toContain('@clearance_hash_key');
+  });
+
+  it('writes the shape of a Source CTE for a check without a runner', () => {
+    expect(shapeCte({ ...ask, fields: [{ field: 'lead_id', form: 'view' }, { field: 'email', form: 'hashed' }] }, 'proj.marts.Leads').sql).toBe(
+      'leads as (\n  select\n    lead_id,\n    cast(email as string) as email\n  from `proj.marts.Leads`\n)',
+    );
+    expect(shapeCte({ ...ask, totals: { groupBy: ['agency'], measures: [{ field: 'lead_id', measure: 'countDistinct', as: 'leads' }] } }, 'p.d.t').sql).toBe(
+      'leads as (\n  select\n    agency,\n    count(distinct lead_id) as leads\n  from `p.d.t`\n  group by agency\n)',
+    );
+  });
+});
+
+describe('the Source CTEs in a request', () => {
+  it('takes what fits', () => {
+    const sources = [{ name: 'leads', resource: LEADS.id, fields: [{ field: 'email', form: 'masked' }] }];
+    expect(parseSources(sources)).toEqual([{ name: 'leads', resource: LEADS.id, rows: [], fields: [{ field: 'email', form: 'masked' }] }]);
+  });
+
+  it('refuses what does not', () => {
+    expect(parseSources({})).toMatch(/at most 10/);
+    expect(parseSources([{ name: '1x', resource: LEADS.id, fields: [] }])).toMatch(/SQL name/);
+    expect(parseSources([{ name: 'a', resource: 'leads', fields: [] }])).toMatch(/by its ID/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [] }])).toMatch(/at least one field/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [{ field: 'email', form: 'totals' }] }])).toMatch(/form one of/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [{ field: 'x', form: 'view' }] }, { name: 'A', resource: LEADS.id, fields: [{ field: 'x', form: 'view' }] }])).toMatch(/taken/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: [], measures: [{ field: 'x', measure: 'median', as: 'm' }] } }])).toMatch(/measure one of/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], extra: 1 }])).toMatch(/no field extra/);
+  });
+});
+
+describe('the Source of a Resource for a Lens', () => {
+  it('leaves out its Hidden Fields, whoever runs it (DEC-RC-50)', () => {
+    const source = { ...factsOf(LEADS), hidden: ['email'] };
+    const lens = withoutHidden(source);
+    expect(lens.fields.map((field) => field.name)).not.toContain('email');
+    expect(lens.sight.fields.map((field) => field.field)).not.toContain('email');
+    expect(lens.hidden).toEqual([]);
+    expect(withoutHidden(factsOf(LEADS))).toEqual(factsOf(LEADS));
+  });
+});

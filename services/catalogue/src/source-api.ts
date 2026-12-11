@@ -50,6 +50,9 @@ export async function sourceRoutes(app: FastifyInstance, options: SourceRouteOpt
         // Its type in BigQuery, empty while Data Hub does not know it: a Filter on it is then not complete.
         fields: resource.fields.filter((field) => inSight.has(field.name)).map((field) => ({ name: field.name, type: field.dataType ?? '' })),
         sight,
+        // Before Clearance, the Hidden Fields in its Sight, for its Owner Unit and the Data Team: a Lens reads none of
+        // them, whoever runs it (DEC-RC-50).
+        hidden: cleared ? [] : resource.fields.filter((field) => field.hidden && inSight.has(field.name)).map((field) => field.name),
         classifications: resource.collectionId ? await sources.looks(resource.collectionId) : [],
       },
     };

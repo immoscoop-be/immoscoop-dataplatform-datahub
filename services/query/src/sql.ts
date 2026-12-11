@@ -138,6 +138,9 @@ function cteNames(tokens: Token[]): Set<string> {
   return names;
 }
 
+/** The names of the CTEs the SQL defines itself, lowercase. */
+export const ctesIn = (sql: string): Set<string> => cteNames(tokenize(sql));
+
 /** Whether two tokens touch, as the parts of `my-project.dataset.table` do. */
 const touch = (a: Token | undefined, b: Token | undefined) => !!a && !!b && a.end === b.start;
 
@@ -276,8 +279,8 @@ export function recent(field: string, dataType: string | null, unit: string | nu
   return null;
 }
 
-/** A name for a table in the SQL: the last part of its Key, as a CTE is named after it. */
-const cteName = (key: string) => {
+/** A name for a table in the SQL: the last part of its Key, as a CTE, and a Source CTE, is named after it. */
+export const cteName = (key: string) => {
   const name = (key.split('.').at(-1) ?? 'resource').replace(/[^A-Za-z0-9_]/g, '_');
   return /^[A-Za-z_]/.test(name) ? name : `t_${name}`;
 };
@@ -420,6 +423,21 @@ export function namesIn(sql: string, fields: readonly string[]): string[] {
 
 /** Words that may follow a table where a `where` can still go in between. */
 const BEFORE_WHERE = new Set(['group', 'having', 'qualify', 'window', 'order', 'limit', 'union', 'intersect', 'except']);
+
+/** Whether a table named in the SQL, ending at `end`, has an alias after it. */
+export function aliased(sql: string, end: number): boolean {
+  const after = tokenize(sql).filter((token) => token.start >= end);
+  return (is(after[0], 'as') && isName(after[1])) || (isName(after[0]) && !NOT_AN_ALIAS.has((after[0] as Token).text.toLowerCase()));
+}
+
+/**
+ * Whether the SQL selects every column of something: `select *`, `select distinct *`, `, *` or `alias.*`, never the `*`
+ * of `count(*)` nor a product.
+ */
+export function selectsAll(sql: string): boolean {
+  const tokens = tokenize(sql);
+  return tokens.some((token, i) => symbol(token, '*') && (is(tokens[i - 1], 'select', 'distinct', 'all') || symbol(tokens[i - 1], ',') || symbol(tokens[i - 1], '.')));
+}
 
 /**
  * The SQL with a filter added where it reads this table (DEC-SR-35, "Add the filter"): into the `where`

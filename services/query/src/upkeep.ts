@@ -7,6 +7,7 @@ import { valuesFor } from './lens-api.js';
 import type { Lens, Lenses } from './lenses.js';
 import { bind, type Parameter } from './parameters.js';
 import type { Queries, Query } from './queries.js';
+import { assemble, shapeCte, sourcesRead } from './sources.js';
 import { forBigQuery, type ReadAs } from './sql.js';
 
 /** What no longer exists, before Data Hub dates it. */
@@ -115,6 +116,20 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
     }
   }
 
+  /**
+   * The SQL a Lens is checked with without a User (FR-SR-52): with Source CTEs, their shape before its SQL, the tables
+   * and fields they read, by the full names of the tables as catalogue gives them to query itself; before them, through
+   * the visible fields of its Resources (TR-SR-53).
+   */
+  async function lensSql(found: Lens): Promise<string> {
+    if (!found.sources) return readThrough(found.sql, found.resources);
+    const asked = sourcesRead(found.sql, found.sources);
+    const tables = await Promise.all(asked.map(async (ask) => (catalogue.hiddenFields ? ((await catalogue.hiddenFields(ask.resource))?.fullName ?? null) : null)));
+    const shapes = asked.map((ask, index) => shapeCte(ask, tables[index] ?? found.resources.find((resource) => resource.id === ask.resource)?.key ?? ''));
+    // Through the visible fields of its Resources, as every Lens reads them whoever runs it (DEC-RC-50).
+    return readThrough(assemble(found.sql, shapes).sql, found.resources);
+  }
+
   /** A dry run of the SQL a query kept at its last Pre-flight that passed, through the visible fields where its User reads so (TR-SR-53). */
   async function checkOf(found: Query): Promise<DryOutcome> {
     if (!found.checkSql) return { works: true };
@@ -185,7 +200,7 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
     await eachAtOnce(reading, async (found) => {
       outcome.checked += 1;
       try {
-        const dry = await dryRun(await readThrough(found.sql, found.resources), valuesFor(found, undefined) as Parameter[]);
+        const dry = await dryRun(await lensSql(found), valuesFor(found, undefined) as Parameter[]);
         if (dry.works && found.broken) {
           await lens(found, null, log);
           outcome.works += 1;
@@ -210,6 +225,7 @@ export function createUpkeep(deps: { queries: Queries; lenses: Lenses; catalogue
   return {
     dryRun,
     readThrough,
+    lensSql,
     checkOf,
     query,
     lens,

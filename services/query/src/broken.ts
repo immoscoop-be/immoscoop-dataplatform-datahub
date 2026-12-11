@@ -19,13 +19,18 @@ export function missingOf(message: string): Omit<Missing, 'since'> | null {
   return null;
 }
 
-/** What a Pre-flight says is missing, when BigQuery refused it for a table or a column it did not find. */
+/**
+ * What a Pre-flight says is missing, when BigQuery refused it for a table or a column it did not find; or, before
+ * Clearance, a field a Source CTE asks that is no longer there for whoever runs, hidden or gone, as for everyone
+ * (DEC-SR-56). After Clearance, a field short for one runner is theirs alone (FR-SR-83): no reason to call it Broken.
+ */
 export function missingIn(preflight: Preflight): Omit<Missing, 'since'> | null {
   for (const problem of preflight.problems) {
     if (problem.kind === 'invalid') {
       const missing = missingOf(problem.message);
       if (missing) return missing;
     }
+    if (problem.kind === 'clearance' && !problem.started && problem.reason === 'unknownField' && problem.field) return { kind: 'column', name: problem.field };
   }
   return null;
 }

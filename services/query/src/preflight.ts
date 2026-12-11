@@ -1,9 +1,13 @@
+import type { Form, GrantForm } from '@datahub/contracts/clearance';
+import type { QueryParameter } from '@datahub/contracts/row-filter';
+import { HASH_KEY_PARAMETER } from '@datahub/contracts/source-cte';
 import { type BigQuery, BigQueryRefused } from './bigquery.js';
 import { asLens, type QueryResource } from './catalogue.js';
 import type { NamedResource, ResultColumn } from './database.js';
 import { bind, kindFor, type Parameter, type ParameterKind } from './parameters.js';
 import { bigQueryTable } from './outside.js';
 import type { KnownTable } from './registry.js';
+import { type Assembled, assemble, clashes, inUserLines, readingSources, type ResourceSource, type SourceAsk, sourcesRead, type WrittenSources, writeSources } from './sources.js';
 import { comparedWith, filtersOn, forBigQuery, names, namesIn, recent, tablesOf, throughSubquery, withFilter } from './sql.js';
 
 /**
@@ -39,7 +43,27 @@ export type Problem =
   /** BigQuery refused it, in its own words. */
   | { kind: 'invalid'; message: string }
   /** It reads more than one run of this User may, and their Permission group sends nothing to the Data Team (`runs.ranges`). */
-  | { kind: 'tooLarge'; bytes: number; limit: number };
+  | { kind: 'tooLarge'; bytes: number; limit: number }
+  /** A Resource named by its Key, where its SQL reads its Source CTE by name (DEC-SR-51), with the SQL that does. */
+  | { kind: 'key'; name: string; source: string; start: number | null; end: number | null; fix: string }
+  /**
+   * A Source CTE asks more than whoever runs gets now (FR-SR-83, DEC-SR-53): the field, what it asks and what they get,
+   * never the Clearance that holds them back. `unknownField` is a field they are not offered at all; `totals` totals no
+   * line in totals of theirs allows; `name` a name that is no SQL name.
+   */
+  | {
+      kind: 'clearance';
+      resource: Pick<NamedResource, 'id' | 'displayName'>;
+      source: string;
+      reason: 'field' | 'unknownField' | 'totals' | 'name';
+      field: string | null;
+      asked: GrantForm | null;
+      gets: Form | null;
+      /** Whether Clearance started for its Collection; before, a field not there is hidden or gone, as for everyone (DEC-SR-56). */
+      started: boolean;
+    }
+  /** A CTE of its SQL named as one of its Source CTEs, which BigQuery would refuse. */
+  | { kind: 'sourceName'; name: string };
 
 /** No filter on the partition column of a Resource that does not require one: it runs, warned (FR-SR-40). */
 export interface Warning {
@@ -94,6 +118,60 @@ export function fullNameOf(written: string, project: string): string {
 export function keyOf(written: string, project: string): string {
   const name = written.replace(/`/g, '').toLowerCase();
   return name.split('.').length === 2 ? `${project.toLowerCase()}.${name}` : name;
+}
+
+/**
+ * What the Source CTEs of a query bring to its Pre-flight (FR-SR-79, FR-SR-83): what it asks of each Resource, what the
+ * User who runs gets of each, from catalogue, and the key of the hashes.
+ */
+export interface Sourced {
+  asks: readonly SourceAsk[];
+  facts: ReadonlyMap<string, ResourceSource | null>;
+  /** The key of the hashes (DEC-PL-34); null where Data Hub has none, so that a Source CTE that hashes does not run. */
+  hashKey: () => Promise<string | null>;
+}
+
+/** The SQL BigQuery gets for a Pre-flight that reads Source CTEs, and what it asks: kept with the Pre-flight, never sent to the web app. */
+export interface Sent extends Assembled {
+  parameters: QueryParameter[];
+  /** The key of the hashes as a parameter, apart from the others, so that it is never shown nor kept. */
+  hashKey: QueryParameter | null;
+  /** The Source CTEs its SQL reads, as the run keeps them (FR-SR-87). */
+  asked: SourceAsk[];
+  /** Each Source CTE as written, and the parameters of them alone. */
+  written: { name: string; sql: string }[];
+  sourceParameters: QueryParameter[];
+}
+
+/** The SQL each Pre-flight that reads Source CTEs sends to BigQuery: with it, never in it, so that it never reaches a reply. */
+export const sentOf = new WeakMap<Preflight, Sent>();
+
+/** The parameters to run what was sent with, the key of the hashes among them. */
+export const sentParameters = (sent: Sent): QueryParameter[] => [...sent.parameters, ...(sent.hashKey ? [sent.hashKey] : [])];
+
+/**
+ * What keeps Source CTEs from running for whoever runs, as problems of a Pre-flight (FR-SR-83): the field, what it asks
+ * and what they get now, never the Clearance that holds them back.
+ */
+export function problemsOfSources(
+  short: WrittenSources['problems'],
+  named: (id: string) => Pick<NamedResource, 'id' | 'displayName'> | undefined,
+  startedFor: (id: string) => boolean = () => true,
+): Problem[] {
+  return short.flatMap(({ source, problems }) => {
+    const found = named(source.resource);
+    const resource = { id: source.resource, displayName: found?.displayName ?? source.name };
+    const started = startedFor(source.resource);
+    return problems.map((problem): Problem => {
+      if (problem.problem === 'unwritable') return { kind: 'invalid', message: `Data Hub cannot write the Source CTE ${source.name}: ${problem.message}` };
+      if (problem.problem === 'field') return { kind: 'clearance', resource, source: source.name, reason: 'field', field: problem.field, asked: problem.asked, gets: problem.gets, started };
+      if (problem.problem === 'unknownField') {
+        return { kind: 'clearance', resource, source: source.name, reason: 'unknownField', field: problem.field, asked: source.fields.find((one) => one.field === problem.field)?.form ?? null, gets: 'none', started };
+      }
+      if (problem.problem === 'totals') return { kind: 'clearance', resource, source: source.name, reason: 'totals', field: null, asked: null, gets: null, started };
+      return { kind: 'clearance', resource, source: source.name, reason: 'name', field: problem.name, asked: null, gets: null, started };
+    });
+  });
 }
 
 /** A Resource of a query: as catalogue gives it to this User, or null when they may not see it. */
@@ -157,12 +235,16 @@ export function createBeneath(bigquery: BigQuery, ttl = 10 * 60_000, now: () => 
   };
 }
 
-/** The SQL with a filter on the recent partitions of this Resource, where Data Hub can tell where it goes. */
-function fixFor(sql: string, resource: QueryResource, project: string): string | null {
+/**
+ * The SQL with a filter on the recent partitions of this Resource, where Data Hub can tell where it goes: where it reads
+ * its Source CTE, for SQL that reads Source CTEs.
+ */
+function fixFor(sql: string, resource: QueryResource, project: string, asks?: readonly SourceAsk[]): string | null {
   if (!resource.partition) return null;
   const { field, unit } = resource.partition;
   const filter = recent(field, resource.fields.find((candidate) => candidate.name === field)?.dataType ?? null, unit);
-  return filter ? withFilter(sql, (name) => names(name, resource.key, project), filter) : null;
+  const source = asks?.find((ask) => ask.resource === resource.id)?.name.toLowerCase();
+  return filter ? withFilter(sql, (name) => (source ? name.toLowerCase() === source : names(name, resource.key, project)), filter) : null;
 }
 
 /**
@@ -182,16 +264,18 @@ export async function preflight(
     thresholds: Thresholds;
     /** For a power user, which tables Data Hub knows besides its Resources (FR-SR-56); absent for anyone else. */
     known?: (keys: string[]) => Promise<KnownTable[]>;
+    /** Its Source CTEs, for a query that reads them (FR-SR-79); absent for a query of before, a Preview and an EDA-Probe. */
+    sources?: Sourced;
   },
   parameters: readonly Parameter[] = [],
 ): Promise<Preflight> {
-  const { bigquery, beneath, project, thresholds, known } = context;
+  const { bigquery, beneath, project, thresholds, known, sources } = context;
   const bound = bind(sql, parameters);
   // The tables outside Data Hub it reads, shown next to its Resources also while something else keeps it from running.
   const outside = new Map<string, KnownTable>();
-  const done = (fields: Partial<Preflight>): Preflight => {
+  const done = (fields: Partial<Preflight>, sent?: Sent): Preflight => {
     const problems = fields.problems ?? [];
-    return {
+    const checked: Preflight = {
       bytes: null,
       range: null,
       partitions: null,
@@ -206,6 +290,8 @@ export async function preflight(
       unused: bound.unused,
       runnable: problems.length === 0 && fields.range !== undefined && fields.range !== null,
     };
+    if (sent) sentOf.set(checked, sent);
+    return checked;
   };
   if (sql.trim() === '') return done({ problems: [{ kind: 'empty' }] });
 
@@ -222,13 +308,19 @@ export async function preflight(
   }
 
   // Every table named in the SQL is one of its Resources; a table function never is. A table in a function
-  // of a Parameter stands where its @name is.
+  // of a Parameter stands where its @name is. SQL that reads Source CTEs reads its Resources by their names, never by
+  // their Keys (DEC-SR-51).
   const { tables, functions } = tablesOf(bound.sql);
+  const sourceNames = new Set((sources?.asks ?? []).map((ask) => ask.name.toLowerCase()));
   const read = new Set<QueryResource>();
   const others: typeof tables = [];
   for (const table of [...tables, ...functions]) {
+    if (sources && !functions.includes(table) && sourceNames.has(table.name.toLowerCase())) continue;
     const resource = functions.includes(table) ? undefined : visible.find((candidate) => names(table.name, candidate.key, project));
-    if (resource) read.add(resource);
+    const ask = sources && resource ? sources.asks.find((candidate) => candidate.resource === resource.id) : undefined;
+    if (sources && resource && ask) {
+      problems.push({ kind: 'key', name: table.name, source: ask.name, start: bound.original(table.start, 'start'), end: bound.original(table.end, 'end'), fix: readingSources(sql, [{ key: resource.key, name: ask.name }], project) });
+    } else if (resource) read.add(resource);
     else if (known && !functions.includes(table)) others.push(table);
     else problems.push({ kind: 'outside', name: table.name, start: bound.original(table.start, 'start'), end: bound.original(table.end, 'end') });
   }
@@ -265,28 +357,62 @@ export async function preflight(
       }
     }
   }
+
+  // The Source CTEs it reads, each checked for whoever runs before anything runs (FR-SR-83, DEC-SR-52): one that asks
+  // more than they get now names the field and the form they get, and nothing runs.
+  let sent: Sent | undefined;
+  if (sources) {
+    for (const name of clashes(bound.sql, sources.asks)) problems.push({ kind: 'sourceName', name });
+    const asked = sourcesRead(bound.sql, sources.asks);
+    for (const ask of asked) {
+      const resource = visible.find((candidate) => candidate.id === ask.resource);
+      if (resource) read.add(resource);
+      if (resource && !sources.facts.get(ask.resource)) problems.push({ kind: 'notVisible', resource: { id: resource.id, displayName: resource.displayName } });
+    }
+    const written = writeSources(asked, (id) => sources.facts.get(id));
+    problems.push(
+      ...problemsOfSources(
+        written.problems,
+        (id) => resources.find((entry) => entry.named.id === id)?.named,
+        (id) => sources.facts.get(id)?.started ?? true,
+      ),
+    );
+    if (problems.length > 0) return done({ problems });
+    let hashKey: QueryParameter | null = null;
+    if (written.hashes) {
+      const key = await sources.hashKey();
+      if (!key) return done({ problems: [{ kind: 'invalid', message: 'Data Hub cannot hash a field right now, as it has no key for its hashes: ask the Data Team.' }] });
+      hashKey = { name: HASH_KEY_PARAMETER, parameterType: { type: 'STRING' }, parameterValue: { value: key } };
+    }
+    // The SQL of the User as they wrote it, a table outside Data Hub by its full name in its own case (FR-SR-56).
+    const assembled = assemble(forBigQuery(bound.sql, [...outside.values()], project), written.ctes);
+    sent = { ...assembled, parameters: [...bound.parameters, ...written.parameters], hashKey, asked, written: written.ctes, sourceParameters: written.parameters };
+  }
   if (problems.length > 0) return done({ problems });
+  const finish = (fields: Partial<Preflight>) => done(fields, sent);
 
   // BigQuery gets each Resource, and each table outside Data Hub, by its full name in its own case, however it is written
   // (DEC-SR-44); a Resource this User, or a Lens, reads through its visible fields, as a subquery of them (TR-SR-53).
+  // SQL that reads Source CTEs gets them first, and its places in a message of BigQuery are on the lines of the User (FR-SR-86).
   const resolved = [...read, ...outside.values()];
+  const dryRunOf = (text: string, values: QueryParameter[]) => (sent ? bigquery.dryRun(text, [...values, ...(sent.hashKey ? [sent.hashKey] : [])]) : bigquery.dryRun(text, values));
   let dry: Awaited<ReturnType<BigQuery['dryRun']>>;
   try {
-    dry = await bigquery.dryRun(forBigQuery(bound.sql, resolved, project), bound.parameters);
+    dry = sent ? await dryRunOf(sent.sql, sent.parameters) : await bigquery.dryRun(forBigQuery(bound.sql, resolved, project), bound.parameters);
   } catch (error) {
     if (!(error instanceof BigQueryRefused)) throw error;
     const required = REQUIRES_FILTER.exec(error.message);
     const column = required?.[1]?.split(',')[0]?.trim();
     const resource = column ? [...read].find((candidate) => candidate.partition?.field === column) : undefined;
-    return done({
+    return finish({
       problems: [
         resource && column
-          ? { kind: 'filterRequired', resource: { id: resource.id, displayName: resource.displayName }, column, fix: fixFor(sql, resource, project) }
-          : { kind: 'invalid', message: error.message },
+          ? { kind: 'filterRequired', resource: { id: resource.id, displayName: resource.displayName }, column, fix: fixFor(sql, resource, project, sources?.asks) }
+          : { kind: 'invalid', message: sent ? inUserLines(error.message, sent) : error.message },
       ],
     });
   }
-  if (dry.statementType !== 'SELECT') return done({ problems: [{ kind: 'notSelect', statementType: dry.statementType }] });
+  if (dry.statementType !== 'SELECT') return finish({ problems: [{ kind: 'notSelect', statementType: dry.statementType }] });
 
   // And again by what BigQuery reads: only its Resources and the tables outside Data Hub it may read, or the tables beneath them.
   // What BigQuery will not tell about a table beneath keeps the query from running, as a problem of the Pre-flight (EC-SR-05).
@@ -295,22 +421,31 @@ export async function preflight(
     below = await Promise.all([...read, ...outside.values()].map((table) => beneath(table)));
   } catch (error) {
     if (!(error instanceof BigQueryRefused)) throw error;
-    return done({ problems: [{ kind: 'invalid', message: `Data Hub cannot tell which tables this query reads beneath the tables it names: ${error.message}` }] });
+    return finish({ problems: [{ kind: 'invalid', message: `Data Hub cannot tell which tables this query reads beneath the tables it names: ${error.message}` }] });
   }
   const allowed = new Set(below.flat().map((table) => table.toLowerCase()));
   for (const table of dry.referencedTables) {
     if (!allowed.has(table.toLowerCase())) problems.push({ kind: 'outside', name: table, start: null, end: null });
   }
 
+  // A Source CTE filters on its partition column where its Filter does, or the SQL of the User does on the field it reads.
   const warnings: Warning[] = [];
   for (const resource of read) {
-    if (!resource.partition || filtersOn(sql, resource.partition.field)) continue;
+    if (!resource.partition) continue;
+    const ask = sent?.asked.find((candidate) => candidate.resource === resource.id);
+    if (filtersOn(sql, resource.partition.field) || ask?.rows.some((condition) => condition.field === resource.partition?.field)) continue;
     const named = { id: resource.id, displayName: resource.displayName };
-    const fix = fixFor(sql, resource, project);
+    const fix = fixFor(sql, resource, project, sources?.asks);
     if (resource.partitionFilter === 'none') {
       // What it would read with the filter: one more dry run, which costs nothing.
       const filtered = fix ? bind(fix, parameters) : null;
-      const bytesWithFilter = filtered ? await bigquery.dryRun(forBigQuery(filtered.sql, resolved, project), filtered.parameters).then((dryRun) => dryRun.bytes, () => null) : null;
+      const again = filtered && sent ? assemble(forBigQuery(filtered.sql, [...outside.values()], project), sent.written) : null;
+      const bytesWithFilter = filtered
+        ? await (again && sent ? dryRunOf(again.sql, [...filtered.parameters, ...sent.sourceParameters]) : bigquery.dryRun(forBigQuery(filtered.sql, resolved, project), filtered.parameters)).then(
+            (dryRun) => dryRun.bytes,
+            () => null,
+          )
+        : null;
       warnings.push({ kind: 'noPartitionFilter', resource: named, column: resource.partition.field, fix, bytesWithFilter });
     }
     else problems.push({ kind: 'filterRequired', resource: named, column: resource.partition.field, fix });
@@ -320,19 +455,29 @@ export async function preflight(
   if (range === 'request' && thresholds.above === 'refuse') problems.push({ kind: 'tooLarge', bytes: dry.bytes, limit: thresholds.request });
 
   // The Owner Unit and the Data Team read the table itself; whether it also runs through the visible fields, as a Lens
-  // reads it whoever runs it, is one more dry run, which costs nothing (TR-SR-53, DEC-RC-50).
-  const seen = [...read].filter((resource) => resource.hasHiddenFields && !resource.through);
+  // reads it whoever runs it, is one more dry run, which costs nothing (TR-SR-53, DEC-RC-50). With Source CTEs, it is
+  // whether one of them asks a Hidden Field.
   let hiddenFields: string[] = [];
   let lensable = true;
-  if (seen.length > 0) {
-    const asLensReads = resolved.map((table) => (seen.includes(table as QueryResource) ? asLens(table as QueryResource) : table));
-    try {
-      await bigquery.dryRun(forBigQuery(bound.sql, asLensReads, project), bound.parameters);
-    } catch (error) {
-      if (!(error instanceof BigQueryRefused)) throw error;
-      lensable = false;
-      hiddenFields = namesIn(sql, seen.flatMap((resource) => resource.fields.filter((field) => field.hidden).map((field) => field.name)));
+  if (sent) {
+    hiddenFields = sent.asked.flatMap((ask) => {
+      const hidden = new Set(visible.find((candidate) => candidate.id === ask.resource)?.fields.filter((field) => field.hidden).map((field) => field.name) ?? []);
+      return [...ask.fields.map((one) => one.field), ...(ask.totals ? [...ask.totals.groupBy, ...ask.totals.measures.map((one) => one.field)] : [])].filter((field) => hidden.has(field));
+    });
+    hiddenFields = [...new Set(hiddenFields)];
+    lensable = hiddenFields.length === 0;
+  } else {
+    const seen = [...read].filter((resource) => resource.hasHiddenFields && !resource.through);
+    if (seen.length > 0) {
+      const asLensReads = resolved.map((table) => (seen.includes(table as QueryResource) ? asLens(table as QueryResource) : table));
+      try {
+        await bigquery.dryRun(forBigQuery(bound.sql, asLensReads, project), bound.parameters);
+      } catch (error) {
+        if (!(error instanceof BigQueryRefused)) throw error;
+        lensable = false;
+        hiddenFields = namesIn(sql, seen.flatMap((resource) => resource.fields.filter((field) => field.hidden).map((field) => field.name)));
+      }
     }
   }
-  return done({ bytes: dry.bytes, range, partitions: dry.partitions, problems, warnings, columns: dry.columns ?? [], hiddenFields, lensable });
+  return finish({ bytes: dry.bytes, range, partitions: dry.partitions, problems, warnings, columns: dry.columns ?? [], hiddenFields, lensable });
 }

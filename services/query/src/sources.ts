@@ -1,0 +1,349 @@
+import type { Form, GrantForm, MeasureKind, Sight } from '@datahub/contracts/clearance';
+import { columnName, type FilterField, parseStored, type QueryParameter } from '@datahub/contracts/row-filter';
+import { type AskProblem, checkAsk, type ClassificationLook, type FieldAsk, type MeasureAsk, type SourceAsk, writeSourceCte } from '@datahub/contracts/source-cte';
+import { aliased, cteName, ctesIn, names, namesIn, recent, selectsAll, tablesOf, tokenize } from './sql.js';
+
+export type { SourceAsk } from '@datahub/contracts/source-cte';
+
+/**
+ * Source CTEs in query (FR-SR-79, FR-SR-83, FR-SR-85, FR-SR-86, DEC-SR-55, TR-SR-56): what a query asks of each of its
+ * Resources is kept with it; before every Pre-flight and run Data Hub checks it for whoever runs, writes the Source
+ * CTEs from their Sight, and sends them to BigQuery before the SQL of the query, whose line 1 stays the User's line 1.
+ */
+
+/** A Resource as catalogue gives it to write its Source CTE for one runner (TR-SR-56). */
+export interface ResourceSource {
+  resource: string;
+  key: string;
+  /** The full name of its table in its own case. */
+  fullName: string;
+  collectionId: string | null;
+  /** Whether Clearance started for its Collection; before, the Sight is what a colleague sees today (DEC-SR-56). */
+  started: boolean;
+  /** The fields offered to the runner, with their types in BigQuery; a field Not Offered is not there. */
+  fields: FilterField[];
+  sight: Sight;
+  /** Before Clearance, the Hidden Fields in its Sight, for its Owner Unit and the Data Team; a Lens reads none (DEC-RC-50). */
+  hidden: string[];
+  classifications: ClassificationLook[];
+}
+
+/** The prefix of the parameters Data Hub writes into Source CTEs; a Parameter of a query never starts with it. */
+export const SOURCE_PARAMETER_PREFIX = '_dh';
+
+const PLAIN = /^[A-Za-z_][A-Za-z0-9_]{0,299}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GRANT_FORMS: readonly GrantForm[] = ['view', 'masked', 'hashed'];
+const MEASURE_KINDS: readonly MeasureKind[] = ['count', 'countDistinct', 'sum', 'average'];
+const MEASURE_SQL: Readonly<Record<MeasureKind, (column: string) => string>> = {
+  count: (column) => `count(${column})`,
+  countDistinct: (column) => `count(distinct ${column})`,
+  sum: (column) => `sum(${column})`,
+  average: (column) => `avg(${column})`,
+};
+
+/** A name not taken yet, lowercase in `taken`: the name itself, else with `_2`, `_3` and so on; it is taken then. */
+function freeName(base: string, taken: Set<string>): string {
+  let name = base;
+  for (let n = 2; taken.has(name.toLowerCase()); n += 1) name = `${base}_${n}`;
+  taken.add(name.toLowerCase());
+  return name;
+}
+
+/** A Resource as a Source CTE is made for it: its fields as the User sees them, and its partition column. */
+export interface SourceResource {
+  id: string;
+  key: string;
+  fields: readonly string[];
+  partition: string | null;
+}
+
+/**
+ * The fields the SQL reads of a Resource: each it names, or all of them where it selects `*` (DEC-SR-55). Never none,
+ * as a Source CTE reads at least one: its partition column, else its first field.
+ */
+function fieldsRead(sql: string, resource: Pick<SourceResource, 'fields' | 'partition'>, all: boolean): string[] {
+  const read = all ? [...resource.fields] : namesIn(sql, resource.fields);
+  if (read.length > 0) return read;
+  const fallback = resource.partition && resource.fields.includes(resource.partition) ? resource.partition : resource.fields[0];
+  return fallback ? [fallback] : [];
+}
+
+/** A new Source CTE for a Resource of a query, with the fields its SQL reads, each as it is. */
+export function newSource(sql: string, resource: SourceResource, taken: Set<string>): SourceAsk {
+  return { name: freeName(cteName(resource.key), taken), resource: resource.id, rows: [], fields: fieldsRead(sql, resource, selectsAll(sql)).map((field) => ({ field, form: 'view' })) };
+}
+
+/** The names already taken in a query: its own CTEs and its Source CTEs, lowercase. */
+export const takenNames = (sql: string, sources: readonly SourceAsk[]): Set<string> => new Set([...ctesIn(sql), ...sources.map((source) => source.name.toLowerCase())]);
+
+/**
+ * A query of before Source CTEs, turned into one that reads them (DEC-SR-55): every table that names one of its
+ * Resources reads its Source CTE instead, named after the table, with the alias the table had or, without one, the last
+ * part of its name, so that `table.column` reads as before. Each Source CTE reads the fields the SQL reads of it, each as
+ * it is, on every row: a filter of before stays in the SQL, as SQL, as the Row filter cannot say a day counted from today
+ * nor a Parameter yet (FR-SR-81). A CTE Data Hub wrote for a Resource stays in the SQL, reading the Source CTE.
+ */
+export function convert(sql: string, resources: readonly SourceResource[], project: string): { sql: string; sources: SourceAsk[] } {
+  const taken = ctesIn(sql);
+  const named = resources.map((resource) => ({ resource, name: freeName(cteName(resource.key), taken) }));
+  const converted = readingSources(sql, named.map(({ resource, name }) => ({ key: resource.key, name })), project);
+  const all = selectsAll(converted);
+  return {
+    sql: converted,
+    sources: named.map(({ resource, name }) => ({ name, resource: resource.id, rows: [], fields: fieldsRead(converted, resource, all).map((field) => ({ field, form: 'view' as const })) })),
+  };
+}
+
+/**
+ * The SQL with every table that names one of these Keys reading its Source CTE instead: with the alias the table had or,
+ * without one, the last part of its name, so that `table.column` reads as before.
+ */
+export function readingSources(sql: string, sources: readonly { key: string; name: string }[], project: string): string {
+  return tablesOf(sql)
+    .tables.flatMap((table) => {
+      const found = sources.find((source) => names(table.name, source.key, project));
+      if (!found) return [];
+      const last = table.name.split('.').at(-1) as string;
+      const alias = aliased(sql, table.end) || last.toLowerCase() === found.name.toLowerCase() ? '' : ` ${columnName(last)}`;
+      return [{ table, text: `${found.name}${alias}` }];
+    })
+    .toSorted((a, b) => b.table.start - a.table.start)
+    .reduce((text, { table, text: written }) => `${text.slice(0, table.start)}${written}${text.slice(table.end)}`, sql);
+}
+
+/**
+ * The SQL a new query starts with (FR-SR-46, FR-SR-79): the fields of its first Resource from its Source CTE, with a
+ * filter on its recent partitions where it has them, as SQL until the Filter of a Source CTE can say a day counted from
+ * today (FR-SR-81).
+ */
+export function sourceTemplate(first: { name: string; fields: readonly { name: string; dataType: string | null }[]; partition: { field: string; unit: string | null } | null } | undefined, more: boolean): string {
+  if (!first) return '';
+  const fields = more || first.fields.length === 0 ? ['*'] : first.fields.map((field) => field.name);
+  const partitionType = first.partition ? (first.fields.find((field) => field.name === first.partition?.field)?.dataType ?? null) : null;
+  const filter = first.partition ? recent(first.partition.field, partitionType, first.partition.unit) : null;
+  return [`select ${fields.join(',\n       ')}`, `from ${first.name}`, ...(filter ? [`where ${filter}`] : [])].join('\n') + '\n';
+}
+
+/**
+ * The Source CTEs again after the SQL changed, while their User does not choose them field by field yet: each reads the
+ * fields the SQL reads of it now, a field it already read in the form it asked, a new one as it is. A Source CTE in
+ * totals, and one of a Resource the User no longer sees, stay as they are.
+ */
+export function derive(sql: string, sources: readonly SourceAsk[], resourceOf: (id: string) => Pick<SourceResource, 'fields' | 'partition'> | undefined): SourceAsk[] {
+  const all = selectsAll(sql);
+  return sources.map((source) => {
+    const resource = resourceOf(source.resource);
+    if (!resource || source.totals) return source;
+    const forms = new Map(source.fields.map((field) => [field.field, field.form]));
+    return { ...source, fields: fieldsRead(sql, resource, all).map((field) => ({ field, form: forms.get(field) ?? 'view' })) };
+  });
+}
+
+/** The Source CTEs the SQL reads: those it names in the place of a table. One it does not read is not written. */
+export function sourcesRead(sql: string, sources: readonly SourceAsk[]): SourceAsk[] {
+  const read = new Set(
+    tablesOf(sql)
+      .tables.filter((table) => !table.name.includes('.'))
+      .map((table) => table.name.toLowerCase()),
+  );
+  return sources.filter((source) => read.has(source.name.toLowerCase()));
+}
+
+/** A CTE of the SQL itself named as one of its Source CTEs: BigQuery would refuse the two. */
+export function clashes(sql: string, sources: readonly SourceAsk[]): string[] {
+  const own = ctesIn(sql);
+  return sources.filter((source) => own.has(source.name.toLowerCase())).map((source) => source.name);
+}
+
+/** Why a Source CTE cannot be written for whoever runs: what it asks beyond their Sight, or what Data Hub cannot write. */
+export type SourceProblem = AskProblem | { problem: 'unwritable'; message: string };
+
+export interface WrittenSources {
+  ctes: { name: string; sql: string }[];
+  parameters: QueryParameter[];
+  /** Whether one hashes, and so needs the key of the hashes. */
+  hashes: boolean;
+  /** Per Source CTE that cannot run for whoever runs: what it asks beyond what they get. */
+  problems: { source: SourceAsk; problems: SourceProblem[] }[];
+}
+
+/**
+ * The Source CTEs for whoever runs (FR-SR-79, FR-SR-83): each checked on their Sight first; one that asks more than they
+ * get is not written, and says why. A Resource they do not see is left to the Pre-flight, which says so.
+ */
+export function writeSources(asks: readonly SourceAsk[], factsOf: (resource: string) => ResourceSource | null | undefined): WrittenSources {
+  const written: WrittenSources = { ctes: [], parameters: [], hashes: false, problems: [] };
+  asks.forEach((ask, index) => {
+    const facts = factsOf(ask.resource);
+    if (!facts) return;
+    const check = checkAsk(ask, facts.sight);
+    if (!check.runs) {
+      written.problems.push({ source: ask, problems: check.problems });
+      return;
+    }
+    try {
+      const cte = writeSourceCte({
+        ask,
+        sight: facts.sight,
+        key: facts.fullName,
+        fields: facts.fields,
+        classifications: facts.classifications,
+        collection: facts.collectionId ?? '',
+        prefix: `${SOURCE_PARAMETER_PREFIX}${index + 1}`,
+      });
+      written.ctes.push({ name: ask.name, sql: cte.sql });
+      written.parameters.push(...cte.parameters);
+      written.hashes ||= cte.hashes;
+    } catch (error) {
+      written.problems.push({ source: ask, problems: [{ problem: 'unwritable', message: error instanceof Error ? error.message : String(error) }] });
+    }
+  });
+  return written;
+}
+
+/**
+ * A Source CTE as a check without a runner writes it (FR-SR-52): its fields from its table, in the type its form gives
+ * them, every row. It tells whether the tables and fields it reads are still there, never what anyone may read.
+ */
+export function shapeCte(ask: SourceAsk, fullName: string): { name: string; sql: string } {
+  const select = ask.totals
+    ? [...ask.totals.groupBy.map(columnName), ...ask.totals.measures.map((one) => `${MEASURE_SQL[one.measure](columnName(one.field))} as ${columnName(one.as)}`)]
+    : ask.fields.map((one) => (one.form === 'view' ? columnName(one.field) : `cast(${columnName(one.field)} as string) as ${columnName(one.field)}`));
+  const group = ask.totals && ask.totals.groupBy.length > 0 ? `\n  group by ${ask.totals.groupBy.map(columnName).join(', ')}` : '';
+  return { name: ask.name, sql: `${ask.name} as (\n  select\n    ${select.join(',\n    ')}\n  from \`${fullName.replace(/[`\\]/g, '')}\`${group}\n)` };
+}
+
+/** The first line of what Data Hub sends before the SQL of the query (FR-SR-85). */
+export const WRITTEN_BY_DATA_HUB = '-- Written by Data Hub from the Source CTEs of the query, read only';
+/** The line before the SQL of the query. */
+export const YOUR_SQL = '-- Your SQL';
+
+/** The SQL BigQuery gets: the Source CTEs, then the SQL of the query, and where each is. */
+export interface Assembled {
+  sql: string;
+  /** How many lines come before line 1 of the User: BigQuery's line less this is theirs (FR-SR-86). */
+  offset: number;
+  /** The lines of each Source CTE, as BigQuery counts them. */
+  ctes: { name: string; from: number; to: number }[];
+}
+
+/**
+ * The Source CTEs before the SQL of the query (FR-SR-79, FR-SR-85): one `with`, then the SQL as its User wrote it, on
+ * lines of its own. SQL that starts with its own `with` goes on in the same one: its `with` (and `recursive`) becomes
+ * spaces, so that every line and column of the User stays where it was, and `recursive` moves to the top.
+ */
+export function assemble(sql: string, ctes: readonly { name: string; sql: string }[]): Assembled {
+  if (ctes.length === 0) return { sql, offset: 0, ctes: [] };
+  const tokens = tokenize(sql);
+  const first = tokens[0];
+  let rest = sql;
+  let recursive = false;
+  let joiner = '\n';
+  if (first?.kind === 'word' && first.text.toLowerCase() === 'with') {
+    const second = tokens[1];
+    recursive = second?.kind === 'word' && second.text.toLowerCase() === 'recursive';
+    const end = recursive ? (second?.end ?? first.end) : first.end;
+    rest = `${sql.slice(0, first.start)}${sql.slice(first.start, end).replace(/[^\n]/g, ' ')}${sql.slice(end)}`;
+    joiner = ',\n';
+  }
+  const spans: Assembled['ctes'] = [];
+  let line = 2;
+  const parts = ctes.map((cte, index) => {
+    const text = `${index === 0 ? `with ${recursive ? 'recursive ' : ''}` : ''}${cte.sql}`;
+    const lines = text.split('\n').length;
+    spans.push({ name: cte.name, from: line, to: line + lines - 1 });
+    line += lines;
+    return text;
+  });
+  const head = `${WRITTEN_BY_DATA_HUB}\n${parts.join(',\n')}${joiner}${YOUR_SQL}\n`;
+  return { sql: `${head}${rest}`, offset: head.split('\n').length - 1, ctes: spans };
+}
+
+/**
+ * A message of BigQuery with its places on the lines of the User (FR-SR-86): `[line:column]` less the lines Data Hub
+ * wrote before; a place in a Source CTE names it instead.
+ */
+export function inUserLines(message: string, assembled: Pick<Assembled, 'offset' | 'ctes'>): string {
+  if (assembled.offset === 0) return message;
+  return message.replace(/( at )?\[(\d+):(\d+)\]/g, (_whole, at: string | undefined, line: string, column: string) => {
+    const number = Number(line);
+    if (number > assembled.offset) return `${at ?? ''}[${number - assembled.offset}:${column}]`;
+    const cte = assembled.ctes.find((span) => number >= span.from && number <= span.to);
+    return cte ? ` in the Source CTE ${cte.name}` : ' in what Data Hub writes before the SQL';
+  });
+}
+
+/** Each line BigQuery gets, with its number there and, for the SQL of the User, theirs (FR-SR-85). */
+export function numbered(assembled: Pick<Assembled, 'sql' | 'offset'>): { bigQuery: number; yours: number | null; text: string }[] {
+  return assembled.sql.split('\n').map((text, index) => ({ bigQuery: index + 1, yours: index + 1 > assembled.offset ? index + 1 - assembled.offset : null, text }));
+}
+
+type Input = Record<string, unknown>;
+const isObject = (value: unknown): value is Input => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The Source CTEs of a query as a request sends them; a string says what does not fit. */
+export function parseSources(input: unknown): SourceAsk[] | string {
+  if (!Array.isArray(input) || input.length > 10) return 'A query has at most 10 Source CTEs, as a list.';
+  const names = new Set<string>();
+  const sources: SourceAsk[] = [];
+  for (const [index, entry] of input.entries()) {
+    const at = `Source CTE ${index + 1}`;
+    if (!isObject(entry)) return `${at} is an object.`;
+    const extra = Object.keys(entry).find((key) => !['name', 'resource', 'rows', 'fields', 'totals'].includes(key));
+    if (extra) return `${at} has no field ${extra}.`;
+    if (typeof entry.name !== 'string' || !PLAIN.test(entry.name)) return `${at}: its name is an SQL name, a letter or _, then letters, digits or _.`;
+    if (names.has(entry.name.toLowerCase())) return `${at}: the name ${entry.name} is taken.`;
+    names.add(entry.name.toLowerCase());
+    if (typeof entry.resource !== 'string' || !UUID.test(entry.resource)) return `${at}: name its Resource by its ID.`;
+    const rows = parseStored(entry.rows ?? []);
+    if (typeof rows === 'string') return `${at}: ${rows}`;
+    if (!Array.isArray(entry.fields) || entry.fields.length > 1000) return `${at}: its fields are a list.`;
+    const fields: FieldAsk[] = [];
+    for (const field of entry.fields as unknown[]) {
+      if (!isObject(field) || typeof field.field !== 'string' || field.field.length === 0 || field.field.length > 300 || !GRANT_FORMS.includes(field.form as GrantForm)) {
+        return `${at}: each field is { field, form }, its form one of ${GRANT_FORMS.join(', ')}.`;
+      }
+      if (fields.some((one) => one.field === field.field)) return `${at}: the field ${field.field} is there twice.`;
+      fields.push({ field: field.field, form: field.form as GrantForm });
+    }
+    const source: SourceAsk = { name: entry.name, resource: entry.resource.toLowerCase(), rows, fields };
+    if (entry.totals !== undefined) {
+      const totals = entry.totals;
+      if (!isObject(totals) || !Array.isArray(totals.groupBy) || !Array.isArray(totals.measures)) return `${at}: totals are { groupBy, measures }.`;
+      if (!totals.groupBy.every((field) => typeof field === 'string' && field.length > 0)) return `${at}: totals group by fields, by their names.`;
+      const measures: MeasureAsk[] = [];
+      for (const measure of totals.measures as unknown[]) {
+        if (!isObject(measure) || typeof measure.field !== 'string' || !MEASURE_KINDS.includes(measure.measure as MeasureKind) || typeof measure.as !== 'string' || !PLAIN.test(measure.as)) {
+          return `${at}: each measure is { field, measure, as }, its measure one of ${MEASURE_KINDS.join(', ')}.`;
+        }
+        measures.push({ field: measure.field, measure: measure.measure as MeasureKind, as: measure.as });
+      }
+      if (measures.length === 0) return `${at}: totals have at least one measure.`;
+      source.totals = { groupBy: totals.groupBy as string[], measures };
+    } else if (fields.length === 0) {
+      return `${at} reads at least one field.`;
+    }
+    sources.push(source);
+  }
+  return sources;
+}
+
+/** A field of a Source CTE in a form more open than the runner gets, as a Broken query says it (FR-SR-83). */
+export interface ClearanceShort {
+  field: string;
+  asked: GrantForm;
+  gets: Form;
+}
+
+/** The Source of a Resource without its Hidden Fields, as a Lens reads it whoever runs it (DEC-RC-50). */
+export function withoutHidden(source: ResourceSource): ResourceSource {
+  if (source.hidden.length === 0) return source;
+  const hidden = new Set(source.hidden);
+  return {
+    ...source,
+    fields: source.fields.filter((field) => !hidden.has(field.name)),
+    sight: { ...source.sight, fields: source.sight.fields.filter((field) => !hidden.has(field.field)) },
+    hidden: [],
+  };
+}

@@ -73,6 +73,7 @@ export const asLens = (resource: QueryResource): QueryResource =>
   resource.hasHiddenFields ? { ...resource, through: visibleColumns({ ...resource, partition: resource.partition?.field ?? null }) } : resource;
 
 import type { IdTokenSource } from '@datahub/google';
+import type { ResourceSource } from './sources.js';
 import type { Lens } from './lenses.js';
 
 /** A Request to the Data Team, on a query (MSG-QRY-01) or a Lens (MSG-LEN-01, MSG-LEN-03), as catalogue keeps it. */
@@ -104,6 +105,11 @@ export interface SeenCollection {
 export interface Catalogue {
   /** The Resource, if the User may see it; null when they may not, which catalogue answers as not found. */
   resource(id: string, authorization: string): Promise<QueryResource | null>;
+  /**
+   * What the Source CTE of a Resource is written from for the User who runs (TR-SR-56): their Sight, its fields with their
+   * types, its Key and the looks of its Classifications; null when they may not see it.
+   */
+  source(id: string, authorization: string): Promise<ResourceSource | null>;
   /** The Owner Unit of the Collection, by the fixed Google ID of the group; null when the User may not see it. */
   ownerUnit(collectionId: string, authorization: string): Promise<string | null>;
   /**
@@ -306,6 +312,19 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
         visibility,
         resources: resources.filter((resource) => resource.withdrawn !== true).map(({ id: resourceId, displayName, level }) => ({ id: resourceId, displayName, level })),
       }));
+    },
+
+    async source(id, authorization) {
+      let response: Response;
+      try {
+        response = await request(new URL(`/resources/${encodeURIComponent(id)}/source`, baseUrl), { headers: { authorization }, signal: AbortSignal.timeout(10_000) });
+      } catch (error) {
+        throw new CatalogueUnavailable('catalogue did not answer', { cause: error });
+      }
+      if (response.status === 404 || response.status === 400) return null;
+      if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for the Source CTE of a Resource`);
+      const { source } = (await response.json()) as { source: ResourceSource };
+      return { ...source, key: source.key.toLowerCase(), hidden: source.hidden ?? [] };
     },
 
     async resource(id, authorization) {
