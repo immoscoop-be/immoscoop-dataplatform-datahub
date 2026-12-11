@@ -1,6 +1,6 @@
 # Clearance
 
-**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototypes 1 and 2; prototypes 3 and 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [classification.html](classification.html), [labelling.html](labelling.html) · **Concept:** [concept.html](concept.html)
+**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototypes 1 and 2; prototype 3 drawn, to agree; prototype 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [classification.html](classification.html), [labelling.html](labelling.html), [query.html](query.html) · **Concept:** [concept.html](concept.html)
 
 Who sees which data of a Collection, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications: the answer to [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01), confidentiality and personal data. Max and Claude worked out the concept in an interview from 2026-12-08 to 2026-12-10; [concept.html](concept.html) is its version 6.1, with the model, the rules, how it is built and what is still open. The prototypes follow it, one at a time, each with screenshots:
 
@@ -10,7 +10,7 @@ Who sees which data of a Collection, and in which form, in every Preview, query,
 2. **Classifications, and labelling the fields of a Resource,** drawn on 2026-12-11: the Classifications of a Collection are the tab of prototype 1; now also
    - [classification.html](classification.html): one Classification, opened inside the tab Classifications (CL-D59);
    - [labelling.html](labelling.html): the Classification of each field on the tab Columns of a Resource, with the suggestions of Data Hub to confirm (CL-D54).
-3. A query that reads through source CTEs: the rows of its Resources above the SQL, Runnable by, errors on the right line. To come.
+3. **A query that reads through source CTEs,** drawn on 2026-12-11: [query.html](query.html), the query page with each Resource as a special line at the top of the SQL editor (CL-D63), Runnable by and Show SQL from the quick window, a query that does not run and says why, errors on the right line, and a query in totals.
 4. The smaller ones: publishing a Resource (the Clearances that reach it, the question about aggregate lines), a Lens that does not run, adding a member to a Group, Roles. To come.
 5. Check a User or application: now the tab Test of prototype 1 (CL-D41).
 
@@ -47,6 +47,12 @@ Switches of [labelling.html](labelling.html), the tab Columns of Credit lead fun
 - `?lb=suggest` (the default): the suggestions of Data Hub, before Clearance starts for Credit leads;
 - `?lb=menu`: the same, with the menu of `customer_email` open;
 - `?lb=done`: confirmed, later, with two new fields from dbt not offered yet.
+
+Switches of [query.html](query.html), a query on Credit lead funnel and Lead response time:
+- Piet, in Sales BE: `?q=closed` (the default), the lines of the Resources folded; `?q=rows`, the line of Credit lead funnel unfolded; `?q=info`, the details of `customer_email` on a hover; `?q=form`, the form of `customer_email` open; `?q=runnable`, Runnable by for Sales BE; `?q=lowered`, `customer_email` lowered to masked, and Runnable by again; `?q=move`, a condition written in the SQL; `?q=sql`, Show SQL; `?q=error`, an error on a line of yours; `?q=row-error`, an error in the source CTE of Lead response time;
+- `?q=kim`: Kim's own query, which no longer runs since she joined Externals;
+- `?q=sofie`: Sofie's query, in totals, as she sees Credit lead funnel only in totals;
+- `?quick=open`: the quick window, with Runnable by and Show SQL.
 
 
 The theme follows the system, as on every screen.
@@ -101,6 +107,8 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D26 · Checked by reading the conditions, not by counting rows.** Max: *"agree, read the conditions"*. A Lens's Parameters offer only the values the runner may see; conditions in the SQL below do not count; rows not seen at all come in as a fixed condition, "from your Clearance".
 - **CL-D27 · Only the source counts for totals.** Max: *"we only look at the source, only if it is aggregated there we take it further"*.
 - **CL-D28 · An error is shown on the line you wrote:** BigQuery's position, less the lines Data Hub put before it. An error inside a source CTE shows on its Resource's row, in words.
+- **CL-D63 · The rows of the Resources are part of the SQL editor:** each a special line at its top, folding as a CTE folds, not a block of its own above the editor. Max, on the first draft of prototype 3: *"just to be clear, in my vision, the resources-foldables are part of the query-edit screen just on top as a 'special' line"*.
+- **CL-D64 · Folded, a line of a Resource is one line;** unfolded, a slim list. The conditions read as the Row filter reads them, a sentence on one line each with words that open a list ([DEC-UX-413](../../principles.md#dec-ux-413), [DEC-UX-422](../../principles.md#dec-ux-422)), and the fields are words, not chips, whose details show on a hover. Max, on the second draft: *"closed it should be 1 line so minimize it pls"*, *"the conditions, make it a slim list we already did so somewhere it was more a 'text' with pop-outs"*, and *"once open, make it a realy slim list, I think now the layout of the fields, due to its chip-form it takes a lot of space. also same behaviour as with the fields in the query regarding the info, hover enables showing details"*.
 
 ### Meta
 
@@ -221,8 +229,30 @@ What the two pages draw, agreed by Max on 2026-12-11 (CL-D62).
   Each shows *suggested*, and why when it is personal or kept out. A notice says that Clearance starts once every Resource of the Collection is confirmed and how many are, and confirms the Resource in one go.
 - **CL-P19 · A new field from dbt arrives not offered** (CL-D11), as a field arrives hidden today ([DEC-RC-48](../../../requirements/functional/05-resource-card.md#dec-rc-48)). The head of the Resource says so, with a way to give it a Classification; the tab Columns carries the warning dot.
 
+## Prototype 3, a query through source CTEs
+
+What [query.html](query.html) draws, from CL-D21 to CL-D28, CL-D63 and CL-D64, for Max to agree. The query page of [Query](../../screens/query.html), as it is, but for what is below.
+
+- **CL-P20 · Each Resource is a special line at the top of the SQL editor** (CL-D63, CL-D64). The table stands in the gutter where a line number stands, the fold arrow where a CTE has it. Folded, it is one line: the name of the Resource (its Collection and Level on a hover), the name the SQL reads it by (`credit_lead_funnel`), and in quiet words what it reads (rows or totals, how many fields, on how many conditions), cut short with … when the line is full; a tag only for what decides who can run it stays whole: a personal field and its form, totals, a field asked above what you get, an error. Unfolded, its Fields, Filter and Aggregate, a slim list under it. The lines fold by default, as every CTE does ([DEC-UX-248](../../principles.md#dec-ux-248)); line 1 is the first line you write. The × on a line takes the Resource out of the query; Add a Resource is the last special line.
+- **CL-P21 · The line "Reads only" goes,** with its chips and round icons ([DEC-UX-249](../../principles.md#dec-ux-249)): the special lines say it. Fold the query, which was at the end of that line ([DEC-UX-429](../../principles.md#dec-ux-429)), moves into the row of the title, next to the layouts.
+- **CL-P22 · Fields: words, comma after comma,** as a select list reads, each with the dotted line of a word that explains itself. A hover shows its details in the pop-out the fields of a query have ([DEC-UX-372](../../principles.md#dec-ux-372)): its type, its descriptions, and for a personal field its Classification, the form it has for you and through which Clearance (`?q=info`). Only a field of a personal Classification carries a form after it, a word that opens a list: as is, masked and hashed, each with its example, or leave it out, the most open you may see first (CL-D24). The word *field* at the end opens every field of the Resource to tick or untick; in that list a field not cleared for you is greyed with why, and a field not offered is not there.
+- **CL-P23 · Filter: the Row filter,** one condition a line, as a sentence ([DEC-UX-413](../../principles.md#dec-ux-413)): the recent partitions first, as a new query has them today ([FR-SR-59](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-59)), then values or Parameters; the × of a condition shows on a hover. The Row filter gets two kinds of value it does not have yet: a Parameter, and a day counted from today (*90 days ago*). A Parameter says in which line's Filter it is used, where it now says on which line of the SQL.
+- **CL-P24 · A condition written in the SQL counts for nothing** in who can run it, nor in the form of a field (CL-D26). The editor marks it and offers to move it into the Filter of its Resource, where it also reads fewer rows. In the example the form of `customer_email` then reads *as is in Flanders · empty elsewhere*, as Piet's grant has a row condition.
+- **CL-P25 · Aggregate: rows or totals,** a word that opens a list. Totals adds Group by and Measures, words as the fields are, within the lists of the aggregate line, and the smallest group; for a holder of an aggregate line *rows* is greyed in the list, with why (CL-D16 to CL-D18). One quiet line says that only it makes totals, not a `count(*)` in the SQL (CL-D27), and that what the line of the Clearance does not list is not offered.
+- **CL-P26 · Runnable by** is a slide-in from the quick window (CL-D23): pick a Group, and it says how many of its members can run the query as it stands, who cannot and why, each with the Clearance that decides it, and the lowering that would let all of them run, with a button. A line says that the same holds for a Lens made from it.
+- **CL-P27 · Show SQL** is a slide-in from the quick window: the source CTEs Data Hub writes and your SQL, read only, with two columns of line numbers, BigQuery's and yours. A form with a row condition shows as its CASE (CL-D32).
+- **CL-P28 · A query that does not run says why** (CL-D25): Kim's own query asks `customer_email` as is, and since she joined Externals she gets it at most masked. A callout on top, as a Broken query has ([DEC-UX-160](../../principles.md#dec-ux-160)), the field marked on its line, Run greyed with one line in the run bar, and in the result why it did not run, each with Lower it to masked. It is not lowered for her: that would change what the query answers.
+- **CL-P29 · Errors** (CL-D28): an error in your SQL names your line, with BigQuery's message and how its line maps to yours, and Go to line; a field the SQL reads that its Resource's line does not choose offers to add it there. An error in a source CTE marks its line, unfolds it, and says in words what is wrong and how to put it right, with BigQuery's message small under it.
+
+Notes on the example:
+
+- **The names of CL-D24 are swapped.** Max's example had Kim lower the email so that Piet can run her Lens. With the Clearances of prototype 1, Piet sees `customer_email` as is in Flanders and Kim at most masked, so here Piet lowers it so that Kim can run his query. The rule is the same; raised in the review of prototype 3.
+- **"From your Clearance" does not come up here.** Every colleague sees every row of Credit leads, through `credit-leads.company`, so no row is unseen as a whole; only `customer_email` is, on the rows outside Flanders, and that shows in its form. The fixed condition of CL-D26 comes with a holder whose grants all carry a row condition.
+
 ## Open questions
 
+- **CL-Q18 · A hover that shows the details of a field: here only, or in the SQL too?** In the SQL a hover says to select the word, and the selection has a button Info ([DEC-UX-372](../../principles.md#dec-ux-372)). Max asked for the fields of the lines of a Resource to show their details on a hover, "same behaviour as with the fields in the query". Prototype 3 draws the hover in the lines only; whether the SQL changes to a hover too is open. Raised in drawing prototype 3.
+- **CL-Q17 · A result of before, once the Clearances of its User close.** Kim's query ran on 8 Dec, with `customer_email` as is; since 9 Dec she gets it at most masked. Does History still show her that result as it was, or is it gone, or masked? Prototype 3 does not draw History for her, so as not to decide it. Raised in drawing prototype 3.
 - **CL-Q16 · What a colleague sees on the tab Columns, for later.** Prototype 2 draws it for the Owner. A colleague could see only the fields they are cleared for, each with its form (masked, hashed), or every field, with the ones they do not get marked. Open for the takeover of the page of a Resource.
 
 Decided: CL-Q1 to CL-Q4 by CL-D34 to CL-D37; CL-Q5 by CL-D56; CL-Q6 by CL-D57; CL-Q7 by CL-D41; CL-Q8 by CL-D58; CL-Q9 by CL-D59; CL-Q10 by CL-D49; CL-Q11 by CL-D52; CL-Q12 by CL-D53 and CL-D54; CL-Q13 by CL-D55; CL-Q14 by CL-D51 and CL-D60; CL-Q15 by CL-D61. What is still open for later is at the end.
