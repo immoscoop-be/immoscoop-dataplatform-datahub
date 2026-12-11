@@ -1,6 +1,6 @@
 # Clearance
 
-**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototypes 1 and 2; prototype 3 drawn, to agree; prototype 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [classification.html](classification.html), [labelling.html](labelling.html), [query.html](query.html) · **Concept:** [concept.html](concept.html)
+**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototypes 1 and 2; prototype 3 drawn, its special lines agreed and the rest to agree; prototype 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [classification.html](classification.html), [labelling.html](labelling.html), [query.html](query.html) · **Concept:** [concept.html](concept.html)
 
 Who sees which data of a Collection, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications: the answer to [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01), confidentiality and personal data. Max and Claude worked out the concept in an interview from 2026-12-08 to 2026-12-10; [concept.html](concept.html) is its version 6.1, with the model, the rules, how it is built and what is still open. The prototypes follow it, one at a time, each with screenshots:
 
@@ -109,6 +109,7 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D28 · An error is shown on the line you wrote:** BigQuery's position, less the lines Data Hub put before it. An error inside a source CTE shows on its Resource's row, in words.
 - **CL-D63 · The rows of the Resources are part of the SQL editor:** each a special line at its top, folding as a CTE folds, not a block of its own above the editor. Max, on the first draft of prototype 3: *"just to be clear, in my vision, the resources-foldables are part of the query-edit screen just on top as a 'special' line"*.
 - **CL-D64 · Folded, a line of a Resource is one line;** unfolded, a slim list. The conditions read as the Row filter reads them, a sentence on one line each with words that open a list ([DEC-UX-413](../../principles.md#dec-ux-413), [DEC-UX-422](../../principles.md#dec-ux-422)), and the fields are words, not chips, whose details show on a hover. Max, on the second draft: *"closed it should be 1 line so minimize it pls"*, *"the conditions, make it a slim list we already did so somewhere it was more a 'text' with pop-outs"*, and *"once open, make it a realy slim list, I think now the layout of the fields, due to its chip-form it takes a lot of space. also same behaviour as with the fields in the query regarding the info, hover enables showing details"*.
+- **CL-D65 · The special lines of prototype 3 are agreed:** a line in the SQL editor for each Resource, one line folded and a slim list unfolded, its fields words with their details on a hover and its conditions the sentences of the Row filter, with the two new kinds of value (CL-P20 to CL-P23). Max: *"Yes go this is perfect"*.
 
 ### Meta
 
@@ -231,7 +232,7 @@ What the two pages draw, agreed by Max on 2026-12-11 (CL-D62).
 
 ## Prototype 3, a query through source CTEs
 
-What [query.html](query.html) draws, from CL-D21 to CL-D28, CL-D63 and CL-D64, for Max to agree. The query page of [Query](../../screens/query.html), as it is, but for what is below.
+What [query.html](query.html) draws, from CL-D21 to CL-D28, CL-D63 and CL-D64, for Max to agree topic by topic. Agreed on 2026-12-11: CL-P20 to CL-P23, the special lines (CL-D65). The query page of [Query](../../screens/query.html), as it is, but for what is below.
 
 - **CL-P20 · Each Resource is a special line at the top of the SQL editor** (CL-D63, CL-D64). The table stands in the gutter where a line number stands, the fold arrow where a CTE has it. Folded, it is one line: the name of the Resource (its Collection and Level on a hover), the name the SQL reads it by (`credit_lead_funnel`), and in quiet words what it reads (rows or totals, how many fields, on how many conditions), cut short with … when the line is full; a tag only for what decides who can run it stays whole: a personal field and its form, totals, a field asked above what you get, an error. Unfolded, its Fields, Filter and Aggregate, a slim list under it. The lines fold by default, as every CTE does ([DEC-UX-248](../../principles.md#dec-ux-248)); line 1 is the first line you write. The × on a line takes the Resource out of the query; Add a Resource is the last special line.
 - **CL-P21 · The line "Reads only" goes,** with its chips and round icons ([DEC-UX-249](../../principles.md#dec-ux-249)): the special lines say it. Fold the query, which was at the end of that line ([DEC-UX-429](../../principles.md#dec-ux-429)), moves into the row of the title, next to the layouts.
