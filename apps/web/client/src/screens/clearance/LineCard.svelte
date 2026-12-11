@@ -6,6 +6,7 @@
   import MenuButton from '@datahub/ui/containers/MenuButton.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
+  import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
@@ -240,6 +241,7 @@
       <span>
         <span class="num">
           <input
+            {...NO_PASSWORD_MANAGER}
             type="number"
             min="1"
             step="1"
@@ -337,7 +339,7 @@
   .rowfilter { grid-column: 1 / -1; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); }
   .done { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
   .num { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
-  .num input { width: 56px; font: var(--text-small) var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: 8px; padding: 4px 8px; outline: 1px solid var(--tint-active); }
+  .num input { width: 56px; font: var(--text-small) var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: var(--radius-sm); padding: 4px 8px; outline: 1px solid var(--tint-active); }
   .hint { display: block; margin-top: 4px; font-size: var(--text-meta); color: var(--text-muted); }
   .list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .note { grid-column: 1 / -1; margin: 6px 0 0; font-size: var(--text-meta); color: var(--text-muted); }

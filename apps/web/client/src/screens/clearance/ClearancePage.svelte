@@ -569,7 +569,7 @@
 
 <style>
   .back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); margin-bottom: 12px; }
-  h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-size: var(--text-heading, 18px); font-weight: var(--weight-medium); }
+  h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; font-size: var(--text-section); font-weight: var(--weight-medium); }
   h3 { margin: 0 0 4px; font-size: var(--text-body); font-weight: var(--weight-medium); }
   .head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
   .title { flex: 1; min-width: 0; }

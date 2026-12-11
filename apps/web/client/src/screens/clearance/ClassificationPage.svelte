@@ -357,7 +357,7 @@
 
 <style>
   .back { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); margin-bottom: 12px; }
-  h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: var(--text-heading, 18px); font-weight: var(--weight-medium); }
+  h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: var(--text-section); font-weight: var(--weight-medium); }
   h3 { margin: 0 0 4px; font-size: var(--text-body); font-weight: var(--weight-medium); }
   .tag { display: inline-flex; align-items: center; gap: 3px; font-size: var(--text-meta); color: var(--text-muted); font-weight: var(--weight-regular); }
   .pencil { all: unset; cursor: pointer; display: inline-flex; color: var(--text-muted); }
