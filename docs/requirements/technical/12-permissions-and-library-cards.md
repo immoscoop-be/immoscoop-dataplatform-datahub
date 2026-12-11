@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Realises | [Permissions and Excel keys](../functional/12-permissions-and-library-cards.md) |
-| Status | Implemented; Clearance: its core and its storage implemented, the rest specified |
+| Status | Implemented; Clearance: its core, its storage, its start and its pages implemented, the rest specified |
 | Source of truth | This file |
 
 ## Requirements
@@ -121,3 +121,47 @@ The routes, each for who holds `clearances.manage` for the Collection, refused w
 `@datahub/contracts/permissions` gains `clearances.manage`, Manage Clearances, in the part Collections, with the reach of `collections.manage`: every Collection in the starting group Admin, those of their Owner Units in Business analyst, off in Lens user. identity's migration `0017-clearances` gives every Permission group it as that group holds `collections.manage`, so that nothing changes for anyone; the Permission groups in Admin show it with its texts in English and Dutch, which say it takes effect once Clearance starts.
 
 The last Resource of a Collection confirmed starts Clearance for it. A public Collection then gets `company`, held by All Users, granting view on every field offered, unless its Owner made a Clearance of their own before ([OP-PL-04](../functional/12-permissions-and-library-cards.md#op-pl-04)). Until a Collection started, `sight` gives nothing for its Resources, so that it works as today: Clearance ships dark.
+
+<a id="tr-pl-15"></a>
+### TR-PL-15 · catalogue starts Clearance in every Collection at once, every field `common`
+
+**Status:** Implemented · **Realises:** [DEC-PL-32](../functional/12-permissions-and-library-cards.md#dec-pl-32), [DEC-PL-25](../functional/12-permissions-and-library-cards.md#dec-pl-25), [DEC-PL-20](../functional/12-permissions-and-library-cards.md#dec-pl-20)
+
+catalogue's migration `0039-clearance-everywhere` starts Clearance in every Collection that is not dissolved, in one transaction, every Collection locked until it is done. It makes what every Collection has ([TR-PL-14](#tr-pl-14)). Every field of a Resource that is not withdrawn and that nobody labelled gets `common`, and a field hidden today that the Resource does not stand on gets Not Offered, so that colleagues see what they see today. Every Resource not confirmed yet is confirmed by Data Hub, its `clearance_confirmations.confirmed_by` empty, with `RES-029` in its Log. Every Collection then starts, with `COL-026` in its Log, Data Hub as the actor. A public Collection without a Clearance of its own gets `company`, held by All Users, view on every field offered, with `COL-016` ([OP-PL-04](../functional/12-permissions-and-library-cards.md#op-pl-04)); any other is public while a Clearance of its own for people is held by All Users, private otherwise, with `COL-004` when that changes ([TR-PL-17](#tr-pl-17)). An empty Collection is started too ([OP-PL-08](../functional/12-permissions-and-library-cards.md#op-pl-08)). Undone, the migration takes back the start and the Confirmations Data Hub made; the labels, the Clearances and private and public stay, as an Owner could have chosen them.
+
+A Collection made later, and a Resource that comes into a Collection later, are still labelled and confirmed by its Owner, as [TR-PL-14](#tr-pl-14) says. While Clearance has not started for a Collection, Who sees it says so above its tabs: it works as before, public or private, every field as it is, until the fields of every Resource are confirmed, with how many Resources still wait ([DEC-PL-35](../functional/12-permissions-and-library-cards.md#dec-pl-35)).
+
+<a id="tr-pl-16"></a>
+### TR-PL-16 · A Resource that leaves its Collection drops to 2 · Described, and its Confirmation lapses
+
+**Status:** Implemented · **Realises:** [DEC-PL-33](../functional/12-permissions-and-library-cards.md#dec-pl-33), [FR-CO-08](../functional/03-collections.md#fr-co-08), [EC-PL-06](../functional/12-permissions-and-library-cards.md#ec-pl-06)
+
+When a Resource is taken out of its Collection ([FR-CO-43](../functional/03-collections.md#fr-co-43)), catalogue takes its Level down to 2 · Described where it was higher, in the same transaction: `MAT-021` in its Log with the reason `collection`, and the Message of a Level that drops, cause `collection`, with the name of the Collection it left ([MSG-RES-05](../functional/message-catalogue.md#msg-res-05)). Its Confirmations lapse: migration `0040-confirmation-lapsed` gives `resource_confirmations` the column `lapsed_at`, which the removal sets, and catalogue works out the Level from the last Confirmation that did not lapse, so that the nightly run does not raise it again. Its `clearance_confirmations` row goes, so that its Classifications wait for a Confirmation again; the labels of its fields stay. A Resource at 2 or below drops nothing. Its Publication stays ([OP-PL-06](../functional/12-permissions-and-library-cards.md#op-pl-06)).
+
+<a id="tr-pl-17"></a>
+### TR-PL-17 · Private and public follow the Clearances once Clearance started for a Collection
+
+**Status:** Implemented · **Realises:** [DEC-PL-14](../functional/12-permissions-and-library-cards.md#dec-pl-14), [FR-PL-18](../functional/12-permissions-and-library-cards.md#fr-pl-18)
+
+Once Clearance started for a Collection, catalogue keeps `collections.visibility` in step with its Clearances: public while a Clearance of its own for people, not deleted, is held by All Users, private otherwise. It works it out again when Clearance starts, and when a Clearance is made, deleted, or its holders change, and writes `COL-004` with the new visibility when it changes, in the name of whoever made the change, or Data Hub at the start. `PATCH /collections/{id}` then refuses to change the visibility, 409 `clearance_started`, saying it follows the Clearances; the same value as before passes, so that a form that sends every field still saves. `GET /collections/{id}` gives `clearanceStartedAt`, null until Clearance started.
+
+<a id="tr-pl-18"></a>
+### TR-PL-18 · The History of a Clearance or a Classification is its part of the Log of the Collection
+
+**Status:** Implemented · **Realises:** [FR-PL-26](../functional/12-permissions-and-library-cards.md#fr-pl-26), [FR-PL-31](../functional/12-permissions-and-library-cards.md#fr-pl-31), [DEC-PL-35](../functional/12-permissions-and-library-cards.md#dec-pl-35)
+
+`GET /collections/{id}/clearances/{clearance}/history` and `GET /collections/{id}/classifications/{name}/history`, for who holds `clearances.manage` for the Collection, give the entries of the Log of the Collection about one Clearance (`COL-016` to `COL-021`) or one Classification (`COL-022` to `COL-025`), newest first, each with its Log ID, parameters, English text and time, and the start of Clearance (`COL-026`). catalogue reads them back in time from the name the Clearance or Classification has now: a rename to that name gives the name it had before, and the entry that made it, or one that deleted an earlier one by the same name, is where its History begins. A full name is compared by its own part, so that a renamed Collection does not cut the History. One deleted, or that does not exist, is 404. The page of one Clearance and of one Classification shows it in its part History, each entry with its day and its text in the language of the User.
+
+<a id="tr-pl-19"></a>
+### TR-PL-19 · Test from one User runs with the Groups identity gives
+
+**Status:** Implemented · **Realises:** [FR-PL-29](../functional/12-permissions-and-library-cards.md#fr-pl-29), [DEC-PL-35](../functional/12-permissions-and-library-cards.md#dec-pl-35)
+
+identity answers `POST /internal/users/test`, `{ user }` with the fixed Google ID of one User, only to catalogue with its Google ID token for identity's address: their name, whether their account is active, the Groups of Data Hub they are in now, as their next Access Token carries them, and the Permissions their Permission group has on; none of either for an account no longer active, 404 for a User Data Hub does not know. `POST /collections/{id}/clearance/test` takes `{ runner: { user } }` without Groups: catalogue asks identity and runs as that User, with `.datateam` when their Permission group holds `resources.assign`, and answers what they see with `user` (ID, name, active); 404 `unknown_user`, 503 when identity does not answer. Every answer of Test names the Clearances the runner holds (`held`) and those of its Groups that hold a Clearance of the Collection (`through`), never their other Groups. The tab Test starts from a User found by name.
+
+<a id="tr-pl-20"></a>
+### TR-PL-20 · Movements reads the log of each Group in identity
+
+**Status:** Implemented · **Realises:** [FR-PL-30](../functional/12-permissions-and-library-cards.md#fr-pl-30), [DEC-PL-30](../functional/12-permissions-and-library-cards.md#dec-pl-30), [DEC-PL-35](../functional/12-permissions-and-library-cards.md#dec-pl-35)
+
+identity answers `POST /internal/groups/movements`, `{ groups, since, allUsers }`, only to catalogue with its Google ID token: who was added to or taken off each Group asked since that moment, newest first and at most 500, from `group_log`, each with the Group, when, joined or left, who by their ID and name once they signed in, else their address, and who added or took them off; and with `allUsers`, how many Users came into Data Hub per day (UTC) at their first sign-in, counted and never named. `GET /collections/{id}/clearance/movements`, for who holds `clearances.manage` for the Collection, asks it for the Groups that hold a Clearance of the Collection, `.owner` through the Owner Unit, over the last 90 days ([OP-PL-09](../functional/12-permissions-and-library-cards.md#op-pl-09)). Each movement comes with the Clearances its Group holds and whether that Group opens personal data: a field of a personal Classification its members see in some form through it that All Users do not; the new Users with the Clearances held by All Users and whether those open any. 503 when identity does not answer. The tab Movements lists them, all, joined or left, each with who did it and, per Clearance, a link and what it gives.

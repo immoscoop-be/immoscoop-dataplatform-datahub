@@ -31,10 +31,11 @@ import type { CatalogueDatabase } from './database.js';
 import type { Viewer } from './viewer.js';
 
 /**
- * Clearance in catalogue (FR-PL-18 to FR-PL-32, TR-PL-14): the Clearances and Classifications of a Collection and the
- * Classification of each field of its Resources, kept here and read through the one function of
- * `@datahub/contracts/clearance`. It ships dark: until Clearance starts for a Collection, once every field of its
- * Resources is confirmed (DEC-PL-25), nothing decides what someone sees from these tables.
+ * Clearance in catalogue (FR-PL-18 to FR-PL-32, TR-PL-14 to TR-PL-20): the Clearances and Classifications of a
+ * Collection and the Classification of each field of its Resources, kept here and read through the one function of
+ * `@datahub/contracts/clearance`. Until Clearance starts for a Collection, once every field of its Resources is
+ * confirmed (DEC-PL-25), nothing decides what someone sees from these tables. Migration `0039-clearance-everywhere`
+ * started it in every Collection at once (DEC-PL-32); one made later starts with the Confirmation of its Resources.
  *
  * `.owner` and `.datateam` are made with the first read of a Collection's Clearances: `.owner` is held through the
  * Owner Unit, whatever is stored, and grants view on everything until its Owner narrows it; `.datateam` is held by the

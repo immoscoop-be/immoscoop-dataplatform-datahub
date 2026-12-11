@@ -155,6 +155,8 @@ A Resource is in at most one Collection. Adding a Resource to a Collection makes
 
 Resources are only added or removed; moving does not exist. Whoever wants a Resource in another Collection removes it and adds it again. On removal it loses its Owner and drops to Described; in the new Collection, the new Owner confirms it again.
 
+*Note of 2026-12-11: the drop to Described is built ([DEC-PL-33](12-permissions-and-library-cards.md#dec-pl-33), [TR-PL-16](../technical/12-permissions-and-library-cards.md#tr-pl-16)); a published Resource cannot be confirmed again in its new Collection yet ([OP-PL-06](12-permissions-and-library-cards.md#op-pl-06)).*
+
 <a id="fr-co-09"></a>
 ### FR-CO-09 · The Owner Unit can change; Confirmations remain valid
 

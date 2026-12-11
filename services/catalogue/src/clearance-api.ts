@@ -181,10 +181,11 @@ export function parseTest(input: unknown): { runner: Runner | { person: string }
 }
 
 /**
- * The routes of Clearance (FR-PL-25 to FR-PL-32, TR-PL-14): who may manage the Clearances of a Collection
- * (`clearances.manage`, DEC-PL-27) reads and changes its Clearances and Classifications, labels the fields of its
- * Resources, confirms them, and tests what someone sees. Every change goes into the Log. Nothing here decides what
- * anyone sees before Clearance starts for a Collection (DEC-PL-25).
+ * The routes of Clearance (FR-PL-25 to FR-PL-32, TR-PL-14, TR-PL-18 to TR-PL-20): who may manage the Clearances of a
+ * Collection (`clearances.manage`, DEC-PL-27) reads and changes its Clearances and Classifications, labels the fields of
+ * its Resources, confirms them, tests what someone sees, and reads their History and the Movements in their Groups.
+ * Every change goes into the Log. Nothing here decides what anyone sees before Clearance starts for a Collection
+ * (DEC-PL-25).
  */
 export async function clearanceRoutes(app: FastifyInstance, options: ClearanceRouteOptions): Promise<void> {
   const { clearances, collections, viewer, testUsers, movements } = options;
