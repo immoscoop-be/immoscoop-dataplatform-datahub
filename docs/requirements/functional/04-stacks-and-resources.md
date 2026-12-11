@@ -58,9 +58,13 @@ In library terms: a book is only in the library once the librarian registers it.
 - <a id="dec-sr-46"></a>**DEC-SR-46** · A power user may query tables outside Data Hub: whose Permission group has `queries.outside` ([DEC-PL-09](12-permissions-and-library-cards.md#dec-pl-09)) reads in a query, besides its Resources, every table Data Hub knows that is no Resource, the models, seeds, snapshots and sources of the dbt projects it follows through their Source Jobs, and may start a query from SQL, without Resources. A table that is a Resource is read as that Resource, with its rules: Data Hub prefers the Resource to the table typed by hand, and a Resource the User may not see stays refused. A table of no dbt project Data Hub follows stays an error. A query that reads a table outside Data Hub cannot become a Lens ([DEC-LE-22](09-lenses.md#dec-le-22)). In Claude the same holds as in the web app. Only Admin has it to start; a group of power users is made in Admin. *Decided on 2026-11-13, by Max.* *Note of 2026-11-28: a table of no dbt project Data Hub follows no longer stays an error: BigQuery decides whether it exists, in the project of Data Hub ([DEC-SR-50](#dec-sr-50)).*
 
 - <a id="dec-sr-47"></a>**DEC-SR-47** · A query is no longer only its maker's: in a Project, everyone in it may open, change and run it, each with their own rights, and a query that reads a Resource someone may not see stays locked to them ([FR-SR-65](#fr-sr-65), [DEC-UX-286](../../design/principles.md#dec-ux-286)). Outside a Project, a query is still its maker's, and seen by who sees the queries of others ([DEC-LN-01](07-log-and-notifications.md#dec-ln-01)). *Decided on 2026-11-19, by Max: "a project can be shared amoung other users (we don't care if they have query rights but we signal it)" and "anybody who has access to the query has full edit privileges".*
-- <a id="dec-sr-48"></a>**DEC-SR-48** · The Resources of a query change in it: adding or taking out a Resource changes the query, and starting a new query with the new set is no longer the required route ([FR-SR-67](#fr-sr-67), [DEC-UX-287](../../design/principles.md#dec-ux-287), [DEC-UX-289](../../design/principles.md#dec-ux-289)). Each run keeps the Resources it read. *Decided on 2026-11-19, by Max: "when adding a resource or table to a query, the 'start a new query' isn't the required route any more", and "it should be both buttons 'new query' or 'just add'".*
+- <a id="dec-sr-48"></a>**DEC-SR-48** · The Resources of a query change in it: adding or taking out a Resource changes the query, and starting a new query with the new set is no longer the required route ([FR-SR-67](#fr-sr-67), [DEC-UX-287](../../design/principles.md#dec-ux-287), [DEC-UX-289](../../design/principles.md#dec-ux-289)). Each run keeps the Resources it read. *Decided on 2026-11-19, by Max: "when adding a resource or table to a query, the 'start a new query' isn't the required route any more", and "it should be both buttons 'new query' or 'just add'".* *Note of 2026-12-11: with Source CTEs, adding a Resource adds its Source CTE, and taking one out takes its Source CTE out ([FR-SR-79](#fr-sr-79)).*
 - <a id="dec-sr-49"></a>**DEC-SR-49** · A Project holds any number of queries: the limit of 50 goes, so that the queries of a whole analysis, many of them made by Claude, sit together in one Project ([FR-SR-63](#fr-sr-63), [FR-CL-39](17-claude.md#fr-cl-39)). Its row on top holds them all, the first ten with a key; the User's own flagged queries, in no Project, stay at 50 ([FR-SR-64](#fr-sr-64)). *Decided on 2026-11-19, by Max: "Now we've limited to 50 queries in a project. Remove the limit."; it replaces the limit of 50 of [OP-UX-96](../../design/principles.md#op-ux-96) for a Project.*
 - <a id="dec-sr-50"></a>**DEC-SR-50** · In a power user's query BigQuery decides whether a table exists, no longer Data Hub: besides the tables Data Hub knows from the dbt projects it follows, whose Permission group has `queries.outside` reads any table BigQuery has in the project of Data Hub, such as a model that a job other than the Source Job built before registry knows it ([FR-SR-75](#fr-sr-75)). A table that is a Resource stays that Resource, with its rules; a table BigQuery does not have, or one in another project, stays an error; a query that reads such a table still cannot become a Lens, and the Query Log keeps which tables it read. In Claude the same holds as in the web app. It replaces "a table of no dbt project Data Hub follows stays an error" of [DEC-SR-46](#dec-sr-46). *Decided on 2026-11-28, by Max, after a query on a table a CI/CD job had built was refused: "when someone has the permission to run anything, the check if the table exists should be checked by bigquery not datahub"; asked how far it reaches, as the account of Data Hub may read every table of the project ([DEC-SR-32](#dec-sr-32)): "Any table in the project".*
+- <a id="dec-sr-51"></a>**DEC-SR-51** · A query reads its Resources through Source CTEs that Data Hub writes, with what the query reads of each and in which form, from the Clearances of whoever runs it ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14)). Its SQL stays typed, and reads only Source CTEs, never the Key of a table. `queries.outside` stays, for the Data Admins, and reads past every Clearance ([DEC-PL-09](12-permissions-and-library-cards.md#dec-pl-09)). *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "idd basically it's a 'source-cte'"; "queries.outside should remain this is realy for data admins".*
+- <a id="dec-sr-52"></a>**DEC-SR-52** · A query or a Lens runs whole or not at all: only when the Clearances of whoever runs it give every row and field what its Source CTEs ask; otherwise it does not run, and says why. No partial answer, no version per viewer. Data Hub checks it by reading the conditions of the Source CTEs, never by counting rows; rows not seen at all come in as a fixed condition, from the Clearance. Only the Source CTE counts: a condition written in the SQL is only SQL, and counts for nothing in who can run it, as a `count(*)` makes no totals. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "a lens is what it is and if a users does not have sufficient permissions he simply can't run it"; "b absolutely because we don't know the manipulatations of the rest of the query and therefor not the conclusions made"; "agree, read the conditions"; "we only look at the source, only if it is aggregated there we take it further"; on marking a condition in the SQL, "slim but arent we over engineering this? people can still think a bit no?".*
+- <a id="dec-sr-53"></a>**DEC-SR-53** · A Source CTE asks a form per personal field: the most open its maker may see, which they may lower, and then get in that form too. Lowering is the only way to make a query or a Lens runnable for colleagues who see less. Runnable by names who cannot run it and what each of them gets, never the Clearance that holds them back, as that would tell which Clearances a colleague holds. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "yes, Kim may lower it to hashed, and this is the only way that kim can make the lens available for Piet"; on Runnable by, on the proposal of Claude, "Yes go, b and the sentence".*
+- <a id="dec-sr-54"></a>**DEC-SR-54** · A result of before shows only to whoever could run that run now: the same check as running ([DEC-SR-52](#dec-sr-52)), on what that run asked, when its result is opened, in one's own History, on the run of a colleague in a Project, and later on a Lens. The run stays listed; only its rows are not shown, with why, and they come back once the Clearances give it again, while BigQuery keeps the result. Not masked after the fact: past the SQL, Data Hub no longer knows which column holds a field. It closes the back door of a Project ([FR-SR-65](#fr-sr-65)). *Decided on 2026-12-11, by Max, on the proposal of Claude: "b".*
 
 Further decisions on using a Resource are under [Using a Resource](#using-a-resource).
 
@@ -474,7 +478,7 @@ On a query, a User with `queries.outside` ([FR-SR-56](#fr-sr-56)) finds a table 
 
 **Makes easy:** a power user finding the right staging or source table, and what is in it, without leaving the query or knowing its full name by heart. **Makes hard:** reading a raw table where a Resource exists, which the search names as a Resource, and guessing at a table name that the Pre-flight then refuses.
 
-*Note of 2026-11-19: a Resource found there is added to this query, or starts a new one ([FR-SR-67](#fr-sr-67), [DEC-SR-48](#dec-sr-48)).*
+*Note of 2026-11-19: a Resource found there is added to this query, or starts a new one ([FR-SR-67](#fr-sr-67), [DEC-SR-48](#dec-sr-48)).* *Note of 2026-12-11: once Source CTEs ship, a Resource found there comes in as a Source CTE, and a table as a CTE ([FR-SR-79](#fr-sr-79)).*
 
 <a id="fr-sr-59"></a>
 ### FR-SR-59 · What is added to a query comes in as CTEs at its start
@@ -486,6 +490,8 @@ Resources added to a query, which start a new query ([DEC-UX-73](../../design/pr
 **Makes easy:** adding several sources in one step, each ready to join, read with a filter on its partitions from the start. **Makes hard:** a table named deep inside the SQL that nobody sees is read, and a first run that reads every partition of a table just added.
 
 *Note of 2026-11-13, on building it: query writes the CTEs, and registry finds the tables it knows with their columns ([TR-SR-29](../technical/04-stacks-and-resources.md#tr-sr-29)).*
+
+*Note of 2026-12-11: once Source CTEs ship ([FR-SR-79](#fr-sr-79)), a Resource added comes in as a Source CTE, a special line at the top of the SQL, no longer as a CTE in it; a table outside Data Hub still comes in as a CTE.*
 
 <a id="fr-sr-60"></a>
 ### FR-SR-60 · A User flags queries to work on several side by side
@@ -944,6 +950,96 @@ A link to any page of Data Hub can ask the quick window to search: the page open
 
 **Makes easy:** reaching anything in Data Hub from a link in a document, a Message or Slack, or from a search engine of the browser, in a few words. **Makes hard:** a link that does something in Data Hub without the User choosing it, and a window that keeps opening on every reload.
 
+<a id="fr-sr-79"></a>
+### FR-SR-79 · A query reads its Resources through Source CTEs
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-51](#dec-sr-51), [DEC-UX-443](../../design/principles.md#dec-ux-443)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+Each Resource of a query is a Source CTE that Data Hub writes before the SQL of the query, with what the query reads of it: its fields ([FR-SR-80](#fr-sr-80)), its Filter ([FR-SR-81](#fr-sr-81)) and whether it reads rows or totals ([FR-SR-82](#fr-sr-82)). The SQL of the query, typed as today, reads the Source CTEs by their names, never the Key of a table: it is the only SQL its User writes, and its line 1 is their first line. A Source CTE gives only what the Clearances of whoever runs the query give ([FR-PL-23](12-permissions-and-library-cards.md#fr-pl-23)), worked out by the one function of Clearance ([DEC-PL-24](12-permissions-and-library-cards.md#dec-pl-24)). A Resource added to the query comes in as a Source CTE; taking it out takes its Source CTE out. A table outside Data Hub, for a User with `queries.outside`, still comes in as a CTE in the SQL, and reads past every Clearance ([DEC-PL-09](12-permissions-and-library-cards.md#dec-pl-09)).
+
+**Makes easy:** seeing at the top of a query what it reads of each Resource, written for its User.
+**Makes hard:** reading a Resource past its Clearances by naming its table.
+
+<a id="fr-sr-80"></a>
+### FR-SR-80 · A Source CTE chooses its fields, each personal one in a form
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-53](#dec-sr-53), [DEC-UX-444](../../design/principles.md#dec-ux-444)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+A Source CTE reads the fields its User chooses, from those their Clearances give them; a field Not Offered is not there, and one not cleared for them shows greyed, with why. A field of a personal Classification is asked in a form: as is, masked or hashed, or left out, starting at the most open the User may see. The User may lower it, never raise it above what they may see. What a Source CTE asks is what the query asks of whoever runs it ([FR-SR-83](#fr-sr-83)).
+
+**Makes easy:** lowering a personal field so that colleagues who see less can run the query.
+**Makes hard:** a query that asks more than its maker sees; a personal field reaching a result without anyone choosing its form.
+
+<a id="fr-sr-81"></a>
+### FR-SR-81 · The Filter of a Source CTE is a Row filter, with Parameters and days counted from today
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-UX-445](../../design/principles.md#dec-ux-445)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+A Source CTE filters its rows with the Row filter, one condition a line, read as a sentence: its recent partitions to start with, as a new query has them today ([FR-SR-59](#fr-sr-59)), then values. A condition may compare with a Parameter of the query, or with a day counted from today, such as 90 days ago. A Parameter says in which Filter it is used. Who can run the query is read from these conditions ([FR-SR-83](#fr-sr-83)).
+
+**Makes easy:** filtering a Resource at its source, readable without SQL, with a Parameter of the query in it.
+**Makes hard:** a first run that reads every partition of a Resource; a filter only the SQL knows of, which then counts for nothing in who can run it.
+
+<a id="fr-sr-82"></a>
+### FR-SR-82 · A Source CTE reads rows or totals
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-PL-23](12-permissions-and-library-cards.md#dec-pl-23), [DEC-SR-52](#dec-sr-52), [DEC-UX-448](../../design/principles.md#dec-ux-448)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+A Source CTE reads rows, or totals. In totals it names the fields to group by and the measures per field, each named for the SQL, within what the line in totals of its User allows ([FR-PL-24](12-permissions-and-library-cards.md#fr-pl-24)), and says the smallest group, as its Clearance sets it. For a User who sees the Resource only in totals, rows is not offered, with why. A personal field in a measure carries no form: only a number leaves the Source CTE, counted on the real value inside it. Only the Source CTE makes totals: a `count(*)` in the SQL makes none. Groups under the smallest group are left out, and the result says how many.
+
+**Makes easy:** a team counting in a query of its own what it may not read row by row.
+**Makes hard:** reading single rows through totals that the SQL works out from rows.
+
+<a id="fr-sr-83"></a>
+### FR-SR-83 · A query runs whole or not at all, and says why
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-52](#dec-sr-52), [DEC-UX-447](../../design/principles.md#dec-ux-447)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+A query or a Lens runs only when the Clearances of whoever runs it give every row and field what its Source CTEs ask. Data Hub checks it before every run, by reading the conditions of the Source CTEs, never by counting rows; a condition written in the SQL counts for nothing. Rows someone does not see at all come into the Source CTE as a fixed condition, from their Clearance. A query that does not run for its User shows as a Broken query: it names the field that asks more than they see now, offers to lower it, and Run is off. It is never lowered for them, as that would change what it answers.
+
+**Makes easy:** trusting that an answer is the whole answer, the same for everyone who can run it.
+**Makes hard:** an answer that silently leaves out what its runner may not see; a query that changes what it answers when its maker's Clearances change.
+
+<a id="fr-sr-84"></a>
+### FR-SR-84 · Runnable by says who of a Group can run a query
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-53](#dec-sr-53), [DEC-UX-446](../../design/principles.md#dec-ux-446)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+From the quick window, Runnable by opens a slide-in: a Group is picked, and it says how many of its members can run the query as it stands, who cannot and what each of them gets, without the Clearance that holds them back. It offers the lowering that would let them all run, applied in one click, with the sentence that its User too then gets the field in that form. A Lens made from the query runs under the same rule.
+
+**Makes easy:** making a query a whole team can run, before sharing it in a Project or making it a Lens.
+**Makes hard:** learning the Clearances of a colleague, such as being among the Externals, through a query.
+
+<a id="fr-sr-85"></a>
+### FR-SR-85 · Show SQL shows what Data Hub sends to BigQuery
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-UX-446](../../design/principles.md#dec-ux-446)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+From the quick window, Show SQL opens a slide-in with the SQL that runs, read only: the Source CTEs Data Hub writes for its User, then the SQL of the query, with two columns of line numbers, BigQuery's and the User's. A form with a row condition shows as its condition per row.
+
+**Makes easy:** a power user checking exactly what runs, and copying it.
+**Makes hard:** a query whose real SQL nobody can see; changing what Data Hub writes by hand.
+
+<a id="fr-sr-86"></a>
+### FR-SR-86 · An error shows on the line the User wrote
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-UX-447](../../design/principles.md#dec-ux-447)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+An error is caught before a run, so the last result stays and Run is off. An error in the SQL of the User, from the Pre-flight, is marked on its word and said in the bar at the foot of the query, with the User's line number, BigQuery's less the lines of the Source CTEs, and BigQuery's message after it. A field the SQL reads that its Source CTE does not choose offers to add it there. An error in a Source CTE, found by Data Hub, shows on the line of its Resource, unfolded, in one sentence with how to put it right, and in the bar. A run that fails at BigQuery anyway shows as today ([FR-SR-76](#fr-sr-76)).
+
+**Makes easy:** finding an error on the line one wrote, and the one-click fix for a field not chosen.
+**Makes hard:** line numbers that point into SQL the User never wrote; losing the last result to a typo.
+
+<a id="fr-sr-87"></a>
+### FR-SR-87 · A result of before shows only to whoever could run that run now
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-54](#dec-sr-54), [DEC-UX-449](../../design/principles.md#dec-ux-449)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+
+A result kept from an earlier run, in the History of the User, on the run of a colleague in a Project, and later on a Lens, shows its rows only when the Clearances of whoever opens it give everything that run asked: the check of [FR-SR-83](#fr-sr-83), on what that run asked. Otherwise the run stays listed, with when, who ran it, its SQL and its values, and says why its rows are not shown; they come back once the Clearances give it again, while BigQuery keeps the result.
+
+**Makes easy:** History and Projects working as before for everyone whose Clearances did not change.
+**Makes hard:** reading, through a colleague's run or one's own of this morning, what one's Clearances do not give now.
+
 ## Log Catalogue
 
 The first draft of the Log Catalogue started on this page. Because it spans all domains, it now lives in its own file: [Log catalogue](log-catalogue.md).
@@ -1004,6 +1100,13 @@ A query reads a view whose tables beneath require a filter on their partition co
 **Makes easy:** querying a view over tables that guard their partitions, as the SQL already filters as it should.
 **Makes hard:** a query that reads tables Data Hub could not check.
 
+<a id="ec-sr-06"></a>
+### EC-SR-06 · The Clearances of a User change while a query is open
+
+**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-52](#dec-sr-52), [DEC-SR-54](#dec-sr-54))
+
+Who can run a query is checked at every run, from the Clearances at that moment, not from those of the Pre-flight shown before: a query that ran this morning may not run this afternoon, and says why ([FR-SR-83](#fr-sr-83)). A run that is under way when they change finishes; its result shows only if the check of a result of before passes when it is shown ([FR-SR-87](#fr-sr-87)).
+
 ## Out of scope
 
 How the Level evolves after Registration ([Maturity and release](06-maturity-and-release.md)), managing Collections ([Collections](03-collections.md)), the Message Centre and notifications ([Log and notifications](07-log-and-notifications.md)), fetching and comparing the Artifacts ([Artifact registry](01-artifact-registry.md)), and working out conversations and their notifications ([Conversations](14-conversations.md)).
@@ -1035,6 +1138,8 @@ How the Level evolves after Registration ([Maturity and release](06-maturity-and
 - [x] <a id="op-sr-23"></a>**OP-SR-23** · [FR-SR-40](#fr-sr-40) has the Pre-flight say per Resource how many of its partitions a query reads. A dry run of BigQuery says what the whole query reads, and at most how many partitions in all; it does not say it per table, and the filters of a query cannot be taken apart to ask it per Resource. Proposal: the Pre-flight shows the partitions of the whole query where BigQuery gives them, and through which column when one Resource is partitioned, as built; the number per Resource and of how many is left out. *Raised on 2026-10-29, while building part 5 of the [build order](../../design/build-order.md).* *Decided on 2026-10-29, by Max: as proposed, the total only ([DEC-SR-38](#dec-sr-38)).*
 - [ ] <a id="op-sr-24"></a>**OP-SR-24** · [DEC-UX-160](../../design/principles.md#dec-ux-160) has the callout of a Broken query name what no longer exists "since which dbt run". query knows the day it found it: after a new Current Version that is the day of the dbt run, but the daily check and a failed Pre-flight find it on their own day, and a table dropped outside dbt has no dbt run at all. Proposal: the callout and the Message name the day Data Hub found it, as the Broken Lens does ([FR-LE-17](09-lenses.md#fr-le-17)); this is built so. *Raised on 2026-10-31, while building [FR-SR-53](#fr-sr-53).*
 - [ ] <a id="op-sr-25"></a>**OP-SR-25** · The Messages on a Broken query and Lens ([MSG-QRY-02](message-catalogue.md#msg-qry-02), [MSG-LEN-05](message-catalogue.md#msg-len-05)) say "what goes missing later joins it", and their parameter `missing` is a list. A Broken query or Lens keeps only the first thing it found missing, as BigQuery names one per dry run, and its Message names that one; a column comes with every Resource the query reads, as BigQuery does not say of which. Proposal: keep one per Message as built, and drop "what goes missing later joins it" from both; or, to keep it, dry-run again after removing what was found, which BigQuery does not offer for a column. *Raised on 2026-10-31, while building [FR-SR-52](#fr-sr-52).*
+- [ ] <a id="op-sr-26"></a>**OP-SR-26** · **Existing queries, once Clearance starts for a Collection.** A query of today reads the Key of a table, in the CTE Data Hub wrote for it ([FR-SR-59](#fr-sr-59)); once Clearance starts for its Collection ([DEC-PL-25](12-permissions-and-library-cards.md#dec-pl-25)), such a query would read past its Clearances. [DEC-PL-25](12-permissions-and-library-cards.md#dec-pl-25) says that existing queries follow later. Proposal: a query that reads the Key of a Resource whose Collection has Clearance no longer runs, and shows as a Broken query that offers to turn that CTE into a Source CTE, keeping its fields, and its filter where the Row filter can say it. To decide before Clearance starts for any Collection. *Raised on 2026-12-11, in the takeover of prototype 3 of Clearance.*
+- [ ] <a id="op-sr-27"></a>**OP-SR-27** · **Which queries read through Source CTEs.** Every query from the release that brings them, or only those on Resources of a Collection where Clearance has started ([DEC-PL-25](12-permissions-and-library-cards.md#dec-pl-25))? Proposal: every query, so that there is one way to query; the Source CTE of a Resource whose Collection has no Clearance yet gives what a colleague sees of it today. *Raised on 2026-12-11, in the takeover of prototype 3 of Clearance.*
 
 ## Builds on
 

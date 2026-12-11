@@ -23,6 +23,7 @@ Before the first deploy to uat: the one-time bootstrap ([OP-PF-10](../requiremen
 | 7 | Messages and notifications: the Message Centre, Messages on every object, e-mail and Slack | `messages`, `collection-messages`, `resource-messages`, `lens-messages` |
 | 8 | Learning: the cards as files, the Learning Centre, markers in context | `learning-start`, `learning-card`, `learning-see`, `learning-float`, `learning-hover`, `learning-message` |
 | 9 | Excel keys and Excel: the result of a Lens in Power Query | `my-page` (Excel keys) |
+| 10 | Clearance: who sees what of a Collection, its pages, and queries through Source CTEs | `collection-clearances`, `collection-clearance`, `collection-classification`, `resource-labelling`, `query-sources` |
 
 Not in this order: Charts, the gallery of semgraph, was built on 2026-11-04, once Max had approved its design ([DEC-UX-182](principles.md#dec-ux-182)); Claude through the MCP server is version 2 ([DEC-CH-02](../requirements/functional/13-channels.md#dec-ch-02)), and with it `learning-mcp`.
 
@@ -126,4 +127,17 @@ learning-float, learning-hover, learning-message.
 Part 9: Excel keys and Excel. Read docs/requirements/functional/12-permissions-and-library-cards.md and 13-channels.md.
 Build the tab Excel keys on My page (make one, shown once; revoke), and the endpoint Power Query calls with a key:
 the result of a Lens as data, with its Parameters at their defaults (DEC-CH-03). Screen: my-page, tab Excel keys.
+```
+
+### Part 10 · Clearance
+
+```text
+Part 10: Clearance. Read docs/requirements/functional/12-permissions-and-library-cards.md (FR-PL-18 to FR-PL-32),
+its technical requirements (TR-PL-11 to TR-PL-13), FR-SR-79 to FR-SR-87 in 04-stacks-and-resources.md, and
+"Clearance" and "Through Source CTEs" in docs/design/principles.md. The core is built in @datahub/contracts/clearance.
+Everything ships dark: Clearance starts for a Collection only once its fields are confirmed (DEC-PL-25). Build in this
+order: the storage and API of Clearances, Classifications and the Classification of each field in catalogue, with
+the Log; the pages Who sees a Collection and the tab Columns; the Source CTEs in query, the run check, Runnable by
+and Show SQL; then Preview, Lens, Excel, the EDA and Claude. First ask me OP-SR-26, OP-SR-27 and OP-UX-175.
+Screens: collection-clearances, collection-clearance, collection-classification, resource-labelling, query-sources.
 ```

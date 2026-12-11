@@ -124,6 +124,7 @@ This document defines the terms that have a specific meaning in Data Hub. As in 
 | <a id="run-status"></a>**Run Status** | Whether the last run of a job that builds a Resource succeeded, failed or skipped it, as dbt Cloud reports it, with the model that broke. | [FR-CM-01](requirements/functional/08-checks-and-monitoring.md#fr-cm-01) |
 | <a id="segment"></a>**Segment** | A dimension a Breakdown cuts its Resource along, such as partner or region; every Metric and Rule of the Breakdown holds per value of it. | [FR-CM-07](requirements/functional/08-checks-and-monitoring.md#fr-cm-07) |
 | <a id="signal"></a>**Signal** | A Reaction reporting that something seems odd about the data of a Resource. It goes to the Owner and the Data Team, and can become an [Issue](#issue). | [Resources](requirements/functional/04-stacks-and-resources.md#terms) |
+| <a id="source-cte"></a>**Source CTE** | What a query reads of one of its Resources, as Data Hub writes it before the SQL of the query: the fields its User chose, each personal one in its form, its Filter, and rows or totals, from the Clearances of whoever runs it. The SQL of a query reads only Source CTEs, never the Key of a table. | [FR-SR-79](requirements/functional/04-stacks-and-resources.md#fr-sr-79) |
 | <a id="source-job"></a>**Source Job** | The one job in dbt Cloud, per dbt project and environment, whose Artifacts Data Hub uses: the merge build, which builds the project after a merge and also runs `dbt docs generate`. uat of Data Hub reads the merge builds of uat ([DEC-AR-09](requirements/functional/01-artifact-registry.md#dec-ar-09)). | [Artifact registry](requirements/functional/01-artifact-registry.md#terms) |
 | <a id="stability"></a>**Stability** | Whether the data of a Resource is still settling or can change by nature, and from when it is final, for example "stable = D-3". The final term is still open. | [FR-RC-06](requirements/functional/05-resource-card.md#fr-rc-06), [OP-RC-04](requirements/functional/05-resource-card.md#op-rc-04) |
 | <a id="stack"></a>**Stack**, **the Stacks** | No longer used ([DEC-DH-71](overview/data-hub.md#dec-dh-71)). It named a dataset in BigQuery with the mart views the Data Team released, `dbt_prod_stacks`; since a table becomes a Resource through an exposure on any model, there is no such dataset. Where older decisions say the Stacks, read: the tables that are Resources. | [DEC-DH-71](overview/data-hub.md#dec-dh-71) |
@@ -179,6 +180,7 @@ The Confluence pages are in Dutch, and so were the session in which the [design]
 | beslissing | decision |
 | betrouwbaar sinds | Reliable Since |
 | bibliothecaris | librarian |
+| bron-CTE | Source CTE |
 | bronjob | Source Job |
 | bucket, bucketgrootte | bucket, size of a bucket |
 | businessbeschrijving | Business Description |

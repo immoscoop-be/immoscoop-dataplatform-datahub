@@ -1,22 +1,22 @@
 # Clearance
 
-**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototypes 1 and 2; prototype 3; prototype 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html), [classification.html](classification.html), [labelling.html](labelling.html), [query.html](query.html) · **Concept:** [concept.html](concept.html)
+**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototypes 1 to 3, taken over the same day; prototype 4 still to draw · **Screens:** [collection-clearances](../../screens/collection-clearances.html), [collection-clearance](../../screens/collection-clearance.html), [collection-classification](../../screens/collection-classification.html), [resource-labelling](../../screens/resource-labelling.html), [query-sources](../../screens/query-sources.html) · **Concept:** [concept.html](concept.html)
 
 Who sees which data of a Collection, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications: the answer to [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01), confidentiality and personal data. Max and Claude worked out the concept in an interview from 2026-12-08 to 2026-12-10; [concept.html](concept.html) is its version 6.1, with the model, the rules, how it is built and what is still open. The prototypes follow it, one at a time, each with screenshots:
 
 1. **The Clearances of a Collection,** drawn on 2026-12-10, split into screens on 2026-12-11 (CL-D40), and laid out the same day as the page of a Resource, with a look of its own as a governed page (CL-D44, CL-D49, CL-D51):
-   - [clearances.html](clearances.html): "Who sees Credit leads", with the tabs Clearances, Classifications, Test and Movements;
-   - [clearance.html](clearance.html): one Clearance, opened inside the tab Clearances, with its parts on the left: Lines, Holders, History and the Danger zone (CL-D45, CL-D46).
+   - [collection-clearances.html](../../screens/collection-clearances.html): "Who sees Credit leads", with the tabs Clearances, Classifications, Test and Movements;
+   - [collection-clearance.html](../../screens/collection-clearance.html): one Clearance, opened inside the tab Clearances, with its parts on the left: Lines, Holders, History and the Danger zone (CL-D45, CL-D46).
 2. **Classifications, and labelling the fields of a Resource,** drawn on 2026-12-11: the Classifications of a Collection are the tab of prototype 1; now also
-   - [classification.html](classification.html): one Classification, opened inside the tab Classifications (CL-D59);
-   - [labelling.html](labelling.html): the Classification of each field on the tab Columns of a Resource, with the suggestions of Data Hub to confirm (CL-D54).
-3. **A query that reads through source CTEs,** drawn on 2026-12-11: [query.html](query.html), the query page with each Resource as a special line at the top of the SQL editor (CL-D63), Runnable by and Show SQL from the quick window, a query that does not run and says why, errors on the right line, and a query in totals.
+   - [collection-classification.html](../../screens/collection-classification.html): one Classification, opened inside the tab Classifications (CL-D59);
+   - [resource-labelling.html](../../screens/resource-labelling.html): the Classification of each field on the tab Columns of a Resource, with the suggestions of Data Hub to confirm (CL-D54).
+3. **A query that reads through source CTEs,** drawn on 2026-12-11: [query-sources.html](../../screens/query-sources.html), the query page with each Resource as a special line at the top of the SQL editor (CL-D63), Runnable by and Show SQL from the quick window, a query that does not run and says why, errors on the right line, and a query in totals.
 4. The smaller ones: publishing a Resource (the Clearances that reach it, the question about aggregate lines), a Lens that does not run, adding a member to a Group, Roles. To come.
 5. Check a User or application: now the tab Test of prototype 1 (CL-D41).
 
 The example is Credit leads, of the Credit team, as on the [page of a Collection](../../screens/collection-overview.html). Placeholder data only.
 
-Switches of [clearances.html](clearances.html):
+Switches of [collection-clearances.html](../../screens/collection-clearances.html):
 - `?tabs=clearances` (the default), `?tabs=classifications`, `?tabs=test` and `?tabs=movements`: the tab;
 - `?from=resource` (the default), `?from=user`, `?from=group` and `?from=app`: where Test starts;
 - `?mv=join` and `?mv=leave`: only the members who joined, or who left;
@@ -24,7 +24,7 @@ Switches of [clearances.html](clearances.html):
 
 Switches of both pages, in the address only: the variants the look of CL-D51 was chosen from, `?bar=together` (the title with the content, in one frame), `?frame=blue`, `?frame=plum`, `?frame=green`, `?frame=ink`, `?frame=none`, `?frame=red`, `?frame=orange` and `?frame=navy` (the colour of the title panel, or of the whole frame with `?bar=together`), and `?test=square`, `?test=contrast` and `?test=both`; and those of CL-D49, `?look=plain`, `?look=shade` and `?look=rule`.
 
-Switches of [clearance.html](clearance.html):
+Switches of [collection-clearance.html](../../screens/collection-clearance.html):
 - `?cl=sales-be`: a Clearance held by a Group, with a row condition (the default);
 - `?cl=changed`: the same with a change not saved yet, its sentence in the edit bar, and the menu of the fields open;
 - `?cl=confirm`: personal data opening to All Users, with the alert box;
@@ -37,18 +37,18 @@ Switches of [clearance.html](clearance.html):
 - `?cl=first`: the first Clearance of a Collection;
 - `?part=lines` (the default), `?part=holders`, `?part=history` and `?part=danger`: the part of the Clearance.
 
-Switches of [classification.html](classification.html):
+Switches of [collection-classification.html](../../screens/collection-classification.html):
 - `?cs=customer-email` (the default): a Classification of the Owner;
 - `?cs=personal-data` and `?cs=common`: the fixed pair; `?cs=customer-phone`, opened from the table;
 - `?cs=new`: a new Classification;
 - `?part=fields` (the default), `?part=looks`, `?part=named`, `?part=history` and `?part=danger`: the part of the Classification.
 
-Switches of [labelling.html](labelling.html), the tab Columns of Credit lead funnel:
+Switches of [resource-labelling.html](../../screens/resource-labelling.html), the tab Columns of Credit lead funnel:
 - `?lb=suggest` (the default): the suggestions of Data Hub, before Clearance starts for Credit leads;
 - `?lb=menu`: the same, with the menu of `customer_email` open;
 - `?lb=done`: confirmed, later, with two new fields from dbt not offered yet.
 
-Switches of [query.html](query.html), a query on Credit lead funnel and Lead response time:
+Switches of [query-sources.html](../../screens/query-sources.html), a query on Credit lead funnel and Lead response time:
 - Piet, in Sales BE: `?q=closed` (the default), the lines of the Resources folded; `?q=rows`, the line of Credit lead funnel unfolded; `?q=info`, the details of `customer_email` on a hover; `?q=form`, the form of `customer_email` open; `?q=runnable`, Runnable by for Sales BE; `?q=lowered`, `customer_email` lowered to masked, and Runnable by again; `?q=move`, a condition written in the SQL, which only the line of the Resource gives away; `?q=sql`, Show SQL; `?q=error`, an error on a line of yours, caught by the Pre-flight; `?q=row-error`, an error in the Filter of Lead response time, caught before a run;
 - `?q=kim`: Kim's own query, which no longer runs since she joined Externals this morning; `?q=kim-history`, her History, the rows of run 3 not shown;
 - `?q=sofie`: Sofie's query, in totals, as she sees Credit lead funnel only in totals; `?q=sofie-agg`, the same with the list of Aggregate open, *rows* greyed with why;
@@ -167,12 +167,12 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 
 What the two pages draw, as a proposal until Max agrees. Max: *"still open we will need to iterate cause very complex"*.
 
-- **CL-P1 · "Who sees Credit leads"** ([clearances.html](clearances.html)), laid out as the page of a Resource. It is reached from the head of the Collection (CL-D37) and from the quick window, which also opens each tab.
+- **CL-P1 · "Who sees Credit leads"** ([collection-clearances.html](../../screens/collection-clearances.html)), laid out as the page of a Resource. It is reached from the head of the Collection (CL-D37) and from the quick window, which also opens each tab.
   - Its head, in the title panel (CL-D51): the shield, the breadcrumb, the title, a line on what it holds, and New Clearance.
   - Its status row: the seal alone (CL-D49, CL-D50).
   - Its tabs: Clearances, Classifications, Test and Movements, each with its number where it has one. While a field is not offered yet, Classifications carries the warning dot of a tab that needs a look, as the tab Health does in [monitor.html](../../screens/monitor.html).
 - **CL-P2 · The tab Clearances, one table,** in two parts, People and Applications, ordered `.owner`, `.datateam`, then A to Z. A row has the name with *automatic* or *fixed* and the description of its Owner, its holder, what it gives (the summary Data Hub writes from its lines), its number of lines and when it last changed. A click opens the Clearance.
-- **CL-P3 · One Clearance, inside the tab Clearances** ([clearance.html](clearance.html)).
+- **CL-P3 · One Clearance, inside the tab Clearances** ([collection-clearance.html](../../screens/collection-clearance.html)).
   - Above it, All Clearances, back to the list. Its head: its name, the Collection part grey and fixed, with Rename; a description its Owner may write: why it exists; Test, which opens the tab Test from its holder; Duplicate.
   - **Lines:** What it gives, the summary Data Hub writes, then its lines.
   - **Holders:** for people or for applications; its holders as chips, with Add a holder (the holder of `.owner` follows the Owner Unit and is locked); each holder with its members and who manages it; a way to Movements.
@@ -216,7 +216,7 @@ What the two pages draw, as a proposal until Max agrees. Max: *"still open we wi
 
 What the two pages draw, agreed by Max on 2026-12-11 (CL-D62).
 
-- **CL-P14 · One Classification, inside the tab Classifications** ([classification.html](classification.html)), as a Clearance opens inside the tab Clearances (CL-D59). Above it, All Classifications. Its head: the fingerprint when it is personal data, the tag when not; its name, the Collection part grey and fixed; *fixed* for `common` and `personal-data`, Rename for the others; its description; Test. Its parts:
+- **CL-P14 · One Classification, inside the tab Classifications** ([collection-classification.html](../../screens/collection-classification.html)), as a Clearance opens inside the tab Clearances (CL-D59). Above it, All Classifications. Its head: the fingerprint when it is personal data, the tag when not; its name, the Collection part grey and fixed; *fixed* for `common` and `personal-data`, Rename for the others; its description; Test. Its parts:
   - **Fields:** per Resource, each with since when and Move to…. `common` lists them per Resource, with their number and a way to the Columns of each.
   - **Masked and hashed:** whether it is personal data (for the fixed pair *always* and *never*); its mask pattern, with an example of each; its hash, own or linkable. Making a Classification not personal takes it out of Every personal Classification, and asks first.
   - **Named in:** the Clearances whose lines name it, each line, and what it gives its fields; whether a line names Every personal Classification; a way to Test. A Classification no line reaches says that only `.owner` and `.datateam` see its fields.
@@ -224,7 +224,7 @@ What the two pages draw, agreed by Max on 2026-12-11 (CL-D62).
   - **Danger zone,** but for the fixed pair: Delete, only once it is empty (CL-D61). Until then it says how many fields to move first.
 - **CL-P15 · A new Classification:** a name after the fixed `credit-leads.`, a description, personal data, masked and hashed. It starts empty: nothing changes for anyone until a field is in it and a line names it.
 - **CL-P16 · The tab Classifications** opens a Classification from its row, and has New Classification.
-- **CL-P17 · The Classification of each field, on the tab Columns of a Resource** ([labelling.html](labelling.html)), for the Owner and the Data Team. The column Colleagues, the Hidden Field, gives way to it (CL-D11).
+- **CL-P17 · The Classification of each field, on the tab Columns of a Resource** ([resource-labelling.html](../../screens/resource-labelling.html)), for the Owner and the Data Team. The column Colleagues, the Hidden Field, gives way to it (CL-D11).
   - Each is a menu: `common`, `personal-data`, the other Classifications of the Collection, New Classification…, or Not offered.
   - A field the Resource stands on is never not offered ([DEC-RC-47](../../../requirements/functional/05-resource-card.md#dec-rc-47)): it shows locked, with its reason.
   - A line above the table counts them, with a way to Test that carries the shield (CL-D60).
@@ -238,7 +238,7 @@ What the two pages draw, agreed by Max on 2026-12-11 (CL-D62).
 
 ## Prototype 3, a query through source CTEs
 
-What [query.html](query.html) draws, from CL-D21 to CL-D28, CL-D63 and CL-D64, for Max to agree topic by topic. Agreed on 2026-12-11: CL-P20 to CL-P23, the special lines (CL-D65), CL-P26, Runnable by and lowering a form (CL-D66), CL-P24, a condition written in the SQL (CL-D67), CL-P27 to CL-P29, Show SQL, a query that does not run and errors (CL-D68), CL-P25, totals (CL-D69), and CL-P30, a result of before (CL-D70). CL-Q18 is decided by CL-D71: prototype 3 is agreed. The query page of [Query](../../screens/query.html), as it is, but for what is below.
+What [query-sources.html](../../screens/query-sources.html) draws, from CL-D21 to CL-D28, CL-D63 and CL-D64, for Max to agree topic by topic. Agreed on 2026-12-11: CL-P20 to CL-P23, the special lines (CL-D65), CL-P26, Runnable by and lowering a form (CL-D66), CL-P24, a condition written in the SQL (CL-D67), CL-P27 to CL-P29, Show SQL, a query that does not run and errors (CL-D68), CL-P25, totals (CL-D69), and CL-P30, a result of before (CL-D70). CL-Q18 is decided by CL-D71: prototype 3 is agreed. The query page of [Query](../../screens/query.html), as it is, but for what is below.
 
 - **CL-P20 · Each Resource is a special line at the top of the SQL editor** (CL-D63, CL-D64). The table stands in the gutter where a line number stands, the fold arrow where a CTE has it. Folded, it is one line: the name of the Resource (its Collection and Level on a hover), the name the SQL reads it by (`credit_lead_funnel`), and in quiet words what it reads (rows or totals, how many fields, on how many conditions), cut short with … when the line is full; a tag only for what decides who can run it stays whole: a personal field and its form, totals, a field asked above what you get, an error. Unfolded, its Fields, Filter and Aggregate, a slim list under it. The lines fold by default, as every CTE does ([DEC-UX-248](../../principles.md#dec-ux-248)); line 1 is the first line you write. The × on a line takes the Resource out of the query; Add a Resource is the last special line.
 - **CL-P21 · The line "Reads only" goes,** with its chips and round icons ([DEC-UX-249](../../principles.md#dec-ux-249)): the special lines say it. Fold the query, which was at the end of that line ([DEC-UX-429](../../principles.md#dec-ux-429)), moves into the row of the title, next to the layouts.
@@ -271,7 +271,16 @@ Decided: CL-Q1 to CL-Q4 by CL-D34 to CL-D37; CL-Q5 by CL-D56; CL-Q6 by CL-D57; C
 - [FR-PL-18](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-18) to [FR-PL-24](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-24), [EC-PL-05](../../../requirements/functional/12-permissions-and-library-cards.md#ec-pl-05) to [EC-PL-07](../../../requirements/functional/12-permissions-and-library-cards.md#ec-pl-07) and [DEC-PL-14](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-14) to [DEC-PL-25](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-25), from CL-D1 to CL-D20, CL-D32, CL-D33, CL-D38, CL-D47, CL-D48 and CL-D53 to CL-D57;
 - [TR-PL-11](../../../requirements/technical/12-permissions-and-library-cards.md#tr-pl-11) to [TR-PL-13](../../../requirements/technical/12-permissions-and-library-cards.md#tr-pl-13): the one function of CL-D32 in `@datahub/contracts/clearance`, with its table of tests.
 
-The rest follows with its prototypes. Once agreed, the builder:
+**Taken over on 2026-12-11: prototypes 1 to 3.** Their pages are screens now, and this folder keeps only what prototype 4 needs: this file and the concept.
+
+- the screens [collection-clearances](../../screens/collection-clearances.html), [collection-clearance](../../screens/collection-clearance.html), [collection-classification](../../screens/collection-classification.html), [resource-labelling](../../screens/resource-labelling.html) and [query-sources](../../screens/query-sources.html);
+- the Defined Term [Source CTE](../../../definitions.md#source-cte);
+- the pages: [FR-PL-25](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-25) to [FR-PL-32](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-32) and [DEC-PL-27](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-27) to [DEC-PL-31](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-31), with the Permission `clearances.manage`, from CL-D3, CL-D6, CL-D8, CL-D12, CL-D35, CL-D36, CL-D39 to CL-D42, CL-D58 and CL-P1 to CL-P19;
+- the query: [FR-SR-79](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-79) to [FR-SR-87](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-87), [EC-SR-06](../../../requirements/functional/04-stacks-and-resources.md#ec-sr-06) and [DEC-SR-51](../../../requirements/functional/04-stacks-and-resources.md#dec-sr-51) to [DEC-SR-54](../../../requirements/functional/04-stacks-and-resources.md#dec-sr-54), from CL-D21 to CL-D28, CL-D67, CL-D70 and CL-P20 to CL-P30, with notes on [FR-SR-58](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-58), [FR-SR-59](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-59) and [DEC-SR-48](../../../requirements/functional/04-stacks-and-resources.md#dec-sr-48);
+- the look and behaviour: [Clearance](../../principles.md#clearance) and [Through Source CTEs](../../principles.md#through-source-ctes) in the principles, [DEC-UX-437](../../principles.md#dec-ux-437) to [DEC-UX-450](../../principles.md#dec-ux-450), from CL-D37, CL-D40, CL-D43 to CL-D46, CL-D49 to CL-D51, CL-D59, CL-D60, CL-D62 to CL-D66 and CL-D68 to CL-D71, with notes on [DEC-UX-249](../../principles.md#dec-ux-249) and [DEC-UX-429](../../principles.md#dec-ux-429);
+- the open points [OP-UX-174](../../principles.md#op-ux-174) (CL-Q16), [OP-UX-175](../../principles.md#op-ux-175), [OP-SR-26](../../../requirements/functional/04-stacks-and-resources.md#op-sr-26) and [OP-SR-27](../../../requirements/functional/04-stacks-and-resources.md#op-sr-27), raised in the takeover; [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01) stays open until prototype 4 and the existing queries.
+
+The rest follows with prototype 4. Once agreed, the builder:
 
 - **Closes the open point.** [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01) is decided by this design, and is no longer Could and outside v1. Its starting points from the workshop are replaced by Clearances and Classifications per Collection: a level per Resource set in dbt, and taken at its highest downstream.
 - **Adds the Defined Terms** Clearance, Classification, Role and not offered to [definitions.md](../../../definitions.md), with their Dutch terms. Permission group becomes Role in the Defined Terms, [FR-PL-05](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-05) to [FR-PL-11](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-11), [Permission groups](../../screens/admin-permission-groups.html) and the principles.
@@ -280,9 +289,8 @@ The rest follows with its prototypes. Once agreed, the builder:
   - "Who sees it" on [Edit more](../../screens/collection-edit.html);
   - the requirements of Collections on visibility.
 - **Ends the Hidden Field.** It becomes not offered ([DEC-RC-46](../../../requirements/functional/05-resource-card.md#dec-rc-46) to [DEC-RC-48](../../../requirements/functional/05-resource-card.md#dec-rc-48)), live until Clearance ships, then Withdrawn in that release.
-- **Changes the Query requirements** for source CTEs in prototype 3: [FR-SR-58](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-58), [FR-SR-59](../../../requirements/functional/04-stacks-and-resources.md#fr-sr-59), [DEC-UX-249](../../principles.md#dec-ux-249) and [DEC-SR-48](../../../requirements/functional/04-stacks-and-resources.md#dec-sr-48).
 - **Keeps** [DEC-PL-09](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-09), `queries.outside` for Data Admins, which now also says that it reads past every Clearance.
-- **Adds the screens** in `docs/design/screens/` for the two pages, with their requirements and decisions, and their commands in the quick window of a Collection.
+- **Adds the commands** of Who sees it to the quick window of a Collection, and draws its head and Edit more again ([OP-UX-175](../../principles.md#op-ux-175)).
 - **Adds the secondary page layout** to [principles.md](../../principles.md) (CL-D51, CL-D52), with the ink of its title panel in `tokens.css`, and lays out the admin pages and the pages of the Data Admins with it, once they are drawn.
 
 Still open, for later: how the result shows meta; manipulations next to Notes; existing queries; the event architecture of the backend; an application as a concept; knowing that a Resource exists apart from seeing its data, and asking for a Clearance ([OP-CO-13](../../../requirements/functional/03-collections.md#op-co-13)).

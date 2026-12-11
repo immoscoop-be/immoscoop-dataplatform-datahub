@@ -1,16 +1,26 @@
 <!DOCTYPE html>
 <!--
-  Staging: labelling the fields of a Resource, as proposed to Max on 2026-12-11 (CL-D11, CL-D48, CL-D54), in
-  docs/design/staging so that the builder turns it into decisions and screens (README.md next to this file). Not a
-  screen of docs/design/screens yet. Drawn on the tab Columns of resource-overview.html, for the Owner: the column
-  Colleagues (the Hidden Field, which Clearance withdraws) becomes the Classification of each field, a menu.
-  - Suggested: before Clearance starts for a Collection, Data Hub suggests a Classification per field, from its name
-    and its values: personal-data for emails, phone numbers and names, common for the rest, not offered for a field
-    hidden today. The Owner checks them and confirms per Resource; the Collection works as today until all are.
-  - A field the Resource stands on is never not offered (DEC-RC-47): it shows locked, with the reason.
-  - Confirmed, later: the finer Classifications the Owner made since, and two new fields from dbt, not offered yet.
-  Switches: ?lb=suggest (the default), ?lb=menu (the menu of customer_email open), ?lb=done.
-  Rules: ../../principles.md  ·  Placeholder content only.
+  Screen: the Classification of each field, on the tab Columns of a Resource, for its Owner (DEC-UX-442)
+  Drawn on the tab Columns of resource-overview.html, for the Owner Unit and the Data Team: the column Colleagues, the
+  Hidden Field, gives way to the Classification of each field once Clearance ships (DEC-PL-20). Each is a menu: common,
+  personal-data, the other Classifications of the Collection, New Classification…, or Not offered. A field the
+  Resource stands on is never Not Offered (DEC-RC-47): it shows locked, with its reason. A line above the table counts
+  them, with a way to Test that carries the shield.
+  - Suggested (DEC-PL-25): before Clearance starts for a Collection, Data Hub suggests a Classification for each field,
+    from its name and its values: personal-data for emails, phone numbers and names, common for the rest, Not Offered
+    for a field hidden today. Each shows suggested, and why when it is personal or kept out. A notice says that
+    Clearance starts once every Resource of the Collection is confirmed and how many are, and confirms the Resource in
+    one go; until then the Collection works as today.
+  - Confirmed, later: the finer Classifications the Owner made since, and two new fields from dbt, Not Offered, as a
+    field arrives hidden today (DEC-RC-48); the head of the Resource says so, and the tab Columns carries the warning dot.
+  What a colleague sees on the tab Columns is open (OP-UX-174).
+  The switches: ?lb=suggest (the default), ?lb=menu (the menu of customer_email open), ?lb=done.
+  Requirements: FR-PL-32
+  Decisions: DEC-PL-20, DEC-PL-25, DEC-UX-442.
+  Open points: OP-UX-174 (the tab Columns for a colleague).
+  Related screens: resource-overview.html (the tab Columns as it is), collection-clearances.html (the fields not
+  offered yet, on its tab Classifications), collection-classification.html.
+  Rules: ../principles.md#clearance  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
 <head>
@@ -19,9 +29,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
-<link rel="stylesheet" href="../../tokens.css">
-<link rel="stylesheet" href="../../base.css">
-<title>Data Hub — Staging · Credit lead funnel · Columns</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<title>Data Hub — Credit lead funnel · Columns</title>
 <style>
   .cl-pre { color: var(--text-muted); font-weight: var(--weight-regular); }
   .cl-holders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -127,14 +137,14 @@
 <div class="app panel-open">
 <nav class="rail" aria-label="Main navigation">
   <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
-  <a class="nav-btn active" href="../../screens/collections-start.html" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></a>
-  <a class="nav-btn" href="../../screens/query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
-  <a class="nav-btn" href="../../screens/charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
-  <a class="nav-btn" href="../../screens/messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
-  <a class="nav-btn" href="../../screens/learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
+  <a class="nav-btn active" href="collections-start.html" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></a>
+  <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
+  <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
+  <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
+  <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
   <div class="spacer"></div>
   <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
-  <a class="avatar" href="../../screens/my-page.html" aria-label="My page" data-label="My page">RA</a>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">RA</a>
 </nav>
 <aside class="panel" aria-label="Collections">
  <div class="panel-inner">
@@ -148,7 +158,7 @@
   </div>
   <div style="height:14px"></div>
   <div class="tree-group card open current">
-   <div class="tree-head"><a class="tree-link" href="../../screens/collection-overview.html?role=owner"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta">3 folders · 8 Resources · 4 Lenses</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-head"><a class="tree-link" href="collection-overview.html?role=owner"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta">3 folders · 8 Resources · 4 Lenses</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
    <div class="tree-children">
      <div class="tree-folder"><button class="tree-fold" aria-expanded="false" aria-label="Show what Leads in holds"><i class="ph ph-caret-down"></i></button><a href="#"><i class="ph-fill ph-folder folder-icon"></i><span class="clip">Leads in</span></a><span class="count">6</span></div>
      <div class="tree-sub"></div>
@@ -174,32 +184,32 @@
  </div>
 </aside>
 <main class="main">
-<div class="breadcrumb"><a href="../../screens/collections-start.html">Collections</a> / <a href="../../screens/collection-overview.html?role=owner">Credit leads</a></div>
+<div class="breadcrumb"><a href="collections-start.html">Collections</a> / <a href="collection-overview.html?role=owner">Credit leads</a></div>
 <div style="display:flex;align-items:flex-start;gap:14px;margin-top:8px">
   <div style="flex:1;min-width:0"><h1 class="page-title">Credit lead funnel</h1><div class="meta mono" style="margin-top:4px">immoscoop-dataplatform-398214.dbt_prod_credit.credit_lead_funnel <button class="icon-btn" aria-label="Copy key" style="width:22px;height:22px;font-size:13px"><i class="ph-fill ph-copy"></i></button></div></div>
-  <a class="btn-quiet outline" href="../../screens/query-new.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-terminal-window"></i>Query</a>
-  <a class="btn-quiet outline" href="../../screens/resource-messages.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-chat-circle-text"></i>Messages<span class="count">2</span></a>
-  <a class="btn-primary" href="../../screens/resource-messages.html" style="text-decoration:none"><i class="ph-fill ph-chat-circle-dots" style="font-size:15px"></i>Ask a question</a>
+  <a class="btn-quiet outline" href="query-new.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-terminal-window"></i>Query</a>
+  <a class="btn-quiet outline" href="resource-messages.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-chat-circle-text"></i>Messages<span class="count">2</span></a>
+  <a class="btn-primary" href="resource-messages.html" style="text-decoration:none"><i class="ph-fill ph-chat-circle-dots" style="font-size:15px"></i>Ask a question</a>
  </div>
  <div class="status-row">
   <span class="status"><span class="maturity" data-level="3" data-no-tooltip></span>3 · Confirmed</span>
   <span class="status"><i class="ph-fill ph-globe-simple"></i>Published</span>
   <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Credit team</span>
  </div>
- <div class="alert" data-pane-group="lb" data-pane="done" hidden role="status"><i class="ph-fill ph-eye-closed"></i><p><b style="font-weight:500">2 new fields, not offered yet:</b> <span class="mono">notes</span> and <span class="mono">source_ref</span> came from dbt on 4 Dec. Only the Credit team and the Data Team see them until they get a Classification.</p><a class="alert-btn" href="clearances.html?tabs=classifications&amp;st=menu">Give them one</a></div>
+ <div class="alert" data-pane-group="lb" data-pane="done" hidden role="status"><i class="ph-fill ph-eye-closed"></i><p><b style="font-weight:500">2 new fields, not offered yet:</b> <span class="mono">notes</span> and <span class="mono">source_ref</span> came from dbt on 4 Dec. Only the Credit team and the Data Team see them until they get a Classification.</p><a class="alert-btn" href="collection-clearances.html?tabs=classifications&amp;st=menu">Give them one</a></div>
  <div class="tabs" data-group="tabs" role="tablist">
-  <a class="tab" href="../../screens/resource-overview.html" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
+  <a class="tab" href="resource-overview.html" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
   <button class="tab on" data-target="columns" role="tab" aria-selected="true">Columns<span class="ov-dot warn" style="margin-left:6px" aria-label="Fields to label" title="Fields to label"></span></button>
-  <a class="tab" href="../../screens/resource-lineage.html" role="tab" aria-selected="false" style="text-decoration:none">Lineage</a>
-  <a class="tab" href="../../screens/resource-history.html" role="tab" aria-selected="false" style="text-decoration:none">History <span class="count">9</span></a>
-  <a class="tab" href="../../screens/resource-preview.html" role="tab" aria-selected="false" style="text-decoration:none">Preview</a>
-  <a class="tab" href="../../screens/resource-monitor.html" role="tab" aria-selected="false" style="text-decoration:none">Monitor</a>
+  <a class="tab" href="resource-lineage.html" role="tab" aria-selected="false" style="text-decoration:none">Lineage</a>
+  <a class="tab" href="resource-history.html" role="tab" aria-selected="false" style="text-decoration:none">History <span class="count">9</span></a>
+  <a class="tab" href="resource-preview.html" role="tab" aria-selected="false" style="text-decoration:none">Preview</a>
+  <a class="tab" href="resource-monitor.html" role="tab" aria-selected="false" style="text-decoration:none">Monitor</a>
  </div>
  <div class="tab-content card">
-  <div class="tile-head" style="margin:0 6px 4px"><p class="meta" style="flex:1;margin:0">Every field with its Classification, its Business Description from the Owner, and its description from dbt.</p><a class="edit-link" href="../../screens/resource-columns-edit.html"><i class="ph-fill ph-pencil-simple"></i>Edit</a></div>
+  <div class="tile-head" style="margin:0 6px 4px"><p class="meta" style="flex:1;margin:0">Every field with its Classification, its Business Description from the Owner, and its description from dbt.</p><a class="edit-link" href="resource-columns-edit.html"><i class="ph-fill ph-pencil-simple"></i>Edit</a></div>
   <div data-pane-group="lb" data-pane="suggest menu">
    <div class="notice lb-start"><i class="ph-fill ph-sparkle"></i><p><b>Clearance starts for Credit leads once every field has a Classification.</b> Data Hub suggests one for each field of Credit lead funnel, from its name and its values: <b>personal-data</b> for emails, phone numbers and names, <b>common</b> for the rest, and <b>not offered</b> for what is hidden today. Check them, change what is wrong, and confirm. Until every Resource is confirmed, Credit leads works as today; 3 of its 8 are.</p><button class="btn-primary" type="button" data-go="lb:done">Confirm 11 fields</button></div>
-   <div class="vis-bar"><span class="vis-count"><i class="ph ph-sparkle" aria-hidden="true"></i><span><b class="vis-n">11 suggestions</b> to confirm: 7 common, 3 personal-data, 1 not offered</span></span><span class="vis-all"><a class="text-link lb-who" href="clearances.html?tabs=test"><i class="ph-fill ph-shield-check"></i><span>Who sees what of it</span><i class="ph ph-arrow-right"></i></a></span></div>
+   <div class="vis-bar"><span class="vis-count"><i class="ph ph-sparkle" aria-hidden="true"></i><span><b class="vis-n">11 suggestions</b> to confirm: 7 common, 3 personal-data, 1 not offered</span></span><span class="vis-all"><a class="text-link lb-who" href="collection-clearances.html?tabs=test"><i class="ph-fill ph-shield-check"></i><span>Who sees what of it</span><i class="ph ph-arrow-right"></i></a></span></div>
    <table data-pane-group="lb" data-pane="suggest" class="cols-table lb-table"><thead><tr><th class="lb-cls">Classification</th><th>Column</th><th>Type</th><th>Business Description <span class="origin">From the Owner</span></th><th>Description <span class="origin">From dbt</span></th><th></th></tr></thead><tbody>
     <tr><td class="lb-cls"><button class="cl-pick " type="button"><span class="cl-class"><i class='ph ph-tag'></i>common</span><span class="lb-sug"><i class="ph ph-sparkle"></i>suggested</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><span class="lb-lock" title="Never not offered: the Resource stands on it (DEC-RC-47)"><i class="ph ph-lock-simple"></i>In the Grain</span></td><td class="mono">lead_id</td><td style="color:var(--text-muted)">STRING</td><td>One credit lead, as KBC knows it.</td><td style="color:var(--text-secondary)">Unique id of the lead</td><td><span class="pill pill-strong">Grain</span></td></tr>
     <tr><td class="lb-cls"><button class="cl-pick " type="button"><span class="cl-class"><i class='ph ph-tag'></i>common</span><span class="lb-sug"><i class="ph ph-sparkle"></i>suggested</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><span class="lb-lock" title="Never not offered: the Resource stands on it (DEC-RC-47)"><i class="ph ph-lock-simple"></i>Partition</span></td><td class="mono">created_at</td><td style="color:var(--text-muted)">TIMESTAMP</td><td>When the lead came in.</td><td style="color:var(--text-secondary)">Creation timestamp of the lead</td><td><span class="pill pill-strong">Partition</span></td></tr>
@@ -236,7 +246,7 @@
    </tbody></table>
   </div>
   <div data-pane-group="lb" data-pane="done" hidden>
-   <div class="vis-bar"><span class="vis-count"><i class="ph ph-check-circle" aria-hidden="true"></i><span><b class="vis-n">13 fields:</b> 7 common, 3 personal, 3 not offered · confirmed by Ruth Aerts on 2 Oct 2026</span></span><span class="seg-group" data-group="lbfilter" role="tablist" aria-label="Which fields"><button class="seg on" data-target="all" role="tab" aria-selected="true">All</button><button class="seg" data-target="personal" role="tab" aria-selected="false">Personal</button><button class="seg" data-target="no" role="tab" aria-selected="false">Not offered</button></span><span class="vis-all"><a class="text-link lb-who" href="clearances.html?tabs=test"><i class="ph-fill ph-shield-check"></i><span>Who sees what of it</span><i class="ph ph-arrow-right"></i></a></span></div>
+   <div class="vis-bar"><span class="vis-count"><i class="ph ph-check-circle" aria-hidden="true"></i><span><b class="vis-n">13 fields:</b> 7 common, 3 personal, 3 not offered · confirmed by Ruth Aerts on 2 Oct 2026</span></span><span class="seg-group" data-group="lbfilter" role="tablist" aria-label="Which fields"><button class="seg on" data-target="all" role="tab" aria-selected="true">All</button><button class="seg" data-target="personal" role="tab" aria-selected="false">Personal</button><button class="seg" data-target="no" role="tab" aria-selected="false">Not offered</button></span><span class="vis-all"><a class="text-link lb-who" href="collection-clearances.html?tabs=test"><i class="ph-fill ph-shield-check"></i><span>Who sees what of it</span><i class="ph ph-arrow-right"></i></a></span></div>
    <table class="cols-table lb-table"><thead><tr><th class="lb-cls">Classification</th><th>Column</th><th>Type</th><th>Business Description <span class="origin">From the Owner</span></th><th>Description <span class="origin">From dbt</span></th><th></th></tr></thead><tbody>
     <tr><td class="lb-cls"><button class="cl-pick " type="button"><span class="cl-class"><i class='ph ph-tag'></i>common</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><span class="lb-lock" title="Never not offered: the Resource stands on it (DEC-RC-47)"><i class="ph ph-lock-simple"></i>In the Grain</span></td><td class="mono">lead_id</td><td style="color:var(--text-muted)">STRING</td><td>One credit lead, as KBC knows it.</td><td style="color:var(--text-secondary)">Unique id of the lead</td><td><span class="pill pill-strong">Grain</span></td></tr>
     <tr><td class="lb-cls"><button class="cl-pick " type="button"><span class="cl-class"><i class='ph ph-tag'></i>common</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><span class="lb-lock" title="Never not offered: the Resource stands on it (DEC-RC-47)"><i class="ph ph-lock-simple"></i>Partition</span></td><td class="mono">created_at</td><td style="color:var(--text-muted)">TIMESTAMP</td><td>When the lead came in.</td><td style="color:var(--text-secondary)">Creation timestamp of the lead</td><td><span class="pill pill-strong">Partition</span></td></tr>
@@ -262,14 +272,14 @@
     group: 'Who sees Credit leads',
     where: 'Collection · Credit leads',
     commands: [
-      { icon: 'ph ph-shield-check', title: 'Who sees Credit leads', meta: 'its Clearances', href: 'clearances.html', words: 'clearance who sees access' },
-      { icon: 'ph ph-plus', title: 'New Clearance', meta: 'of Credit leads', href: 'clearance.html?cl=new', words: 'clearance new' },
-      { icon: 'ph ph-flask', title: 'Test who sees what', meta: 'from a Resource, a User, a Group or an application', href: 'clearances.html?tabs=test', words: 'test check simulate user group application' },
-      { icon: 'ph ph-tag', title: 'Classifications', meta: 'what each field is', href: 'clearances.html?tabs=classifications', words: 'classification label personal data mask hash not offered' },
-      { icon: 'ph ph-user-switch', title: 'Movements in the Groups', meta: 'who joined or left', href: 'clearances.html?tabs=movements', words: 'movements members joined left group' },
+      { icon: 'ph ph-shield-check', title: 'Who sees Credit leads', meta: 'its Clearances', href: 'collection-clearances.html', words: 'clearance who sees access' },
+      { icon: 'ph ph-plus', title: 'New Clearance', meta: 'of Credit leads', href: 'collection-clearance.html?cl=new', words: 'clearance new' },
+      { icon: 'ph ph-flask', title: 'Test who sees what', meta: 'from a Resource, a User, a Group or an application', href: 'collection-clearances.html?tabs=test', words: 'test check simulate user group application' },
+      { icon: 'ph ph-tag', title: 'Classifications', meta: 'what each field is', href: 'collection-clearances.html?tabs=classifications', words: 'classification label personal data mask hash not offered' },
+      { icon: 'ph ph-user-switch', title: 'Movements in the Groups', meta: 'who joined or left', href: 'collection-clearances.html?tabs=movements', words: 'movements members joined left group' },
     ],
   };
 </script>
-<script src="../../screens/app.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

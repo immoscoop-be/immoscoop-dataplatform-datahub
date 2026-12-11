@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Domain | 12 of Data Hub · code `PL` |
-| Status | Excel keys and Permission groups implemented; My page showing a User their own Permission group is still to draw ([FR-PL-13](#fr-pl-13)); Clearance specified, its core built ([FR-PL-18](#fr-pl-18) to [FR-PL-24](#fr-pl-24)) |
+| Status | Excel keys and Permission groups implemented; My page showing a User their own Permission group is still to draw ([FR-PL-13](#fr-pl-13)); Clearance specified, its core built ([FR-PL-18](#fr-pl-18) to [FR-PL-24](#fr-pl-24)), its pages designed ([FR-PL-25](#fr-pl-25) to [FR-PL-32](#fr-pl-32)) |
 | Source of truth | This file |
 | Origin | Listed in the domain overview on Confluence; no page of its own yet (Confluence name: Rechten en lezerskaarten) |
 
@@ -48,6 +48,11 @@ Pointers to material this domain will build on, collected during the migration. 
 - <a id="dec-pl-24"></a>**DEC-PL-24** · One pure function, in a shared package, works out what someone sees of a Resource, per field and per row condition; the query, the test page and the sentence on saving all use it. It gets a large table of tests, and its result is cached per runner and Resource. A line on every row gives a fixed form; only a line with a row filter becomes a condition per row in BigQuery. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "agreed, worry 1 is gone (putting a lot of trust into you purely due to the number of tests :))".*
 - <a id="dec-pl-25"></a>**DEC-PL-25** · Clearance starts per Collection, once its fields are confirmed. Data Hub suggests a Classification per field of today: an email, a phone number or a name `personal-data`, the rest `common`; the Owner confirms them per Resource; until all are confirmed, the Collection works as today. At the start, every public Collection gets a Clearance held by All Users that grants what colleagues see today; a private one gets none. Existing queries follow later. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "usage is limited so no worries"; on the suggestions, "Yes go".* *Note of 2026-12-11: a field hidden today is suggested Not Offered, as the Hidden Field becomes Not Offered ([DEC-PL-20](#dec-pl-20)); drawn in prototype 2 of Clearance and agreed by Max: "agree".*
 - <a id="dec-pl-26"></a>**DEC-PL-26** · Only an empty Classification can be deleted: its fields move to another Classification first, one by one, so that none of them opens or closes by accident. Once it is deleted, the lines that name it lose it, and a line left with nothing goes too. `common` and `personal-data` are never deleted ([DEC-PL-19](#dec-pl-19)). *Decided on 2026-12-11, by Max, on the proposal of Claude: "Yes go, only empty ones can be deleted".*
+- <a id="dec-pl-27"></a>**DEC-PL-27** · Changing the Clearances of a Collection is a Permission of its own, `clearances.manage`: on every Collection, on those of their Owner Units, or on none. The pages of the Clearances of a Collection are for whoever may change them: its Owners whose Permission group holds it for the Collection, and the Data Admins. Changing them never needs anyone's approval ([DEC-PL-15](#dec-pl-15)), and narrowing `.owner` never takes away who may change them. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "the owners who have a role containing a proper clearance edit or a data admon".*
+- <a id="dec-pl-28"></a>**DEC-PL-28** · A Clearance has both a summary and a description: what it gives, which Data Hub writes from its lines, and why it exists, which its Owner writes. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "data hub and owner".*
+- <a id="dec-pl-29"></a>**DEC-PL-29** · A test page, not a list of what a Clearance reaches: what someone sees of a Collection from all their Clearances together, starting from a Resource, a User, a Group or an application and zooming from one to the other. It shows a change before it is saved, from the same function as the sentence on saving ([DEC-PL-24](#dec-pl-24)). *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "what it reaches, let's remove, i want a test page" and "test page where you can zoom from a resource or from a user or from a group"; a change not saved yet, on the proposal of Claude: "You may just start take your propoy on all and start the build".*
+- <a id="dec-pl-30"></a>**DEC-PL-30** · The Owner decides what a Group sees of their data; whoever manages the Group decides who is in it, and each sees what the other decided: the Owner sees the movements in the Groups that hold the Clearances of their Collection, who joined and who left, and the manager of a Group sees what a new member gets or loses through it. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "also an overview of the movements made in the groups you are using, so i can see who has been added".*
+- <a id="dec-pl-31"></a>**DEC-PL-31** · Every save of a Clearance says in one sentence what it changes, and asks to confirm only when personal data opens to All Users or to an application. The first Clearance of a Collection is offered as templates: the whole company, one Group, or empty; All Users is never picked by default. *Decided in the interview on Clearance with Max, 2026-12-08 to 2026-12-11, by Max: "M ok".*
 
 ## Requirements
 
@@ -266,6 +271,86 @@ A line in totals is on one named Resource, or the rows of its Row filter. It lis
 **Makes easy:** letting a team count and compare what it may not read row by row.
 **Makes hard:** reading single rows through small groups; mixing lines in totals into an answer nobody can check.
 
+<a id="fr-pl-25"></a>
+### FR-PL-25 · Who sees a Collection is one page, for whoever may change it
+
+**Status:** Specified · **Source:** designed with Max on 2026-12-10 and 2026-12-11 as prototypes 1 and 2 of Clearance, and agreed ([DEC-PL-27](#dec-pl-27), [DEC-UX-437](../../design/principles.md#dec-ux-437)) · **Screens:** [collection-clearances](../../design/screens/collection-clearances.html)
+
+Who sees a Collection is the page of its Clearances, reached from the head of the Collection and from the quick window, for whoever may change them ([DEC-PL-27](#dec-pl-27)). It has four tabs: Clearances, Classifications, Test and Movements. Clearances lists them in one table, those for people apart from those for applications, `.owner` and `.datateam` first: each with its holders, what it gives in the words of Data Hub, the description its Owner wrote, its number of lines and when it last changed. A Clearance and a Classification open inside their tab. It is a governed page: every change on it is in the Log, and the page says so.
+
+**Makes easy:** seeing in one place who sees a Collection, and through which Clearance, before changing anything.
+**Makes hard:** a Clearance nobody finds again; changing who sees personal data without seeing that the change is kept.
+
+<a id="fr-pl-26"></a>
+### FR-PL-26 · A Clearance has its lines, its holders and its history on a page of its own
+
+**Status:** Specified · **Source:** designed with Max on 2026-12-10 and 2026-12-11 as prototypes 1 and 2 of Clearance, and agreed ([DEC-PL-28](#dec-pl-28), [DEC-UX-438](../../design/principles.md#dec-ux-438), [DEC-UX-441](../../design/principles.md#dec-ux-441)) · **Screens:** [collection-clearance](../../design/screens/collection-clearance.html)
+
+A Clearance opens with its name, whose Collection part is fixed, and the description its Owner writes; it is renamed, duplicated and tested from its head. Its lines come under what it gives, the summary Data Hub writes from them; each line is changed where it stands: its verb and form, its Resources, its rows and its fields, and for a line in totals its lists ([FR-PL-22](#fr-pl-22), [FR-PL-24](#fr-pl-24)). The choices a line offers follow its rules: a row filter and a field by its name only on a line of one Resource, and on a line on every Resource, every row, with why. Its holders are listed with their members and who manages each; its history is its changes from the Log, with when and who. A Clearance is deleted after saying what its holders lose; `.owner` and `.datateam` are never deleted, and `.datateam` is never changed.
+
+**Makes easy:** reading what a Clearance gives without reading its lines, and changing one line without touching the rest.
+**Makes hard:** a line that breaks its rules, as the choices that would break them are not offered; deleting a Clearance without knowing what it takes away.
+
+<a id="fr-pl-27"></a>
+### FR-PL-27 · Saving a Clearance says what it changes, and asks only when personal data opens wide
+
+**Status:** Specified · **Source:** designed with Max on 2026-12-10 and 2026-12-11 as prototypes 1 and 2 of Clearance, and agreed ([DEC-PL-31](#dec-pl-31), [DEC-UX-440](../../design/principles.md#dec-ux-440)) · **Screens:** [collection-clearance](../../design/screens/collection-clearance.html)
+
+While a Clearance is changed, what changes is marked, and the bar to save it says in one sentence what saving changes for its holders, and that the change goes into the Log in the name of whoever saves it. Test shows the change before it is saved ([FR-PL-29](#fr-pl-29)). When personal data opens to All Users or to an application, saving asks to confirm first, naming the Classifications and fields that open and saying that the Data Team is told; any other change is saved at once.
+
+**Makes easy:** changing a Clearance without fear, knowing what saving does before it is done.
+**Makes hard:** opening personal data to the whole company or to an application by a slip; a change nobody can trace back to who made it.
+
+<a id="fr-pl-28"></a>
+### FR-PL-28 · A new Clearance starts from a template
+
+**Status:** Specified · **Source:** designed with Max on 2026-12-10 and 2026-12-11 as prototypes 1 and 2 of Clearance, and agreed ([DEC-PL-31](#dec-pl-31)) · **Screens:** [collection-clearance](../../design/screens/collection-clearance.html)
+
+A new Clearance gets a name after the fixed name of its Collection, is for people or for applications, and starts from one of three: the whole company, granting `common` on every Resource to All Users; one Group, granting `common` on every Resource to that Group; or empty. The first Clearance of a Collection says that until then nobody but its Owner Unit and the Data Team sees it.
+
+**Makes easy:** opening what is common to the company, or to one team, in a few clicks, with every Resource to come included.
+**Makes hard:** starting from every field and forgetting to close the personal ones; All Users as a default nobody chose.
+
+<a id="fr-pl-29"></a>
+### FR-PL-29 · Test shows what someone sees of a Collection, also before a change is saved
+
+**Status:** Specified · **Source:** designed with Max on 2026-12-10 and 2026-12-11 as prototypes 1 and 2 of Clearance, and agreed ([DEC-PL-29](#dec-pl-29)) · **Screens:** [collection-clearances](../../design/screens/collection-clearances.html)
+
+The tab Test shows what someone sees of the Collection from all their Clearances together, worked out as a query works it out ([FR-PL-23](#fr-pl-23)). It starts from a Resource, its fields against every holder, each in the form they get it; from a User, per Resource what they get and through which Clearance; from a Group, what its members get through it and which of them get something else through another Group; or from an application, as a User. Each form says which line decided it, and each holder, User or Group zooms in on it. Opened from the bar of a changed Clearance, it shows that change before it is saved, marking what it changes, with a way back to it.
+
+**Makes easy:** checking a Clearance against the colleague it is for, before and after a change.
+**Makes hard:** finding out from a colleague's complaint that a ceiling held through another Group caps what a Clearance grants.
+
+<a id="fr-pl-30"></a>
+### FR-PL-30 · Movements shows who joined or left the Groups that hold a Collection's Clearances
+
+**Status:** Specified · **Source:** designed with Max on 2026-12-10 and 2026-12-11 as prototypes 1 and 2 of Clearance, and agreed ([DEC-PL-30](#dec-pl-30)) · **Screens:** [collection-clearances](../../design/screens/collection-clearances.html)
+
+The tab Movements lists who joined or left a Group that holds a Clearance of the Collection: when, who did it, and what it changes on this Collection, with a link to the Clearance. A movement that opens personal data to someone is marked. It shows all movements, those who joined, or those who left. New Users who come in through All Users are counted, not named. Every movement is in the Log.
+
+**Makes easy:** the Owner seeing who now sees their data through a Group someone else manages.
+**Makes hard:** personal data reaching a new colleague through a Group without its Owner ever knowing.
+
+<a id="fr-pl-31"></a>
+### FR-PL-31 · The Classifications of a Collection are listed, and each has a page of its own
+
+**Status:** Specified · **Source:** designed with Max on 2026-12-10 and 2026-12-11 as prototypes 1 and 2 of Clearance, and agreed ([DEC-PL-19](#dec-pl-19), [DEC-PL-26](#dec-pl-26), [DEC-UX-438](../../design/principles.md#dec-ux-438)) · **Screens:** [collection-clearances](../../design/screens/collection-clearances.html), [collection-classification](../../design/screens/collection-classification.html)
+
+The tab Classifications lists them in one table, `common` and `personal-data` first and marked fixed: each with whether it is personal data, how its fields look masked and hashed, its fields and the Clearances whose lines name it. One that no line names says that only `.owner` and `.datateam` see its fields. A Classification opens inside the tab: its fields per Resource, each moved to another Classification; whether it is personal data, its mask pattern with an example and its hash, own or linkable; the lines that name it and what they give; its history from the Log. A new Classification starts empty. Making one not personal asks first, as it leaves every personal Classification; one that is not fixed is renamed, and deleted once it is empty ([FR-PL-20](#fr-pl-20)).
+
+**Makes easy:** seeing at a glance what kinds of field a Collection has, and where each goes.
+**Makes hard:** a Classification that quietly stops being personal data; fields that open or close because their Classification went.
+
+<a id="fr-pl-32"></a>
+### FR-PL-32 · The Owner gives each field its Classification on the tab Columns, confirming what Data Hub suggests
+
+**Status:** Specified · **Source:** designed with Max on 2026-12-10 and 2026-12-11 as prototypes 1 and 2 of Clearance, and agreed ([DEC-PL-20](#dec-pl-20), [DEC-PL-25](#dec-pl-25), [DEC-UX-442](../../design/principles.md#dec-ux-442)) · **Screens:** [resource-labelling](../../design/screens/resource-labelling.html), [collection-clearances](../../design/screens/collection-clearances.html)
+
+On the tab Columns of a Resource, its Owner Unit and the Data Team give each field its Classification from a menu: `common`, `personal-data`, another Classification of the Collection, a new one, or Not Offered. A field the Resource stands on is never Not Offered, and shows why. Before Clearance starts for a Collection, each field shows the Classification Data Hub suggests ([FR-PL-21](#fr-pl-21)), and why when it is personal or kept out; the Owner confirms a Resource in one go, and the page says how many Resources of the Collection are confirmed. A new field from dbt arrives Not Offered: the head of the Resource and the tab Columns say so. The tab Classifications of the Collection lists every field Not Offered yet, each with a menu that labels it.
+
+**Makes easy:** labelling a Resource in a few clicks, starting from what Data Hub suggests.
+**Makes hard:** a field labelled by nobody reaching colleagues; confirming a Resource without seeing which fields Data Hub took for personal.
+
 <a id="the-permissions"></a>
 ## The Permissions
 
@@ -286,6 +371,7 @@ Each Permission has a key, the name the services use. The column Today says who 
 | `catalogue.see` | What they see of the catalogue, and so of everything built on it, always on. A Lens shows only to who sees every Resource beneath it ([DEC-CO-16](03-collections.md#dec-co-16)), and a query reads only Resources its maker sees, so this reaches search, Lenses, queries, Claude and Excel alike | What they see (choice): **only theirs**, the Collections of their Owner Units, private and public, with what is in them; **public**, those and every public Collection; **all**, everything, the private Collections of other Owner Units, the Resources without a Collection and those withdrawn included | Public for every User ([DEC-DH-77](../../overview/data-hub.md#dec-dh-77)); all for the Data Team ([DEC-CO-11](03-collections.md#dec-co-11)) | all | public | public |
 | `collections.make` | Make a Collection | Its Owner Unit (choice): a group they are in, or any group of the domain | Every User, with a group they are in; the Data Team, any group ([FR-CO-35](03-collections.md#fr-co-35)) | yes, any group | yes, a group they are in | no |
 | `collections.manage` | Change a Collection: its details, who sees it, its folders and what they hold; dissolve it | Which (choice): those of their Owner Units, or every Collection | Its Owner Unit and the Data Team | every | their Owner Units | no |
+| `clearances.manage` | Change the Clearances and Classifications of a Collection, and give its fields their Classification, on Who sees it ([FR-PL-25](#fr-pl-25)). *Added on 2026-12-11 ([DEC-PL-27](#dec-pl-27)); comes with Clearance, until which `collections.manage` says who sees a Collection.* | Which (choice): those of their Owner Units, or every Collection | Nobody yet | every | their Owner Units | no |
 | `resources.assign` | Add Resources to a Collection, move them, and set their Grain and model type: the work of a Data Admin | – | Data Team | yes | no | no |
 | `resources.remove` | Take a Resource out of its Collection, back to Without a Collection ([FR-CO-43](03-collections.md#fr-co-43)). *Added on 2026-11-12 ([DEC-PL-08](#dec-pl-08)).* | Which (choice): those of their Owner Units, only while not published; or every Resource, published or not | Data Team, as part of `resources.assign` | every | their Owner Units | no |
 | `resources.describe` | Describe a Resource, attribute by attribute | Which (choice): those of their Owner Units, or every Resource. What (several choices): **description and columns**, the Business Description of the Resource and of its fields, and marking their changes in dbt seen; **Known Behaviour**, its intended use and its Anomalies; **pitfalls**; **available since**, the day since when it is reliable; **Known Gaps**; **key fields and important Parameters**; **Entity mapping**, which Entity of the Domain Model each field refers to | Every attribute but the Entity mapping for the Owner Unit of its Collection and the Data Team; the Entity mapping only the Data Team ([DEC-UX-107](../../design/principles.md#dec-ux-107)) | every, all seven | their Owner Units, all but the Entity mapping | no |
@@ -436,7 +522,7 @@ It is empty by then, so no field changes form. Every line that names it loses it
 
 ## Open points
 
-- [ ] <a id="op-pl-01"></a>**OP-PL-01** · Work out confidentiality as a concept first, on Confluence, before it becomes requirements here. The starting points of the workshop ([REQ-DH-CONF](../../workshops/2026-10-22-data-agents-and-governance.md#req-dh-conf)): next to its maturity, every Resource gets a level of confidentiality, set in dbt (`meta`), only ever lowered downstream, and taken at its highest by a Lens or a Report, with a matrix of levels against who may do what. Settle as well how it relates to the access classification on the Resource Card ([The Resource Card](../../overview/data-hub.md#the-resource-card)) and to the access axis of [OP-DH-22](../../overview/open-themes.md#op-dh-22). *Decided on 2026-10-22: a concept to work out first, not yet requirements.* *Could, not in v1: set on 2026-10-28, by Max; confidentiality is out of the scope of version 1.* *In version 1 after all, on 2026-12-11, by Max: "You may just start take your propoy on all and start the build" ([DEC-PL-14](#dec-pl-14)). Worked out as the design Clearance, in the [staging area](../../design/staging/clearance/README.md); its model is taken over as [FR-PL-18](#fr-pl-18) to [FR-PL-24](#fr-pl-24), [EC-PL-05](#ec-pl-05) to [EC-PL-07](#ec-pl-07) and [DEC-PL-14](#dec-pl-14) to [DEC-PL-25](#dec-pl-25). Open until its pages, the queries through source CTEs and the migration are designed and taken over too.*
+- [ ] <a id="op-pl-01"></a>**OP-PL-01** · Work out confidentiality as a concept first, on Confluence, before it becomes requirements here. The starting points of the workshop ([REQ-DH-CONF](../../workshops/2026-10-22-data-agents-and-governance.md#req-dh-conf)): next to its maturity, every Resource gets a level of confidentiality, set in dbt (`meta`), only ever lowered downstream, and taken at its highest by a Lens or a Report, with a matrix of levels against who may do what. Settle as well how it relates to the access classification on the Resource Card ([The Resource Card](../../overview/data-hub.md#the-resource-card)) and to the access axis of [OP-DH-22](../../overview/open-themes.md#op-dh-22). *Decided on 2026-10-22: a concept to work out first, not yet requirements.* *Could, not in v1: set on 2026-10-28, by Max; confidentiality is out of the scope of version 1.* *In version 1 after all, on 2026-12-11, by Max: "You may just start take your propoy on all and start the build" ([DEC-PL-14](#dec-pl-14)). Worked out as the design Clearance, in the [staging area](../../design/staging/clearance/README.md); its model is taken over as [FR-PL-18](#fr-pl-18) to [FR-PL-24](#fr-pl-24), [EC-PL-05](#ec-pl-05) to [EC-PL-07](#ec-pl-07) and [DEC-PL-14](#dec-pl-14) to [DEC-PL-25](#dec-pl-25). Open until its pages, the queries through source CTEs and the migration are designed and taken over too.* *Note of 2026-12-11: its pages are taken over as [FR-PL-25](#fr-pl-25) to [FR-PL-32](#fr-pl-32) and [DEC-PL-27](#dec-pl-27) to [DEC-PL-31](#dec-pl-31), and the queries through Source CTEs as [FR-SR-79](04-stacks-and-resources.md#fr-sr-79) to [FR-SR-87](04-stacks-and-resources.md#fr-sr-87). Open until prototype 4, publishing and a Lens that does not run, is designed and taken over, and the existing queries are settled ([OP-SR-26](04-stacks-and-resources.md#op-sr-26)).*
 - [x] <a id="op-pl-02"></a>**OP-PL-02** · List the Permissions of Data Hub, each with what it allows, its values and their kinds, and the Permission groups to start with, as requirements of this domain, once the design of [Users and Permission groups](../../design/principles.md#admin) is final ([OP-UX-55](../../design/principles.md#op-ux-55) to [OP-UX-61](../../design/principles.md#op-ux-61)). With them: how every service applies the Permissions of a User from the moment they sign in, in the web app, in Claude and in Excel, in the place of the roles of today ([FR-UM-11](02-user-management.md#fr-um-11), [DEC-DH-78](../../overview/data-hub.md#dec-dh-78)). *Raised on 2026-11-06, by Max: design first, then the Permissions in the requirements, then the build.* *Done on 2026-11-06: the Permissions under [The Permissions](#the-permissions), [DEC-PL-01](#dec-pl-01) to [DEC-PL-07](#dec-pl-07), [FR-PL-04](#fr-pl-04) to [FR-PL-15](#fr-pl-15), and their technical requirements, [TR-PL-03](../technical/12-permissions-and-library-cards.md#tr-pl-03) to [TR-PL-09](../technical/12-permissions-and-library-cards.md#tr-pl-09).*
 
 ## Builds on
