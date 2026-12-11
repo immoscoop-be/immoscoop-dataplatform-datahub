@@ -225,13 +225,7 @@
   .scte-alert { margin-bottom: 4px; }
   .alert.urgent > i { color: var(--signal-urgent); }
   .alert.urgent { background: color-mix(in srgb, var(--signal-urgent) 11%, var(--surface-solid)); }
-  /* A condition written in the SQL counts for nothing (CL-D26): the editor marks it and offers to move it */
-  .sql-cond { text-decoration: underline dotted var(--signal-warn); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-  .ln-hint { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px 64px; padding: 8px 12px; border-radius: var(--radius-md); background: var(--surface-solid);
-    box-shadow: 0 0 0 1px var(--tint-active); font: var(--text-meta)/1.5 var(--font-family); color: var(--text-secondary); max-width: 720px; }
-  .ln-hint > i { color: var(--signal-warn); font-size: 15px; }
-  .ln-hint .mono { font-size: 11.5px; color: var(--text-primary); }
-  .ln-hint .btn-quiet { flex: none; }
+  /* A condition written in the SQL is only SQL (CL-D67): the line of the Resource says what counts, nothing marks the SQL */
   a.cl-ref { color: var(--text-primary); text-decoration: none; }
   a.cl-ref:hover { text-decoration: underline; text-underline-offset: 3px; }
   /* Runnable by (CL-D23) */
@@ -716,8 +710,7 @@
     <div class="ln"><span class="ln-no">2</span><span class="ln-fold"></span><span class="ln-code">       r.hours_to_answer</span></div>
     <div class="ln"><span class="ln-no">3</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">from</span> credit_lead_funnel f</span></div>
     <div class="ln"><span class="ln-no">4</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">left</span> <span class="sql-kw">join</span> lead_response_time r <span class="sql-kw">using</span> (lead_id)</span></div>
-    <div class="ln ln-moved"><span class="ln-no">5</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">where</span> <span class="sql-cond">f.<span class="sql-field">region</span> = <span class="sql-str">'Flanders'</span></span></span></div>
-    <div class="ln-hint" role="note"><i class="ph ph-arrow-bend-up-left" aria-hidden="true"></i><span>A condition here counts for nothing in who can run this query, nor in the form of <span class="mono">customer_email</span>: Data Hub reads only the Filter of each Resource. Move it into the Filter of <span class="mono">credit_lead_funnel</span>, where it also reads fewer rows?</span><button class="btn-quiet outline" type="button">Move it</button></div>
+    <div class="ln"><span class="ln-no">5</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">where</span> f.region = <span class="sql-str">'Flanders'</span></span></div>
     <div class="ln"><span class="ln-no">6</span><span class="ln-fold"></span><span class="ln-code">  <span class="sql-kw">and</span> (r.hours_to_answer <span class="sql-kw">is</span> <span class="sql-kw">null</span> <span class="sql-kw">or</span> r.hours_to_answer &gt; <span class="sql-num">24</span>)</span></div>
     <div class="ln"><span class="ln-no">7</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">order</span> <span class="sql-kw">by</span> f.created_at</span></div>
   </div>
