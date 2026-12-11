@@ -27,7 +27,7 @@
 9. **It runs on the rights of whoever made the link,** kept by an Owner Unit; Data Hub has no row-level privileges.
 10. **The first case is the structured data of the SEO pages.**
 
-**Recorded as:** the decisions [DEC-AP-01](../requirements/functional/18-applications.md#dec-ap-01) to [DEC-AP-18](../requirements/functional/18-applications.md#dec-ap-18) and [DEC-DH-86](../overview/data-hub.md#dec-dh-86); the requirements written from the designs the same night, [FR-AP-01](../requirements/functional/18-applications.md#fr-ap-01) to [FR-AP-42](../requirements/functional/18-applications.md#fr-ap-42), [EC-AP-01](../requirements/functional/18-applications.md#ec-ap-01) to [EC-AP-06](../requirements/functional/18-applications.md#ec-ap-06), [NFR-AVL-01](../requirements/non-functional/availability.md#nfr-avl-01), [NFR-AVL-02](../requirements/non-functional/availability.md#nfr-avl-02) and [NFR-SEC-05](../requirements/non-functional/security.md#nfr-sec-05), all Proposed, to be gone over with Max.
+**Recorded as:** the decisions [DEC-AP-01](../requirements/functional/18-applications.md#dec-ap-01) to [DEC-AP-18](../requirements/functional/18-applications.md#dec-ap-18) and [DEC-DH-86](../overview/data-hub.md#dec-dh-86); the requirements written from the designs the same night, [FR-AP-01](../requirements/functional/18-applications.md#fr-ap-01) to [FR-AP-48](../requirements/functional/18-applications.md#fr-ap-48), [EC-AP-01](../requirements/functional/18-applications.md#ec-ap-01) to [EC-AP-07](../requirements/functional/18-applications.md#ec-ap-07), [NFR-AVL-01](../requirements/non-functional/availability.md#nfr-avl-01), [NFR-AVL-02](../requirements/non-functional/availability.md#nfr-avl-02) and [NFR-SEC-05](../requirements/non-functional/security.md#nfr-sec-05), all Proposed, to be gone over with Max.
 
 ## 1. The interview
 
@@ -234,3 +234,16 @@ SEO is a good first case. As soon as the plan is approved, the first step is the
 On 2026-11-28, going over the model behind the screens, Max asked whether a Dock is an application, and then why Docks are introduced at all. Claude answered that a Dock came from his own request for a container ("this is the data you can ask for, and these applications may ask for it"), but that it mostly groups what consent per Application and Feed already governs, and proposed to put Feeds into Collections, as Lenses. Max: "yes, drop the Dock and put Feeds in Collections. Where do we place applications? Being quite fair I think this is really data admin work."
 
 **Recorded as:** [DEC-AP-19](../requirements/functional/18-applications.md#dec-ap-19), [DEC-AP-20](../requirements/functional/18-applications.md#dec-ap-20); whether the Owner Unit of a Feed says yes too, now that the Data Team registers the Application, in [OP-AP-13](../requirements/functional/18-applications.md#op-ap-13).
+
+<a id="req-dh-app-r8"></a>
+### REQ-DH-APP-R8 · Synthetic data, a test key, and what a developer needs
+
+On 2026-12-11, walking through the flow from Resources to an application reading data, Claude pointed out four gaps. Max answered each:
+
+1. **No data until the Owners say yes.** Max: add synthetic data and put the Feed in that state, so that the build can start, and so that it can serve as UAT test data in the consuming application. Asked whether a key for synthetic data needs the yes of the Owners: "yes, it can" go without. Asked whether the data is strictly synthetic or more realistic: "strictly synthetic; the developer can probably get into the hub, so can form an idea of the data, and the synthetic data is generated but editable."
+2. **How a colleague asks the Data Team to register an Application** is not designed: "no problem, it is ok", it stays outside Data Hub.
+3. **The contract for the developer** (the address, the shape of a request and an answer, an example): "indeed", to work out.
+4. **The technical connection itself:** "indeed", to work out.
+
+**Recorded as:** [DEC-AP-21](../requirements/functional/18-applications.md#dec-ap-21), [DEC-AP-22](../requirements/functional/18-applications.md#dec-ap-22) and [DEC-AP-23](../requirements/functional/18-applications.md#dec-ap-23); the contract in [OP-AP-14](../requirements/functional/18-applications.md#op-ap-14), the connection in [OP-AP-04](../requirements/functional/18-applications.md#op-ap-04) and [OP-AP-05](../requirements/functional/18-applications.md#op-ap-05).
+

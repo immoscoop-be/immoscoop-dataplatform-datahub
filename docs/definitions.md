@@ -132,6 +132,7 @@ This document defines the terms that have a specific meaning in Data Hub. As in 
 | <a id="stack"></a>**Stack**, **the Stacks** | No longer used ([DEC-DH-71](overview/data-hub.md#dec-dh-71)). It named a dataset in BigQuery with the mart views the Data Team released, `dbt_prod_stacks`; since a table becomes a Resource through an exposure on any model, there is no such dataset. Where older decisions say the Stacks, read: the tables that are Resources. | [DEC-DH-71](overview/data-hub.md#dec-dh-71) |
 | <a id="subject"></a>**Subject** | What a Message is about: the kind of object, such as a Resource, a Lens or a query, and its ID. Data Hub sets it from where the Message is written, builds the link to it, and finds all Messages about an object by it. The same for every kind of object. | [DEC-CV-01](requirements/functional/14-conversations.md#dec-cv-01) |
 | <a id="synchronisation"></a>**Synchronisation** | Pulling in the Groups a User is in from Google, when they sign in ([DEC-UM-08](requirements/functional/02-user-management.md#dec-um-08)). No longer done since Groups are kept in Data Hub ([DEC-UM-10](requirements/functional/02-user-management.md#dec-um-10)). | [User management](requirements/functional/02-user-management.md#terms) |
+| <a id="synthetic-data"></a>**Synthetic Data** | Rows a Feed serves to the test key of an Application: its contract exactly, its fields, types, search keys and Minimum Volume, generated from its fields and the ranges and values its Owner Unit gives, never from real rows. Its Owner Unit can edit them. Every answer that holds it says so. | [DEC-AP-21](requirements/functional/18-applications.md#dec-ap-21), [DEC-AP-22](requirements/functional/18-applications.md#dec-ap-22) |
 | <a id="tone"></a>**Tone** | The label an Owner gives a Rule, which sets how its Findings look: opportunity, informative, attention or problem. | [FR-CM-13](requirements/functional/08-checks-and-monitoring.md#fr-cm-13) |
 | <a id="user"></a>**User** | Someone with an Immoscoop Google Workspace account who has logged in to Data Hub at least once. | [User management](requirements/functional/02-user-management.md#terms) |
 
@@ -197,6 +198,8 @@ The Confluence pages are in Dutch, and so were the session in which the [design]
 | koppelregel | Binding Rule |
 | laat of nooit | late or never |
 | minimumvolume | Minimum Volume |
+| synthetische data | Synthetic Data |
+| testsleutel, live sleutel | test key, live key |
 | userpool | user pool |
 | versie (van een app lens) | Edition |
 | zegt niets (een waarde, Verkapte lege waarden) | says nothing |

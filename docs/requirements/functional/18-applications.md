@@ -36,6 +36,9 @@
 - <a id="dec-ap-18"></a>**DEC-AP-18** · The designs come first, then the requirements written from them, gone over with Max one by one, and only then the build. The domain is not part of version 1. ([REQ-DH-APP-R6](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r6))
 - <a id="dec-ap-19"></a>**DEC-AP-19** · There are no Docks. A Feed sits in a Collection, as a Lens does: its maker puts it into a Collection that one of their Owner Units owns, and that Owner Unit owns the Feed. A Collection thus holds Resources, Lenses and Feeds. *Decided on 2026-11-28, by Max, when the model showed that a Dock mostly grouped what consent already governs ([REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7)).*
 - <a id="dec-ap-20"></a>**DEC-AP-20** · Registering and managing Applications is the work of the Data Admin: Applications live in Admin, where the Data Team registers them, from the JSON of the platform of IT or by hand, changes their Footprint and makes, renews or revokes their keys. *Decided on 2026-11-28, by Max: "being quite fair I think this is really data admin work" ([REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7)).*
+- <a id="dec-ap-21"></a>**DEC-AP-21** · Every Feed also serves **Synthetic Data**: rows with exactly its contract, its fields, types, search keys and Minimum Volume, generated from its fields and the ranges and values its Owner Unit gives, never from real rows nor from their distributions. Its Owner Unit can edit the rows generated. A developer who wants an idea of the real data looks in Data Hub, with their own rights. *Decided on 2026-12-11, by Max: "strictly synthetic … generated but editable" ([REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8)).*
+- <a id="dec-ap-22"></a>**DEC-AP-22** · An Application gets a **test key** as soon as it is registered: it reads only Synthetic Data and needs no yes of the Owners, as nothing real leaves. The build can start at once, and the test key stays as the test data of the Application's own UAT once its **live key**, made after every yes, reads the real data. *Decided on 2026-12-11, by Max ([REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8)).*
+- <a id="dec-ap-23"></a>**DEC-AP-23** · How a colleague asks the Data Team to register an Application stays outside Data Hub; Data Hub has no form for it. *Decided on 2026-12-11, by Max: "no problem, it is ok" ([REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8)).*
 
 ## Terms
 
@@ -46,6 +49,8 @@
 | [Feed](../../definitions.md#feed) | What an Application may read: made from a Query, in a Collection |
 | [Edition](../../definitions.md#edition) | A frozen version of a Feed |
 | [Binding Rule](../../definitions.md#binding-rule) | How a user of a user pool is matched to the rows of a Feed |
+| [Synthetic Data](../../definitions.md#synthetic-data) | Generated rows with the contract of a Feed, for a test key |
+| test key, live key | The two keys of an Application: the test key reads only Synthetic Data, from its registration on; the live key reads real data, after every yes |
 | [Minimum Volume](../../definitions.md#minimum-volume) | The fewest observations behind an aggregated value before it is delivered |
 | user pool | A pool of AWS Cognito, kept by IT, that identifies the users of an application: website users, agencies, private sellers |
 | front door | The part of Data Hub that Applications call; not a Defined Term |
@@ -54,13 +59,14 @@
 
 1. **Build.** A colleague has an app built, with Claude on the platform of IT, and tries data with their own Claude as they always could.
 2. **Make a Feed.** In Query, its Owner Unit makes a Feed from a query, as a Lens is made: its fields, the keys to search on, the fields that count observations and the Minimum Volume, how often, prepared or live. It goes into a Collection that Owner Unit owns. Its first Edition is a draft until an Application reads it.
-3. **Register the Application.** A Data Admin registers it in Admin: its Footprint, filled from the JSON schema of the platform of IT or typed; per Feed, the Binding Rule to its user pool.
-4. **Consent.** Every Owner of every Resource under the Feed, and the Owner Unit of the Feed, gets a Request in their Messages, with what they need to decide. Each says yes or no, with why.
-5. **Key.** Once every Owner said yes, a Data Admin makes the key of the Application, shown once, for IT to keep.
-6. **Deliver.** After every run that succeeded on its Resources, Data Hub prepares the Edition: it runs the query on the rights of the Owner Unit of the Feed, withholds values below the Minimum Volume, checks the Rules of the Owners, and writes the copy into its Firestore, sliced by the Binding Rule; then it switches the front door over to it. A live Feed runs its query at every question.
-7. **Watch.** Every Owner sees where their Resources go, and the Log of a Feed tells every delivery, consent and withdrawal.
-8. **Change.** The Owner Unit adds a new Edition; the Applications move to it; the old one ends.
-9. **Withdraw.** An Owner phases out by a date, or cuts off at once.
+3. **Register the Application.** A Data Admin registers it in Admin, at the request of its builder, made outside Data Hub ([DEC-AP-23](#dec-ap-23)): its Footprint, filled from the JSON schema of the platform of IT or typed; per Feed, the Binding Rule to its user pool.
+4. **Build on Synthetic Data.** The registration gives the Application a test key at once: it reads the Synthetic Data of its Feeds, with their contract, so the build starts while the Owners decide ([DEC-AP-22](#dec-ap-22)).
+5. **Consent.** Every Owner of every Resource under the Feed, and the Owner Unit of the Feed, gets a Request in their Messages, with what they need to decide. Each says yes or no, with why.
+6. **Live key.** Once every Owner said yes, a Data Admin makes the live key of the Application, shown once, for IT to keep. The test key stays, for the UAT of the Application.
+7. **Deliver.** After every run that succeeded on its Resources, Data Hub prepares the Edition: it runs the query on the rights of the Owner Unit of the Feed, withholds values below the Minimum Volume, checks the Rules of the Owners, and writes the copy into its Firestore, sliced by the Binding Rule; then it switches the front door over to it. A live Feed runs its query at every question.
+8. **Watch.** Every Owner sees where their Resources go, and the Log of a Feed tells every delivery, consent and withdrawal.
+9. **Change.** The Owner Unit adds a new Edition; the Applications move to it; the old one ends.
+10. **Withdraw.** An Owner phases out by a date, or cuts off at once.
 
 ## Requirements
 
@@ -298,11 +304,11 @@ A change to the Footprint that touches what an Owner said yes to (another user p
 *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 
 <a id="fr-ap-22"></a>
-### FR-AP-22 · The key: after every yes, shown once
+### FR-AP-22 · The live key: after every yes, shown once
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-R5](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r5) · **Screens:** [application](../../design/screens/application.html), [admin-applications](../../design/screens/admin-applications.html)
 
-An Application gets its key once every Owner said yes to at least one of its Feeds ([DEC-AP-06](#dec-ap-06)). A Data Admin makes it on the page of the Application; it is shown once, to copy into the secret store of the platform of IT, and never again ([OP-AP-04](#op-ap-04)).
+An Application gets its live key once every Owner said yes to at least one of its Feeds ([DEC-AP-06](#dec-ap-06), [DEC-AP-22](#dec-ap-22)); before that it has only its test key ([FR-AP-45](#fr-ap-45)). A Data Admin makes it on the page of the Application; it is shown once, to copy into the secret store of the platform of IT, and never again ([OP-AP-04](#op-ap-04)).
 
 **Makes easy:** a key that exists only for an Application that may read something. **Makes hard:** a key handed out before the Owners decided, or one kept in a chat or a document.
 
@@ -346,7 +352,7 @@ For an Application with users, Data Hub answers only with the rows its Binding R
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-03](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-03) · **Screens:** [application](../../design/screens/application.html)
 
-An Application reads only the Feeds of its Footprint, on the Editions it named, that every Owner said yes to. A question for another Feed or Edition is answered "Not allowed", with which ones it may read.
+With its live key, an Application reads only the Feeds of its Footprint, on the Editions it named, that every Owner said yes to; with its test key, the Synthetic Data of every Feed of its Footprint ([FR-AP-45](#fr-ap-45)). A question for another Feed or Edition is answered "Not allowed", with which ones it may read.
 
 **Makes easy:** an Application that reads exactly what was approved. **Makes hard:** reaching for a Feed nobody approved for this Application.
 
@@ -522,9 +528,75 @@ A Feed goes into a Collection that an Owner Unit of its maker owns, as a Lens do
 
 **Status:** Proposed · **Source:** [REQ-DH-APP-R7](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r7) · **Screens:** [admin-applications](../../design/screens/admin-applications.html), [application-register](../../design/screens/application-register.html), [application](../../design/screens/application.html)
 
-Registering an Application, changing its Footprint, and making, renewing or revoking its key are done by a Data Admin, in Admin ([DEC-AP-20](#dec-ap-20)). A colleague who wants an application to read data asks the Data Team, with the JSON of its Footprint from the platform of IT. The Owner Units whose Resources or Feeds an Application reads open its page, read-only.
+Registering an Application, changing its Footprint, and making, renewing or revoking its key are done by a Data Admin, in Admin ([DEC-AP-20](#dec-ap-20)). A colleague who wants an application to read data asks the Data Team outside Data Hub, with the JSON of its Footprint from the platform of IT ([DEC-AP-23](#dec-ap-23)); registering gives the Application its test key at once ([FR-AP-45](#fr-ap-45)). The Owner Units whose Resources or Feeds an Application reads open its page, read-only.
 
 **Makes easy:** one team that knows every flow leaving Data Hub, and registers each the same way. **Makes hard:** an application registered on the side by whoever built it.
+
+*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+
+<a id="fr-ap-43"></a>
+### FR-AP-43 · Every Feed serves Synthetic Data
+
+**Status:** Proposed · **Source:** [REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8) · **Screens:** [feed-new](../../design/screens/feed-new.html), [feed](../../design/screens/feed.html)
+
+Every Edition of a Feed, a Draft too, serves Synthetic Data: rows with its contract exactly, its fields and types, search keys, count fields and Minimum Volume, generated from its fields and the ranges and values its Owner Unit gives for each ([DEC-AP-21](#dec-ap-21)). Nothing is drawn from real rows or their distributions: no minimum, maximum or list of values of the data itself. While an Edition is a Draft, its Synthetic Data follows every change to its fields.
+
+**Makes easy:** starting to build an application on day one, against the real contract. **Makes hard:** real data leaving Data Hub, even in part, before its Owners said yes.
+
+*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+
+<a id="fr-ap-44"></a>
+### FR-AP-44 · Its Owner Unit edits the Synthetic Data
+
+**Status:** Proposed · **Source:** [REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8) · **Screens:** [feed-new](../../design/screens/feed-new.html), [feed](../../design/screens/feed.html)
+
+For each field, the Owner Unit of a Feed gives how its Synthetic Data is made: a range for a number or a date, a list of values for a category, a pattern for an identifier; Data Hub proposes one from the type and the name of the field. The rows generated can be edited one by one, added or removed, and regenerated; an edited row stays as edited until it is regenerated ([DEC-AP-21](#dec-ap-21)).
+
+**Makes easy:** test data that holds the cases an application must handle, such as an empty value or a very large one. **Makes hard:** test data that only ever shows the easy case.
+
+*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+
+<a id="fr-ap-45"></a>
+### FR-AP-45 · A test key at registration
+
+**Status:** Proposed · **Source:** [REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8) · **Screens:** [application-register](../../design/screens/application-register.html), [application](../../design/screens/application.html), [admin-applications](../../design/screens/admin-applications.html)
+
+Registering an Application makes its test key at once, shown once, without any yes of the Owners: it reads only the Synthetic Data of the Feeds of its Footprint ([DEC-AP-22](#dec-ap-22)). It stays when the live key comes, as the test data of the Application's own UAT, and is revoked or renewed as a live key is ([FR-AP-23](#fr-ap-23)).
+
+**Makes easy:** building and testing an application while its Owners decide, and keeping a stable test set afterwards. **Makes hard:** waiting weeks for consent before a single line of code can be tried, or testing on real data.
+
+*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+
+<a id="fr-ap-46"></a>
+### FR-AP-46 · Test identities for the Binding Rule
+
+**Status:** Proposed · **Source:** [REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8) · **Screens:** [feed](../../design/screens/feed.html), [application](../../design/screens/application.html)
+
+The Synthetic Data of a Feed read with a Binding Rule holds rows for a fixed set of test identities, such as company_id 9001 to 9010, agreed with IT ([OP-AP-15](#op-ap-15)). A question with the test key and the token of a test user of the user pool gets only the slice of that identity, as with real data.
+
+**Makes easy:** testing that every user sees only their own slice, before any real customer does. **Makes hard:** an application that was never tested with more than one customer.
+
+*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+
+<a id="fr-ap-47"></a>
+### FR-AP-47 · Synthetic Data says so
+
+**Status:** Proposed · **Source:** [REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8) · **Screens:** [feed](../../design/screens/feed.html), [application](../../design/screens/application.html)
+
+Every answer that holds Synthetic Data says so, with a flag on the answer, and an Application with only a test key is listed as Synthetic. A test key never gets real data, and a live key never gets Synthetic Data.
+
+**Makes easy:** an application that shows test data as test data. **Makes hard:** Synthetic Data reaching a customer as if it were real.
+
+*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+
+<a id="fr-ap-48"></a>
+### FR-AP-48 · The contract, for developers
+
+**Status:** Proposed · **Source:** [REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8) · **Screens:** [feed](../../design/screens/feed.html)
+
+The page of a Feed has a tab For developers: the address of the front door, a question with its search keys and Edition, the shape of an answer with the date of its delivery and the flag of Synthetic Data, the errors per cause, and an example drawn from its Synthetic Data, each to copy; and the same as a JSON schema for the platform of IT ([OP-AP-14](#op-ap-14)). Every User who sees the Feed sees it.
+
+**Makes easy:** a developer building against one written contract, from the page of the Feed itself. **Makes hard:** an application built on guesses about the shape of an answer.
 
 *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 
@@ -584,6 +656,15 @@ A value whose count is the minimum one day and below it the next is delivered on
 
 *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 
+<a id="ec-ap-07"></a>
+### EC-AP-07 · A test key in production
+
+**Status:** Proposed · **Screens:** [application](../../design/screens/application.html)
+
+An Application that runs in production with its test key gets Synthetic Data, flagged as such. Its page shows the questions of each key apart, so that the Data Team and the owner at IT see it; Data Hub does not refuse the test key, as it cannot tell production from a test.
+
+*Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+
 ## Out of scope
 
 - Exports to people and their tools, such as Excel, and structural exports by the Data Team: [Channels](13-channels.md).
@@ -596,8 +677,8 @@ A value whose count is the minimum one day and below it the next is delivered on
 - [ ] <a id="op-ap-01"></a>**OP-AP-01** · Confirm the names Application, Footprint, Feed, Edition, Binding Rule and Minimum Volume, chosen by Claude at the request of Max. *Note of 2026-11-28: the Dock, a name of this list, is dropped ([DEC-AP-19](#dec-ap-19)).* *Raised on 2026-11-23, when the names were chosen.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-02"></a>**OP-AP-02** · Decide how the Minimum Volume is set and kept. Proposal: a Feed names, for every aggregated field, the field that counts its observations; Data Hub withholds a value whose count is below the minimum, leaves it empty and says why ("too few observations"), so that an Application can fall back on a level above, such as the municipality for a street. The Owner Unit of the Feed sets the minimum, never below a floor of Data Hub of 5; every Owner who consents sees it and may ask for more. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-03"></a>**OP-AP-03** · Decide how Editions live. Proposal: an Edition is a draft until an Application reads it, and frozen from then on; an Application names the Edition it reads; the old Edition keeps being delivered until no Application reads it, at the latest 90 days after the next one is live; at most two Editions are live at once; a new Edition that reads a Resource of another Owner needs that Owner's yes first, the others carry over. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
-- [ ] <a id="op-ap-04"></a>**OP-AP-04** · Decide, with IT, how an Application proves itself and how Data Hub checks the token of its user. Proposal: Data Hub issues every Application a key, as it does an Excel key, shown once and kept in the secret store of the platform of IT; Data Hub checks a Cognito token against the published keys of the user pool named in the Footprint. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
-- [ ] <a id="op-ap-05"></a>**OP-AP-05** · Work out how the front door is released without going down: new revisions take traffic gradually, a new release reads the copies of the one before, and a delivery switches over to a new copy only when it is complete. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+- [ ] <a id="op-ap-04"></a>**OP-AP-04** · Decide, with IT, how an Application proves itself and how Data Hub checks the token of its user. Proposal: Data Hub issues every Application a key, as it does an Excel key, shown once and kept in the secret store of the platform of IT; Data Hub checks a Cognito token against the published keys of the user pool named in the Footprint. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).* *Note of 2026-12-11: Max confirms it is to work out, now for two keys, a test key and a live key ([DEC-AP-22](#dec-ap-22), [REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8)).*
+- [ ] <a id="op-ap-05"></a>**OP-AP-05** · Work out how the front door is released without going down: new revisions take traffic gradually, a new release reads the copies of the one before, and a delivery switches over to a new copy only when it is complete. *Raised on 2026-11-23, in the review of the plan.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).* *Note of 2026-12-11: confirmed by Max as to work out ([REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8)).*
 - [ ] <a id="op-ap-06"></a>**OP-AP-06** · Decide what a live Feed may read per question. Proposal: up to 100 MB per question, as a run its User need not approve ([DEC-SR-29](04-stacks-and-resources.md#dec-sr-29)); a Feed whose question reads more is refused for live, with why, and offered as prepared, as Excel refuses such a Lens ([OP-CH-04](13-channels.md#op-ch-04)). *Raised on 2026-11-23, in the design.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-07"></a>**OP-AP-07** · Decide how often a prepared Feed can be delivered. Proposal: after every run of the Source Job that builds one of its Resources, at most once an hour, and the Footprint names how often the Application needs it: daily by default. *Raised on 2026-11-23, in the design.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-08"></a>**OP-AP-08** · Agree with IT on the JSON schema of the Footprint: who keeps it, how it is versioned, and how the platform hands it to Data Hub. *Raised on 2026-11-23, in the design.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
@@ -606,6 +687,8 @@ A value whose count is the minimum one day and below it the next is delivered on
 - [ ] <a id="op-ap-11"></a>**OP-AP-11** · Decide what an Owner sees of how much an Application reads: the questions per day per Feed, or no more than that it reads. Usage reporting on Data Hub is not part of v1 ([DEC-DH-75](../../overview/data-hub.md#dec-dh-75)). *Raised on 2026-11-23, in the design.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-12"></a>**OP-AP-12** · Decide whether a Rule of a Monitor gets a new Action, **Hold the deliveries**, next to Quarantine ([DEC-CM-09](08-checks-and-monitoring.md#dec-cm-09)): it keeps serving every Application the last good delivery of the Feeds that read the Resource, until the Owner releases it, where Quarantine cuts them off. Proposal: yes; it is what "late" means to an Application, chosen by the Owner. *Raised on 2026-11-23, in the design.* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 - [ ] <a id="op-ap-13"></a>**OP-AP-13** · Decide whether the Owner Unit of a Feed says yes too, beside the Owners of the Resources under it. Proposal: yes. Since the Data Team registers the Application, the Owner Unit that made the Feed did not choose who reads it; its yes makes it a party, so that a new Edition or the end of one reaches Applications it agreed to serve, and it may withdraw as the others can. *Raised on 2026-11-28, when the Docks were dropped ([DEC-AP-19](#dec-ap-19), [DEC-AP-20](#dec-ap-20)).* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+- [ ] <a id="op-ap-14"></a>**OP-AP-14** · Work out the contract a developer builds against: the address of the front door, a question with its search keys and Edition, the shape of an answer with the date of its delivery and the flag of Synthetic Data, the errors per cause, and how a token is passed. Proposal: a tab **For developers** on the page of a Feed shows it, with an example drawn from its Synthetic Data, to copy; the same as a JSON schema for the platform of IT. *Raised on 2026-12-11, walking through the flow; confirmed by Max as to work out ([REQ-DH-APP-R8](../../workshops/2026-11-23-delivery-to-applications.md#req-dh-app-r8)).* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
+- [ ] <a id="op-ap-15"></a>**OP-AP-15** · Agree with IT on the test identities: the values of a claim, such as company_id 9001 to 9010, for which the Synthetic Data of a Feed with a Binding Rule holds rows, and the test users IT makes for them in each user pool, so that an Application tests its slices too. *Raised on 2026-12-11, in the design of Synthetic Data ([DEC-AP-21](#dec-ap-21)).* *Could, not in v1: set on 2026-11-23, by Max ([DEC-AP-18](#dec-ap-18)).*
 
 ## Builds on
 
