@@ -24,6 +24,8 @@ describe('the Parameters of a query (DEC-UX-71)', () => {
   it('refuses what does not fit', () => {
     expect(parseParameters('dateFrom')).toMatch(/a list of at most 30/);
     expect(parseParameters([{ name: '1st', kind: 'date', value: '2026-01-01' }])).toMatch(/SQL name/);
+    expect(parseParameters([{ name: '_dh1_from', kind: 'date', value: '2026-01-01' }])).toMatch(/keeps for its Source CTEs/);
+    expect(parseParameters([{ name: 'Clearance_Hash_Key', kind: 'text', value: 'x' }])).toMatch(/keeps for its Source CTEs/);
     expect(parseParameters([{ name: 'x', kind: 'month', value: '1' }])).toMatch(/one of date, period/);
     expect(parseParameters([{ name: 'x', kind: 'date', value: ' ' }])).toMatch(/1 to 1000 characters/);
     expect(parseParameters([{ name: 'x', kind: 'period', value: '2026-01-01' }])).toMatch(/to start and to end/);

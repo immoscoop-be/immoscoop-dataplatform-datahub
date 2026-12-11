@@ -962,6 +962,8 @@ Each Resource of a query is a Source CTE that Data Hub writes before the SQL of 
 **Makes easy:** seeing at the top of a query what it reads of each Resource, written for its User.
 **Makes hard:** reading a Resource past its Clearances by naming its table.
 
+*Note of 2026-12-11: query reads every query and Lens through Source CTEs, as [TR-SR-56](../technical/04-stacks-and-resources.md#tr-sr-56) to [TR-SR-61](../technical/04-stacks-and-resources.md#tr-sr-61), queries of before converted as they are read ([TR-SR-58](../technical/04-stacks-and-resources.md#tr-sr-58)); the editor shows only the SQL of the User until the screen query-sources is built.*
+
 <a id="fr-sr-80"></a>
 ### FR-SR-80 · A Source CTE chooses its fields, each personal one in a form
 
@@ -971,6 +973,8 @@ A Source CTE reads the fields its User chooses, from those their Clearances give
 
 **Makes easy:** lowering a personal field so that colleagues who see less can run the query.
 **Makes hard:** a query that asks more than its maker sees; a personal field reaching a result without anyone choosing its form.
+
+*Note of 2026-12-11: a Source CTE keeps a form per field ([TR-SR-57](../technical/04-stacks-and-resources.md#tr-sr-57)); until the fields are chosen in the editor, they follow the SQL ([OP-SR-29](#op-sr-29)).*
 
 <a id="fr-sr-81"></a>
 ### FR-SR-81 · The Filter of a Source CTE is a Row filter, with Parameters and days counted from today
@@ -1002,6 +1006,8 @@ A query or a Lens runs only when the Clearances of whoever runs it give every ro
 **Makes easy:** trusting that an answer is the whole answer, the same for everyone who can run it.
 **Makes hard:** an answer that silently leaves out what its runner may not see; a query that changes what it answers when its maker's Clearances change.
 
+*Note of 2026-12-11: the check before every Pre-flight and run is built as [TR-SR-61](../technical/04-stacks-and-resources.md#tr-sr-61), and the callout of the web app names the field and the form its runner gets; offering to lower it follows with the screen query-sources.*
+
 <a id="fr-sr-84"></a>
 ### FR-SR-84 · Runnable by says who of a Group can run a query
 
@@ -1022,6 +1028,8 @@ From the quick window, Show SQL opens a slide-in with the SQL that runs, read on
 **Makes easy:** a power user checking exactly what runs, and copying it.
 **Makes hard:** a query whose real SQL nobody can see; changing what Data Hub writes by hand.
 
+*Note of 2026-12-11: query gives that SQL as [TR-SR-63](../technical/04-stacks-and-resources.md#tr-sr-63); the slide-in follows with the screen query-sources.*
+
 <a id="fr-sr-86"></a>
 ### FR-SR-86 · An error shows on the line the User wrote
 
@@ -1032,6 +1040,8 @@ An error is caught before a run, so the last result stays and Run is off. An err
 **Makes easy:** finding an error on the line one wrote, and the one-click fix for a field not chosen.
 **Makes hard:** line numbers that point into SQL the User never wrote; losing the last result to a typo.
 
+*Note of 2026-12-11: BigQuery's line numbers come back as the User's ([TR-SR-60](../technical/04-stacks-and-resources.md#tr-sr-60)), which the editor marks as before; offering to add a field and the error on the line of a Source CTE follow with the screen query-sources.*
+
 <a id="fr-sr-87"></a>
 ### FR-SR-87 · A result of before shows only to whoever could run that run now
 
@@ -1041,6 +1051,8 @@ A result kept from an earlier run, in the History of the User, on the run of a c
 
 **Makes easy:** History and Projects working as before for everyone whose Clearances did not change.
 **Makes hard:** reading, through a colleague's run or one's own of this morning, what one's Clearances do not give now.
+
+*Note of 2026-12-11: query keeps what each run asked and shows its rows only so, as [TR-SR-62](../technical/04-stacks-and-resources.md#tr-sr-62); the run saying why in History follows with the screen query-sources.*
 
 ## Log Catalogue
 
@@ -1142,6 +1154,14 @@ How the Level evolves after Registration ([Maturity and release](06-maturity-and
 - [ ] <a id="op-sr-25"></a>**OP-SR-25** · The Messages on a Broken query and Lens ([MSG-QRY-02](message-catalogue.md#msg-qry-02), [MSG-LEN-05](message-catalogue.md#msg-len-05)) say "what goes missing later joins it", and their parameter `missing` is a list. A Broken query or Lens keeps only the first thing it found missing, as BigQuery names one per dry run, and its Message names that one; a column comes with every Resource the query reads, as BigQuery does not say of which. Proposal: keep one per Message as built, and drop "what goes missing later joins it" from both; or, to keep it, dry-run again after removing what was found, which BigQuery does not offer for a column. *Raised on 2026-10-31, while building [FR-SR-52](#fr-sr-52).*
 - [x] <a id="op-sr-26"></a>**OP-SR-26** · **Existing queries, once Clearance starts for a Collection.** A query of today reads the Key of a table, in the CTE Data Hub wrote for it ([FR-SR-59](#fr-sr-59)); once Clearance starts for its Collection ([DEC-PL-25](12-permissions-and-library-cards.md#dec-pl-25)), such a query would read past its Clearances. [DEC-PL-25](12-permissions-and-library-cards.md#dec-pl-25) says that existing queries follow later. Proposal: a query that reads the Key of a Resource whose Collection has Clearance no longer runs, and shows as a Broken query that offers to turn that CTE into a Source CTE, keeping its fields, and its filter where the Row filter can say it. To decide before Clearance starts for any Collection. *Raised on 2026-12-11, in the takeover of prototype 3 of Clearance.* *Decided on 2026-12-11 as [DEC-SR-55](#dec-sr-55) and [DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32), by Max.*
 - [x] <a id="op-sr-27"></a>**OP-SR-27** · **Which queries read through Source CTEs.** Every query from the release that brings them, or only those on Resources of a Collection where Clearance has started ([DEC-PL-25](12-permissions-and-library-cards.md#dec-pl-25))? Proposal: every query, so that there is one way to query; the Source CTE of a Resource whose Collection has no Clearance yet gives what a colleague sees of it today. *Raised on 2026-12-11, in the takeover of prototype 3 of Clearance.* *Decided on 2026-12-11 as [DEC-SR-56](#dec-sr-56), by Max: "all".*
+- [ ] <a id="op-sr-28"></a>**OP-SR-28** · **The filter of a converted query stays in its SQL.** [DEC-SR-55](#dec-sr-55) turns the filter of a CTE Data Hub wrote into the Filter of its Source CTE where the Row filter can say it. The conversion keeps every filter in the SQL, as SQL, and its Source CTE reads every row ([TR-SR-58](../technical/04-stacks-and-resources.md#tr-sr-58)): the filter Data Hub wrote is on days counted from today, which the Row filter of the contracts cannot say yet ([FR-SR-81](#fr-sr-81)), and while every field is `common` ([DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32)) it changes nothing in who can run it; BigQuery still reads only the partitions the SQL filters on. Proposal: keep so until the Filter of [FR-SR-81](#fr-sr-81) is built, then move into it the filters it can say. *Raised during the build of the query side of Clearance on 2026-12-11.*
+- [ ] <a id="op-sr-29"></a>**OP-SR-29** · **The fields of a Source CTE follow its SQL until the User chooses them.** Until the fields are chosen as [FR-SR-80](#fr-sr-80) has it, a Source CTE asks each field of its Resource that the SQL names as a word, as it is, and every field for `*` ([TR-SR-57](../technical/04-stacks-and-resources.md#tr-sr-57)). A word that names a field only by chance, such as an alias, asks it too, which can keep the query from running for a colleague who does not get that field. Proposal: keep so until the fields are chosen in the editor; from then on they are the choice of the User, and the SQL only offers to add one it reads ([FR-SR-86](#fr-sr-86)). *Raised during the build of the query side of Clearance on 2026-12-11.*
+- [ ] <a id="op-sr-30"></a>**OP-SR-30** · **A query Broken for one runner is not kept.** Once Clearance started, a query that asks more than its runner gets is Broken for them alone ([FR-SR-83](#fr-sr-83)): the answer says so, and nothing is kept, no Log and no Message ([TR-SR-61](../technical/04-stacks-and-resources.md#tr-sr-61)), as its maker or a colleague may still run it. Proposal: keep so; Runnable by ([FR-SR-84](#fr-sr-84)) says who cannot run it. *Raised during the build of the query side of Clearance on 2026-12-11.*
+- [ ] <a id="op-sr-31"></a>**OP-SR-31** · **A Preview and an EDA-Probe still read past Source CTEs.** [DEC-SR-56](#dec-sr-56) has every query read through Source CTEs; the Preview of a Resource and the runs of an EDA-Probe read its table as before, a Preview through the visible fields of a colleague ([TR-SR-53](../technical/04-stacks-and-resources.md#tr-sr-53)). An EDA-Probe runs for who holds `eda.use`, but a Preview for everyone who sees the Resource. Proposal: next, a Preview reads through the Source CTE of its Resource for whoever runs it, each field in the form they get; the EDA-Probes stay as they are. *Raised during the build of the query side of Clearance on 2026-12-11.*
+- [ ] <a id="op-sr-32"></a>**OP-SR-32** · **A column that is no field is not read through a Source CTE.** A Source CTE reads the fields of a Resource: a column left out of them and the pseudo-columns of BigQuery, such as `_PARTITIONTIME`, are not there, so a query that read one no longer runs. Proposal: every Source CTE reads the pseudo-columns of the partitioning of its table too, never a column left out of the fields. *Raised during the build of the query side of Clearance on 2026-12-11.*
+- [ ] <a id="op-sr-33"></a>**OP-SR-33** · **The check without a User reads the shape of the Source CTEs.** The daily check and the check after a new Current Version ([FR-SR-52](#fr-sr-52)) have no runner: they dry-run each Source CTE with the fields it asks, masked and hashed as text, without its Filter ([TR-SR-61](../technical/04-stacks-and-resources.md#tr-sr-61)). They find a table or a field that is gone, never whether a colleague can still run it. Proposal: keep so; whether a query runs for someone is their own Pre-flight ([FR-SR-83](#fr-sr-83)). *Raised during the build of the query side of Clearance on 2026-12-11.*
+- [ ] <a id="op-sr-34"></a>**OP-SR-34** · **A CTE Data Hub wrote stays in a converted query.** [DEC-SR-55](#dec-sr-55) turns each CTE Data Hub wrote for a Resource ([FR-SR-59](#fr-sr-59)) into its Source CTE. As the User may have changed that CTE, the conversion keeps it in the SQL, reading the Source CTE in place of the Key, which then takes the next free name, such as `leads_2` ([TR-SR-58](../technical/04-stacks-and-resources.md#tr-sr-58)): the query answers the same, with one CTE more. Proposal: keep so, as it never changes what a query answers; the User may take that CTE out. *Raised during the build of the query side of Clearance on 2026-12-11.*
+- [ ] <a id="op-sr-35"></a>**OP-SR-35** · **A Lens and Hidden Fields once Clearance started.** Before Clearance, a Lens reads no Hidden Field whoever runs it, also for its Owner Unit ([DEC-RC-50](05-resource-card.md#dec-rc-50), [TR-SR-61](../technical/04-stacks-and-resources.md#tr-sr-61)). Once Clearance started for its Collection, catalogue names no Hidden Field: a Lens reads what its Source CTEs ask, as any query, and runs for whoever gets that. Proposal: so, as Not Offered replaces the Hidden Field ([FR-PL-21](12-permissions-and-library-cards.md#fr-pl-21)); the Sight of before Clearance names `before-clearance` as the Clearance that decides each form ([FR-PL-23](12-permissions-and-library-cards.md#fr-pl-23)), shown as "before Clearance" where a form names its Clearance. *Raised during the build of the query side of Clearance on 2026-12-11.*
 
 ## Builds on
 

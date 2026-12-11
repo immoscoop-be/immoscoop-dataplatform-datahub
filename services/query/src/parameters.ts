@@ -87,6 +87,8 @@ export function parseParameters(input: unknown): Parameter[] | string {
     const extra = Object.keys(rest)[0];
     if (extra) return `A Parameter has no field ${extra}.`;
     if (typeof name !== 'string' || !NAME.test(name)) return 'The name of a Parameter is an SQL name: a letter or _, then letters, digits or _, at most 64.';
+    // Data Hub names the parameters of the Source CTEs it writes so (TR-SR-60), and the key of the hashes (TR-SR-59).
+    if (/^_dh/i.test(name) || name.toLowerCase() === 'clearance_hash_key') return `@${name} is a name Data Hub keeps for its Source CTEs: choose another.`;
     if (!KINDS.includes(kind as ParameterKind)) return `The kind of @${name} is one of ${KINDS.join(', ')}.`;
     let parameter: Parameter;
     switch (kind as ParameterKind) {
