@@ -18,7 +18,7 @@ Switches of [clearances.html](clearances.html):
 - `?tabs=clearances` (the default), `?tabs=classifications`, `?tabs=test` and `?tabs=movements`: the tab;
 - `?from=resource` (the default), `?from=user`, `?from=group` and `?from=app`: where Test starts;
 - `?mv=join` and `?mv=leave`: only the members who joined, or who left;
-- `?st=first`: a Collection without Clearances of its own yet; `?st=menu`: the menu that labels a field, open.
+- `?st=first`: a Collection without Clearances of its own yet; `?st=menu`: the menu that labels a field, open; `?st=change`: with `?tabs=test`, Test with a change to `credit-leads.sales-be` not saved yet (CL-D58).
 
 Switches of both pages, in the address only: the variants the look of CL-D51 was chosen from, `?bar=together` (the title with the content, in one frame), `?frame=blue`, `?frame=plum`, `?frame=green`, `?frame=ink`, `?frame=none`, `?frame=red`, `?frame=orange` and `?frame=navy` (the colour of the title panel, or of the whole frame with `?bar=together`), and `?test=square`, `?test=contrast` and `?test=both`; and those of CL-D49, `?look=plain`, `?look=shade` and `?look=rule`.
 
@@ -26,6 +26,7 @@ Switches of [clearance.html](clearance.html):
 - `?cl=sales-be`: a Clearance held by a Group, with a row condition (the default);
 - `?cl=changed`: the same with a change not saved yet, its sentence in the edit bar, and the menu of the fields open;
 - `?cl=confirm`: personal data opening to All Users, with the alert box;
+- `?cl=except`: Every Resource, except…, with the menu of the Resources open (CL-D57);
 - `?cl=marketing`: an aggregate line, with its lists;
 - `?cl=owner` and `?cl=datateam`: the two automatic Clearances;
 - `?cl=crm-sync`: a Clearance for an application;
@@ -148,25 +149,26 @@ What the two pages draw, as a proposal until Max agrees. Max: *"still open we wi
   - **History:** its changes from the Log, each with its date and who made it.
   - **Danger zone:** Delete, with what it takes away. `.owner` and `.datateam` have none.
 - **CL-P4 · A line is a card.** Its verb and form are on top: Grant view, Block at most masked, Aggregate only totals. Resource, Rows and Fields are labelled rows under it, each a choice that opens on a click.
+  - Resource is Every Resource, Every Resource, except… (in a grant, CL-D57) or One Resource. With except, the menu lists the Resources to leave out, those not published yet included, and says that a Resource added later is in Every Resource unless it is left out too.
   - Rows is the Row filter ([row-filter.html](../../screens/row-filter.html)), read as its sentence: "`region` is Flanders". On a line on Every Resource it is a fixed "Every row", with "a row filter needs one Resource" beside it (CL-D38).
   - An aggregate line has its lists in the same card: smallest group, group by, measures, filter on, each a row of chips with a +. A sentence under them says what comes from where.
   - Lines have no order, as the result does not depend on it.
 - **CL-P5 · The menu of the fields:**
   - Every field;
   - Every field, except…;
-  - All personal data, with its number of Classifications: Every personal Classification since CL-D55;
-  - the Classifications of the Collection, each with its number of fields.
+  - Every personal Classification, with its number of Classifications (CL-D55);
+  - the Classifications of the Collection, `common` and `personal-data` first, each with its number of fields.
 
   A note says that a field by its name goes only on a line of one Resource.
 - **CL-P6 · What it reaches today:** withdrawn, CL-D39.
 - **CL-P7 · Saving.**
-  - Changes are marked, and the edit bar carries the sentence of what saving changes, as on Permission groups ([DEC-UX-189](../../principles.md#dec-ux-189)).
+  - Changes are marked, and the edit bar carries the sentence of what saving changes, as on Permission groups ([DEC-UX-189](../../principles.md#dec-ux-189)). On a governed page the bar is in the colour of the title panel, says that Save puts the change in the Log with your name, and has Test, which shows the change before it is saved (CL-D58, CL-D60).
   - When personal data opens to All Users or to an application, Save opens the alert box ([DEC-UX-386](../../principles.md#dec-ux-386)). It names the Classifications and fields that open, and says that the Data Team is told.
   - Its icon is in the signal colour, not the urgent one: it opens, it does not remove.
 - **CL-P8 · A new Clearance:**
   - a name after the fixed `credit-leads.`;
   - For people or applications;
-  - Start from one of three: the whole company without personal data, one Group without personal data, or empty.
+  - Start from one of three: the whole company, what is common; one Group, what is common; or empty. The first two grant view on `common`, on Every Resource (CL-D53, CL-D56).
 
   The first Clearance of a Collection says that nobody but the Owner Unit and the Data Team sees it yet.
 - **CL-P9 · Delete is in the Danger zone.** It says that its holders lose what it gives at once. `.owner` and `.datateam` have no Delete; `.datateam` has no choices at all.
@@ -175,9 +177,10 @@ What the two pages draw, as a proposal until Max agrees. Max: *"still open we wi
   - **A User:** per Resource what they get, the fields with the same result together, with the rows and the Clearance that decided it.
   - **A Group:** what its members get through it, and which members get something else through another Group (CL-D15), each with a zoom on that User.
   - **An application,** as a User. Max named a Resource, a User and a Group; the application is added as a Clearance can be held by one.
+  - **A change not saved yet:** opened from Test in the edit bar, a notice says which change Test shows, with a way back to it; the cells and rows it changes are marked (CL-D58).
 - **CL-P11 · The tab Movements:** who joined or left a Group that holds a Clearance of the Collection, when, who did it, and what it changes here, with a link to the Clearance. A movement that opens personal data is tagged. All, Joined or Left; every movement is in the Log. New Users of All Users come counted, not by name.
-- **CL-P12 · The tab Classifications, one table.** A row has the Classification with its full name, whether it is personal data, how it looks masked (its mask pattern, with an example) and hashed (own or linkable), its fields, and the Clearances that name it, or leave it out. Other personal data is tagged *fixed* (CL-D47). Still drawn without `common` (CL-D53) and with the old name of the default (CL-D55): redrawn next, in one go with CL-D56 and CL-D57, now that the model is closed.
-- **CL-P13 · Fields not offered yet,** under it, in the same tab: each with its Resource, what it is and when it came, and a menu that labels it not personal, a Classification, or a new one. Not personal becomes `common` (CL-D53); the suggestions of Data Hub and confirming them per Resource (CL-D54) are drawn with labelling, in prototype 2.
+- **CL-P12 · The tab Classifications, one table.** A row has the Classification with its full name, whether it is personal data, how it looks masked (its mask pattern, with an example) and hashed (own or linkable), its fields, and the Clearances that name it, or leave it out. `common` and `personal-data` come first and are tagged *fixed* (CL-D47, CL-D53, CL-D55), with *never* or *always* under personal data. A Classification no Clearance names says that only `.owner` and `.datateam` see its fields. Redrawn on 2026-12-11 for the closed model: the field `region` is now in `common`, as a Classification of its own that is not personal stays shut until a line names it (CL-D53), and the example needed none.
+- **CL-P13 · Fields not offered yet,** under it, in the same tab: each with its Resource, what it is and when it came, and a menu that gives it a Classification: `common` or `personal-data` first, then the others, or a new one. Free text: when in doubt, `personal-data`. The suggestions of Data Hub and confirming them per Resource (CL-D54) are drawn with labelling, in prototype 2.
 
 ## Open questions
 

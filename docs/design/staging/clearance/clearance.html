@@ -15,7 +15,9 @@
   - A new Clearance starts from a template; the first one of a Collection says that nobody else sees it yet.
   Switches: ?cl=sales-be (a Group), ?cl=changed (a change with its sentence, the fields menu open), ?cl=confirm (personal
   data opens to All Users), ?cl=marketing (an aggregate line), ?cl=owner, ?cl=datateam, ?cl=crm-sync (an application),
-  ?cl=company, ?cl=externals, ?cl=lead-mailer, ?cl=new, ?cl=first; ?part=lines, holders, history or danger.
+  ?cl=except (Every Resource, except…, its menu open), ?cl=company, ?cl=externals, ?cl=lead-mailer, ?cl=new,
+  ?cl=first; ?part=lines, holders, history or danger.
+  The edit bar is in the colour of the title panel, with Test, which shows the change before it is saved.
   The look of a governed page, and the tests it came from in the address, as on clearances.html.
   Rules: ../../principles.md  ·  Placeholder content only.
 -->
@@ -81,7 +83,7 @@
   .cl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--tint-hover); }
   .cl-foot .text-link { border: 0; background: none; padding: 0; font-family: var(--font-family); }
   .cl-pick-wrap { position: relative; display: inline-block; }
-  .cl-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: 300px; }
+  .cl-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: 330px; }
   .cl-menu .menu-label { margin: 4px 8px 4px; }
   .cl-menu .cl-menu-sub { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tint-hover); }
   .cl-menu .menu-item { width: 100%; border: 0; background: none; font: var(--text-small) var(--font-family); color: inherit; text-align: left; }
@@ -236,6 +238,13 @@
   .cl-gives { margin: 0 0 12px; font-size: var(--text-small); }
   .cl-gives b { font-weight: var(--weight-medium); }
   .cl-detail .edit-bar { margin: 0 0 14px; }
+  .edit-bar.gov-edit { background: var(--secondary-tint); box-shadow: none; padding: 12px 12px 12px 18px; }
+  .gov-edit p { color: color-mix(in srgb, var(--text-on-secondary) 90%, transparent); line-height: 1.45; }
+  .gov-edit p b { color: var(--text-on-secondary); font-weight: var(--weight-medium); }
+  .gov-edit .gov-log { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: var(--text-meta); color: color-mix(in srgb, var(--text-on-secondary) 80%, transparent); }
+  .gov-edit .btn-quiet { background: color-mix(in srgb, var(--text-on-secondary) 16%, transparent); color: var(--text-on-secondary); text-decoration: none; }
+  .gov-edit .btn-quiet:hover { background: color-mix(in srgb, var(--text-on-secondary) 26%, transparent); }
+  .gov-edit .btn-primary { background: var(--text-on-secondary); color: var(--secondary-tint); }
   .cl-hlist { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
   .cl-hrow { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); }
   .cl-hrow > i { font-size: 18px; color: var(--text-secondary); margin-top: 1px; }
@@ -434,14 +443,14 @@
     <section class="ov-pane" data-pane-group="p-company" data-pane="lines" aria-label="Lines">
      <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">Lines</h2><p class="ov-lead">Each line grants a form, blocks above a ceiling, or keeps one Resource to totals, for every holder.</p></div></div>
 
-     <p class="cl-gives"><b>What it gives:</b> Every field but personal data <span class="meta" style="display:inline">· written by Data Hub from its lines</span></p>
+     <p class="cl-gives"><b>What it gives:</b> Every common field <span class="meta" style="display:inline">· written by Data Hub from its lines</span></p>
      <div class="cl-lines">
     <div class="cl-line cl-k-grant">
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
-     <span class="cl-l">Fields</span><span><button class="cl-pick " type="button">Every field <span class="cl-except">except</span> <span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>all personal data</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class='ph ph-tag'></i>common</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
      </div>
@@ -464,7 +473,7 @@
     </section>
     <section class="ov-pane" data-pane-group="p-company" data-pane="history" hidden aria-label="History">
      <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">History</h2><p class="ov-lead">Every change to it, from the Log.</p></div></div>
-     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">14 Oct 2026</span><span><b>Ruth Aerts</b> left out all personal data, in place of customer email alone</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Oct 2026</span><span><b>Ruth Aerts</b> made it from the template "The whole company, without personal data"</span></div></div>
+     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">14 Oct 2026</span><span><b>Ruth Aerts</b> wrote its description</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Oct 2026</span><span><b>Ruth Aerts</b> made it from the template "The whole company, what is common"</span></div></div>
      <a class="text-link" href="#" style="margin-top:12px"><span>Every change, in the Log</span><i class="ph ph-arrow-right"></i></a>
     </section>
     <section class="ov-pane" data-pane-group="p-company" data-pane="danger" hidden aria-label="Danger zone">
@@ -533,7 +542,7 @@
     </section>
     <section class="ov-pane" data-pane-group="p-sales-be" data-pane="history" hidden aria-label="History">
      <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">History</h2><p class="ov-lead">Every change to it, from the Log.</p></div></div>
-     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">2 Dec 2026</span><span><b>Ruth Aerts</b> added the line on Lead response time</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Dec 2026</span><span><b>Ruth Aerts</b> kept the row filter to Credit lead funnel</span></div><div class="cl-hist"><span class="meta cl-hist-date">20 Nov 2026</span><span><b>Ruth Aerts</b> added Sales BE as its holder</span></div><div class="cl-hist"><span class="meta cl-hist-date">20 Nov 2026</span><span><b>Ruth Aerts</b> made it from the template "One Group, without personal data"</span></div></div>
+     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">2 Dec 2026</span><span><b>Ruth Aerts</b> added the line on Lead response time</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Dec 2026</span><span><b>Ruth Aerts</b> kept the row filter to Credit lead funnel</span></div><div class="cl-hist"><span class="meta cl-hist-date">20 Nov 2026</span><span><b>Ruth Aerts</b> added Sales BE as its holder</span></div><div class="cl-hist"><span class="meta cl-hist-date">20 Nov 2026</span><span><b>Ruth Aerts</b> made it, empty</span></div></div>
      <a class="text-link" href="#" style="margin-top:12px"><span>Every change, in the Log</span><i class="ph ph-arrow-right"></i></a>
     </section>
     <section class="ov-pane" data-pane-group="p-sales-be" data-pane="danger" hidden aria-label="Danger zone">
@@ -827,8 +836,9 @@
   <div class="ov-body pg-detail">
     <section class="ov-pane" data-pane-group="p-changed" data-pane="lines" aria-label="Lines">
      <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">Lines</h2><p class="ov-lead">Each line grants a form, blocks above a ceiling, or keeps one Resource to totals, for every holder.</p></div></div>
-     <div class="edit-bar">
-      <p><b>1 change, not saved yet.</b> Saved, the 12 members of Sales BE also see <b>customer phone</b> as is, on the leads in Flanders, in Credit lead funnel.</p>
+     <div class="edit-bar gov-edit">
+      <p><b>1 change, not saved yet.</b> Saved, the 12 members of Sales BE also see <b>customer phone</b> as is, on the leads in Flanders, in Credit lead funnel.<span class="gov-log"><i class="ph-fill ph-shield-check"></i>Save puts it in the Log, with your name</span></p>
+      <a class="btn-quiet" href="clearances.html?tabs=test&amp;st=change"><i class="ph ph-flask"></i>Test</a>
       <button class="btn-quiet" data-go="cl:sales-be">Discard</button>
       <button class="btn-primary" data-go="cl:sales-be">Save</button>
      </div>
@@ -843,12 +853,12 @@
  <p class="menu-label meta">Fields of this line</p>
  <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><span>Every field</span></button>
  <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><span>Every field, except…</span></button>
- <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>All personal data</span><span class="meta">3 Classifications</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>Every personal Classification</span><span class="meta">3 Classifications</span></button>
  <p class="menu-label meta cl-menu-sub">Classifications of Credit leads</p>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-tag"></i><span>common</span><span class="meta">45 fields</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>personal-data</span><span class="meta">2 fields</span></button>
  <button class="menu-item on" role="menuitemcheckbox" aria-checked="true" type="button"><i class="ph ph-fingerprint-simple"></i><span>customer email</span><i class="ph ph-check"></i><span class="meta">2 fields</span></button>
  <button class="menu-item on" role="menuitemcheckbox" aria-checked="true" type="button"><i class="ph ph-fingerprint-simple"></i><span>customer phone</span><i class="ph ph-check"></i><span class="meta">1 field</span></button>
- <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>other personal data</span><span class="meta">2 fields</span></button>
- <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-tag"></i><span>region</span><span class="meta">4 fields</span></button>
  <p class="menu-label meta cl-menu-sub">Fields of Credit lead funnel</p>
  <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><span class="cl-fieldname">lead_id</span></button>
  <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><span class="cl-fieldname">created_at</span></button>
@@ -886,7 +896,7 @@
     </section>
     <section class="ov-pane" data-pane-group="p-changed" data-pane="history" hidden aria-label="History">
      <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">History</h2><p class="ov-lead">Every change to it, from the Log.</p></div></div>
-     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">2 Dec 2026</span><span><b>Ruth Aerts</b> added the line on Lead response time</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Dec 2026</span><span><b>Ruth Aerts</b> kept the row filter to Credit lead funnel</span></div><div class="cl-hist"><span class="meta cl-hist-date">20 Nov 2026</span><span><b>Ruth Aerts</b> added Sales BE as its holder</span></div><div class="cl-hist"><span class="meta cl-hist-date">20 Nov 2026</span><span><b>Ruth Aerts</b> made it from the template "One Group, without personal data"</span></div></div>
+     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">2 Dec 2026</span><span><b>Ruth Aerts</b> added the line on Lead response time</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Dec 2026</span><span><b>Ruth Aerts</b> kept the row filter to Credit lead funnel</span></div><div class="cl-hist"><span class="meta cl-hist-date">20 Nov 2026</span><span><b>Ruth Aerts</b> added Sales BE as its holder</span></div><div class="cl-hist"><span class="meta cl-hist-date">20 Nov 2026</span><span><b>Ruth Aerts</b> made it, empty</span></div></div>
      <a class="text-link" href="#" style="margin-top:12px"><span>Every change, in the Log</span><i class="ph ph-arrow-right"></i></a>
     </section>
     <section class="ov-pane" data-pane-group="p-changed" data-pane="danger" hidden aria-label="Danger zone">
@@ -916,19 +926,20 @@
   <div class="ov-body pg-detail">
     <section class="ov-pane" data-pane-group="p-confirm" data-pane="lines" aria-label="Lines">
      <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">Lines</h2><p class="ov-lead">Each line grants a form, blocks above a ceiling, or keeps one Resource to totals, for every holder.</p></div></div>
-     <div class="edit-bar">
-      <p><b>1 change, not saved yet.</b> Saved, 312 Users see every field of Credit leads as is, <b>personal data included</b>: customer email, customer phone and customer name.</p>
+     <div class="edit-bar gov-edit">
+      <p><b>1 change, not saved yet.</b> Saved, 312 Users also see the <b>personal data</b> of Credit leads as is: customer email, customer phone and customer name.<span class="gov-log"><i class="ph-fill ph-shield-check"></i>Save puts it in the Log, with your name</span></p>
+      <a class="btn-quiet" href="#"><i class="ph ph-flask"></i>Test</a>
       <button class="btn-quiet" data-go="cl:company">Discard</button>
       <button class="btn-primary" type="button">Save</button>
      </div>
-     <p class="cl-gives"><b>What it gives:</b> Every field but personal data <span class="meta" style="display:inline">· written by Data Hub from its lines</span></p>
+     <p class="cl-gives"><b>What it gives:</b> Every common field <span class="meta" style="display:inline">· written by Data Hub from its lines</span></p>
      <div class="cl-lines">
     <div class="cl-line cl-k-grant changed">
      <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
      <div class="cl-line-body">
      <span class="cl-l">Resource</span><span><button class="cl-pick " type="button">Every Resource<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
-     <span class="cl-l">Fields</span><span><button class="cl-pick " type="button">Every field <del class="cl-except">except <span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>all personal data</span></del><span class="chg">changed</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class='ph ph-tag'></i>common</span><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>Every personal Classification</span><span class="chg">added</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
      </div>
     </div>
      </div>
@@ -951,10 +962,91 @@
     </section>
     <section class="ov-pane" data-pane-group="p-confirm" data-pane="history" hidden aria-label="History">
      <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">History</h2><p class="ov-lead">Every change to it, from the Log.</p></div></div>
-     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">14 Oct 2026</span><span><b>Ruth Aerts</b> left out all personal data, in place of customer email alone</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Oct 2026</span><span><b>Ruth Aerts</b> made it from the template "The whole company, without personal data"</span></div></div>
+     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">14 Oct 2026</span><span><b>Ruth Aerts</b> wrote its description</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Oct 2026</span><span><b>Ruth Aerts</b> made it from the template "The whole company, what is common"</span></div></div>
      <a class="text-link" href="#" style="margin-top:12px"><span>Every change, in the Log</span><i class="ph ph-arrow-right"></i></a>
     </section>
     <section class="ov-pane" data-pane-group="p-confirm" data-pane="danger" hidden aria-label="Danger zone">
+     <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">Danger zone</h2><p class="ov-lead">What takes away what others see. Every step goes into the Log, with your name.</p></div></div>
+     <section class="danger">
+      <div class="danger-head"><i class="ph-fill ph-trash" aria-hidden="true"></i><div><h3>Delete <span class="cl-pre">credit-leads.</span>company</h3><p>Its holders lose what it gives, at once, in every Preview, query, Lens, Excel feed, in Claude and in applications. A query or Lens that needed it no longer runs for them. The Log keeps it, with your name.</p></div></div>
+      <div class="danger-form"><button class="btn-quiet outline" type="button" style="align-self:flex-start;display:inline-flex;align-items:center;gap:6px"><i class="ph ph-trash"></i>Delete credit-leads.company</button></div>
+     </section>
+    </section>
+  </div>
+ </div>
+</div>
+<div class="cl-pane" data-pane-group="cl" data-pane="except" hidden>
+ <div class="cl-path"><a class="text-link" href="clearances.html"><i class="ph ph-arrow-left"></i><span>All Clearances</span></a></div>
+ <div class="cl-dhead">
+  <div style="flex:1;min-width:0"><h2 class="cl-dtitle"><i class="ph-fill ph-buildings cl-title-icon" aria-hidden="true"></i><span><span class="cl-pre">credit-leads.</span>company</span><button class="icon-btn" aria-label="Rename"><i class="ph ph-pencil-simple"></i></button></h2><p class="ov-lead">What every colleague sees of Credit leads</p></div>
+  <a class="btn-quiet outline" href="clearances.html?tabs=test&amp;from=user"><i class="ph ph-flask"></i>Test</a><button class="btn-quiet outline" type="button"><i class="ph ph-copy"></i>Duplicate</button>
+ </div>
+ <div class="ov">
+  <nav class="ov-nav" data-group="p-except" role="tablist" aria-label="Parts of the Clearance" aria-orientation="vertical">
+   <button class="ov-item on" data-target="lines" role="tab" aria-selected="true"><i class="ph ph-list-checks" aria-hidden="true"></i><span class="ov-name">Lines</span><span class="count">1</span></button>
+   <button class="ov-item" data-target="holders" role="tab" aria-selected="false"><i class="ph ph-users-three" aria-hidden="true"></i><span class="ov-name">Holders</span><span class="count">1</span></button>
+   <button class="ov-item" data-target="history" role="tab" aria-selected="false"><i class="ph ph-clock-counter-clockwise" aria-hidden="true"></i><span class="ov-name">History</span><span class="count">2</span></button>
+   <div class="ov-sep" role="presentation"></div>
+   <button class="ov-item" data-target="danger" role="tab" aria-selected="false"><i class="ph ph-warning-octagon" aria-hidden="true"></i><span class="ov-name">Danger zone</span></button>
+  </nav>
+  <div class="ov-body pg-detail">
+    <section class="ov-pane" data-pane-group="p-except" data-pane="lines" aria-label="Lines">
+     <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">Lines</h2><p class="ov-lead">Each line grants a form, blocks above a ceiling, or keeps one Resource to totals, for every holder.</p></div></div>
+     <div class="edit-bar gov-edit">
+      <p><b>1 change, not saved yet.</b> Saved, 312 Users no longer see <b>Credit simulations</b>. A Resource added to Credit leads later still reaches them, unless you leave it out too.<span class="gov-log"><i class="ph-fill ph-shield-check"></i>Save puts it in the Log, with your name</span></p>
+      <a class="btn-quiet" href="#"><i class="ph ph-flask"></i>Test</a>
+      <button class="btn-quiet" data-go="cl:company">Discard</button>
+      <button class="btn-primary" data-go="cl:company">Save</button>
+     </div>
+     <p class="cl-gives"><b>What it gives:</b> Every common field <span class="meta" style="display:inline">· written by Data Hub from its lines</span></p>
+     <div class="cl-lines">
+    <div class="cl-line cl-k-grant changed">
+     <div class="cl-line-head"><button class="cl-pick cl-verb" type="button">Grant<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button> <button class="cl-pick " type="button"><i class="ph ph-eye"></i>view<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><button class="icon-btn cl-dots" type="button" aria-label="Line menu"><i class="ph ph-dots-three"></i></button></div>
+     <div class="cl-line-body">
+     <span class="cl-l">Resource</span><span><span class="cl-pick-wrap"><button class="cl-pick open" type="button">Every Resource <span class="cl-except">except</span> <i class="ph ph-table"></i>Credit simulations<span class="chg">changed</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><div class="rg-menu cl-menu" role="menu" aria-label="Resources">
+ <p class="menu-label meta">Resources of this line</p>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><span>Every Resource</span><span class="meta">8 Resources</span></button>
+ <button class="menu-item on" role="menuitemradio" aria-checked="true" type="button"><span>Every Resource, except…</span><i class="ph ph-check"></i></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><span>One Resource…</span></button>
+ <p class="menu-label meta cl-menu-sub">Leave out</p>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-table"></i><span>Weekly lead volume</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-table"></i><span>Credit lead funnel</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-table"></i><span>Lead sources</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-table"></i><span>Lead response time</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-table"></i><span>Lead quality per source</span></button>
+ <button class="menu-item on" role="menuitemcheckbox" aria-checked="true" type="button"><i class="ph ph-table"></i><span>Credit simulations</span><i class="ph ph-check"></i></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-table"></i><span>Rejected leads</span><span class="meta">not published yet</span></button>
+ <button class="menu-item" role="menuitemcheckbox" aria-checked="false" type="button"><i class="ph ph-table"></i><span>KBC follow-up</span><span class="meta">not published yet</span></button>
+ <p class="rg-menu-note">A Resource added to Credit leads later is in Every Resource, unless you leave it out. Except is for grants: a block names what it caps.</p>
+</div></span></span>
+     <span class="cl-l">Rows</span><span><span class="cl-pick ro">Every row</span><span class="cl-why">a row filter needs one Resource</span></span>
+     <span class="cl-l">Fields</span><span><button class="cl-pick " type="button"><span class="cl-class"><i class='ph ph-tag'></i>common</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span>
+     </div>
+    </div>
+     </div>
+     <div class="cl-add">
+      <button class="btn-quiet outline" type="button"><i class="ph ph-plus"></i>Grant</button>
+      <button class="btn-quiet outline" type="button"><i class="ph ph-plus"></i>Block</button>
+      <button class="btn-quiet outline" type="button"><i class="ph ph-plus"></i>Aggregate</button>
+      <span class="meta">Every line applies to every holder.</span>
+     </div>
+
+    </section>
+    <section class="ov-pane" data-pane-group="p-except" data-pane="holders" hidden aria-label="Holders">
+     <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">Holders</h2><p class="ov-lead">Who holds it. Whoever manages a Group decides who is in it; you decide what it sees.</p></div></div>
+     <dl class="wh-facts" style="margin-top:0">
+      <dt>For</dt><dd>People: Users, Groups or All Users. A Clearance is for people or for applications, never both.</dd>
+      <dt>Held by</dt><dd><span class="cl-holders"><span class="cl-holder"><i class="ph-fill ph-buildings"></i><b>All Users</b><span class="meta">312 Users, and every User to come</span><button class="cl-x" type="button" aria-label="Take All Users off"><i class="ph ph-x"></i></button></span><button class="cl-add-holder" type="button"><i class="ph ph-plus"></i>Add a holder</button></span></dd>
+     </dl>
+     <div class="cl-hlist"><div class="cl-hrow"><i class="ph-fill ph-buildings"></i><div><b>All Users</b><span class="meta" style="display:block">312 Users, and every User to come</span></div></div></div>
+     <a class="text-link" href="clearances.html?tabs=movements" style="margin-top:12px"><span>Who joined or left them, in Movements</span><i class="ph ph-arrow-right"></i></a>
+    </section>
+    <section class="ov-pane" data-pane-group="p-except" data-pane="history" hidden aria-label="History">
+     <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">History</h2><p class="ov-lead">Every change to it, from the Log.</p></div></div>
+     <div class="cl-hists"><div class="cl-hist"><span class="meta cl-hist-date">14 Oct 2026</span><span><b>Ruth Aerts</b> wrote its description</span></div><div class="cl-hist"><span class="meta cl-hist-date">2 Oct 2026</span><span><b>Ruth Aerts</b> made it from the template "The whole company, what is common"</span></div></div>
+     <a class="text-link" href="#" style="margin-top:12px"><span>Every change, in the Log</span><i class="ph ph-arrow-right"></i></a>
+    </section>
+    <section class="ov-pane" data-pane-group="p-except" data-pane="danger" hidden aria-label="Danger zone">
      <div class="ov-head"><div style="flex:1;min-width:0"><h2 class="ov-title">Danger zone</h2><p class="ov-lead">What takes away what others see. Every step goes into the Log, with your name.</p></div></div>
      <section class="danger">
       <div class="danger-head"><i class="ph-fill ph-trash" aria-hidden="true"></i><div><h3>Delete <span class="cl-pre">credit-leads.</span>company</h3><p>Its holders lose what it gives, at once, in every Preview, query, Lens, Excel feed, in Claude and in applications. A query or Lens that needed it no longer runs for them. The Log keeps it, with your name.</p></div></div>
@@ -974,8 +1066,8 @@
   <div class="field"><span>For</span><div class="pg-yn"><button class="seg on" type="button">People</button><button class="seg" type="button">Applications</button></div><p class="pe-hint">Users, Groups or All Users. A Clearance is for people or for applications, never both.</p></div>
   <div class="field"><span>Start from</span>
    <div class="cl-tpls">
-    <label class="cl-tpl"><input type="radio" name="tpl" checked><span><b>The whole company, without personal data</b><span class="meta" style="display:block">All Users</span><span class="cl-tpl-line">Grant view · every Resource · every row · every field except all personal data</span></span></label>
-    <label class="cl-tpl"><input type="radio" name="tpl" ><span><b>One Group, without personal data</b><span class="meta" style="display:block">a Group you choose</span><span class="cl-tpl-line">Grant view · every Resource · every row · every field except all personal data</span></span></label>
+    <label class="cl-tpl"><input type="radio" name="tpl" checked><span><b>The whole company, what is common</b><span class="meta" style="display:block">All Users</span><span class="cl-tpl-line">Grant view · Every Resource · every row · common</span></span></label>
+    <label class="cl-tpl"><input type="radio" name="tpl" ><span><b>One Group, what is common</b><span class="meta" style="display:block">a Group you choose</span><span class="cl-tpl-line">Grant view · Every Resource · every row · common</span></span></label>
     <label class="cl-tpl"><input type="radio" name="tpl" ><span><b>Empty</b><span class="meta" style="display:block">no holders and no lines yet</span></span></label>
    </div>
   </div>
@@ -998,12 +1090,12 @@
  <div class="alert-box-what">
   <div><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span><span>customer_email in Credit lead funnel and Lead response time</span></div>
   <div><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer phone</span><span>customer_phone in Credit lead funnel</span></div>
-  <div><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>other personal data</span><span>customer_name in Credit lead funnel</span></div>
+  <div><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>personal-data</span><span>customer_name in Credit lead funnel and Credit simulations</span></div>
  </div>
  <p>The Data Team is told, and the change is in the Log.</p>
  <div class="alert-box-foot"><button class="btn-quiet" data-go="cl:company">Cancel</button><button class="btn-primary" data-go="cl:company">Open to All Users</button></div>
 </div>
-<div class="proto-switch" data-group="cl" role="tablist" aria-label="Prototype: which Clearance"><span class="meta">Prototype</span><button class="seg on" data-target="sales-be" role="tab" aria-selected="true">A Group</button><button class="seg" data-target="changed" role="tab" aria-selected="false">Changed</button><button class="seg" data-target="confirm" role="tab" aria-selected="false">Personal data</button><button class="seg" data-target="marketing" role="tab" aria-selected="false">Totals</button><button class="seg" data-target="owner" role="tab" aria-selected="false">.owner</button><button class="seg" data-target="datateam" role="tab" aria-selected="false">.datateam</button><button class="seg" data-target="crm-sync" role="tab" aria-selected="false">Application</button><button class="seg" data-target="new" role="tab" aria-selected="false">New</button><button class="seg" data-target="first" role="tab" aria-selected="false">First</button><button class="seg" data-target="company" role="tab" aria-selected="false" hidden>company</button><button class="seg" data-target="externals" role="tab" aria-selected="false" hidden>externals</button><button class="seg" data-target="lead-mailer" role="tab" aria-selected="false" hidden>lead-mailer</button></div>
+<div class="proto-switch" data-group="cl" role="tablist" aria-label="Prototype: which Clearance"><span class="meta">Prototype</span><button class="seg on" data-target="sales-be" role="tab" aria-selected="true">A Group</button><button class="seg" data-target="changed" role="tab" aria-selected="false">Changed</button><button class="seg" data-target="confirm" role="tab" aria-selected="false">Personal data</button><button class="seg" data-target="except" role="tab" aria-selected="false">Except</button><button class="seg" data-target="marketing" role="tab" aria-selected="false">Totals</button><button class="seg" data-target="owner" role="tab" aria-selected="false">.owner</button><button class="seg" data-target="datateam" role="tab" aria-selected="false">.datateam</button><button class="seg" data-target="crm-sync" role="tab" aria-selected="false">Application</button><button class="seg" data-target="new" role="tab" aria-selected="false">New</button><button class="seg" data-target="first" role="tab" aria-selected="false">First</button><button class="seg" data-target="company" role="tab" aria-selected="false" hidden>company</button><button class="seg" data-target="externals" role="tab" aria-selected="false" hidden>externals</button><button class="seg" data-target="lead-mailer" role="tab" aria-selected="false" hidden>lead-mailer</button></div>
 <div hidden><span class="seg-set" data-group="bar" role="tablist" aria-label="Prototype: the title together with the content, or apart"><button class="seg on" data-target="apart" role="tab" aria-selected="true">Apart</button><button class="seg" data-target="together" role="tab" aria-selected="false">Together</button></span><span class="seg-set" data-group="frame" role="tablist" aria-label="Prototype: the colour"><button class="seg on" data-target="indigo" role="tab" aria-selected="true">Indigo</button><button class="seg" data-target="blue" role="tab" aria-selected="false">Blue</button><button class="seg" data-target="plum" role="tab" aria-selected="false">Plum</button><button class="seg" data-target="green" role="tab" aria-selected="false">Green</button><button class="seg" data-target="ink" role="tab" aria-selected="false">Ink</button><button class="seg" data-target="none" role="tab" aria-selected="false">None</button><button class="seg" data-target="red" role="tab" aria-selected="false">Red</button><button class="seg" data-target="orange" role="tab" aria-selected="false">Orange</button><button class="seg" data-target="navy" role="tab" aria-selected="false">Navy</button></span></div><div data-group="test" hidden><button class="seg on" data-target="none" role="tab" aria-selected="true">Rounded</button><button class="seg" data-target="square" role="tab" aria-selected="false">Square</button><button class="seg" data-target="contrast" role="tab" aria-selected="false">High contrast</button><button class="seg" data-target="both" role="tab" aria-selected="false">Square, high contrast</button></div><div data-group="look" hidden><button class="seg" data-target="plain">As now</button><button class="seg" data-target="shade">Darker</button><button class="seg" data-target="seal">Darker and seal</button><button class="seg" data-target="rule">Ink line and seal</button></div>
 <script>
   window.QUICK = {
