@@ -200,6 +200,8 @@ export interface CatalogueDatabase {
     confirmedAt: Timestamp;
     /** The declaration the Owner ticked, as it was shown; null for a Confirmation of before (DEC-MR-17). */
     declaration: string | null;
+    /** When its Resource left the Collection it was confirmed in; it no longer lifts the Level (DEC-PL-33). Null while it holds. */
+    lapsedAt: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
   /** What the Owner Unit said in a step of the Owner Journey, the newest of each answer (DEC-MR-16, OP-CL-12). */
   journeyRecords: {

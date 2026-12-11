@@ -38,6 +38,7 @@ import * as edaStartOver from './0036-eda-start-over.js';
 import * as hiddenFields from './0037-hidden-fields.js';
 import * as clearance from './0038-clearance.js';
 import * as clearanceEverywhere from './0039-clearance-everywhere.js';
+import * as confirmationLapsed from './0040-confirmation-lapsed.js';
 
 /** The migrations of catalogue, by name; they run in the order of their names (TR-PF-09). */
 export const migrations: Record<string, Migration> = {
@@ -80,4 +81,5 @@ export const migrations: Record<string, Migration> = {
   '0037-hidden-fields': hiddenFields,
   '0038-clearance': clearance,
   '0039-clearance-everywhere': clearanceEverywhere,
+  '0040-confirmation-lapsed': confirmationLapsed,
 };

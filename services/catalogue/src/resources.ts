@@ -604,7 +604,15 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
 
     // Its Level follows dbt: Described with the table and a field described, Confirmed again once it was (DEC-MR-08),
     // and Explored again while its EDA-Setup is complete: a new Current Version lowers nothing else (DEC-MR-21, FR-MR-22).
-    const confirmation = await trx.selectFrom('resourceConfirmations').select('confirmedAt').where('resourceId', '=', row.id).orderBy('id', 'desc').limit(1).executeTakeFirst();
+    // A Confirmation lapses when the Resource leaves the Collection it was made in (DEC-PL-33).
+    const confirmation = await trx
+      .selectFrom('resourceConfirmations')
+      .select('confirmedAt')
+      .where('resourceId', '=', row.id)
+      .where('lapsedAt', 'is', null)
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
     const { level: described, reason } = levelAtRegistration(table.description, [...fields]);
     const level = withEda(described === 2 && confirmation ? CONFIRMED : described, row.explored);
 
@@ -1354,7 +1362,18 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
           return false;
         }
         const collection = await trx.selectFrom('collections').select('name').where('id', '=', row.collectionId).executeTakeFirstOrThrow();
-        await trx.updateTable('resources').set({ collectionId: null, updatedAt: new Date() }).where('id', '=', id).execute();
+        // It drops to 2 · Described first, its Owner alerted as at every drop, and its Confirmations there lapse: in a new
+        // Collection its new Owner confirms it (DEC-PL-33, FR-CO-07, FR-CO-08). Its Publication stays (DEC-SR-08).
+        const level = Math.min(row.level, DESCRIBED);
+        await trx.updateTable('resources').set({ collectionId: null, level, updatedAt: new Date() }).where('id', '=', id).execute();
+        await trx.updateTable('resourceConfirmations').set({ lapsedAt: new Date() }).where('resourceId', '=', id).where('lapsedAt', 'is', null).execute();
+        if (level < row.level) {
+          await write(trx, id, 'MAT-021', { level: String(level), reason: 'collection' });
+          await tell(trx, id, 'MSG-RES-05', { from: String(row.level), to: String(level), cause: 'collection', collection: collection.name, published: row.publishedAt ? 'yes' : 'no' });
+        }
+        // Its Classifications wait for a Confirmation again, in its new Collection; its labels stay, and one that names a
+        // Classification the new Collection does not have reads as Not Offered (DEC-PL-33, OP-PL-03).
+        await trx.deleteFrom('clearanceConfirmations').where('resourceId', '=', id).execute();
         // It leaves its folder with its Collection (FR-CO-38).
         await trx.deleteFrom('folderPlaces').where('kind', '=', 'resource').where('itemId', '=', id).execute();
         // Without a Collection, it waits for one again.

@@ -1903,9 +1903,9 @@ The dbt run of {run} changed the code of `{node}`, {distance, plural, =0 {the ta
 | Kind | Data Hub |
 | About | Resource |
 | From → to | Data Hub → Owner |
-| When | The Level of a Resource drops: a description goes missing, its EDA goes, or its last active check is switched off. |
+| When | The Level of a Resource drops: a description goes missing, its EDA goes, its last active check is switched off, or it leaves its Collection above 2 · Described. |
 | Status | Implemented |
-| Comes from | [FR-MR-09](06-maturity-and-release.md#fr-mr-09), [DEC-SR-08](04-stacks-and-resources.md#dec-sr-08), [DEC-MR-08](06-maturity-and-release.md#dec-mr-08) |
+| Comes from | [FR-MR-09](06-maturity-and-release.md#fr-mr-09), [DEC-SR-08](04-stacks-and-resources.md#dec-sr-08), [DEC-MR-08](06-maturity-and-release.md#dec-mr-08), [DEC-PL-33](12-permissions-and-library-cards.md#dec-pl-33) |
 | Open points | [OP-MR-04](06-maturity-and-release.md#op-mr-04) |
 
 **What it asks:** Something to do, of the Owner. The Owner takes the cause away: a description, the EDA or a check. The Publication stays ([DEC-SR-08](04-stacks-and-resources.md#dec-sr-08)).
@@ -1955,14 +1955,15 @@ Weekly lead volume dropped from 4 · Explored to 1 · Available: a description i
 | --- | --- | --- |
 | `from` | level | The Level it had |
 | `to` | level | The Level it has now |
-| `cause` | choice: `description`, `eda`, `check` | Why it dropped |
+| `cause` | choice: `description`, `eda`, `check`, `collection` | Why it dropped |
 | `field` | name, optional | The field without a description, when that is the cause |
+| `collection` | name, optional | The Collection it left, when that is the cause |
 | `published` | choice: `yes`, `no` | Whether it is published |
 
 Template, Dutch, plain:
 
 ```text
-{subject} is gezakt van {from} naar {to}: {cause, select, description {er ontbreekt een beschrijving} eda {haar EDA is weg} other {de laatste actieve check werd uitgeschakeld}}.
+{subject} is gezakt van {from} naar {to}: {cause, select, description {er ontbreekt een beschrijving} eda {haar EDA is weg} collection {hij verliet zijn Collection} other {de laatste actieve check werd uitgeschakeld}}.
 ```
 
 Template, Dutch, laid out:
@@ -1970,16 +1971,16 @@ Template, Dutch, laid out:
 ```markdown
 **{subject} is gezakt van {from} naar {to}**
 
-{cause, select, description {Er ontbreekt een beschrijving in dbt, en geen businessbeschrijving vult dat aan.} eda {Haar EDA is weg.} other {De laatste actieve check werd uitgeschakeld.}}
+{cause, select, description {Er ontbreekt een beschrijving in dbt, en geen businessbeschrijving vult dat aan.} eda {Haar EDA is weg.} collection {Hij werd uit de Collection {collection} gehaald, en zijn bekrachtiging daar geldt niet langer.} other {De laatste actieve check werd uitgeschakeld.}}
 - Veld zonder beschrijving: `{field}`
 
-{published, select, yes {Hij blijft gepubliceerd, en iedereen die hem ziet, ziet het lagere level: op de resource en op elke lens en elk report die erop steunen. } other {}}Zodra de oorzaak weg is, stijgt hij opnieuw, en je bekrachtiging blijft gelden.
+{published, select, yes {Hij blijft gepubliceerd, en iedereen die hem ziet, ziet het lagere level: op de resource en op elke lens en elk report die erop steunen. } other {}}{cause, select, collection {In een nieuwe Collection bevestigt zijn nieuwe Owner hem.} other {Zodra de oorzaak weg is, stijgt hij opnieuw, en je bekrachtiging blijft gelden.}}
 ```
 
 Template, English, plain:
 
 ```text
-{subject} dropped from {from} to {to}: {cause, select, description {a description is missing} eda {its EDA is gone} other {its last active check was switched off}}.
+{subject} dropped from {from} to {to}: {cause, select, description {a description is missing} eda {its EDA is gone} collection {it left its Collection} other {its last active check was switched off}}.
 ```
 
 Template, English, laid out:
@@ -1987,10 +1988,10 @@ Template, English, laid out:
 ```markdown
 **{subject} dropped from {from} to {to}**
 
-{cause, select, description {A description is missing in dbt, and no business description covers it.} eda {Its EDA is gone.} other {Its last active check was switched off.}}
+{cause, select, description {A description is missing in dbt, and no business description covers it.} eda {Its EDA is gone.} collection {It was taken out of the Collection {collection}, and its confirmation there no longer holds.} other {Its last active check was switched off.}}
 - Field without a description: `{field}`
 
-{published, select, yes {It stays published, and everyone who sees it sees the lower level, on the resource and on every lens and report built on it. } other {}}When the cause is gone, it rises again, and your confirmation still holds.
+{published, select, yes {It stays published, and everyone who sees it sees the lower level, on the resource and on every lens and report built on it. } other {}}{cause, select, collection {In a new Collection, its new Owner confirms it.} other {When the cause is gone, it rises again, and your confirmation still holds.}}
 ```
 
 </details>
