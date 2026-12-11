@@ -37,6 +37,7 @@
     msOf,
     noteOn,
     pairWords,
+    periodStartOf,
     selectionOf,
     shownDays,
     spanWords,
@@ -485,8 +486,10 @@
    */
   function zoomInto(kind: 'view' | 'sel', stretch: Stretch, run = true): void {
     if (periodic && kind === 'sel') {
-      const count = days.filter((one) => one.start >= stretch.from && one.start <= stretch.to).length;
-      const period = periodsFinding(stretch.from, stretch.to, count);
+      // Named by the first days of its periods, its last up to the day before the next (DEC-ED-126 (1)).
+      const lastStart = periodStartOf(result, stretch.to);
+      const count = days.filter((one) => one.start >= stretch.from && one.start <= lastStart).length;
+      const period = periodsFinding(stretch.from, lastStart, count);
       onzoom?.({ label: t('edaV2.finding.sel', { period }), selection: selectionOf(field, stretch), perGroup: true }, { kind, from: stretch.from, to: stretch.to }, run);
       return;
     }

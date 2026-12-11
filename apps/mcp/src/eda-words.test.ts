@@ -98,11 +98,33 @@ describe('Volume over time in words (FR-ED-09)', () => {
     expect(resultTable('volumeOverTime', [view(monthly)], [], true).rows[0]?.detail).toContain('The current month, from 1 Mar 2025, is not complete yet.');
   });
 
-  it('keeps the words of a result per week made before DEC-ED-81, and of a day', () => {
+  it('keeps the words of a result per week made before DEC-ED-81', () => {
     const old: VolumeResult = { unit: 'week', periods: [{ start: '2025-09-01', rows: 40 }, { start: '2025-09-22', rows: 41 }], empty: ['2025-09-08'], current: null, units: [{ days: 7, average: 40, sd: 1, p25: 40, median: 40, p75: 41, lowest: { value: 40, start: '2025-09-01' }, highest: { value: 41, start: '2025-09-22' } }] };
     expect(conclusionOf('volumeOverTime', [view(old)], [])).toBe('The period from 8 Sept 2025 has no rows at all, between periods of about 40 per week.');
-    const day: VolumeResult = { ...weekly, unit: 'day', periods: [{ start: '2026-12-01', rows: 5 }], empty: [], units: [], stepFound: { weekday: null, days: 1, onStep: 1 } };
-    expect(conclusionOf('volumeOverTime', [view(day)], [])).toBe('No period without rows.');
+  });
+
+  it('says a date per day as the cell does: its days, its usual rows and its most strange case (DEC-ED-126 (2))', () => {
+    const daily: VolumeResult = {
+      ...weekly,
+      unit: 'day',
+      periods: Array.from({ length: 30 }, (_, index) => ({ start: new Date(Date.UTC(2025, 8, 1 + index)).toISOString().slice(0, 10), rows: 40 })),
+      empty: ['2025-09-08', '2025-09-09'],
+      units: [],
+      usual: { p25: 38, p75: 42 },
+      strange: [
+        { kind: 'none', from: '2025-09-08', until: '2025-09-09', days: 2, rows: 0, usual, score: 12 },
+        { kind: 'higher', from: '2025-09-20', until: '2025-09-20', days: 1, rows: 90, usual, score: 4 },
+      ],
+      stepFound: undefined,
+    };
+    expect(conclusionOf('volumeOverTime', [view(daily)], [])).toBe(
+      '30 days from 1 Sept 2025 to 30 Sept 2025; 2 without rows, the first 8 Sept 2025. A day usually has 38 to 42 rows. ' +
+        '2 strange cases, days or runs of days outside the days around them; the most strange is the 2 days from 8 Sept 2025 to 9 Sept 2025, without rows.',
+    );
+    expect(volumeSentence({ ...daily, strange: [daily.strange![1]!] })).toMatch(/the most strange is 20 Sept 2025, higher, with 90 rows\.$/);
+    expect(volumeSentence({ ...daily, strange: [] })).toMatch(/No strange case: no day lies outside the days around it\.$/);
+    // A step found per day says nothing of a weekday or a month.
+    expect(volumeSentence({ ...daily, stepFound: { weekday: null, days: 1, onStep: 1 } })).toMatch(/^30 days from /);
   });
 });
 
