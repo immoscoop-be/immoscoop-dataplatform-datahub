@@ -214,6 +214,21 @@ export const LOG_CATALOGUE = {
       nl: "Weer zichtbaar voor collega's, door {actor}: {fields}",
     },
   },
+  'RES-027': {
+    about: 'resource',
+    parameters: ['fields', 'classification', 'actor'],
+    text: { en: 'Fields {fields} put in {classification} by {actor}', nl: 'Velden {fields} in {classification} gezet door {actor}' },
+  },
+  'RES-028': {
+    about: 'resource',
+    parameters: ['fields', 'actor'],
+    text: { en: 'Fields {fields} made Not Offered by {actor}', nl: 'Velden {fields} niet aangeboden gemaakt door {actor}' },
+  },
+  'RES-029': {
+    about: 'resource',
+    parameters: ['actor'],
+    text: { en: 'Classifications of its fields confirmed by {actor}', nl: 'Classificaties van zijn velden bevestigd door {actor}' },
+  },
   'NTE-001': {
     about: 'resource',
     parameters: ['code', 'actor', 'title', 'origin'],
@@ -349,6 +364,61 @@ export const LOG_CATALOGUE = {
     about: 'collection',
     parameters: ['folder', 'actor'],
     text: { en: 'Description of folder {folder} changed by {actor}', nl: 'Beschrijving van map {folder} gewijzigd door {actor}' },
+  },
+  'COL-016': {
+    about: 'collection',
+    parameters: ['clearance', 'actor'],
+    text: { en: 'Clearance {clearance} made by {actor}', nl: 'Clearance {clearance} gemaakt door {actor}' },
+  },
+  'COL-017': {
+    about: 'collection',
+    parameters: ['clearance', 'actor'],
+    text: { en: 'Lines of Clearance {clearance} changed by {actor}', nl: 'Regels van Clearance {clearance} gewijzigd door {actor}' },
+  },
+  'COL-018': {
+    about: 'collection',
+    parameters: ['clearance', 'actor'],
+    text: { en: 'Holders of Clearance {clearance} changed by {actor}', nl: 'Houders van Clearance {clearance} gewijzigd door {actor}' },
+  },
+  'COL-019': {
+    about: 'collection',
+    parameters: ['clearance', 'to', 'actor'],
+    text: { en: 'Clearance {clearance} renamed to {to} by {actor}', nl: 'Clearance {clearance} hernoemd tot {to} door {actor}' },
+  },
+  'COL-020': {
+    about: 'collection',
+    parameters: ['clearance', 'actor'],
+    text: { en: 'Description of Clearance {clearance} changed by {actor}', nl: 'Beschrijving van Clearance {clearance} gewijzigd door {actor}' },
+  },
+  'COL-021': {
+    about: 'collection',
+    parameters: ['clearance', 'actor'],
+    text: { en: 'Clearance {clearance} deleted by {actor}', nl: 'Clearance {clearance} verwijderd door {actor}' },
+  },
+  'COL-022': {
+    about: 'collection',
+    parameters: ['classification', 'actor'],
+    text: { en: 'Classification {classification} made by {actor}', nl: 'Classificatie {classification} gemaakt door {actor}' },
+  },
+  'COL-023': {
+    about: 'collection',
+    parameters: ['classification', 'actor'],
+    text: { en: 'Classification {classification} changed by {actor}', nl: 'Classificatie {classification} gewijzigd door {actor}' },
+  },
+  'COL-024': {
+    about: 'collection',
+    parameters: ['classification', 'to', 'actor'],
+    text: { en: 'Classification {classification} renamed to {to} by {actor}', nl: 'Classificatie {classification} hernoemd tot {to} door {actor}' },
+  },
+  'COL-025': {
+    about: 'collection',
+    parameters: ['classification', 'actor'],
+    text: { en: 'Classification {classification} deleted by {actor}', nl: 'Classificatie {classification} verwijderd door {actor}' },
+  },
+  'COL-026': {
+    about: 'collection',
+    parameters: ['actor'],
+    text: { en: 'Clearance started: every field has its Classification, the last Resource confirmed by {actor}', nl: 'Clearance gestart: elk veld heeft zijn classificatie, de laatste Resource bevestigd door {actor}' },
   },
   'COL-030': {
     about: 'resource',

@@ -8,6 +8,8 @@ import { MODEL_TYPES, type ModelType, TYPE_ROLES } from '@datahub/contracts/mode
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Collection, type CollectionChanges, type Collections, type FolderOutcome, type Movable, NameTaken, NotEmpty, type Viewer } from './collections.js';
 import { type Group, type Identity, IdentityUnavailable } from './identity.js';
+import { clearanceRoutes } from './clearance-api.js';
+import type { Clearances } from './clearances.js';
 import { learningRoutes } from './learning-api.js';
 import type { Learning } from './learning.js';
 import { messageRoutes } from './message-api.js';
@@ -65,6 +67,8 @@ export interface ApiOptions {
   query?: QueryService;
   /** How long a read waits for the types its fields lack from BigQuery, in milliseconds; 12 seconds when not given. */
   typesWait?: number;
+  /** Clearance: who sees what of a Collection (FR-PL-18 to FR-PL-32, TR-PL-14); absent, its routes are not there. */
+  clearances?: Clearances;
 }
 
 /** The fields a request may send for a Collection. */
@@ -817,6 +821,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const ownerUnit = found.collection.ownerUnit.id;
     return editOutcome(request, reply, found, await resources.edit(found.resource.id, changes, who, (key) => describes(who, ownerUnit, CARD_ATTRIBUTES[key])));
   });
+
+  // Who sees what of a Collection: its Clearances, Classifications and the labels of its fields (FR-PL-25 to FR-PL-32).
+  if (options.clearances) {
+    await clearanceRoutes(app, { clearances: options.clearances, collections, viewer });
+  }
 
   // The Notes of a Resource, read by whoever sees it and written by its Owner Unit and the Data Team (DEC-RC-41).
   await noteRoutes(app, {

@@ -18,6 +18,7 @@ import { RegistryUnavailable } from './registry.js';
 import { createLearning } from './learning.js';
 import { createMessages } from './messages.js';
 import { createRequests } from './requests.js';
+import { createClearances } from './clearances.js';
 import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 
@@ -286,6 +287,7 @@ describe.skipIf(!url)('the routes of Collections', () => {
         },
         resources: createResources(database.db),
         notes: createNotes(database.db),
+        clearances: createClearances(database.db, async () => new Map()),
         serviceCallers: {
           async verify(token) {
             if (token !== 'registry-id-token') {
@@ -2598,6 +2600,56 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(JSON.stringify(lost)).toContain('The quarter is closed.');
       expect(JSON.stringify(lost)).toContain('"mine":"2"');
     });
+  });
+
+  it('lets who may manage the Clearances of a Collection change who sees it, and nobody else (FR-PL-25, DEC-PL-27)', async () => {
+    const an = await user('An', [DIGIKOM]);
+    const lu = await user('Lu', [DIGIKOM], 'lensUser');
+    const bo = await user('Bo', [SALES]);
+    const created = await an('POST', '/collections', { name: 'Who sees', description: 'Clearance.', icon: 'coins', ownerUnit: DIGIKOM.id });
+    const id = created.json().id;
+
+    const refused = await lu('GET', `/collections/${id}/clearance`);
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ error: 'forbidden', permission: 'clearances.manage' });
+    expect((await bo('GET', `/collections/${id}/clearance`)).statusCode).toBe(404);
+
+    const state = await an('GET', `/collections/${id}/clearance`);
+    expect(state.statusCode).toBe(200);
+    expect(state.json().clearances.map((one: { name: string }) => one.name)).toEqual(['owner', 'datateam']);
+    expect(state.json().collection.startedAt).toBeNull();
+
+    const line = { kind: 'grant', resources: { every: true }, fields: { every: true, except: [{ personal: true }] }, form: 'view' };
+    expect((await an('POST', `/collections/${id}/clearances`, { name: 'sales', holders: [{ group: SALES.id }], lines: [line], extra: 1 })).json().error).toBe('invalid_request');
+    expect((await an('POST', `/collections/${id}/clearances`, { name: 'sales', holders: [{ group: SALES.id }], lines: [{ kind: 'allow' }] })).json().message).toBe('Line 1: A line is a grant, a block or totals.');
+    expect((await lu('POST', `/collections/${id}/clearances`, { name: 'sales', holders: [{ group: SALES.id }], lines: [line] })).statusCode).toBe(403);
+    const made = await an('POST', `/collections/${id}/clearances`, { name: 'sales', description: 'Sales sees the rest.', holders: [{ group: SALES.id }], lines: [line] });
+    expect(made.statusCode).toBe(201);
+    expect(made.json().clearance).toMatchObject({ name: 'sales', fullName: 'who-sees.sales', holders: [{ group: SALES.id }] });
+    expect((await an('POST', `/collections/${id}/clearances`, { name: 'sales', holders: [], lines: [] })).statusCode).toBe(409);
+    const clearanceId = made.json().clearance.id;
+    expect((await an('PATCH', `/collections/${id}/clearances/${clearanceId}`, { name: 'sales-be' })).json().clearance.fullName).toBe('who-sees.sales-be');
+    expect((await an('PATCH', `/collections/${id}/clearances/${clearanceId}`, {})).statusCode).toBe(400);
+
+    const tested = await an('POST', `/collections/${id}/clearance/test`, { runner: { groups: [SALES.id] } });
+    expect(tested.statusCode).toBe(200);
+    expect(tested.json()).toEqual({ resources: [] });
+    expect((await an('POST', `/collections/${id}/clearance/test`, { runner: 'Bo' })).statusCode).toBe(400);
+    expect((await an('DELETE', `/collections/${id}/clearances/${clearanceId}`)).statusCode).toBe(200);
+
+    expect((await an('POST', `/collections/${id}/classifications`, { name: 'contact-details' })).json().message).toBe('Say whether a new Classification is personal data.');
+    expect((await an('POST', `/collections/${id}/classifications`, { name: 'contact-details', personal: true, mask: 'stars' })).json().message).toMatch(/^The mask is one of/);
+    const classification = await an('POST', `/collections/${id}/classifications`, { name: 'contact-details', personal: true, mask: 'lastTwo' });
+    expect(classification.statusCode).toBe(201);
+    expect(classification.json().classification).toMatchObject({ name: 'contact-details', fullName: 'who-sees.contact-details', personal: true, mask: 'lastTwo', hash: 'own' });
+    expect((await an('PATCH', `/collections/${id}/classifications/contact-details`, { hash: 'linkable' })).json().classification.hash).toBe('linkable');
+    expect((await an('DELETE', `/collections/${id}/classifications/common`)).statusCode).toBe(409);
+    expect((await an('DELETE', `/collections/${id}/classifications/contact-details`)).statusCode).toBe(200);
+
+    const nowhere = '00000000-0000-4000-8000-000000000000';
+    expect((await an('PUT', `/resources/${nowhere}/classifications`, { labels: [{ field: 'email', classification: null }] })).statusCode).toBe(404);
+    expect((await an('PUT', `/resources/${nowhere}/classifications`, { labels: [] })).statusCode).toBe(400);
+    expect((await an('POST', `/resources/${nowhere}/classifications/confirm`)).statusCode).toBe(404);
   });
 
   it('answers 503 rather than guess when identity cannot tell the groups', async () => {

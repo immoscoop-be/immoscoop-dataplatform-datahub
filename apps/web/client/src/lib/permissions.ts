@@ -96,6 +96,13 @@ export const PERMISSION_TEXTS: { readonly [K in PermissionKey]: { name: string; 
       reach: { label: 'permission.collections.manage.reach', options: { theirs: 'permission.collections.manage.reach.theirs', every: 'permission.collections.manage.reach.every' } },
     },
   },
+  'clearances.manage': {
+    name: 'permission.clearances.manage',
+    about: 'permission.clearances.manage.about',
+    values: {
+      reach: { label: 'permission.clearances.manage.reach', options: { theirs: 'permission.clearances.manage.reach.theirs', every: 'permission.clearances.manage.reach.every' } },
+    },
+  },
   'resources.assign': { name: 'permission.resources.assign', about: 'permission.resources.assign.about', values: {} },
   'resources.remove': {
     name: 'permission.resources.remove',

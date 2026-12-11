@@ -598,6 +598,7 @@ describe.skipIf(!url)('catalogue migrations', () => {
     expect(results.map((result) => [result.migrationName, result.status])).toEqual([
       ['0036-eda-start-over', 'Success'],
       ['0037-hidden-fields', 'Success'],
+      ['0038-clearance', 'Success'],
     ]);
     const levels = await sql<{ key: string; level: number; explored: boolean }>`select key, level, explored from resources where id in (${sql.join(ids)}) order by key`.execute(admin.db);
     expect(levels.rows).toEqual([

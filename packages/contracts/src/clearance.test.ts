@@ -3,19 +3,27 @@ import {
   type Clearance,
   type Classification,
   type CollectionFacts,
+  collectionSlug,
+  COMMON,
   DEFAULT_K,
   FIXED_CLASSIFICATIONS,
   fixedForm,
   type Form,
   formOn,
+  fullName,
   holds,
   moreClosed,
+  nameProblem,
+  parseHolders,
+  parseLines,
+  PERSONAL_DATA,
   problemsOf,
   type ResourceFacts,
   rowSeen,
   type Runner,
   type Sight,
   sightOf,
+  suggestClassification,
 } from './clearance.js';
 import type { Condition } from './rowFilter.js';
 
@@ -372,5 +380,73 @@ describe('a line its rules do not allow is read the most closed way (EC-PL-07, T
   it('takes the default k for a line in totals without a whole k from 1', () => {
     const clearances = [COMPANY, { ...MARKETING, lines: [{ kind: 'totals', resource: 'leads', rows: [], k: 0, groupBy: ['region'], measures: [], filterOn: [] } as const] }];
     expect(sight(MO, LEADS, clearances).totals[0]?.k).toBe(DEFAULT_K);
+  });
+});
+
+describe('names, input and suggestions for the service that keeps Clearances (TR-PL-14)', () => {
+  it('takes an own name of small letters and digits, a hyphen between words', () => {
+    expect(nameProblem('sales-be')).toBeNull();
+    expect(nameProblem('team2')).toBeNull();
+    expect(nameProblem('Sales')).toMatch(/small letters/);
+    expect(nameProblem('sales--be')).toMatch(/small letters/);
+    expect(nameProblem('-sales')).toMatch(/small letters/);
+    expect(nameProblem('')).toMatch(/1 to 60/);
+    expect(nameProblem('a'.repeat(61))).toMatch(/1 to 60/);
+    expect(nameProblem(7)).toMatch(/1 to 60/);
+  });
+
+  it('writes the full name from the name of the Collection (DEC-PL-16)', () => {
+    expect(collectionSlug('Credit leads')).toBe('credit-leads');
+    expect(collectionSlug('Prévisions & Co')).toBe('previsions-co');
+    expect(collectionSlug('***')).toBe('collection');
+    expect(fullName('Credit leads', 'sales-be')).toBe('credit-leads.sales-be');
+  });
+
+  it('reads the lines a request sends', () => {
+    const lines = parseLines([
+      { kind: 'grant', resources: { every: true }, fields: { every: true, except: [{ personal: true }] }, form: 'view' },
+      { kind: 'block', resources: { resource: 'r-1' }, rows: [{ field: 'region', operator: 'eq', values: ['BE'] }], fields: { only: [{ field: 'phone' }] }, ceiling: 'hashed' },
+      { kind: 'totals', resource: 'r-1', groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'countDistinct' }] },
+    ]);
+    expect(lines).toEqual([
+      { kind: 'grant', resources: { every: true }, rows: [], fields: { every: true, except: [{ personal: true }] }, form: 'view' },
+      { kind: 'block', resources: { resource: 'r-1' }, rows: [{ field: 'region', operator: 'eq', values: ['BE'] }], fields: { only: [{ field: 'phone' }] }, ceiling: 'hashed' },
+      { kind: 'totals', resource: 'r-1', rows: [], k: DEFAULT_K, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'countDistinct' }], filterOn: [] },
+    ]);
+  });
+
+  it('says which line is wrong, and why', () => {
+    expect(parseLines({})).toBe('The lines are a list.');
+    expect(parseLines([{ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view' }, { kind: 'allow' }])).toBe('Line 2: A line is a grant, a block or totals.');
+    expect(parseLines([{ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'none' }])).toMatch(/^Line 1: A grant gives one of view, masked, hashed/);
+    expect(parseLines([{ kind: 'block', resources: { every: true }, fields: { every: true }, ceiling: 'view' }])).toMatch(/^Line 1: A block lets through at most/);
+    expect(parseLines([{ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view', ceiling: 'none' }])).toBe('Line 1: A grant has no ceiling.');
+    expect(parseLines([{ kind: 'totals', resource: 'r-1', measures: 'count' }])).toBe('Line 1: Its measures are a list.');
+    expect(parseLines([{ kind: 'totals', resource: 'r-1', measures: [{ field: 'x', measure: 'median' }] }])).toMatch(/^Line 1: A measure is/);
+    expect(parseLines(Array.from({ length: 101 }, () => ({ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view' })))).toBe('A Clearance has at most 100 lines.');
+  });
+
+  it('reads the holders, each once', () => {
+    expect(parseHolders([{ group: 'g-1' }, { user: 'u-1' }, { group: 'g-1' }, { allUsers: true }, { application: 'crm' }])).toEqual([
+      { group: 'g-1' },
+      { user: 'u-1' },
+      { allUsers: true },
+      { application: 'crm' },
+    ]);
+    expect(parseHolders([{ group: 'g-1', user: 'u-1' }])).toMatch(/^A holder is/);
+    expect(parseHolders([{ allUsers: false }])).toMatch(/^A holder is/);
+    expect(parseHolders('g-1')).toBe('The holders are a list.');
+  });
+
+  it('suggests a Classification from the name of a field (DEC-PL-25)', () => {
+    expect(suggestClassification({ name: 'email', hidden: false })).toEqual({ classification: PERSONAL_DATA, why: 'email' });
+    expect(suggestClassification({ name: 'contact_email_address', hidden: false })).toEqual({ classification: PERSONAL_DATA, why: 'email' });
+    expect(suggestClassification({ name: 'phone_number', hidden: false })).toEqual({ classification: PERSONAL_DATA, why: 'phone' });
+    expect(suggestClassification({ name: 'GSM', hidden: false })).toEqual({ classification: PERSONAL_DATA, why: 'phone' });
+    expect(suggestClassification({ name: 'first_name', hidden: false })).toEqual({ classification: PERSONAL_DATA, why: 'name' });
+    expect(suggestClassification({ name: 'region', hidden: false })).toEqual({ classification: COMMON, why: null });
+    expect(suggestClassification({ name: 'emailed_at_count', hidden: false })).toEqual({ classification: COMMON, why: null });
+    // A field hidden today stays out of sight: Not Offered.
+    expect(suggestClassification({ name: 'region', hidden: true })).toEqual({ classification: null, why: 'hidden' });
   });
 });

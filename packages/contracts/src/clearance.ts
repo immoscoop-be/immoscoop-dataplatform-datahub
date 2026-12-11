@@ -1,4 +1,4 @@
-import type { Condition } from './rowFilter.js';
+import { type Condition, parseStored } from './rowFilter.js';
 
 /**
  * Clearance (FR-PL-18 to FR-PL-24, TR-PL-11): who sees which rows and fields of a Collection, and in which form. One
@@ -325,3 +325,207 @@ export function fixedForm(field: FieldSight): Seen | null {
 export function rowSeen(sight: Sight, holdsOn: (rows: readonly Condition[]) => boolean): boolean {
   return sight.fields.some((field) => formOn(field, holdsOn).form !== 'none');
 }
+
+// ----------------------------------------------------------------------------------------------------------------
+// Names, input and suggestions, for the service that keeps Clearances and the pages that change them
+
+/** The names `.owner` and `.datateam` take: no other Clearance has them (DEC-PL-17). */
+export const AUTOMATIC_NAMES = ['owner', 'datateam'] as const;
+
+/** The own part of the name of a Clearance or a Classification: small letters and digits, a hyphen between words. */
+export const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const NAME_MAX = 60;
+/** The longest description of a Clearance or a Classification, in characters. */
+export const DESCRIPTION_MAX = 500;
+
+/** Why an own name cannot be used; null when it can. */
+export function nameProblem(name: unknown): string | null {
+  if (typeof name !== 'string' || name.length === 0 || name.length > NAME_MAX) return `A name has 1 to ${NAME_MAX} characters.`;
+  if (!NAME_PATTERN.test(name)) return 'A name has small letters and digits, with a hyphen between words, such as sales-be.';
+  return null;
+}
+
+/** The Collection part of a full name, from the name of the Collection: `Credit leads` gives `credit-leads` (DEC-PL-16). */
+export function collectionSlug(name: string): string {
+  return (
+    name
+      .normalize('NFKD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'collection'
+  );
+}
+
+/** The full name, as people read it: `credit-leads.sales-be`. */
+export const fullName = (collectionName: string, name: string): string => `${collectionSlug(collectionName)}.${name}`;
+
+const FORM_OF_GRANT: readonly GrantForm[] = ['view', 'masked', 'hashed'];
+const CEILINGS: readonly CeilingForm[] = ['masked', 'hashed', 'none'];
+const MEASURES: readonly MeasureKind[] = ['count', 'countDistinct', 'sum', 'average'];
+const MOST_LINES = 100;
+
+type Input = Record<string, unknown>;
+const isObject = (value: unknown): value is Input => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.length <= 1024;
+const texts = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
+
+function extra(input: Input, allowed: readonly string[], what: string): string | null {
+  const key = Object.keys(input).find((one) => !allowed.includes(one));
+  return key === undefined ? null : `${what} has no ${key}.`;
+}
+
+function parseResources(input: unknown): ResourcesPick | string {
+  if (!isObject(input)) return 'Its resources are { every: true } with an except, or { resource }.';
+  if ('resource' in input) return isText(input.resource) && Object.keys(input).length === 1 ? { resource: input.resource } : 'One Resource is { resource } with its ID.';
+  if (input.every !== true) return 'Its resources are { every: true } with an except, or { resource }.';
+  const wrong = extra(input, ['every', 'except'], 'Every Resource');
+  if (wrong) return wrong;
+  if (input.except === undefined) return { every: true };
+  return texts(input.except) ? { every: true, except: input.except } : 'Its except lists the IDs of Resources.';
+}
+
+function parseItem(input: unknown): FieldItem | string {
+  if (!isObject(input) || Object.keys(input).length !== 1) return 'A field item is { field }, { classification } or { personal: true }.';
+  if (isText(input.field)) return { field: input.field };
+  if (isText(input.classification)) return { classification: input.classification };
+  if (input.personal === true) return { personal: true };
+  return 'A field item is { field }, { classification } or { personal: true }.';
+}
+
+function parseItems(input: unknown): FieldItem[] | string {
+  if (!Array.isArray(input)) return 'Its field items are a list.';
+  const items: FieldItem[] = [];
+  for (const raw of input) {
+    const item = parseItem(raw);
+    if (typeof item === 'string') return item;
+    items.push(item);
+  }
+  return items;
+}
+
+function parseFields(input: unknown): FieldsPick | string {
+  if (!isObject(input)) return 'Its fields are { every: true } with an except, or { only }.';
+  if ('only' in input) {
+    const wrong = extra(input, ['only'], 'Only some fields');
+    const only = parseItems(input.only);
+    return wrong ?? (typeof only === 'string' ? only : { only });
+  }
+  if (input.every !== true) return 'Its fields are { every: true } with an except, or { only }.';
+  const wrong = extra(input, ['every', 'except'], 'Every field');
+  if (wrong) return wrong;
+  if (input.except === undefined) return { every: true };
+  const except = parseItems(input.except);
+  return typeof except === 'string' ? except : { every: true, except };
+}
+
+function parseRows(input: unknown): readonly Condition[] | string {
+  return input === undefined ? [] : parseStored(input);
+}
+
+/** One line as a request sends it; what its rules allow is `problemsOf`. */
+export function parseLine(input: unknown): Line | string {
+  if (!isObject(input)) return 'A line is an object.';
+  const rows = parseRows(input.rows);
+  if (typeof rows === 'string') return rows;
+  if (input.kind === 'totals') {
+    const wrong = extra(input, ['kind', 'resource', 'rows', 'k', 'groupBy', 'measures', 'filterOn'], 'A line in totals');
+    if (wrong) return wrong;
+    if (!isText(input.resource)) return 'A line in totals names one Resource.';
+    const k = input.k === undefined ? DEFAULT_K : input.k;
+    if (typeof k !== 'number') return 'Its smallest group is a whole number from 1.';
+    const groupBy = input.groupBy ?? [];
+    const filterOn = input.filterOn ?? [];
+    if (!texts(groupBy) || !texts(filterOn)) return 'Group by and filter on list the names of fields.';
+    if (!Array.isArray(input.measures ?? [])) return 'Its measures are a list.';
+    const measures: Measure[] = [];
+    for (const raw of (input.measures ?? []) as unknown[]) {
+      if (!isObject(raw) || !isText(raw.field) || !MEASURES.includes(raw.measure as MeasureKind) || Object.keys(raw).length !== 2) {
+        return `A measure is { field, measure }, its measure one of ${MEASURES.join(', ')}.`;
+      }
+      measures.push({ field: raw.field, measure: raw.measure as MeasureKind });
+    }
+    return { kind: 'totals', resource: input.resource, rows, k, groupBy, measures, filterOn };
+  }
+  if (input.kind !== 'grant' && input.kind !== 'block') return 'A line is a grant, a block or totals.';
+  const resources = parseResources(input.resources);
+  if (typeof resources === 'string') return resources;
+  const fields = parseFields(input.fields);
+  if (typeof fields === 'string') return fields;
+  if (input.kind === 'grant') {
+    const wrong = extra(input, ['kind', 'resources', 'rows', 'fields', 'form'], 'A grant');
+    if (wrong) return wrong;
+    if (!FORM_OF_GRANT.includes(input.form as GrantForm)) return `A grant gives one of ${FORM_OF_GRANT.join(', ')}.`;
+    return { kind: 'grant', resources, rows, fields, form: input.form as GrantForm };
+  }
+  const wrong = extra(input, ['kind', 'resources', 'rows', 'fields', 'ceiling'], 'A block');
+  if (wrong) return wrong;
+  if (!CEILINGS.includes(input.ceiling as CeilingForm)) return `A block lets through at most one of ${CEILINGS.join(', ')}.`;
+  return { kind: 'block', resources, rows, fields, ceiling: input.ceiling as CeilingForm };
+}
+
+/** The lines of a Clearance as a request sends them, at most 100. */
+export function parseLines(input: unknown): Line[] | string {
+  if (!Array.isArray(input)) return 'The lines are a list.';
+  if (input.length > MOST_LINES) return `A Clearance has at most ${MOST_LINES} lines.`;
+  const lines: Line[] = [];
+  for (const [index, raw] of input.entries()) {
+    const line = parseLine(raw);
+    if (typeof line === 'string') return `Line ${index + 1}: ${line}`;
+    lines.push(line);
+  }
+  return lines;
+}
+
+/** The holders of a Clearance as a request sends them, each once. */
+export function parseHolders(input: unknown): Holder[] | string {
+  if (!Array.isArray(input)) return 'The holders are a list.';
+  const holders: Holder[] = [];
+  const seen = new Set<string>();
+  for (const raw of input) {
+    if (!isObject(raw) || Object.keys(raw).length !== 1) return 'A holder is { user }, { group }, { allUsers: true } or { application }.';
+    let holder: Holder;
+    if (isText(raw.user)) holder = { user: raw.user };
+    else if (isText(raw.group)) holder = { group: raw.group };
+    else if (raw.allUsers === true) holder = { allUsers: true };
+    else if (isText(raw.application)) holder = { application: raw.application };
+    else return 'A holder is { user }, { group }, { allUsers: true } or { application }.';
+    const key = JSON.stringify(holder);
+    if (!seen.has(key)) holders.push(holder);
+    seen.add(key);
+  }
+  return holders;
+}
+
+/** Why Data Hub suggests a Classification for a field of today (DEC-PL-25). */
+export type SuggestionWhy = 'email' | 'phone' | 'name' | 'hidden' | null;
+export interface Suggestion {
+  /** `personal-data`, `common`, or null for Not Offered. */
+  classification: string | null;
+  why: SuggestionWhy;
+}
+
+const EMAIL = /(^|_)(e_?mail|email_address|mail)(_|$)/;
+const PHONE = /(^|_)(phone|telephone|tel|mobile|gsm|phone_number)(_|$)/;
+const NAME = /(^|_)(first_?name|last_?name|full_?name|surname|family_?name|given_?name|contact_name|customer_name|person_name)(_|$)/;
+
+/**
+ * The Classification Data Hub suggests for a field of today, from its name (DEC-PL-25, FR-PL-21): an email, a phone
+ * number or the name of a person `personal-data`, a field hidden today Not Offered, the rest `common`. Its Owner
+ * confirms or changes it; reading its values as well comes later.
+ */
+export function suggestClassification(field: { name: string; hidden: boolean }): Suggestion {
+  if (field.hidden) return { classification: null, why: 'hidden' };
+  const name = field.name.toLowerCase();
+  if (EMAIL.test(name)) return { classification: PERSONAL_DATA, why: 'email' };
+  if (PHONE.test(name)) return { classification: PERSONAL_DATA, why: 'phone' };
+  if (NAME.test(name)) return { classification: PERSONAL_DATA, why: 'name' };
+  return { classification: COMMON, why: null };
+}
+
+/** How the fields of a Classification look masked, as its Owner chose (FR-PL-31). */
+export const MASK_PATTERNS = ['everything', 'firstLetter', 'lastTwo', 'firstLetterAndDomain', 'domainOnly'] as const;
+export type MaskPattern = (typeof MASK_PATTERNS)[number];
+/** The hash of a Classification: own, which matches only within its Collection, or linkable, the same everywhere (DEC-PL-19). */
+export const HASH_KINDS = ['own', 'linkable'] as const;
+export type HashKind = (typeof HASH_KINDS)[number];

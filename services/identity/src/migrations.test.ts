@@ -316,7 +316,10 @@ describe.skipIf(!url)('identity migration 0016-excel-keys-per-lens', () => {
     await sql`insert into ${keys} (google_id, name, key_hash, expires_at) values ('u-1', 'Old laptop', 'h-1', now() + interval '1 year')`.execute(admin.db);
 
     const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
-    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0016-excel-keys-per-lens', 'Success']]);
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([
+      ['0016-excel-keys-per-lens', 'Success'],
+      ['0017-clearances', 'Success'],
+    ]);
     const old = await sql<{ lensId: string | null; ref: string | null }>`select lens_id, ref from ${keys}`.execute(admin.db);
     expect(old.rows).toEqual([{ lensId: null, ref: null }]);
     await sql`insert into ${keys} (google_id, name, key_hash, expires_at, lens_id, lens_name, ref)
@@ -324,5 +327,37 @@ describe.skipIf(!url)('identity migration 0016-excel-keys-per-lens', () => {
     // A Lens without the reference of an address, or one that is not twelve hexadecimal characters, is refused.
     await expect(sql`insert into ${keys} (google_id, name, key_hash, expires_at, lens_id, lens_name) values ('u-1', 'x', 'h-3', now(), '7f3c2a91-0b4e-4c1d-9a55-2e8f61d0c7ab', 'L')`.execute(admin.db)).rejects.toThrow();
     await expect(sql`insert into ${keys} (google_id, name, key_hash, expires_at, lens_id, lens_name, ref) values ('u-1', 'x', 'h-4', now(), '7f3c2a91-0b4e-4c1d-9a55-2e8f61d0c7ab', 'L', 'NOTHEX')`.execute(admin.db)).rejects.toThrow();
+  });
+});
+
+describe.skipIf(!url)('identity migration 0017-clearances', () => {
+  const schema = `identity_test_${randomBytes(4).toString('hex')}`;
+  const admin = createDatabase<unknown>({ connectionString: url }, schema);
+
+  afterAll(async () => {
+    await sql`drop schema if exists ${sql.id(schema)} cascade`.execute(admin.db);
+    await admin.close();
+  });
+
+  it('gives every group Manage Clearances as it has Manage Collections, so that nothing changes (DEC-PL-27)', async () => {
+    await migrate({ db: admin.db, schema, migrations: before('0017'), serviceUser: 'postgres' });
+    const groups = sql.id(schema, 'permission_groups');
+    // The groups as they were before, and a group made since that manages every Collection.
+    await sql`update ${groups} set permissions = permissions - 'clearances.manage'`.execute(admin.db);
+    await sql`insert into ${groups} (name, sentence, permissions, is_default, locked)
+      select 'Stewards', '', jsonb_set(permissions, '{collections.manage}', '{"on": true, "values": {"reach": "every"}}'::jsonb), false, false
+      from ${groups} where starting = 'lensUser'`.execute(admin.db);
+
+    const results = await migrate({ db: admin.db, schema, migrations, serviceUser: 'postgres' });
+    expect(results.map((result) => [result.migrationName, result.status])).toEqual([['0017-clearances', 'Success']]);
+    const held = await sql<{ name: string; on: string; reach: string }>`
+      select name, permissions -> 'clearances.manage' ->> 'on' as on, permissions -> 'clearances.manage' -> 'values' ->> 'reach' as reach
+      from ${groups} order by name`.execute(admin.db);
+    expect(held.rows).toEqual([
+      { name: 'Admin', on: 'true', reach: 'every' },
+      { name: 'Business analyst', on: 'true', reach: 'theirs' },
+      { name: 'Lens user', on: 'false', reach: 'theirs' },
+      { name: 'Stewards', on: 'true', reach: 'every' },
+    ]);
   });
 });

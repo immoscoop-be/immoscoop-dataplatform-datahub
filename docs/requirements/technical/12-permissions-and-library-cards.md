@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Realises | [Permissions and Excel keys](../functional/12-permissions-and-library-cards.md) |
-| Status | Implemented; Clearance: its core implemented, the rest specified |
+| Status | Implemented; Clearance: its core and its storage implemented, the rest specified |
 | Source of truth | This file |
 
 ## Requirements
@@ -106,3 +106,18 @@ identity keeps on each User when they were set inactive and by whom (migration `
 **Status:** Specified · **Realises:** [DEC-PL-24](../functional/12-permissions-and-library-cards.md#dec-pl-24)
 
 The services that use `sightOf` keep its result per runner and Resource, and work it out again when what it reads changes: a Clearance or a Classification of the Collection, a field of the Resource or its Publication, or the Groups of the runner.
+
+<a id="tr-pl-14"></a>
+### TR-PL-14 · catalogue keeps the Clearances, Classifications and labels of a Collection
+
+**Status:** Implemented · **Realises:** [FR-PL-18](../functional/12-permissions-and-library-cards.md#fr-pl-18), [FR-PL-20](../functional/12-permissions-and-library-cards.md#fr-pl-20), [FR-PL-21](../functional/12-permissions-and-library-cards.md#fr-pl-21), [DEC-PL-17](../functional/12-permissions-and-library-cards.md#dec-pl-17), [DEC-PL-19](../functional/12-permissions-and-library-cards.md#dec-pl-19), [DEC-PL-25](../functional/12-permissions-and-library-cards.md#dec-pl-25), [DEC-PL-26](../functional/12-permissions-and-library-cards.md#dec-pl-26), [DEC-PL-27](../functional/12-permissions-and-library-cards.md#dec-pl-27), [EC-PL-08](../functional/12-permissions-and-library-cards.md#ec-pl-08)
+
+catalogue keeps Clearance next to the Collections it is about (migration `0038-clearance`): `classifications`, per Collection its own name, description, whether it is personal data, its mask and its hash; `field_classifications`, per field of a Resource its Classification, or none for Not Offered; `clearance_confirmations`, per Resource who confirmed its fields and when; `clearances`, per Collection its own name, unique among those not deleted, whether it is `.owner` or `.datateam`, whether it is for applications, its description, holders and lines as JSON, and who changed it last; and on `collections` when Clearance started for it. A deleted Clearance stays, marked, for the Log. Names are small letters and digits with a hyphen between words; a full name adds the Collection, as `credit-leads.sales-be`.
+
+The first read of a Collection's Clearances makes what every Collection has: the fixed pair `common` and `personal-data`, and `.owner` and `.datateam`, each granting view on everything. `.owner` is held through the Owner Unit and `.datateam` by the Data Admins, the Users whose Permission group holds `resources.assign`, whatever is stored; `.datateam` never changes, and `.owner` keeps its name and only its lines change. A label that names a Classification the Collection does not have is read as Not Offered ([OP-PL-03](../functional/12-permissions-and-library-cards.md#op-pl-03)). A field the Resource stands on is never Not Offered ([DEC-RC-47](../functional/05-resource-card.md#dec-rc-47)).
+
+The routes, each for who holds `clearances.manage` for the Collection, refused with 403 otherwise and 404 for a Collection they do not see: `GET /collections/{id}/clearance` gives its Clearances with their problems, its Classifications with how many fields are in each and which Clearances name them, and per Resource its fields with their labels, what Data Hub suggests and what locks them; `POST`, `PATCH` and `DELETE` on `/collections/{id}/clearances[/{clearance}]` and on `/collections/{id}/classifications[/{name}]` change them, a Clearance only without problems ([TR-PL-12](#tr-pl-12)); `PUT /resources/{id}/classifications` labels fields; `POST /resources/{id}/classifications/confirm` confirms them, taking what Data Hub suggests for a field nobody labelled; and `POST /collections/{id}/clearance/test` says what a User with their Groups, a Group or an application sees, with a change to one Clearance not saved yet. Renaming a Classification renames it in every label and line; one with fields in it is not deleted, and deleting an empty one takes it out of every line. Every change goes into the Log of the Collection (`COL-016` to `COL-026`) or of the Resource (`RES-027` to `RES-029`).
+
+`@datahub/contracts/permissions` gains `clearances.manage`, Manage Clearances, in the part Collections, with the reach of `collections.manage`: every Collection in the starting group Admin, those of their Owner Units in Business analyst, off in Lens user. identity's migration `0017-clearances` gives every Permission group it as that group holds `collections.manage`, so that nothing changes for anyone; the Permission groups in Admin show it with its texts in English and Dutch, which say it takes effect once Clearance starts.
+
+The last Resource of a Collection confirmed starts Clearance for it. A public Collection then gets `company`, held by All Users, granting view on every field offered, unless its Owner made a Clearance of their own before ([OP-PL-04](../functional/12-permissions-and-library-cards.md#op-pl-04)). Until a Collection started, `sight` gives nothing for its Resources, so that it works as today: Clearance ships dark.

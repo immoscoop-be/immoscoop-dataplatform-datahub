@@ -36,6 +36,7 @@ import * as notes from './0034-notes.js';
 import * as notesGoneFields from './0035-notes-gone-fields.js';
 import * as edaStartOver from './0036-eda-start-over.js';
 import * as hiddenFields from './0037-hidden-fields.js';
+import * as clearance from './0038-clearance.js';
 
 /** The migrations of catalogue, by name; they run in the order of their names (TR-PF-09). */
 export const migrations: Record<string, Migration> = {
@@ -76,4 +77,5 @@ export const migrations: Record<string, Migration> = {
   '0035-notes-gone-fields': notesGoneFields,
   '0036-eda-start-over': edaStartOver,
   '0037-hidden-fields': hiddenFields,
+  '0038-clearance': clearance,
 };

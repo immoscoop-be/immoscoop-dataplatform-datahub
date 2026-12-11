@@ -379,6 +379,8 @@ export interface Resources {
   log(id: string, limit: number, seesHidden?: boolean): Promise<LogEntry[]>;
   /** The names of its Hidden Fields (DEC-RC-46). */
   hiddenFields(id: string): Promise<Set<string>>;
+  /** The fields a Resource stands on, each with why (DEC-RC-47): never Hidden, never Not Offered. */
+  lockedFields(id: string): Promise<Map<string, LockReason[]>>;
   /**
    * Hides fields from every User outside its Owner Unit and the Data Team and shows others again, in one go, with
    * `RES-025` and `RES-026` in its Log (FR-RC-55): nothing when one cannot be hidden (DEC-RC-47). A Key Field is hidden
@@ -1372,6 +1374,10 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
 
     async hiddenFields(id) {
       return UUID.test(id) ? hiddenOf(id) : new Set();
+    },
+
+    async lockedFields(id) {
+      return UUID.test(id) ? (await locksNow(db, id)).locks : new Map();
     },
 
     async setHidden(id, change, viewer) {

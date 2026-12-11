@@ -36,6 +36,8 @@ The prefix of a Log ID says which domain the entry comes from. Every template ha
 
 *Changed on 2026-12-07, while building Hidden Fields: `BRK-001` names a Hidden Field that a query or a Lens misses, with who hid it and when, through its parameters `hidden`, `hiddenBy` and `hiddenAt`; a line kept before has none of them and reads as it did ([TR-SR-53](../technical/04-stacks-and-resources.md#tr-sr-53)).*
 
+*Changed on 2026-12-11, while building the storage of Clearance: `COL-016` to `COL-026` are new, for a Clearance or a Classification of a Collection made, changed, renamed or deleted, and the start of Clearance for it, in the Log of the Collection; `RES-027` to `RES-029` are new, for fields given a Classification or made Not Offered and their Confirmation, in the Log of the Resource ([TR-PL-14](../technical/12-permissions-and-library-cards.md#tr-pl-14)). As with every Log Entry that names fields, a colleague outside the Owner Unit and the Data Team gets none that names a Hidden Field.*
+
 Most Log Entries are about a Resource. The entries with a Log ID from `COL-001` to `COL-029` are about a Collection itself, and appear in the Log of that Collection.
 
 Log IDs are not requirement IDs: they are codes in the app itself. Requirement IDs are described in the [requirements conventions](../README.md).
@@ -70,6 +72,9 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `RES-024` | Pitfall no longer an issue, its result of the EDA read as Known by {actor}: {pitfall} | Pitfall niet langer een issue, zijn resultaat van de EDA als Gekend gelezen door {actor}: {pitfall} | actor, pitfall, probe, field |
 | `RES-025` | Hidden for colleagues by {actor}: {fields} | Verborgen voor collega's door {actor}: {fields} | actor, fields, reason |
 | `RES-026` | Visible to colleagues again, by {actor}: {fields} | Weer zichtbaar voor collega's, door {actor}: {fields} | actor, fields, reason |
+| `RES-027` | Fields {fields} put in {classification} by {actor} | Velden {fields} in {classification} gezet door {actor} | fields, classification, actor |
+| `RES-028` | Fields {fields} made Not Offered by {actor} | Velden {fields} niet aangeboden gemaakt door {actor} | fields, actor |
+| `RES-029` | Classifications of its fields confirmed by {actor} | Classificaties van zijn velden bevestigd door {actor} | actor |
 | `NTE-001` | {code} added by {actor}{origin, select, claude { through Claude} eda { from the EDA} other {}}: {title} | {code} toegevoegd door {actor}{origin, select, claude { via Claude} eda { vanuit de EDA} other {}}: {title} | code, actor, title, origin |
 | `NTE-002` | {code} changed by {actor}: {title} | {code} gewijzigd door {actor}: {title} | code, actor, title |
 | `NTE-003` | {code} marked fixed by {actor}: {title} | {code} als opgelost gemarkeerd door {actor}: {title} | code, actor, title |
@@ -94,6 +99,17 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `COL-013` | Folder {folder} moved to {to} by {actor} | Map {folder} verplaatst naar {to} door {actor} | folder, to, actor |
 | `COL-014` | Intro changed by {actor} | Intro gewijzigd door {actor} | actor |
 | `COL-015` | Description of folder {folder} changed by {actor} | Beschrijving van map {folder} gewijzigd door {actor} | folder, actor |
+| `COL-016` | Clearance {clearance} made by {actor} | Clearance {clearance} gemaakt door {actor} | clearance, actor |
+| `COL-017` | Lines of Clearance {clearance} changed by {actor} | Regels van Clearance {clearance} gewijzigd door {actor} | clearance, actor |
+| `COL-018` | Holders of Clearance {clearance} changed by {actor} | Houders van Clearance {clearance} gewijzigd door {actor} | clearance, actor |
+| `COL-019` | Clearance {clearance} renamed to {to} by {actor} | Clearance {clearance} hernoemd tot {to} door {actor} | clearance, to, actor |
+| `COL-020` | Description of Clearance {clearance} changed by {actor} | Beschrijving van Clearance {clearance} gewijzigd door {actor} | clearance, actor |
+| `COL-021` | Clearance {clearance} deleted by {actor} | Clearance {clearance} verwijderd door {actor} | clearance, actor |
+| `COL-022` | Classification {classification} made by {actor} | Classificatie {classification} gemaakt door {actor} | classification, actor |
+| `COL-023` | Classification {classification} changed by {actor} | Classificatie {classification} gewijzigd door {actor} | classification, actor |
+| `COL-024` | Classification {classification} renamed to {to} by {actor} | Classificatie {classification} hernoemd tot {to} door {actor} | classification, to, actor |
+| `COL-025` | Classification {classification} deleted by {actor} | Classificatie {classification} verwijderd door {actor} | classification, actor |
+| `COL-026` | Clearance started: every field has its Classification, the last Resource confirmed by {actor} | Clearance gestart: elk veld heeft zijn classificatie, de laatste Resource bevestigd door {actor} | actor |
 | `COL-030` | Added to the Collection {collection} by {actor} | Toegevoegd aan de Collection {collection} door {actor} | collection, actor |
 | `COL-031` | Removed from the Collection {collection} by {actor} | Verwijderd uit de Collection {collection} door {actor} | collection, actor |
 | `ART-010` | Structural change: field {field} {direction, select, added {added} removed {removed} other {changed}}{distance, select, 0 {} other { in {sourceNode}}} | Structurele wijziging: veld {field} {direction, select, added {toegevoegd} removed {verwijderd} other {gewijzigd}}{distance, select, 0 {} other { in {sourceNode}}} | field, direction, sourceNode, distance |

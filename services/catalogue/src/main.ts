@@ -13,6 +13,7 @@ import { createNotifications } from './notifications.js';
 import { createQueryService } from './query.js';
 import { createRegistry } from './registry.js';
 import { createRequests } from './requests.js';
+import { createClearances } from './clearances.js';
 import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 import { createSlackAddresses } from './slack-addresses.js';
@@ -47,6 +48,8 @@ const notifications = createNotifications(database.db, {
 const collections = createCollections(database.db);
 // The lineage around a Resource and the relation types, asked as catalogue with a Google ID token for registry (DEC-AR-06).
 const registry = createRegistry(required('DATAHUB_REGISTRY_URL'), idToken);
+// The kind of a relationship of the EDA reads the cardinality of its relation type from registry (DEC-ED-62).
+const resources = createResources(database.db, { relationTypes: () => registry.relationTypes() });
 const app = await buildApp({
   verifier: verifierFromEnv(),
   // The address by which Data Hub finds a User in Slack, confirmed with a code sent there (FR-LN-07).
@@ -59,9 +62,10 @@ const app = await buildApp({
   api: {
     collections,
     identity: createIdentity(identityUrl),
-    // The kind of a relationship of the EDA reads the cardinality of its relation type from registry (DEC-ED-62).
-    resources: createResources(database.db, { relationTypes: () => registry.relationTypes() }),
+    resources,
     notes: createNotes(database.db),
+    // Clearance ships dark: it decides what someone sees of a Collection only once it started there (DEC-PL-25).
+    clearances: createClearances(database.db, (id) => resources.lockedFields(id)),
     // registry tells the exposed tables with a Google ID token for catalogue's own address (TR-SR-01).
     serviceCallers: createServiceCallerVerifier({
       audience: catalogueUrl,

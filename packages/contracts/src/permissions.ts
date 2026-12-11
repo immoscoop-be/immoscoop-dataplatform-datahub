@@ -32,6 +32,8 @@ export const PERMISSIONS = {
   'catalogue.see': { name: 'What they see', part: 'collections', always: true, values: { see: { kind: 'choice', options: ['theirs', 'public', 'all'] } } },
   'collections.make': { name: 'Make a Collection', part: 'collections', values: { ownerUnit: { kind: 'choice', options: ['theirs', 'any'] } } },
   'collections.manage': { name: 'Manage Collections', part: 'collections', values: { reach: REACH } },
+  // Who sees a Collection, its Clearances and Classifications (DEC-PL-27): it takes effect with Clearance (DEC-PL-25).
+  'clearances.manage': { name: 'Manage Clearances', part: 'collections', values: { reach: REACH } },
   'resources.assign': { name: 'Manage Resources', part: 'collections', values: {} },
   // Taking a Resource out of its Collection (DEC-PL-08): for their Owner Units only while it is not published.
   'resources.remove': { name: 'Remove Resources from a Collection', part: 'collections', values: { reach: REACH } },
@@ -123,6 +125,7 @@ const ADMIN: Permissions = {
   'catalogue.see': on({ see: 'all' }),
   'collections.make': on({ ownerUnit: 'any' }),
   'collections.manage': on({ reach: 'every' }),
+  'clearances.manage': on({ reach: 'every' }),
   'resources.assign': on(),
   'resources.remove': on({ reach: 'every' }),
   'resources.describe': on({ reach: 'every', attributes: ALL_ATTRIBUTES }),
@@ -156,6 +159,7 @@ const BUSINESS_ANALYST: Permissions = {
   'catalogue.see': on({ see: 'public' }),
   'collections.make': on({ ownerUnit: 'theirs' }),
   'collections.manage': on({ reach: 'theirs' }),
+  'clearances.manage': on({ reach: 'theirs' }),
   'resources.assign': off(),
   'resources.remove': on({ reach: 'theirs' }),
   'resources.describe': on({ reach: 'theirs', attributes: ALL_ATTRIBUTES.filter((attribute) => attribute !== 'entityMapping') }),
@@ -187,6 +191,7 @@ const LENS_USER: Permissions = {
   'catalogue.see': on({ see: 'public' }),
   'collections.make': off({ ownerUnit: 'theirs' }),
   'collections.manage': off({ reach: 'theirs' }),
+  'clearances.manage': off({ reach: 'theirs' }),
   'resources.assign': off(),
   'resources.remove': off({ reach: 'theirs' }),
   'resources.describe': off({ reach: 'theirs', attributes: [] }),

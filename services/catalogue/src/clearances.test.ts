@@ -1,0 +1,262 @@
+import { randomBytes } from 'node:crypto';
+import { startingPermissions } from '@datahub/contracts';
+import type { Line } from '@datahub/contracts/clearance';
+import { createDatabase, migrate, type Database } from '@datahub/db';
+import { type Kysely, sql } from 'kysely';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { type Clearances, createClearances, DATA_TEAM_GROUP, runnerOf } from './clearances.js';
+import { type Collections, createCollections, type Viewer } from './collections.js';
+import type { CatalogueDatabase } from './database.js';
+import { migrations } from './migrations/index.js';
+import { createResources, type ExposedTable, type Resources } from './resources.js';
+
+const url = process.env.DATAHUB_TEST_DATABASE_URL;
+if (!url && process.env.CI) {
+  throw new Error('DATAHUB_TEST_DATABASE_URL must be set in CI');
+}
+
+// Placeholder people and groups only.
+const dirk: Viewer = { id: 'u-dt', name: 'Dirk', groups: [], permissions: startingPermissions('admin') };
+const owner: Viewer = { id: 'u-owner', name: 'Olivia', groups: ['g-credit'], permissions: startingPermissions('businessAnalyst') };
+const CREDIT = { id: 'g-credit', email: 'credit@example.com', name: 'Credit team' };
+
+function table(name: string, columns: string[]): ExposedTable {
+  return {
+    key: `immoscoop-dataplatform.dbt_marts.${name}`,
+    nodeId: `model.immoscoop_dataplatform_sql.${name}`,
+    name,
+    resourceType: 'model',
+    description: `About ${name}.`,
+    exposures: [`datahub_${name}`],
+    label: null,
+    checksum: `sum-${name}-${columns.join('-')}`,
+    columns: columns.map((column, index) => ({ name: column, position: index + 1, dataType: 'STRING', description: '' })),
+  };
+}
+
+const VIEW_EVERYTHING: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { every: true }, form: 'view' };
+
+describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
+  const schema = `catalogue_clearances_${randomBytes(4).toString('hex')}`;
+  let database: Database<CatalogueDatabase>;
+  let resources: Resources;
+  let collections: Collections;
+  let clearances: Clearances;
+  let run = 0;
+
+  beforeAll(async () => {
+    database = createDatabase<CatalogueDatabase>({ connectionString: url }, schema);
+    await migrate({ db: database.db as Kysely<unknown>, schema, migrations, serviceUser: 'postgres' });
+    resources = createResources(database.db);
+    collections = createCollections(database.db);
+    clearances = createClearances(database.db, (id) => resources.lockedFields(id));
+  });
+
+  afterAll(async () => {
+    await sql`drop schema if exists ${sql.id(schema)} cascade`.execute(database.db);
+    await database.close();
+  });
+
+  /** A Collection with one Resource per table, its fields shown to colleagues, the first field its grain. */
+  async function collectionWith(visibility: 'private' | 'public', ...tables: { name: string; columns: string[] }[]) {
+    run += 1;
+    const suffix = `${run}_${randomBytes(2).toString('hex')}`;
+    const collection = await collections.create({ name: `Credit leads ${suffix}`, description: 'Leads.', icon: 'coins', ownerUnit: CREDIT, visibility }, dirk);
+    const named = tables.map((one) => ({ ...one, name: `${one.name}_${suffix}` }));
+    await resources.apply({ projectId: String(9000 + run), projectName: `project_${run}`, runId: '1', generatedAt: null, tables: named.map((one) => table(one.name, one.columns)) });
+    const byName = Object.fromEntries((await resources.withoutCollection()).map((resource) => [resource.name, resource]));
+    const ids: string[] = [];
+    for (const one of named) {
+      const resource = byName[one.name];
+      if (!resource) throw new Error(`no Resource ${one.name}`);
+      ids.push(resource.id);
+      const [grain] = one.columns;
+      const added = await resources.add([{ id: resource.id, details: { partition: null, clusterBy: [], partitionFilter: 'none', grain: grain ? [grain] : [], grainSentence: 'lead', modelType: 'other', typeFields: [], origins: {}, release: null, mappings: [] } }], collection, dirk);
+      if (added.outcome !== 'added') throw new Error(`not added: ${JSON.stringify(added)}`);
+      await resources.setHidden(resource.id, { hide: [], show: one.columns.slice(1) }, dirk);
+    }
+    return { collection, ids };
+  }
+
+  const log = async (collectionId: string) =>
+    (await database.db.selectFrom('collectionLog').select(['logId', 'params']).where('collectionId', '=', collectionId).orderBy('at').orderBy('id').execute()).map((entry) => entry.logId);
+
+  it('makes the fixed pair of Classifications and .owner and .datateam with the first read, once (DEC-PL-17, DEC-PL-19)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'region'] });
+    const state = await clearances.state(collection.id);
+    expect(state?.classifications.map((one) => [one.name, one.personal, one.fixed])).toEqual([
+      ['common', false, true],
+      ['personal-data', true, true],
+    ]);
+    expect(state?.clearances.map((one) => [one.name, one.automatic, one.holders])).toEqual([
+      ['owner', 'owner', [{ group: 'g-credit' }]],
+      ['datateam', 'datateam', [{ group: DATA_TEAM_GROUP }]],
+    ]);
+    expect(state?.collection.startedAt).toBeNull();
+    // Nobody labelled a field yet: Data Hub suggests, the grain is locked.
+    expect(state?.resources[0]?.fields).toEqual([
+      { field: 'lead_id', classification: null, labelled: false, suggestion: { classification: 'common', why: null }, locked: [{ reason: 'grain' }] },
+      { field: 'email', classification: null, labelled: false, suggestion: { classification: 'personal-data', why: 'email' }, locked: [] },
+      { field: 'region', classification: null, labelled: false, suggestion: { classification: 'common', why: null }, locked: [] },
+    ]);
+    await clearances.state(collection.id);
+    expect((await clearances.state(collection.id))?.clearances).toHaveLength(2);
+    expect(await clearances.collectionOfResource(ids[0] ?? '')).toBe(collection.id);
+    expect(await clearances.collectionOfResource('not-a-uuid')).toBeUndefined();
+    expect(await clearances.state('00000000-0000-4000-8000-000000000000')).toBeUndefined();
+  });
+
+  it('saves a Clearance only when its name and lines are right, and logs it (FR-PL-26, TR-PL-12)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'region'] });
+    const base = { forApplications: false, description: 'Sales in Belgium.', holders: [{ group: 'g-sales' }], lines: [VIEW_EVERYTHING] };
+    expect(await clearances.create(collection.id, { ...base, name: 'Sales BE' }, owner)).toMatchObject({ outcome: 'invalid' });
+    expect(await clearances.create(collection.id, { ...base, name: 'owner' }, owner)).toEqual({ outcome: 'name_taken' });
+    expect(await clearances.create(collection.id, { ...base, name: 'crm', holders: [{ application: 'crm' }] }, owner)).toMatchObject({ outcome: 'invalid' });
+    const rowsOnEvery: Line = { kind: 'grant', resources: { every: true }, rows: [{ field: 'region', operator: 'eq', values: ['BE'] }], fields: { every: true }, form: 'view' };
+    expect(await clearances.create(collection.id, { ...base, name: 'sales-be', lines: [rowsOnEvery] }, owner)).toEqual({ outcome: 'problems', problems: [{ problem: 'rowsNeedOneResource', line: 0 }] });
+
+    const onLeads: Line = { ...rowsOnEvery, resources: { resource: ids[0] ?? '' } };
+    const made = await clearances.create(collection.id, { ...base, name: 'sales-be', lines: [onLeads] }, owner);
+    expect(made).toMatchObject({ outcome: 'done', clearance: { name: 'sales-be', fullName: expect.stringMatching(/^credit-leads-.*\.sales-be$/), problems: [] } });
+    expect(await clearances.create(collection.id, { ...base, name: 'sales-be' }, owner)).toEqual({ outcome: 'name_taken' });
+    if (made.outcome !== 'done') throw new Error('not made');
+
+    const renamed = await clearances.change(collection.id, made.clearance.id, { name: 'sales-belgium', description: 'Sales, Belgium.' }, owner);
+    expect(renamed).toMatchObject({ outcome: 'done', clearance: { name: 'sales-belgium', description: 'Sales, Belgium.', updatedByName: 'Olivia' } });
+    expect(await clearances.remove(collection.id, made.clearance.id, owner)).toMatchObject({ outcome: 'done' });
+    expect((await clearances.state(collection.id))?.clearances.map((one) => one.name)).toEqual(['owner', 'datateam']);
+    // A deleted name is free again.
+    expect(await clearances.create(collection.id, { ...base, name: 'sales-be' }, owner)).toMatchObject({ outcome: 'done' });
+    expect(await log(collection.id)).toEqual(expect.arrayContaining(['COL-016', 'COL-019', 'COL-020', 'COL-021']));
+  });
+
+  it('keeps .datateam fixed and .owner held by the Owner Unit (DEC-PL-17)', async () => {
+    const { collection } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email'] });
+    const state = await clearances.state(collection.id);
+    const ownerId = state?.clearances.find((one) => one.automatic === 'owner')?.id ?? '';
+    const dataTeamId = state?.clearances.find((one) => one.automatic === 'datateam')?.id ?? '';
+    expect(await clearances.change(collection.id, dataTeamId, { lines: [] }, owner)).toMatchObject({ outcome: 'locked' });
+    expect(await clearances.remove(collection.id, dataTeamId, owner)).toMatchObject({ outcome: 'locked' });
+    expect(await clearances.remove(collection.id, ownerId, owner)).toMatchObject({ outcome: 'locked' });
+    expect(await clearances.change(collection.id, ownerId, { name: 'mine' }, owner)).toMatchObject({ outcome: 'locked' });
+    const narrowed: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { every: true, except: [{ personal: true }] }, form: 'view' };
+    expect(await clearances.change(collection.id, ownerId, { lines: [narrowed] }, owner)).toMatchObject({ outcome: 'done', clearance: { lines: [narrowed], holders: [{ group: 'g-credit' }] } });
+  });
+
+  it('renames a Classification in its labels and lines, and deletes it only when empty (DEC-PL-26, EC-PL-08)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'phone', 'region'] });
+    const leads = ids[0] ?? '';
+    expect(await clearances.createClassification(collection.id, { name: 'contact-details', description: 'How to reach a lead.', personal: true, mask: 'lastTwo', hash: 'own' }, owner)).toMatchObject({
+      outcome: 'done',
+      classification: { name: 'contact-details', personal: true, mask: 'lastTwo', fixed: false, fields: 0 },
+    });
+    expect(await clearances.createClassification(collection.id, { name: 'common', description: '', personal: false, mask: 'everything', hash: 'own' }, owner)).toEqual({ outcome: 'name_taken' });
+    expect(await clearances.label(leads, [{ field: 'phone', classification: 'contact-details' }], owner)).toMatchObject({ outcome: 'done' });
+    const contact: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ classification: 'contact-details' }, { field: 'region' }] }, form: 'masked' };
+    // A field by its name needs one Resource: the line names leads.
+    const line: Line = { ...contact, resources: { resource: leads } };
+    const made = await clearances.create(collection.id, { name: 'callers', forApplications: false, description: '', holders: [{ group: 'g-calls' }], lines: [line] }, owner);
+    if (made.outcome !== 'done') throw new Error(`not made: ${JSON.stringify(made)}`);
+
+    expect(await clearances.changeClassification(collection.id, 'common', { name: 'shared' }, owner)).toMatchObject({ outcome: 'locked' });
+    expect(await clearances.changeClassification(collection.id, 'personal-data', { personal: false }, owner)).toMatchObject({ outcome: 'locked' });
+    expect(await clearances.changeClassification(collection.id, 'contact-details', { name: 'reach' }, owner)).toMatchObject({ outcome: 'done', classification: { name: 'reach', fields: 1 } });
+    let state = await clearances.state(collection.id);
+    expect(state?.resources[0]?.fields.find((one) => one.field === 'phone')?.classification).toBe('reach');
+    expect(state?.clearances.find((one) => one.name === 'callers')?.lines).toEqual([{ ...line, fields: { only: [{ classification: 'reach' }, { field: 'region' }] } }]);
+    expect(state?.classifications.find((one) => one.name === 'reach')?.namedIn).toEqual([expect.stringMatching(/\.callers$/)]);
+
+    expect(await clearances.removeClassification(collection.id, 'reach', owner)).toEqual({ outcome: 'not_empty', fields: 1 });
+    expect(await clearances.removeClassification(collection.id, 'personal-data', owner)).toMatchObject({ outcome: 'locked' });
+    await clearances.label(leads, [{ field: 'phone', classification: 'personal-data' }], owner);
+    expect(await clearances.removeClassification(collection.id, 'reach', owner)).toMatchObject({ outcome: 'done' });
+    state = await clearances.state(collection.id);
+    // The line keeps what is left of it.
+    expect(state?.clearances.find((one) => one.name === 'callers')?.lines).toEqual([{ ...line, fields: { only: [{ field: 'region' }] } }]);
+    expect(await log(collection.id)).toEqual(expect.arrayContaining(['COL-022', 'COL-024', 'COL-017', 'COL-025']));
+  });
+
+  it('labels fields, but never makes a field the Resource stands on Not Offered (FR-PL-32, DEC-RC-47)', async () => {
+    const { ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'notes'] });
+    const leads = ids[0] ?? '';
+    expect(await clearances.label(leads, [{ field: 'lead_id', classification: null }], owner)).toEqual({ outcome: 'locked', fields: [{ field: 'lead_id', locked: [{ reason: 'grain' }] }] });
+    expect(await clearances.label(leads, [{ field: 'nope', classification: 'common' }], owner)).toEqual({ outcome: 'invalid', message: 'This Resource has no field nope.' });
+    expect(await clearances.label(leads, [{ field: 'email', classification: 'secret' }], owner)).toEqual({ outcome: 'invalid', message: 'Its Collection has no Classification secret.' });
+    const done = await clearances.label(leads, [{ field: 'notes', classification: null }, { field: 'email', classification: 'personal-data' }], owner);
+    expect(done).toMatchObject({ outcome: 'done', started: false });
+    if (done.outcome !== 'done') throw new Error('not labelled');
+    expect(done.resource.fields.map((one) => [one.field, one.classification, one.labelled])).toEqual([
+      ['lead_id', null, false],
+      ['email', 'personal-data', true],
+      ['notes', null, true],
+    ]);
+    const entries = await database.db.selectFrom('resourceLog').select('logId').where('resourceId', '=', leads).execute();
+    expect(entries.map((entry) => entry.logId)).toEqual(expect.arrayContaining(['RES-027', 'RES-028']));
+  });
+
+  it('starts Clearance once every Resource is confirmed, and keeps what colleagues saw of a public Collection (DEC-PL-25, OP-PL-04)', async () => {
+    const { collection, ids } = await collectionWith('public', { name: 'leads', columns: ['lead_id', 'email'] }, { name: 'calls', columns: ['call_id', 'region'] });
+    const [leads = '', calls = ''] = ids;
+    expect(await clearances.sight(leads, runnerOf(owner))).toBeUndefined();
+    const first = await clearances.confirm(leads, owner);
+    expect(first).toMatchObject({ outcome: 'done', started: false, resource: { confirmed: { byName: 'Olivia' } } });
+    if (first.outcome !== 'done') throw new Error('not confirmed');
+    // Confirming says yes to the suggestions.
+    expect(first.resource.fields.map((one) => [one.field, one.classification, one.labelled, one.suggestion])).toEqual([
+      ['lead_id', 'common', true, null],
+      ['email', 'personal-data', true, null],
+    ]);
+    expect((await clearances.state(collection.id))?.collection.startedAt).toBeNull();
+
+    expect(await clearances.confirm(calls, owner)).toMatchObject({ outcome: 'done', started: true });
+    const state = await clearances.state(collection.id);
+    expect(state?.collection.startedAt).toBeInstanceOf(Date);
+    expect(state?.clearances.map((one) => [one.name, one.holders])).toEqual([
+      ['owner', [{ group: 'g-credit' }]],
+      ['datateam', [{ group: DATA_TEAM_GROUP }]],
+      ['company', [{ allUsers: true }]],
+    ]);
+    expect(await log(collection.id)).toEqual(expect.arrayContaining(['COL-026', 'COL-016']));
+
+    // From now on, what someone sees comes from the Clearances: the Owner Unit and All Users see everything here.
+    const sight = await clearances.sight(leads, runnerOf(owner));
+    expect(sight?.fields.map((one) => one.field)).toEqual(['lead_id', 'email']);
+    // Confirming again starts nothing again.
+    expect(await clearances.confirm(calls, owner)).toMatchObject({ outcome: 'done', started: false });
+  });
+
+  it('makes no company Clearance for a private Collection, nor when its Owner made one (OP-PL-04)', async () => {
+    const closed = await collectionWith('private', { name: 'leads', columns: ['lead_id'] });
+    await clearances.confirm(closed.ids[0] ?? '', owner);
+    expect((await clearances.state(closed.collection.id))?.clearances.map((one) => one.name)).toEqual(['owner', 'datateam']);
+
+    const open = await collectionWith('public', { name: 'leads', columns: ['lead_id'] });
+    await clearances.create(open.collection.id, { name: 'sales', forApplications: false, description: '', holders: [{ group: 'g-sales' }], lines: [VIEW_EVERYTHING] }, owner);
+    await clearances.confirm(open.ids[0] ?? '', owner);
+    expect((await clearances.state(open.collection.id))?.clearances.map((one) => one.name)).toEqual(['owner', 'datateam', 'sales']);
+  });
+
+  it('tests what someone sees, also with a change not saved yet (FR-PL-29, DEC-PL-29)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email'] });
+    await clearances.confirm(ids[0] ?? '', owner);
+    const made = await clearances.create(collection.id, { name: 'sales', forApplications: false, description: '', holders: [{ group: 'g-sales' }], lines: [VIEW_EVERYTHING] }, owner);
+    if (made.outcome !== 'done') throw new Error('not made');
+    const seller = { user: 'u-seller', groups: ['g-sales'] };
+    // Not published yet: only .owner and .datateam reach it (DEC-PL-18).
+    expect((await clearances.test(collection.id, seller))?.resources[0]?.fields.map((one) => one.form)).toEqual(['none', 'none']);
+    await database.db.updateTable('resources').set({ publishedAt: new Date() }).where('id', '=', ids[0] ?? '').execute();
+    const seen = await clearances.test(collection.id, seller);
+    expect(seen?.resources[0]?.fields.map((one) => [one.field, one.form, one.by])).toEqual([
+      ['lead_id', 'view', expect.stringMatching(/\.sales$/)],
+      ['email', 'view', expect.stringMatching(/\.sales$/)],
+    ]);
+    const masked: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { every: true }, form: 'masked' };
+    const changed = await clearances.test(collection.id, seller, { id: made.clearance.id, lines: [masked] });
+    expect(changed?.resources[0]?.fields.map((one) => one.form)).toEqual(['masked', 'masked']);
+    // The Data Team sees everything, whatever the Owner changes.
+    const dataTeam = runnerOf(dirk);
+    expect('groups' in dataTeam && dataTeam.groups).toContain(DATA_TEAM_GROUP);
+    expect((await clearances.test(collection.id, dataTeam))?.resources[0]?.fields.map((one) => one.form)).toEqual(['view', 'view']);
+    expect(runnerOf(owner)).toEqual({ user: 'u-owner', groups: ['g-credit'] });
+  });
+});
