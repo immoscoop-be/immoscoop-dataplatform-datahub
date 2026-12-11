@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Realises | [Permissions and Excel keys](../functional/12-permissions-and-library-cards.md) |
-| Status | Implemented |
+| Status | Implemented; Clearance: its core implemented, the rest specified |
 | Source of truth | This file |
 
 ## Requirements
@@ -85,3 +85,24 @@ The MCP server makes its tools per request, for its User: it registers only the 
 **Status:** Implemented · **Realises:** [FR-PL-17](../functional/12-permissions-and-library-cards.md#fr-pl-17), [DEC-PL-11](../functional/12-permissions-and-library-cards.md#dec-pl-11)
 
 identity keeps on each User when they were set inactive and by whom (migration `0013-deactivate-users`). `PUT /users/{googleId}/active`, with `admin.open` for Users, sets it; never for oneself (`own_user`), and never for the last User of Admin who is still active (`last_admin`), which also holds when moving a User out of Admin. Setting a User inactive ends every session they have. While they are inactive, identity refuses them at three doors: at the callback of a sign-in, with `access_denied` and an `error_description` that starts with `account_deactivated`, which the web app turns into a message of its own; at the renewal of a session, ending all of them; and at the exchange of an Excel key. An Access Token already given stays valid until it expires, 15 minutes at most, as the services check no list. The way back in ([EC-PL-03](../functional/12-permissions-and-library-cards.md#ec-pl-03)) counts a User of Admin set inactive as one who cannot sign in.
+
+<a id="tr-pl-11"></a>
+### TR-PL-11 · One function in contracts works out what someone sees of a Resource
+
+**Status:** Implemented · **Realises:** [FR-PL-19](../functional/12-permissions-and-library-cards.md#fr-pl-19), [FR-PL-21](../functional/12-permissions-and-library-cards.md#fr-pl-21), [FR-PL-22](../functional/12-permissions-and-library-cards.md#fr-pl-22), [FR-PL-23](../functional/12-permissions-and-library-cards.md#fr-pl-23), [FR-PL-24](../functional/12-permissions-and-library-cards.md#fr-pl-24), [DEC-PL-24](../functional/12-permissions-and-library-cards.md#dec-pl-24), [EC-PL-05](../functional/12-permissions-and-library-cards.md#ec-pl-05), [EC-PL-06](../functional/12-permissions-and-library-cards.md#ec-pl-06)
+
+`@datahub/contracts/clearance` holds the model of Clearance as types: a Classification, a Clearance with its holders and its lines, and who runs, a User with their Groups or an application. `sightOf` is a pure function: for one Resource and whoever runs, it gives per field the rules of the Clearances they hold that reach it, each with its Row filter (the `Condition[]` of `@datahub/contracts/row-filter`), its form and the Clearance it comes from, and the lines in totals that bear on the Resource, with their k. `formOn` reads the rules of a field on a row; `fixedForm` gives the one form of a field when none of its rules has a Row filter, which a query writes as it is, where otherwise it writes a condition per row; `rowSeen` says whether a row is seen at all. The web app, the services and the MCP server decide what someone sees with it and nothing else, so that a Preview, a query, a Lens, an Excel feed, Claude and the test page agree. A large table of tests on one example Collection covers every kind of holder and line.
+
+<a id="tr-pl-12"></a>
+### TR-PL-12 · A Clearance is checked before it is saved
+
+**Status:** Implemented · **Realises:** [FR-PL-22](../functional/12-permissions-and-library-cards.md#fr-pl-22), [EC-PL-07](../functional/12-permissions-and-library-cards.md#ec-pl-07)
+
+`problemsOf` gives every reason a Clearance cannot be saved, against the Resources and Classifications of its Collection: holders of both kinds, a Row filter or a field by its name on a line of more than one Resource, except in a block, a Resource, field or Classification the Collection does not have, and a k that is not a whole number from 1. The service that keeps Clearances saves none with a problem. `sightOf` reads a line with a problem the most closed way, so that a Clearance stored before its check never opens more than it says.
+
+<a id="tr-pl-13"></a>
+### TR-PL-13 · What someone sees is kept per runner and Resource
+
+**Status:** Specified · **Realises:** [DEC-PL-24](../functional/12-permissions-and-library-cards.md#dec-pl-24)
+
+The services that use `sightOf` keep its result per runner and Resource, and work it out again when what it reads changes: a Clearance or a Classification of the Collection, a field of the Resource or its Publication, or the Groups of the runner.

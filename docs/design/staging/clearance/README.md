@@ -1,6 +1,6 @@
 # Clearance
 
-**Status:** Draft · **Agreed:** – · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html) · **Concept:** [concept.html](concept.html)
+**Status:** Agreed in part · **Agreed:** 2026-12-11, the model and prototype 1; prototypes 2 to 4 still to draw · **Prototype:** [clearances.html](clearances.html), [clearance.html](clearance.html) · **Concept:** [concept.html](concept.html)
 
 Who sees which data of a Collection, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications: the answer to [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01), confidentiality and personal data. Max and Claude worked out the concept in an interview from 2026-12-08 to 2026-12-10; [concept.html](concept.html) is its version 6.1, with the model, the rules, how it is built and what is still open. The prototypes follow it, one at a time, each with screenshots:
 
@@ -124,6 +124,13 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D54 · Today's fields get their first Classification as Data Hub suggests and the Owner confirms.** Data Hub suggests one per field: an email, a phone number or a name gets the default, `personal-data` (CL-D55), the rest `common`. The Owner confirms the suggestions per Resource. Clearance starts for a Collection once all its fields are confirmed; until then the Collection works as today (CL-D33). So nothing closes on the first day, and no field gets a Classification nobody thought about. Proposed by Claude in CL-Q12; Max: *"Yes go"*.
 - **CL-D55 · The default is called `personal-data`,** `‹collection›.personal-data`, as Max first wrote it, in place of other-personal-data (CL-D34). On the first day it holds every email, phone number and name Data Hub suggests (CL-D54), so it is the personal data of the Collection until its Owner makes finer Classifications, not the rest of it. The choice of a line that means every Classification that is personal data is called "Every personal Classification", so that the two do not read as one in the menu of the fields. Each Collection so starts with the pair `common` and `personal-data`. Proposed by Claude in CL-Q13; Max: *"Rename to default is ok"*.
 - **CL-D56 · A line on Every Resource may name Classifications,** "Every personal Classification" included; field names and a row filter still need a line of one Resource (CL-D38). A field reaches nobody but `.owner` and `.datateam` until it is labelled (CL-D11), so a new Resource reaches a holder through such a line only once its Owner has put its fields in a Classification. And the template for the whole company, Every Resource with `common` (CL-D53), needs it: per Resource, every new Resource would need a line of its own, and so would a Clearance that keeps personal data masked on Every Resource. Proposed by Claude in CL-Q5; Max: *"Yes"*.
+- **CL-D57 · Every Resource, except… in a grant,** as Every field, except… is; a block names what it caps. A Resource that leaves the Collection drops out of the list, as it leaves its Clearances behind (CL-D4). Proposed by Claude in CL-Q6; Max: "You may just start take your propoy on all and start the build".
+- **CL-D58 · Test shows a change not saved yet:** on a changed Clearance, the tab Test shows the result with the change, before it is saved, from the same function as the sentence in the edit bar (CL-D32). Proposed by Claude in CL-Q8; Max: "You may just start take your propoy on all and start the build".
+- **CL-D59 · A Classification opens on a page of its own,** as a Clearance does, with its fields per Resource. Proposed by Claude in CL-Q9; Max: "You may just start take your propoy on all and start the build".
+- **CL-D60 · More for the governed look,** the suggestions of CL-Q14 as Claude now proposes them; Max: "You may just start take your propoy on all and start the build".
+  - **The way in carries the shield:** the link in the head of the Collection (CL-D37), the commands of the quick window and the breadcrumb, so that you know it before you enter.
+  - **The moment of change in the secondary colour:** the edit bar of a governed page in indigo, the colour of the title panel ([DEC-UX-435](../../principles.md#dec-ux-435)) in place of the ink first proposed, with "Save · in the Log with your name"; the page at rest stays calm.
+  - **No chip "You edit as Owner":** CL-D50 took the status chips out of the head, so the third suggestion is left out.
 
 ## Prototype 1, the Clearances of a Collection
 
@@ -169,39 +176,22 @@ What the two pages draw, as a proposal until Max agrees. Max: *"still open we wi
   - **A Group:** what its members get through it, and which members get something else through another Group (CL-D15), each with a zoom on that User.
   - **An application,** as a User. Max named a Resource, a User and a Group; the application is added as a Clearance can be held by one.
 - **CL-P11 · The tab Movements:** who joined or left a Group that holds a Clearance of the Collection, when, who did it, and what it changes here, with a link to the Clearance. A movement that opens personal data is tagged. All, Joined or Left; every movement is in the Log. New Users of All Users come counted, not by name.
-- **CL-P12 · The tab Classifications, one table.** A row has the Classification with its full name, whether it is personal data, how it looks masked (its mask pattern, with an example) and hashed (own or linkable), its fields, and the Clearances that name it, or leave it out. Other personal data is tagged *fixed* (CL-D47). Still drawn without `common` (CL-D53) and with the old name of the default (CL-D55): the prototype follows once the last question on the model, CL-Q6, is closed, in one go.
+- **CL-P12 · The tab Classifications, one table.** A row has the Classification with its full name, whether it is personal data, how it looks masked (its mask pattern, with an example) and hashed (own or linkable), its fields, and the Clearances that name it, or leave it out. Other personal data is tagged *fixed* (CL-D47). Still drawn without `common` (CL-D53) and with the old name of the default (CL-D55): redrawn next, in one go with CL-D56 and CL-D57, now that the model is closed.
 - **CL-P13 · Fields not offered yet,** under it, in the same tab: each with its Resource, what it is and when it came, and a menu that labels it not personal, a Classification, or a new one. Not personal becomes `common` (CL-D53); the suggestions of Data Hub and confirming them per Resource (CL-D54) are drawn with labelling, in prototype 2.
 
 ## Open questions
 
-CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37. CL-Q7, what the test page is, is decided by CL-D41; CL-Q10, the governed look, by CL-D49; CL-Q11, which pages are governed, by CL-D52; CL-Q12, `common`, by CL-D53 and CL-D54; CL-Q13, the name of the default, by CL-D55; CL-Q5, Classifications on Every Resource, by CL-D56; the look of CL-Q14 by CL-D51, its three suggestions still open.
-
-- **CL-Q6 · Except on a Resource:** Every Resource, except… in grant lines, as Every field, except… is.
-- **CL-Q8 · Testing a change not saved yet.** Does Test on a changed Clearance show the result with the change, before it is saved? Claude proposes yes: the sentence in the edit bar comes from the same function (CL-D32), so it costs little and catches a mistake before anyone sees it.
-- **CL-Q9 · Opening a Classification:** a page of its own, as a Clearance has, or edited in its row on the tab Classifications? Claude proposes a page of its own, with its fields per Resource.
-- **CL-Q14 · More for the governed look.** The look itself is decided by CL-D51, after the tests below. Still open, the three suggestions of Claude:
-  - **The way in carries the shield:** the link in the head of the Collection (CL-D37), the commands of the quick window and the breadcrumb, so that you know it before you enter.
-  - **The moment of change in ink:** the edit bar of a governed page dark, as the seal, with "Save · in the Log with your name"; the page at rest stays calm.
-  - **Why you may:** a chip in the status row, "You edit as Owner" or "You edit as Data Admin".
-
-  Max then asked for two tests, drawn on the switch Test of both pages: *"try to remove all the corner radius as a test"* and *"also try a high contrast mode"*.
-  - **Square:** no rounded corner in the frame of the page or anything in it; the rail and the panel keep theirs, so the edge of the governed page shows.
-  - **High contrast:** a solid frame in place of the glass, darker secondary text, an ink line around the card, the active tab, the chips and the lines, links underlined. It also shows in the dark theme, where the darker frame hardly does.
-  - **Both together.**
-
-  Not convinced, Max asked for a strong solid colour on the frame of the page, around the tabs and the card: *"what if we change the bg color to a stronger solid color aka red or something? or orange"*, *"no i mean background of the overlay tabs and stuff"*, *"Can you design it? I would like to see it"*. Drawn on the switch Frame, with ink and navy added by Claude:
-  - The frame solid in red, orange, ink or navy, in both themes; the rail and the panel keep their glass.
-  - On it, the breadcrumb, the title, the line under it and the tabs not chosen turn white; New Clearance turns white with the colour of the frame; the seal turns a white outline. The status chips, the active tab and the card stay as they are.
-  - Claude's concern: red is the urgent colour ([DEC-UX-16](../../principles.md#dec-ux-16)) and orange the colour of a warning, so either would say alarm on every visit, and the red alert box would no longer stand out inside it; ink and navy mean nothing yet. In the dark theme, ink hardly differs from the app around it.
-
-  Max then had another idea (in Dutch, translated): *"Say, another idea: the title on a background entirely of its own, so that, just as the bar on the left is apart from the right, the title bar is apart from the content; then we can isolate the colour to the background of the title. Try it please?"* Drawn on the switch Title, with Colour:
-  - **Apart:** the breadcrumb, the head and the status row in a panel of their own, above the panel with the tabs and the card, with the same gap as between the panel of the Collections and the main area. The title panel stays put; the content scrolls under it.
-  - **The colour on the title panel alone:** the tabs and the card keep the glass, a shade darker as in CL-D49, so the colour no longer surrounds everything you read.
-  - Without a colour, the split alone already sets the page apart. With one, ink now shows in the dark theme too, as a panel of its own.
+None left: CL-Q1 to CL-Q4 are decided by CL-D34 to CL-D37; CL-Q5 by CL-D56; CL-Q6 by CL-D57; CL-Q7 by CL-D41; CL-Q8 by CL-D58; CL-Q9 by CL-D59; CL-Q10 by CL-D49; CL-Q11 by CL-D52; CL-Q12 by CL-D53 and CL-D54; CL-Q13 by CL-D55; CL-Q14 by CL-D51 and CL-D60. What is still open for later is at the end.
 
 ## What it changes in the docs
 
-Once agreed, the builder:
+**Taken over on 2026-12-11: the model.** Max asked to start the build (CL-D57 to CL-D60), so the model is in the requirements and its core is built:
+
+- the Defined Terms [Clearance](../../../definitions.md#clearance), [Classification](../../../definitions.md#classification) and [Not Offered](../../../definitions.md#not-offered);
+- [FR-PL-18](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-18) to [FR-PL-24](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-24), [EC-PL-05](../../../requirements/functional/12-permissions-and-library-cards.md#ec-pl-05) to [EC-PL-07](../../../requirements/functional/12-permissions-and-library-cards.md#ec-pl-07) and [DEC-PL-14](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-14) to [DEC-PL-25](../../../requirements/functional/12-permissions-and-library-cards.md#dec-pl-25), from CL-D1 to CL-D20, CL-D32, CL-D33, CL-D38, CL-D47, CL-D48 and CL-D53 to CL-D57;
+- [TR-PL-11](../../../requirements/technical/12-permissions-and-library-cards.md#tr-pl-11) to [TR-PL-13](../../../requirements/technical/12-permissions-and-library-cards.md#tr-pl-13): the one function of CL-D32 in `@datahub/contracts/clearance`, with its table of tests.
+
+The rest follows with its prototypes. Once agreed, the builder:
 
 - **Closes the open point.** [OP-PL-01](../../../requirements/functional/12-permissions-and-library-cards.md#op-pl-01) is decided by this design, and is no longer Could and outside v1. Its starting points from the workshop are replaced by Clearances and Classifications per Collection: a level per Resource set in dbt, and taken at its highest downstream.
 - **Adds the Defined Terms** Clearance, Classification, Role and not offered to [definitions.md](../../../definitions.md), with their Dutch terms. Permission group becomes Role in the Defined Terms, [FR-PL-05](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-05) to [FR-PL-11](../../../requirements/functional/12-permissions-and-library-cards.md#fr-pl-11), [Permission groups](../../screens/admin-permission-groups.html) and the principles.
