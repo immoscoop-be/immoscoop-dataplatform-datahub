@@ -96,6 +96,9 @@
   --env-ribbon: #1F7A75;
   --text-on-env: #FFFFFF;        /* 5.1 : 1 on the ribbon */
   --env-ribbon-shadow: 0 3px 10px rgba(0,0,0,.14);
+  /* The title panel of a secondary page (DEC-UX-434, DEC-UX-435): indigo, a colour that means nothing else in Data Hub */
+  --secondary-tint: #4F519E;
+  --text-on-secondary: #FFFFFF;  /* 7.0 : 1 on the title panel */
 
   /* Light theme: warm greys */
   --bg-1: #EFE5DA;               /* sand */
@@ -171,6 +174,8 @@
 [data-theme="dark"] {
   --env-ribbon: #3CB8B1;
   --text-on-env: #14201F;        /* 6.9 : 1 on the ribbon */
+  --secondary-tint: #3F4086;
+  --text-on-secondary: #FFFFFF;  /* 9.2 : 1 on the title panel */
   --seg-1: #66722F;
   --seg-2: #9AA858;
   --seg-3: #C9D38F;

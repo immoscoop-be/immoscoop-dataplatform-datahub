@@ -249,6 +249,7 @@ Drawn in [notes-components](screens/notes-components.html), decided as drawn in 
 | Sign-in | A background of the set, picked at random, and the glass card with the way in; no rail and no panel | background, glass card, button |
 | Start screen | Intro, a search, then sections of tiles | intro, search, tile, segmented |
 | Object page | Breadcrumb, object header, status row, a callout when needed, tabs and their content | object header, status row, callout, tabs |
+| Secondary page | The title in a panel of its own, in the secondary colour: the big outline icon of the page, with the breadcrumb, title, line and chips beside it and the actions on the right; under it the content in a panel of its own, which scrolls ([DEC-UX-434](principles.md#dec-ux-434)) | breadcrumb, status row, button, surfaces |
 | Message Centre | Filters, the list and the one opened | list, Message item, Message, composer |
 | Learning Card page | The way to the card, the steps and what follows | Learning steps |
 

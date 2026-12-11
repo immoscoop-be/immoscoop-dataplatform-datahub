@@ -21,8 +21,10 @@
   ?opened=refused, ?opened=failed, ?opened=test, and ?opened=none for no deliveries yet; ?pick=open opens the sheet that
   changes a Source Job, ?pick=follow the one that follows a dbt project, and ?stop=open asks to stop following dbt-prod.
   Requirements: FR-AR-18, FR-AR-19
-  Decisions: DEC-AR-02, DEC-AR-09, DEC-AR-10, DEC-UX-130, DEC-UX-166, DEC-UX-167, DEC-UX-277.
+  Decisions: DEC-AR-02, DEC-AR-09, DEC-AR-10, DEC-UX-130, DEC-UX-166, DEC-UX-167, DEC-UX-277, DEC-UX-434, DEC-UX-435, DEC-UX-436.
   Decided with it: OP-UX-50, OP-UX-51, OP-UX-52.
+  A secondary page (DEC-UX-434): the title in a panel of its own, in indigo, with the big icon of the page, apart
+  from the content, which scrolls in its own panel under it.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -60,14 +62,17 @@
   <a class="mc-filter on" href="admin-webhooks.html" aria-current="page"><i class="ph ph-webhooks-logo"></i><span>Webhooks</span><span class="count" title="Deliveries to look at: refused, or failed">2</span></a>
  </div>
 </aside>
-<main class="main">
-<div class="breadcrumb">Admin</div>
-<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
- <div style="flex:1;min-width:280px"><h1 class="page-title">Webhooks</h1>
- <p class="meta" style="display:block;margin-top:4px;line-height:1.5">What dbt Cloud tells Data Hub after a run, and what Data Hub does with it.</p></div>
- <span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span>
+<main class="main secondary">
+<div class="secondary-head">
+ <i class="ph ph-webhooks-logo secondary-icon" aria-hidden="true"></i>
+ <div class="breadcrumb">Admin</div>
+ <div class="secondary-title">
+  <div><h1 class="page-title">Webhooks</h1>
+  <p class="meta">What dbt Cloud tells Data Hub after a run, and what Data Hub does with it.</p></div>
+ </div>
+ <div class="status-row"><span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span></div>
 </div>
-
+<div class="secondary-body">
 <div class="section-head"><h2>Source Jobs</h2><button class="btn-quiet outline" data-sheet-open="follow" data-go="pick:follow"><i class="ph ph-plus"></i>Follow a dbt project</button></div>
 <p class="meta" style="display:block;line-height:1.5;max-width:760px;margin:-4px 0 12px">Per dbt project, the job whose runs Data Hub uat reads: the merge build of uat, which builds the project after a merge and generates the docs. A change counts from the next run.</p>
 <div class="wh-jobs">
@@ -267,6 +272,7 @@
  <p style="margin:10px 0 4px;color:var(--text-primary)">No deliveries in the last 30 days.</p>
  <p class="meta" style="display:block;line-height:1.5;max-width:520px;margin:0 auto">Is the webhook <b style="font-weight:500">Data Hub uat</b> set up in dbt Cloud, with the Source Jobs above? Send a test from there: it shows here at once.</p>
 </section>
+</div>
 </main>
 </div>
 

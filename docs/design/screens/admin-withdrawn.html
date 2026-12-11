@@ -10,8 +10,10 @@
   the filter shows all, those in a Collection, or those without one. An empty list says that nothing is withdrawn.
   The switch at the bottom shows the list and the empty list: ?wd=list, ?wd=empty.
   Requirements: FR-SR-55
-  Decisions: DEC-UX-213, DEC-SR-26, DEC-SR-45.
+  Decisions: DEC-UX-213, DEC-SR-26, DEC-SR-45, DEC-UX-434, DEC-UX-435, DEC-UX-436.
   Related screens: admin-webhooks.html (the runs that withdrew them), resource-overview.html (?ov=danger).
+  A secondary page (DEC-UX-434): the title in a panel of its own, in indigo, with the big icon of the page, apart
+  from the content, which scrolls in its own panel under it.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -53,13 +55,17 @@
   <a class="mc-filter on" href="admin-withdrawn.html" aria-current="page"><i class="ph ph-archive"></i><span>Withdrawn</span><span class="count" title="Resources dbt withdrew">6</span></a>
  </div>
 </aside>
-<main class="main">
-<div class="breadcrumb">Admin</div>
-<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
- <div style="flex:1;min-width:280px"><h1 class="page-title">Withdrawn</h1>
- <p class="meta" style="display:block;margin-top:4px;line-height:1.5;max-width:720px">Every Resource of Data Hub uat that dbt withdrew: no exposure with the tag <span class="mono">datahub</span> depends on its table any more. Data Hub keeps it, with its Collection, descriptions and history, and brings it back as it was once an exposure depends on it again. Those without a Collection show nowhere else.</p></div>
- <span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span>
+<main class="main secondary">
+<div class="secondary-head">
+ <i class="ph ph-archive secondary-icon" aria-hidden="true"></i>
+ <div class="breadcrumb">Admin</div>
+ <div class="secondary-title">
+  <div><h1 class="page-title">Withdrawn</h1>
+  <p class="meta">Every Resource of Data Hub uat that dbt withdrew: no exposure with the tag <span class="mono">datahub</span> depends on its table any more. Data Hub keeps it, with its Collection, descriptions and history, and brings it back as it was once an exposure depends on it again. Those without a Collection show nowhere else.</p></div>
+ </div>
+ <div class="status-row"><span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span></div>
 </div>
+<div class="secondary-body">
 <div data-pane-group="wd" data-pane="list">
 <div style="display:flex;align-items:center;gap:10px;margin:18px 0 12px;flex-wrap:wrap">
  <label class="search card" style="flex:1;max-width:420px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input placeholder="Search a name or a Key"></label>
@@ -88,6 +94,7 @@
  <div class="sub-tile" style="padding:18px;margin-top:18px"><p class="empty" style="margin:0">Nothing is withdrawn: every Resource of Data Hub uat has an exposure with the tag <span class="mono">datahub</span>.</p></div>
 </div>
 <div style="height:60px"></div>
+</div>
 </main>
 </div>
 <div class="proto-switch" data-group="wd" role="tablist" aria-label="Prototype: Withdrawn">Withdrawn
