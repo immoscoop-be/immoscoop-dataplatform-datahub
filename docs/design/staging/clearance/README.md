@@ -117,6 +117,7 @@ The decisions of the concept, as [concept.html](concept.html) lists them under D
 - **CL-D47 · The default Classification is locked:** made with the Collection, it cannot be renamed, deleted or made not personal. Max: *"regarding the classifications, we should have a default, locked being personal-data"*. Its name is CL-Q13.
 - **CL-D48 · Every field has a Classification before it can be used,** so that a field nobody gave a thought stays out on purpose. Max: *"as a requirement, I think that each field should have a classification before it can be used so that we deliberatly exclude fields that wern't given any thoughts"*. How a field that is not personal gets one is CL-Q12.
 - **CL-D49 · The look of a governed page: darker, with the seal.** The frame a shade darker, a shield before the title, and the dark first chip "Governed · every change is in the Log". Max: *"the look, the shield, yes let's go, not sure if this is sufficient, any suggestions? first talk then design"*. What more it needs is CL-Q14.
+- **CL-D50 · No status chips but the seal.** The chips Owner, Classifications of personal data and fields not offered yet leave the head of both pages; the seal of CL-D49 stays. Max (in Dutch, translated): *"The cards/tags, so owner, 2 fields not offered etc. You can just remove those."* The fields not offered yet keep a sign: a warning dot on the tab Classifications (CL-P1).
 
 ## Prototype 1, the Clearances of a Collection
 
@@ -124,8 +125,8 @@ What the two pages draw, as a proposal until Max agrees. Max: *"still open we wi
 
 - **CL-P1 · "Who sees Credit leads"** ([clearances.html](clearances.html)), laid out as the page of a Resource. It is reached from the head of the Collection (CL-D37) and from the quick window, which also opens each tab.
   - Its head: the title, a line on what it holds, and New Clearance.
-  - Its status row: governed (CL-D49), the Owner, the Classifications of personal data, and the fields not offered yet, which opens the tab Classifications.
-  - Its tabs: Clearances, Classifications, Test and Movements, each with its number where it has one.
+  - Its status row: the seal alone (CL-D49, CL-D50).
+  - Its tabs: Clearances, Classifications, Test and Movements, each with its number where it has one. While a field is not offered yet, Classifications carries the warning dot of a tab that needs a look, as the tab Health does in [monitor.html](../../screens/monitor.html).
 - **CL-P2 · The tab Clearances, one table,** in two parts, People and Applications, ordered `.owner`, `.datateam`, then A to Z. A row has the name with *automatic* or *fixed* and the description of its Owner, its holder, what it gives (the summary Data Hub writes from its lines), its number of lines and when it last changed. A click opens the Clearance.
 - **CL-P3 · One Clearance, inside the tab Clearances** ([clearance.html](clearance.html)).
   - Above it, All Clearances, back to the list. Its head: its name, the Collection part grey and fixed, with Rename; a description its Owner may write: why it exists; Test, which opens the tab Test from its holder; Duplicate.
