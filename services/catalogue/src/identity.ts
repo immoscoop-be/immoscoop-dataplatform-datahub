@@ -124,3 +124,36 @@ export function createTestUsers(baseUrl: string, idToken: IdTokenSource, request
     return ((await response.json()) as { user: TestUser }).user;
   };
 }
+
+/** Someone who joined or left a Group, as identity keeps it in the log of the Group (FR-PL-30). */
+export interface Movement {
+  group: string;
+  at: string;
+  kind: 'joined' | 'left';
+  /** Their fixed Google ID and name once they signed in, else null and their address. */
+  person: { id: string | null; name: string };
+  /** Who added them or took them off; null for Data Hub itself. */
+  by: string | null;
+}
+
+/** Who joined or left the Groups asked since a moment, and how many Users came into All Users per day. */
+export type Movements = (asked: { groups: string[]; since: Date; allUsers: boolean }) => Promise<{ movements: Movement[]; newUsers: { day: string; count: number }[] }>;
+
+/** The movements in Groups, asked as catalogue with a Google ID token for identity's address (FR-PL-30, DEC-PL-30). */
+export function createMovements(baseUrl: string, idToken: IdTokenSource, request: typeof fetch = fetch): Movements {
+  return async (asked) => {
+    let response: Response;
+    try {
+      response = await request(new URL('/internal/groups/movements', baseUrl), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await idToken(baseUrl)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ groups: asked.groups, since: asked.since.toISOString(), allUsers: asked.allUsers }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      throw new IdentityUnavailable('identity did not answer', { cause: error });
+    }
+    if (!response.ok) throw new IdentityUnavailable(`identity answered ${response.status} for /internal/groups/movements`);
+    return (await response.json()) as Awaited<ReturnType<Movements>>;
+  };
+}

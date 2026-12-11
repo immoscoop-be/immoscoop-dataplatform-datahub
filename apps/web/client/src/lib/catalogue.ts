@@ -8,7 +8,7 @@ import { createCall, NotFound, Refused } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
 import type { Marked } from './query.js';
-import type { ClassificationView, ClearanceChange, ClearanceState, ClearanceView, NewClassification, NewClearance, ResourceLabels, TestResult, TestRunner } from './clearance.js';
+import type { ClassificationView, ClearanceChange, ClearanceState, ClearanceView, Movements, NewClassification, NewClearance, ResourceLabels, TestResult, TestRunner } from './clearance.js';
 
 /** A Resource as catalogue gives it (TR-SR-05). */
 export interface Resource {
@@ -587,6 +587,10 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     async clearanceHistory(id: string, of: { clearance: string } | { classification: string }): Promise<LogEntry[]> {
       const path = 'clearance' in of ? `clearances/${encodeURIComponent(of.clearance)}` : `classifications/${encodeURIComponent(of.classification)}`;
       return ((await (await call(`${collection(id)}/${path}/history`)).json()) as { entries: LogEntry[] }).entries;
+    },
+    /** Who joined or left the Groups that hold the Clearances of a Collection, and the new Users of All Users (FR-PL-30). */
+    async clearanceMovements(id: string): Promise<Movements> {
+      return (await (await call(`${collection(id)}/clearance/movements`)).json()) as Movements;
     },
     /** What someone sees of a Collection, with a change to one Clearance not saved yet (FR-PL-29). */
     async testClearance(id: string, runner: TestRunner, changed?: { id: string; holders?: unknown; lines?: unknown }): Promise<TestResult> {

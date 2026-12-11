@@ -185,6 +185,8 @@ import pencilSimple from '@phosphor-icons/core/assets/regular/pencil-simple.svg?
 import plugsConnected from '@phosphor-icons/core/assets/regular/plugs-connected.svg?raw';
 import shieldCheck from '@phosphor-icons/core/assets/regular/shield-check.svg?raw';
 import userPlus from '@phosphor-icons/core/assets/regular/user-plus.svg?raw';
+// Who left a Group that holds a Clearance, in Movements (FR-PL-30).
+import userMinus from '@phosphor-icons/core/assets/regular/user-minus.svg?raw';
 import flagFill from '@phosphor-icons/core/assets/fill/flag-fill.svg?raw';
 // The marks of a Message, outlined while off and filled once set (DEC-UX-363).
 import star from '@phosphor-icons/core/assets/regular/star.svg?raw';
@@ -417,6 +419,7 @@ export const ICONS = {
   'plugs-connected': plugsConnected,
   'shield-check': shieldCheck,
   'user-plus': userPlus,
+  'user-minus': userMinus,
   // A description from dbt reported as wrong, while the Data Team decides (FR-CV-17).
   'flag-fill': flagFill,
   star,

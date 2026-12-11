@@ -116,6 +116,30 @@ describe.skipIf(!url)('who catalogue notifies (DEC-LN-07)', () => {
     expect((await app.inject({ method: 'POST', url: '/internal/users/test', headers: { authorization: `Bearer ${user}` }, payload: { user: 'jan' } })).statusCode).toBe(401);
   });
 
+  it('tells who joined or left the Groups asked, and counts the new Users of All Users (FR-PL-30)', async () => {
+    const move = (payload: unknown, token = 'catalogue') => app.inject({ method: 'POST', url: '/internal/groups/movements', headers: { authorization: `Bearer ${token}` }, payload: payload as object });
+    const since = new Date(Date.now() - 60_000).toISOString();
+    const manager = { id: 'dirk', email: 'dirk@immoscoop.be', name: 'Dirk Vos', all: true };
+    await store.dataHubGroups.add('g-sales', 'an@immoscoop.be', manager);
+    await store.dataHubGroups.add('g-sales', 'zoe@immoscoop.be', manager);
+    await store.dataHubGroups.remove('g-sales', 'an@immoscoop.be', manager);
+    await store.dataHubGroups.add('g-credit', 'dirk@immoscoop.be', manager);
+
+    const told = await move({ groups: ['g-sales'], since, allUsers: true });
+    expect(told.statusCode).toBe(200);
+    expect(told.json().movements.map((one: { kind: string; person: unknown; by: string; group: string }) => [one.group, one.kind, one.person, one.by])).toEqual([
+      ['g-sales', 'left', { id: 'an', name: 'An Claes' }, 'Dirk Vos'],
+      ['g-sales', 'joined', { id: null, name: 'zoe@immoscoop.be' }, 'Dirk Vos'],
+      ['g-sales', 'joined', { id: 'an', name: 'An Claes' }, 'Dirk Vos'],
+    ]);
+    // The three Users of this test came in today, at their first sign-in.
+    expect(told.json().newUsers).toEqual([{ day: new Date().toISOString().slice(0, 10), count: 3 }]);
+    expect((await move({ groups: [], since, allUsers: false })).json()).toEqual({ movements: [], newUsers: [] });
+    expect((await move({ groups: ['g-sales'], since: new Date(Date.now() + 60_000).toISOString() })).json().movements).toEqual([]);
+    expect((await move({ groups: ['g-sales'], since: 'yesterday' })).statusCode).toBe(400);
+    expect((await move({ groups: ['g-sales'], since }, 'someone')).statusCode).toBe(401);
+  });
+
   it('answers catalogue only, never an Access Token, and refuses what is no list of IDs', async () => {
     expect((await ask({ groups: ['g-credit'] }, 'someone')).statusCode).toBe(401);
     const user = await caller.sign({ sub: 'jan', as: 'admin' });

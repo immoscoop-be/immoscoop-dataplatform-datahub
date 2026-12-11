@@ -16,6 +16,7 @@
   import ClassificationList from './ClassificationList.svelte';
   import ClassificationPage from './ClassificationPage.svelte';
   import ClearanceList from './ClearanceList.svelte';
+  import ClearanceMovements from './ClearanceMovements.svelte';
   import ClearancePage from './ClearancePage.svelte';
   import ClearanceTest from './ClearanceTest.svelte';
   import { type HolderInfo, holderKey } from './holders.js';
@@ -23,9 +24,10 @@
   /**
    * Who sees a Collection (FR-PL-25, DEC-UX-437): a governed secondary page, for whoever may manage its Clearances
    * (DEC-PL-27). Its tabs Clearances, Classifications and Test; a Clearance or a Classification opens inside its tab
-   * (DEC-UX-438), and a change to a Clearance not saved yet shows in Test (DEC-PL-29). While Clearance has not started
+   * (DEC-UX-438), and a change to a Clearance not saved yet shows in Test (DEC-PL-29). Movements shows who joined or left
+   * the Groups that hold its Clearances (FR-PL-30). While Clearance has not started
    * for the Collection, a notice says it works as before (DEC-PL-35). It ships dark: reached by its address only, as the way in from the head of a Collection is still to
-   * draw (OP-UX-175). Movements waits for a route of its own (FR-PL-30).
+   * draw (OP-UX-175).
    */
   let {
     id,
@@ -160,6 +162,7 @@
           ...(waiting > 0 ? { countNeeds: true, title: t('clearance.notOffered.count', { count: waiting }) } : {}),
         },
         { id: 'test', label: t('clearance.tab.test'), href: whoSeesPath(id, 'test') },
+        { id: 'movements', label: t('clearance.tab.movements'), href: whoSeesPath(id, 'movements') },
       ]}
     >
       <div class="pane">
@@ -185,6 +188,8 @@
           <ClassificationPage {sees} name={making ? undefined : open} {catalogue} {go} onsaved={reload} />
         {:else if tab === 'classifications'}
           <ClassificationList {sees} {catalogue} {ownerUnitName} {go} onlabelled={reload} />
+        {:else if tab === 'movements'}
+          <ClearanceMovements {sees} {catalogue} {names} />
         {:else}
           <ClearanceTest {sees} {catalogue} {names} {ownerUnitName} findPeople={(q) => identity.people(q)} start={resource} {unsaved} {go} />
         {/if}

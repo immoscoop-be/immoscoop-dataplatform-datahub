@@ -136,7 +136,7 @@ export type Route =
   | { readonly kind: 'notFound' };
 
 /** The tabs of Who sees a Collection that are built; Movements waits for its route (FR-PL-30). */
-export type WhoSeesTab = 'clearances' | 'classifications' | 'test';
+export type WhoSeesTab = 'clearances' | 'classifications' | 'test' | 'movements';
 
 export const HOME = '/collections';
 export const myPagePath = (tab: MyPageTab): string => (tab === 'profile' ? '/me' : `/me/${tab}`);
@@ -418,6 +418,7 @@ export function route(address: string, adminTools: readonly AdminTool[] = ADMIN_
       const [, opened, openedName] = /^\/(clearances|classifications)\/([^/]+)$/.exec(rest) ?? [];
       if (rest === '') return { kind: 'whoSees', id, tab: 'clearances', section: collections };
       if (rest === '/classifications') return { kind: 'whoSees', id, tab: 'classifications', section: collections };
+      if (rest === '/movements') return { kind: 'whoSees', id, tab: 'movements', section: collections };
       if (rest === '/test') {
         const resource = asked.get('resource');
         return { kind: 'whoSees', id, tab: 'test', ...(resource ? { resource } : {}), section: collections };

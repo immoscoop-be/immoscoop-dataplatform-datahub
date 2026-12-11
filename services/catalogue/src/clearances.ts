@@ -193,6 +193,23 @@ export interface TestResult {
   through: string[];
 }
 
+/** What a Group, or All Users, holds of a Collection, for Movements (FR-PL-30). */
+export interface Holding {
+  /** The Clearances it holds, by ID and full name. */
+  clearances: { id: string; fullName: string }[];
+  /**
+   * Whether it opens personal data: for a Group, a field of a personal Classification that its members see in some
+   * form through it and that All Users do not; for All Users, any such field.
+   */
+  personal: boolean;
+}
+
+/** The Groups that hold a Clearance of a Collection, by ID, and All Users when a Clearance is held by them. */
+export interface Holdings {
+  groups: Record<string, Holding>;
+  allUsers: Holding | null;
+}
+
 /** One entry of the Log of a Collection about one Clearance or one Classification (DEC-PL-35). */
 export interface HistoryEntry {
   logId: string;
@@ -228,6 +245,8 @@ export interface Clearances {
    * does not exist.
    */
   history(collectionId: string, of: HistoryOf): Promise<HistoryEntry[] | undefined>;
+  /** Who holds the Clearances of a Collection, for Movements (FR-PL-30); undefined when it does not exist. */
+  holdings(collectionId: string): Promise<Holdings | undefined>;
 }
 
 /** The fields a Resource stands on, for labelling: never Not Offered (DEC-RC-47). */
@@ -862,6 +881,53 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       if (!UUID.test(resourceId)) return undefined;
       const row = await db.selectFrom('resources').select('collectionId').where('id', '=', resourceId).where('withdrawnAt', 'is', null).executeTakeFirst();
       return row?.collectionId ?? undefined;
+    },
+
+    async holdings(collectionId) {
+      if (!UUID.test(collectionId)) return undefined;
+      return db.transaction().execute(async (trx): Promise<Holdings | undefined> => {
+        const collection = await collectionOf(trx, collectionId);
+        if (!collection) return undefined;
+        await ensure(trx, collectionId);
+        const classificationRows = await classificationsOf(trx, collectionId);
+        const known = new Set(classificationRows.map((one) => one.name));
+        const personalNames = new Set(classificationRows.filter((one) => one.personal).map((one) => one.name));
+        const classifications: Classification[] = classificationRows.map(({ name, personal }) => ({ name, personal }));
+        const resources = factsOf(await resourcesOf(trx, collectionId), known);
+        const rows = (await clearanceRows(trx, collectionId)).map((row) => ({ id: row.id, clearance: asClearance(row, collection) }));
+        const clearances = rows.map((one) => one.clearance);
+        /** The personal fields a runner sees in some form, on some row, as `resource:field`. */
+        const personalSeen = (runner: Runner) =>
+          new Set(
+            resources.flatMap((resource) =>
+              sightOf({ resource, classifications, clearances, runner })
+                .fields.filter((field) => field.classification !== null && personalNames.has(field.classification))
+                .filter((field) => {
+                  const fixed = fixedForm(field);
+                  return fixed ? fixed.form !== 'none' : field.rules.some((rule) => rule.kind === 'grant');
+                })
+                .map((field) => `${resource.id}:${field.field}`),
+            ),
+          );
+        const everyone = personalSeen({ user: '', groups: [] });
+        const groups: Record<string, Holding> = {};
+        let allUsers: Holding | null = null;
+        for (const { id, clearance } of rows) {
+          for (const holder of clearance.holders) {
+            if ('group' in holder && holder.group !== DATA_TEAM_GROUP) {
+              const holding = (groups[holder.group] ??= { clearances: [], personal: false });
+              holding.clearances.push({ id, fullName: clearance.name });
+            } else if ('allUsers' in holder) {
+              allUsers ??= { clearances: [], personal: everyone.size > 0 };
+              allUsers.clearances.push({ id, fullName: clearance.name });
+            }
+          }
+        }
+        for (const [group, holding] of Object.entries(groups)) {
+          holding.personal = [...personalSeen({ user: '', groups: [group] })].some((key) => !everyone.has(key));
+        }
+        return { groups, allUsers };
+      });
     },
 
     async history(collectionId, of) {

@@ -112,6 +112,30 @@ export interface TestResult {
  */
 export type TestRunner = { user?: string; groups: string[] } | { user: string } | { application: string };
 
+/** What a Group, or All Users, holds of the Collection: its Clearances, and whether it opens personal data (FR-PL-30). */
+export interface MovementHolding {
+  clearances: { id: string; fullName: string }[];
+  personal: boolean;
+}
+
+/** Someone who joined or left a Group that holds a Clearance of the Collection (FR-PL-30). */
+export interface Movement extends MovementHolding {
+  group: string;
+  at: string;
+  kind: 'joined' | 'left';
+  /** Their fixed Google ID and name once they signed in, else null and their address. */
+  person: { id: string | null; name: string };
+  /** Who added them or took them off; null for Data Hub itself. */
+  by: string | null;
+}
+
+/** Movements of a Collection since a moment: who joined or left, and how many came into All Users per day, counted. */
+export interface Movements {
+  since: string;
+  movements: Movement[];
+  newUsers: (MovementHolding & { day: string; count: number })[];
+}
+
 /** A change to one Clearance not saved yet, which Test shows (DEC-PL-29). */
 export interface Unsaved {
   id: string;

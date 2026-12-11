@@ -218,6 +218,30 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
     expect(await clearances.history('not-a-uuid', { classification: 'common' })).toBeUndefined();
   });
 
+  it('says which Groups hold its Clearances, and which of them open personal data beyond All Users (FR-PL-30)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'region'] });
+    const leads = ids[0] ?? '';
+    await clearances.label(leads, [{ field: 'lead_id', classification: 'common' }, { field: 'email', classification: 'personal-data' }, { field: 'region', classification: 'common' }], owner);
+    await database.db.updateTable('resources').set({ publishedAt: new Date() }).where('id', '=', leads).execute();
+    const common: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ classification: 'common' }] }, form: 'view' };
+    const company = await clearances.create(collection.id, { name: 'company', forApplications: false, description: '', holders: [{ allUsers: true }], lines: [common] }, owner);
+    const sales = await clearances.create(collection.id, { name: 'sales', forApplications: false, description: '', holders: [{ group: 'g-sales' }, { user: 'u-kim' }], lines: [VIEW_EVERYTHING] }, owner);
+    const calls = await clearances.create(collection.id, { name: 'calls', forApplications: false, description: '', holders: [{ group: 'g-calls' }], lines: [common] }, owner);
+    if (company.outcome !== 'done' || sales.outcome !== 'done' || calls.outcome !== 'done') throw new Error('not made');
+    const owners = (await clearances.state(collection.id))?.clearances.find((one) => one.automatic === 'owner');
+
+    const holdings = await clearances.holdings(collection.id);
+    expect(holdings).toEqual({
+      groups: {
+        'g-credit': { clearances: [{ id: owners?.id, fullName: owners?.fullName }], personal: true },
+        'g-sales': { clearances: [{ id: sales.clearance.id, fullName: sales.clearance.fullName }], personal: true },
+        'g-calls': { clearances: [{ id: calls.clearance.id, fullName: calls.clearance.fullName }], personal: false },
+      },
+      allUsers: { clearances: [{ id: company.clearance.id, fullName: company.clearance.fullName }], personal: false },
+    });
+    expect(await clearances.holdings('00000000-0000-4000-8000-000000000000')).toBeUndefined();
+  });
+
   it('labels fields, but never makes a field the Resource stands on Not Offered (FR-PL-32, DEC-RC-47)', async () => {
     const { ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'notes'] });
     const leads = ids[0] ?? '';

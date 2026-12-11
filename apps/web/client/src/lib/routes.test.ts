@@ -137,6 +137,7 @@ describe('the addresses of the web app', () => {
     expect(at(whoSeesPath('c-1'))).toMatchObject({ kind: 'whoSees', id: 'c-1', tab: 'clearances', section: { id: 'collections' } });
     expect(at(whoSeesPath('c-1', 'classifications'))).toMatchObject({ kind: 'whoSees', id: 'c-1', tab: 'classifications' });
     expect(at(whoSeesPath('c-1', 'test'))).toMatchObject({ kind: 'whoSees', id: 'c-1', tab: 'test' });
+    expect(at(whoSeesPath('c-1', 'movements'))).toMatchObject({ kind: 'whoSees', id: 'c-1', tab: 'movements' });
     expect(at(clearanceTestPath('c-1', 'r-1'))).toMatchObject({ kind: 'whoSees', tab: 'test', resource: 'r-1' });
     expect(at(clearancePath('c-1', 'cl-9'))).toMatchObject({ kind: 'whoSees', tab: 'clearances', open: 'cl-9' });
     expect(at(clearancePath('c-1', 'new'))).toMatchObject({ kind: 'whoSees', tab: 'clearances', making: true });
@@ -144,7 +145,7 @@ describe('the addresses of the web app', () => {
     // A Classification may be called new: a new one has an address of its own.
     expect(at(classificationPath('c-1', 'new'))).toMatchObject({ kind: 'whoSees', tab: 'classifications', open: 'new' });
     expect(at(classificationPath('c-1', null))).toMatchObject({ kind: 'whoSees', tab: 'classifications', making: true });
-    expect(at('/collections/c-1/clearance/movements')).toEqual({ kind: 'notFound' });
+    expect(at('/collections/c-1/clearance/everything')).toEqual({ kind: 'notFound' });
     expect(at('/collections/c-1/clearance/clearances')).toEqual({ kind: 'notFound' });
   });
 

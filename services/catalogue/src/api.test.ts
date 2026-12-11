@@ -295,6 +295,19 @@ describe.skipIf(!url)('the routes of Collections', () => {
           if (userId === 'u-Dirk') return { id: 'u-Dirk', name: 'Dirk', active: true, groups: [], permissions: ['resources.assign'] };
           return undefined;
         },
+        // identity, as it tells who joined or left the Groups asked (FR-PL-30).
+        async movements(asked) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          return {
+            movements: asked.groups.includes(SALES.id)
+              ? [
+                  { group: SALES.id, at: '2026-12-09T10:00:00.000Z', kind: 'joined', person: { id: 'u-Bo', name: 'Bo' }, by: 'Sam Example' },
+                  { group: 'g-gone', at: '2026-12-08T10:00:00.000Z', kind: 'left', person: { id: null, name: 'kim@example.com' }, by: 'Sam Example' },
+                ]
+              : [],
+            newUsers: asked.allUsers ? [{ day: '2026-12-10', count: 3 }] : [],
+          };
+        },
         serviceCallers: {
           async verify(token) {
             if (token !== 'registry-id-token') {
@@ -2649,6 +2662,22 @@ describe.skipIf(!url)('the routes of Collections', () => {
     expect((await an('GET', `/collections/${id}/clearances/00000000-0000-4000-8000-000000000000/history`)).statusCode).toBe(404);
     expect((await an('GET', `/collections/${id}/classifications/common/history`)).json()).toEqual({ entries: [] });
     expect((await an('GET', `/collections/${id}/classifications/nothing/history`)).statusCode).toBe(404);
+
+    // Who joined or left the Groups that hold its Clearances (FR-PL-30); a Group that holds none is left out.
+    const moved = await an('GET', `/collections/${id}/clearance/movements`);
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json().movements).toEqual([
+      { group: SALES.id, at: '2026-12-09T10:00:00.000Z', kind: 'joined', person: { id: 'u-Bo', name: 'Bo' }, by: 'Sam Example', clearances: [{ id: clearanceId, fullName: 'who-sees.sales-be' }], personal: false },
+    ]);
+    expect(moved.json().newUsers).toEqual([]);
+    expect(Date.parse(moved.json().since)).toBeLessThan(Date.now() - 89 * 86_400_000);
+    expect((await lu('GET', `/collections/${id}/clearance/movements`)).statusCode).toBe(403);
+    identityDown = true;
+    try {
+      expect((await an('GET', `/collections/${id}/clearance/movements`)).statusCode).toBe(503);
+    } finally {
+      identityDown = false;
+    }
 
     const tested = await an('POST', `/collections/${id}/clearance/test`, { runner: { groups: [SALES.id] } });
     expect(tested.statusCode).toBe(200);

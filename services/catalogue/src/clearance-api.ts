@@ -13,7 +13,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type ClassificationChange, type ClassificationOutcome, type ClearanceChange, type ClearanceOutcome, type Clearances, DATA_ADMIN, type HistoryEntry, type Label, type LabelOutcome, type NewClassification, userRunner } from './clearances.js';
 import type { Collection, Collections } from './collections.js';
-import { IdentityUnavailable, type TestUsers } from './identity.js';
+import { IdentityUnavailable, type Movements, type TestUsers } from './identity.js';
 import { logText } from './log.js';
 import { forbidden, reaches, type Viewer } from './viewer.js';
 
@@ -23,7 +23,12 @@ export interface ClearanceRouteOptions {
   viewer: (request: FastifyRequest) => Viewer;
   /** Who a User of Test is, from identity (DEC-PL-35); absent, Test runs only from Groups and applications. */
   testUsers?: TestUsers;
+  /** Who joined or left Groups, from identity (FR-PL-30); absent, Movements is not there. */
+  movements?: Movements;
 }
+
+/** How far back Movements looks, in days. */
+export const MOVEMENT_DAYS = 90;
 
 const NOT_FOUND = { error: 'not_found', message: 'No such Collection.' };
 const NO_RESOURCE = { error: 'not_found', message: 'No such Resource in a Collection.' };
@@ -182,7 +187,7 @@ export function parseTest(input: unknown): { runner: Runner | { person: string }
  * anyone sees before Clearance starts for a Collection (DEC-PL-25).
  */
 export async function clearanceRoutes(app: FastifyInstance, options: ClearanceRouteOptions): Promise<void> {
-  const { clearances, collections, viewer, testUsers } = options;
+  const { clearances, collections, viewer, testUsers, movements } = options;
 
   /** The Collection, if the User sees it and may manage its Clearances; else the answer is sent. */
   async function managed(request: FastifyRequest, reply: FastifyReply, id: string): Promise<Collection | undefined> {
@@ -327,6 +332,32 @@ export async function clearanceRoutes(app: FastifyInstance, options: ClearanceRo
     const runner = userRunner(person.id, person.groups, person.permissions.includes(DATA_ADMIN));
     const result = await clearances.test(request.params.id, runner, input.changed);
     return result ? { ...result, user: { id: person.id, name: person.name, active: person.active } } : reply.code(404).send(NOT_FOUND);
+  });
+
+  // Who joined or left the Groups that hold its Clearances, and the new Users of All Users, counted (FR-PL-30, DEC-PL-30).
+  app.get<{ Params: { id: string } }>('/collections/:id/clearance/movements', async (request, reply) => {
+    if (!(await managed(request, reply, request.params.id))) return reply;
+    if (!movements) return reply.code(404).send({ error: 'not_found', message: 'Movements needs identity.' });
+    const holdings = await clearances.holdings(request.params.id);
+    if (!holdings) return reply.code(404).send(NOT_FOUND);
+    const since = new Date(Date.now() - MOVEMENT_DAYS * 86_400_000);
+    let told: Awaited<ReturnType<Movements>>;
+    try {
+      told = await movements({ groups: Object.keys(holdings.groups), since, allUsers: holdings.allUsers !== null });
+    } catch (error) {
+      if (!(error instanceof IdentityUnavailable)) throw error;
+      request.log.error({ err: error }, 'identity did not say who joined or left the Groups');
+      return reply.code(503).header('retry-after', '30').send({ error: 'temporarily_unavailable', message: 'identity did not say who joined or left; try again later.' });
+    }
+    const allUsers = holdings.allUsers;
+    return {
+      since,
+      movements: told.movements.flatMap((one) => {
+        const holding = holdings.groups[one.group];
+        return holding ? [{ ...one, clearances: holding.clearances, personal: holding.personal }] : [];
+      }),
+      newUsers: allUsers ? told.newUsers.map((day) => ({ ...day, clearances: allUsers.clearances, personal: allUsers.personal })) : [],
+    };
   });
 
   /** The Collection of a Resource, if the User may manage its Clearances; else the answer is sent. */

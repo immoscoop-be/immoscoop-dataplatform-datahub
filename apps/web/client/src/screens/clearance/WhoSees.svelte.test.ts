@@ -19,6 +19,14 @@ function setup(tab: WhoSeesTab, read: () => Promise<ClearanceState> = async () =
     clearanceState: vi.fn(read),
     labelFields: vi.fn(async () => ({ resource: creditLeads().resources[0], started: false })),
     testClearance: vi.fn(async (_id: string, runner: TestRunner) => testAnswer(runner)),
+    clearanceMovements: vi.fn(async () => ({
+      since: new Date(Date.now() - 90 * 86_400_000).toISOString(),
+      movements: [
+        { group: 'g-credit', at: '2026-12-09T10:00:00Z', kind: 'joined', person: { id: 'u-sam', name: 'Sam Example' }, by: 'Kim Example', clearances: [{ id: 'cl-owner', fullName: 'credit-leads.owner' }], personal: true },
+        { group: 'g-credit', at: '2026-11-28T10:00:00Z', kind: 'left', person: { id: null, name: 'lee@example.com' }, by: null, clearances: [{ id: 'cl-owner', fullName: 'credit-leads.owner' }], personal: true },
+      ],
+      newUsers: [{ day: '2026-11-25', count: 3, clearances: [{ id: 'cl-company', fullName: 'credit-leads.company' }], personal: false }],
+    })),
   };
   const identity = {
     group: vi.fn(async (id: string) => ({ id, name: id === 'g-credit' ? 'Credit team' : id, memberCount: 6, managedBy: { id, name: id, isMember: true } })),
@@ -108,6 +116,21 @@ describe('Who sees a Collection (FR-PL-25)', () => {
     await fireEvent.input(screen.getByLabelText('A User, by name'), { target: { value: 'ki' } });
     await fireEvent.click(await screen.findByRole('button', { name: /Kim Example/ }));
     expect((await screen.findByRole('alert')).textContent).toBe('Data Hub does not know Kim Example yet: they have never signed in.');
+  });
+
+  it('shows who joined or left the Groups that hold its Clearances, and counts the new Users of All Users (FR-PL-30)', async () => {
+    setup('movements');
+    const list = await screen.findByRole('list', { name: 'Movements' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((row) => row.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      expect.stringMatching(/^Sam Example joined Credit team personal data added by Kim Example credit-leads\.owner: View on everything 9 Dec/),
+      expect.stringMatching(/^lee@example\.com left Credit team personal data by Data Hub credit-leads\.owner/),
+      expect.stringMatching(/^3 new Users joined All Users at their first sign-in credit-leads\.company: Every common field 25 Nov/),
+    ]);
+    expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'credit-leads.owner' }).getAttribute('href')).toBe('/collections/c-credit/clearance/clearances/cl-owner');
+    await fireEvent.click(screen.getByRole('radio', { name: 'Left' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('The last 90 days. What a movement gives is what the Clearance gives; what someone sees in all is on the tab Test.')).toBeTruthy();
   });
 
   it('tests every holder on the fields of a Resource, and zooms in on one (FR-PL-29)', async () => {

@@ -56,6 +56,26 @@ export interface TestUser {
   permissions: string[];
 }
 
+/** Someone who joined or left a Group of Data Hub, from its log (FR-PL-30, DEC-PL-30). */
+export interface Movement {
+  group: string;
+  at: Date;
+  kind: 'joined' | 'left';
+  /** Who joined or left: their fixed Google ID and name once they signed in, else null and their address. */
+  person: { id: string | null; name: string };
+  /** Who added them or took them off; null for Data Hub itself. */
+  by: string | null;
+}
+
+/** How many Users came into Data Hub at their first sign-in on a day (UTC), and so into All Users. */
+export interface NewUsers {
+  day: string;
+  count: number;
+}
+
+/** The most movements told at once. */
+const MOVEMENTS_MAX = 500;
+
 /** Why a Refresh Token gives no new Access Token. */
 export type RefreshRefusal = 'unknown' | 'other-client' | 'ended' | 'expired' | 'used-just-now' | 'reused';
 
@@ -148,6 +168,45 @@ export function createStore(db: Kysely<IdentityDatabase>, now: () => Date = () =
         permissions: Object.keys(permissions)
           .filter((key) => permissions[key]?.on === true)
           .sort(),
+      };
+    },
+
+    /**
+     * Who joined or left the Groups asked since a moment, newest first, from the log of each Group (FR-PL-30); and, for
+     * All Users, how many Users came in per day at their first sign-in, counted and never named.
+     */
+    async movements(asked: { groups: string[]; since: Date; allUsers: boolean }): Promise<{ movements: Movement[]; newUsers: NewUsers[] }> {
+      const rows =
+        asked.groups.length === 0
+          ? []
+          : await db
+              .selectFrom('groupLog')
+              .leftJoin('users', (join) => join.on(sql<SqlBool>`lower(users.email) = group_log.detail ->> 'email'`))
+              .select(['groupLog.groupId', 'groupLog.at', 'groupLog.kind', 'groupLog.byName', sql<string>`group_log.detail ->> 'email'`.as('email'), 'users.googleId', 'users.name'])
+              .where('groupLog.groupId', 'in', asked.groups)
+              .where('groupLog.kind', 'in', ['added', 'removed'])
+              .where('groupLog.at', '>=', asked.since)
+              .orderBy('groupLog.at', 'desc')
+              .limit(MOVEMENTS_MAX)
+              .execute();
+      const newUsers = asked.allUsers
+        ? await db
+            .selectFrom('users')
+            .select([sql<string>`to_char(created_at at time zone 'UTC', 'YYYY-MM-DD')`.as('day'), sql<string>`count(*)`.as('count')])
+            .where('createdAt', '>=', asked.since)
+            .groupBy(sql`1`)
+            .orderBy(sql`1`, 'desc')
+            .execute()
+        : [];
+      return {
+        movements: rows.map((row) => ({
+          group: row.groupId,
+          at: row.at,
+          kind: row.kind === 'added' ? 'joined' : 'left',
+          person: row.googleId ? { id: row.googleId, name: row.name ?? row.email } : { id: null, name: row.email },
+          by: row.byName,
+        })),
+        newUsers: newUsers.map((row) => ({ day: row.day, count: Number(row.count) })),
       };
     },
 

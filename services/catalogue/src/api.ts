@@ -7,7 +7,7 @@ import { isJourneyStep, type JourneyStepId } from '@datahub/contracts/journey';
 import { MODEL_TYPES, type ModelType, TYPE_ROLES } from '@datahub/contracts/model-types';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Collection, type CollectionChanges, type Collections, type FolderOutcome, type Movable, NameTaken, NotEmpty, type Viewer } from './collections.js';
-import { type Group, type Identity, IdentityUnavailable, type TestUsers } from './identity.js';
+import { type Group, type Identity, IdentityUnavailable, type Movements, type TestUsers } from './identity.js';
 import { clearanceRoutes } from './clearance-api.js';
 import type { Clearances } from './clearances.js';
 import { learningRoutes } from './learning-api.js';
@@ -71,6 +71,8 @@ export interface ApiOptions {
   clearances?: Clearances;
   /** Who a User of Test is, from identity (DEC-PL-35); absent, Test runs only from Groups and applications. */
   testUsers?: TestUsers;
+  /** Who joined or left Groups, from identity (FR-PL-30); absent, Movements is not there. */
+  movements?: Movements;
 }
 
 /** The fields a request may send for a Collection. */
@@ -833,7 +835,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
 
   // Who sees what of a Collection: its Clearances, Classifications and the labels of its fields (FR-PL-25 to FR-PL-32).
   if (options.clearances) {
-    await clearanceRoutes(app, { clearances: options.clearances, collections, viewer, ...(options.testUsers ? { testUsers: options.testUsers } : {}) });
+    await clearanceRoutes(app, {
+      clearances: options.clearances,
+      collections,
+      viewer,
+      ...(options.testUsers ? { testUsers: options.testUsers } : {}),
+      ...(options.movements ? { movements: options.movements } : {}),
+    });
   }
 
   // The Notes of a Resource, read by whoever sees it and written by its Owner Unit and the Data Team (DEC-RC-41).
