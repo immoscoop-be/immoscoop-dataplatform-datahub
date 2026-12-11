@@ -50,6 +50,7 @@
   import { collectionPath, edaCellPath, type EdaSheetHow, GROUPS, partTag, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, queryPath, resourcePath, route } from './lib/routes.js';
   import { Router } from './lib/router.svelte.js';
   import { can, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, permissionValue, rangesOf, reach, sees } from './lib/permissions.js';
+  import { mayManageClearances } from './lib/clearance.js';
   import { ADMIN_TOOLS, type AdminTool, SECTIONS, sectionFor, sectionLabel, toolsFor } from './lib/sections.js';
   import { createSession, SignInProblem } from './lib/session.js';
   import { Settings } from './lib/settings.svelte.js';
@@ -1633,6 +1634,7 @@
         onmove={move}
         listed={page.kind === 'collection' ? collections?.find((collection) => collection.id === page.id) : undefined}
         messages={page.kind === 'collection' ? messagesButton : undefined}
+        managesClearances={(ownerUnitId) => mayManageClearances(permissions, ownerUnitId, signedIn.me.groups)}
       />
     {:else if page.kind === 'folder'}
       <FolderPage
@@ -1647,7 +1649,7 @@
         onmove={move}
       />
     {:else if page.kind === 'whoSees'}
-      <!-- Who sees a Collection (FR-PL-25): by its address only, while Clearance ships dark (OP-UX-175). -->
+      <!-- Who sees a Collection (FR-PL-25): from the head of the Collection and the quick window (FR-CO-47, DEC-UX-437). -->
       <WhoSees
         id={page.id}
         tab={page.tab}

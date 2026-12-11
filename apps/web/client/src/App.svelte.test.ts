@@ -11,6 +11,8 @@ import { flowBox } from './lib/flowBox.svelte.js';
 import App from './App.svelte';
 import type { Config } from './lib/config.js';
 import { ADMIN_TOOLS } from './lib/sections.js';
+import type { ClearanceState } from './lib/clearance.js';
+import { creditLeads } from './screens/clearance/clearance.testing.js';
 
 const CONFIG: Config = {
   identityUrl: 'https://identity.test',
@@ -689,6 +691,8 @@ function serve({
   edaService = undefined as ((method: string, path: string, body?: unknown) => Response | undefined) | undefined,
   /** Every Note of Weekly lead volume, in force or not; without it, those of its Resource Card. */
   notes = undefined as Note[] | undefined,
+  /** Who sees Credit leads, as catalogue answers whoever may manage its Clearances; without it, catalogue answers 404 (FR-PL-25). */
+  clearance = undefined as ClearanceState | undefined,
 } = {}): Saved[] {
   const calls: Saved[] = [];
   // The Users and Permission groups as identity keeps them, changed by what the page asks (TR-PL-07).
@@ -750,6 +754,7 @@ function serve({
       signedIn = false;
       return json({ error: 'unauthorized' }, 401);
     }
+    if (clearance && method === 'GET' && path === `/collections/${clearance.collection.id}/clearance`) return json(clearance);
     if (path === '/me') {
       return json({ ...ME, groups, permissionGroup: { id: `pg-${as}`, name: STARTING_GROUPS[as].name }, permissions: permissions ?? STARTING_GROUPS[as].permissions });
     }
@@ -3108,6 +3113,72 @@ describe('the web app, with Collections', () => {
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { name: 'Credit leads in' } }));
   });
 
+  it('leads whoever may manage its Clearances from the head of a Collection to Who sees it, in the place of private or public (FR-CO-47, DEC-UX-437)', async () => {
+    serve({ groups: ['g1'], clearance: creditCleared() });
+    open('/collections/c1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const way = await main.findByRole('link', { name: /Wie ziet ze/ });
+    expect(way.getAttribute('href')).toBe('/collections/c1/clearance');
+    expect(way.textContent).toBe('Wie ziet ze·4 Clearances');
+    expect(way.getAttribute('title')).toBe('Wie ziet Credit leads: haar Clearances, haar Classifications en Test');
+    // The dot while a field is not offered yet (DEC-UX-439).
+    expect(within(way).getByRole('img', { name: '1 veld nog niet aangeboden' })).toBeTruthy();
+    expect(main.queryByText('Publiek')).toBeNull();
+    // The quick window opens Who sees it and each of its tabs, with the shield.
+    const row = await quickRow('Wie ziet Credit leads');
+    expect(row.textContent).toContain('haar 4 Clearances');
+    // Edit more no longer says who sees it (FR-CO-48).
+    const more = screen.getAllByRole('option').find((option) => option.querySelector('.title')?.textContent === 'Meer bewerken');
+    expect(more?.textContent).toContain('zijn naam, intro en Owner Unit');
+    await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Snelvenster' }), { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Snelvenster' })).toBeNull());
+    await quickDo('test wie wat ziet');
+    expect(location.pathname).toBe('/collections/c1/clearance/test');
+  });
+
+  it('says private or public, as before, while Clearance has not started for the Collection (DEC-PL-35, OP-PL-04)', async () => {
+    serve({ groups: ['g1'], clearance: creditCleared(null) });
+    open('/collections/c1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const way = await main.findByRole('link', { name: /Wie ziet ze/ });
+    expect(way.textContent).toContain('Publiek, zoals voorheen');
+    expect(way.getAttribute('title')).toBe('Clearance is nog niet gestart voor Credit leads: ze start zodra haar eerste Resource bevestigd is.');
+    // Edit more keeps private and public until then, and says when they go.
+    await fireEvent.click(within(main.getByRole('heading', { level: 1, name: 'Credit leads' })).getByRole('button'));
+    await fireEvent.click(main.getByRole('button', { name: 'Meer bewerken' }));
+    expect(main.getByRole('radio', { name: 'Publiek' })).toBeTruthy();
+    expect(main.getByText('Zoals voorheen, tot Clearance start voor Credit leads, zodra haar eerste Resource bevestigd is. Vanaf dan beslissen haar Clearances, op Wie ziet ze.')).toBeTruthy();
+  });
+
+  it('makes a Collection no longer private or public in Edit more once Clearance started, and sends no visibility (FR-CO-48, DEC-PL-14)', async () => {
+    const calls = serve({ groups: ['g1'], clearance: creditCleared() });
+    open('/collections/c1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByRole('link', { name: /Wie ziet ze/ });
+    await fireEvent.click(within(main.getByRole('heading', { level: 1, name: 'Credit leads' })).getByRole('button'));
+    await fireEvent.click(main.getByRole('button', { name: 'Meer bewerken' }));
+    expect(main.queryByRole('radio', { name: 'Publiek' })).toBeNull();
+    expect(main.queryByRole('radio', { name: 'Privé' })).toBeNull();
+    expect(main.getByText('Haar 4 Clearances beslissen wie Credit leads ziet, en wat ervan. Ze wijzigen op Wie ziet ze, niet hier, en elke wijziging staat in de Log.')).toBeTruthy();
+    expect(main.getByRole('link', { name: 'Wie ziet Credit leads' }).getAttribute('href')).toBe('/collections/c1/clearance');
+    await fireEvent.input(main.getByRole('textbox', { name: /Beschrijving/ }), { target: { value: 'Every credit lead.' } });
+    await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { description: 'Every credit lead.' } }));
+  });
+
+  it('shows whoever may not manage its Clearances private or public as before, without asking catalogue who sees it (OP-UX-175)', async () => {
+    const calls = serve({ as: 'lensUser', groups: ['g1'], clearance: creditCleared() });
+    open('/collections/c1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByText('Publiek')).toBeTruthy();
+    expect(main.queryByRole('link', { name: /Wie ziet ze/ })).toBeNull();
+    expect(calls.some((call) => call.path === '/collections/c1/clearance')).toBe(false);
+  });
+
   it('changes the name or description of a Collection with a click on it, as a query does, and only for who may (DEC-UX-162)', async () => {
     const calls = serve({ groups: ['g1'] });
     open('/collections/c1');
@@ -4331,6 +4402,11 @@ async function quickDo(words: string): Promise<void> {
   await fireEvent.input(quick.getByRole('combobox'), { target: { value: words } });
   await fireEvent.keyDown(quick.getByRole('combobox'), { key: 'Enter' });
   await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Snelvenster' })).toBeNull());
+}
+/** Who sees Credit leads, with Clearance started, or not yet with null (FR-PL-25, DEC-PL-35): 4 Clearances, 1 field not offered. */
+function creditCleared(startedAt: string | null = '2026-12-11T08:00:00Z'): ClearanceState {
+  const state = creditLeads();
+  return { ...state, collection: { ...state.collection, id: 'c1', ownerUnitId: 'g1', visibility: 'public', startedAt } };
 }
 /** The row of the quick window with this title, as it shows when nothing is typed. */
 async function quickRow(title: string): Promise<HTMLElement> {

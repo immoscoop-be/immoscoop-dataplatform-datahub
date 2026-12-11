@@ -548,22 +548,26 @@ The texts about the data are in English ([DEC-DH-85](../../overview/data-hub.md#
 <a id="fr-co-47"></a>
 ### FR-CO-47 · The head of a Collection leads to Who sees it
 
-**Status:** Specified · **Source:** [DEC-UX-437](../../design/principles.md#dec-ux-437), [DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), redrawn on 2026-12-11 for Max to agree ([OP-UX-175](../../design/principles.md#op-ux-175)) · **Screens:** [collection-overview](../../design/screens/collection-overview.html)
+**Status:** Implemented · **Source:** [DEC-UX-437](../../design/principles.md#dec-ux-437), [DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), redrawn on 2026-12-11 for Max to agree ([OP-UX-175](../../design/principles.md#op-ux-175)) · **Screens:** [collection-overview](../../design/screens/collection-overview.html)
 
 Once Clearance started for a Collection, its head no longer says whether it is private or public. In that place, whoever may change its Clearances (`clearances.manage` for the Collection, [DEC-PL-27](12-permissions-and-library-cards.md#dec-pl-27)) finds the way to Who sees it ([FR-PL-25](12-permissions-and-library-cards.md#fr-pl-25)), with the shield, how many Clearances it has, and a mark while a field of a confirmed Resource is not offered yet. The quick window of the page opens Who sees it, each of its tabs and New Clearance, for them alone. A colleague who may not change them sees the Owner Unit, and nothing in the place of private or public. Before Clearance starts for the Collection ([OP-PL-04](12-permissions-and-library-cards.md#op-pl-04)), the way in says private or public, as before ([DEC-PL-35](12-permissions-and-library-cards.md#dec-pl-35)).
 
 **Makes easy:** an Owner finding who sees their Collection, and what needs labelling, from the page they already use.
 **Makes hard:** a colleague reading "public" as "I see all of it", and an Owner looking in Edit more for a switch that no longer decides anything.
 
+*Note of 2026-12-11: built for whoever may change its Clearances, with the quick window but without Movements in the Groups, which has no page yet. A colleague who may not change them still sees private or public, as before: the Collection does not say yet when Clearance started for it, and catalogue tells that only to whoever holds `clearances.manage` for it. The colleague's head follows once the Collection carries its start.*
+
 <a id="fr-co-48"></a>
 ### FR-CO-48 · Once Clearance started, Edit more no longer makes a Collection private or public
 
-**Status:** Specified · **Source:** [DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), [DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32), redrawn on 2026-12-11 for Max to agree ([OP-UX-175](../../design/principles.md#op-ux-175)) · **Screens:** [collection-edit](../../design/screens/collection-edit.html)
+**Status:** Implemented · **Source:** [DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14), [DEC-PL-32](12-permissions-and-library-cards.md#dec-pl-32), redrawn on 2026-12-11 for Max to agree ([OP-UX-175](../../design/principles.md#op-ux-175)) · **Screens:** [collection-edit](../../design/screens/collection-edit.html)
 
 Once Clearance started for a Collection, Edit more has no field for private or public: a line says that its Clearances decide who sees it, with the way to Who sees it for whoever may change them. catalogue keeps private or public in step with the Clearances and refuses a change of it. Until Clearance starts for the Collection, as for one without a confirmed Resource ([OP-PL-04](12-permissions-and-library-cards.md#op-pl-04)), the field stays as before ([FR-CO-16](#fr-co-16)).
 
 **Makes easy:** changing who sees a Collection in one place, where the change is tested and kept in the Log.
 **Makes hard:** opening a Collection to the whole company with one click past every Clearance, and two answers to who sees it that disagree.
+
+*Note of 2026-12-11: built for whoever may change its Clearances; Edit more then sends no private or public, and the quick window no longer says that Edit more changes who sees it. Whoever may change the Collection but not its Clearances still finds the field, for the same reason as in [FR-CO-47](#fr-co-47); catalogue refuses the change once Clearance started.*
 
 ## Edge cases
 

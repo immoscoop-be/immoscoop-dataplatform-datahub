@@ -1,6 +1,20 @@
 <script lang="ts" module>
   /** What saving came to: done, a name already in use, or a failure. */
   export type Saved = 'saved' | 'nameTaken' | 'failed';
+
+  import type { CollectionFields } from '../lib/catalogue.js';
+  /** What the form saves: without private or public once Clearance started for the Collection (FR-CO-48). */
+  export type FormFields = Omit<CollectionFields, 'visibility'> & Partial<Pick<CollectionFields, 'visibility'>>;
+
+  /**
+   * Clearance for the Collection, where the User may manage its Clearances and so knows it (DEC-PL-27): whether it
+   * started, how many Clearances it has, and the way to Who sees it.
+   */
+  export interface ClearanceOf {
+    started: boolean;
+    clearances: number;
+    whoSees: string;
+  }
 </script>
 
 <script lang="ts">
@@ -13,7 +27,7 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import Field from '@datahub/ui/primitives/Field.svelte';
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
-  import type { Collection, CollectionFields } from '../lib/catalogue.js';
+  import type { Collection } from '../lib/catalogue.js';
   import { GROUPS } from '../lib/routes.js';
 
   /**
@@ -21,7 +35,9 @@
    * (FR-CO-30): its name, description, intro in Markdown (FR-CO-41), Owner Unit, who sees it and its icon. Empty, it makes a new
    * Collection (FR-CO-12). The Owner Unit is one of the Groups whoever edits is in, by name only, with the way to Groups;
    * a User who may make a Collection for any Group chooses from every Group (FR-CO-15, FR-CO-35, `collections.make`,
-   * DEC-UX-200). Dissolving is at the bottom, only for an empty Collection (FR-CO-10).
+   * DEC-UX-200). Dissolving is at the bottom, only for an empty Collection (FR-CO-10). Once Clearance started for the
+   * Collection, private or public is no field here: a line says its Clearances decide, with the way to Who sees it, and
+   * saving sends no visibility (FR-CO-48, DEC-PL-14); before it starts, the field says when it goes (DEC-PL-35).
    */
   let {
     collection,
@@ -32,6 +48,7 @@
     onsave,
     oncancel,
     ondissolve,
+    clearance,
   }: {
     collection?: Collection;
     /** The Groups to choose the Owner Unit from: undefined while they come, null when they did not. */
@@ -42,9 +59,11 @@
     own?: readonly string[];
     /** How many Resources it holds, withdrawn ones included. */
     held?: number;
-    onsave: (fields: CollectionFields) => Promise<Saved>;
+    onsave: (fields: FormFields) => Promise<Saved>;
     oncancel: () => void;
     ondissolve?: () => void;
+    /** Clearance for it, where the User may manage its Clearances; left out where that is not known (OP-UX-175). */
+    clearance?: ClearanceOf;
   } = $props();
 
   // The form starts from the Collection as it is, once; what the User types is theirs after that.
@@ -97,7 +116,8 @@
       return;
     }
     saving = true;
-    const outcome = await onsave({ name: name.trim(), description: description.trim(), icon, ownerUnit, visibility, intro: intro.trim() });
+    const fields: FormFields = { name: name.trim(), description: description.trim(), icon, ownerUnit, intro: intro.trim() };
+    const outcome = await onsave(clearance?.started ? fields : { ...fields, visibility });
     saving = false;
     if (outcome === 'nameTaken') {
       taken = name.trim();
@@ -138,6 +158,13 @@
           <span class="explain">{#each ownerHint as part, index (index)}{#if 'name' in part}<a class="text-link" href={GROUPS}>{part.name}</a>{:else}{part.text}{/if}{/each}</span>
         {/if}
       </Field>
+      {#if clearance?.started && start}
+        <!-- Its Clearances decide who sees it: no field, a line with the way to Who sees it (FR-CO-48, OP-UX-175). -->
+        <Field label={t('collection.field.visibility')} group>
+          <p class="who"><Icon name="shield-check" /><span>{t('collection.whoSees.line', { count: clearance.clearances, collection: start.name })}</span></p>
+          <a class="text-link who-link" href={clearance.whoSees}>{t('clearance.title', { collection: start.name })}<Icon name="arrow-right" /></a>
+        </Field>
+      {:else}
       <Field label={t('collection.field.visibility')} group>
         <Segmented
           options={[
@@ -148,7 +175,9 @@
           label={t('collection.field.visibility')}
         />
         <span class="explain">{visibility === 'public' ? t('collection.visibility.public') : t('collection.visibility.private', { owner })}</span>
+        {#if clearance && start}<span class="explain">{t('collection.whoSees.untilStart', { collection: start.name })}</span>{/if}
       </Field>
+      {/if}
     </div>
     <div class="sub">
       <Field label={t('icon.label')} group problem={tried ? problems.icon : undefined}>
@@ -174,6 +203,9 @@
   .sub { border-radius: var(--radius-md); padding: 16px 18px; background: var(--surface-sub); min-width: 0; }
   .explain { display: block; margin-top: 6px; font-size: var(--text-meta); color: var(--text-muted); line-height: 1.5; }
   .text-link { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+  .who { display: flex; gap: 8px; align-items: flex-start; margin: 2px 0 6px; font-size: var(--text-small); color: var(--text-secondary); line-height: 1.5; }
+  .who :global(.icon) { flex: none; margin-top: 2px; font-size: 17px; }
+  .who-link { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-small); color: var(--text-secondary); }
   .failed { margin: 0 0 10px; font-size: var(--text-small); color: var(--signal-urgent); }
   .dissolve { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 16px; border-radius: var(--radius-callout); background: var(--surface-sub); }
   .trash { display: inline-flex; font-size: 22px; color: var(--text-secondary); }

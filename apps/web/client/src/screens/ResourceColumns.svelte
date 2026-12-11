@@ -34,6 +34,9 @@
    * word for a field the Resource stands on; a Hidden Field greyed. Above the table, how many fields colleagues see,
    * the filter All, Visible and Hidden, and Show all and Hide all. Hiding a field a Lens or a query of a colleague reads,
    * or a Key Field, asks first in a row under it (FR-RC-58, FR-RC-60). A colleague sees none of it.
+   *
+   * For whoever may change the Clearances of its Collection, `labelling` adds "Classifications" with the shield next to
+   * Edit, the way to the tab Columns in the mode of its Owner, a Classification per field (FR-PL-32, OP-UX-176).
    */
   let {
     resource,
@@ -43,6 +46,8 @@
     onrelate,
     reporting,
     visibility,
+    labelling,
+    collectionName = '',
   }: {
     resource: ResourceDetail;
     canEdit: boolean;
@@ -54,6 +59,10 @@
     onrelate: () => void;
     /** Hiding and showing fields for colleagues, for who may (`canHideFields`); left out, Columns shows none of it. */
     visibility?: Visibility;
+    /** Where the Classification of each field is given, for whoever may change the Clearances of its Collection. */
+    labelling?: string;
+    /** The name of its Collection, for what "Classifications" says on hover. */
+    collectionName?: string;
   } = $props();
 
   const details = $derived(resource.details);
@@ -291,6 +300,7 @@
   <div class="top">
     <p class="meta">{t('resource.columns.text')}</p>
     {#if relate}<button type="button" class="edit" title={t('resource.editRelations.title')} onclick={onrelate}><Icon name="graph-fill" />{t('resource.editRelations')}</button>{/if}
+    {#if labelling}<a class="edit" href={labelling} title={t('resource.classifications.title', { collection: collectionName })}><Icon name="shield-check-fill" />{t('resource.classifications')}</a>{/if}
     {#if editable}<button type="button" class="edit" onclick={start}><Icon name="pencil-simple-fill" />{t('resource.edit')}</button>{/if}
   </div>
   {#if visibility}

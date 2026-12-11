@@ -184,3 +184,17 @@ describe('Hidden Fields on Columns (FR-RC-55, FR-RC-58, FR-RC-60, DEC-UX-432)', 
     expect((await screen.findByRole('alert')).textContent).toBe('The fields could not be changed; try again.');
   });
 });
+
+describe('The way to the Classifications on Columns (FR-PL-32, OP-UX-176)', () => {
+  it('leads whoever may manage the Clearances of its Collection to the Owner\'s mode, next to Edit', () => {
+    render(ResourceColumns, { resource: weekly(), canEdit: true, relate: false, onsave: async () => true, onrelate: () => {}, labelling: '/resources/r-weekly/classifications', collectionName: 'Credit leads' });
+    const way = screen.getByRole('link', { name: 'Classifications' });
+    expect(way.getAttribute('href')).toBe('/resources/r-weekly/classifications');
+    expect(way.getAttribute('title')).toContain('Credit leads');
+  });
+
+  it('shows no such way to a colleague', () => {
+    columns();
+    expect(screen.queryByRole('link', { name: 'Classifications' })).toBeNull();
+  });
+});

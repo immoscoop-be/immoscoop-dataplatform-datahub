@@ -14,18 +14,19 @@
   import Chip from '@datahub/ui/primitives/Chip.svelte';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
   import { NotFound as Missing, Refused } from '../lib/api.js';
-  import type { Catalogue, Collection, CollectionFields, CollectionItem, CollectionResource, LogEntry, Resource } from '../lib/catalogue.js';
+  import type { Catalogue, Collection, CollectionItem, CollectionResource, LogEntry, Resource } from '../lib/catalogue.js';
+  import { notOfferedYet } from '../lib/clearance.js';
   import type { requestOf } from '../lib/grain.js';
   import type { Identity } from '../lib/identity.js';
   import type { Registry } from '../lib/registry.js';
   import type { LensItem } from '../lib/query.js';
   import type { Mover } from '../lib/dragging.svelte.js';
   import { contents } from '../lib/folders.js';
-  import { collectionPath, groupPath, newLensForPath, resourcePath } from '../lib/routes.js';
+  import { clearancePath, collectionPath, groupPath, newLensForPath, resourcePath, whoSeesPath } from '../lib/routes.js';
   import { command, place, useScreenCommands } from '../lib/commands.svelte.js';
   import type { QuickRow } from '../lib/quick.js';
   import AddResources from './AddResources.svelte';
-  import CollectionForm, { type Saved } from './CollectionForm.svelte';
+  import CollectionForm, { type ClearanceOf, type FormFields, type Saved } from './CollectionForm.svelte';
   import ContentsTable from './ContentsTable.svelte';
   import NotFound from './NotFound.svelte';
 
@@ -37,6 +38,12 @@
    * for a Data Admin with `resources.assign`, Resources, in a sheet (DEC-UX-310, DEC-UX-313, FR-PL-14). Its history is
    * no part of the page: the quick window opens it in a sheet (DEC-UX-312). Without an ID, it is an empty Collection
    * being made (FR-CO-12).
+   *
+   * Whoever may manage its Clearances (`clearances.manage`, DEC-PL-27) finds the way to Who sees it in the place of
+   * private or public, with how many Clearances it has and a dot while a field is not offered yet, and its commands in
+   * the quick window; once Clearance started, Edit more no longer makes it private or public (FR-CO-47, FR-CO-48,
+   * DEC-UX-437). A colleague sees what they saw before: whether Clearance started is known only from Who sees it, which
+   * answers whoever may manage it alone (OP-UX-175).
    */
   let {
     id,
@@ -54,6 +61,7 @@
     onmove,
     listed,
     messages,
+    managesClearances = () => false,
   }: {
     id: string | undefined;
     /** Its Lenses the User sees; undefined while query has not told them. */
@@ -79,6 +87,8 @@
     listed?: Collection | undefined;
     /** "Messages" with their number, which opens the slide-in (FR-CV-07); left out while they are read. */
     messages?: { count: number | null; href: string };
+    /** Whether the User may manage the Clearances of a Collection of this Owner Unit (`clearances.manage`, DEC-PL-27). */
+    managesClearances?: (ownerUnitId: string) => boolean;
   } = $props();
 
   /** The Collection: undefined while it comes, null when it does not exist or may not be seen. */
@@ -93,6 +103,12 @@
   /** What was typed in place before "Edit more", which the form starts from (DEC-UX-309). */
   let typed: { name: string; description: string } | undefined = $state();
   let head: InPlaceHead | undefined = $state();
+  /**
+   * Clearance for it, read from Who sees it where the User may manage its Clearances: when it started, how many it has
+   * and how many fields wait for a Classification; null where it could not be read, undefined while it comes or is not
+   * the User's to know (FR-CO-47).
+   */
+  let cleared: { startedAt: string | null; clearances: number; waiting: number } | null | undefined = $state();
   /** The Groups to choose its Owner Unit from, by name (DEC-UX-200). */
   let groups: readonly { id: string; name: string }[] | null | undefined = $state();
 
@@ -116,11 +132,30 @@
 
   $effect(() => {
     const wanted = id;
-    [collection, resources, log, editing, adding, making, history, typed] = [undefined, undefined, undefined, wanted === undefined, false, false, false, undefined];
+    [collection, resources, log, editing, adding, making, history, typed, cleared] = [undefined, undefined, undefined, wanted === undefined, false, false, false, undefined, undefined];
     if (wanted) {
       load(wanted);
     }
   });
+  /** Whether the User may manage its Clearances, once it is read. */
+  const manages = $derived(collection ? managesClearances(collection.ownerUnit.id) : false);
+  /** The Collection whose Clearance the head shows, for whoever may manage it. */
+  const clearanceFor = $derived(collection && manages ? collection.id : undefined);
+  // Clearance for it, read once per Collection for whoever may manage its Clearances (FR-CO-47).
+  $effect(() => {
+    const wanted = clearanceFor;
+    if (!wanted) return;
+    catalogue.clearanceState(wanted).then(
+      (state) => {
+        if (wanted === id) cleared = { startedAt: state.collection.startedAt, clearances: state.clearances.length, waiting: notOfferedYet(state).length };
+      },
+      () => {
+        if (wanted === id) cleared = null;
+      },
+    );
+  });
+  /** What Edit more knows of Clearance: only where it was read (FR-CO-48). */
+  const clearanceOf = $derived(collection && cleared ? ({ started: cleared.startedAt !== null, clearances: cleared.clearances, whoSees: whoSeesPath(collection.id) } satisfies ClearanceOf) : undefined);
   // The Groups to choose an Owner Unit from, read when editing starts: those the User is in, or every Group
   // (TR-CO-03, FR-CO-35).
   $effect(() => {
@@ -132,10 +167,10 @@
     }
   });
 
-  async function save(fields: CollectionFields): Promise<Saved> {
+  async function save(fields: FormFields): Promise<Saved> {
     try {
       if (!collection) {
-        const created = await catalogue.createCollection(fields);
+        const created = await catalogue.createCollection({ ...fields, visibility: fields.visibility ?? 'private' });
         await onchanged();
         go(collectionPath(created.id));
         return 'saved';
@@ -274,14 +309,40 @@
     if (!shown) return null;
     const rows: QuickRow[] = [];
     if (shown.canManage && !editing) {
+      // Once Clearance started, Edit more no longer says who sees it (FR-CO-48).
+      const started = { cleared: cleared?.startedAt ? 'yes' : 'no' };
       rows.push(command('collection:rename', 'pencil-simple', t('quick.collection.rename'), () => head?.edit(), { meta: t('quick.collection.rename.meta'), words: t('quick.collection.rename.words') }));
-      rows.push(command('collection:edit', 'pencil-simple-fill', t('quick.collection.edit'), () => more({ name: shown.name, description: shown.description }), { meta: t('quick.collection.edit.meta'), words: t('quick.collection.edit.words') }));
+      rows.push(command('collection:edit', 'pencil-simple-fill', t('quick.collection.edit'), () => more({ name: shown.name, description: shown.description }), { meta: t('quick.collection.edit.meta', started), words: t('quick.collection.edit.words', started) }));
     }
     if (assigns) rows.push(command('collection:add', 'plus-circle-fill', t('collection.addResources'), () => (adding = true), { meta: t('quick.collection.add.meta'), words: t('quick.collection.add.words') }));
     if (shown.canManage && !editing) {
       rows.push(command('collection:folder', 'folder-simple-plus-fill', t('folder.new'), () => (making = true), { meta: t('quick.collection.folder.meta'), words: t('quick.folder.words') }));
       rows.push(place('collection:lens', 'aperture', t('quick.collection.lens'), () => go(newLensForPath(shown.id)), { meta: t('quick.collection.lens.meta'), words: t('quick.collection.lens.words') }));
       rows.push(command('collection:intro', 'text-align-left', t('collection.intro.edit'), () => void editIntro(), { words: t('quick.collection.intro.words') }));
+    }
+    // Who sees it and each of its tabs, with the shield, for whoever may manage its Clearances (DEC-UX-437, DEC-UX-440).
+    if (manages) {
+      const count = cleared?.clearances;
+      const waiting = cleared?.waiting ?? 0;
+      rows.push(
+        place('collection:whoSees', 'shield-check', t('clearance.title', { collection: shown.name }), () => go(whoSeesPath(shown.id)), {
+          ...(count === undefined ? {} : { meta: t('quick.collection.whoSees.meta', { count }) }),
+          words: t('quick.collection.whoSees.words'),
+        }),
+      );
+      rows.push(
+        place('collection:newClearance', 'shield-check', t('clearance.new'), () => go(clearancePath(shown.id, 'new')), {
+          meta: t('quick.collection.newClearance.meta', { collection: shown.name }),
+          words: t('quick.collection.newClearance.words'),
+        }),
+      );
+      rows.push(
+        place('collection:classifications', 'shield-check', t('resource.classifications'), () => go(whoSeesPath(shown.id, 'classifications')), {
+          meta: waiting > 0 ? `${t('quick.collection.classifications.meta')} · ${t('clearance.notOffered.count', { count: waiting })}` : t('quick.collection.classifications.meta'),
+          words: t('quick.collection.classifications.words'),
+        }),
+      );
+      rows.push(place('collection:test', 'shield-check', t('quick.collection.test'), () => go(whoSeesPath(shown.id, 'test')), { meta: t('quick.collection.test.meta'), words: t('quick.collection.test.words') }));
     }
     rows.push(command('collection:history', 'clock-counter-clockwise', t('quick.collection.history'), () => (history = true), { meta: t('quick.collection.history.meta'), words: t('quick.collection.history.words') }));
     if (messages) {
@@ -309,6 +370,7 @@
         {groups}
         {anyOwnerUnit}
         held={shown.resources.length}
+        clearance={clearanceOf}
         onsave={save}
         oncancel={() => ([editing, typed] = [false, undefined])}
         ondissolve={dissolve}
@@ -340,9 +402,33 @@
     <div class="status-row">
       <!-- Its Owner Unit is a Group, which opens on Groups (FR-UM-18). -->
       <a class="owner" href={groupPath(shown.ownerUnit.id)}><Chip><Icon name="users-three-fill" />{t('collection.owner', { owner: shown.ownerUnit.name })}</Chip></a>
-      <Chip>
-        <Icon name={shown.visibility === 'public' ? 'globe-simple-fill' : 'lock-simple-fill'} />{t(shown.visibility === 'public' ? 'collections.public' : 'collections.private')}
-      </Chip>
+      {#if manages && cleared}
+        <!-- The way to Who sees it, in the place of private or public, with the shield (FR-CO-47, DEC-UX-437, DEC-UX-440):
+             how many Clearances once it started, a dot while a field is not offered yet (DEC-UX-439); before the start,
+             private or public, as before (DEC-PL-35). -->
+        <a
+          class="owner who-sees"
+          href={whoSeesPath(shown.id)}
+          title={t(cleared.startedAt ? 'collection.whoSees.title' : 'collection.whoSees.notStarted', { collection: shown.name })}
+        >
+          <Chip
+            ><Icon name="shield-check" />{t('collection.whoSees')}<span class="sep" aria-hidden="true">·</span>{cleared.startedAt
+              ? t('collection.whoSees.count', { count: cleared.clearances })
+              : t('collection.whoSees.asBefore', { visibility: shown.visibility })}{#if cleared.waiting > 0}<span
+                class="dot"
+                role="img"
+                aria-label={t('clearance.notOffered.count', { count: cleared.waiting })}
+                title={t('clearance.notOffered.count', { count: cleared.waiting })}
+              ></span>{/if}</Chip
+          >
+        </a>
+      {:else if !manages || cleared === null}
+        <!-- Whoever may not manage its Clearances sees private or public as before: whether Clearance started is not
+             theirs to read yet (OP-UX-175). -->
+        <Chip>
+          <Icon name={shown.visibility === 'public' ? 'globe-simple-fill' : 'lock-simple-fill'} />{t(shown.visibility === 'public' ? 'collections.public' : 'collections.private')}
+        </Chip>
+      {/if}
     </div>
     <!-- The intro its Owner Unit writes, in Markdown, under the head; without one, nothing shows (DEC-UX-158). It is
          changed with Edit more or from the quick window (OP-UX-116). -->
@@ -416,6 +502,8 @@
   .owner { display: inline-flex; color: inherit; text-decoration: none; border-radius: var(--radius-pill); }
   .owner:hover :global(.chip) { color: var(--text-primary); }
   .owner:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .who-sees .sep { color: var(--text-muted); }
+  .who-sees .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--signal-warn); flex: none; }
   .attention { margin-top: 16px; border-radius: var(--radius-lg); padding: 14px 18px; }
   .label { font-size: var(--text-meta); color: var(--text-muted); margin: 0 0 8px; }
   .line { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: var(--text-small); }

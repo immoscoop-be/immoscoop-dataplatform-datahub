@@ -233,9 +233,12 @@
    */
   /**
    * The tab Columns in the mode of its Owner, labelling each field with a Classification (FR-PL-32, DEC-UX-442): opened
-   * by its address only while Clearance ships dark, for whoever may manage the Clearances of its Collection.
+   * with "Classifications" on the tab Columns or from the quick window, for whoever may manage the Clearances of its
+   * Collection (OP-UX-176); the tab Columns brings back the tab as it is.
    */
   let labelling = $state(false);
+  /** Whether the User may manage the Clearances of its Collection, and so give each field its Classification (DEC-PL-27). */
+  const labels = $derived(collection !== undefined && mayManageClearances(permissions, collection.ownerUnit.id, groups));
   function goTo(spot: ResourceSpot | undefined) {
     labelling = spot === 'classifications';
     if (spot === 'eda' && !explores && !edaUnknown) {
@@ -601,6 +604,13 @@
     if (relates && goneText) rows.push(command('resource:gone', 'warning-circle-fill', t('resource.gone.choose'), () => (relating = 'fields'), { meta: goneText, words: t('quick.resource.relations.words') }));
     if (relates && missingText) rows.push(command('resource:complete', 'list-checks', t('resource.incomplete.complete'), () => (relating = 'type'), { meta: missingText, words: t('quick.resource.relations.words') }));
     if (tab === 'columns' && (assigns || describes('entityMapping')) && resource.collectionId !== null) rows.push(command('resource:relations', 'graph-fill', t('resource.editRelations'), () => (relating = assigns && resource.details.modelType ? 'grain' : 'type'), { meta: t('resource.editRelations.title'), words: t('quick.resource.relations.words') }));
+    if (labels && !(tab === 'columns' && labelling))
+      rows.push(
+        place('resource:classifications', 'shield-check', t('resource.classifications'), () => go(resourcePath(resource.id, 'classifications')), {
+          meta: t('quick.resource.classifications.meta'),
+          words: t('quick.resource.classifications.words'),
+        }),
+      );
     for (const one of tabs) if (one.id !== tab) rows.push(view(`resource:tab:${one.id}`, TAB_ICONS[one.id] ?? 'list-numbers', t(one.label), () => (tab = one.id), { words: t('quick.tab.words') }));
     if (collection) {
       const into = collection;
@@ -784,7 +794,7 @@
       eda={ladder}
       bind:part
     />
-  {:else if tab === 'columns' && labelling && collection && go && mayManageClearances(permissions, collection.ownerUnit.id, groups)}
+  {:else if tab === 'columns' && labelling && collection && go && labels}
     <FieldLabelling {resource} {collection} {catalogue} {go} />
   {:else if tab === 'columns'}
     <ResourceColumns
@@ -795,6 +805,8 @@
       onsave={saveFields}
       onrelate={() => (relating = assigns && resource.details.modelType ? 'grain' : 'type')}
       {visibility}
+      labelling={labels ? resourcePath(resource.id, 'classifications') : undefined}
+      collectionName={collection?.name ?? ''}
     />
   {:else if tab === 'eda' && explore && explores}
     <EdaV2Tab
