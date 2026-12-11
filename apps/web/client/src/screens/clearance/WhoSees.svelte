@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Holder } from '@datahub/contracts/clearance';
+  import Callout from '@datahub/ui/containers/Callout.svelte';
   import Tabs from '@datahub/ui/containers/Tabs.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -22,7 +23,8 @@
   /**
    * Who sees a Collection (FR-PL-25, DEC-UX-437): a governed secondary page, for whoever may manage its Clearances
    * (DEC-PL-27). Its tabs Clearances, Classifications and Test; a Clearance or a Classification opens inside its tab
-   * (DEC-UX-438), and a change to a Clearance not saved yet shows in Test (DEC-PL-29). It ships dark: reached by its address only, as the way in from the head of a Collection is still to
+   * (DEC-UX-438), and a change to a Clearance not saved yet shows in Test (DEC-PL-29). While Clearance has not started
+   * for the Collection, a notice says it works as before (DEC-PL-35). It ships dark: reached by its address only, as the way in from the head of a Collection is still to
    * draw (OP-UX-175). Movements waits for a route of its own (FR-PL-30).
    */
   let {
@@ -113,6 +115,8 @@
   const collectionName = $derived(sees?.collection.name ?? collection?.name ?? '');
   const ownerUnitName = $derived(collection?.ownerUnit.name ?? names[holderKey({ group: sees?.collection.ownerUnitId ?? '' })]?.name ?? '');
   const waiting = $derived(sees ? notOfferedYet(sees).length : 0);
+  /** The Resources whose fields are not confirmed yet, while Clearance has not started (DEC-PL-35). */
+  const unconfirmed = $derived(sees ? sees.resources.filter((one) => one.confirmed === null).length : 0);
   const nameOf = (resourceId: string) => sees?.resources.find((one) => one.id === resourceId)?.displayName ?? resourceId;
 </script>
 
@@ -136,6 +140,12 @@
   {:else if problem === 'failed'}
     <p class="meta problem" role="alert">{t('clearance.failed')}</p>
   {:else if sees}
+    {#if sees.collection.startedAt === null}
+      <!-- Until every Resource is confirmed, the Collection works as before (DEC-PL-35). -->
+      <Callout icon="hourglass-medium-fill">
+        {t('clearance.notStarted', { collection: collectionName, ownerUnit: ownerUnitName, visibility: sees.collection.visibility, waiting: unconfirmed })}
+      </Callout>
+    {/if}
     <Tabs
       label={t('clearance.title', { collection: collectionName })}
       current={tab}

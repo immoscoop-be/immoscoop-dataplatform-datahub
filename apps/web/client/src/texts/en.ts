@@ -3816,6 +3816,7 @@ export default {
   'clearance.list.note': "An application sees nothing of {collection} unless a Clearance here names it. What it gives is written by Data Hub from the lines; the line under a name is its Owner's.",
   'clearance.first': 'Nobody but {ownerUnit} and the Data Team sees {collection} yet. A Clearance opens it to colleagues; it reaches a Resource once that is published.',
   'clearance.first.make': 'Make the first Clearance',
+  'clearance.notStarted': 'Clearance has not started for {collection} yet: it works as before, {visibility, select, public {every colleague sees it} other {only {ownerUnit} and the Data Team see it}}, every field as it is. Its Clearances take effect once the fields of every Resource are confirmed; {waiting, plural, =0 {none waits} one {# Resource waits} other {# Resources wait}}.',
   'clearance.column.heldBy': 'Held by',
   'clearance.column.gives': 'What it gives',
   'clearance.column.lines': 'Lines',

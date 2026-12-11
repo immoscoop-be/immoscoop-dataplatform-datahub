@@ -3815,6 +3815,7 @@ export default {
   'clearance.list.note': 'Een applicatie ziet niets van {collection} tenzij een Clearance hier haar noemt. Wat ze geeft, schrijft Data Hub uit de lijnen; de regel onder een naam is van haar Owner.',
   'clearance.first': "Niemand behalve {ownerUnit} en het Data Team ziet {collection} al. Een Clearance opent ze voor collega's; ze bereikt een Resource zodra die gepubliceerd is.",
   'clearance.first.make': 'Maak de eerste Clearance',
+  'clearance.notStarted': "Clearance is nog niet gestart voor {collection}: ze werkt zoals voordien, {visibility, select, public {elke collega ziet ze} other {enkel {ownerUnit} en het Data Team zien ze}}, elk veld zoals het is. Haar Clearances werken zodra de velden van elke Resource bevestigd zijn; {waiting, plural, =0 {er wacht er geen} one {# Resource wacht} other {# Resources wachten}}.",
   'clearance.column.heldBy': 'In handen van',
   'clearance.column.gives': 'Wat ze geeft',
   'clearance.column.lines': 'Lijnen',

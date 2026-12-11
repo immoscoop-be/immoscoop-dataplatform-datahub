@@ -1,5 +1,5 @@
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { Refused } from '../../lib/api.js';
 import type { Catalogue } from '../../lib/catalogue.js';
@@ -53,6 +53,15 @@ describe('Who sees a Collection (FR-PL-25)', () => {
     expect(await within(table).findByText('Credit team')).toBeTruthy();
     expect(within(table).getByText('People')).toBeTruthy();
     expect(within(table).getByText('Applications')).toBeTruthy();
+  });
+
+  it('says the Collection works as before while Clearance has not started for it, and nothing once it did (DEC-PL-35)', async () => {
+    setup('clearances');
+    expect(await screen.findByText(/^Clearance has not started for Credit leads yet: it works as before, only Credit team and the Data Team see it, every field as it is\..*1 Resource waits\.$/)).toBeTruthy();
+    cleanup();
+    setup('clearances', async () => ({ ...creditLeads(), collection: { ...creditLeads().collection, startedAt: '2026-12-11T09:00:00Z' } }));
+    expect(await screen.findByRole('heading', { name: 'Who sees Credit leads' })).toBeTruthy();
+    expect(screen.queryByText(/Clearance has not started/)).toBeNull();
   });
 
   it('says so to whoever may not manage its Clearances', async () => {
