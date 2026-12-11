@@ -301,6 +301,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (!current.canManage) {
       return reply.code(403).send(forbidden('collections.manage', 'You may not change this Collection.'));
     }
+    // Once Clearance started, its Clearances say whether it is public: a Clearance held by All Users (DEC-PL-14).
+    if (fields.visibility !== undefined && fields.visibility !== current.visibility && current.clearanceStartedAt !== null) {
+      return reply.code(409).send({
+        error: 'clearance_started',
+        message: 'Clearance started for this Collection: its Clearances say who sees it. It is public while a Clearance is held by All Users; change that on Who sees.',
+      });
+    }
     const { ownerUnit, ...rest } = fields;
     const changes: CollectionChanges = { ...rest };
     if (ownerUnit !== undefined && ownerUnit !== current.ownerUnit.id) {

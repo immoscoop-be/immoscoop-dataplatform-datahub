@@ -236,6 +236,46 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
     expect((await clearances.state(open.collection.id))?.clearances.map((one) => one.name)).toEqual(['owner', 'datateam', 'sales']);
   });
 
+  it('keeps private and public in step with the Clearances once Clearance started, and logs it (DEC-PL-14)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id'] });
+    const visibility = async () => (await database.db.selectFrom('collections').select('visibility').where('id', '=', collection.id).executeTakeFirstOrThrow()).visibility;
+    const changes = async () =>
+      (await database.db.selectFrom('collectionLog').select(['params', 'actorId']).where('collectionId', '=', collection.id).where('logId', '=', 'COL-004').orderBy('id').execute()).map((entry) => [
+        entry.params.visibility,
+        entry.params.actor,
+      ]);
+    // Before the start, a Clearance held by All Users changes nothing yet: the Collection works as before.
+    const everyone = await clearances.create(collection.id, { name: 'everyone', forApplications: false, description: '', holders: [{ allUsers: true }], lines: [VIEW_EVERYTHING] }, owner);
+    if (everyone.outcome !== 'done') throw new Error('not made');
+    expect(await visibility()).toBe('private');
+    // The start: All Users hold a Clearance, so it is public, by Data Hub.
+    expect(await clearances.confirm(ids[0] ?? '', owner)).toMatchObject({ started: true });
+    expect(await visibility()).toBe('public');
+    // Its holders a Group instead: private; All Users again: public; deleted: private, each in the name of who did it.
+    await clearances.change(collection.id, everyone.clearance.id, { holders: [{ group: 'g-sales' }] }, owner);
+    expect(await visibility()).toBe('private');
+    await clearances.change(collection.id, everyone.clearance.id, { description: 'Everyone.' }, owner);
+    await clearances.change(collection.id, everyone.clearance.id, { holders: [{ group: 'g-sales' }, { allUsers: true }] }, owner);
+    expect(await visibility()).toBe('public');
+    await clearances.remove(collection.id, everyone.clearance.id, owner);
+    expect(await visibility()).toBe('private');
+    // A Clearance for applications never makes it public.
+    await clearances.create(collection.id, { name: 'crm', forApplications: true, description: '', holders: [{ application: 'crm' }], lines: [VIEW_EVERYTHING] }, owner);
+    expect(await visibility()).toBe('private');
+    expect(await changes()).toEqual([
+      ['public', 'Data Hub'],
+      ['private', 'Olivia'],
+      ['public', 'Olivia'],
+      ['private', 'Olivia'],
+    ]);
+
+    // A public Collection whose Owner made a Clearance of their own for a Group before the start is private from then on.
+    const shared = await collectionWith('public', { name: 'leads', columns: ['lead_id'] });
+    await clearances.create(shared.collection.id, { name: 'sales', forApplications: false, description: '', holders: [{ group: 'g-sales' }], lines: [VIEW_EVERYTHING] }, owner);
+    await clearances.confirm(shared.ids[0] ?? '', owner);
+    expect((await database.db.selectFrom('collections').select('visibility').where('id', '=', shared.collection.id).executeTakeFirstOrThrow()).visibility).toBe('private');
+  });
+
   it('tests what someone sees, also with a change not saved yet (FR-PL-29, DEC-PL-29)', async () => {
     const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email'] });
     await clearances.confirm(ids[0] ?? '', owner);

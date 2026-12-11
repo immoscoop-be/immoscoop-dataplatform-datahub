@@ -54,7 +54,10 @@ export interface Collection {
   /** Null only for an icon a later version of Phosphor no longer has. */
   icon: CollectionIcon | null;
   ownerUnit: Group;
+  /** Private or public; once Clearance started for it, its Clearances say which, never a choice of its own (DEC-PL-14). */
   visibility: CollectionVisibility;
+  /** When Clearance started for it; null while it works as before, until its first Resource is confirmed (DEC-PL-25, DEC-PL-35). */
+  clearanceStartedAt: Date | null;
   createdAt: Date;
   /** The name of whoever created it. */
   createdBy: string;
@@ -270,6 +273,7 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
       icon: isCollectionIcon(row.icon) ? row.icon : null,
       ownerUnit: { id: row.ownerUnitId, email: row.ownerUnitEmail, name: row.ownerUnitName },
       visibility: row.visibility,
+      clearanceStartedAt: row.clearanceStartedAt,
       createdAt: row.createdAt,
       createdBy: row.createdByName,
       canManage: canManage(row, viewer),

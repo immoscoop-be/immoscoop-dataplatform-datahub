@@ -2646,6 +2646,16 @@ describe.skipIf(!url)('the routes of Collections', () => {
     expect((await an('DELETE', `/collections/${id}/classifications/common`)).statusCode).toBe(409);
     expect((await an('DELETE', `/collections/${id}/classifications/contact-details`)).statusCode).toBe(200);
 
+    // Until Clearance starts, private and public are chosen as before; from then on, its Clearances say which (DEC-PL-14).
+    expect((await an('GET', `/collections/${id}`)).json().clearanceStartedAt).toBeNull();
+    expect((await an('PATCH', `/collections/${id}`, { visibility: 'public' })).json().visibility).toBe('public');
+    await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', id).execute();
+    const refusedVisibility = await an('PATCH', `/collections/${id}`, { visibility: 'private' });
+    expect(refusedVisibility.statusCode).toBe(409);
+    expect(refusedVisibility.json()).toMatchObject({ error: 'clearance_started', message: expect.stringContaining('All Users') });
+    // The same value, as a form that sends every field, changes nothing and passes.
+    expect((await an('PATCH', `/collections/${id}`, { visibility: 'public', description: 'Clearance, started.' })).json()).toMatchObject({ visibility: 'public', description: 'Clearance, started.' });
+
     const nowhere = '00000000-0000-4000-8000-000000000000';
     expect((await an('PUT', `/resources/${nowhere}/classifications`, { labels: [{ field: 'email', classification: null }] })).statusCode).toBe(404);
     expect((await an('PUT', `/resources/${nowhere}/classifications`, { labels: [] })).statusCode).toBe(400);

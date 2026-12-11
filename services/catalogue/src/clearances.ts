@@ -421,6 +421,21 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       .executeTakeFirst();
   }
 
+  /**
+   * Private and public follow the Clearances once Clearance started for a Collection (DEC-PL-14): public while a
+   * Clearance for people is held by All Users, else private, so that what lists and finds a Collection keeps working.
+   * A change goes into its Log as a change of private or public always did (`COL-004`).
+   */
+  async function followVisibility(trx: Database, collection: { id: string; visibility: string; clearanceStartedAt: Date | null }, viewer: Viewer | null) {
+    if (collection.clearanceStartedAt === null) return;
+    const rows = await clearanceRows(trx, collection.id);
+    const allUsers = rows.some((row) => !row.forApplications && row.automatic === null && row.holders.some((holder) => 'allUsers' in holder));
+    const visibility = allUsers ? 'public' : 'private';
+    if (visibility === collection.visibility) return;
+    await trx.updateTable('collections').set({ visibility }).where('id', '=', collection.id).execute();
+    await log(trx, collection.id, 'COL-004', { visibility }, viewer);
+  }
+
   const holdersProblem = (holders: readonly Holder[], forApplications: boolean): string | null =>
     holders.some((holder) => ('application' in holder) !== forApplications)
       ? forApplications
@@ -473,6 +488,8 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
         .execute();
       await log(trx, collectionId, 'COL-016', { clearance: fullName(collection.name, name) }, null);
     }
+    // Its own Clearances say who sees it from now on, also whether it is public (DEC-PL-14).
+    await followVisibility(trx, { ...collection, clearanceStartedAt: new Date() }, null);
     return true;
   }
 
@@ -524,6 +541,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
           .returningAll()
           .executeTakeFirstOrThrow();
         await log(trx, collectionId, 'COL-016', { clearance: fullName(collection.name, input.name) }, viewer);
+        await followVisibility(trx, collection, viewer);
         return { outcome: 'done', clearance: viewOf(row, collection, facts) };
       });
     },
@@ -575,6 +593,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
         if (change.holders !== undefined && JSON.stringify(change.holders) !== JSON.stringify(row.holders)) await log(trx, collectionId, 'COL-018', { clearance: was }, viewer);
         if (change.description !== undefined && change.description !== row.description) await log(trx, collectionId, 'COL-020', { clearance: was }, viewer);
         if (change.name !== undefined && change.name !== row.name) await log(trx, collectionId, 'COL-019', { clearance: was, to: fullName(collection.name, change.name) }, viewer);
+        if (change.holders !== undefined) await followVisibility(trx, collection, viewer);
         return { outcome: 'done', clearance: viewOf(updated, collection, facts) };
       });
     },
@@ -589,6 +608,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
         if (row.automatic) return { outcome: 'locked', message: `.${row.automatic} is never deleted.` };
         const deleted = await trx.updateTable('clearances').set({ deletedAt: new Date(), updatedByName: viewer.name, updatedAt: new Date() }).where('id', '=', clearanceId).returningAll().executeTakeFirstOrThrow();
         await log(trx, collectionId, 'COL-021', { clearance: fullName(collection.name, row.name) }, viewer);
+        await followVisibility(trx, collection, viewer);
         return { outcome: 'done', clearance: viewOf(deleted, collection, await factsFor(trx, collectionId)) };
       });
     },
