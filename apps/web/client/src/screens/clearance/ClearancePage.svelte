@@ -30,6 +30,7 @@
   import { filterFieldsOf } from '../../lib/notes.js';
   import { clearancePath, whoSeesPath } from '../../lib/routes.js';
   import { type HolderInfo, holderIcon, holderKey, holderMeta, holderName } from './holders.js';
+  import ClearanceHistory from './ClearanceHistory.svelte';
   import LineCard from './LineCard.svelte';
   import LinePick, { type PickItem } from './LinePick.svelte';
 
@@ -39,7 +40,7 @@
    * governed edit bar says what saving changes, with Test, which shows it before it is saved (DEC-UX-440, DEC-PL-29);
    * opening personal data to All Users or to an application asks first, and the Data Team is told (FR-PL-27). `.owner`
    * keeps its name and holders, `.datateam` is read-only. A new Clearance starts from the whole company, one Group or
-   * nothing (FR-PL-28). Its History from the Log and Movements wait for routes that read them.
+   * nothing (FR-PL-28). Its History comes from the Log (DEC-PL-35).
    */
   let {
     sees,
@@ -57,7 +58,7 @@
     sees: ClearanceState;
     /** The Clearance by its ID; none for a new one. */
     clearanceId: string | undefined;
-    catalogue: Pick<Catalogue, 'createClearance' | 'changeClearance' | 'removeClearance' | 'resource'>;
+    catalogue: Pick<Catalogue, 'createClearance' | 'changeClearance' | 'removeClearance' | 'resource' | 'clearanceHistory'>;
     names: Readonly<Record<string, HolderInfo>>;
     ownerUnitName: string;
     /** The Groups of the User, to hold a Clearance or to start one from (FR-PL-28). */
@@ -74,6 +75,13 @@
   const clearance = $derived(clearanceId === undefined ? undefined : sees.clearances.find((one) => one.id === clearanceId));
   const prefix = $derived(`${collectionSlug(sees.collection.name)}.`);
   const nameOf = (id: string) => sees.resources.find((one) => one.id === id)?.displayName ?? id;
+  /** Its History, read again each time the Clearance is read again, as after a save. */
+  const loadHistory = $derived.by(() => {
+    if (!clearance) return undefined;
+    const of = { clearance: clearance.id };
+    return () => catalogue.clearanceHistory(sees.collection.id, of);
+  });
+  let historyCount: number | undefined = $state();
   const datateam = $derived(clearance?.automatic === 'datateam');
   const owner = $derived(clearance?.automatic === 'owner');
 
@@ -459,6 +467,7 @@
     <nav class="parts" aria-label={clearance.fullName}>
       <a href="#lines"><Icon name="list-checks" />{t('clearance.column.lines')}<span class="count">{lines.length}</span></a>
       <a href="#holders"><Icon name="users-three-fill" />{t('clearance.holders')}<span class="count">{holders.length}</span></a>
+      <a href="#history"><Icon name="clock-counter-clockwise" />{t('clearance.history')}{#if historyCount !== undefined}<span class="count">{historyCount}</span>{/if}</a>
       {#if !clearance.automatic}<a href="#danger"><Icon name="warning-octagon" />{t('clearance.danger')}</a>{/if}
     </nav>
 
@@ -539,6 +548,12 @@
             <Button type="submit" variant="outline" disabled={!application.trim()}><Icon name="plus" />{t('clearance.holder.application.add')}</Button>
           </form>
         {/if}
+      </section>
+
+      <section id="history">
+        <h3>{t('clearance.history')}</h3>
+        <p class="meta">{t('clearance.history.lead')}</p>
+        {#if loadHistory}<ClearanceHistory load={loadHistory} oncount={(count) => (historyCount = count)} />{/if}
       </section>
 
       {#if !clearance.automatic}

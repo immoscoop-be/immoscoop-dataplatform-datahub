@@ -18,6 +18,7 @@ function setup(name: string | undefined) {
     changeClassification: vi.fn(async () => sees.classifications[2]!),
     removeClassification: vi.fn(async () => undefined),
     labelFields: vi.fn(async () => ({ resource: sees.resources[0]!, started: false })),
+    clearanceHistory: vi.fn(async () => (name === 'common' ? [] : [{ logId: 'COL-022', params: { classification: 'credit-leads.customer-email', actor: 'Sam Example' }, at: '2026-10-02T10:00:00Z' }])),
   };
   const go = vi.fn();
   const onsaved = vi.fn(async () => undefined);
@@ -36,6 +37,18 @@ describe('one Classification (FR-PL-31)', () => {
       expect(catalogue.createClassification).toHaveBeenCalledWith('c-credit', { name: 'customer-phone', description: '', personal: true, mask: 'everything', hash: 'own' }),
     );
     expect(go).toHaveBeenCalledWith('/collections/c-credit/clearance/classifications/customer-phone');
+  });
+
+  it('shows its History from the Log, and says so when the Log holds nothing on it yet (DEC-PL-35)', async () => {
+    const { catalogue } = setup('customer-email');
+    const history = screen.getByRole('heading', { name: 'History' }).closest('section') as HTMLElement;
+    expect((await within(history).findByRole('listitem')).textContent).toMatch(/^2 Oct.*Classification credit-leads\.customer-email made by Sam Example$/);
+    expect(catalogue.clearanceHistory).toHaveBeenCalledWith('c-credit', { classification: 'customer-email' });
+  });
+
+  it('says a fixed Classification has no change in the Log yet', async () => {
+    setup('common');
+    expect(await screen.findByText('Data Hub made it with the Collection; the Log holds no change to it yet.')).toBeTruthy();
   });
 
   it('refuses a name that is not one before sending it', async () => {

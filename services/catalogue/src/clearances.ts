@@ -181,6 +181,16 @@ export interface TestResult {
   }[];
 }
 
+/** One entry of the Log of a Collection about one Clearance or one Classification (DEC-PL-35). */
+export interface HistoryEntry {
+  logId: string;
+  params: Record<string, string>;
+  at: Date;
+}
+
+/** Whose History: one Clearance by its ID, or one Classification by its own name. */
+export type HistoryOf = { clearance: string } | { classification: string };
+
 export interface Clearances {
   /** The Clearances, Classifications and labelled fields of a Collection; undefined when it does not exist. */
   state(collectionId: string): Promise<ClearanceState | undefined>;
@@ -200,12 +210,30 @@ export interface Clearances {
   sight(resourceId: string, runner: Runner): Promise<Sight | undefined>;
   /** The Collection a Resource that is not withdrawn sits in; undefined when it has none. */
   collectionOfResource(resourceId: string): Promise<string | undefined>;
+  /**
+   * The History of one Clearance or one Classification, newest first: the entries of the Log of its Collection about
+   * it, under every name it had, back to when it was made, with the start of Clearance (DEC-PL-35). Undefined when it
+   * does not exist.
+   */
+  history(collectionId: string, of: HistoryOf): Promise<HistoryEntry[] | undefined>;
 }
 
 /** The fields a Resource stands on, for labelling: never Not Offered (DEC-RC-47). */
 export type LockedFields = (resourceId: string) => Promise<Map<string, LockReason[]>>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The Log IDs of a History, by what it is about (DEC-PL-35): made, renamed and deleted, the other changes, and the start
+ * of Clearance, which is when a Clearance or a Classification begins to count.
+ */
+const HISTORY = {
+  clearance: { made: 'COL-016', renamed: 'COL-019', deleted: 'COL-021', ids: ['COL-016', 'COL-017', 'COL-018', 'COL-019', 'COL-020', 'COL-021', 'COL-026'] },
+  classification: { made: 'COL-022', renamed: 'COL-024', deleted: 'COL-025', ids: ['COL-022', 'COL-023', 'COL-024', 'COL-025', 'COL-026'] },
+} as const;
+
+/** The own name in a full name, whatever the Collection was called then: `credit-leads.sales-be` gives `sales-be`. */
+const ownName = (full: string | undefined): string => (full === undefined ? '' : full.slice(full.lastIndexOf('.') + 1));
 const FIXED = new Set<string>([COMMON, PERSONAL_DATA]);
 
 /** Whether a line names a Classification among its field items. */
@@ -819,6 +847,45 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       if (!UUID.test(resourceId)) return undefined;
       const row = await db.selectFrom('resources').select('collectionId').where('id', '=', resourceId).where('withdrawnAt', 'is', null).executeTakeFirst();
       return row?.collectionId ?? undefined;
+    },
+
+    async history(collectionId, of) {
+      if (!UUID.test(collectionId)) return undefined;
+      const about = 'clearance' in of ? 'clearance' : 'classification';
+      let current: { name: string } | undefined;
+      if ('clearance' in of) {
+        if (!UUID.test(of.clearance)) return undefined;
+        current = await db.selectFrom('clearances').select('name').where('id', '=', of.clearance).where('collectionId', '=', collectionId).where('deletedAt', 'is', null).executeTakeFirst();
+      } else {
+        current = await db.selectFrom('classifications').select('name').where('collectionId', '=', collectionId).where('name', '=', of.classification).executeTakeFirst();
+      }
+      if (!current) return undefined;
+      const kind = HISTORY[about];
+      const rows = await db
+        .selectFrom('collectionLog')
+        .select(['logId', 'params', 'at'])
+        .where('collectionId', '=', collectionId)
+        .where('logId', 'in', [...kind.ids])
+        .orderBy('id', 'desc')
+        .execute();
+      // Back in time from its name now: a rename to that name gives the name it had before; the entry that made it,
+      // or one that deleted an earlier one by the same name, is where its History begins.
+      const entries: HistoryEntry[] = [];
+      let name = current.name;
+      for (const row of rows) {
+        if (row.logId === 'COL-026') {
+          entries.push(row);
+        } else if (row.logId === kind.renamed) {
+          if (ownName(row.params.to) !== name) continue;
+          entries.push(row);
+          name = ownName(row.params[about]);
+        } else if (ownName(row.params[about]) === name) {
+          if (row.logId === kind.deleted) break;
+          entries.push(row);
+          if (row.logId === kind.made) break;
+        }
+      }
+      return entries;
     },
   };
 

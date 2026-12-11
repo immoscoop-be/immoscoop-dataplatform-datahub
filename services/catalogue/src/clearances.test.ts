@@ -176,6 +176,48 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
     expect(await log(collection.id)).toEqual(expect.arrayContaining(['COL-022', 'COL-024', 'COL-017', 'COL-025']));
   });
 
+  it('gives the History of one Clearance and one Classification under every name they had (DEC-PL-35)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'phone'] });
+    const base = { forApplications: false, description: '', holders: [{ group: 'g-sales' }], lines: [VIEW_EVERYTHING] };
+    // An earlier sales-be, deleted: not part of the History of the one made later by that name.
+    const earlier = await clearances.create(collection.id, { ...base, name: 'sales-be' }, owner);
+    if (earlier.outcome !== 'done') throw new Error('not made');
+    await clearances.remove(collection.id, earlier.clearance.id, owner);
+    const made = await clearances.create(collection.id, { ...base, name: 'sales' }, owner);
+    if (made.outcome !== 'done') throw new Error('not made');
+    await clearances.change(collection.id, made.clearance.id, { name: 'sales-be', holders: [{ group: 'g-sales-be' }] }, owner);
+    await clearances.change(collection.id, made.clearance.id, { description: 'Sales, Belgium.' }, owner);
+    await clearances.createClassification(collection.id, { name: 'contact', description: '', personal: true, mask: 'lastTwo', hash: 'own' }, owner);
+    await clearances.changeClassification(collection.id, 'contact', { name: 'contact-details', mask: 'everything' }, owner);
+    await clearances.label(ids[0] ?? '', [{ field: 'lead_id', classification: 'common' }, { field: 'phone', classification: 'contact-details' }], owner);
+    await clearances.confirm(ids[0] ?? '', owner);
+
+    const history = await clearances.history(collection.id, { clearance: made.clearance.id });
+    const prefix = made.clearance.fullName.slice(0, made.clearance.fullName.lastIndexOf('.') + 1);
+    expect(history?.map((entry) => [entry.logId, entry.params.clearance ?? null, entry.params.to ?? null, entry.params.actor])).toEqual([
+      ['COL-026', null, null, 'Olivia'],
+      ['COL-020', `${prefix}sales-be`, null, 'Olivia'],
+      ['COL-019', `${prefix}sales`, `${prefix}sales-be`, 'Olivia'],
+      ['COL-018', `${prefix}sales`, null, 'Olivia'],
+      ['COL-016', `${prefix}sales`, null, 'Olivia'],
+    ]);
+    expect((await clearances.history(collection.id, { classification: 'contact-details' }))?.map((entry) => [entry.logId, entry.params.classification])).toEqual([
+      ['COL-026', undefined],
+      ['COL-023', `${prefix}contact-details`],
+      ['COL-024', `${prefix}contact`],
+      ['COL-022', `${prefix}contact`],
+    ]);
+    // .owner was made by Data Hub without an entry; the fixed pair the same.
+    const ownerId = (await clearances.state(collection.id))?.clearances.find((one) => one.automatic === 'owner')?.id ?? '';
+    expect((await clearances.history(collection.id, { clearance: ownerId }))?.map((entry) => entry.logId)).toEqual(['COL-026']);
+    expect((await clearances.history(collection.id, { classification: 'common' }))?.map((entry) => entry.logId)).toEqual(['COL-026']);
+    // What is deleted or does not exist has no History.
+    expect(await clearances.history(collection.id, { clearance: earlier.clearance.id })).toBeUndefined();
+    expect(await clearances.history(collection.id, { classification: 'contact' })).toBeUndefined();
+    expect(await clearances.history(collection.id, { clearance: 'not-a-uuid' })).toBeUndefined();
+    expect(await clearances.history('not-a-uuid', { classification: 'common' })).toBeUndefined();
+  });
+
   it('labels fields, but never makes a field the Resource stands on Not Offered (FR-PL-32, DEC-RC-47)', async () => {
     const { ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'notes'] });
     const leads = ids[0] ?? '';

@@ -583,6 +583,11 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     async confirmFields(id: string): Promise<{ resource: ResourceLabels; started: boolean }> {
       return (await (await call(`${resource(id)}/classifications/confirm`, { method: 'POST' })).json()) as { resource: ResourceLabels; started: boolean };
     },
+    /** The History of one Clearance, or of one Classification by its name, from the Log of the Collection (DEC-PL-35). */
+    async clearanceHistory(id: string, of: { clearance: string } | { classification: string }): Promise<LogEntry[]> {
+      const path = 'clearance' in of ? `clearances/${encodeURIComponent(of.clearance)}` : `classifications/${encodeURIComponent(of.classification)}`;
+      return ((await (await call(`${collection(id)}/${path}/history`)).json()) as { entries: LogEntry[] }).entries;
+    },
     /** What someone sees of a Collection, with a change to one Clearance not saved yet (FR-PL-29). */
     async testClearance(id: string, runner: TestRunner, changed?: { id: string; holders?: unknown; lines?: unknown }): Promise<TestResult> {
       return (await (await call(`${collection(id)}/clearance/test`, { method: 'POST', body: changed ? { runner, changed } : { runner } })).json()) as TestResult;

@@ -22,6 +22,10 @@ function setup(clearanceId: string | undefined, unsaved?: Unsaved) {
     resource: vi.fn(async () => {
       throw new Error('not here');
     }),
+    clearanceHistory: vi.fn(async () => [
+      { logId: 'COL-020', params: { clearance: 'credit-leads.company', actor: 'Sam Example' }, at: '2026-10-14T10:00:00Z' },
+      { logId: 'COL-016', params: { clearance: 'credit-leads.company', actor: 'Sam Example' }, at: '2026-10-02T10:00:00Z' },
+    ]),
   };
   const go = vi.fn();
   const onunsaved = vi.fn();
@@ -52,6 +56,18 @@ describe('one Clearance (FR-PL-26, FR-PL-27, DEC-UX-441)', () => {
     expect(screen.getByText('Every common field')).toBeTruthy();
     expect(screen.getByText('a row filter needs one Resource')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Change not saved yet' })).toBeNull();
+  });
+
+  it('shows its History from the Log, newest first (DEC-PL-35)', async () => {
+    const { catalogue } = setup('cl-company');
+    const history = screen.getByRole('heading', { name: 'History' }).closest('section') as HTMLElement;
+    const rows = await within(history).findAllByRole('listitem');
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^14 Oct.*Description of Clearance credit-leads\.company changed by Sam Example$/),
+      expect.stringMatching(/^2 Oct.*Clearance credit-leads\.company made by Sam Example$/),
+    ]);
+    expect(catalogue.clearanceHistory).toHaveBeenCalledWith('c-credit', { clearance: 'cl-company' });
+    expect(screen.getByRole('link', { name: /^History/ }).textContent).toMatch(/2$/);
   });
 
   it('marks a change in the governed edit bar, and asks before personal data opens to All Users', async () => {

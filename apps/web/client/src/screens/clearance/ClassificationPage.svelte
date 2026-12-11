@@ -12,13 +12,14 @@
   import type { Catalogue } from '../../lib/catalogue.js';
   import { type ClassificationView, type ClearanceState, formWord, lineWords, linesNaming, MASK_EXAMPLES, maskWord } from '../../lib/clearance.js';
   import { classificationPath, clearancePath, clearanceTestPath, resourcePath, whoSeesPath } from '../../lib/routes.js';
+  import ClearanceHistory from './ClearanceHistory.svelte';
 
   /**
    * One Classification of a Collection, inside the tab Classifications (FR-PL-31, DEC-UX-438): its fields per
    * Resource, each moved to another Classification; whether it is personal data, its mask pattern with an example and
    * its hash, own or linkable; the lines that name it and what they give; and its Danger zone, once it is empty. `common`
    * and `personal-data` are fixed: never renamed or deleted, and their personal data never changes (DEC-PL-19). A new
-   * one starts empty. Its history from the Log waits for a route that reads it.
+   * one starts empty. Its History comes from the Log (DEC-PL-35).
    */
   let {
     sees,
@@ -30,7 +31,7 @@
     sees: ClearanceState;
     /** The Classification by its name; none for a new one. */
     name: string | undefined;
-    catalogue: Pick<Catalogue, 'createClassification' | 'changeClassification' | 'removeClassification' | 'labelFields'>;
+    catalogue: Pick<Catalogue, 'createClassification' | 'changeClassification' | 'removeClassification' | 'labelFields' | 'clearanceHistory'>;
     go: (path: string) => void;
     onsaved: () => Promise<void> | void;
   } = $props();
@@ -38,6 +39,13 @@
   const classification = $derived(name === undefined ? undefined : sees.classifications.find((one) => one.name === name));
   const prefix = $derived(`${collectionSlug(sees.collection.name)}.`);
   const nameOf = (id: string) => sees.resources.find((one) => one.id === id)?.displayName ?? id;
+  /** Its History, read again each time the Classification is read again, as after a change. */
+  const loadHistory = $derived.by(() => {
+    if (!classification) return undefined;
+    const of = { classification: classification.name };
+    return () => catalogue.clearanceHistory(sees.collection.id, of);
+  });
+  let historyCount: number | undefined = $state();
 
   // A new one, or its name and description while they are changed.
   let draftName = $state('');
@@ -249,6 +257,7 @@
       <a href="#fields"><Icon name="list-bullets" />{t('classification.column.fields')}<span class="count">{classification.fields}</span></a>
       <a href="#mask"><Icon name="asterisk" />{t('classification.maskAndHash')}</a>
       <a href="#named"><Icon name="shield-check" />{t('classification.column.namedIn')}<span class="count">{naming.length}</span></a>
+      <a href="#history"><Icon name="clock-counter-clockwise" />{t('clearance.history')}{#if historyCount !== undefined}<span class="count">{historyCount}</span>{/if}</a>
       {#if !classification.fixed}<a href="#danger"><Icon name="warning-octagon" />{t('classification.danger')}</a>{/if}
     </nav>
 
@@ -328,6 +337,12 @@
         {:else}
           <p class="meta empty"><Icon name="lock-simple" />{t('classification.namedIn.empty')}</p>
         {/if}
+      </section>
+
+      <section id="history">
+        <h3>{t('clearance.history')}</h3>
+        <p class="meta">{t('clearance.history.lead')}</p>
+        {#if loadHistory}<ClearanceHistory load={loadHistory} oncount={(count) => (historyCount = count)} />{/if}
       </section>
 
       {#if !classification.fixed}

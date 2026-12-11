@@ -11,8 +11,9 @@ import {
   type Runner,
 } from '@datahub/contracts/clearance';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { ClassificationChange, ClassificationOutcome, ClearanceChange, ClearanceOutcome, Clearances, Label, LabelOutcome, NewClassification } from './clearances.js';
+import type { ClassificationChange, ClassificationOutcome, ClearanceChange, ClearanceOutcome, Clearances, HistoryEntry, Label, LabelOutcome, NewClassification } from './clearances.js';
 import type { Collection, Collections } from './collections.js';
+import { logText } from './log.js';
 import { forbidden, reaches, type Viewer } from './viewer.js';
 
 export interface ClearanceRouteOptions {
@@ -26,6 +27,9 @@ const NO_RESOURCE = { error: 'not_found', message: 'No such Resource in a Collec
 const MANAGE_ONLY = forbidden('clearances.manage', 'Only who may manage the Clearances of this Collection changes who sees it.');
 
 type Input = Record<string, unknown>;
+
+/** A Log Entry as the routes give it: its Log ID and parameters, with its text in English (FR-SR-12). */
+const withText = (entry: HistoryEntry) => ({ logId: entry.logId, text: logText(entry.logId, entry.params), params: entry.params, at: entry.at });
 const isObject = (value: unknown): value is Input => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 function extra(input: Input, allowed: readonly string[]): string | null {
@@ -280,6 +284,19 @@ export async function clearanceRoutes(app: FastifyInstance, options: ClearanceRo
   app.delete<{ Params: { id: string; name: string } }>('/collections/:id/classifications/:name', async (request, reply) => {
     if (!(await managed(request, reply, request.params.id))) return reply;
     return classificationAnswer(reply, await clearances.removeClassification(request.params.id, request.params.name, viewer(request)));
+  });
+
+  // The History of one Clearance or one Classification, from the Log of the Collection (DEC-PL-35).
+  app.get<{ Params: { id: string; clearance: string } }>('/collections/:id/clearances/:clearance/history', async (request, reply) => {
+    if (!(await managed(request, reply, request.params.id))) return reply;
+    const entries = await clearances.history(request.params.id, { clearance: request.params.clearance });
+    return entries ? { entries: entries.map(withText) } : reply.code(404).send({ error: 'not_found', message: 'No such Clearance in this Collection.' });
+  });
+
+  app.get<{ Params: { id: string; name: string } }>('/collections/:id/classifications/:name/history', async (request, reply) => {
+    if (!(await managed(request, reply, request.params.id))) return reply;
+    const entries = await clearances.history(request.params.id, { classification: request.params.name });
+    return entries ? { entries: entries.map(withText) } : reply.code(404).send({ error: 'not_found', message: 'No such Classification in this Collection.' });
   });
 
   // What someone sees of the Collection, also with a change not saved yet (FR-PL-29).

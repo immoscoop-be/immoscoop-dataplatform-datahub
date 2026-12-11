@@ -2631,6 +2631,18 @@ describe.skipIf(!url)('the routes of Collections', () => {
     expect((await an('PATCH', `/collections/${id}/clearances/${clearanceId}`, { name: 'sales-be' })).json().clearance.fullName).toBe('who-sees.sales-be');
     expect((await an('PATCH', `/collections/${id}/clearances/${clearanceId}`, {})).statusCode).toBe(400);
 
+    // Its History, from the Log, under every name it had (DEC-PL-35).
+    const history = await an('GET', `/collections/${id}/clearances/${clearanceId}/history`);
+    expect(history.statusCode).toBe(200);
+    expect(history.json().entries.map((entry: { logId: string; text: string }) => [entry.logId, entry.text])).toEqual([
+      ['COL-019', 'Clearance who-sees.sales renamed to who-sees.sales-be by An'],
+      ['COL-016', 'Clearance who-sees.sales made by An'],
+    ]);
+    expect((await lu('GET', `/collections/${id}/clearances/${clearanceId}/history`)).statusCode).toBe(403);
+    expect((await an('GET', `/collections/${id}/clearances/00000000-0000-4000-8000-000000000000/history`)).statusCode).toBe(404);
+    expect((await an('GET', `/collections/${id}/classifications/common/history`)).json()).toEqual({ entries: [] });
+    expect((await an('GET', `/collections/${id}/classifications/nothing/history`)).statusCode).toBe(404);
+
     const tested = await an('POST', `/collections/${id}/clearance/test`, { runner: { groups: [SALES.id] } });
     expect(tested.statusCode).toBe(200);
     expect(tested.json()).toEqual({ resources: [] });
