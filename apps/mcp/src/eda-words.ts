@@ -220,21 +220,24 @@ function disguisedSentence(results: readonly ResultView[]): string {
 /** The calmest block it gives, the smallest, of the rows (DEC-ED-81). */
 const smallestOf = (result: VolumeResult) => [...result.units].sort((a, b) => a.days - b.days)[0];
 
-/** A week or a month Volume over time counts per, as one that is complete (DEC-ED-120). */
-type Period = 'week' | 'month';
+/** The step Volume over time counts per: a day, or a week or a month as one that is complete (DEC-ED-120). */
+type Period = 'day' | 'week' | 'month';
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 
 /** A month by its name and year, such as `Jul 2025`. */
 const monthName = (start: string) => new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${start.slice(0, 10)}T00:00:00Z`));
 
-/** A period of a week or a month by its name: `the week of 21 Jul 2025`, or `Jul 2025`. */
-const periodWords = (unit: Period, start: string) => (unit === 'week' ? `the week of ${periodDay(start)}` : monthName(start));
+/** A period by its name: `8 Sept 2025`, `the week of 21 Jul 2025`, or `Jul 2025`. */
+const periodWords = (unit: Period, start: string) => (unit === 'day' ? periodDay(start) : unit === 'week' ? `the week of ${periodDay(start)}` : monthName(start));
 
-/** A strange case of weeks or months by its periods: `the week of 26 Oct 2026`, `the 2 weeks from 21 Jul 2025 to 28 Jul 2025`. */
+/**
+ * A strange case by its periods: `8 Sept 2025`, `the 3 days from 8 Sept 2025 to 10 Sept 2025`, `the week of 26 Oct 2026`,
+ * `the 2 weeks from 21 Jul 2025 to 28 Jul 2025`.
+ */
 function caseName(unit: Period, one: StrangeCase): string {
   if (one.from === one.until) return periodWords(unit, one.from);
-  const from = unit === 'week' ? periodDay(one.from) : monthName(one.from);
-  const until = unit === 'week' ? periodDay(one.until) : monthName(one.until);
+  const from = unit === 'month' ? monthName(one.from) : periodDay(one.from);
+  const until = unit === 'month' ? monthName(one.until) : periodDay(one.until);
   return `the ${number(one.days)} ${unit}s from ${from} to ${until}`;
 }
 
@@ -242,14 +245,14 @@ function caseName(unit: Period, one: StrangeCase): string {
 const caseRows = (one: StrangeCase) => (one.kind === 'none' ? 'without rows' : `${one.kind}, with ${many(one.rows, 'row', 'rows')}`);
 
 /**
- * The volume of a date counted per week or per month in sentences (DEC-ED-120): why it is counted per period, its periods
- * and those without rows, how many rows a period usually has, and its strange cases with the most strange, as the page of
- * the EDA says them.
+ * The volume of a date in sentences, as the page of the EDA says them: per week or per month why it is counted per period
+ * (DEC-ED-120); its periods and those without rows, how many rows a period usually has, and its strange cases with the
+ * most strange, per day too (DEC-ED-126 (2)).
  */
 function periodSentence(result: VolumeV2, unit: Period): string {
   const parts: string[] = [];
   const step = result.stepFound;
-  if (step) {
+  if (step && unit !== 'day') {
     const on = unit === 'week' ? `a ${WEEKDAYS[(step.weekday ?? 1) - 1]}` : 'the 1st of a month';
     const share =
       step.onStep === step.days
@@ -278,11 +281,11 @@ function periodSentence(result: VolumeV2, unit: Period): string {
 }
 
 /**
- * The volume of one date in a sentence: its empty periods, its average, and a dip worth a look; counted per week or per
- * month, its step, periods, usual rows and strange cases (DEC-ED-120).
+ * The volume of one date in a sentence: its periods, usual rows and strange cases, and counted per week or per month its
+ * step (DEC-ED-120, DEC-ED-126 (2)); for a result made before edaV2, its empty periods, its average, and a dip worth a look.
  */
 export function volumeSentence(result: VolumeResult): string {
-  if (result.unit !== 'day' && isVolumeV2(result)) return periodSentence(result, result.unit);
+  if (isVolumeV2(result)) return periodSentence(result, result.unit);
   const smallest = smallestOf(result);
   const unit = result.unit;
   const first = result.periods[0]?.start;

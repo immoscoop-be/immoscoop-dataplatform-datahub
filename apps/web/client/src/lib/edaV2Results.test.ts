@@ -175,11 +175,18 @@ describe('the chart of Volume over time per week or per month (DEC-ED-120, DEC-E
     expect(lastDayOf({ ...PER_WEEK, today: '2026-12-31' })).toBe('2026-12-09');
   });
 
-  it('selects whole periods by their first days, and zooms in on a case with at least 7 periods on either side', () => {
+  it('selects whole periods up to the day before the next, and zooms in on a case with at least 7 periods on either side', () => {
     const blocks = drawnBlocks(PER_WEEK, 1);
     const selection = volumeSelection(PER_WEEK, blocks, msOf('2026-10-30'), msOf('2026-11-06'));
-    expect(selection).toMatchObject({ from: '2026-10-29', to: '2026-11-05', unit: 'week', count: 2, rows: 30, current: false });
-    expect(volumeSelection(PER_WEEK, blocks, msOf('2026-12-04'), msOf('2026-12-05'))).toMatchObject({ from: '2026-12-03', to: '2026-12-03', count: 1, current: true });
+    expect(selection).toMatchObject({ from: '2026-10-29', to: '2026-11-11', unit: 'week', count: 2, rows: 30, current: false });
+    // Its query counts the rows the chart shows, a row off the step in its last week included (DEC-ED-126 (1)).
+    expect(selectionOf('created_at', selection!)).toEqual({ where: [{ kind: 'range', field: 'created_at', from: '2026-10-29', before: '2026-11-12' }] });
+    expect(volumeSelection(PER_WEEK, blocks, msOf('2026-12-04'), msOf('2026-12-05'))).toMatchObject({ from: '2026-12-03', to: '2026-12-09', count: 1, current: true });
+    // Back from Query, a selection from its first day to the day after its last selects the same periods again.
+    expect(volumeSelection(PER_WEEK, blocks, msOf('2026-10-29'), msOf('2026-11-12'))).toMatchObject({ from: '2026-10-29', to: '2026-11-11', count: 2 });
+    // Months up to the last day of the last.
+    const months: VolumeV2 = { ...PER_WEEK, unit: 'month', periods: [{ start: '2026-10-01', rows: 5 }, { start: '2026-11-01', rows: 7 }, { start: '2026-12-01', rows: 2 }] };
+    expect(volumeSelection(months, drawnBlocks(months, 1), msOf('2026-10-02'), msOf('2026-11-02'))).toMatchObject({ from: '2026-10-01', to: '2026-11-30', count: 2, rows: 12, current: false });
     expect(caseWindow(PER_WEEK.strange[0]!, '2026-10-01', '2026-12-03', 'week')).toEqual({ from: '2026-10-01', to: '2026-12-03' });
     expect(caseWindow({ ...PER_WEEK.strange[0]!, from: '2025-07-21', until: '2025-07-28', days: 2 }, '2020-10-26', '2026-11-02', 'week')).toEqual({ from: '2025-06-02', to: '2025-09-15' });
     // A month case and its months.

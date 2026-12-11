@@ -150,11 +150,8 @@ export function windowDays(blocks: readonly DrawnBlock[], start: number, end: nu
 
 /**
  * A click or a drag on the chart of Volume over time, snapped to the whole blocks it touches (DEC-ED-79). Per week or
- * per month, from the first period to the last, each by its first day, as the drawing reads it (DEC-ED-123).
- *
- * Not decided: its condition on the date ends before the day after the first day of its last period, as the drawing's
- * query reads it, so that a row off the step in that last period, such as a Wednesday in a week counted from its Monday,
- * is left out of its rows and of Zoom into this. Asked of Max.
+ * per month, its periods as a whole (DEC-ED-123, DEC-ED-126 (1)): from the first day of the first up to the day before
+ * the period after the last, so that its query counts the rows the chart shows, a row off the step included.
  */
 export function volumeSelection(result: VolumeV2, blocks: readonly DrawnBlock[], start: number, end: number): ChartSelection | null {
   const hit = blocks.filter((block) => msOf(block.end) > start && msOf(block.start) < end);
@@ -165,8 +162,9 @@ export function volumeSelection(result: VolumeV2, blocks: readonly DrawnBlock[],
   if (!first || !last || lastDay === undefined) return null;
   if (result.unit !== 'day') {
     const unit = result.unit;
-    const to = earlier(lastDay, stepAfter(unit, last.end, -1));
-    const inside = days.filter((one) => one.start >= first.start && one.start <= to);
+    const lastStart = earlier(lastDay, stepAfter(unit, last.end, -1));
+    const to = addDays(stepAfter(unit, lastStart), -1);
+    const inside = days.filter((one) => one.start >= first.start && one.start <= lastStart);
     return {
       from: first.start,
       to,
@@ -174,7 +172,7 @@ export function volumeSelection(result: VolumeV2, blocks: readonly DrawnBlock[],
       unit,
       count: inside.length,
       rows: inside.reduce((sum, one) => sum + one.rows, 0),
-      current: stepAfter(unit, to) > result.today,
+      current: to >= result.today,
     };
   }
   const to = earlier(lastDay, addDays(last.end, -1));

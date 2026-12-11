@@ -330,7 +330,7 @@ describe('Volume over time per week on the page of its cell (DEC-ED-120, DEC-ED-
     ]);
   });
 
-  it('selects whole weeks, read as a condition on the date, and zooms into them per week and per lead source (DEC-ED-123 (5))', async () => {
+  it('selects whole weeks, read as a condition on the date up to the last day of the last, and zooms into them per week and per lead source (DEC-ED-123 (5), DEC-ED-126 (1))', async () => {
     const onzoom = vi.fn();
     render(EdaVolumeV2, { result: PER_WEEK, field: 'week_start', fields: WEEKLY_FIELDS, groups: ['lead_source'], onzoom, digHref: () => '/dig' });
     const chart = await drawn();
@@ -344,20 +344,20 @@ describe('Volume over time per week on the page of its cell (DEC-ED-120, DEC-ED-
       { kind: 'view', from: '2020-10-26', to: '2026-11-08' },
       true,
     );
-    // A drag over parts of two weeks selects both, by their Mondays.
+    // A drag over parts of two weeks selects both, from the Monday of the first to the Sunday of the last.
     chart.handlers.get('brushend')?.({ type: 'brushend', areas: [{ brushType: 'lineX', coordRange: [msOf('2025-07-23'), msOf('2025-07-30')] }] });
     await tick();
     expect(chart.actions.at(-1)).toEqual({ type: 'brush', areas: [{ brushType: 'lineX', xAxisIndex: 0, coordRange: [msOf('2025-07-21'), msOf('2025-08-04')] }] });
     const bar = document.querySelector('.selon');
-    expect(text(bar)).toContain('Selected: the rows where week_start is from 21 Jul 2025 until 28 Jul 2025');
+    expect(text(bar)).toContain('Selected: the rows where week_start is from 21 Jul 2025 until 3 Aug 2025');
     expect(text(bar?.querySelector('.meta') ?? null)).toBe('2 weeks · 0 rows');
-    // A selection without rows keeps Zoom into this, as Volume per day does.
+    // A selection without rows keeps Zoom into this, as Volume per day does; its finding names the weeks by their Mondays.
     const zoom = screen.getByRole('button', { name: 'Zoom into this' });
     expect(zoom.getAttribute('title')).toMatch(/^The rows of what is selected, per week and per lead_source, in the query sheet/);
     await fireEvent.click(zoom);
     expect(onzoom).toHaveBeenLastCalledWith(
-      { label: 'selected, the weeks of 21 and 28 Jul 2025', selection: { where: [{ kind: 'range', field: 'week_start', from: '2025-07-21', before: '2025-07-29' }] }, perGroup: true },
-      { kind: 'sel', from: '2025-07-21', to: '2025-07-28' },
+      { label: 'selected, the weeks of 21 and 28 Jul 2025', selection: { where: [{ kind: 'range', field: 'week_start', from: '2025-07-21', before: '2025-08-04' }] }, perGroup: true },
+      { kind: 'sel', from: '2025-07-21', to: '2025-08-03' },
       true,
     );
     // A click selects the week under it.
