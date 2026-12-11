@@ -129,6 +129,21 @@
   .pane-intro { display: block; margin: 2px 4px 12px; line-height: 1.5; max-width: 820px; }
   .tab-content > div > table, .tab-content .cls-nf table { width: 100%; }
   .proto-switch.look { bottom: 72px; }
+  /* Test of 2026-12-11, at the request of Max: square corners, and a high contrast mode, on a governed page */
+  body[data-test~="square"] .main, body[data-test~="square"] .main *:not(.ov-dot):not(.tone-dot),
+  body[data-test~="square"] .alert-box, body[data-test~="square"] .alert-box * { border-radius: 0 !important; }
+  body[data-test~="square"] .main { --flare-tab: 0px; }
+  body[data-test~="contrast"] .main { --text-secondary: #2E2A26; --text-muted: #4A443E; --tint-hover: #D6D0C8; --tint-active: #6E675F; --hc-line: #34302C;
+    background: #E2DDD6 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  [data-theme="dark"] body[data-test~="contrast"] .main { --text-secondary: #F2EEE9; --text-muted: #D2CBC3; --tint-hover: #3A3530; --tint-active: #A39B92; --hc-line: #EDE9E4;
+    background: #141210 !important; }
+  body[data-test~="contrast"] .main .card, body[data-test~="contrast"] .main .tab-content { box-shadow: 0 0 0 1.5px var(--hc-line); }
+  body[data-test~="contrast"] .main .tab.on { box-shadow: 0 -1.5px 0 var(--hc-line), -1.5px 0 0 var(--hc-line), 1.5px 0 0 var(--hc-line); }
+  body[data-test~="contrast"] .main .status, body[data-test~="contrast"] .main .cl-line, body[data-test~="contrast"] .main .ct-res,
+  body[data-test~="contrast"] .main .cl-hrow, body[data-test~="contrast"] .main .notice, body[data-test~="contrast"] .main .edit-bar { box-shadow: 0 0 0 1px var(--hc-line); }
+  body[data-test~="contrast"] .main .tab:not(.on) { color: var(--text-primary); }
+  body[data-test~="contrast"] .main th { color: var(--text-primary); }
+  body[data-test~="contrast"] .main a.cl-ref, body[data-test~="contrast"] .main .text-link { text-decoration: underline; text-underline-offset: 3px; }
   .cl-ov td { vertical-align: top; }
   .cl-ov tr.row { cursor: pointer; }
   .cl-ov tr.row:hover td { background: var(--tint-hover); }
@@ -590,7 +605,7 @@
 </main>
 </div>
 <div class="proto-switch" data-group="st" role="tablist" aria-label="Prototype: which state"><span class="meta">Prototype</span><button class="seg on" data-target="all" role="tab" aria-selected="true">Credit leads</button><button class="seg" data-target="first" role="tab" aria-selected="false">No Clearances yet</button><button class="seg" data-target="menu" role="tab" aria-selected="false" data-go="tabs:classifications">Label menu open</button></div>
-<div class="proto-switch look" data-group="look" role="tablist" aria-label="Prototype: the governed look"><span class="meta">Look</span><button class="seg" data-target="plain" role="tab" aria-selected="false">As now</button><button class="seg" data-target="shade" role="tab" aria-selected="false">Darker</button><button class="seg on" data-target="seal" role="tab" aria-selected="true">Darker and seal</button><button class="seg" data-target="rule" role="tab" aria-selected="false">Ink line and seal</button></div>
+<div class="proto-switch look" data-group="test" role="tablist" aria-label="Prototype: a test of the governed look"><span class="meta">Test</span><button class="seg on" data-target="none" role="tab" aria-selected="true">Rounded</button><button class="seg" data-target="square" role="tab" aria-selected="false">Square</button><button class="seg" data-target="contrast" role="tab" aria-selected="false">High contrast</button><button class="seg" data-target="both" role="tab" aria-selected="false">Square, high contrast</button></div>
 <script>
   window.QUICK = {
     group: 'Who sees Credit leads',
@@ -603,7 +618,7 @@
       { icon: 'ph ph-user-switch', title: 'Movements in the Groups', meta: 'who joined or left', href: 'clearances.html?tabs=movements', words: 'movements members joined left group' },
     ],
   };
-  document.querySelectorAll('[data-group="look"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.look = b.dataset.target; }));
+  document.querySelectorAll('[data-group="test"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.test = b.dataset.target === 'both' ? 'square contrast' : b.dataset.target; }));
 </script>
 <script src="../../screens/app.js"></script>
 </body>

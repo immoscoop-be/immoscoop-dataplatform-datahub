@@ -20,7 +20,7 @@ Switches of [clearances.html](clearances.html):
 - `?mv=join` and `?mv=leave`: only the members who joined, or who left;
 - `?st=first`: a Collection without Clearances of its own yet; `?st=menu`: the menu that labels a field, open.
 
-Switches of both pages: `?look=plain`, `?look=shade`, `?look=seal` (the default, CL-D49) and `?look=rule`, the variants of the governed look Max chose from.
+Switches of both pages: `?test=square`, `?test=contrast` and `?test=both`, the tests of CL-Q14 on the switch Test, over the governed look of CL-D49. The variants Max chose that look from stay in the address, without a switch: `?look=plain`, `?look=shade` and `?look=rule`.
 
 Switches of [clearance.html](clearance.html):
 - `?cl=sales-be`: a Clearance held by a Group, with a row condition (the default);
@@ -184,6 +184,11 @@ CL-Q1 to CL-Q4 are decided: CL-D34 to CL-D37. CL-Q7, what the test page is, is d
   - **The way in carries the shield:** the link in the head of the Collection (CL-D37), the commands of the quick window and the breadcrumb, so that you know it before you enter.
   - **The moment of change in ink:** the edit bar of a governed page dark, as the seal, with "Save · in the Log with your name"; the page at rest stays calm.
   - **Why you may:** a chip in the status row, "You edit as Owner" or "You edit as Data Admin".
+
+  Max then asked for two tests, drawn on the switch Test of both pages: *"try to remove all the corner radius as a test"* and *"also try a high contrast mode"*.
+  - **Square:** no rounded corner in the frame of the page or anything in it; the rail and the panel keep theirs, so the edge of the governed page shows.
+  - **High contrast:** a solid frame in place of the glass, darker secondary text, an ink line around the card, the active tab, the chips and the lines, links underlined. It also shows in the dark theme, where the darker frame hardly does.
+  - **Both together.**
 
 ## What it changes in the docs
 
