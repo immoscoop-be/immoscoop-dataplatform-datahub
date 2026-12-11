@@ -4152,6 +4152,7 @@ export default {
   'clearance.template.company': 'Het hele bedrijf, wat common is',
   'clearance.template.group': 'Eén Group, wat common is',
   'clearance.template.group.meta': 'een Group die je kiest',
+  'clearance.template.pick': 'Kies waarmee ze begint.',
   'clearance.template.pickGroup': 'Kies een Group',
   'clearance.template.noGroup': 'Je zit nog in geen Group.',
   'clearance.template.empty': 'Leeg',

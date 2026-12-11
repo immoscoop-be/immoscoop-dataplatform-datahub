@@ -4153,6 +4153,7 @@ export default {
   'clearance.template.company': 'The whole company, what is common',
   'clearance.template.group': 'One Group, what is common',
   'clearance.template.group.meta': 'a Group you choose',
+  'clearance.template.pick': 'Choose what it starts from.',
   'clearance.template.pickGroup': 'Choose a Group',
   'clearance.template.noGroup': 'You are in no Group yet.',
   'clearance.template.empty': 'Empty',

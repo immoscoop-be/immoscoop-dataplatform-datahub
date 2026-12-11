@@ -170,6 +170,20 @@ describe('a new Clearance (FR-PL-28)', () => {
     expect(go).toHaveBeenCalledWith('/collections/c-credit/clearance/clearances/cl-new');
   });
 
+  it('picks no template at first: All Users is chosen on purpose, never by default (DEC-PL-16, DEC-PL-31)', async () => {
+    const { catalogue } = setup(undefined);
+    for (const name of [/The whole company, what is common/, /One Group, what is common/, /^Empty/]) {
+      expect((screen.getByRole('radio', { name }) as HTMLInputElement).checked).toBe(false);
+    }
+    await fireEvent.input(screen.getByLabelText('Name, after credit-leads.'), { target: { value: 'company' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Make it' }));
+    expect(await screen.findByText('Choose what it starts from.')).toBeTruthy();
+    expect(catalogue.createClearance).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('radio', { name: /The whole company, what is common/ }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Make it' }));
+    await waitFor(() => expect(catalogue.createClearance).toHaveBeenCalledWith('c-credit', expect.objectContaining({ name: 'company', holders: [{ allUsers: true }] })));
+  });
+
   it('refuses a name that is not one, or that of .owner', async () => {
     const { catalogue } = setup(undefined);
     await fireEvent.input(screen.getByLabelText('Name, after credit-leads.'), { target: { value: 'owner' } });

@@ -40,7 +40,7 @@
    * governed edit bar says what saving changes, with Test, which shows it before it is saved (DEC-UX-440, DEC-PL-29);
    * opening personal data to All Users or to an application asks first, and the Data Team is told (FR-PL-27). `.owner`
    * keeps its name and holders, `.datateam` is read-only. A new Clearance starts from the whole company, one Group or
-   * nothing (FR-PL-28). Its History comes from the Log (DEC-PL-35).
+   * nothing, none of them picked at first (FR-PL-28, DEC-PL-31). Its History comes from the Log (DEC-PL-35).
    */
   let {
     sees,
@@ -113,7 +113,8 @@
   // A new Clearance, or a copy of this one.
   let copying = $state(false);
   let forApplications = $state(false);
-  let template: Template | 'copy' = $state('company');
+  // None is picked at first: All Users is chosen on purpose, never by default (DEC-PL-16, DEC-PL-31).
+  let template: Template | 'copy' | null = $state(null);
   let group = $state('');
 
   /** The fields of a Resource with their types, for the Row filter, read once each. */
@@ -230,6 +231,10 @@
     event.preventDefault();
     if (nameProblem(draftName) || draftName === 'owner' || draftName === 'datateam') {
       problem = nameProblem(draftName) ? t('clearance.name.problem') : t('clearance.nameTaken');
+      return;
+    }
+    if (!copying && !forApplications && template === null) {
+      problem = t('clearance.template.pick');
       return;
     }
     if (template === 'group' && !group) {
