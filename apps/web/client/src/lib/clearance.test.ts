@@ -13,6 +13,8 @@ import {
   labelOf,
   labelTally,
   lineTally,
+  lineWords,
+  linesNaming,
   mayManageClearances,
   notOfferedYet,
   opensPersonalWide,
@@ -90,7 +92,7 @@ describe('the list of Clearances (FR-PL-25)', () => {
     expect(givesOf(clearance({ automatic: 'datateam', lines: [EVERYTHING] }), nameOf)).toBe('View on everything, never capped');
     expect(givesOf(clearance({ lines: [] }), nameOf)).toBe('Nothing yet');
     expect(givesOf(clearance({ lines: [COMMON_GRANT] }), nameOf)).toBe('Every common field');
-    const flanders: Line = { kind: 'grant', resources: { resource: 'r-1' }, rows: [{ field: 'region', operator: 'equals', value: 'Flanders' } as never], fields: { only: [{ classification: 'customer-email' }] }, form: 'view' };
+    const flanders: Line = { kind: 'grant', resources: { resource: 'r-1' }, rows: [{ field: 'region', operator: 'eq', values: ['Flanders'] }], fields: { only: [{ classification: 'customer-email' }] }, form: 'view' };
     expect(givesOf(clearance({ lines: [flanders] }), nameOf)).toBe('Every customer-email field, on some rows, in Credit lead funnel');
     const capped: Line = { kind: 'block', resources: { every: true }, rows: [], fields: { only: [{ personal: true }] }, ceiling: 'masked' };
     const hashed: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ classification: 'customer-email' }] }, form: 'hashed' };
@@ -191,5 +193,22 @@ describe('Test (FR-PL-29)', () => {
       { fields: ['customer_email'], form: 'hashed', by: 'credit-leads.crm-sync' },
       { fields: ['notes'], form: 'none', by: null },
     ]);
+  });
+});
+
+describe('one Classification (FR-PL-31)', () => {
+  it('lists the lines that name it, by its name or as every personal Classification, in a few words', () => {
+    const block: Line = { kind: 'block', resources: { every: true }, rows: [], fields: { only: [{ personal: true }] }, ceiling: 'masked' };
+    const email: Line = { kind: 'grant', resources: { resource: 'r-1' }, rows: [{ field: 'region', operator: 'eq', values: ['Flanders'] }], fields: { only: [{ classification: 'customer-email' }] }, form: 'view' };
+    const clearances = [clearance({ id: 'a', lines: [COMMON_GRANT] }), clearance({ id: 'b', lines: [email, block] })];
+    const named = linesNaming(clearances, { name: 'customer-email', personal: true });
+    expect(named.map((one) => [one.clearance.id, one.personal])).toEqual([
+      ['b', false],
+      ['b', true],
+    ]);
+    expect(linesNaming(clearances, { name: 'common', personal: false }).map((one) => one.clearance.id)).toEqual(['a']);
+    const nameOf = (id: string) => (id === 'r-1' ? 'Credit lead funnel' : id);
+    expect(lineWords(email, nameOf)).toBe('Grant view · Credit lead funnel · on some rows');
+    expect(lineWords(block, nameOf)).toBe('Block at most masked · Every Resource');
   });
 });

@@ -13,6 +13,7 @@
   import { clearancePath, collectionPath, HOME, whoSeesPath, type WhoSeesTab } from '../../lib/routes.js';
   import SecondaryPage from '../../templates/SecondaryPage.svelte';
   import ClassificationList from './ClassificationList.svelte';
+  import ClassificationPage from './ClassificationPage.svelte';
   import ClearanceList from './ClearanceList.svelte';
   import ClearanceTest from './ClearanceTest.svelte';
   import { type HolderInfo, holderKey } from './holders.js';
@@ -153,6 +154,8 @@
       <div class="pane">
         {#if tab === 'clearances'}
           <ClearanceList {sees} {names} {ownerUnitName} {nameOf} {go} />
+        {:else if tab === 'classifications' && (open !== undefined || making)}
+          <ClassificationPage {sees} name={making ? undefined : open} {catalogue} {go} onsaved={reload} />
         {:else if tab === 'classifications'}
           <ClassificationList {sees} {catalogue} {ownerUnitName} {go} onlabelled={reload} />
         {:else}

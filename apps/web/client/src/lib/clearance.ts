@@ -442,3 +442,27 @@ export function groupedForms(fields: TestResult['resources'][number]['fields']):
   }
   return groups;
 }
+
+// ----------------------------------------------------------------------------------------------------------------
+// One Classification
+
+/** A line in a few words, as Named in lists it: "Grant view · Every Resource · on some rows". */
+export function lineWords(line: Line, nameOf: (id: string) => string): string {
+  if (line.kind === 'totals') return [t('clearance.line.totals'), nameOf(line.resource), ...(line.rows.length > 0 ? [t('clearance.line.someRows')] : [])].join(' · ');
+  const verb = line.kind === 'grant' ? t('clearance.line.grant', { form: formWord(line.form) }) : t('clearance.line.block', { form: formWord(line.ceiling) });
+  return [verb, capital(resourcesWords(line.resources, nameOf)), ...(line.rows.length > 0 ? [t('clearance.line.someRows')] : [])].join(' · ');
+}
+
+/** The lines that name a Classification: by its name, or as every personal Classification when it is personal (FR-PL-31). */
+export function linesNaming(clearances: readonly ClearanceView[], classification: Pick<ClassificationView, 'name' | 'personal'>): { clearance: ClearanceView; line: Line; personal: boolean }[] {
+  const found: { clearance: ClearanceView; line: Line; personal: boolean }[] = [];
+  for (const clearance of clearances) {
+    for (const line of clearance.lines) {
+      if (line.kind === 'totals') continue;
+      const items = 'only' in line.fields ? line.fields.only : (line.fields.except ?? []);
+      if (items.some((item) => 'classification' in item && item.classification === classification.name)) found.push({ clearance, line, personal: false });
+      else if (classification.personal && items.some((item) => 'personal' in item)) found.push({ clearance, line, personal: true });
+    }
+  }
+  return found;
+}
