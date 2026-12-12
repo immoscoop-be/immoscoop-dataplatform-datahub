@@ -1693,6 +1693,34 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       expect(fake.runs.some((run) => run.options.labels['datahub-purpose'] === 'eda')).toBe(false);
     });
 
+    it('are run and read only by its Owner Unit and the Data Team, of who holds eda.use (DEC-SR-60, DEC-PL-10)', async () => {
+      const exploring = (permissions: Permissions) => {
+        permissions['eda.use'].on = true;
+      };
+      // Sam, a Business analyst given eda.use, sees Weekly lead volume but is neither in Credit leads nor in the Data Team.
+      const sam = await userOf('120', 'Sam Peeters', 'businessAnalyst', exploring, [AN_UNIT], [WEEKLY.id, SOURCES.id]);
+      const before = fake.runs.length;
+      const refused = await runs(sam, WEEKLY.id, probe(`${grain} -- reads 5000000`));
+      expect(refused.statusCode).toBe(403);
+      // No Permission to renew the token for: no Permission makes them run it (EC-PL-01).
+      expect(refused.json()).toEqual({ error: 'forbidden', message: 'Only its Owner Unit and the Data Team run the EDA-Probes of a Resource, and read its lists in them.' });
+      const origin = { resource: WEEKLY.id, probe: 'grainHolds', field: null, finding: null, ranAt: '2026-12-02T09:30:00.000Z' };
+      const opened = await call(sam, 'POST', `/resources/${WEEKLY.id}/eda/query`, { origin, name: 'Grain holds', question: '', sql: grain });
+      expect(opened.statusCode).toBe(403);
+      expect(fake.runs).toHaveLength(before);
+
+      // In the Owner Unit, the same Sam runs it; out of it again, they no longer read its rows.
+      const inUnit = await userOf('120', 'Sam Peeters', 'businessAnalyst', exploring, [CREDIT_UNIT], [WEEKLY.id, SOURCES.id, DRAFT.id]);
+      const ran = await runs(inUnit, WEEKLY.id, probe(`${grain} -- reads 5000000`));
+      expect(ran.statusCode).toBe(201);
+      expect((await call(inUnit, 'GET', `/runs/${ran.json().runId}/rows`)).statusCode).toBe(200);
+      expect((await call(sam, 'GET', `/runs/${ran.json().runId}/rows`)).statusCode).toBe(403);
+      // A list of Relationships hold too: Lead sources, of Credit leads, they read; Draft leads, of another Owner Unit, not.
+      const matched = (list: QueryResource) => ({ probe: 'relationshipsHold', sql: `select count(*) as rows from \`${WEEKLY.key}\` full join \`${list.key}\` using (lead_source) -- reads 5000000`, resources: [list.id] });
+      expect((await runs(inUnit, WEEKLY.id, matched(SOURCES))).statusCode).toBe(201);
+      expect((await runs(inUnit, WEEKLY.id, matched(DRAFT))).statusCode).toBe(403);
+    });
+
     it('read only the table of their Resource: another Resource or a table outside Data Hub is refused, also for a power user', async () => {
       const els = await explorer();
       const before = fake.runs.length;

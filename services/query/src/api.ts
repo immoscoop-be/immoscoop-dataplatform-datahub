@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ExcelKeyExchanger, ServiceCallerVerifier, TokenVerifier } from '@datahub/auth';
-import { can, ownerUnitOrDataTeam, rangesOf, reach } from '@datahub/contracts';
+import { can, explores, ownerUnitOrDataTeam, rangesOf, reach } from '@datahub/contracts';
 import { kindOf } from '@datahub/contracts/model-types';
 import type { Form } from '@datahub/contracts/clearance';
 import { formOnEveryRow, isPseudoColumn, PSEUDO_COLUMNS, type PseudoColumn, pseudoColumnsOf, type SourceAsk } from '@datahub/contracts/source-cte';
@@ -10,7 +10,7 @@ import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type Finished, typ
 import { missingIn, missingOf } from './broken.js';
 import { asLens, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource } from './catalogue.js';
 import type { Missing, NamedResource, QueryKind } from './database.js';
-import { edaRoutes } from './eda-api.js';
+import { edaRoutes, NOT_EXPLORER } from './eda-api.js';
 import { type ExcelRun, lensRoutes } from './lens-api.js';
 import { bigQueryTable, outsideTable } from './outside.js';
 import type { Lens, Lenses } from './lenses.js';
@@ -1379,6 +1379,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (!Number.isInteger(page) || page < 1 || page > pages) return reply.code(400).send({ error: 'invalid_request', message: `The page is a number from 1 to ${pages}.` });
     if (run.state !== 'done' || !run.jobId || !run.jobLocation) return reply.code(409).send({ error: 'not_done', message: 'This run has no result.' });
     try {
+      // The rows of an EDA-Probe only to who explores its Resource now: its Owner Unit and the Data Team (DEC-SR-60).
+      if (!(await exploresRun(request, run))) return reply.code(403).send(NOT_EXPLORER);
       // Its rows show only to whoever could run that run now: the check of a run, on what it asked (FR-SR-87, DEC-SR-54).
       const short = await notCleared(request, run);
       if (short.length > 0) {
@@ -1390,6 +1392,17 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       return unavailable(error, reply, request);
     }
   });
+
+  /** Whether the User explores every Resource a run of an EDA-Probe read, now (DEC-SR-60); true for a run of any other kind. */
+  async function exploresRun(request: FastifyRequest, run: Run): Promise<boolean> {
+    const query = await queries.get(run.queryId);
+    if (query?.kind !== 'eda') return true;
+    for (const { resource } of await resourcesOf(request, run)) {
+      const ownerUnit = resource?.collectionId ? await catalogue.ownerUnit(resource.collectionId, authorization(request)) : null;
+      if (!resource || !explores(memberOf(request), ownerUnit)) return false;
+    }
+    return true;
+  }
 
   /**
    * What keeps a run of before from showing its rows to whoever opens it now (FR-SR-87): what it asked of each Resource
@@ -1504,7 +1517,17 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   // The EDA-Probes of a Resource, which eda has query run as the User (TR-ED-04).
-  await edaRoutes(app, { queries, bigquery, viewer, resourceOf, check, toBigQuery, unavailable, label });
+  await edaRoutes(app, {
+    queries,
+    bigquery,
+    viewer,
+    resourceOf,
+    check,
+    toBigQuery,
+    unavailable,
+    label,
+    ownerUnitOf: (request, resource) => (resource.collectionId ? catalogue.ownerUnit(resource.collectionId, authorization(request)) : Promise.resolve(null)),
+  });
 
   // Lenses: made from a query, run on their own page (DEC-PF-30).
   await lensRoutes(app, { lenses, queries, catalogue, thresholds, bigquery, checkers, upkeep, viewer, authorization, readable, resourcesOf, check, currentLens, ownCase, unavailable, execute, excel });

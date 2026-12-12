@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { can, rangesOf } from '@datahub/contracts';
+import { can, explores, rangesOf } from '@datahub/contracts';
 import {
   type EdaOrigin,
   type EdaQueryRequest,
@@ -16,7 +16,7 @@ import {
   type Selection,
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { forbidden, permissionsOf } from './access.js';
+import { forbidden, memberOf, permissionsOf } from './access.js';
 import { type BigQuery, BigQueryRefused, type Page } from './bigquery.js';
 import type { QueryResource } from './catalogue.js';
 import type { NamedResource } from './database.js';
@@ -38,7 +38,15 @@ export interface EdaContext {
   unavailable(error: unknown, reply: FastifyReply, request: FastifyRequest): FastifyReply | undefined;
   /** A value of a label in BigQuery. */
   label(value: string): string;
+  /** The Owner Unit of the Collection of a Resource, as catalogue answers with the token of the User; null without one. */
+  ownerUnitOf(request: FastifyRequest, resource: QueryResource): Promise<string | null>;
 }
+
+/**
+ * A User who holds `eda.use` but is neither in the Owner Unit of the Resource nor in the Data Team (DEC-SR-60): 403
+ * without a Permission, as no Permission they could be given makes them run it.
+ */
+export const NOT_EXPLORER = { error: 'forbidden', message: 'Only its Owner Unit and the Data Team run the EDA-Probes of a Resource, and read its lists in them.' };
 
 /**
  * What eda asks query to run: an EDA-Probe or a dig into a selection (TR-ED-12), its SQL, and whether the User approves
@@ -271,15 +279,29 @@ export function reasonOf(problem: Problem | undefined, withLists = false): strin
  * (TR-ED-13), and the run of an EDA-Probe or a dig into a selection.
  *
  * The run of an EDA-Probe or a dig into a selection (TR-ED-04, TR-ED-12, FR-ED-06, DEC-ED-26): eda asks it with the
- * Access Token of the User who runs it, who holds `eda.use` and sees the Resource. Its SQL reads only the table of that
+ * Access Token of the User who runs it, who holds `eda.use`, sees the Resource and is in its Owner Unit or the Data Team
+ * (DEC-SR-60), as for each list of Relationships hold. Its SQL reads only the table of that
  * Resource, only reads, and runs within the ranges of the User: up to the first it runs, up to the second only
  * approved, and above them not at all. It runs as a job with a maximum on the bytes billed and the labels of the User
  * and of an EDA run, kept in the Query Log as a run of the kind `eda`, apart from the queries of the panel of the User,
  * as a Preview is. A dig is such a run like any EDA-Probe, labelled `diginto`.
  */
 export async function edaRoutes(app: FastifyInstance, context: EdaContext): Promise<void> {
-  const { queries, bigquery, viewer, resourceOf, check, toBigQuery, unavailable, label } = context;
+  const { queries, bigquery, viewer, resourceOf, check, toBigQuery, unavailable, label, ownerUnitOf } = context;
   const named = (resource: QueryResource): NamedResource => ({ id: resource.id, key: resource.key, displayName: resource.displayName });
+
+  /**
+   * Whether the User explores each of these Resources (DEC-SR-60, DEC-PL-10): they hold `eda.use` and are in the Owner
+   * Unit of its Collection or in the Data Team, who read it whole, every field as it is. The lists of Relationships hold
+   * too, which it reads whole as well.
+   */
+  async function exploresAll(request: FastifyRequest, resources: readonly QueryResource[]): Promise<boolean> {
+    const member = memberOf(request);
+    for (const resource of resources) {
+      if (!explores(member, await ownerUnitOf(request, resource))) return false;
+    }
+    return true;
+  }
 
   /**
    * The other Resources a run or a query reads, the lists of Relationships hold, each as the User sees it with their
@@ -315,6 +337,7 @@ export async function edaRoutes(app: FastifyInstance, context: EdaContext): Prom
     const lists = await listsOf(request, reply, body.resources);
     if (!lists) return reply;
     try {
+      if (!(await exploresAll(request, [resource, ...lists]))) return reply.code(403).send(NOT_EXPLORER);
       const { query, projectId, created } = await queries.fromEda({
         owner: viewer(request),
         resource: named(resource),
@@ -350,6 +373,11 @@ export async function edaRoutes(app: FastifyInstance, context: EdaContext): Prom
     // Relationships hold reads the lists it matches against too, each one the User sees, in one Pre-flight (TR-ED-16).
     const lists = await listsOf(request, reply, body.resources);
     if (!lists) return reply;
+    try {
+      if (!(await exploresAll(request, [resource, ...lists]))) return reply.code(403).send(NOT_EXPLORER);
+    } catch (error) {
+      return unavailable(error, reply, request);
+    }
     const read: ResourceOfQuery[] = [resource, ...lists].map((one) => ({ named: named(one), resource: one }));
 
     // The ranges of the User (runs.ranges), without a Request above them: an EDA-Probe that reads more does not run, unless
