@@ -286,7 +286,7 @@ A line in totals is on one named Resource, or the rows of its Row filter. It lis
 **Makes easy:** letting a team count and compare what it may not read row by row.
 **Makes hard:** reading single rows through small groups; mixing lines in totals into an answer nobody can check.
 
-*Note of 2026-12-12: a line in totals may also name the finest period of a date field it groups by, such as `created_at` per week, and a query in totals may count rows and group a date per day, week or month within it ([DEC-SR-58](04-stacks-and-resources.md#dec-sr-58), [TR-SR-69](../technical/04-stacks-and-resources.md#tr-sr-69)). The period is kept with the line through the API of catalogue; the page of a Clearance does not set one yet ([OP-UX-181](../../design/principles.md#op-ux-181)).*
+*Note of 2026-12-12: a line in totals may also name the finest period of a date field it groups by, such as `created_at` per week, and a query in totals may count rows and group a date per day, week or month within it ([DEC-SR-58](04-stacks-and-resources.md#dec-sr-58), [TR-SR-69](../technical/04-stacks-and-resources.md#tr-sr-69)). The period is kept with the line through the API of catalogue; the page of a Clearance does not set one yet ([OP-UX-181](../../design/principles.md#op-ux-181)).* *Note of 2026-12-12, later: a line in totals names no period after all; a date field it lists is grouped as it is or per day, week or month ([DEC-UX-457](../../design/principles.md#dec-ux-457)).*
 
 <a id="fr-pl-25"></a>
 ### FR-PL-25 · Who sees a Collection is one page, for whoever may change it
