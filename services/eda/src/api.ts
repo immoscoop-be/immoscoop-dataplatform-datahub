@@ -22,7 +22,7 @@ import {
   WHOLE_TABLE,
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { explores, forbidden, whoOf } from './access.js';
+import { explores, exploresIn, forbidden, NOT_EXPLORER, whoOf } from './access.js';
 import { type Catalogue, CatalogueUnavailable, type EdaSource } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
 import { paramsKept, paramsShown, runShown, selectionShown, shownOf, subjectShown } from './hidden.js';
@@ -159,23 +159,48 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     throw error;
   }
 
-  /** The Resource as the User sees it now; null when they may not, or for an ID that is none. */
-  async function sourceOf(request: FastifyRequest<{ Params: { id: string } }>): Promise<EdaSource | null> {
-    return UUID.test(request.params.id) ? catalogue.resource(request.params.id, authorization(request)) : null;
-  }
-
   /** The Collection of a Resource, by its name as the User sees it. */
   async function collectionOf(request: FastifyRequest, source: EdaSource): Promise<{ id: string; name: string } | null> {
     if (!source.collectionId) return null;
-    const name = await catalogue.collectionName(source.collectionId, authorization(request));
-    return name === null ? null : { id: source.collectionId, name };
+    const found = await catalogue.collection(source.collectionId, authorization(request));
+    return found === null ? null : { id: source.collectionId, name: found.name };
   }
 
-  /** The Resources the User sees, by their IDs, each asked once: lists of Relationships hold (TR-ED-16). */
+  /** Whether the User explores this Resource: in the Owner Unit of its Collection or in the Data Team (DEC-SR-60). */
+  async function mayExplore(request: FastifyRequest, source: EdaSource): Promise<boolean> {
+    const collection = source.collectionId ? await catalogue.collection(source.collectionId, authorization(request)) : null;
+    return exploresIn(request, collection?.ownerUnitId ?? null);
+  }
+
+  /**
+   * The Resource as the User sees it now, if they explore it (DEC-SR-60); otherwise answered: not found for an ID that
+   * is none or a Resource they do not see, 403 for one they see outside its Owner Unit and the Data Team.
+   */
+  async function sourceOf(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<EdaSource | null> {
+    const source = UUID.test(request.params.id) ? await catalogue.resource(request.params.id, authorization(request)) : null;
+    if (!source) {
+      void reply.code(404).send(NO_RESOURCE);
+      return null;
+    }
+    if (!(await mayExplore(request, source))) {
+      void reply.code(403).send(NOT_EXPLORER);
+      return null;
+    }
+    return source;
+  }
+
+  /**
+   * The Resources the User sees and explores, by their IDs, each asked once: lists of Relationships hold (TR-ED-16),
+   * which it reads whole, as only its Owner Unit and the Data Team may (DEC-SR-60). Another is no list for them.
+   */
   function listSources(request: FastifyRequest) {
     const seen = new Map<string, Promise<EdaSource | null>>();
+    const read = async (id: string): Promise<EdaSource | null> => {
+      const source = await catalogue.resource(id, authorization(request));
+      return source && (await mayExplore(request, source)) ? source : null;
+    };
     return (id: string): Promise<EdaSource | null> => {
-      if (!seen.has(id)) seen.set(id, catalogue.resource(id, authorization(request)));
+      if (!seen.has(id)) seen.set(id, read(id));
       return seen.get(id)!;
     };
   }
@@ -279,8 +304,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   // Starts the EDA of a Resource the User sees at 3 · Confirmed or above, In progress (FR-ED-02, DEC-ED-20).
   app.post<{ Params: { id: string } }>('/resources/:id/eda', async (request, reply) => {
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       if (source.resource.level < CONFIRMED) {
         return reply.code(422).send({ error: 'not_confirmed', message: 'An EDA starts once its Resource is 3 · Confirmed.' });
       }
@@ -295,8 +320,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   // The EDA with everything the tab Steps and the ladder show (FR-ED-04).
   app.get<{ Params: { id: string } }>('/resources/:id/eda', async (request, reply) => {
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       return await settle(request, source, eda);
@@ -316,8 +341,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const asked = parseRun(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       // Its conditions name fields of this Resource, with values of their kind (OP-ED-12).
@@ -455,8 +480,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const asked = parseDig(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       // Its conditions name fields of this Resource, with values of their kind (TR-ED-11).
@@ -508,8 +533,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const asked = parseValues(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       const field = source.resource.fields.find((candidate) => candidate.name === asked.field);
@@ -550,8 +575,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   // nothing says whether another exists. It reads no data and changes nothing of the EDA.
   app.get<{ Params: { id: string } }>('/resources/:id/eda/probes/relationshipsHold/lists', async (request, reply) => {
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       const [related, state] = await Promise.all([catalogue.related(source.resource.id, authorization(request)), edas.state(eda.id)]);
@@ -579,8 +604,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     const name = PROBES[probe].name;
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       // A field of this Resource, or a segment of Distribution of numbers, by its subject (DEC-ED-73).
@@ -705,8 +730,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const asked = parseSeen(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       const last = (await edas.state(eda.id)).lastRuns.find((run) => run.probe === probe);
@@ -732,8 +757,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const field = request.params.field;
     const name = PROBES[probe].name;
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       if (PROBES[probe].target === 'grain') {

@@ -59,8 +59,11 @@ export interface Catalogue {
   resource(id: string, authorization: string): Promise<EdaSource | null>;
   /** The mappings of a Resource with the Resources the User sees that carry their identity; null when they may not see it. */
   related(id: string, authorization: string): Promise<RelatedMapping[] | null>;
-  /** The name of a Collection the User sees; null when they may not see it. */
-  collectionName(id: string, authorization: string): Promise<string | null>;
+  /**
+   * A Collection the User sees: its name, and the Google ID of the group of its Owner Unit, who explore its Resources
+   * with the Data Team (DEC-SR-60); null when they may not see it.
+   */
+  collection(id: string, authorization: string): Promise<{ name: string; ownerUnitId: string | null } | null>;
   /** Tells catalogue, as eda itself, that the EDA of a Resource is Explored (TR-ED-05). */
   explored(resourceId: string): Promise<void>;
 }
@@ -178,8 +181,9 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
       }));
     },
 
-    async collectionName(id, authorization) {
-      return (await read<{ name: string }>(`/collections/${encodeURIComponent(id)}`, authorization, 'a Collection'))?.name ?? null;
+    async collection(id, authorization) {
+      const body = await read<{ name: string; ownerUnit?: { id: string } | null }>(`/collections/${encodeURIComponent(id)}`, authorization, 'a Collection');
+      return body ? { name: body.name, ownerUnitId: body.ownerUnit?.id ?? null } : null;
     },
 
     async explored(resourceId) {

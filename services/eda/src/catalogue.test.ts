@@ -88,14 +88,14 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
     const { request, asked } = fakeFetch({
       [`GET /resources/${WEEKLY_ANSWER.id}`]: { status: 200, body: { resource: { ...WEEKLY_ANSWER, canEdit: true } } },
       'GET /resources/hidden': { status: 404, body: { error: 'not_found' } },
-      [`GET /collections/${CREDIT.id}`]: { status: 200, body: { ...CREDIT, resources: [] } },
+      [`GET /collections/${CREDIT.id}`]: { status: 200, body: { ...CREDIT, ownerUnit: { id: '03credit0000001', name: 'Credit' }, resources: [] } },
       'GET /resources/broken': { status: 500 },
     });
     const catalogue = createCatalogue(BASE, request);
     expect((await catalogue.resource(WEEKLY_ANSWER.id, 'Bearer an'))?.resource.displayName).toBe('Weekly lead volume');
     expect(asked[0]?.headers).toEqual({ authorization: 'Bearer an' });
     expect(await catalogue.resource('hidden', 'Bearer an')).toBeNull();
-    expect(await catalogue.collectionName(CREDIT.id, 'Bearer an')).toBe('Credit leads');
+    expect(await catalogue.collection(CREDIT.id, 'Bearer an')).toEqual({ name: 'Credit leads', ownerUnitId: '03credit0000001' });
     await expect(catalogue.resource('broken', 'Bearer an')).rejects.toThrow(CatalogueUnavailable);
   });
 

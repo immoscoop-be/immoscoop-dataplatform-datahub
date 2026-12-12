@@ -16,6 +16,7 @@ import {
   type RunView,
   type VolumeResult,
 } from '@datahub/contracts/eda';
+import { startingPermissions } from '@datahub/contracts';
 import { createDatabase, type Database, migrate } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
@@ -103,6 +104,8 @@ describe('the requests of eda', () => {
 });
 
 /** A Resource at 2 · Described: no EDA yet (FR-ED-02). */
+/** The group of the Owner Unit of Credit leads, by its Google ID: who explores its Resources with the Data Team (DEC-SR-60). */
+const CREDIT_UNIT = '03credit0000001';
 const DRAFT: CatalogueResource = { ...WEEKLY_ANSWER, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', displayName: 'Draft leads', level: 2 };
 /** A Resource at 3 · Confirmed whose grain is not recorded. */
 const BARE: CatalogueResource = { ...WEEKLY_ANSWER, id: '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', displayName: 'Lead sources', details: { ...WEEKLY_ANSWER.details, grain: [] } };
@@ -287,8 +290,8 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       // The lists as far as this token sees them, as catalogue answers them (FR-RC-09).
       return (relatedOf.get(id) ?? []).map((mapping) => ({ ...mapping, resources: mapping.resources.filter((resource) => visible.get(authorization)?.includes(resource.id)) }));
     },
-    async collectionName(id) {
-      return id === CREDIT.id ? CREDIT.name : null;
+    async collection(id) {
+      return id === CREDIT.id ? { name: CREDIT.name, ownerUnitId: CREDIT_UNIT } : null;
     },
     async explored(resourceId) {
       if (catalogueDeaf) throw new CatalogueUnavailable('down');
@@ -387,6 +390,34 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     // The list of the EDAs is gone with the first EDA (DEC-ED-121 (2)).
     expect((await call(dirk, 'GET', '/edas')).statusCode).toBe(404);
     expect(asked).toHaveLength(0);
+  });
+
+  it('refuses every route to who holds eda.use outside the Owner Unit and the Data Team, without a Permission to renew (DEC-SR-60)', async () => {
+    // Sam, a Business analyst given eda.use, sees Weekly lead volume and is not in Credit leads; Noor is.
+    const exploring = startingPermissions('businessAnalyst');
+    exploring['eda.use'].on = true;
+    const sam = `Bearer ${await issuer.sign({ sub: '120', name: 'Sam Peeters', groups: ['03anwork0000001'], permissions: exploring })}`;
+    const noor = `Bearer ${await issuer.sign({ sub: '121', name: 'Noor Janssens', groups: [CREDIT_UNIT], permissions: exploring })}`;
+    visible.set(sam, [WEEKLY_ANSWER.id]);
+    visible.set(noor, [WEEKLY_ANSWER.id]);
+    const before = asked.length;
+    for (const [method, path, payload] of [
+      ['POST', edaOf(WEEKLY_ANSWER.id)],
+      ['GET', edaOf(WEEKLY_ANSWER.id)],
+      ['POST', runOf(WEEKLY_ANSWER.id, 'grainHolds'), {}],
+      ['PUT', seenOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', seen: true }],
+      ['POST', digOf(WEEKLY_ANSWER.id), { selection: { where: [{ kind: 'empty', field: 'lead_channel' }] } }],
+      ['POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'lead_source' }],
+      ['GET', `/resources/${WEEKLY_ANSWER.id}/eda/probes/relationshipsHold/lists`],
+      ['DELETE', fieldOf(WEEKLY_ANSWER.id, 'nullsPerKeyField', 'lead_source')],
+    ] as const) {
+      const answer = await call(sam, method, path, payload);
+      expect(answer.statusCode, `${method} ${path}`).toBe(403);
+      expect(answer.json()).toEqual({ error: 'forbidden', message: 'Only its Owner Unit and the Data Team explore a Resource and read its EDA.' });
+    }
+    expect(asked).toHaveLength(before);
+    // In its Owner Unit, they get as far as anyone who explores: no EDA started yet.
+    expect((await call(noor, 'GET', edaOf(WEEKLY_ANSWER.id))).json()).toEqual({ error: 'not_found', message: 'This Resource has no EDA yet.' });
   });
 
   it('starts an EDA from 3 · Confirmed, at most one per Resource, only on a Resource the User sees (FR-ED-02)', async () => {
