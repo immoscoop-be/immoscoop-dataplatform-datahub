@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Callout from '@datahub/ui/containers/Callout.svelte';
   import Table from '@datahub/ui/containers/Table.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { levelName } from '@datahub/ui/foundations/levels.js';
@@ -6,6 +7,7 @@
   import { ago } from '@datahub/ui/foundations/when.js';
   import KindIcon from '@datahub/ui/marks/KindIcon.svelte';
   import MaturityIcon from '@datahub/ui/marks/MaturityIcon.svelte';
+  import Button from '@datahub/ui/primitives/Button.svelte';
   import IconButton from '@datahub/ui/primitives/IconButton.svelte';
   import { renderLog } from '@datahub/contracts/log';
   import { brokenText } from '../lib/broken.js';
@@ -24,7 +26,9 @@
    * Its columns are Name, Level, Status and Last change: a folder says what it holds, a Resource whether it is
    * published, a Lens what it is built on (OP-UX-115). A whole row opens what it is; for the Owner Unit and the Data
    * Team it moves with a drag onto a folder (DEC-UX-157). Whoever takes Resources out of the Collection has the button
-   * at the end of a row (DEC-UX-212, DEC-UX-214). No heading and no line of explanation.
+   * at the end of a row (DEC-UX-212, DEC-UX-214). No heading and no line of explanation. On a published Resource the
+   * button asks first, above the table: it loses its Publication, and colleagues of the Collection it goes to see it
+   * once its Owner publishes it there, with Cancel and Remove; one not published goes at once (DEC-PL-44, OP-UX-194).
    */
   let {
     collection,
@@ -84,9 +88,36 @@
     ].toSorted(byName),
   );
   const columns = $derived(removing ? 5 : 4);
+  /** The published Resource whose button asks first whether to take it out (DEC-PL-44). */
+  let asking: CollectionItem | undefined = $state();
+
+  function take(item: CollectionItem) {
+    if (item.published) {
+      asking = item;
+    } else {
+      asking = undefined;
+      onremove(item);
+    }
+  }
+
+  function takeAsked() {
+    const item = asking;
+    asking = undefined;
+    if (item) onremove(item);
+  }
   const when = (at: string) => ago(at, currentLanguage());
 </script>
 
+{#if asking}
+  <Callout icon="warning-fill" tone="warning">
+    <b>{t('collection.remove.publication', { name: asking.displayName })}</b>
+    {t('collection.remove.publication.text')}
+    {#snippet action()}
+      <button type="button" class="text-link" onclick={() => (asking = undefined)}>{t('collection.cancel')}</button>
+      <Button onclick={takeAsked}><Icon name="minus-circle-fill" />{t('danger.remove.button', { collection: collection.name })}</Button>
+    {/snippet}
+  </Callout>
+{/if}
 <div class="contents">
 {#if counted(inside) === 0 && !making}
   <p class="meta empty">{empty}</p>
@@ -143,7 +174,7 @@
           </td>
           {#if removing}
             <td class="remove">
-              {#if removable(removes, owned, item.published)}<IconButton icon="minus-circle" label={t('collection.remove', { name: item.displayName })} onclick={() => onremove(item)} />{/if}
+              {#if removable(removes, owned, item.published)}<IconButton icon="minus-circle" label={t('collection.remove', { name: item.displayName })} onclick={() => take(item)} />{/if}
             </td>
           {/if}
         </tr>

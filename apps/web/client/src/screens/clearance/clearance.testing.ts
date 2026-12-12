@@ -60,7 +60,6 @@ export function creditLeads(): ClearanceState {
         id: 'r-funnel',
         displayName: 'Credit lead funnel',
         published: true,
-        awaitingConfirmation: false,
         confirmed: { byName: 'Sam Example', at: '2026-10-02T10:00:00Z' },
         fields: [
           label('lead_id', { classification: 'common', labelled: true, locked: [{ reason: 'grain' }] }),
@@ -73,7 +72,6 @@ export function creditLeads(): ClearanceState {
         id: 'r-sources',
         displayName: 'Lead sources',
         published: false,
-        awaitingConfirmation: false,
         confirmed: null,
         fields: [label('source', { suggestion: { classification: 'common', why: null } }), label('contact_email', { suggestion: { classification: 'personal-data', why: 'email' } })],
       },
