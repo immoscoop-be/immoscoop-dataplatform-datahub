@@ -1,13 +1,27 @@
 import type { Form, GrantForm } from '@datahub/contracts/clearance';
 import type { QueryParameter } from '@datahub/contracts/row-filter';
-import { askedForm, fieldsAsked, HASH_KEY_PARAMETER } from '@datahub/contracts/source-cte';
+import { askedForm, fieldsAsked, type FilterProblem, HASH_KEY_PARAMETER, parametersIn } from '@datahub/contracts/source-cte';
 import { type BigQuery, BigQueryRefused } from './bigquery.js';
 import { asLens, type QueryResource } from './catalogue.js';
 import type { NamedResource, ResultColumn } from './database.js';
-import { bind, kindFor, type Parameter, type ParameterKind } from './parameters.js';
+import { bind, kindFor, namesOf, type Parameter, type ParameterKind } from './parameters.js';
 import { bigQueryTable } from './outside.js';
 import type { KnownTable } from './registry.js';
-import { type Assembled, assemble, clashes, inUserLines, notChosen, readingSources, type ResourceSource, type SourceAsk, sourcesRead, type WrittenSources, writeSources } from './sources.js';
+import {
+  type Assembled,
+  assemble,
+  clashes,
+  inUserLines,
+  notChosen,
+  type PlainAsk,
+  readingSources,
+  resolveSources,
+  type ResourceSource,
+  type SourceAsk,
+  sourcesRead,
+  type WrittenSources,
+  writeSources,
+} from './sources.js';
 import { comparedWith, filtersOn, forBigQuery, names, namesIn, recent, tablesOf, throughSubquery, withFilter } from './sql.js';
 
 /**
@@ -64,6 +78,21 @@ export type Problem =
     }
   /** A CTE of its SQL named as one of its Source CTEs, which BigQuery would refuse. */
   | { kind: 'sourceName'; name: string }
+  /**
+   * A condition of the Filter of a Source CTE that has no plain value for this run (DEC-SR-62), on the field it filters:
+   * `parameterGone` a Parameter the query no longer has, `parameterFunction` one that holds a function, `parameterValue`
+   * one whose value its field does not take, `parameterList` one of several values in a condition that takes one, and
+   * `notADay` a day counted from today on a field that holds no day. The query does not run until the condition changes.
+   */
+  | {
+      kind: 'filter';
+      resource: Pick<NamedResource, 'id' | 'displayName'>;
+      source: string;
+      field: string;
+      reason: FilterProblem['problem'];
+      /** The Parameter it names, by its @name without the @; null for a day counted from today. */
+      parameter: string | null;
+    }
   /**
    * A field its SQL reads that the line of its Resource does not choose (FR-SR-86, DEC-SR-57): where it stands in the SQL
    * of the User, and BigQuery's message, on their lines. The line offers to add it.
@@ -150,8 +179,8 @@ export interface Sent extends Assembled {
   parameters: QueryParameter[];
   /** The key of the hashes as a parameter, apart from the others, so that it is never shown nor kept. */
   hashKey: QueryParameter | null;
-  /** The Source CTEs its SQL reads, as the run keeps them (FR-SR-87). */
-  asked: SourceAsk[];
+  /** The Source CTEs its SQL reads, as the run keeps them (FR-SR-87): with the plain values of this run in their Filters (DEC-SR-62). */
+  asked: PlainAsk[];
   /** Each Source CTE as written, and the parameters of them alone. */
   written: { name: string; sql: string }[];
   sourceParameters: QueryParameter[];
@@ -178,6 +207,9 @@ export function problemsOfSources(
     const started = startedFor(source.resource);
     return problems.map((problem): Problem => {
       if (problem.problem === 'unwritable') return { kind: 'invalid', message: `Data Hub cannot write the Source CTE ${source.name}: ${problem.message}` };
+      if (problem.problem === 'parameterGone' || problem.problem === 'parameterFunction' || problem.problem === 'parameterValue' || problem.problem === 'parameterList' || problem.problem === 'notADay') {
+        return { kind: 'filter', resource, source: source.name, field: problem.field, reason: problem.problem, parameter: 'parameter' in problem ? problem.parameter : null };
+      }
       if (problem.problem === 'field') return { kind: 'clearance', resource, source: source.name, reason: 'field', field: problem.field, asked: problem.asked, gets: problem.gets, started };
       if (problem.problem === 'unknownField') {
         return { kind: 'clearance', resource, source: source.name, reason: 'unknownField', field: problem.field, asked: askedForm(source, problem.field), gets: 'none', started };
@@ -301,11 +333,19 @@ export async function preflight(
     known?: (keys: string[]) => Promise<KnownTable[]>;
     /** Its Source CTEs, for a query that reads them (FR-SR-79); absent for a query of before, a Preview and an EDA-Probe. */
     sources?: Sourced;
+    /** When it runs: a day counted from today in a Filter is counted from its day in Europe/Brussels (DEC-SR-62). Now when not given. */
+    now?: Date;
   },
   parameters: readonly Parameter[] = [],
 ): Promise<Preflight> {
   const { bigquery, beneath, project, thresholds, known, sources } = context;
   const bound = bind(sql, parameters);
+  // A Parameter that is not in the SQL but in the Filter of a Source CTE it reads is used all the same (DEC-SR-62).
+  const inFilters = new Set(sources ? parametersIn(sourcesRead(bound.sql, sources.asks).flatMap((ask) => ask.rows)) : []);
+  const unused = bound.unused.filter((name) => {
+    const parameter = parameters.find((candidate) => candidate.name === name);
+    return !parameter || !namesOf(parameter).some((one) => inFilters.has(one));
+  });
   // The tables outside Data Hub it reads, shown next to its Resources also while something else keeps it from running.
   const outside = new Map<string, KnownTable>();
   const done = (fields: Partial<Preflight>, sent?: Sent): Preflight => {
@@ -322,7 +362,7 @@ export async function preflight(
       ...fields,
       problems,
       thresholds: { approve: thresholds.approve, request: thresholds.request, above: thresholds.above ?? 'request' },
-      unused: bound.unused,
+      unused,
       runnable: problems.length === 0 && fields.range !== undefined && fields.range !== null,
     };
     if (sent) sentOf.set(checked, sent);
@@ -404,10 +444,12 @@ export async function preflight(
       if (resource) read.add(resource);
       if (resource && !sources.facts.get(ask.resource)) problems.push({ kind: 'notVisible', resource: { id: resource.id, displayName: resource.displayName } });
     }
-    const written = writeSources(asked, (id) => sources.facts.get(id), bound.sql);
+    // Each Filter with the plain values of this run: a Parameter its value, a day counted from today its day (DEC-SR-62).
+    const plain = resolveSources(asked, (id) => sources.facts.get(id), context.now ?? new Date(), parameters);
+    const written = writeSources(plain.asks, (id) => sources.facts.get(id), bound.sql);
     problems.push(
       ...problemsOfSources(
-        written.problems,
+        [...plain.problems, ...written.problems],
         (id) => resources.find((entry) => entry.named.id === id)?.named,
         (id) => sources.facts.get(id)?.started ?? true,
       ),
@@ -421,7 +463,7 @@ export async function preflight(
     }
     // The SQL of the User as they wrote it, a table outside Data Hub by its full name in its own case (FR-SR-56).
     const assembled = assemble(forBigQuery(bound.sql, [...outside.values()], project), written.ctes);
-    sent = { ...assembled, parameters: [...bound.parameters, ...written.parameters], hashKey, asked, written: written.ctes, sourceParameters: written.parameters };
+    sent = { ...assembled, parameters: [...bound.parameters, ...written.parameters], hashKey, asked: plain.asks, written: written.ctes, sourceParameters: written.parameters };
   }
   if (problems.length > 0) return done({ problems });
   const finish = (fields: Partial<Preflight>) => done(fields, sent);

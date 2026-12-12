@@ -377,6 +377,8 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   const sights = new Map<string, Sight>();
   /** The key of the hashes of this environment, from Secret Manager; null while it has none (DEC-PL-34). */
   let hashKey: string | null = 'a-test-key-of-hashes';
+  /** Saturday 12 December 2026, half past ten in Brussels. */
+  let clock = new Date('2026-12-12T09:30:00Z');
   /** What catalogue tells query of the members of a Group, for Runnable by (TR-SR-65); undefined for no such Group. */
   let runnersOf: (group: string, resources: readonly string[]) => GroupRunnersOf | undefined = () => undefined;
   /** Who manages a Group without being in it, by `group token`, as identity tells it (DEC-UX-462); other Groups do not exist. */
@@ -543,6 +545,8 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         thresholds: { approve: 100_000_000, request: 1_000_000_000 },
         hashKey: async () => hashKey,
         groupOf: async (group, authorization) => (knownGroups.has(group) ? { id: group, name: group, isMember: false, manages: managers.has(`${group} ${authorization}`) } : undefined),
+        // The clock of query: a day counted from today in a Filter counts from this day in Brussels (DEC-SR-62).
+        now: () => clock,
         storage: createStorage(fake.bigquery, createBeneath(fake.bigquery)),
         // The scheduler, by its Google ID token for query's own address (DEC-LE-20).
         checkers: {
@@ -579,7 +583,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
 
   let id: string;
 
-  it('makes a query on Resources the User sees, with SQL that filters on the partition column (FR-SR-45, FR-SR-46)', async () => {
+  it('makes a query on Resources the User sees, filtering on the partition column in the Filter of its line (FR-SR-45, FR-SR-46, DEC-SR-62)', async () => {
     const made = await call(an, 'POST', '/queries', { name: 'Leads per source name', question: 'Which sources bring our leads?', resources: [WEEKLY.id, SOURCES.id] });
     expect(made.statusCode).toBe(201);
     const { query } = made.json();
@@ -590,7 +594,9 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       ['Weekly lead volume', true],
       ['Lead sources', true],
     ]);
-    expect(query.sql).toContain('where week_start >= date_sub(current_date(), interval 28 day)');
+    // Its recent partitions in the Filter of the line of its first Resource, no longer in its SQL (DEC-SR-62).
+    expect(query.sql).toBe('select *\nfrom weekly_lead_volume\n');
+    expect(query.sources.map((source: { rows: unknown[] }) => source.rows)).toEqual([[{ field: 'week_start', operator: 'ge', values: [{ daysAgo: 90 }] }], []]);
 
     // A Resource the User does not see cannot be one of its Resources.
     expect((await call(karel, 'POST', '/queries', { name: 'Mine', resources: [WEEKLY.id, SOURCES.id] })).statusCode).toBe(400);
@@ -643,8 +649,10 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(fake.runs.at(-1)?.options).toMatchObject({ maximumBytesBilled: 1_000_000_000, labels: { 'datahub-user': '101', 'datahub-query': run.ref }, pageSize: 100 });
     // Its Source CTE first, as Data Hub writes it for who runs, then the SQL as it is written (FR-SR-79, DEC-SR-56).
     expect(fake.runs.at(-1)?.sql).toBe(
-      `-- Written by Data Hub from the Source CTEs of the query, read only\nwith weekly_lead_volume as (\n  select\n    week_start\n  from \`${WEEKLY.fullName}\`\n)\n-- Your SQL\n${weekly}`,
+      `-- Written by Data Hub from the Source CTEs of the query, read only\nwith weekly_lead_volume as (\n  select\n    week_start\n  from \`${WEEKLY.fullName}\`\n  where week_start >= @_dh1_f1\n)\n-- Your SQL\n${weekly}`,
     );
+    // 90 days before Saturday 12 December 2026, as a query parameter (DEC-SR-62).
+    expect(fake.runs.at(-1)?.options.parameters).toEqual([{ name: '_dh1_f1', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-09-13' } }]);
 
     const listed = (await call(an, 'GET', '/queries')).json().queries[0];
     expect(listed).toMatchObject({ runs: 1, lastRunAt: expect.any(String) });
@@ -720,7 +728,10 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(ran.statusCode).toBe(201);
     expect(ran.json().run).toMatchObject({ number: 5, sql: withParameters, parameters: [dateFrom, channel] });
     expect(fake.runs.at(-1)?.sql).toContain('where week_start >= (DATE_TRUNC(CURRENT_DATE(), YEAR)) and lead_source = @leadChannel');
-    expect(fake.runs.at(-1)?.options.parameters).toEqual([{ name: 'leadChannel', parameterType: { type: 'STRING' }, parameterValue: { value: 'Form' } }]);
+    expect(fake.runs.at(-1)?.options.parameters).toEqual([
+      { name: 'leadChannel', parameterType: { type: 'STRING' }, parameterValue: { value: 'Form' } },
+      { name: '_dh1_f1', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-09-13' } },
+    ]);
   });
 
   it('gives its history, newest first, a page at a time, with the SQL and values of each run (DEC-UX-74)', async () => {
@@ -2436,7 +2447,8 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const ran = await call(karel, 'POST', `/queries/${karelQuery}/runs`, { sql: sources });
       expect(ran.statusCode).toBe(201);
       expect(ran.json().run.sql).toBe(sources);
-      expect(fake.runs.at(-1)?.sql).toContain(`with ${sourceCte('week_start', 'lead_source')}\n-- Your SQL\n${sources}`);
+      // Their query started with its recent partitions in its Filter (DEC-SR-62).
+      expect(fake.runs.at(-1)?.sql).toContain(`with ${sourceCte('week_start', 'lead_source').replace('\n)', '\n  where week_start >= @_dh1_f1\n)')}\n-- Your SQL\n${sources}`);
       // A Hidden Field is not there for them: their Source CTE does not read it, and a query that never ran with it is not Broken.
       const refused = (await call(karel, 'POST', `/queries/${karelQuery}/preflight`, { sql: sources.replace('lead_source', 'phone') })).json();
       expect(refused).toMatchObject({ preflight: { runnable: false, lensable: true, problems: [{ kind: 'invalid', message: expect.stringContaining('phone') }] }, broken: null });
@@ -2548,7 +2560,8 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     it('starts a query with a Source CTE for each Resource, which its SQL reads by name, each field as it is', async () => {
       const started = (await call(an, 'POST', '/queries', { name: 'Started', resources: [WEEKLY.id, SOURCES.id] })).json().query;
       expect(started.sources).toEqual([
-        { name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] },
+        // Its recent partitions in its Filter, 90 days back (DEC-SR-62); Lead sources has no partitions.
+        { name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [{ field: 'week_start', operator: 'ge', values: [{ daysAgo: 90 }] }], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] },
         { name: 'lead_sources', resource: SOURCES.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] },
       ]);
       expect(started.sql).toContain('from weekly_lead_volume');
@@ -2805,6 +2818,95 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       // Once their Clearances give it again, its rows show, and the list says nothing.
       sights.delete(`${WEEKLY.id} ${an}`);
       expect((await call(an, 'GET', `/queries/${query.id}/runs`)).json().runs.map((run: { notCleared: unknown }) => run.notCleared)).toEqual([null, null]);
+    });
+
+    it('reads a Parameter and a day counted from today in a Filter as their values of each run, for the check and the run alike (DEC-SR-62)', async () => {
+      const query = await make('Leads of one channel');
+      const channel = (value: string) => ({ name: 'channel', kind: 'choice', value, list: ['Form', 'Phone'] });
+      // lead_source is the Parameter @channel; week_start on or after 28 days ago.
+      const filtered = [
+        {
+          name: 'weekly_lead_volume',
+          resource: WEEKLY.id,
+          rows: [
+            { field: 'lead_source', operator: 'eq', values: [{ parameter: 'channel' }] },
+            { field: 'week_start', operator: 'ge', values: [{ daysAgo: 28 }] },
+          ],
+          fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }],
+        },
+      ];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: filtered })).json().query.sources).toEqual(filtered);
+      // An's Clearances give lead_source as it is on the leads of the channel Form only, masked on the others.
+      sights.set(`${WEEKLY.id} ${an}`, {
+        resource: WEEKLY.id,
+        fields: [
+          { field: 'week_start', classification: 'common', rules: [{ kind: 'grant', rows: [], form: 'view', by: 'Everyone in Credit leads' }] },
+          {
+            field: 'lead_source',
+            classification: 'personal-data',
+            rules: [
+              { kind: 'grant', rows: [{ field: 'lead_source', operator: 'eq', values: ['Form'] }], form: 'view', by: 'Forms for the Owner Unit' },
+              { kind: 'grant', rows: [], form: 'masked', by: 'Sources for the Owner Unit' },
+            ],
+          },
+        ],
+        totals: [],
+      });
+
+      // With Form the check reads lead_source = 'Form', which An sees as it is: it runs. Not in the SQL, @channel is used all the same.
+      const checked = (await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [channel('Form')] })).json();
+      expect(checked.preflight).toMatchObject({ runnable: true, problems: [], unused: [] });
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading, parameters: [channel('Form')] })).statusCode).toBe(201);
+      const sent = fake.runs.at(-1);
+      expect(sent?.sql).toContain('  where lead_source = @_dh1_f1\n  and week_start >= @_dh1_f2\n)');
+      // Every value a query parameter, the day 28 days before Saturday 12 December 2026 in Brussels.
+      expect(sent?.options.parameters).toEqual([
+        { name: '_dh1_f1', parameterType: { type: 'STRING' }, parameterValue: { value: 'Form' } },
+        { name: '_dh1_f2', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-11-14' } },
+      ]);
+      // The run keeps the plain values it ran with.
+      const kept = await database.db.selectFrom('runs').select(['sources']).where('queryId', '=', query.id).executeTakeFirstOrThrow();
+      expect(kept.sources).toEqual([{ ...filtered[0], rows: [{ field: 'lead_source', operator: 'eq', values: ['Form'] }, { field: 'week_start', operator: 'ge', values: ['2026-11-14'] }] }]);
+
+      // With Phone the same check reads lead_source = 'Phone', which An gets masked: it does not run.
+      const phone = (await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [channel('Phone')] })).json();
+      expect(phone.preflight).toMatchObject({ runnable: false, problems: [{ kind: 'clearance', field: 'lead_source', asked: 'view', gets: 'masked' }] });
+
+      // Show SQL and Runnable by use the values the query has now: Phone, and today a day later.
+      clock = new Date('2026-12-13T09:30:00Z');
+      try {
+        expect((await call(an, 'GET', `/queries/${query.id}/sql`)).json()).toMatchObject({ error: 'not_runnable', problems: [{ kind: 'clearance', field: 'lead_source', gets: 'masked' }] });
+        expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [channel('Form')] })).json().preflight.runnable).toBe(true);
+        expect((await call(an, 'GET', `/queries/${query.id}/sql`)).json().parameters).toEqual([
+          { name: '_dh1_f1', parameterType: { type: 'STRING' }, parameterValue: { value: 'Form' } },
+          { name: '_dh1_f2', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-11-15' } },
+        ]);
+        const sight = sights.get(`${WEEKLY.id} ${an}`) as Sight;
+        runnersOf = (group) => (group === AN_UNIT ? { group: { id: AN_UNIT, name: 'Sales BE' }, members: [{ id: 'p-1', name: 'A colleague', sources: [{ started: true, sight }] }] } : undefined);
+        expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).json()).toMatchObject({ can: ['A colleague'], cannot: [] });
+        await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [channel('Phone')] });
+        expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).json()).toMatchObject({ can: [], cannot: [{ name: 'A colleague', shortfalls: [{ field: 'lead_source', asked: 'view', gets: 'masked' }] }] });
+      } finally {
+        clock = new Date('2026-12-12T09:30:00Z');
+      }
+    });
+
+    it('does not run while a condition of a Filter names a Parameter the query no longer has, and says which (DEC-SR-62)', async () => {
+      const query = await make('Leads of a channel gone');
+      const filtered = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [{ field: 'lead_source', operator: 'eq', values: [{ parameter: 'channel' }] }], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: filtered })).statusCode).toBe(200);
+      const gone = { kind: 'filter', resource: { id: WEEKLY.id, displayName: 'Weekly lead volume' }, source: 'weekly_lead_volume', field: 'lead_source', reason: 'parameterGone', parameter: 'channel' };
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [] })).json().preflight).toMatchObject({ runnable: false, problems: [gone] });
+      const ran = fake.runs.length;
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading, parameters: [] })).statusCode).toBe(409);
+      expect(fake.runs).toHaveLength(ran);
+      expect((await call(an, 'GET', `/queries/${query.id}/sql`)).json()).toMatchObject({ error: 'not_runnable', problems: [gone] });
+      // A Parameter that holds a function is no value for a Filter.
+      const fn = { name: 'channel', kind: 'text', value: "CONCAT('Fo', 'rm')" };
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [fn] })).json().preflight.problems).toEqual([{ ...gone, reason: 'parameterFunction' }]);
+      // Nor is a condition the Filter cannot read: refused as it is sent.
+      const bad = [{ ...filtered[0], rows: [{ field: 'lead_source', operator: 'eq', values: [{ parameter: '@channel' }] }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: bad })).statusCode).toBe(400);
     });
 
     it('runs a Lens through the Source CTEs it keeps, written for whoever runs it (FR-SR-79, DEC-SR-56)', async () => {

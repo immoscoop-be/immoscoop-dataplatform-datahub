@@ -1,5 +1,5 @@
 import type { Form, Sight } from '@datahub/contracts/clearance';
-import type { SourceAsk } from '@datahub/contracts/source-cte';
+import type { PlainAsk } from '@datahub/contracts/source-cte';
 import { describe, expect, it } from 'vitest';
 import { runnableBy } from './runnable.js';
 
@@ -11,7 +11,7 @@ const sight = (forms: Record<string, Form>): Sight => ({
   fields: Object.entries(forms).map(([field, form]) => ({ field, classification: 'personal-data', rules: [{ kind: 'grant' as const, rows: [], form, by: 'A Clearance' }] })),
   totals: [],
 });
-const ask = (fields: Record<string, 'view' | 'masked' | 'hashed'>, rows: SourceAsk['rows'] = []): SourceAsk => ({
+const ask = (fields: Record<string, 'view' | 'masked' | 'hashed'>, rows: PlainAsk['rows'] = []): PlainAsk => ({
   name: 'credit_lead_funnel',
   resource: LEADS,
   rows,
@@ -57,7 +57,7 @@ describe('Runnable by (FR-SR-84)', () => {
   });
 
   it('lowers a field its totals group by, as it lowers a field read row by row (DEC-SR-58)', () => {
-    const totals: SourceAsk = {
+    const totals: PlainAsk = {
       ...ask({ lead_id: 'view', customer_email: 'view' }),
       totals: { groupBy: [{ field: 'customer_email' }], measures: [{ measure: 'countRows', as: 'leads' }] },
     };

@@ -8,9 +8,13 @@ import {
   inUserLines,
   notChosen,
   numbered,
+  newSource,
   parseSources,
+  RECENT_DAYS,
+  recentFilter,
   type ResourceSource,
   shapeCte,
+  sourceTemplate,
   sourcesRead,
   WRITTEN_BY_DATA_HUB,
   withoutHidden,
@@ -222,6 +226,15 @@ describe('the Source CTEs in a request', () => {
     expect(parseSources([{ ...sources[0], chosen: 'yes' }])).toMatch(/chosen is true or false/);
   });
 
+  it('takes a Filter that compares with a Parameter or a day counted from today, and refuses another value (DEC-SR-62)', () => {
+    const rows = [
+      { field: 'region', operator: 'eq', values: [{ parameter: 'region' }] },
+      { field: 'created_at', operator: 'ge', values: [{ daysAgo: 90 }] },
+    ];
+    expect(parseSources([{ name: 'leads', resource: LEADS.id, rows, fields: [{ field: 'email', form: 'masked' }] }])).toEqual([{ name: 'leads', resource: LEADS.id, rows, fields: [{ field: 'email', form: 'masked' }] }]);
+    expect(parseSources([{ name: 'leads', resource: LEADS.id, rows: [{ field: 'created_at', operator: 'ge', values: [{ daysAgo: -1 }] }], fields: [] }])).toMatch(/0 to 36500 days ago/);
+  });
+
   it('takes totals that count rows and group a date per day, week or month (DEC-SR-58)', () => {
     const totals = {
       groupBy: [{ field: 'agency', form: 'view' }, { field: 'created_at', per: 'week', as: 'week' }, { field: 'email', form: 'hashed' }, { field: 'region', as: 'region' }],
@@ -295,5 +308,31 @@ describe('a field the SQL reads that the line of its Resource does not choose (F
     expect(notChosen('Unrecognized name: email at [2:10]', sql, [following, visits], facts)).toBeNull();
     expect(notChosen('Unrecognized name: phone at [2:10]', sql, [leads, visits], facts)).toBeNull();
     expect(notChosen('Syntax error: Unexpected keyword FROM at [3:1]', sql, [leads, visits], facts)).toBeNull();
+  });
+});
+
+describe('the recent partitions of a new Source CTE (DEC-SR-62)', () => {
+  const fields = [
+    { name: 'created_at', dataType: 'TIMESTAMP' },
+    { name: 'region', dataType: 'STRING' },
+  ];
+
+  it('starts its Filter on or after 90 days ago, where its partition column is a date the User sees', () => {
+    expect(RECENT_DAYS).toBe(90);
+    const recent = recentFilter({ field: 'created_at' }, fields);
+    expect(recent).toEqual({ field: 'created_at', operator: 'ge', values: [{ daysAgo: 90 }] });
+    const taken = new Set<string>();
+    const ask = newSource('select *', { id: LEADS.id, key: 'p.d.leads', fields: ['created_at', 'region'], partition: 'created_at', recent }, taken);
+    expect(ask.rows).toEqual([recent]);
+    // The SQL of the new query then filters on nothing itself.
+    expect(sourceTemplate({ name: ask.name, fields, partition: null }, false)).toBe('select created_at,\n       region\nfrom leads\n');
+  });
+
+  it('leaves its Filter empty for a pseudo-column, a field that is no date or one the User does not see: its SQL filters as before', () => {
+    expect(recentFilter({ field: '_PARTITIONTIME' }, fields)).toBeNull();
+    expect(recentFilter({ field: 'region' }, fields)).toBeNull();
+    expect(recentFilter({ field: 'loaded_at' }, fields)).toBeNull();
+    expect(recentFilter(null, fields)).toBeNull();
+    expect(newSource('select *', { id: LEADS.id, key: 'p.d.leads', fields: ['region'], partition: '_PARTITIONTIME' }, new Set()).rows).toEqual([]);
   });
 });

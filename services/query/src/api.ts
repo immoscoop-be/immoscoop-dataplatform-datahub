@@ -31,6 +31,8 @@ import {
   newSource,
   numbered,
   parseSources,
+  recentFilter,
+  resolveSources,
   type ResourceSource,
   type SourceResource,
   shapeCte,
@@ -79,6 +81,8 @@ export interface ApiOptions {
    * Data Team.
    */
   groupOf?: GroupOf;
+  /** The clock: a day counted from today in a Filter is counted from today in Europe/Brussels (DEC-SR-62). The time now when absent. */
+  now?: () => Date;
 }
 
 /** A page of a result has 100 rows (FR-SR-51). */
@@ -278,6 +282,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   /** What keeps queries and Lenses Broken while what they read is missing, and working again (FR-SR-52). */
   const upkeep = createUpkeep({ queries, lenses, catalogue, bigquery, project });
   const hashKey = options.hashKey ?? (async () => null);
+  const clock = options.now ?? (() => new Date());
 
   function viewer(request: FastifyRequest): Viewer {
     const user = request.user;
@@ -385,12 +390,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     );
   }
 
-  /** A Resource as a Source CTE is made for it: its fields as the User sees them, and its partition column. */
+  /**
+   * A Resource as a Source CTE is made for it: its fields as the User sees them, its partition column, and the condition
+   * on its recent partitions a new Source CTE of it starts its Filter with (DEC-SR-62).
+   */
   const sourceResource = (resource: QueryResource): SourceResource => ({
     id: resource.id,
     key: resource.key,
     fields: resource.fields.map((field) => field.name),
     partition: resource.partition?.field ?? null,
+    recent: recentFilter(resource.partition, resource.fields),
   });
 
   /**
@@ -481,7 +490,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const outside = request && registry && can(permissionsOf(request), 'queries.outside');
     const known = outside ? (keys: string[]) => registry.knownTables(keys, authorization(request)) : undefined;
     const sourced = sources?.asks ? await sourcedFor(sources.for, sources.asks, sources.lens) : undefined;
-    return preflight(sql, resources, { bigquery, beneath, project, thresholds: ranges, known, sources: sourced }, parameters);
+    return preflight(sql, resources, { bigquery, beneath, project, thresholds: ranges, known, sources: sourced, now: clock() }, parameters);
   };
 
   /**
@@ -637,7 +646,9 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const shown = resources.map(asStarted);
     const sources = shown.map((resource) => newSource('select *', sourceResource(resource), taken));
     const first = shown[0];
-    return { sql: sourceTemplate(first && { name: (sources[0] as SourceAsk).name, fields: first.fields, partition: first.partition }, shown.length > 1), sources };
+    // Its recent partitions in the Filter of its line, where that can say them; else in its SQL, as before (DEC-SR-62).
+    const inFilter = (sources[0]?.rows.length ?? 0) > 0;
+    return { sql: sourceTemplate(first && { name: (sources[0] as SourceAsk).name, fields: first.fields, partition: inFilter ? null : first.partition }, shown.length > 1), sources };
   }
   const sourceOf = (resources: QueryResource[], id: string) => {
     const resource = resources.find((one) => one.id === id);
@@ -1473,11 +1484,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const gone: Problem[] = run.resources.flatMap((named) =>
       asks.some((ask) => ask.resource === named.id) && !sourced.facts.get(named.id) ? [{ kind: 'notVisible' as const, resource: { id: named.id, displayName: named.displayName } }] : [],
     );
-    const written = writeSources(asks, (id) => sourced.facts.get(id));
+    // A run keeps its Filters with the plain values it ran with (DEC-SR-62); these are its own again, should one not be.
+    const plain = resolveSources(asks, (id) => sourced.facts.get(id), run.startedAt, run.parameters);
+    const written = writeSources(plain.asks, (id) => sourced.facts.get(id));
     return [
       ...gone,
       ...problemsOfSources(
-        written.problems,
+        [...plain.problems, ...written.problems],
         (id) => run.resources.find((named) => named.id === id),
         (id) => sourced.facts.get(id)?.started ?? true,
       ),
@@ -1486,7 +1499,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
 
   // Show SQL (FR-SR-85): what Data Hub sends to BigQuery for the User who asks, read only, the Source CTEs written from
   // their Sight before the SQL of the query, with BigQuery's line numbers and theirs. The key of the hashes shows only as
-  // its name, `@clearance_hash_key`; the values of the conditions Data Hub writes come with it.
+  // its name, `@clearance_hash_key`; the values of the conditions Data Hub writes come with it, a Parameter in a Filter
+  // with the value the query has now and a day counted from today as today's (DEC-SR-62).
   app.get<{ Params: { id: string } }>('/queries/:id/sql', async (request, reply) => {
     const query = await seen(request, reply);
     if (!query) return reply;
@@ -1498,13 +1512,14 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const bound = bind(query.sql, query.parameters).sql;
       const asked = sourcesRead(bound, query.sources);
       const sourced = await sourcedFor(request, asked);
-      const written = writeSources(asked, (id) => sourced.facts.get(id), bound);
+      const plain = resolveSources(asked, (id) => sourced.facts.get(id), clock(), query.parameters);
+      const written = writeSources(plain.asks, (id) => sourced.facts.get(id), bound);
       const problems = [
         ...query.resources.flatMap((named) =>
           asked.some((ask) => ask.resource === named.id) && !sourced.facts.get(named.id) ? [{ kind: 'notVisible' as const, resource: { id: named.id, displayName: named.displayName } }] : [],
         ),
         ...problemsOfSources(
-          written.problems,
+          [...plain.problems, ...written.problems],
           (id) => query.resources.find((named) => named.id === id),
           (id) => sourced.facts.get(id)?.started ?? true,
         ),
@@ -1562,10 +1577,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
         const problems = notVisible.map((named) => ({ kind: 'notVisible' as const, resource: { id: named.id, displayName: named.displayName } }));
         return reply.code(409).send({ error: 'not_runnable', message: 'You no longer see a Resource this query reads.', problems });
       }
+      // With the values its Filters hold now: a Parameter its value, a day counted from today today's (DEC-SR-62).
+      const plain = resolveSources(asked, (id) => sourced.facts.get(id), clock(), query.parameters);
+      if (plain.problems.length > 0) {
+        const problems = problemsOfSources(plain.problems, (id) => query.resources.find((named) => named.id === id));
+        return reply.code(409).send({ error: 'not_runnable', message: 'A condition of a Filter has no value now.', problems });
+      }
       const found = await catalogue.runners(group, resources);
       if (!found) return reply.code(404).send({ error: 'not_found', message: 'There is no such Group.' });
       const named = (id: string) => query.resources.find((one) => one.id === id)?.displayName ?? id;
-      return { group: found.group, members: found.members.length, ...runnableBy(asked, resources, found.members, named) };
+      return { group: found.group, members: found.members.length, ...runnableBy(plain.asks, resources, found.members, named) };
     } catch (error) {
       return unavailable(error, reply, request);
     }

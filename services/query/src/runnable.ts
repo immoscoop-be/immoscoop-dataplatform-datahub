@@ -1,5 +1,5 @@
 import { FORMS, type Form, type GrantForm, type Sight } from '@datahub/contracts/clearance';
-import { askedForm, checkAsk, type SourceAsk, withFieldForm } from '@datahub/contracts/source-cte';
+import { askedForm, checkAsk, type PlainAsk, withFieldForm } from '@datahub/contracts/source-cte';
 
 /** What one member of a Group gets of each Resource asked, in that order, as catalogue works it out (TR-SR-65). */
 export interface MemberSources {
@@ -49,7 +49,7 @@ const onlyTotals = (sight: Sight): boolean => sight.totals.length > 0 && !sight.
  * What stops one member from running the Source CTEs asked: the one check of a run (checkAsk, DEC-SR-52) on their own
  * Sight. A name that is no SQL name stops everyone alike, and is the query's own to fix: it is left to the Pre-flight.
  */
-function shortfallsOf(asks: readonly SourceAsk[], resources: readonly string[], member: MemberSources, named: (id: string) => string): Shortfall[] {
+function shortfallsOf(asks: readonly PlainAsk[], resources: readonly string[], member: MemberSources, named: (id: string) => string): Shortfall[] {
   return asks.flatMap((ask): Shortfall[] => {
     const resource = { id: ask.resource, displayName: named(ask.resource) };
     const seen = member.sources[resources.indexOf(ask.resource)];
@@ -70,10 +70,10 @@ function shortfallsOf(asks: readonly SourceAsk[], resources: readonly string[], 
 
 /**
  * Runnable by (FR-SR-84, DEC-SR-53): for each member of a Group, whether the Source CTEs the query reads run on their
- * Sight now, and if not, what they get of each field that stops them. The lowering asks each such field in the most
+ * Sight now, with the values its Filters hold now (DEC-SR-62), and if not, what they get of each field that stops them. The lowering asks each such field in the most
  * closed form any of them gets, and is offered only when the same check then lets every member run.
  */
-export function runnableBy(asks: readonly SourceAsk[], resources: readonly string[], members: readonly MemberSources[], named: (id: string) => string): RunnableBy {
+export function runnableBy(asks: readonly PlainAsk[], resources: readonly string[], members: readonly MemberSources[], named: (id: string) => string): RunnableBy {
   const checked = members.map((member) => ({ member, shortfalls: shortfallsOf(asks, resources, member, named) }));
   const cannot = checked.filter((one) => one.shortfalls.length > 0);
   const answer = { can: checked.filter((one) => one.shortfalls.length === 0).map((one) => one.member.name), cannot: cannot.map((one) => ({ name: one.member.name, shortfalls: one.shortfalls })) };

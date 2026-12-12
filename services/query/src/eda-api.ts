@@ -267,6 +267,7 @@ export function reasonOf(problem: Problem | undefined, withLists = false): strin
     case 'clearance':
     case 'sourceName':
     case 'notChosen':
+    case 'filter':
       return 'It cannot run for you as it is.';
     case 'empty':
     case undefined:

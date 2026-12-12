@@ -1,26 +1,33 @@
 import { type Form, type GrantForm, type MeasureKind, type Sight } from '@datahub/contracts/clearance';
-import { columnName, type FilterField, parseStored, type QueryParameter } from '@datahub/contracts/row-filter';
+import { columnName, type FilterField, type QueryParameter } from '@datahub/contracts/row-filter';
 import {
   type AskProblem,
   checkAsk,
   type ClassificationLook,
   COUNT_ROWS,
   type FieldAsk,
+  type FilterCondition,
+  type FilterParameter,
+  type FilterProblem,
   type GroupAsk,
   groupForm,
   groupName,
+  isDate,
   isPseudoColumn,
   type MeasureAsk,
   measureSql,
+  parseFilter,
   type Period,
   PERIODS,
+  type PlainAsk,
+  resolveAsk,
   type SourceAsk,
   writeSourceCte,
 } from '@datahub/contracts/source-cte';
 import { missingOf } from './broken.js';
 import { aliasAfter, aliased, cteName, ctesIn, names, namesIn, recent, selectsAll, tablesOf, tokenize } from './sql.js';
 
-export type { SourceAsk } from '@datahub/contracts/source-cte';
+export type { PlainAsk, SourceAsk } from '@datahub/contracts/source-cte';
 
 /**
  * Source CTEs in query (FR-SR-79, FR-SR-83, FR-SR-85, FR-SR-86, DEC-SR-55, TR-SR-56): what a query asks of each of its
@@ -72,6 +79,24 @@ export interface SourceResource {
   key: string;
   fields: readonly string[];
   partition: string | null;
+  /** The condition on its recent partitions a new Source CTE of it starts its Filter with (DEC-SR-62); none when absent. */
+  recent?: FilterCondition | null;
+}
+
+/** How many days back the recent partitions of a new Source CTE go, as its Filter says them (DEC-SR-62). */
+export const RECENT_DAYS = 90;
+
+/**
+ * The condition on its recent partitions that a new Source CTE of a Resource starts its Filter with (DEC-SR-62,
+ * FR-SR-59): its partition column on or after 90 days ago. Only on a partition column that is a field of the Resource
+ * the User sees, and a date: a pseudo-column of the partitioning is no field, so a new query keeps that filter in its
+ * SQL as before.
+ */
+export function recentFilter(partition: { field: string } | null, fields: readonly { name: string; dataType: string | null }[]): FilterCondition | null {
+  if (!partition || isPseudoColumn(partition.field)) return null;
+  const field = fields.find((one) => one.name === partition.field);
+  if (!field || !isDate(field.dataType)) return null;
+  return { field: field.name, operator: 'ge', values: [{ daysAgo: RECENT_DAYS }] };
 }
 
 /**
@@ -85,9 +110,17 @@ function fieldsRead(sql: string, resource: Pick<SourceResource, 'fields' | 'part
   return fallback ? [fallback] : [];
 }
 
-/** A new Source CTE for a Resource of a query, with the fields its SQL reads, each as it is. */
+/**
+ * A new Source CTE for a Resource of a query, with the fields its SQL reads, each as it is, and its recent partitions in
+ * its Filter where Data Hub knows them (DEC-SR-62).
+ */
 export function newSource(sql: string, resource: SourceResource, taken: Set<string>): SourceAsk {
-  return { name: freeName(cteName(resource.key), taken), resource: resource.id, rows: [], fields: fieldsRead(sql, resource, selectsAll(sql)).map((field) => ({ field, form: 'view' })) };
+  return {
+    name: freeName(cteName(resource.key), taken),
+    resource: resource.id,
+    rows: resource.recent ? [resource.recent] : [],
+    fields: fieldsRead(sql, resource, selectsAll(sql)).map((field) => ({ field, form: 'view' })),
+  };
 }
 
 /** The names already taken in a query: its own CTEs and its Source CTEs, lowercase. */
@@ -130,8 +163,8 @@ export function readingSources(sql: string, sources: readonly { key: string; nam
 
 /**
  * The SQL a new query starts with (FR-SR-46, FR-SR-79): the fields of its first Resource from its Source CTE, with a
- * filter on its recent partitions where it has them, as SQL until the Filter of a Source CTE can say a day counted from
- * today (FR-SR-81).
+ * filter on its recent partitions given as `partition` only where its Filter does not hold them (DEC-SR-62), such as a
+ * table partitioned on a pseudo-column.
  */
 export function sourceTemplate(first: { name: string; fields: readonly { name: string; dataType: string | null }[]; partition: { field: string; unit: string | null } | null } | undefined, more: boolean): string {
   if (!first) return '';
@@ -215,8 +248,33 @@ export function clashes(sql: string, sources: readonly SourceAsk[]): string[] {
   return sources.filter((source) => own.has(source.name.toLowerCase())).map((source) => source.name);
 }
 
-/** Why a Source CTE cannot be written for whoever runs: what it asks beyond their Sight, or what Data Hub cannot write. */
-export type SourceProblem = AskProblem | { problem: 'unwritable'; message: string };
+/**
+ * Why a Source CTE cannot be written for whoever runs: what it asks beyond their Sight, a condition of its Filter that
+ * has no plain value for the run (DEC-SR-62), or what Data Hub cannot write.
+ */
+export type SourceProblem = AskProblem | FilterProblem | { problem: 'unwritable'; message: string };
+
+/** The Source CTEs with the plain values of one run in their Filters (DEC-SR-62), and per Source CTE what keeps one from them. */
+export interface ResolvedSources {
+  asks: PlainAsk[];
+  problems: { source: SourceAsk; problems: FilterProblem[] }[];
+}
+
+/**
+ * The Source CTEs with the plain values of one run in their Filters (DEC-SR-62, FR-SR-81): each Parameter its value for
+ * the run, each day counted from today the day it is in Europe/Brussels, so that the check of Clearance and the SQL
+ * Data Hub writes stay as they are. The fields of each Resource are those whoever runs is offered. A Source CTE with a
+ * condition that has no plain value says so in `problems`, and is not among `asks`: it does not run.
+ */
+export function resolveSources(asks: readonly SourceAsk[], factsOf: (resource: string) => ResourceSource | null | undefined, now: Date, parameters: readonly FilterParameter[]): ResolvedSources {
+  const resolved: ResolvedSources = { asks: [], problems: [] };
+  for (const ask of asks) {
+    const plain = resolveAsk(ask, factsOf(ask.resource)?.fields ?? [], { now, parameters });
+    if (plain.problems.length > 0) resolved.problems.push({ source: ask, problems: plain.problems });
+    else resolved.asks.push(plain.ask);
+  }
+  return resolved;
+}
 
 export interface WrittenSources {
   ctes: { name: string; sql: string }[];
@@ -233,7 +291,7 @@ export interface WrittenSources {
  * the pseudo-columns of the partitioning of its table that `sql`, the SQL that reads them, names (DEC-SR-59 (3)): only
  * those, as BigQuery refuses a column of a result named so, which `select *` would then give.
  */
-export function writeSources(asks: readonly SourceAsk[], factsOf: (resource: string) => ResourceSource | null | undefined, sql = ''): WrittenSources {
+export function writeSources(asks: readonly PlainAsk[], factsOf: (resource: string) => ResourceSource | null | undefined, sql = ''): WrittenSources {
   const written: WrittenSources = { ctes: [], parameters: [], hashes: false, problems: [] };
   asks.forEach((ask, index) => {
     const facts = factsOf(ask.resource);
@@ -419,7 +477,8 @@ export function parseSources(input: unknown): SourceAsk[] | string {
     if (names.has(entry.name.toLowerCase())) return `${at}: the name ${entry.name} is taken.`;
     names.add(entry.name.toLowerCase());
     if (typeof entry.resource !== 'string' || !UUID.test(entry.resource)) return `${at}: name its Resource by its ID.`;
-    const rows = parseStored(entry.rows ?? []);
+    // Its Filter, a value perhaps a Parameter of the query or a day counted from today (DEC-SR-62).
+    const rows = parseFilter(entry.rows ?? []);
     if (typeof rows === 'string') return `${at}: ${rows}`;
     if (!Array.isArray(entry.fields) || entry.fields.length > 1000) return `${at}: its fields are a list.`;
     const fields: FieldAsk[] = [];
