@@ -668,7 +668,7 @@ describe.skipIf(!url)('Resources in Postgres', () => {
     expect(await resources.explore('explored_leads', true)).toEqual({ outcome: 'not_found' });
   });
 
-  it('drops a Resource that leaves its Collection to 2 · Described, its Confirmations there lapsed, its labels kept (DEC-PL-33, FR-CO-08)', async () => {
+  it('drops a Resource that leaves its Collection to 2 · Described, its Confirmations there lapsed and its Publication taken back, its labels kept (DEC-PL-33, DEC-PL-44, FR-CO-08)', async () => {
     const run = (runId: string): ResourcesUpdate => ({ projectId: '7373', projectName: 'moving', runId, generatedAt: '2026-12-11T06:00:00Z', tables: [table('moving_leads'), table('draft_leads')] });
     await resources.apply(run('1'));
     const from = await collections.create({ name: 'Moving from', description: 'From.', icon: 'globe', ownerUnit: DIGIKOM, visibility: 'public' }, dirk);
@@ -688,13 +688,14 @@ describe.skipIf(!url)('Resources in Postgres', () => {
     const dropped = () => database.db.selectFrom('messages').select('params').where('subjectId', '=', moving).where('type', '=', 'MSG-RES-05').execute();
 
     expect(await resources.remove(moving, dirk)).toBe(true);
-    expect(await resources.detail(moving)).toMatchObject({ level: 2, explored: true });
-    expect((await resources.log(moving, 3)).map((entry) => [entry.logId, entry.params])).toEqual([
+    expect(await resources.detail(moving)).toMatchObject({ level: 2, explored: true, published: false });
+    expect((await resources.log(moving, 4)).map((entry) => [entry.logId, entry.params])).toEqual([
       ['COL-031', { collection: 'Moving from', actor: 'Dirk' }],
+      ['RES-030', { collection: 'Moving from', actor: 'Dirk' }],
       ['MAT-021', { level: '2', reason: 'collection' }],
       expect.anything(),
     ]);
-    expect(await dropped()).toEqual([{ params: { from: '4', to: '2', cause: 'collection', collection: 'Moving from', published: 'yes' } }]);
+    expect(await dropped()).toEqual([{ params: { from: '4', to: '2', cause: 'collection', collection: 'Moving from', published: 'no' } }]);
     const confirmations = await database.db.selectFrom('resourceConfirmations').select('lapsedAt').where('resourceId', '=', moving).execute();
     expect(confirmations.map((one) => one.lapsedAt)).toEqual([expect.any(Date)]);
     expect(await database.db.selectFrom('clearanceConfirmations').select('resourceId').where('resourceId', '=', moving).execute()).toEqual([]);

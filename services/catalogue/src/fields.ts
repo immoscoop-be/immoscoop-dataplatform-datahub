@@ -64,9 +64,8 @@ export function retyped(before: string | null, after: string | null): boolean {
 /**
  * Why a Resource has the Level it got, at Registration or since: a code in its Log, never free text (FR-SR-11). `eda`
  * is its EDA: the EDA-Setup complete made it 4 · Explored, or its EDA going took it back to 3 · Confirmed (TR-ED-05).
- * `confirmed` is its Confirmation in a new Collection, which brings back the Level it lost by leaving (DEC-PL-36).
  */
-export type LevelReason = 'described' | 'table-undescribed' | 'fields-undescribed' | 'eda' | 'confirmed';
+export type LevelReason = 'described' | 'table-undescribed' | 'fields-undescribed' | 'eda';
 
 /** 3 · Confirmed: published, its first Publication its first Confirmation (FR-SR-17). */
 export const CONFIRMED = 3;

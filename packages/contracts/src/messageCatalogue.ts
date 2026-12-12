@@ -875,7 +875,7 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
     to: ['owner'],
     when: 'The Level of a Resource drops: a description goes missing, its EDA goes, its last active check is switched off, or it leaves its Collection above 2 · Described.',
     status: 'Implemented',
-    sources: ['FR-MR-09', 'DEC-SR-08', 'DEC-MR-08', 'DEC-PL-33'],
+    sources: ['FR-MR-09', 'DEC-SR-08', 'DEC-MR-08', 'DEC-PL-33', 'DEC-PL-44'],
     openPoints: ['OP-MR-04'],
     parameters: [
       { name: 'from', type: 'level', about: 'The Level it had' },
@@ -917,7 +917,7 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
     action: {
       asks: 'act',
       of: ['owner'],
-      what: 'The Owner takes the cause away: a description, the EDA or a check. The Publication stays (DEC-SR-08).',
+      what: 'The Owner takes the cause away: a description, the EDA or a check. The Publication stays (DEC-SR-08), but for a Resource that leaves its Collection, which loses it (DEC-PL-44).',
       buttons: [{ label: { nl: 'Naar de oorzaak', en: 'Go to the cause' }, opens: 'The page of the Resource at the cause: the Columns tab, the EDA tab or its checks' }],
       states: ['open', 'restored'],
       done: 'When the Level rises again, it shows that it is restored.',

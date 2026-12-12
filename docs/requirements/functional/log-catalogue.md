@@ -48,6 +48,8 @@ The prefix of a Log ID says which domain the entry comes from. Every template ha
 
 *Changed on 2026-12-12, while building [DEC-PL-42](12-permissions-and-library-cards.md#dec-pl-42): `COL-016` keeps the holders and the lines a Clearance was made with (`holders`, `lines`), `COL-017` its lines and `COL-018` its holders before and after the change (`before`, `after`), as JSON; `COL-016` and `COL-017` also keep the Display Name of every Resource their lines name (`resources`), so that a Resource that left the Collection is still named. Only the History of the Clearance gives them; the Log of the Collection leaves them out, and its text is unchanged. An entry written before has none of them, and its History shows its text as it did ([TR-PL-24](../technical/12-permissions-and-library-cards.md#tr-pl-24)).*
 
+*Changed on 2026-12-12, while building [DEC-PL-44](12-permissions-and-library-cards.md#dec-pl-44): `RES-030` is new: the Publication of a Resource taken back as it left its Collection, with the Collection it left and who took it out, or Data Hub when the migration of the release took it back. The Publication before it stays in the Log as `PUB-040`. `MAT-020` and `RES-002` with the reason `confirmed` are no longer written for a Resource confirmed in its new Collection, as that way is withdrawn ([TR-PL-23](../technical/12-permissions-and-library-cards.md#tr-pl-23)); the entries written with them stay in the Log.*
+
 Most Log Entries are about a Resource. The entries with a Log ID from `COL-001` to `COL-029` are about a Collection itself, and appear in the Log of that Collection.
 
 Log IDs are not requirement IDs: they are codes in the app itself. Requirement IDs are described in the [requirements conventions](../README.md).
@@ -85,6 +87,7 @@ Log IDs are not requirement IDs: they are codes in the app itself. Requirement I
 | `RES-027` | Fields {fields} put in {classification} by {actor} | Velden {fields} in {classification} gezet door {actor} | fields, classification, actor |
 | `RES-028` | Fields {fields} made Not Offered by {actor} | Velden {fields} niet aangeboden gemaakt door {actor} | fields, actor |
 | `RES-029` | Classifications of its fields confirmed by {actor} | Classificaties van zijn velden bevestigd door {actor} | actor |
+| `RES-030` | Publication taken back: it left the Collection {collection} | Publicatie teruggenomen: hij verliet de Collection {collection} | collection, actor |
 | `NTE-001` | {code} added by {actor}{origin, select, claude { through Claude} eda { from the EDA} other {}}: {title} | {code} toegevoegd door {actor}{origin, select, claude { via Claude} eda { vanuit de EDA} other {}}: {title} | code, actor, title, origin |
 | `NTE-002` | {code} changed by {actor}: {title} | {code} gewijzigd door {actor}: {title} | code, actor, title |
 | `NTE-003` | {code} marked fixed by {actor}: {title} | {code} als opgelost gemarkeerd door {actor}: {title} | code, actor, title |

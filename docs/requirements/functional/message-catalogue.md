@@ -1996,10 +1996,10 @@ The dbt run of {run} changed the code of `{node}`, {distance, plural, =0 {the ta
 | From → to | Data Hub → Owner |
 | When | The Level of a Resource drops: a description goes missing, its EDA goes, its last active check is switched off, or it leaves its Collection above 2 · Described. |
 | Status | Implemented |
-| Comes from | [FR-MR-09](06-maturity-and-release.md#fr-mr-09), [DEC-SR-08](04-stacks-and-resources.md#dec-sr-08), [DEC-MR-08](06-maturity-and-release.md#dec-mr-08), [DEC-PL-33](12-permissions-and-library-cards.md#dec-pl-33) |
+| Comes from | [FR-MR-09](06-maturity-and-release.md#fr-mr-09), [DEC-SR-08](04-stacks-and-resources.md#dec-sr-08), [DEC-MR-08](06-maturity-and-release.md#dec-mr-08), [DEC-PL-33](12-permissions-and-library-cards.md#dec-pl-33), [DEC-PL-44](12-permissions-and-library-cards.md#dec-pl-44) |
 | Open points | [OP-MR-04](06-maturity-and-release.md#op-mr-04) |
 
-**What it asks:** Something to do, of the Owner. The Owner takes the cause away: a description, the EDA or a check. The Publication stays ([DEC-SR-08](04-stacks-and-resources.md#dec-sr-08)).
+**What it asks:** Something to do, of the Owner. The Owner takes the cause away: a description, the EDA or a check. The Publication stays ([DEC-SR-08](04-stacks-and-resources.md#dec-sr-08)), but for a Resource that leaves its Collection, which loses it ([DEC-PL-44](12-permissions-and-library-cards.md#dec-pl-44)).
 
 **How it ends:** When the Level rises again, it shows that it is restored. It starts `open` and ends `restored`.
 

@@ -229,6 +229,13 @@ export const LOG_CATALOGUE = {
     parameters: ['actor'],
     text: { en: 'Classifications of its fields confirmed by {actor}', nl: 'Classificaties van zijn velden bevestigd door {actor}' },
   },
+  // A published Resource that leaves its Collection loses its Publication (DEC-PL-44): `collection` is the one it left,
+  // `actor` who took it out, or Data Hub when a migration took it back.
+  'RES-030': {
+    about: 'resource',
+    parameters: ['collection', 'actor'],
+    text: { en: 'Publication taken back: it left the Collection {collection}', nl: 'Publicatie teruggenomen: hij verliet de Collection {collection}' },
+  },
   'NTE-001': {
     about: 'resource',
     parameters: ['code', 'actor', 'title', 'origin'],

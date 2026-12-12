@@ -4,7 +4,6 @@ import { withEnglishTerms } from '@datahub/contracts/search-terms';
 import { askedWords, HEADLINE, type Marked, marked, sharedCount, shares } from '@datahub/db';
 import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { CatalogueDatabase } from './database.js';
-import { awaitsConfirmation } from './confirmations.js';
 import type { Group } from './identity.js';
 import { type CollectionLogId, logText, shownInLog } from './log.js';
 import { reaches, seesAll, seesInside, seesPublic, theirs, type Viewer } from './viewer.js';
@@ -205,12 +204,10 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
     const places = new Map<string, string>();
     const lensPlaces = new Map<string, string>();
     if (rows.length > 0) {
-      // Its Owner Unit and who sees all see every Resource in it; others only the published ones (FR-SR-31), and one
-      // published in another Collection once it is confirmed in this one (DEC-PL-36).
+      // Its Owner Unit and who sees all see every Resource in it; others only the published ones (FR-SR-31).
       const resources = await from
         .selectFrom('resources')
         .select(['id', 'key', 'collectionId', 'displayName', 'level', 'withdrawnAt', 'publishedAt', 'deprecatedAt'])
-        .select(awaitsConfirmation('resources').as('awaitingConfirmation'))
         .where('collectionId', 'in', rows.map((row) => row.id))
         .orderBy(sql`lower(display_name)`)
         .execute();
@@ -234,7 +231,7 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
         folders.set(folder.collectionId, [...(folders.get(folder.collectionId) ?? []), shown]);
       }
       for (const resource of resources) {
-        if (!inside.includes(resource.collectionId!) && (resource.publishedAt === null || resource.awaitingConfirmation || resource.withdrawnAt !== null)) {
+        if (!inside.includes(resource.collectionId!) && (resource.publishedAt === null || resource.withdrawnAt !== null)) {
           continue;
         }
         const list = items.get(resource.collectionId!) ?? [];

@@ -17,7 +17,7 @@ import type { Viewer } from './collections.js';
 import type { CatalogueDatabase, MappingKind, MappingOrigin, Origin, Origins, PartitionFilter, PartitionUnit, SchemaChange } from './database.js';
 import { type Column, CONFIRMED, EXPLORED, fingerprint, type LeftOut, levelAtRegistration, retyped, splitColumns, withEda } from './fields.js';
 import type { FieldGets } from './cleared.js';
-import { awaitsConfirmation, keepConfirmation } from './confirmations.js';
+import { keepConfirmation } from './confirmations.js';
 import { logText, type ResourceLogId } from './log.js';
 import { closeCorrected, REPORT } from './messages.js';
 import { noteOf, removeOnGoneFields } from './notes.js';
@@ -92,13 +92,8 @@ export interface Resource {
   registeredAt: Date;
   /** No exposure tagged `datahub` depends on it any more; it is held (DEC-SR-26). */
   withdrawn: boolean;
-  /** Published: everyone who sees its Collection sees it (FR-SR-31), once it is confirmed there (DEC-PL-36). */
+  /** Published: everyone who sees its Collection sees it (FR-SR-31). */
   published: boolean;
-  /**
-   * Published in another Collection, and not confirmed in this one yet: only its Owner Unit and the Data Team see it,
-   * until the Confirmation of its Classifications here (DEC-PL-36).
-   */
-  awaitingConfirmation: boolean;
   /** Its use is discouraged (FR-SR-50). */
   deprecated: boolean;
 }
@@ -384,7 +379,7 @@ export interface Resources {
    * them, or none when one cannot be added. One already in the Collection stays as it is.
    */
   add(items: readonly AddItem[], collection: { id: string; name: string }, viewer: Viewer): Promise<AddOutcome>;
-  /** Takes a Resource out of its Collection; false when it was in none. */
+  /** Takes a Resource out of its Collection, taking back its Publication (DEC-PL-44); false when it was in none. */
   remove(id: string, viewer: Viewer): Promise<boolean>;
   /**
    * Its Log, the newest first. Who does not see its Hidden Fields (`seesHidden` false) gets no Log Entry whose parameters
@@ -453,11 +448,9 @@ export interface Resources {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = Selectable<CatalogueDatabase['resources']>;
-/** A row of a Resource with whether it waits for its Confirmation in its Collection (DEC-PL-36). */
-type Awaiting = { awaitingConfirmation: boolean };
 type Database = Kysely<CatalogueDatabase> | Transaction<CatalogueDatabase>;
 
-function present(row: Row & Awaiting): Resource {
+function present(row: Row): Resource {
   return {
     id: row.id,
     key: row.key,
@@ -475,7 +468,6 @@ function present(row: Row & Awaiting): Resource {
     registeredAt: row.registeredAt,
     withdrawn: row.withdrawnAt !== null,
     published: row.publishedAt !== null,
-    awaitingConfirmation: row.awaitingConfirmation,
     deprecated: row.deprecatedAt !== null,
   };
 }
@@ -567,7 +559,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
   /**
    * Which Resources the viewer sees (FR-SR-31, DEC-PL-02), or null for every one: who sees all sees every one; others
    * every Resource in a Collection of their Owner Units, and the published ones in every other Collection they see,
-   * a public one when `catalogue.see` says public, once they are confirmed there (DEC-PL-36).
+   * a public one when `catalogue.see` says public.
    */
   async function seenScope(viewer: Viewer): Promise<{ managed: string[]; visible: string[] } | null> {
     if (seesAll(viewer)) {
@@ -585,7 +577,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
   function inScope(scope: { managed: string[]; visible: string[] }) {
     // An empty list is a list of one ID no Collection has, as `in ()` is no SQL.
     const ids = (list: string[]) => (list.length > 0 ? list : ['00000000-0000-0000-0000-000000000000']);
-    return sql<boolean>`(r.collection_id in (${sql.join(ids(scope.managed))}) or (r.collection_id in (${sql.join(ids(scope.visible))}) and r.published_at is not null and not ${awaitsConfirmation('r')}))`;
+    return sql<boolean>`(r.collection_id in (${sql.join(ids(scope.managed))}) or (r.collection_id in (${sql.join(ids(scope.visible))}) and r.published_at is not null))`;
   }
 
   /**
@@ -1094,7 +1086,6 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       const rows = await db
         .selectFrom('resources')
         .selectAll()
-        .select(awaitsConfirmation('resources').as('awaitingConfirmation'))
         .where('collectionId', 'is', null)
         .where('withdrawnAt', 'is', null)
         .orderBy(sql`lower(display_name)`)
@@ -1109,7 +1100,6 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       const rows = await db
         .selectFrom('resources')
         .selectAll()
-        .select(awaitsConfirmation('resources').as('awaitingConfirmation'))
         .where('collectionId', '=', collectionId)
         .orderBy(sql`lower(display_name)`)
         .execute();
@@ -1140,7 +1130,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       if (!UUID.test(id)) {
         return undefined;
       }
-      const row = await db.selectFrom('resources').selectAll().select(awaitsConfirmation('resources').as('awaitingConfirmation')).where('id', '=', id).executeTakeFirst();
+      const row = await db.selectFrom('resources').selectAll().where('id', '=', id).executeTakeFirst();
       return row && present(row);
     },
 
@@ -1169,7 +1159,6 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
         .selectFrom('resources')
         .selectAll()
         .select(sql<string | null>`reliable_since::text`.as('reliableDay'))
-        .select(awaitsConfirmation('resources').as('awaitingConfirmation'))
         .where('id', '=', id)
         .executeTakeFirst();
       if (!row) {
@@ -1388,13 +1377,20 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
         }
         const collection = await trx.selectFrom('collections').select('name').where('id', '=', row.collectionId).executeTakeFirstOrThrow();
         // It drops to 2 · Described first, its Owner alerted as at every drop, and its Confirmations there lapse: in a new
-        // Collection its new Owner confirms it (DEC-PL-33, FR-CO-07, FR-CO-08). Its Publication stays (DEC-SR-08).
+        // Collection its new Owner confirms it (DEC-PL-33, FR-CO-07, FR-CO-08). Published, it loses its Publication with
+        // them, the one exception to a Publication that stays (DEC-PL-44, DEC-SR-08): in the Collection it goes to, it is
+        // not published yet, and colleagues get nothing of it until its new Owner publishes it there. Its earlier
+        // Publication stays in its Log.
         const level = Math.min(row.level, DESCRIBED);
-        await trx.updateTable('resources').set({ collectionId: null, level, updatedAt: new Date() }).where('id', '=', id).execute();
+        await trx.updateTable('resources').set({ collectionId: null, level, publishedAt: null, publishedBy: null, updatedAt: new Date() }).where('id', '=', id).execute();
         await trx.updateTable('resourceConfirmations').set({ lapsedAt: new Date() }).where('resourceId', '=', id).where('lapsedAt', 'is', null).execute();
         if (level < row.level) {
           await write(trx, id, 'MAT-021', { level: String(level), reason: 'collection' });
-          await tell(trx, id, 'MSG-RES-05', { from: String(row.level), to: String(level), cause: 'collection', collection: collection.name, published: row.publishedAt ? 'yes' : 'no' });
+          // Told once it is out: no longer published, so the Message does not say that it stays published.
+          await tell(trx, id, 'MSG-RES-05', { from: String(row.level), to: String(level), cause: 'collection', collection: collection.name, published: 'no' });
+        }
+        if (row.publishedAt !== null) {
+          await write(trx, id, 'RES-030', { collection: collection.name, actor: viewer.name }, viewer.id);
         }
         // Its Classifications wait for a Confirmation again, in its new Collection; its labels stay, and one that names a
         // Classification the new Collection does not have reads as Not Offered (DEC-PL-33, OP-PL-03).
