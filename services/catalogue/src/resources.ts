@@ -17,6 +17,7 @@ import type { Viewer } from './collections.js';
 import type { CatalogueDatabase, MappingKind, MappingOrigin, Origin, Origins, PartitionFilter, PartitionUnit, SchemaChange } from './database.js';
 import { type Column, CONFIRMED, EXPLORED, fingerprint, type LeftOut, levelAtRegistration, retyped, splitColumns, withEda } from './fields.js';
 import type { FieldGets } from './cleared.js';
+import { awaitsConfirmation, keepConfirmation } from './confirmations.js';
 import { logText, type ResourceLogId } from './log.js';
 import { closeCorrected, REPORT } from './messages.js';
 import { noteOf, removeOnGoneFields } from './notes.js';
@@ -91,8 +92,13 @@ export interface Resource {
   registeredAt: Date;
   /** No exposure tagged `datahub` depends on it any more; it is held (DEC-SR-26). */
   withdrawn: boolean;
-  /** Published: everyone who sees its Collection sees it (FR-SR-31). */
+  /** Published: everyone who sees its Collection sees it (FR-SR-31), once it is confirmed there (DEC-PL-36). */
   published: boolean;
+  /**
+   * Published in another Collection, and not confirmed in this one yet: only its Owner Unit and the Data Team see it,
+   * until the Confirmation of its Classifications here (DEC-PL-36).
+   */
+  awaitingConfirmation: boolean;
   /** Its use is discouraged (FR-SR-50). */
   deprecated: boolean;
 }
@@ -447,9 +453,11 @@ export interface Resources {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Row = Selectable<CatalogueDatabase['resources']>;
+/** A row of a Resource with whether it waits for its Confirmation in its Collection (DEC-PL-36). */
+type Awaiting = { awaitingConfirmation: boolean };
 type Database = Kysely<CatalogueDatabase> | Transaction<CatalogueDatabase>;
 
-function present(row: Row): Resource {
+function present(row: Row & Awaiting): Resource {
   return {
     id: row.id,
     key: row.key,
@@ -467,6 +475,7 @@ function present(row: Row): Resource {
     registeredAt: row.registeredAt,
     withdrawn: row.withdrawnAt !== null,
     published: row.publishedAt !== null,
+    awaitingConfirmation: row.awaitingConfirmation,
     deprecated: row.deprecatedAt !== null,
   };
 }
@@ -558,7 +567,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
   /**
    * Which Resources the viewer sees (FR-SR-31, DEC-PL-02), or null for every one: who sees all sees every one; others
    * every Resource in a Collection of their Owner Units, and the published ones in every other Collection they see,
-   * a public one when `catalogue.see` says public.
+   * a public one when `catalogue.see` says public, once they are confirmed there (DEC-PL-36).
    */
   async function seenScope(viewer: Viewer): Promise<{ managed: string[]; visible: string[] } | null> {
     if (seesAll(viewer)) {
@@ -576,7 +585,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
   function inScope(scope: { managed: string[]; visible: string[] }) {
     // An empty list is a list of one ID no Collection has, as `in ()` is no SQL.
     const ids = (list: string[]) => (list.length > 0 ? list : ['00000000-0000-0000-0000-000000000000']);
-    return sql<boolean>`(r.collection_id in (${sql.join(ids(scope.managed))}) or (r.collection_id in (${sql.join(ids(scope.visible))}) and r.published_at is not null))`;
+    return sql<boolean>`(r.collection_id in (${sql.join(ids(scope.managed))}) or (r.collection_id in (${sql.join(ids(scope.visible))}) and r.published_at is not null and not ${awaitsConfirmation('r')}))`;
   }
 
   /**
@@ -1085,6 +1094,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       const rows = await db
         .selectFrom('resources')
         .selectAll()
+        .select(awaitsConfirmation('resources').as('awaitingConfirmation'))
         .where('collectionId', 'is', null)
         .where('withdrawnAt', 'is', null)
         .orderBy(sql`lower(display_name)`)
@@ -1096,7 +1106,13 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       if (!UUID.test(collectionId)) {
         return [];
       }
-      const rows = await db.selectFrom('resources').selectAll().where('collectionId', '=', collectionId).orderBy(sql`lower(display_name)`).execute();
+      const rows = await db
+        .selectFrom('resources')
+        .selectAll()
+        .select(awaitsConfirmation('resources').as('awaitingConfirmation'))
+        .where('collectionId', '=', collectionId)
+        .orderBy(sql`lower(display_name)`)
+        .execute();
       const latest =
         rows.length === 0
           ? []
@@ -1124,7 +1140,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       if (!UUID.test(id)) {
         return undefined;
       }
-      const row = await db.selectFrom('resources').selectAll().where('id', '=', id).executeTakeFirst();
+      const row = await db.selectFrom('resources').selectAll().select(awaitsConfirmation('resources').as('awaitingConfirmation')).where('id', '=', id).executeTakeFirst();
       return row && present(row);
     },
 
@@ -1153,6 +1169,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
         .selectFrom('resources')
         .selectAll()
         .select(sql<string | null>`reliable_since::text`.as('reliableDay'))
+        .select(awaitsConfirmation('resources').as('awaitingConfirmation'))
         .where('id', '=', id)
         .executeTakeFirst();
       if (!row) {
@@ -1741,13 +1758,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
         }
         // The first Publication is the first Confirmation, kept with the Fingerprint of this moment (FR-MR-08) and the
         // declaration the Owner ticked, which accepts every text on the card (DEC-MR-17).
-        const fields = await trx.selectFrom('resourceFields').select(['name', 'position', 'dataType', 'description']).where('resourceId', '=', id).orderBy(sql`position nulls last`).execute();
-        const code = (await trx.selectFrom('resourceFingerprints').select('code').where('resourceId', '=', id).orderBy('id', 'desc').limit(1).executeTakeFirst())?.code ?? null;
-        const print = fingerprint(row.description, fields, code);
-        await trx
-          .insertInto('resourceConfirmations')
-          .values({ resourceId: id, ownerId: viewer.id, ownerName: viewer.name, ...print, fields: JSON.stringify(fields.map(({ name, dataType }) => ({ name, dataType }))), declaration })
-          .execute();
+        const print = await keepConfirmation(trx, id, row.description, viewer, declaration);
         // Explored already, it is 4 · Explored at once; a Resource is explored from 3 · Confirmed on, so hardly ever (DEC-MR-21).
         const level = withEda(CONFIRMED, row.explored);
         await trx.updateTable('resources').set({ publishedAt: new Date(), publishedBy: viewer.name, level, updatedAt: new Date() }).where('id', '=', id).execute();

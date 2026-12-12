@@ -1669,6 +1669,77 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(JSON.stringify(nothing)).not.toMatch(/lead_id|customer_email|customer_phone|kbc_batch_id|"region"/);
     });
 
+    it('keeps a published Resource that moved away from colleagues in its new Collection until its new Owner confirms it there (DEC-PL-36, EC-PL-06)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const bert = await user('Bert', [SALES]);
+      const dirk = await user('Dirk', [], 'admin');
+      // A dbt project of its own, with placeholder fields only, described: 2 · Described.
+      const payload = { ...update('1', ['moved_leads']), projectId: '8484', projectName: 'moved' };
+      payload.tables[0]!.description = 'One lead, as it moves between Collections.';
+      payload.tables[0]!.columns = [
+        { name: 'lead_id', position: 1, dataType: 'STRING', description: 'The ID.' },
+        { name: 'region', position: 2, dataType: 'STRING', description: 'The region.' },
+      ];
+      expect((await fromRegistry(payload)).statusCode).toBe(200);
+      const moved = ((await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[]).find((resource) => resource.name === 'moved_leads')!.id;
+      // Two public Collections of DigiKom where Clearance started, each with a Clearance for Sales that grants everything.
+      const started = async (name: string): Promise<string> => {
+        const collection = (await an('POST', '/collections', { name, description: 'Leads.', icon: 'coins', ownerUnit: DIGIKOM.id, visibility: 'public' })).json();
+        const lines = [{ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view' }];
+        expect((await an('POST', `/collections/${collection.id}/clearances`, { name: 'sales', description: 'Sales.', holders: [{ group: SALES.id }], lines })).statusCode).toBe(201);
+        await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
+        return collection.id;
+      };
+      const from = await started('Leads before the move');
+      const to = await started('Leads after the move');
+      expect((await dirk('PUT', `/resources/${moved}/collection`, { collectionId: from })).statusCode).toBe(200);
+      expect((await an('PUT', `/resources/${moved}/hidden-fields`, { show: ['lead_id', 'region'] })).statusCode).toBe(200);
+      expect((await an('POST', `/resources/${moved}/classifications/confirm`)).statusCode).toBe(200);
+      // Published by its Owner: the first Confirmation, 3 · Confirmed.
+      await database.db
+        .insertInto('resourceConfirmations')
+        .values({ resourceId: moved, ownerId: 'u-An', ownerName: 'An', structure: 's', types: 't', descriptions: 'd', code: null, fields: '[]', declaration: null })
+        .execute();
+      await database.db.updateTable('resources').set({ publishedAt: new Date(), publishedBy: 'An', level: 3 }).where('id', '=', moved).execute();
+      const names = (resource: { fields: { name: string }[] }) => resource.fields.map((field) => field.name);
+      const listed = async (who: typeof an, collection: string) => ({
+        resources: ((await who('GET', `/collections/${collection}/resources`)).json().resources as { id: string }[]).map((one) => one.id),
+        page: ((await who('GET', `/collections/${collection}`)).json().resources as { id: string }[]).map((one) => one.id),
+      });
+      expect(names((await bert('GET', `/resources/${moved}`)).json().resource)).toEqual(['lead_id', 'region']);
+
+      // The Data Team moves it: out of its Collection, into the other.
+      expect((await dirk('DELETE', `/resources/${moved}/collection`)).statusCode).toBe(204);
+      expect((await dirk('PUT', `/resources/${moved}/collection`, { collectionId: to })).statusCode).toBe(200);
+
+      // Bert holds a Clearance of its new Collection, and reaches nothing of it yet: not its page, not its rows, not in a list.
+      expect((await bert('GET', `/resources/${moved}`)).statusCode).toBe(404);
+      expect((await bert('GET', `/resources/${moved}/source`)).statusCode).toBe(404);
+      expect(await listed(bert, to)).toEqual({ resources: [], page: [] });
+      expect((await bert('GET', `/search?question=${encodeURIComponent('moves between Collections')}`)).json().resources).toEqual([]);
+      // Its Owner Unit and the Data Team do, every field of it, at 2 · Described.
+      for (const who of [an, dirk]) {
+        const ours = (await who('GET', `/resources/${moved}`)).json().resource;
+        expect(ours).toMatchObject({ published: true, awaitingConfirmation: true, level: 2 });
+        expect(names(ours)).toEqual(['lead_id', 'region']);
+        expect(((await who('GET', `/resources/${moved}/source`)).json().source.fields as { name: string }[]).map((field) => field.name)).toEqual(['lead_id', 'region']);
+        expect(await listed(who, to)).toEqual({ resources: [moved], page: [moved] });
+      }
+      const waiting = ((await an('GET', `/collections/${to}/clearance`)).json().resources as { id: string }[]).find((one) => one.id === moved);
+      expect(waiting).toMatchObject({ published: true, awaitingConfirmation: true, confirmed: null });
+
+      // Its new Owner confirms it there, on the tab Columns: Bert reaches it, and its Level is back.
+      const confirmed = await an('POST', `/resources/${moved}/classifications/confirm`);
+      expect(confirmed.json()).toMatchObject({ resource: { awaitingConfirmation: false, confirmed: { byName: 'An' } } });
+      const theirs = (await bert('GET', `/resources/${moved}`)).json().resource;
+      expect(theirs).toMatchObject({ cleared: true, published: true, awaitingConfirmation: false, level: 3 });
+      expect(names(theirs)).toEqual(['lead_id', 'region']);
+      expect(((await bert('GET', `/resources/${moved}/source`)).json().source.fields as { name: string }[]).map((field) => field.name)).toEqual(['lead_id', 'region']);
+      expect(await listed(bert, to)).toEqual({ resources: [moved], page: [moved] });
+      expect(((await bert('GET', `/search?question=${encodeURIComponent('moves between Collections')}`)).json().resources as { id: string }[]).map((one) => one.id)).toEqual([moved]);
+      expect((await an('GET', `/resources/${moved}`)).json().resource.publication).toMatchObject({ publishedBy: 'An', confirmedBy: 'An' });
+    });
+
     it('checks what registry sends', () => {
       expect(parseUpdate(update('3', ['visits']))).toMatchObject({ projectId: '9367', runId: '3' });
       expect(parseUpdate({ ...update('3', []), tables: 'all' })).toBe('The exposed tables come as a list.');

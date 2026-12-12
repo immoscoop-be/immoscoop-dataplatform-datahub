@@ -157,6 +157,8 @@ Resources are only added or removed; moving does not exist. Whoever wants a Reso
 
 *Note of 2026-12-11: the drop to Described is built ([DEC-PL-33](12-permissions-and-library-cards.md#dec-pl-33), [TR-PL-16](../technical/12-permissions-and-library-cards.md#tr-pl-16)); a published Resource cannot be confirmed again in its new Collection yet ([OP-PL-06](12-permissions-and-library-cards.md#op-pl-06)).*
 
+*Note of 2026-12-12: a published Resource is confirmed again in its new Collection with the Confirmation of its Classifications on the tab Columns, which brings its Level back; until then only its Owner Unit and the Data Team see it there ([DEC-PL-36](12-permissions-and-library-cards.md#dec-pl-36), [TR-PL-23](../technical/12-permissions-and-library-cards.md#tr-pl-23)).*
+
 <a id="fr-co-09"></a>
 ### FR-CO-09 · The Owner Unit can change; Confirmations remain valid
 

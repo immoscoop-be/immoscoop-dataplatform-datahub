@@ -42,6 +42,8 @@ The prefix of a Log ID says which domain the entry comes from. Every template ha
 
 *Changed on 2026-12-11, while building [DEC-PL-33](12-permissions-and-library-cards.md#dec-pl-33): `MAT-021` has the reason `collection` when a Resource above 2 · Described leaves its Collection and drops to 2 · Described.*
 
+*Changed on 2026-12-12, while building [DEC-PL-36](12-permissions-and-library-cards.md#dec-pl-36): a published Resource confirmed in its new Collection gets `MAT-020` in its Log, and `RES-002` with the reason `confirmed` when its Level comes back ([TR-PL-23](../technical/12-permissions-and-library-cards.md#tr-pl-23)).*
+
 *Changed on 2026-12-11, while building Clearance: once Clearance started for a Collection, `COL-004` is written when a change of its Clearances makes it public or private, in the name of who changed them, or of Data Hub at the start ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14)).*
 
 Most Log Entries are about a Resource. The entries with a Log ID from `COL-001` to `COL-029` are about a Collection itself, and appear in the Log of that Collection.

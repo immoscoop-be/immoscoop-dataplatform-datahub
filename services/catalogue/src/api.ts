@@ -120,6 +120,13 @@ function removable(who: Viewer, published: boolean, ownerUnit: string | null): b
   return how === 'every' || (how === 'theirs' && !published && theirs(who, ownerUnit));
 }
 
+/**
+ * Whether colleagues outside its Owner Unit who see its Collection see a Resource (FR-SR-31): once it is published, and
+ * confirmed in its Collection when it came in published from another one (DEC-PL-18, DEC-PL-36); never once withdrawn.
+ */
+const reachedByColleagues = (resource: Pick<Resource, 'published' | 'awaitingConfirmation' | 'withdrawn'>): boolean =>
+  resource.published && !resource.awaitingConfirmation && !resource.withdrawn;
+
 /** A refusal for want of a Permission, as a route answers it (TR-PL-06): for an attribute of a Resource, with that attribute. */
 type Refusal = ReturnType<typeof forbidden> & { attribute?: Attribute };
 
@@ -421,7 +428,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   // The Resources of a Collection: all of them for its Owner Unit and whoever sees all, and for anyone
-  // else who sees the Collection only the published ones (TR-SR-05, FR-SR-31, DEC-PL-02).
+  // else who sees the Collection only the published ones, once confirmed there (TR-SR-05, FR-SR-31, DEC-PL-02, DEC-PL-36).
   app.get<{ Params: { id: string } }>('/collections/:id/resources', async (request, reply) => {
     const who = viewer(request);
     const current = await collections.get(request.params.id, who);
@@ -429,7 +436,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       return reply.code(404).send(NOT_FOUND);
     }
     const all = await resources.inCollection(current.id, seesAll(who) || reaches(who, 'resources.describe', current.ownerUnit.id));
-    return { resources: seesInside(who, current.ownerUnit.id) ? all : all.filter((resource) => resource.published && !resource.withdrawn) };
+    return { resources: seesInside(who, current.ownerUnit.id) ? all : all.filter(reachedByColleagues) };
   });
 
   // registry hands over every exposed table of one dbt project (TR-SR-01, TR-SR-03). No User starts
@@ -630,7 +637,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   /**
    * Who sees a Resource (FR-SR-31, DEC-PL-02): the members of the Owner Unit of its Collection, and once it is
    * published, everyone who sees its Collection; who sees all sees every one, also without a Collection and
-   * withdrawn. Anyone else gets 404, as for one that does not exist.
+   * withdrawn. One published in another Collection waits for its Confirmation in this one first (DEC-PL-36). Anyone
+   * else gets 404, as for one that does not exist.
    */
   async function seenResource(request: FastifyRequest, id: string): Promise<Seen | undefined> {
     return seenBy(viewer(request), id);
@@ -643,7 +651,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       return undefined;
     }
     const collection = resource.collectionId ? await collections.get(resource.collectionId, who) : undefined;
-    const sees = seesAll(who) || (collection !== undefined && (collection.owned || (resource.published && !resource.withdrawn)));
+    const sees = seesAll(who) || (collection !== undefined && (collection.owned || reachedByColleagues(resource)));
     return sees ? { resource, collection } : undefined;
   }
 

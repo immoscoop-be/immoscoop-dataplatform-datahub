@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { startingPermissions } from '@datahub/contracts';
-import type { Line } from '@datahub/contracts/clearance';
+import type { Line, Runner } from '@datahub/contracts/clearance';
 import { createDatabase, migrate, type Database } from '@datahub/db';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -403,5 +403,118 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
     expect('groups' in dataTeam && dataTeam.groups).toContain(DATA_TEAM_GROUP);
     expect((await clearances.test(collection.id, dataTeam))?.resources[0]?.fields.map((one) => one.form)).toEqual(['view', 'view']);
     expect(runnerOf(owner)).toEqual({ user: 'u-owner', groups: ['g-credit'] });
+  });
+
+  describe('a Resource that moves to another Collection (DEC-PL-36, EC-PL-06)', () => {
+    const seller = { user: 'u-seller', groups: ['g-sales'] };
+    const anyone = { user: 'u-anyone', groups: [] };
+    /** The fields a runner gets of a Resource in some form, as the Sight gives them. */
+    const reached = async (id: string, runner: Runner) =>
+      ((await clearances.sight(id, runner))?.fields ?? []).filter((field) => field.rules.some((rule) => rule.kind === 'grant')).map((field) => field.field);
+    const level = async (id: string) => (await resources.detail(id))?.level;
+    /** Published by its Owner, as Publication does it: the first Confirmation, 3 · Confirmed. */
+    async function publish(id: string) {
+      await database.db
+        .insertInto('resourceConfirmations')
+        .values({ resourceId: id, ownerId: 'u-owner', ownerName: 'Olivia', structure: 's', types: 't', descriptions: 'd', code: null, fields: '[]', declaration: null })
+        .execute();
+      await database.db.updateTable('resources').set({ publishedAt: new Date(), publishedBy: 'Olivia', level: 3 }).where('id', '=', id).execute();
+    }
+    /** A Collection where Clearance started, public, with a Clearance for Sales that grants everything. */
+    async function startedWith(...tables: { name: string; columns: string[] }[]) {
+      const made = await collectionWith('public', ...tables);
+      for (const id of made.ids) await clearances.confirm(id, owner);
+      await clearances.create(made.collection.id, { name: 'sales', forApplications: false, description: '', holders: [{ group: 'g-sales' }], lines: [VIEW_EVERYTHING] }, owner);
+      return made;
+    }
+    /** Takes a Resource out of its Collection and puts it in another, as the Data Team does (FR-CO-08). */
+    async function move(id: string, to: Awaited<ReturnType<typeof startedWith>>['collection']) {
+      expect(await resources.remove(id, dirk)).toBe(true);
+      expect(await resources.add([{ id }], to, dirk)).toEqual({ outcome: 'added', added: 1 });
+    }
+
+    it('keeps a published one out of reach of the other Clearances of its new Collection until its new Owner confirms it there', async () => {
+      const from = await startedWith({ name: 'leads', columns: ['lead_id', 'region'] });
+      const to = await startedWith({ name: 'calls', columns: ['call_id'] });
+      const [leads = ''] = from.ids;
+      await publish(leads);
+      expect(await reached(leads, seller)).toEqual(['lead_id', 'region']);
+
+      await move(leads, to.collection);
+      expect(await level(leads)).toBe(2);
+      expect(await resources.get(leads)).toMatchObject({ published: true, awaitingConfirmation: true });
+      // Only .owner and .datateam reach it: a Group that holds a Clearance of its new Collection, and All Users, do not.
+      expect(await reached(leads, seller)).toEqual([]);
+      expect(await reached(leads, anyone)).toEqual([]);
+      expect(await reached(leads, runnerOf(owner))).toEqual(['lead_id', 'region']);
+      expect(await reached(leads, runnerOf(dirk))).toEqual(['lead_id', 'region']);
+      const tested = (await clearances.test(to.collection.id, seller))?.resources.find((one) => one.id === leads);
+      expect(tested?.fields.map((one) => one.form)).toEqual(['none', 'none']);
+      const waiting = (await clearances.state(to.collection.id))?.resources.find((one) => one.id === leads);
+      expect(waiting).toMatchObject({ published: true, awaitingConfirmation: true, confirmed: null });
+
+      // Its new Owner confirms it there: the other Clearances reach it, and its Level is back.
+      expect(await clearances.confirm(leads, owner)).toMatchObject({ outcome: 'done', resource: { awaitingConfirmation: false, confirmed: { byName: 'Olivia' } } });
+      expect(await reached(leads, seller)).toEqual(['lead_id', 'region']);
+      expect(await reached(leads, anyone)).toEqual(['lead_id', 'region']);
+      expect(await level(leads)).toBe(3);
+      expect(await resources.get(leads)).toMatchObject({ published: true, awaitingConfirmation: false });
+      const confirmations = await database.db.selectFrom('resourceConfirmations').select(['ownerName', 'lapsedAt']).where('resourceId', '=', leads).orderBy('id').execute();
+      expect(confirmations).toEqual([
+        { ownerName: 'Olivia', lapsedAt: expect.any(Date) },
+        { ownerName: 'Olivia', lapsedAt: null },
+      ]);
+      expect((await resources.log(leads, 3)).map((entry) => [entry.logId, entry.params])).toEqual([
+        ['RES-002', { level: '3', reason: 'confirmed' }],
+        ['MAT-020', { owner: 'Olivia', fingerprint: expect.any(String) }],
+        ['RES-029', { actor: 'Olivia' }],
+      ]);
+      // Confirming again brings nothing more: it holds a Confirmation in this Collection now.
+      await clearances.confirm(leads, owner);
+      expect(await database.db.selectFrom('resourceConfirmations').select('id').where('resourceId', '=', leads).execute()).toHaveLength(2);
+      expect(await level(leads)).toBe(3);
+    });
+
+    it('brings its Level back no higher than its maturity allows: explored, to 4; without a description from dbt, not at all', async () => {
+      const from = await startedWith({ name: 'leads', columns: ['lead_id'] }, { name: 'visits', columns: ['visit_id'] });
+      const to = await startedWith({ name: 'calls', columns: ['call_id'] });
+      const [leads = '', visits = ''] = from.ids;
+      await publish(leads);
+      await publish(visits);
+      await database.db.updateTable('resources').set({ explored: true, level: 4 }).where('id', '=', leads).execute();
+      await move(leads, to.collection);
+      await move(visits, to.collection);
+      expect(await level(leads)).toBe(2);
+      // dbt no longer describes it: 1 · Available, which a Confirmation does not lift.
+      await database.db.updateTable('resources').set({ level: 1 }).where('id', '=', visits).execute();
+
+      await clearances.confirm(leads, owner);
+      expect(await level(leads)).toBe(4);
+      expect((await resources.log(leads, 1))[0]).toMatchObject({ logId: 'RES-002', params: { level: '4', reason: 'confirmed' } });
+      await clearances.confirm(visits, owner);
+      expect(await level(visits)).toBe(1);
+      // It is confirmed there all the same: the other Clearances reach it.
+      expect(await reached(visits, seller)).toEqual(['visit_id']);
+    });
+
+    it('leaves one never published as it was: its Publication is still what opens it', async () => {
+      const from = await startedWith({ name: 'leads', columns: ['lead_id', 'region'] });
+      const to = await startedWith({ name: 'calls', columns: ['call_id'] });
+      const [draft = ''] = from.ids;
+      const before = await level(draft);
+      await move(draft, to.collection);
+      expect(await resources.get(draft)).toMatchObject({ published: false, awaitingConfirmation: false });
+      expect(await reached(draft, seller)).toEqual([]);
+      expect(await reached(draft, runnerOf(owner))).toEqual(['lead_id', 'region']);
+      // Confirming its Classifications there keeps no Confirmation of it and lifts nothing.
+      await clearances.confirm(draft, owner);
+      expect(await database.db.selectFrom('resourceConfirmations').select('id').where('resourceId', '=', draft).execute()).toEqual([]);
+      expect(await level(draft)).toBe(before);
+      expect(await reached(draft, seller)).toEqual([]);
+      // Published in its new Collection, it is open at once, as before.
+      await publish(draft);
+      expect(await resources.get(draft)).toMatchObject({ published: true, awaitingConfirmation: false });
+      expect(await reached(draft, seller)).toEqual(['lead_id', 'region']);
+    });
   });
 });

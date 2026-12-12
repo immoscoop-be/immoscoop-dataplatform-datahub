@@ -28,6 +28,7 @@ import {
 } from '@datahub/contracts/clearance';
 import type { LockReason } from '@datahub/contracts/hidden-fields';
 import { type Kysely, sql, type Transaction } from 'kysely';
+import { awaitsConfirmation, confirmHere } from './confirmations.js';
 import type { CatalogueDatabase } from './database.js';
 import type { Viewer } from './viewer.js';
 
@@ -115,6 +116,11 @@ export interface ResourceLabels {
   id: string;
   displayName: string;
   published: boolean;
+  /**
+   * Published in another Collection and not confirmed in this one yet: until its Classifications are confirmed here,
+   * only `.owner` and `.datateam` reach it, and its Level stays where leaving put it (DEC-PL-36).
+   */
+  awaitingConfirmation: boolean;
   confirmed: { byName: string; at: Date } | null;
   fields: FieldLabel[];
 }
@@ -233,7 +239,10 @@ export interface Clearances {
   removeClassification(collectionId: string, name: string, viewer: Viewer): Promise<ClassificationOutcome>;
   /** Gives fields of a Resource their Classification, or makes them Not Offered (FR-PL-32). */
   label(resourceId: string, labels: readonly Label[], viewer: Viewer): Promise<LabelOutcome>;
-  /** Its Owner confirms the Classifications of a Resource; the last one of a Collection starts Clearance for it. */
+  /**
+   * Its Owner confirms the Classifications of a Resource; the last one of a Collection starts Clearance for it. One that
+   * came in published from another Collection is confirmed here with it, which brings its Level back (DEC-PL-36).
+   */
   confirm(resourceId: string, viewer: Viewer): Promise<LabelOutcome>;
   /** What a runner sees of the Collection, with an unsaved change to one Clearance when given (FR-PL-29, DEC-PL-29). */
   test(collectionId: string, runner: Runner, changed?: { id: string; holders?: Holder[]; lines?: Line[] }): Promise<TestResult | undefined>;
@@ -346,6 +355,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       .selectFrom('resources')
       .leftJoin('clearanceConfirmations', 'clearanceConfirmations.resourceId', 'resources.id')
       .select(['resources.id', 'resources.displayName', 'resources.publishedAt', 'clearanceConfirmations.confirmedByName', 'clearanceConfirmations.confirmedAt'])
+      .select(awaitsConfirmation('resources').as('awaitingConfirmation'))
       .where('resources.collectionId', '=', collectionId)
       .where('resources.withdrawnAt', 'is', null)
       .orderBy('resources.displayName')
@@ -366,11 +376,15 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
   type ResourceRows = Awaited<ReturnType<typeof resourcesOf>>;
   type ClearanceRow = Awaited<ReturnType<typeof clearanceRows>>[number];
 
-  /** The Resources as Clearance reads them: a label that names no Classification of the Collection is Not Offered. */
+  /**
+   * The Resources as Clearance reads them: a label that names no Classification of the Collection is Not Offered. One
+   * published in another Collection counts as published here only once it is confirmed here, so that until then only
+   * `.owner` and `.datateam` reach it (DEC-PL-36).
+   */
   function factsOf(resources: ResourceRows, known: ReadonlySet<string>): ResourceFacts[] {
     return resources.map((resource) => ({
       id: resource.id,
-      published: resource.publishedAt !== null,
+      published: resource.publishedAt !== null && !resource.awaitingConfirmation,
       fields: resource.fields.map((name) => {
         const label = resource.labels.get(name) ?? null;
         return { name, classification: label !== null && known.has(label) ? label : null };
@@ -443,6 +457,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       id: resource.id,
       displayName: resource.displayName,
       published: resource.publishedAt !== null,
+      awaitingConfirmation: resource.awaitingConfirmation,
       confirmed,
       fields: resource.fields.map((field) => {
         const labelled = resource.labels.has(field);
@@ -887,6 +902,9 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
           .onConflict((conflict) => conflict.column('resourceId').doUpdateSet({ confirmedBy: viewer.id, confirmedByName: viewer.name, confirmedAt: new Date() }))
           .execute();
         await logResource(trx, resourceId, 'RES-029', {}, viewer);
+        // A Resource that came in published is confirmed in this Collection with it: its Level comes back, and the
+        // other Clearances of the Collection reach it from now on (DEC-PL-36).
+        await confirmHere(trx, resourceId, viewer);
         const started = await startIfReady(trx, collectionId, viewer);
         return { outcome: 'done', resource: await labelsNow(trx, resourceId, collectionId), started };
       });
