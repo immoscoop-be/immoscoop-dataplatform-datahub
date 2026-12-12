@@ -159,6 +159,8 @@ Resources are only added or removed; moving does not exist. Whoever wants a Reso
 
 *Note of 2026-12-12: a published Resource is confirmed again in its new Collection with the Confirmation of its Classifications on the tab Columns, which brings its Level back; until then only its Owner Unit and the Data Team see it there ([DEC-PL-36](12-permissions-and-library-cards.md#dec-pl-36), [TR-PL-23](../technical/12-permissions-and-library-cards.md#tr-pl-23)).*
 
+*Note of 2026-12-12: no longer so. A published Resource loses its Publication when it is removed, and in the new Collection the new Owner publishes it, which is its first Confirmation there; the removal says so before it is made ([DEC-PL-44](12-permissions-and-library-cards.md#dec-pl-44), [TR-PL-26](../technical/12-permissions-and-library-cards.md#tr-pl-26)).*
+
 <a id="fr-co-09"></a>
 ### FR-CO-09 · The Owner Unit can change; Confirmations remain valid
 
@@ -367,6 +369,8 @@ A folder has a description of its own: plain text of at most 500 characters, und
 Whoever has the Permission "Remove Resources from a Collection" takes a Resource out of its Collection: for their own Owner Units, only one that is not published yet; with every Resource as its reach, published or not, as the Data Team does. It goes back to Without a Collection, out of its folder, with its descriptions and history; the Logs of the Resource and of the Collection say who took it out. Where it may, the button shows at the end of its row, on the page of the Collection and of its folder, and in its Danger zone; on a published Resource of their own the Danger zone says that only the Data Team takes it out now.
 
 **Makes easy:** an Owner Unit refusing a Resource the Data Team added to its Collection before it vouches for it. **Makes hard:** a Resource that colleagues already rely on disappearing from its Collection without the Data Team.
+
+*Note of 2026-12-12: a published Resource loses its Publication when it is taken out. Its Danger zone says so, and on the page of the Collection and of its folder the button at the end of its row asks first, above the table ([DEC-PL-44](12-permissions-and-library-cards.md#dec-pl-44), [TR-PL-26](../technical/12-permissions-and-library-cards.md#tr-pl-26), [OP-UX-194](../../design/principles.md#op-ux-194)).*
 
 ## The page of a Collection
 
