@@ -1,4 +1,4 @@
-import { type Form, type GrantForm, type MeasureKind, type Period, PERIODS, type Sight } from '@datahub/contracts/clearance';
+import { type Form, type GrantForm, type MeasureKind, type Sight } from '@datahub/contracts/clearance';
 import { columnName, type FilterField, parseStored, type QueryParameter } from '@datahub/contracts/row-filter';
 import {
   type AskProblem,
@@ -12,6 +12,8 @@ import {
   isPseudoColumn,
   type MeasureAsk,
   measureSql,
+  type Period,
+  PERIODS,
   type SourceAsk,
   writeSourceCte,
 } from '@datahub/contracts/source-cte';

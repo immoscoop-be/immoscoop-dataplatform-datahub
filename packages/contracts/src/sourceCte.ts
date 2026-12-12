@@ -5,8 +5,6 @@ import {
   type HashKind,
   type MaskPattern,
   type MeasureKind,
-  type Period,
-  PERIODS,
   type Rule,
   type Seen,
   type Sight,
@@ -20,6 +18,13 @@ import { baseType, columnName, compareValues, type Condition, type ConditionValu
  * have that, read from the conditions and never by counting rows (DEC-SR-52), and the SQL Data Hub writes for it before
  * the SQL of the query. Pure: the query service gives the Sight of the runner and the fields of the Resource.
  */
+
+/**
+ * The periods a Source CTE in totals groups a date field per, from the finest to the coarsest (DEC-SR-58). A line in
+ * totals of a Clearance names none: a date field it lists is grouped as it is, or per any of these (DEC-UX-457).
+ */
+export const PERIODS = ['day', 'week', 'month'] as const;
+export type Period = (typeof PERIODS)[number];
 
 /** One field a Source CTE reads, in the form it asks: as is, masked or hashed (FR-SR-80). */
 export interface FieldAsk {
@@ -106,28 +111,15 @@ function withoutForm({ form: _form, ...group }: GroupAsk): GroupAsk {
   return group;
 }
 
-/** Whether a period is the same as another or coarser: a week of days, a month of weeks. */
-export const coarserOrSame = (per: Period, than: Period): boolean => PERIODS.indexOf(per) >= PERIODS.indexOf(than);
-
 /**
- * Whether a line in totals lets a field be grouped so (DEC-PL-23, DEC-SR-58): it lists the field, in any form, and where
- * it names a period for it, the group is per that period or a coarser one. A field it lists without a period may be
- * grouped as it is, or per day, week or month.
- */
-export function lineGroups(line: Pick<TotalsSight, 'groupBy' | 'periods'>, group: GroupAsk): boolean {
-  if (!line.groupBy.includes(group.field)) return false;
-  const finest = line.periods?.find((one) => one.field === group.field)?.per;
-  return finest === undefined || (group.per !== undefined && coarserOrSame(group.per, finest));
-}
-
-/**
- * Whether a line in totals allows the totals of a Source CTE as a whole (DEC-PL-23): each group, each measure of a
- * field as it lists it, count rows always (DEC-SR-58), and each field of its Filter among those it filters or groups on.
+ * Whether a line in totals allows the totals of a Source CTE as a whole (DEC-PL-23): each group on a field it lists, in
+ * any form, a date as it is or per day, week or month, as a line names no period (DEC-SR-58, DEC-UX-457); each measure
+ * of a field as it lists it, count rows always; and each field of its Filter among those it filters or groups on.
  */
 export function lineAllows(line: TotalsSight, ask: Pick<SourceAsk, 'rows' | 'totals'>): boolean {
   if (!ask.totals) return false;
   return (
-    ask.totals.groupBy.every((group) => lineGroups(line, group)) &&
+    ask.totals.groupBy.every((group) => line.groupBy.includes(group.field)) &&
     ask.totals.measures.every((measure) => !ofField(measure) || line.measures.some((allowed) => allowed.field === measure.field && allowed.measure === measure.measure)) &&
     ask.rows.every((condition) => line.filterOn.includes(condition.field) || line.groupBy.includes(condition.field))
   );

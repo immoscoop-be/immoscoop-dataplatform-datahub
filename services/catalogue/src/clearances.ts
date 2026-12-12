@@ -53,6 +53,23 @@ export const DATA_TEAM_GROUP = '.datateam';
 const EVERYTHING: Line[] = [{ kind: 'grant', resources: { every: true }, rows: [], fields: { every: true }, form: 'view' }];
 
 /**
+ * A row of `clearances` as Clearance reads it. A line in totals kept through the API on 2026-12-12 may still name
+ * `periods`, the finest period of a date field it groups by, which a line no longer names (DEC-UX-457): it is left out
+ * on read, so that it counts nowhere and does not come back to a page that sends the lines again; `parseLine` refuses
+ * it on write. The stored row keeps it until the Clearance is saved again, so that no migration is needed.
+ */
+function kept<Row extends { lines: Line[] }>(row: Row): Row {
+  if (!row.lines.some((line) => 'periods' in line)) return row;
+  return { ...row, lines: row.lines.map(withoutPeriods) };
+}
+
+function withoutPeriods(line: Line): Line {
+  if (!('periods' in line)) return line;
+  const { periods: _periods, ...rest } = line;
+  return rest;
+}
+
+/**
  * Who runs, from who asks (DEC-PL-14): a User with their Groups; a Data Admin, whose Permission group holds
  * `resources.assign` (the definition of a Data Admin), also holds `.datateam`.
  */
@@ -370,7 +387,13 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
   }
 
   async function clearanceRows(trx: Database, collectionId: string) {
-    return trx.selectFrom('clearances').selectAll().where('collectionId', '=', collectionId).where('deletedAt', 'is', null).orderBy('createdAt').orderBy('name').execute();
+    const rows = await trx.selectFrom('clearances').selectAll().where('collectionId', '=', collectionId).where('deletedAt', 'is', null).orderBy('createdAt').orderBy('name').execute();
+    return rows.map(kept);
+  }
+
+  async function clearanceRow(trx: Database, collectionId: string, clearanceId: string) {
+    const row = await trx.selectFrom('clearances').selectAll().where('id', '=', clearanceId).where('collectionId', '=', collectionId).where('deletedAt', 'is', null).executeTakeFirst();
+    return row && kept(row);
   }
 
   /** The Resources of a Collection that are not withdrawn, each with its fields and their labels. */
@@ -731,7 +754,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       return db.transaction().execute(async (trx): Promise<ClearanceOutcome> => {
         const collection = await lockCollection(trx, collectionId);
         if (!collection) return { outcome: 'not_found' };
-        const row = await trx.selectFrom('clearances').selectAll().where('id', '=', clearanceId).where('collectionId', '=', collectionId).where('deletedAt', 'is', null).executeTakeFirst();
+        const row = await clearanceRow(trx, collectionId, clearanceId);
         if (!row) return { outcome: 'not_found' };
         if (row.automatic === 'datateam') return { outcome: 'locked', message: '.datateam is fixed: the Data Team sees everything, never capped.' };
         if (row.automatic === 'owner' && (change.name !== undefined || change.holders !== undefined)) {
@@ -789,7 +812,7 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
       return db.transaction().execute(async (trx): Promise<ClearanceOutcome> => {
         const collection = await lockCollection(trx, collectionId);
         if (!collection) return { outcome: 'not_found' };
-        const row = await trx.selectFrom('clearances').selectAll().where('id', '=', clearanceId).where('collectionId', '=', collectionId).where('deletedAt', 'is', null).executeTakeFirst();
+        const row = await clearanceRow(trx, collectionId, clearanceId);
         if (!row) return { outcome: 'not_found' };
         if (row.automatic) return { outcome: 'locked', message: `.${row.automatic} is never deleted.` };
         const deleted = await trx.updateTable('clearances').set({ deletedAt: new Date(), updatedByName: viewer.name, updatedAt: new Date() }).where('id', '=', clearanceId).returningAll().executeTakeFirstOrThrow();

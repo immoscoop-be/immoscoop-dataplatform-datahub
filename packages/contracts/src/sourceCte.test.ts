@@ -11,6 +11,7 @@ import {
   lineAllows,
   maskSql,
   type MeasureAsk,
+  PERIODS,
   periodSql,
   pseudoColumnsOf,
   seenRows,
@@ -232,12 +233,11 @@ describe('a Source CTE reads the pseudo-columns of the partitioning of its table
   });
 });
 
-// Credit lead funnel, as Marketing counts it: only in totals, through a line that groups created_at per week at the finest.
-const WEEK_LINE = {
+// Credit lead funnel, as Marketing counts it: only in totals, through a line that lists created_at to group by, without a period.
+const FUNNEL_LINE = {
   rows: [],
   k: 5,
   groupBy: ['region', 'channel', 'created_at'],
-  periods: [{ field: 'created_at', per: 'week' as const }],
   measures: [
     { field: 'customer_email', measure: 'countDistinct' as const },
     { field: 'requested_amount', measure: 'sum' as const },
@@ -255,7 +255,7 @@ const marketing: Sight = {
     field('customer_email', 'personal-data', rule('ceiling', 'totals', [], 'credit-leads.marketing')),
     field('requested_amount', 'common', rule('ceiling', 'totals', [], 'credit-leads.marketing')),
   ),
-  totals: [WEEK_LINE],
+  totals: [FUNNEL_LINE],
 };
 const funnel = (groupBy: GroupAsk[], measures: MeasureAsk[], filter: Condition[] = []): SourceAsk => ({
   name: 'credit_lead_funnel',
@@ -273,18 +273,15 @@ describe('totals count rows and group a date per day, week or month (DEC-SR-58)'
     expect(totalsFields({ groupBy: [{ field: 'region' }], measures: [COUNT_ROWS_AS_LEADS] })).toEqual(['region']);
   });
 
-  it('groups a date field per its period or a coarser one where the line names one, never finer', () => {
-    const per = (period: GroupAsk['per']) => funnel([{ field: 'region' }, { field: 'created_at', per: period, as: 'week' }], [COUNT_ROWS_AS_LEADS]);
-    expect(checkAsk(per('week'), marketing).runs).toBe(true);
-    expect(checkAsk(per('month'), marketing).runs).toBe(true);
-    expect(checkAsk(per('day'), marketing).problems).toEqual([{ problem: 'totals' }]);
-    expect(checkAsk(funnel([{ field: 'created_at' }], [COUNT_ROWS_AS_LEADS]), marketing).problems).toEqual([{ problem: 'totals' }]);
-    // A line that names no period lets a date field be grouped as it is, or per any period.
-    const open: Sight = { ...marketing, totals: [{ ...WEEK_LINE, periods: [] }] };
-    expect(checkAsk(per('day'), open).runs).toBe(true);
-    expect(checkAsk(funnel([{ field: 'created_at' }], [COUNT_ROWS_AS_LEADS]), open).runs).toBe(true);
-    expect(lineAllows(WEEK_LINE, funnel([{ field: 'channel' }], [{ field: 'requested_amount', measure: 'average', as: 'average_requested_amount' }]))).toBe(true);
-    expect(lineAllows(WEEK_LINE, funnel([{ field: 'channel' }], [{ field: 'requested_amount', measure: 'count', as: 'n' }]))).toBe(false);
+  it('groups a date field the line lists as it is, or per day, week or month, as a line names no period (DEC-UX-457)', () => {
+    const per = (period: GroupAsk['per']) => funnel([{ field: 'region' }, { field: 'created_at', per: period, as: 'period' }], [COUNT_ROWS_AS_LEADS]);
+    for (const period of PERIODS) expect(checkAsk(per(period), marketing)).toEqual({ runs: true, problems: [], seen: [], k: 5 });
+    expect(checkAsk(funnel([{ field: 'created_at' }], [COUNT_ROWS_AS_LEADS]), marketing).runs).toBe(true);
+    // A date field the line does not list to group by is grouped per no period, even where it filters on it.
+    const noDate: Sight = { ...marketing, totals: [{ ...FUNNEL_LINE, groupBy: ['region', 'channel'] }] };
+    expect(checkAsk(per('month'), noDate).problems).toEqual([{ problem: 'totals' }]);
+    expect(lineAllows(FUNNEL_LINE, funnel([{ field: 'channel' }], [{ field: 'requested_amount', measure: 'average', as: 'average_requested_amount' }]))).toBe(true);
+    expect(lineAllows(FUNNEL_LINE, funnel([{ field: 'channel' }], [{ field: 'requested_amount', measure: 'count', as: 'n' }]))).toBe(false);
   });
 
   it('measures only what the line lists, and names each group and measure with a plain name', () => {

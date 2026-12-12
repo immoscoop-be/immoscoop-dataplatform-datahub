@@ -130,6 +130,22 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
     expect(await log(collection.id)).toEqual(expect.arrayContaining(['COL-016', 'COL-019', 'COL-020', 'COL-021']));
   });
 
+  it('reads a line in totals kept with a period before as a line without one, and saves it so (DEC-UX-457)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'region', 'created_at'] });
+    const totals: Line = { kind: 'totals', resource: ids[0] ?? '', rows: [], k: 5, groupBy: ['region', 'created_at'], measures: [], filterOn: [] };
+    const made = await clearances.create(collection.id, { name: 'marketing', forApplications: false, description: '', holders: [{ group: 'g-marketing' }], lines: [totals] }, owner);
+    if (made.outcome !== 'done') throw new Error('not made');
+    // As the API could keep it on 2026-12-12, before a line named no period of a date field.
+    const kept = [{ ...totals, periods: [{ field: 'created_at', per: 'week' }] }];
+    await database.db.updateTable('clearances').set({ lines: JSON.stringify(kept) }).where('id', '=', made.clearance.id).execute();
+    const read = (await clearances.state(collection.id))?.clearances.find((one) => one.id === made.clearance.id);
+    expect(read?.lines).toEqual([totals]);
+    // The page sends the lines again as it read them: they save, and the period is gone from the row.
+    expect(await clearances.change(collection.id, made.clearance.id, { lines: read?.lines ?? [] }, owner)).toMatchObject({ outcome: 'done', clearance: { lines: [totals] } });
+    const stored = await database.db.selectFrom('clearances').select('lines').where('id', '=', made.clearance.id).executeTakeFirstOrThrow();
+    expect(stored.lines).toEqual([totals]);
+  });
+
   it('keeps .datateam fixed and .owner held by the Owner Unit (DEC-PL-17)', async () => {
     const { collection } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email'] });
     const state = await clearances.state(collection.id);

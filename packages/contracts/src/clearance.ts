@@ -83,23 +83,10 @@ export interface Measure {
   measure: MeasureKind;
 }
 
-/** The periods a date field is grouped per, from the finest to the coarsest (DEC-SR-58). */
-export const PERIODS = ['day', 'week', 'month'] as const;
-export type Period = (typeof PERIODS)[number];
-
-/**
- * A date field of the Group by of a line in totals that it lets be grouped only per this period or a coarser one, such
- * as `created_at` per week (DEC-SR-58, OP-UX-181). A date field the line groups by without one may be grouped as it
- * is, or per day, week or month, as each is coarser than the field itself.
- */
-export interface GroupPeriod {
-  field: string;
-  per: Period;
-}
-
 /**
  * Only in totals, on one named Resource (DEC-PL-23): a ceiling under which the rows it reaches show only in groups of at
- * least k rows. Only the fields it lists can be grouped by, measured or filtered on; every other field is not seen.
+ * least k rows. Only the fields it lists can be grouped by, measured or filtered on; every other field is not seen. A
+ * date field it lists may be grouped as it is, or per day, week or month, without a period of its own (DEC-UX-457).
  */
 export interface TotalsLine {
   kind: 'totals';
@@ -107,8 +94,6 @@ export interface TotalsLine {
   rows: readonly Condition[];
   k: number;
   groupBy: readonly string[];
-  /** The date fields of its Group by that it lets be grouped only per a period or coarser; absent or empty, none. */
-  periods?: readonly GroupPeriod[];
   measures: readonly Measure[];
   filterOn: readonly string[];
 }
@@ -178,7 +163,7 @@ export function problemsOf(clearance: Clearance, collection: CollectionFacts): P
     };
     if (line.kind === 'totals') {
       if (!Number.isInteger(line.k) || line.k < 1) problems.push({ problem: 'badK', line: index });
-      for (const field of new Set([...line.groupBy, ...(line.periods ?? []).map((one) => one.field), ...line.measures.map((one) => one.field), ...line.filterOn])) fieldHere(field);
+      for (const field of new Set([...line.groupBy, ...line.measures.map((one) => one.field), ...line.filterOn])) fieldHere(field);
       return;
     }
     if (resourceId === null && line.rows.length > 0) problems.push({ problem: 'rowsNeedOneResource', line: index });
@@ -221,8 +206,6 @@ export interface TotalsSight {
   rows: readonly Condition[];
   k: number;
   groupBy: readonly string[];
-  /** The date fields of its Group by that it lets be grouped only per a period or coarser (DEC-SR-58). */
-  periods?: readonly GroupPeriod[];
   measures: readonly Measure[];
   filterOn: readonly string[];
   by: string;
@@ -285,8 +268,7 @@ export function sightOf({ resource, classifications, clearances, runner }: Sight
         if (line.resource !== resource.id) continue;
         const listed = new Set([...line.groupBy, ...line.measures.map((one) => one.field), ...line.filterOn]);
         const k = Number.isInteger(line.k) && line.k >= 1 ? line.k : DEFAULT_K;
-        const periods = (line.periods ?? []).filter((one) => line.groupBy.includes(one.field));
-        totals.push({ rows: line.rows, k, groupBy: line.groupBy, ...(periods.length > 0 ? { periods } : {}), measures: line.measures, filterOn: line.filterOn, by: clearance.name });
+        totals.push({ rows: line.rows, k, groupBy: line.groupBy, measures: line.measures, filterOn: line.filterOn, by: clearance.name });
         for (const field of resource.fields) add(field.name, { kind: 'ceiling', rows: line.rows, form: listed.has(field.name) ? 'totals' : 'none', by: clearance.name });
         continue;
       }
@@ -446,7 +428,6 @@ export function personalOpening(
 const FORM_OF_GRANT: readonly GrantForm[] = ['view', 'masked', 'hashed'];
 const CEILINGS: readonly CeilingForm[] = ['masked', 'hashed', 'none'];
 const MEASURES: readonly MeasureKind[] = ['count', 'countDistinct', 'sum', 'average'];
-const MOST_PERIODS = 100;
 const MOST_LINES = 100;
 
 type Input = Record<string, unknown>;
@@ -507,27 +488,13 @@ function parseRows(input: unknown): readonly Condition[] | string {
   return input === undefined ? [] : parseStored(input);
 }
 
-/** The periods of a line in totals as a request sends them: each date field once, with day, week or month (DEC-SR-58). */
-function parsePeriods(input: unknown): GroupPeriod[] | string {
-  if (input === undefined) return [];
-  const wrong = `Its periods are a list of { field, per }, its per one of ${PERIODS.join(', ')}.`;
-  if (!Array.isArray(input) || input.length > MOST_PERIODS) return wrong;
-  const periods: GroupPeriod[] = [];
-  for (const raw of input as unknown[]) {
-    if (!isObject(raw) || !isText(raw.field) || !PERIODS.includes(raw.per as Period) || Object.keys(raw).length !== 2) return wrong;
-    if (periods.some((one) => one.field === raw.field)) return `The field ${raw.field} has one period.`;
-    periods.push({ field: raw.field, per: raw.per as Period });
-  }
-  return periods;
-}
-
 /** One line as a request sends it; what its rules allow is `problemsOf`. */
 export function parseLine(input: unknown): Line | string {
   if (!isObject(input)) return 'A line is an object.';
   const rows = parseRows(input.rows);
   if (typeof rows === 'string') return rows;
   if (input.kind === 'totals') {
-    const wrong = extra(input, ['kind', 'resource', 'rows', 'k', 'groupBy', 'periods', 'measures', 'filterOn'], 'A line in totals');
+    const wrong = extra(input, ['kind', 'resource', 'rows', 'k', 'groupBy', 'measures', 'filterOn'], 'A line in totals');
     if (wrong) return wrong;
     if (!isText(input.resource)) return 'A line in totals names one Resource.';
     const k = input.k === undefined ? DEFAULT_K : input.k;
@@ -543,9 +510,7 @@ export function parseLine(input: unknown): Line | string {
       }
       measures.push({ field: raw.field, measure: raw.measure as MeasureKind });
     }
-    const periods = parsePeriods(input.periods);
-    if (typeof periods === 'string') return periods;
-    return { kind: 'totals', resource: input.resource, rows, k, groupBy, ...(periods.length > 0 ? { periods } : {}), measures, filterOn };
+    return { kind: 'totals', resource: input.resource, rows, k, groupBy, measures, filterOn };
   }
   if (input.kind !== 'grant' && input.kind !== 'block') return 'A line is a grant, a block or totals.';
   const resources = parseResources(input.resources);
