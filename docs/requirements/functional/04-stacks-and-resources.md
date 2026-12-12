@@ -1008,6 +1008,8 @@ A Source CTE reads rows, or totals. In totals it names the fields to group by an
 
 *Note of 2026-12-12: a Source CTE in totals may also count rows and group a date field per day, week or month ([DEC-SR-58](#dec-sr-58)); how the Aggregate is changed on the line is decided as [DEC-UX-453](../../design/principles.md#dec-ux-453), to be drawn before it is built.*
 
+*Note of 2026-12-12: drawn in [query-sources](../../design/screens/query-sources.html) (`?q=sofie-field`, `?q=sofie-measure`, `?q=totals`); what the drawing chose beyond [DEC-UX-453](../../design/principles.md#dec-ux-453) is open as [OP-UX-181](../../design/principles.md#op-ux-181).*
+
 <a id="fr-sr-83"></a>
 ### FR-SR-83 · A query runs whole or not at all, and says why
 
