@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { ExcelKeyExchanger, ServiceCallerVerifier, TokenVerifier } from '@datahub/auth';
-import { can, rangesOf, reach } from '@datahub/contracts';
+import { can, ownerUnitOrDataTeam, rangesOf, reach } from '@datahub/contracts';
 import { kindOf } from '@datahub/contracts/model-types';
-import { pseudoColumnsOf, type SourceAsk } from '@datahub/contracts/source-cte';
+import type { Form } from '@datahub/contracts/clearance';
+import { formOnEveryRow, isPseudoColumn, PSEUDO_COLUMNS, type PseudoColumn, pseudoColumnsOf, type SourceAsk } from '@datahub/contracts/source-cte';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { forbidden, ownerUnitsOf, permissionsOf } from './access.js';
+import { forbidden, memberOf, ownerUnitsOf, permissionsOf } from './access.js';
 import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type Finished, type Page, ResultExpired } from './bigquery.js';
 import { missingIn, missingOf } from './broken.js';
 import { asLens, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource } from './catalogue.js';
@@ -14,11 +15,11 @@ import { type ExcelRun, lensRoutes } from './lens-api.js';
 import { bigQueryTable, outsideTable } from './outside.js';
 import type { Lens, Lenses } from './lenses.js';
 import { bind, type Parameter, parseParameters } from './parameters.js';
-import { billedAtMost, type Preflight, preflight, type Problem, problemsOfSources, type ResourceOfQuery, sentOf, sentParameters, type Sourced, sound, type Thresholds } from './preflight.js';
+import { billedAtMost, notRunnable, type Preflight, preflight, type Problem, problemsOfSources, type ResourceOfQuery, sentOf, sentParameters, type Sourced, sound, type Thresholds } from './preflight.js';
 import { projectRoutes } from './project-api.js';
 import { runnableBy } from './runnable.js';
 import type { Projects } from './projects.js';
-import { type Choice, choicesOf, chosenParameters, previewSql, type StorageReader, valuesSql, type Window, WINDOWS, windowFilter } from './preview.js';
+import { type Choice, choicesOf, chosenParameters, type PreviewThrough, previewSql, type StorageReader, valuesSql, type Window, WINDOWS, windowFilter } from './preview.js';
 import { type ListOptions, type Queries, type Query, type QueryOnResource, type Run, SHOWN, type Shown, type Viewer } from './queries.js';
 import { type KnownTable, type Registry, RegistryUnavailable } from './registry.js';
 import {
@@ -38,7 +39,7 @@ import {
   withoutHidden,
   writeSources,
 } from './sources.js';
-import { ctesIn, forBigQuery, inOwnCase, namesIn, withCtes } from './sql.js';
+import { cteName, ctesIn, forBigQuery, inOwnCase, namesIn, withCtes } from './sql.js';
 import { createUpkeep, type Lost } from './upkeep.js';
 
 export interface ApiOptions {
@@ -79,6 +80,12 @@ export const PAGE_SIZE = 100;
 const HISTORY_LIMIT = 50;
 const NO_QUERY = { error: 'not_found', message: 'There is no such query, or it is not yours.' };
 const NO_RESOURCE = { error: 'not_found', message: 'There is no such Resource, or you may not see it.' };
+
+/**
+ * What the Preview of a Resource reads for its User (DEC-SR-60): its whole table, for its Owner Unit and the Data Team;
+ * otherwise the Source CTE of a colleague, with whether Clearance started and what they get of it where it has no field.
+ */
+type PreviewReads = { whole: true } | { whole: false; ask: SourceAsk; started: boolean; gets: Form };
 /** The numbers on top of the tab History count the last 30 days (FR-SR-44). */
 const MONTH = 30 * 86_400_000;
 /** How far back Columns looks for queries of others that read a field before it is hidden (FR-RC-60). */
@@ -1028,11 +1035,12 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   /** Sends a query of the User to the Data Team, above their ranges only, unless their Permission group sends none (`runs.ranges`). */
-  async function sendRequest(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; text: string }) {
+  async function sendRequest(request: FastifyRequest, reply: FastifyReply, query: Query, body: { sql: string; parameters: Parameter[]; text: string; sources?: readonly SourceAsk[] | null }) {
     const ranges = rangesFor(request, query.kind);
     if (ranges.above === 'refuse') return forbidden(reply, 'runs.ranges', 'Your Permission group sends no query to the Data Team: above its ranges, a query does not run.');
     try {
-      const checked = await check(body.sql, body.parameters, await resourcesOf(request, query), ranges, request, { asks: query.sources, for: request });
+      // A colleague's Preview with the Source CTE it reads (DEC-SR-60); a query with those it keeps.
+      const checked = await check(body.sql, body.parameters, await resourcesOf(request, query), ranges, request, { asks: body.sources !== undefined ? body.sources : query.sources, for: request });
       if (!checked.runnable) return reply.code(409).send({ error: 'not_runnable', message: 'This query cannot run as it is.', preflight: checked });
       if (checked.range !== 'request') return reply.code(409).send({ error: 'not_needed', message: 'This query runs without the Data Team.', preflight: checked });
       if (body.sql !== query.sql || !same(body.parameters, query.parameters)) await queries.update(query.id, { sql: body.sql, parameters: body.parameters }, viewer(request));
@@ -1085,13 +1093,54 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
   });
 
-  /** What a Preview of this Resource is, for its window and choices: its filter, its choices and its SQL (FR-SR-38). */
-  async function previewOf(resource: QueryResource, window: Window) {
+  /**
+   * What the Preview of a Resource reads for the User (DEC-SR-60): its Owner Unit and the Data Team read the whole table,
+   * every field as it is; a colleague reads its Source CTE, written from their Sight as for a query of theirs, each field
+   * they get on every row they see in the form their Clearances give it, a field they do not get left out and the rows
+   * they do not see left out. Before Clearance that is every field but its Hidden Fields, each as it is, as before. A
+   * colleague who gets no field on its rows, only totals, gets a Source CTE without fields: a Preview has nothing to show
+   * them. Null where catalogue does not give them the Resource.
+   */
+  async function previewReads(request: FastifyRequest, resource: QueryResource): Promise<PreviewReads | null> {
+    const ownerUnit = resource.collectionId ? await catalogue.ownerUnit(resource.collectionId, authorization(request)) : null;
+    if (ownerUnitOrDataTeam(memberOf(request), ownerUnit)) return { whole: true };
+    const source = await catalogue.source(resource.id, authorization(request));
+    if (!source) return null;
+    const fields = source.fields.flatMap((field) => {
+      const sight = source.sight.fields.find((one) => one.field === field.name);
+      const form = sight ? formOnEveryRow(sight, [], source.sight).form : 'none';
+      return form === 'view' || form === 'masked' || form === 'hashed' ? [{ field: field.name, form }] : [];
+    });
+    const gets: Form = source.sight.totals.length > 0 ? 'totals' : 'none';
+    return { whole: false, ask: { name: cteName(resource.key), resource: resource.id, rows: [], fields }, started: source.started, gets };
+  }
+
+  /** Why the Preview of a colleague has nothing to show them: they get no field of its rows, only totals or nothing (DEC-SR-60). */
+  const nothingToShow = (resource: QueryResource, reads: PreviewReads): Problem | null =>
+    reads.whole || reads.ask.fields.length > 0
+      ? null
+      : { kind: 'clearance', resource: { id: resource.id, displayName: resource.displayName }, source: reads.ask.name, reason: 'totals', field: null, asked: null, gets: reads.gets, started: reads.started };
+
+  /**
+   * What a Preview of this Resource is, for its window and choices: its filter, its choices and its SQL (FR-SR-38). A
+   * colleague's filters and sorts on its partition column only where they get it as it is, or where it is a pseudo-column
+   * of the partitioning, which comes as it is (DEC-SR-59 (3)); otherwise it reads without a window. They choose by a
+   * field they get as it is only (DEC-SR-60).
+   */
+  async function previewOf(resource: QueryResource, window: Window, reads: PreviewReads) {
     const partition = resource.partition;
-    const from = partition ? await storage.newest(resource, window) : null;
-    const dataType = partition ? (resource.fields.find((field) => field.name === partition.field)?.dataType ?? null) : null;
-    const filter = partition ? windowFilter(partition.field, dataType, partition.unit, from, window) : null;
-    return { from, filter, choices: choicesOf(resource) };
+    const pseudo = partition !== null && isPseudoColumn(partition.field);
+    const asItIs = (field: string) => reads.whole || reads.ask.fields.some((one) => one.field === field && one.form === 'view');
+    const windowed = partition && (pseudo || asItIs(partition.field)) ? partition : null;
+    const from = windowed ? await storage.newest(resource, window) : null;
+    const dataType = windowed
+      ? pseudo
+        ? PSEUDO_COLUMNS[windowed.field.toUpperCase() as PseudoColumn]
+        : (resource.fields.find((field) => field.name === windowed.field)?.dataType ?? null)
+      : null;
+    const filter = windowed ? windowFilter(windowed.field, dataType, windowed.unit, from, window) : null;
+    const through: PreviewThrough | undefined = reads.whole ? undefined : { name: reads.ask.name, fields: reads.ask.fields.map((one) => one.field), ordered: windowed !== null };
+    return { from, filter, windowed, through, choices: choicesOf(resource).filter((choice) => asItIs(choice.field)) };
   }
 
   const windowOf = (value: unknown): Window | null => (WINDOWS.includes(value as Window) ? (value as Window) : null);
@@ -1107,10 +1156,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const resource = await resourceOf(request, reply);
     if (!resource) return reply;
     try {
-      const { from, filter, choices } = await previewOf(resource, window);
-      const values = choices.length > 0 ? await valuesOf(request, resource, filter, choices) : new Map<string, string[]>();
+      const reads = await previewReads(request, resource);
+      if (!reads) return reply.code(404).send(NO_RESOURCE);
+      if (nothingToShow(resource, reads)) return { window: null, choices: [] };
+      const { from, filter, windowed, through, choices } = await previewOf(resource, window, reads);
+      const values = choices.length > 0 ? await valuesOf(request, resource, filter, choices, reads.whole ? undefined : { through: through as PreviewThrough, ask: reads.ask }) : new Map<string, string[]>();
       return {
-        window: resource.partition ? { field: resource.partition.field, unit: resource.partition.unit, from, window } : null,
+        window: windowed ? { field: windowed.field, unit: windowed.unit, from, window } : null,
         choices: choices.map(({ field, dataType, role, kind }) => ({ field, dataType, role, kind, values: values.get(field) ?? null })),
       };
     } catch (error) {
@@ -1118,17 +1170,27 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
   });
 
-  /** The values of the choices, when reading them passes the Pre-flight and costs nothing to approve. */
-  async function valuesOf(request: FastifyRequest, resource: QueryResource, filter: string | null, choices: Choice[]): Promise<Map<string, string[]>> {
-    const sql = valuesSql(resource, filter, choices);
+  /**
+   * The values of the choices, when reading them passes the Pre-flight and costs nothing to approve. A colleague's come
+   * from the Source CTE of the Resource, from the rows they see only (DEC-SR-60).
+   */
+  async function valuesOf(request: FastifyRequest, resource: QueryResource, filter: string | null, choices: Choice[], colleague?: { through: PreviewThrough; ask: SourceAsk }): Promise<Map<string, string[]>> {
+    const sql = valuesSql(resource, filter, choices, colleague?.through.name);
     const ranges = rangesFor(request, 'preview');
-    const checked = await check(sql, [], [{ named: named(resource), resource }], ranges);
+    const checked = await check(sql, [], [{ named: named(resource), resource }], ranges, undefined, colleague ? { asks: [colleague.ask], for: request } : undefined);
     if (!checked.runnable || checked.range !== 'free') return new Map();
+    const sent = sentOf.get(checked);
     const who = viewer(request);
     const query = await queries.previewFor(who, named(resource), previewName(resource));
-    const run = await queries.startRun({ query, user: who, sql, parameters: [], estimatedBytes: checked.bytes ?? 0, approved: false, purpose: 'values' });
+    const run = await queries.startRun({ query, user: who, sql, parameters: [], estimatedBytes: checked.bytes ?? 0, approved: false, purpose: 'values', sources: sent?.asked ?? null });
     try {
-      const finished = await bigquery.run(forBigQuery(sql, [resource], project), { maximumBytesBilled: ranges.approve, labels: { 'datahub-user': label(who.id), 'datahub-query': run.queryRef }, requestId: randomUUID(), pageSize: 1 });
+      const finished = await bigquery.run(sent ? sent.sql : forBigQuery(sql, [resource], project), {
+        maximumBytesBilled: ranges.approve,
+        labels: { 'datahub-user': label(who.id), 'datahub-query': run.queryRef },
+        requestId: randomUUID(),
+        pageSize: 1,
+        ...(sent ? { parameters: sentParameters(sent) } : {}),
+      });
       await queries.finishRun(run.id, {
         jobId: finished.jobId,
         jobLocation: finished.location,
@@ -1166,11 +1228,23 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
     const resource = await resourceOf(request, reply);
     if (!resource) return undefined;
-    const { filter, choices } = await previewOf(resource, window);
+    const reads = await previewReads(request, resource);
+    if (!reads) return void reply.code(404).send(NO_RESOURCE);
+    const { filter, choices, through } = await previewOf(resource, window, reads);
     const parameters = chosenParameters(choices, body.values);
     if (typeof parameters === 'string') return void reply.code(400).send({ error: 'invalid_request', message: parameters });
-    const sql = previewSql(resource, filter, parameters.map((parameter) => parameter.name));
-    return { resource, sql, parameters, approve: body.approve === true, text: typeof body.text === 'string' ? body.text.trim() : '' };
+    const sql = previewSql(resource, filter, parameters.map((parameter) => parameter.name), through);
+    return {
+      resource,
+      sql,
+      parameters,
+      approve: body.approve === true,
+      text: typeof body.text === 'string' ? body.text.trim() : '',
+      // A colleague's reads its Source CTE, which its run keeps, as a run of a query does (FR-SR-87); the Owner Unit's
+      // and the Data Team's read the table, as before.
+      sources: reads.whole ? undefined : [reads.ask],
+      nothing: nothingToShow(resource, reads),
+    };
   }
 
   // The Pre-flight of a Preview: what it scans and how many partitions, before it runs (FR-SR-36).
@@ -1179,8 +1253,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       const preview = await previewRun(request, reply);
       if (!preview) return reply;
       const known = await queries.previewOf(viewer(request), preview.resource.id);
+      const ranges = rangesFor(request, 'preview');
       const [checked, requests] = await Promise.all([
-        check(preview.sql, preview.parameters, [{ named: named(preview.resource), resource: preview.resource }], rangesFor(request, 'preview')),
+        preview.nothing
+          ? notRunnable([preview.nothing], ranges)
+          : check(preview.sql, preview.parameters, [{ named: named(preview.resource), resource: preview.resource }], ranges, undefined, preview.sources ? { asks: preview.sources, for: request } : undefined),
         known ? requestsOf(request, known) : Promise.resolve([]),
       ]);
       // A Preview that does not find its table or a column has Data Hub check what reads the Resource (FR-SR-52).
@@ -1197,6 +1274,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     try {
       const preview = await previewRun(request, reply);
       if (!preview) return reply;
+      if (preview.nothing) return nothingShown(request, reply, preview.nothing);
       const query = await queries.previewFor(viewer(request), named(preview.resource), previewName(preview.resource));
       return execute(request, reply, query, preview);
     } catch (error) {
@@ -1204,11 +1282,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
   });
 
+  /** A Preview that has nothing to show its User does not run, nor go to the Data Team (DEC-SR-60). */
+  const nothingShown = (request: FastifyRequest, reply: FastifyReply, problem: Problem) =>
+    reply.code(409).send({ error: 'not_runnable', message: 'This Preview has nothing to show you: your Clearances give no field of its rows.', preflight: notRunnable([problem], rangesFor(request, 'preview')) });
+
   // Above its ranges a Preview goes to the Data Team too (DEC-SR-29, MSG-QRY-01).
   app.post<{ Params: { id: string }; Body: unknown }>('/resources/:id/preview/requests', async (request, reply) => {
     try {
       const preview = await previewRun(request, reply);
       if (!preview) return reply;
+      if (preview.nothing) return nothingShown(request, reply, preview.nothing);
       const query = await queries.previewFor(viewer(request), named(preview.resource), previewName(preview.resource));
       return sendRequest(request, reply, query, preview);
     } catch (error) {
@@ -1311,11 +1394,18 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   /**
    * What keeps a run of before from showing its rows to whoever opens it now (FR-SR-87): what it asked of each Resource
    * that their Clearances do not give now, or a Resource they no longer see. A run of before Source CTEs asked what its
-   * SQL reads, every field it names, Hidden Fields included (DEC-SR-55). A Preview and an EDA-Probe read as they did.
+   * SQL reads, every field it names, Hidden Fields included (DEC-SR-55). A Preview shows its rows to its Owner Unit and
+   * the Data Team, who read the whole table; to anyone else as a run of a query (DEC-SR-60). An EDA-Probe is checked by
+   * the EDA it was run from.
    */
   async function notCleared(request: FastifyRequest, run: Run, kept?: ReadInRequest): Promise<Problem[]> {
     const query = kept?.query ?? (await queries.get(run.queryId));
-    if (!query || (query.kind !== 'query' && query.kind !== 'lens')) return [];
+    if (!query || (query.kind !== 'query' && query.kind !== 'lens' && query.kind !== 'preview')) return [];
+    if (query.kind === 'preview') {
+      const [entry] = await resourcesOf(request, run, false, kept?.resources);
+      const ownerUnit = entry?.resource?.collectionId ? await catalogue.ownerUnit(entry.resource.collectionId, authorization(request)) : null;
+      if (entry?.resource && ownerUnitOrDataTeam(memberOf(request), ownerUnit)) return [];
+    }
     let asks = run.sources;
     if (!asks) {
       const all = await Promise.all(run.resources.map(async (named) => ({ named, found: catalogue.hiddenFields ? await catalogue.hiddenFields(named.id) : null })));

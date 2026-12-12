@@ -188,6 +188,27 @@ export function problemsOfSources(
   });
 }
 
+/**
+ * A Pre-flight that does not run, for these problems, without asking BigQuery: for a Preview Data Hub knows beforehand
+ * has nothing to show its User, such as one who sees its Resource in totals only (DEC-SR-60).
+ */
+export function notRunnable(problems: Problem[], thresholds: Thresholds): Preflight {
+  return {
+    runnable: false,
+    bytes: null,
+    range: null,
+    partitions: null,
+    problems,
+    warnings: [],
+    thresholds: { approve: thresholds.approve, request: thresholds.request, above: thresholds.above ?? 'request' },
+    unused: [],
+    tables: [],
+    columns: [],
+    hiddenFields: [],
+    lensable: false,
+  };
+}
+
 /** A Resource of a query: as catalogue gives it to this User, or null when they may not see it. */
 export interface ResourceOfQuery {
   named: NamedResource;

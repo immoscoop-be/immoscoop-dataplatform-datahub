@@ -87,23 +87,40 @@ export function choicesOf(resource: QueryResource): Choice[] {
   return choices.slice(0, CHOICES);
 }
 
-/** The SQL of a Preview: its fields, newest first, within its window and its choices (FR-SR-38). */
-export function previewSql(resource: QueryResource, filter: string | null, chosen: readonly string[]): string {
-  const fields = resource.fields.length > 0 ? resource.fields.map((field) => quote(field.name)) : ['*'];
+/**
+ * What the Preview of a colleague reads instead of the table of its Resource (DEC-SR-60): its Source CTE, by name, with
+ * the fields it gives them, and whether it sorts on its partition column, which it does only where it filters on it.
+ */
+export interface PreviewThrough {
+  name: string;
+  fields: readonly string[];
+  ordered: boolean;
+}
+
+/**
+ * The SQL of a Preview: its fields, newest first, within its window and its choices (FR-SR-38); for a colleague, from
+ * the Source CTE of the Resource, the fields it gives them (DEC-SR-60).
+ */
+export function previewSql(resource: QueryResource, filter: string | null, chosen: readonly string[], through?: PreviewThrough): string {
+  const names = through ? through.fields : resource.fields.map((field) => field.name);
+  const fields = names.length > 0 ? names.map(quote) : ['*'];
   const conditions = [...(filter ? [filter] : []), ...chosen.map((field) => `${quote(field)} = @${field}`)];
   return [
     `select ${fields.join(', ')}`,
-    `from ${quote(resource.fullName)}`,
+    `from ${through ? through.name : quote(resource.fullName)}`,
     ...(conditions.length ? [`where ${conditions.join('\n  and ')}`] : []),
-    ...(resource.partition ? [`order by ${quote(resource.partition.field)} desc`] : []),
+    ...(resource.partition && (!through || through.ordered) ? [`order by ${quote(resource.partition.field)} desc`] : []),
     `limit ${PREVIEW_ROWS}`,
   ].join('\n');
 }
 
-/** The SQL that reads the values of its choices, at most 100 each, from the partitions of its window (DEC-SR-37). */
-export function valuesSql(resource: QueryResource, filter: string | null, choices: readonly Choice[]): string {
+/**
+ * The SQL that reads the values of its choices, at most 100 each, from the partitions of its window (DEC-SR-37); for a
+ * colleague, from the Source CTE of the Resource, named `from` (DEC-SR-60).
+ */
+export function valuesSql(resource: QueryResource, filter: string | null, choices: readonly Choice[], from?: string): string {
   const lists = choices.map(({ field }) => `array_agg(distinct ${quote(field)} ignore nulls order by ${quote(field)} limit ${VALUES}) as ${quote(field)}`);
-  return [`select ${lists.join(',\n       ')}`, `from ${quote(resource.fullName)}`, ...(filter ? [`where ${filter}`] : [])].join('\n');
+  return [`select ${lists.join(',\n       ')}`, `from ${from ?? quote(resource.fullName)}`, ...(filter ? [`where ${filter}`] : [])].join('\n');
 }
 
 const LITERAL: Partial<Record<ParameterKind, RegExp>> = {

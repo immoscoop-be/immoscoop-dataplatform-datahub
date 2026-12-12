@@ -806,8 +806,20 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     const ran = await call(an, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1, values: { lead_source: 'app' } });
     expect(ran.statusCode).toBe(201);
     expect(ran.json().run).toMatchObject({ number: 1, parameters: [{ name: 'lead_source', kind: 'choice', value: 'app' }] });
+    // An is outside its Owner Unit and the Data Team: their Preview reads its Source CTE, written from their Sight, before
+    // Clearance every field they see as it is (DEC-SR-60).
     expect(fake.runs.at(-1)?.sql).toBe(
-      `select \`week_start\`, \`lead_source\`\nfrom \`${WEEKLY.key}\`\nwhere \`week_start\` >= DATE '2026-10-19'\n  and \`lead_source\` = @lead_source\norder by \`week_start\` desc\nlimit 1000`,
+      [
+        '-- Written by Data Hub from the Source CTEs of the query, read only',
+        'with weekly_lead_volume as (',
+        '  select',
+        '    week_start,',
+        '    lead_source',
+        `  from \`${WEEKLY.key}\``,
+        ')',
+        '-- Your SQL',
+        `select \`week_start\`, \`lead_source\`\nfrom weekly_lead_volume\nwhere \`week_start\` >= DATE '2026-10-19'\n  and \`lead_source\` = @lead_source\norder by \`week_start\` desc\nlimit 1000`,
+      ].join('\n'),
     );
     expect(fake.runs.at(-1)?.options.parameters).toEqual([{ name: 'lead_source', parameterType: { type: 'STRING' }, parameterValue: { value: 'app' } }]);
     expect((await call(an, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 4 })).json().run.number).toBe(2);
@@ -2342,7 +2354,6 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   });
 
   describe('Hidden Fields: query reads a Resource through its visible fields (TR-SR-53)', () => {
-    const subquery = (...columns: string[]) => `(select ${columns.join(', ')} from \`${HIDING.fullName}\`)`;
     const sources = `select h.week_start, lead_source from leads_with_phone h where week_start >= '2026-09-01'`;
     /** The Source CTE of Leads with phone as Data Hub writes it with these fields (FR-SR-79). */
     const sourceCte = (...fields: string[]) => `leads_with_phone as (\n  select\n    ${fields.join(',\n    ')}\n  from \`${HIDING.fullName}\`\n)`;
@@ -2424,8 +2435,9 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     });
 
     it('previews the visible fields for a colleague, and every field, each marked, for its Owner Unit', async () => {
+      // Before Clearance a colleague's Preview reads its Source CTE, without its Hidden Fields (DEC-SR-60).
       expect((await call(karel, 'POST', `/resources/${HIDING.id}/preview/runs`, { window: 4 })).statusCode).toBe(201);
-      expect(fake.runs.at(-1)?.sql).toContain(subquery('week_start', 'lead_source'));
+      expect(fake.runs.at(-1)?.sql).toContain(`with ${sourceCte('week_start', 'lead_source')}\n-- Your SQL\nselect \`week_start\`, \`lead_source\`\nfrom leads_with_phone\n`);
       expect(fake.runs.at(-1)?.sql).not.toMatch(/\bphone\b/);
       const mine = await call(mia, 'POST', `/resources/${HIDING.id}/preview/runs`, { window: 4 });
       expect(mine.statusCode).toBe(201);
@@ -2777,6 +2789,97 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         await sql`drop schema if exists ${sql.id(other)} cascade`.execute(db.db);
         await db.close();
       }
+    });
+  });
+
+  describe('the Preview once Clearance started: the whole table for its Owner Unit and the Data Team, its Source CTE for a colleague (DEC-SR-60)', () => {
+    type Granted = 'view' | 'masked' | 'hashed';
+    const grant = (field: string, form: Granted) => ({ field, classification: form === 'view' ? 'common' : 'personal-data', rules: [{ kind: 'grant' as const, rows: [], form, by: 'Sources for sales' }] });
+    const sightOf = (week: Granted, source: Granted | null): Sight => ({
+      resource: WEEKLY.id,
+      fields: [grant('week_start', week), source ? grant('lead_source', source) : { field: 'lead_source', classification: 'personal-data', rules: [] }],
+      totals: [],
+    });
+    const wholeTable = `select \`week_start\`, \`lead_source\`\nfrom \`${WEEKLY.key}\`\nwhere \`week_start\` >= DATE '2026-10-19'\n  and \`lead_source\` = @lead_source\norder by \`week_start\` desc\nlimit 1000`;
+
+    afterEach(() => {
+      sights.clear();
+    });
+
+    it('shows a colleague a masked field masked, and its Owner Unit and the Data Team every field as it is', async () => {
+      sights.set(`${WEEKLY.id} ${karel}`, sightOf('view', 'masked'));
+      // Its window on week_start, which Karel gets as it is; no choice by lead_source, which they get masked.
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 1 })).json()).toEqual({ window: { field: 'week_start', unit: 'day', from: '2026-10-19', window: 1 }, choices: [] });
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1, values: { lead_source: 'app' } })).statusCode).toBe(400);
+      const ran = await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1 });
+      expect(ran.statusCode).toBe(201);
+      const sent = fake.runs.at(-1)?.sql ?? '';
+      expect(sent).toContain('with weekly_lead_volume as (\n  select\n    week_start,\n    if(lead_source is null, null, if(regexp_extract(cast(lead_source as string)');
+      expect(sent).toMatch(/ as lead_source\n {2}from `immoscoop-dataplatform\.dbt_prod_stacks\.weekly_lead_volume`\n\)\n-- Your SQL\nselect `week_start`, `lead_source`\nfrom weekly_lead_volume\nwhere `week_start` >= DATE '2026-10-19'\norder by `week_start` desc\nlimit 1000$/);
+      // Its run keeps what it asked, so that its rows show only while Karel gets that (FR-SR-87).
+      const ref = ran.json().run.ref as string;
+      expect((await database.db.selectFrom('runs').select('sources').where('queryRef', '=', ref).executeTakeFirstOrThrow()).sources).toEqual([
+        { name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'masked' }] },
+      ]);
+      expect((await call(karel, 'GET', `/runs/${ref}/rows?page=1`)).statusCode).toBe(200);
+      sights.set(`${WEEKLY.id} ${karel}`, sightOf('view', null));
+      expect((await call(karel, 'GET', `/runs/${ref}/rows?page=1`)).json()).toMatchObject({ error: 'not_cleared', problems: [{ kind: 'clearance', field: 'lead_source', asked: 'masked', gets: 'none' }] });
+
+      // Its Owner Unit, Mia, and the Data Team read the whole table, every field as it is, whatever their own Sight.
+      for (const who of [mia, dataTeam]) {
+        sights.set(`${WEEKLY.id} ${who}`, sightOf('view', 'masked'));
+        expect((await call(who, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1, values: { lead_source: 'app' } })).statusCode).toBe(201);
+        expect(fake.runs.at(-1)?.sql).toBe(wholeTable);
+      }
+    });
+
+    it('reads without a window where a colleague does not get its partition column as it is, and lets them choose by a field they get so', async () => {
+      sights.set(`${WEEKLY.id} ${karel}`, sightOf('hashed', 'view'));
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({
+        window: null,
+        choices: [{ field: 'lead_source', dataType: 'STRING', role: 'cluster', kind: 'choice', values: ['app', 'website'] }],
+      });
+      // The values of the choice come from its Source CTE too: from the rows Karel sees.
+      expect(fake.runs.at(-1)?.sql).toMatch(/-- Your SQL\nselect array_agg\(distinct `lead_source`.*\nfrom weekly_lead_volume$/);
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 4, values: { lead_source: 'app' } })).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toMatch(/@clearance_hash_key/);
+      expect(fake.runs.at(-1)?.sql).toMatch(/-- Your SQL\nselect `week_start`, `lead_source`\nfrom weekly_lead_volume\nwhere `lead_source` = @lead_source\nlimit 1000$/);
+    });
+
+    it('filters a colleague\'s Preview on a pseudo-column of the partitioning, which comes as it is (DEC-SR-59 (3))', async () => {
+      const before = visible.get(karel);
+      visible.set(karel, [...(before ?? []), EVENTS.id]);
+      try {
+        // A TIMESTAMP, counted back from today where BigQuery does not tell its partitions.
+        sights.set(`${EVENTS.id} ${karel}`, { ...sightOf('view', 'masked'), resource: EVENTS.id });
+        expect((await call(karel, 'POST', `/resources/${EVENTS.id}/preview/runs`, { window: 1 })).statusCode).toBe(201);
+        expect(fake.runs.at(-1)?.sql).toMatch(
+          /\n {4}_PARTITIONTIME\n {2}from `immoscoop-dataplatform\.dbt_prod_stacks\.lead_events`\n\)\n-- Your SQL\nselect `week_start`, `lead_source`\nfrom lead_events\nwhere `_PARTITIONTIME` >= timestamp\(date_sub\(current_date\(\), interval 1 DAY\)\)\norder by `_PARTITIONTIME` desc\nlimit 1000$/,
+        );
+      } finally {
+        visible.set(karel, before ?? []);
+      }
+    });
+
+    it('has nothing to show a colleague who sees a Resource in totals only, and says so before anything runs', async () => {
+      const totals = (field: string) => ({ field, classification: 'common', rules: [{ kind: 'ceiling' as const, rows: [], form: 'totals' as const, by: 'Counts for marketing' }] });
+      sights.set(`${WEEKLY.id} ${karel}`, {
+        resource: WEEKLY.id,
+        fields: [totals('week_start'), totals('lead_source')],
+        totals: [{ rows: [], k: 5, groupBy: ['lead_source'], measures: [{ field: 'week_start', measure: 'count' }], filterOn: [], by: 'Counts for marketing' }],
+      });
+      const ran = fake.runs.length;
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({ window: null, choices: [] });
+      const checked = (await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/preflight`, { window: 4 })).json();
+      expect(checked.preflight).toMatchObject({
+        runnable: false,
+        bytes: null,
+        problems: [{ kind: 'clearance', resource: { id: WEEKLY.id, displayName: 'Weekly lead volume' }, source: 'weekly_lead_volume', reason: 'totals', field: null, asked: null, gets: 'totals', started: true }],
+      });
+      expect(JSON.stringify(checked.preflight)).not.toMatch(/lead_source|week_start/);
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 4 })).json()).toMatchObject({ error: 'not_runnable', preflight: { runnable: false } });
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/requests`, { window: 4, text: 'Please' })).statusCode).toBe(409);
+      expect(fake.runs).toHaveLength(ran);
     });
   });
 });
