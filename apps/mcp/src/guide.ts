@@ -1,4 +1,4 @@
-import { type AccessTokenClaims, can, type PermissionKey, permissionValue, type Permissions, rangesOf, reach, sees } from '@datahub/contracts';
+import { type AccessTokenClaims, can, DATA_TEAM_PERMISSION, type PermissionKey, permissionValue, type Permissions, rangesOf, reach, sees } from '@datahub/contracts';
 import { bytes } from './context.js';
 import type { Permits } from './permits.js';
 import { CARD_RULE, NONE_RULE } from './results.js';
@@ -45,7 +45,7 @@ Rules
  * rule, after the others (DEC-ED-29, TR-ED-10).
  */
 export const EDA_RULE =
-  '16. The EDA of a Resource explores its data, EDA-Step by EDA-Step, until every needed EDA-Probe is complete and it is 4 · Explored. Read it with get_eda, or show it with show_eda, and start from what Data Hub reads as look at this; run an EDA-Probe with run_eda_probe when the User asks. You never approve a run above 100 MB and never mark a result Seen: the User does both in the window Data Hub shows, or in Data Hub itself. What is known about a result is written as a Note, with add_note, once the User agrees. Starting an EDA stays in Data Hub.';
+  '16. The EDA of a Resource explores its data, EDA-Step by EDA-Step, until every needed EDA-Probe is complete and it is 4 · Explored. Only its Owner Unit and the Data Team explore a Resource, on its whole table: Data Hub refuses its EDA to anyone else, and then you say so and read nothing of it. Read it with get_eda, or show it with show_eda, and start from what Data Hub reads as look at this; run an EDA-Probe with run_eda_probe when the User asks. You never approve a run above 100 MB and never mark a result Seen: the User does both in the window Data Hub shows, or in Data Hub itself. What is known about a result is written as a Note, with add_note, once the User agrees. Starting an EDA stays in Data Hub.';
 
 /** The User as the guide reads them: their Permission group and its Permissions (FR-PL-04). */
 type Member = Pick<AccessTokenClaims, 'permissionGroup' | 'permissions'>;
@@ -136,7 +136,11 @@ export function mayDo(permissions: Permissions, permits: Permits): string[] {
     'Find and run the Lenses you see',
     can(permissions, 'lenses.make') && 'Make a query a Lens',
     can(permissions, 'lenses.manage') && where('lenses.manage', 'Change and delete the Lenses of your Owner Units', 'Change and delete every Lens'),
-    can(permissions, 'eda.use') && 'Explore Resources: start the EDA of a Resource you see at 3 · Confirmed or above, and run and read its EDA-Probes',
+    // Only its Owner Unit and the Data Team explore a Resource (DEC-SR-60).
+    can(permissions, 'eda.use') &&
+      (can(permissions, DATA_TEAM_PERMISSION)
+        ? 'Explore Resources: start the EDA of a Resource you see at 3 · Confirmed or above, and run and read its EDA-Probes'
+        : 'Explore the Resources of your Owner Units: start the EDA of one at 3 · Confirmed or above, and run and read its EDA-Probes'),
     can(permissions, 'messages.write') && `Write ${list(several(permissions, 'messages.write', 'kinds').map(KIND)) || 'no Messages'}`,
     can(permissions, 'messages.reply') && where('messages.reply', 'Reply to the Messages of others on what your Owner Units hold', 'Reply to every Message you see'),
     can(permissions, 'messages.close') &&

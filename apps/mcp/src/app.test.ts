@@ -2034,6 +2034,21 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const howTo = (await tool('how_to_use', {}, await admin())).content[0]?.text ?? '';
     expect(howTo).toContain('Explore a Resource');
     expect(howTo).toContain('- Explore Resources: start the EDA of a Resource you see at 3 · Confirmed or above');
+    // Outside the Data Team, the Resources of their Owner Units only (DEC-SR-60).
+    const theirs = (await tool('how_to_use', {}, await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) }))).content[0]?.text ?? '';
+    expect(theirs).toContain('- Explore the Resources of your Owner Units: start the EDA of one at 3 · Confirmed or above');
+  });
+
+  it('passes on that only its Owner Unit and the Data Team explore a Resource, and reads nothing of its EDA (DEC-SR-60)', async () => {
+    answers[`GET ${EDA_PATH}`] = () => [403, { error: 'forbidden', message: 'Only its Owner Unit and the Data Team explore a Resource and read its EDA.' }];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const token = await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) });
+    for (const name of ['get_eda', 'show_eda']) {
+      const refused = await tool(name, { id: RESOURCE_ID }, token);
+      expect(refused.isError, name).toBe(true);
+      expect(refused.content[0]?.text).toBe('Data Hub refused (forbidden): Only its Owner Unit and the Data Team explore a Resource and read its EDA.');
+    }
+    expect(posted()).toHaveLength(0);
   });
 
   it('reads the EDA in words, what to look at first, and shows it as a card of its own (FR-ED-15)', async () => {
