@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { MeasureKind } from '@datahub/contracts/clearance';
-  import { COUNT_ROWS, type MeasureAsk, type SourceAsk } from '@datahub/contracts/source-cte';
+  import { COUNT_ROWS, isDate, type MeasureAsk, type SourceAsk } from '@datahub/contracts/source-cte';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
@@ -74,6 +74,7 @@
   function iconOf(choice: MeasureChoice): IconName {
     if (choice.field === null) return 'rows';
     if (choice.personal) return 'fingerprint-simple';
+    if (isDate(choice.type)) return 'calendar-blank';
     return isNumber(choice.type) ? 'hash' : 'text-aa';
   }
 
