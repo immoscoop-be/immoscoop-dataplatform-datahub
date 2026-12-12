@@ -174,7 +174,7 @@
           <p class="panel-label">{t('query.runnable.cannot')} <span class="count">{runnable.cannot.length}</span></p>
           {#each runnable.cannot as person, index (index)}
             <div class="person">
-              <span class="mini-avatar av" aria-hidden="true">{initials(person.name)}</span>
+              <span class="av" aria-hidden="true">{initials(person.name)}</span>
               <span class="name" title={person.name}>{person.name}</span>
               <span class="meta">
                 {#each person.shortfalls as shortfall, at (at)}
@@ -197,7 +197,7 @@
           {#if foldOpen}
             {#each runnable.can as name, index (index)}
               <div class="person can">
-                <span class="mini-avatar av" aria-hidden="true">{initials(name)}</span>
+                <span class="av" aria-hidden="true">{initials(name)}</span>
                 <span class="name wide" title={name}>{name}</span>
               </div>
             {/each}
@@ -227,7 +227,7 @@
   .panel-label { margin: 16px 6px 6px; }
   .person { display: grid; grid-template-columns: 30px minmax(70px, 28%) minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--tint-hover); }
   .person.can { grid-template-columns: 30px minmax(0, 1fr); }
-  .av { width: 26px; height: 26px; font-size: 9px; }
+  .av { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; background: var(--tint-active); color: var(--text-secondary); font-size: 9px; font-weight: var(--weight-medium); }
   .name { font-size: var(--text-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .person .meta { line-height: 1.4; }
   .fix { display: flex; align-items: center; gap: 10px; margin: 12px 6px 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
