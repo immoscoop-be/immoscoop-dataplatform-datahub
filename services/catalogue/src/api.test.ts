@@ -30,6 +30,7 @@ if (!url && process.env.CI) {
 
 const DIGIKOM: Group = { id: 'g-digikom', email: 'digikom@thenextimmoscoop.be', name: 'DigiKom' };
 const SALES: Group = { id: 'g-sales', email: 'sales@thenextimmoscoop.be', name: 'Sales' };
+const SALES_BE: Group = { id: 'g-sales-be', email: null, name: 'Sales BE' };
 
 describe('the fields of a Collection in a request', () => {
   const complete = { name: ' Leads ', description: 'Leads of the agencies.', icon: 'coins', ownerUnit: 'g-digikom' };
@@ -322,6 +323,25 @@ describe.skipIf(!url)('the routes of Collections', () => {
               { id: null, name: 'person.one@example.com', groups: [SALES.id], permissions: startingPermissions('businessAnalyst') },
             ],
           };
+        },
+        // identity, as it tells how the User stands to a Group (FR-PL-34): Sales BE, managed by Sales; Bo is in it.
+        async groupOf(groupId, authorization) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          if (groupId !== SALES_BE.id) return undefined;
+          const groups = (groupsOf.get(authorization) ?? []).map((group) => group.id);
+          return { id: SALES_BE.id, name: SALES_BE.name, isMember: groups.includes(SALES_BE.id), mayChange: groups.includes(SALES.id), managedBy: { id: SALES.id, name: SALES.name }, manages: [] };
+        },
+        // identity, as it tells colleagues by their address: Kim, in DigiKom; Bo, in Sales BE; someone who has not signed
+        // in yet; and someone who left.
+        async peopleRunners(emails) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          const permissions = startingPermissions('businessAnalyst');
+          return emails.map((email) => {
+            if (email === 'kim@example.com') return { email, id: 'u-Kim', name: 'Kim', signedIn: true, active: true, groups: [DIGIKOM.id], permissions };
+            if (email === 'bo@example.com') return { email, id: 'u-Bo', name: 'Bo', signedIn: true, active: true, groups: [SALES_BE.id], permissions };
+            if (email === 'gone@example.com') return { email, id: 'u-Gone', name: 'Gone', signedIn: true, active: false, groups: [], permissions };
+            return { email, id: null, name: email, signedIn: false, active: true, groups: [], permissions };
+          });
         },
         sources: createSources(database.db),
         serviceCallers: {
@@ -2963,6 +2983,100 @@ describe.skipIf(!url)('the routes of Collections', () => {
     expect((await an('PUT', `/resources/${nowhere}/classifications`, { labels: [{ field: 'email', classification: null }] })).statusCode).toBe(404);
     expect((await an('PUT', `/resources/${nowhere}/classifications`, { labels: [] })).statusCode).toBe(400);
     expect((await an('POST', `/resources/${nowhere}/classifications/confirm`)).statusCode).toBe(404);
+  });
+
+  it('tells who is in a Group or manages it what its members get through it, and its manager what it changes for a colleague (FR-PL-34, TR-PL-25)', async () => {
+    const an = await user('An', [DIGIKOM]);
+    const sam = await user('Sam', [SALES]);
+    const bo = await user('Bo', [SALES_BE]);
+    const lu = await user('Lu', [DIGIKOM], 'lensUser');
+    const dirk = await user('Dirk', [], 'admin');
+    // One Resource of placeholder fields, published, in a private Collection of DigiKom.
+    const payload = {
+      projectId: '8484',
+      projectName: 'gets',
+      runId: '1',
+      generatedAt: '2026-12-12T06:00:00Z',
+      tables: [
+        {
+          key: 'immoscoop-dataplatform.dbt_marts.gets_leads',
+          nodeId: 'model.gets.gets_leads',
+          name: 'gets_leads',
+          resourceType: 'model',
+          description: '',
+          exposures: ['datahub_gets_leads'],
+          label: null,
+          checksum: 'sum-gets-leads',
+          columns: [
+            { name: 'lead_id', position: 1, dataType: 'STRING', description: '' },
+            { name: 'customer_email', position: 2, dataType: 'STRING', description: '' },
+          ],
+        },
+      ],
+    };
+    expect((await app.inject({ method: 'POST', url: '/internal/resources', headers: { authorization: 'Bearer registry-id-token' }, payload })).statusCode).toBe(200);
+    const leads = ((await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[]).find((resource) => resource.name === 'gets_leads')!.id;
+    const collection = (await an('POST', '/collections', { name: 'Gets leads', description: 'Leads.', icon: 'coins', ownerUnit: DIGIKOM.id })).json();
+    expect((await dirk('PUT', `/resources/${leads}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+    expect((await an('PUT', `/resources/${leads}/hidden-fields`, { show: ['lead_id', 'customer_email'] })).statusCode).toBe(200);
+    await database.db.updateTable('resources').set({ publishedAt: new Date(), publishedBy: 'u-An' }).where('id', '=', leads).execute();
+    const labels = [
+      { field: 'lead_id', classification: 'common' },
+      { field: 'customer_email', classification: 'personal-data' },
+    ];
+    expect((await an('PUT', `/resources/${leads}/classifications`, { labels })).statusCode).toBe(200);
+    const lines = [{ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view' }];
+    const made = await an('POST', `/collections/${collection.id}/clearances`, { name: 'sales-be', description: 'Sales BE.', holders: [{ group: SALES_BE.id }], lines });
+    expect(made.statusCode).toBe(201);
+    const path = `/groups/${SALES_BE.id}/clearance`;
+
+    // Until Clearance starts for the Collection, the Group holds nothing that counts.
+    expect((await sam('GET', path)).json()).toEqual({ group: { id: SALES_BE.id, name: 'Sales BE', mayChange: true }, collections: [] });
+    await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
+
+    // Sam manages Sales BE through Sales, and does not see the private Collection of DigiKom: it is named, not linked.
+    const gets = await sam('GET', path);
+    expect(gets.statusCode).toBe(200);
+    expect(gets.json().collections).toEqual([
+      {
+        id: collection.id,
+        name: 'Gets leads',
+        ownerUnit: { id: DIGIKOM.id, name: 'DigiKom' },
+        sees: false,
+        clearances: [{ id: made.json().clearance.id, name: 'sales-be', fullName: 'gets-leads.sales-be', automatic: null, lines: [{ ...lines[0], rows: [] }], resources: 1, ceiling: false, personal: true }],
+        resourceNames: {},
+      },
+    ]);
+    // Bo is in it: the same, read only; Lu is neither in it nor manages it.
+    expect((await bo('GET', path)).json()).toMatchObject({ group: { mayChange: false }, collections: [{ id: collection.id }] });
+    expect((await lu('GET', path)).statusCode).toBe(403);
+    expect((await sam('GET', '/groups/g-nothing/clearance')).statusCode).toBe(404);
+
+    // What it changes for colleagues, for its manager only.
+    const changes = await sam('POST', `${path}/changes`, { emails: ['kim@example.com', 'new@example.com', 'bo@example.com', 'gone@example.com'] });
+    expect(changes.statusCode).toBe(200);
+    const gained = { id: collection.id, seesWithout: false, seesWith: true, throughOther: false, changes: [
+      { field: 'lead_id', personal: false, without: 'none', with: 'view', someRows: false },
+      { field: 'customer_email', personal: true, without: 'none', with: 'view', someRows: false },
+    ] };
+    expect(changes.json().people).toEqual([
+      // Kim is in DigiKom, its Owner Unit, which already gives it all through `.owner`: never named.
+      { email: 'kim@example.com', name: 'Kim', signedIn: true, active: true, collections: [{ id: collection.id, seesWithout: true, seesWith: true, throughOther: true, changes: [] }] },
+      { email: 'new@example.com', name: 'new@example.com', signedIn: false, active: true, collections: [gained] },
+      // Bo is in it: taking them out takes the same away.
+      { email: 'bo@example.com', name: 'Bo', signedIn: true, active: true, collections: [gained] },
+      { email: 'gone@example.com', name: 'Gone', signedIn: true, active: false, collections: [] },
+    ]);
+    expect((await bo('POST', `${path}/changes`, { emails: ['kim@example.com'] })).statusCode).toBe(403);
+    expect((await sam('POST', `${path}/changes`, { emails: [] })).statusCode).toBe(400);
+    expect((await sam('POST', `${path}/changes`, { emails: Array.from({ length: 21 }, (_, index) => `c${index}@example.com`) })).statusCode).toBe(400);
+    identityDown = true;
+    try {
+      expect((await sam('GET', path)).statusCode).toBe(503);
+      expect((await sam('POST', `${path}/changes`, { emails: ['kim@example.com'] })).statusCode).toBe(503);
+    } finally {
+      identityDown = false;
+    }
   });
 
   it('answers 503 rather than guess when identity cannot tell the groups', async () => {

@@ -7,8 +7,9 @@ import { isJourneyStep, type JourneyStepId } from '@datahub/contracts/journey';
 import { MODEL_TYPES, type ModelType, TYPE_ROLES } from '@datahub/contracts/model-types';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Collection, type CollectionChanges, type Collections, type FolderOutcome, type Movable, NameTaken, NotEmpty, type Viewer } from './collections.js';
-import { type Group, type GroupRunners, type Identity, IdentityUnavailable, type Movements, type TestUsers } from './identity.js';
+import { type Group, type GroupOf, type GroupRunners, type Identity, IdentityUnavailable, type Movements, type PeopleRunners, type TestUsers } from './identity.js';
 import { clearanceRoutes } from './clearance-api.js';
+import { groupClearanceRoutes } from './group-clearance-api.js';
 import { sourceRoutes } from './source-api.js';
 import { type Clearances, runnerOf } from './clearances.js';
 import { forCleared } from './cleared.js';
@@ -78,6 +79,10 @@ export interface ApiOptions {
   movements?: Movements;
   /** The members of a Group with their Groups and Permissions, from identity (FR-SR-84); absent, Runnable by is not there. */
   groupRunners?: GroupRunners;
+  /** How the User stands to a Group, from identity (FR-PL-34); absent, What members get is not there. */
+  groupOf?: GroupOf;
+  /** Colleagues by address with their Groups and Permissions, from identity (FR-PL-34); absent, what a Group changes for them is not there. */
+  peopleRunners?: PeopleRunners;
   /** What query writes a Source CTE from, besides the Sight (TR-SR-56); absent, with clearances, its route is not there. */
   sources?: Sources;
 }
@@ -873,6 +878,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       ...(options.testUsers ? { testUsers: options.testUsers } : {}),
       ...(options.movements ? { movements: options.movements } : {}),
     });
+    // What the members of a Group get through it, for whoever is in it or manages it (FR-PL-34, TR-PL-25).
+    if (options.groupOf) {
+      await groupClearanceRoutes(app, {
+        clearances: options.clearances,
+        collections,
+        viewer,
+        groupOf: options.groupOf,
+        ...(options.peopleRunners ? { peopleRunners: options.peopleRunners } : {}),
+      });
+    }
     // What query writes the Source CTE of a Resource from, for the User who runs (FR-SR-79, DEC-SR-56).
     if (options.sources) {
       await sourceRoutes(app, {

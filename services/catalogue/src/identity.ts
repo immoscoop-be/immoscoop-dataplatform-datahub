@@ -196,3 +196,76 @@ export function createGroupRunners(baseUrl: string, idToken: IdTokenSource, requ
     return ((await response.json()) as { group: Awaited<ReturnType<GroupRunners>> }).group;
   };
 }
+
+/** How the User stands to a Group, as identity tells it from their own Access Token (FR-PL-34, TR-PL-25). */
+export interface GroupStanding {
+  id: string;
+  name: string;
+  /** The User is in it. */
+  isMember: boolean;
+  /** The User changes it: they are in the Group that manages it, or change every Group (`groups.all.manage`). */
+  mayChange: boolean;
+  /** The Group that manages it, the Group itself included. */
+  managedBy: { id: string; name: string };
+  /** The other Groups it manages. */
+  manages: { id: string; name: string }[];
+}
+
+/** One Group as the User stands to it; undefined when there is no such Group. */
+export type GroupOf = (groupId: string, authorization: string) => Promise<GroupStanding | undefined>;
+
+/** A Group from `GET /groups/{id}` of identity, asked with the Access Token of the User (FR-PL-34). */
+export function createGroupOf(baseUrl: string, request: typeof fetch = fetch): GroupOf {
+  return async (groupId, authorization) => {
+    let response: Response;
+    try {
+      response = await request(new URL(`/groups/${encodeURIComponent(groupId)}`, baseUrl), { headers: { authorization }, signal: AbortSignal.timeout(10_000) });
+    } catch (error) {
+      throw new IdentityUnavailable('identity did not answer', { cause: error });
+    }
+    if (response.status === 404) return undefined;
+    if (!response.ok) throw new IdentityUnavailable(`identity answered ${response.status} for /groups/{id}`);
+    const { group } = (await response.json()) as { group: GroupStanding };
+    return { id: group.id, name: group.name, isMember: group.isMember, mayChange: group.mayChange, managedBy: { id: group.managedBy.id, name: group.managedBy.name }, manages: group.manages ?? [] };
+  };
+}
+
+/** A colleague by their address, with their Groups and Permissions now (FR-PL-34). */
+export interface PersonRunner {
+  email: string;
+  /** Their fixed Google ID once they signed in, else null. */
+  id: string | null;
+  /** Their name once they signed in, else their address. */
+  name: string;
+  signedIn: boolean;
+  /** False once their account is no longer active, or they are switched off in Admin: then no Group and no Permission. */
+  active: boolean;
+  groups: string[];
+  /** The Permissions of their Permission group, complete; the default Permission group for who did not sign in yet. */
+  permissions: Permissions;
+}
+
+/** Colleagues by their address, in the order asked. */
+export type PeopleRunners = (emails: readonly string[]) => Promise<PersonRunner[]>;
+
+/**
+ * Colleagues by their address with their Groups and Permissions, for what a Group changes for them (FR-PL-34, TR-PL-25).
+ * Asked as catalogue, with a Google ID token for identity's address.
+ */
+export function createPeopleRunners(baseUrl: string, idToken: IdTokenSource, request: typeof fetch = fetch): PeopleRunners {
+  return async (emails) => {
+    let response: Response;
+    try {
+      response = await request(new URL('/internal/people/runners', baseUrl), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await idToken(baseUrl)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ emails }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      throw new IdentityUnavailable('identity did not answer', { cause: error });
+    }
+    if (!response.ok) throw new IdentityUnavailable(`identity answered ${response.status} for /internal/people/runners`);
+    return ((await response.json()) as { people: PersonRunner[] }).people;
+  };
+}

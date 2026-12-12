@@ -71,6 +71,24 @@ export interface GroupRunner {
   permissions: Permissions;
 }
 
+/**
+ * A colleague by their address, as the manager of a Group sees what it changes for them (FR-PL-34, TR-PL-25): as their
+ * next Access Token would carry them, their Groups now and the Permissions of their Permission group, complete.
+ */
+export interface PersonRunner {
+  /** Their address, in small letters, as it was asked. */
+  email: string;
+  /** Their fixed Google ID; null for a colleague who has not signed in yet. */
+  id: string | null;
+  /** Their name once they signed in; their address until then. */
+  name: string;
+  signedIn: boolean;
+  /** False once their account is no longer active, or they are switched off in Admin: then no Group and no Permission. */
+  active: boolean;
+  groups: string[];
+  permissions: Permissions;
+}
+
 /** Someone who joined or left a Group of Data Hub, from its log (FR-PL-30, DEC-PL-30). */
 export interface Movement {
   group: string;
@@ -220,6 +238,49 @@ export function createStore(db: Kysely<IdentityDatabase>, now: () => Date = () =
           .filter((row) => row.active !== false && !row.deactivatedAt)
           .map((row) => ({ id: row.googleId, name: row.name ?? row.email, groups: row.inGroups, permissions: completePermissions(row.permissions) })),
       };
+    },
+
+    /**
+     * Colleagues by their address, for what a Group changes for them (FR-PL-34, TR-PL-25), in the order asked: one who
+     * has not signed in yet with the default Permission group, which they get at their first sign-in (FR-PL-04), and
+     * the Groups their address is in already; one whose account is no longer active, or who is switched off in Admin,
+     * with no Group and no Permission.
+     */
+    async peopleRunners(emails: readonly string[]): Promise<PersonRunner[]> {
+      const asked = [...new Set(emails.map((email) => email.trim().toLowerCase()).filter((email) => email.length > 0))];
+      if (asked.length === 0) return [];
+      const [users, memberships, fallback] = await Promise.all([
+        db
+          .selectFrom('users')
+          .leftJoin('permissionGroups', 'permissionGroups.id', 'users.permissionGroupId')
+          .select(['users.googleId', 'users.email', 'users.name', 'users.active', 'users.deactivatedAt', 'permissionGroups.permissions'])
+          .where(sql<string>`lower(users.email)`, 'in', asked)
+          .execute(),
+        db
+          .selectFrom('groupMembers')
+          .innerJoin('groups', 'groups.id', 'groupMembers.groupId')
+          .select(['groupMembers.email', 'groupMembers.groupId'])
+          .where('groupMembers.email', 'in', asked)
+          .where('groups.deletedAt', 'is', null)
+          .orderBy('groupMembers.groupId')
+          .execute(),
+        db.selectFrom('permissionGroups').select('permissions').where('isDefault', '=', true).executeTakeFirst(),
+      ]);
+      return asked.map((email) => {
+        const user = users.find((one) => one.email.toLowerCase() === email);
+        if (user && (!user.active || user.deactivatedAt)) {
+          return { email, id: user.googleId, name: user.name, signedIn: true, active: false, groups: [], permissions: completePermissions({}) };
+        }
+        return {
+          email,
+          id: user?.googleId ?? null,
+          name: user?.name ?? email,
+          signedIn: user !== undefined,
+          active: true,
+          groups: memberships.filter((one) => one.email === email).map((one) => one.groupId),
+          permissions: completePermissions(user ? user.permissions : fallback?.permissions),
+        };
+      });
     },
 
     /**

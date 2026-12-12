@@ -280,6 +280,39 @@ describe.skipIf(!url)('Clearance in Postgres (TR-PL-14)', () => {
     expect(await clearances.holdings('00000000-0000-4000-8000-000000000000')).toBeUndefined();
   });
 
+  it('lists the Collections where a Group holds a Clearance, once Clearance started there (FR-PL-34, TR-PL-25)', async () => {
+    const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email'] });
+    const leads = ids[0] ?? '';
+    await clearances.label(leads, [{ field: 'lead_id', classification: 'common' }, { field: 'email', classification: 'personal-data' }], owner);
+    const group = `g-held-${randomBytes(2).toString('hex')}`;
+    const made = await clearances.create(collection.id, { name: 'held', forApplications: false, description: '', holders: [{ group }], lines: [VIEW_EVERYTHING] }, owner);
+    if (made.outcome !== 'done') throw new Error('not made');
+    // Until Clearance starts for the Collection, its Clearances decide nothing, and are not listed.
+    expect(await clearances.heldBy(group)).toEqual([]);
+    await clearances.confirm(leads, owner);
+
+    const held = await clearances.heldBy(group);
+    expect(held.map((one) => one.collection)).toEqual([{ id: collection.id, name: collection.name, ownerUnit: { id: 'g-credit', name: 'Credit team' } }]);
+    expect(held[0]?.classifications).toEqual([
+      { name: 'common', personal: false },
+      { name: 'personal-data', personal: true },
+    ]);
+    expect(held[0]?.resources).toEqual([
+      { id: leads, displayName: expect.any(String), published: false, fields: [{ name: 'lead_id', classification: 'common' }, { name: 'email', classification: 'personal-data' }] },
+    ]);
+    // Every Clearance of the Collection comes with it, `.owner` held through the Owner Unit.
+    expect(held[0]?.clearances.map((one) => [one.name, one.clearance.holders]).sort()).toEqual([
+      ['datateam', [{ group: DATA_TEAM_GROUP }]],
+      ['held', [{ group }]],
+      ['owner', [{ group: 'g-credit' }]],
+    ]);
+    expect((await clearances.heldBy('g-credit')).map((one) => one.collection.id)).toContain(collection.id);
+    // Deleted, it holds nothing any more.
+    await clearances.remove(collection.id, made.clearance.id, owner);
+    expect(await clearances.heldBy(group)).toEqual([]);
+    expect(await clearances.heldBy('')).toEqual([]);
+  });
+
   it('tells the Data Team when a save opens personal data, in the name of who saved it (DEC-PL-15, FR-PL-27, MSG-COL-02)', async () => {
     const { collection, ids } = await collectionWith('private', { name: 'leads', columns: ['lead_id', 'email', 'region'] });
     await clearances.label(ids[0] ?? '', [{ field: 'lead_id', classification: 'common' }, { field: 'email', classification: 'personal-data' }, { field: 'region', classification: 'common' }], owner);

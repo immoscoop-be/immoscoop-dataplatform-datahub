@@ -5,7 +5,7 @@ import { start } from '@datahub/server';
 import { buildApp } from './app.js';
 import { createCollections } from './collections.js';
 import type { CatalogueDatabase } from './database.js';
-import { createGroupMoves, createGroupRunners, createIdentity, createMovements, createPeople, createTestUsers } from './identity.js';
+import { createGroupMoves, createGroupOf, createGroupRunners, createIdentity, createMovements, createPeople, createPeopleRunners, createTestUsers } from './identity.js';
 import { createLearning } from './learning.js';
 import { createMail } from './mail.js';
 import { createMessages } from './messages.js';
@@ -73,6 +73,10 @@ const app = await buildApp({
     movements: createMovements(identityUrl, idToken),
     // Runnable by asks identity for the members of a Group the same way, for query (FR-SR-84).
     groupRunners: createGroupRunners(identityUrl, idToken),
+    // What members get through a Group: how the User stands to it, with their own Access Token, and what it changes
+    // for colleagues, from their Groups, as catalogue with a Google ID token (FR-PL-34).
+    groupOf: createGroupOf(identityUrl),
+    peopleRunners: createPeopleRunners(identityUrl, idToken),
     sources: createSources(database.db),
     // registry tells the exposed tables with a Google ID token for catalogue's own address (TR-SR-01).
     serviceCallers: createServiceCallerVerifier({

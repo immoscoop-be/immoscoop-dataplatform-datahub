@@ -4,13 +4,16 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Store } from './store.js';
 
 const MAX = 500;
+/** The most colleagues asked at once for what a Group changes for them: the suggestions of a field, or one member. */
+const RUNNERS_MAX = 50;
 
 /**
  * Who catalogue notifies (DEC-LN-03, DEC-LN-07): the Users it names, and the members of the Groups and
  * the Users with the Permissions it names (TR-PL-08) that Data Hub knows, from their last sign-in. And one User with
  * their Groups and Permissions, for Test from one User (FR-PL-29, DEC-PL-35), who joined or left Groups, for
- * Movements (FR-PL-30), and the members of a Group with theirs, for Runnable by (FR-SR-84). Only catalogue asks, with
- * its Google ID token for identity's own address; the routes are public to Access Tokens.
+ * Movements (FR-PL-30), the members of a Group with theirs, for Runnable by (FR-SR-84), and colleagues by their
+ * address with theirs, for what a Group changes for them (FR-PL-34). Only catalogue asks, with its Google ID token for
+ * identity's own address; the routes are public to Access Tokens.
  */
 export async function peopleRoutes(app: FastifyInstance, options: { store: Store; callers: ServiceCallerVerifier }): Promise<void> {
   const { store, callers } = options;
@@ -67,5 +70,15 @@ export async function peopleRoutes(app: FastifyInstance, options: { store: Store
     }
     const found = await store.groupRunners(group);
     return found ? { group: found } : reply.code(404).send({ error: 'not_found', message: 'There is no such Group.' });
+  });
+
+  // Colleagues by their address as the manager of a Group sees what it changes for them (FR-PL-34, TR-PL-25): their
+  // Groups and Permissions as their next Access Token would carry them. catalogue tells only what changes through it.
+  app.post<{ Body: unknown }>('/internal/people/runners', { config: { public: true }, onRequest: onlyCatalogue }, async (request, reply) => {
+    const emails = ((request.body ?? {}) as Record<string, unknown>).emails;
+    if (!Array.isArray(emails) || emails.length === 0 || emails.length > RUNNERS_MAX || !emails.every((email) => typeof email === 'string' && email.includes('@') && email.length <= 200)) {
+      return reply.code(400).send({ error: 'invalid_request', message: `Send { emails } with 1 to ${RUNNERS_MAX} addresses.` });
+    }
+    return { people: await store.peopleRunners(emails as string[]) };
   });
 }

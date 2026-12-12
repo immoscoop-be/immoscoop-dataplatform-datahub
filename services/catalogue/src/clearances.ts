@@ -218,6 +218,19 @@ export interface Holdings {
   allUsers: Holding | null;
 }
 
+/**
+ * A Collection where Clearance started and a Group holds a Clearance, `.owner` for its Owner Unit among them, with what
+ * the one function reads to work out what its members get through it (FR-PL-34, TR-PL-25).
+ */
+export interface HeldCollection {
+  collection: { id: string; name: string; ownerUnit: { id: string; name: string } };
+  classifications: Classification[];
+  /** Its Resources that are not withdrawn, published or not, each with its Display Name. */
+  resources: (ResourceFacts & { displayName: string })[];
+  /** Every Clearance of the Collection, held by the Group or not, by ID and own name, its automatic holders filled in. */
+  clearances: { id: string; name: string; clearance: Clearance }[];
+}
+
 /** One entry of the Log of a Collection about one Clearance or one Classification (DEC-PL-35). */
 export interface HistoryEntry {
   logId: string;
@@ -260,6 +273,11 @@ export interface Clearances {
   history(collectionId: string, of: HistoryOf): Promise<HistoryEntry[] | undefined>;
   /** Who holds the Clearances of a Collection, for Movements (FR-PL-30); undefined when it does not exist. */
   holdings(collectionId: string): Promise<Holdings | undefined>;
+  /**
+   * The Collections, not dissolved and where Clearance started, in which a Group holds a Clearance, by name: what its
+   * members get through it (FR-PL-34, TR-PL-25).
+   */
+  heldBy(groupId: string): Promise<HeldCollection[]>;
 }
 
 /** The fields a Resource stands on, for labelling: never Not Offered (DEC-RC-47). */
@@ -1029,6 +1047,46 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
           holding.personal = [...personalSeen({ user: '', groups: [group] })].some((key) => !everyone.has(key));
         }
         return { groups, allUsers };
+      });
+    },
+
+    async heldBy(groupId) {
+      if (groupId.length === 0 || groupId.length > 200) return [];
+      return db.transaction().execute(async (trx): Promise<HeldCollection[]> => {
+        const collections = await trx
+          .selectFrom('collections')
+          .select(['id', 'name', 'ownerUnitId', 'ownerUnitName'])
+          .where('dissolvedAt', 'is', null)
+          .where('clearanceStartedAt', 'is not', null)
+          .where((eb) =>
+            eb.exists(
+              eb
+                .selectFrom('clearances')
+                .select(sql`1`.as('one'))
+                .whereRef('clearances.collectionId', '=', 'collections.id')
+                .where('clearances.deletedAt', 'is', null)
+                .where((inner) =>
+                  inner.or([
+                    inner(sql`clearances.holders`, '@>', sql`jsonb_build_array(jsonb_build_object('group', ${groupId}::text))`),
+                    inner.and([inner('clearances.automatic', '=', 'owner'), inner('collections.ownerUnitId', '=', groupId)]),
+                  ]),
+                ),
+            ),
+          )
+          .orderBy(sql`lower(name)`)
+          .execute();
+        return Promise.all(
+          collections.map(async (collection) => {
+            const [classificationRows, resources, rows] = await Promise.all([classificationsOf(trx, collection.id), resourcesOf(trx, collection.id), clearanceRows(trx, collection.id)]);
+            const known = new Set(classificationRows.map((one) => one.name));
+            return {
+              collection: { id: collection.id, name: collection.name, ownerUnit: { id: collection.ownerUnitId, name: collection.ownerUnitName } },
+              classifications: classificationRows.map(({ name, personal }) => ({ name, personal })),
+              resources: factsOf(resources, known).map((facts, index) => ({ ...facts, displayName: resources[index]?.displayName ?? '' })),
+              clearances: rows.map((row) => ({ id: row.id, name: row.name, clearance: asClearance(row, collection) })),
+            };
+          }),
+        );
       });
     },
 

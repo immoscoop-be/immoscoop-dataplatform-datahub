@@ -139,6 +139,31 @@ describe.skipIf(!url)('who catalogue notifies (DEC-LN-07)', () => {
     expect((await runners({ group: 'g-credit' }, 'someone')).statusCode).toBe(401);
   });
 
+  it('gives colleagues by their address with their Groups and Permissions, for what a Group changes for them (FR-PL-34, TR-PL-25)', async () => {
+    const runners = (payload: unknown, token = 'catalogue') => app.inject({ method: 'POST', url: '/internal/people/runners', headers: { authorization: `Bearer ${token}` }, payload: payload as object });
+    const asked = await runners({ emails: ['Jan@TheNextImmoscoop.be', 'mia@immoscoop.be', 'nobody@immoscoop.be', 'dirk@immoscoop.be'] });
+    expect(asked.statusCode).toBe(200);
+    const { people } = asked.json();
+    expect(people.map((one: { email: string; id: string | null; name: string; signedIn: boolean; active: boolean; groups: string[] }) => [one.email, one.id, one.name, one.signedIn, one.active, one.groups])).toEqual([
+      ['jan@thenextimmoscoop.be', 'jan', 'Jan Peeters', true, true, ['g-credit', 'g-sales']],
+      // Mia has not signed in yet: by her address, in the Groups her address is in, with the default Permission group.
+      ['mia@immoscoop.be', null, 'mia@immoscoop.be', false, true, ['g-credit']],
+      ['nobody@immoscoop.be', null, 'nobody@immoscoop.be', false, true, []],
+      ['dirk@immoscoop.be', 'dirk', 'Dirk Vos', true, true, []],
+    ]);
+    expect(people[1].permissions).toEqual(people[2].permissions);
+    expect(people[0].permissions['resources.assign'].on).toBe(false);
+    expect(people[3].permissions['resources.assign'].on).toBe(true);
+    // A colleague whose account is no longer active gets nothing through any Group.
+    await store.markInactive('jan');
+    expect((await runners({ emails: ['jan@thenextimmoscoop.be'] })).json().people[0]).toMatchObject({ id: 'jan', active: false, groups: [] });
+    await sql`update users set active = true`.execute(database.db);
+    expect((await runners({ emails: [] })).statusCode).toBe(400);
+    expect((await runners({ emails: ['not an address'] })).statusCode).toBe(400);
+    expect((await runners({ emails: Array.from({ length: 51 }, (_, index) => `c${index}@immoscoop.be`) })).statusCode).toBe(400);
+    expect((await runners({ emails: ['jan@thenextimmoscoop.be'] }, 'someone')).statusCode).toBe(401);
+  });
+
   it('tells who joined or left the Groups asked, and counts the new Users of All Users (FR-PL-30)', async () => {
     const move = (payload: unknown, token = 'catalogue') => app.inject({ method: 'POST', url: '/internal/groups/movements', headers: { authorization: `Bearer ${token}` }, payload: payload as object });
     const since = new Date(Date.now() - 60_000).toISOString();
