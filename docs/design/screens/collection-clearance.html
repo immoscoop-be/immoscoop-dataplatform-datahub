@@ -20,7 +20,8 @@
   Test, which shows the change before it is saved. When personal data opens to All Users or to an application, Save
   opens the alert box, naming what opens and that the Data Team is told, its icon in the signal colour.
   A new Clearance (FR-PL-28): a name after the fixed credit-leads., for people or applications, and one of three
-  starts: the whole company, what is common; one Group, what is common; or empty.
+  starts: the whole company, what is common; one Group, what is common; or empty. None is picked at first, as All
+  Users is never picked by default (DEC-PL-16, DEC-PL-31, DEC-PL-39).
   The switches: ?cl=sales-be (a Group), ?cl=changed (a change with its sentence, the menu of the fields open),
   ?cl=confirm (personal data opens to All Users), ?cl=marketing (an aggregate line), ?cl=owner, ?cl=datateam,
   ?cl=crm-sync (an application), ?cl=except (Every Resource, except…, its menu open), ?cl=company, ?cl=externals,
@@ -1071,19 +1072,19 @@
  <div class="cl-dhead"><div style="flex:1;min-width:0"><h2 class="cl-dtitle"><span data-pane-group="cl" data-pane="new" hidden>New Clearance</span><span data-pane-group="cl" data-pane="first" hidden>The first Clearance</span></h2><p class="ov-lead">Nothing changes for anyone until you make it.</p></div></div>
  <div class="notice" data-pane-group="cl" data-pane="first" hidden><i class="ph-fill ph-lock-simple"></i><p>Nobody but the Credit team and the Data Team sees Credit leads yet. A Clearance opens it to colleagues; it reaches a Resource once that is published.</p></div>
  <div class="cl-new" style="margin-top:8px">
-  <div class="field"><span>Name</span><label class="cl-name-in"><span class="cl-pre">credit-leads.</span><input value="company" aria-label="Name, after credit-leads."></label></div>
-  <div class="field"><span>Description</span><input value="What every colleague sees of Credit leads" aria-label="Description"></div>
+  <div class="field"><span>Name</span><label class="cl-name-in"><span class="cl-pre">credit-leads.</span><input value="" placeholder="sales-be" aria-label="Name, after credit-leads."></label></div>
+  <div class="field"><span>Description</span><input value="" placeholder="Why it exists" aria-label="Description"></div>
   <div class="field"><span>For</span><div class="pg-yn"><button class="seg on" type="button">People</button><button class="seg" type="button">Applications</button></div><p class="pe-hint">Users, Groups or All Users. A Clearance is for people or for applications, never both.</p></div>
   <div class="field"><span>Start from</span>
    <div class="cl-tpls">
-    <label class="cl-tpl"><input type="radio" name="tpl" checked><span><b>The whole company, what is common</b><span class="meta" style="display:block">All Users</span><span class="cl-tpl-line">Grant view · Every Resource · every row · common</span></span></label>
+    <label class="cl-tpl"><input type="radio" name="tpl"><span><b>The whole company, what is common</b><span class="meta" style="display:block">All Users</span><span class="cl-tpl-line">Grant view · Every Resource · every row · common</span></span></label>
     <label class="cl-tpl"><input type="radio" name="tpl" ><span><b>One Group, what is common</b><span class="meta" style="display:block">a Group you choose</span><span class="cl-tpl-line">Grant view · Every Resource · every row · common</span></span></label>
     <label class="cl-tpl"><input type="radio" name="tpl" ><span><b>Empty</b><span class="meta" style="display:block">no holders and no lines yet</span></span></label>
    </div>
   </div>
  </div>
  <div class="cl-new-foot">
-  <p class="meta">You change the holders and lines after.</p>
+  <p class="meta">Choose what it starts from; you change the holders and lines after.</p>
   <a class="btn-quiet" href="collection-clearances.html" style="text-decoration:none">Cancel</a>
   <button class="btn-primary" type="button" data-go="cl:company">Make it</button>
  </div>
