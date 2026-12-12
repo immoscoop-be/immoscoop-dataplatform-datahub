@@ -231,6 +231,14 @@ describe('what a holder sees of a Resource (FR-PL-23, TR-PL-11)', () => {
     expect(sight(MO, LEADS, clearances).totals[0]?.k).toBe(10);
   });
 
+  it('gives the period of a date field a line in totals groups by, only of a field it groups by (DEC-SR-58)', () => {
+    const line = { kind: 'totals', resource: 'leads', rows: [], k: 5, groupBy: ['region', 'created_at'], periods: [{ field: 'created_at', per: 'week' }, { field: 'region', per: 'day' }], measures: [], filterOn: [] } as const;
+    const weekly: Clearance = { ...MARKETING, lines: [{ ...line, groupBy: ['created_at'] }] };
+    expect(sight(MO, LEADS, [COMPANY, weekly]).totals[0]?.periods).toEqual([{ field: 'created_at', per: 'week' }]);
+    const none: Clearance = { ...MARKETING, lines: [{ ...line, groupBy: ['region'], periods: [{ field: 'created_at', per: 'week' }] }] };
+    expect(sight(MO, LEADS, [COMPANY, none]).totals[0]).not.toHaveProperty('periods');
+  });
+
   it('lets the Owner narrow .owner, but every field still reaches the fields Not Offered (DEC-PL-17)', () => {
     const owner: Clearance = { ...OWNER, lines: [{ kind: 'grant', resources: EVERY, rows: [], fields: { every: true, except: [{ personal: true }] }, form: 'view' }] };
     expect(seenAs(RUTH, LEADS, 'customer_email', 'wallonia', [owner])).toEqual({ form: 'none', by: null });
@@ -412,11 +420,13 @@ describe('names, input and suggestions for the service that keeps Clearances (TR
       { kind: 'grant', resources: { every: true }, fields: { every: true, except: [{ personal: true }] }, form: 'view' },
       { kind: 'block', resources: { resource: 'r-1' }, rows: [{ field: 'region', operator: 'eq', values: ['BE'] }], fields: { only: [{ field: 'phone' }] }, ceiling: 'hashed' },
       { kind: 'totals', resource: 'r-1', groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'countDistinct' }] },
+      { kind: 'totals', resource: 'r-1', groupBy: ['created_at'], periods: [{ field: 'created_at', per: 'week' }], measures: [] },
     ]);
     expect(lines).toEqual([
       { kind: 'grant', resources: { every: true }, rows: [], fields: { every: true, except: [{ personal: true }] }, form: 'view' },
       { kind: 'block', resources: { resource: 'r-1' }, rows: [{ field: 'region', operator: 'eq', values: ['BE'] }], fields: { only: [{ field: 'phone' }] }, ceiling: 'hashed' },
       { kind: 'totals', resource: 'r-1', rows: [], k: DEFAULT_K, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'countDistinct' }], filterOn: [] },
+      { kind: 'totals', resource: 'r-1', rows: [], k: DEFAULT_K, groupBy: ['created_at'], periods: [{ field: 'created_at', per: 'week' }], measures: [], filterOn: [] },
     ]);
   });
 
@@ -428,6 +438,8 @@ describe('names, input and suggestions for the service that keeps Clearances (TR
     expect(parseLines([{ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view', ceiling: 'none' }])).toBe('Line 1: A grant has no ceiling.');
     expect(parseLines([{ kind: 'totals', resource: 'r-1', measures: 'count' }])).toBe('Line 1: Its measures are a list.');
     expect(parseLines([{ kind: 'totals', resource: 'r-1', measures: [{ field: 'x', measure: 'median' }] }])).toMatch(/^Line 1: A measure is/);
+    expect(parseLines([{ kind: 'totals', resource: 'r-1', periods: [{ field: 'created_at', per: 'year' }] }])).toMatch(/^Line 1: Its periods are a list of \{ field, per \}/);
+    expect(parseLines([{ kind: 'totals', resource: 'r-1', periods: [{ field: 'd', per: 'day' }, { field: 'd', per: 'week' }] }])).toBe('Line 1: The field d has one period.');
     expect(parseLines(Array.from({ length: 101 }, () => ({ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view' })))).toBe('A Clearance has at most 100 lines.');
   });
 

@@ -182,8 +182,18 @@ describe('writing the Source CTEs for whoever runs (FR-SR-83)', () => {
     expect(shapeCte({ ...ask, fields: [{ field: 'lead_id', form: 'view' }, { field: 'email', form: 'hashed' }] }, 'proj.marts.Leads').sql).toBe(
       'leads as (\n  select\n    lead_id,\n    cast(email as string) as email\n  from `proj.marts.Leads`\n)',
     );
-    expect(shapeCte({ ...ask, totals: { groupBy: ['agency'], measures: [{ field: 'lead_id', measure: 'countDistinct', as: 'leads' }] } }, 'p.d.t').sql).toBe(
-      'leads as (\n  select\n    agency,\n    count(distinct lead_id) as leads\n  from `p.d.t`\n  group by agency\n)',
+    expect(shapeCte({ ...ask, totals: { groupBy: [{ field: 'agency' }], measures: [{ field: 'lead_id', measure: 'countDistinct', as: 'leads' }] } }, 'p.d.t').sql).toBe(
+      'leads as (\n  select\n    agency,\n    count(distinct lead_id) as leads\n  from `p.d.t`\n  group by 1\n)',
+    );
+  });
+
+  it('writes the shape of totals that count rows and group a date per week (DEC-SR-58)', () => {
+    const totals = {
+      groupBy: [{ field: 'agency' }, { field: 'created_at', per: 'week' as const, as: 'week' }, { field: 'email', form: 'hashed' as const }],
+      measures: [{ measure: 'countRows' as const, as: 'leads' }],
+    };
+    expect(shapeCte({ ...ask, totals }, 'p.d.t').sql).toBe(
+      'leads as (\n  select\n    agency,\n    date_trunc(cast(created_at as date), week(monday)) as week,\n    cast(email as string) as email,\n    count(*) as leads\n  from `p.d.t`\n  group by 1, 2, 3\n)',
     );
   });
 });
@@ -198,6 +208,30 @@ describe('the Source CTEs in a request', () => {
     expect(parseSources([{ ...sources[0], chosen: 'yes' }])).toMatch(/chosen is true or false/);
   });
 
+  it('takes totals that count rows and group a date per day, week or month (DEC-SR-58)', () => {
+    const totals = {
+      groupBy: [{ field: 'agency', form: 'view' }, { field: 'created_at', per: 'week', as: 'week' }, { field: 'email', form: 'hashed' }, { field: 'region', as: 'region' }],
+      measures: [{ measure: 'countRows', as: 'leads' }, { field: 'lead_id', measure: 'countDistinct', as: 'people' }],
+    };
+    expect(parseSources([{ name: 'leads', resource: LEADS.id, fields: [{ field: 'agency', form: 'view' }], totals }])).toEqual([
+      {
+        name: 'leads',
+        resource: LEADS.id,
+        rows: [],
+        fields: [{ field: 'agency', form: 'view' }],
+        // As is and a name that is the field's own are left out, so one totals has one way to be written.
+        totals: {
+          groupBy: [{ field: 'agency' }, { field: 'created_at', per: 'week', as: 'week' }, { field: 'email', form: 'hashed' }, { field: 'region' }],
+          measures: [{ measure: 'countRows', as: 'leads' }, { field: 'lead_id', measure: 'countDistinct', as: 'people' }],
+        },
+      },
+    ]);
+    // Totals with groups and no measure yet are a step on the way, as the page draws it.
+    expect(parseSources([{ name: 'leads', resource: LEADS.id, fields: [], totals: { groupBy: [{ field: 'agency' }], measures: [] } }])).toEqual([
+      { name: 'leads', resource: LEADS.id, rows: [], fields: [], totals: { groupBy: [{ field: 'agency' }], measures: [] } },
+    ]);
+  });
+
   it('refuses what does not', () => {
     expect(parseSources({})).toMatch(/at most 10/);
     expect(parseSources([{ name: '1x', resource: LEADS.id, fields: [] }])).toMatch(/SQL name/);
@@ -206,6 +240,13 @@ describe('the Source CTEs in a request', () => {
     expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [{ field: 'email', form: 'totals' }] }])).toMatch(/form one of/);
     expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [{ field: 'x', form: 'view' }] }, { name: 'A', resource: LEADS.id, fields: [{ field: 'x', form: 'view' }] }])).toMatch(/taken/);
     expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: [], measures: [{ field: 'x', measure: 'median', as: 'm' }] } }])).toMatch(/measure one of/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: [], measures: [] } }])).toMatch(/group by a field or measure one/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: ['agency'], measures: [] } }])).toMatch(/each group is/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: [{ field: 'x', per: 'year' }], measures: [] } }])).toMatch(/each group is/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: [{ field: 'x', per: 'week', form: 'masked' }], measures: [] } }])).toMatch(/grouped as it is/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: [{ field: 'x' }, { field: 'x' }], measures: [] } }])).toMatch(/grouped by twice/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: [], measures: [{ measure: 'countRows', as: 'n' }, { measure: 'countRows', as: 'm' }] } }])).toMatch(/count rows once/);
+    expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], totals: { groupBy: [{ field: 'x', as: 'N' }], measures: [{ measure: 'countRows', as: 'n' }] } }])).toMatch(/name n is there twice/);
     expect(parseSources([{ name: 'a', resource: LEADS.id, fields: [], extra: 1 }])).toMatch(/no field extra/);
   });
 });

@@ -1,6 +1,19 @@
-import type { Form, GrantForm, MeasureKind, Sight } from '@datahub/contracts/clearance';
+import { type Form, type GrantForm, type MeasureKind, type Period, PERIODS, type Sight } from '@datahub/contracts/clearance';
 import { columnName, type FilterField, parseStored, type QueryParameter } from '@datahub/contracts/row-filter';
-import { type AskProblem, checkAsk, type ClassificationLook, type FieldAsk, type MeasureAsk, type SourceAsk, writeSourceCte } from '@datahub/contracts/source-cte';
+import {
+  type AskProblem,
+  checkAsk,
+  type ClassificationLook,
+  COUNT_ROWS,
+  type FieldAsk,
+  type GroupAsk,
+  groupForm,
+  groupName,
+  type MeasureAsk,
+  measureSql,
+  type SourceAsk,
+  writeSourceCte,
+} from '@datahub/contracts/source-cte';
 import { missingOf } from './broken.js';
 import { aliasAfter, aliased, cteName, ctesIn, names, namesIn, recent, selectsAll, tablesOf, tokenize } from './sql.js';
 
@@ -36,12 +49,6 @@ const PLAIN = /^[A-Za-z_][A-Za-z0-9_]{0,299}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const GRANT_FORMS: readonly GrantForm[] = ['view', 'masked', 'hashed'];
 const MEASURE_KINDS: readonly MeasureKind[] = ['count', 'countDistinct', 'sum', 'average'];
-const MEASURE_SQL: Readonly<Record<MeasureKind, (column: string) => string>> = {
-  count: (column) => `count(${column})`,
-  countDistinct: (column) => `count(distinct ${column})`,
-  sum: (column) => `sum(${column})`,
-  average: (column) => `avg(${column})`,
-};
 
 /** A name not taken yet, lowercase in `taken`: the name itself, else with `_2`, `_3` and so on; it is taken then. */
 function freeName(base: string, taken: Set<string>): string {
@@ -251,10 +258,20 @@ export function writeSources(asks: readonly SourceAsk[], factsOf: (resource: str
  * them, every row. It tells whether the tables and fields it reads are still there, never what anyone may read.
  */
 export function shapeCte(ask: SourceAsk, fullName: string): { name: string; sql: string } {
+  const inForm = (field: string, form: GrantForm, name: string): string => {
+    const column = columnName(field);
+    if (form !== 'view') return `cast(${column} as string) as ${name}`;
+    return column === name ? column : `${column} as ${name}`;
+  };
+  // A date per a period is a DATE, whatever its field: its type is what the SQL that reads it sees (DEC-SR-58).
+  const grouped = (one: GroupAsk): string =>
+    one.per
+      ? `date_trunc(cast(${columnName(one.field)} as date), ${one.per === 'week' ? 'week(monday)' : one.per}) as ${columnName(groupName(one))}`
+      : inForm(one.field, groupForm(one), columnName(groupName(one)));
   const select = ask.totals
-    ? [...ask.totals.groupBy.map(columnName), ...ask.totals.measures.map((one) => `${MEASURE_SQL[one.measure](columnName(one.field))} as ${columnName(one.as)}`)]
-    : ask.fields.map((one) => (one.form === 'view' ? columnName(one.field) : `cast(${columnName(one.field)} as string) as ${columnName(one.field)}`));
-  const group = ask.totals && ask.totals.groupBy.length > 0 ? `\n  group by ${ask.totals.groupBy.map(columnName).join(', ')}` : '';
+    ? [...ask.totals.groupBy.map(grouped), ...ask.totals.measures.map((one) => `${measureSql(one)} as ${columnName(one.as)}`)]
+    : ask.fields.map((one) => inForm(one.field, one.form, columnName(one.field)));
+  const group = ask.totals && ask.totals.groupBy.length > 0 ? `\n  group by ${ask.totals.groupBy.map((_, index) => index + 1).join(', ')}` : '';
   return { name: ask.name, sql: `${ask.name} as (\n  select\n    ${select.join(',\n    ')}\n  from \`${fullName.replace(/[`\\]/g, '')}\`${group}\n)` };
 }
 
@@ -326,6 +343,53 @@ export function numbered(assembled: Pick<Assembled, 'sql' | 'offset'>): { bigQue
 type Input = Record<string, unknown>;
 const isObject = (value: unknown): value is Input => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/**
+ * The totals of a Source CTE as a request sends them (FR-SR-82, DEC-SR-58): its Group by, each field once, as it is, in a
+ * form, or a date per day, week or month as it is; its measures, of a field or count rows once; each named with a plain
+ * name, every name once. At least one group or measure; none yet is no measure, as just after the switch to totals.
+ */
+function parseTotals(input: unknown): NonNullable<SourceAsk['totals']> | string {
+  if (!isObject(input) || !Array.isArray(input.groupBy) || !Array.isArray(input.measures) || Object.keys(input).some((key) => key !== 'groupBy' && key !== 'measures')) {
+    return 'totals are { groupBy, measures }.';
+  }
+  if (input.groupBy.length > 1000 || input.measures.length > 1000) return 'totals have at most 1000 groups and measures.';
+  const groupBy: GroupAsk[] = [];
+  for (const raw of input.groupBy as unknown[]) {
+    const shape = `each group is { field }, with a form of ${GRANT_FORMS.join(', ')}, or per ${PERIODS.join(', ')} with as.`;
+    if (!isObject(raw) || typeof raw.field !== 'string' || raw.field.length === 0 || raw.field.length > 300) return shape;
+    if (Object.keys(raw).some((key) => !['field', 'form', 'per', 'as'].includes(key))) return shape;
+    if (raw.form !== undefined && !GRANT_FORMS.includes(raw.form as GrantForm)) return shape;
+    if (raw.per !== undefined && !PERIODS.includes(raw.per as Period)) return shape;
+    if (raw.as !== undefined && (typeof raw.as !== 'string' || !PLAIN.test(raw.as))) return 'the name of a group is an SQL name.';
+    if (raw.per !== undefined && raw.form !== undefined && raw.form !== 'view') return `${raw.field} per ${String(raw.per)} is grouped as it is.`;
+    if (groupBy.some((one) => one.field === raw.field)) return `the field ${raw.field} is grouped by twice.`;
+    groupBy.push({
+      field: raw.field,
+      ...(raw.form !== undefined && raw.form !== 'view' ? { form: raw.form as GrantForm } : {}),
+      ...(raw.per !== undefined ? { per: raw.per as Period } : {}),
+      ...(raw.as !== undefined && raw.as !== raw.field ? { as: raw.as } : {}),
+    });
+  }
+  const measures: MeasureAsk[] = [];
+  for (const raw of input.measures as unknown[]) {
+    const shape = `each measure is { field, measure, as }, its measure one of ${MEASURE_KINDS.join(', ')}, or { measure: ${COUNT_ROWS}, as }.`;
+    if (!isObject(raw) || typeof raw.as !== 'string' || !PLAIN.test(raw.as)) return shape;
+    if (raw.measure === COUNT_ROWS) {
+      if (raw.field !== undefined || Object.keys(raw).length !== 2) return shape;
+      if (measures.some((one) => one.measure === COUNT_ROWS)) return 'totals count rows once.';
+      measures.push({ measure: COUNT_ROWS, as: raw.as });
+      continue;
+    }
+    if (typeof raw.field !== 'string' || raw.field.length === 0 || raw.field.length > 300 || !MEASURE_KINDS.includes(raw.measure as MeasureKind) || Object.keys(raw).length !== 3) return shape;
+    measures.push({ field: raw.field, measure: raw.measure as MeasureKind, as: raw.as });
+  }
+  if (groupBy.length + measures.length === 0) return 'totals group by a field or measure one.';
+  const names = [...groupBy.map(groupName), ...measures.map((one) => one.as)].map((name) => name.toLowerCase());
+  const twice = names.find((name, index) => names.indexOf(name) !== index);
+  if (twice !== undefined) return `the name ${twice} is there twice.`;
+  return { groupBy, measures };
+}
+
 /** The Source CTEs of a query as a request sends them; a string says what does not fit. */
 export function parseSources(input: unknown): SourceAsk[] | string {
   if (!Array.isArray(input) || input.length > 10) return 'A query has at most 10 Source CTEs, as a list.';
@@ -355,18 +419,9 @@ export function parseSources(input: unknown): SourceAsk[] | string {
     // Its fields as its User chose them, kept as they are; without it, they follow the SQL (DEC-SR-57).
     const source: SourceAsk = { name: entry.name, resource: entry.resource.toLowerCase(), rows, fields, ...(entry.chosen ? { chosen: true as const } : {}) };
     if (entry.totals !== undefined) {
-      const totals = entry.totals;
-      if (!isObject(totals) || !Array.isArray(totals.groupBy) || !Array.isArray(totals.measures)) return `${at}: totals are { groupBy, measures }.`;
-      if (!totals.groupBy.every((field) => typeof field === 'string' && field.length > 0)) return `${at}: totals group by fields, by their names.`;
-      const measures: MeasureAsk[] = [];
-      for (const measure of totals.measures as unknown[]) {
-        if (!isObject(measure) || typeof measure.field !== 'string' || !MEASURE_KINDS.includes(measure.measure as MeasureKind) || typeof measure.as !== 'string' || !PLAIN.test(measure.as)) {
-          return `${at}: each measure is { field, measure, as }, its measure one of ${MEASURE_KINDS.join(', ')}.`;
-        }
-        measures.push({ field: measure.field, measure: measure.measure as MeasureKind, as: measure.as });
-      }
-      if (measures.length === 0) return `${at}: totals have at least one measure.`;
-      source.totals = { groupBy: totals.groupBy as string[], measures };
+      const totals = parseTotals(entry.totals);
+      if (typeof totals === 'string') return `${at}: ${totals}`;
+      source.totals = totals;
     } else if (fields.length === 0) {
       return `${at} reads at least one field.`;
     }

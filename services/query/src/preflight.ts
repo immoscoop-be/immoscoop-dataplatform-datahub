@@ -1,6 +1,6 @@
 import type { Form, GrantForm } from '@datahub/contracts/clearance';
 import type { QueryParameter } from '@datahub/contracts/row-filter';
-import { HASH_KEY_PARAMETER } from '@datahub/contracts/source-cte';
+import { askedForm, fieldsAsked, HASH_KEY_PARAMETER } from '@datahub/contracts/source-cte';
 import { type BigQuery, BigQueryRefused } from './bigquery.js';
 import { asLens, type QueryResource } from './catalogue.js';
 import type { NamedResource, ResultColumn } from './database.js';
@@ -116,7 +116,7 @@ export interface Preflight {
 }
 
 /** A table outside Data Hub a power user's query reads, as the query shows it next to its Resources (DEC-UX-220). */
-export type OutsideTable = Pick<KnownTable, 'key' | 'fullName' | 'name' | 'layer'> & {
+export type OutsideTable = Pick<KnownTable, 'key' | 'fullName' | 'name' | 'layer' | 'projectName'> & {
   /** Its columns from dbt, each with its type and description: the editor explains them on a double-click (FR-SR-62). */
   columns: { name: string; dataType: string | null; description: string }[];
   partition: KnownTable['partition'];
@@ -180,7 +180,7 @@ export function problemsOfSources(
       if (problem.problem === 'unwritable') return { kind: 'invalid', message: `Data Hub cannot write the Source CTE ${source.name}: ${problem.message}` };
       if (problem.problem === 'field') return { kind: 'clearance', resource, source: source.name, reason: 'field', field: problem.field, asked: problem.asked, gets: problem.gets, started };
       if (problem.problem === 'unknownField') {
-        return { kind: 'clearance', resource, source: source.name, reason: 'unknownField', field: problem.field, asked: source.fields.find((one) => one.field === problem.field)?.form ?? null, gets: 'none', started };
+        return { kind: 'clearance', resource, source: source.name, reason: 'unknownField', field: problem.field, asked: askedForm(source, problem.field), gets: 'none', started };
       }
       if (problem.problem === 'totals') return { kind: 'clearance', resource, source: source.name, reason: 'totals', field: null, asked: null, gets: null, started };
       return { kind: 'clearance', resource, source: source.name, reason: 'name', field: problem.name, asked: null, gets: null, started };
@@ -294,7 +294,7 @@ export async function preflight(
       range: null,
       partitions: null,
       warnings: [],
-      tables: [...outside.values()].map(({ key, fullName, name, layer, columns = [], partition }) => ({ key, fullName, name, layer, columns, partition })),
+      tables: [...outside.values()].map(({ key, fullName, name, layer, projectName, columns = [], partition }) => ({ key, fullName, name, layer, projectName, columns, partition })),
       columns: [],
       hiddenFields: [],
       lensable: true,
@@ -483,7 +483,7 @@ export async function preflight(
   if (sent) {
     hiddenFields = sent.asked.flatMap((ask) => {
       const hidden = new Set(visible.find((candidate) => candidate.id === ask.resource)?.fields.filter((field) => field.hidden).map((field) => field.name) ?? []);
-      return [...ask.fields.map((one) => one.field), ...(ask.totals ? [...ask.totals.groupBy, ...ask.totals.measures.map((one) => one.field)] : [])].filter((field) => hidden.has(field));
+      return fieldsAsked(ask).filter((field) => hidden.has(field));
     });
     hiddenFields = [...new Set(hiddenFields)];
     lensable = hiddenFields.length === 0;

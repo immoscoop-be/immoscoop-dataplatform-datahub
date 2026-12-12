@@ -1,5 +1,5 @@
 import { FORMS, type Form, type GrantForm, type Sight } from '@datahub/contracts/clearance';
-import { checkAsk, type SourceAsk } from '@datahub/contracts/source-cte';
+import { askedForm, checkAsk, type SourceAsk, withFieldForm } from '@datahub/contracts/source-cte';
 
 /** What one member of a Group gets of each Resource asked, in that order, as catalogue works it out (TR-SR-65). */
 export interface MemberSources {
@@ -53,8 +53,7 @@ function shortfallsOf(asks: readonly SourceAsk[], resources: readonly string[], 
     return checkAsk(ask, seen.sight).problems.flatMap((problem): Shortfall[] => {
       if (problem.problem === 'field') return [{ source: ask.name, resource, reason: 'field', field: problem.field, asked: problem.asked, gets: problem.gets }];
       if (problem.problem === 'unknownField') {
-        const asked = ask.fields.find((one) => one.field === problem.field)?.form ?? null;
-        return [{ source: ask.name, resource, reason: 'field', field: problem.field, asked, gets: 'none' }];
+        return [{ source: ask.name, resource, reason: 'field', field: problem.field, asked: askedForm(ask, problem.field), gets: 'none' }];
       }
       if (problem.problem === 'totals') return [{ source: ask.name, resource, reason: 'totals', field: null, asked: null, gets: null }];
       return [];
@@ -76,7 +75,7 @@ export function runnableBy(asks: readonly SourceAsk[], resources: readonly strin
   const lowest = new Map<string, Lowering>();
   for (const { shortfalls } of cannot) {
     for (const shortfall of shortfalls) {
-      // Only a field asked row by row that they get in some form lowers; not seeing it, or only in totals, does not.
+      // Only a field asked row by row, or grouped by, that they get in some form lowers; not seeing it, or only in totals, does not.
       if (shortfall.reason !== 'field' || shortfall.field === null || shortfall.gets === null || !isGrant(shortfall.gets) || shortfall.asked === null) {
         return { ...answer, lowering: null };
       }
@@ -86,13 +85,7 @@ export function runnableBy(asks: readonly SourceAsk[], resources: readonly strin
     }
   }
   const lowering = [...lowest.values()];
-  const lowered = asks.map((ask) => ({
-    ...ask,
-    fields: ask.fields.map((one) => {
-      const to = lowest.get(`${ask.name}.${one.field}`);
-      return to ? { ...one, form: to.form } : one;
-    }),
-  }));
+  const lowered = asks.map((ask) => lowering.filter((one) => one.source === ask.name).reduce((next, one) => withFieldForm(next, one.field, one.form), ask));
   const allRun = members.every((member) => shortfallsOf(lowered, resources, member, named).length === 0);
   return { ...answer, lowering: allRun ? lowering : null };
 }

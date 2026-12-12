@@ -1,5 +1,19 @@
-import { type Form, type FieldSight, type GrantForm, type HashKind, type MaskPattern, type MeasureKind, type Rule, type Seen, type Sight, FORMS } from './clearance.js';
-import { columnName, compareValues, type Condition, type ConditionValue, type FilterField, type QueryParameter, queryCondition } from './rowFilter.js';
+import {
+  type Form,
+  type FieldSight,
+  type GrantForm,
+  type HashKind,
+  type MaskPattern,
+  type MeasureKind,
+  type Period,
+  PERIODS,
+  type Rule,
+  type Seen,
+  type Sight,
+  type TotalsSight,
+  FORMS,
+} from './clearance.js';
+import { baseType, columnName, compareValues, type Condition, type ConditionValue, type FilterField, type QueryParameter, queryCondition, TIME_ZONE } from './rowFilter.js';
 
 /**
  * Source CTEs (FR-SR-79 to FR-SR-85, TR-SR-55): what a query asks of each of its Resources, whether whoever runs it may
@@ -13,11 +27,27 @@ export interface FieldAsk {
   form: GrantForm;
 }
 
-/** One measure of a Source CTE in totals, named for the SQL (FR-SR-82). */
-export interface MeasureAsk {
+/**
+ * One measure of a Source CTE in totals, named for the SQL (FR-SR-82): of a field, or count rows, which needs no field
+ * and no grant of one, as the smallest group is counted in rows anyway (DEC-SR-58).
+ */
+export type MeasureAsk = { field: string; measure: MeasureKind; as: string } | { measure: typeof COUNT_ROWS; as: string };
+
+/** The measure that counts the rows of each group. */
+export const COUNT_ROWS = 'countRows';
+
+/**
+ * One field a Source CTE in totals groups by (FR-SR-82, DEC-SR-58): as it is, or in a form as a field of rows is read
+ * (FR-SR-80), or a date field per day, week or month, named for the SQL with `as`.
+ */
+export interface GroupAsk {
   field: string;
-  measure: MeasureKind;
-  as: string;
+  /** The form it is grouped in; as it is when absent. A date field per a period is grouped as it is. */
+  form?: GrantForm;
+  /** A date field grouped per day, per week from a Monday, or per month (DEC-SR-58). */
+  per?: Period;
+  /** Its name in the SQL; the name of the field when absent. */
+  as?: string;
 }
 
 /** What a query asks of one Resource. */
@@ -34,8 +64,73 @@ export interface SourceAsk {
    * its Resource, `fields` is their choice and is kept as it is. Until then, absent: `fields` follows the SQL.
    */
   chosen?: true;
-  /** Totals instead of rows: the fields it groups by and its measures (FR-SR-82). */
-  totals?: { groupBy: readonly string[]; measures: readonly MeasureAsk[] };
+  /**
+   * Totals instead of rows: the fields it groups by and its measures (FR-SR-82). Its `fields` stay as they were, so that
+   * going back to rows brings them back (DEC-UX-453).
+   */
+  totals?: { groupBy: readonly GroupAsk[]; measures: readonly MeasureAsk[] };
+}
+
+/** The name a group of a Source CTE in totals has in the SQL: its `as`, else the name of its field. */
+export const groupName = (group: GroupAsk): string => group.as ?? group.field;
+
+/** The form a group is asked in: as it is per a period, else its form, as it is by default. */
+export const groupForm = (group: GroupAsk): GrantForm => (group.per ? 'view' : (group.form ?? 'view'));
+
+/** Whether a measure is of a field, rather than count rows. */
+export const ofField = (measure: MeasureAsk): measure is Extract<MeasureAsk, { field: string }> => measure.measure !== COUNT_ROWS;
+
+/** The fields a Source CTE in totals reads: those it groups by and those it measures, each once; count rows reads none. */
+export function totalsFields(totals: NonNullable<SourceAsk['totals']>): string[] {
+  return [...new Set([...totals.groupBy.map((group) => group.field), ...totals.measures.filter(ofField).map((measure) => measure.field)])];
+}
+
+/** The fields a Source CTE reads: its fields for rows, else those of its totals. */
+export const fieldsAsked = (ask: SourceAsk): string[] => (ask.totals ? totalsFields(ask.totals) : ask.fields.map((one) => one.field));
+
+/** The form a Source CTE asks a field in: of its fields for rows, of its Group by in totals; null where it asks none. */
+export function askedForm(ask: SourceAsk, field: string): GrantForm | null {
+  if (!ask.totals) return ask.fields.find((one) => one.field === field)?.form ?? null;
+  const group = ask.totals.groupBy.find((one) => one.field === field);
+  return group ? groupForm(group) : null;
+}
+
+/** The Source CTE with a field asked in another form, as lowering it does (DEC-SR-53): a field of rows, or of Group by in totals. */
+export function withFieldForm(ask: SourceAsk, field: string, form: GrantForm): SourceAsk {
+  if (!ask.totals) return { ...ask, fields: ask.fields.map((one) => (one.field === field ? { ...one, form } : one)) };
+  const groupBy = ask.totals.groupBy.map((one) => (one.field !== field || one.per ? one : form === 'view' ? withoutForm(one) : { ...one, form }));
+  return { ...ask, totals: { ...ask.totals, groupBy } };
+}
+
+function withoutForm({ form: _form, ...group }: GroupAsk): GroupAsk {
+  return group;
+}
+
+/** Whether a period is the same as another or coarser: a week of days, a month of weeks. */
+export const coarserOrSame = (per: Period, than: Period): boolean => PERIODS.indexOf(per) >= PERIODS.indexOf(than);
+
+/**
+ * Whether a line in totals lets a field be grouped so (DEC-PL-23, DEC-SR-58): it lists the field, in any form, and where
+ * it names a period for it, the group is per that period or a coarser one. A field it lists without a period may be
+ * grouped as it is, or per day, week or month.
+ */
+export function lineGroups(line: Pick<TotalsSight, 'groupBy' | 'periods'>, group: GroupAsk): boolean {
+  if (!line.groupBy.includes(group.field)) return false;
+  const finest = line.periods?.find((one) => one.field === group.field)?.per;
+  return finest === undefined || (group.per !== undefined && coarserOrSame(group.per, finest));
+}
+
+/**
+ * Whether a line in totals allows the totals of a Source CTE as a whole (DEC-PL-23): each group, each measure of a
+ * field as it lists it, count rows always (DEC-SR-58), and each field of its Filter among those it filters or groups on.
+ */
+export function lineAllows(line: TotalsSight, ask: Pick<SourceAsk, 'rows' | 'totals'>): boolean {
+  if (!ask.totals) return false;
+  return (
+    ask.totals.groupBy.every((group) => lineGroups(line, group)) &&
+    ask.totals.measures.every((measure) => !ofField(measure) || line.measures.some((allowed) => allowed.field === measure.field && allowed.measure === measure.measure)) &&
+    ask.rows.every((condition) => line.filterOn.includes(condition.field) || line.groupBy.includes(condition.field))
+  );
 }
 
 /** Why a Source CTE asks more than whoever runs it may have. */
@@ -203,8 +298,9 @@ export function formOnEveryRow(field: FieldSight, filter: readonly Condition[], 
 
 /**
  * Whether a Source CTE may run for whoever the Sight is of (FR-SR-83, DEC-SR-52): every field it reads in at least its
- * form, on every row it reads that they see at all; for totals, a line in totals that allows them, or their fields seen
- * as they are. A row they do not see at all is left out by a fixed condition, never by counting.
+ * form, on every row it reads that they see at all; for totals, the fields they group by in at least their form and
+ * those they measure as they are, as rows they may read, or else a line in totals that allows them as a whole (DEC-PL-23,
+ * DEC-SR-58). A row they do not see at all is left out by a fixed condition, never by counting.
  */
 export function checkAsk(ask: SourceAsk, sight: Sight): AskCheck {
   const problems: AskProblem[] = [];
@@ -232,23 +328,33 @@ export function checkAsk(ask: SourceAsk, sight: Sight): AskCheck {
   }
 
   const { groupBy, measures } = ask.totals;
+  for (const group of groupBy) if (!PLAIN.test(groupName(group))) problems.push({ problem: 'name', name: groupName(group) });
   for (const measure of measures) if (!PLAIN.test(measure.as)) problems.push({ problem: 'name', name: measure.as });
-  const used = [...new Set([...groupBy, ...measures.map((one) => one.field), ...ask.rows.map((one) => one.field)])];
-  // Fields seen as they are on every row read: totals of them tell nothing more than the rows would.
-  const asTheyAre = used.every((name) => {
+
+  // Read as rows: each field it groups by in at least its form, each field it measures as it is, on every row it reads.
+  // Totals of rows the runner may read tell nothing more than those rows would, so no smallest group holds.
+  const asRows: AskProblem[] = [];
+  const atLeast = (name: string, asked: GrantForm) => {
     const field = byName.get(name);
-    return field !== undefined && field.rules.length > 0 && worst(field).form === 'view';
-  });
-  if (asTheyAre) return { runs: problems.length === 0, problems: unique(problems), seen, k: null };
-  const filtered = new Set(ask.rows.map((one) => one.field));
-  const line = sight.totals.find(
-    (one) =>
-      groupBy.every((field) => one.groupBy.includes(field)) &&
-      measures.every((measure) => one.measures.some((allowed) => allowed.field === measure.field && allowed.measure === measure.measure)) &&
-      [...filtered].every((field) => one.filterOn.includes(field) || one.groupBy.includes(field)),
-  );
+    if (!field || field.rules.length === 0) {
+      asRows.push({ problem: 'unknownField', field: name });
+      return;
+    }
+    const gets = worst(field);
+    if (rank(gets.form) > rank(asked)) asRows.push({ problem: 'field', field: name, asked, gets: gets.form });
+  };
+  for (const group of groupBy) atLeast(group.field, groupForm(group));
+  for (const measure of measures) if (ofField(measure)) atLeast(measure.field, 'view');
+  // Counting rows alone reads no field: then some field must show on every row it reads, so that those rows are seen.
+  const rowsSeen = totalsFields(ask.totals).length > 0 || sight.fields.some((field) => field.rules.length > 0 && rank(worst(field).form) <= rank('hashed'));
+  if (asRows.length === 0 && rowsSeen) return { runs: problems.length === 0, problems: unique(problems), seen, k: null };
+
+  // Else a line in totals of the runner that allows them as a whole, with its smallest group.
+  const line = sight.totals.find((one) => lineAllows(one, ask));
   if (!line) {
-    problems.push({ problem: 'totals' });
+    // Who holds a line in totals hears that none allows them; who reads rows, which field asks more than they get.
+    if (sight.totals.length > 0 || asRows.length === 0) problems.push({ problem: 'totals' });
+    else problems.push(...asRows);
     return { runs: false, problems: unique(problems), seen, k: null };
   }
   // The rows of the line in totals are the rows it counts: a fixed condition, as the rows seen are for rows.
@@ -337,6 +443,25 @@ const MEASURE_SQL: Readonly<Record<MeasureKind, (column: string) => string>> = {
   average: (column) => `avg(${column})`,
 };
 
+/** A measure as SQL, without its name: count rows counts the rows of the group. */
+export const measureSql = (measure: MeasureAsk): string => (ofField(measure) ? MEASURE_SQL[measure.measure](columnName(measure.field)) : 'count(*)');
+
+/**
+ * A date field per a period, as SQL (DEC-SR-58): the day it falls on, a moment in Brussels as the Row filter reads it,
+ * then the Monday of its week or the first day of its month, as BigQuery's `date_trunc`; a `DATE` comes out. Throws for
+ * a field that is no date.
+ */
+export function periodSql(column: string, type: string, per: Period): string {
+  const base = baseType(type);
+  const day = base === 'TIMESTAMP' ? `date(${column}, '${TIME_ZONE}')` : base === 'DATETIME' ? `date(${column})` : base === 'DATE' ? column : null;
+  if (day === null) throw new Error(`Only a date is grouped per ${per}: ${column} is ${type}`);
+  if (per === 'day') return day;
+  return per === 'week' ? `date_trunc(${day}, week(monday))` : `date_trunc(${day}, month)`;
+}
+
+/** Whether a field of this type is a date, which a Source CTE in totals may group per day, week or month. */
+export const isDate = (type: string | null | undefined): boolean => ['DATE', 'DATETIME', 'TIMESTAMP'].includes(baseType(type ?? ''));
+
 /** The table it reads, quoted for BigQuery; only a Key of plain names. */
 function tableSql(key: string): string {
   if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_]+\.[A-Za-z0-9_$-]+$/.test(key)) throw new Error(`Not the Key of a table: ${key}`);
@@ -369,22 +494,31 @@ export function writeSourceCte({ ask, sight, key, fields, classifications, colle
   const classificationOf = new Map(sight.fields.map((field) => [field.field, field.classification]));
   const collectionParameter = `${prefix}_collection`;
   let hashes = false;
+  /** A field in the form it is asked: as it is, masked as its Classification says, or hashed with the key of the hashes. */
+  const inForm = (field: string, form: GrantForm, name: string): string => {
+    const column = columnName(field);
+    if (form === 'view') return column === name ? column : `${column} as ${name}`;
+    const look = looks.get(classificationOf.get(field) ?? '') ?? { mask: 'everything' as const, hash: 'own' as const };
+    if (form === 'masked') return `${maskSql(column, look.mask)} as ${name}`;
+    hashes = true;
+    return `${hashSql(column, look.hash, collectionParameter)} as ${name}`;
+  };
   let select: string[];
   let tail = '';
   if (!ask.totals) {
-    select = ask.fields.map((asked) => {
-      const column = columnName(asked.field);
-      if (asked.form === 'view') return column;
-      const look = looks.get(classificationOf.get(asked.field) ?? '') ?? { mask: 'everything' as const, hash: 'own' as const };
-      if (asked.form === 'masked') return `${maskSql(column, look.mask)} as ${column}`;
-      hashes = true;
-      return `${hashSql(column, look.hash, collectionParameter)} as ${column}`;
-    });
+    select = ask.fields.map((asked) => inForm(asked.field, asked.form, columnName(asked.field)));
   } else {
-    const groups = ask.totals.groupBy.map(columnName);
-    select = [...groups, ...ask.totals.measures.map((one) => `${MEASURE_SQL[one.measure](columnName(one.field))} as ${columnName(one.as)}`)];
-    tail = `${groups.length > 0 ? `\n  group by ${groups.join(', ')}` : ''}${check.k !== null ? `\n  having count(*) >= ${check.k}` : ''}`;
+    const types = new Map(fields.map((field) => [field.name, field.type]));
+    const groups = ask.totals.groupBy.map((group) => {
+      const name = columnName(groupName(group));
+      if (!group.per) return inForm(group.field, groupForm(group), name);
+      return `${periodSql(columnName(group.field), types.get(group.field) ?? '', group.per)} as ${name}`;
+    });
+    select = [...groups, ...ask.totals.measures.map((one) => `${measureSql(one)} as ${columnName(one.as)}`)];
+    // By their place: a group is a field, a form of it or its period, which its name in the SQL may not tell.
+    tail = `${groups.length > 0 ? `\n  group by ${groups.map((_, index) => index + 1).join(', ')}` : ''}${check.k !== null ? `\n  having count(*) >= ${check.k}` : ''}`;
   }
+  if (select.length === 0) throw new Error(`The Source CTE ${ask.name} reads nothing`);
   if (hashes) parameters.push({ name: collectionParameter, parameterType: { type: 'STRING' }, parameterValue: { value: collection } });
   const body = `select\n    ${select.join(',\n    ')}\n  from ${tableSql(key)}${where.length > 0 ? `\n  where ${where.join('\n    and ')}` : ''}${tail}`;
   return { sql: `${ask.name} as (\n  ${body}\n)`, parameters, hashes };

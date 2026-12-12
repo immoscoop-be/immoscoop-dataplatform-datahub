@@ -56,6 +56,24 @@ describe('Runnable by (FR-SR-84)', () => {
     expect(filtered.lowering).toBeNull();
   });
 
+  it('lowers a field its totals group by, as it lowers a field read row by row (DEC-SR-58)', () => {
+    const totals: SourceAsk = {
+      ...ask({ lead_id: 'view', customer_email: 'view' }),
+      totals: { groupBy: [{ field: 'customer_email' }], measures: [{ measure: 'countRows', as: 'leads' }] },
+    };
+    const answer = runnableBy(
+      [totals],
+      [LEADS],
+      [
+        { name: 'Piet', sources: [{ started: true, sight: sight({ lead_id: 'view', customer_email: 'view' }) }] },
+        { name: 'Kim', sources: [{ started: true, sight: sight({ lead_id: 'view', customer_email: 'hashed' }) }] },
+      ],
+      named,
+    );
+    expect(answer.cannot.map((one) => one.shortfalls.map((short) => [short.field, short.asked, short.gets]))).toEqual([[['customer_email', 'view', 'hashed']]]);
+    expect(answer.lowering?.map((one) => `${one.field} ${one.form}`)).toEqual(['customer_email hashed']);
+  });
+
   it('lets everyone run a query that reads no Source CTE', () => {
     expect(runnableBy([], [], [{ name: 'Piet', sources: [] }], named)).toEqual({ can: ['Piet'], cannot: [], lowering: null });
   });
