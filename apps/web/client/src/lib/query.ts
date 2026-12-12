@@ -1,3 +1,4 @@
+import type { Form, GrantForm } from '@datahub/contracts/clearance';
 import type { EdaOrigin } from '@datahub/contracts/eda';
 import type { SourceAsk } from '@datahub/contracts/source-cte';
 import { createCall, Refused } from './api.js';
@@ -184,6 +185,39 @@ export interface ShownSql {
   offset: number;
   lines: { bigQuery: number; yours: number | null; text: string }[];
   ctes: { name: string; from: number; to: number }[];
+}
+
+/**
+ * Why one member of a Group cannot run a query, per line of a Resource (FR-SR-84): they do not see the Resource, they get
+ * a field it asks in a more closed form (`none` when not at all), or no line in totals allows its totals. Never the
+ * Clearance behind it (DEC-SR-53).
+ */
+export interface Shortfall {
+  source: string;
+  resource: { id: string; displayName: string };
+  reason: 'notVisible' | 'field' | 'totals';
+  field: string | null;
+  asked: Form | null;
+  gets: Form | null;
+}
+
+/** A field of a line asked in a more closed form, as the lowering that lets every member of a Group run it says it. */
+export interface Lowering {
+  source: string;
+  resource: { id: string; displayName: string };
+  field: string;
+  form: GrantForm;
+}
+
+/** Runnable by (FR-SR-84): who of a Group can run the query as it stands, who cannot and why, and the lowering for all. */
+export interface RunnableBy {
+  group: { id: string; name: string };
+  /** How many members it has now. */
+  members: number;
+  can: string[];
+  cannot: { name: string; shortfalls: Shortfall[] }[];
+  /** null when every member runs it already, or when no lowering of its fields alone lets every member run it. */
+  lowering: Lowering[] | null;
 }
 
 /** The rows of a run its User may not see now: what that run asked more than their Clearances give now (FR-SR-87). */
@@ -791,6 +825,18 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
      * Show SQL (FR-SR-85): the SQL Data Hub sends to BigQuery for the User now; or, when a Source CTE asks more than they
      * get, why it writes none.
      */
+    /**
+     * Runnable by (FR-SR-84): who of a Group the User is in can run the query as it stands; or, when they no longer see
+     * a Resource it reads, why it works out nothing. It runs nothing.
+     */
+    async runnable(id: string, group: string): Promise<{ kind: 'runnable'; runnable: RunnableBy } | { kind: 'refused'; problems: Problem[] }> {
+      try {
+        return { kind: 'runnable', runnable: (await (await call(`${query(id)}/runnable?${new URLSearchParams({ group })}`)).json()) as RunnableBy };
+      } catch (error) {
+        if (error instanceof Refused && error.status === 409) return { kind: 'refused', problems: (error.body?.problems as Problem[] | undefined) ?? [] };
+        throw error;
+      }
+    },
     async shownSql(id: string): Promise<{ kind: 'sql'; sql: ShownSql } | { kind: 'refused'; problems: Problem[] }> {
       try {
         return { kind: 'sql', sql: (await (await call(`${query(id)}/sql`)).json()) as ShownSql };

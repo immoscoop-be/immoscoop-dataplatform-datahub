@@ -25,6 +25,7 @@
   import { formatted, fromEdaSaid as originSaid, QueryPart } from '../lib/queryPart.svelte.js';
   import { newLensPath, resourcePath } from '../lib/routes.js';
   import NewSetSheet from './NewSetSheet.svelte';
+  import RunnableBySheet, { type GroupToPick } from './RunnableBySheet.svelte';
   import ShowSqlSheet from './ShowSqlSheet.svelte';
   import { formSaid, loweringOf, type ResourceSource } from '../lib/sources.js';
   import NotFound from './NotFound.svelte';
@@ -77,6 +78,7 @@
     placeable = false,
     onproject,
     eda,
+    groupsIn,
   }: {
     id: string;
     /** Its history opened from the panel, at one of its runs or at all of them. */
@@ -127,6 +129,8 @@
      * and its SQL as it is now taken again into the query.
      */
     eda?: { ranAt: (origin: EdaOrigin) => Promise<string | null>; again: (origin: EdaOrigin) => Promise<void> };
+    /** The Groups the User is in, for Runnable by (FR-SR-84); absent, Runnable by is not offered. */
+    groupsIn?: () => Promise<GroupToPick[]>;
   } = $props();
   /** Several queries stay open at once (OP-UX-85): what one names by an id is its own. */
   const uid = $props.id();
@@ -299,6 +303,8 @@
   let lensesOpen = $state(false);
   /** Show SQL, from the quick window only (DEC-UX-446). */
   let sqlShown = $state(false);
+  /** Runnable by, from the quick window only (DEC-UX-446). */
+  let runnableShown = $state(false);
 
   // What belongs to the query as a thing starts again when another query opens in its place; the part reads it.
   let pageOf: string | undefined;
@@ -310,6 +316,7 @@
     lensesOn = undefined;
     lensesOpen = false;
     sqlShown = false;
+    runnableShown = false;
     tab = 'result';
   });
 
@@ -514,7 +521,8 @@
     }
     if ((found.editable ?? found.mine)) rows.push(command('rename', 'pencil-simple', t('quick.query.rename'), () => void startRename(), { meta: t('quick.query.rename.meta'), words: t('quick.query.rename.words') }));
     rows.push(command('fold', 'arrows-in-line-vertical', t('quick.query.fold'), () => part.editor?.foldAll(), { meta: t('quick.query.fold.meta'), words: t('quick.query.fold.words') }));
-    // What Data Hub sends to BigQuery, read only, once it reads its Resources through Source CTEs (DEC-UX-446).
+    // Who of a Group can run it, and what Data Hub sends to BigQuery, once it reads through Source CTEs (DEC-UX-446).
+    if (part.sources && groupsIn) rows.push(command('runnable', 'users-three', t('quick.query.runnable'), () => (runnableShown = true), { meta: t('quick.query.runnable.meta'), words: t('quick.query.runnable.words') }));
     if (part.sources) rows.push(command('sql', 'code', t('quick.query.shownSql'), () => (sqlShown = true), { meta: t('quick.query.shownSql.meta'), words: t('quick.query.shownSql.words') }));
     if (own) rows.push(command('format', 'text-align-left', t('quick.query.format'), () => part.editor?.formatSql(), { meta: t('quick.query.format.meta'), keys: mac ? '⇧⌥F' : 'Shift+Alt+F', words: t('quick.query.format.words') }));
     if (writes) rows.push(command('parameter', 'function', t('quick.query.parameter'), () => part.openParameter(null), { meta: t('quick.query.parameter.meta'), words: t('quick.query.parameter.words') }));
@@ -904,6 +912,16 @@
     />
   {/if}
 
+  {#if runnableShown && groupsIn}
+    <RunnableBySheet
+      groups={groupsIn}
+      load={(group) => client.runnable(id, group)}
+      lower={editable ? (lowering) => part.lower(lowering.source, lowering.field, lowering.form) : undefined}
+      said={(problem) => part.said(problem)}
+      form={(form) => formSaid(form)}
+      onclose={() => (runnableShown = false)}
+    />
+  {/if}
   {#if sqlShown}
     <ShowSqlSheet load={() => client.shownSql(id)} said={(problem) => part.said(problem)} onclose={() => (sqlShown = false)} />
   {/if}

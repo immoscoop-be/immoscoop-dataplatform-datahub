@@ -312,6 +312,8 @@
   });
   /** The Groups the User is in, by name, to own a new Collection made with a Lens (DEC-CO-24, DEC-UX-200). */
   const groupsOfUser = async () => (await identity.groups()).filter((group) => group.isMember).map(({ id, name }) => ({ id, name }));
+  /** The Groups the User is in, with how many members each has, to pick for Runnable by (FR-SR-84). */
+  const groupsIn = async () => (await identity.groups()).filter((group) => group.isMember).map(({ id, name, memberCount }) => ({ id, name, memberCount }));
   /**
    * The Groups the User is in changed, on Groups: the next Access Token carries them, at once (FR-UM-19), and what
    * the page shows from them is read again: who they are, My page and the Collections they own.
@@ -1830,6 +1832,7 @@
                   oncommands={(of, rows) => (queryCommands = { ...queryCommands, [of]: rows })}
                   go={(path) => router.go(path)}
                   eda={edaOfQuery}
+                  groupsIn={groupsIn}
                   {mac}
                 />
               </div>
