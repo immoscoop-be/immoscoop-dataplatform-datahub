@@ -95,6 +95,7 @@ export default {
   'collection.whoSees.title': 'Wie ziet {collection}: haar Clearances, haar Classifications en Test',
   'collection.whoSees.notStarted': 'Clearance is nog niet gestart voor {collection}: ze start zodra haar eerste Resource bevestigd is.',
   'collection.whoSees.line': '{count, plural, one {Haar # Clearance beslist} other {Haar # Clearances beslissen}} wie {collection} ziet, en wat ervan. Ze wijzigen op Wie ziet ze, niet hier, en elke wijziging staat in de Log.',
+  'collection.whoSees.lineOthers': 'Haar Clearances beslissen wie {collection} ziet, en wat ervan. Haar Owner wijzigt ze, en elke wijziging staat in de Log.',
   'collection.whoSees.untilStart': 'Zoals voorheen, tot Clearance start voor {collection}, zodra haar eerste Resource bevestigd is. Vanaf dan beslissen haar Clearances, op Wie ziet ze.',
   'quick.collection.whoSees.meta': '{count, plural, one {haar # Clearance} other {haar # Clearances}}',
   'quick.collection.whoSees.words': 'wie ziet clearance clearances toegang zichtbaarheid privé publiek delen',

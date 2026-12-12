@@ -278,6 +278,8 @@ export interface Collection {
   icon: string | null;
   ownerUnit: OwnerUnit;
   visibility: 'private' | 'public';
+  /** When Clearance started for it, told to everyone; null while it works as before; left out by an older catalogue (DEC-PL-35, FR-CO-47). */
+  clearanceStartedAt?: string | null;
   createdAt: string;
   createdBy: string;
   /** The User may change it (`collections.manage`, within its reach). */

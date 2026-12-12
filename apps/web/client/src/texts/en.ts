@@ -96,6 +96,7 @@ export default {
   'collection.whoSees.title': 'Who sees {collection}: its Clearances, its Classifications and Test',
   'collection.whoSees.notStarted': 'Clearance has not started for {collection} yet: it starts once its first Resource is confirmed.',
   'collection.whoSees.line': '{count, plural, one {Its # Clearance decides} other {Its # Clearances decide}} who sees {collection}, and what of it. They change on Who sees it, not here, and every change is in the Log.',
+  'collection.whoSees.lineOthers': 'Its Clearances decide who sees {collection}, and what of it. Its Owner changes them, and every change is in the Log.',
   'collection.whoSees.untilStart': 'As before, until Clearance starts for {collection}, once its first Resource is confirmed. From then on its Clearances decide, on Who sees it.',
   'quick.collection.whoSees.meta': '{count, plural, one {its # Clearance} other {its # Clearances}}',
   'quick.collection.whoSees.words': 'who sees clearance clearances access visibility private public share',

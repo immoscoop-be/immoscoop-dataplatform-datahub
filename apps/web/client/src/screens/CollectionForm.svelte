@@ -7,13 +7,13 @@
   export type FormFields = Omit<CollectionFields, 'visibility'> & Partial<Pick<CollectionFields, 'visibility'>>;
 
   /**
-   * Clearance for the Collection, where the User may manage its Clearances and so knows it (DEC-PL-27): whether it
-   * started, how many Clearances it has, and the way to Who sees it.
+   * Clearance for the Collection: whether it started, which every User who may change it knows; and where the User may
+   * also manage its Clearances (DEC-PL-27), how many it has and the way to Who sees it.
    */
   export interface ClearanceOf {
     started: boolean;
-    clearances: number;
-    whoSees: string;
+    clearances?: number;
+    whoSees?: string;
   }
 </script>
 
@@ -62,7 +62,7 @@
     onsave: (fields: FormFields) => Promise<Saved>;
     oncancel: () => void;
     ondissolve?: () => void;
-    /** Clearance for it, where the User may manage its Clearances; left out where that is not known (OP-UX-175). */
+    /** Clearance for it: whether it started, and for whoever may manage its Clearances how many and the way to them; left out where that is not known (FR-CO-48). */
     clearance?: ClearanceOf;
   } = $props();
 
@@ -159,10 +159,15 @@
         {/if}
       </Field>
       {#if clearance?.started && start}
-        <!-- Its Clearances decide who sees it: no field, a line with the way to Who sees it (FR-CO-48, OP-UX-175). -->
+        <!-- Its Clearances decide who sees it: no field, a line with the way to Who sees it for whoever may change them,
+             without it for whoever may not (FR-CO-48, DEC-UX-452). -->
         <Field label={t('collection.field.visibility')} group>
-          <p class="who"><Icon name="shield-check" /><span>{t('collection.whoSees.line', { count: clearance.clearances, collection: start.name })}</span></p>
-          <a class="text-link who-link" href={clearance.whoSees}>{t('clearance.title', { collection: start.name })}<Icon name="arrow-right" /></a>
+          <p class="who"><Icon name="shield-check" /><span
+              >{clearance.clearances === undefined
+                ? t('collection.whoSees.lineOthers', { collection: start.name })
+                : t('collection.whoSees.line', { count: clearance.clearances, collection: start.name })}</span
+            ></p>
+          {#if clearance.whoSees}<a class="text-link who-link" href={clearance.whoSees}>{t('clearance.title', { collection: start.name })}<Icon name="arrow-right" /></a>{/if}
         </Field>
       {:else}
       <Field label={t('collection.field.visibility')} group>

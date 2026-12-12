@@ -3169,12 +3169,14 @@ describe('the web app, with Collections', () => {
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { description: 'Every credit lead.' } }));
   });
 
-  it('shows whoever may not manage its Clearances private or public as before, without asking catalogue who sees it (OP-UX-175)', async () => {
+  it('shows whoever may not manage its Clearances the Owner Unit alone, without private or public and without asking catalogue who sees it (DEC-UX-452)', async () => {
     const calls = serve({ as: 'lensUser', groups: ['g1'], clearance: creditCleared() });
     open('/collections/c1');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
-    expect(await main.findByText('Publiek')).toBeTruthy();
+    expect(await main.findByRole('heading', { level: 1, name: 'Credit leads' })).toBeTruthy();
+    expect(main.queryByText('Publiek')).toBeNull();
+    expect(main.queryByText('Privé')).toBeNull();
     expect(main.queryByRole('link', { name: /Wie ziet ze/ })).toBeNull();
     expect(calls.some((call) => call.path === '/collections/c1/clearance')).toBe(false);
   });

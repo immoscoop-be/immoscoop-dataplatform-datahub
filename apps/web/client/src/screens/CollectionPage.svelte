@@ -154,8 +154,17 @@
       },
     );
   });
-  /** What Edit more knows of Clearance: only where it was read (FR-CO-48). */
-  const clearanceOf = $derived(collection && cleared ? ({ started: cleared.startedAt !== null, clearances: cleared.clearances, whoSees: whoSeesPath(collection.id) } satisfies ClearanceOf) : undefined);
+  /**
+   * What Edit more knows of Clearance (FR-CO-48): for whoever may manage its Clearances, what Who sees it told; for whoever
+   * may not, only whether it started, which the Collection tells everyone (DEC-UX-452).
+   */
+  const clearanceOf = $derived(
+    collection && cleared
+      ? ({ started: cleared.startedAt !== null, clearances: cleared.clearances, whoSees: whoSeesPath(collection.id) } satisfies ClearanceOf)
+      : collection?.clearanceStartedAt
+        ? ({ started: true } satisfies ClearanceOf)
+        : undefined,
+  );
   // The Groups to choose an Owner Unit from, read when editing starts: those the User is in, or every Group
   // (TR-CO-03, FR-CO-35).
   $effect(() => {
@@ -310,7 +319,7 @@
     const rows: QuickRow[] = [];
     if (shown.canManage && !editing) {
       // Once Clearance started, Edit more no longer says who sees it (FR-CO-48).
-      const started = { cleared: cleared?.startedAt ? 'yes' : 'no' };
+      const started = { cleared: cleared?.startedAt || shown.clearanceStartedAt ? 'yes' : 'no' };
       rows.push(command('collection:rename', 'pencil-simple', t('quick.collection.rename'), () => head?.edit(), { meta: t('quick.collection.rename.meta'), words: t('quick.collection.rename.words') }));
       rows.push(command('collection:edit', 'pencil-simple-fill', t('quick.collection.edit'), () => more({ name: shown.name, description: shown.description }), { meta: t('quick.collection.edit.meta', started), words: t('quick.collection.edit.words', started) }));
     }
@@ -422,9 +431,10 @@
               ></span>{/if}</Chip
           >
         </a>
-      {:else if !manages || cleared === null}
-        <!-- Whoever may not manage its Clearances sees private or public as before: whether Clearance started is not
-             theirs to read yet (OP-UX-175). -->
+      {:else if manages && cleared === null && !shown.clearanceStartedAt}
+        <!-- Whoever may manage its Clearances, when Who sees it could not be read, sees private or public as a way
+             back, until Clearance starts. A colleague who may not manage them sees its Owner Unit alone, before the start
+             and after: what they see of it is theirs, not the Collection's (FR-CO-47, DEC-UX-452). -->
         <Chip>
           <Icon name={shown.visibility === 'public' ? 'globe-simple-fill' : 'lock-simple-fill'} />{t(shown.visibility === 'public' ? 'collections.public' : 'collections.private')}
         </Chip>
