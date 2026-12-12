@@ -48,6 +48,8 @@
     who deprecated it and "Take it away"; "Deprecate" is no longer in the header (DEC-UX-176). Under it, for the Data Team,
     Remove from the Collection: what it does, then one button (DEC-UX-212); for its Owner Unit too while it is not
     published, and here, published, a line that says only the Data Team takes it out now (DEC-UX-214, FR-CO-43).
+    Published, what it does says too that it loses its Publication, and that colleagues of the Collection it goes to
+    see it once its Owner publishes it there (DEC-PL-44, OP-UX-194); a Resource not published goes without that line.
   The switches at the bottom: ?ov=summary (the default), ?ov=description, ?ov=behaviour, ?ov=gaps, ?ov=querying,
   ?ov=entities, ?ov=maturity, ?ov=changes, ?ov=danger; ?lvl=two shows Maturity at 2 · Described; ?dep=on shows a deprecated Resource, its deprecation first
   in the Summary; ?descedit=on edits the Business Description, ?descview=preview previews it. ?rolegone=on shows the
@@ -76,8 +78,8 @@
   with its Classification (resource-labelling.html), as long as the column Colleagues is still on the tab; a click on
   the tab Columns brings back this view. A colleague sees nothing new (OP-UX-174).
   Requirements: FR-ED-02, FR-ED-12, FR-MR-22, FR-RC-19, FR-RC-20, FR-RC-22, FR-RC-23, FR-RC-28, FR-RC-29, FR-RC-35, FR-CV-17, FR-SR-50, FR-MR-16, FR-CM-28, FR-CO-43, FR-CO-45, FR-MR-17, FR-MR-18, FR-LR-44, FR-RC-31, FR-RC-32, FR-RC-55, FR-RC-58, FR-RC-60
-  Decisions: DEC-RC-16, DEC-RC-17, DEC-RC-18, DEC-RC-19, DEC-RC-20, DEC-UX-101, DEC-UX-168, DEC-UX-169, DEC-UX-170, DEC-UX-171, DEC-UX-175, DEC-UX-176, DEC-UX-177, DEC-UX-178, DEC-UX-216, DEC-UX-263, DEC-UX-264, DEC-UX-265, DEC-RC-22, DEC-RC-23, DEC-RC-24, DEC-RC-26, DEC-RC-27, DEC-UX-279, DEC-RC-46, DEC-RC-47, DEC-RC-48, DEC-RC-49, DEC-UX-432.
-  Open points: OP-UX-174 (the tab Columns for a colleague), OP-UX-176 (the way to the Classifications on Columns).
+  Decisions: DEC-RC-16, DEC-RC-17, DEC-RC-18, DEC-RC-19, DEC-RC-20, DEC-UX-101, DEC-UX-168, DEC-UX-169, DEC-UX-170, DEC-UX-171, DEC-UX-175, DEC-UX-176, DEC-UX-177, DEC-UX-178, DEC-UX-216, DEC-UX-263, DEC-UX-264, DEC-UX-265, DEC-RC-22, DEC-RC-23, DEC-RC-24, DEC-RC-26, DEC-RC-27, DEC-UX-279, DEC-RC-46, DEC-RC-47, DEC-RC-48, DEC-RC-49, DEC-UX-432, DEC-PL-44.
+  Open points: OP-UX-174 (the tab Columns for a colleague), OP-UX-176 (the way to the Classifications on Columns), OP-UX-194 (a published Resource that leaves its Collection).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -575,6 +577,7 @@ The lead source is set by the form the visitor used: website, app, partner or ma
       <div class="danger-head"><i class="ph-fill ph-minus-circle" aria-hidden="true"></i><div><h3>Remove from the Collection</h3><p>Take Weekly lead volume out of Credit leads: when it was added to the wrong Collection, or when dbt withdrew it and it no longer belongs there.</p></div></div>
       <div class="danger-what">
        <p class="line"><i class="ph-fill ph-minus-circle" aria-hidden="true"></i><span><b>It leaves Credit leads and its folder:</b> whoever saw it through the Collection no longer does. Only the Data Team still sees it, under Without a Collection, until it is added to a Collection again.</span></p>
+       <p class="line"><i class="ph-fill ph-globe-simple" aria-hidden="true"></i><span><b>It loses its Publication:</b> colleagues of the Collection it goes to see it once its Owner publishes it there.</span></p>
        <p class="line"><i class="ph-fill ph-check-circle" aria-hidden="true"></i><span><b>What it holds stays:</b> its descriptions and its history stay with it.</span></p>
        <p class="line"><i class="ph ph-archive" aria-hidden="true"></i><span><b>Withdrawn by dbt,</b> it then shows in no list at all; it comes back, without a Collection, once an exposure depends on it again.</span></p>
       </div>
