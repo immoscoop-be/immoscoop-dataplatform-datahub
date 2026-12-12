@@ -9,6 +9,7 @@ import * as notesMove from './migrations/0034-notes.js';
 import * as notesGoneFields from './migrations/0035-notes-gone-fields.js';
 import * as hiddenFields from './migrations/0037-hidden-fields.js';
 import * as clearanceEverywhere from './migrations/0039-clearance-everywhere.js';
+import * as publicationTakenBack from './migrations/0041-publication-taken-back.js';
 
 // A Postgres to run against: CI starts one; locally, set DATAHUB_TEST_DATABASE_URL.
 const url = process.env.DATAHUB_TEST_DATABASE_URL;
@@ -602,6 +603,7 @@ describe.skipIf(!url)('catalogue migrations', () => {
       ['0038-clearance', 'Success'],
       ['0039-clearance-everywhere', 'Success'],
       ['0040-confirmation-lapsed', 'Success'],
+      ['0041-publication-taken-back', 'Success'],
     ]);
     const levels = await sql<{ key: string; level: number; explored: boolean }>`select key, level, explored from resources where id in (${sql.join(ids)}) order by key`.execute(admin.db);
     expect(levels.rows).toEqual([
@@ -760,5 +762,87 @@ describe.skipIf(!url)('catalogue migrations', () => {
     expect((await sql<{ count: number }>`select count(*)::int as count from clearance_confirmations where confirmed_by is null`.execute(admin.db)).rows).toEqual([{ count: 0 }]);
     await clearanceEverywhere.up(admin.db);
     expect((await sql<{ count: number }>`select count(*)::int as count from clearances where collection_id = ${open} and name = 'company' and deleted_at is null`.execute(admin.db)).rows).toEqual([{ count: 1 }]);
+  });
+
+  it('takes back the Publication of a Resource that left its Collection published and was not opened again since (DEC-PL-44)', async () => {
+    const collection = async (name: string) =>
+      (
+        await sql<{ id: string }>`
+          insert into collections (name, description, icon, owner_unit_id, owner_unit_email, owner_unit_name, created_by, created_by_name)
+          values (${name}, 'About it.', 'house', 'g-owner', null, 'Owners', 'u-an', 'An Claes') returning id`.execute(admin.db)
+      ).rows[0]!.id;
+    const leads = await collection('Leads that moved');
+    const credit = await collection('Credit leads that came in');
+    const published = new Date('2026-11-20T09:00:00Z');
+    /** A Resource at a Level, in a Collection or none, published or not, with its Publication in its Log. */
+    const resource = async (key: string, collectionId: string | null, publishedAt: Date | null) => {
+      const id = (
+        await sql<{ id: string }>`insert into resources (key, display_name, name, requested_name, resource_type, project_id, node_id, level, collection_id, published_at, published_by)
+          values (${key}, ${key}, ${key}, ${key}, 'model', 'dbt-prod', ${`model.p.${key}`}, ${publishedAt ? 3 : 2}, ${collectionId}, ${publishedAt}, ${publishedAt ? 'An Claes' : null})
+          returning id`.execute(admin.db)
+      ).rows[0]!.id;
+      if (publishedAt) {
+        await sql`insert into resource_log (resource_id, log_id, params, actor_id, at) values (${id}, 'PUB-040', ${JSON.stringify({ owner: 'An Claes', level: '3' })}::jsonb, 'u-an', ${publishedAt})`.execute(admin.db);
+      }
+      return id;
+    };
+    const confirmation = (id: string, lapsed: boolean) =>
+      sql`insert into resource_confirmations (resource_id, owner_id, owner_name, structure, types, descriptions, fields, lapsed_at)
+        values (${id}, 'u-an', 'An Claes', 's', 't', 'd', '[]'::jsonb, ${lapsed ? new Date('2026-12-05T09:00:00Z') : null})`.execute(admin.db);
+    /** Taken out of Leads that moved, as catalogue did until now: its Level down, its Confirmations lapsed, its Publication kept. */
+    const leftLeads = async (id: string, to: string | null) => {
+      await sql`update resources set collection_id = ${to}, level = 2 where id = ${id}`.execute(admin.db);
+      await sql`insert into resource_log (resource_id, log_id, params, actor_id) values (${id}, 'COL-031', ${JSON.stringify({ collection: 'Leads that moved', actor: 'Dirk' })}::jsonb, 'u-dirk')`.execute(admin.db);
+    };
+
+    // Moved published, and waiting for its Confirmation in Credit leads that came in: taken back.
+    const waiting = await resource('p.d.moved_waiting', leads, published);
+    await confirmation(waiting, false);
+    await sql`update resource_confirmations set lapsed_at = now() where resource_id = ${waiting}`.execute(admin.db);
+    await leftLeads(waiting, credit);
+    // Moved published, and confirmed in Credit leads that came in already: opened there, it keeps its Publication.
+    const confirmed = await resource('p.d.moved_confirmed', leads, published);
+    await confirmation(confirmed, true);
+    await leftLeads(confirmed, credit);
+    await confirmation(confirmed, false);
+    await sql`insert into clearance_confirmations (resource_id, confirmed_by, confirmed_by_name) values (${confirmed}, 'u-kim', 'Kim')`.execute(admin.db);
+    // Taken out published, and Without a Collection since: taken back.
+    const loose = await resource('p.d.taken_out', leads, published);
+    await confirmation(loose, true);
+    await leftLeads(loose, null);
+    // Published in its own Collection, never moved: kept. Never published, moved: nothing to take back.
+    const home = await resource('p.d.home', leads, published);
+    await confirmation(home, false);
+    const draft = await resource('p.d.draft_moved', leads, null);
+    await leftLeads(draft, credit);
+    const ids = [waiting, confirmed, loose, home, draft];
+    const state = async () =>
+      Object.fromEntries(
+        (await sql<{ id: string; publishedAt: Date | null; publishedBy: string | null; level: number }>`
+          select id, published_at, published_by, level from resources where id in (${sql.join(ids)})`.execute(admin.db)).rows.map((row) => [row.id, [row.publishedAt !== null, row.publishedBy, row.level]]),
+      );
+
+    await publicationTakenBack.up(admin.db);
+
+    expect(await state()).toEqual({
+      [waiting]: [false, null, 2],
+      [confirmed]: [true, 'An Claes', 2],
+      [loose]: [false, null, 2],
+      [home]: [true, 'An Claes', 3],
+      [draft]: [false, null, 2],
+    });
+    const taken = await sql<{ resourceId: string; params: unknown; actorId: string | null }>`
+      select resource_id as "resourceId", params, actor_id as "actorId" from resource_log where log_id = 'RES-030' and resource_id in (${sql.join(ids)}) order by resource_id`.execute(admin.db);
+    expect(taken.rows).toEqual([waiting, loose].sort().map((resourceId) => ({ resourceId, params: { collection: 'Leads that moved', actor: 'Data Hub' }, actorId: null })));
+    // Its Publication before stays in its Log.
+    expect((await sql<{ count: number }>`select count(*)::int as count from resource_log where log_id = 'PUB-040' and resource_id in (${waiting}, ${loose})`.execute(admin.db)).rows).toEqual([{ count: 2 }]);
+
+    // Back: published again as its last Publication left it; one taken out since stays as it is.
+    await sql`insert into resource_log (resource_id, log_id, params, actor_id) values (${loose}, 'COL-031', ${JSON.stringify({ collection: 'Credit leads that came in', actor: 'Dirk' })}::jsonb, 'u-dirk')`.execute(admin.db);
+    await publicationTakenBack.down(admin.db);
+    const back = await state();
+    expect(back[waiting]).toEqual([true, 'An Claes', 2]);
+    expect(back[loose]).toEqual([false, null, 2]);
+    expect((await sql<{ publishedAt: Date }>`select published_at from resources where id = ${waiting}`.execute(admin.db)).rows[0]?.publishedAt).toEqual(published);
   });
 });
