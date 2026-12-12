@@ -425,9 +425,14 @@ export function namesIn(sql: string, fields: readonly string[]): string[] {
 const BEFORE_WHERE = new Set(['group', 'having', 'qualify', 'window', 'order', 'limit', 'union', 'intersect', 'except']);
 
 /** Whether a table named in the SQL, ending at `end`, has an alias after it. */
-export function aliased(sql: string, end: number): boolean {
+export const aliased = (sql: string, end: number): boolean => aliasAfter(sql, end) !== null;
+
+/** The alias of a table named in the SQL, ending at `end`; null where it has none. */
+export function aliasAfter(sql: string, end: number): string | null {
   const after = tokenize(sql).filter((token) => token.start >= end);
-  return (is(after[0], 'as') && isName(after[1])) || (isName(after[0]) && !NOT_AN_ALIAS.has((after[0] as Token).text.toLowerCase()));
+  if (is(after[0], 'as') && isName(after[1])) return (after[1] as Token).text;
+  if (isName(after[0]) && !NOT_AN_ALIAS.has((after[0] as Token).text.toLowerCase())) return (after[0] as Token).text;
+  return null;
 }
 
 /**

@@ -7,7 +7,7 @@ import type { NamedResource, ResultColumn } from './database.js';
 import { bind, kindFor, type Parameter, type ParameterKind } from './parameters.js';
 import { bigQueryTable } from './outside.js';
 import type { KnownTable } from './registry.js';
-import { type Assembled, assemble, clashes, inUserLines, readingSources, type ResourceSource, type SourceAsk, sourcesRead, type WrittenSources, writeSources } from './sources.js';
+import { type Assembled, assemble, clashes, inUserLines, notChosen, readingSources, type ResourceSource, type SourceAsk, sourcesRead, type WrittenSources, writeSources } from './sources.js';
 import { comparedWith, filtersOn, forBigQuery, names, namesIn, recent, tablesOf, throughSubquery, withFilter } from './sql.js';
 
 /**
@@ -63,7 +63,21 @@ export type Problem =
       started: boolean;
     }
   /** A CTE of its SQL named as one of its Source CTEs, which BigQuery would refuse. */
-  | { kind: 'sourceName'; name: string };
+  | { kind: 'sourceName'; name: string }
+  /**
+   * A field its SQL reads that the line of its Resource does not choose (FR-SR-86, DEC-SR-57): where it stands in the SQL
+   * of the User, and BigQuery's message, on their lines. The line offers to add it.
+   */
+  | {
+      kind: 'notChosen';
+      resource: Pick<NamedResource, 'id' | 'displayName'>;
+      source: string;
+      field: string;
+      line: number | null;
+      start: number | null;
+      end: number | null;
+      message: string;
+    };
 
 /** No filter on the partition column of a Resource that does not require one: it runs, warned (FR-SR-40). */
 export interface Warning {
@@ -404,13 +418,20 @@ export async function preflight(
     const required = REQUIRES_FILTER.exec(error.message);
     const column = required?.[1]?.split(',')[0]?.trim();
     const resource = column ? [...read].find((candidate) => candidate.partition?.field === column) : undefined;
-    return finish({
-      problems: [
-        resource && column
-          ? { kind: 'filterRequired', resource: { id: resource.id, displayName: resource.displayName }, column, fix: fixFor(sql, resource, project, sources?.asks) }
-          : { kind: 'invalid', message: sent ? inUserLines(error.message, sent) : error.message },
-      ],
-    });
+    if (resource && column) {
+      return finish({ problems: [{ kind: 'filterRequired', resource: { id: resource.id, displayName: resource.displayName }, column, fix: fixFor(sql, resource, project, sources?.asks) }] });
+    }
+    const message = sent ? inUserLines(error.message, sent) : error.message;
+    // A field the line of its Resource does not choose: the line offers to add it (FR-SR-86, DEC-SR-57).
+    const unchosen = sent && sources ? notChosen(message, sql, sent.asked, (id) => sources.facts.get(id)) : null;
+    if (unchosen) {
+      const named = resources.find((entry) => entry.named.id === unchosen.source.resource)?.named;
+      const { source, ...at } = unchosen;
+      return finish({
+        problems: [{ kind: 'notChosen', resource: { id: source.resource, displayName: named?.displayName ?? source.name }, source: source.name, ...at, message: message.replace(/ at \[\d+:\d+\]$/, '') }],
+      });
+    }
+    return finish({ problems: [{ kind: 'invalid', message }] });
   }
   if (dry.statementType !== 'SELECT') return finish({ problems: [{ kind: 'notSelect', statementType: dry.statementType }] });
 

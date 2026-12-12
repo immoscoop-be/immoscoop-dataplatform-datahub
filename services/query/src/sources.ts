@@ -1,7 +1,8 @@
 import type { Form, GrantForm, MeasureKind, Sight } from '@datahub/contracts/clearance';
 import { columnName, type FilterField, parseStored, type QueryParameter } from '@datahub/contracts/row-filter';
 import { type AskProblem, checkAsk, type ClassificationLook, type FieldAsk, type MeasureAsk, type SourceAsk, writeSourceCte } from '@datahub/contracts/source-cte';
-import { aliased, cteName, ctesIn, names, namesIn, recent, selectsAll, tablesOf, tokenize } from './sql.js';
+import { missingOf } from './broken.js';
+import { aliasAfter, aliased, cteName, ctesIn, names, namesIn, recent, selectsAll, tablesOf, tokenize } from './sql.js';
 
 export type { SourceAsk } from '@datahub/contracts/source-cte';
 
@@ -126,18 +127,61 @@ export function sourceTemplate(first: { name: string; fields: readonly { name: s
 }
 
 /**
- * The Source CTEs again after the SQL changed, while their User does not choose them field by field yet: each reads the
- * fields the SQL reads of it now, a field it already read in the form it asked, a new one as it is. A Source CTE in
- * totals, and one of a Resource the User no longer sees, stay as they are.
+ * The Source CTEs again after the SQL changed (DEC-SR-57): one whose fields its User has not chosen reads the fields the
+ * SQL reads of it now, a field it already read in the form it asked, a new one as it is. One whose fields its User chose
+ * keeps their choice, as does one in totals and one of a Resource the User no longer sees.
  */
 export function derive(sql: string, sources: readonly SourceAsk[], resourceOf: (id: string) => Pick<SourceResource, 'fields' | 'partition'> | undefined): SourceAsk[] {
   const all = selectsAll(sql);
   return sources.map((source) => {
     const resource = resourceOf(source.resource);
-    if (!resource || source.totals) return source;
+    if (!resource || source.totals || source.chosen) return source;
     const forms = new Map(source.fields.map((field) => [field.field, field.form]));
     return { ...source, fields: fieldsRead(sql, resource, all).map((field) => ({ field, form: forms.get(field) ?? 'view' })) };
   });
+}
+
+/** A field the SQL reads that the line of its Resource does not choose, and where it stands in the SQL of the User. */
+export interface NotChosen {
+  source: SourceAsk;
+  /** The field as its Resource names it. */
+  field: string;
+  /** The line of the User BigQuery names, and the word there; null where it cannot be told. */
+  line: number | null;
+  start: number | null;
+  end: number | null;
+}
+
+/**
+ * A field the SQL reads that the line of its Resource does not choose (FR-SR-86, DEC-SR-57): BigQuery found no such
+ * name, and a Source CTE the SQL reads, whose fields its User chose, would have it, as its Resource offers it to the User
+ * who runs. Where BigQuery names the alias it looked in, only the Source CTE read by that alias. `message` is BigQuery's,
+ * on the lines of the User; null for any other refusal, or a field no line can add.
+ */
+export function notChosen(message: string, sql: string, asked: readonly SourceAsk[], factsOf: (resource: string) => ResourceSource | null | undefined): NotChosen | null {
+  const missing = missingOf(message);
+  if (missing?.kind !== 'column') return null;
+  const wanted = missing.name.toLowerCase();
+  const inside = /Name \w+ not found inside (\w+)/i.exec(message)?.[1]?.toLowerCase();
+  const readAs = (source: SourceAsk): Set<string> =>
+    new Set(
+      tablesOf(sql)
+        .tables.filter((table) => table.name.toLowerCase() === source.name.toLowerCase())
+        .map((table) => (aliasAfter(sql, table.end) ?? table.name).toLowerCase()),
+    );
+  for (const source of asked) {
+    if (!source.chosen || source.totals || source.fields.some((one) => one.field.toLowerCase() === wanted)) continue;
+    if (inside && !readAs(source).has(inside)) continue;
+    const field = factsOf(source.resource)?.fields.find((one) => one.name.toLowerCase() === wanted)?.name;
+    if (!field) continue;
+    const at = /\[(\d+):\d+\]/.exec(message);
+    const line = at ? Number(at[1]) : null;
+    const words = tokenize(sql).filter((token) => (token.kind === 'word' || token.kind === 'quoted') && token.text.toLowerCase().split('.').at(-1) === wanted);
+    const lineOf = (offset: number) => sql.slice(0, offset).split('\n').length;
+    const word = words.find((token) => line !== null && lineOf(token.start) === line) ?? words[0];
+    return { source, field, line: line ?? (word ? lineOf(word.start) : null), start: word?.start ?? null, end: word?.end ?? null };
+  }
+  return null;
 }
 
 /** The Source CTEs the SQL reads: those it names in the place of a table. One it does not read is not written. */
@@ -290,7 +334,7 @@ export function parseSources(input: unknown): SourceAsk[] | string {
   for (const [index, entry] of input.entries()) {
     const at = `Source CTE ${index + 1}`;
     if (!isObject(entry)) return `${at} is an object.`;
-    const extra = Object.keys(entry).find((key) => !['name', 'resource', 'rows', 'fields', 'totals'].includes(key));
+    const extra = Object.keys(entry).find((key) => !['name', 'resource', 'rows', 'fields', 'chosen', 'totals'].includes(key));
     if (extra) return `${at} has no field ${extra}.`;
     if (typeof entry.name !== 'string' || !PLAIN.test(entry.name)) return `${at}: its name is an SQL name, a letter or _, then letters, digits or _.`;
     if (names.has(entry.name.toLowerCase())) return `${at}: the name ${entry.name} is taken.`;
@@ -307,7 +351,9 @@ export function parseSources(input: unknown): SourceAsk[] | string {
       if (fields.some((one) => one.field === field.field)) return `${at}: the field ${field.field} is there twice.`;
       fields.push({ field: field.field, form: field.form as GrantForm });
     }
-    const source: SourceAsk = { name: entry.name, resource: entry.resource.toLowerCase(), rows, fields };
+    if (entry.chosen !== undefined && typeof entry.chosen !== 'boolean') return `${at}: chosen is true or false.`;
+    // Its fields as its User chose them, kept as they are; without it, they follow the SQL (DEC-SR-57).
+    const source: SourceAsk = { name: entry.name, resource: entry.resource.toLowerCase(), rows, fields, ...(entry.chosen ? { chosen: true as const } : {}) };
     if (entry.totals !== undefined) {
       const totals = entry.totals;
       if (!isObject(totals) || !Array.isArray(totals.groupBy) || !Array.isArray(totals.measures)) return `${at}: totals are { groupBy, measures }.`;

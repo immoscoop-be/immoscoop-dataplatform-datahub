@@ -29,6 +29,11 @@ export interface SourceAsk {
   rows: readonly Condition[];
   /** Rows: the fields it reads, each in its form. */
   fields: readonly FieldAsk[];
+  /**
+   * Whether its User chose its fields (DEC-SR-57): from the first time they tick a field or leave one out on the line of
+   * its Resource, `fields` is their choice and is kept as it is. Until then, absent: `fields` follows the SQL.
+   */
+  chosen?: true;
   /** Totals instead of rows: the fields it groups by and its measures (FR-SR-82). */
   totals?: { groupBy: readonly string[]; measures: readonly MeasureAsk[] };
 }

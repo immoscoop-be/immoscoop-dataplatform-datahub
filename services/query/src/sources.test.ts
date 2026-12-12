@@ -6,6 +6,7 @@ import {
   convert,
   derive,
   inUserLines,
+  notChosen,
   numbered,
   parseSources,
   type ResourceSource,
@@ -83,6 +84,12 @@ describe('the Source CTEs after the SQL changed', () => {
     ]);
     // One of a Resource the User no longer sees stays as it was.
     expect(derive('select 1 from leads', sources, () => undefined)).toEqual(sources);
+  });
+
+  it('keeps the fields its User chose, whatever the SQL reads (DEC-SR-57)', () => {
+    const chosen = [{ name: 'leads', resource: LEADS.id, rows: [], fields: [{ field: 'lead_id', form: 'view' as const }], chosen: true as const }];
+    expect(derive('select email, agency from leads', chosen, (id) => (id === LEADS.id ? LEADS : undefined))).toEqual(chosen);
+    expect(derive('select * from leads', chosen, (id) => (id === LEADS.id ? LEADS : undefined))).toEqual(chosen);
   });
 
   it('knows which Source CTEs the SQL reads, and a CTE of its own named as one', () => {
@@ -185,6 +192,10 @@ describe('the Source CTEs in a request', () => {
   it('takes what fits', () => {
     const sources = [{ name: 'leads', resource: LEADS.id, fields: [{ field: 'email', form: 'masked' }] }];
     expect(parseSources(sources)).toEqual([{ name: 'leads', resource: LEADS.id, rows: [], fields: [{ field: 'email', form: 'masked' }] }]);
+    // Whether its User chose its fields is kept with it, and only when they did (DEC-SR-57).
+    expect(parseSources([{ ...sources[0], chosen: true }])).toEqual([{ name: 'leads', resource: LEADS.id, rows: [], fields: [{ field: 'email', form: 'masked' }], chosen: true }]);
+    expect(parseSources([{ ...sources[0], chosen: false }])).toEqual(parseSources(sources));
+    expect(parseSources([{ ...sources[0], chosen: 'yes' }])).toMatch(/chosen is true or false/);
   });
 
   it('refuses what does not', () => {
@@ -207,5 +218,27 @@ describe('the Source of a Resource for a Lens', () => {
     expect(lens.sight.fields.map((field) => field.field)).not.toContain('email');
     expect(lens.hidden).toEqual([]);
     expect(withoutHidden(factsOf(LEADS))).toEqual(factsOf(LEADS));
+  });
+});
+
+describe('a field the SQL reads that the line of its Resource does not choose (FR-SR-86, DEC-SR-57)', () => {
+  const sql = 'select l.lead_id,\n       l.email, v.visited_on\nfrom leads l\njoin visits v using (lead_id)';
+  const leads = { name: 'leads', resource: LEADS.id, rows: [], fields: [{ field: 'lead_id', form: 'view' as const }], chosen: true as const };
+  const visits = { name: 'visits', resource: VISITS.id, rows: [], fields: [{ field: 'visit_id', form: 'view' as const }], chosen: true as const };
+  const facts = (id: string) => (id === LEADS.id ? factsOf(LEADS) : id === VISITS.id ? { ...factsOf(LEADS), resource: VISITS.id, fields: VISITS.fields.map((name) => ({ name, type: 'STRING' })) } : undefined);
+
+  it('names the line that could read it, and where it stands on the line of the User BigQuery names', () => {
+    const found = notChosen('Unrecognized name: email at [2:10]', sql, [leads, visits], facts);
+    expect(found).toEqual({ source: leads, field: 'email', line: 2, start: sql.indexOf('email'), end: sql.indexOf('email') + 5 });
+    // BigQuery names the alias it looked in: only the line read by that alias.
+    expect(notChosen('Name visited_on not found inside v at [2:24]', sql, [leads, visits], facts)).toMatchObject({ source: visits, field: 'visited_on', line: 2 });
+    expect(notChosen('Name visited_on not found inside l at [2:24]', sql, [leads, visits], facts)).toBeNull();
+  });
+
+  it('is nothing for a line that follows the SQL, a field its Resource does not offer, or another refusal', () => {
+    const { chosen: _chosen, ...following } = leads;
+    expect(notChosen('Unrecognized name: email at [2:10]', sql, [following, visits], facts)).toBeNull();
+    expect(notChosen('Unrecognized name: phone at [2:10]', sql, [leads, visits], facts)).toBeNull();
+    expect(notChosen('Syntax error: Unexpected keyword FROM at [3:1]', sql, [leads, visits], facts)).toBeNull();
   });
 });

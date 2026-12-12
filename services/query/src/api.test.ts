@@ -2597,6 +2597,31 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       expect(refused.run).toMatchObject({ state: 'failed', error: 'Unrecognized name: week_end at [3:10]' });
     });
 
+    it('keeps the fields its User chose, and offers a field its SQL reads that its line does not choose (FR-SR-80, FR-SR-86, DEC-SR-57)', async () => {
+      const query = await make('Chosen fields');
+      // Its User ticks week_start alone: from then on the choice is theirs, kept as it is.
+      const chosen = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }], chosen: true }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: chosen })).json().query.sources).toEqual(chosen);
+      const more = `select week_start,\n       w.lead_source\nfrom weekly_lead_volume w\nwhere week_start >= '2026-09-01'`;
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: more })).json().sources).toEqual(chosen);
+      expect((await database.db.selectFrom('queries').select('sources').where('id', '=', query.id).executeTakeFirstOrThrow()).sources).toEqual(chosen);
+
+      // BigQuery does not find lead_source in the Source CTE: the Pre-flight names the line that would read it, on the line of the User.
+      const { offset } = (await call(an, 'GET', `/queries/${query.id}/sql`)).json();
+      fake.lose({ text: 'w.lead_source', message: `Name lead_source not found inside w at [${offset + 2}:10]` });
+      const checked = (await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: more })).json();
+      expect(checked.preflight).toMatchObject({ runnable: false, problems: [{ kind: 'notChosen', resource: { id: WEEKLY.id, displayName: 'Weekly lead volume' }, source: 'weekly_lead_volume', field: 'lead_source', line: 2, start: more.indexOf('lead_source'), end: more.indexOf('lead_source') + 11, message: 'Name lead_source not found inside w' }] });
+      // A field not chosen is no reason to call it Broken.
+      expect(checked.broken).toBeNull();
+      expect((await database.db.selectFrom('queries').select('broken').where('id', '=', query.id).executeTakeFirstOrThrow()).broken).toBeNull();
+      fake.lose(null);
+
+      // Add it to its line: the query runs with it, the choice still theirs.
+      const added = [{ ...chosen[0], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: added })).statusCode).toBe(200);
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: more })).json()).toMatchObject({ preflight: { runnable: true }, sources: added });
+    });
+
     it('shows the SQL BigQuery gets for who asks, its Source CTEs read only, with both line numbers (FR-SR-85)', async () => {
       const query = await make('Shown');
       const shown = await call(an, 'GET', `/queries/${query.id}/sql`);
