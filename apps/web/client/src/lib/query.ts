@@ -534,6 +534,12 @@ export type PreviewWindow = 1 | 4 | 12;
 export interface PreviewChoices {
   window: { field: string; unit: string | null; from: string | null; window: PreviewWindow } | null;
   choices: { field: string; dataType: string; role: 'cluster' | 'keyField'; kind: ParameterKind; values: string[] | null }[];
+  /** For a colleague (DEC-UX-466): the form of each column they get masked or hashed, which its head names. */
+  forms?: Record<string, Exclude<GrantForm, 'view'>>;
+  /** For a colleague who gets the partition column masked or hashed: why their Preview has no window (DEC-SR-64). */
+  noWindow?: { field: string; form: Exclude<GrantForm, 'view'> } | null;
+  /** For a colleague who gets no field of its rows: in totals only, with each line in totals, or no field at all. */
+  nothing?: { reason: 'totals'; totals: { k: number; by: string }[] } | { reason: 'none' } | null;
 }
 
 /** The values chosen in a Preview, by column; null for all. */
@@ -570,6 +576,8 @@ export interface NewQuery {
   forCollection?: string;
   /** Made in this Project, at the end of its row; then also without Resources (FR-SR-68). */
   project?: string;
+  /** What it asks of each of its Resources, as Source CTEs (FR-SR-79); without it, query starts them from its SQL. */
+  sources?: readonly SourceAsk[];
 }
 
 /** A run of a Lens that did not run because the Lens stopped or is Broken: its page reads it again. */

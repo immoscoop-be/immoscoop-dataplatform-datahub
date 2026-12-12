@@ -4,6 +4,7 @@
  * BigQuery has no parser to ask, so this reads the SQL as words: comments and strings are skipped, so a
  * keyword in them counts for nothing. The dry run of BigQuery checks the same query again (TR-SR-15).
  */
+import { cteName } from '@datahub/contracts/source-cte';
 
 export interface Token {
   kind: 'word' | 'quoted' | 'string' | 'number' | 'param' | 'symbol';
@@ -280,10 +281,7 @@ export function recent(field: string, dataType: string | null, unit: string | nu
 }
 
 /** A name for a table in the SQL: the last part of its Key, as a CTE, and a Source CTE, is named after it. */
-export const cteName = (key: string) => {
-  const name = (key.split('.').at(-1) ?? 'resource').replace(/[^A-Za-z0-9_]/g, '_');
-  return /^[A-Za-z_]/.test(name) ? name : `t_${name}`;
-};
+export { cteName };
 
 /**
  * The SQL a new query starts with (FR-SR-46): its fields from each Resource, with a filter on the

@@ -155,6 +155,15 @@ const PLAIN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** Whether a name is an SQL name, as a Source CTE, a group and a measure are named: a letter or _, then letters, digits or _. */
 export const isSqlName = (name: string): boolean => PLAIN.test(name);
 
+/**
+ * The name a Source CTE gets in the SQL of a query, as a CTE Data Hub writes for a table: the last part of the Key of
+ * its Resource, each character no SQL name has as `_`, and `t_` before one that does not start as one.
+ */
+export const cteName = (key: string): string => {
+  const name = (key.split('.').at(-1) ?? 'resource').replace(/[^A-Za-z0-9_]/g, '_');
+  return /^[A-Za-z_]/.test(name) ? name : `t_${name}`;
+};
+
 // ----------------------------------------------------------------------------------------------------------------
 // Reading conditions: whether rows that meet some conditions surely, never or maybe meet others
 

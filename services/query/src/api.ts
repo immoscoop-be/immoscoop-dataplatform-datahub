@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { ExcelKeyExchanger, ServiceCallerVerifier, TokenVerifier } from '@datahub/auth';
 import { can, explores, ownerUnitOrDataTeam, rangesOf, reach } from '@datahub/contracts';
 import { kindOf } from '@datahub/contracts/model-types';
-import type { Form } from '@datahub/contracts/clearance';
+import type { Form, GrantForm } from '@datahub/contracts/clearance';
 import { formOnEveryRow, isPseudoColumn, PSEUDO_COLUMNS, type PseudoColumn, pseudoColumnsOf, type SourceAsk } from '@datahub/contracts/source-cte';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { forbidden, memberOf, ownerUnitsOf, permissionsOf } from './access.js';
@@ -92,7 +92,18 @@ const NO_RESOURCE = { error: 'not_found', message: 'There is no such Resource, o
  * What the Preview of a Resource reads for its User (DEC-SR-60): its whole table, for its Owner Unit and the Data Team;
  * otherwise the Source CTE of a colleague, with whether Clearance started and what they get of it where it has no field.
  */
-type PreviewReads = { whole: true } | { whole: false; ask: SourceAsk; started: boolean; gets: Form };
+type PreviewReads = { whole: true } | { whole: false; ask: SourceAsk; started: boolean; gets: Form; totals: { k: number; by: string }[] };
+
+/**
+ * What a colleague's Preview says beside its rows (DEC-UX-466): the form of each column they get masked or hashed, the
+ * partition column they get masked or hashed where that leaves it without a window (DEC-SR-64), and why it has nothing
+ * to show: the Resource in totals only, with the smallest group and the Clearance of each line in totals, or no field.
+ */
+interface PreviewSays {
+  forms: Record<string, Exclude<GrantForm, 'view'>>;
+  noWindow: { field: string; form: Exclude<GrantForm, 'view'> } | null;
+  nothing: { reason: 'totals'; totals: { k: number; by: string }[] } | { reason: 'none' } | null;
+}
 /** The numbers on top of the tab History count the last 30 days (FR-SR-44). */
 const MONTH = 30 * 86_400_000;
 /** How far back Columns looks for queries of others that read a field before it is hidden (FR-RC-60). */
@@ -1119,7 +1130,22 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       return form === 'view' || form === 'masked' || form === 'hashed' ? [{ field: field.name, form }] : [];
     });
     const gets: Form = source.sight.totals.length > 0 ? 'totals' : 'none';
-    return { whole: false, ask: { name: cteName(resource.key), resource: resource.id, rows: [], fields }, started: source.started, gets };
+    const totals = source.sight.totals.map(({ k, by }) => ({ k, by }));
+    return { whole: false, ask: { name: cteName(resource.key), resource: resource.id, rows: [], fields }, started: source.started, gets, totals };
+  }
+
+  /** What the Preview says to a colleague beside its rows (DEC-UX-466); nothing for its Owner Unit and the Data Team. */
+  function previewSays(resource: QueryResource, reads: PreviewReads): PreviewSays {
+    if (reads.whole) return { forms: {}, noWindow: null, nothing: null };
+    const forms: PreviewSays['forms'] = {};
+    for (const { field, form } of reads.ask.fields) if (form !== 'view') forms[field] = form;
+    const partition = resource.partition && !isPseudoColumn(resource.partition.field) ? resource.partition.field : null;
+    const form = partition === null ? undefined : forms[partition];
+    return {
+      forms,
+      noWindow: partition !== null && form !== undefined ? { field: partition, form } : null,
+      nothing: reads.ask.fields.length > 0 ? null : reads.gets === 'totals' ? { reason: 'totals', totals: reads.totals } : { reason: 'none' },
+    };
   }
 
   /** Why the Preview of a colleague has nothing to show them: they get no field of its rows, only totals or nothing (DEC-SR-60). */
@@ -1165,12 +1191,14 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     try {
       const reads = await previewReads(request, resource);
       if (!reads) return reply.code(404).send(NO_RESOURCE);
-      if (nothingToShow(resource, reads)) return { window: null, choices: [] };
+      const says = previewSays(resource, reads);
+      if (nothingToShow(resource, reads)) return { window: null, choices: [], ...says };
       const { from, filter, windowed, through, choices } = await previewOf(resource, window, reads);
       const values = choices.length > 0 ? await valuesOf(request, resource, filter, choices, reads.whole ? undefined : { through: through as PreviewThrough, ask: reads.ask }) : new Map<string, string[]>();
       return {
         window: windowed ? { field: windowed.field, unit: windowed.unit, from, window } : null,
         choices: choices.map(({ field, dataType, role, kind }) => ({ field, dataType, role, kind, values: values.get(field) ?? null })),
+        ...says,
       };
     } catch (error) {
       return unavailable(error, reply, request);

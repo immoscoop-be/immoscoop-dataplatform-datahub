@@ -2859,7 +2859,14 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     it('shows a colleague a masked field masked, and its Owner Unit and the Data Team every field as it is', async () => {
       sights.set(`${WEEKLY.id} ${karel}`, sightOf('view', 'masked'));
       // Its window on week_start, which Karel gets as it is; no choice by lead_source, which they get masked.
-      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 1 })).json()).toEqual({ window: { field: 'week_start', unit: 'day', from: '2026-10-19', window: 1 }, choices: [] });
+      // The head of lead_source names its form (DEC-UX-466).
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 1 })).json()).toEqual({
+        window: { field: 'week_start', unit: 'day', from: '2026-10-19', window: 1 },
+        choices: [],
+        forms: { lead_source: 'masked' },
+        noWindow: null,
+        nothing: null,
+      });
       expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1, values: { lead_source: 'app' } })).statusCode).toBe(400);
       const ran = await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1 });
       expect(ran.statusCode).toBe(201);
@@ -2885,9 +2892,13 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
 
     it('reads without a window where a colleague does not get its partition column as it is, and lets them choose by a field they get so', async () => {
       sights.set(`${WEEKLY.id} ${karel}`, sightOf('hashed', 'view'));
+      // One line says why it has no window: Karel gets week_start hashed (DEC-SR-64, DEC-UX-466).
       expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({
         window: null,
         choices: [{ field: 'lead_source', dataType: 'STRING', role: 'cluster', kind: 'choice', values: ['app', 'website'] }],
+        forms: { week_start: 'hashed' },
+        noWindow: { field: 'week_start', form: 'hashed' },
+        nothing: null,
       });
       // The values of the choice come from its Source CTE too: from the rows Karel sees.
       expect(fake.runs.at(-1)?.sql).toMatch(/-- Your SQL\nselect array_agg\(distinct `lead_source`.*\nfrom weekly_lead_volume$/);
@@ -2919,7 +2930,14 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         totals: [{ rows: [], k: 5, groupBy: ['lead_source'], measures: [{ field: 'week_start', measure: 'count' }], filterOn: [], by: 'Counts for marketing' }],
       });
       const ran = fake.runs.length;
-      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({ window: null, choices: [] });
+      // It says so: in totals only, with the smallest group and the Clearance of each line (DEC-UX-466).
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({
+        window: null,
+        choices: [],
+        forms: {},
+        noWindow: null,
+        nothing: { reason: 'totals', totals: [{ k: 5, by: 'Counts for marketing' }] },
+      });
       const checked = (await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/preflight`, { window: 4 })).json();
       expect(checked.preflight).toMatchObject({
         runnable: false,
@@ -2930,6 +2948,13 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 4 })).json()).toMatchObject({ error: 'not_runnable', preflight: { runnable: false } });
       expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/requests`, { window: 4, text: 'Please' })).statusCode).toBe(409);
       expect(fake.runs).toHaveLength(ran);
+    });
+
+    it('says to a colleague who gets no field of a Resource that there is none, and nothing to its Owner Unit (OP-UX-196)', async () => {
+      sights.set(`${WEEKLY.id} ${karel}`, { resource: WEEKLY.id, fields: [{ field: 'week_start', classification: 'common', rules: [] }, { field: 'lead_source', classification: 'personal-data', rules: [] }], totals: [] });
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({ window: null, choices: [], forms: {}, noWindow: null, nothing: { reason: 'none' } });
+      sights.set(`${WEEKLY.id} ${mia}`, sightOf('hashed', 'masked'));
+      expect((await call(mia, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toMatchObject({ window: { field: 'week_start' }, forms: {}, noWindow: null, nothing: null });
     });
   });
 });

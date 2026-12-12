@@ -5,6 +5,7 @@ import {
   checkAsk,
   type ClassificationLook,
   COUNT_ROWS,
+  cteName,
   type FieldAsk,
   formOnEveryRow,
   type GroupAsk,
@@ -426,6 +427,16 @@ const MEASURE_NAMES: Readonly<Record<MeasureKind | typeof COUNT_ROWS, string>> =
 /** The name a new measure starts with: the measure and its field, as average_requested_amount, free in its totals (OP-UX-181). */
 export function measureName(ask: SourceAsk, measure: MeasureKind | typeof COUNT_ROWS, field: string | null): string {
   return freeName(ask, field === null ? MEASURE_NAMES[measure] : `${MEASURE_NAMES[measure]}_${field}`);
+}
+
+/**
+ * The Source CTE a new query starts with from the Preview of a Resource the User sees in totals only (DEC-UX-466): in
+ * totals, without a group yet, counting its rows, which every line in totals allows (DEC-SR-58); the User then groups
+ * and measures on the line of its Resource, as far as their line in totals allows.
+ */
+export function totalsStart(resource: { id: string; key: string }): SourceAsk {
+  const ask: SourceAsk = { name: cteName(resource.key), resource: resource.id, rows: [], fields: [], totals: { groupBy: [], measures: [] } };
+  return { ...ask, totals: { groupBy: [], measures: [{ measure: COUNT_ROWS, as: measureName(ask, COUNT_ROWS, null) }] } };
 }
 
 /** Its totals with one more measure, under its name; null where the name cannot be, or it is in use already. */

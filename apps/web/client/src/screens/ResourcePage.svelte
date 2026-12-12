@@ -23,7 +23,7 @@
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
   import type { Registry } from '../lib/registry.js';
-  import { collectionPath, contextPath, type DigAt, type EdaCell, type EdaSheetHow, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
+  import { collectionPath, contextPath, type DigAt, type EdaCell, type EdaSheetHow, edaTabPath, newQueryPath, queryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
   import type { EdaClient } from '../lib/eda.js';
   import { countsOf, needsYou } from '../lib/edaV2.js';
   import { command, place, useScreenCommands, view } from '../lib/commands.svelte.js';
@@ -838,7 +838,19 @@
   {:else if tab === 'history' && seesQueries}
     <ResourceHistory {resource} client={queries} canQuery={can(permissions, 'queries.make')} />
   {:else if tab === 'preview' && can(permissions, 'resources.preview')}
-    <ResourcePreview {resource} client={queries} {storage} {onrun} canQuery={can(permissions, 'queries.make')} />
+    <ResourcePreview
+      {resource}
+      client={queries}
+      {storage}
+      {onrun}
+      canQuery={can(permissions, 'queries.make')}
+      collectionName={collection?.name ?? ''}
+      onquery={go &&
+        ((id) => {
+          onrun?.();
+          go?.(queryPath(id));
+        })}
+    />
   {/if}
 </Tabs>
 

@@ -1,16 +1,19 @@
 <script module lang="ts">
+  import type { IconName } from '../foundations/icons.js';
+
   export interface GridColumn {
     name: string;
     /** Its type in BigQuery, shown under its name. */
     type: string;
     /** What it holds, on a hover of its name, which has a dotted line under it: the fields of a Lens (DEC-UX-230). */
     description?: string | undefined;
+    /** The form its values come in, next to its type, with its icon: a column of a colleague's Preview they get masked or hashed (DEC-UX-466). */
+    form?: { icon: IconName; label: string } | undefined;
   }
 </script>
 
 <script lang="ts">
   import Icon from '../foundations/Icon.svelte';
-  import type { IconName } from '../foundations/icons.js';
   import { t } from '../foundations/texts.svelte.js';
 
   /**
@@ -19,7 +22,8 @@
    * narrower or wider, and a double click fits it again. A value that does not fit ends in "…" and shows
    * whole on hover. Numbers to the right, `null` in grey. A click selects a cell, Ctrl+C copies it, the
    * arrows move. The menu of a column sorts this page only, fits it, or copies its name. A column with a
-   * description has a dotted line under its name and shows it on a hover (DEC-UX-230). A row starts on one line;
+   * description has a dotted line under its name and shows it on a hover (DEC-UX-230); a column whose values come in a
+   * form names it next to its type (DEC-UX-466). A row starts on one line;
    * the lower edge of its number drags it taller, and its values then wrap over its height, each scrolling
    * within when longer; a double click there puts it back on one line (DEC-UX-352).
    */
@@ -46,7 +50,7 @@
 
   function fitted(index: number): number {
     const column = columns[index] as GridColumn;
-    const longest = Math.max(column.name.length + 3, column.type.length * 0.9, ...rows.map((row) => Math.min((row[index] ?? 'null').length, 60)));
+    const longest = Math.max(column.name.length + 3, (column.type.length + (column.form ? column.form.label.length + 3 : 0)) * 0.9, ...rows.map((row) => Math.min((row[index] ?? 'null').length, 60)));
     return Math.round(Math.min(Math.max(longest * CHAR + 24, 64), 440));
   }
 
@@ -214,7 +218,7 @@
               <span class="head">
                 <span class="text">
                   <span class="name"><span class:described={!!column.description} title={column.description ? `${column.name}: ${column.description}` : column.name}>{column.name}</span>{#if sort?.column === index}<Icon name={sort.direction === 'ascending' ? 'sort-ascending' : 'sort-descending'} />{/if}</span>
-                  <span class="type">{column.type}</span>
+                  <span class="type">{column.type}{#if column.form}<span class="form"><Icon name={column.form.icon} />{column.form.label}</span>{/if}</span>
                 </span>
                 <button type="button" class="menu-button" aria-label={t('grid.menu', { name: column.name })} aria-expanded={menu?.column === index} onclick={(event) => openMenu(event, index)}><Icon name="dots-three" /></button>
               </span>
@@ -288,6 +292,8 @@
   .name > .described { text-decoration: underline dotted color-mix(in srgb, currentColor 50%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; cursor: help; }
   .name :global(.icon) { font-size: 12px; color: var(--text-secondary); flex: none; }
   .type { font: 10.5px var(--font-mono); color: var(--text-muted); font-weight: var(--weight-regular); overflow: hidden; text-overflow: ellipsis; }
+  .type .form { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font: var(--weight-medium) 10.5px var(--font-family); color: var(--text-primary); }
+  .type .form :global(.icon) { font-size: 11px; }
   .menu-button { width: 22px; height: 22px; margin-left: auto; flex: none; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text-muted); cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
   .menu-button:hover, .menu-button[aria-expanded='true'] { background: var(--tint-active); color: var(--text-primary); }
