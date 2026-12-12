@@ -205,7 +205,7 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
     expect(onchange).toHaveBeenLastCalledWith(ASK);
   });
 
-  // Sofie sees Credit lead funnel only in totals, through the line of Marketing: created_at per week or coarser.
+  // Sofie sees Credit lead funnel only in totals, through the line of Marketing, which lists created_at to group by.
   const SOFIE_FIELDS = ['lead_id', 'region', 'channel', 'created_at', 'customer_email', 'requested_amount'];
   const TYPES: Record<string, string> = { created_at: 'TIMESTAMP', requested_amount: 'NUMERIC' };
   const sofie: ResourceSource = {
@@ -223,7 +223,6 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
           rows: [],
           k: 5,
           groupBy: ['region', 'channel', 'created_at'],
-          periods: [{ field: 'created_at', per: 'week' }],
           measures: [
             { field: 'customer_email', measure: 'countDistinct' },
             { field: 'requested_amount', measure: 'sum' },
@@ -258,18 +257,25 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
     expect(rows.textContent).toContain('only totals for you, through credit-leads.marketing');
   });
 
-  it('offers the fields her line lets her group by, a date per week or coarser', async () => {
+  it('offers the fields her line lets her group by, a date per day, week or month, none greyed (DEC-UX-457)', async () => {
     const { onchange } = show({ open: true, ask: SOFIE_ASK, source: sofie });
     expect(screen.getByRole('button', { name: 'The period of created_at: per week' })).toBeTruthy();
     expect(screen.getByText('as week')).toBeTruthy();
     await fireEvent.click(screen.getByRole('button', { name: 'Group by: the fields your line in totals lets you group by' }));
     expect(screen.getAllByRole('menuitemcheckbox').map((item) => item.textContent?.trim().split(/\s+/)[0])).toEqual(['region', 'channel', 'created_at']);
-    const day = screen.getByRole('radio', { name: 'per day' });
-    expect((day as HTMLButtonElement).disabled).toBe(true);
-    expect(document.body.textContent).toContain('per day is finer than your line');
-    expect(document.body.textContent).toContain('its line lets you group by these three, created_at per week or coarser. Anything else is not possible.');
-    await fireEvent.click(screen.getByRole('radio', { name: 'per month' }));
-    expect(onchange).toHaveBeenLastCalledWith({ ...SOFIE_ASK, totals: { ...SOFIE_ASK.totals, groupBy: [{ field: 'region' }, { field: 'created_at', per: 'month', as: 'month' }] } });
+    const periods = screen.getAllByRole('radio').filter((one) => /^per /.test(one.textContent ?? ''));
+    expect(periods.map((one) => [one.textContent, (one as HTMLButtonElement).disabled])).toEqual([
+      ['per day', false],
+      ['per week', false],
+      ['per month', false],
+    ]);
+    expect(document.body.textContent).not.toContain('finer');
+    expect(document.body.textContent).toContain('its line lets you group by these three. Anything else is not possible.');
+    await fireEvent.click(screen.getByRole('radio', { name: 'per day' }));
+    expect(onchange).toHaveBeenLastCalledWith({ ...SOFIE_ASK, totals: { ...SOFIE_ASK.totals, groupBy: [{ field: 'region' }, { field: 'created_at', per: 'day', as: 'day' }] } });
+    // The period ticked again groups the date as it is.
+    await fireEvent.click(screen.getByRole('radio', { name: 'per week' }));
+    expect(onchange).toHaveBeenLastCalledWith({ ...SOFIE_ASK, totals: { ...SOFIE_ASK.totals, groupBy: [{ field: 'region' }, { field: 'created_at' }] } });
   });
 
   it('picks a measure her line allows, named after the measure and its field', async () => {

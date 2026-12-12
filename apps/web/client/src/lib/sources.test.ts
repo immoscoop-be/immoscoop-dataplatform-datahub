@@ -191,7 +191,6 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
     rows: [],
     k: 5,
     groupBy: ['region', 'channel', 'created_at'],
-    periods: [{ field: 'created_at', per: 'week' as const }],
     measures: [
       { field: 'customer_email', measure: 'countDistinct' as const },
       { field: 'requested_amount', measure: 'sum' as const },
@@ -215,23 +214,27 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
     expect(groupsAreFields(changed)).toBe(false);
   });
 
-  it('offers Sofie only what her line in totals allows, a date per week or coarser', () => {
+  it('offers Sofie only what her line in totals allows, a date it lists as it is or per day, week or month (DEC-UX-457)', () => {
     const start: SourceAsk = { ...rows, fields: [{ field: 'region', form: 'view' }], totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'leads' }] } };
     expect(listLine(start, sofie)).toBe(marketing);
     expect(listLine(start, piet)).toBeUndefined();
     const choices = groupChoices(start, sofie);
     expect(choices.map((choice) => choice.field)).toEqual(['region', 'channel', 'created_at']);
-    expect(choices[2]).toMatchObject({ field: 'created_at', finest: 'week', periods: [{ per: 'day', allowed: false }, { per: 'week', allowed: true }, { per: 'month', allowed: true }] });
-    // Ticked, a date goes in per the period its line names, named after it.
-    const weekly = withGroup(start, choices[2]!, true)!;
-    expect(weekly.totals?.groupBy).toEqual([{ field: 'region' }, { field: 'created_at', per: 'week', as: 'week' }]);
-    expect(totalsLine(weekly, sofie.sight)).toBe(marketing);
-    expect(summaryOf(weekly, sofie)).toMatchObject({ k: 5, runs: true, personal: [] });
-    // Per month is coarser and allowed, per day finer and not, nor as it is.
-    const created = groupChoices(weekly, sofie)[2]!;
-    expect(withPeriod(weekly, created, 'month')?.totals?.groupBy[1]).toEqual({ field: 'created_at', per: 'month', as: 'month' });
-    expect(withPeriod(weekly, created, 'day')).toBeNull();
-    expect(withPeriod(weekly, created, null)).toBeNull();
+    expect(choices[2]).toMatchObject({ field: 'created_at', off: null, periods: ['day', 'week', 'month'] });
+    expect(choices[0]?.periods).toBeNull();
+    // Ticked, a date goes in as it is; its line names no period.
+    const asIs = withGroup(start, choices[2]!, true)!;
+    expect(asIs.totals?.groupBy).toEqual([{ field: 'region' }, { field: 'created_at' }]);
+    expect(totalsLine(asIs, sofie.sight)).toBe(marketing);
+    // Per day, week or month, each allowed, and back as it is: never greyed for being finer than the line.
+    const created = groupChoices(asIs, sofie)[2]!;
+    const daily = withPeriod(asIs, created, 'day')!;
+    expect(daily.totals?.groupBy[1]).toEqual({ field: 'created_at', per: 'day', as: 'day' });
+    expect(summaryOf(daily, sofie)).toMatchObject({ k: 5, runs: true, personal: [] });
+    expect(withPeriod(asIs, created, 'month')?.totals?.groupBy[1]).toEqual({ field: 'created_at', per: 'month', as: 'month' });
+    expect(withPeriod(daily, groupChoices(daily, sofie)[2]!, null)?.totals?.groupBy[1]).toEqual({ field: 'created_at' });
+    // A field that is no date has no period.
+    expect(withPeriod(asIs, groupChoices(asIs, sofie)[0]!, 'week')).toBeNull();
     // A field her line does not list is not there to tick; one in use anyway is, to untick.
     expect(withGroup(start, { ...choices[0]!, field: 'lead_id', group: null, off: { why: 'notInLine' } }, true)).toBeNull();
     const stray: SourceAsk = { ...start, totals: { groupBy: [{ field: 'lead_id' }, { field: 'region' }], measures: [] } };
@@ -241,7 +244,7 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
   it('lets a reader of rows group a date as it is or per any period, and keeps a name of their own', () => {
     const totals = toTotals({ ...rows, fields: [{ field: 'created_at', form: 'view' }] });
     const created = groupChoices(totals, piet).find((choice) => choice.field === 'created_at')!;
-    expect(created).toMatchObject({ finest: null, periods: [{ per: 'day', allowed: true }, { per: 'week', allowed: true }, { per: 'month', allowed: true }] });
+    expect(created).toMatchObject({ periods: ['day', 'week', 'month'] });
     const daily = withPeriod(totals, created, 'day')!;
     expect(daily.totals?.groupBy).toEqual([{ field: 'created_at', per: 'day', as: 'day' }]);
     const back = withPeriod(daily, groupChoices(daily, piet).find((choice) => choice.field === 'created_at')!, null)!;

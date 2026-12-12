@@ -1,10 +1,9 @@
-import { type Form, FORMS, type GrantForm, type MeasureKind, type Period, PERIODS, PERSONAL_DATA, type Seen, type Sight, type TotalsSight } from '@datahub/contracts/clearance';
+import { type Form, FORMS, type GrantForm, type MeasureKind, PERSONAL_DATA, type Seen, type Sight, type TotalsSight } from '@datahub/contracts/clearance';
 import { baseType, type FilterField } from '@datahub/contracts/row-filter';
 import {
   type AskProblem,
   checkAsk,
   type ClassificationLook,
-  coarserOrSame,
   COUNT_ROWS,
   type FieldAsk,
   formOnEveryRow,
@@ -15,6 +14,8 @@ import {
   isSqlName,
   lineAllows,
   type MeasureAsk,
+  type Period,
+  PERIODS,
   type SourceAsk,
   withFieldForm,
 } from '@datahub/contracts/source-cte';
@@ -264,12 +265,6 @@ export function nameProblem(ask: SourceAsk, name: string): 'sql' | 'taken' | nul
 /** Why a field cannot be grouped by or measured: as a field of rows (NotCleared), not in the line in totals, not as is. */
 export type NotAllowed = NotCleared | { why: 'notInLine' } | { why: 'notAsIs'; form: Form };
 
-/** One period of a date field in the list of Group by: allowed, or finer than the line in totals allows (DEC-SR-58). */
-export interface PeriodChoice {
-  per: Period;
-  allowed: boolean;
-}
-
 /** One field in the list that "field" at the end of Group by opens (DEC-UX-453). */
 export interface GroupChoice {
   field: string;
@@ -281,10 +276,11 @@ export interface GroupChoice {
   off: NotAllowed | null;
   /** The form a tick groups it in: the most open the User gets on every row; as it is through a line in totals. */
   form: GrantForm;
-  /** For a date field: per day, week and month, a period finer than the line allows greyed; null for any other field. */
-  periods: PeriodChoice[] | null;
-  /** The finest period the line in totals lets it be grouped per; null when it may also be grouped as it is. */
-  finest: Period | null;
+  /**
+   * For a date field: per day, week and month, each allowed wherever the field may be grouped by, as a line in totals
+   * names no period (DEC-SR-58, DEC-UX-457); null for any other field.
+   */
+  periods: readonly Period[] | null;
 }
 
 /** Why a field of rows is not cleared for the User, as the list of fields says it (FR-SR-80). */
@@ -297,8 +293,8 @@ function notClearedOf(ask: SourceAsk, source: ResourceSource, field: string): No
 
 /**
  * The fields "field" at the end of Group by opens (DEC-UX-453, DEC-SR-58): for a User who sees the Resource only in
- * totals, those their line in totals lets them group by, a date field per the periods it allows; for one who reads its
- * rows, every field they are offered, one not cleared for them greyed. Each in the order of its Resource.
+ * totals, those their line in totals lets them group by, a date field also per day, week or month (DEC-UX-457); for one
+ * who reads its rows, every field they are offered, one not cleared for them greyed. Each in the order of its Resource.
  */
 export function groupChoices(ask: SourceAsk, source: ResourceSource): GroupChoice[] {
   const line = listLine(ask, source);
@@ -308,7 +304,6 @@ export function groupChoices(ask: SourceAsk, source: ResourceSource): GroupChoic
   const stray = groups.map((group) => group.field).filter((field) => !names.includes(field));
   return [...names, ...stray].map((field): GroupChoice => {
     const type = typeOf.get(field) ?? null;
-    const finest = line?.periods?.find((one) => one.field === field)?.per ?? null;
     let off: NotAllowed | null = null;
     let form: GrantForm = 'view';
     if (line) {
@@ -325,8 +320,7 @@ export function groupChoices(ask: SourceAsk, source: ResourceSource): GroupChoic
       group: groups.find((group) => group.field === field) ?? null,
       off,
       form,
-      periods: isDate(type) ? PERIODS.map((per) => ({ per, allowed: finest === null || coarserOrSame(per, finest) })) : null,
-      finest,
+      periods: isDate(type) ? PERIODS : null,
     };
   });
 }
@@ -335,9 +329,8 @@ export function groupChoices(ask: SourceAsk, source: ResourceSource): GroupChoic
 const keepsOne = (totals: NonNullable<SourceAsk['totals']>): boolean => totals.groupBy.length + totals.measures.length > 0;
 
 /**
- * Its totals with a field grouped by or no longer (DEC-UX-453): ticked, in the form the list says, a date the line names
- * a period for per that period, named after it; unticked, left out. Null where it cannot: a field not allowed, or the
- * last group of totals without a measure.
+ * Its totals with a field grouped by or no longer (DEC-UX-453): ticked, in the form the list says, a date as it is;
+ * unticked, left out. Null where it cannot: a field not allowed, or the last group of totals without a measure.
  */
 export function withGroup(ask: SourceAsk, choice: GroupChoice, on: boolean): SourceAsk | null {
   if (!ask.totals) return null;
@@ -347,18 +340,17 @@ export function withGroup(ask: SourceAsk, choice: GroupChoice, on: boolean): Sou
     return next.groupBy.length < groupBy.length && keepsOne(next) ? { ...ask, totals: next } : null;
   }
   if (choice.off !== null || choice.group !== null) return null;
-  const per = choice.periods && choice.finest ? choice.finest : undefined;
-  const group: GroupAsk = { field: choice.field, ...(per ? { per, as: freeName(ask, per) } : choice.form !== 'view' ? { form: choice.form } : {}) };
+  const group: GroupAsk = { field: choice.field, ...(choice.form !== 'view' ? { form: choice.form } : {}) };
   return { ...ask, totals: { ...ask.totals, groupBy: [...groupBy, group] } };
 }
 
 /**
- * Its totals with a date field grouped per another period, or as it is with null (DEC-SR-58): named after its period, as
- * long as its name is the one it was given for its period before. Null where the line does not allow it.
+ * Its totals with a date field grouped per another period, or as it is with null (DEC-SR-58, DEC-UX-457): named after its
+ * period, as long as its name is the one it was given for its period before. Null for a field that is no date grouped by.
  */
 export function withPeriod(ask: SourceAsk, choice: GroupChoice, per: Period | null): SourceAsk | null {
   if (!ask.totals || !choice.group || !choice.periods) return null;
-  if (per === null ? choice.finest !== null : !choice.periods.some((one) => one.per === per && one.allowed)) return null;
+  if (per !== null && !choice.periods.includes(per)) return null;
   const { form: _form, as: _as, per: before, ...rest } = choice.group;
   const others = { ...ask, totals: { ...ask.totals, groupBy: ask.totals.groupBy.filter((group) => group.field !== choice.field) } };
   const named = choice.group.as !== undefined && before !== undefined && new RegExp(`^${before}(_\\d+)?$`).test(choice.group.as);

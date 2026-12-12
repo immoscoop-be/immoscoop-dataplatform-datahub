@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { GrantForm, Period } from '@datahub/contracts/clearance';
-  import { groupName, type SourceAsk } from '@datahub/contracts/source-cte';
+  import type { GrantForm } from '@datahub/contracts/clearance';
+  import { groupName, type Period, type SourceAsk } from '@datahub/contracts/source-cte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
   import { t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
@@ -26,8 +26,9 @@
    * The Group by of a line in totals (FR-SR-82, DEC-UX-453): its fields as words, comma after comma, a date per a period
    * with that period as a word that opens the periods and the name it has in the SQL, a personal field with its form for
    * a User who reads the rows (DEC-UX-444). "field" at the end opens the fields the User may group by: for one who sees
-   * the Resource only in totals, those their line in totals lists, a date per the periods it allows (DEC-SR-58); for one
-   * who reads the rows, every field they are offered. A click ticks or unticks at once and the list stays open.
+   * the Resource only in totals, those their line in totals lists, a date also per day, week or month, as a line names no
+   * period (DEC-SR-58, DEC-UX-457); for one who reads the rows, every field they are offered. A click ticks or unticks at
+   * once and the list stays open.
    */
   let {
     ask,
@@ -85,28 +86,14 @@
     if (next) onchange(next);
   }
 
-  /** A period of a date: another one, or the one it has again, which groups it as it is where the line allows. */
+  /** A period of a date: another one, or the one it has again, which groups it as it is. */
   function per(choice: GroupChoice, chosen: Period): void {
     const next = withPeriod(ask, choice, choice.group?.per === chosen ? null : chosen);
     if (next) onchange(next);
   }
 
-  /** The periods finer than the line allows, as the list says them under a date. */
-  function finerSaid(choice: GroupChoice): string | null {
-    const finer = (choice.periods ?? []).filter((one) => !one.allowed).map((one) => perSaid(one.per));
-    if (finer.length === 0) return null;
-    return finer.length === 1 ? t('query.source.per.finerOne', { a: finer[0] ?? '' }) : t('query.source.per.finerTwo', { a: finer[0] ?? '', b: finer[1] ?? '' });
-  }
-
   /** Under the list, for a User who sees it only in totals: what their line lets them group by, and nothing else. */
-  const note = $derived.by(() => {
-    if (!line) return null;
-    const period = line.periods?.[0];
-    const values = { name, count: line.groupBy.length, per: period ? perSaid(period.per) : '' };
-    return period
-      ? tParts('query.source.group.notePeriod', values, { by: line.by, field: period.field })
-      : tParts('query.source.group.note', values, { by: line.by });
-  });
+  const note = $derived(line ? tParts('query.source.group.note', { name, count: line.groupBy.length }, { by: line.by }) : null);
 </script>
 
 {#each groups as group, index (group.field)}
@@ -120,21 +107,17 @@
         <SourcePick label={t('query.source.per.of', { field: group.field, per: perSaid(group.per) })} width={260}>
           {#snippet trigger()}<span>{perSaid(group.per ?? 'day')}</span><span class="caret"><Icon name="caret-down" /></span>{/snippet}
           {#snippet children(close)}
-            {#each choice.periods ?? [] as one (one.per)}
+            {#each choice.periods ?? [] as one (one)}
               <button
                 type="button"
                 role="menuitemradio"
-                aria-checked={group.per === one.per}
-                aria-disabled={!one.allowed}
+                aria-checked={group.per === one}
                 tabindex="-1"
-                class:on={group.per === one.per}
-                class:off={!one.allowed}
-                title={one.allowed ? undefined : t('query.source.per.finer', { field: group.field, per: perSaid(choice.finest ?? 'day') })}
+                class:on={group.per === one}
                 onclick={() => {
-                  if (!one.allowed) return;
                   close();
-                  if (group.per !== one.per) per(choice, one.per);
-                }}><Icon name="calendar-blank" /><span>{perSaid(one.per)}</span>{#if group.per === one.per}<Icon name="check" />{/if}</button
+                  if (group.per !== one) per(choice, one);
+                }}><Icon name="calendar-blank" /><span>{perSaid(one)}</span>{#if group.per === one}<Icon name="check" />{/if}</button
               >
             {/each}
           {/snippet}
@@ -185,27 +168,20 @@
             <span class="hint">{choice.off ? notAllowedSaid(choice.off) : (choice.type ?? '')}</span>
           </button>
           {#if choice.group && choice.periods}
-            {@const finer = finerSaid(choice)}
             <div class="periods" role="radiogroup" aria-label={t('query.source.per.label', { field: choice.field })}>
               <span class="segs">
-                {#each choice.periods as one (one.per)}
+                {#each choice.periods as one (one)}
                   <button
                     type="button"
                     role="radio"
                     class="seg"
-                    class:on={choice.group.per === one.per}
-                    aria-checked={choice.group.per === one.per}
-                    disabled={!one.allowed}
-                    title={!one.allowed
-                      ? t('query.source.per.finer', { field: choice.field, per: perSaid(choice.finest ?? 'day') })
-                      : choice.group.per === one.per && choice.finest === null
-                        ? t('query.source.per.again', { field: choice.field })
-                        : undefined}
-                    onclick={() => per(choice, one.per)}>{perSaid(one.per)}</button
+                    class:on={choice.group.per === one}
+                    aria-checked={choice.group.per === one}
+                    title={choice.group.per === one ? t('query.source.per.again', { field: choice.field }) : undefined}
+                    onclick={() => per(choice, one)}>{perSaid(one)}</button
                   >
                 {/each}
               </span>
-              {#if finer}<span class="hint">{finer}</span>{/if}
             </div>
           {/if}
         {/each}
@@ -244,10 +220,8 @@
   .segs { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--tint-hover); }
   .seg { border: 0; padding: 3px 10px; border-radius: var(--radius-pill); background: none; font: var(--text-meta) var(--font-family); color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
   .seg.on { background: var(--surface-solid); color: var(--text-primary); font-weight: var(--weight-medium); }
-  .seg:hover:not(:disabled):not(.on) { color: var(--text-primary); }
+  .seg:hover:not(.on) { color: var(--text-primary); }
   .seg:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
-  .seg:disabled { cursor: not-allowed; opacity: 0.5; }
-  .periods .hint { flex: 1; min-width: 0; margin-left: 0; padding-left: 0; white-space: normal; line-height: 1.35; text-align: left; }
   .note { margin: 4px 0 0; padding: 8px 8px 4px; border-top: 1px solid var(--tint-hover); font: var(--text-meta) var(--font-family); line-height: 1.5; color: var(--text-secondary); }
   .ref { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-primary); }
 </style>
