@@ -418,6 +418,8 @@ A Group opened on Groups shows, above its Members, What members get: per Collect
 
 *Note of 2026-12-12: built as drawn ([TR-PL-25](../technical/12-permissions-and-library-cards.md#tr-pl-25)): catalogue works out what the Group gives and what it changes for a colleague, from the Groups identity gives for them now; the web app says it on Groups in English and Dutch. What the drawing does not show was built as the simplest ([OP-UX-192](../../design/principles.md#op-ux-192)).*
 
+*Note of 2026-12-12: after its build, as decided in [DEC-UX-461](../../design/principles.md#dec-ux-461) and built so ([TR-PL-25](../technical/12-permissions-and-library-cards.md#tr-pl-25)): a Row filter is said by its condition, "customer_email, where region is Flanders, in 2 Resources", not "on some rows"; the list of Groups says what a Group holds, "Holds Clearances in 3 Collections", where it would own nothing yet; and a Data Admin added to a Group or taken out "already gets it, as Data Team", not "through another Group".*
+
 <a id="the-permissions"></a>
 ## The Permissions
 
