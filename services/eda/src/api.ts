@@ -23,7 +23,7 @@ import {
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { explores, exploresIn, forbidden, NOT_EXPLORER, whoOf } from './access.js';
-import { type Catalogue, CatalogueUnavailable, type EdaCollection, type EdaSource } from './catalogue.js';
+import { type Catalogue, CatalogueUnavailable, type EdaCollection, type EdaSource, type RelatedMapping } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
 import { paramsKept, paramsShown, runShown, selectionShown, shownOf, subjectShown, withHiddenFields } from './hidden.js';
 import type { Eda, Edas } from './edas.js';
@@ -32,7 +32,7 @@ import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type ListSou
 import { segmentParamsOf } from './probes/distribution.js';
 import { groupsOf, type VolumePer } from './probes/volume.js';
 import { valuesResult, valuesSql } from './probes/impossible.js';
-import { entitiesOf, fieldLists, listFor, RelationUnfit, relationshipParamsOf } from './probes/relationships.js';
+import { entitiesOf, fieldLists, listFor, listsAmong, RelationUnfit, relationshipParamsOf } from './probes/relationships.js';
 import { ResultRefused, TIME_ZONE, UnsafeValue } from './probes/sql.js';
 import { type Query, QueryRefused, QueryUnavailable } from './query.js';
 import { coversOf, explorable, NEEDED, type NeededOf, runView, viewOf } from './view.js';
@@ -217,10 +217,20 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   }
 
   /**
+   * The lists of a field the User explores (DEC-SR-65): of the Resources that could be one, those `listed` gives, each
+   * asked of catalogue once. The lists of Relationships hold offer only these; any other is no list for them.
+   */
+  async function exploredLists(listed: ReturnType<typeof listSources>, mapping: RelatedMapping): Promise<Set<string>> {
+    const ids = listsAmong(mapping);
+    const found = await Promise.all(ids.map(async (id) => ((await listed(id)) ? id : null)));
+    return new Set(found.filter((id): id is string => id !== null));
+  }
+
+  /**
    * What Relationships hold matches each field against in a run (DEC-ED-50, DEC-ED-60, TR-ED-16): the list the EDA keeps
-   * for it while the User sees it, else, when none is kept, the one Data Hub proposes; for a many to many whose Grain has
-   * one other field, also a list of that one. A field without a list is left out of the run, and the parameters keep
-   * the list each field ran against.
+   * for it while the User sees and explores it, else, when none is kept, the one Data Hub proposes among those they
+   * explore (DEC-SR-65); for a many to many whose Grain has one other field, also a list of that one. A field without a
+   * list is left out of the run, and the parameters keep the list each field ran against.
    */
   async function relationsForRun(request: FastifyRequest, source: EdaSource, fields: string[], params: Record<string, unknown>) {
     const related = (await catalogue.related(source.resource.id, authorization(request))) ?? [];
@@ -229,11 +239,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const lists = { ...kept.lists };
     const relations: Record<string, RelationField> = {};
     const missing: string[] = [];
-    /** The list of a field, as the User sees it; null without one. */
+    /** The list of a field, among those the User explores (DEC-SR-65); null without one. */
     const listOf = async (field: string) => {
       const mapping = related.find((one) => one.field === field);
       if (!mapping) return null;
-      const options = fieldLists(source, mapping, kept.lists[field] ?? null);
+      const options = fieldLists(source, mapping, kept.lists[field] ?? null, await exploredLists(listed, mapping));
       const list = listFor(options, kept.lists[field] ?? null);
       const listSource = list ? await listed(list.id) : null;
       return list && listSource ? { mapping, options, list: { source: listSource, field: list.field } satisfies ListSource } : null;
@@ -582,8 +592,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   // The lists of each mapped field, for the dropdown Matched against of Relationships hold (DEC-ED-50, TR-ED-16): those
-  // the User sees, in the order Data Hub proposes them, with the one the EDA keeps. A field without one has none, and
-  // nothing says whether another exists. It reads no data and changes nothing of the EDA.
+  // the User sees and explores (DEC-SR-65), in the order Data Hub proposes them, with the one the EDA keeps. A field
+  // without one has none, and nothing says whether another exists. It reads no data and changes nothing of the EDA.
   app.get<{ Params: { id: string } }>('/resources/:id/eda/probes/relationshipsHold/lists', async (request, reply) => {
     try {
       const source = await sourceOf(request, reply);
@@ -592,12 +602,16 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (!eda) return reply.code(404).send(NO_EDA);
       const [related, state] = await Promise.all([catalogue.related(source.resource.id, authorization(request)), edas.state(eda.id)]);
       const kept = relationshipParamsOf(state.probes.find((one) => one.probe === 'relationshipsHold')?.params);
-      const fields = source.resource.fields
-        .filter((field) => field.mapped)
-        .flatMap((field) => {
-          const mapping = related?.find((one) => one.field === field.name);
-          return mapping ? [fieldLists(source, mapping, kept.lists[field.name] ?? null)] : [];
-        });
+      const listed = listSources(request);
+      const fields = await Promise.all(
+        source.resource.fields
+          .filter((field) => field.mapped)
+          .flatMap((field) => {
+            const mapping = related?.find((one) => one.field === field.name);
+            return mapping ? [mapping] : [];
+          })
+          .map(async (mapping) => fieldLists(source, mapping, kept.lists[mapping.field] ?? null, await exploredLists(listed, mapping))),
+      );
       return { fields } satisfies RelationshipListsAnswer;
     } catch (error) {
       return unavailable(error, reply, request);

@@ -1762,6 +1762,44 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       expect(asked).toHaveLength(before);
     });
 
+    it('offers only the lists the User explores, and matches against none they do not explore (DEC-SR-65)', async () => {
+      // Lead source names, of another Owner Unit and of a higher Level: a list Ilse sees but does not explore.
+      const NAMES: CatalogueResource = { ...SOURCES, id: 'e29cad20-6c9f-4eb0-9ba8-9daebfc0d1e8', key: 'immoscoop-dataplatform.dbt_prod_stacks.lead_source_names', displayName: 'Lead source names', collectionId: 'f3a0b1c2-7d0a-4fc1-8cb9-aebfc0d1e2f9', level: 4 };
+      const names: RelatedMapping['resources'][number] = { id: NAMES.id, displayName: 'Lead source names', level: 4, field: 'code', kind: 'is', modelType: 'dimension', grain: ['code'] };
+      collectionsKept.set(NAMES.collectionId!, { name: 'Lead source names', ownerUnitId: '03names0000001' });
+      answers.set(NAMES.id, NAMES);
+      relatedOf.set(MATCHED.id, [{ ...MAPPING, resources: [...MAPPING.resources, names] }]);
+      // Ilse, a Business analyst given eda.use, in the Owner Unit of Credit leads, which holds Matched leads and Lead sources.
+      const exploring = startingPermissions('businessAnalyst');
+      exploring['eda.use'].on = true;
+      const ilse = `Bearer ${await issuer.sign({ sub: '122', name: 'Ilse Maes', groups: [CREDIT_UNIT], permissions: exploring })}`;
+      visible.set(ilse, [MATCHED.id, SOURCES.id, NAMES.id]);
+      visible.get(dirk)?.push(NAMES.id);
+      try {
+        // The Data Team explores both: Lead source names first, by its Level; Lead sources stays chosen, as kept.
+        expect((await call(dirk, 'GET', listsOf(MATCHED.id))).json()).toMatchObject({ fields: [{ lists: [{ id: NAMES.id }, { id: SOURCES.id }], proposed: NAMES.id, chosen: SOURCES.id }] });
+        // Ilse is offered Lead sources alone, without a word of Lead source names.
+        const offered = await call(ilse, 'GET', listsOf(MATCHED.id));
+        expect(offered.statusCode).toBe(200);
+        expect(offered.json()).toMatchObject({ fields: [{ field: 'lead_source', lists: [{ id: SOURCES.id }], proposed: SOURCES.id, chosen: SOURCES.id }] });
+        expect(offered.json().fields[0].lists).toHaveLength(1);
+        expect(JSON.stringify(offered.json())).not.toContain(NAMES.id);
+        // Matched against Lead source names, as she asks, lead_source has no list for her: nothing runs.
+        const before = asked.length;
+        const theirs = await call(ilse, 'POST', runOf(MATCHED.id, 'relationshipsHold'), { params: { lists: { lead_source: NAMES.id } } });
+        expect(theirs.statusCode).toBe(409);
+        expect(theirs.json()).toMatchObject({ error: 'no_list', fields: ['lead_source'] });
+        expect(asked).toHaveLength(before);
+        // Without Lead sources kept, the one proposed to her is Lead sources, which she explores, and it runs.
+        const ran = await call(ilse, 'POST', runOf(MATCHED.id, 'relationshipsHold'), { params: { lists: { lead_source: null } } });
+        expect(ran.statusCode).toBe(200);
+        expect(asked.at(-1)).toMatchObject({ authorization: ilse, run: { probe: 'relationshipsHold', resources: [SOURCES.id] } });
+      } finally {
+        relatedOf.set(MATCHED.id, [MAPPING]);
+        visible.set(dirk, (visible.get(dirk) ?? []).filter((id) => id !== NAMES.id));
+      }
+    });
+
     it('opens a finding in Query with its list among the Resources of the query, and refuses a part of another kind (TR-ED-16)', async () => {
       const finding = { label: 'Without a lead source', relation: { kind: 'none' } };
       const answer = await call(dirk, 'POST', openOf(MATCHED.id, 'relationshipsHold'), { field: 'lead_source', finding });
