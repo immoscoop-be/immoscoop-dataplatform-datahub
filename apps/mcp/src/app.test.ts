@@ -1834,7 +1834,7 @@ describe('the MCP App', () => {
 describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () => {
   const EDA_PATH = `${EDA}/resources/${RESOURCE_ID}/eda`;
   const AN = { id: 'u-an', name: 'An Claes' };
-  const resource: EdaResource = {
+  const WEEKLY_EDA: EdaResource = {
     id: RESOURCE_ID,
     displayName: 'Weekly lead volume',
     modelType: 'aggregate',
@@ -1862,7 +1862,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     ...(notes ? { notes } : {}),
   });
   /** The EDA as eda answers it, computed from the contracts as eda computes it (services/eda/src/view.ts). */
-  function edaView(runs: Ran[]): EdaView {
+  function edaView(runs: Ran[], resource: EdaResource = WEEKLY_EDA): EdaView {
     const covers: RunCover[] = runs.map((run) => ({ probe: run.probe, fields: run.fields }));
     return {
       resource: { ...resource, collection: { id: 'c-1', name: 'Credit leads' } },
@@ -2023,6 +2023,9 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(described.params?.description).toContain('Impossible values: rules, per field the rules it may not break');
     expect(described.probe?.description).toContain('relationshipsHold (Relationships hold)');
     expect(described.params?.description).toContain('Relationships hold: lists, per field the ID of the Resource it is matched against');
+    // Only a Resource the User explores is a list for them (DEC-SR-65).
+    expect(described.params?.description).toContain('one of its lists in Data Hub, which offers only the Resources the User explores');
+    expect(described.params?.description).toContain('a field without a list the User sees and explores is left out');
     // Explore Resources brings them to any Permission group; without claude.use there is nothing of Data Hub in Claude.
     const exploring = names(await toolsOf(await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) })));
     expect(exploring).toEqual(expect.arrayContaining(EDA_TOOLS));
@@ -2148,6 +2151,29 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const hidden = await tool('get_eda', { id: RESOURCE_ID }, token);
     expect(hidden.isError).toBe(true);
     expect(hidden.content[0]?.text).toContain('Data Hub found nothing you may see there');
+  });
+
+  it('passes on that a list the User does not explore is no list for them, and reads a Hidden Field eda gives as any field (DEC-SR-65)', async () => {
+    // Who explores Lead sources but not Lead source names: eda leaves lead_source out against the second, and runs nothing.
+    stub(edaView([grain]));
+    answers[`POST ${EDA_PATH}/probes/relationshipsHold/runs`] = () => [
+      409,
+      { error: 'no_list', message: 'Relationships hold has no list of its Entity to match lead_source against: ask the Data Team for one (DEC-ED-60).', fields: ['lead_source'] },
+    ];
+    const token = await issuer.sign({ groups: ['03credit0000001'], permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) });
+    const theirs = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'relationshipsHold', params: { lists: { lead_source: 'e29cad20-6c9f-4eb0-9ba8-9daebfc0d1e8' } } }, token);
+    expect(theirs.isError).toBe(true);
+    expect(theirs.content[0]?.text).toBe('Data Hub refused (no_list): Relationships hold has no list of its Entity to match lead_source against: ask the Data Team for one (DEC-ED-60).');
+    expect(posted()).toEqual([{ params: { lists: { lead_source: 'e29cad20-6c9f-4eb0-9ba8-9daebfc0d1e8' } }, approve: false }]);
+
+    // Once Clearance started for its Collection, eda gives its Owner Unit a Hidden Field as any field: Claude reads it so.
+    const loadedAt = { name: 'loaded_at', dataType: 'TIMESTAMP', keyField: true, role: null, grain: false, mapped: false };
+    const every: EdaResource = { ...WEEKLY_EDA, fields: [...WEEKLY_EDA.fields, loadedAt] };
+    const empty: Ran = { probe: 'nullsPerKeyField', fields: ['loaded_at'], results: [result('loaded_at', { rows: 16224, empty: 312, role: null }, 'judge')] };
+    stub(edaView([grain, empty], every));
+    const read = await tool('get_eda', { id: RESOURCE_ID }, token);
+    expect(read.isError).toBeFalsy();
+    expect(read.content[0]?.text).toContain('loaded_at');
   });
 
   it('runs Impossible values on the rules the User gives, and passes on that a field waits for a rule (FR-ED-25, DEC-ED-30)', async () => {
