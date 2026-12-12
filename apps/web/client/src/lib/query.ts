@@ -194,8 +194,9 @@ export interface ShownSql {
 
 /**
  * Why one member of a Group cannot run a query, per line of a Resource (FR-SR-84): they do not see the Resource, they get
- * a field it asks in a more closed form (`none` when not at all), or no line in totals allows its totals. Never the
- * Clearance behind it (DEC-SR-53).
+ * a field it asks in a more closed form (`none` when not at all), or no line in totals allows its totals. A member who
+ * sees the Resource only in totals, while its line asks rows, has one shortfall `totals` with `gets` `totals`, not one
+ * per field (OP-UX-195). Never the Clearance behind it (DEC-SR-53).
  */
 export interface Shortfall {
   source: string;
@@ -835,8 +836,9 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
      * get, why it writes none.
      */
     /**
-     * Runnable by (FR-SR-84): who of a Group the User is in can run the query as it stands; or, when they no longer see
-     * a Resource it reads, why it works out nothing. It runs nothing.
+     * Runnable by (FR-SR-84): who of a Group the User is in or manages, any Group for the Data Team (DEC-UX-462), can
+     * run the query as it stands; or, when they no longer see a Resource it reads, why it works out nothing. It runs
+     * nothing.
      */
     async runnable(id: string, group: string): Promise<{ kind: 'runnable'; runnable: RunnableBy } | { kind: 'refused'; problems: Problem[] }> {
       try {

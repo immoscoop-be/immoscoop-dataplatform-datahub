@@ -78,7 +78,7 @@
     placeable = false,
     onproject,
     eda,
-    groupsIn,
+    groupsToPick,
   }: {
     id: string;
     /** Its history opened from the panel, at one of its runs or at all of them. */
@@ -129,8 +129,11 @@
      * and its SQL as it is now taken again into the query.
      */
     eda?: { ranAt: (origin: EdaOrigin) => Promise<string | null>; again: (origin: EdaOrigin) => Promise<void> };
-    /** The Groups the User is in, for Runnable by (FR-SR-84); absent, Runnable by is not offered. */
-    groupsIn?: () => Promise<GroupToPick[]>;
+    /**
+     * The Groups to pick for Runnable by (FR-SR-84, DEC-UX-462): those the User is in or manages, and for the Data Team
+     * every Group; absent, Runnable by is not offered.
+     */
+    groupsToPick?: () => Promise<GroupToPick[]>;
   } = $props();
   /** Several queries stay open at once (OP-UX-85): what one names by an id is its own. */
   const uid = $props.id();
@@ -522,7 +525,7 @@
     if ((found.editable ?? found.mine)) rows.push(command('rename', 'pencil-simple', t('quick.query.rename'), () => void startRename(), { meta: t('quick.query.rename.meta'), words: t('quick.query.rename.words') }));
     rows.push(command('fold', 'arrows-in-line-vertical', t('quick.query.fold'), () => part.editor?.foldAll(), { meta: t('quick.query.fold.meta'), words: t('quick.query.fold.words') }));
     // Who of a Group can run it, and what Data Hub sends to BigQuery, once it reads through Source CTEs (DEC-UX-446).
-    if (part.sources && groupsIn) rows.push(command('runnable', 'users-three', t('quick.query.runnable'), () => (runnableShown = true), { meta: t('quick.query.runnable.meta'), words: t('quick.query.runnable.words') }));
+    if (part.sources && groupsToPick) rows.push(command('runnable', 'users-three', t('quick.query.runnable'), () => (runnableShown = true), { meta: t('quick.query.runnable.meta'), words: t('quick.query.runnable.words') }));
     if (part.sources) rows.push(command('sql', 'code', t('quick.query.shownSql'), () => (sqlShown = true), { meta: t('quick.query.shownSql.meta'), words: t('quick.query.shownSql.words') }));
     if (own) rows.push(command('format', 'text-align-left', t('quick.query.format'), () => part.editor?.formatSql(), { meta: t('quick.query.format.meta'), keys: mac ? '⇧⌥F' : 'Shift+Alt+F', words: t('quick.query.format.words') }));
     if (writes) rows.push(command('parameter', 'function', t('quick.query.parameter'), () => part.openParameter(null), { meta: t('quick.query.parameter.meta'), words: t('quick.query.parameter.words') }));
@@ -914,11 +917,11 @@
     />
   {/if}
 
-  {#if runnableShown && groupsIn}
+  {#if runnableShown && groupsToPick}
     <RunnableBySheet
-      groups={groupsIn}
+      groups={groupsToPick}
       load={(group) => client.runnable(id, group)}
-      lower={editable ? (lowering) => part.lower(lowering.source, lowering.field, lowering.form) : undefined}
+      lower={editable ? (lowerings) => part.lowerAll(lowerings) : undefined}
       said={(problem) => part.said(problem)}
       form={(form) => formSaid(form)}
       onclose={() => (runnableShown = false)}

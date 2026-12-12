@@ -170,6 +170,32 @@ describe('the query and its result, one part of the Query page and the query she
     await vi.waitFor(() => expect(client.check.mock.calls.length).toBeGreaterThan(checks));
   });
 
+  it('lowers fields of several Source CTEs in one change, as Runnable by offers it (DEC-UX-462)', async () => {
+    const sources: SourceAsk[] = [
+      { name: 'leads', resource: 'r1', rows: [], fields: [{ field: 'customer_email', form: 'view' }, { field: 'customer_phone', form: 'view' }] },
+      { name: 'answers', resource: 'r2', rows: [], fields: [{ field: 'customer_email', form: 'masked' }] },
+    ];
+    const client = {
+      ...serve([]),
+      get: vi.fn(async () => ({ ...structuredClone(QUERY), sources })),
+      changeSources: vi.fn(async (_id: string, next: readonly SourceAsk[]) => [...next]),
+    };
+    const { part } = make(client);
+    await part.ready();
+    const lowerings = [
+      { source: 'leads', field: 'customer_email', form: 'masked' as const },
+      { source: 'leads', field: 'customer_phone', form: 'hashed' as const },
+      { source: 'answers', field: 'customer_email', form: 'hashed' as const },
+    ];
+    expect(await part.lowerAll(lowerings)).toBe(true);
+    expect(client.changeSources).toHaveBeenCalledTimes(1);
+    expect(client.changeSources).toHaveBeenCalledWith('q1', [
+      { ...sources[0], fields: [{ field: 'customer_email', form: 'masked' }, { field: 'customer_phone', form: 'hashed' }] },
+      { ...sources[1], fields: [{ field: 'customer_email', form: 'hashed' }] },
+    ]);
+    expect(part.lowered).toEqual({ 'leads.customer_email': 'view', 'leads.customer_phone': 'view', 'answers.customer_email': 'masked' });
+  });
+
   it('adds a field the SQL reads that the line of its Resource does not choose, in one click, the choice still the User\'s (FR-SR-86, DEC-SR-57)', async () => {
     const sources: SourceAsk[] = [{ name: 'leads', resource: 'r1', rows: [], fields: [{ field: 'lead_source', form: 'view' }], chosen: true }];
     const problem = { kind: 'notChosen' as const, resource: { id: 'r1', displayName: 'Leads' }, source: 'leads', field: 'customer_email', line: 1, start: 20, end: 34, message: 'Unrecognized name: customer_email' };

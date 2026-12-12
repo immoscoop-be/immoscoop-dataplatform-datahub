@@ -37,6 +37,7 @@
     type WrittenKind,
     type WrittenOn,
   } from './lib/messages.js';
+  import { isYours } from './lib/groups.js';
   import { initialsOf } from './lib/initials.js';
   import { type OpenedFrom, provideLearning } from './lib/learning-context.js';
   import { type Card, cardsIn, createLearning, drawExample, LEVELS, type LevelId, type Progress, type Step, suggestedLevels, topicOf, writtenCards } from './lib/learning.js';
@@ -92,6 +93,7 @@
   import ProjectPage from './screens/ProjectPage.svelte';
   import QueryPanel from './screens/QueryPanel.svelte';
   import QuickWindow from './screens/QuickWindow.svelte';
+  import type { GroupToPick } from './screens/RunnableBySheet.svelte';
   import PublishFlow from './screens/PublishFlow.svelte';
   import { flowBox } from './lib/flowBox.svelte.js';
   import { FLOW_PLACES, type FlowStepId } from './lib/flowBox.js';
@@ -312,8 +314,17 @@
   });
   /** The Groups the User is in, by name, to own a new Collection made with a Lens (DEC-CO-24, DEC-UX-200). */
   const groupsOfUser = async () => (await identity.groups()).filter((group) => group.isMember).map(({ id, name }) => ({ id, name }));
-  /** The Groups the User is in, with how many members each has, to pick for Runnable by (FR-SR-84). */
-  const groupsIn = async () => (await identity.groups()).filter((group) => group.isMember).map(({ id, name, memberCount }) => ({ id, name, memberCount }));
+  /**
+   * The Groups to pick for Runnable by (FR-SR-84, DEC-UX-462), with how many members each has: those the User is in or
+   * manages, and for the Data Team every other Group after them. query refuses any other.
+   */
+  const groupsToPick = async (): Promise<GroupToPick[]> => {
+    const yours = (await identity.groups()).filter(isYours).map(({ id, name, memberCount, isMember }): GroupToPick => ({ id, name, memberCount, stands: isMember ? 'in' : 'manages' }));
+    if (!can(permissions, 'resources.assign')) return yours;
+    const taken = new Set(yours.map((group) => group.id));
+    const others = (await identity.allGroups()).filter((group) => !taken.has(group.id)).map(({ id, name, memberCount }): GroupToPick => ({ id, name, memberCount, stands: 'dataTeam' }));
+    return [...yours, ...others];
+  };
   /**
    * The Groups the User is in changed, on Groups: the next Access Token carries them, at once (FR-UM-19), and what
    * the page shows from them is read again: who they are, My page and the Collections they own.
@@ -1838,7 +1849,7 @@
                   oncommands={(of, rows) => (queryCommands = { ...queryCommands, [of]: rows })}
                   go={(path) => router.go(path)}
                   eda={edaOfQuery}
-                  groupsIn={groupsIn}
+                  groupsToPick={groupsToPick}
                   {mac}
                 />
               </div>

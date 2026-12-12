@@ -238,6 +238,8 @@ import flask from '@phosphor-icons/core/assets/regular/flask.svg?raw';
 import buildingsFill from '@phosphor-icons/core/assets/fill/buildings-fill.svg?raw';
 import databaseFill from '@phosphor-icons/core/assets/fill/database-fill.svg?raw';
 import userFill from '@phosphor-icons/core/assets/fill/user-fill.svg?raw';
+// Runnable by on a query the User reads but does not write: no lowering (DEC-UX-462).
+import pencilSimpleSlash from '@phosphor-icons/core/assets/regular/pencil-simple-slash.svg?raw';
 
 export const ICONS = {
   'signpost-fill': signpostFill,
@@ -465,6 +467,7 @@ export const ICONS = {
   'buildings-fill': buildingsFill,
   'database-fill': databaseFill,
   'user-fill': userFill,
+  'pencil-simple-slash': pencilSimpleSlash,
 } as const;
 
 export type IconName = keyof typeof ICONS;

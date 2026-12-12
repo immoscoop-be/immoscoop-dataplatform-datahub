@@ -564,13 +564,28 @@ export class QueryPart {
   };
 
   /** Lowers a field of a Source CTE to a form the User gets, as the Broken callout and the bar offer (FR-SR-83, DEC-SR-53). */
-  lower = async (source: string, field: string, form: GrantForm): Promise<boolean> => {
-    const asked = this.sources?.find((ask) => ask.name === source);
-    const was = asked ? askedForm(asked, field) : null;
-    const kept = await this.changeSources(withForm(this.sources ?? [], source, field, form));
-    const key = `${source}.${field}`;
-    if (kept && was && was !== form) this.lowered = { ...this.lowered, [key]: this.lowered[key] ?? was };
-    return kept;
+  lower = (source: string, field: string, form: GrantForm): Promise<boolean> => this.lowerAll([{ source, field, form }]);
+
+  /**
+   * Lowers fields of its Source CTEs at once, as Runnable by offers when several stop the members of a Group
+   * (DEC-UX-462): one change of its Source CTEs, each field remembered with the form it asked before.
+   */
+  lowerAll = async (lowerings: readonly { source: string; field: string; form: GrantForm }[]): Promise<boolean> => {
+    const before = this.sources ?? [];
+    const was = lowerings.map(({ source, field }) => {
+      const asked = before.find((ask) => ask.name === source);
+      return asked ? askedForm(asked, field) : null;
+    });
+    const kept = await this.changeSources(lowerings.reduce((sources, { source, field, form }) => withForm(sources, source, field, form), before));
+    if (!kept) return false;
+    const lowered = { ...this.lowered };
+    lowerings.forEach(({ source, field, form }, index) => {
+      const key = `${source}.${field}`;
+      const asked = was[index];
+      if (asked && asked !== form) lowered[key] = lowered[key] ?? asked;
+    });
+    this.lowered = lowered;
+    return true;
   };
 
   /**
