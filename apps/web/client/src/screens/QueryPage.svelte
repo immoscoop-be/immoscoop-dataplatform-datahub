@@ -758,6 +758,8 @@
       <!-- No New query here: the panel has it, and the quick window (DEC-UX-252). -->
       <!-- The Project button (DEC-UX-318): Add to project in none; Change project and Remove from project in one. -->
       {#if projectChoices.length > 0}<MenuButton icon="folders-fill" text="Project" variant="outline" label="Project" choices={projectChoices} />{/if}
+      <!-- The Lenses on its Resources stand next to Make it a Lens, not on a row of their own (DEC-UX-454). -->
+      {#if !query.lens && query.kind === 'query'}{@render lensesButton()}{/if}
       <!-- No Hide here: the eye in the panel and the quick window hide a query (DEC-UX-246). -->
       {#if query.mine && query.kind === 'query' && query.lens}
         <!-- A query used as a Lens overwrites it, after its size check (DEC-UX-77); greyed, it says why (DEC-UX-232). -->
@@ -855,7 +857,7 @@
         <Icon name={layout === 'sideBySide' ? 'caret-double-right' : 'caret-double-down'} /><span>{t('query.pane.name')}</span>
       </button>
     {/if}
-    <QueryPartQuery {part} {nonce} {collections} {layout} sets {summaryOf} finds={!!findTables} end={!query.lens && query.kind === 'query' ? lensesButton : undefined} hidden={folded} onfold={() => fold(true)} />
+    <QueryPartQuery {part} {nonce} {collections} {layout} sets {summaryOf} finds={!!findTables} hidden={folded} onfold={() => fold(true)} />
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
@@ -953,10 +955,10 @@
   <Loading />
 {/if}
 
-<!-- The Lenses on its Resources, at the end of the line of its Resources; a query used as a Lens already is one (DEC-UX-77). -->
+<!-- The Lenses on its Resources, in the row of the title (DEC-UX-454); a query used as a Lens already is one (DEC-UX-77). -->
 {#snippet lensesButton()}
   <!-- Only how many, its full name on a hover; "Lenses" while they are looked up (DEC-UX-260). -->
-  <Button variant="quiet" disabled={!lensesOn} title={`${t('quick.query.lenses')}\n${t('lenses.sheet.hint')}`} onclick={() => (lensesOpen = true)}
+  <Button variant="outline" disabled={!lensesOn} title={`${t('quick.query.lenses')}\n${t('lenses.sheet.hint')}`} onclick={() => (lensesOpen = true)}
     ><Icon name="aperture" />{lensesOn ? t('query.lensesOn', { count: lensesOn.exact.length + lensesOn.more.length }) : t('query.lensesOn.looking')}</Button
   >
 {/snippet}

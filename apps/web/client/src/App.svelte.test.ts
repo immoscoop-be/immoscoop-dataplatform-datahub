@@ -5269,6 +5269,43 @@ describe('Query', () => {
     ).toBeTruthy();
   });
 
+  it('opens Add a Resource, the last of the lines, on A Resource, Find a table and the tables outside Data Hub it reads, for a power user (DEC-UX-454, OP-UX-182)', async () => {
+    const table = '`immoscoop-dataplatform-398214.colleciones_dbt.intm_touch__touchDate`';
+    const sources = [{ name: 'weekly_lead_volume', resource: 'r2', rows: [], fields: [{ field: 'week_start', form: 'view' }] }];
+    const lined = { ...QUERY, sources, sql: `select *\nfrom weekly_lead_volume\nleft join ${table} using (week_start)` };
+    serve({ as: 'admin', queries: [lined] });
+    open('/query/q1');
+    const { unmount } = render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const add = await main.findByRole('button', { name: 'Een Resource toevoegen, een tabel zoeken of er een lezen buiten Data Hub' }, { timeout: 3000 });
+    // No row of its own above the lines: no Reads only, and the tables outside Data Hub are under Add a Resource.
+    expect(main.queryByText('Leest enkel')).toBeNull();
+    await vi.waitFor(() => expect(main.queryByText(/nog niet nagekeken|bezig met nakijken/)).toBeNull(), { timeout: 4000 });
+    await fireEvent.click(add);
+    const list = within(await screen.findByRole('menu', { name: 'Een Resource toevoegen, een tabel zoeken of er een lezen buiten Data Hub' }));
+    expect(list.getByText('Toevoegen aan deze query')).toBeTruthy();
+    expect(list.getByRole('menuitem', { name: /Een Resource/ })).toBeTruthy();
+    expect(list.getByRole('menuitem', { name: /Zoek een tabel/ })).toBeTruthy();
+    expect(list.getByText('Gelezen buiten Data Hub')).toBeTruthy();
+    expect(list.getByText(/leest langs elke Clearance heen; een query die er een leest, kan geen Lens worden/)).toBeTruthy();
+    const outside = list.getByRole('menuitem', { name: /intm_touch__touchDate/ });
+    expect(outside.textContent).toContain('niet in dbt');
+    // A click opens what BigQuery knows of it, as its chip did.
+    await fireEvent.click(outside);
+    expect(await screen.findByRole('dialog', { name: 'intm_touch__touchDate' })).toBeTruthy();
+    unmount();
+    cleanup();
+
+    // Without queries.outside, A Resource is the only choice: Add a Resource opens the sheet at once.
+    serve({ queries: [{ ...lined, sql: 'select *\nfrom weekly_lead_volume' }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const plain = within(await screen.findByRole('main'));
+    await fireEvent.click(await plain.findByRole('button', { name: 'Een Resource toevoegen' }, { timeout: 3000 }));
+    expect(screen.queryByRole('menu', { name: /een tabel zoeken/ })).toBeNull();
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
   it('checks what is typed once it pauses two seconds, a query that opens at once (DEC-UX-154)', async () => {
     const calls = serve({ queries: [{ ...QUERY }] });
     open('/query/q1');
@@ -6562,9 +6599,10 @@ describe('Lenses', () => {
     open('/query/q1');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
-    // Only how many, its full name on a hover (DEC-UX-260).
+    // Only how many, its full name on a hover (DEC-UX-260), in the row of the title next to Make it a Lens (DEC-UX-454).
     const button = await main.findByRole('button', { name: '1 Lens' });
     expect(button.getAttribute('title')).toMatch(/^Lenses op deze Resources/);
+    expect(within(button.closest('header') as HTMLElement).getByRole('link', { name: 'Maak er een Lens van' })).toBeTruthy();
     await vi.waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     await fireEvent.click(button);
     const sheet = within(await screen.findByRole('dialog'));

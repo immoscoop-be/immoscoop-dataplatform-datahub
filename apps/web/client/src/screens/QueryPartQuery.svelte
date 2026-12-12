@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import RunButton from '@datahub/ui/components/RunButton.svelte';
   import SqlEditor from '@datahub/ui/components/SqlEditor.svelte';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
@@ -19,6 +18,7 @@
   import QueryParameters from './QueryParameters.svelte';
   import ResourceSummaryWindow, { type SummaryData } from './ResourceSummaryWindow.svelte';
   import SourceLine from './SourceLine.svelte';
+  import SourcePick from './SourcePick.svelte';
   import type { At, Suggestion } from '@datahub/ui/components/SqlEditor.svelte';
   import { fieldLines, formSaid, isPersonalField, loweringOf, personalSaid, withRows } from '../lib/sources.js';
 
@@ -38,7 +38,6 @@
     sets = false,
     summaryOf,
     finds = false,
-    end,
     hidden = false,
     onfold,
   }: {
@@ -54,8 +53,6 @@
     summaryOf?: (id: string) => Promise<SummaryData>;
     /** For a power user, with `queries.outside`: find a table Data Hub knows (FR-SR-58). */
     finds?: boolean;
-    /** What stands at the end of the line of its Resources, such as the Lenses on them. */
-    end?: Snippet;
     /** Folded away by the Query page, which shows a slim bar in its place; it stays, so that its SQL keeps its state (DEC-UX-430). */
     hidden?: boolean;
     /** On the Query page: the « at the end of the line of its Resources folds the whole query away (DEC-UX-429). */
@@ -79,6 +76,15 @@
   const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
   const lined = $derived(part.sources !== null && !part.preview);
   const changeable = $derived(part.editable && !part.preview);
+  /** A power user, with `queries.outside`: Add a Resource opens a list with Find a table and the tables outside Data Hub (DEC-UX-454). */
+  const outsiders = $derived(finds && query?.kind === 'query');
+  /** Where Data Hub knows a table outside it from: its layer and dbt project, or not in dbt for one only BigQuery knows. */
+  function whereKnown(table: { layer: string | null; projectName?: string | null }): string {
+    if (table.layer && table.projectName) return t('query.add.outside.dbt', { layer: table.layer, project: table.projectName });
+    if (table.layer) return t('query.add.outside.layer', { layer: table.layer });
+    if (table.projectName) return t('query.add.outside.project', { project: table.projectName });
+    return t('query.known.notInDbt');
+  }
 
   /** The details of a field on a hover in the lines, as Info shows them in the SQL (DEC-UX-450). */
   function explainField(resourceId: string, field: string | null, at?: At): void {
@@ -116,11 +122,13 @@
 
 {#if query}
   <section class="frame card" class:side={layout === 'sideBySide'} {hidden} aria-label={query.name}>
-    {#if !lined || part.known.length > 0 || part.outside.length > 0 || end || (sets && part.editable && query.kind === 'query' && finds)}
+    {#if !lined}
+    <!-- With the lines of its Resources, no row of its own stands above them: its Lenses are in the row of the title,
+         Find a table and the tables outside Data Hub under Add a Resource (DEC-UX-454). -->
     <div class="scope">
-      {#if !lined}<span class="label">{t('query.readsOnly')}</span>{/if}
+      <span class="label">{t('query.readsOnly')}</span>
       <span class="chips">
-        {#each lined ? [] : query.resources as resource (resource.id)}
+        {#each query.resources as resource (resource.id)}
           <span class="chip" class:gone={!resource.visible}>
             {#if resource.visible && summaryOf}
               <!-- A click opens its Summary over the query, as Info on its name does; "Open the Resource" is in it (DEC-UX-259). -->
@@ -164,15 +172,14 @@
         {/each}
       </span>
       <!-- On one line: the chips scroll sideways, these stay in view, as icons with their name on a hover (DEC-UX-249). -->
-      {#if !lined && sets && part.editable && !part.preview && query.resources.length < 10}
+      {#if sets && part.editable && !part.preview && query.resources.length < 10}
         <button type="button" class="add" aria-label={t('query.resources.add')} title={t('query.resources.add')} onclick={() => (part.newSet = { mode: 'add', resource: null })}><Icon name="plus" /></button>
       {/if}
       {#if sets && part.editable && !part.preview && query.kind === 'query' && finds}
         <!-- A power user also finds tables Data Hub knows outside its Resources (DEC-UX-224). -->
         <button type="button" class="add" aria-label={t('find.button')} title={`${t('find.button')}\n${t('find.button.hint')}`} onclick={() => (part.finding = true)}><Icon name="magnifying-glass" /></button>
       {/if}
-      {#if end}<span class="end">{@render end()}</span>{/if}
-      {#if onfold && !lined}
+      {#if onfold}
         <!-- At its top right, as the panel has its own: the query folds to a slim bar and the result takes the room (DEC-UX-430). -->
         <button type="button" class="fold" aria-label={t('query.pane.fold')} title={t('query.pane.fold.hint')} onclick={onfold}><Icon name={layout === 'sideBySide' ? 'caret-double-left' : 'caret-double-up'} /></button>
       {/if}
@@ -209,7 +216,62 @@
                   onexplain={(field, at) => explainField(ask.resource, field, at)}
                 />
               {/each}
-              {#if sets && changeable && query.resources.length < 10}
+              {#if sets && changeable && outsiders}
+                <!-- For a power user, Add a Resource opens a list: A Resource, Find a table, and the tables outside Data
+                     Hub the query reads, each a click from what dbt and BigQuery know of it (DEC-UX-454, OP-UX-182). -->
+                <div class="add-line">
+                  <span></span><span></span>
+                  <SourcePick kind="add" label={t('query.add.of')} width={380}>
+                    {#snippet trigger()}<Icon name="plus" />{t('query.source.add')}<span class="caret"><Icon name="caret-down" /></span>{/snippet}
+                    {#snippet children(close)}
+                      {@const full = query.resources.length >= 10}
+                      <p class="add-head">{t('query.add.head')}</p>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="add-item"
+                        class:off={full}
+                        tabindex="-1"
+                        aria-disabled={full}
+                        title={full ? t('query.add.full') : undefined}
+                        onclick={() => {
+                          if (full) return;
+                          close(false);
+                          part.newSet = { mode: 'add', resource: null };
+                        }}><Icon name="table" /><span>{t('query.add.resource')}</span><span class="add-hint">{full ? t('query.add.full') : t('query.add.resource.hint')}</span></button
+                      >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="add-item"
+                        tabindex="-1"
+                        onclick={() => {
+                          close(false);
+                          part.finding = true;
+                        }}><Icon name="magnifying-glass" /><span>{t('query.add.find')}</span><span class="add-hint">{t('query.add.find.hint')}</span></button
+                      >
+                      {#if part.known.length > 0}
+                        <p class="add-head sub">{t('query.add.outside')}</p>
+                        {#each part.known as table (table.key)}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            class="add-item"
+                            tabindex="-1"
+                            title={t('query.add.outside.open', { name: table.name })}
+                            onclick={() => {
+                              close(false);
+                              part.openTable({ id: table.key, name: table.name, fullName: table.fullName, outside: true });
+                            }}><span class="known mono">{table.name}</span><span class="add-hint">{whereKnown(table)}</span></button
+                          >
+                        {/each}
+                      {/if}
+                      <p class="add-note">{t('query.add.note')}</p>
+                    {/snippet}
+                  </SourcePick>
+                </div>
+              {:else if sets && changeable && query.resources.length < 10}
+                <!-- Without queries.outside, A Resource is the only choice: the sheet opens at once (OP-UX-182). -->
                 <div class="add-line">
                   <span></span><span></span>
                   <button type="button" class="add-resource" onclick={() => (part.newSet = { mode: 'add', resource: null })}><Icon name="plus" />{t('query.source.add')}</button>
@@ -279,6 +341,10 @@
           {:else if note.kind === 'undefinedParameter'}
             {@const entry = part.missing.find((candidate) => candidate.name === note.name)}
             {#if entry}<button type="button" class="text-link" onclick={() => part.openParameter(null, entry)}>{t('query.defineIt')}</button>{/if}
+          {:else if note.kind === 'outside' && sets && part.editable}
+            <!-- A table that is no Resource of this query, but one the User may see: a new query starts with it. -->
+            {@const add = part.outside.find((one) => one.name === note.name)?.resource}
+            {#if add}<button type="button" class="text-link" onclick={() => (part.newSet = { mode: 'add', resource: add })}>{t('query.startWith')}</button>{/if}
           {:else if note.kind === 'notChosen'}
             <!-- A field the SQL reads that the line of its Resource does not choose: in one click, then BigQuery's words (FR-SR-86, DEC-UX-447). -->
             {#if part.addable(note.source, note.field)}
@@ -450,6 +516,19 @@
     font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; }
   .add-resource:hover { color: var(--text-primary); background: var(--tint-hover); }
   .add-resource:focus-visible { outline: 2px solid var(--text-secondary); }
+  /* The list under Add a Resource, for a power user (DEC-UX-454) */
+  .add-head { margin: 0; padding: 8px 8px 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .add-head.sub { padding-top: 10px; }
+  .add-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border-radius: var(--radius-sm); font-size: var(--text-small);
+    color: var(--text-primary); cursor: pointer; }
+  .add-item:hover:not(.off), .add-item:focus-visible { background: var(--tint-hover); }
+  .add-item:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: -2px; }
+  .add-item.off { color: var(--text-muted); cursor: not-allowed; }
+  .add-item > :global(.icon) { color: var(--text-secondary); font-size: 13px; }
+  .add-hint { margin-left: auto; padding-left: 14px; font-size: var(--text-meta); color: var(--text-muted); text-align: right; }
+  .known { display: inline-block; padding: 1px 9px; border-radius: var(--radius-pill); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; font-size: var(--text-meta);
+    color: var(--text-secondary); }
+  .add-note { margin: 4px 0 0; padding: 8px 8px 4px; border-top: 1px solid var(--tint-hover); font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
   .personal { display: flex; align-items: flex-start; gap: 6px; color: var(--text-secondary); }
   .params { min-height: 0; overflow: auto; }
   .side .params { flex: none; max-height: 40%; }
@@ -458,9 +537,7 @@
   /* One line: what does not fit scrolls sideways (DEC-UX-249). */
   .chips { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
   .chips > * { flex: none; }
-  .scope > .end { margin-left: auto; flex: none; }
   .scope > .fold { flex: none; margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; }
-  .scope > .end + .fold { margin-left: 2px; }
   .scope > .fold:hover { background: var(--tint-active); color: var(--text-primary); }
   .scope > .fold:focus-visible { outline: 2px solid var(--text-secondary); }
   .frame[hidden] { display: none; }

@@ -475,6 +475,8 @@ export interface OutsideTable {
   name: string;
   /** Null for a table only BigQuery knows: dbt does not know it, or not yet. */
   layer: string | null;
+  /** The dbt project it comes from, as Add a Resource names it (DEC-UX-454); null or absent for a table only BigQuery knows. */
+  projectName?: string | null;
   /** Its columns from dbt, or from BigQuery for a table only BigQuery knows: Info on one explains it (FR-SR-62, DEC-UX-372); older answers may lack them. */
   columns?: { name: string; dataType: string | null; description: string }[];
   partition?: { field: string; unit: string | null } | null;

@@ -23,7 +23,8 @@
     width?: number;
     open?: boolean;
     trigger: Snippet;
-    children: Snippet<[() => void]>;
+    /** What the list holds, given the function that closes it; `false` leaves the focus where it went, as a sheet opens. */
+    children: Snippet<[(back?: boolean) => void]>;
   } = $props();
 
   let root: HTMLSpanElement | undefined = $state();
