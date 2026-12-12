@@ -311,6 +311,33 @@ export function canWith(permissions: Permissions, key: PermissionKey, name: stri
   return can(permissions, key) && Array.isArray(value) && value.includes(option);
 }
 
+/** The Permission that makes a Data Admin, of the Data Team: who holds it holds `.datateam` too (DEC-PL-17). */
+export const DATA_TEAM_PERMISSION: PermissionKey = 'resources.assign';
+
+/** A User as their Access Token tells them: the Google IDs of their groups, and their Permissions. */
+export interface Member {
+  groups: readonly string[];
+  permissions: Permissions;
+}
+
+/**
+ * Whether a User is in the Owner Unit of a Collection, or in the Data Team: whom `.owner` and `.datateam` reach
+ * (DEC-PL-17). They see the Preview of its Resources on the whole table, every field as it is (DEC-SR-60). Without a
+ * Collection, only the Data Team.
+ */
+export function ownerUnitOrDataTeam(member: Member, ownerUnit: string | null | undefined): boolean {
+  return can(member.permissions, DATA_TEAM_PERMISSION) || (typeof ownerUnit === 'string' && ownerUnit.length > 0 && member.groups.includes(ownerUnit));
+}
+
+/**
+ * Whether a User explores a Resource of a Collection with this Owner Unit: runs its EDA-Probes, on the whole table as it
+ * is, and reads what they found (DEC-SR-60). It takes `eda.use`, the gate of the EDA while it is tried (DEC-PL-10,
+ * DEC-ED-25), and being in its Owner Unit or the Data Team.
+ */
+export function explores(member: Member, ownerUnit: string | null | undefined): boolean {
+  return can(member.permissions, 'eda.use') && ownerUnitOrDataTeam(member, ownerUnit);
+}
+
 /** What a User sees of the catalogue (DEC-PL-02). */
 export function sees(permissions: Permissions): 'theirs' | 'public' | 'all' {
   const see = permissionValue(permissions, 'catalogue.see', 'see');

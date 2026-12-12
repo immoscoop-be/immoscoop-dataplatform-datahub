@@ -3,7 +3,9 @@ import {
   can,
   canWith,
   completePermissions,
+  explores,
   NO_PERMISSIONS,
+  ownerUnitOrDataTeam,
   PERMISSION_KEYS,
   PERMISSIONS,
   permissionsSchema,
@@ -74,5 +76,28 @@ describe('the Permissions of Data Hub (TR-PL-03)', () => {
 
   it('names a part of Data Hub for every Permission', () => {
     for (const key of PERMISSION_KEYS) expect(PERMISSIONS[key].part).toBeTruthy();
+  });
+
+  it('reads the Owner Unit and the Data Team as `.owner` and `.datateam` reach them (DEC-PL-17, DEC-SR-60)', () => {
+    const analyst = startingPermissions('businessAnalyst');
+    const unit = '03sales0000001';
+    expect(ownerUnitOrDataTeam({ groups: [unit], permissions: analyst }, unit)).toBe(true);
+    expect(ownerUnitOrDataTeam({ groups: ['03other000001'], permissions: analyst }, unit)).toBe(false);
+    // A Data Admin is of the Data Team, also without a Collection; anyone else is not, then.
+    expect(ownerUnitOrDataTeam({ groups: [], permissions: startingPermissions('admin') }, unit)).toBe(true);
+    expect(ownerUnitOrDataTeam({ groups: [], permissions: startingPermissions('admin') }, null)).toBe(true);
+    expect(ownerUnitOrDataTeam({ groups: [unit], permissions: analyst }, null)).toBe(false);
+    expect(ownerUnitOrDataTeam({ groups: [''], permissions: analyst }, '')).toBe(false);
+  });
+
+  it('lets a User explore a Resource with eda.use, in its Owner Unit or the Data Team only (DEC-PL-10, DEC-SR-60)', () => {
+    const unit = '03sales0000001';
+    const exploring = { ...startingPermissions('businessAnalyst'), 'eda.use': { on: true, values: {} } };
+    expect(explores({ groups: [unit], permissions: exploring }, unit)).toBe(true);
+    // eda.use alone, outside its Owner Unit and the Data Team, explores nothing.
+    expect(explores({ groups: ['03other000001'], permissions: exploring }, unit)).toBe(false);
+    // In its Owner Unit, without eda.use, neither: the EDA is still tried by Admin alone (DEC-ED-25).
+    expect(explores({ groups: [unit], permissions: startingPermissions('businessAnalyst') }, unit)).toBe(false);
+    expect(explores({ groups: [], permissions: startingPermissions('admin') }, unit)).toBe(true);
   });
 });
