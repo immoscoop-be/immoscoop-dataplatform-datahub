@@ -4,6 +4,10 @@ import type { Condition, FilterField } from './rowFilter.js';
 import {
   askedForm,
   checkAsk,
+  dayIn,
+  daysBefore,
+  type FilterCondition,
+  type FilterParameter,
   formOnEveryRow,
   type GroupAsk,
   hashSql,
@@ -11,9 +15,15 @@ import {
   lineAllows,
   maskSql,
   type MeasureAsk,
+  parameterHolds,
+  parametersIn,
+  parseFilter,
+  type PlainAsk,
   PERIODS,
   periodSql,
   pseudoColumnsOf,
+  resolveAsk,
+  resolveFilter,
   seenRows,
   type SourceAsk,
   standsOn,
@@ -41,7 +51,7 @@ const sales = sightOf(
   field('notes', null),
 );
 
-const rows = (fields: SourceAsk['fields'], filter: Condition[] = []): SourceAsk => ({ name: 'leads', resource: 'r-leads', rows: filter, fields });
+const rows = (fields: SourceAsk['fields'], filter: Condition[] = []): PlainAsk => ({ name: 'leads', resource: 'r-leads', rows: filter, fields });
 
 describe('reading conditions, never rows (DEC-SR-52)', () => {
   it('knows what holds on every row that meets the Filter', () => {
@@ -124,7 +134,7 @@ describe('a Source CTE runs whole or not at all (FR-SR-83)', () => {
       ...sightOf(field('lead_id', 'personal-data', rule('ceiling', 'totals')), field('region', 'common', rule('ceiling', 'totals')), field('email', 'personal-data', rule('ceiling', 'none'))),
       totals: [{ rows: [], k: 10, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'countDistinct' }], filterOn: ['region'], by: 'credit-leads.marketing' }],
     };
-    const totals = (groupBy: string[], filter: Condition[] = []): SourceAsk => ({
+    const totals = (groupBy: string[], filter: Condition[] = []): PlainAsk => ({
       ...rows([], filter),
       totals: { groupBy: groupBy.map((field) => ({ field })), measures: [{ field: 'lead_id', measure: 'countDistinct', as: 'leads' }] },
     });
@@ -257,7 +267,7 @@ const marketing: Sight = {
   ),
   totals: [FUNNEL_LINE],
 };
-const funnel = (groupBy: GroupAsk[], measures: MeasureAsk[], filter: Condition[] = []): SourceAsk => ({
+const funnel = (groupBy: GroupAsk[], measures: MeasureAsk[], filter: Condition[] = []): PlainAsk => ({
   name: 'credit_lead_funnel',
   resource: 'r-funnel',
   rows: filter,
@@ -304,7 +314,7 @@ describe('totals count rows and group a date per day, week or month (DEC-SR-58)'
   });
 
   it('lowers a field of Group by as it lowers a field of rows', () => {
-    const asked: SourceAsk = { ...rows([{ field: 'email', form: 'view' }]), totals: { groupBy: [{ field: 'email' }, { field: 'region' }], measures: [] } };
+    const asked: PlainAsk = { ...rows([{ field: 'email', form: 'view' }]), totals: { groupBy: [{ field: 'email' }, { field: 'region' }], measures: [] } };
     expect(askedForm(asked, 'email')).toBe('view');
     const lowered = withFieldForm(asked, 'email', 'masked');
     expect(lowered.totals?.groupBy).toEqual([{ field: 'email', form: 'masked' }, { field: 'region' }]);
@@ -365,5 +375,138 @@ describe('the SQL of a Source CTE in totals (DEC-SR-58)', () => {
     expect(masked.sql).toContain(`${maskSql('customer_email', 'domainOnly')} as customer_email,`);
     expect(masked.sql).toContain('group by 1\n)');
     expect(masked.sql).not.toContain('having');
+  });
+});
+
+describe('a Filter compares with a Parameter or a day counted from today (DEC-SR-62)', () => {
+  const fields: FilterField[] = [
+    { name: 'lead_id', type: 'STRING' },
+    { name: 'region', type: 'STRING' },
+    { name: 'score', type: 'INT64' },
+    { name: 'won', type: 'BOOL' },
+    { name: 'created_at', type: 'TIMESTAMP' },
+    { name: 'created_on', type: 'DATE' },
+  ];
+  const parameters: FilterParameter[] = [
+    { name: 'region', kind: 'choice', value: 'BE' },
+    { name: 'regions', kind: 'several', value: ['BE', 'NL'] },
+    { name: 'since', kind: 'period', value: '2026-11-01', to: '2026-11-30' },
+    { name: 'minimum', kind: 'number', value: '12' },
+    { name: 'won', kind: 'yesno', value: true },
+    { name: 'start', kind: 'date', value: 'CURRENT_DATE()' },
+  ];
+  // 12 Dec 2026, half past ten in the morning in Brussels.
+  const now = new Date('2026-12-12T09:30:00Z');
+  const at = (moment: string) => ({ now: new Date(moment), parameters });
+  const recent: FilterCondition = { field: 'created_at', operator: 'ge', values: [{ daysAgo: 28 }] };
+  const byRegion: FilterCondition = { field: 'region', operator: 'eq', values: [{ parameter: 'region' }] };
+
+  it('reads a Filter kept before as it was, and the two new kinds of value by their shape', () => {
+    expect(parseFilter([BE])).toEqual([BE]);
+    expect(parseFilter([recent, byRegion, { field: 'region', operator: 'in', values: [{ parameter: 'regions' }, 'LU', { parameter: 'regions' }] }])).toEqual([
+      recent,
+      byRegion,
+      { field: 'region', operator: 'in', values: [{ parameter: 'regions' }, 'LU'] },
+    ]);
+    expect(parseFilter([{ field: 'region', operator: 'eq', values: [{ parameter: '@region' }] }])).toMatch(/@name, without the @/);
+    expect(parseFilter([{ field: 'created_at', operator: 'ge', values: [{ daysAgo: -1 }] }])).toMatch(/0 to 36500 days ago/);
+    expect(parseFilter([{ field: 'created_at', operator: 'ge', values: [{ daysAgo: 2.5 }] }])).toMatch(/whole number/);
+    expect(parseFilter([{ field: 'created_at', operator: 'ge', values: [{ daysAgo: 1, parameter: 'x' }] }])).toMatch(/\{ parameter \} or \{ daysAgo \}/);
+    expect(parseFilter([{ field: 'region', operator: 'eq', values: [{ sql: 'current_date()' }] }])).toMatch(/\{ parameter \} or \{ daysAgo \}/);
+    expect(parametersIn([recent, byRegion, { field: 'created_on', operator: 'between', values: [{ parameter: 'since_from' }, { parameter: 'since_to' }] }, byRegion])).toEqual([
+      'region',
+      'since_from',
+      'since_to',
+    ]);
+  });
+
+  it('turns a Parameter into its value now, in the form the field keeps a value in', () => {
+    const { rows: plain, problems } = resolveFilter(
+      [
+        byRegion,
+        { field: 'region', operator: 'in', values: [{ parameter: 'regions' }, 'LU', 'BE'] },
+        { field: 'created_on', operator: 'between', values: [{ parameter: 'since_from' }, { parameter: 'since_to' }] },
+        { field: 'score', operator: 'ge', values: [{ parameter: 'minimum' }] },
+        { field: 'won', operator: 'eq', values: [{ parameter: 'won' }] },
+        BE,
+      ],
+      fields,
+      { now, parameters },
+    );
+    expect(problems).toEqual([]);
+    expect(plain).toEqual([
+      BE,
+      { field: 'region', operator: 'in', values: ['BE', 'NL', 'LU'] },
+      { field: 'created_on', operator: 'between', values: ['2026-11-01', '2026-11-30'] },
+      { field: 'score', operator: 'ge', values: ['12'] },
+      { field: 'won', operator: 'eq', values: [true] },
+      BE,
+    ]);
+    expect(parameterHolds(parameters).get('start')).toEqual({ function: 'CURRENT_DATE()' });
+  });
+
+  it('turns a day counted from today into today in Brussels less its days, on a DATE and on a TIMESTAMP', () => {
+    const { rows: plain } = resolveFilter([recent, { field: 'created_on', operator: 'between', values: [{ daysAgo: 7 }, { daysAgo: 0 }] }], fields, { now, parameters });
+    expect(plain).toEqual([
+      { field: 'created_at', operator: 'ge', values: ['2026-11-14'] },
+      { field: 'created_on', operator: 'between', values: ['2026-12-05', '2026-12-12'] },
+    ]);
+  });
+
+  it('counts the day of a TIMESTAMP from its start in Brussels, also on the nights the clock changes', () => {
+    // Summer time starts on 29 Mar 2026: that day starts at 23:00 UTC the evening before, the next one at 22:00 UTC.
+    expect(dayIn(new Date('2026-03-28T22:59:59Z'))).toBe('2026-03-28');
+    expect(dayIn(new Date('2026-03-28T23:00:00Z'))).toBe('2026-03-29');
+    expect(dayIn(new Date('2026-03-29T21:59:59Z'))).toBe('2026-03-29');
+    expect(dayIn(new Date('2026-03-29T22:00:00Z'))).toBe('2026-03-30');
+    // Winter time starts on 25 Oct 2026: that day starts at 22:00 UTC the evening before, the next one at 23:00 UTC.
+    expect(dayIn(new Date('2026-10-24T22:00:00Z'))).toBe('2026-10-25');
+    expect(dayIn(new Date('2026-10-25T22:59:59Z'))).toBe('2026-10-25');
+    expect(dayIn(new Date('2026-10-25T23:00:00Z'))).toBe('2026-10-26');
+    // Days are counted in days of the calendar, never in hours: one day before half past midnight on 30 Mar is 29 Mar.
+    expect(daysBefore('2026-03-30', 1)).toBe('2026-03-29');
+    expect(daysBefore('2026-10-26', 1)).toBe('2026-10-25');
+    expect(daysBefore('2026-03-01', 1)).toBe('2026-02-28');
+    const yesterday: FilterCondition = { field: 'created_at', operator: 'ge', values: [{ daysAgo: 1 }] };
+    expect(resolveFilter([yesterday], fields, at('2026-03-29T22:30:00Z')).rows).toEqual([{ field: 'created_at', operator: 'ge', values: ['2026-03-29'] }]);
+    expect(resolveFilter([yesterday], fields, at('2026-03-29T21:30:00Z')).rows).toEqual([{ field: 'created_at', operator: 'ge', values: ['2026-03-28'] }]);
+    // The SQL compares a TIMESTAMP on its day in Brussels: from the start of that day there, as the condition always did.
+    const sight = sightOf(field('lead_id', 'common', rule('grant', 'view')), field('created_at', 'common', rule('grant', 'view')));
+    const ask = resolveAsk({ name: 'leads', resource: 'r-leads', rows: [yesterday], fields: [{ field: 'lead_id', form: 'view' }] }, fields, at('2026-03-29T22:30:00Z')).ask;
+    const written = writeSourceCte({ ask, sight, key: 'p.d.leads', fields, classifications: [], collection: 'c', prefix: '_dh1' });
+    expect(written.sql).toContain("where date(created_at, 'Europe/Brussels') >= @_dh1_f1");
+    expect(written.parameters).toEqual([{ name: '_dh1_f1', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-03-29' } }]);
+  });
+
+  it('says which condition and which Parameter keep it from a plain value, and leaves that condition out', () => {
+    const { rows: plain, problems } = resolveFilter(
+      [
+        { field: 'region', operator: 'eq', values: [{ parameter: 'status' }] },
+        { field: 'created_on', operator: 'ge', values: [{ parameter: 'start' }] },
+        { field: 'score', operator: 'ge', values: [{ parameter: 'region' }] },
+        { field: 'region', operator: 'eq', values: [{ parameter: 'regions' }] },
+        { field: 'region', operator: 'eq', values: [{ daysAgo: 3 }] },
+        BE,
+      ],
+      fields,
+      { now, parameters },
+    );
+    expect(problems).toEqual([
+      { problem: 'parameterGone', field: 'region', parameter: 'status' },
+      { problem: 'parameterFunction', field: 'created_on', parameter: 'start' },
+      { problem: 'parameterValue', field: 'score', parameter: 'region' },
+      { problem: 'parameterList', field: 'region', parameter: 'regions' },
+      { problem: 'notADay', field: 'region' },
+    ]);
+    expect(plain).toEqual([BE]);
+  });
+
+  it('checks Clearance on the values of the run: Flanders runs for who sees Flanders, Wallonia does not', () => {
+    const flanders: Condition = { field: 'region', operator: 'eq', values: ['Flanders'] };
+    const kim = sightOf(field('lead_id', 'common', rule('grant', 'view')), field('region', 'common', rule('grant', 'view')), field('email', 'personal-data', rule('grant', 'view', [flanders]), rule('grant', 'masked')));
+    const ask = { name: 'leads', resource: 'r-leads', rows: [byRegion], fields: [{ field: 'email', form: 'view' as const }] };
+    const run = (value: string) => checkAsk(resolveAsk(ask, fields, { now, parameters: [{ name: 'region', kind: 'choice', value }] }).ask, kim);
+    expect(run('Flanders').runs).toBe(true);
+    expect(run('Wallonia').problems).toEqual([{ problem: 'field', field: 'email', asked: 'view', gets: 'masked' }]);
   });
 });

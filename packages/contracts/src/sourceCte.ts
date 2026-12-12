@@ -11,7 +11,25 @@ import {
   type TotalsSight,
   FORMS,
 } from './clearance.js';
-import { baseType, columnName, compareValues, type Condition, type ConditionValue, type FilterField, type QueryParameter, queryCondition, TIME_ZONE } from './rowFilter.js';
+import { isDay } from './dates.js';
+import {
+  baseType,
+  columnName,
+  compareValues,
+  type Condition,
+  type ConditionValue,
+  familyOf,
+  fieldOf,
+  type FilterField,
+  kindOf,
+  OPERATOR,
+  OPERATORS,
+  type Operator,
+  parseNumber,
+  type QueryParameter,
+  queryCondition,
+  TIME_ZONE,
+} from './rowFilter.js';
 
 /**
  * Source CTEs (FR-SR-79 to FR-SR-85, TR-SR-55): what a query asks of each of its Resources, whether whoever runs it may
@@ -60,8 +78,12 @@ export interface SourceAsk {
   /** The name the SQL of the query reads it by. */
   name: string;
   resource: string;
-  /** Its Filter: the conditions joined by and; none is every row (FR-SR-81). */
-  rows: readonly Condition[];
+  /**
+   * Its Filter: the conditions joined by and; none is every row (FR-SR-81). A value may be a Parameter of the query or a
+   * day counted from today, which query turns into the plain value of each run before it checks or writes anything
+   * (DEC-SR-62, `resolveAsk`).
+   */
+  rows: readonly FilterCondition[];
   /** Rows: the fields it reads, each in its form. */
   fields: readonly FieldAsk[];
   /**
@@ -74,6 +96,252 @@ export interface SourceAsk {
    * going back to rows brings them back (DEC-UX-453).
    */
   totals?: { groupBy: readonly GroupAsk[]; measures: readonly MeasureAsk[] };
+}
+
+// ----------------------------------------------------------------------------------------------------------------
+// The Filter of a Source CTE, with Parameters and days counted from today (FR-SR-81, DEC-SR-62)
+
+/**
+ * A value of a condition of the Filter that is no value yet (DEC-UX-445, DEC-SR-62): a Parameter of the query, named by
+ * the @name its SQL gives it (`since_from` for the start of the period `@since`), or a day counted back from today, 90
+ * days ago. Only the Filter of a Source CTE takes them: the Row filter of a Clearance, a Note or a scope never does.
+ */
+export type FilterRef = { parameter: string } | { daysAgo: number };
+
+/** A value of a condition of the Filter: a plain value, as the Row filter keeps it, or a Parameter or a day counted from today. */
+export type FilterValue = ConditionValue | FilterRef;
+
+/** A condition of the Filter of a Source CTE: as a condition of the Row filter, its values perhaps Parameters or days counted from today. */
+export interface FilterCondition {
+  field: string;
+  operator: Operator | '';
+  values: FilterValue[];
+}
+
+/** A Source CTE with the plain values of one run in its Filter (DEC-SR-62): what the check and the SQL of a Source CTE read. */
+export interface PlainAsk extends Omit<SourceAsk, 'rows'> {
+  rows: readonly Condition[];
+}
+
+/** Whether a value of a condition is a Parameter or a day counted from today, rather than a plain value. */
+export const isRef = (value: unknown): value is FilterRef => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Whether a condition compares with a Parameter or a day counted from today. */
+export const hasRef = (condition: Pick<FilterCondition, 'values'>): boolean => condition.values.some(isRef);
+
+/** A value as one key, to tell two values of a list apart: a plain value as it is, `@name` and `90d` for the others. */
+export const valueKey = (value: FilterValue): string =>
+  isRef(value) ? ('parameter' in value ? `@${value.parameter}` : `${value.daysAgo}d`) : `${typeof value}:${String(value)}`;
+
+/** The @names of the query that a Filter compares with, each once, in the order they stand. */
+export function parametersIn(rows: readonly FilterCondition[]): string[] {
+  return [...new Set(rows.flatMap((condition) => condition.values.flatMap((value) => (isRef(value) && 'parameter' in value ? [value.parameter] : []))))];
+}
+
+/** How many days back a day counted from today may be: a hundred years. */
+export const MAX_DAYS_AGO = 36_500;
+const PARAMETER_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+
+/** The conditions of a Filter as they are kept: each its field, its operator and the values it takes, a list without doubles. */
+export function storedFilter(conditions: readonly FilterCondition[]): FilterCondition[] {
+  return conditions.map(({ field, operator, values }) => {
+    const arity = operator ? OPERATOR[operator].arity : 'list';
+    if (arity === 0) return { field, operator, values: [] };
+    if (arity !== 'list') return { field, operator, values: values.slice(0, arity) };
+    return { field, operator, values: [...new Map(values.map((value) => [valueKey(value), value])).values()] };
+  });
+}
+
+/**
+ * Reads the Filter of a Source CTE as it was kept or sent, by its shape alone, as `parseStored` reads the Row filter: a
+ * list of conditions, each a field, an operator and a list of values, each a text, a number, true or false, a Parameter
+ * `{ parameter }` by an @name or a day counted from today `{ daysAgo }`, a whole number of days. A Filter kept before
+ * these two kinds of value reads as it was. Whether a Parameter is there, and what its value is, is told at each run
+ * (`resolveAsk`). A string says what does not fit.
+ */
+export function parseFilter(input: unknown): FilterCondition[] | string {
+  if (!Array.isArray(input)) return 'The conditions are a list.';
+  const conditions: FilterCondition[] = [];
+  for (const raw of input) {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 'Each condition is an object.';
+    const { field, operator, values, ...rest } = raw as Record<string, unknown>;
+    const extra = Object.keys(rest)[0];
+    if (extra) return `A condition has no ${extra}.`;
+    if (typeof field !== 'string' || field === '') return 'The field of a condition is the name of a field.';
+    if (typeof operator !== 'string' || !(OPERATORS as readonly string[]).includes(operator)) return `The operator of a condition is one of ${OPERATORS.join(', ')}.`;
+    if (!Array.isArray(values)) return 'The values of a condition are a list.';
+    const kept: FilterValue[] = [];
+    for (const value of values as unknown[]) {
+      if (['string', 'number', 'boolean'].includes(typeof value)) {
+        kept.push(value as ConditionValue);
+        continue;
+      }
+      if (!isRef(value)) return 'Each value of a condition is a text, a number, true or false, { parameter } or { daysAgo }.';
+      const keys = Object.keys(value);
+      if (keys.length === 1 && 'parameter' in value) {
+        if (typeof value.parameter !== 'string' || !PARAMETER_NAME.test(value.parameter)) return 'A Parameter in a condition is named by its @name, without the @.';
+        kept.push({ parameter: value.parameter });
+      } else if (keys.length === 1 && 'daysAgo' in value) {
+        if (!Number.isInteger(value.daysAgo) || value.daysAgo < 0 || value.daysAgo > MAX_DAYS_AGO) return `A day counted from today is 0 to ${MAX_DAYS_AGO} days ago, a whole number.`;
+        kept.push({ daysAgo: value.daysAgo });
+      } else {
+        return 'Each value of a condition is a text, a number, true or false, { parameter } or { daysAgo }.';
+      }
+    }
+    conditions.push({ field, operator: operator as Operator, values: kept });
+  }
+  return storedFilter(conditions);
+}
+
+/** A Parameter of a query as query and the web app keep it (DEC-UX-71): what a Filter reads of it. */
+export interface FilterParameter {
+  name: string;
+  kind: string;
+  /** Its value, or for a period its start; a list for several values; true or false for yes or no. */
+  value: string | boolean | readonly string[];
+  /** The end of a period. */
+  to?: string;
+}
+
+/** What one @name of a query holds for a run: a value, several values, or a function, which a Filter never takes (DEC-SR-62). */
+export type ParameterHolds = { value: string | boolean } | { values: readonly string[] } | { function: string };
+
+/**
+ * Whether the value of a Parameter of this kind is an SQL function rather than a value of its kind, as query tells them
+ * apart (DEC-LE-14): for a date or a period, anything that is not a day; for a number, anything that is not one; for a
+ * text, a call such as `CONCAT('a', 'b')`.
+ */
+function isFunctionOf(kind: string, value: string): boolean {
+  switch (kind) {
+    case 'date':
+    case 'period':
+      return !isDay(value);
+    case 'number':
+      return !/^-?\d{1,19}$/.test(value);
+    case 'decimal':
+      return !/^-?\d{1,29}(?:\.\d{1,9})?$/.test(value);
+    case 'text':
+      return /^[A-Za-z_][A-Za-z0-9_.]*\(.*\)$/s.test(value);
+    default:
+      return false;
+  }
+}
+
+/** What each @name of the Parameters of a query holds: a period gives `_from` and `_to`, as in the SQL. */
+export function parameterHolds(parameters: readonly FilterParameter[]): Map<string, ParameterHolds> {
+  const holds = new Map<string, ParameterHolds>();
+  const one = (kind: string, value: string): ParameterHolds => (isFunctionOf(kind, value) ? { function: value } : { value });
+  for (const parameter of parameters) {
+    const { name, kind, value } = parameter;
+    if (kind === 'period') {
+      holds.set(`${name}_from`, one(kind, String(value)));
+      holds.set(`${name}_to`, one(kind, parameter.to ?? ''));
+    } else if (Array.isArray(value)) holds.set(name, { values: [...(value as readonly string[])] });
+    else if (typeof value === 'boolean') holds.set(name, { value });
+    else holds.set(name, one(kind, String(value)));
+  }
+  return holds;
+}
+
+/** The day a moment falls on in a time zone, as `YYYY-MM-DD`: today in Europe/Brussels, unless another zone is given. */
+export function dayIn(moment: Date, timeZone: string = TIME_ZONE): string {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(moment);
+  const part = (type: string) => parts.find((one) => one.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
+/** The day so many days of the calendar before a day, `YYYY-MM-DD`: counted in days, never in hours, so a change of the clock counts for nothing. */
+export function daysBefore(day: string, days: number): string {
+  const [year, month, date] = day.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, date - days)).toISOString().slice(0, 10);
+}
+
+/** What one run fills in for a Parameter and a day counted from today: its moment, and the Parameters of the query as they are for it. */
+export interface FilterNow {
+  /** When the run is: its day in Europe/Brussels is today. */
+  now: Date;
+  parameters: readonly FilterParameter[];
+}
+
+/**
+ * Why a condition of the Filter cannot become a plain value for a run (DEC-SR-62): the query has no Parameter of that
+ * @name (any more); its Parameter holds a function, which a Filter never takes; its value is not one the field compares
+ * with, such as a text for a number; it holds several values where the condition takes one; or a day counted from today
+ * is compared with a field that is no date.
+ */
+export type FilterProblem =
+  | { problem: 'parameterGone'; field: string; parameter: string }
+  | { problem: 'parameterFunction'; field: string; parameter: string }
+  | { problem: 'parameterValue'; field: string; parameter: string }
+  | { problem: 'parameterList'; field: string; parameter: string }
+  | { problem: 'notADay'; field: string };
+
+/**
+ * The Filter with the plain values of one run (DEC-SR-62, FR-SR-81), so that the check of Clearance and the SQL Data
+ * Hub writes stay as they are: a Parameter becomes its value now, in the form the field keeps a value in, and in is one
+ * of or is none of its values when it holds several; a day counted from today becomes today in Europe/Brussels less its
+ * days. A `DATETIME` and a `TIMESTAMP` are compared on their day, a `TIMESTAMP` in Brussels time, so that day counts from
+ * its start in Europe/Brussels. A condition that cannot become plain is left out of `rows` and said in `problems`: a run
+ * never goes on without it, only a view of what the line gives may.
+ */
+export function resolveFilter(rows: readonly FilterCondition[], fields: readonly FilterField[], { now, parameters }: FilterNow): { rows: Condition[]; problems: FilterProblem[] } {
+  const holds = parameterHolds(parameters);
+  const today = dayIn(now);
+  const problems: FilterProblem[] = [];
+  const resolved: Condition[] = [];
+  for (const condition of rows) {
+    if (!hasRef(condition)) {
+      resolved.push({ field: condition.field, operator: condition.operator, values: condition.values as ConditionValue[] });
+      continue;
+    }
+    const field = fieldOf(fields, condition.field);
+    const kind = field ? kindOf(field.type) : null;
+    const family = kind ? familyOf(kind) : null;
+    const list = condition.operator !== '' && OPERATOR[condition.operator].arity === 'list';
+    /** A value of a Parameter in the form the field keeps a value in; null when it is none of its type. */
+    const asKept = (value: string | boolean): ConditionValue | null => {
+      if (!field || !kind) return value;
+      if (family === 'bool') return typeof value === 'boolean' ? value : null;
+      if (typeof value === 'boolean') return null;
+      if (family === 'number') {
+        const number = parseNumber(value, field.type);
+        return number === '' ? null : number;
+      }
+      if (family === 'day') return isDay(value) ? value : null;
+      return value === '' ? null : value;
+    };
+    const values: ConditionValue[] = [];
+    const before = problems.length;
+    for (const value of condition.values) {
+      if (!isRef(value)) {
+        values.push(value);
+        continue;
+      }
+      if ('daysAgo' in value) {
+        if (field && family !== 'day') problems.push({ problem: 'notADay', field: condition.field });
+        else values.push(daysBefore(today, value.daysAgo));
+        continue;
+      }
+      const held = holds.get(value.parameter);
+      const at = { field: condition.field, parameter: value.parameter };
+      if (!held) problems.push({ problem: 'parameterGone', ...at });
+      else if ('function' in held) problems.push({ problem: 'parameterFunction', ...at });
+      else if ('values' in held && !list) problems.push({ problem: 'parameterList', ...at });
+      else {
+        const each = 'values' in held ? held.values.map(asKept) : [asKept(held.value)];
+        if (each.some((one) => one === null)) problems.push({ problem: 'parameterValue', ...at });
+        else values.push(...(each as ConditionValue[]));
+      }
+    }
+    if (problems.length === before) resolved.push({ field: condition.field, operator: condition.operator, values: list ? [...new Map(values.map((one) => [valueKey(one), one])).values()] : values });
+  }
+  return { rows: resolved, problems };
+}
+
+/** A Source CTE with the plain values of one run in its Filter, and what keeps a condition of it from one (DEC-SR-62). */
+export function resolveAsk(ask: SourceAsk, fields: readonly FilterField[], now: FilterNow): { ask: PlainAsk; problems: FilterProblem[] } {
+  const { rows, problems } = resolveFilter(ask.rows, fields, now);
+  return { ask: { ...ask, rows }, problems };
 }
 
 /** The name a group of a Source CTE in totals has in the SQL: its `as`, else the name of its field. */
@@ -101,7 +369,7 @@ export function askedForm(ask: SourceAsk, field: string): GrantForm | null {
 }
 
 /** The Source CTE with a field asked in another form, as lowering it does (DEC-SR-53): a field of rows, or of Group by in totals. */
-export function withFieldForm(ask: SourceAsk, field: string, form: GrantForm): SourceAsk {
+export function withFieldForm<Ask extends Pick<SourceAsk, 'fields' | 'totals'>>(ask: Ask, field: string, form: GrantForm): Ask {
   if (!ask.totals) return { ...ask, fields: ask.fields.map((one) => (one.field === field ? { ...one, form } : one)) };
   const groupBy = ask.totals.groupBy.map((one) => (one.field !== field || one.per ? one : form === 'view' ? withoutForm(one) : { ...one, form }));
   return { ...ask, totals: { ...ask.totals, groupBy } };
@@ -306,7 +574,7 @@ export function formOnEveryRow(field: FieldSight, filter: readonly Condition[], 
  * those they measure as they are, as rows they may read, or else a line in totals that allows them as a whole (DEC-PL-23,
  * DEC-SR-58). A row they do not see at all is left out by a fixed condition, never by counting.
  */
-export function checkAsk(ask: SourceAsk, sight: Sight): AskCheck {
+export function checkAsk(ask: PlainAsk, sight: Sight): AskCheck {
   const problems: AskProblem[] = [];
   if (!PLAIN.test(ask.name)) problems.push({ problem: 'name', name: ask.name });
   const seen = seenRows(sight);
@@ -409,7 +677,8 @@ export function pseudoColumnsOf(partition: { field: string; unit: string | null 
 }
 
 export interface WriteInput {
-  ask: SourceAsk;
+  /** With the plain values of its run in its Filter (DEC-SR-62). */
+  ask: PlainAsk;
   sight: Sight;
   /** The table it reads in BigQuery, as `project.dataset.table`. */
   key: string;
