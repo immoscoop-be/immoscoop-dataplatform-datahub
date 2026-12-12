@@ -46,6 +46,8 @@ The prefix of a Log ID says which domain the entry comes from. Every template ha
 
 *Changed on 2026-12-11, while building Clearance: once Clearance started for a Collection, `COL-004` is written when a change of its Clearances makes it public or private, in the name of who changed them, or of Data Hub at the start ([DEC-PL-14](12-permissions-and-library-cards.md#dec-pl-14)).*
 
+*Changed on 2026-12-12, while building [DEC-PL-42](12-permissions-and-library-cards.md#dec-pl-42): `COL-016` keeps the holders and the lines a Clearance was made with (`holders`, `lines`), `COL-017` its lines and `COL-018` its holders before and after the change (`before`, `after`), as JSON; `COL-016` and `COL-017` also keep the Display Name of every Resource their lines name (`resources`), so that a Resource that left the Collection is still named. Only the History of the Clearance gives them; the Log of the Collection leaves them out, and its text is unchanged. An entry written before has none of them, and its History shows its text as it did ([TR-PL-24](../technical/12-permissions-and-library-cards.md#tr-pl-24)).*
+
 Most Log Entries are about a Resource. The entries with a Log ID from `COL-001` to `COL-029` are about a Collection itself, and appear in the Log of that Collection.
 
 Log IDs are not requirement IDs: they are codes in the app itself. Requirement IDs are described in the [requirements conventions](../README.md).
