@@ -384,11 +384,39 @@ export interface ClassificationLook {
   hash: HashKind;
 }
 
+/**
+ * The pseudo-columns of the partitioning of a table (DEC-SR-59 (3)): a table partitioned by the time its rows were
+ * loaded has `_PARTITIONTIME`, and per day `_PARTITIONDATE` too. They tell when a row was loaded, never what it holds.
+ */
+export const PSEUDO_COLUMNS = { _PARTITIONTIME: 'TIMESTAMP', _PARTITIONDATE: 'DATE' } as const;
+export type PseudoColumn = keyof typeof PSEUDO_COLUMNS;
+
+const isPseudo = (name: string): name is PseudoColumn => Object.hasOwn(PSEUDO_COLUMNS, name.toUpperCase());
+
+/** Whether a name is a pseudo-column of the partitioning of a table, in any case. */
+export const isPseudoColumn = (name: string): boolean => isPseudo(name);
+
+/**
+ * The pseudo-columns a table has, from its partitioning as Data Hub knows it, `{ field, unit }`: a table partitioned on
+ * `_PARTITIONTIME` or `_PARTITIONDATE` was partitioned by the time its rows were loaded; `_PARTITIONDATE` only per day,
+ * the unit when none is said. Any other partitioning has none.
+ */
+export function pseudoColumnsOf(partition: { field: string; unit: string | null } | null | undefined): PseudoColumn[] {
+  if (!partition || !isPseudo(partition.field)) return [];
+  const unit = partition.unit?.toLowerCase() ?? 'day';
+  return unit === 'day' ? ['_PARTITIONTIME', '_PARTITIONDATE'] : ['_PARTITIONTIME'];
+}
+
 export interface WriteInput {
   ask: SourceAsk;
   sight: Sight;
   /** The table it reads in BigQuery, as `project.dataset.table`. */
   key: string;
+  /**
+   * The pseudo-columns of its table it reads besides its fields, each as it is, whatever the Clearance, as they tell
+   * when a row was loaded (DEC-SR-59 (3)); only for rows. Never a column left out of its fields.
+   */
+  pseudo?: readonly string[];
   /** The fields of the Resource with their types, for the conditions. */
   fields: readonly FilterField[];
   classifications: readonly ClassificationLook[];
@@ -477,10 +505,13 @@ function tableSql(key: string): string {
  * writes only a Source CTE that `checkAsk` lets run, so that what runs is always the whole answer; otherwise it throws.
  * Every value is a parameter.
  */
-export function writeSourceCte({ ask, sight, key, fields, classifications, collection, prefix }: WriteInput): WrittenCte {
+export function writeSourceCte({ ask, sight, key, pseudo = [], fields, classifications, collection, prefix }: WriteInput): WrittenCte {
   const check = checkAsk(ask, sight);
   if (!check.runs) throw new Error(`The Source CTE ${ask.name} asks more than its runner sees: ${JSON.stringify(check.problems)}`);
   if (!PLAIN.test(prefix)) throw new Error(`A prefix of parameters is a name: ${prefix}`);
+  // Only a pseudo-column of the partitioning of a table: never a column left out of the fields (DEC-SR-59 (3)).
+  const unknown = pseudo.find((name) => !isPseudo(name));
+  if (unknown !== undefined) throw new Error(`Not a pseudo-column of the partitioning of a table: ${unknown}`);
   const parameters: QueryParameter[] = [];
   const filter = queryCondition(ask.rows, fields, { prefix: `${prefix}_f` });
   parameters.push(...filter.parameters);
@@ -509,7 +540,9 @@ export function writeSourceCte({ ask, sight, key, fields, classifications, colle
   let select: string[];
   let tail = '';
   if (!ask.totals) {
-    select = ask.fields.map((asked) => inForm(asked.field, asked.form, columnName(asked.field)));
+    // The pseudo-columns it reads come as they are, after its fields, each once, under their own names (DEC-SR-59 (3)).
+    const loaded = [...new Set(pseudo.map((name) => name.toUpperCase()))].filter((name) => !ask.fields.some((asked) => asked.field.toUpperCase() === name));
+    select = [...ask.fields.map((asked) => inForm(asked.field, asked.form, columnName(asked.field))), ...loaded];
   } else {
     const types = new Map(fields.map((field) => [field.name, field.type]));
     const groups = ask.totals.groupBy.map((group) => {

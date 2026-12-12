@@ -12,6 +12,7 @@ import {
   maskSql,
   type MeasureAsk,
   periodSql,
+  pseudoColumnsOf,
   seenRows,
   type SourceAsk,
   standsOn,
@@ -193,6 +194,41 @@ describe('the SQL of a Source CTE (FR-SR-85)', () => {
     expect(maskSql('name', 'firstLetter')).toBe("if(name is null, null, concat(left(cast(name as string), 1), '•••'))");
     expect(hashSql('phone', 'linkable', 'x')).toBe("if(phone is null, null, to_hex(sha256(concat(@clearance_hash_key, ':', cast(phone as string)))))");
     expect(hashSql('phone', 'own', 'leads_collection')).toContain('@leads_collection');
+  });
+});
+
+describe('a Source CTE reads the pseudo-columns of the partitioning of its table as they are (DEC-SR-59 (3))', () => {
+  const fields: FilterField[] = [
+    { name: 'lead_id', type: 'STRING' },
+    { name: 'region', type: 'STRING' },
+    { name: 'email', type: 'STRING' },
+  ];
+  const input = { sight: sales, key: 'immoscoop-dataplatform.raw_credit.lead_events', fields, classifications: [{ name: 'personal-data', mask: 'everything' as const, hash: 'own' as const }], collection: 'c-credit', prefix: 'leads' };
+
+  it('knows the pseudo-columns of a table partitioned by the time its rows were loaded, and none of another', () => {
+    expect(pseudoColumnsOf({ field: '_PARTITIONTIME', unit: 'day' })).toEqual(['_PARTITIONTIME', '_PARTITIONDATE']);
+    expect(pseudoColumnsOf({ field: '_PARTITIONTIME', unit: null })).toEqual(['_PARTITIONTIME', '_PARTITIONDATE']);
+    expect(pseudoColumnsOf({ field: '_partitiondate', unit: 'DAY' })).toEqual(['_PARTITIONTIME', '_PARTITIONDATE']);
+    expect(pseudoColumnsOf({ field: '_PARTITIONTIME', unit: 'hour' })).toEqual(['_PARTITIONTIME']);
+    expect(pseudoColumnsOf({ field: 'created_at', unit: 'day' })).toEqual([]);
+    expect(pseudoColumnsOf(null)).toEqual([]);
+  });
+
+  it('passes them on as they are, after its fields, whatever form its fields come in', () => {
+    const written = writeSourceCte({ ...input, pseudo: ['_PARTITIONTIME', '_partitiontime'], ask: rows([{ field: 'lead_id', form: 'view' }, { field: 'email', form: 'masked' }]) });
+    expect(written.sql).toBe(
+      ['leads as (', '  select', '    lead_id,', `    ${maskSql('email', 'everything')} as email,`, '    _PARTITIONTIME', '  from `immoscoop-dataplatform.raw_credit.lead_events`', ')'].join('\n'),
+    );
+  });
+
+  it('reads no column left out of its fields that way, and none in totals', () => {
+    expect(() => writeSourceCte({ ...input, pseudo: ['notes'], ask: rows([{ field: 'lead_id', form: 'view' }]) })).toThrow(/Not a pseudo-column/);
+    const counting: Sight = {
+      ...sightOf(field('lead_id', 'common', rule('ceiling', 'totals')), field('region', 'common', rule('ceiling', 'totals'))),
+      totals: [{ rows: [], k: 10, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'count' }], filterOn: [], by: 'credit-leads.marketing' }],
+    };
+    const totals = writeSourceCte({ ...input, sight: counting, pseudo: ['_PARTITIONTIME'], ask: { ...rows([]), totals: { groupBy: [{ field: 'region' }], measures: [{ field: 'lead_id', measure: 'count', as: 'leads' }] } } });
+    expect(totals.sql).not.toContain('_PARTITIONTIME');
   });
 });
 
