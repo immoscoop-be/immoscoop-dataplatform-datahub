@@ -10,7 +10,8 @@
   /**
    * The form of a personal field in the line of its Resource (DEC-UX-444): a word after the field that opens a list, as
    * is, masked and hashed, each with how a value looks in it, the most open the User may see first; a form above what
-   * they may see is greyed, with why. Under it, which Clearance gives the most open form. A field asked above what the
+   * they may see is greyed, with why; or leave it out, which makes the fields the User's choice (DEC-SR-57). Under it,
+   * which Clearance gives the most open form. A field asked above what the
    * User gets now carries a warning (DEC-UX-447). Read-only, it is the word alone. The list closes as the Menu button's
    * does (DEC-UX-294); it hangs on the page, so that the lines, which scroll with the SQL, do not cut it off.
    */
@@ -19,11 +20,17 @@
     choices,
     readonly = false,
     onchoose,
+    onleave,
+    leaveOff = null,
   }: {
     line: FieldLine;
     choices: readonly FormChoice[];
     readonly?: boolean;
     onchoose: (form: GrantForm) => void;
+    /** Leave it out of the line (FR-SR-80); absent, the list does not offer it. */
+    onleave?: () => void;
+    /** Why it cannot be left out now, as the last field of its line; null when it can. */
+    leaveOff?: string | null;
   } = $props();
 
   const ICONS: Record<GrantForm, IconName> = { view: 'eye', masked: 'asterisk', hashed: 'hash' };
@@ -58,6 +65,12 @@
     if (!choice.allowed) return;
     close();
     if (choice.form !== line.asked) onchoose(choice.form);
+  }
+
+  function leave(): void {
+    if (leaveOff !== null || !onleave) return;
+    close();
+    onleave();
   }
 
   function onmenukey(event: KeyboardEvent): void {
@@ -152,6 +165,11 @@
             >
           </button>
         {/each}
+        {#if onleave}
+          <button type="button" role="menuitem" tabindex="-1" aria-disabled={leaveOff !== null} class:off={leaveOff !== null} title={leaveOff ?? undefined} onclick={leave}
+            ><Icon name="x" /><span>{t('query.source.form.leave')}</span></button
+          >
+        {/if}
         {#if line.gets.by && most}
           <p class="note">{t('query.source.form.through', { form: formSaid(most).replace(/^./, (first) => first.toUpperCase()), by: line.gets.by })}</p>
         {/if}

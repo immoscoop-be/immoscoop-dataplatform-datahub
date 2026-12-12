@@ -971,7 +971,7 @@ Each Resource of a query is a Source CTE that Data Hub writes before the SQL of 
 <a id="fr-sr-80"></a>
 ### FR-SR-80 · A Source CTE chooses its fields, each personal one in a form
 
-**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-53](#dec-sr-53), [DEC-UX-444](../../design/principles.md#dec-ux-444)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+**Status:** Implemented · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-53](#dec-sr-53), [DEC-UX-444](../../design/principles.md#dec-ux-444)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
 
 A Source CTE reads the fields its User chooses, from those their Clearances give them; a field Not Offered is not there, and one not cleared for them shows greyed, with why. A field of a personal Classification is asked in a form: as is, masked or hashed, or left out, starting at the most open the User may see. The User may lower it, never raise it above what they may see. What a Source CTE asks is what the query asks of whoever runs it ([FR-SR-83](#fr-sr-83)).
 
@@ -981,6 +981,8 @@ A Source CTE reads the fields its User chooses, from those their Clearances give
 *Note of 2026-12-11: a Source CTE keeps a form per field ([TR-SR-57](../technical/04-stacks-and-resources.md#tr-sr-57)); until the fields are chosen in the editor, they follow the SQL ([OP-SR-29](#op-sr-29)).*
 
 *Note of 2026-12-11: the line of a Resource shows its fields as words, and a personal field its form, a word that opens the list of as is, masked and hashed, each with its example, a form above what the User may see greyed with why; lowering it is kept at once. Ticking fields, leave it out, and a field not cleared greyed in that list wait on [OP-SR-29](#op-sr-29), as query works the fields out from the SQL.*
+
+*Note of 2026-12-12: built as [DEC-SR-57](#dec-sr-57) decided. The word field at the end of the fields opens every field the User is offered, to tick or untick, a field not cleared for them greyed with why: none of their Clearances gives it, a Clearance blocks it, or it is not on every row the line reads; a field Not Offered is not there. A tick asks the field in the most open form the User gets; the form of a personal field offers Leave it out; the last field of a line stays. The first tick or leave it out makes the fields the User's choice, kept with the query as `chosen` and no longer following the SQL ([TR-SR-68](../technical/04-stacks-and-resources.md#tr-sr-68)); until then a field the SQL names is asked as it is.*
 
 <a id="fr-sr-81"></a>
 ### FR-SR-81 · The Filter of a Source CTE is a Row filter, with Parameters and days counted from today
@@ -1057,7 +1059,7 @@ From the quick window, Show SQL opens a slide-in with the SQL that runs, read on
 <a id="fr-sr-86"></a>
 ### FR-SR-86 · An error shows on the line the User wrote
 
-**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-UX-447](../../design/principles.md#dec-ux-447)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+**Status:** Implemented · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-UX-447](../../design/principles.md#dec-ux-447)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
 
 An error is caught before a run, so the last result stays and Run is off. An error in the SQL of the User, from the Pre-flight, is marked on its word and said in the bar at the foot of the query, with the User's line number, BigQuery's less the lines of the Source CTEs, and BigQuery's message after it. A field the SQL reads that its Source CTE does not choose offers to add it there. An error in a Source CTE, found by Data Hub, shows on the line of its Resource, unfolded, in one sentence with how to put it right, and in the bar. A run that fails at BigQuery anyway shows as today ([FR-SR-76](#fr-sr-76)).
 
@@ -1067,6 +1069,8 @@ An error is caught before a run, so the last result stays and Run is off. An err
 *Note of 2026-12-11: BigQuery's line numbers come back as the User's ([TR-SR-60](../technical/04-stacks-and-resources.md#tr-sr-60)), which the editor marks as before; offering to add a field and the error on the line of a Source CTE follow with the screen query-sources.*
 
 *Note of 2026-12-11: an error in a Source CTE now unfolds its line and shows there in one sentence, with a tag on the folded line, and in the bar. Offering to add a field the SQL reads waits on [OP-SR-29](#op-sr-29): as long as query works the fields out from the SQL, there is no field the line does not choose.*
+
+*Note of 2026-12-12: once the User chose the fields of a line ([DEC-SR-57](#dec-sr-57)), a field the SQL reads that the line does not choose is named by the Pre-flight with its place on the lines of the User ([TR-SR-68](../technical/04-stacks-and-resources.md#tr-sr-68)): the editor marks its word, the bar says "Line 2: opted_in is not among the fields of Credit lead funnel." with Add it to its line and BigQuery's words small after it, and the reason a Run did not run offers it too. Add it to its line asks it in the most open form the User gets; a field not cleared for them is said without it. The word BigQuery refuses is now marked in the editor for every error it places on the lines of the User.*
 
 <a id="fr-sr-87"></a>
 ### FR-SR-87 · A result of before shows only to whoever could run that run now

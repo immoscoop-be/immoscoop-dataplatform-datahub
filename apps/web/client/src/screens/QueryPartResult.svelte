@@ -102,7 +102,14 @@
             {#each why.notes as note (note)}<p>{note}</p>{/each}
             {#if why.at}
               {@const at = why.at}
-              <p><Button variant="outline" onclick={() => part.goTo(at.line, at.column)}><Icon name="arrow-bend-up-left-fill" />{t('query.stopped.goTo', { line: at.line })}</Button></p>
+              {@const unchosen = editable ? stopped.preflight.problems.find((problem) => problem.kind === 'notChosen' && part.addable(problem.source, problem.field)) : undefined}
+              <p class="fixes">
+                <Button variant="outline" onclick={() => part.goTo(at.line, at.column)}><Icon name="arrow-bend-up-left-fill" />{t('query.stopped.goTo', { line: at.line })}</Button>
+                {#if unchosen?.kind === 'notChosen'}
+                  <!-- A field the SQL reads that the line of its Resource does not choose, added in one click (FR-SR-86). -->
+                  <Button variant="outline" onclick={() => void part.addToLine(unchosen.source, unchosen.field)}><Icon name="plus" />{t('query.addToLine')}</Button>
+                {/if}
+              </p>
             {/if}
             {#if waits}
               <!-- Where the bar of Run is not in view, the reason holds Approve and run: the click is the approval (DEC-UX-421). -->
@@ -200,6 +207,7 @@
   .reason > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   .reason p { margin: 0; }
   .reason b { font-weight: var(--weight-medium); }
+  .reason .fixes { display: flex; flex-wrap: wrap; gap: 8px; }
   .reason.urgent { background: color-mix(in srgb, var(--signal-urgent) 11%, var(--surface-solid)); }
   .reason.urgent > :global(.icon) { color: var(--signal-urgent); }
   .reason.caution { background: color-mix(in srgb, var(--signal-warn) 13%, var(--surface-solid)); }

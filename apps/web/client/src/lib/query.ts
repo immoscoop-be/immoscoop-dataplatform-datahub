@@ -427,7 +427,9 @@ export type Problem =
       started: boolean;
     }
   /** A CTE of its SQL named as one of its Source CTEs. */
-  | { kind: 'sourceName'; name: string };
+  | { kind: 'sourceName'; name: string }
+  /** A field its SQL reads that the line of its Resource does not choose: where it stands, and BigQuery's words (FR-SR-86, DEC-SR-57). */
+  | { kind: 'notChosen'; resource: { id: string; displayName: string }; source: string; field: string; line: number | null; start: number | null; end: number | null; message: string };
 
 export interface Warning {
   kind: 'noPartitionFilter';

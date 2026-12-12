@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { GrantForm } from '@datahub/contracts/clearance';
   import type { Condition } from '@datahub/contracts/row-filter';
-  import type { AskProblem, SourceAsk } from '@datahub/contracts/source-cte';
+  import type { AskProblem, FieldAsk, SourceAsk } from '@datahub/contracts/source-cte';
   import RowFilter from '@datahub/ui/components/RowFilter.svelte';
   import RowFilterSentence from '@datahub/ui/components/RowFilterSentence.svelte';
   import type { At } from '@datahub/ui/components/SqlEditor.svelte';
@@ -9,15 +9,17 @@
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
   import type { QueryResource } from '../lib/query.js';
-  import { fieldLines, formChoices, formSaid, onlyTotals, type ResourceSource, summaryOf, totalsLine } from '../lib/sources.js';
+  import { fieldChoices, fieldLines, formChoices, formSaid, onlyTotals, type ResourceSource, summaryOf, totalsLine, withTicked } from '../lib/sources.js';
+  import SourceFields from './SourceFields.svelte';
   import SourceForm from './SourceForm.svelte';
 
   /**
    * The line of one Resource at the top of the SQL (DEC-UX-443): the table in the gutter where a line number stands,
    * the fold arrow as a CTE has it, then its name, the name the SQL reads it by and in quiet words what it reads, with a
    * tag only for what decides who can run it. Unfolded, a slim list: its Fields as words, a personal one with its form
-   * (DEC-UX-444), its Filter as the Row filter (DEC-UX-445), and its Aggregate (DEC-UX-448). An error in it unfolds it
-   * and is said in one sentence (DEC-UX-447). What the User gets of it is worked out here from their own Sight.
+   * (DEC-UX-444) and the word field to tick or untick every field, its Filter as the Row filter (DEC-UX-445), and its
+   * Aggregate (DEC-UX-448). An error in it unfolds it and is said in one sentence (DEC-UX-447). What the User gets of it
+   * is worked out here from their own Sight.
    */
   let {
     ask,
@@ -32,6 +34,7 @@
     ontoggle,
     onremove,
     onform,
+    onfields,
     onrows,
     onexplain,
   }: {
@@ -49,6 +52,8 @@
     ontoggle: () => void;
     onremove: () => void;
     onform: (field: string, form: GrantForm) => void;
+    /** Its fields as the User ticks them, or leaves one out: from then on their choice (FR-SR-80, DEC-SR-57). */
+    onfields: (fields: FieldAsk[]) => void;
     onrows: (rows: Condition[]) => void;
     /** Shows the details of a field on a hover (DEC-UX-450); null hides them. */
     onexplain: (field: string | null, at?: At) => void;
@@ -96,6 +101,12 @@
     }, 700);
     return () => clearTimeout(timer);
   });
+
+  /** Ticks or unticks a field, or leaves a personal one out (FR-SR-80); the last field stays. */
+  function tickField(field: string, on: boolean): void {
+    const next = source ? withTicked(ask, source, field, on) : null;
+    if (next) onfields(next);
+  }
 
   /** The details of a field on a hover, under its word (DEC-UX-450). */
   function hover(event: MouseEvent | FocusEvent, field: string): void {
@@ -177,7 +188,14 @@
               {#if one.personal}
                 {@const before = lowered(one.field)}
                 <span class="pd"
-                  ><Icon name="fingerprint-simple" />{@render word(one.field)}<SourceForm line={one} choices={formChoices(one, source)} readonly={!editable} onchoose={(form) => onform(one.field, form)} />{#if before && before !== one.asked}<span
+                  ><Icon name="fingerprint-simple" />{@render word(one.field)}<SourceForm
+                    line={one}
+                    choices={formChoices(one, source)}
+                    readonly={!editable}
+                    onchoose={(form) => onform(one.field, form)}
+                    onleave={editable ? () => tickField(one.field, false) : undefined}
+                    leaveOff={lines.length <= 1 ? t('query.source.fields.last') : null}
+                  />{#if before && before !== one.asked}<span
                       class="lowered">{t('query.source.lowered', { form: formSaid(before) })}</span
                     >{/if}</span
                 >
@@ -185,6 +203,7 @@
                 {@render word(one.field)}
               {/if}
             {/each}
+            {#if editable}<SourceFields {name} choices={fieldChoices(ask, source)} ontick={tickField} />{/if}
           </div>
         {/if}
         <span class="l">{t('query.source.filter')}</span>

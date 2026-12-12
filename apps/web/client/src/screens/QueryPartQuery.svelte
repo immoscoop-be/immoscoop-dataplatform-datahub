@@ -203,6 +203,7 @@
                   ontoggle={() => (part.unfolded = { ...part.unfolded, [ask.name]: !(part.unfolded[ask.name] ?? false) })}
                   onremove={() => (part.newSet = { mode: 'remove', resource: ask.resource })}
                   onform={(field, form) => void part.lower(ask.name, field, form)}
+                  onfields={(fields) => void part.chooseFields(ask.name, fields)}
                   onrows={(rows) => void part.changeSources(withRows(part.sources ?? [], ask.name, rows))}
                   onexplain={(field, at) => explainField(ask.resource, field, at)}
                 />
@@ -277,6 +278,12 @@
           {:else if note.kind === 'undefinedParameter'}
             {@const entry = part.missing.find((candidate) => candidate.name === note.name)}
             {#if entry}<button type="button" class="text-link" onclick={() => part.openParameter(null, entry)}>{t('query.defineIt')}</button>{/if}
+          {:else if note.kind === 'notChosen'}
+            <!-- A field the SQL reads that the line of its Resource does not choose: in one click, then BigQuery's words (FR-SR-86, DEC-UX-447). -->
+            {#if part.addable(note.source, note.field)}
+              <button type="button" class="text-link" onclick={() => void part.addToLine(note.source, note.field)}>{t('query.addToLine')}</button>
+            {/if}
+            <span class="bq" title={note.line === null ? undefined : t('query.bigquerySays', { line: note.line })}>{note.message}</span>
           {/if}
         {/snippet}
         <!-- One line of a fixed height: the Pre-flight, or what stops the query; the one fades out a
@@ -491,6 +498,7 @@
   .fault { flex-wrap: nowrap; gap: 6px; font-size: var(--text-small); color: var(--signal-warn); }
   .fault .said { min-width: 0; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .fault .more { flex: none; font-size: var(--text-meta); color: var(--text-muted); }
+  .fault .bq { min-width: 0; margin-left: 6px; font: 11.5px var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .text-link { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .text-link:focus-visible { outline: 2px solid var(--text-secondary); }
   .waiting { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); }

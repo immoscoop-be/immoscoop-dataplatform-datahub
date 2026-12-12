@@ -1,7 +1,7 @@
 import type { Condition } from '@datahub/contracts/row-filter';
 import type { SourceAsk } from '@datahub/contracts/source-cte';
 import { describe, expect, it } from 'vitest';
-import { fieldLines, formChoices, isPersonalField, loweringOf, onlyTotals, type ResourceSource, summaryOf, withForm, withRows } from './sources.js';
+import { fieldChoices, fieldLines, formChoices, isPersonalField, loweringOf, onlyTotals, type ResourceSource, summaryOf, withFields, withForm, withRows, withTicked } from './sources.js';
 
 // Credit lead funnel, as a seller in Flanders sees it. Placeholder names only.
 const FLANDERS: Condition = { field: 'region', operator: 'eq', values: ['Flanders'] };
@@ -99,5 +99,54 @@ describe('the line of a Resource in a query (FR-SR-79, FR-SR-80)', () => {
       totals: [{ rows: [], k: 5, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'count' as const }], filterOn: [], by: 'credit-leads.marketing' }],
     };
     expect(onlyTotals(counting)).toBe(true);
+  });
+});
+
+describe('the fields of a line, as its User chooses them (FR-SR-80, DEC-SR-57)', () => {
+  // A seller in Flanders: region blocked by a ceiling, opted_in given on the leads in Flanders only, notes given by none.
+  const more: ResourceSource = {
+    ...funnel,
+    fields: [...funnel.fields, { name: 'opted_in', type: 'BOOL' }, { name: 'notes', type: 'STRING' }],
+    sight: {
+      ...funnel.sight,
+      fields: [
+        ...funnel.sight.fields.map((field) =>
+          field.field === 'region' ? { ...field, rules: [...field.rules, { kind: 'ceiling' as const, rows: [], form: 'none' as const, by: 'credit-leads.externals' }] } : field,
+        ),
+        { field: 'opted_in', classification: 'common', rules: [{ kind: 'grant', rows: [FLANDERS], form: 'view', by: 'credit-leads.sales-be' }] },
+        { field: 'notes', classification: 'common', rules: [] },
+      ],
+    },
+  };
+
+  it('offers every field of the Resource, a field not cleared greyed with why', () => {
+    expect(fieldChoices(ask('masked'), more)).toEqual([
+      { field: 'lead_id', personal: false, ticked: true, form: 'view', notCleared: null },
+      { field: 'region', personal: false, ticked: false, form: null, notCleared: { why: 'blocked', by: 'credit-leads.externals' } },
+      { field: 'customer_email', personal: true, ticked: true, form: 'masked', notCleared: null },
+      { field: 'opted_in', personal: false, ticked: false, form: null, notCleared: { why: 'someRows' } },
+      { field: 'notes', personal: false, ticked: false, form: null, notCleared: { why: 'none' } },
+    ]);
+    // Filtered on Flanders, opted_in is cleared on every row the line reads.
+    expect(fieldChoices(ask('masked', [FLANDERS]), more)[3]).toMatchObject({ field: 'opted_in', form: 'view', notCleared: null });
+  });
+
+  it('ticks a field in the most open form, in the order of the Resource, and keeps the last one', () => {
+    const one: SourceAsk = { ...ask('masked'), fields: [{ field: 'customer_email', form: 'masked' }] };
+    expect(withTicked(one, more, 'lead_id', true)).toEqual([
+      { field: 'lead_id', form: 'view' },
+      { field: 'customer_email', form: 'masked' },
+    ]);
+    expect(withTicked(one, more, 'notes', true)).toBeNull();
+    expect(withTicked(one, more, 'customer_email', false)).toBeNull();
+    expect(withTicked(ask('masked'), more, 'lead_id', false)).toEqual([{ field: 'customer_email', form: 'masked' }]);
+  });
+
+  it('keeps the fields of one line as chosen from then on, leaving the rest', () => {
+    const other: SourceAsk = { name: 'other', resource: 'r-other', rows: [], fields: [{ field: 'x', form: 'view' }] };
+    expect(withFields([ask('masked'), other], 'credit_lead_funnel', [{ field: 'lead_id', form: 'view' }])).toEqual([
+      { ...ask('masked'), fields: [{ field: 'lead_id', form: 'view' }], chosen: true },
+      other,
+    ]);
   });
 });

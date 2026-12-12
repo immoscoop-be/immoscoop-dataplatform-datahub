@@ -17,14 +17,18 @@ const FIELDS = ['lead_id', 'region', 'customer_email', 'opted_in'];
 const grant = (by: string) => ({ kind: 'grant' as const, rows: [], form: 'view' as const, by });
 const ceiling = (by: string) => ({ kind: 'ceiling' as const, rows: [], form: 'masked' as const, by });
 
-/** What a User gets of Credit lead funnel: every field, the personal one as is, or at most masked under a ceiling. */
-function sourceOf(capped: boolean): ResourceSource {
+/**
+ * What a User gets of Credit lead funnel: every field, the personal one as is, or at most masked under a ceiling; a field
+ * not cleared for them has no grant.
+ */
+function sourceOf(capped: boolean, uncleared: string | null = null): ResourceSource {
   const sight: Sight = {
     resource: 'r1',
     fields: FIELDS.map((field) => ({
       field,
       classification: field === 'customer_email' ? 'personal-data' : 'common',
-      rules: field === 'customer_email' && capped ? [grant('credit-leads.sales-be'), ceiling('credit-leads.externals')] : [grant('credit-leads.sales-be')],
+      rules:
+        field === uncleared ? [] : field === 'customer_email' && capped ? [grant('credit-leads.sales-be'), ceiling('credit-leads.externals')] : [grant('credit-leads.sales-be')],
     })),
     totals: [],
   };
@@ -56,13 +60,14 @@ const ASK: SourceAsk = {
 };
 const RESOURCE = { visible: true, id: 'r1', displayName: 'Credit lead funnel', collectionId: 'c1', level: 4 } as QueryResource;
 
-function show(props: { capped?: boolean; open?: boolean; editable?: boolean }) {
+function show(props: { capped?: boolean; open?: boolean; editable?: boolean; ask?: SourceAsk; uncleared?: string }) {
   const onform = vi.fn();
   const onrows = vi.fn();
+  const onfields = vi.fn();
   render(SourceLine, {
-    ask: ASK,
+    ask: props.ask ?? ASK,
     resource: RESOURCE,
-    source: sourceOf(props.capped ?? false),
+    source: sourceOf(props.capped ?? false, props.uncleared ?? null),
     collection: 'Credit leads',
     open: props.open ?? false,
     editable: props.editable ?? true,
@@ -71,10 +76,11 @@ function show(props: { capped?: boolean; open?: boolean; editable?: boolean }) {
     ontoggle: vi.fn(),
     onremove: vi.fn(),
     onform,
+    onfields,
     onrows,
     onexplain: vi.fn(),
   });
-  return { onform, onrows };
+  return { onform, onrows, onfields };
 }
 
 describe('the line of a Resource at the top of the SQL (DEC-UX-443)', () => {
@@ -117,5 +123,57 @@ describe('the line of a Resource at the top of the SQL (DEC-UX-443)', () => {
     show({ open: true, editable: false });
     expect(screen.queryByRole('button', { name: 'The form of customer_email: as is' })).toBeNull();
     expect(document.body.textContent).toContain('Flanders');
+  });
+
+  it('opens every field offered to tick or untick, one not cleared greyed with why, a tick in the most open form (FR-SR-80, DEC-SR-57)', async () => {
+    const ask = { ...ASK, fields: [{ field: 'lead_id', form: 'view' as const }, { field: 'customer_email', form: 'masked' as const }] };
+    const { onfields } = show({ open: true, ask, uncleared: 'opted_in' });
+    await fireEvent.click(screen.getByRole('button', { name: 'The fields of Credit lead funnel: tick or untick' }));
+    const items = screen.getAllByRole('menuitemcheckbox');
+    expect(items.map((item) => [item.textContent?.trim().split(/\s+/)[0], item.getAttribute('aria-checked')])).toEqual([
+      ['lead_id', 'true'],
+      ['region', 'false'],
+      ['customer_email', 'true'],
+      ['opted_in', 'false'],
+    ]);
+    const greyed = screen.getByRole('menuitemcheckbox', { name: /opted_in/ });
+    expect(greyed.getAttribute('aria-disabled')).toBe('true');
+    expect(greyed.textContent).toContain('none of your Clearances gives it');
+    await fireEvent.click(greyed);
+    expect(onfields).not.toHaveBeenCalled();
+    // Ticked, a field comes in the order of its Resource; unticked, it is left out.
+    await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /region/ }));
+    expect(onfields).toHaveBeenLastCalledWith([
+      { field: 'lead_id', form: 'view' },
+      { field: 'region', form: 'view' },
+      { field: 'customer_email', form: 'masked' },
+    ]);
+    await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /lead_id/ }));
+    expect(onfields).toHaveBeenLastCalledWith([{ field: 'customer_email', form: 'masked' }]);
+  });
+
+  it('leaves a personal field out from the list of its form, but never the last field of the line', async () => {
+    const { onfields } = show({ open: true });
+    await fireEvent.click(screen.getByRole('button', { name: 'The form of customer_email: as is' }));
+    await fireEvent.click(screen.getByRole('menuitem', { name: 'Leave it out' }));
+    expect(onfields).toHaveBeenCalledWith([
+      { field: 'lead_id', form: 'view' },
+      { field: 'region', form: 'view' },
+    ]);
+  });
+
+  it('keeps the last field of a line', async () => {
+    const { onfields } = show({ open: true, ask: { ...ASK, fields: [{ field: 'customer_email', form: 'view' }] } });
+    await fireEvent.click(screen.getByRole('button', { name: 'The form of customer_email: as is' }));
+    const leave = screen.getByRole('menuitem', { name: 'Leave it out' });
+    expect(leave.getAttribute('aria-disabled')).toBe('true');
+    expect(leave.getAttribute('title')).toBe('A line reads at least one field.');
+    await fireEvent.click(leave);
+    expect(onfields).not.toHaveBeenCalled();
+  });
+
+  it('offers no ticking to who may not change the query', () => {
+    show({ open: true, editable: false });
+    expect(screen.queryByRole('button', { name: 'The fields of Credit lead funnel: tick or untick' })).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ import { PROBE_TEXTS } from './eda.js';
 import { clock, when as whenIn } from './moment.js';
 import { dayOf, describe, formatDay, isFunction, kindOf, lineOf, namesOf } from './parameters.js';
 import type { Missing as Lost, Page, Parameter, ParameterKind, Preflight, Problem, Query, QueryClient, Run, Warning } from './query.js';
-import { type ResourceSource, withForm } from './sources.js';
+import { clearedForm, type ResourceSource, withFields, withForm, withTicked } from './sources.js';
 
 /**
  * The query and its result (DEC-UX-421): one part, shared by the Query page and the query sheet. The query: its
@@ -92,11 +92,21 @@ function placeOf(problem: Problem, text: string): { line: number; column: number
     const at = /\[(\d+):(\d+)\]\s*$/.exec(problem.message);
     return at ? { line: Number(at[1]), column: Number(at[2]) } : null;
   }
-  if ((problem.kind === 'outside' || problem.kind === 'unknown' || problem.kind === 'undefinedParameter') && problem.start !== null) {
+  if ((problem.kind === 'outside' || problem.kind === 'unknown' || problem.kind === 'undefinedParameter' || problem.kind === 'notChosen') && problem.start !== null) {
     const before = text.slice(0, problem.start);
     return { line: before.split('\n').length, column: problem.start - before.lastIndexOf('\n') };
   }
   return null;
+}
+
+/** The word at a line and column of the SQL, as BigQuery places an error: a name, plain or between backticks; null where none starts there. */
+export function wordAt(text: string, place: { line: number; column: number } | null): { from: number; to: number } | null {
+  if (!place) return null;
+  const lines = text.split('\n');
+  if (place.line < 1 || place.line > lines.length) return null;
+  const from = lines.slice(0, place.line - 1).reduce((sum, line) => sum + line.length + 1, 0) + place.column - 1;
+  const word = /^(?:[A-Za-z_][A-Za-z0-9_]*|`[^`\n]+`)/.exec(text.slice(from, from + 310));
+  return word ? { from, to: from + word[0].length } : null;
 }
 
 /** Each problem once: an @name is named once, however often it is in the SQL. */
@@ -273,6 +283,16 @@ export class QueryPart {
         return [{ from: problem.start, to: problem.end, message: this.said(problem), kind: 'outside' }];
       }
       if (problem.kind === 'undefinedParameter') return [{ from: problem.start, to: problem.end, message: t('query.problem.undefinedParameter', { name: problem.name }), kind: 'undefined' }];
+      // A field the line of its Resource does not choose, marked on its word (FR-SR-86).
+      if (problem.kind === 'notChosen' && problem.start !== null && problem.end !== null) return [{ from: problem.start, to: problem.end, message: `${this.said(problem)} ${problem.message}` }];
+      // What BigQuery refused, on the word at its place on the lines of the User (FR-SR-86, TR-SR-60).
+      if (problem.kind === 'invalid') {
+        const word = wordAt(this.sql, placeOf(problem, this.sql));
+        // Where BigQuery names the name it did not find, only that name is marked.
+        const named = /(?:Unrecognized name:|Name) (\w+)/.exec(problem.message)?.[1];
+        if (!word || (named && this.sql.slice(word.from, word.to).replaceAll('`', '').toLowerCase() !== named.toLowerCase())) return [];
+        return [{ ...word, message: this.said(problem) }];
+      }
       return [];
     }),
   );
@@ -550,6 +570,27 @@ export class QueryPart {
     const key = `${source}.${field}`;
     if (kept && was && was !== form) this.lowered = { ...this.lowered, [key]: this.lowered[key] ?? was };
     return kept;
+  };
+
+  /**
+   * Keeps the fields of a Source CTE as its User chose them on the line of its Resource (FR-SR-80): from then on they
+   * are theirs, and no longer follow the SQL (DEC-SR-57).
+   */
+  chooseFields = (source: string, fields: SourceAsk['fields']): Promise<boolean> => this.changeSources(withFields(this.sources ?? [], source, fields));
+
+  /** Whether a field the SQL reads can be added to the line of its Resource: it is cleared for the User (FR-SR-86). */
+  addable(source: string, field: string): boolean {
+    const ask = this.sources?.find((one) => one.name === source);
+    const facts = ask ? this.sourceFacts[ask.resource] : null;
+    return !!ask && !!facts && clearedForm(ask, facts, field) !== null;
+  }
+
+  /** Add it to its line: a field the SQL reads that the line of its Resource does not choose, in one click (FR-SR-86, DEC-SR-57). */
+  addToLine = async (source: string, field: string): Promise<boolean> => {
+    const ask = this.sources?.find((one) => one.name === source);
+    const facts = ask ? this.sourceFacts[ask.resource] : null;
+    const fields = ask && facts ? withTicked(ask, facts, field, true) : null;
+    return fields ? this.chooseFields(source, fields) : false;
   };
 
   /** Changes its Resources in it: "Just add" or "Just take it out" (DEC-UX-287, DEC-UX-289). */
@@ -909,7 +950,7 @@ export class QueryPart {
   whyStopped(of: { preflight: Preflight; sql: string }): Stopped {
     const { preflight: checked, sql: text } = of;
     if (!checked.runnable) {
-      const invalid = checked.problems.find((problem) => problem.kind === 'invalid');
+      const invalid = checked.problems.find((problem) => problem.kind === 'invalid' || problem.kind === 'notChosen');
       const at = checked.problems.map((problem) => placeOf(problem, text)).find((place) => place !== null) ?? null;
       return {
         urgent: true,
@@ -969,6 +1010,10 @@ export class QueryPart {
         return t('query.problem.key', { name: problem.name, source: problem.source });
       case 'sourceName':
         return t('query.problem.sourceName', { name: problem.name });
+      case 'notChosen':
+        return problem.line === null
+          ? t('query.problem.notChosen', { field: problem.field, name: problem.resource.displayName })
+          : t('query.problem.notChosen.line', { line: problem.line, field: problem.field, name: problem.resource.displayName });
       case 'clearance':
         if (problem.reason === 'totals') return t('query.problem.clearance.totals', { source: problem.source, name: problem.resource.displayName });
         if (problem.reason === 'name') return t('query.problem.clearance.name', { source: problem.source, field: problem.field ?? '' });

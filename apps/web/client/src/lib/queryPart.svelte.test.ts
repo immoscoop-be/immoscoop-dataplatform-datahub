@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TEXTS } from '../texts/index.js';
 import type { SourceAsk } from '@datahub/contracts/source-cte';
 import type { Page, Preflight, Query, QueryClient, Run, RunOutcome } from './query.js';
-import { type Pane, QueryPart } from './queryPart.svelte.js';
+import { type Pane, QueryPart, wordAt } from './queryPart.svelte.js';
 
 beforeAll(() => {
   addTexts(TEXTS);
@@ -73,7 +73,7 @@ let stop: (() => void) | undefined;
 afterEach(() => stop?.());
 
 /** The part, made as a page or a sheet makes it, its effects run. */
-function make(client: ReturnType<typeof serve>, history = false) {
+function make(client: object, history = false) {
   const onran = vi.fn();
   const reveal = vi.fn<(pane: Pane) => void>();
   let part!: QueryPart;
@@ -168,6 +168,58 @@ describe('the query and its result, one part of the Query page and the query she
     expect(part.lowered).toEqual({ 'leads.customer_email': 'view' });
     flushSync();
     await vi.waitFor(() => expect(client.check.mock.calls.length).toBeGreaterThan(checks));
+  });
+
+  it('adds a field the SQL reads that the line of its Resource does not choose, in one click, the choice still the User\'s (FR-SR-86, DEC-SR-57)', async () => {
+    const sources: SourceAsk[] = [{ name: 'leads', resource: 'r1', rows: [], fields: [{ field: 'lead_source', form: 'view' }], chosen: true }];
+    const problem = { kind: 'notChosen' as const, resource: { id: 'r1', displayName: 'Leads' }, source: 'leads', field: 'customer_email', line: 1, start: 20, end: 34, message: 'Unrecognized name: customer_email' };
+    const client = {
+      ...serve([], { preflight: { ...FREE, runnable: false, range: null, problems: [problem] } }),
+      get: vi.fn(async () => ({ ...structuredClone(QUERY), sources })),
+      changeSources: vi.fn(async (_id: string, next: readonly SourceAsk[]) => [...next]),
+    };
+    const { part } = make(client);
+    await part.ready();
+    await vi.waitFor(() => expect(part.fault).toEqual([problem]));
+    // The bar says it with the line of the User, and the editor marks its word (FR-SR-86).
+    expect(part.said(problem)).toBe('Line 1: customer_email is not among the fields of Leads.');
+    expect(part.marks).toEqual([{ from: 20, to: 34, message: 'Line 1: customer_email is not among the fields of Leads. Unrecognized name: customer_email' }]);
+    // Only a field cleared for the User is offered: what they get is read once.
+    expect(part.addable('leads', 'customer_email')).toBe(false);
+    part.sourceFacts = {
+      r1: {
+        resource: 'r1', key: 'leads', fullName: 'p.d.leads', collectionId: 'c1', started: true,
+        fields: [{ name: 'customer_email', type: 'STRING' }, { name: 'lead_source', type: 'STRING' }],
+        sight: { resource: 'r1', fields: ['customer_email', 'lead_source'].map((field) => ({ field, classification: field === 'customer_email' ? 'personal-data' : 'common', rules: [{ kind: 'grant' as const, rows: [], form: field === 'customer_email' ? ('masked' as const) : ('view' as const), by: 'leads.sales' }] })), totals: [] },
+        hidden: [],
+        classifications: [],
+      },
+    };
+    expect(part.addable('leads', 'customer_email')).toBe(true);
+    expect(await part.addToLine('leads', 'customer_email')).toBe(true);
+    // In the most open form the User gets, in the order of its Resource, and still their choice.
+    expect(client.changeSources).toHaveBeenCalledWith('q1', [{ ...sources[0], fields: [{ field: 'customer_email', form: 'masked' }, { field: 'lead_source', form: 'view' }], chosen: true }]);
+  });
+
+  it('marks the word BigQuery refused, at its place on the lines of the User (FR-SR-86)', async () => {
+    const sql = 'select week_start, week_end\nfrom weekly';
+    // BigQuery places the name it does not find on the lines of the User, as query gives them back (TR-SR-60).
+    const placed = (text: string) => {
+      const before = text.slice(0, text.indexOf('week_end')).split('\n');
+      return `Unrecognized name: week_end at [${before.length}:${(before.at(-1)?.length ?? 0) + 1}]`;
+    };
+    const client = {
+      ...serve([]),
+      get: vi.fn(async () => ({ ...structuredClone(QUERY), sql })),
+      check: vi.fn(async (_id: string, text: string) => ({ preflight: { ...FREE, runnable: false, range: null, problems: [{ kind: 'invalid' as const, message: placed(text) }] }, broken: null })),
+    };
+    const { part } = make(client);
+    await part.ready();
+    await vi.waitFor(() => expect(part.fault).toHaveLength(1));
+    const at = part.sql.indexOf('week_end');
+    expect(part.marks).toEqual([{ from: at, to: at + 8, message: `BigQuery: ${placed(part.sql)}` }]);
+    expect(wordAt(sql, { line: 2, column: 1 })).toEqual({ from: sql.indexOf('from'), to: sql.indexOf('from') + 4 });
+    expect(wordAt(sql, { line: 9, column: 1 })).toBeNull();
   });
 
   it('keeps the Source CTEs as they were when they could not be kept, and says so', async () => {

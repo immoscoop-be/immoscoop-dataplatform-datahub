@@ -1,6 +1,6 @@
 import { type Form, FORMS, type GrantForm, PERSONAL_DATA, type Seen, type Sight, type TotalsSight } from '@datahub/contracts/clearance';
 import type { FilterField } from '@datahub/contracts/row-filter';
-import { type AskProblem, checkAsk, type ClassificationLook, formOnEveryRow, type SourceAsk } from '@datahub/contracts/source-cte';
+import { type AskProblem, checkAsk, type ClassificationLook, type FieldAsk, formOnEveryRow, type SourceAsk } from '@datahub/contracts/source-cte';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
 import { MASK_EXAMPLES } from './clearance.js';
 
@@ -102,6 +102,75 @@ export const mostOpen = (line: FieldLine): GrantForm | null => (isGrant(line.get
 /** The Source CTEs with one field of one of them asked in another form, as lowering it does (DEC-SR-53). */
 export function withForm(sources: readonly SourceAsk[], name: string, field: string, form: GrantForm): SourceAsk[] {
   return sources.map((ask) => (ask.name === name ? { ...ask, fields: ask.fields.map((one) => (one.field === field ? { ...one, form } : one)) } : ask));
+}
+
+/** Why a field offered to the User is not cleared for them on the rows a line reads (FR-SR-80). */
+export type NotCleared =
+  /** No Clearance of theirs gives it. */
+  | { why: 'none' }
+  /** A Clearance blocks it for them; they may know which. */
+  | { why: 'blocked'; by: string }
+  /** A Clearance gives it on some of the rows the line reads, not on all of them. */
+  | { why: 'someRows' };
+
+/** One field of a Resource in the list that opens from the word field (DEC-UX-444): ticked or not, and cleared or not. */
+export interface FieldChoice {
+  field: string;
+  personal: boolean;
+  ticked: boolean;
+  /** The form a tick asks: the most open the User gets on every row the line reads; null when it is not cleared for them. */
+  form: GrantForm | null;
+  /** Why it is greyed: not cleared for the User; null when it is. */
+  notCleared: NotCleared | null;
+}
+
+/** The most open form the User may ask of a field on the rows a line reads; null when the field is not cleared for them. */
+export function clearedForm(ask: SourceAsk, source: ResourceSource, field: string): GrantForm | null {
+  const sight = source.sight.fields.find((one) => one.field === field);
+  if (!sight) return null;
+  const gets = formOnEveryRow(sight, ask.rows, source.sight).form;
+  return isGrant(gets) ? gets : null;
+}
+
+/**
+ * Every field the User is offered of a Resource, in its order, as the word field opens them to tick or untick
+ * (DEC-UX-444, FR-SR-80): a field Not Offered is not there; one not cleared for them is there, greyed with why.
+ */
+export function fieldChoices(ask: SourceAsk, source: ResourceSource): FieldChoice[] {
+  const ticked = new Set(ask.fields.map((one) => one.field));
+  return source.fields.map(({ name }) => {
+    const form = clearedForm(ask, source, name);
+    const sight = source.sight.fields.find((one) => one.field === name);
+    let notCleared: NotCleared | null = null;
+    if (form === null) {
+      const seen = sight ? formOnEveryRow(sight, ask.rows, source.sight) : null;
+      if (!sight || !sight.rules.some((rule) => rule.kind === 'grant')) notCleared = { why: 'none' };
+      else if (seen?.by) notCleared = { why: 'blocked', by: seen.by };
+      else notCleared = { why: 'someRows' };
+    }
+    return { field: name, personal: isPersonalField(source, name), ticked: ticked.has(name), form, notCleared };
+  });
+}
+
+/**
+ * The fields of a line with one ticked or unticked (FR-SR-80, DEC-SR-57): ticked, in the most open form the User gets,
+ * in the order of its Resource; unticked, left out. Null where it cannot: a field not cleared for them, or the last one,
+ * as a line reads at least one field.
+ */
+export function withTicked(ask: SourceAsk, source: ResourceSource, field: string, on: boolean): FieldAsk[] | null {
+  const has = ask.fields.some((one) => one.field === field);
+  if (!on) return has && ask.fields.length > 1 ? ask.fields.filter((one) => one.field !== field) : null;
+  if (has) return null;
+  const form = clearedForm(ask, source, field);
+  if (form === null) return null;
+  const order = source.fields.map((one) => one.name);
+  const at = (name: string) => (order.includes(name) ? order.indexOf(name) : order.length);
+  return [...ask.fields, { field, form }].toSorted((a, b) => at(a.field) - at(b.field));
+}
+
+/** The Source CTEs with the fields of one of them as its User chose them: kept as they are from now on (DEC-SR-57). */
+export function withFields(sources: readonly SourceAsk[], name: string, fields: readonly FieldAsk[]): SourceAsk[] {
+  return sources.map((ask) => (ask.name === name ? { ...ask, fields: [...fields], chosen: true as const } : ask));
 }
 
 /** The Source CTEs with the Filter of one of them changed (FR-SR-81). */
