@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ServiceCallerVerifier } from '@datahub/auth';
-import { can, permissionValue, type Permissions } from '@datahub/contracts';
+import { can, DATA_TEAM_PERMISSION, permissionValue, type Permissions } from '@datahub/contracts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Kysely, sql, type SqlBool } from 'kysely';
 import type { IdentityDatabase } from './database.js';
@@ -369,16 +369,20 @@ export async function groupRoutes(app: FastifyInstance, options: GroupRouteOptio
     if (error instanceof GroupError) return reply.code(error.status).send({ error: error.code, message: error.message, ...error.extra });
     throw error;
   };
+  // Every Group: who changes every Group, who may give a Collection to any Group (FR-CO-35), and the Data Team, for whom
+  // Runnable by works out every Group (DEC-UX-462).
   const anyGroup = (permissions: Permissions) =>
-    can(permissions, 'groups.all.manage') || (can(permissions, 'collections.make') && permissionValue(permissions, 'collections.make', 'ownerUnit') === 'any');
+    can(permissions, 'groups.all.manage') ||
+    can(permissions, DATA_TEAM_PERMISSION) ||
+    (can(permissions, 'collections.make') && permissionValue(permissions, 'collections.make', 'ownerUnit') === 'any');
 
   // The Groups the User is in or manages; catalogue asks it too, to check the Owner Unit chosen (TR-CO-03).
   app.get('/me/groups', async (request) => ({ groups: await groups.list(viewerOf(request)) }));
 
-  // Every Group, for a Data Admin and for who may give a Collection to any Group (FR-CO-35).
+  // Every Group, for a Data Admin, the Data Team and who may give a Collection to any Group (FR-CO-35, DEC-UX-462).
   app.get<{ Querystring: { q?: string } }>('/groups', async (request, reply) => {
     if (!anyGroup(request.user!.permissions as Permissions)) {
-      return reply.code(403).send({ error: 'forbidden', message: 'Only who may change every group, or give a Collection to any group, sees every group.', permission: 'groups.all.manage' });
+      return reply.code(403).send({ error: 'forbidden', message: 'Only the Data Team, who may change every group, or give a Collection to any group, sees every group.', permission: 'groups.all.manage' });
     }
     const q = typeof request.query.q === 'string' ? request.query.q.trim().slice(0, 80) : undefined;
     return { groups: await groups.list(viewerOf(request), { every: true, ...(q ? { q } : {}) }) };

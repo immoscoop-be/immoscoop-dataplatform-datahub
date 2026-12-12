@@ -6,6 +6,7 @@ import { buildApp } from './app.js';
 import { createBigQuery } from './bigquery.js';
 import { createCatalogue } from './catalogue.js';
 import { hashKeyFrom } from './hash-key.js';
+import { createGroupOf } from './identity.js';
 import type { QueryDatabase } from './database.js';
 import { createBeneath } from './preflight.js';
 import { createRegistry } from './registry.js';
@@ -56,6 +57,8 @@ const app = await buildApp({
       exchanger: createExcelKeyExchanger({ identityUrl: required('DATAHUB_TOKEN_ISSUER'), idToken: metadataIdToken() }),
       verifier,
     },
+    // How the User stands to a Group, for Runnable by on a Group they manage, asked with their own token (DEC-UX-462).
+    groupOf: createGroupOf(required('DATAHUB_TOKEN_ISSUER')),
     hashKey: hashKeyFrom(
       () => readSecret(hashKeySecret, accessToken),
       (error) => app.log.warn({ err: error }, 'the key of the hashes of Clearance has no value yet: a Source CTE that hashes does not run'),

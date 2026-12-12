@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { TokenError } from '@datahub/auth';
 import { createTestIssuer } from '@datahub/auth/testing';
-import type { StartingGroup } from '@datahub/contracts';
+import { STARTING_GROUPS, type StartingGroup } from '@datahub/contracts';
 import { createDatabase, migrate, type Database } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { type Kysely, sql } from 'kysely';
@@ -148,6 +148,15 @@ describe.skipIf(!url)('Groups kept in Data Hub (FR-UM-12 to FR-UM-20, TR-UM-02)'
     expect((await (await as('jan'))('GET', '/groups')).statusCode).toBe(403);
     const every = (await (await as('dirk', 'admin'))('GET', '/groups?q=broker')).json().groups;
     expect(every.map((group: { name: string; mayChange: boolean }) => [group.name, group.mayChange])).toEqual([['Broker team', true]]);
+    // The Data Team sees every Group too, for Runnable by (DEC-UX-462), though it changes none it does not manage.
+    const permissions = structuredClone(STARTING_GROUPS.businessAnalyst.permissions);
+    permissions['resources.assign'] = { on: true, values: {} };
+    const assigner = `Bearer ${await issuer.sign({ sub: 'dirk', email: 'dirk@immoscoop.be', name: 'Dirk Vos', permissions })}`;
+    const seen = await app.inject({ method: 'GET', url: '/groups', headers: { authorization: assigner } });
+    expect(seen.json().groups.map((group: { name: string; mayChange: boolean }) => [group.name, group.mayChange])).toEqual([
+      ['Broker team', false],
+      ['Sales management', false],
+    ]);
   });
 
   it('shows a Group to any signed-in User, read-only to who does not manage it (FR-UM-18)', async () => {

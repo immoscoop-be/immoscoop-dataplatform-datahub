@@ -74,6 +74,45 @@ describe('Runnable by (FR-SR-84)', () => {
     expect(answer.lowering?.map((one) => `${one.field} ${one.form}`)).toEqual(['customer_email hashed']);
   });
 
+  it('lowers fields of two lines at once, each to the most closed form any member gets (DEC-UX-462)', () => {
+    const RESPONSE = 'r-response';
+    const answer = runnableBy(
+      [ask({ lead_id: 'view', customer_email: 'view' }), { name: 'lead_response_time', resource: RESPONSE, rows: [], fields: [{ field: 'customer_phone', form: 'view' }] }],
+      [LEADS, RESPONSE],
+      [
+        { name: 'Piet', sources: [{ started: true, sight: sight({ lead_id: 'view', customer_email: 'view' }) }, { started: true, sight: { ...sight({ customer_phone: 'view' }), resource: RESPONSE } }] },
+        { name: 'Kim', sources: [{ started: true, sight: sight({ lead_id: 'view', customer_email: 'masked' }) }, { started: true, sight: { ...sight({ customer_phone: 'hashed' }), resource: RESPONSE } }] },
+      ],
+      (id) => (id === RESPONSE ? 'Lead response time' : 'Credit lead funnel'),
+    );
+    expect(answer.lowering).toEqual([
+      { source: 'credit_lead_funnel', resource: { id: LEADS, displayName: 'Credit lead funnel' }, field: 'customer_email', form: 'masked' },
+      { source: 'lead_response_time', resource: { id: RESPONSE, displayName: 'Lead response time' }, field: 'customer_phone', form: 'hashed' },
+    ]);
+  });
+
+  it('says once that a member sees a Resource only in totals, and offers no lowering then (OP-UX-195)', () => {
+    const inTotals: Sight = {
+      resource: LEADS,
+      fields: ['lead_id', 'customer_email'].map((field) => ({ field, classification: 'personal-data', rules: [{ kind: 'ceiling' as const, rows: [], form: 'totals' as const, by: 'A Clearance' }] })),
+      totals: [{ rows: [], k: 5, groupBy: ['lead_id'], measures: [], filterOn: [], by: 'A Clearance' }],
+    };
+    const answer = runnableBy(
+      [ask({ lead_id: 'view', customer_email: 'view' })],
+      [LEADS],
+      [
+        { name: 'Kim', sources: [{ started: true, sight: sight({ lead_id: 'view', customer_email: 'masked' }) }] },
+        { name: 'Sofie', sources: [{ started: true, sight: inTotals }] },
+      ],
+      named,
+    );
+    expect(answer.cannot).toEqual([
+      { name: 'Kim', shortfalls: [{ source: 'credit_lead_funnel', resource: { id: LEADS, displayName: 'Credit lead funnel' }, reason: 'field', field: 'customer_email', asked: 'view', gets: 'masked' }] },
+      { name: 'Sofie', shortfalls: [{ source: 'credit_lead_funnel', resource: { id: LEADS, displayName: 'Credit lead funnel' }, reason: 'totals', field: null, asked: null, gets: 'totals' }] },
+    ]);
+    expect(answer.lowering).toBeNull();
+  });
+
   it('lets everyone run a query that reads no Source CTE', () => {
     expect(runnableBy([], [], [{ name: 'Piet', sources: [] }], named)).toEqual({ can: ['Piet'], cannot: [], lowering: null });
   });

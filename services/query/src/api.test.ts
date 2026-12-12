@@ -379,6 +379,9 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   let hashKey: string | null = 'a-test-key-of-hashes';
   /** What catalogue tells query of the members of a Group, for Runnable by (TR-SR-65); undefined for no such Group. */
   let runnersOf: (group: string, resources: readonly string[]) => GroupRunnersOf | undefined = () => undefined;
+  /** Who manages a Group without being in it, by `group token`, as identity tells it (DEC-UX-462); other Groups do not exist. */
+  const managers = new Set<string>();
+  const knownGroups = new Set([AN_UNIT, CREDIT_UNIT]);
   const catalogue: Catalogue = {
     async runners(group, resources) {
       return runnersOf(group, resources);
@@ -539,6 +542,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         },
         thresholds: { approve: 100_000_000, request: 1_000_000_000 },
         hashKey: async () => hashKey,
+        groupOf: async (group, authorization) => (knownGroups.has(group) ? { id: group, name: group, isMember: false, manages: managers.has(`${group} ${authorization}`) } : undefined),
         storage: createStorage(fake.bigquery, createBeneath(fake.bigquery)),
         // The scheduler, by its Google ID token for query's own address (DEC-LE-20).
         checkers: {
@@ -2757,10 +2761,28 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
 
       // Only a Group of one's own, a Group that exists, a query one sees, a Resource one still sees.
       expect((await call(an, 'GET', `/queries/${query.id}/runnable`)).statusCode).toBe(400);
-      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${CREDIT_UNIT}`)).statusCode).toBe(403);
+      const refused = await call(an, 'GET', `/queries/${query.id}/runnable?group=${CREDIT_UNIT}`);
+      expect(refused.statusCode).toBe(403);
+      // No Permission makes it theirs, so the web app does not renew their Access Token for it.
+      expect(refused.json()).toEqual({ error: 'forbidden', message: 'Runnable by works out a Group you are in or manage.' });
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=nowhere`)).statusCode).toBe(404);
       expect((await call(karel, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).statusCode).toBe(404);
       runnersOf = () => undefined;
       expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).statusCode).toBe(404);
+    });
+
+    it('works out a Group its User manages without being in it, and every Group for the Data Team (DEC-UX-462)', async () => {
+      const query = await make('Runnable by a manager');
+      runnersOf = (group) => (group === CREDIT_UNIT ? { group: { id: CREDIT_UNIT, name: 'Credit leads team' }, members: [{ id: 'p-1', name: 'Piet', sources: [{ started: true, sight: cleared('view') }] }] } : undefined);
+      const of = (who: string) => call(who, 'GET', `/queries/${query.id}/runnable?group=${CREDIT_UNIT}`);
+      expect((await of(an)).statusCode).toBe(403);
+      // An is in the Group that manages it, as identity tells from their own Access Token.
+      managers.add(`${CREDIT_UNIT} ${an}`);
+      expect((await of(an)).json()).toMatchObject({ group: { id: CREDIT_UNIT }, members: 1, can: ['Piet'], cannot: [], lowering: null });
+      managers.delete(`${CREDIT_UNIT} ${an}`);
+      // The Data Team works out every Group, whether they are in it or not, as `.datateam` reaches.
+      expect((await of(dataTeam)).json()).toMatchObject({ group: { id: CREDIT_UNIT }, can: ['Piet'] });
+      runnersOf = () => undefined;
     });
 
     it('shows the rows of a run of before only to who gets now what it asked (FR-SR-87, DEC-SR-54)', async () => {

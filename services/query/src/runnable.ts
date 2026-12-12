@@ -10,8 +10,9 @@ export interface MemberSources {
 
 /**
  * Why one member cannot run a query, per line of a Resource: they do not see the Resource, they get a field it asks in a
- * more closed form (`none` when not at all), or no line in totals allows its totals. Never the Clearance behind it, as
- * that would tell which Clearances a colleague holds (DEC-SR-53).
+ * more closed form (`none` when not at all), or totals: no line in totals allows its totals (`gets` null), or a line
+ * that reads rows of a Resource they see only in totals (`gets` `totals`), said once for the line (OP-UX-195). Never the
+ * Clearance behind it, as that would tell which Clearances a colleague holds (DEC-SR-53).
  */
 export interface Shortfall {
   source: string;
@@ -41,6 +42,9 @@ export interface RunnableBy {
 const rank = (form: Form): number => FORMS.indexOf(form);
 const isGrant = (form: Form): form is GrantForm => form === 'view' || form === 'masked' || form === 'hashed';
 
+/** A Resource they see only in totals: a line in totals, and no field on any row. */
+const onlyTotals = (sight: Sight): boolean => sight.totals.length > 0 && !sight.fields.some((field) => field.rules.some((rule) => rule.kind === 'grant'));
+
 /**
  * What stops one member from running the Source CTEs asked: the one check of a run (checkAsk, DEC-SR-52) on their own
  * Sight. A name that is no SQL name stops everyone alike, and is the query's own to fix: it is left to the Pre-flight.
@@ -50,7 +54,10 @@ function shortfallsOf(asks: readonly SourceAsk[], resources: readonly string[], 
     const resource = { id: ask.resource, displayName: named(ask.resource) };
     const seen = member.sources[resources.indexOf(ask.resource)];
     if (!seen) return [{ source: ask.name, resource, reason: 'notVisible', field: null, asked: null, gets: null }];
-    return checkAsk(ask, seen.sight).problems.flatMap((problem): Shortfall[] => {
+    const problems = checkAsk(ask, seen.sight).problems;
+    // Rows of a Resource they see only in totals: said once for the line, not for each field it reads (OP-UX-195).
+    if (!ask.totals && problems.length > 0 && onlyTotals(seen.sight)) return [{ source: ask.name, resource, reason: 'totals', field: null, asked: null, gets: 'totals' }];
+    return problems.flatMap((problem): Shortfall[] => {
       if (problem.problem === 'field') return [{ source: ask.name, resource, reason: 'field', field: problem.field, asked: problem.asked, gets: problem.gets }];
       if (problem.problem === 'unknownField') {
         return [{ source: ask.name, resource, reason: 'field', field: problem.field, asked: askedForm(ask, problem.field), gets: 'none' }];

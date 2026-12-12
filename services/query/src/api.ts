@@ -11,6 +11,7 @@ import { missingIn, missingOf } from './broken.js';
 import { asLens, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource } from './catalogue.js';
 import type { Missing, NamedResource, QueryKind } from './database.js';
 import { edaRoutes, NOT_EXPLORER } from './eda-api.js';
+import { type GroupOf, IdentityUnavailable } from './identity.js';
 import { type ExcelRun, lensRoutes } from './lens-api.js';
 import { bigQueryTable, outsideTable } from './outside.js';
 import type { Lens, Lenses } from './lenses.js';
@@ -72,6 +73,12 @@ export interface ApiOptions {
    * shown nor kept. Without it, or when it gives null, a Source CTE that hashes does not run.
    */
   hashKey?: () => Promise<string | null>;
+  /**
+   * How the User stands to a Group, from identity with their own Access Token: for Runnable by on a Group they manage
+   * without being in it (DEC-UX-462). Without it, Runnable by works out the Groups they are in, and every Group for the
+   * Data Team.
+   */
+  groupOf?: GroupOf;
 }
 
 /** A page of a result has 100 rows (FR-SR-51). */
@@ -256,7 +263,7 @@ const same = (a: readonly Parameter[], b: readonly Parameter[]) => JSON.stringif
  * of others (DEC-LN-01, `queries.seeOthers`).
  */
 export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Promise<void> {
-  const { queries, projects, lenses, catalogue, bigquery, beneath, project, thresholds, storage, checkers, excel, registry } = options;
+  const { queries, projects, lenses, catalogue, bigquery, beneath, project, thresholds, storage, checkers, excel, registry, groupOf } = options;
   /** What keeps queries and Lenses Broken while what they read is missing, and working again (FR-SR-52). */
   const upkeep = createUpkeep({ queries, lenses, catalogue, bigquery, project });
   const hashKey = options.hashKey ?? (async () => null);
@@ -539,7 +546,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
 
   /** catalogue or BigQuery not answering is answered as 503, never guessed. */
   function unavailable(error: unknown, reply: FastifyReply, request: FastifyRequest): FastifyReply | undefined {
-    if (error instanceof CatalogueUnavailable || error instanceof BigQueryUnavailable || error instanceof RegistryUnavailable) {
+    if (error instanceof CatalogueUnavailable || error instanceof BigQueryUnavailable || error instanceof RegistryUnavailable || error instanceof IdentityUnavailable) {
       request.log.error({ err: error }, 'A service query depends on did not answer');
       return reply.code(503).send({ error: 'unavailable', message: 'Data Hub cannot check this query right now; try again in a moment.' });
     }
@@ -1483,18 +1490,38 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   /**
-   * Runnable by (FR-SR-84, TR-SR-66): who of a Group the User is in can run the query as it stands, who cannot and what
-   * each of them gets of the field that stops them, and the lowering that lets them all run. The same check as a run
-   * (checkAsk, DEC-SR-52), on the Sight catalogue works out for each member now; it runs nothing, and never names the
-   * Clearance that holds a member back (DEC-SR-53), nor gives anyone's Sight, nor reads a row.
+   * Whether the User may work out Runnable by for a Group (DEC-UX-462): one they are in, as their Access Token carries
+   * it, or any Group for the Data Team (`resources.assign`, as `ownerUnitOrDataTeam` checks it); else one they manage,
+   * as identity tells it from their own Access Token, as its manager already sees what its members get (DEC-UX-456).
+   * Undefined when there is no such Group.
+   */
+  async function mayWorkOut(request: FastifyRequest, group: string): Promise<boolean | undefined> {
+    if (ownerUnitOrDataTeam(memberOf(request), group)) return true;
+    if (!groupOf) return false;
+    const standing = await groupOf(group, authorization(request));
+    return standing ? standing.isMember || standing.manages : undefined;
+  }
+
+  /**
+   * Runnable by (FR-SR-84, TR-SR-66): who of a Group the User is in or manages can run the query as it stands, who cannot
+   * and what each of them gets of the field that stops them, and the lowering that lets them all run (DEC-UX-462). The
+   * same check as a run (checkAsk, DEC-SR-52), on the Sight catalogue works out for each member now; it runs nothing, and
+   * never names the Clearance that holds a member back (DEC-SR-53), nor gives anyone's Sight, nor reads a row.
    */
   app.get<{ Params: { id: string }; Querystring: { group?: string } }>('/queries/:id/runnable', async (request, reply) => {
     const group = request.query.group;
     if (typeof group !== 'string' || group.length === 0 || group.length > 200) return reply.code(400).send({ error: 'invalid_request', message: 'Name the Group: ?group=<its ID>.' });
     const query = await seen(request, reply);
     if (!query) return reply;
-    // Only a Group of one's own: Runnable by is no way to look into the Clearances of a Group one is not in.
-    if (!ownerUnitsOf(request).includes(group)) return reply.code(403).send({ error: 'forbidden', message: 'Runnable by works out a Group you are in.' });
+    // Only a Group of one's own, or one they manage: Runnable by is no way to look into the Clearances of any other.
+    let may: boolean | undefined;
+    try {
+      may = await mayWorkOut(request, group);
+    } catch (error) {
+      return unavailable(error, reply, request);
+    }
+    if (may === undefined) return reply.code(404).send({ error: 'not_found', message: 'There is no such Group.' });
+    if (!may) return reply.code(403).send({ error: 'forbidden', message: 'Runnable by works out a Group you are in or manage.' });
     if (!query.sources) return reply.code(409).send({ error: 'no_sources', message: 'This query reads no Source CTEs yet.' });
     if (!catalogue.runners) return reply.code(404).send({ error: 'not_found', message: 'Runnable by is not there.' });
     try {
