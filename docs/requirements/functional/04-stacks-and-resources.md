@@ -482,7 +482,7 @@ On a query, a User with `queries.outside` ([FR-SR-56](#fr-sr-56)) finds a table 
 
 **Makes easy:** a power user finding the right staging or source table, and what is in it, without leaving the query or knowing its full name by heart. **Makes hard:** reading a raw table where a Resource exists, which the search names as a Resource, and guessing at a table name that the Pre-flight then refuses.
 
-*Note of 2026-11-19: a Resource found there is added to this query, or starts a new one ([FR-SR-67](#fr-sr-67), [DEC-SR-48](#dec-sr-48)).* *Note of 2026-12-11: once Source CTEs ship, a Resource found there comes in as a Source CTE, and a table as a CTE ([FR-SR-79](#fr-sr-79)).*
+*Note of 2026-11-19: a Resource found there is added to this query, or starts a new one ([FR-SR-67](#fr-sr-67), [DEC-SR-48](#dec-sr-48)).* *Note of 2026-12-11: once Source CTEs ship, a Resource found there comes in as a Source CTE, and a table as a CTE ([FR-SR-79](#fr-sr-79)).* *Note of 2026-12-12: on a query that reads through Source CTEs, Find a table is under Add a Resource, the last of the lines of its Resources ([DEC-UX-454](../../design/principles.md#dec-ux-454), [TR-SR-71](../technical/04-stacks-and-resources.md#tr-sr-71)).*
 
 <a id="fr-sr-59"></a>
 ### FR-SR-59 · What is added to a query comes in as CTEs at its start
@@ -968,6 +968,8 @@ Each Resource of a query is a Source CTE that Data Hub writes before the SQL of 
 
 *Note of 2026-12-11: the screen query-sources is built in the web app: each Source CTE is a line at the top of the SQL editor, folded by default, with Add a Resource as the last line and line 1 the User's first. The rest of the line "Reads only" stays on a row of its own above the lines ([OP-UX-178](../../design/principles.md#op-ux-178)).*
 
+*Note of 2026-12-12: the row of its own above the lines is gone ([DEC-UX-454](../../design/principles.md#dec-ux-454), [TR-SR-71](../technical/04-stacks-and-resources.md#tr-sr-71)): the Lenses on its Resources stand in the row of the title, and for a User with `queries.outside` Add a Resource opens a list with A Resource, Find a table and the tables outside Data Hub the query reads; what the build chose beyond the drawing is open as [OP-UX-191](../../design/principles.md#op-ux-191).*
+
 <a id="fr-sr-80"></a>
 ### FR-SR-80 · A Source CTE chooses its fields, each personal one in a form
 
@@ -1014,6 +1016,8 @@ A Source CTE reads rows, or totals. In totals it names the fields to group by an
 
 *Note of 2026-12-12: drawn in [query-sources](../../design/screens/query-sources.html) (`?q=sofie-field`, `?q=sofie-measure`, `?q=totals`); what the drawing chose beyond [DEC-UX-453](../../design/principles.md#dec-ux-453) is open as [OP-UX-181](../../design/principles.md#op-ux-181).*
 
+*Note of 2026-12-12: built as [DEC-UX-453](../../design/principles.md#dec-ux-453) and [DEC-SR-58](#dec-sr-58) decided ([TR-SR-69](../technical/04-stacks-and-resources.md#tr-sr-69), [TR-SR-70](../technical/04-stacks-and-resources.md#tr-sr-70)): the line changes rows to totals and back, and Group by and Measures with "field" and "measure"; what the build chose beyond the drawing is open as [OP-UX-189](../../design/principles.md#op-ux-189) and [OP-UX-190](../../design/principles.md#op-ux-190). It stays Specified: the result does not say yet how many groups under the smallest group were left out.*
+
 <a id="fr-sr-83"></a>
 ### FR-SR-83 · A query runs whole or not at all, and says why
 
@@ -1027,6 +1031,8 @@ A query or a Lens runs only when the Clearances of whoever runs it give every ro
 *Note of 2026-12-11: the check before every Pre-flight and run is built as [TR-SR-61](../technical/04-stacks-and-resources.md#tr-sr-61), and the callout of the web app names the field and the form its runner gets; offering to lower it follows with the screen query-sources.*
 
 *Note of 2026-12-11: built with the screen query-sources: the callout of a Broken query offers Lower it to the form its runner gets, applied in one click, the form word of the field carries a warning, and the bar names the field with the same way to lower it. When it stopped running and what changed is not said ([OP-UX-179](../../design/principles.md#op-ux-179)).*
+
+*Note of 2026-12-12: a personal field a Source CTE in totals groups by is lowered as a field of rows is; a date grouped per a period is read as it is inside the Source CTE, and only its period leaves ([TR-SR-69](../technical/04-stacks-and-resources.md#tr-sr-69)).*
 
 <a id="fr-sr-84"></a>
 ### FR-SR-84 · Runnable by says who of a Group can run a query
