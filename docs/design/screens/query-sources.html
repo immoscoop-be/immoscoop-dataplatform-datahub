@@ -8,8 +8,15 @@
   comma, each personal one with its form, a word that opens a list (DEC-UX-444); its Filter, the Row filter with two
   new kinds of value, a Parameter and a day counted from today (DEC-UX-445); its Aggregate, rows or totals
   (DEC-UX-448). Line 1 is the first line you write; the SQL reads only the Source CTEs, never a table Key. The details
-  of a field show on a hover in the lines, and stay select + Info in the SQL (DEC-UX-450). Fold the query moves into
-  the row of the title.
+  of a field show on a hover in the lines, and stay select + Info in the SQL (DEC-UX-450).
+  The row of the title holds Fold the query, and the button of the Lenses on its Resources, "2 Lenses" (DEC-UX-260),
+  next to Make it a Lens (DEC-UX-454). No row of their own stands above the lines: Add a Resource is the last of them,
+  and under it are Find a table (DEC-UX-224) and the tables Data Hub knows outside its Resources that the query reads,
+  for a power user, with queries.outside (DEC-PL-09): ?q=add opens its list, A Resource, Find a table and "Read outside
+  Data Hub", each table there opening what dbt and BigQuery know of it, as its chip does in query.html.
+  PROPOSAL (OP-UX-182): (1) a User without queries.outside has no other choice there, so Add a Resource opens the sheet
+  that adds Resources at once, without a list; (2) the tables outside Data Hub the query reads are listed in that list
+  under "Read outside Data Hub", with a note that they read past every Clearance and keep the query from a Lens.
   Runnable by and Show SQL come from the quick window only, each a slide-in (DEC-UX-446): ?quick=open shows it. A query
   runs whole or not at all (DEC-SR-52): one that does not run shows as a Broken query, its callout naming the field,
   the form the query asks and the form its User gets, with Lower it to that form; it does not say since when or through
@@ -18,12 +25,13 @@
   (DEC-SR-54, DEC-UX-449).
   The example: Piet, in Sales BE, sees customer_email as is on the leads in Flanders; Kim, in Sales BE and Externals,
   at most masked; Sofie, in Marketing, sees Credit lead funnel only in totals: the Clearances of
-  collection-clearance.html.
+  collection-clearance.html. A Data Admin, with queries.outside, reads a table outside Data Hub besides its Resources.
   The switch q: closed (the default), rows, info, form, runnable, lowered, move, sql, error, row-error (Piet); kim,
-  kim-history (Kim); sofie, sofie-agg (Sofie).
+  kim-history (Kim); sofie, sofie-agg (Sofie); add (a Data Admin).
   Requirements: FR-SR-79, FR-SR-80, FR-SR-81, FR-SR-82, FR-SR-83, FR-SR-84, FR-SR-85, FR-SR-86, FR-SR-87
-  Decisions: DEC-SR-51 to DEC-SR-54, DEC-UX-443 to DEC-UX-450, DEC-UX-455.
-  Open points: OP-SR-26 (existing queries), OP-SR-27 (which queries read through Source CTEs).
+  Decisions: DEC-SR-51 to DEC-SR-54, DEC-UX-224, DEC-UX-260, DEC-UX-443 to DEC-UX-450, DEC-UX-454, DEC-UX-455.
+  Open points: OP-SR-26 (existing queries), OP-SR-27 (which queries read through Source CTEs), OP-UX-182 (choices
+  drawn for Add a Resource).
   Related screens: query.html (the query page as it is, with "Reads only"), row-filter.html (the Filter),
   collection-clearance.html (the Clearances of the example).
   Rules: ../principles.md#query  ·  Placeholder content only.
@@ -276,6 +284,15 @@
   .showsql .ln:not(.mine) .ln-code { color: var(--text-secondary); }
   .showsql .ln.mine { background: color-mix(in srgb, var(--surface-solid) 70%, transparent); }
   .showsql .ln-code { white-space: pre-wrap; }
+  /* The Lenses and Add a Resource (DEC-UX-454): Add a Resource opens its choices under it, for a power user */
+  .scte-addwrap { position: relative; justify-self: start; }
+  .scte-addln .scte-addres.open { color: var(--text-primary); background: var(--tint-hover); outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .scte-addres .caret { font-size: 10px; color: var(--text-muted); }
+  .scte-addmenu { left: 12px; width: 380px; }
+  .scte-known { display: inline-block; padding: 1px 9px; border-radius: var(--radius-pill); outline: 1.5px dashed var(--text-muted); font-size: var(--text-meta); color: var(--text-secondary); }
+  /* The switch of the prototype holds more states than one line: it wraps, a persona on a line */
+  .proto-switch { flex-wrap: wrap; row-gap: 2px; max-width: 880px; border-radius: 18px; }
+  .proto-switch .proto-break { flex-basis: 100%; height: 0; }
 </style>
 </head>
 <body>
@@ -289,7 +306,7 @@
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
   <div class="spacer"></div>
   <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
-  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="closed rows info form runnable lowered move sql error row-error">PJ</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="kim kim-history" hidden>KV</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="sofie sofie-agg" hidden>SW</a>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="closed rows info form runnable lowered move sql error row-error">PJ</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="kim kim-history" hidden>KV</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="sofie sofie-agg" hidden>SW</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="add" hidden>DA</a>
 </nav>
 <aside class="panel" aria-label="Queries that ran">
  <div class="panel-inner">
@@ -335,6 +352,15 @@
   <div class="q-group"><button class="q-period" aria-expanded="false"><i class="ph ph-caret-down"></i><span>Wed 9 Dec</span><span class="count">1</span></button></div>
   <div class="q-group"><button class="q-period" aria-expanded="false"><i class="ph ph-caret-down"></i><span>30 Nov – 6 Dec</span><span class="count">4</span></button></div>
  </div>
+ <div data-pane-group="q" data-pane="add" hidden>
+  <div class="panel-label">History</div>
+  <div class="q-group">
+   <button class="q-period" aria-expanded="true"><i class="ph ph-caret-down"></i><span>Today</span><span class="count">2</span></button>
+   <div class="q-entry"><a class="list-item card q-item current" aria-current="page" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="On Resources"></i><span><span class="item-title">Funnel leads without an event</span><span class="meta">Credit lead funnel · 2 runs · 11:02</span></span></a></div>
+   <div class="q-entry"><a class="list-item card q-item" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="On Resources"></i><span><span class="item-title">Lead events per day</span><span class="meta">int_lead_events · 4 runs · 09:48</span></span></a></div>
+  </div>
+  <div class="q-group"><button class="q-period" aria-expanded="false"><i class="ph ph-caret-down"></i><span>Yesterday</span><span class="count">5</span></button></div>
+ </div>
  </div>
 </aside>
 <main class="main">
@@ -344,6 +370,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -398,6 +425,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -452,6 +480,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -506,6 +535,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -567,6 +597,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -639,6 +670,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -711,6 +743,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -766,6 +799,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -863,6 +897,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -917,6 +952,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -971,6 +1007,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -1027,6 +1064,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
@@ -1085,6 +1123,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>1 Lens</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">How many leads, and how many people, per region, week by week?</p>
@@ -1135,6 +1174,7 @@
  <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
  <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
  <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>1 Lens</button>
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">How many leads, and how many people, per region, week by week?</p>
@@ -1179,9 +1219,63 @@
 </div>
 
 </div>
+<div class="q-state" data-pane-group="q" data-pane="add" hidden>
+<div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+ <h1 class="page-title q-title-line" style="flex:1" title="Funnel leads without an event">Funnel leads without an event</h1>
+ <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
+ <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>1 Lens</button>
+ <button class="btn-primary" type="button" disabled title="A Lens reads only Resources: this query reads int_lead_events, a table outside Data Hub"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
+</div>
+<p class="q-question">Which leads of the funnel have no event yet in the lead events of dbt?</p>
+
+<div class="q-work scte-work">
+<section class="query-card card" aria-label="The query">
+ <div class="q-body">
+ <div class="q-box sql-fold open">
+  <div class="sql-editor" aria-label="SQL">
+  <div class="scte-rows" aria-label="The Resources this query reads">
+    <div class="scte-ln"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="false" aria-label="Unfold the line of Credit lead funnel"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Credit lead funnel · Credit leads · Level 4">Credit lead funnel</span><span class="scte-cte mono" title="The name the SQL below reads it by">credit_lead_funnel</span><span class="scte-tags"><span class="scte-tag plain">rows · 3 of 8 fields · filtered on 1</span></span><button class="icon-btn scte-remove" type="button" aria-label="Take Credit lead funnel out of this query" title="Take it out of this query"><i class="ph ph-x"></i></button></div></div></div>
+    <div class="scte-ln scte-addln"><span class="ln-no scte-gut"></span><span class="ln-fold"></span><span class="scte-addwrap"><button class="scte-addres open" type="button" aria-haspopup="menu" aria-expanded="true"><i class="ph ph-plus"></i>Add a Resource<i class="ph ph-caret-down caret" aria-hidden="true"></i></button><div class="rg-menu cl-menu scte-menu scte-addmenu" role="menu" aria-label="Add a Resource"><p class="menu-label meta">Add to this query</p><button class="menu-item" role="menuitem" type="button"><i class="ph ph-table"></i><span>A Resource</span><span class="meta">of the Collections you see</span></button><button class="menu-item" role="menuitem" type="button"><i class="ph ph-magnifying-glass"></i><span>Find a table</span><span class="meta">known to Data Hub, no Resource</span></button><p class="menu-label meta cl-menu-sub">Read outside Data Hub</p><button class="menu-item" role="menuitem" type="button" title="What dbt and BigQuery know of int_lead_events"><span class="scte-known mono">int_lead_events</span><span class="meta">intermediate · Credit leads in dbt</span></button><p class="rg-menu-note">A table outside Data Hub comes in as a CTE in the SQL and reads past every Clearance; a query that reads one cannot become a Lens.</p></div></span></div>
+  </div>
+    <div class="ln folded"><span class="ln-no">1</span><button class="ln-fold" type="button" aria-expanded="false" aria-label="Unfold int_lead_events"><i class="ph ph-caret-down"></i></button><span class="ln-code"><span class="sql-kw">with</span> int_lead_events <span class="sql-kw">as</span> (<button class="fold-ph" type="button" aria-label="Unfold int_lead_events">⋯ 4 lines</button>)</span></div>
+    <div class="ln"><span class="ln-no">6</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">select</span> f.lead_id, f.created_at, f.channel</span></div>
+    <div class="ln"><span class="ln-no">7</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">from</span> credit_lead_funnel f</span></div>
+    <div class="ln"><span class="ln-no">8</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">left</span> <span class="sql-kw">join</span> int_lead_events e <span class="sql-kw">using</span> (lead_id)</span></div>
+    <div class="ln"><span class="ln-no">9</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">where</span> e.lead_id <span class="sql-kw">is</span> <span class="sql-kw">null</span></span></div>
+    <div class="ln"><span class="ln-no">10</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">order</span> <span class="sql-kw">by</span> f.created_at</span></div>
+  </div>
+ </div>
+ <div class="q-box param-box open">
+  <div class="pbox-head">
+   <button class="icon-btn pbox-toggle" type="button" aria-expanded="true" aria-label="Fold or unfold the Parameters"><i class="ph ph-caret-down"></i></button>
+   <span class="label" style="margin:0">Parameters</span>
+   <span style="flex:1"></span>
+   <button class="btn-quiet outline" type="button"><i class="ph ph-plus"></i>Add Parameter</button>
+  </div>
+  <p class="meta" style="margin:6px 4px">No Parameters yet.</p>
+ </div>
+ </div>
+ <div class="run-bar">
+  <span class="run-status"><span class="run-pf shown"><span class="meta">Pre-flight</span><span class="meta"><b class="scte-mb">41 MB</b> · 90 of 1,460 partitions of Credit lead funnel, through <span class="mono">created_at</span>, and all of <span class="mono">int_lead_events</span></span></span></span>
+  <span class="run-anchor"><button class="btn-primary run-btn" type="button"><i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">41 MB</span></button></span>
+ </div>
+</section>
+<div class="q-divider" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag, or use the arrow keys, to give the query or the result more room"></div>
+<section class="result-card card" aria-label="Result">
+ <div class="result-head">
+  <div role="tablist" aria-label="Result or history" class="rtabs"><button class="seg on" role="tab" aria-selected="true">Result of run 2</button><button class="seg" role="tab" aria-selected="false">History · 2 runs</button></div>
+  <span class="meta">4 minutes ago</span>
+ </div>
+ <div class="rgrid-scroll" tabindex="0" aria-label="Rows of the result"><table class="rgrid"><thead><tr><th class="rn">Row</th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>lead_id</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>created_at</span></span><span class="rh-type">TIMESTAMP</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>channel</span></span><span class="rh-type">STRING</span></span></div></th></tr></thead><tbody><tr><td class="rn">1</td><td>L-48302</td><td>2026-11-16 11:05</td><td>partner</td></tr><tr><td class="rn">2</td><td>L-48377</td><td>2026-11-18 08:47</td><td>web</td></tr><tr><td class="rn">3</td><td>L-48455</td><td>2026-11-21 10:03</td><td>phone</td></tr><tr><td class="rn">4</td><td>L-48519</td><td>2026-11-24 15:30</td><td>web</td></tr></tbody></table></div><div class="result-foot"><span>4 rows</span><span class="dot">·</span><span>scanned 41 MB</span><span class="dot">·</span><span class="query-id">Query ID <span class="mono">q-20261212-5c07e1</span></span></div>
+</section>
+</div>
+
+</div>
 </main>
 </div>
-<div class="proto-switch" data-group="q" role="tablist" aria-label="Prototype: which state"><span class="meta">Piet</span><button class="seg on" data-target="closed" role="tab" aria-selected="true">Folded</button><button class="seg" data-target="rows" role="tab" aria-selected="false">Unfolded</button><button class="seg" data-target="info" role="tab" aria-selected="false">Field info</button><button class="seg" data-target="form" role="tab" aria-selected="false">Form</button><button class="seg" data-target="runnable" role="tab" aria-selected="false">Runnable by</button><button class="seg" data-target="lowered" role="tab" aria-selected="false">Lowered</button><button class="seg" data-target="move" role="tab" aria-selected="false">A condition in the SQL</button><button class="seg" data-target="sql" role="tab" aria-selected="false">Show SQL</button><button class="seg" data-target="error" role="tab" aria-selected="false">Error</button><button class="seg" data-target="row-error" role="tab" aria-selected="false">Error in a row</button><span class="meta" style="margin-left:6px">Kim</span><button class="seg" data-target="kim" role="tab" aria-selected="false">Does not run</button><button class="seg" data-target="kim-history" role="tab" aria-selected="false">Her History</button><span class="meta" style="margin-left:6px">Sofie</span><button class="seg" data-target="sofie" role="tab" aria-selected="false">Totals</button><button class="seg" data-target="sofie-agg" role="tab" aria-selected="false">Its list</button></div>
+<div class="proto-switch" data-group="q" role="tablist" aria-label="Prototype: which state"><span class="meta">Piet</span><button class="seg on" data-target="closed" role="tab" aria-selected="true">Folded</button><button class="seg" data-target="rows" role="tab" aria-selected="false">Unfolded</button><button class="seg" data-target="info" role="tab" aria-selected="false">Field info</button><button class="seg" data-target="form" role="tab" aria-selected="false">Form</button><button class="seg" data-target="runnable" role="tab" aria-selected="false">Runnable by</button><button class="seg" data-target="lowered" role="tab" aria-selected="false">Lowered</button><button class="seg" data-target="move" role="tab" aria-selected="false">A condition in the SQL</button><button class="seg" data-target="sql" role="tab" aria-selected="false">Show SQL</button><button class="seg" data-target="error" role="tab" aria-selected="false">Error</button><button class="seg" data-target="row-error" role="tab" aria-selected="false">Error in a row</button><span class="proto-break" aria-hidden="true"></span><span class="meta">Kim</span><button class="seg" data-target="kim" role="tab" aria-selected="false">Does not run</button><button class="seg" data-target="kim-history" role="tab" aria-selected="false">Her History</button><span class="meta" style="margin-left:6px">Sofie</span><button class="seg" data-target="sofie" role="tab" aria-selected="false">Totals</button><button class="seg" data-target="sofie-agg" role="tab" aria-selected="false">Its list</button><span class="meta" style="margin-left:6px">A Data Admin</span><button class="seg" data-target="add" role="tab" aria-selected="false">Add a Resource</button></div>
 <script>
   window.QUICK = {
     group: 'This query',
@@ -1191,6 +1285,7 @@
       { icon: 'ph ph-users-three', title: 'Runnable by…', meta: 'who can run it, per Group', href: 'query-sources.html?q=runnable', words: 'runnable by who can run group clearance members' },
       { icon: 'ph ph-code', title: 'Show SQL', meta: 'what Data Hub sends to BigQuery, read only', href: 'query-sources.html?q=sql', words: 'show sql cte source written bigquery' },
       { icon: 'ph ph-plus', title: 'Add a Resource', meta: 'a line at the top of the SQL', href: '#', words: 'add resource row source' },
+      { icon: 'ph ph-aperture', title: 'Lenses on these Resources', meta: '2 Lenses', href: '#', words: 'lenses reuse existing' },
       { icon: 'ph ph-aperture', title: 'Make it a Lens', meta: 'for everyone who can run it', href: '#', words: 'lens make' },
       { icon: 'ph ph-text-align-left', title: 'Format the SQL', meta: 'Shift+Alt+F', href: '#', words: 'format sql' },
       { icon: 'ph ph-rows', title: 'Fold all', meta: 'the lines of the Resources and the CTEs, to one line each', href: 'query-sources.html?q=closed', words: 'close fold rows resources' },
