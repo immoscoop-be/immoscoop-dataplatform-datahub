@@ -10,6 +10,8 @@ import {
   type Line,
   type MaskPattern,
   type MeasureKind,
+  parseHolders,
+  parseLines,
   PERSONAL_DATA,
   personalGranted,
   type Problem,
@@ -20,6 +22,7 @@ import {
 import type { LockReason } from '@datahub/contracts/hidden-fields';
 import { type Permissions, reach } from '@datahub/contracts/permissions';
 import { t } from '@datahub/ui/foundations/texts.svelte.js';
+import type { LogEntry } from './catalogue.js';
 
 /**
  * Clearance in the web app (FR-PL-25 to FR-PL-32): the state of Who sees a Collection as catalogue sends it
@@ -262,7 +265,12 @@ function lineGives(line: Line, nameOf: (id: string) => string): string {
 export function givesOf(clearance: Pick<ClearanceView, 'automatic' | 'lines'>, nameOf: (id: string) => string): string {
   if (clearance.automatic === 'datateam') return t('clearance.gives.datateam');
   if (clearance.lines.length === 0) return t('clearance.gives.nothing');
-  return capital(clearance.lines.map((line) => (everything(line) ? t('clearance.gives.everything') : lineGives(line, nameOf))).join('; '));
+  return capital(givesWords(clearance.lines, nameOf));
+}
+
+/** What lines give, as in "What it gives", without its capital: for the middle of a sentence. */
+function givesWords(lines: readonly Line[], nameOf: (id: string) => string): string {
+  return lines.map((line) => (everything(line) ? t('clearance.gives.everything') : lineGives(line, nameOf))).join('; ');
 }
 
 /** The Clearances for people, then those for applications, `.owner` and `.datateam` first, as catalogue orders them. */
@@ -575,9 +583,14 @@ export function groupedForms(fields: TestResult['resources'][number]['fields']):
 
 /** A line in a few words, as Named in lists it: "Grant view · Every Resource · on some rows". */
 export function lineWords(line: Line, nameOf: (id: string) => string): string {
-  if (line.kind === 'totals') return [t('clearance.line.totals'), nameOf(line.resource), ...(line.rows.length > 0 ? [t('clearance.line.someRows')] : [])].join(' · ');
-  const verb = line.kind === 'grant' ? t('clearance.line.grant', { form: formWord(line.form) }) : t('clearance.line.block', { form: formWord(line.ceiling) });
-  return [verb, capital(resourcesWords(line.resources, nameOf)), ...(line.rows.length > 0 ? [t('clearance.line.someRows')] : [])].join(' · ');
+  if (line.kind === 'totals') return [lineVerb(line), nameOf(line.resource), ...(line.rows.length > 0 ? [t('clearance.line.someRows')] : [])].join(' · ');
+  return [lineVerb(line), capital(resourcesWords(line.resources, nameOf)), ...(line.rows.length > 0 ? [t('clearance.line.someRows')] : [])].join(' · ');
+}
+
+/** The verb and form of a line, as on top of its card: "Grant view", "Block at most masked", "Only totals". */
+export function lineVerb(line: Line): string {
+  if (line.kind === 'totals') return t('clearance.line.totals');
+  return line.kind === 'grant' ? t('clearance.line.grant', { form: formWord(line.form) }) : t('clearance.line.block', { form: formWord(line.ceiling) });
 }
 
 /** The lines that name a Classification: by its name, or as every personal Classification when it is personal (FR-PL-31). */
@@ -592,4 +605,225 @@ export function linesNaming(clearances: readonly ClearanceView[], classification
     }
   }
   return found;
+}
+
+// ----------------------------------------------------------------------------------------------------------------
+// History (DEC-PL-42)
+
+/**
+ * One change of the lines of a Clearance, as its History says it: a line added or taken off, or one aspect of a line
+ * that changed, as its card shows them: its verb and form, its Resources, its rows and its fields, and for an aggregate
+ * line its smallest group and its lists.
+ */
+export type LineChange =
+  | { change: 'added' | 'removed'; line: Line }
+  | { change: 'verb' | 'resources' | 'rows' | 'fields' | 'k' | 'groupBy' | 'measures' | 'filterOn'; before: Line; after: Line };
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const aggregate = (line: Line): boolean => line.kind === 'totals';
+const placeOf = (line: Line): string => (line.kind === 'totals' ? line.resource : JSON.stringify(line.resources));
+
+/** What changed of one line, aspect by aspect, in the order its card shows them. */
+function aspectsOf(before: Line, after: Line): LineChange[] {
+  const changes: LineChange['change'][] = [];
+  if (before.kind === 'totals' && after.kind === 'totals') {
+    if (before.resource !== after.resource) changes.push('resources');
+    if (!same(before.rows, after.rows)) changes.push('rows');
+    if (before.k !== after.k) changes.push('k');
+    if (!same(before.groupBy, after.groupBy)) changes.push('groupBy');
+    if (!same(before.measures, after.measures)) changes.push('measures');
+    if (!same(before.filterOn, after.filterOn)) changes.push('filterOn');
+  } else if (before.kind !== 'totals' && after.kind !== 'totals') {
+    const formOf = (line: typeof before) => (line.kind === 'grant' ? line.form : line.ceiling);
+    if (before.kind !== after.kind || formOf(before) !== formOf(after)) changes.push('verb');
+    if (!same(before.resources, after.resources)) changes.push('resources');
+    if (!same(before.rows, after.rows)) changes.push('rows');
+    if (!same(before.fields, after.fields)) changes.push('fields');
+  } else {
+    return [
+      { change: 'added', line: after },
+      { change: 'removed', line: before },
+    ];
+  }
+  return changes.map((change) => ({ change, before, after }) as LineChange);
+}
+
+/**
+ * Which lines changed between the lines of a Clearance before and after a save, and how (DEC-PL-42). Lines have no
+ * order (DEC-UX-441): a line in both is unchanged, wherever it stands. Of the others, an aggregate line or another on the
+ * same Resources is that line changed; then the first one left before is the first one left after of its kind, as a card
+ * is changed where it stands. What is left was taken off, or added. Added first, then changed, then taken off.
+ */
+export function lineChanges(before: readonly Line[], after: readonly Line[]): LineChange[] {
+  const left = [...before];
+  const right = [...after];
+  const pairs: [Line, Line][] = [];
+  const pair = (match: (was: Line, is: Line) => boolean) => {
+    for (const was of [...left]) {
+      const at = right.findIndex((is) => match(was, is));
+      if (at < 0) continue;
+      const [is] = right.splice(at, 1);
+      left.splice(left.indexOf(was), 1);
+      if (is && !same(was, is)) pairs.push([was, is]);
+    }
+  };
+  pair(same);
+  pair((was, is) => aggregate(was) === aggregate(is) && placeOf(was) === placeOf(is));
+  pair((was, is) => aggregate(was) === aggregate(is));
+  return [
+    ...right.map((line): LineChange => ({ change: 'added', line })),
+    ...pairs.flatMap(([was, is]) => aspectsOf(was, is)),
+    ...left.map((line): LineChange => ({ change: 'removed', line })),
+  ];
+}
+
+/** Which holders a save added and took off, each in its own order. */
+export function holderChanges(before: readonly Holder[], after: readonly Holder[]): { added: Holder[]; removed: Holder[] } {
+  const had = new Set(before.map(holderKey));
+  const has = new Set(after.map(holderKey));
+  return { added: after.filter((holder) => !had.has(holderKey(holder))), removed: before.filter((holder) => !has.has(holderKey(holder))) };
+}
+
+/** How a History names what its entries keep by ID: a Resource of the Collection, undefined once it left; a holder. */
+export interface HistoryNames {
+  resource: (id: string) => string | undefined;
+  holder: (holder: Holder) => string;
+}
+
+/** A value the Log keeps as JSON, read back; undefined when it is not there or cannot be read. */
+function keptJson(text: string | undefined): unknown {
+  if (text === undefined) return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function keptLines(text: string | undefined): Line[] | undefined {
+  const value = keptJson(text);
+  const lines = value === undefined ? undefined : parseLines(value);
+  return Array.isArray(lines) ? lines : undefined;
+}
+
+function keptHolders(text: string | undefined): Holder[] | undefined {
+  const value = keptJson(text);
+  const holders = value === undefined ? undefined : parseHolders(value);
+  return Array.isArray(holders) ? holders : undefined;
+}
+
+/** The Display Names of the Resources the lines named, as they were when the entry was written. */
+function keptNames(text: string | undefined): Record<string, string> {
+  const value = keptJson(text);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+}
+
+const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+const listed = (items: readonly string[]): string => (items.length > 0 ? items.join(', ') : t('clearance.history.nothing'));
+
+const MEASURE_WORDS = {
+  count: 'clearance.measure.count',
+  countDistinct: 'clearance.measure.countDistinct',
+  sum: 'clearance.measure.sum',
+  average: 'clearance.measure.average',
+} as const;
+
+/** One change of the lines in one plain sentence, after the name of who made it: "added the line on Lead response time". */
+function lineSentence(change: LineChange, nameOf: (id: string) => string): string {
+  const on = (line: Line) => (line.kind === 'totals' ? nameOf(line.resource) : resourcesWords(line.resources, nameOf));
+  if ('line' in change) {
+    const { line } = change;
+    if (line.kind === 'totals') return t(change.change === 'added' ? 'clearance.history.totals.added' : 'clearance.history.totals.removed', { resource: on(line) });
+    return t(change.change === 'added' ? 'clearance.history.line.added' : 'clearance.history.line.removed', { resources: on(line) });
+  }
+  const { before, after } = change;
+  switch (change.change) {
+    case 'verb':
+      return t('clearance.history.line.verb', { resources: on(after), verb: lower(lineVerb(after)) });
+    case 'resources':
+      return t(after.kind === 'totals' ? 'clearance.history.totals.moved' : 'clearance.history.line.moved', { before: on(before), after: on(after) });
+    case 'rows':
+      return after.rows.length > 0 ? t('clearance.history.rows.kept', { resource: on(after) }) : t('clearance.history.rows.off', { resource: on(before) });
+    case 'fields':
+      return t('clearance.history.line.fields', { resources: on(after), fields: after.kind === 'totals' ? '' : fieldsWords(after.fields) });
+    default:
+      break;
+  }
+  if (after.kind !== 'totals') return '';
+  switch (change.change) {
+    case 'k':
+      return t('clearance.history.totals.k', { k: after.k });
+    case 'groupBy':
+      return t('clearance.history.totals.groupBy', { resource: on(after), fields: listed(after.groupBy) });
+    case 'measures':
+      return t('clearance.history.totals.measures', {
+        resource: on(after),
+        measures: listed(after.measures.map((one) => t('clearance.history.measure', { measure: t(MEASURE_WORDS[one.measure]), field: one.field }))),
+      });
+    default:
+      return t('clearance.history.totals.filterOn', { resource: on(after), fields: listed(after.filterOn) });
+  }
+}
+
+/**
+ * What one entry of the History of a Clearance says, one plain sentence per change after the name of who made it, as
+ * the screen collection-clearance draws it (DEC-PL-42, OP-UX-187): made, with
+ * what it gives and its holders; each line added, taken off or changed, naming its Resources; each holder added or taken
+ * off; renamed; its description written. Null for an entry that keeps the text of the Log: one about something else,
+ * and a change of its lines or holders written before the Log kept them before and after.
+ */
+export function historySentences(entry: Pick<LogEntry, 'logId' | 'params'>, names: HistoryNames): string[] | null {
+  const { params } = entry;
+  const kept = keptNames(params.resources);
+  const nameOf = (id: string) => names.resource(id) ?? kept[id] ?? id;
+  switch (entry.logId) {
+    case 'COL-016': {
+      const lines = keptLines(params.lines);
+      const holders = keptHolders(params.holders);
+      if (!lines || !holders) return null;
+      const made =
+        lines.length === 0 && holders.length === 0
+          ? t('clearance.history.made.empty')
+          : t('clearance.history.made', { gives: lines.length > 0 ? givesWords(lines, nameOf) : lower(t('clearance.gives.nothing')) });
+      return [made, ...holders.map((holder) => t('clearance.history.holder.added', { holder: names.holder(holder) }))];
+    }
+    case 'COL-017': {
+      const before = keptLines(params.before);
+      const after = keptLines(params.after);
+      if (!before || !after) return null;
+      const said = lineChanges(before, after).map((change) => lineSentence(change, nameOf));
+      return said.length > 0 ? said : null;
+    }
+    case 'COL-018': {
+      const before = keptHolders(params.before);
+      const after = keptHolders(params.after);
+      if (!before || !after) return null;
+      const { added, removed } = holderChanges(before, after);
+      const said = [
+        ...added.map((holder) => t('clearance.history.holder.added', { holder: names.holder(holder) })),
+        ...removed.map((holder) => t('clearance.history.holder.removed', { holder: names.holder(holder) })),
+      ];
+      return said.length > 0 ? said : null;
+    }
+    case 'COL-019':
+      return params.clearance && params.to ? [t('clearance.history.renamed', { from: ownName(params.clearance), to: ownName(params.to) })] : null;
+    case 'COL-020':
+      return [t('clearance.history.described')];
+    default:
+      return null;
+  }
+}
+
+/** The own name in a full name: `credit-leads.sales-be` gives `sales-be`. */
+const ownName = (full: string): string => full.slice(full.lastIndexOf('.') + 1);
+
+/** Every holder the entries of a History name, so that their names can be read before they are shown. */
+export function holdersIn(entries: readonly Pick<LogEntry, 'logId' | 'params'>[]): Holder[] {
+  const found = entries.flatMap((entry) => {
+    if (entry.logId === 'COL-016') return keptHolders(entry.params.holders) ?? [];
+    if (entry.logId === 'COL-018') return [...(keptHolders(entry.params.before) ?? []), ...(keptHolders(entry.params.after) ?? [])];
+    return [];
+  });
+  return found.filter((holder, at) => found.findIndex((one) => holderKey(one) === holderKey(holder)) === at);
 }

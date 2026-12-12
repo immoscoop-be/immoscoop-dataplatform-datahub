@@ -13,7 +13,29 @@ beforeAll(() => {
   setLanguage('en');
 });
 
-function setup(clearanceId: string | undefined, unsaved?: Unsaved) {
+const COMMON_EVERYWHERE: Line = { kind: 'grant', resources: { every: true }, rows: [], fields: { only: [{ classification: 'common' }] }, form: 'view' };
+const EMAIL_IN_FLANDERS: Line = { kind: 'grant', resources: { resource: 'r-funnel' }, rows: [{ field: 'region', operator: 'eq', values: ['Flanders'] }], fields: { only: [{ field: 'customer_email' }] }, form: 'view' };
+
+/** The History of company: two entries from before the Log kept what changed, then three that keep it (DEC-PL-42). */
+const HISTORY = [
+  {
+    logId: 'COL-017',
+    params: {
+      clearance: 'credit-leads.company',
+      actor: 'Sam Example',
+      before: JSON.stringify([COMMON_EVERYWHERE]),
+      after: JSON.stringify([COMMON_EVERYWHERE, EMAIL_IN_FLANDERS, { ...EMAIL_IN_FLANDERS, resources: { resource: 'r-gone' } }]),
+      resources: JSON.stringify({ 'r-funnel': 'Credit lead funnel', 'r-gone': 'Old leads' }),
+    },
+    at: '2026-12-02T10:00:00Z',
+  },
+  { logId: 'COL-018', params: { clearance: 'credit-leads.company', actor: 'Sam Example', before: '[]', after: JSON.stringify([{ group: 'g-sales' }]) }, at: '2026-11-20T10:00:00Z' },
+  { logId: 'COL-020', params: { clearance: 'credit-leads.company', actor: 'Sam Example' }, at: '2026-10-14T10:00:00Z' },
+  { logId: 'COL-017', params: { clearance: 'credit-leads.company', actor: 'Sam Example' }, at: '2026-10-03T10:00:00Z' },
+  { logId: 'COL-016', params: { clearance: 'credit-leads.company', actor: 'Sam Example' }, at: '2026-10-02T10:00:00Z' },
+];
+
+function setup(clearanceId: string | undefined, unsaved?: Unsaved, knowHolders?: (holders: unknown[]) => void) {
   const sees = creditLeads();
   const catalogue = {
     createClearance: vi.fn(async (_id: string, input: NewClearance) => clearanceOf({ id: 'cl-new', name: input.name, fullName: `credit-leads.${input.name}` })),
@@ -22,10 +44,7 @@ function setup(clearanceId: string | undefined, unsaved?: Unsaved) {
     resource: vi.fn(async () => {
       throw new Error('not here');
     }),
-    clearanceHistory: vi.fn(async () => [
-      { logId: 'COL-020', params: { clearance: 'credit-leads.company', actor: 'Sam Example' }, at: '2026-10-14T10:00:00Z' },
-      { logId: 'COL-016', params: { clearance: 'credit-leads.company', actor: 'Sam Example' }, at: '2026-10-02T10:00:00Z' },
-    ]),
+    clearanceHistory: vi.fn(async () => HISTORY),
   };
   const go = vi.fn();
   const onunsaved = vi.fn();
@@ -40,6 +59,7 @@ function setup(clearanceId: string | undefined, unsaved?: Unsaved) {
       groups: [{ id: 'g-sales', name: 'Sales BE' }],
       findPeople: async () => [],
       unsaved,
+      knowHolders,
       go,
       onunsaved,
       onsaved,
@@ -58,16 +78,25 @@ describe('one Clearance (FR-PL-26, FR-PL-27, DEC-UX-441)', () => {
     expect(screen.queryByRole('region', { name: 'Change not saved yet' })).toBeNull();
   });
 
-  it('shows its History from the Log, newest first (DEC-PL-35)', async () => {
-    const { catalogue } = setup('cl-company');
+  it('shows its History from the Log, newest first, saying which line or holder changed (DEC-PL-35, DEC-PL-42)', async () => {
+    const knowHolders = vi.fn();
+    const { catalogue } = setup('cl-company', undefined, knowHolders);
     const history = screen.getByRole('heading', { name: 'History' }).closest('section') as HTMLElement;
     const rows = await within(history).findAllByRole('listitem');
+    // One row per change, who made it first; a Resource that left the Collection by the name the Log kept.
     expect(rows.map((row) => row.textContent)).toEqual([
-      expect.stringMatching(/^14 Oct.*Description of Clearance credit-leads\.company changed by Sam Example$/),
+      expect.stringMatching(/^2 Dec.*Sam Example added the line on Credit lead funnel$/),
+      expect.stringMatching(/^2 Dec.*Sam Example added the line on Old leads$/),
+      expect.stringMatching(/^20 Nov.*Sam Example added Sales BE as its holder$/),
+      expect.stringMatching(/^14 Oct.*Sam Example wrote its description$/),
+      // Written before the Log kept what changed: its text, as it was.
+      expect.stringMatching(/^3 Oct.*Lines of Clearance credit-leads\.company changed by Sam Example$/),
       expect.stringMatching(/^2 Oct.*Clearance credit-leads\.company made by Sam Example$/),
     ]);
+    expect(within(rows[0] as HTMLElement).getByText('Sam Example').tagName).toBe('B');
     expect(catalogue.clearanceHistory).toHaveBeenCalledWith('c-credit', { clearance: 'cl-company' });
-    expect(screen.getByRole('link', { name: /^History/ }).textContent).toMatch(/2$/);
+    expect(knowHolders).toHaveBeenCalledWith([{ group: 'g-sales' }]);
+    expect(screen.getByRole('link', { name: /^History/ }).textContent).toMatch(/6$/);
   });
 
   it('marks a change in the governed edit bar, and asks before personal data opens to All Users', async () => {

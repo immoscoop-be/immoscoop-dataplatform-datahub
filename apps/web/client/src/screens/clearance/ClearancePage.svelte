@@ -10,12 +10,14 @@
   import Field from '@datahub/ui/primitives/Field.svelte';
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
   import { Refused } from '../../lib/api.js';
-  import type { Catalogue } from '../../lib/catalogue.js';
+  import type { Catalogue, LogEntry } from '../../lib/catalogue.js';
   import {
     type ClearanceState,
     type ClearanceView,
     draftProblems,
     givesOf,
+    historySentences,
+    holdersIn,
     lineWords,
     newLine,
     opensPersonalWide,
@@ -40,7 +42,8 @@
    * governed edit bar says what saving changes, with Test, which shows it before it is saved (DEC-UX-440, DEC-PL-29);
    * opening personal data to All Users or to an application asks first, and the Data Team is told (FR-PL-27). `.owner`
    * keeps its name and holders, `.datateam` is read-only. A new Clearance starts from the whole company, one Group or
-   * nothing, none of them picked at first (FR-PL-28, DEC-PL-31). Its History comes from the Log (DEC-PL-35).
+   * nothing, none of them picked at first (FR-PL-28, DEC-PL-31). Its History comes from the Log (DEC-PL-35), and says
+   * which line or holder each change touched, and how (DEC-PL-42).
    */
   let {
     sees,
@@ -51,6 +54,7 @@
     groups,
     findPeople,
     unsaved,
+    knowHolders,
     go,
     onunsaved,
     onsaved,
@@ -67,6 +71,8 @@
     findPeople: (q: string) => Promise<{ id?: string; name: string; email: string }[]>;
     /** A change not saved yet, from before Test. */
     unsaved: Unsaved | undefined;
+    /** Reads who the holders named in its History are, for those `names` does not know yet. */
+    knowHolders?: (holders: Holder[]) => void;
     go: (path: string) => void;
     onunsaved: (change: Unsaved | undefined) => void;
     onsaved: () => Promise<void> | void;
@@ -333,6 +339,8 @@
   const allNames = $derived({ ...localNames, ...names });
   const groupNames = $derived(Object.fromEntries(groups.map((one) => [holderKey({ group: one.id }), { name: one.name }])));
   const nameOfHolder = (holder: Holder) => holderName(holder, { ...groupNames, ...allNames });
+  /** What each entry of its History says, naming Resources as the Collection has them now, else as the Log kept them. */
+  const sayHistory = (entry: LogEntry) => historySentences(entry, { resource: (id) => sees.resources.find((one) => one.id === id)?.displayName, holder: nameOfHolder });
   const firstClearance = $derived(sees.clearances.every((one) => one.automatic !== null));
   const wideNames = $derived(holders.filter((one) => 'allUsers' in one || 'application' in one).map(nameOfHolder).join(', '));
 </script>
@@ -558,7 +566,7 @@
       <section id="history">
         <h3>{t('clearance.history')}</h3>
         <p class="meta">{t('clearance.history.lead')}</p>
-        {#if loadHistory}<ClearanceHistory load={loadHistory} oncount={(count) => (historyCount = count)} />{/if}
+        {#if loadHistory}<ClearanceHistory load={loadHistory} say={sayHistory} onread={(entries) => knowHolders?.(holdersIn(entries))} oncount={(count) => (historyCount = count)} />{/if}
       </section>
 
       {#if !clearance.automatic}

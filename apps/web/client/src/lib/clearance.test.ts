@@ -1,4 +1,4 @@
-import type { Line } from '@datahub/contracts/clearance';
+import type { Holder, Line } from '@datahub/contracts/clearance';
 import { completePermissions, NO_PERMISSIONS } from '@datahub/contracts/permissions';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -11,7 +11,11 @@ import {
   type FieldLabel,
   givesOf,
   groupedForms,
+  historySentences,
+  holderChanges,
+  holdersIn,
   labelOf,
+  lineChanges,
   labelTally,
   lineTally,
   lineWords,
@@ -265,6 +269,108 @@ describe('editing a line (DEC-UX-441)', () => {
     expect(draftProblems({ name: 'x', automatic: null, holders: [{ allUsers: true }, { application: 'crm' }], lines: [one] }, state).map((problem) => problem.problem)).toEqual([
       'mixedHolders',
       'unknownField',
+    ]);
+  });
+});
+
+describe('the History of a Clearance (DEC-PL-42)', () => {
+  const FUNNEL = 'r-funnel';
+  const RESPONSE = 'r-response';
+  const FLANDERS = [{ field: 'region', operator: 'eq' as const, values: ['Flanders'] }];
+  const EMAIL: Line = { kind: 'grant', resources: { resource: FUNNEL }, rows: FLANDERS, fields: { only: [{ field: 'customer_email' }] }, form: 'view' };
+  const ON_RESPONSE: Line = { ...EMAIL, resources: { resource: RESPONSE } };
+  const TOTALS: Line = { kind: 'totals', resource: FUNNEL, rows: [], k: 10, groupBy: ['region'], measures: [{ field: 'lead_id', measure: 'count' }], filterOn: [] };
+  const names = {
+    resource: (id: string) => ({ [FUNNEL]: 'Credit lead funnel', [RESPONSE]: 'Lead response time' })[id],
+    holder: (holder: Holder) => ('allUsers' in holder ? 'All Users' : 'group' in holder && holder.group === 'g-sales' ? 'Sales BE' : 'Marketing'),
+  };
+  const entry = (logId: string, params: Record<string, unknown>) => ({
+    logId,
+    params: Object.fromEntries(Object.entries({ clearance: 'credit-leads.sales-be', actor: 'Sam Example', ...params }).map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)])),
+  });
+  const said = (logId: string, params: Record<string, unknown>) => historySentences(entry(logId, params), names);
+
+  it('finds the line that changed, whatever its place, and which part of it', () => {
+    expect(lineChanges([EMAIL], [EMAIL, ON_RESPONSE])).toEqual([{ change: 'added', line: ON_RESPONSE }]);
+    // Lines have no order (DEC-UX-441): the same lines elsewhere are no change.
+    expect(lineChanges([EMAIL, ON_RESPONSE], [ON_RESPONSE, EMAIL])).toEqual([]);
+    const masked: Line = { ...EMAIL, form: 'masked', rows: [] };
+    expect(lineChanges([ON_RESPONSE, EMAIL], [masked, ON_RESPONSE]).map((change) => change.change)).toEqual(['verb', 'rows']);
+    // A line on other Resources is the line of its kind that is left, changed where it stands.
+    const everywhere: Line = { ...EMAIL, resources: { every: true }, rows: [], fields: { only: [{ classification: 'common' }] } };
+    expect(lineChanges([everywhere, TOTALS], [EMAIL, TOTALS]).map((change) => change.change)).toEqual(['resources', 'rows', 'fields']);
+    // An aggregate line never becomes another: one goes, the other comes.
+    expect(lineChanges([EMAIL], [TOTALS])).toEqual([
+      { change: 'added', line: TOTALS },
+      { change: 'removed', line: EMAIL },
+    ]);
+    expect(holderChanges([{ group: 'g-sales' }, { allUsers: true }], [{ allUsers: true }, { group: 'g-marketing' }])).toEqual({ added: [{ group: 'g-marketing' }], removed: [{ group: 'g-sales' }] });
+  });
+
+  it('says each change in one plain sentence, naming the Resources of the line, as drawn', () => {
+    expect(said('COL-016', { holders: [], lines: [] })).toEqual(['made it, empty']);
+    expect(said('COL-018', { before: [], after: [{ group: 'g-sales' }] })).toEqual(['added Sales BE as its holder']);
+    expect(said('COL-017', { before: [{ ...EMAIL, rows: [] }], after: [EMAIL] })).toEqual(['kept the row filter to Credit lead funnel']);
+    expect(said('COL-017', { before: [EMAIL], after: [EMAIL, ON_RESPONSE] })).toEqual(['added the line on Lead response time']);
+    expect(said('COL-017', { before: [], after: [TOTALS] })).toEqual(['added the aggregate line on Credit lead funnel']);
+    expect(said('COL-017', { before: [TOTALS], after: [{ ...TOTALS, k: 5 }] })).toEqual(['set the smallest group to 5']);
+    expect(said('COL-016', { holders: [], lines: [{ kind: 'block', resources: { every: true }, rows: [], fields: { only: [{ classification: 'customer-email' }] }, ceiling: 'masked' }] })).toEqual([
+      'made it: every customer-email field at most masked',
+    ]);
+  });
+
+  it('says what the drawing leaves out in the same plain words', () => {
+    expect(said('COL-016', { holders: [{ allUsers: true }], lines: [{ ...EVERYTHING, fields: { only: [{ classification: 'common' }] } }] })).toEqual([
+      'made it: every common field',
+      'added All Users as its holder',
+    ]);
+    expect(said('COL-018', { before: [{ group: 'g-sales' }], after: [] })).toEqual(['took Sales BE off its holders']);
+    expect(said('COL-017', { before: [EMAIL, TOTALS], after: [EMAIL] })).toEqual(['took the aggregate line on Credit lead funnel off']);
+    expect(said('COL-017', { before: [EMAIL, ON_RESPONSE], after: [{ ...EMAIL, form: 'hashed', fields: { every: true } }] })).toEqual([
+      'changed the line on Credit lead funnel to grant hashed',
+      'changed the fields of the line on Credit lead funnel to every field',
+      'took the line on Lead response time off',
+    ]);
+    expect(said('COL-017', { before: [EMAIL], after: [{ ...EMAIL, resources: { every: true, except: [RESPONSE] }, rows: [], fields: { every: true } }] })).toEqual([
+      'moved the line on Credit lead funnel to every Resource except Lead response time',
+      'took the row filter off Credit lead funnel',
+      'changed the fields of the line on every Resource except Lead response time to every field',
+    ]);
+    expect(said('COL-017', { before: [TOTALS], after: [{ ...TOTALS, groupBy: [], measures: [{ field: 'lead_id', measure: 'countDistinct' }], filterOn: ['region'] }] })).toEqual([
+      'set the aggregate line on Credit lead funnel to group by nothing',
+      'set the measures of the aggregate line on Credit lead funnel to count distinct of lead_id',
+      'set the aggregate line on Credit lead funnel to filter on region',
+    ]);
+    expect(said('COL-019', { to: 'credit-leads.sales-flanders' })).toEqual(['renamed it from sales-be to sales-flanders']);
+    expect(said('COL-020', {})).toEqual(['wrote its description']);
+  });
+
+  it('names a Resource that left the Collection as the Log kept it, and says it in Dutch too', () => {
+    const gone = 'r-gone';
+    const kept = { [gone]: 'Old leads' };
+    expect(said('COL-017', { before: [{ ...EMAIL, resources: { resource: gone } }], after: [], resources: kept })).toEqual(['took the line on Old leads off']);
+    setLanguage('nl');
+    try {
+      expect(said('COL-017', { before: [EMAIL], after: [EMAIL, ON_RESPONSE] })).toEqual(['voegde de lijn op Lead response time toe']);
+      expect(said('COL-017', { before: [{ ...EMAIL, rows: [] }], after: [EMAIL] })).toEqual(['beperkte de rijfilter tot Credit lead funnel']);
+      expect(said('COL-018', { before: [], after: [{ group: 'g-sales' }] })).toEqual(['voegde Sales BE toe als houder']);
+      expect(said('COL-016', { holders: [], lines: [] })).toEqual(['maakte ze, leeg']);
+    } finally {
+      setLanguage('en');
+    }
+  });
+
+  it('keeps the text of the Log for an entry written before it kept what changed, and for the rest', () => {
+    expect(said('COL-017', {})).toBeNull();
+    expect(said('COL-018', { before: 'not json', after: [] })).toBeNull();
+    expect(said('COL-016', {})).toBeNull();
+    expect(said('COL-026', {})).toBeNull();
+    expect(said('COL-023', { classification: 'credit-leads.contact' })).toBeNull();
+    // Nothing it can tell apart: the text of the Log.
+    expect(said('COL-018', { before: [{ group: 'g-sales' }], after: [{ group: 'g-sales' }] })).toBeNull();
+    expect(holdersIn([entry('COL-016', { holders: [{ group: 'g-sales' }], lines: [] }), entry('COL-018', { before: [{ group: 'g-sales' }], after: [{ allUsers: true }] }), entry('COL-017', {})])).toEqual([
+      { group: 'g-sales' },
+      { allUsers: true },
     ]);
   });
 });

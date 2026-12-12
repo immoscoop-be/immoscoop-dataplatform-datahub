@@ -71,16 +71,15 @@
       if (collectionId !== id) return;
       sees = read;
       problem = undefined;
-      void name(read);
+      void nameHolders([{ group: read.collection.ownerUnitId }, ...read.clearances.flatMap((clearance) => clearance.holders)]);
     } catch (error) {
       if (collectionId !== id) return;
       problem = error instanceof NotFound ? 'notFound' : error instanceof Refused && error.status === 403 ? 'refused' : 'failed';
     }
   }
 
-  /** Reads who the Groups and Users that hold a Clearance are, once each. */
-  async function name(read: ClearanceState): Promise<void> {
-    const all = [{ group: read.collection.ownerUnitId } as Holder, ...read.clearances.flatMap((clearance) => clearance.holders)];
+  /** Reads who these Groups and Users are, once each: those that hold a Clearance, and those its History names. */
+  async function nameHolders(all: readonly Holder[]): Promise<void> {
     const groupIds = [...new Set(all.flatMap((holder) => ('group' in holder && holder.group !== '.datateam' && !names[holderKey(holder)] ? [holder.group] : [])))];
     const userIds = [...new Set(all.flatMap((holder) => ('user' in holder && !names[holderKey(holder)] ? [holder.user] : [])))];
     const found: Record<string, HolderInfo> = {};
@@ -177,6 +176,7 @@
               {groups}
               findPeople={(q) => identity.people(q)}
               {unsaved}
+              knowHolders={(holders) => void nameHolders(holders)}
               {go}
               onunsaved={(change) => (unsaved = change)}
               onsaved={reload}
