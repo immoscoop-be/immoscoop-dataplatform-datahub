@@ -54,7 +54,7 @@ Switches of [columns-colleague.html](columns-colleague.html), the tab Columns of
 
 Switches of [query-sources.html](../../screens/query-sources.html), a query on Credit lead funnel and Lead response time:
 - Piet, in Sales BE: `?q=closed` (the default), the lines of the Resources folded; `?q=rows`, the line of Credit lead funnel unfolded; `?q=info`, the details of `customer_email` on a hover; `?q=form`, the form of `customer_email` open; `?q=runnable`, Runnable by for Sales BE; `?q=lowered`, `customer_email` lowered to masked, and Runnable by again; `?q=move`, a condition written in the SQL, which only the line of the Resource gives away; `?q=sql`, Show SQL; `?q=error`, an error on a line of yours, caught by the Pre-flight; `?q=row-error`, an error in the Filter of Lead response time, caught before a run;
-- `?q=kim`: Kim's own query, which no longer runs since she joined Externals this morning; `?q=kim-history`, her History, the rows of run 3 not shown;
+- `?q=kim`: Kim's own query, which no longer runs since she joined Externals this morning; its callout names `customer_email`, as is in the query and at most masked for her, with Lower it to masked, not since when ([DEC-UX-455](../../principles.md#dec-ux-455)); `?q=kim-history`, her History, the rows of run 3 not shown;
 - `?q=sofie`: Sofie's query, in totals, as she sees Credit lead funnel only in totals; `?q=sofie-agg`, the same with the list of Aggregate open, *rows* greyed with why;
 - `?quick=open`: the quick window, with Runnable by and Show SQL.
 

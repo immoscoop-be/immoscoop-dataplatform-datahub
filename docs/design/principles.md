@@ -321,7 +321,7 @@ Designed with Max as prototype 3 of Clearance, agreed on 2026-12-11 ([DEC-UX-443
 - **Fields are words** ([DEC-UX-444](#dec-ux-444)), comma after comma; only a personal field carries its form, a word that opens a list: as is, masked, hashed or leave it out, the most open the User may see first. Their details show on a hover in these lines, and stay select and Info in the SQL ([DEC-UX-450](#dec-ux-450)).
 - **The Filter is the Row filter** ([DEC-UX-445](#dec-ux-445)), with two kinds of value of its own: a Parameter, and a day counted from today. **The Aggregate** is rows or totals, and in totals Group by, Measures and the smallest group, in words ([DEC-UX-448](#dec-ux-448)).
 - **Runnable by and Show SQL** are slide-ins from the quick window only ([DEC-UX-446](#dec-ux-446)).
-- **A query that does not run** shows as a Broken query, and an error is caught before a run, said in the bar at the foot with the User's line number ([DEC-UX-447](#dec-ux-447)). Nothing marks a condition written in the SQL: the line of the Resource says what it asks.
+- **A query that does not run** shows as a Broken query, and an error is caught before a run, said in the bar at the foot with the User's line number ([DEC-UX-447](#dec-ux-447)). Its callout names the field, the form the query asks and the form the User gets, with Lower it to that form; not since when, nor through which change of their Groups, which query does not know ([DEC-UX-455](#dec-ux-455)). Nothing marks a condition written in the SQL: the line of the Resource says what it asks.
 - **A result of before** that the User may not see now shows one line in place of its rows, and its run stays in History ([DEC-UX-449](#dec-ux-449)).
 
 ### Projects

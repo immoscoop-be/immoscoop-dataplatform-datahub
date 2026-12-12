@@ -11,16 +11,18 @@
   of a field show on a hover in the lines, and stay select + Info in the SQL (DEC-UX-450). Fold the query moves into
   the row of the title.
   Runnable by and Show SQL come from the quick window only, each a slide-in (DEC-UX-446): ?quick=open shows it. A query
-  runs whole or not at all (DEC-SR-52): one that does not run shows as a Broken query, and an error is caught before a
-  run, said in the bar at the foot with your line number (DEC-UX-447). A result of before shows only to whoever could
-  run that run now (DEC-SR-54, DEC-UX-449).
+  runs whole or not at all (DEC-SR-52): one that does not run shows as a Broken query, its callout naming the field,
+  the form the query asks and the form its User gets, with Lower it to that form; it does not say since when or through
+  which change of their Groups, which query does not know (DEC-UX-455). An error is caught before a run, said in the
+  bar at the foot with your line number (DEC-UX-447). A result of before shows only to whoever could run that run now
+  (DEC-SR-54, DEC-UX-449).
   The example: Piet, in Sales BE, sees customer_email as is on the leads in Flanders; Kim, in Sales BE and Externals,
   at most masked; Sofie, in Marketing, sees Credit lead funnel only in totals: the Clearances of
   collection-clearance.html.
   The switch q: closed (the default), rows, info, form, runnable, lowered, move, sql, error, row-error (Piet); kim,
   kim-history (Kim); sofie, sofie-agg (Sofie).
   Requirements: FR-SR-79, FR-SR-80, FR-SR-81, FR-SR-82, FR-SR-83, FR-SR-84, FR-SR-85, FR-SR-86, FR-SR-87
-  Decisions: DEC-SR-51 to DEC-SR-54, DEC-UX-443 to DEC-UX-450.
+  Decisions: DEC-SR-51 to DEC-SR-54, DEC-UX-443 to DEC-UX-450, DEC-UX-455.
   Open points: OP-SR-26 (existing queries), OP-SR-27 (which queries read through Source CTEs).
   Related screens: query.html (the query page as it is, with "Reads only"), row-filter.html (the Filter),
   collection-clearance.html (the Clearances of the example).
@@ -972,7 +974,7 @@
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
-<div class="alert urgent scte-alert"><i class="ph-fill ph-prohibit"></i><p><b>This query does not run for you now.</b> It asks <span class="mono">customer_email</span> as is, and since you joined Externals at 09:30 this morning your Clearances give it at most masked. Nothing else changed in it.</p><button type="button">Lower it to masked</button></div>
+<div class="alert urgent scte-alert"><i class="ph-fill ph-prohibit"></i><p><b>This query does not run for you now.</b> It asks <span class="mono">customer_email</span> as is; your Clearances give it to you at most masked.</p><button type="button">Lower it to masked</button></div>
 <div class="q-work scte-work">
 <section class="query-card card" aria-label="The query">
  <div class="q-body">
@@ -1010,7 +1012,7 @@
 <section class="result-card card" aria-label="Result">
  <div class="result-head">
   <div role="tablist" aria-label="Result or history" class="rtabs"><button class="seg on" role="tab" aria-selected="true">Result of run 3</button><button class="seg" role="tab" aria-selected="false">History · 3 runs</button></div>
-  <span class="meta">Today, 08:12, before you joined Externals</span>
+  <span class="meta">Today, 08:12</span>
  </div>
  <div class="run-outcome">
    <p class="run-outcome-last"><i class="ph ph-eye-slash"></i>Its rows are not shown: this run asked <span class="mono">customer_email</span> as is, more than you see now.</p>
@@ -1028,7 +1030,7 @@
  <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
 </div>
 <p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
-<div class="alert urgent scte-alert"><i class="ph-fill ph-prohibit"></i><p><b>This query does not run for you now.</b> It asks <span class="mono">customer_email</span> as is, and since you joined Externals at 09:30 this morning your Clearances give it at most masked. Nothing else changed in it.</p><button type="button">Lower it to masked</button></div>
+<div class="alert urgent scte-alert"><i class="ph-fill ph-prohibit"></i><p><b>This query does not run for you now.</b> It asks <span class="mono">customer_email</span> as is; your Clearances give it to you at most masked.</p><button type="button">Lower it to masked</button></div>
 <div class="q-work scte-work">
 <section class="query-card card" aria-label="The query">
  <div class="q-body">
