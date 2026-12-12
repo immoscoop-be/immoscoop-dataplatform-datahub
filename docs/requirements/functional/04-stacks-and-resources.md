@@ -1050,7 +1050,7 @@ A query or a Lens runs only when the Clearances of whoever runs it give every ro
 <a id="fr-sr-84"></a>
 ### FR-SR-84 · Runnable by says who of a Group can run a query
 
-**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-53](#dec-sr-53), [DEC-UX-446](../../design/principles.md#dec-ux-446)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+**Status:** Implemented · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-53](#dec-sr-53), [DEC-UX-446](../../design/principles.md#dec-ux-446)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
 
 From the quick window, Runnable by opens a slide-in: a Group is picked, and it says how many of its members can run the query as it stands, who cannot and what each of them gets, without the Clearance that holds them back. It offers the lowering that would let them all run, applied in one click, with the sentence that its User too then gets the field in that form. A Lens made from the query runs under the same rule.
 
@@ -1060,6 +1060,8 @@ From the quick window, Runnable by opens a slide-in: a Group is picked, and it s
 *Note of 2026-12-11: not built with the screen query-sources: it needs the members of a Group from identity, what the Clearances give each of them from catalogue, and a way in query to work it out, none of which exist yet.*
 
 *Note of 2026-12-12: built as drawn, from the quick window: identity gives the members of a Group ([TR-SR-64](../technical/04-stacks-and-resources.md#tr-sr-64)), catalogue what each of them gets ([TR-SR-65](../technical/04-stacks-and-resources.md#tr-sr-65)), and query checks each as a run is checked, naming no Clearance ([TR-SR-66](../technical/04-stacks-and-resources.md#tr-sr-66)). The lowering is offered as drawn, for one field of one line of a query the User writes; when more must be lowered it waits on [OP-UX-184](../../design/principles.md#op-ux-184), so it stays Specified. Which Groups it offers is [OP-UX-185](../../design/principles.md#op-ux-185), who counts as a member [OP-SR-36](#op-sr-36).*
+
+*Note of 2026-12-12: built in full with [DEC-UX-462](../../design/principles.md#dec-ux-462), so Implemented: several fields are lowered in one sentence and one button, Lower them; where no lowering lets every member run, and on a query the User does not write, it says so without a button; it offers the Groups the User is in and those they manage, and every Group to the Data Team ([TR-SR-75](../technical/04-stacks-and-resources.md#tr-sr-75)). Who counts as a member stays as built ([DEC-SR-61](#dec-sr-61)). What the drawing does not say is built as [OP-UX-195](../../design/principles.md#op-ux-195).*
 
 <a id="fr-sr-85"></a>
 ### FR-SR-85 · Show SQL shows what Data Hub sends to BigQuery
