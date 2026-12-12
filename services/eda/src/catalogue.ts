@@ -37,6 +37,22 @@ export interface EdaSource {
    * EDA leaves out every other field, for everyone; null or absent when it has none, and nothing is left out.
    */
   visible?: ReadonlySet<string> | null;
+  /**
+   * Every field catalogue gave the User, Hidden Fields included, in the order of the Resource Card, when it gave them
+   * Hidden Fields, as it does to its Owner Unit and the Data Team (FR-RC-56): what its EDA reads once Clearance started
+   * for its Collection (DEC-SR-65). Null or absent when catalogue gave them no Hidden Field.
+   */
+  every?: readonly EdaField[] | null;
+}
+
+/**
+ * A Collection the User sees, as eda reads it (DEC-SR-60, DEC-SR-65): its name, the Google ID of the group of its Owner
+ * Unit, who explore its Resources with the Data Team, and whether Clearance started for it.
+ */
+export interface EdaCollection {
+  name: string;
+  ownerUnitId: string | null;
+  clearanceStarted: boolean;
 }
 
 /**
@@ -60,10 +76,10 @@ export interface Catalogue {
   /** The mappings of a Resource with the Resources the User sees that carry their identity; null when they may not see it. */
   related(id: string, authorization: string): Promise<RelatedMapping[] | null>;
   /**
-   * A Collection the User sees: its name, and the Google ID of the group of its Owner Unit, who explore its Resources
-   * with the Data Team (DEC-SR-60); null when they may not see it.
+   * A Collection the User sees: its name, the Google ID of the group of its Owner Unit, who explore its Resources with
+   * the Data Team (DEC-SR-60), and whether Clearance started for it (DEC-SR-65); null when they may not see it.
    */
-  collection(id: string, authorization: string): Promise<{ name: string; ownerUnitId: string | null } | null>;
+  collection(id: string, authorization: string): Promise<EdaCollection | null>;
   /** Tells catalogue, as eda itself, that the EDA of a Resource is Explored (TR-ED-05). */
   explored(resourceId: string): Promise<void>;
 }
@@ -112,26 +128,28 @@ function reliableDay(card: CatalogueResource['card']): string | null {
  * The Resource as the EDA sees it (TR-ED-01): its fields in the order of its Resource Card (DEC-UX-323), each with its
  * type, whether it is a Key Field, the role it holds for the model type, whether it is in the grain and whether it is
  * mapped to an Entity; with its table and partitions for the SQL, and the day of its Reliable Since for Date range. Only
- * the fields colleagues see, for everyone: a Hidden Field is no field of the EDA while it is hidden (TR-ED-26).
+ * the fields colleagues see, for everyone: a Hidden Field is no field of the EDA while it is hidden (TR-ED-26). Every
+ * field catalogue gave, Hidden Fields included, is kept beside them as `every`, which the EDA reads once Clearance
+ * started for its Collection (DEC-SR-65, `withHiddenFields`).
  */
 export function sourceOf(resource: CatalogueResource): EdaSource {
   const details = resource.details ?? {};
-  const hides = resource.hasHiddenFields === true || resource.fields.some((field) => !!field.hidden);
-  const seen = resource.fields.filter((field) => !field.hidden);
+  const given = resource.fields.some((field) => !!field.hidden);
+  const hides = resource.hasHiddenFields === true || given;
   const keyFields = new Set(resource.card?.keyFields ?? []);
   const grain = new Set(details.grain ?? []);
   const mapped = new Set((details.mappings ?? []).map((mapping) => mapping.field));
   const roles = new Map((details.typeFields ?? []).map((typeField) => [typeField.field, typeField.role]));
-  const fields = seen.map(
-    (field): EdaField => ({
-      name: field.name,
-      dataType: field.dataType,
-      keyField: keyFields.has(field.name),
-      role: roles.get(field.name) ?? null,
-      grain: grain.has(field.name),
-      mapped: mapped.has(field.name),
-    }),
-  );
+  const edaField = (field: CatalogueResource['fields'][number]): EdaField => ({
+    name: field.name,
+    dataType: field.dataType,
+    keyField: keyFields.has(field.name),
+    role: roles.get(field.name) ?? null,
+    grain: grain.has(field.name),
+    mapped: mapped.has(field.name),
+  });
+  const seen = resource.fields.filter((field) => !field.hidden);
+  const fields = seen.map(edaField);
   const partition = details.partition ?? null;
   return {
     resource: { id: resource.id, displayName: resource.displayName, modelType: details.modelType ?? null, level: resource.level, fields },
@@ -143,6 +161,7 @@ export function sourceOf(resource: CatalogueResource): EdaSource {
     reliableSince: reliableDay(resource.card),
     notes: Array.isArray(resource.card?.notes) ? resource.card.notes.map(({ code, type, status, removed, origin }) => ({ code, type, status, removed, origin })) : null,
     visible: hides ? new Set(seen.map((field) => field.name)) : null,
+    every: given ? resource.fields.map(edaField) : null,
   };
 }
 
@@ -182,8 +201,9 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
     },
 
     async collection(id, authorization) {
-      const body = await read<{ name: string; ownerUnit?: { id: string } | null }>(`/collections/${encodeURIComponent(id)}`, authorization, 'a Collection');
-      return body ? { name: body.name, ownerUnitId: body.ownerUnit?.id ?? null } : null;
+      const body = await read<{ name: string; ownerUnit?: { id: string } | null; clearanceStartedAt?: string | null }>(`/collections/${encodeURIComponent(id)}`, authorization, 'a Collection');
+      // A catalogue that does not tell when Clearance started is read as before it.
+      return body ? { name: body.name, ownerUnitId: body.ownerUnit?.id ?? null, clearanceStarted: typeof body.clearanceStartedAt === 'string' && body.clearanceStartedAt !== '' } : null;
     },
 
     async explored(resourceId) {

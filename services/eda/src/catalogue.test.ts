@@ -43,6 +43,7 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
       reliableSince: '2025-01-01',
       notes: WEEKLY_ANSWER.card?.notes,
       visible: null,
+      every: null,
     });
   });
 
@@ -53,10 +54,13 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
     const names = WEEKLY_ANSWER.fields.map((field) => field.name).filter((name) => name !== 'loaded_at');
     expect(owner.resource.fields.map((field) => field.name)).toEqual(names);
     expect([...(owner.visible ?? [])]).toEqual(names);
+    // Every field it was given stays beside them, for once Clearance started (DEC-SR-65).
+    expect(owner.every?.map((field) => field.name)).toEqual(WEEKLY_ANSWER.fields.map((field) => field.name));
     // A colleague reads the visible fields alone: the same EDA.
     const colleague = sourceOf({ ...WEEKLY_ANSWER, hasHiddenFields: true, fields: WEEKLY_ANSWER.fields.filter((field) => field.name !== 'loaded_at') });
     expect(colleague.resource).toEqual(owner.resource);
     expect([...(colleague.visible ?? [])]).toEqual(names);
+    expect(colleague.every).toBeNull();
     // Without Hidden Fields nothing is left out.
     expect(sourceOf({ ...WEEKLY_ANSWER, hasHiddenFields: false }).visible).toBeNull();
   });
@@ -88,14 +92,19 @@ describe('a Resource as the EDA sees it, from catalogue (TR-ED-01)', () => {
     const { request, asked } = fakeFetch({
       [`GET /resources/${WEEKLY_ANSWER.id}`]: { status: 200, body: { resource: { ...WEEKLY_ANSWER, canEdit: true } } },
       'GET /resources/hidden': { status: 404, body: { error: 'not_found' } },
-      [`GET /collections/${CREDIT.id}`]: { status: 200, body: { ...CREDIT, ownerUnit: { id: '03credit0000001', name: 'Credit' }, resources: [] } },
+      [`GET /collections/${CREDIT.id}`]: { status: 200, body: { ...CREDIT, ownerUnit: { id: '03credit0000001', name: 'Credit' }, clearanceStartedAt: null, resources: [] } },
+      'GET /collections/c-cleared': { status: 200, body: { id: 'c-cleared', name: 'Listings', ownerUnit: { id: '03list00000001', name: 'Listings' }, clearanceStartedAt: '2026-12-10T08:00:00.000Z', resources: [] } },
+      'GET /collections/c-older': { status: 200, body: { id: 'c-older', name: 'Offices', ownerUnit: null, resources: [] } },
       'GET /resources/broken': { status: 500 },
     });
     const catalogue = createCatalogue(BASE, request);
     expect((await catalogue.resource(WEEKLY_ANSWER.id, 'Bearer an'))?.resource.displayName).toBe('Weekly lead volume');
     expect(asked[0]?.headers).toEqual({ authorization: 'Bearer an' });
     expect(await catalogue.resource('hidden', 'Bearer an')).toBeNull();
-    expect(await catalogue.collection(CREDIT.id, 'Bearer an')).toEqual({ name: 'Credit leads', ownerUnitId: '03credit0000001' });
+    expect(await catalogue.collection(CREDIT.id, 'Bearer an')).toEqual({ name: 'Credit leads', ownerUnitId: '03credit0000001', clearanceStarted: false });
+    // Whether Clearance started for it (DEC-SR-65); a catalogue that does not say is read as before it.
+    expect(await catalogue.collection('c-cleared', 'Bearer an')).toEqual({ name: 'Listings', ownerUnitId: '03list00000001', clearanceStarted: true });
+    expect(await catalogue.collection('c-older', 'Bearer an')).toEqual({ name: 'Offices', ownerUnitId: null, clearanceStarted: false });
     await expect(catalogue.resource('broken', 'Bearer an')).rejects.toThrow(CatalogueUnavailable);
   });
 

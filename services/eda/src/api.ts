@@ -23,9 +23,9 @@ import {
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { explores, exploresIn, forbidden, NOT_EXPLORER, whoOf } from './access.js';
-import { type Catalogue, CatalogueUnavailable, type EdaSource } from './catalogue.js';
+import { type Catalogue, CatalogueUnavailable, type EdaCollection, type EdaSource } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
-import { paramsKept, paramsShown, runShown, selectionShown, shownOf, subjectShown } from './hidden.js';
+import { paramsKept, paramsShown, runShown, selectionShown, shownOf, subjectShown, withHiddenFields } from './hidden.js';
 import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type ListSource, type Outcome, parseSelection, type RelationField, RUNNERS, settingOf } from './probes/index.js';
@@ -159,22 +159,29 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     throw error;
   }
 
-  /** The Collection of a Resource, by its name as the User sees it. */
-  async function collectionOf(request: FastifyRequest, source: EdaSource): Promise<{ id: string; name: string } | null> {
-    if (!source.collectionId) return null;
-    const found = await catalogue.collection(source.collectionId, authorization(request));
-    return found === null ? null : { id: source.collectionId, name: found.name };
+  /** The Collections asked of catalogue for a request, by their IDs: each asked once, as the User sees it. */
+  const collectionsAsked = new WeakMap<FastifyRequest, Map<string, Promise<EdaCollection | null>>>();
+
+  /** A Collection as the User sees it, asked of catalogue once per request; null without one, or one they do not see. */
+  function collectionFor(request: FastifyRequest, id: string | null): Promise<EdaCollection | null> {
+    if (!id) return Promise.resolve(null);
+    let asked = collectionsAsked.get(request);
+    if (!asked) collectionsAsked.set(request, (asked = new Map()));
+    if (!asked.has(id)) asked.set(id, catalogue.collection(id, authorization(request)));
+    return asked.get(id)!;
   }
 
-  /** Whether the User explores this Resource: in the Owner Unit of its Collection or in the Data Team (DEC-SR-60). */
-  async function mayExplore(request: FastifyRequest, source: EdaSource): Promise<boolean> {
-    const collection = source.collectionId ? await catalogue.collection(source.collectionId, authorization(request)) : null;
-    return exploresIn(request, collection?.ownerUnitId ?? null);
+  /** The Collection of a Resource, by its name as the User sees it. */
+  async function collectionOf(request: FastifyRequest, source: EdaSource): Promise<{ id: string; name: string } | null> {
+    const found = await collectionFor(request, source.collectionId);
+    return found === null || !source.collectionId ? null : { id: source.collectionId, name: found.name };
   }
 
   /**
    * The Resource as the User sees it now, if they explore it (DEC-SR-60); otherwise answered: not found for an ID that
-   * is none or a Resource they do not see, 403 for one they see outside its Owner Unit and the Data Team.
+   * is none or a Resource they do not see, 403 for one they see outside its Owner Unit and the Data Team. Once Clearance
+   * started for its Collection, its EDA reads every field, Hidden Fields included (DEC-SR-65); before, the fields
+   * colleagues see (TR-ED-26).
    */
   async function sourceOf(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<EdaSource | null> {
     const source = UUID.test(request.params.id) ? await catalogue.resource(request.params.id, authorization(request)) : null;
@@ -182,11 +189,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       void reply.code(404).send(NO_RESOURCE);
       return null;
     }
-    if (!(await mayExplore(request, source))) {
+    const collection = await collectionFor(request, source.collectionId);
+    // Whether the User explores this Resource: in the Owner Unit of its Collection or in the Data Team (DEC-SR-60).
+    if (!exploresIn(request, collection?.ownerUnitId ?? null)) {
       void reply.code(403).send(NOT_EXPLORER);
       return null;
     }
-    return source;
+    return collection?.clearanceStarted ? withHiddenFields(source) : source;
   }
 
   /**
@@ -197,7 +206,9 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const seen = new Map<string, Promise<EdaSource | null>>();
     const read = async (id: string): Promise<EdaSource | null> => {
       const source = await catalogue.resource(id, authorization(request));
-      return source && (await mayExplore(request, source)) ? source : null;
+      if (!source) return null;
+      const collection = await collectionFor(request, source.collectionId);
+      return exploresIn(request, collection?.ownerUnitId ?? null) ? source : null;
     };
     return (id: string): Promise<EdaSource | null> => {
       if (!seen.has(id)) seen.set(id, read(id));

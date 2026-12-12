@@ -278,6 +278,10 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
   /** The Resources catalogue was told are Explored; while deaf, it does not take it (TR-ED-05). */
   const told: string[] = [];
   let catalogueDeaf = false;
+  /** The Collections catalogue keeps besides Credit leads, with the group of their Owner Units (DEC-SR-60). */
+  const collectionsKept = new Map<string, { name: string; ownerUnitId: string | null }>();
+  /** The Collections for which Clearance started (DEC-SR-65). */
+  const cleared = new Set<string>();
   const catalogue: Catalogue = {
     async resource(id, authorization) {
       if (catalogueDown) throw new CatalogueUnavailable('down');
@@ -291,7 +295,8 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       return (relatedOf.get(id) ?? []).map((mapping) => ({ ...mapping, resources: mapping.resources.filter((resource) => visible.get(authorization)?.includes(resource.id)) }));
     },
     async collection(id) {
-      return id === CREDIT.id ? { name: CREDIT.name, ownerUnitId: CREDIT_UNIT } : null;
+      const kept = id === CREDIT.id ? { name: CREDIT.name, ownerUnitId: CREDIT_UNIT } : collectionsKept.get(id);
+      return kept ? { ...kept, clearanceStarted: cleared.has(id) } : null;
     },
     async explored(resourceId) {
       if (catalogueDeaf) throw new CatalogueUnavailable('down');
@@ -1864,6 +1869,47 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       expect(categories?.fields).toEqual(['lead_channel', 'lead_origin']);
       const origin = categories?.lastRun?.results.find((result) => result.subject === 'lead_origin');
       expect(origin).toMatchObject({ reading: 'judge', seen: { by: { id: '103', name: 'Dirk Vos' } } });
+    });
+
+    it('reads every field for its Owner Unit and the Data Team once Clearance started for its Collection, Hidden Fields included (DEC-SR-65)', async () => {
+      // Ilse, a Business analyst given eda.use, in the Owner Unit of Credit leads, which holds Hiding leads.
+      const exploring = startingPermissions('businessAnalyst');
+      exploring['eda.use'].on = true;
+      const ilse = `Bearer ${await issuer.sign({ sub: '123', name: 'Ilse Maes', groups: [CREDIT_UNIT], permissions: exploring })}`;
+      visible.set(ilse, [HIDING.id]);
+      answers.set(HIDING.id, hidden);
+      try {
+        // Before Clearance started, as before: nothing of lead_origin.
+        const before = await call(ilse, 'GET', edaOf(HIDING.id));
+        expect(before.statusCode).toBe(200);
+        expect(JSON.stringify(before.json())).not.toContain('lead_origin');
+
+        cleared.add(CREDIT.id);
+        for (const who of [ilse, dirk]) {
+          const view = (await call(who, 'GET', edaOf(HIDING.id))).json<EdaView>();
+          expect(view.resource.fields.map((field) => field.name)).toContain('lead_origin');
+          expect(view.coverage.fields.map((field) => field.name)).toContain('lead_origin');
+          const categories = view.probes.find((one) => one.key === 'distributionOfCategories');
+          expect(categories?.fields).toEqual(['lead_channel', 'lead_origin']);
+          // Its result on lead_origin, Seen as it was.
+          expect(categories?.lastRun?.results.find((result) => result.subject === 'lead_origin')).toMatchObject({ seen: { by: { id: '103', name: 'Dirk Vos' } } });
+        }
+        // It runs on the Hidden Field as on any field, a selection on it and an EDA-Probe added to it included.
+        const again = await call(ilse, 'POST', runOf(HIDING.id, 'distributionOfCategories'));
+        expect(again.statusCode).toBe(200);
+        expect(asked.at(-1)).toMatchObject({ authorization: ilse, run: { probe: 'distributionOfCategories' } });
+        expect(asked.at(-1)?.run.sql).toContain('`lead_origin`');
+        const select = await call(ilse, 'POST', runOf(HIDING.id, 'distributionOfCategories'), { selection: { where: [{ kind: 'empty', field: 'lead_origin' }] } });
+        expect(select.statusCode).toBe(200);
+        const add = await call(ilse, 'POST', runOf(HIDING.id, 'disguisedNulls'), { fields: ['lead_origin'] });
+        expect(add.statusCode).toBe(200);
+        expect(asked.at(-1)?.run.sql).toContain('`lead_origin`');
+        expect((await call(ilse, 'POST', openOf(HIDING.id, 'distributionOfCategories'), { field: 'lead_origin' })).statusCode).toBeLessThan(300);
+        expect(opened.at(-1)?.open.sql).toContain('lead_origin');
+      } finally {
+        cleared.delete(CREDIT.id);
+        answers.set(HIDING.id, HIDING);
+      }
     });
   });
 });
