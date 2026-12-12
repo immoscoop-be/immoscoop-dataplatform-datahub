@@ -5,7 +5,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 describe('How the User stands to a Group, from identity (DEC-UX-462)', () => {
   it('asks GET /groups/{id} with the Access Token of the User, and tells whether they are in it or manage it', async () => {
-    const request = vi.fn(async (_url: URL | RequestInfo, _init?: RequestInit) => json({ group: { id: 'g/nl', name: 'Sales NL', isMember: false, managedBy: { id: 'g-mgmt', name: 'Sales management', isMember: true } } }));
+    const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => json({ group: { id: 'g/nl', name: 'Sales NL', isMember: false, managedBy: { id: 'g-mgmt', name: 'Sales management', isMember: true } } }));
     const groupOf = createGroupOf('https://identity.example', request as unknown as typeof fetch);
     expect(await groupOf('g/nl', 'Bearer token-of-the-user')).toEqual({ id: 'g/nl', name: 'Sales NL', isMember: false, manages: true });
     const [url, init] = request.mock.calls[0]!;
