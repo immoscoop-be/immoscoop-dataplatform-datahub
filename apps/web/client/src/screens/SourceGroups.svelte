@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { GrantForm } from '@datahub/contracts/clearance';
-  import { groupName, type Period, type SourceAsk } from '@datahub/contracts/source-cte';
+  import { groupName, type Period, type PlainAsk, type SourceAsk } from '@datahub/contracts/source-cte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
   import { t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
@@ -40,7 +40,8 @@
     onform,
     word,
   }: {
-    ask: SourceAsk;
+    /** As it reads now, each Parameter and day counted from today in its Filter its value (DEC-SR-62). */
+    ask: PlainAsk;
     source: ResourceSource;
     /** The name of the Resource. */
     name: string;

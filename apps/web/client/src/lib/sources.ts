@@ -7,6 +7,8 @@ import {
   COUNT_ROWS,
   cteName,
   type FieldAsk,
+  type FilterParameter,
+  type FilterProblem,
   formOnEveryRow,
   type GroupAsk,
   groupForm,
@@ -16,7 +18,10 @@ import {
   lineAllows,
   type MeasureAsk,
   type Period,
+  parametersIn,
   PERIODS,
+  type PlainAsk,
+  resolveAsk,
   type SourceAsk,
   withFieldForm,
 } from '@datahub/contracts/source-cte';
@@ -88,8 +93,54 @@ export interface FieldLine {
   short: boolean;
 }
 
+/**
+ * A Source CTE as it reads now (DEC-SR-62): each Parameter in its Filter the value the query holds, each day counted from
+ * today today's day in Europe/Brussels, as query reads them before a check and a run. What the line gives the User is
+ * worked out on it; a condition with no value now is left out of it and said in `problems`.
+ */
+export interface SeenAsk {
+  ask: PlainAsk;
+  problems: FilterProblem[];
+}
+
+export function seenNow(ask: SourceAsk, source: ResourceSource, parameters: readonly FilterParameter[], now: Date = new Date()): SeenAsk {
+  return resolveAsk(ask, source.fields, { now, parameters });
+}
+
+/**
+ * Per Parameter of the query, the first Source CTE whose Filter compares with it (DEC-SR-62), by any of its @names: a
+ * period by its start or its end.
+ */
+export function filtersOf(sources: readonly SourceAsk[], parameters: readonly FilterParameter[]): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const ask of sources) {
+    const names = parametersIn(ask.rows);
+    for (const parameter of parameters) {
+      const own = parameter.kind === 'period' ? [`${parameter.name}_from`, `${parameter.name}_to`] : [parameter.name];
+      if (!(parameter.name in found) && own.some((name) => names.includes(name))) found[parameter.name] = ask.name;
+    }
+  }
+  return found;
+}
+
+/** Why a condition of the Filter has no value now, in a sentence, on its line and in the Pre-flight (DEC-SR-62). */
+export function filterSaid(reason: FilterProblem['problem'], field: string, parameter: string | null): string {
+  switch (reason) {
+    case 'parameterGone':
+      return t('query.source.problem.parameterGone', { field, parameter: parameter ?? '' });
+    case 'parameterFunction':
+      return t('query.source.problem.parameterFunction', { field, parameter: parameter ?? '' });
+    case 'parameterValue':
+      return t('query.source.problem.parameterValue', { field, parameter: parameter ?? '' });
+    case 'parameterList':
+      return t('query.source.problem.parameterList', { field, parameter: parameter ?? '' });
+    case 'notADay':
+      return t('query.source.problem.notADay', { field });
+  }
+}
+
 /** The fields a Source CTE reads, each with the form it asks and the form the User gets now. */
-export function fieldLines(ask: SourceAsk, source: ResourceSource): FieldLine[] {
+export function fieldLines(ask: PlainAsk, source: ResourceSource): FieldLine[] {
   return ask.fields.map(({ field, form }) => {
     const sight = source.sight.fields.find((one) => one.field === field);
     const gets: Seen = sight ? formOnEveryRow(sight, ask.rows, source.sight) : { form: 'none', by: null };
@@ -122,7 +173,7 @@ export const mostOpen = (line: FieldLine): GrantForm | null => (isGrant(line.get
  * The Source CTEs with one field of one of them asked in another form, as lowering it does (DEC-SR-53): a field of its
  * rows, or one its totals group by.
  */
-export function withForm(sources: readonly SourceAsk[], name: string, field: string, form: GrantForm): SourceAsk[] {
+export function withForm<Ask extends SourceAsk>(sources: readonly Ask[], name: string, field: string, form: GrantForm): Ask[] {
   return sources.map((ask) => (ask.name === name ? withFieldForm(ask, field, form) : ask));
 }
 
@@ -147,7 +198,7 @@ export interface FieldChoice {
 }
 
 /** The most open form the User may ask of a field on the rows a line reads; null when the field is not cleared for them. */
-export function clearedForm(ask: SourceAsk, source: ResourceSource, field: string): GrantForm | null {
+export function clearedForm(ask: PlainAsk, source: ResourceSource, field: string): GrantForm | null {
   const sight = source.sight.fields.find((one) => one.field === field);
   if (!sight) return null;
   const gets = formOnEveryRow(sight, ask.rows, source.sight).form;
@@ -158,7 +209,7 @@ export function clearedForm(ask: SourceAsk, source: ResourceSource, field: strin
  * Every field the User is offered of a Resource, in its order, as the word field opens them to tick or untick
  * (DEC-UX-444, FR-SR-80): a field Not Offered is not there; one not cleared for them is there, greyed with why.
  */
-export function fieldChoices(ask: SourceAsk, source: ResourceSource): FieldChoice[] {
+export function fieldChoices(ask: PlainAsk, source: ResourceSource): FieldChoice[] {
   const ticked = new Set(ask.fields.map((one) => one.field));
   return source.fields.map(({ name }) => {
     const form = clearedForm(ask, source, name);
@@ -179,7 +230,7 @@ export function fieldChoices(ask: SourceAsk, source: ResourceSource): FieldChoic
  * in the order of its Resource; unticked, left out. Null where it cannot: a field not cleared for them, or the last one,
  * as a line reads at least one field.
  */
-export function withTicked(ask: SourceAsk, source: ResourceSource, field: string, on: boolean): FieldAsk[] | null {
+export function withTicked(ask: PlainAsk, source: ResourceSource, field: string, on: boolean): FieldAsk[] | null {
   const has = ask.fields.some((one) => one.field === field);
   if (!on) return has && ask.fields.length > 1 ? ask.fields.filter((one) => one.field !== field) : null;
   if (has) return null;
@@ -215,14 +266,14 @@ export const onlyTotals = (sight: Sight): boolean => sight.totals.length > 0 && 
  * The Source CTE in totals: the fields it read become its Group by, each in its form, so that the SQL below reads them
  * as before, and Measures is empty until the User picks one (DEC-UX-453, OP-UX-181). Its fields stay, for the way back.
  */
-export function toTotals(ask: SourceAsk): SourceAsk {
+export function toTotals<Ask extends SourceAsk>(ask: Ask): Ask {
   return { ...ask, totals: { groupBy: ask.fields.map(({ field, form }) => (form === 'view' ? { field } : { field, form })), measures: [] } };
 }
 
 /** The Source CTE back to rows: its fields as they were before it went to totals (DEC-UX-453). */
-export function toRows(ask: SourceAsk): SourceAsk {
+export function toRows<Ask extends SourceAsk>(ask: Ask): Ask {
   const { totals: _totals, ...rows } = ask;
-  return rows;
+  return rows as Ask;
 }
 
 /** Whether its Group by is still the fields it read as rows, each in its form: the note after the switch says so (DEC-UX-453). */
@@ -285,7 +336,7 @@ export interface GroupChoice {
 }
 
 /** Why a field of rows is not cleared for the User, as the list of fields says it (FR-SR-80). */
-function notClearedOf(ask: SourceAsk, source: ResourceSource, field: string): NotCleared {
+function notClearedOf(ask: PlainAsk, source: ResourceSource, field: string): NotCleared {
   const sight = source.sight.fields.find((one) => one.field === field);
   if (!sight || !sight.rules.some((rule) => rule.kind === 'grant')) return { why: 'none' };
   const seen = formOnEveryRow(sight, ask.rows, source.sight);
@@ -297,7 +348,7 @@ function notClearedOf(ask: SourceAsk, source: ResourceSource, field: string): No
  * totals, those their line in totals lets them group by, a date field also per day, week or month (DEC-UX-457); for one
  * who reads its rows, every field they are offered, one not cleared for them greyed. Each in the order of its Resource.
  */
-export function groupChoices(ask: SourceAsk, source: ResourceSource): GroupChoice[] {
+export function groupChoices(ask: PlainAsk, source: ResourceSource): GroupChoice[] {
   const line = listLine(ask, source);
   const groups = ask.totals?.groupBy ?? [];
   const typeOf = new Map(source.fields.map((field) => [field.name, field.type]));
@@ -333,7 +384,7 @@ const keepsOne = (totals: NonNullable<SourceAsk['totals']>): boolean => totals.g
  * Its totals with a field grouped by or no longer (DEC-UX-453): ticked, in the form the list says, a date as it is;
  * unticked, left out. Null where it cannot: a field not allowed, or the last group of totals without a measure.
  */
-export function withGroup(ask: SourceAsk, choice: GroupChoice, on: boolean): SourceAsk | null {
+export function withGroup<Ask extends SourceAsk>(ask: Ask, choice: GroupChoice, on: boolean): Ask | null {
   if (!ask.totals) return null;
   const groupBy = ask.totals.groupBy;
   if (!on) {
@@ -349,7 +400,7 @@ export function withGroup(ask: SourceAsk, choice: GroupChoice, on: boolean): Sou
  * Its totals with a date field grouped per another period, or as it is with null (DEC-SR-58, DEC-UX-457): named after its
  * period, as long as its name is the one it was given for its period before. Null for a field that is no date grouped by.
  */
-export function withPeriod(ask: SourceAsk, choice: GroupChoice, per: Period | null): SourceAsk | null {
+export function withPeriod<Ask extends SourceAsk>(ask: Ask, choice: GroupChoice, per: Period | null): Ask | null {
   if (!ask.totals || !choice.group || !choice.periods) return null;
   if (per !== null && !choice.periods.includes(per)) return null;
   const { form: _form, as: _as, per: before, ...rest } = choice.group;
@@ -389,7 +440,7 @@ export interface MeasureChoice {
  * their line in totals measures, each with the measures it lists; for one who reads its rows, every field they are
  * offered, measured only where they get it as it is on every row, sum and average only of a number.
  */
-export function measureChoices(ask: SourceAsk, source: ResourceSource): MeasureChoice[] {
+export function measureChoices(ask: PlainAsk, source: ResourceSource): MeasureChoice[] {
   const line = listLine(ask, source);
   const measures = ask.totals?.measures ?? [];
   const inUse = (measure: MeasureKind | typeof COUNT_ROWS, field: string | null): string | null =>
@@ -440,14 +491,14 @@ export function totalsStart(resource: { id: string; key: string }): SourceAsk {
 }
 
 /** Its totals with one more measure, under its name; null where the name cannot be, or it is in use already. */
-export function withMeasure(ask: SourceAsk, measure: MeasureAsk): SourceAsk | null {
+export function withMeasure<Ask extends SourceAsk>(ask: Ask, measure: MeasureAsk): Ask | null {
   if (!ask.totals || nameProblem(ask, measure.as) !== null) return null;
   const twice = ask.totals.measures.some((one) => one.measure === measure.measure && ('field' in one ? 'field' in measure && one.field === measure.field : true));
   return twice ? null : { ...ask, totals: { ...ask.totals, measures: [...ask.totals.measures, measure] } };
 }
 
 /** Its totals without one measure; null when it is the last of totals without a group. */
-export function withoutMeasure(ask: SourceAsk, as: string): SourceAsk | null {
+export function withoutMeasure<Ask extends SourceAsk>(ask: Ask, as: string): Ask | null {
   if (!ask.totals) return null;
   const next = { ...ask.totals, measures: ask.totals.measures.filter((one) => one.as !== as) };
   return next.measures.length < ask.totals.measures.length && keepsOne(next) ? { ...ask, totals: next } : null;
@@ -457,7 +508,7 @@ export function withoutMeasure(ask: SourceAsk, as: string): SourceAsk | null {
  * The groups of a Source CTE in totals as fields, each with the form it asks and the form the User gets now, as a field
  * of rows has them (FR-SR-80): a personal one shows its form. A date per a period is grouped as it is, and is not here.
  */
-export function groupLines(ask: SourceAsk, source: ResourceSource): FieldLine[] {
+export function groupLines(ask: PlainAsk, source: ResourceSource): FieldLine[] {
   return (ask.totals?.groupBy ?? [])
     .filter((group) => !group.per)
     .map((group) => {
@@ -483,13 +534,18 @@ export interface LineSummary {
   k: number | null;
   /** Its personal fields, with the form each asks and gets. */
   personal: FieldLine[];
-  /** What keeps it from running for the User now, besides a field asked above what they get. */
-  errors: AskProblem[];
+  /**
+   * What keeps it from running for the User now, besides a field asked above what they get: a condition of its Filter
+   * with no value now first (DEC-SR-62).
+   */
+  errors: (AskProblem | FilterProblem)[];
   /** Whether it runs for the User now (FR-SR-83). */
   runs: boolean;
 }
 
-export function summaryOf(ask: SourceAsk, source: ResourceSource): LineSummary {
+/** The line in quiet words, worked out on the Source CTE as it reads now; its Filter counted as it is (DEC-SR-62). */
+export function summaryOf(seen: SeenAsk, source: ResourceSource, rows: number = seen.ask.rows.length): LineSummary {
+  const { ask } = seen;
   const check = checkAsk(ask, source.sight);
   // In totals, a personal field it groups by has its form as a field of rows has, for a User who reads its rows.
   const lines = ask.totals ? (onlyTotals(source.sight) ? [] : groupLines(ask, source)) : fieldLines(ask, source);
@@ -499,11 +555,11 @@ export function summaryOf(ask: SourceAsk, source: ResourceSource): LineSummary {
     of: source.fields.length,
     groups: ask.totals?.groupBy.length ?? 0,
     measures: ask.totals?.measures.length ?? 0,
-    filtered: ask.rows.length,
+    filtered: rows,
     k: check.k ?? totalsLine(ask, source.sight)?.k ?? null,
     personal: lines.filter((line) => line.personal),
-    errors: check.problems.filter((problem) => problem.problem !== 'field'),
-    runs: check.runs,
+    errors: [...seen.problems, ...check.problems.filter((problem) => problem.problem !== 'field')],
+    runs: check.runs && seen.problems.length === 0,
   };
 }
 

@@ -1,5 +1,5 @@
 import type { Condition } from '@datahub/contracts/row-filter';
-import type { SourceAsk } from '@datahub/contracts/source-cte';
+import type { PlainAsk, SourceAsk } from '@datahub/contracts/source-cte';
 import { describe, expect, it } from 'vitest';
 import {
   fieldChoices,
@@ -16,6 +16,7 @@ import {
   nameProblem,
   onlyTotals,
   type ResourceSource,
+  seenNow,
   summaryOf,
   toRows,
   toTotals,
@@ -29,6 +30,9 @@ import {
   withRows,
   withTicked,
 } from './sources.js';
+
+/** A line as it reads now, with no condition on a Parameter or a day counted from today. */
+const asSeen = (ask: PlainAsk) => ({ ask, problems: [] });
 
 // Credit lead funnel, as a seller in Flanders sees it. Placeholder names only.
 const FLANDERS: Condition = { field: 'region', operator: 'eq', values: ['Flanders'] };
@@ -63,7 +67,7 @@ const funnel: ResourceSource = {
   classifications: [{ name: 'customer-email', mask: 'firstLetterAndDomain', hash: 'own', personal: true }],
 };
 
-const ask = (form: SourceAsk['fields'][number]['form'], rows: Condition[] = []): SourceAsk => ({
+const ask = (form: PlainAsk['fields'][number]['form'], rows: Condition[] = []): PlainAsk => ({
   name: 'credit_lead_funnel',
   resource: 'r-funnel',
   rows,
@@ -87,6 +91,22 @@ describe('the line of a Resource in a query (FR-SR-79, FR-SR-80)', () => {
     expect(fieldLines(ask('view', [FLANDERS]), funnel)[1]).toMatchObject({ gets: { form: 'view', by: 'credit-leads.sales-be' }, short: false });
   });
 
+  it('works out the line on its Filter as it reads now: a Parameter its value in the query, a day counted from today today\'s (DEC-SR-62)', () => {
+    const byRegion: SourceAsk = { ...ask('view'), rows: [{ field: 'region', operator: 'eq', values: [{ parameter: 'region' }] }] };
+    const region = (value: string) => [{ name: 'region', kind: 'choice', value, list: ['Flanders', 'Wallonia'] }];
+    // With Flanders the User gets customer_email as it is, as the line itself filtered on Flanders would.
+    const flanders = seenNow(byRegion, funnel, region('Flanders'));
+    expect(flanders).toEqual({ ask: { ...byRegion, rows: [FLANDERS] }, problems: [] });
+    expect(summaryOf(flanders, funnel, byRegion.rows.length)).toMatchObject({ filtered: 1, runs: true, errors: [] });
+    // With Wallonia only masked: the line asks more than they get.
+    expect(summaryOf(seenNow(byRegion, funnel, region('Wallonia')), funnel)).toMatchObject({ runs: false, personal: [{ field: 'customer_email', short: true }] });
+    // Without the Parameter it does not run, and says which condition and Parameter.
+    const gone = seenNow(byRegion, funnel, []);
+    expect(summaryOf(gone, funnel, byRegion.rows.length)).toMatchObject({ filtered: 1, runs: false, errors: [{ problem: 'parameterGone', field: 'region', parameter: 'region' }] });
+    // A day counted from today on a field that holds no day.
+    expect(seenNow({ ...ask('masked'), rows: [{ field: 'region', operator: 'ge', values: [{ daysAgo: 90 }] }] }, funnel, []).problems).toEqual([{ problem: 'notADay', field: 'region' }]);
+  });
+
   it('offers the forms from the most open the User may see, each with how it looks', () => {
     const [, email] = fieldLines(ask('masked'), funnel);
     expect(formChoices(email!, funnel)).toEqual([
@@ -97,14 +117,14 @@ describe('the line of a Resource in a query (FR-SR-79, FR-SR-80)', () => {
   });
 
   it('sums the line up in quiet words, with what keeps it from running', () => {
-    expect(summaryOf(ask('masked', [FLANDERS]), funnel)).toMatchObject({ kind: 'rows', fields: 2, of: 3, filtered: 1, runs: true, errors: [] });
-    expect(summaryOf(ask('view'), funnel)).toMatchObject({ runs: false, errors: [], personal: [{ field: 'customer_email', short: true }] });
+    expect(summaryOf(asSeen(ask('masked', [FLANDERS])), funnel)).toMatchObject({ kind: 'rows', fields: 2, of: 3, filtered: 1, runs: true, errors: [] });
+    expect(summaryOf(asSeen(ask('view')), funnel)).toMatchObject({ runs: false, errors: [], personal: [{ field: 'customer_email', short: true }] });
     const gone = { ...ask('masked'), rows: [{ field: 'notes', operator: 'notNull' as const, values: [] }] };
-    expect(summaryOf(gone, funnel).errors).toEqual([{ problem: 'unknownField', field: 'notes' }]);
+    expect(summaryOf(asSeen(gone), funnel).errors).toEqual([{ problem: 'unknownField', field: 'notes' }]);
   });
 
   it('lowers one field of one Source CTE, and changes one Filter, leaving the rest', () => {
-    const other: SourceAsk = { name: 'lead_response_time', resource: 'r-time', rows: [], fields: [{ field: 'customer_email', form: 'view' }] };
+    const other: PlainAsk = { name: 'lead_response_time', resource: 'r-time', rows: [], fields: [{ field: 'customer_email', form: 'view' }] };
     const lowered = withForm([ask('view'), other], 'credit_lead_funnel', 'customer_email', 'masked');
     expect(lowered[0]?.fields).toEqual([{ field: 'lead_id', form: 'view' }, { field: 'customer_email', form: 'masked' }]);
     expect(lowered[1]).toBe(other);
@@ -159,7 +179,7 @@ describe('the fields of a line, as its User chooses them (FR-SR-80, DEC-SR-57)',
   });
 
   it('ticks a field in the most open form, in the order of the Resource, and keeps the last one', () => {
-    const one: SourceAsk = { ...ask('masked'), fields: [{ field: 'customer_email', form: 'masked' }] };
+    const one: PlainAsk = { ...ask('masked'), fields: [{ field: 'customer_email', form: 'masked' }] };
     expect(withTicked(one, more, 'lead_id', true)).toEqual([
       { field: 'lead_id', form: 'view' },
       { field: 'customer_email', form: 'masked' },
@@ -170,7 +190,7 @@ describe('the fields of a line, as its User chooses them (FR-SR-80, DEC-SR-57)',
   });
 
   it('keeps the fields of one line as chosen from then on, leaving the rest', () => {
-    const other: SourceAsk = { name: 'other', resource: 'r-other', rows: [], fields: [{ field: 'x', form: 'view' }] };
+    const other: PlainAsk = { name: 'other', resource: 'r-other', rows: [], fields: [{ field: 'x', form: 'view' }] };
     expect(withFields([ask('masked'), other], 'credit_lead_funnel', [{ field: 'lead_id', form: 'view' }])).toEqual([
       { ...ask('masked'), fields: [{ field: 'lead_id', form: 'view' }], chosen: true },
       other,
@@ -201,7 +221,7 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
   };
   const ceiling = (field: string) => ({ field, classification: field === 'customer_email' ? 'customer-email' : 'common', rules: [{ kind: 'ceiling' as const, rows: [], form: 'totals' as const, by: 'credit-leads.marketing' }] });
   const sofie: ResourceSource = { ...funnel, fields, sight: { resource: 'r-funnel', fields: fields.map((field) => ceiling(field.name)), totals: [marketing] } };
-  const rows: SourceAsk = { name: 'credit_lead_funnel', resource: 'r-funnel', rows: [], fields: [{ field: 'lead_id', form: 'view' }, { field: 'customer_email', form: 'masked' }] };
+  const rows: PlainAsk = { name: 'credit_lead_funnel', resource: 'r-funnel', rows: [], fields: [{ field: 'lead_id', form: 'view' }, { field: 'customer_email', form: 'masked' }] };
 
   it('turns the fields into its Group by and back, the SQL reading them as before', () => {
     const totals = toTotals(rows);
@@ -209,13 +229,13 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
     expect(groupsAreFields(totals)).toBe(true);
     expect(toRows(totals)).toEqual(rows);
     // It runs for Piet as the rows he reads: no smallest group.
-    expect(summaryOf(totals, piet)).toMatchObject({ kind: 'totals', groups: 2, measures: 0, k: null, runs: true, personal: [{ field: 'customer_email', asked: 'masked' }] });
+    expect(summaryOf(asSeen(totals), piet)).toMatchObject({ kind: 'totals', groups: 2, measures: 0, k: null, runs: true, personal: [{ field: 'customer_email', asked: 'masked' }] });
     const changed = withGroup(totals, groupChoices(totals, piet).find((choice) => choice.field === 'region')!, true)!;
     expect(groupsAreFields(changed)).toBe(false);
   });
 
   it('offers Sofie only what her line in totals allows, a date it lists as it is or per day, week or month (DEC-UX-457)', () => {
-    const start: SourceAsk = { ...rows, fields: [{ field: 'region', form: 'view' }], totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'leads' }] } };
+    const start: PlainAsk = { ...rows, fields: [{ field: 'region', form: 'view' }], totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'leads' }] } };
     expect(listLine(start, sofie)).toBe(marketing);
     expect(listLine(start, piet)).toBeUndefined();
     const choices = groupChoices(start, sofie);
@@ -230,14 +250,14 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
     const created = groupChoices(asIs, sofie)[2]!;
     const daily = withPeriod(asIs, created, 'day')!;
     expect(daily.totals?.groupBy[1]).toEqual({ field: 'created_at', per: 'day', as: 'day' });
-    expect(summaryOf(daily, sofie)).toMatchObject({ k: 5, runs: true, personal: [] });
+    expect(summaryOf(asSeen(daily), sofie)).toMatchObject({ k: 5, runs: true, personal: [] });
     expect(withPeriod(asIs, created, 'month')?.totals?.groupBy[1]).toEqual({ field: 'created_at', per: 'month', as: 'month' });
     expect(withPeriod(daily, groupChoices(daily, sofie)[2]!, null)?.totals?.groupBy[1]).toEqual({ field: 'created_at' });
     // A field that is no date has no period.
     expect(withPeriod(asIs, groupChoices(asIs, sofie)[0]!, 'week')).toBeNull();
     // A field her line does not list is not there to tick; one in use anyway is, to untick.
     expect(withGroup(start, { ...choices[0]!, field: 'lead_id', group: null, off: { why: 'notInLine' } }, true)).toBeNull();
-    const stray: SourceAsk = { ...start, totals: { groupBy: [{ field: 'lead_id' }, { field: 'region' }], measures: [] } };
+    const stray: PlainAsk = { ...start, totals: { groupBy: [{ field: 'lead_id' }, { field: 'region' }], measures: [] } };
     expect(groupChoices(stray, sofie).at(-1)).toMatchObject({ field: 'lead_id', off: { why: 'notInLine' }, group: { field: 'lead_id' } });
   });
 
@@ -249,14 +269,14 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
     expect(daily.totals?.groupBy).toEqual([{ field: 'created_at', per: 'day', as: 'day' }]);
     const back = withPeriod(daily, groupChoices(daily, piet).find((choice) => choice.field === 'created_at')!, null)!;
     expect(back.totals?.groupBy).toEqual([{ field: 'created_at' }]);
-    const own: SourceAsk = { ...totals, totals: { groupBy: [{ field: 'created_at', per: 'day', as: 'signed_on' }], measures: [] } };
+    const own: PlainAsk = { ...totals, totals: { groupBy: [{ field: 'created_at', per: 'day', as: 'signed_on' }], measures: [] } };
     expect(withPeriod(own, groupChoices(own, piet).find((choice) => choice.field === 'created_at')!, 'week')?.totals?.groupBy).toEqual([{ field: 'created_at', per: 'week', as: 'signed_on' }]);
     // The last group of totals without a measure stays.
     expect(withGroup(totals, created, false)).toBeNull();
   });
 
   it('offers count rows always, and the measures of a field as far as the line allows', () => {
-    const start: SourceAsk = { ...rows, totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'leads' }, { field: 'customer_email', measure: 'countDistinct', as: 'people' }] } };
+    const start: PlainAsk = { ...rows, totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'leads' }, { field: 'customer_email', measure: 'countDistinct', as: 'people' }] } };
     const choices = measureChoices(start, sofie);
     expect(choices.map((choice) => choice.field)).toEqual([null, 'customer_email', 'requested_amount']);
     expect(choices[0]?.kinds).toEqual([{ measure: 'countRows', off: null, as: 'leads' }]);
@@ -274,7 +294,7 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
   });
 
   it('names a new measure after the measure and its field, free in its totals, and adds or takes it off', () => {
-    const start: SourceAsk = { ...rows, totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'count_rows' }] } };
+    const start: PlainAsk = { ...rows, totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'count_rows' }] } };
     expect(measureName(start, 'average', 'requested_amount')).toBe('average_requested_amount');
     expect(measureName(start, 'countRows', null)).toBe('count_rows_2');
     expect(freeName(start, 'REGION')).toBe('REGION_2');
@@ -283,19 +303,19 @@ describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-5
     expect(nameProblem(start, 'amount')).toBeNull();
     const added = withMeasure(start, { field: 'requested_amount', measure: 'average', as: 'average_requested_amount' })!;
     expect(added.totals?.measures).toHaveLength(2);
-    expect(summaryOf(added, sofie)).toMatchObject({ groups: 1, measures: 2, k: 5, runs: true });
+    expect(summaryOf(asSeen(added), sofie)).toMatchObject({ groups: 1, measures: 2, k: 5, runs: true });
     expect(withMeasure(added, { field: 'requested_amount', measure: 'average', as: 'again' })).toBeNull();
     expect(withMeasure(added, { measure: 'countRows', as: 'leads' })).toBeNull();
     expect(withoutMeasure(added, 'count_rows')?.totals?.measures).toEqual([{ field: 'requested_amount', measure: 'average', as: 'average_requested_amount' }]);
-    const alone: SourceAsk = { ...rows, totals: { groupBy: [], measures: [{ measure: 'countRows', as: 'leads' }] } };
+    const alone: PlainAsk = { ...rows, totals: { groupBy: [], measures: [{ measure: 'countRows', as: 'leads' }] } };
     expect(withoutMeasure(alone, 'leads')).toBeNull();
   });
 
   it('lowers a personal field it groups by, as a field of rows', () => {
     const totals = toTotals({ ...rows, fields: [{ field: 'customer_email', form: 'view' }] });
-    expect(summaryOf(totals, piet)).toMatchObject({ runs: false, personal: [{ field: 'customer_email', asked: 'view', short: true }] });
+    expect(summaryOf(asSeen(totals), piet)).toMatchObject({ runs: false, personal: [{ field: 'customer_email', asked: 'view', short: true }] });
     const lowered = withForm([totals], totals.name, 'customer_email', 'masked')[0]!;
     expect(lowered.totals?.groupBy).toEqual([{ field: 'customer_email', form: 'masked' }]);
-    expect(summaryOf(lowered, piet).runs).toBe(true);
+    expect(summaryOf(asSeen(lowered), piet).runs).toBe(true);
   });
 });

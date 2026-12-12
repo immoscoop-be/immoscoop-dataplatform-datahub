@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SourceAsk } from '@datahub/contracts/source-cte';
+  import type { PlainAsk, SourceAsk } from '@datahub/contracts/source-cte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { t } from '@datahub/ui/foundations/texts.svelte.js';
   import { onlyTotals, type ResourceSource, toRows, toTotals, totalsLine } from '../lib/sources.js';
@@ -20,7 +20,8 @@
     editable,
     onchange,
   }: {
-    ask: SourceAsk;
+    /** As it reads now, each Parameter and day counted from today in its Filter its value (DEC-SR-62). */
+    ask: PlainAsk;
     source: ResourceSource;
     /** The name of the Resource. */
     name: string;

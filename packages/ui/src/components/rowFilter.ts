@@ -16,6 +16,7 @@ import {
   queryCondition,
   type ValueFamily,
 } from '@datahub/contracts/row-filter';
+import { type FilterCondition, type FilterRef, type FilterValue, isRef } from '@datahub/contracts/source-cte';
 import { currentLanguage, t } from '../foundations/texts.svelte.js';
 import { fullDay } from '../foundations/when.js';
 
@@ -130,6 +131,16 @@ export function infoOf(operator: Operator, field: FilterField): string {
 /** A value as it is shown: a day as Data Hub writes it, 2 Mar 2026; anything else as it is. */
 export const shownValue = (value: ConditionValue, family: ValueFamily): string => (family === 'day' ? fullDay(String(value), currentLanguage()) : String(value));
 
+/**
+ * A value of the Filter of a Source CTE that is no value yet, as it reads (DEC-UX-445, DEC-SR-62): a Parameter by its
+ * @name, a day counted from today as "90 days ago".
+ */
+export const refText = (ref: FilterRef): string => ('parameter' in ref ? `@${ref.parameter}` : t('rowFilter.daysAgo', { count: ref.daysAgo }));
+
+/** What a Parameter or a day counted from today is, for a screen reader and on a hover. */
+export const refLabel = (ref: FilterRef): string =>
+  'parameter' in ref ? t('rowFilter.parameter.label', { name: ref.parameter }) : t('rowFilter.daysAgo.label', { days: refText(ref) });
+
 /** The sentence of a key in pieces, each value of `named` coming back as the pieces given for it. */
 function pieces(key: string, named: Readonly<Record<string, readonly ReadPart[]>>): ReadPart[] {
   const entries = Object.entries(named);
@@ -143,17 +154,28 @@ const joined = (groups: readonly (readonly ReadPart[])[], between: readonly Read
   groups.flatMap((group, index) => (index === 0 ? [...group] : [...between, ...group]));
 
 /** A condition that cannot be read yet: its field, or none, and the rest still to come. */
-const unread = (condition: Condition): ReadPart[] => [{ name: condition.field || '…' }, { text: ' …' }];
+const unread = (condition: Pick<Condition, 'field'>): ReadPart[] => [{ name: condition.field || '…' }, { text: ' …' }];
 
-/** One condition in words: "`week_start` is from 2 Mar 2026 until 15 Mar 2026", the day of a moment named so. */
-export function conditionParts(condition: Condition, fields: readonly FilterField[]): ReadPart[] {
+/**
+ * One condition in words: "`week_start` is from 2 Mar 2026 until 15 Mar 2026", the day of a moment named so; a Parameter
+ * by its @name and a day counted from today as "90 days ago" (DEC-SR-62).
+ */
+export function conditionParts(condition: Condition | FilterCondition, fields: readonly FilterField[]): ReadPart[] {
   const field = fieldOf(fields, condition.field);
   const kind = field ? kindOf(field.type) : null;
   const operator = condition.operator;
   if (!field || !kind || !operator || !ALLOWED[kind].includes(operator)) return unread(condition);
   const family = familyOf(kind);
-  const value = (one: ConditionValue | undefined): ReadPart[] =>
-    one === undefined || one === '' ? [{ text: '…' }] : family === 'day' ? [{ text: shownValue(one, family) }] : [{ name: String(one) }];
+  const value = (one: FilterValue | undefined): ReadPart[] =>
+    one === undefined || one === ''
+      ? [{ text: '…' }]
+      : isRef(one)
+        ? 'parameter' in one
+          ? [{ name: refText(one) }]
+          : [{ text: refText(one) }]
+        : family === 'day'
+          ? [{ text: shownValue(one, family) }]
+          : [{ name: String(one) }];
   const name: ReadPart[] = kind === 'moment' ? pieces('rowFilter.read.dayOf', { field: [{ name: field.name }] }) : [{ name: field.name }];
   const key = keyFor(READ[operator], family);
   if (!key) return unread(condition);
@@ -171,7 +193,7 @@ export function conditionParts(condition: Condition, fields: readonly FilterFiel
 }
 
 /** The conditions in words: "the rows where … and …", or "every row" without a condition. */
-export function sentenceParts(conditions: readonly Condition[], fields: readonly FilterField[]): ReadPart[] {
+export function sentenceParts(conditions: readonly (Condition | FilterCondition)[], fields: readonly FilterField[]): ReadPart[] {
   if (conditions.length === 0) return [{ text: t('rowFilter.read.every') }];
   const and: ReadPart[] = [{ text: ' ' }, { strong: t('rowFilter.read.and') }, { text: ' ' }];
   return pieces('rowFilter.read.rows', { conditions: joined(conditions.map((condition) => conditionParts(condition, fields)), and) });

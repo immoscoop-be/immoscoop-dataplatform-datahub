@@ -17,7 +17,7 @@ import { PROBE_TEXTS } from './eda.js';
 import { clock, when as whenIn } from './moment.js';
 import { dayOf, describe, formatDay, isFunction, kindOf, lineOf, namesOf } from './parameters.js';
 import type { Missing as Lost, Page, Parameter, ParameterKind, Preflight, Problem, Query, QueryClient, Run, Warning } from './query.js';
-import { clearedForm, type ResourceSource, withFields, withForm, withTicked } from './sources.js';
+import { clearedForm, filterSaid, type ResourceSource, seenNow, withFields, withForm, withTicked } from './sources.js';
 
 /**
  * The query and its result (DEC-UX-421): one part, shared by the Query page and the query sheet. The query: its
@@ -598,14 +598,15 @@ export class QueryPart {
   addable(source: string, field: string): boolean {
     const ask = this.sources?.find((one) => one.name === source);
     const facts = ask ? this.sourceFacts[ask.resource] : null;
-    return !!ask && !!facts && clearedForm(ask, facts, field) !== null;
+    // On the rows its Filter reads now, each Parameter its value and each day counted from today today's (DEC-SR-62).
+    return !!ask && !!facts && clearedForm(seenNow(ask, facts, this.parameters).ask, facts, field) !== null;
   }
 
   /** Add it to its line: a field the SQL reads that the line of its Resource does not choose, in one click (FR-SR-86, DEC-SR-57). */
   addToLine = async (source: string, field: string): Promise<boolean> => {
     const ask = this.sources?.find((one) => one.name === source);
     const facts = ask ? this.sourceFacts[ask.resource] : null;
-    const fields = ask && facts ? withTicked(ask, facts, field, true) : null;
+    const fields = ask && facts ? withTicked(seenNow(ask, facts, this.parameters).ask, facts, field, true) : null;
     return fields ? this.chooseFields(source, fields) : false;
   };
 
@@ -1026,6 +1027,8 @@ export class QueryPart {
         return t('query.problem.key', { name: problem.name, source: problem.source });
       case 'sourceName':
         return t('query.problem.sourceName', { name: problem.name });
+      case 'filter':
+        return t('query.problem.filter', { source: problem.source, why: filterSaid(problem.reason, problem.field, problem.parameter) });
       case 'notChosen':
         return problem.line === null
           ? t('query.problem.notChosen', { field: problem.field, name: problem.resource.displayName })

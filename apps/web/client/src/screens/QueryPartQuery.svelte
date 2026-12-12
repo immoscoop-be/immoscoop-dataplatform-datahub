@@ -20,7 +20,7 @@
   import SourceLine from './SourceLine.svelte';
   import SourcePick from './SourcePick.svelte';
   import type { At, Suggestion } from '@datahub/ui/components/SqlEditor.svelte';
-  import { fieldLines, formSaid, isPersonalField, loweringOf, personalSaid, withRows } from '../lib/sources.js';
+  import { fieldLines, filtersOf, formSaid, isPersonalField, loweringOf, personalSaid, seenNow, withRows } from '../lib/sources.js';
 
   /**
    * The query of the query and its result (DEC-UX-421), as the Query page and the query sheet both show it: on top of
@@ -105,7 +105,7 @@
     (part.sources ?? []).flatMap((ask) => {
       const facts = part.sourceFacts[ask.resource];
       if (!facts || ask.totals || !isPersonalField(facts, field)) return [];
-      return fieldLines(ask, facts).filter((one) => one.field === field);
+      return fieldLines(seenNow(ask, facts, part.parameters).ask, facts).filter((one) => one.field === field);
     });
 </script>
 
@@ -200,6 +200,7 @@
                 <SourceLine
                   {ask}
                   {resource}
+                  parameters={part.parameters}
                   source={part.sourceFacts[ask.resource]}
                   collection={collectionName(resource?.visible ? resource.collectionId : null)}
                   open={part.unfolded[ask.name] ?? false}
@@ -315,6 +316,7 @@
           sql={part.shownSql}
           unused={part.preview ? [] : (part.current?.unused ?? [])}
           missing={part.preview ? [] : part.missing}
+          filters={part.preview ? {} : filtersOf(part.sources ?? [], part.shownParameters)}
           bind:open={parametersOpen}
           readonly={!part.editable || !!part.preview}
           onedit={(name) => part.openParameter(part.shownParameters.find((parameter) => parameter.name === name) ?? null)}

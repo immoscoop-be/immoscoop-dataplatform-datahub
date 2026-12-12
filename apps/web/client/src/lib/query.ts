@@ -429,6 +429,19 @@ export type Problem =
     }
   /** A CTE of its SQL named as one of its Source CTEs. */
   | { kind: 'sourceName'; name: string }
+  /**
+   * A condition of the Filter of a Source CTE with no value for this run (DEC-SR-62): a Parameter the query no longer
+   * has, one that holds a function or a value the field does not take, several values where one is compared, or a day
+   * counted from today on a field that holds no day.
+   */
+  | {
+      kind: 'filter';
+      resource: { id: string; displayName: string };
+      source: string;
+      field: string;
+      reason: 'parameterGone' | 'parameterFunction' | 'parameterValue' | 'parameterList' | 'notADay';
+      parameter: string | null;
+    }
   /** A field its SQL reads that the line of its Resource does not choose: where it stands, and BigQuery's words (FR-SR-86, DEC-SR-57). */
   | { kind: 'notChosen'; resource: { id: string; displayName: string }; source: string; field: string; line: number | null; start: number | null; end: number | null; message: string };
 

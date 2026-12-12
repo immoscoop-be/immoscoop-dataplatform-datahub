@@ -250,6 +250,45 @@ describe('the Row filter (DEC-RC-44, DEC-UX-422)', () => {
   });
 });
 
+describe('a Parameter and a day counted from today in the Filter of a Source CTE (DEC-UX-445, DEC-SR-62)', () => {
+  const recent = { field: 'loaded_at', operator: 'ge' as const, values: [{ daysAgo: 90 }] };
+  const channel = { field: 'lead_channel', operator: 'eq' as const, values: [{ parameter: 'channel' }] };
+
+  it('shows them as tokens without an arrow, the Parameter in its colour, the day with the sign of a function, and keeps them as they came', async () => {
+    setLanguage('en');
+    const onchange = vi.fn();
+    render(RowFilter, { conditions: [recent, channel, { field: 'lead_count', operator: 'in', values: ['1', { parameter: 'counts' }] }], fields: FIELDS, onchange });
+    const days = screen.getByRole('img', { name: 'A day counted from today: 90 days ago' });
+    expect(days.textContent).toBe('90 days ago');
+    expect(days.getAttribute('title')).toBe('Counted from today in Brussels, at every run.');
+    expect(screen.getByRole('img', { name: 'The Parameter @channel' }).classList.contains('par')).toBe(true);
+    // In a list, a chip of its own, removable as any value.
+    expect(screen.getByRole('button', { name: 'Remove @counts' })).toBeTruthy();
+    // Nothing is missing: a value that comes at a run is complete.
+    expect(document.querySelector('.rf-msg:not([hidden])')).toBeNull();
+
+    // How changes: the day stays, as a typed one would.
+    await fireEvent.click(screen.getByRole('button', { name: 'Operator: ≥, is on or after' }));
+    await settle();
+    await fireEvent.click(screen.getByRole('option', { name: /is after/ }));
+    expect(onchange).toHaveBeenLastCalledWith([{ ...recent, operator: 'gt' }, channel, { field: 'lead_count', operator: 'in', values: ['1', { parameter: 'counts' }] }]);
+    // The field changes to one of another kind: the value goes, as a typed one would.
+    await fireEvent.click(screen.getByRole('button', { name: 'Field: lead_channel, STRING' }));
+    await settle();
+    await fireEvent.click(screen.getByRole('option', { name: /lead_count/ }));
+    expect(onchange.mock.lastCall?.[0][1]).toEqual({ field: 'lead_count', operator: 'eq', values: [] });
+  });
+
+  it('reads them back in words: the Parameter by its @name, the day as days ago', () => {
+    setLanguage('en');
+    const { container } = render(RowFilterSentence, { conditions: [recent, channel], fields: FIELDS });
+    expect(container.textContent).toBe('the rows where the day of loaded_at is on or after 90 days ago and lead_channel is @channel');
+    setLanguage('nl');
+    const dutch = render(RowFilterSentence, { conditions: [{ ...recent, values: [{ daysAgo: 1 }] }], fields: FIELDS });
+    expect(dutch.container.textContent).toContain('1 dag geleden');
+  });
+});
+
 describe('the Row filter read back (point 13 of OP-UX-157)', () => {
   const CONDITIONS = [
     where('week_start', 'between', ['2026-03-02', '2026-03-15']),

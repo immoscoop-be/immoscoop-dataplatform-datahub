@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { MeasureKind } from '@datahub/contracts/clearance';
-  import { COUNT_ROWS, isDate, type MeasureAsk, type SourceAsk } from '@datahub/contracts/source-cte';
+  import { COUNT_ROWS, isDate, type MeasureAsk, type PlainAsk, type SourceAsk } from '@datahub/contracts/source-cte';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
@@ -36,7 +36,8 @@
     onchange,
     word,
   }: {
-    ask: SourceAsk;
+    /** As it reads now, each Parameter and day counted from today in its Filter its value (DEC-SR-62). */
+    ask: PlainAsk;
     source: ResourceSource;
     editable: boolean;
     onchange: (next: SourceAsk) => void;

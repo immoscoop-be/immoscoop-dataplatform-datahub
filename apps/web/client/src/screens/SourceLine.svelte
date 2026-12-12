@@ -1,7 +1,6 @@
 <script lang="ts">
   import type { GrantForm } from '@datahub/contracts/clearance';
-  import type { Condition } from '@datahub/contracts/row-filter';
-  import type { AskProblem, FieldAsk, SourceAsk } from '@datahub/contracts/source-cte';
+  import type { AskProblem, FieldAsk, FilterCondition, FilterParameter, FilterProblem, SourceAsk } from '@datahub/contracts/source-cte';
   import RowFilter from '@datahub/ui/components/RowFilter.svelte';
   import RowFilterSentence from '@datahub/ui/components/RowFilterSentence.svelte';
   import type { At } from '@datahub/ui/components/SqlEditor.svelte';
@@ -9,7 +8,7 @@
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import { t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
   import type { QueryResource } from '../lib/query.js';
-  import { fieldChoices, fieldLines, formChoices, formSaid, groupsAreFields, type ResourceSource, summaryOf, withTicked } from '../lib/sources.js';
+  import { fieldChoices, fieldLines, filterSaid, formChoices, formSaid, groupsAreFields, type ResourceSource, seenNow, summaryOf, withTicked } from '../lib/sources.js';
   import SourceAggregate from './SourceAggregate.svelte';
   import SourceFields from './SourceFields.svelte';
   import SourceForm from './SourceForm.svelte';
@@ -23,11 +22,14 @@
    * (DEC-UX-444) and the word field to tick or untick every field, its Filter as the Row filter (DEC-UX-445), and its
    * Aggregate (DEC-UX-448), rows or totals, changed where it stands: in totals its Group by and Measures, each with a
    * word at its end that opens what the User may add (DEC-UX-453). An error in it unfolds it and is said in one sentence
-   * (DEC-UX-447). What the User gets of it is worked out here from their own Sight.
+   * (DEC-UX-447). What the User gets of it is worked out here from their own Sight, on its Filter as it reads now: a
+   * Parameter its value in the query, a day counted from today today's (DEC-SR-62). Such a condition shows as drawn, a
+   * token without an arrow (DEC-UX-445); picking one is DEC-UX-463, not built.
    */
   let {
     ask,
     resource,
+    parameters = [],
     source,
     collection,
     open,
@@ -45,6 +47,8 @@
   }: {
     ask: SourceAsk;
     resource: QueryResource | undefined;
+    /** The Parameters of the query, as it holds them now: the values of the Parameters in its Filter (DEC-SR-62). */
+    parameters?: readonly FilterParameter[];
     /** What the User gets of it; undefined while it is read, null when they do not see it or it could not be read. */
     source: ResourceSource | null | undefined;
     collection: string;
@@ -59,7 +63,7 @@
     onform: (field: string, form: GrantForm) => void;
     /** Its fields as the User ticks them, or leaves one out: from then on their choice (FR-SR-80, DEC-SR-57). */
     onfields: (fields: FieldAsk[]) => void;
-    onrows: (rows: Condition[]) => void;
+    onrows: (rows: FilterCondition[]) => void;
     /** Its Aggregate changed: rows or totals, its Group by or its Measures (DEC-UX-453). */
     onchange: (next: SourceAsk) => void;
     /** Shows the details of a field on a hover (DEC-UX-450); null hides them. */
@@ -67,8 +71,12 @@
   } = $props();
 
   const name = $derived(resource?.displayName ?? ask.name);
-  const summary = $derived(source ? summaryOf(ask, source) : null);
-  const lines = $derived(source && !ask.totals ? fieldLines(ask, source) : []);
+  /** The line as it reads now: what the User gets of it is worked out on this (DEC-SR-62). */
+  const seen = $derived(source ? seenNow(ask, source, parameters) : null);
+  const summary = $derived(source && seen ? summaryOf(seen, source, ask.rows.length) : null);
+  const lines = $derived(source && seen && !ask.totals ? fieldLines(seen.ask, source) : []);
+  /** A change of its Aggregate keeps its Filter as it is kept, its Parameters and days counted from today. */
+  const changed = (next: SourceAsk) => onchange({ ...next, rows: ask.rows });
   /** An error in the line unfolds it (DEC-UX-447). */
   const shown = $derived(open || (summary?.errors.length ?? 0) > 0);
   /** After the switch to totals, while its Group by is still its fields: the SQL reads them as before (DEC-UX-453). */
@@ -86,7 +94,11 @@
   });
   const title = $derived(resource?.visible ? [name, collection, levelName(resource.level)].filter(Boolean).join(' · ') : name);
 
-  function problemSaid(problem: AskProblem): string {
+  function problemSaid(problem: AskProblem | FilterProblem): string {
+    if (problem.problem === 'parameterGone' || problem.problem === 'parameterFunction' || problem.problem === 'parameterValue' || problem.problem === 'parameterList') {
+      return filterSaid(problem.problem, problem.field, problem.parameter);
+    }
+    if (problem.problem === 'notADay') return filterSaid('notADay', problem.field, null);
     if (problem.problem === 'unknownField') return t('query.source.problem.unknownField', { field: problem.field, name });
     if (problem.problem === 'totals') return t('query.source.problem.totals', { name });
     if (problem.problem === 'name') return t('query.source.problem.name', { field: problem.name });
@@ -94,7 +106,7 @@
   }
 
   // The Filter as it is filled in: kept once every condition is complete and the User stops typing (FR-SR-81).
-  let conditions = $state<Condition[]>([]);
+  let conditions = $state<FilterCondition[]>([]);
   let complete = $state(true);
   let asked = '';
   $effect.pre(() => {
@@ -108,14 +120,14 @@
     if (!complete || json === asked) return;
     const timer = setTimeout(() => {
       asked = json;
-      onrows(JSON.parse(json) as Condition[]);
+      onrows(JSON.parse(json) as FilterCondition[]);
     }, 700);
     return () => clearTimeout(timer);
   });
 
   /** Ticks or unticks a field, or leaves a personal one out (FR-SR-80); the last field stays. */
   function tickField(field: string, on: boolean): void {
-    const next = source ? withTicked(ask, source, field, on) : null;
+    const next = source && seen ? withTicked(seen.ask, source, field, on) : null;
     if (next) onfields(next);
   }
 
@@ -164,7 +176,7 @@
         <button type="button" class="remove" aria-label={t('query.source.remove', { name })} title={t('query.source.remove.hint')} onclick={onremove}><Icon name="x" /></button>
       {/if}
     </div>
-    {#if shown && source}
+    {#if shown && source && seen}
       <div class="body">
         {#if failed}<p class="said urgent" role="alert">{t('query.source.failed')}</p>{/if}
         {#each summary?.errors ?? [] as problem, index (index)}
@@ -172,14 +184,14 @@
         {/each}
         {#if ask.totals}
           <span class="l">{t('query.source.aggregate')}</span>
-          <SourceAggregate {ask} {source} {name} k={summary?.k ?? null} runs={summary?.runs ?? false} {editable} {onchange} />
+          <SourceAggregate ask={seen.ask} {source} {name} k={summary?.k ?? null} runs={summary?.runs ?? false} {editable} onchange={changed} />
           <span class="l">{t('query.source.groupBy')}</span>
           <div class="flow mono">
-            <SourceGroups {ask} {source} {name} {editable} {lowered} {onchange} {onform} {word} />
+            <SourceGroups ask={seen.ask} {source} {name} {editable} {lowered} onchange={changed} {onform} {word} />
           </div>
           <span class="l">{t('query.source.measures')}</span>
           <div class="flow mono">
-            <SourceMeasures {ask} {source} {editable} {onchange} {word} />
+            <SourceMeasures ask={seen.ask} {source} {editable} onchange={changed} {word} />
           </div>
         {:else}
           <span class="l">{t('query.source.fields')}</span>
@@ -204,7 +216,7 @@
                 {@render word(one.field)}
               {/if}
             {/each}
-            {#if editable}<SourceFields {name} choices={fieldChoices(ask, source)} ontick={tickField} />{/if}
+            {#if editable && seen}<SourceFields {name} choices={fieldChoices(seen.ask, source)} ontick={tickField} />{/if}
           </div>
         {/if}
         <span class="l">{t('query.source.filter')}</span>
@@ -219,7 +231,7 @@
         </div>
         {#if !ask.totals}
           <span class="l">{t('query.source.aggregate')}</span>
-          <SourceAggregate {ask} {source} {name} k={null} runs={summary?.runs ?? false} {editable} {onchange} />
+          <SourceAggregate ask={seen.ask} {source} {name} k={null} runs={summary?.runs ?? false} {editable} onchange={changed} />
         {/if}
         {#if switched}
           <p class="note">

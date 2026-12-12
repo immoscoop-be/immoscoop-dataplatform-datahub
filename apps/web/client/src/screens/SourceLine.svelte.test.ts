@@ -3,7 +3,7 @@ import type { SourceAsk } from '@datahub/contracts/source-cte';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import type { QueryResource } from '../lib/query.js';
+import type { Parameter, QueryResource } from '../lib/query.js';
 import type { ResourceSource } from '../lib/sources.js';
 import { TEXTS } from '../texts/index.js';
 import SourceLine from './SourceLine.svelte';
@@ -60,7 +60,7 @@ const ASK: SourceAsk = {
 };
 const RESOURCE = { visible: true, id: 'r1', displayName: 'Credit lead funnel', collectionId: 'c1', level: 4 } as QueryResource;
 
-function show(props: { capped?: boolean; open?: boolean; editable?: boolean; ask?: SourceAsk; uncleared?: string; source?: ResourceSource }) {
+function show(props: { capped?: boolean; open?: boolean; editable?: boolean; ask?: SourceAsk; uncleared?: string; source?: ResourceSource; parameters?: Parameter[] }) {
   const onform = vi.fn();
   const onrows = vi.fn();
   const onfields = vi.fn();
@@ -68,6 +68,7 @@ function show(props: { capped?: boolean; open?: boolean; editable?: boolean; ask
   render(SourceLine, {
     ask: props.ask ?? ASK,
     resource: RESOURCE,
+    parameters: props.parameters ?? [],
     source: props.source ?? sourceOf(props.capped ?? false, props.uncleared ?? null),
     collection: 'Credit leads',
     open: props.open ?? false,
@@ -177,6 +178,54 @@ describe('the line of a Resource at the top of the SQL (DEC-UX-443)', () => {
   it('offers no ticking to who may not change the query', () => {
     show({ open: true, editable: false });
     expect(screen.queryByRole('button', { name: 'The fields of Credit lead funnel: tick or untick' })).toBeNull();
+  });
+});
+
+describe('a Filter that compares with a Parameter or a day counted from today (DEC-SR-62, DEC-UX-445)', () => {
+  /** Credit lead funnel with the day each lead came in, its partition column. */
+  const dated = (): ResourceSource => {
+    const source = sourceOf(false);
+    return {
+      ...source,
+      fields: [...source.fields, { name: 'created_at', type: 'TIMESTAMP' }],
+      sight: { ...source.sight, fields: [...source.sight.fields, { field: 'created_at', classification: 'common', rules: [grant('credit-leads.sales-be')] }] },
+    };
+  };
+  const recent = { field: 'created_at', operator: 'ge' as const, values: [{ daysAgo: 90 }] };
+  const byRegion = { field: 'region', operator: 'eq' as const, values: [{ parameter: 'region' }] };
+  const region: Parameter = { name: 'region', kind: 'choice', value: 'Flanders', list: ['Flanders', 'Wallonia'] };
+
+  it('shows the recent partitions a new query starts with, and a Parameter, as tokens without an arrow, removable as any condition', async () => {
+    const { onrows } = show({ open: true, ask: { ...ASK, rows: [recent, byRegion] }, source: dated(), parameters: [region] });
+    const days = screen.getByRole('img', { name: 'A day counted from today: 90 days ago' });
+    expect(days.textContent).toBe('90 days ago');
+    expect(days.querySelector('.icon')).toBeTruthy();
+    const parameter = screen.getByRole('img', { name: 'The Parameter @region' });
+    expect(parameter.textContent).toBe('@region');
+    expect(parameter.classList.contains('par')).toBe(true);
+    // Shown, not picked here: no list opens from them (DEC-UX-463).
+    expect(days.closest('button')).toBeNull();
+    expect(parameter.closest('button')).toBeNull();
+    // It reads 2 conditions, and runs with the value @region holds now.
+    expect(screen.getByText('rows · 3 of 5 fields · filtered on 2')).toBeTruthy();
+    expect(screen.queryByText(/no longer a Parameter/)).toBeNull();
+
+    // Removed as any condition: what is left goes out as it came.
+    const [, second] = screen.getAllByRole('button', { name: 'Remove this condition' });
+    await fireEvent.click(second!);
+    await vi.waitFor(() => expect(onrows).toHaveBeenCalledWith([recent]), { timeout: 3000 });
+  });
+
+  it('reads them back in words for who may not change the query', () => {
+    show({ open: true, editable: false, ask: { ...ASK, rows: [recent, byRegion] }, source: dated(), parameters: [region] });
+    expect(document.body.textContent).toContain('90 days ago');
+    expect(document.body.textContent).toContain('@region');
+  });
+
+  it('says a condition on a Parameter that is no longer there as an error of the line, unfolded (DEC-SR-62)', () => {
+    show({ open: false, ask: { ...ASK, rows: [byRegion] }, source: dated(), parameters: [] });
+    expect(screen.getByText('region is compared with @region, which is no longer a Parameter of this query.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Fold the line of Credit lead funnel' }).getAttribute('aria-expanded')).toBe('true');
   });
 });
 
