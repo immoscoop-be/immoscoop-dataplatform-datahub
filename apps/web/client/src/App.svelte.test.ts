@@ -2474,6 +2474,30 @@ describe('the EDA of a Resource, on its tab EDA, the screens of the first EDA tu
     expect(calls.some((call) => call.path.startsWith('eda '))).toBe(false);
   });
 
+  it('shows the tab EDA to who may explore only in the Owner Unit of its Collection or the Data Team, and to anyone else as without eda.use (DEC-SR-60)', async () => {
+    const exploring = structuredClone(STARTING_GROUPS.businessAnalyst.permissions);
+    exploring['eda.use'] = { ...exploring['eda.use'], on: true };
+    // Outside Data, the Owner Unit of Credit leads: the address of the tab EDA opens the Overview, and eda is not asked.
+    const outside = serve({ permissions: exploring, weekly: CONFIRMED, edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
+    open('/resources/r2/eda');
+    const { unmount } = render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+    expect(main.queryByRole('tab', { name: /EDA/ })).toBeNull();
+    expect(main.queryByRole('table', { name: GRID })).toBeNull();
+    expect(outside.some((call) => call.path.startsWith('eda '))).toBe(false);
+    unmount();
+    cleanup();
+
+    // In Data, the same Permissions explore it.
+    serve({ permissions: exploring, groups: ['g1'], weekly: CONFIRMED, edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
+    open('/resources/r2/eda');
+    render(App, { config: CONFIG });
+    const inUnit = within(await screen.findByRole('main'));
+    expect(await inUnit.findByRole('table', { name: GRID })).toBeTruthy();
+    expect(inUnit.getByRole('tab', { name: /EDA/ })).toBeTruthy();
+  });
+
   it('leads Dig into at its old address to Dig into on the tab EDA, without the tabs of the first EDA, its way back to the grid (FR-ED-20)', async () => {
     const calls = serveEda();
     const selection = { where: [{ kind: 'saysNothing', field: 'lead_channel' }] };

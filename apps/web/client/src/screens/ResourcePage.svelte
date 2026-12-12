@@ -127,7 +127,8 @@
     /** Goes to another page of the app, such as a new Classification from the mode of its Owner on Columns. */
     go?: (path: string) => void;
     /**
-     * Its EDA, for a User who may explore Resources (`eda.use`, FR-ED-01): read from eda whatever its Level, for its
+     * Its EDA, for a User who explores it (FR-ED-01): who may explore Resources (`eda.use`) and is in its Owner Unit or the
+     * Data Team (DEC-SR-60). Read from eda whatever its Level, for its
      * maturity ladder, where Start the EDA creates it from 3 · Confirmed and opens its tab EDA (FR-ED-02, DEC-ED-114),
      * and for that tab, which shows whenever it has an EDA (DEC-ED-121 (7)).
      */
@@ -185,7 +186,7 @@
     }
   }
   /**
-   * Its tab EDA (edaV2): for who may explore Resources, from 3 · Confirmed, where an EDA can start (FR-ED-01, FR-ED-02),
+   * Its tab EDA (edaV2): for who explores it (DEC-SR-60), from 3 · Confirmed, where an EDA can start (FR-ED-01, FR-ED-02),
    * and whenever it has an EDA, whatever its Level (DEC-ED-121 (7)).
    */
   const explores = $derived(explore !== undefined && (resource.level >= 3 || Boolean(edaView)));

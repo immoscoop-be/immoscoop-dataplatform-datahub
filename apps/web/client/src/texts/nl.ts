@@ -2528,7 +2528,7 @@ export default {
   'permission.lenses.manage': 'Lenses beheren',
   'permission.lenses.manage.about': 'Een Lens wijzigen, bijwerken en verwijderen. Wie een Lens ziet, voert hem uit: daarvoor is geen Permission nodig.',
   'permission.eda.use': 'Resources verkennen',
-  'permission.eda.use.about': 'Het tabblad EDA van een Resource zien, de EDA van een Resource vanaf 3 · Bekrachtigd starten, en er EDA-Probes aan toevoegen, ze uitvoeren en lezen. Eerst voor de Data Admins, tot de EDA voor de business opengaat.',
+  'permission.eda.use.about': 'Het tabblad EDA zien van een Resource van je Owner Units, of van elke Resource in het Data Team, zijn EDA vanaf 3 · Bekrachtigd starten, en er EDA-Probes aan toevoegen, ze uitvoeren en lezen. Eerst voor de Data Admins, tot de EDA voor de business opengaat.',
   'permission.lenses.manage.reach': 'Welke Lenses',
   'permission.lenses.manage.reach.theirs': 'Die in de Collections van hun Owner Units',
   'permission.lenses.manage.reach.every': 'Elke Lens',

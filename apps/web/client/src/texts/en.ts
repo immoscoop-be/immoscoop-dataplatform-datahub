@@ -2529,7 +2529,7 @@ export default {
   'permission.lenses.manage': 'Manage Lenses',
   'permission.lenses.manage.about': 'Change, update and delete a Lens. Who sees a Lens runs it: that needs no Permission.',
   'permission.eda.use': 'Explore Resources',
-  'permission.eda.use.about': 'See the tab EDA of a Resource, start the EDA of a Resource at 3 · Confirmed or above, and add, run and read its EDA-Probes. For the Data Admins first, until the EDA is opened up to business.',
+  'permission.eda.use.about': 'See the tab EDA of a Resource of your Owner Units, or of any Resource in the Data Team, start its EDA at 3 · Confirmed or above, and add, run and read its EDA-Probes. For the Data Admins first, until the EDA is opened up to business.',
   'permission.lenses.manage.reach': 'Which Lenses',
   'permission.lenses.manage.reach.theirs': 'Those in the Collections of their Owner Units',
   'permission.lenses.manage.reach.every': 'Every Lens',

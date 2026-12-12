@@ -10,7 +10,7 @@
   import IconButton from '@datahub/ui/primitives/IconButton.svelte';
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import { NotFound as Missing, onPermissionRefused, onSignedOut } from './lib/api.js';
+  import { NotFound as Missing, onPermissionRefused, onSignedOut, Refused } from './lib/api.js';
   import { markOf as noteMarkOf, provideNotes } from '@datahub/ui/components/notes.js';
   import { noteDesk } from './lib/notes.svelte.js';
   import NoteSheetHost from './screens/NoteSheetHost.svelte';
@@ -49,7 +49,7 @@
   import { provideScreenCommands } from './lib/commands.svelte.js';
   import { collectionPath, edaCellPath, type EdaSheetHow, GROUPS, partTag, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, queryPath, resourcePath, route } from './lib/routes.js';
   import { Router } from './lib/router.svelte.js';
-  import { can, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, permissionValue, rangesOf, reach, sees } from './lib/permissions.js';
+  import { can, explores, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, permissionValue, rangesOf, reach, sees } from './lib/permissions.js';
   import { mayManageClearances } from './lib/clearance.js';
   import { ADMIN_TOOLS, type AdminTool, SECTIONS, sectionFor, sectionLabel, toolsFor } from './lib/sections.js';
   import { createSession, SignInProblem } from './lib/session.js';
@@ -332,10 +332,11 @@
   /** Who sees all of the catalogue sees the Resources without a Collection too (DEC-PL-02, FR-SR-35). */
   const seesAll = $derived(sees(permissions) === 'all');
   /**
-   * Who may explore Resources sees the tab EDA of a Resource and Start the EDA (`eda.use`, FR-ED-01); the section EDA is
-   * turned off (DEC-ED-114).
+   * Who explores a Resource sees its tab EDA and Start the EDA (FR-ED-01): who may explore Resources (`eda.use`) and is in
+   * the Owner Unit of its Collection or in the Data Team (DEC-SR-60); anyone else sees the tab EDA as a User without
+   * `eda.use` does. The section EDA is turned off (DEC-ED-114).
    */
-  const mayExplore = $derived(can(permissions, 'eda.use'));
+  const exploresIn = (collection: Collection | undefined): boolean => explores({ groups: status.kind === 'signedIn' ? status.me.groups : [], permissions }, collection?.ownerUnit.id);
 
   /** The Permission a service last refused for, by its name, for the line on screen (EC-PL-01); a new key shows it again. */
   let lost = $state({ key: 0, name: '' });
@@ -625,7 +626,12 @@
     can(permissions, 'eda.use')
       ? {
           ranAt: async (origin: EdaOrigin) => {
-            const last = (await edaClient.get(origin.resource))?.probes.find((one) => one.key === origin.probe)?.lastRun;
+            // Its EDA shows only to who explores its Resource now (DEC-SR-60): to anyone else it has nothing to say.
+            const eda = await edaClient.get(origin.resource).catch((error: unknown) => {
+              if (error instanceof Refused && error.status === 403) return null;
+              throw error;
+            });
+            const last = eda?.probes.find((one) => one.key === origin.probe)?.lastRun;
             if (!last) return null;
             const own = origin.field === null ? undefined : last.results.find((result) => result.subject === origin.field)?.ran;
             return own?.at ?? last.ranAt;
@@ -1722,7 +1728,7 @@
           onrun={() => refreshQueries()}
           onguide={() => guide(resource.id)}
           go={(path) => router.go(path)}
-          explore={mayExplore
+          explore={exploresIn(collections?.find((collection) => collection.id === resource.collectionId))
             ? {
                 client: edaClient,
                 go: (path) => router.go(path),
