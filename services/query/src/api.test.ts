@@ -55,7 +55,7 @@ const WEEKLY: QueryResource = {
   through: null,
 };
 const SOURCES: QueryResource = { ...WEEKLY, id: '7a2d3c5f-9b2e-4d4f-8a31-2c3d4e5f6a71', key: `${PROJECT}.dbt_prod_stacks.lead_sources`, fullName: `${PROJECT}.dbt_prod_stacks.lead_sources`, displayName: 'Lead sources', partition: null, clusterBy: [] };
-const SECRET: QueryResource = { ...SOURCES, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', key: `${PROJECT}.dbt_prod_stacks.salaries`, fullName: `${PROJECT}.dbt_prod_stacks.salaries`, displayName: 'Salaries' };
+const SECRET: QueryResource = { ...SOURCES, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', key: `${PROJECT}.dbt_prod_stacks.board_minutes`, fullName: `${PROJECT}.dbt_prod_stacks.board_minutes`, displayName: 'Board minutes' };
 /** A Resource of An's unit that is not published yet: a query may read it, but no Lens is made of it (DEC-LE-22). */
 const DRAFT: QueryResource = { ...SOURCES, id: '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', key: `${PROJECT}.dbt_prod_stacks.draft_leads`, fullName: `${PROJECT}.dbt_prod_stacks.draft_leads`, displayName: 'Draft leads', collectionId: AN_WORK, published: false };
 /** A Resource of Credit leads with a Hidden Field, as its Owner Unit sees it (DEC-RC-46); see hidingFor. */
@@ -1269,7 +1269,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect((await checks(undefined, [WEEKLY.id])).statusCode).toBe(401);
     expect((await checks(an, [WEEKLY.id])).statusCode).toBe(401);
     expect((await checks('Bearer catalogue-id-token', ['weekly'])).statusCode).toBe(400);
-    // Nothing reads Salaries.
+    // Nothing reads Board minutes.
     expect((await checks('Bearer catalogue-id-token', [SECRET.id])).json()).toEqual({ queries: { checked: 0, broken: 0, works: 0 }, lenses: { checked: 0, broken: 0, works: 0 } });
 
     fake.lose({ text: 'weekly_lead_volume', message: `Not found: Table ${PROJECT}:dbt_prod_stacks.weekly_lead_volume was not found in location europe-west1` });

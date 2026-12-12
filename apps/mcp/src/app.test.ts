@@ -1221,11 +1221,11 @@ describe('Projects through Claude (FR-SR-63 to FR-SR-68, DEC-SR-49)', () => {
   });
 
   it('reads a Project with its queries in their order, a locked one without its SQL, and says when it was deleted (OP-UX-97, OP-UX-100)', async () => {
-    const locked = { id: 'q-2', name: 'Salaries per team', owner: { id: '102', name: 'Karel Leys' }, lastRun: null, position: 1, locked: true, notSeen: ['Salaries'] };
+    const locked = { id: 'q-2', name: 'Board minutes per quarter', owner: { id: '102', name: 'Karel Leys' }, lastRun: null, position: 1, locked: true, notSeen: ['Board minutes'] };
     answers[`GET ${QUERY}/projects/${PROJECT_ID}`] = () => [200, { project: project([mine, locked]) }];
     const read = await tool('get_project', { id: PROJECT_ID }, await issuer.sign());
     expect(read.structuredContent).toMatchObject({ project: { page: PAGE, queries: [{ id: QUERY_ID, page: `${WEB}/query/${QUERY_ID}` }, { id: 'q-2', locked: true, page: `${WEB}/query/q-2` }] } });
-    expect(read.content[0]?.text).toContain('Salaries per team reads Salaries, which they may not see. Say so; never guess at their SQL.');
+    expect(read.content[0]?.text).toContain('Board minutes per quarter reads Board minutes, which they may not see. Say so; never guess at their SQL.');
 
     answers[`GET ${QUERY}/projects/${PROJECT_ID}`] = () => [200, { project: { id: PROJECT_ID, name: 'Credit leads Q4', deleted: { at: '2026-11-19T10:00:00Z', by: 'Karel Leys', reason: 'The quarter is closed.' } } }];
     const deleted = await tool('get_project', { id: PROJECT_ID }, await issuer.sign());

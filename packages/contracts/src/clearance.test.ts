@@ -344,7 +344,7 @@ describe('a Clearance is checked before it is saved (TR-PL-12)', () => {
   it('names a Resource, field and Classification of the Collection', () => {
     expect(problemsOf(clearance([{ ...grant, resources: { resource: 'nope' }, fields: EVERY }]), COLLECTION)).toEqual([{ problem: 'unknownResource', line: 0, resource: 'nope' }]);
     expect(problemsOf(clearance([{ ...grant, resources: { resource: 'leads' }, fields: { only: [{ field: 'sim_id' }] } }]), COLLECTION)).toEqual([{ problem: 'unknownField', line: 0, field: 'sim_id' }]);
-    expect(problemsOf(clearance([{ ...grant, resources: EVERY, fields: { only: [{ classification: 'salaries' }] } }]), COLLECTION)).toEqual([{ problem: 'unknownClassification', line: 0, classification: 'salaries' }]);
+    expect(problemsOf(clearance([{ ...grant, resources: EVERY, fields: { only: [{ classification: 'board-minutes' }] } }]), COLLECTION)).toEqual([{ problem: 'unknownClassification', line: 0, classification: 'board-minutes' }]);
   });
 
   it('lets a Resource that left the Collection drop out of an except (EC-PL-06)', () => {
