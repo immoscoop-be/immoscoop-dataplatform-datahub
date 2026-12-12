@@ -1,14 +1,25 @@
 <!DOCTYPE html>
 <!--
-  Screen: the tab Columns of a Resource for a colleague, once Clearance started for its Collection (DEC-UX-451)
-  Kim, in Externals, on Credit lead funnel: only the fields her Clearances give her, each with the form she gets it in,
-  as is, or masked with an example; a line above the table counts them by form. A field she does not get, and a field
-  Not Offered, is not there, as the line of a Resource on the query page counts only what its User gets (DEC-UX-443).
+  Screen: the tab Columns of a Resource for a colleague, once Clearance started for its Collection (DEC-UX-451, DEC-UX-465)
+  Kim, in Sales BE and Externals, on Credit lead funnel: only the fields their Clearances give them, each with the form
+  they get it in, as is, or masked with an example; a line above the table counts them by form. A field they do not get,
+  and a field Not Offered, is not there, as the line of a Resource on the query page counts only what its User gets
+  (DEC-UX-443). A field whose form is not the same on every row they see, or that they get on some rows only, is listed
+  with the words of Test, "differs per row": customer_phone, masked where region is Flanders and not on the other rows.
+  Its hover, on the mouse or on keyboard focus, says which rows give which form and through which Clearance, as Test
+  says which line decides a form (?cc=kim-hover). Sofie, in Marketing, sees Credit lead funnel in totals only: each
+  field their line in totals lists says "in totals", and its hover says, in the words of Test, the smallest group and
+  the Clearance (?cc=sofie, ?cc=sofie-hover). Jo, in Finance, sees the Resource but gets none of its fields: "No field
+  for you from your Clearances on Credit leads", over an empty table (?cc=none). The column Entity stays, as the tab
+  has it, and no pill Grain is added (DEC-UX-465).
   The Owner Unit and the Data Team see the tab as resource-labelling.html draws it.
+  The switch cc: kim (the default), kim-hover, sofie, sofie-hover, none.
   Requirements: FR-PL-33
-  Decisions: DEC-UX-451, DEC-PL-20.
-  Drawn in staging as option a of OP-UX-174 (../staging/clearance/columns-colleague.html), agreed by Max on 2026-12-12.
-  Related screens: resource-labelling.html, query-sources.html, resource-overview.html (the tab Columns as it is).
+  Decisions: DEC-UX-451, DEC-UX-465, DEC-PL-20.
+  Drawn in staging as option a of OP-UX-174 (../staging/clearance/columns-colleague.html), agreed by Max on 2026-12-12;
+  the forms per row and in totals drawn on 2026-12-12 for DEC-UX-465, which closes OP-UX-180.
+  Related screens: resource-labelling.html, query-sources.html, resource-overview.html (the tab Columns as it is),
+  collection-clearances.html (Test, whose words these are).
   Rules: ../principles.md#clearance  ·  Placeholder content only.
 -->
 <html lang="en" data-role="colleague">
@@ -20,7 +31,7 @@
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
-<title>Data Hub — Credit lead funnel · Columns, as a colleague (OP-UX-174)</title>
+<title>Data Hub — Credit lead funnel · Columns, as a colleague (DEC-UX-451, DEC-UX-465)</title>
 <style>
   .cl-pre { color: var(--text-muted); font-weight: var(--weight-regular); }
   .cl-holders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -126,10 +137,27 @@
   .cc-form.masked { color: var(--text-primary); }
   .cc-eg { font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--text-meta); color: var(--text-muted); }
   .cc-not { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-meta); color: var(--text-muted); white-space: nowrap; }
-  .cc-table td.cc-get { min-width: 190px; vertical-align: top; }
+  .cc-table td.cc-get { min-width: 150px; vertical-align: top; }
+  .cc-table td:last-child { white-space: nowrap; }
+  .cc-table td.mono { font-size: var(--text-meta); }
   .cc-table td { vertical-align: top; }
   .cc-table tr.cc-off td { background: color-mix(in srgb, var(--surface-sub) 50%, transparent); }
   .cc-table tr.cc-off td:not(.cc-get) { opacity: .55; }
+  .cc-form.rows, .cc-form.totals { color: var(--text-primary); }
+  .cc-has-tip { position: relative; display: inline-block; cursor: help; border-radius: var(--radius-sm); outline-offset: 2px; }
+  .cc-has-tip .cc-form { text-decoration: underline dotted color-mix(in srgb, currentColor 50%, transparent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+  .cc-has-tip:focus-visible { outline: 2px solid var(--text-secondary); }
+  .cc-tip { position: absolute; left: -6px; top: calc(100% + 8px); z-index: 6; width: 380px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid);
+    box-shadow: 0 12px 36px rgba(0,0,0,.14); outline: 1px solid var(--tint-active); font-size: var(--text-meta); line-height: 1.5; color: var(--text-primary); white-space: normal; cursor: default; }
+  .cc-tip ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .cc-tip li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; align-items: start; }
+  .cc-tip li > i { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+  .cc-tip .cc-off { color: var(--text-muted); }
+  .cc-tip .cl-fieldname { font-family: var(--font-mono); font-size: var(--text-meta); }
+  .cc-entity { display: inline-flex; font: var(--text-meta) var(--font-mono); color: var(--text-secondary); background: var(--surface-sub); padding: 3px 8px; border-radius: var(--radius-chip); }
+  .cc-empty td { padding: 22px 10px; color: var(--text-muted); text-align: center; }
+  body:has(.cc-tip:not([hidden])) .tab-content { padding-bottom: 120px; }
+  .cc-has-tip:hover > .cc-tip[hidden], .cc-has-tip:focus-visible > .cc-tip[hidden] { display: block; }
 </style>
 </head>
 <body>
@@ -204,21 +232,40 @@
  <div class="tab-content card">
   <div>
    <div class="tile-head" style="margin:0 6px 4px"><p class="meta" style="flex:1;margin:0">Every field you get, in the form you get it, with its Business Description from the Owner and its description from dbt.</p></div>
-   <div class="vis-bar"><span class="vis-count"><i class="ph ph-eye" aria-hidden="true"></i><span><b class="vis-n">8 fields for you:</b> 7 as is, 1 masked, from your Clearances on Credit leads</span></span></div>
-   <table class="cols-table cc-table"><thead><tr><th class="cc-get">What you get</th><th>Column</th><th>Type</th><th>Business Description <span class="origin">From the Owner</span></th><th>Description <span class="origin">From dbt</span></th><th></th></tr></thead><tbody>
-    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">lead_id</td><td style="color:var(--text-muted)">STRING</td><td>One credit lead, as KBC knows it.</td><td style="color:var(--text-secondary)">Unique id of the lead</td><td><span class="pill pill-strong">Grain</span></td></tr>
-    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">created_at</td><td style="color:var(--text-muted)">TIMESTAMP</td><td>When the lead came in.</td><td style="color:var(--text-secondary)">Creation timestamp of the lead</td><td><span class="pill pill-strong">Partition</span></td></tr>
-    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">region</td><td style="color:var(--text-muted)">STRING</td><td>The region of the property: Flanders, Brussels or Wallonia.</td><td style="color:var(--text-secondary)">Region of the property</td><td></td></tr>
-    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">channel</td><td style="color:var(--text-muted)">STRING</td><td class="none" aria-label="No Business Description">–</td><td style="color:var(--text-secondary)">Channel of the first visit</td><td></td></tr>
-    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">status</td><td style="color:var(--text-muted)">STRING</td><td>Where the lead is: new, sent, won or lost.</td><td style="color:var(--text-secondary)">Status of the lead</td><td></td></tr>
-    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">requested_amount</td><td style="color:var(--text-muted)">NUMERIC</td><td>The amount asked, in euro.</td><td style="color:var(--text-secondary)">Requested credit amount</td><td></td></tr>
-    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">opted_in</td><td style="color:var(--text-muted)">BOOL</td><td>Whether the lead agreed to the follow-up mail.</td><td style="color:var(--text-secondary)">Marketing opt-in</td><td></td></tr>
-    <tr><td class="cc-get"><span class="cc-form masked"><i class="ph ph-asterisk"></i>masked</span><span class="lb-why"><span class="cc-eg">j••@example.com</span></span></td><td class="mono">customer_email</td><td style="color:var(--text-muted)">STRING</td><td>The email the lead gave.</td><td style="color:var(--text-secondary)">Email of the customer</td><td><i class="ph ph-fingerprint-simple" title="Personal data" aria-label="personal data" style="color:var(--text-muted)"></i></td></tr>
+  <div data-pane-group="cc" data-pane="kim kim-hover">
+   <div class="vis-bar"><span class="vis-count"><i class="ph ph-eye" aria-hidden="true"></i><span><b class="vis-n">9 fields for you:</b> 7 as is, 1 masked, 1 differs per row, from your Clearances on Credit leads</span></span></div>
+   <table class="cols-table cc-table"><thead><tr><th class="cc-get">What you get</th><th>Column</th><th>Type</th><th>Business Description <span class="origin">From the Owner</span></th><th>Description <span class="origin">From dbt</span></th><th>Entity</th><th></th></tr></thead><tbody>
+    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">lead_id</td><td style="color:var(--text-muted)">STRING</td><td>One credit lead, as KBC knows it.</td><td style="color:var(--text-secondary)">Unique id of the lead</td><td><span class="cc-entity">lead.leadId</span></td><td></td></tr>
+    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">created_at</td><td style="color:var(--text-muted)">TIMESTAMP</td><td>When the lead came in.</td><td style="color:var(--text-secondary)">Creation timestamp of the lead</td><td></td><td><span class="pill pill-strong">Partition</span></td></tr>
+    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">region</td><td style="color:var(--text-muted)">STRING</td><td>The region of the property: Flanders, Brussels or Wallonia.</td><td style="color:var(--text-secondary)">Region of the property</td><td><span class="cc-entity">region.regionId</span></td><td><span class="pill pill-strong">Cluster 1</span></td></tr>
+    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">channel</td><td style="color:var(--text-muted)">STRING</td><td class="none" aria-label="No Business Description">–</td><td style="color:var(--text-secondary)">Channel of the first visit</td><td></td><td></td></tr>
+    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">status</td><td style="color:var(--text-muted)">STRING</td><td>Where the lead is: new, sent, won or lost.</td><td style="color:var(--text-secondary)">Status of the lead</td><td></td><td><span class="pill"><i class="ph ph-key"></i> Key Field</span></td></tr>
+    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">requested_amount</td><td style="color:var(--text-muted)">NUMERIC</td><td>The amount asked, in euro.</td><td style="color:var(--text-secondary)">Requested credit amount</td><td></td><td></td></tr>
+    <tr><td class="cc-get"><span class="cc-form"><i class="ph ph-eye"></i>as is</span></td><td class="mono">opted_in</td><td style="color:var(--text-muted)">BOOL</td><td>Whether the lead agreed to the follow-up mail.</td><td style="color:var(--text-secondary)">Marketing opt-in</td><td></td><td></td></tr>
+    <tr><td class="cc-get"><span class="cc-form masked"><i class="ph ph-asterisk"></i>masked</span><span class="lb-why"><span class="cc-eg">j••@example.com</span></span></td><td class="mono">customer_email</td><td style="color:var(--text-muted)">STRING</td><td>The email the lead gave.</td><td style="color:var(--text-secondary)">Email of the customer</td><td></td><td><i class="ph ph-fingerprint-simple" title="Personal data" aria-label="personal data" style="color:var(--text-muted)"></i></td></tr>
+    <tr><td class="cc-get"><span class="cc-has-tip" tabindex="0" aria-describedby="tip-phone"><span class="cc-form rows"><i class="ph ph-rows"></i>differs per row</span><span class="cc-tip" role="tooltip" id="tip-phone" data-pane-group="cc" data-pane="kim-hover" hidden><ul><li><i class="ph ph-asterisk"></i><span>Masked on the rows where <span class="cl-fieldname">region</span> is Flanders, through <a class="cl-ref" href="collection-clearance.html?cl=externals">credit-leads.externals</a> · <span class="cc-eg">••12</span></span></li><li class="cc-off"><i class="ph ph-minus"></i><span>Not on every other row</span></li></ul></span></span></td><td class="mono">customer_phone</td><td style="color:var(--text-muted)">STRING</td><td>The phone number the lead gave.</td><td style="color:var(--text-secondary)">Phone of the customer</td><td></td><td><i class="ph ph-fingerprint-simple" title="Personal data" aria-label="personal data" style="color:var(--text-muted)"></i></td></tr>
    </tbody></table>
+  </div>
+  <div data-pane-group="cc" data-pane="sofie sofie-hover" hidden>
+   <div class="vis-bar"><span class="vis-count"><i class="ph ph-eye" aria-hidden="true"></i><span><b class="vis-n">5 fields for you:</b> 5 in totals, from your Clearances on Credit leads</span></span></div>
+   <table class="cols-table cc-table"><thead><tr><th class="cc-get">What you get</th><th>Column</th><th>Type</th><th>Business Description <span class="origin">From the Owner</span></th><th>Description <span class="origin">From dbt</span></th><th>Entity</th><th></th></tr></thead><tbody>
+    <tr><td class="cc-get"><span class="cc-has-tip" tabindex="0" aria-describedby="tip-created"><span class="cc-form totals"><i class="ph ph-chart-bar"></i>in totals</span><span class="cc-tip" role="tooltip" id="tip-created" data-pane-group="cc" data-pane="sofie-hover" hidden><ul><li><i class="ph ph-chart-bar"></i><span>Only in totals of at least 5 rows, through <a class="cl-ref" href="collection-clearance.html?cl=marketing">credit-leads.marketing</a></span></li></ul></span></span></td><td class="mono">created_at</td><td style="color:var(--text-muted)">TIMESTAMP</td><td>When the lead came in.</td><td style="color:var(--text-secondary)">Creation timestamp of the lead</td><td></td><td><span class="pill pill-strong">Partition</span></td></tr>
+    <tr><td class="cc-get"><span class="cc-has-tip" tabindex="0" aria-describedby="tip-region"><span class="cc-form totals"><i class="ph ph-chart-bar"></i>in totals</span></span></td><td class="mono">region</td><td style="color:var(--text-muted)">STRING</td><td>The region of the property: Flanders, Brussels or Wallonia.</td><td style="color:var(--text-secondary)">Region of the property</td><td><span class="cc-entity">region.regionId</span></td><td><span class="pill pill-strong">Cluster 1</span></td></tr>
+    <tr><td class="cc-get"><span class="cc-has-tip" tabindex="0" aria-describedby="tip-channel"><span class="cc-form totals"><i class="ph ph-chart-bar"></i>in totals</span></span></td><td class="mono">channel</td><td style="color:var(--text-muted)">STRING</td><td class="none" aria-label="No Business Description">–</td><td style="color:var(--text-secondary)">Channel of the first visit</td><td></td><td></td></tr>
+    <tr><td class="cc-get"><span class="cc-has-tip" tabindex="0" aria-describedby="tip-amount"><span class="cc-form totals"><i class="ph ph-chart-bar"></i>in totals</span></span></td><td class="mono">requested_amount</td><td style="color:var(--text-muted)">NUMERIC</td><td>The amount asked, in euro.</td><td style="color:var(--text-secondary)">Requested credit amount</td><td></td><td></td></tr>
+    <tr><td class="cc-get"><span class="cc-has-tip" tabindex="0" aria-describedby="tip-email"><span class="cc-form totals"><i class="ph ph-chart-bar"></i>in totals</span></span></td><td class="mono">customer_email</td><td style="color:var(--text-muted)">STRING</td><td>The email the lead gave.</td><td style="color:var(--text-secondary)">Email of the customer</td><td></td><td><i class="ph ph-fingerprint-simple" title="Personal data" aria-label="personal data" style="color:var(--text-muted)"></i></td></tr>
+   </tbody></table>
+  </div>
+  <div data-pane-group="cc" data-pane="none" hidden>
+   <div class="vis-bar"><span class="vis-count"><i class="ph ph-eye" aria-hidden="true"></i><span><b class="vis-n">No field for you</b> from your Clearances on Credit leads</span></span></div>
+   <table class="cols-table cc-table"><thead><tr><th class="cc-get">What you get</th><th>Column</th><th>Type</th><th>Business Description <span class="origin">From the Owner</span></th><th>Description <span class="origin">From dbt</span></th><th>Entity</th><th></th></tr></thead><tbody>
+   </tbody></table>
+  </div>
   </div>
  </div>
 </main>
 </div>
+<div class="proto-switch" data-group="cc" role="tablist" aria-label="Prototype: which state"><span class="meta">Kim</span><button class="seg on" data-target="kim" role="tab" aria-selected="true">Their fields</button><button class="seg" data-target="kim-hover" role="tab" aria-selected="false">Differs per row</button><span class="meta" style="margin-left:6px">Sofie</span><button class="seg" data-target="sofie" role="tab" aria-selected="false">In totals</button><button class="seg" data-target="sofie-hover" role="tab" aria-selected="false">Its hover</button><span class="meta" style="margin-left:6px">Jo</span><button class="seg" data-target="none" role="tab" aria-selected="false">No field</button></div>
 <script src="app.js"></script>
 </body>
 </html>
