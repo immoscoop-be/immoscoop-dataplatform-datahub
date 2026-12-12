@@ -12,9 +12,9 @@ export interface Visibility {
   locked?: LockReason[];
 }
 
-/** A Resource as catalogue gives it, as far as Hidden Fields go. */
+/** A Resource as catalogue gives it, as far as Hidden Fields go, and for a colleague the form they get each field in (TR-PL-22). */
 export interface WithVisibility {
-  fields: (Visibility & { name: string })[];
+  fields: (Visibility & { name: string; gets?: { form: string } })[];
   canHideFields?: boolean;
 }
 
@@ -86,11 +86,14 @@ export function visibleCount(resource: WithVisibility): { visibleToColleagues: s
 
 /**
  * A Resource as Claude may read it: never whether it has Hidden Fields, which only query needs (TR-SR-53); and for every
- * other User nothing of hidden and locked, as catalogue already leaves their Hidden Fields out (FR-RC-56).
+ * other User nothing of hidden and locked, as catalogue already leaves their Hidden Fields out (FR-RC-56). A field a
+ * colleague gets in another form per row, or only in totals, is left out, as a query of rows does not read it and query
+ * leaves it out too (TR-PL-27); the tab Columns lists it.
  */
 export function forClaude<T extends WithVisibility>(resource: T): T {
   const { hasHiddenFields: _hidden, ...rest } = resource as T & { hasHiddenFields?: boolean };
   if (seesHidden(resource)) return rest as unknown as T;
   const { visibleFields: _count, ...others } = rest as typeof rest & { visibleFields?: number };
-  return { ...others, fields: resource.fields.map(({ hidden: _h, locked: _l, ...field }) => field) } as unknown as T;
+  const inRows = resource.fields.filter((field) => field.gets?.form !== 'rows' && field.gets?.form !== 'totals');
+  return { ...others, fields: inRows.map(({ hidden: _h, locked: _l, ...field }) => field) } as unknown as T;
 }

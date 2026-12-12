@@ -863,6 +863,21 @@ describe('Resources through Claude', () => {
     }
   });
 
+  it("leaves out of a colleague's Resource a field they get per row or only in totals, as query does (TR-PL-27)", async () => {
+    const fields = [
+      { name: 'lead_id', dataType: 'STRING', description: 'Unique id of the lead', businessDescription: '', gets: { form: 'view', personal: false, mask: null } },
+      { name: 'customer_email', dataType: 'STRING', description: 'Email of the customer', businessDescription: '', gets: { form: 'masked', personal: true, mask: 'firstLetterAndDomain' } },
+      { name: 'customer_phone', dataType: 'STRING', description: 'Phone of the customer', businessDescription: '', gets: { form: 'rows', personal: true, mask: 'lastTwo', rows: [] } },
+      { name: 'created_at', dataType: 'TIMESTAMP', description: 'Creation timestamp of the lead', businessDescription: '', gets: { form: 'totals', personal: false, mask: null, rows: [] } },
+    ];
+    const details = { partition: null, clusterBy: [], grain: ['lead_id'], grainSentence: '', modelType: null, typeFields: [], mappings: [] };
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields, details, visibleFields: 4, cleared: true, canHideFields: false })];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const colleague = await issuer.sign({ as: 'businessAnalyst' });
+    const lean = (await tool('get_resource', { id: RESOURCE_ID }, colleague)).structuredContent as { fields: { name: string }[] };
+    expect(lean.fields.map((field) => field.name)).toEqual(['lead_id', 'customer_email']);
+  });
+
   it('suggests which fields colleagues see with why, and saves only what the User ticks Visible for in the card (FR-RC-62, DEC-RC-47)', async () => {
     const owner = await issuer.sign();
     const at = '2026-12-01T09:00:00.000Z';
