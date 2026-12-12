@@ -48,7 +48,7 @@ Switches of [resource-labelling.html](../../screens/resource-labelling.html), th
 - `?lb=menu`: the same, with the menu of `customer_email` open;
 - `?lb=done`: confirmed, later, with two new fields from dbt not offered yet.
 
-Switches of [columns-colleague.html](columns-colleague.html), the tab Columns of Credit lead funnel for Kim, in Externals, drawn on 2026-12-12 for [OP-UX-174](../../principles.md#op-ux-174):
+Switches of [columns-colleague.html](columns-colleague.html), the tab Columns of Credit lead funnel for Kim, in Externals, drawn on 2026-12-12 for [OP-UX-174](../../principles.md#op-ux-174); option a agreed by Max the same day ([DEC-UX-451](../../principles.md#dec-ux-451)) and taken over into [resource-columns-colleague.html](../../screens/resource-columns-colleague.html):
 - `?cc=a` (the default): only the fields she gets, each in the form she gets it;
 - `?cc=b`: every field the Credit team offers, the two she does not get marked "Not for you", with a way to ask.
 
