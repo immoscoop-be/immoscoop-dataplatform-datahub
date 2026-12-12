@@ -309,6 +309,20 @@ describe.skipIf(!url)('the routes of Collections', () => {
             newUsers: asked.allUsers ? [{ day: '2026-12-10', count: 3 }] : [],
           };
         },
+        // identity, as it tells the members of a Group for Runnable by (FR-SR-84): in Sales, Kim also in DigiKom, and
+        // someone who did not sign in yet, by their address.
+        async groupRunners(groupId) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          if (groupId !== SALES.id) return undefined;
+          return {
+            id: SALES.id,
+            name: SALES.name,
+            members: [
+              { id: 'u-Kim', name: 'Kim', groups: [DIGIKOM.id, SALES.id], permissions: startingPermissions('businessAnalyst') },
+              { id: null, name: 'person.one@example.com', groups: [SALES.id], permissions: startingPermissions('businessAnalyst') },
+            ],
+          };
+        },
         sources: createSources(database.db),
         serviceCallers: {
           async verify(token) {
@@ -1532,6 +1546,30 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(colleagues.hidden).toEqual([]);
       expect((await an('GET', '/resources/00000000-0000-4000-8000-000000000000/source')).statusCode).toBe(404);
 
+      // What each member of a Group gets, for Runnable by, asked only by query (FR-SR-84, TR-SR-65): Kim is in its
+      // Owner Unit and sees every field, who did not sign in yet sees it as a colleague; a Resource unknown to all, null.
+      const runners = (token: string, payload: object) =>
+        app.inject({ method: 'POST', url: '/internal/sources/runners', headers: { authorization: `Bearer ${token}` }, payload });
+      const nothing = '00000000-0000-4000-8000-000000000000';
+      expect((await runners('forged', { group: SALES.id, resources: [offers] })).statusCode).toBe(401);
+      expect((await runners('query-token', { group: SALES.id })).statusCode).toBe(400);
+      expect((await runners('query-token', { group: SALES.id, resources: [offers, offers, offers, offers, offers, offers, offers, offers, offers, offers, offers] })).statusCode).toBe(400);
+      expect((await runners('query-token', { group: SALES.id, resources: [] })).json().members.map((member: { name: string; sources: unknown[] }) => [member.name, member.sources])).toEqual([
+        ['Kim', []],
+        ['person.one@example.com', []],
+      ]);
+      expect((await runners('query-token', { group: 'g-none', resources: [offers] })).statusCode).toBe(404);
+      const before = (await runners('query-token', { group: SALES.id, resources: [offers, nothing] })).json();
+      expect(before.group).toEqual({ id: SALES.id, name: 'Sales' });
+      expect(before.members.map((member: { id: string | null; name: string; sources: ({ started: boolean; sight: { fields: { field: string }[] } } | null)[] }) => [
+        member.id,
+        member.name,
+        member.sources.map((one) => one && [one.started, one.sight.fields.map((field) => field.field)]),
+      ])).toEqual([
+        ['u-Kim', 'Kim', [[false, ['offers_id', 'price', 'seller_phone']], null]],
+        [null, 'person.one@example.com', [[false, ['price']], null]],
+      ]);
+
       // Once Clearance started for its Collection, the Sight comes from its Clearances (TR-PL-11): the Owner Unit holds
       // `.owner`, a colleague nothing yet, and the names of what they are not offered never leave catalogue.
       expect((await an('GET', `/collections/${collection.id}/clearance`)).statusCode).toBe(200);
@@ -1546,6 +1584,12 @@ describe.skipIf(!url)('the routes of Collections', () => {
       ]);
       const none = await source(bert);
       expect(none).toMatchObject({ started: true, fields: [], sight: { fields: [] } });
+      // Once started, from the Clearances of each member now: Kim holds `.owner`, the other nothing yet.
+      const after = (await runners('query-token', { group: SALES.id, resources: [offers] })).json();
+      expect(after.members.map((member: { sources: { started: boolean; sight: { fields: { field: string }[] } }[] }) => member.sources.map((one) => [one.started, one.sight.fields.length]))).toEqual([
+        [[true, 3]],
+        [[true, 0]],
+      ]);
     });
 
     it('gives a colleague, once Clearance started, only the fields their Clearances give them, each in its form (FR-PL-33, TR-PL-22)', async () => {

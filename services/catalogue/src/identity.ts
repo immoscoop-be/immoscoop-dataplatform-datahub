@@ -1,3 +1,4 @@
+import type { Permissions } from '@datahub/contracts';
 import type { IdTokenSource } from '@datahub/google';
 import type { People, Person } from './notifications.js';
 
@@ -155,5 +156,43 @@ export function createMovements(baseUrl: string, idToken: IdTokenSource, request
     }
     if (!response.ok) throw new IdentityUnavailable(`identity answered ${response.status} for /internal/groups/movements`);
     return (await response.json()) as Awaited<ReturnType<Movements>>;
+  };
+}
+
+/** One member of a Group as Runnable by works out what they get (FR-SR-84): who they are, their Groups and Permissions. */
+export interface GroupRunner {
+  /** Their fixed Google ID once they signed in, else null. */
+  id: string | null;
+  /** Their name once they signed in, else their address. */
+  name: string;
+  /** The Groups of Data Hub they are in, as their next Access Token carries them. */
+  groups: string[];
+  /** The Permissions of their Permission group, complete; the default Permission group for who did not sign in yet. */
+  permissions: Permissions;
+}
+
+/** A Group and its members now; undefined when there is no such Group. */
+export type GroupRunners = (groupId: string) => Promise<{ id: string; name: string; members: GroupRunner[] } | undefined>;
+
+/**
+ * The members of a Group with their Groups and Permissions, for Runnable by (FR-SR-84, TR-SR-64). Asked as catalogue,
+ * with a Google ID token for identity's address; members whose account is no longer active are left out.
+ */
+export function createGroupRunners(baseUrl: string, idToken: IdTokenSource, request: typeof fetch = fetch): GroupRunners {
+  return async (groupId) => {
+    let response: Response;
+    try {
+      response = await request(new URL('/internal/groups/runners', baseUrl), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${await idToken(baseUrl)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ group: groupId }),
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      throw new IdentityUnavailable('identity did not answer', { cause: error });
+    }
+    if (response.status === 404) return undefined;
+    if (!response.ok) throw new IdentityUnavailable(`identity answered ${response.status} for /internal/groups/runners`);
+    return ((await response.json()) as { group: Awaited<ReturnType<GroupRunners>> }).group;
   };
 }

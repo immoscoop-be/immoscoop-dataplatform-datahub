@@ -8,9 +8,9 @@ const MAX = 500;
 /**
  * Who catalogue notifies (DEC-LN-03, DEC-LN-07): the Users it names, and the members of the Groups and
  * the Users with the Permissions it names (TR-PL-08) that Data Hub knows, from their last sign-in. And one User with
- * their Groups and Permissions, for Test from one User (FR-PL-29, DEC-PL-35), and who joined or left Groups, for
- * Movements (FR-PL-30). Only catalogue asks, with its Google ID token for identity's own address; the routes are
- * public to Access Tokens.
+ * their Groups and Permissions, for Test from one User (FR-PL-29, DEC-PL-35), who joined or left Groups, for
+ * Movements (FR-PL-30), and the members of a Group with theirs, for Runnable by (FR-SR-84). Only catalogue asks, with
+ * its Google ID token for identity's own address; the routes are public to Access Tokens.
  */
 export async function peopleRoutes(app: FastifyInstance, options: { store: Store; callers: ServiceCallerVerifier }): Promise<void> {
   const { store, callers } = options;
@@ -56,5 +56,16 @@ export async function peopleRoutes(app: FastifyInstance, options: { store: Store
     }
     const found = await store.testUser(user);
     return found ? { user: found } : reply.code(404).send({ error: 'not_found', message: 'Data Hub does not know this User.' });
+  });
+
+  // The members of one Group as Runnable by works out what each gets (FR-SR-84, TR-SR-64): their Groups and Permissions
+  // as their next Access Token would carry them. catalogue tells query only whether each can run a query, never more.
+  app.post<{ Body: unknown }>('/internal/groups/runners', { config: { public: true }, onRequest: onlyCatalogue }, async (request, reply) => {
+    const group = ((request.body ?? {}) as Record<string, unknown>).group;
+    if (typeof group !== 'string' || group.length === 0 || group.length > 200) {
+      return reply.code(400).send({ error: 'invalid_request', message: 'Send { group } with the ID of one Group.' });
+    }
+    const found = await store.groupRunners(group);
+    return found ? { group: found } : reply.code(404).send({ error: 'not_found', message: 'There is no such Group.' });
   });
 }

@@ -12,7 +12,7 @@ import { lensFields, parseLens, valuesFor } from './lens-api.js';
 import { createLenses } from './lenses.js';
 import { buildApp } from './app.js';
 import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type DryRun, type RunOptions, ResultExpired } from './bigquery.js';
-import { type BrokenMessage, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource, type SeenCollection, visibleColumns } from './catalogue.js';
+import { type BrokenMessage, type Catalogue, CatalogueUnavailable, type GroupRunnersOf, type QueryRequest, type QueryResource, type SeenCollection, visibleColumns } from './catalogue.js';
 import type { KnownTable } from './registry.js';
 import type { QueryDatabase } from './database.js';
 import { migrations } from './migrations/index.js';
@@ -374,7 +374,12 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   const sights = new Map<string, Sight>();
   /** The key of the hashes of this environment, from Secret Manager; null while it has none (DEC-PL-34). */
   let hashKey: string | null = 'a-test-key-of-hashes';
+  /** What catalogue tells query of the members of a Group, for Runnable by (TR-SR-65); undefined for no such Group. */
+  let runnersOf: (group: string, resources: readonly string[]) => GroupRunnersOf | undefined = () => undefined;
   const catalogue: Catalogue = {
+    async runners(group, resources) {
+      return runnersOf(group, resources);
+    },
     async source(id, authorization) {
       const resource = await catalogue.resource(id, authorization);
       if (!resource) return null;
@@ -2489,6 +2494,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     afterEach(() => {
       sights.clear();
       hashKey = 'a-test-key-of-hashes';
+      runnersOf = () => undefined;
     });
 
     it('starts a query with a Source CTE for each Resource, which its SQL reads by name, each field as it is', async () => {
@@ -2605,6 +2611,65 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       sights.set(`${WEEKLY.id} ${an}`, cleared(null));
       expect((await call(an, 'GET', `/queries/${query.id}/sql`)).json()).toMatchObject({ error: 'not_runnable', problems: [{ kind: 'clearance', field: 'lead_source', gets: 'none' }] });
       expect((await call(karel, 'GET', `/queries/${query.id}/sql`)).statusCode).toBe(404);
+    });
+
+    it('says who of a Group of theirs can run it, who cannot with the field and the form each gets, and the lowering that lets them all (FR-SR-84, TR-SR-66)', async () => {
+      const query = await make('Runnable by');
+      const weekly = { id: WEEKLY.id, displayName: 'Weekly lead volume' };
+      const asked: string[][] = [];
+      let sofie = false;
+      runnersOf = (group, resources) => {
+        asked.push([...resources]);
+        if (group !== AN_UNIT) return undefined;
+        return {
+          group: { id: AN_UNIT, name: 'Sales BE' },
+          members: [
+            { id: 'p-1', name: 'Piet', sources: [{ started: true, sight: cleared('view') }] },
+            { id: 'p-2', name: 'Kim', sources: [{ started: true, sight: cleared('masked') }] },
+            { id: null, name: 'person.one@example.com', sources: [{ started: true, sight: cleared('hashed') }] },
+            ...(sofie ? [{ id: 'p-3', name: 'Sofie', sources: [null] }] : []),
+          ],
+        };
+      };
+      const runnable = await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`);
+      expect(runnable.statusCode).toBe(200);
+      const short = (gets: string) => ({ source: 'weekly_lead_volume', resource: weekly, reason: 'field', field: 'lead_source', asked: 'view', gets });
+      expect(runnable.json()).toEqual({
+        group: { id: AN_UNIT, name: 'Sales BE' },
+        members: 3,
+        can: ['Piet'],
+        cannot: [
+          { name: 'Kim', shortfalls: [short('masked')] },
+          { name: 'person.one@example.com', shortfalls: [short('hashed')] },
+        ],
+        // The most closed form any of them gets, as that lets every one of them run it.
+        lowering: [{ source: 'weekly_lead_volume', resource: weekly, field: 'lead_source', form: 'hashed' }],
+      });
+      expect(asked).toEqual([[WEEKLY.id]]);
+      // Never the Clearance that holds them back, their Sight, or a row: it runs nothing.
+      expect(JSON.stringify(runnable.json())).not.toMatch(/Sources for the Owner Unit|Everyone in Credit leads|rules/);
+      const ran = fake.runs.length;
+
+      // Lowered as it offers, every member runs it.
+      const lowered = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'hashed' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: lowered })).statusCode).toBe(200);
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).json()).toMatchObject({ members: 3, can: ['Piet', 'Kim', 'person.one@example.com'], cannot: [], lowering: null });
+
+      // Who does not see the Resource cannot run it, whatever its fields: no lowering then.
+      sofie = true;
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).json()).toMatchObject({
+        members: 4,
+        cannot: [{ name: 'Sofie', shortfalls: [{ source: 'weekly_lead_volume', resource: weekly, reason: 'notVisible', field: null }] }],
+        lowering: null,
+      });
+      expect(fake.runs).toHaveLength(ran);
+
+      // Only a Group of one's own, a Group that exists, a query one sees, a Resource one still sees.
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable`)).statusCode).toBe(400);
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${CREDIT_UNIT}`)).statusCode).toBe(403);
+      expect((await call(karel, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).statusCode).toBe(404);
+      runnersOf = () => undefined;
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).statusCode).toBe(404);
     });
 
     it('shows the rows of a run of before only to who gets now what it asked (FR-SR-87, DEC-SR-54)', async () => {

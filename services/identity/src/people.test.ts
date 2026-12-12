@@ -116,6 +116,29 @@ describe.skipIf(!url)('who catalogue notifies (DEC-LN-07)', () => {
     expect((await app.inject({ method: 'POST', url: '/internal/users/test', headers: { authorization: `Bearer ${user}` }, payload: { user: 'jan' } })).statusCode).toBe(401);
   });
 
+  it('gives the members of a Group with their Groups and Permissions, for Runnable by (FR-SR-84, TR-SR-64)', async () => {
+    const runners = (payload: unknown, token = 'catalogue') => app.inject({ method: 'POST', url: '/internal/groups/runners', headers: { authorization: `Bearer ${token}` }, payload: payload as object });
+    const credit = await runners({ group: 'g-credit' });
+    expect(credit.statusCode).toBe(200);
+    const { group } = credit.json();
+    expect(group).toMatchObject({ id: 'g-credit', name: 'Credit' });
+    expect(group.members.map((member: { id: string | null; name: string; groups: string[] }) => [member.id, member.name, member.groups])).toEqual([
+      ['an', 'An Claes', ['g-credit']],
+      ['jan', 'Jan Peeters', ['g-credit', 'g-sales']],
+      // Mia has not signed in yet: by her address, with the Permissions of the default Permission group.
+      [null, 'mia@immoscoop.be', ['g-credit']],
+    ]);
+    expect(group.members[1].permissions['resources.assign'].on).toBe(false);
+    expect(group.members[2].permissions).toEqual(group.members[0].permissions);
+    // A member whose account is no longer active runs nothing, and is left out.
+    await store.markInactive('an');
+    expect((await runners({ group: 'g-credit' })).json().group.members.map((member: { name: string }) => member.name)).toEqual(['Jan Peeters', 'mia@immoscoop.be']);
+    await sql`update users set active = true`.execute(database.db);
+    expect((await runners({ group: 'g-none' })).statusCode).toBe(404);
+    expect((await runners({})).statusCode).toBe(400);
+    expect((await runners({ group: 'g-credit' }, 'someone')).statusCode).toBe(401);
+  });
+
   it('tells who joined or left the Groups asked, and counts the new Users of All Users (FR-PL-30)', async () => {
     const move = (payload: unknown, token = 'catalogue') => app.inject({ method: 'POST', url: '/internal/groups/movements', headers: { authorization: `Bearer ${token}` }, payload: payload as object });
     const since = new Date(Date.now() - 60_000).toISOString();

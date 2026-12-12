@@ -644,3 +644,24 @@ Before the dry run of a Pre-flight, a run, a run of a Lens and its Excel feed, q
 **Status:** Implemented · **Realises:** [FR-SR-85](../functional/04-stacks-and-resources.md#fr-sr-85), [FR-SR-86](../functional/04-stacks-and-resources.md#fr-sr-86)
 
 `GET /queries/{id}/sql`, for whoever sees the query, gives the SQL as it would go to BigQuery for them now ([TR-SR-60](#tr-sr-60)), its line offset, each line with BigQuery's number and the User's, null for a line Data Hub wrote, where each Source CTE starts and ends, and the parameters Data Hub wrote with their values, the key of the hashes only as `@clearance_hash_key`. When a Source CTE asks more than they get, it answers 409 with the problems, and writes nothing. A query of before Source CTEs is its SQL.
+
+<a id="tr-sr-64"></a>
+### TR-SR-64 · identity gives catalogue the members of a Group, with their Groups and Permissions
+
+**Status:** Implemented · **Realises:** [FR-SR-84](../functional/04-stacks-and-resources.md#fr-sr-84)
+
+`POST /internal/groups/runners` of identity, with `{ group }`, answers only catalogue, with its Google ID token for identity's address, as `POST /internal/users/test` does ([TR-PL-19](12-permissions-and-library-cards.md#tr-pl-19)): the Group, its name and each of its members now, with their fixed Google ID and name once they signed in, else null and their address, the Groups of Data Hub they are in and the Permissions of their Permission group, complete. Whoever did not sign in yet has the default Permission group, as at their first sign-in; a member whose account is no longer active is left out. A Group that does not exist, or was deleted, is not found.
+
+<a id="tr-sr-65"></a>
+### TR-SR-65 · catalogue works out what each member of a Group gets of the Resources of a query
+
+**Status:** Implemented · **Realises:** [FR-SR-84](../functional/04-stacks-and-resources.md#fr-sr-84), [DEC-SR-53](../functional/04-stacks-and-resources.md#dec-sr-53)
+
+`POST /internal/sources/runners` of catalogue, with `{ group, resources }` and at most 10 Resources, answers only query, with its Google ID token for catalogue's address, as the Hidden Fields of a Resource do ([TR-SR-53](#tr-sr-53)). It asks identity for the members of the Group ([TR-SR-64](#tr-sr-64)) and works out each of them as `GET /resources/{id}/source` does for who runs ([TR-SR-56](#tr-sr-56)), from their Groups and Permissions now: whether they see the Resource, and their `Sight` of it, from the one function of Clearance for all of them in one read where Clearance started, else what a colleague sees today. Per member, in the order asked, it gives whether Clearance started and the `Sight`, or null for a Resource they do not see. These Sights name the Clearances that give them; only query reads them, and the web never gets them ([TR-SR-66](#tr-sr-66)).
+
+<a id="tr-sr-66"></a>
+### TR-SR-66 · Runnable by checks each member of a Group as a run is checked, and names no Clearance
+
+**Status:** Implemented · **Realises:** [FR-SR-84](../functional/04-stacks-and-resources.md#fr-sr-84), [DEC-SR-53](../functional/04-stacks-and-resources.md#dec-sr-53), [DEC-UX-446](../../design/principles.md#dec-ux-446)
+
+`GET /queries/{id}/runnable?group=…`, for whoever sees the query, and only for a Group in their Access Token, takes the Source CTEs its SQL reads now ([TR-SR-60](#tr-sr-60)) and checks them with `checkAsk` ([TR-SR-55](#tr-sr-55)) on the `Sight` of each member that catalogue gives ([TR-SR-65](#tr-sr-65)), as a run is checked ([TR-SR-61](#tr-sr-61)). It answers the Group, how many members it has, the names of who can run it, and for each who cannot, per Source CTE, that they do not see its Resource, or the field with what it asks and what they get, `none` for a field they do not get at all, or that no line in totals allows its totals; never the Clearance, never a `Sight`, never a row, and it runs nothing. The lowering asks each field that stops someone in the most closed form any of them gets, and is given only when the same check then lets every member run; else it is null. A query whose User no longer sees one of its Resources answers 409 with that problem; a Group not in their Access Token, 403; one that does not exist, 404.

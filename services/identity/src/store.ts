@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { completePermissions, type Permissions } from '@datahub/contracts';
 import { type Kysely, sql, type SqlBool } from 'kysely';
 import type { IdentityDatabase } from './database.js';
 import { createGroups } from './groups.js';
@@ -54,6 +55,20 @@ export interface TestUser {
   groups: string[];
   /** The Permissions their Permission group has on (TR-PL-05). */
   permissions: string[];
+}
+
+/**
+ * One member of a Group as Runnable by works out what they get (FR-SR-84): as their next Access Token would carry them,
+ * their Groups now and the Permissions of their Permission group, complete; a member who has not signed in yet with the
+ * default Permission group, which they get at their first sign-in (FR-PL-04).
+ */
+export interface GroupRunner {
+  /** Their fixed Google ID; null for a member who has not signed in yet. */
+  id: string | null;
+  /** Their name once they signed in; their address until then. */
+  name: string;
+  groups: string[];
+  permissions: Permissions;
 }
 
 /** Someone who joined or left a Group of Data Hub, from its log (FR-PL-30, DEC-PL-30). */
@@ -168,6 +183,42 @@ export function createStore(db: Kysely<IdentityDatabase>, now: () => Date = () =
         permissions: Object.keys(permissions)
           .filter((key) => permissions[key]?.on === true)
           .sort(),
+      };
+    },
+
+    /**
+     * The members of a Group as Runnable by works out what they get (FR-SR-84, TR-SR-64), by name; undefined for a Group
+     * that does not exist. A member whose account is no longer active, or who is switched off in Admin, runs nothing and
+     * is left out.
+     */
+    async groupRunners(groupId: string): Promise<{ id: string; name: string; members: GroupRunner[] } | undefined> {
+      const group = await db.selectFrom('groups').select(['id', 'name']).where('id', '=', groupId).where('deletedAt', 'is', null).executeTakeFirst();
+      if (!group) return undefined;
+      const rows = await db
+        .selectFrom('groupMembers as member')
+        .leftJoin('users', (join) => join.on(sql<SqlBool>`lower(users.email) = member.email`))
+        .leftJoin('permissionGroups', (join) =>
+          join.on(sql<SqlBool>`permission_groups.id = coalesce(users.permission_group_id, (select id from permission_groups where is_default limit 1))`),
+        )
+        .select([
+          'member.email',
+          'users.googleId',
+          'users.name',
+          'users.active',
+          'users.deactivatedAt',
+          'permissionGroups.permissions',
+          sql<string[]>`coalesce((select array_agg(other.group_id order by other.group_id) from group_members other
+            join groups on groups.id = other.group_id and groups.deleted_at is null where other.email = member.email), '{}')`.as('inGroups'),
+        ])
+        .where('member.groupId', '=', groupId)
+        .orderBy(sql`lower(coalesce(users.name, member.email))`)
+        .execute();
+      return {
+        id: group.id,
+        name: group.name,
+        members: rows
+          .filter((row) => row.active !== false && !row.deactivatedAt)
+          .map((row) => ({ id: row.googleId, name: row.name ?? row.email, groups: row.inGroups, permissions: completePermissions(row.permissions) })),
       };
     },
 

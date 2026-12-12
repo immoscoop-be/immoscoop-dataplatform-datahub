@@ -16,6 +16,7 @@ import type { Lens, Lenses } from './lenses.js';
 import { bind, type Parameter, parseParameters } from './parameters.js';
 import { billedAtMost, type Preflight, preflight, type Problem, problemsOfSources, type ResourceOfQuery, sentOf, sentParameters, type Sourced, sound, type Thresholds } from './preflight.js';
 import { projectRoutes } from './project-api.js';
+import { runnableBy } from './runnable.js';
 import type { Projects } from './projects.js';
 import { type Choice, choicesOf, chosenParameters, previewSql, type StorageReader, valuesSql, type Window, WINDOWS, windowFilter } from './preview.js';
 import { type ListOptions, type Queries, type Query, type QueryOnResource, type Run, SHOWN, type Shown, type Viewer } from './queries.js';
@@ -1330,6 +1331,40 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
       if (problems.length > 0) return reply.code(409).send({ error: 'not_runnable', message: 'Data Hub writes no Source CTE for you that asks more than you get now.', problems });
       const assembled = assemble(query.sql, written.ctes);
       return { sql: assembled.sql, offset: assembled.offset, lines: numbered(assembled), ctes: assembled.ctes, parameters: written.parameters };
+    } catch (error) {
+      return unavailable(error, reply, request);
+    }
+  });
+
+  /**
+   * Runnable by (FR-SR-84, TR-SR-66): who of a Group the User is in can run the query as it stands, who cannot and what
+   * each of them gets of the field that stops them, and the lowering that lets them all run. The same check as a run
+   * (checkAsk, DEC-SR-52), on the Sight catalogue works out for each member now; it runs nothing, and never names the
+   * Clearance that holds a member back (DEC-SR-53), nor gives anyone's Sight, nor reads a row.
+   */
+  app.get<{ Params: { id: string }; Querystring: { group?: string } }>('/queries/:id/runnable', async (request, reply) => {
+    const group = request.query.group;
+    if (typeof group !== 'string' || group.length === 0 || group.length > 200) return reply.code(400).send({ error: 'invalid_request', message: 'Name the Group: ?group=<its ID>.' });
+    const query = await seen(request, reply);
+    if (!query) return reply;
+    // Only a Group of one's own: Runnable by is no way to look into the Clearances of a Group one is not in.
+    if (!ownerUnitsOf(request).includes(group)) return reply.code(403).send({ error: 'forbidden', message: 'Runnable by works out a Group you are in.' });
+    if (!query.sources) return reply.code(409).send({ error: 'no_sources', message: 'This query reads no Source CTEs yet.' });
+    if (!catalogue.runners) return reply.code(404).send({ error: 'not_found', message: 'Runnable by is not there.' });
+    try {
+      const asked = sourcesRead(bind(query.sql, query.parameters).sql, query.sources);
+      const resources = [...new Set(asked.map((ask) => ask.resource))];
+      // Only for who sees each Resource it reads: no look at what colleagues get of a Resource one no longer sees.
+      const sourced = await sourcedFor(request, asked);
+      const notVisible = query.resources.filter((named) => resources.includes(named.id) && !sourced.facts.get(named.id));
+      if (notVisible.length > 0) {
+        const problems = notVisible.map((named) => ({ kind: 'notVisible' as const, resource: { id: named.id, displayName: named.displayName } }));
+        return reply.code(409).send({ error: 'not_runnable', message: 'You no longer see a Resource this query reads.', problems });
+      }
+      const found = await catalogue.runners(group, resources);
+      if (!found) return reply.code(404).send({ error: 'not_found', message: 'There is no such Group.' });
+      const named = (id: string) => query.resources.find((one) => one.id === id)?.displayName ?? id;
+      return { group: found.group, members: found.members.length, ...runnableBy(asked, resources, found.members, named) };
     } catch (error) {
       return unavailable(error, reply, request);
     }

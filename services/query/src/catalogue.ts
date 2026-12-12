@@ -72,6 +72,7 @@ export function visibleColumns(resource: { fields: readonly { name: string; hidd
 export const asLens = (resource: QueryResource): QueryResource =>
   resource.hasHiddenFields ? { ...resource, through: visibleColumns({ ...resource, partition: resource.partition?.field ?? null }) } : resource;
 
+import type { Sight } from '@datahub/contracts/clearance';
 import type { IdTokenSource } from '@datahub/google';
 import type { ResourceSource } from './sources.js';
 import type { Lens } from './lenses.js';
@@ -117,6 +118,12 @@ export interface Catalogue {
    * a field a query trips on. Optional: without it, a Lens checked without a User reads its tables as they are.
    */
   hiddenFields?(resourceId: string): Promise<HiddenFieldsOf | null>;
+  /**
+   * What each member of a Group gets of these Resources, as query itself (FR-SR-84, TR-SR-65): per member, in the order
+   * asked, their Sight of each Resource or null where they do not see it; undefined when there is no such Group.
+   * Optional: without it, Runnable by is not there. Only query reads these Sights; the web never gets them.
+   */
+  runners?(group: string, resources: readonly string[]): Promise<GroupRunnersOf | undefined>;
   /** The Requests of the User on queries or Lenses, newest first: on one, or on all; who decides on Requests sees everyone's on one. */
   requests(subjectId: string | null, authorization: string, subjectKind?: 'query' | 'lens'): Promise<QueryRequest[]>;
   /** Sends a Request for the User; one that still waits is given back instead. */
@@ -163,6 +170,12 @@ export interface BrokenMessage {
   missing: { kind: 'resource' | 'column'; resource: string; column?: string }[];
 }
 
+/** The members of a Group and what each gets of the Resources asked, as catalogue gives them to query itself (TR-SR-65). */
+export interface GroupRunnersOf {
+  group: { id: string; name: string };
+  members: { id: string | null; name: string; sources: ({ started: boolean; sight: Sight } | null)[] }[];
+}
+
 /** catalogue did not tell what the User may see; query answers 503 rather than guess. */
 export class CatalogueUnavailable extends Error {}
 
@@ -191,7 +204,7 @@ interface RequestBody {
 export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, idToken?: IdTokenSource, now: () => number = Date.now): Catalogue {
   /** The Hidden Fields of each Resource as catalogue gave them to query itself, kept a minute (TR-SR-53). */
   const hiddenKept = new Map<string, { value: HiddenFieldsOf | null; until: number }>();
-  async function asQuery(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<Response> {
+  async function asQuery(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown, notFound = method === 'GET'): Promise<Response> {
     if (!idToken) throw new CatalogueUnavailable('query has no identity of its own to call catalogue with');
     let response: Response;
     try {
@@ -204,7 +217,7 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
     } catch (error) {
       throw new CatalogueUnavailable('catalogue did not answer', { cause: error });
     }
-    if (!response.ok && !(method === 'GET' && response.status === 404)) throw new CatalogueUnavailable(`catalogue answered ${response.status} for ${path.split('/').slice(0, 3).join('/')}`);
+    if (!response.ok && !(notFound && response.status === 404)) throw new CatalogueUnavailable(`catalogue answered ${response.status} for ${path.split('/').slice(0, 3).join('/')}`);
     return response;
   }
 
@@ -279,6 +292,11 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
       const value = response.status === 404 ? null : ((await response.json()) as HiddenFieldsOf);
       hiddenKept.set(resourceId, { value, until: now() + 60_000 });
       return value;
+    },
+
+    async runners(group, resources) {
+      const response = await asQuery('POST', '/internal/sources/runners', { group, resources }, true);
+      return response.status === 404 ? undefined : ((await response.json()) as GroupRunnersOf);
     },
 
     async projectNotice(notice) {

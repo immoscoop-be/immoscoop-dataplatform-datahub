@@ -7,7 +7,7 @@ import { isJourneyStep, type JourneyStepId } from '@datahub/contracts/journey';
 import { MODEL_TYPES, type ModelType, TYPE_ROLES } from '@datahub/contracts/model-types';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Collection, type CollectionChanges, type Collections, type FolderOutcome, type Movable, NameTaken, NotEmpty, type Viewer } from './collections.js';
-import { type Group, type Identity, IdentityUnavailable, type Movements, type TestUsers } from './identity.js';
+import { type Group, type GroupRunners, type Identity, IdentityUnavailable, type Movements, type TestUsers } from './identity.js';
 import { clearanceRoutes } from './clearance-api.js';
 import { sourceRoutes } from './source-api.js';
 import { type Clearances, runnerOf } from './clearances.js';
@@ -76,6 +76,8 @@ export interface ApiOptions {
   testUsers?: TestUsers;
   /** Who joined or left Groups, from identity (FR-PL-30); absent, Movements is not there. */
   movements?: Movements;
+  /** The members of a Group with their Groups and Permissions, from identity (FR-SR-84); absent, Runnable by is not there. */
+  groupRunners?: GroupRunners;
   /** What query writes a Source CTE from, besides the Sight (TR-SR-56); absent, with clearances, its route is not there. */
   sources?: Sources;
 }
@@ -631,11 +633,15 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
    * withdrawn. Anyone else gets 404, as for one that does not exist.
    */
   async function seenResource(request: FastifyRequest, id: string): Promise<Seen | undefined> {
+    return seenBy(viewer(request), id);
+  }
+
+  /** seenResource for any Viewer, such as a member of a Group for Runnable by (FR-SR-84). */
+  async function seenBy(who: Viewer, id: string): Promise<Seen | undefined> {
     const resource = await resources.get(id);
     if (!resource) {
       return undefined;
     }
-    const who = viewer(request);
     const collection = resource.collectionId ? await collections.get(resource.collectionId, who) : undefined;
     const sees = seesAll(who) || (collection !== undefined && (collection.owned || (resource.published && !resource.withdrawn)));
     return sees ? { resource, collection } : undefined;
@@ -861,7 +867,18 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     });
     // What query writes the Source CTE of a Resource from, for the User who runs (FR-SR-79, DEC-SR-56).
     if (options.sources) {
-      await sourceRoutes(app, { clearances: options.clearances, sources: options.sources, viewer, seenResource, seesHidden, detail: async (request, id) => typed(request, await resources.detail(id)) });
+      await sourceRoutes(app, {
+        clearances: options.clearances,
+        sources: options.sources,
+        viewer,
+        seenResource,
+        seesHidden,
+        detail: async (request, id) => typed(request, await resources.detail(id)),
+        seenBy,
+        fieldsOf: (id) => resources.detail(id),
+        queryCallers: lensCallers,
+        ...(options.groupRunners ? { groupRunners: options.groupRunners } : {}),
+      });
     }
   }
 

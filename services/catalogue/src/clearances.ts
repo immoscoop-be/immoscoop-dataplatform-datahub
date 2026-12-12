@@ -239,6 +239,8 @@ export interface Clearances {
   test(collectionId: string, runner: Runner, changed?: { id: string; holders?: Holder[]; lines?: Line[] }): Promise<TestResult | undefined>;
   /** What a runner sees of one Resource of a Collection where Clearance started; undefined where it did not (TR-PL-11). */
   sight(resourceId: string, runner: Runner): Promise<Sight | undefined>;
+  /** What each runner sees of one Resource, in one read, in their order; undefined where Clearance did not start (FR-SR-84). */
+  sights(resourceId: string, runners: readonly Runner[]): Promise<Sight[] | undefined>;
   /** The Collection a Resource that is not withdrawn sits in; undefined when it has none. */
   collectionOfResource(resourceId: string): Promise<string | undefined>;
   /**
@@ -606,6 +608,25 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
     return labelsOf(resource, known);
   }
 
+  /** What each runner sees of one Resource, in one transaction (TR-PL-11, FR-SR-84). */
+  async function sightsOf(resourceId: string, runners: readonly Runner[]): Promise<Sight[] | undefined> {
+    if (!UUID.test(resourceId)) return undefined;
+    return db.transaction().execute(async (trx) => {
+      const resource = await trx.selectFrom('resources').select(['id', 'collectionId']).where('id', '=', resourceId).executeTakeFirst();
+      if (!resource?.collectionId) return undefined;
+      const collection = await collectionOf(trx, resource.collectionId);
+      if (!collection || collection.clearanceStartedAt === null) return undefined;
+      const classificationRows = await classificationsOf(trx, collection.id);
+      const known = new Set(classificationRows.map((one) => one.name));
+      const resources = await resourcesOf(trx, collection.id);
+      const facts = factsOf(resources, known).find((one) => one.id === resourceId);
+      if (!facts) return undefined;
+      const clearances = (await clearanceRows(trx, collection.id)).map((row) => asClearance(row, collection));
+      const classifications = classificationRows.map(({ name, personal }) => ({ name, personal }));
+      return runners.map((runner) => sightOf({ resource: facts, classifications, clearances, runner }));
+    });
+  }
+
   return {
     async state(collectionId) {
       return db.transaction().execute((trx) => stateOf(trx, collectionId));
@@ -905,21 +926,10 @@ export function createClearances(db: Kysely<CatalogueDatabase>, lockedFields: Lo
     },
 
     async sight(resourceId, runner) {
-      if (!UUID.test(resourceId)) return undefined;
-      return db.transaction().execute(async (trx) => {
-        const resource = await trx.selectFrom('resources').select(['id', 'collectionId']).where('id', '=', resourceId).executeTakeFirst();
-        if (!resource?.collectionId) return undefined;
-        const collection = await collectionOf(trx, resource.collectionId);
-        if (!collection || collection.clearanceStartedAt === null) return undefined;
-        const classificationRows = await classificationsOf(trx, collection.id);
-        const known = new Set(classificationRows.map((one) => one.name));
-        const resources = await resourcesOf(trx, collection.id);
-        const facts = factsOf(resources, known).find((one) => one.id === resourceId);
-        if (!facts) return undefined;
-        const clearances = (await clearanceRows(trx, collection.id)).map((row) => asClearance(row, collection));
-        return sightOf({ resource: facts, classifications: classificationRows.map(({ name, personal }) => ({ name, personal })), clearances, runner });
-      });
+      return (await sightsOf(resourceId, [runner]))?.[0];
     },
+
+    sights: sightsOf,
 
     async collectionOfResource(resourceId) {
       if (!UUID.test(resourceId)) return undefined;
