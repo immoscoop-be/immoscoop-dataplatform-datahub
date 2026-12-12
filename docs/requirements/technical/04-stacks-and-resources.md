@@ -743,6 +743,8 @@ The Pre-flight, the run, the values of the choices and a Request check that Sour
 
 What it leaves as it was, the Level 4 · Explored, the Notes from a result of an EDA-Probe, the list of lists and the Hidden Fields, is [OP-SR-40](../functional/04-stacks-and-resources.md#op-sr-40).
 
+*Note of 2026-12-12: [DEC-SR-65](../functional/04-stacks-and-resources.md#dec-sr-65) decides what it left as it was. The Level and the Notes stay. The lists of Relationships hold offer only the Resources the User explores. Once Clearance started for its Collection, eda reads every field of a Resource for who explores it, Hidden Fields included ([TR-ED-27](15-eda.md#tr-ed-27)).*
+
 <a id="tr-sr-74"></a>
 ### TR-SR-74 · A Source CTE reads the pseudo-columns of the partitioning of its table that the SQL names
 
