@@ -269,7 +269,7 @@ export function givesOf(clearance: Pick<ClearanceView, 'automatic' | 'lines'>, n
 }
 
 /** What lines give, as in "What it gives", without its capital: for the middle of a sentence. */
-function givesWords(lines: readonly Line[], nameOf: (id: string) => string): string {
+export function givesWords(lines: readonly Line[], nameOf: (id: string) => string): string {
   return lines.map((line) => (everything(line) ? t('clearance.gives.everything') : lineGives(line, nameOf))).join('; ');
 }
 

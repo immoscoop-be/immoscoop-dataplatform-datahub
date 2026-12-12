@@ -55,7 +55,7 @@ export async function groupClearanceRoutes(app: FastifyInstance, options: GroupC
     const group = await groupOf(request.params.id, request.headers.authorization ?? '');
     if (!group) return reply.code(404).send(NO_GROUP);
     if (!group.mayChange) {
-      return reply.code(403).send({ error: 'forbidden', message: 'Only who manages a Group sees what it changes for a colleague.', permission: 'groups.manage' });
+      return reply.code(403).send({ error: 'forbidden', message: 'Only who manages a Group sees what it changes for a colleague.' });
     }
     const [people, held] = await Promise.all([peopleRunners(emails as string[]), clearances.heldBy(group.id)]);
     return {

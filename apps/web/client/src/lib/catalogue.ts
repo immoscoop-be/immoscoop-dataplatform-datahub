@@ -11,6 +11,7 @@ import type { Session } from './session.js';
 import type { Marked } from './query.js';
 import type { ResourceSource } from './sources.js';
 import type { ClassificationView, ClearanceChange, ClearanceState, ClearanceView, Movements, NewClassification, NewClearance, ResourceLabels, TestResult, TestRunner } from './clearance.js';
+import type { GroupClearance, PersonChanges } from './groupGets.js';
 
 /** A Resource as catalogue gives it (TR-SR-05). */
 export interface Resource {
@@ -532,6 +533,14 @@ export function createCatalogue(config: Config, session: Pick<Session, 'accessTo
     /** The Collections of an Owner Unit the User may see, for the Group opened on Groups (FR-UM-18). */
     async ownerUnitCollections(groupId: string): Promise<OwnedCollection[]> {
       return ((await (await call(`/owner-units/${encodeURIComponent(groupId)}/collections`)).json()) as { collections: OwnedCollection[] }).collections;
+    },
+    /** What the members of a Group get through the Clearances it holds, for who is in it or manages it (FR-PL-34). */
+    async groupClearance(groupId: string): Promise<GroupClearance> {
+      return (await (await call(`/groups/${encodeURIComponent(groupId)}/clearance`)).json()) as GroupClearance;
+    },
+    /** What being in a Group changes for colleagues, by their address, for who manages it (FR-PL-34). */
+    async groupChanges(groupId: string, emails: readonly string[]): Promise<PersonChanges[]> {
+      return ((await (await call(`/groups/${encodeURIComponent(groupId)}/clearance/changes`, { method: 'POST', body: { emails } })).json()) as { people: PersonChanges[] }).people;
     },
     async collection(id: string): Promise<Collection> {
       return (await call(collection(id))).json() as Promise<Collection>;

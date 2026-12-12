@@ -9,6 +9,7 @@
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
   import { NotFound as Missing, Refused } from '../lib/api.js';
   import type { Catalogue, Collection, OwnedCollection } from '../lib/catalogue.js';
+  import type { GroupClearance } from '../lib/groupGets.js';
   import { isYours, listOf, managedBy, managesItself, matches, tagsOf, whomToAsk } from '../lib/groups.js';
   import type { GroupDetail, GroupFields, GroupSummary, Identity } from '../lib/identity.js';
   import { GROUPS, groupPath, myPagePath, NEW_GROUP } from '../lib/routes.js';
@@ -38,7 +39,7 @@
     onmembership,
   }: {
     identity: Pick<Identity, 'groups' | 'allGroups' | 'group' | 'makeGroup' | 'changeGroup' | 'addMember' | 'removeMember' | 'deleteGroup' | 'people'>;
-    catalogue: Pick<Catalogue, 'ownerUnitCollections'>;
+    catalogue: Pick<Catalogue, 'ownerUnitCollections' | 'groupClearance' | 'groupChanges'>;
     /** The environment of Data Hub, such as uat. */
     environment: string;
     /** The User, by Google ID, address and name. */
@@ -70,6 +71,8 @@
   let opened: { id: string; group?: GroupDetail | null } | undefined = $state();
   /** The Collections the Group opened is the Owner Unit of, as far as the User sees them; null when catalogue did not say. */
   let owned: { id: string; collections?: OwnedCollection[] | null } | undefined = $state();
+  /** What the members of the Group opened get (FR-PL-34): null when catalogue did not say, false when it is not for the User. */
+  let gets: { id: string; clearance?: GroupClearance | null | false } | undefined = $state();
   /** For a Group the User does not manage: two members of the Group that manages it, to ask (FR-UM-18). */
   let askers: { id: string; names?: string[] } | undefined = $state();
 
@@ -156,6 +159,20 @@
         if (owned?.id === wanted) owned = { id: wanted, collections: null };
       },
     );
+    readGets(wanted);
+  }
+
+  /** What the members of a Group get, for who is in it or manages it; catalogue refuses everyone else. */
+  function readGets(wanted: string): void {
+    gets = { id: wanted };
+    catalogue.groupClearance(wanted).then(
+      (found) => gets?.id === wanted && (gets = { id: wanted, clearance: found }),
+      (error: unknown) => {
+        const refused = error instanceof Refused && error.status === 403;
+        if (!refused && !(error instanceof Missing)) console.error(`What the members of ${wanted} get could not be read`, error);
+        if (gets?.id === wanted) gets = { id: wanted, clearance: refused || error instanceof Missing ? false : null };
+      },
+    );
   }
 
   // Who to ask, for a Group the User does not manage: two members of its managing Group (FR-UM-18).
@@ -186,6 +203,8 @@
   function changed(group: GroupDetail, how: { membership?: boolean; listing?: boolean } = {}): void {
     details = { ...details, [group.id]: group };
     if (opened?.id === group.id) opened = { id: group.id, group };
+    // Who may see What members get can change with who manages it, or the User's own place in it.
+    if (gets?.id === group.id && (how.membership || how.listing)) readGets(group.id);
     const summary: GroupSummary = { id: group.id, name: group.name, sentence: group.sentence, managedBy: group.managedBy, memberCount: group.memberCount, isMember: group.isMember, mayChange: group.mayChange };
     mine = mine?.map((one) => (one.id === group.id ? summary : one));
     all = all?.map((one) => (one.id === group.id ? summary : one));
@@ -290,6 +309,8 @@
             owned={owned?.id === group.id ? owned.collections : undefined}
             {collections}
             askers={askers?.id === group.id ? askers.names : undefined}
+            gets={gets?.id === group.id ? gets.clearance : undefined}
+            explain={(emails) => catalogue.groupChanges(group.id, emails)}
             {identity}
             onchanged={changed}
             ondeleted={deleted}
