@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { MeasureKind } from '@datahub/contracts/clearance';
   import { COUNT_ROWS, type MeasureAsk, type SourceAsk } from '@datahub/contracts/source-cte';
+  import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import type { IconName } from '@datahub/ui/foundations/icons.js';
   import { currentLanguage, t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
@@ -214,6 +215,7 @@
               <div class="row">
                 <span class="l">{t('query.source.measure.as')}</span>
                 <input
+                  {...NO_PASSWORD_MANAGER}
                   bind:this={input}
                   bind:value={name}
                   class="name-in"
