@@ -241,13 +241,13 @@
   .hint { margin-left: auto; padding-left: 14px; font: var(--text-meta) var(--font-family); font-weight: var(--weight-regular); color: var(--text-muted); text-align: right; }
   /* The period of a date, under it in the list (DEC-SR-58) */
   .periods { display: flex; align-items: center; gap: 8px; padding: 0 8px 6px 28px; }
-  .segs { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--tint-hover); }
+  .segs { display: inline-flex; flex: none; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--tint-hover); }
   .seg { border: 0; padding: 3px 10px; border-radius: var(--radius-pill); background: none; font: var(--text-meta) var(--font-family); color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
   .seg.on { background: var(--surface-solid); color: var(--text-primary); font-weight: var(--weight-medium); }
   .seg:hover:not(:disabled):not(.on) { color: var(--text-primary); }
   .seg:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
   .seg:disabled { cursor: not-allowed; opacity: 0.5; }
-  .periods .hint { margin-left: 0; padding-left: 0; white-space: nowrap; }
+  .periods .hint { flex: 1; min-width: 0; margin-left: 0; padding-left: 0; white-space: normal; line-height: 1.35; text-align: left; }
   .note { margin: 4px 0 0; padding: 8px 8px 4px; border-top: 1px solid var(--tint-hover); font: var(--text-meta) var(--font-family); line-height: 1.5; color: var(--text-secondary); }
   .ref { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-primary); }
 </style>
