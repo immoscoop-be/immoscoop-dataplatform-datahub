@@ -16,7 +16,7 @@ Regenerate it with `pnpm docs:build`; the conventions are in the [requirements R
 | [Artifact registry](functional/01-artifact-registry.md) | 20 (1 proposed, 19 implemented) | 6 (1 specified, 5 implemented) | 13 | 12 (3 open, 9 done) |
 | [User management](functional/02-user-management.md) | 21 (14 implemented, 7 withdrawn) | 5 (1 implemented, 4 withdrawn) | 12 | 8 (1 open, 7 done) |
 | [Collections](functional/03-collections.md) | 48 (1 proposed, 43 implemented, 4 withdrawn) | 2 (2 specified) | 28 | 19 (1 open, 18 done) |
-| [Resources](functional/04-stacks-and-resources.md) | 87 (8 specified, 71 implemented, 8 withdrawn) | 6 (2 specified, 1 implemented, 3 withdrawn) | 59 | 37 (7 open, 30 done) |
+| [Resources](functional/04-stacks-and-resources.md) | 87 (8 specified, 71 implemented, 8 withdrawn) | 6 (2 specified, 1 implemented, 3 withdrawn) | 60 | 37 (6 open, 31 done) |
 | [Resource card](functional/05-resource-card.md) | 63 (3 proposed, 2 specified, 47 implemented, 11 withdrawn) | 4 (3 implemented, 1 withdrawn) | 51 | 34 (4 open, 30 done) |
 | [Maturity and release](functional/06-maturity-and-release.md) | 22 (3 specified, 13 implemented, 6 withdrawn) | – | 22 | 9 (2 open, 7 done) |
 | [Log and notifications](functional/07-log-and-notifications.md) | 7 (3 proposed, 4 implemented) | 1 (1 implemented) | 8 | 8 (8 done) |
