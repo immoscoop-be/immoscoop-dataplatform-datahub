@@ -191,4 +191,17 @@ describe('the query and its result, one part of the Query page and the query she
     expect(part.page).toBeNull();
     expect(part.notClearedOf(runOf(2))).toBeNull();
   });
+
+  it('knows from the list of runs whose rows are not shown, before they are asked, until they show again (FR-SR-87)', async () => {
+    const problem = { kind: 'clearance' as const, resource: { id: 'r1', displayName: 'Leads' }, source: 'leads', reason: 'field' as const, field: 'customer_email', asked: 'view' as const, gets: 'masked' as const, started: true };
+    const client = { ...serve([]), get: vi.fn(async () => ({ ...structuredClone(QUERY), lastRun: runOf(2), runs: 2 })), runs: vi.fn(async () => [runOf(2), { ...runOf(1), notCleared: [problem] }]) };
+    const { part } = make(client, true);
+    await part.ready();
+    await vi.waitFor(() => expect(part.history).toHaveLength(2));
+    expect(part.notClearedOf(runOf(2))).toBeNull();
+    expect(part.notClearedOf(runOf(1))).toEqual([problem]);
+    // Its rows asked again and shown, as the Clearances give it again: it no longer says so.
+    expect(await part.rowsOf(runOf(1), 1)).toEqual(pageOf('of run 1'));
+    expect(part.notClearedOf(runOf(1))).toBeNull();
+  });
 });

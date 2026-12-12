@@ -156,8 +156,11 @@ export class QueryPart {
   unfolded = $state<Record<string, boolean>>({});
   /** Its Source CTEs could not be kept as chosen: the line of the Resource says so. */
   sourcesFailed = $state(false);
-  /** The runs whose rows the User may not see now, by Query ID, with what each asked more than they get (FR-SR-87). */
-  notCleared = $state<Record<string, Problem[]>>({});
+  /**
+   * Whether the User may see the rows of a run now, by Query ID, as its rows last answered: what it asked more than they
+   * get, or null once they were shown (FR-SR-87). Before its rows are asked, the list of runs says it.
+   */
+  notCleared = $state<Record<string, Problem[] | null>>({});
   /** The fields the User lowered while the query is open, by `source.field`, with the form each asked before. */
   lowered = $state<Record<string, GrantForm>>({});
   loadingHistory = $state(false);
@@ -598,11 +601,17 @@ export class QueryPart {
       this.notCleared = { ...this.notCleared, [of.ref]: found.notCleared };
       return undefined;
     }
+    if (found !== undefined && this.notClearedOf(of) !== null) this.notCleared = { ...this.notCleared, [of.ref]: null };
     return found;
   }
 
   /** What a run asked more than the User gets now, when its rows are not shown to them; null when they are (FR-SR-87). */
-  notClearedOf = (run: Run | null | undefined): Problem[] | null => (run ? (this.notCleared[run.ref] ?? null) : null);
+  notClearedOf = (run: Run | null | undefined): Problem[] | null => {
+    if (!run) return null;
+    if (run.ref in this.notCleared) return this.notCleared[run.ref] ?? null;
+    // The list of runs says it for each run of the User (TR-SR-67); the run on screen may come from there.
+    return run.notCleared ?? this.history?.find((one) => one.ref === run.ref)?.notCleared ?? null;
+  };
 
   /** Turns the result shown to another page. */
   turn = async (number: number): Promise<void> => {

@@ -133,6 +133,11 @@ export interface Run {
   columns: ResultColumn[] | null;
   startedAt: string;
   finishedAt: string | null;
+  /**
+   * For a run of the User with a result, in the list of runs: what it asked more than they get now, so that its rows are
+   * not shown; null when they are (FR-SR-87, DEC-SR-54). Absent elsewhere.
+   */
+  notCleared?: Problem[] | null;
 }
 
 export interface Query {

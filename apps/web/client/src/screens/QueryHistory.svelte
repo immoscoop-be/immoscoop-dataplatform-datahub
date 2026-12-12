@@ -38,7 +38,7 @@
     onpreview: (run: Run) => void;
     onapply: (run: Run) => void;
     onmore: () => void;
-    /** Whether the User may not see the rows of a run now: it is listed as every run is, saying so (DEC-UX-449). */
+    /** Whether the User may not see the rows of a run now: it is listed as every run is, saying so (DEC-UX-449, FR-SR-87). */
     notCleared?: (run: Run) => boolean;
   } = $props();
 
@@ -58,7 +58,7 @@
     {#each runs as run (run.number)}
       <div class="run" class:flash={flash === run.number} data-run={run.number}>
         <span class="number">{t('history.run', { number: run.number })}</span>
-        <span class="meta">{when(run.startedAt)}{#if run.through === 'claude'} · {t('history.throughClaude')}{/if}{#if run.state === 'failed'} · {t('history.failed')}{/if}{#if notCleared?.(run)}{` · ${t('history.notCleared')}`}{/if}</span>
+        <span class="meta">{when(run.startedAt)}{#if run.through === 'claude'} · {t('history.throughClaude')}{/if}{#if run.state === 'failed'} · {t('history.failed')}{/if}{#if notCleared?.(run)}<span class="hidden"><Icon name="eye-slash" />{t('history.notCleared')}</span>{/if}</span>
         <span class="acts">
           {#if shown === run.number}
             <span class="pill">{t('history.shown')}</span>
@@ -88,6 +88,8 @@
   .run:hover { background: var(--tint-hover); }
   .run.flash { background: color-mix(in srgb, var(--text-muted) 14%, transparent); }
   .number { font-weight: var(--weight-medium); }
+  .hidden { margin-left: 10px; color: var(--text-muted); }
+  .hidden :global(.icon) { margin-right: 4px; vertical-align: -1px; }
   .acts { display: flex; gap: 8px; justify-content: flex-end; }
   .pill { font-size: var(--text-meta); color: var(--text-secondary); background: var(--surface-sub); padding: 3px 10px; border-radius: var(--radius-pill); }
   .more { border: 0; border-top: 1px solid var(--tint-hover); background: none; padding: 9px 12px; font: var(--text-small) var(--font-family); color: var(--text-secondary); text-align: left; cursor: pointer; }

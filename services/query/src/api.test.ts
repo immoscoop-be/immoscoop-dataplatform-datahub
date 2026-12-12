@@ -2680,6 +2680,18 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const refused = await call(an, 'GET', `/runs/${ran.ref}/rows?page=1`);
       expect(refused.statusCode).toBe(403);
       expect(refused.json()).toMatchObject({ error: 'not_cleared', problems: [{ kind: 'clearance', field: 'lead_source', asked: 'view', gets: 'hashed' }] });
+      // The list of runs says it too, for every run of theirs, with the same why (FR-SR-87, TR-SR-67).
+      const masked = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'hashed' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: masked })).statusCode).toBe(200);
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading })).statusCode).toBe(201);
+      const listed = (await call(an, 'GET', `/queries/${query.id}/runs`)).json().runs as { number: number; notCleared: { field: string; asked: string; gets: string }[] | null }[];
+      expect(listed.map((run) => [run.number, run.notCleared && run.notCleared.map((one) => `${one.field} ${one.asked} ${one.gets}`)])).toEqual([
+        [2, null],
+        [1, ['lead_source view hashed']],
+      ]);
+      // Once their Clearances give it again, its rows show, and the list says nothing.
+      sights.delete(`${WEEKLY.id} ${an}`);
+      expect((await call(an, 'GET', `/queries/${query.id}/runs`)).json().runs.map((run: { notCleared: unknown }) => run.notCleared)).toEqual([null, null]);
     });
 
     it('runs a Lens through the Source CTEs it keeps, written for whoever runs it (FR-SR-79, DEC-SR-56)', async () => {

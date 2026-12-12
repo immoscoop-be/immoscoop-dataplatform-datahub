@@ -1069,7 +1069,7 @@ An error is caught before a run, so the last result stays and Run is off. An err
 <a id="fr-sr-87"></a>
 ### FR-SR-87 · A result of before shows only to whoever could run that run now
 
-**Status:** Specified · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-54](#dec-sr-54), [DEC-UX-449](../../design/principles.md#dec-ux-449)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
+**Status:** Implemented · **Source:** prototype 3 of Clearance, designed with Max and agreed on 2026-12-11 ([DEC-SR-54](#dec-sr-54), [DEC-UX-449](../../design/principles.md#dec-ux-449)) · **Screens:** [query-sources](../../design/screens/query-sources.html)
 
 A result kept from an earlier run, in the History of the User, on the run of a colleague in a Project, and later on a Lens, shows its rows only when the Clearances of whoever opens it give everything that run asked: the check of [FR-SR-83](#fr-sr-83), on what that run asked. Otherwise the run stays listed, with when, who ran it, its SQL and its values, and says why its rows are not shown; they come back once the Clearances give it again, while BigQuery keeps the result.
 
@@ -1079,6 +1079,8 @@ A result kept from an earlier run, in the History of the User, on the run of a c
 *Note of 2026-12-11: query keeps what each run asked and shows its rows only so, as [TR-SR-62](../technical/04-stacks-and-resources.md#tr-sr-62); the run saying why in History follows with the screen query-sources.*
 
 *Note of 2026-12-11: built with the screen query-sources: a result whose rows are not shown says in one line what that run asked more than its User sees now, in the query and in its preview. History says so in quiet words only for a run whose rows were asked in that visit: for every run it needs the list of runs from query to say it.*
+
+*Note of 2026-12-12: the list of runs now says it for every run of its User ([TR-SR-67](../technical/04-stacks-and-resources.md#tr-sr-67)), and History shows it as drawn, after the time of the run, with the eye crossed out, before its rows are asked. The rows of a run open only to who ran it, so a colleague in a Project sees none of them; a Lens keeps no runs to open yet.*
 
 ## Log Catalogue
 

@@ -105,6 +105,13 @@ const shown = ({ checkSql: _checkSql, checkParameters: _checkParameters, checkTh
  * A run as the web app shows it: its SQL and values, what it read, its result's columns and how many rows.
  * Only who may read the query sees it (DEC-SR-31, `queries.seeOthers`).
  */
+/** What a list that checks many runs read from catalogue already, so that it asks once per Resource (FR-SR-87). */
+interface ReadInRequest {
+  query: Query;
+  sources: Map<string, Promise<ResourceSource | null>>;
+  resources: Map<string, Promise<QueryResource | null>>;
+}
+
 function runView(run: Run) {
   return {
     ref: run.queryRef,
@@ -336,10 +343,18 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
    * Its Resources as catalogue gives them to this User now; for a Lens, and the runs of one, read through their visible
    * fields whoever runs it (TR-SR-53).
    */
-  async function resourcesOf(request: FastifyRequest, query: { resources: NamedResource[]; kind?: QueryKind }, lens = query.kind === 'lens'): Promise<ResourceOfQuery[]> {
+  async function resourcesOf(
+    request: FastifyRequest,
+    query: { resources: NamedResource[]; kind?: QueryKind },
+    lens = query.kind === 'lens',
+    /** What catalogue answered in this request already, by Resource, for a list that checks many runs. */
+    kept?: Map<string, Promise<QueryResource | null>>,
+  ): Promise<ResourceOfQuery[]> {
+    const read = (id: string) => catalogue.resource(id, authorization(request));
     return Promise.all(
       query.resources.map(async (named) => {
-        const resource = await catalogue.resource(named.id, authorization(request));
+        if (kept && !kept.has(named.id)) kept.set(named.id, read(named.id));
+        const resource = await (kept?.get(named.id) ?? read(named.id));
         return { named, resource: resource && lens ? asLens(resource) : resource };
       }),
     );
@@ -357,12 +372,20 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
    * What each Resource of these Source CTEs gives the User who runs, now (TR-SR-56). A Lens reads no Hidden Field, whoever
    * runs it (DEC-RC-50): before Clearance, they are Not Offered to its runs.
    */
-  async function sourcedFor(request: FastifyRequest, asks: readonly SourceAsk[], lens = false): Promise<Sourced> {
+  async function sourcedFor(
+    request: FastifyRequest,
+    asks: readonly SourceAsk[],
+    lens = false,
+    /** What catalogue answered in this request already, by Resource, for a list that checks many runs. */
+    kept?: Map<string, Promise<ResourceSource | null>>,
+  ): Promise<Sourced> {
     const ids = [...new Set(asks.map((ask) => ask.resource))];
+    const read = (id: string) => catalogue.source(id, authorization(request));
     const facts = new Map<string, ResourceSource | null>(
       await Promise.all(
         ids.map(async (id) => {
-          const source = await catalogue.source(id, authorization(request));
+          if (kept && !kept.has(id)) kept.set(id, read(id));
+          const source = await (kept?.get(id) ?? read(id));
           return [id, source && lens ? withoutHidden(source) : source] as const;
         }),
       ),
@@ -737,7 +760,26 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
     const query = await seen(request, reply);
     if (!query) return reply;
-    return { runs: (await queries.runs(query.id, { before, limit })).map(runView) };
+    const runs = await queries.runs(query.id, { before, limit });
+    // Whether the User may see the rows of each run of theirs now, and if not why: the check that opening its rows makes
+    // (FR-SR-87, DEC-SR-54), asked once per Resource for the whole list. Without catalogue the list comes without it; the
+    // rows themselves are checked when they are asked.
+    const kept: ReadInRequest = { query, sources: new Map(), resources: new Map() };
+    const me = viewer(request).id;
+    let checks: (Problem[] | null)[] = runs.map(() => null);
+    try {
+      checks = await Promise.all(
+        runs.map(async (run) => {
+          if (run.userId !== me || run.state !== 'done') return null;
+          const short = await notCleared(request, run, kept);
+          return short.length > 0 ? short : null;
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof CatalogueUnavailable)) throw error;
+      request.log.warn({ err: error }, 'The runs are listed without whether their rows show: catalogue did not answer');
+    }
+    return { runs: runs.map((run, index) => ({ ...runView(run), notCleared: checks[index] ?? null })) };
   });
 
   app.patch<{ Params: { id: string }; Body: unknown }>('/queries/:id', async (request, reply) => {
@@ -1271,13 +1313,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
    * that their Clearances do not give now, or a Resource they no longer see. A run of before Source CTEs asked what its
    * SQL reads, every field it names, Hidden Fields included (DEC-SR-55). A Preview and an EDA-Probe read as they did.
    */
-  async function notCleared(request: FastifyRequest, run: Run): Promise<Problem[]> {
-    const query = await queries.get(run.queryId);
+  async function notCleared(request: FastifyRequest, run: Run, kept?: ReadInRequest): Promise<Problem[]> {
+    const query = kept?.query ?? (await queries.get(run.queryId));
     if (!query || (query.kind !== 'query' && query.kind !== 'lens')) return [];
     let asks = run.sources;
     if (!asks) {
       const all = await Promise.all(run.resources.map(async (named) => ({ named, found: catalogue.hiddenFields ? await catalogue.hiddenFields(named.id) : null })));
-      const seen = await resourcesOf(request, run, false);
+      const seen = await resourcesOf(request, run, false, kept?.resources);
       const resources = all.map(({ named, found }, index) => ({
         id: named.id,
         key: named.key,
@@ -1289,7 +1331,7 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
     if (asks.length === 0) return [];
     // A run of a Lens read no Hidden Field, whoever ran it (DEC-RC-50).
-    const sourced = await sourcedFor(request, asks, query.kind === 'lens');
+    const sourced = await sourcedFor(request, asks, query.kind === 'lens', kept?.sources);
     const gone: Problem[] = run.resources.flatMap((named) =>
       asks.some((ask) => ask.resource === named.id) && !sourced.facts.get(named.id) ? [{ kind: 'notVisible' as const, resource: { id: named.id, displayName: named.displayName } }] : [],
     );
