@@ -220,11 +220,10 @@
   .list { margin: 12px -6px 0; }
   .verdict { display: flex; gap: 12px; align-items: flex-start; margin: 6px 6px 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-sub); }
   .verdict > :global(.icon) { font-size: 22px; color: var(--text-secondary); flex: none; }
-  .verdict.ok > :global(.icon) { color: var(--signal-ok, var(--text-secondary)); }
   .verdict b { display: block; font-weight: var(--weight-medium); }
   .verdict .meta { display: block; margin-top: 2px; line-height: 1.5; }
-  .bar { height: 6px; margin: 10px 6px 0; border-radius: 3px; background: var(--tint-active); overflow: hidden; }
-  .bar span { display: block; height: 100%; background: var(--text-primary); border-radius: 3px; }
+  .bar { height: 6px; margin: 10px 6px 0; border-radius: var(--radius-mark); background: var(--tint-active); overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--text-primary); border-radius: var(--radius-mark); }
   .panel-label { margin: 16px 6px 6px; }
   .person { display: grid; grid-template-columns: 30px minmax(70px, 28%) minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--tint-hover); }
   .person.can { grid-template-columns: 30px minmax(0, 1fr); }
