@@ -4090,6 +4090,7 @@ export default {
   'labelling.notHere': 'Deze Resource zit niet in een Collection waarvan je de Clearances beheert.',
   'labelling.started': 'Clearance is gestart voor {collection}: elke Resource is bevestigd.',
   'labelling.notice': 'Clearance start voor {collection} zodra elk veld een Classification heeft. Data Hub stelt er een voor voor elk veld van {resource}, uit zijn naam: personal-data voor e-mailadressen, telefoonnummers en namen, common voor de rest, en Not Offered voor wat vandaag verborgen is. Kijk ze na, wijzig wat niet klopt, en bevestig. Tot elke Resource bevestigd is, werkt {collection} zoals vandaag; {confirmed} van de {total} zijn het.',
+  'labelling.moved': '{resource} was gepubliceerd in een andere Collection voor hij in {collection} kwam. Tot hij hier bevestigd is, zien enkel de Owner Unit van {collection} en het Data Team hem. Kijk de Classification van elk veld na, wijzig wat niet klopt, en bevestig: dan zien ook collega’s met een Clearance van {collection} hem, en komt zijn Level terug.',
   'labelling.confirm': '{count, plural, one {Bevestig # veld} other {Bevestig # velden}}',
   'labelling.toConfirm': '{count, plural, one {# voorstel te bevestigen} other {# voorstellen te bevestigen}}: {common} common, {personal} persoonlijk, {notOffered} Not Offered',
   'labelling.done': '{count, plural, one {# veld} other {# velden}}: {common} common, {personal} persoonlijk, {notOffered} Not Offered',

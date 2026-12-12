@@ -125,8 +125,8 @@ describe('the Classification of fields (FR-PL-32, DEC-PL-25)', () => {
   it('lists the new fields of confirmed Resources as Not Offered yet, and how many Resources are confirmed', () => {
     const read = state({
       resources: [
-        { id: 'r-1', displayName: 'Credit lead funnel', published: true, confirmed: { byName: 'Sam Example', at: '2026-12-02T10:00:00Z' }, fields: [field({ field: 'lead_id', classification: 'common', labelled: true }), field({ field: 'notes' })] },
-        { id: 'r-2', displayName: 'Lead sources', published: true, confirmed: null, fields: [field({ field: 'source', suggestion: { classification: 'common', why: null } })] },
+        { id: 'r-1', displayName: 'Credit lead funnel', published: true, awaitingConfirmation: false, confirmed: { byName: 'Sam Example', at: '2026-12-02T10:00:00Z' }, fields: [field({ field: 'lead_id', classification: 'common', labelled: true }), field({ field: 'notes' })] },
+        { id: 'r-2', displayName: 'Lead sources', published: true, awaitingConfirmation: false, confirmed: null, fields: [field({ field: 'source', suggestion: { classification: 'common', why: null } })] },
       ],
     });
     expect(notOfferedYet(read).map((one) => `${one.resource.id}:${one.field.field}`)).toEqual(['r-1:notes']);
@@ -150,7 +150,7 @@ describe('saving a Clearance (FR-PL-27)', () => {
   });
 
   it('asks too for a personal field named on a line of one Resource', () => {
-    const read = state({ resources: [{ id: 'r-1', displayName: 'Credit lead funnel', published: true, confirmed: null, fields: [field({ field: 'customer_email', classification: 'customer-email', labelled: true })] }] });
+    const read = state({ resources: [{ id: 'r-1', displayName: 'Credit lead funnel', published: true, awaitingConfirmation: false, confirmed: null, fields: [field({ field: 'customer_email', classification: 'customer-email', labelled: true })] }] });
     const line: Line = { kind: 'grant', resources: { resource: 'r-1' }, rows: [], fields: { only: [{ field: 'customer_email' }] }, form: 'view' };
     expect(opensPersonalWide({ holders: [{ application: 'crm-sync' }], lines: [] }, { holders: [{ application: 'crm-sync' }], lines: [line] }, read)).toEqual(['customer-email']);
   });
@@ -259,7 +259,7 @@ describe('editing a line (DEC-UX-441)', () => {
   it('finds what Save would refuse, as catalogue does', () => {
     const state = {
       classifications: [{ name: 'common', fullName: 'x.common', description: '', personal: false, mask: 'everything' as const, hash: 'own' as const, fixed: true, fields: 1, namedIn: [] }],
-      resources: [{ id: 'r-1', displayName: 'Funnel', published: true, confirmed: null, fields: [{ field: 'region', classification: 'common', labelled: true, suggestion: null, locked: [] }] }],
+      resources: [{ id: 'r-1', displayName: 'Funnel', published: true, awaitingConfirmation: false, confirmed: null, fields: [{ field: 'region', classification: 'common', labelled: true, suggestion: null, locked: [] }] }],
     };
     expect(draftProblems({ name: 'x', automatic: null, holders: [{ allUsers: true }], lines: [{ ...one, fields: { only: [{ field: 'region' }] } }] }, state)).toEqual([]);
     expect(draftProblems({ name: 'x', automatic: null, holders: [{ allUsers: true }, { application: 'crm' }], lines: [one] }, state).map((problem) => problem.problem)).toEqual([

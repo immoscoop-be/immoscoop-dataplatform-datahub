@@ -58,4 +58,29 @@ describe('the tab Columns in the mode of its Owner (FR-PL-32, DEC-UX-442)', () =
     // A field dbt added after its Resource was confirmed says so.
     expect(within(within(table).getByText('notes').closest('tr') as HTMLElement).getByText('new from dbt, not offered yet')).toBeTruthy();
   });
+
+  it('says that a Resource published in another Collection opens to colleagues once confirmed here, and reads it again after (DEC-PL-36)', async () => {
+    const moved = () => {
+      const state = creditLeads();
+      return { ...state, resources: state.resources.map((one) => (one.id === 'r-sources' ? { ...one, published: true, awaitingConfirmation: true } : one)) };
+    };
+    const labels = moved().resources.find((one) => one.id === 'r-sources')!;
+    const resource = { id: 'r-sources', displayName: labels.displayName, fields: labels.fields.map((one) => field(one.field, 'STRING')) } as unknown as ResourceDetail;
+    const catalogue = {
+      clearanceState: vi.fn(async () => moved()),
+      labelFields: vi.fn(),
+      confirmFields: vi.fn(async () => ({ resource: { ...labels, awaitingConfirmation: false }, started: false })),
+    };
+    const onconfirmed = vi.fn();
+    render(FieldLabelling, { props: { resource, collection: { id: 'c-credit', name: 'Credit leads' }, catalogue: catalogue as unknown as Catalogue, go: vi.fn(), onconfirmed } });
+    expect(
+      await screen.findByText(
+        'Lead sources was published in another Collection before it came into Credit leads. Until it is confirmed here, only the Owner Unit of Credit leads and the Data Team see it. Check the Classification of each field, change what is wrong, and confirm: colleagues who hold a Clearance of Credit leads then see it too, and its Level comes back.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Until every Resource is confirmed/)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Confirm 2 fields' }));
+    await waitFor(() => expect(onconfirmed).toHaveBeenCalledOnce());
+    expect(catalogue.confirmFields).toHaveBeenCalledWith('r-sources');
+  });
 });

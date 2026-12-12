@@ -795,7 +795,7 @@
       bind:part
     />
   {:else if tab === 'columns' && labelling && collection && go && labels}
-    <FieldLabelling {resource} {collection} {catalogue} {go} />
+    <FieldLabelling {resource} {collection} {catalogue} {go} onconfirmed={() => void catalogue.resource(resource.id).then(changed, () => undefined)} />
   {:else if tab === 'columns'}
     <ResourceColumns
       {resource}

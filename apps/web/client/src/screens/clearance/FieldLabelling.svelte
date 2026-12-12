@@ -19,17 +19,23 @@
    * shows what Data Hub suggests, with why; Confirm takes them all in one go, and the page says how many Resources of
    * the Collection are confirmed. After, a new field from dbt is Not Offered until it is labelled. For whoever may
    * manage the Clearances of its Collection; what a colleague sees on Columns does not change (OP-UX-174).
+   *
+   * A Resource published in another Collection before it came into this one says so in the notice: until it is
+   * confirmed here only the Owner Unit and the Data Team see it, and Confirm opens it to colleagues and brings its Level
+   * back (DEC-PL-36). `onconfirmed` then reads the Resource again, with its Level.
    */
   let {
     resource,
     collection,
     catalogue,
     go,
+    onconfirmed,
   }: {
     resource: ResourceDetail;
     collection: Pick<Collection, 'id' | 'name'>;
     catalogue: Pick<Catalogue, 'clearanceState' | 'labelFields' | 'confirmFields'>;
     go: (path: string) => void;
+    onconfirmed?: () => void;
   } = $props();
 
   let sees: ClearanceState | undefined = $state();
@@ -51,9 +57,12 @@
     }
   }
 
+  // Read again for another Resource or Collection only, not when the same Resource is read again after a change.
+  const resourceId = $derived(resource.id);
+  const collectionId = $derived(collection.id);
   $effect(() => {
-    void resource.id;
-    void collection.id;
+    void resourceId;
+    void collectionId;
     sees = undefined;
     labels = undefined;
     started = false;
@@ -75,10 +84,12 @@
   async function confirm(): Promise<void> {
     busy = 'confirm';
     problem = undefined;
+    const moved = labels?.awaitingConfirmation === true;
     try {
       const answer = await catalogue.confirmFields(resource.id);
       started = answer.started;
       await load();
+      if (moved) onconfirmed?.();
     } catch {
       problem = 'labelFailed';
     } finally {
@@ -116,7 +127,9 @@
     <Callout icon="shield-check-fill" tone="fine">{t('labelling.started', { collection: collection.name })}</Callout>
   {:else if !labels.confirmed}
     <Callout icon="sparkle">
-      {t('labelling.notice', { collection: collection.name, resource: resource.displayName, confirmed: progress.confirmed, total: progress.total })}
+      {labels.awaitingConfirmation
+        ? t('labelling.moved', { collection: collection.name, resource: resource.displayName })
+        : t('labelling.notice', { collection: collection.name, resource: resource.displayName, confirmed: progress.confirmed, total: progress.total })}
       {#snippet action()}
         <Button onclick={() => void confirm()} disabled={busy !== undefined}>{t('labelling.confirm', { count: labels?.fields.length ?? 0 })}</Button>
       {/snippet}

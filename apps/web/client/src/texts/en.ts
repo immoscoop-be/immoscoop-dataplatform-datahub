@@ -4091,6 +4091,7 @@ export default {
   'labelling.notHere': 'This Resource is not in a Collection whose Clearances you manage.',
   'labelling.started': 'Clearance started for {collection}: every Resource is confirmed.',
   'labelling.notice': 'Clearance starts for {collection} once every field has a Classification. Data Hub suggests one for each field of {resource}, from its name: personal-data for emails, phone numbers and names, common for the rest, and Not Offered for what is hidden today. Check them, change what is wrong, and confirm. Until every Resource is confirmed, {collection} works as today; {confirmed} of its {total} are.',
+  'labelling.moved': '{resource} was published in another Collection before it came into {collection}. Until it is confirmed here, only the Owner Unit of {collection} and the Data Team see it. Check the Classification of each field, change what is wrong, and confirm: colleagues who hold a Clearance of {collection} then see it too, and its Level comes back.',
   'labelling.confirm': '{count, plural, one {Confirm # field} other {Confirm # fields}}',
   'labelling.toConfirm': '{count, plural, one {# suggestion to confirm} other {# suggestions to confirm}}: {common} common, {personal} personal, {notOffered} Not Offered',
   'labelling.done': '{count, plural, one {# field} other {# fields}}: {common} common, {personal} personal, {notOffered} Not Offered',

@@ -77,6 +77,8 @@ export interface ResourceLabels {
   id: string;
   displayName: string;
   published: boolean;
+  /** Published in another Collection and not confirmed in this one yet: only its Owner Unit and the Data Team see it (DEC-PL-36). */
+  awaitingConfirmation: boolean;
   confirmed: { byName: string; at: string } | null;
   fields: FieldLabel[];
 }
