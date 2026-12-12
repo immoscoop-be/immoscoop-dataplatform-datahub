@@ -3,6 +3,7 @@
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
   import EditBar from '@datahub/ui/containers/EditBar.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
+  import { portal } from '@datahub/ui/foundations/portal.js';
   import { currentLanguage, t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
   import Button from '@datahub/ui/primitives/Button.svelte';
   import OriginTag from '@datahub/ui/marks/OriginTag.svelte';
@@ -91,11 +92,17 @@
   } as const;
   /** The fields as the Row filter reads them back, for which rows give which form. */
   const filterFields = $derived(resource.fields.map((field) => ({ name: field.name, type: field.dataType ?? 'STRING' })));
-  /** The field whose hover shows, and where: under its form, over the scroll of the table. */
-  let tip = $state<{ field: string; left: number; top: number } | null>(null);
+  /**
+   * The field whose hover shows, and where: under its form, over the scroll of the table, hung on the page itself
+   * (DEC-UX-174); above it where the window has no room left under it.
+   */
+  let tip = $state<{ field: string; left: number; top: number | null; bottom: number | null } | null>(null);
+  const TIP_ROOM = 140;
   function showTip(field: string, target: EventTarget | null): void {
     const box = (target as HTMLElement).getBoundingClientRect();
-    tip = { field, left: Math.max(8, Math.min(box.left - 6, window.innerWidth - 400)), top: box.bottom + 8 };
+    const left = Math.max(8, Math.min(box.left - 6, window.innerWidth - 400));
+    const under = box.bottom + 8 + TIP_ROOM <= window.innerHeight;
+    tip = { field, left, top: under ? box.bottom + 8 : null, bottom: under ? null : window.innerHeight - box.top + 8 };
   }
   const hideTip = (field: string) => tip?.field === field && (tip = null);
   const mapped = $derived(new Map(details.mappings.map((mapping) => [mapping.field, mapping])));
@@ -275,7 +282,7 @@
         onkeydown={(event) => event.key === 'Escape' && hideTip(field.name)}
         ><span class="form"><Icon name={FORM_ICONS[gets.form]} />{formWord(gets.form)}</span></button
       >
-      <span class="tip" role="tooltip" {id} hidden={tip?.field !== field.name} style:left="{tip?.left ?? 0}px" style:top="{tip?.top ?? 0}px">
+      <span class="tip" role="tooltip" {id} hidden={tip?.field !== field.name} style:left="{tip?.left ?? 0}px" style:top={tip?.top != null ? `${tip.top}px` : null} style:bottom={tip?.bottom != null ? `${tip.bottom}px` : null} {@attach portal}>
         {#each rowsLines(gets, filterFields) as line, index (index)}
           <span class="tip-line" class:off={line.form === 'none'}
             ><Icon name={FORM_ICONS[line.form]} /><span

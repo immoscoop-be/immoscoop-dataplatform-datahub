@@ -50,7 +50,9 @@
 
   function fitted(index: number): number {
     const column = columns[index] as GridColumn;
-    const longest = Math.max(column.name.length + 3, (column.type.length + (column.form ? column.form.label.length + 3 : 0)) * 0.9, ...rows.map((row) => Math.min((row[index] ?? 'null').length, 60)));
+    // A form takes its label, a little wider than the type, and its icon and gaps besides (DEC-UX-466).
+    const typed = column.type.length * 0.9 + (column.form ? column.form.label.length * 1.1 + 6 : 0);
+    const longest = Math.max(column.name.length + 3, typed, ...rows.map((row) => Math.min((row[index] ?? 'null').length, 60)));
     return Math.round(Math.min(Math.max(longest * CHAR + 24, 64), 440));
   }
 
