@@ -138,10 +138,10 @@ describe('the Pre-flight of a query', () => {
   it('refuses what BigQuery reads beyond its Resources and the tables beneath them, though the SQL names none', async () => {
     const view = resource('weekly_view');
     const bigquery = fakeBigQuery((sql) =>
-      sql === `select * from \`${view.key}\`` ? dry(0, [`${PROJECT}.dbt_prod.leads`]) : dry(10, [`${PROJECT}.dbt_prod.leads`, `${PROJECT}.secret.salaries`]),
+      sql === `select * from \`${view.key}\`` ? dry(0, [`${PROJECT}.dbt_prod.leads`]) : dry(10, [`${PROJECT}.dbt_prod.leads`, `${PROJECT}.secret.board_minutes`]),
     );
     const result = await check(`select * from \`${view.key}\` as v`, of(view), bigquery);
-    expect(result.problems).toEqual([{ kind: 'outside', name: `${PROJECT}.secret.salaries`, start: null, end: null }]);
+    expect(result.problems).toEqual([{ kind: 'outside', name: `${PROJECT}.secret.board_minutes`, start: null, end: null }]);
     // A view reads the tables beneath it: they are allowed.
     const allowed = fakeBigQuery(() => dry(10, [`${PROJECT}.dbt_prod.leads`]));
     expect((await check(`select * from \`${view.key}\``, of(view), allowed)).runnable).toBe(true);
@@ -223,10 +223,10 @@ describe('the Pre-flight of a query with Parameters (DEC-UX-71, DEC-UX-118)', ()
 
   it('refuses a table in a function of a Parameter, where its @name stands', async () => {
     const bigquery = fakeBigQuery(() => dry(1, []));
-    const sneaky: Parameter = { name: 'dateFrom', kind: 'date', value: `(select max(day) from \`${PROJECT}.secret.salaries\`)` };
+    const sneaky: Parameter = { name: 'dateFrom', kind: 'date', value: `(select max(day) from \`${PROJECT}.secret.board_minutes\`)` };
     const sql = `select * from \`${typed.key}\` where week_start >= @dateFrom`;
     const result = await check(sql, of(typed), bigquery, [sneaky]);
-    expect(result.problems).toEqual([{ kind: 'outside', name: `${PROJECT}.secret.salaries`, start: sql.indexOf('@dateFrom'), end: sql.length }]);
+    expect(result.problems).toEqual([{ kind: 'outside', name: `${PROJECT}.secret.board_minutes`, start: sql.indexOf('@dateFrom'), end: sql.length }]);
   });
 
   it('keeps the @names in the SQL that adds a partition filter', async () => {

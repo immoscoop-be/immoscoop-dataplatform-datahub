@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { sourceOf } from './catalogue.js';
 import type { Run } from './edas.js';
-import { fieldsOfSubject, paramsKept, paramsShown, selectionShown, shownOf, stateShown, subjectShown } from './hidden.js';
+import { fieldsOfSubject, paramsKept, paramsShown, selectionShown, shownOf, stateShown, subjectShown, withHiddenFields } from './hidden.js';
+import { WEEKLY_ANSWER } from './testing.js';
 
 describe('Hidden Fields in the EDA (TR-ED-26)', () => {
   const shown = shownOf({ visible: new Set(['lead_count', 'lead_channel', 'week_start']) });
@@ -9,6 +11,24 @@ describe('Hidden Fields in the EDA (TR-ED-26)', () => {
     expect(shownOf({ visible: null })('loaded_at')).toBe(true);
     expect(shownOf({})('loaded_at')).toBe(true);
     expect(shown('loaded_at')).toBe(false);
+  });
+
+  it('reads every field once Clearance started, Hidden Fields included, where catalogue gave them (DEC-SR-65)', () => {
+    const at = '2026-12-01T09:00:00.000Z';
+    const names = WEEKLY_ANSWER.fields.map((field) => field.name);
+    // Its Owner Unit and the Data Team get every field from catalogue, a Hidden Field with who hid it.
+    const owner = sourceOf({ ...WEEKLY_ANSWER, hasHiddenFields: true, fields: WEEKLY_ANSWER.fields.map((field) => ({ ...field, hidden: field.name === 'loaded_at' ? { by: null, at } : null })) });
+    expect(owner.resource.fields.map((field) => field.name)).not.toContain('loaded_at');
+    const whole = withHiddenFields(owner);
+    expect(whole.resource.fields.map((field) => field.name)).toEqual(names);
+    expect(whole.resource.fields.find((field) => field.name === 'loaded_at')).toEqual({ name: 'loaded_at', dataType: 'TIMESTAMP', keyField: false, role: null, grain: false, mapped: false });
+    expect(whole.visible).toBeNull();
+    expect(shownOf(whole)('loaded_at')).toBe(true);
+    // Given none, as to a colleague, or without Hidden Fields, the Resource stays as it is.
+    const colleague = sourceOf({ ...WEEKLY_ANSWER, hasHiddenFields: true, fields: WEEKLY_ANSWER.fields.filter((field) => field.name !== 'loaded_at') });
+    expect(withHiddenFields(colleague)).toBe(colleague);
+    const plain = sourceOf(WEEKLY_ANSWER);
+    expect(withHiddenFields(plain)).toBe(plain);
   });
 
   it('reads the fields of a subject: none for the table, the field, or a segment with the field of its filter', () => {

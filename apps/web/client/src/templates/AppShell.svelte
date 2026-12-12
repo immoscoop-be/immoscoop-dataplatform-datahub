@@ -117,6 +117,10 @@
   .app[data-focus='panel'] .main > :global(*), .app[data-focus='side'] .main > :global(*) { opacity: var(--opacity-out-of-focus); }
   @media (hover: hover) { .app:has(> .side:hover) .main > :global(*) { opacity: var(--opacity-out-of-focus); } }
   .main.blur { -webkit-backdrop-filter: var(--blur-frame); backdrop-filter: var(--blur-frame); }
+  /* A secondary page brings two panels of its own, the title and the content (DEC-UX-434): the main area gives up its
+     glass, its padding and its scroll for them, and stands only as their place. */
+  .main:has(> :global(.secondary-page)) { display: flex; flex-direction: column; padding: 0; border-radius: 0; background: none; overflow: hidden;
+    -webkit-backdrop-filter: none; backdrop-filter: none; }
   .narrow { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
   .narrow p { margin: 18px 0 0; max-width: 360px; font-size: var(--text-body); line-height: 1.6; color: var(--text-secondary); }
 </style>

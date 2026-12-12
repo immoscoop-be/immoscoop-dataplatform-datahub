@@ -11,8 +11,10 @@
   designed; until then it opens on Webhooks (OP-UX-52, OP-UX-53).
   The switch at the bottom shows the list, revoking and revoked: ?akeys=list, ?akeys=revoking, ?akeys=revoked.
   Requirements: FR-CH-07, FR-PL-03
-  Decisions: DEC-DH-79, DEC-UX-130.
+  Decisions: DEC-DH-79, DEC-UX-130, DEC-UX-434, DEC-UX-435, DEC-UX-436.
   Related screens: my-page.html (the keys of one User), admin-webhooks.html.
+  A secondary page (DEC-UX-434): the title in a panel of its own, in indigo, with the big icon of the page, apart
+  from the content, which scrolls in its own panel under it.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -51,13 +53,17 @@
   <a class="mc-filter on" href="admin-keys.html" aria-current="page"><i class="ph ph-key"></i><span>Excel keys</span><span class="count" title="Active keys">14</span></a>
  </div>
 </aside>
-<main class="main">
-<div class="breadcrumb">Admin</div>
-<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
- <div style="flex:1;min-width:280px"><h1 class="page-title">Excel keys</h1>
- <p class="meta" style="display:block;margin-top:4px;line-height:1.5;max-width:720px">Every Excel key of Data Hub uat. A key lets Excel fetch the result of a Lens in the name of its User. Revoke one at once when it should stop, such as after a lost laptop: its User gets a Message that you did.</p></div>
- <span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span>
+<main class="main secondary">
+<div class="secondary-head">
+ <i class="ph ph-key secondary-icon" aria-hidden="true"></i>
+ <div class="breadcrumb">Admin</div>
+ <div class="secondary-title">
+  <div><h1 class="page-title">Excel keys</h1>
+  <p class="meta">Every Excel key of Data Hub uat. A key lets Excel fetch the result of a Lens in the name of its User. Revoke one at once when it should stop, such as after a lost laptop: its User gets a Message that you did.</p></div>
+ </div>
+ <div class="status-row"><span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span></div>
 </div>
+<div class="secondary-body">
 <div style="display:flex;align-items:center;gap:10px;margin:18px 0 12px;flex-wrap:wrap">
  <label class="search card" style="flex:1;max-width:420px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input placeholder="Search a User or a key"></label>
  <div data-group="akfilter" role="tablist" aria-label="Which keys" style="display:inline-flex;gap:2px">
@@ -80,6 +86,7 @@
  <p class="meta" style="display:block;padding:8px 10px 2px;line-height:1.5">A key lasts a year; on the first of each month its User gets one Message with their keys that end the month after. It stops at once when its Lens is deleted, or its User can no longer see it or sign in with Google. Revoked keys stay listed under Revoked.</p>
 </div>
 <div style="height:60px"></div>
+</div>
 </main>
 </div>
 <div class="proto-switch" data-group="akeys" role="tablist" aria-label="Prototype: revoking a key">Excel keys

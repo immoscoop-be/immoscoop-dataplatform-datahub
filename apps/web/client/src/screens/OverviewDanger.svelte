@@ -13,7 +13,9 @@
    * why, required, and what to use instead, optional, a published Resource the User sees; once deprecated, who did it,
    * when and why, and "Take it away". Only a published Resource can be deprecated. Under it, Remove from the
    * Collection (DEC-UX-212): what it does, then one button, for who may take it out (`resources.remove`, DEC-PL-08);
-   * its Owner Unit, once it is published, reads instead that only the Data Team takes it out now (DEC-UX-214).
+   * its Owner Unit, once it is published, reads instead that only the Data Team takes it out now (DEC-UX-214). A
+   * published one says too that it loses its Publication, and that colleagues of the Collection it goes to see it once
+   * its Owner publishes it there (DEC-PL-44, OP-UX-194).
    */
   let {
     resource,
@@ -128,6 +130,7 @@
     </div>
     <div class="does">
       <p class="line"><Icon name="minus-circle-fill" /><span><b>{t('danger.remove.leaves.title', { collection: from })}</b> {t('danger.remove.leaves.text')}</span></p>
+      {#if resource.published}<p class="line"><Icon name="globe-simple-fill" /><span><b>{t('danger.remove.publication.title')}</b> {t('danger.remove.publication.text')}</span></p>{/if}
       <p class="line"><Icon name="check-circle-fill" /><span><b>{t('danger.remove.keeps.title')}</b> {t('danger.remove.keeps.text')}</span></p>
       {#if resource.withdrawn}<p class="line"><Icon name="archive-fill" /><span><b>{t('danger.remove.withdrawn.title')}</b> {t('danger.remove.withdrawn.text')}</span></p>{/if}
     </div>

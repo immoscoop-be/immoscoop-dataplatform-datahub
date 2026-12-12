@@ -1,4 +1,23 @@
-import { appliesTo, bestNext, coverage, type DateRangeV2, isComplete, isNeeded, levelOf, neededOf, PROBES, probesFor, type EdaResource, type EdaView, type ProbeKey, type ProbeResult, type ResultView, type RunAnswer, type RunView } from '@datahub/contracts/eda';
+import {
+  appliesTo,
+  bestNext,
+  coverage,
+  type DateRangeV2,
+  isComplete,
+  isNeeded,
+  levelOf,
+  neededOf,
+  PROBES,
+  probesFor,
+  type EdaResource,
+  type EdaView,
+  type ProbeKey,
+  type ProbeResult,
+  type RelationshipListsAnswer,
+  type ResultView,
+  type RunAnswer,
+  type RunView,
+} from '@datahub/contracts/eda';
 import { TOKENS_CSS } from '@datahub/ui/foundations/testing.js';
 import { addTexts, setLanguage } from '@datahub/ui/foundations/texts.svelte.js';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/svelte';
@@ -94,12 +113,19 @@ const NULLS = ran(['week_start', 'lead_source'], [
   ['lead_source', { rows: 16224, empty: 130, role: 'groupedBy' }, 'look'],
 ]);
 
-function show(view: EdaView | null, cell?: EdaCell, answers: RunAnswer[] = [], onquery?: (probe: ProbeKey, ask: object, how?: EdaSheetHow) => Promise<void>, notes?: CellNotes) {
+function show(
+  view: EdaView | null,
+  cell?: EdaCell,
+  answers: RunAnswer[] = [],
+  onquery?: (probe: ProbeKey, ask: object, how?: EdaSheetHow) => Promise<void>,
+  notes?: CellNotes,
+  lists: RelationshipListsAnswer = { fields: [] },
+) {
   let now = view;
   const client = {
     get: vi.fn(async () => structuredClone(now)),
     run: vi.fn(async () => structuredClone(answers.shift() ?? { state: 'refused', bytes: null, reason: 'nothing more' })),
-    lists: vi.fn(async () => ({ fields: [] })),
+    lists: vi.fn(async () => structuredClone(lists)),
     values: vi.fn(),
     see: vi.fn(async (_id: string, probe: ProbeKey, subject: string, seen: boolean) => {
       if (!now) throw new Error('no EDA');
@@ -439,6 +465,47 @@ describe('the tab EDA of a Resource (edaV2)', () => {
     const volume = ran(['week_start'], [['week_start', { unit: 'week', periods: [{ start: '2026-11-02', rows: 32 }], empty: [], current: null, units: [] }, 'expected']]);
     show(viewOf({ grainHolds: GRAIN, volumeOverTime: volume }), { probe: 'volumeOverTime', field: 'week_start' });
     expect(screen.getByRole('status', { name: '' }).textContent).toContain('This result was made before Data Hub drew it this way: run it again to see it.');
+  });
+
+  it('offers in Matched against the lists eda gives, only those the User explores, and adds none (DEC-SR-65)', async () => {
+    const list = (id: string, displayName: string, level: number) => ({ id, displayName, level, modelType: 'dimension' as const, grain: ['code'], field: 'code', grainAlone: true });
+    // eda leaves Lead source names out for a User who sees it but does not explore it: Lead sources alone.
+    const lists: RelationshipListsAnswer = {
+      fields: [
+        {
+          field: 'lead_source',
+          identity: 'leadSource.code',
+          mapping: 'relation',
+          relationType: 'references',
+          kind: 'manyToOne',
+          lists: [list('a1', 'Lead sources', 3)],
+          proposed: 'a1',
+          chosen: null,
+          grouped: [],
+        },
+      ],
+    };
+    const { client } = show(viewOf({ grainHolds: GRAIN }), { probe: 'relationshipsHold', field: 'lead_source' }, [], undefined, undefined, lists);
+    const matched = await screen.findByRole('combobox', { name: 'What lead_source is matched against' });
+    expect(client.lists).toHaveBeenCalledWith('r2');
+    expect(within(matched).getAllByRole('option').map((option) => option.textContent)).toEqual(['Lead sources · proposed']);
+    cleanup();
+    // None explored: no list, as when the User sees none.
+    show(viewOf({ grainHolds: GRAIN }), { probe: 'relationshipsHold', field: 'lead_source' }, [], undefined, undefined, { fields: [{ ...lists.fields[0]!, lists: [], proposed: null }] });
+    await waitFor(() => expect(document.body.textContent).toContain('No Resource you may see carries leadSource.code as the identity of its rows.'));
+    expect(screen.queryByRole('combobox', { name: 'What lead_source is matched against' })).toBeNull();
+  });
+
+  it('shows a Hidden Field in the EDA as any field when eda gives it, once Clearance started, and none before (DEC-SR-65)', () => {
+    const hidden = { name: 'loaded_at', dataType: 'TIMESTAMP', keyField: false, role: null, grain: false, mapped: false };
+    const rows = () => within(screen.getByRole('table', { name: 'The EDA, a field per row and an EDA-Probe per column' })).getAllByRole('row').flatMap((row) => (row.dataset.field ? [row.dataset.field] : []));
+    // Before Clearance started, eda gives the fields colleagues see: no row for loaded_at.
+    show(viewOf({ grainHolds: GRAIN }));
+    expect(rows()).toEqual(WEEKLY.fields.map((field) => field.name));
+    cleanup();
+    // Once Clearance started, eda gives its Owner Unit and the Data Team every field: loaded_at has its row.
+    show(viewOf({ grainHolds: GRAIN }, { ...WEEKLY, fields: [...WEEKLY.fields, hidden] }));
+    expect(rows()).toEqual([...WEEKLY.fields.map((field) => field.name), 'loaded_at']);
   });
 
   it('says of an EDA-Probe Data Hub does not run yet that it is coming', () => {

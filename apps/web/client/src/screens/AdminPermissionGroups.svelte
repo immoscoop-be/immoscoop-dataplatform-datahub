@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
   import FactsList from '@datahub/ui/components/FactsList.svelte';
   import InPlaceHead from '@datahub/ui/components/InPlaceHead.svelte';
   import Callout from '@datahub/ui/containers/Callout.svelte';
@@ -18,6 +17,7 @@
   import PermissionRow from './PermissionRow.svelte';
   import { command, useScreenCommands } from '../lib/commands.svelte.js';
   import type { QuickRow } from '../lib/quick.js';
+  import SecondaryPage from '../templates/SecondaryPage.svelte';
 
   /**
    * Permission groups, a tool of Admin (FR-PL-05, FR-PL-08 to FR-PL-11): the groups on the left, each with its
@@ -194,155 +194,148 @@
   });
 </script>
 
-<Breadcrumb steps={[{ label: 'Admin' }]} />
-<div class="head">
-  <div class="what">
-    <h1 class="page-title">Permission groups</h1>
-    <p class="meta lead">{t('admin.groups.lead')}</p>
-  </div>
-  <Chip><Icon name="cloud-fill" />Data Hub {environment}</Chip>
-</div>
+<SecondaryPage icon="shield-check" steps={[{ label: 'Admin' }]} title="Permission groups">
+  {#snippet lead()}{t('admin.groups.lead')}{/snippet}
+  {#snippet chips()}<Chip><Icon name="cloud-fill" />Data Hub {environment}</Chip>{/snippet}
 
-{#if groups === null}
-  <p class="meta problem">{t('admin.identityDown')}</p>
-{:else if groups}
-  <div class="centre">
-    <section class="card list" aria-label="Permission groups">
-      <div class="new">
-        <Button variant="outline" onclick={() => (making = { from: openedId ?? null, name: '', sentence: '' })}><Icon name="plus" />{t('groups.new')}</Button>
-      </div>
-      {#each groups as group (group.id)}
-        <button type="button" class="item" class:on={group.id === openedId} aria-pressed={group.id === openedId} onclick={() => group.id !== openedId && choose(group)}>
-          <span class="item-icon" class:done={group.locked}><Icon name="shield-check-fill" /></span>
-          <span>
-            <b>{group.name}</b>{#if group.locked} <span class="lock"><Icon name="lock-simple-fill" label={t('groups.lockedSign')} /></span>{/if}
-            <span class="meta line">{group.sentence}</span>
-            <span class="sub">
-              <span class="meta">{t('groups.users', { count: group.users })}</span>
-              {#if group.isDefault}<span class="tag"><Icon name="user-plus" />{t('groups.default')}</span>{/if}
-              {#if group.id === openedId && changed.length > 0}<span class="chg">{t('groups.changes', { count: changed.length })}</span>{/if}
+  {#if groups === null}
+    <p class="meta problem">{t('admin.identityDown')}</p>
+  {:else if groups}
+    <div class="centre">
+      <section class="card list" aria-label="Permission groups">
+        <div class="new">
+          <Button variant="outline" onclick={() => (making = { from: openedId ?? null, name: '', sentence: '' })}><Icon name="plus" />{t('groups.new')}</Button>
+        </div>
+        {#each groups as group (group.id)}
+          <button type="button" class="item" class:on={group.id === openedId} aria-pressed={group.id === openedId} onclick={() => group.id !== openedId && choose(group)}>
+            <span class="item-icon" class:done={group.locked}><Icon name="shield-check-fill" /></span>
+            <span>
+              <b>{group.name}</b>{#if group.locked} <span class="lock"><Icon name="lock-simple-fill" label={t('groups.lockedSign')} /></span>{/if}
+              <span class="meta line">{group.sentence}</span>
+              <span class="sub">
+                <span class="meta">{t('groups.users', { count: group.users })}</span>
+                {#if group.isDefault}<span class="tag"><Icon name="user-plus" />{t('groups.default')}</span>{/if}
+                {#if group.id === openedId && changed.length > 0}<span class="chg">{t('groups.changes', { count: changed.length })}</span>{/if}
+              </span>
             </span>
-          </span>
-        </button>
-      {/each}
-    </section>
-
-    {#if opened && draft}
-      {@const group = opened}
-      {@const edited = draft}
-      <section class="card detail" aria-label={t('groups.opened')}>
-        <div class="detail-head">
-          <span class="big"><Icon name="shield-check-fill" /></span>
-          <div class="titles">
-            {#key group.id}
-              <InPlaceHead
-                name={group.name}
-                description={group.sentence}
-                canEdit={!group.locked}
-                level={2}
-                nameLabel={t('groups.new.name')}
-                descriptionLabel={t('groups.new.sentence')}
-                nameMax={60}
-                descriptionMax={200}
-                onsave={(changes) => rename(group, changes)}
-              />
-            {/key}
-          </div>
-          <Button variant="outline" onclick={() => (making = { from: group.id, name: t('groups.copyName', { name: group.name }), sentence: group.sentence })}><Icon name="copy" />{t('groups.duplicate')}</Button>
-        </div>
-        <div class="facts">
-          <FactsList>
-            <dt>Users</dt>
-            <dd>
-              {group.users}{#if usersHref && group.users > 0} · <a class="text-link" href={usersHref} onclick={() => onusers?.(group.id)}>{t('groups.seeUsers')}</a>{/if}
-            </dd>
-            <dt>{t('groups.default')}</dt>
-            <dd>
-              {#if group.isDefault}
-                {t('groups.default.yes', { name: group.name })}
-              {:else}
-                {t('groups.default.no')}{#if !group.locked} · <button type="button" class="text-link" onclick={() => makeDefault(group)}>{t('groups.default.make')}</button>{/if}
-                {#if defaultProblem}<span class="warn" role="alert"> {defaultProblem}</span>{/if}
-              {/if}
-            </dd>
-            <dt>{t('groups.lastChanged')}</dt>
-            <dd>{group.updatedBy ? t('groups.lastChanged.by', { day: day(group.updatedAt, language), name: group.updatedBy }) : day(group.updatedAt, language)}</dd>
-          </FactsList>
-        </div>
-
-        {#if group.locked}
-          <Callout icon="lock-simple-fill">{t('groups.admin', { name: group.name })}</Callout>
-        {/if}
-
-        <form onsubmit={save}>
-          {#if changed.length > 0}
-            <div class="bar">
-              <EditBar
-                text={t('groups.edit', { count: changed.length, users: group.users, name: group.name })}
-                cancelLabel={t('groups.discard')}
-                saveLabel={t('groups.save')}
-                {saving}
-                oncancel={() => choose(group)}
-              />
-              {#if problem}<p class="warn" role="alert">{problem}</p>{/if}
-            </div>
-          {/if}
-
-          {#each PARTS as part (part.id)}
-            <section class="part" aria-label={t(part.title)}>
-              <div class="part-head"><Icon name={part.icon} />{t(part.title)}</div>
-              {#each keysOf(part.id) as key (key)}
-                <PermissionRow {key} setting={edited[key]} saved={group.permissions[key]} locked={group.locked} group={group.id} groupName={group.name} onchange={(setting) => set(key, setting)} />
-              {/each}
-            </section>
-          {/each}
-        </form>
-
-        {#if !group.locked}
-          {#if deleting}
-            <div class="delete">
-              <div class="stop-row">
-                <span class="sign"><Icon name="warning-fill" /></span>
-                <span><b>{t('groups.delete.title', { name: group.name })}</b> {t(group.isDefault ? 'groups.delete.textDefault' : 'groups.delete.text', { count: group.users, name: group.name })}</span>
-              </div>
-              <div class="options" role="radiogroup" aria-label={t('groups.delete.to')}>
-                {#each others as other (other.id)}
-                  {#if other.locked}
-                    <label class="off"><input type="radio" name="move-to" value={other.id} disabled />{t('groups.delete.admin', { name: other.name })}</label>
-                  {:else}
-                    <label><input type="radio" name="move-to" value={other.id} bind:group={moveTo} />{t('groups.delete.option', { name: other.name, count: other.users, sentence: other.sentence })}</label>
-                  {/if}
-                {/each}
-              </div>
-              <div class="delete-foot">
-                <span class="warn" role={deleteProblem ? 'alert' : undefined}>{deleteProblem}</span>
-                <Button variant="quiet" onclick={() => (deleting = false)}>{t('groups.delete.keep')}</Button>
-                <Button variant="danger" disabled={!moveTo} onclick={() => remove(group)}>{t('groups.delete.make', { count: group.users })}</Button>
-              </div>
-            </div>
-          {:else}
-            <div class="foot">
-              <p class="meta">{t(group.isDefault ? 'groups.delete.aboutDefault' : 'groups.delete.about', { name: group.name, count: group.users })}</p>
-              <Button variant="quiet" onclick={startDeleting}><span class="danger"><Icon name="trash-fill" />{t('groups.delete', { name: group.name })}</span></Button>
-            </div>
-          {/if}
-        {/if}
+          </button>
+        {/each}
       </section>
-    {/if}
-  </div>
-{:else}
-  <Loading />
-{/if}
 
-{#if making && groups}
-  {@const asked = making}
-  <NewPermissionGroupSheet {groups} from={asked.from} name={asked.name} sentence={asked.sentence} onmake={make} onclose={() => (making = undefined)} />
-{/if}
+      {#if opened && draft}
+        {@const group = opened}
+        {@const edited = draft}
+        <section class="card detail" aria-label={t('groups.opened')}>
+          <div class="detail-head">
+            <span class="big"><Icon name="shield-check-fill" /></span>
+            <div class="titles">
+              {#key group.id}
+                <InPlaceHead
+                  name={group.name}
+                  description={group.sentence}
+                  canEdit={!group.locked}
+                  level={2}
+                  nameLabel={t('groups.new.name')}
+                  descriptionLabel={t('groups.new.sentence')}
+                  nameMax={60}
+                  descriptionMax={200}
+                  onsave={(changes) => rename(group, changes)}
+                />
+              {/key}
+            </div>
+            <Button variant="outline" onclick={() => (making = { from: group.id, name: t('groups.copyName', { name: group.name }), sentence: group.sentence })}><Icon name="copy" />{t('groups.duplicate')}</Button>
+          </div>
+          <div class="facts">
+            <FactsList>
+              <dt>Users</dt>
+              <dd>
+                {group.users}{#if usersHref && group.users > 0} · <a class="text-link" href={usersHref} onclick={() => onusers?.(group.id)}>{t('groups.seeUsers')}</a>{/if}
+              </dd>
+              <dt>{t('groups.default')}</dt>
+              <dd>
+                {#if group.isDefault}
+                  {t('groups.default.yes', { name: group.name })}
+                {:else}
+                  {t('groups.default.no')}{#if !group.locked} · <button type="button" class="text-link" onclick={() => makeDefault(group)}>{t('groups.default.make')}</button>{/if}
+                  {#if defaultProblem}<span class="warn" role="alert"> {defaultProblem}</span>{/if}
+                {/if}
+              </dd>
+              <dt>{t('groups.lastChanged')}</dt>
+              <dd>{group.updatedBy ? t('groups.lastChanged.by', { day: day(group.updatedAt, language), name: group.updatedBy }) : day(group.updatedAt, language)}</dd>
+            </FactsList>
+          </div>
+
+          {#if group.locked}
+            <Callout icon="lock-simple-fill">{t('groups.admin', { name: group.name })}</Callout>
+          {/if}
+
+          <form onsubmit={save}>
+            {#if changed.length > 0}
+              <div class="bar">
+                <EditBar
+                  text={t('groups.edit', { count: changed.length, users: group.users, name: group.name })}
+                  cancelLabel={t('groups.discard')}
+                  saveLabel={t('groups.save')}
+                  {saving}
+                  oncancel={() => choose(group)}
+                />
+                {#if problem}<p class="warn" role="alert">{problem}</p>{/if}
+              </div>
+            {/if}
+
+            {#each PARTS as part (part.id)}
+              <section class="part" aria-label={t(part.title)}>
+                <div class="part-head"><Icon name={part.icon} />{t(part.title)}</div>
+                {#each keysOf(part.id) as key (key)}
+                  <PermissionRow {key} setting={edited[key]} saved={group.permissions[key]} locked={group.locked} group={group.id} groupName={group.name} onchange={(setting) => set(key, setting)} />
+                {/each}
+              </section>
+            {/each}
+          </form>
+
+          {#if !group.locked}
+            {#if deleting}
+              <div class="delete">
+                <div class="stop-row">
+                  <span class="sign"><Icon name="warning-fill" /></span>
+                  <span><b>{t('groups.delete.title', { name: group.name })}</b> {t(group.isDefault ? 'groups.delete.textDefault' : 'groups.delete.text', { count: group.users, name: group.name })}</span>
+                </div>
+                <div class="options" role="radiogroup" aria-label={t('groups.delete.to')}>
+                  {#each others as other (other.id)}
+                    {#if other.locked}
+                      <label class="off"><input type="radio" name="move-to" value={other.id} disabled />{t('groups.delete.admin', { name: other.name })}</label>
+                    {:else}
+                      <label><input type="radio" name="move-to" value={other.id} bind:group={moveTo} />{t('groups.delete.option', { name: other.name, count: other.users, sentence: other.sentence })}</label>
+                    {/if}
+                  {/each}
+                </div>
+                <div class="delete-foot">
+                  <span class="warn" role={deleteProblem ? 'alert' : undefined}>{deleteProblem}</span>
+                  <Button variant="quiet" onclick={() => (deleting = false)}>{t('groups.delete.keep')}</Button>
+                  <Button variant="danger" disabled={!moveTo} onclick={() => remove(group)}>{t('groups.delete.make', { count: group.users })}</Button>
+                </div>
+              </div>
+            {:else}
+              <div class="foot">
+                <p class="meta">{t(group.isDefault ? 'groups.delete.aboutDefault' : 'groups.delete.about', { name: group.name, count: group.users })}</p>
+                <Button variant="quiet" onclick={startDeleting}><span class="danger"><Icon name="trash-fill" />{t('groups.delete', { name: group.name })}</span></Button>
+              </div>
+            {/if}
+          {/if}
+        </section>
+      {/if}
+    </div>
+  {:else}
+    <Loading />
+  {/if}
+
+  {#if making && groups}
+    {@const asked = making}
+    <NewPermissionGroupSheet {groups} from={asked.from} name={asked.name} sentence={asked.sentence} onmake={make} onclose={() => (making = undefined)} />
+  {/if}
+</SecondaryPage>
 
 <style>
-  .head { display: flex; align-items: flex-end; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
-  .what { flex: 1; min-width: 280px; }
-  .lead { display: block; margin-top: 4px; line-height: 1.5; max-width: 720px; }
   .problem { display: block; margin: 12px 0; }
   .card { border-radius: var(--radius-xl); background: var(--surface-solid); }
   .centre { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }

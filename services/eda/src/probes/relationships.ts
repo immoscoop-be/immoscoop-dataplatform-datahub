@@ -45,17 +45,23 @@ export function kindOfMapping(source: EdaSource, mapping: Pick<RelatedMapping, '
   return relationshipKind(leftOne, rightMany);
 }
 
+/** The Resources of a mapping that could be a list of its field: those that carry its identity as `is` and are no aggregate (DEC-ED-50). */
+export function listsAmong(mapping: Pick<RelatedMapping, 'resources'>): string[] {
+  return [...new Set(mapping.resources.filter((resource) => resource.kind === 'is' && resource.modelType !== 'aggregate').map((resource) => resource.id))];
+}
+
 /**
  * The lists of a field (DEC-ED-50): the Resources the User sees that carry its identity as `is`, the rows they are
  * about, those that only group by it, an aggregate, apart; in the order Data Hub proposes them, the one whose Grain is
- * that identity alone first, then the highest Level, then by name. `kept` is the list the EDA keeps for it, chosen only
- * while the User sees it.
+ * that identity alone first, then the highest Level, then by name. Given `explored`, the IDs of the Resources the User
+ * explores, only those are lists, as Relationships hold reads a list whole (DEC-SR-65); an aggregate is named as
+ * grouped by it all the same. `kept` is the list the EDA keeps for it, chosen only while it is one of its lists.
  */
-export function fieldLists(source: EdaSource, mapping: RelatedMapping, kept: string | null): RelationshipFieldLists {
+export function fieldLists(source: EdaSource, mapping: RelatedMapping, kept: string | null, explored?: ReadonlySet<string>): RelationshipFieldLists {
   const seen = new Set<string>();
   const carriers = mapping.resources.filter((resource) => resource.kind === 'is' && !seen.has(resource.id) && seen.add(resource.id));
   const lists: RelationshipList[] = carriers
-    .filter((resource) => resource.modelType !== 'aggregate')
+    .filter((resource) => resource.modelType !== 'aggregate' && (explored === undefined || explored.has(resource.id)))
     .map((resource) => ({
       ...resource,
       grainAlone: resource.grain.length === 1 && resource.grain[0] === resource.field,

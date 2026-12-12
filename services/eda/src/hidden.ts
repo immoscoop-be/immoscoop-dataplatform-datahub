@@ -3,10 +3,22 @@ import type { EdaSource } from './catalogue.js';
 import type { EdaState, Run } from './edas.js';
 
 /**
- * Hidden Fields in the EDA (TR-ED-26, FR-RC-61, DEC-RC-51): eda works on the fields colleagues see, and what it gives of
- * an EDA leaves out, for everyone, what it holds on a Hidden Field. It keeps all of it in its tables: an EDA-Probe stays
- * set on a field hidden later, with its settings and results, and gives them again once the field is shown.
+ * Hidden Fields in the EDA (TR-ED-26, FR-RC-61, DEC-RC-51): before Clearance started for its Collection, eda works on
+ * the fields colleagues see, and what it gives of an EDA leaves out, for everyone, what it holds on a Hidden Field. It
+ * keeps all of it in its tables: an EDA-Probe stays set on a field hidden later, with its settings and results, and gives
+ * them again once the field is shown, or once Clearance started, from when the EDA reads every field (DEC-SR-65).
  */
+
+/**
+ * The Resource as its EDA reads it once Clearance started for its Collection (DEC-SR-65): every field catalogue gave the
+ * User, Hidden Fields included, which it gives its Owner Unit and the Data Team, the only Users who explore it
+ * (DEC-SR-60). Nothing is left out then: an EDA-Probe runs on a Hidden Field, and its results show. Where catalogue gave
+ * no Hidden Field, the Resource stays as it is.
+ */
+export function withHiddenFields(source: EdaSource): EdaSource {
+  if (!source.every) return source;
+  return { ...source, resource: { ...source.resource, fields: [...source.every] }, visible: null, every: null };
+}
 
 /** Whether eda gives what it holds on a field: always, unless the Resource has Hidden Fields and it is not seen. */
 export type Shown = (field: string) => boolean;

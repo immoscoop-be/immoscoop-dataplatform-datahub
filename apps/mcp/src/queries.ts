@@ -23,6 +23,9 @@ const runRef = z.string().describe('The ref of the run.');
 const pageNumber = z.number().int().min(1).describe('The page, from 1.');
 /** What makes a query read less, when it is too large for the ranges of its User. */
 const NARROWER = 'a filter on the partition column';
+/** How the SQL of a query reads its Resources: through their Source CTEs, by name (FR-SR-79, DEC-SR-55). */
+const SOURCE_SQL =
+  'The SQL. It reads each Resource through its Source CTE, by name: the last part of its Key, such as leads for a Key project.dataset.leads. A Key in backticks is turned into that name when the query is made.';
 
 interface Query {
   id: string;
@@ -167,7 +170,7 @@ export function queryTools({ server, hub, user, permits }: Context): void {
                 ? 'The IDs of the Resources it reads; none for SQL alone on tables outside Data Hub, or for an empty query in a Project.'
                 : 'The IDs of the Resources it reads, 1 to 10; none only for an empty query in a Project.',
             ),
-          sql: z.string().max(100_000).optional().describe('The SQL; name a Resource by its Key, in backticks.'),
+          sql: z.string().max(100_000).optional().describe(SOURCE_SQL),
           parameters,
           startedFrom: z.string().optional().describe('The ID of the query this one starts from, when it needs another set of Resources.'),
           project: z.string().optional().describe('The ID of a Project the User is in: the query is made in it, at the end of its row.'),
@@ -200,7 +203,7 @@ export function queryTools({ server, hub, user, permits }: Context): void {
       {
         title: 'Check a query',
         description:
-          'Keeps the SQL and Parameters of a query and gives its Pre-flight: whether it can run, what it reads and in which range, how many partitions, what keeps it from running (a table outside its Resources, an undefined Parameter, a required partition filter, the words of BigQuery) and what it warns about. Fix what it names and check again until it can run.',
+          'Keeps the SQL and Parameters of a query and gives its Pre-flight: whether it can run, what it reads and in which range, how many partitions, what keeps it from running (a table outside its Resources, the Key of a Resource where its Source CTE is read by name, with the SQL that does, a Source CTE that asks a field in a form the User does not get now, an undefined Parameter, a required partition filter, the words of BigQuery) and what it warns about. Fix what it names and check again until it can run.',
         inputSchema: { id, sql: z.string().max(100_000), parameters },
         annotations: WRITE,
       },
@@ -320,7 +323,7 @@ export function queryTools({ server, hub, user, permits }: Context): void {
               .array(z.string())
               .max(10)
               .describe(permits.outside ? 'The IDs of the Resources it reads, 1 to 10; none for SQL alone on tables outside Data Hub.' : 'The IDs of the Resources it reads, 1 to 10.'),
-            sql: z.string().min(1).max(100_000).describe('The SQL; name a Resource by its Key, in backticks.'),
+            sql: z.string().min(1).max(100_000).describe(SOURCE_SQL),
             parameters,
             startedFrom: z.string().optional().describe('The ID of the query this one starts from, when it needs another set of Resources.'),
             project: z.string().optional().describe('The ID of a Project the User is in: the query is made in it, at the end of its row.'),
@@ -335,7 +338,8 @@ export function queryTools({ server, hub, user, permits }: Context): void {
             const lens = await lensFirst(args.resources, args.question, own);
             if (lens) return lens;
             const { query } = await hub.send<{ query: Query }>('query', 'POST', '/queries', args);
-            return runAnswer(await run(query.id, { sql: args.sql, parameters: args.parameters ?? [] }, false));
+            // The SQL as the query keeps it: a Key in it is read through its Source CTE by name (DEC-SR-55).
+            return runAnswer(await run(query.id, { sql: query.sql, parameters: args.parameters ?? [] }, false));
           }),
       );
 

@@ -8,6 +8,7 @@ import {
   groupsOf,
   kindOfMapping,
   listFor,
+  listsAmong,
   proposeBounds,
   RelationUnfit,
   relationshipParams,
@@ -230,6 +231,26 @@ describe('the lists of a field and its kind (DEC-ED-50, DEC-ED-62)', () => {
     expect(fieldLists(WEEKLY, mapping({ resources: [zeta, alpha] }), 'a1').chosen).toBe('a1');
     expect(fieldLists(WEEKLY, mapping({ resources: [zeta, alpha] }), 'b2').chosen).toBeNull();
     expect(fieldLists(WEEKLY, mapping({ resources: [weekly] }), null)).toMatchObject({ lists: [], proposed: null, chosen: null });
+  });
+
+  it('offers only the lists the User explores, when told which, the one proposed and the one kept among them (DEC-SR-65)', () => {
+    const list = (id: string, displayName: string, level: number) => ({ id, displayName, level, field: 'code', kind: 'is' as const, modelType: 'dimension' as const, grain: ['code'] });
+    const ours = list('a1', 'Lead sources', 3);
+    // Of another Owner Unit, and of a higher Level: proposed first to who explores it.
+    const theirs = list('b2', 'Lead source names', 4);
+    const weekly = { ...list('d4', 'Weekly lead volume', 3), modelType: 'aggregate' as const, grain: ['week_start', 'code'] };
+    const both = mapping({ resources: [ours, theirs, weekly] });
+    expect(listsAmong(both)).toEqual(['a1', 'b2']);
+    expect(listsAmong(mapping({ resources: [weekly, { ...ours, kind: 'relation' }] }))).toEqual([]);
+    // Who explores both is offered both; who explores only Lead sources, that one alone.
+    expect(fieldLists(WEEKLY, both, null, new Set(['a1', 'b2']))).toMatchObject({ proposed: 'b2', lists: [{ id: 'b2' }, { id: 'a1' }] });
+    const one = fieldLists(WEEKLY, both, 'b2', new Set(['a1']));
+    expect(one).toMatchObject({ proposed: 'a1', chosen: null, lists: [{ id: 'a1' }] });
+    expect(one.lists).toHaveLength(1);
+    // The aggregate is named as grouped by it all the same; none explored is no list at all.
+    expect(one.grouped).toEqual([{ id: 'd4', displayName: 'Weekly lead volume', modelType: 'aggregate' }]);
+    expect(fieldLists(WEEKLY, both, 'a1', new Set())).toMatchObject({ lists: [], proposed: null, chosen: null });
+    expect(listFor(one, 'b2')).toBeNull();
   });
 
   it('matches against the list kept while the User sees it, else, with none kept, the one proposed (DEC-ED-60)', () => {

@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<!--
+  Screen: Who sees a Collection: its Clearances, Classifications, Test and Movements (DEC-UX-437)
+  Here Who sees Credit leads, for whoever may change the Clearances of Credit leads: its Owners whose Permission group
+  holds clearances.manage for it, and the Data Admins (DEC-PL-27). It is reached from the head of the Collection, in
+  the place of Private or Public, and from the quick window, which also opens each tab; the way in carries the shield
+  (DEC-UX-440). Laid out as the page of a Resource, as a secondary page (DEC-UX-434): the title in a panel of its own,
+  in the secondary colour, with the big outline shield, the breadcrumb, the title, a line on what it holds and New
+  Clearance, and the seal "Governed · every change is in the Log" as its only chip (DEC-UX-439). Its tabs:
+  - Clearances: one table, People apart from Applications, .owner and .datateam first, then A to Z. A row has the name
+    with automatic or fixed and the description its Owner wrote, its holders, what it gives (the summary Data Hub writes
+    from its lines), its number of lines and when it last changed. A click opens the Clearance inside this tab
+    (collection-clearance.html, DEC-UX-438).
+  - Classifications: one table, common and personal-data first and tagged fixed, each with whether it is personal
+    data, how it looks masked and hashed, its fields and the Clearances that name it. A row opens the Classification
+    inside this tab (collection-classification.html). Under it the fields not offered yet, each with its Resource, what
+    it is, when it came and the menu that labels it. While a field is not offered, the tab carries the warning dot.
+  - Test: what someone sees of the Collection from all their Clearances together, from a Resource, a User, a Group or
+    an application, zooming from one to the other; a click on a cell says which line decided it. Opened from Test in
+    the edit bar of a Clearance, it shows a change not saved yet, with a way back to it (FR-PL-29).
+  - Movements: who joined or left a Group that holds a Clearance here, when, who did it and what it changes here; a
+    movement that opens personal data is tagged. New Users of All Users come counted, not by name.
+  The switches: ?tabs=clearances, classifications, test or movements; ?from=resource, user, group or app on Test;
+  ?mv=join or leave on Movements; ?st=first (no Clearance yet), ?st=menu (the label menu open) and ?st=change (Test
+  with a change to credit-leads.sales-be not saved yet). The colours and tests the look came from stay in the address:
+  ?frame=blue, plum, green, ink, none, red, orange or navy, ?bar=together, ?test=square, contrast or both.
+  Requirements: FR-PL-25, FR-PL-29, FR-PL-30, FR-PL-31, FR-PL-32
+  Decisions: DEC-PL-27 to DEC-PL-30, DEC-UX-434 to DEC-UX-440.
+  Open points: OP-UX-173 (the seal on the tools of Admin), OP-UX-175 (the head of a Collection, once Clearance ships).
+  Related screens: collection-clearance.html, collection-classification.html, resource-labelling.html,
+  collection-overview.html (the link in its head, in the place of Private or Public), collection-edit.html (Edit more,
+  without them).
+  Rules: ../principles.md#clearance  ·  Placeholder content only.
+-->
+<html lang="en" data-role="owner">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../base.css">
+<title>Data Hub — Who sees Credit leads</title>
+<style>
+  .cl-pre { color: var(--text-muted); font-weight: var(--weight-regular); }
+  .cl-holders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .cl-holder { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: var(--radius-pill); background: var(--surface-sub); }
+  .cl-holder b { font-weight: var(--weight-medium); white-space: nowrap; }
+  .cl-holder > i { color: var(--text-secondary); }
+  .cl-holder .cl-lock { color: var(--text-muted); margin-right: 6px; font-size: 13px; }
+  .cl-x { border: 0; background: none; color: var(--text-muted); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; }
+  .cl-x:hover { background: var(--tint-active); color: var(--text-primary); }
+  .cl-add-holder { border: 1px dashed var(--tint-active); background: none; border-radius: var(--radius-pill); padding: 4px 10px; font: var(--text-small) var(--font-family); color: var(--text-secondary); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .cl-add-holder:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .cl-lines { display: grid; gap: 8px; margin-top: 12px; }
+  .cl-line { padding: 10px 12px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); }
+  .cl-line.changed { outline: 1.5px solid var(--text-muted); }
+  .cl-line-head { display: flex; align-items: center; gap: 6px; }
+  .cl-dots { width: 28px; height: 28px; margin-left: auto; }
+  .cl-line-body { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; align-items: center; margin-top: 8px; padding-left: 4px; }
+  .cl-l { font-size: var(--text-meta); color: var(--text-muted); }
+  .cl-line-body > .cl-l:has(+ span .cl-num), .cl-line-body > .cl-l:has(+ .cl-list) { align-self: start; padding-top: 4px; }
+  .cl-pick { display: inline-flex; align-items: center; flex-wrap: nowrap; white-space: nowrap; gap: 5px; padding: 4px 8px 4px 10px; border-radius: var(--radius-pill); border: 0; background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); font: var(--text-small) var(--font-family); color: var(--text-primary); cursor: pointer; text-align: left; line-height: 1.4; }
+  .cl-pick:hover { background: var(--tint-active); }
+  .cl-pick.open { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .cl-pick.ro { background: none; box-shadow: none; padding-left: 0; cursor: default; }
+  .cl-pick > i.ph:not(.cl-caret) { color: var(--text-secondary); }
+  .cl-pick b { font-weight: var(--weight-medium); }
+  .cl-verb { font-weight: var(--weight-medium); }
+  .cl-caret { font-size: 10px; color: var(--text-muted); }
+  .cl-only { font-size: var(--text-small); color: var(--text-secondary); margin-left: 4px; }
+  .cl-dim { color: var(--text-muted); }
+  .cl-why { margin-left: 8px; font-size: var(--text-meta); color: var(--text-muted); }
+  .cl-class { display: inline-flex; align-items: center; gap: 4px; }
+  .cl-class + .cl-class::before { content: '·'; color: var(--text-muted); margin-right: 2px; }
+  .cl-pd { color: var(--text-secondary); }
+  .cl-fieldname { font-family: var(--font-mono); font-size: var(--text-meta); }
+  .cl-pick .cl-fieldname + .cl-fieldname::before { content: '· '; color: var(--text-muted); font-family: var(--font-family); }
+  .cl-except { color: var(--text-muted); }
+  del.cl-except { text-decoration: line-through; display: inline-flex; align-items: center; gap: 5px; }
+  .cl-ref { font-weight: var(--weight-medium); }
+  .cl-list { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .cl-list > .cl-fieldname, .cl-measure { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--surface-solid); outline: 1px solid var(--tint-active); }
+  .cl-measure { font-size: var(--text-small); }
+  .cl-measure .cl-fieldname { padding: 0; outline: 0; background: none; }
+  .cl-per { font-size: var(--text-meta); color: var(--text-muted); margin-left: -2px; }
+  .cl-plus { width: 24px; height: 24px; border-radius: 50%; border: 1px dashed var(--tint-active); background: none; color: var(--text-secondary); display: grid; place-items: center; cursor: pointer; }
+  .cl-num { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+  .cl-num input { width: 56px; font: var(--text-small) var(--font-family); color: var(--text-primary); background: var(--surface-solid); border: 0; border-radius: 8px; padding: 4px 8px; outline: 1px solid var(--tint-active); }
+  .cl-agg-note { grid-column: 1 / -1; margin: 4px 0 0; font-size: var(--text-meta); line-height: 1.5; color: var(--text-muted); }
+  .cl-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+  .cl-add .meta { margin-left: 6px; }
+  .cl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--tint-hover); }
+  .cl-foot .text-link { border: 0; background: none; padding: 0; font-family: var(--font-family); }
+  .cl-pick-wrap { position: relative; display: inline-block; }
+  .cl-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: 330px; }
+  .cl-menu .menu-label { margin: 4px 8px 4px; }
+  .cl-menu .cl-menu-sub { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--tint-hover); }
+  .cl-menu .menu-item { width: 100%; border: 0; background: none; font: var(--text-small) var(--font-family); color: inherit; text-align: left; }
+  .cl-menu .menu-item.on { background: none; font-weight: var(--weight-medium); }
+  .cl-menu .menu-item:hover { background: var(--tint-hover); }
+  .cl-menu .menu-item .ph-check { margin-left: 2px; }
+  .cl-new { margin-top: 16px; max-width: 620px; }
+  .cl-name-in { display: flex; align-items: center; gap: 2px; padding: 0 0 0 12px; border-radius: var(--radius-sm); background: var(--surface-solid); outline: 1px solid var(--tint-active); font-size: var(--text-small); }
+  .cl-name-in input { flex: 1; min-width: 0; border: 0; outline: 0 !important; padding: 8px 12px 8px 0 !important; background: none !important; font: var(--text-small) var(--font-family); color: var(--text-primary); }
+  .cl-tpls { display: grid; gap: 8px; }
+  .cl-tpl { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); cursor: pointer; }
+  .cl-tpl:has(input:checked) { outline: 2px solid var(--text-secondary); }
+  .cl-tpl input { width: auto; flex: none; margin: 3px 0 0; accent-color: var(--text-primary); }
+  .cl-tpl b { font-weight: var(--weight-medium); }
+  .cl-tpl-line { display: block; margin-top: 6px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .cl-new-foot { display: flex; align-items: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--tint-hover); }
+  .cl-new-foot p { flex: 1; margin: 0; }
+  .cl-alert .alert-box-icon { background: color-mix(in srgb, var(--signal-warn) 14%, transparent); color: var(--signal-warn); }
+  .cl-alert .alert-box-what > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 8px; }
+  .cl-alert .alert-box-what .cl-class { font-weight: var(--weight-medium); }
+
+  .cl-pagehead { display: flex; align-items: flex-end; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .cl-pagehead > div { flex: 1; min-width: 300px; }
+  .cl-pagehead .page-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .cl-pagehead a.btn-quiet, .cl-pagehead a.btn-primary { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .cl-intro { display: block; margin-top: 4px; line-height: 1.5; max-width: 760px; }
+  .breadcrumb a { color: inherit; text-decoration: none; }
+  .breadcrumb a:hover, a.cl-ref:hover { text-decoration: underline; text-underline-offset: 3px; }
+  a.cl-ref { color: var(--text-primary); text-decoration: none; }
+  th { white-space: nowrap; }
+  /* The governed look, in variants on the switch: data-look on body */
+  :root { --gov-shade: rgba(52,48,44,.13); --gov-ink: #34302C; --gov-on-ink: #F7F5F2; }
+  [data-theme="dark"] { --gov-shade: rgba(0,0,0,.42); --gov-ink: #EDE9E4; --gov-on-ink: #2A2622; }
+  body[data-look="shade"] .main, body[data-look="seal"] .main { background: linear-gradient(var(--gov-shade), var(--gov-shade)), var(--surface-glass); }
+  body[data-look="rule"] .main { box-shadow: inset 0 4px 0 var(--gov-ink); }
+  .gov-seal, .gov-title-icon { display: none !important; }
+  body[data-look="seal"] .gov-seal, body[data-look="rule"] .gov-seal { display: inline-flex !important; }
+  body[data-look="seal"] .gov-title-icon, body[data-look="rule"] .gov-title-icon { display: inline-block !important; }
+  .status.gov-seal { background: var(--gov-ink); color: var(--gov-on-ink); font-weight: var(--weight-medium); }
+  .status.gov-seal i { color: var(--gov-on-ink); }
+  .gov-title-icon { font-size: 26px; margin-right: 2px; }
+  /* The head, as on the page of a Resource */
+  .gov-head { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .gov-head > div { flex: 1; min-width: 300px; }
+  .gov-head .page-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .gov-head a.btn-quiet, .gov-head a.btn-primary { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  .gov-head .meta { display: block; margin-top: 4px; line-height: 1.5; max-width: 760px; }
+  .tab { display: inline-flex; align-items: center; gap: 6px; }
+  a.tab { text-decoration: none; }
+  .pane-intro { display: block; margin: 2px 4px 12px; line-height: 1.5; max-width: 820px; }
+  .tab-content > div > table, .tab-content .cls-nf table { width: 100%; }
+  .proto-switch.look { bottom: 72px; }
+  /* Test of 2026-12-11, at the request of Max: square corners, and a high contrast mode, on a governed page */
+  body[data-test~="square"] .main, body[data-test~="square"] .main *:not(.ov-dot):not(.tone-dot),
+  body[data-test~="square"] .alert-box, body[data-test~="square"] .alert-box * { border-radius: 0 !important; }
+  body[data-test~="square"] .main { --flare-tab: 0px; }
+  body[data-test~="contrast"] .main { --text-secondary: #2E2A26; --text-muted: #4A443E; --tint-hover: #D6D0C8; --tint-active: #6E675F; --hc-line: #34302C;
+    background: #E2DDD6 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  [data-theme="dark"] body[data-test~="contrast"] .main { --text-secondary: #F2EEE9; --text-muted: #D2CBC3; --tint-hover: #3A3530; --tint-active: #A39B92; --hc-line: #EDE9E4;
+    background: #141210 !important; }
+  body[data-test~="contrast"] .main .card, body[data-test~="contrast"] .main .tab-content { box-shadow: 0 0 0 1.5px var(--hc-line); }
+  body[data-test~="contrast"] .main .tab.on { box-shadow: 0 -1.5px 0 var(--hc-line), -1.5px 0 0 var(--hc-line), 1.5px 0 0 var(--hc-line); }
+  body[data-test~="contrast"] .main .status, body[data-test~="contrast"] .main .cl-line, body[data-test~="contrast"] .main .ct-res,
+  body[data-test~="contrast"] .main .cl-hrow, body[data-test~="contrast"] .main .notice, body[data-test~="contrast"] .main .edit-bar { box-shadow: 0 0 0 1px var(--hc-line); }
+  body[data-test~="contrast"] .main .tab:not(.on) { color: var(--text-primary); }
+  body[data-test~="contrast"] .main th { color: var(--text-primary); }
+  body[data-test~="contrast"] .main a.cl-ref, body[data-test~="contrast"] .main .text-link { text-decoration: underline; text-underline-offset: 3px; }
+  /* Test of 2026-12-11, at the request of Max: the frame of the page (around the tabs and the card) in a strong solid colour */
+  :root { --fr-red: #B83A28; --fr-orange: #B35C0A; --fr-ink: #2A2622; --fr-navy: #1E2E4F; }
+  [data-theme="dark"] { --fr-red: #8E2B1E; --fr-orange: #8A4708; --fr-ink: #0C0B0A; --fr-navy: #17243F; }
+  /* Max on 2026-12-11: a real colour, less strong than the ink. Indigo proposed by Claude, with white 7.0 : 1 in light and
+     9.2 : 1 in dark; blue, plum and green, all at least 5.5 : 1, in the address only */
+  :root { --fr-indigo: #4F519E; --fr-blue: #3D66A3; --fr-plum: #7B4B79; --fr-green: #3B7457; }
+  [data-theme="dark"] { --fr-indigo: #3F4086; --fr-blue: #2F5288; --fr-plum: #633C62; --fr-green: #2E5E46; }
+  body[data-frame="indigo"] { --frame: var(--fr-indigo); }
+  body[data-frame="blue"] { --frame: var(--fr-blue); }
+  body[data-frame="plum"] { --frame: var(--fr-plum); }
+  body[data-frame="green"] { --frame: var(--fr-green); }
+  body[data-frame="red"] { --frame: var(--fr-red); }
+  body[data-frame="orange"] { --frame: var(--fr-orange); }
+  body[data-frame="ink"] { --frame: var(--fr-ink); }
+  body[data-frame="navy"] { --frame: var(--fr-navy); }
+  body[data-frame]:not([data-frame="none"]):not([data-bar="apart"]) .main { background: var(--frame) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .breadcrumb,
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .breadcrumb a { color: rgba(255,255,255,.85); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .page-title,
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .gov-title-icon { color: #FFFFFF; }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .meta { color: rgba(255,255,255,.9); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .btn-primary { background: #FFFFFF; color: var(--frame); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-head .btn-primary i { color: var(--frame); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .status-row .gov-seal { background: rgba(255,255,255,.14); color: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55); }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .status-row .gov-seal i { color: #FFFFFF; }
+  body[data-frame]:not([data-frame="none"]):not([data-bar="apart"]) .gov-body > .tabs .tab:not(.on) { color: rgba(255,255,255,.86); }
+  body[data-frame]:not([data-frame="none"]):not([data-bar="apart"]) .gov-body > .tabs .tab:not(.on):hover { background: rgba(255,255,255,.12); }
+  body[data-frame]:not([data-frame="none"]):not([data-bar="apart"]) .gov-body > .tabs .tab:not(.on) .count { background: rgba(255,255,255,.18); color: #FFFFFF; }
+  /* Test of 2026-12-11, at the request of Max: the title in a panel of its own, apart from the content, as the panel of
+     the Collections is apart from the main area; the colour then goes on the title panel alone. The title panel stays
+     put and the content scrolls under it, as the rail and the panel do */
+  :root body[data-bar="apart"] .main { background: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    padding: 0; border-radius: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--space-gap); }
+  body[data-bar="apart"] .gov-bar, body[data-bar="apart"] .gov-body { border-radius: var(--radius-xl); background: var(--surface-glass); }
+  body[data-bar="apart"][data-frame="none"] .gov-bar { background: linear-gradient(var(--gov-shade), var(--gov-shade)), var(--surface-glass); }
+  /* Decided with Max on 2026-12-11 (CL-D51): a big shield, and the breadcrumb, the head and the seal beside it */
+  .gov-mark { display: none; }
+  body[data-bar="apart"] .gov-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 22px; align-items: center; }
+  body[data-bar="apart"] .gov-bar > .gov-mark { display: block; grid-column: 1; grid-row: 1 / span 3; font-size: 84px; line-height: 1; align-self: center; }
+  body[data-bar="apart"] .gov-bar > :not(.gov-mark) { grid-column: 2; }
+  body[data-bar="apart"][data-look] .gov-title-icon { display: none !important; }
+  body[data-frame]:not([data-frame="none"]) .gov-bar > .gov-mark { color: #FFFFFF; }
+  html[data-bg] body[data-bar="apart"] .gov-bar, html[data-bg] body[data-bar="apart"] .gov-body { -webkit-backdrop-filter: var(--blur-frame); backdrop-filter: var(--blur-frame); }
+  body[data-bar="apart"] .gov-bar { flex-shrink: 0; padding: 18px 30px 20px; }
+  body[data-bar="apart"] .gov-bar > .gov-head { margin-top: 6px; }
+  body[data-bar="apart"] .gov-body { flex: 1; min-height: 0; overflow: auto; padding: 22px 30px 26px; }
+  body[data-bar="apart"] .gov-body > .tabs { margin-top: 0; }
+  body[data-bar="apart"][data-test~="contrast"] .gov-bar, body[data-bar="apart"][data-test~="contrast"] .gov-body { background: #E2DDD6; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  [data-theme="dark"] body[data-bar="apart"][data-test~="contrast"] .gov-bar, [data-theme="dark"] body[data-bar="apart"][data-test~="contrast"] .gov-body { background: #141210; }
+  html body[data-bar="apart"][data-frame]:not([data-frame="none"]) .gov-bar { background: var(--frame); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .proto-switch.look .seg-set { display: inline-flex; gap: 2px; }
+  .proto-switch.look .meta + .seg-set { margin-right: 8px; }
+  .proto-switch.look .seg-set:last-child { margin-right: 0; }
+  .cl-ov td { vertical-align: top; }
+  .cl-ov tr.row { cursor: pointer; }
+  .cl-ov tr.row:hover td { background: var(--tint-hover); }
+  .cl-ov-name { display: flex; gap: 10px; align-items: flex-start; }
+  .cl-ov-name > i { font-size: 17px; color: var(--text-muted); margin-top: 1px; }
+  .cl-ov-name a { color: var(--text-primary); text-decoration: none; font-weight: var(--weight-medium); margin-right: 6px; }
+  .cl-ov-holder { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .cl-ov-holder i { color: var(--text-secondary); }
+  .cl-group-row td { padding: 16px 10px 6px; border-top: 0; font-size: var(--text-meta); color: var(--text-muted); }
+  .cl-ov-note { display: block; margin: 8px 10px 4px; line-height: 1.45; }
+  .muted { color: var(--text-muted); }
+  .seg-group { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-sub); }
+  .cl-moves { border-radius: var(--radius-lg); padding: 6px 14px 12px; }
+  .cl-move { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--tint-hover); font-size: var(--text-small); }
+  .cl-move b { font-weight: var(--weight-medium); }
+  .cl-move-icon { font-size: 18px; color: var(--text-secondary); margin-top: 1px; }
+  .cl-move-what { margin-top: 4px; color: var(--text-secondary); }
+  .cl-move-date { white-space: nowrap; }
+  .cl-moves-all { margin: 12px 4px 0; }
+  .notice .btn-primary { flex: none; }
+  .cls-table td, .cls-nf td { vertical-align: top; }
+  .cls-name { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--weight-medium); white-space: nowrap; }
+  .cls-table td:first-child .meta { white-space: nowrap; }
+  .cls-name .cl-pd { color: var(--text-secondary); }
+  .cls-n { font-weight: var(--weight-medium); }
+  .cls-table td .meta { line-height: 1.45; max-width: 300px; }
+  .cls-named { display: flex; flex-direction: column; gap: 2px; }
+  .ct-pd { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .muted { color: var(--text-muted); }
+  .cl-ov-note { display: block; margin: 8px 10px 4px; line-height: 1.45; }
+  .cls-nf { margin-bottom: 260px; }
+  .cls-nf .cl-pick-wrap { position: relative; display: inline-block; }
+  .cls-menu { position: absolute; top: calc(100% + 6px); right: 0; left: auto; z-index: 5; min-width: 280px; }
+  .cls-table a.cl-ref { white-space: nowrap; }
+  a.cls-link { color: inherit; text-decoration: none; }
+  a.cls-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .seg-group { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-sub); }
+  .seg-group .seg { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; }
+  .seg-group .seg.on { background: var(--surface-solid); box-shadow: 0 0 0 1px var(--tint-active); }
+  .ct-from { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
+  .ct-picker { display: inline-flex; align-items: center; gap: 8px; }
+  .ct-lead { display: block; margin: 16px 2px 10px; line-height: 1.5; }
+  .ct-matrix { padding: 4px 8px 6px; overflow-x: auto; }
+  .ct-matrix table { font-size: var(--text-meta); }
+  .ct-matrix th { vertical-align: bottom; padding: 8px 4px; }
+  .ct-matrix td { padding: 3px 4px; vertical-align: middle; }
+  .ct-col { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; border: 0; background: none; padding: 4px 6px; border-radius: var(--radius-sm); font: inherit; color: var(--text-primary); text-align: left; }
+  button.ct-col { cursor: pointer; }
+  button.ct-col:hover { background: var(--tint-hover); }
+  .ct-col i { color: var(--text-secondary); font-size: 14px; }
+  .ct-col b { font-weight: var(--weight-medium); white-space: nowrap; }
+  .ct-col .meta { white-space: nowrap; }
+  .ct-field { white-space: nowrap; padding-left: 8px !important; }
+  .ct-cls { display: flex !important; align-items: center; gap: 4px; margin-top: 1px; }
+  .ct-cell { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; border: 0; background: none; padding: 4px 6px; border-radius: var(--radius-sm); font: var(--text-meta) var(--font-family); color: var(--text-primary); cursor: pointer; white-space: nowrap; text-align: left; }
+  .ct-cell:hover { background: var(--tint-hover); }
+  .ct-cell.on { outline: 2px solid var(--text-secondary); outline-offset: -1px; }
+  .ct-cell i, .ct-form i { color: var(--text-secondary); }
+  .ct-rows { display: inline-block; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-sub); color: var(--text-secondary); }
+  .ct-none { color: var(--text-muted); }
+  tr.ct-no td { background: color-mix(in srgb, var(--surface-sub) 50%, transparent); }
+  .ct-why { margin-top: 12px; padding: 14px 16px; border-radius: var(--radius-lg); background: var(--surface-sub); font-size: var(--text-small); }
+  .ct-why-row { display: grid; grid-template-columns: 110px 200px minmax(0, 1fr); gap: 12px; padding: 6px 0; border-top: 1px solid var(--tint-hover); align-items: baseline; }
+  .ct-form { white-space: nowrap; }
+  .ct-form i { margin-right: 4px; }
+  .ct-zoom { border: 0; background: none; padding: 0; font-family: var(--font-family); }
+  .ct-who { display: flex; gap: 12px; align-items: flex-start; margin: 18px 0 12px; font-size: var(--text-small); }
+  .ct-who > i { font-size: 22px; color: var(--text-secondary); }
+  .ct-who b { font-weight: var(--weight-medium); font-size: var(--text-body); }
+  .ct-res { margin-top: 6px; border-radius: var(--radius-lg); background: var(--card); }
+  .ct-res-head { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 12px 14px; font: var(--text-small) var(--font-family); color: var(--text-primary); text-align: left; cursor: pointer; border-radius: var(--radius-lg); }
+  .ct-res-head:hover { background: var(--tint-hover); }
+  .ct-res-head b { font-weight: var(--weight-medium); }
+  .ct-res-head .meta { margin-left: 8px; }
+  .ct-res-head > i { color: var(--text-secondary); }
+  .ct-caret { font-size: 12px; color: var(--text-muted) !important; }
+  .ct-res.open { padding-bottom: 12px; }
+  .ct-result { margin: 0 14px; width: calc(100% - 28px); }
+  .ct-result td { vertical-align: top; }
+  .ct-res .ct-zoom { margin: 10px 14px 0; }
+  .ct-differ { margin-top: 12px; padding: 12px 16px; border-radius: var(--radius-lg); background: var(--surface-sub); font-size: var(--text-small); }
+  .ct-differ-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 12px; padding: 6px 0; border-top: 1px solid var(--tint-hover); align-items: baseline; }
+  .ct-differ-row b { font-weight: var(--weight-medium); }
+  .tab-content .ct-res { background: var(--surface-sub); }
+  .tab-content .ct-from { margin-top: 0; }
+  .tab-content .cls-nf { margin-bottom: 0; }
+  .tab-content .section-head { margin-top: 26px; }
+  .tab-content .cl-ov-note { margin: 10px 4px 2px; }
+  .mv-head { display: flex; align-items: center; gap: 14px; margin: 2px 4px 6px; flex-wrap: wrap; }
+  .cl-moves { padding: 0 4px; border-radius: 0; }
+  .cl-moves .cl-move:last-of-type { border-bottom: 0; }
+  .tab-content [data-pane="classifications"] { padding-bottom: 0; }
+  body:has([data-pane="menu"]:not([hidden])) .tab-content { margin-bottom: 240px; }
+  .pane-intro-row { display: flex; align-items: flex-start; gap: 14px; }
+  .pane-intro-row .pane-intro { flex: 1; }
+  .pane-intro-row .btn-quiet { white-space: nowrap; text-decoration: none; margin-top: 2px; }
+  .ct-unsaved { margin: 0 4px 14px; align-items: center; }
+  .ct-unsaved p { flex: 1; }
+  .ct-unsaved .btn-quiet { text-decoration: none; white-space: nowrap; }
+</style>
+</head>
+<body data-look="seal" data-bar="apart" data-frame="indigo">
+<div class="app panel-open">
+<nav class="rail" aria-label="Main navigation">
+  <svg class="logo" width="30" height="20" viewBox="0 0 30 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/><circle cx="20" cy="10" r="8" fill="none" stroke="var(--text-primary)" stroke-width="2"/></svg>
+  <a class="nav-btn active" href="collections-start.html" data-label="Collections" aria-label="Collections" aria-current="page"><i class="ph-fill ph-stack"></i><span class="flare top"></span><span class="flare bottom"></span></a>
+  <a class="nav-btn" href="query.html" data-label="Query" aria-label="Query"><i class="ph-fill ph-terminal-window"></i></a>
+  <a class="nav-btn" href="charts.html" data-label="Charts" aria-label="Charts, the gallery of semgraph"><i class="ph-fill ph-chart-bar"></i></a>
+  <a class="nav-btn" href="messages.html" data-label="Messages" aria-label="Messages, 3 unread"><i class="ph-fill ph-chat-circle-text"></i><span class="nav-badge">3</span></a>
+  <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
+  <div class="spacer"></div>
+  <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page">RA</a>
+</nav>
+<aside class="panel" aria-label="Collections">
+ <div class="panel-inner">
+  <div style="display:flex;align-items:center;gap:4px">
+   <h1 style="font-size:19px;font-weight:500;flex:1;margin:0">Collections</h1>
+   <button class="icon-btn" aria-label="New Collection"><i class="ph-fill ph-plus-circle"></i></button>
+   <button class="icon-btn" id="collapse" aria-label="Collapse panel"><i class="ph-fill ph-caret-double-left"></i></button>
+  </div>
+  <div class="q-search-row">
+   <label class="search card"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input id="panel-search" placeholder="Search Resources and Lenses"></label>
+  </div>
+  <div style="height:14px"></div>
+  <div class="tree-group card open current">
+   <div class="tree-head"><a class="tree-link" href="collection-overview.html?role=owner"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta">3 folders · 8 Resources · 4 Lenses</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children">
+     <div class="tree-folder"><button class="tree-fold" aria-expanded="false" aria-label="Show what Leads in holds"><i class="ph ph-caret-down"></i></button><a href="#"><i class="ph-fill ph-folder folder-icon"></i><span class="clip">Leads in</span></a><span class="count">6</span></div>
+     <div class="tree-sub"></div>
+     <div class="tree-folder"><button class="tree-fold" aria-expanded="false" aria-label="Show what Funnel and KBC holds"><i class="ph ph-caret-down"></i></button><a href="#"><i class="ph-fill ph-folder folder-icon"></i><span class="clip">Funnel and KBC</span></a><span class="count">4</span></div>
+     <div class="tree-sub"></div>
+     <div class="tree-folder"><button class="tree-fold" aria-expanded="false" aria-label="Show what Response holds"><i class="ph ph-caret-down"></i></button><a href="#"><i class="ph-fill ph-folder folder-icon"></i><span class="clip">Response</span></a><span class="count">1</span></div>
+     <div class="tree-sub"></div>
+     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit simulations">Credit simulations</span></span><span class="maturity" data-level="2"></span></a>
+   </div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-house-line"></i></span><span class="tree-name"><span class="item-title">Listing leads</span><span class="meta">15 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listing leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children"></div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-buildings"></i></span><span class="tree-name"><span class="item-title">Listings</span><span class="meta">22 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Listings holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children"></div>
+  </div>
+  <div class="tree-group card">
+   <div class="tree-head"><a class="tree-link" href="#"><span class="item-icon"><i class="ph ph-briefcase"></i></span><span class="tree-name"><span class="item-title">Brokers</span><span class="meta">11 Resources</span></span></a><button class="tree-toggle" aria-expanded="false" aria-label="Show what Brokers holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
+   <div class="tree-children"></div>
+  </div>
+ </div>
+</aside>
+<main class="main">
+<div class="gov-bar">
+<i class="ph ph-shield-check gov-mark" aria-hidden="true"></i>
+<div class="breadcrumb">Collections › <a href="collection-overview.html?role=owner">Credit leads</a></div>
+<div class="gov-head">
+ <div><h1 class="page-title"><i class="ph-fill ph-shield-check gov-title-icon" aria-hidden="true"></i>Who sees Credit leads</h1>
+ <span class="meta">Its Clearances and Classifications. You change them without asking anyone; the Data Team is told when personal data opens.</span></div>
+ <a class="btn-primary" href="collection-clearance.html?cl=new"><i class="ph ph-plus"></i>New Clearance</a>
+</div>
+<div class="status-row">
+ <span class="status gov-seal" title="Changes take effect at once for everyone they reach, and every change is in the Log"><i class="ph-fill ph-shield-check"></i>Governed · every change is in the Log</span>
+</div>
+</div>
+<div class="gov-body">
+<div class="tabs" data-group="tabs" role="tablist">
+ <button class="tab on" data-target="clearances" role="tab" aria-selected="true">Clearances<span class="count">8</span></button>
+ <button class="tab" data-target="classifications" role="tab" aria-selected="false">Classifications<span class="count">4</span><span class="ov-dot warn" style="margin-left:2px" aria-label="2 fields not offered yet" title="2 fields not offered yet"></span></button>
+ <button class="tab" data-target="test" role="tab" aria-selected="false">Test</button>
+ <button class="tab" data-target="movements" role="tab" aria-selected="false">Movements<span class="count">5</span></button>
+</div>
+<div class="tab-content card">
+<div data-pane-group="tabs" data-pane="clearances">
+ <p class="meta pane-intro">Who sees which rows and fields of its Resources, and in which form, in every Preview, query, Lens, Excel feed, in Claude and in applications. A row opens the Clearance.</p>
+ <div class="notice" data-pane-group="st" data-pane="first" hidden><i class="ph-fill ph-lock-simple"></i><p>Nobody but the Credit team and the Data Team sees Credit leads yet. A Clearance opens it to colleagues; it reaches a Resource once that is published.</p><a class="btn-primary" href="collection-clearance.html?cl=first" style="text-decoration:none">Make the first Clearance</a></div>
+ <table class="cl-ov" aria-label="Clearances of Credit leads">
+ <thead><tr><th>Clearance</th><th>Held by</th><th>What it gives</th><th>Lines</th><th>Last changed</th></tr></thead>
+ <tbody>
+  <tr class="cl-group-row"><td colspan="5">People</td></tr>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='collection-clearance.html?cl=owner'">
+   <td><span class="cl-ov-name"><i class="ph-fill ph-users-three" aria-hidden="true"></i><span><a href="collection-clearance.html?cl=owner"><span class="cl-pre">credit-leads.</span>owner</a><span class="wh-tag"><i class="ph ph-sparkle"></i>automatic</span><span class="meta" style="display:block">Made with the Collection, for its Owner Unit</span></span></span></td>
+   <td><span class="cl-ov-holder"><i class="ph-fill ph-users-three"></i>Credit team</span><span class="meta" style="display:block">6 members</span></td>
+   <td>View on everything</td>
+   <td class="muted" style="white-space:nowrap">1 grant</td>
+   <td class="muted" style="white-space:nowrap">2 Oct 2026</td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='collection-clearance.html?cl=datateam'">
+   <td><span class="cl-ov-name"><i class="ph-fill ph-database" aria-hidden="true"></i><span><a href="collection-clearance.html?cl=datateam"><span class="cl-pre">credit-leads.</span>datateam</a><span class="wh-tag"><i class="ph ph-lock-simple"></i>fixed</span><span class="meta" style="display:block">Made with the Collection, for the Data Team</span></span></span></td>
+   <td><span class="cl-ov-holder"><i class="ph-fill ph-database"></i>Data Team</span><span class="meta" style="display:block">5 members</span></td>
+   <td>View on everything, never capped</td>
+   <td class="muted" style="white-space:nowrap">1 grant</td>
+   <td class="muted" style="white-space:nowrap">2 Oct 2026</td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" data-pane-group="st" data-pane="all menu change" onclick="location.href='collection-clearance.html?cl=company'">
+   <td><span class="cl-ov-name"><i class="ph-fill ph-buildings" aria-hidden="true"></i><span><a href="collection-clearance.html?cl=company"><span class="cl-pre">credit-leads.</span>company</a><span class="meta" style="display:block">What every colleague sees of Credit leads</span></span></span></td>
+   <td><span class="cl-ov-holder"><i class="ph-fill ph-buildings"></i>All Users</span><span class="meta" style="display:block">312</span></td>
+   <td>Every common field</td>
+   <td class="muted" style="white-space:nowrap">1 grant</td>
+   <td class="muted" style="white-space:nowrap">14 Oct 2026</td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" data-pane-group="st" data-pane="all menu change" onclick="location.href='collection-clearance.html?cl=sales-be'">
+   <td><span class="cl-ov-name"><i class="ph-fill ph-users-three" aria-hidden="true"></i><span><a href="collection-clearance.html?cl=sales-be"><span class="cl-pre">credit-leads.</span>sales-be</a><span class="meta" style="display:block">Sales BE follows up the leads in Flanders</span></span></span></td>
+   <td><span class="cl-ov-holder"><i class="ph-fill ph-users-three"></i>Sales BE</span><span class="meta" style="display:block">12 members</span></td>
+   <td>Customer email in Flanders, in 2 Resources</td>
+   <td class="muted" style="white-space:nowrap">2 grants</td>
+   <td class="muted" style="white-space:nowrap">2 Dec 2026</td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" data-pane-group="st" data-pane="all menu change" onclick="location.href='collection-clearance.html?cl=externals'">
+   <td><span class="cl-ov-name"><i class="ph-fill ph-users-three" aria-hidden="true"></i><span><a href="collection-clearance.html?cl=externals"><span class="cl-pre">credit-leads.</span>externals</a><span class="meta" style="display:block">Consultants of other companies working with the Credit team</span></span></span></td>
+   <td><span class="cl-ov-holder"><i class="ph-fill ph-users-three"></i>Externals</span><span class="meta" style="display:block">4 members</span></td>
+   <td>Customer email at most masked</td>
+   <td class="muted" style="white-space:nowrap">1 block</td>
+   <td class="muted" style="white-space:nowrap">2 Dec 2026</td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" data-pane-group="st" data-pane="all menu change" onclick="location.href='collection-clearance.html?cl=marketing'">
+   <td><span class="cl-ov-name"><i class="ph-fill ph-users-three" aria-hidden="true"></i><span><a href="collection-clearance.html?cl=marketing"><span class="cl-pre">credit-leads.</span>marketing</a><span class="meta" style="display:block">Marketing counts people per region and channel, without reading them</span></span></span></td>
+   <td><span class="cl-ov-holder"><i class="ph-fill ph-users-three"></i>Marketing</span><span class="meta" style="display:block">9 members</span></td>
+   <td>Customer email hashed; Credit lead funnel only in totals</td>
+   <td class="muted" style="white-space:nowrap">1 grant · 1 aggregate line</td>
+   <td class="muted" style="white-space:nowrap">5 Dec 2026</td>
+  </tr>
+  <tr class="cl-group-row"><td colspan="5">Applications</td></tr>
+  <tr class="row" tabindex="0" role="link" data-pane-group="st" data-pane="all menu change" onclick="location.href='collection-clearance.html?cl=lead-mailer'">
+   <td><span class="cl-ov-name"><i class="ph-fill ph-plugs-connected" aria-hidden="true"></i><span><a href="collection-clearance.html?cl=lead-mailer"><span class="cl-pre">credit-leads.</span>lead-mailer</a><span class="meta" style="display:block">Sends the follow-up mail of a credit lead</span></span></span></td>
+   <td><span class="cl-ov-holder"><i class="ph-fill ph-plugs-connected"></i>lead-mailer</span><span class="meta" style="display:block">application</span></td>
+   <td>Email of the leads that opted in</td>
+   <td class="muted" style="white-space:nowrap">1 grant</td>
+   <td class="muted" style="white-space:nowrap">20 Nov 2026</td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" data-pane-group="st" data-pane="all menu change" onclick="location.href='collection-clearance.html?cl=crm-sync'">
+   <td><span class="cl-ov-name"><i class="ph-fill ph-plugs-connected" aria-hidden="true"></i><span><a href="collection-clearance.html?cl=crm-sync"><span class="cl-pre">credit-leads.</span>crm-sync</a><span class="meta" style="display:block">Matches the leads with the CRM, without reading an email</span></span></span></td>
+   <td><span class="cl-ov-holder"><i class="ph-fill ph-plugs-connected"></i>crm-sync</span><span class="meta" style="display:block">application</span></td>
+   <td>Lead status, with the email hashed</td>
+   <td class="muted" style="white-space:nowrap">2 grants</td>
+   <td class="muted" style="white-space:nowrap">20 Nov 2026</td>
+  </tr>
+  <tr data-pane-group="st" data-pane="first" hidden><td colspan="5" class="muted">None yet.</td></tr>
+ </tbody></table>
+ <p class="meta cl-ov-note">An application sees nothing of Credit leads unless a Clearance here names it. What it gives is written by Data Hub from the lines; the line under a name is its Owner's.</p>
+</div>
+<div data-pane-group="tabs" data-pane="classifications" hidden>
+ <div class="pane-intro-row"><p class="meta pane-intro">What each field of its Resources is, and whether it is personal data. Every Collection starts with two, common and personal-data. A Clearance names a Classification to reach its fields in every Resource of its line; how a field looks masked or hashed is set here, once, for every Clearance. A row opens the Classification.</p><a class="btn-quiet outline" href="collection-classification.html?cs=new"><i class="ph ph-plus"></i>New Classification</a></div>
+ <div class="cls-table"><table aria-label="Classifications of Credit leads">
+ <thead><tr><th>Classification</th><th>Personal data</th><th>Masked</th><th>Hashed</th><th>Fields</th><th>Named in</th></tr></thead>
+ <tbody>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='collection-classification.html?cs=common'">
+   <td><span class="cls-name"><a class="cls-link" href="collection-classification.html?cs=common"><span class="cl-class"><i class='ph ph-tag'></i>common</span></a><span class="wh-tag" title="Comes with every Collection: it cannot be renamed or deleted"><i class="ph ph-lock-simple"></i>fixed</span></span><span class="meta" style="display:block">credit-leads.common</span></td>
+   <td><span class="muted">no</span><span class="meta" style="display:block">never</span></td>
+   <td><span class="cl-fieldname">••••</span><span class="meta" style="display:block">everything</span></td>
+   <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>
+   <td><b class="cls-n">45 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">lead_id</span> in Credit lead funnel, <span class="cl-fieldname">region</span> in Credit lead funnel, <span class="cl-fieldname">created_at</span> in Weekly lead volume, and 42 more</span></td>
+   <td><span class="cls-named"><a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a></span></td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='collection-classification.html?cs=personal-data'">
+   <td><span class="cls-name"><a class="cls-link" href="collection-classification.html?cs=personal-data"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>personal-data</span></a><span class="wh-tag" title="Comes with every Collection: it cannot be renamed or deleted"><i class="ph ph-lock-simple"></i>fixed</span></span><span class="meta" style="display:block">credit-leads.personal-data</span></td>
+   <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span><span class="meta" style="display:block">always</span></td>
+   <td><span class="cl-fieldname">••••</span><span class="meta" style="display:block">everything</span></td>
+   <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>
+   <td><b class="cls-n">2 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">customer_name</span> in Credit lead funnel, <span class="cl-fieldname">customer_name</span> in Credit simulations</span></td>
+   <td><span class="muted">none yet</span><span class="meta" style="display:block">only .owner and .datateam see its fields</span></td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='collection-classification.html?cs=customer-email'">
+   <td><span class="cls-name"><a class="cls-link" href="collection-classification.html?cs=customer-email"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer email</span></a></span><span class="meta" style="display:block">credit-leads.customer-email</span></td>
+   <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span></td>
+   <td><span class="cl-fieldname">j••@example.com</span><span class="meta" style="display:block">first letter and domain</span></td>
+   <td>linkable<span class="meta" style="display:block">matches across Data Hub</span></td>
+   <td><b class="cls-n">2 fields</b><span class="meta" style="display:block"><span class="cl-fieldname">customer_email</span> in Credit lead funnel, <span class="cl-fieldname">customer_email</span> in Lead response time</span></td>
+   <td><span class="cls-named"><a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a><a class="cl-ref" href="collection-clearance.html?cl=externals">credit-leads.externals</a><a class="cl-ref" href="collection-clearance.html?cl=marketing">credit-leads.marketing</a><a class="cl-ref" href="collection-clearance.html?cl=crm-sync">credit-leads.crm-sync</a></span></td>
+  </tr>
+  <tr class="row" tabindex="0" role="link" onclick="location.href='collection-classification.html?cs=customer-phone'">
+   <td><span class="cls-name"><a class="cls-link" href="collection-classification.html?cs=customer-phone"><span class="cl-class"><i class="ph ph-fingerprint-simple cl-pd" title="Personal data" aria-label="personal data"></i>customer phone</span></a></span><span class="meta" style="display:block">credit-leads.customer-phone</span></td>
+   <td><span class="ct-pd"><i class="ph ph-fingerprint-simple"></i>yes</span></td>
+   <td><span class="cl-fieldname">+32 4•• •• •• 12</span><span class="meta" style="display:block">last two digits</span></td>
+   <td>own<span class="meta" style="display:block">matches within Credit leads</span></td>
+   <td><b class="cls-n">1 field</b><span class="meta" style="display:block"><span class="cl-fieldname">customer_phone</span> in Credit lead funnel</span></td>
+   <td><span class="muted">none yet</span><span class="meta" style="display:block">only .owner and .datateam see its fields</span></td>
+  </tr>
+ </tbody></table></div>
+ <p class="meta cl-ov-note">Hashed <b>own</b> matches only within Credit leads; <b>linkable</b> gives the same email the same hash everywhere in Data Hub, so it can be joined and counted with other Collections without anyone reading it. <b>common</b> and <b>personal-data</b> come with every Collection and are fixed: they cannot be renamed or deleted, common is never personal data and personal-data always. Every personal Classification, in a line, is every Classification marked personal data, personal-data included.</p>
+ <div class="section-head" id="not-offered"><h2>Fields not offered yet</h2></div>
+ <p class="meta pane-intro">A new field is not offered until it is labelled: only the Credit team, through <a class="cl-ref" href="collection-clearance.html?cl=owner">credit-leads.owner</a>, and the Data Team see it. Give it a Classification, common if it is not personal; from then on it goes wherever the Clearances send that Classification.</p>
+ <div class="cls-nf">
+ <table aria-label="Fields not offered yet" data-pane-group="st" data-pane="all first change">
+ <thead><tr><th>Field</th><th>Resource</th><th>What it is</th><th>Label</th></tr></thead>
+ <tbody>
+  <tr>
+   <td><span class="cl-fieldname">notes</span></td>
+   <td><i class="ph ph-table" style="color:var(--text-muted)"></i> Credit lead funnel</td>
+   <td class="muted">free text, added on 4 Dec 2026</td>
+   <td><button class="cl-pick " type="button"><span class="muted">Not offered</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></td>
+  </tr>
+  <tr>
+   <td><span class="cl-fieldname">source_ref</span></td>
+   <td><i class="ph ph-table" style="color:var(--text-muted)"></i> Credit lead funnel</td>
+   <td class="muted">text, added on 4 Dec 2026</td>
+   <td><button class="cl-pick " type="button"><span class="muted">Not offered</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></td>
+  </tr>
+ </tbody></table>
+ <table aria-label="Fields not offered yet" data-pane-group="st" data-pane="menu" hidden>
+ <thead><tr><th>Field</th><th>Resource</th><th>What it is</th><th>Label</th></tr></thead>
+ <tbody>
+  <tr>
+   <td><span class="cl-fieldname">notes</span></td>
+   <td><i class="ph ph-table" style="color:var(--text-muted)"></i> Credit lead funnel</td>
+   <td class="muted">free text, added on 4 Dec 2026</td>
+   <td><span class="cl-pick-wrap"><button class="cl-pick open" type="button"><span class="muted">Not offered</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><div class="rg-menu cl-menu cls-menu" role="menu" aria-label="Label notes">
+ <p class="menu-label meta">Classification of notes</p>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-tag"></i><span>common</span><span class="meta">not personal</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>personal-data</span><span class="meta">personal</span></button>
+ <p class="menu-label meta cl-menu-sub">Other Classifications of Credit leads</p>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>customer email</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-fingerprint-simple"></i><span>customer phone</span></button>
+ <button class="menu-item" type="button"><i class="ph ph-plus"></i><span>New Classification…</span></button>
+ <p class="rg-menu-note">Free text often holds names and numbers: when in doubt, personal-data.</p>
+</div></span></td>
+  </tr>
+  <tr>
+   <td><span class="cl-fieldname">source_ref</span></td>
+   <td><i class="ph ph-table" style="color:var(--text-muted)"></i> Credit lead funnel</td>
+   <td class="muted">text, added on 4 Dec 2026</td>
+   <td><button class="cl-pick " type="button"><span class="muted">Not offered</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></td>
+  </tr>
+ </tbody></table>
+ </div>
+</div>
+<div data-pane-group="tabs" data-pane="test" hidden>
+ <p class="meta pane-intro">What someone sees of Credit leads, from all their Clearances together: the most open grant, capped by the most closed block or aggregate line. Start from a Resource, a User, a Group or an application, and zoom from one to the other.</p>
+ <div class="notice ct-unsaved" data-pane-group="st" data-pane="change" hidden><i class="ph-fill ph-pencil-simple-line"></i><p><b>With 1 change not saved yet</b> to <a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a>: customer phone added. Test shows what saving it would change; nobody sees it before it is saved.</p><a class="btn-quiet outline" href="collection-clearance.html?cl=changed">Back to the change</a></div>
+<div class="ct-from">
+ <div class="seg-group" data-group="from" role="tablist" aria-label="Start from"><button class="seg on" data-target="resource" role="tab" aria-selected="true"><i class="ph ph-table"></i>Resource</button><button class="seg" data-target="user" role="tab" aria-selected="false"><i class="ph ph-user"></i>User</button><button class="seg" data-target="group" role="tab" aria-selected="false"><i class="ph ph-users-three"></i>Group</button><button class="seg" data-target="app" role="tab" aria-selected="false"><i class="ph ph-plugs-connected"></i>Application</button></div>
+ <span data-pane-group="from" data-pane="resource"><span class="ct-picker"><span class="meta">Resource</span><button class="cl-pick" type="button"><i class="ph ph-table"></i>Credit lead funnel<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span></span>
+ <span data-pane-group="from" data-pane="user" hidden><span class="ct-picker"><span class="meta">User</span><button class="cl-pick" type="button"><i class="ph ph-user"></i>Kim Janssens<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span></span>
+ <span data-pane-group="from" data-pane="group" hidden><span class="ct-picker"><span class="meta">Group</span><button class="cl-pick" type="button"><i class="ph ph-users-three"></i>Sales BE<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span></span>
+ <span data-pane-group="from" data-pane="app" hidden><span class="ct-picker"><span class="meta">Application</span><button class="cl-pick" type="button"><i class="ph ph-plugs-connected"></i>crm-sync<i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></span></span>
+</div>
+
+<div data-pane-group="from" data-pane="resource">
+ <p class="meta ct-lead">Every holder of a Clearance of Credit leads, and what it gets of each field of Credit lead funnel. A click on a cell says why; a click on a column zooms in on it.</p>
+ <div class="ct-matrix"><table aria-label="Who sees what of Credit lead funnel">
+  <thead><tr><th class="ct-field">Field</th><th><span class="ct-col"><i class="ph-fill ph-database"></i><b>Data Team</b><span class="meta">.datateam</span></span></th><th><button class="ct-col" type="button" data-go="from:group" title="Zoom in on Credit team"><i class="ph-fill ph-users-three"></i><b>Credit team</b><span class="meta">Owner Unit · 6</span></button></th><th><button class="ct-col" type="button" data-go="from:user" title="Zoom in on All Users"><i class="ph-fill ph-buildings"></i><b>All Users</b><span class="meta">312</span></button></th><th><button class="ct-col" type="button" data-go="from:group" title="Zoom in on Sales BE"><i class="ph-fill ph-users-three"></i><b>Sales BE</b><span class="meta">Group · 12</span></button></th><th><button class="ct-col" type="button" data-go="from:group" title="Zoom in on Externals"><i class="ph-fill ph-users-three"></i><b>Externals</b><span class="meta">Group · 4</span></button></th><th><button class="ct-col" type="button" data-go="from:group" title="Zoom in on Marketing"><i class="ph-fill ph-users-three"></i><b>Marketing</b><span class="meta">Group · 9 · totals</span></button></th><th><button class="ct-col" type="button" data-go="from:app" title="Zoom in on lead-mailer"><i class="ph-fill ph-plugs-connected"></i><b>lead-mailer</b><span class="meta">application</span></button></th><th><button class="ct-col" type="button" data-go="from:app" title="Zoom in on crm-sync"><i class="ph-fill ph-plugs-connected"></i><b>crm-sync</b><span class="meta">application</span></button></th></tr></thead>
+  <tbody>
+   <tr><td class="ct-field"><span class="cl-fieldname">lead_id</span><span class="meta ct-cls"><i class="ph ph-tag"></i>common</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view<span class="ct-rows">opted in</span></button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">created_at</span><span class="meta ct-cls"><i class="ph ph-tag"></i>common</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-sigma"></i>group per week</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">region</span><span class="meta ct-cls"><i class="ph ph-tag"></i>common</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-sigma"></i>group, filter</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">channel</span><span class="meta ct-cls"><i class="ph ph-tag"></i>common</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-sigma"></i>group, filter</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">status</span><span class="meta ct-cls"><i class="ph ph-tag"></i>common</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">requested_amount</span><span class="meta ct-cls"><i class="ph ph-tag"></i>common</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-sigma"></i>sum, average</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">opted_in</span><span class="meta ct-cls"><i class="ph ph-tag"></i>common</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">customer_email</span><span class="meta ct-cls"><i class="ph ph-fingerprint-simple"></i>customer email</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell on" type="button"><i class="ph ph-eye"></i>view<span class="ct-rows">Flanders</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><i class="ph ph-sigma"></i>count distinct<span class="ct-rows">hashed</span></button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view<span class="ct-rows">opted in</span></button></td><td><button class="ct-cell" type="button"><i class="ph ph-hash"></i>hashed</button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">customer_phone</span><span class="meta ct-cls"><i class="ph ph-fingerprint-simple"></i>customer phone</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button" data-pane-group="st" data-pane="all first menu"><span class="ct-none">–</span></button><button class="ct-cell" type="button" data-pane-group="st" data-pane="change" hidden><i class="ph ph-eye"></i>view<span class="ct-rows">Flanders</span><span class="chg">changed</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td></tr>
+   <tr><td class="ct-field"><span class="cl-fieldname">customer_name</span><span class="meta ct-cls"><i class="ph ph-fingerprint-simple"></i>personal-data</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td></tr>
+   <tr class=ct-no><td class="ct-field"><span class="cl-fieldname">notes</span><span class="meta ct-cls"><i class="ph ph-eye-closed"></i>not offered yet</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td></tr>
+   <tr class=ct-no><td class="ct-field"><span class="cl-fieldname">source_ref</span><span class="meta ct-cls"><i class="ph ph-eye-closed"></i>not offered yet</span></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><i class="ph ph-eye"></i>view</button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td><td><button class="ct-cell" type="button"><span class="ct-none">–</span></button></td></tr>
+  </tbody></table></div>
+ <div class="ct-why">
+ <p class="label" style="margin:0 0 8px">Why: <b>Sales BE</b> · <span class="cl-fieldname">customer_email</span> in Credit lead funnel</p>
+ <div class="ct-why-row"><span class="ct-form"><i class="ph ph-eye"></i>view</span><span>rows where <span class="cl-fieldname">region</span> is Flanders</span><span><a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a> · Grant view · Credit lead funnel · <span class="cl-fieldname">region</span> is Flanders · customer email</span></div>
+ <div class="ct-why-row"><span class="ct-form"><span class="ct-none">not seen</span></span><span>every other row</span><span>no line gives it: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</span></div>
+ <p class="meta" style="display:block;margin:10px 0 0;line-height:1.5">A column of a Group is what its members get through it and through All Users. 1 of the 12 members gets less through another Group: Kim Janssens, in Externals, gets it masked. <button class="text-link ct-zoom" type="button" data-go="from:user"><span>Zoom in on Kim</span><i class="ph ph-arrow-right"></i></button></p>
+</div>
+</div>
+
+<div data-pane-group="from" data-pane="user" hidden>
+ <div class="ct-who"><i class="ph-fill ph-user"></i><div><b>Kim Janssens</b><span class="meta" style="display:block">In Sales BE and Externals, and so in All Users. Holds here: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a>, <a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a>, <a class="cl-ref" href="collection-clearance.html?cl=externals">credit-leads.externals</a>.</span></div></div>
+  <div class="ct-res open"><button class="ct-res-head" type="button" aria-expanded="true"><i class="ph ph-caret-down ct-caret"></i><i class="ph ph-table"></i><b>Credit lead funnel</b><span class="meta">12 fields</span></button>
+   <table class="ct-result"><thead><tr><th>Fields</th><th>Gets</th><th>Rows</th><th>Decided by</th></tr></thead><tbody>
+<tr><td><span class="cl-fieldname">lead_id</span> · <span class="cl-fieldname">created_at</span> · <span class="cl-fieldname">region</span> · <span class="cl-fieldname">channel</span> · <span class="cl-fieldname">status</span> · <span class="cl-fieldname">requested_amount</span> · <span class="cl-fieldname">opted_in</span></td><td class="ct-form"><i class="ph ph-eye"></i>view</td><td>every row</td><td><a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a></td></tr>
+<tr><td><span class="cl-fieldname">customer_email</span></td><td class="ct-form"><i class="ph ph-asterisk"></i>masked</td><td><span class="cl-fieldname">region</span> is Flanders</td><td><a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a> gives view; <a class="cl-ref" href="collection-clearance.html?cl=externals">credit-leads.externals</a> caps it at masked</td></tr>
+<tr data-pane-group="st" data-pane="change" hidden><td><span class="cl-fieldname">customer_phone</span></td><td class="ct-form"><i class="ph ph-eye"></i>view</td><td><span class="cl-fieldname">region</span> is Flanders</td><td><a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a>, not saved yet <span class="chg">changed</span>; <a class="cl-ref" href="collection-clearance.html?cl=externals">credit-leads.externals</a> caps only customer email</td></tr>
+<tr><td><span class="cl-fieldname">customer_email</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every other row</td><td>no line gives it: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</td></tr>
+<tr data-pane-group="st" data-pane="all first menu"><td><span class="cl-fieldname">customer_phone</span> · <span class="cl-fieldname">customer_name</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every row</td><td>no line gives them: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</td></tr>
+<tr data-pane-group="st" data-pane="change" hidden><td><span class="cl-fieldname">customer_phone</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every other row</td><td>no line gives it: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</td></tr>
+<tr data-pane-group="st" data-pane="change" hidden><td><span class="cl-fieldname">customer_name</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every row</td><td>no line gives it: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</td></tr>
+<tr><td><span class="cl-fieldname">notes</span> · <span class="cl-fieldname">source_ref</span></td><td class="ct-form"><span class="ct-none">not offered</span></td><td></td><td>not labelled yet: only .owner and .datateam see them</td></tr>
+   </tbody></table>
+   <button class="text-link ct-zoom" type="button" data-go="from:resource"><span>Zoom in on the Resource</span><i class="ph ph-arrow-right"></i></button>
+  </div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Lead response time</b><span class="meta">customer_email masked in Flanders, not seen elsewhere; the other 4 fields, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Weekly lead volume</b><span class="meta">every field, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Lead sources</b><span class="meta">every field, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Lead quality per source</b><span class="meta">every field, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Credit simulations</b><span class="meta">every field, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-hourglass"></i><b>Rejected leads · KBC follow-up</b><span class="meta">not published yet: nothing</span></button></div>
+</div>
+
+<div data-pane-group="from" data-pane="group" hidden>
+ <div class="ct-who"><i class="ph-fill ph-users-three"></i><div><b>Sales BE</b><span class="meta" style="display:block">12 members, managed by Sales management. Holds here <a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a>, and as All Users <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a>. What every member gets:</span></div></div>
+  <div class="ct-res open"><button class="ct-res-head" type="button" aria-expanded="true"><i class="ph ph-caret-down ct-caret"></i><i class="ph ph-table"></i><b>Credit lead funnel</b><span class="meta">12 fields</span></button>
+   <table class="ct-result"><thead><tr><th>Fields</th><th>Gets</th><th>Rows</th><th>Decided by</th></tr></thead><tbody>
+<tr><td><span class="cl-fieldname">lead_id</span> · <span class="cl-fieldname">created_at</span> · <span class="cl-fieldname">region</span> · <span class="cl-fieldname">channel</span> · <span class="cl-fieldname">status</span> · <span class="cl-fieldname">requested_amount</span> · <span class="cl-fieldname">opted_in</span></td><td class="ct-form"><i class="ph ph-eye"></i>view</td><td>every row</td><td><a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a>, as All Users</td></tr>
+<tr><td><span class="cl-fieldname">customer_email</span></td><td class="ct-form"><i class="ph ph-eye"></i>view</td><td><span class="cl-fieldname">region</span> is Flanders</td><td><a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a></td></tr>
+<tr data-pane-group="st" data-pane="change" hidden><td><span class="cl-fieldname">customer_phone</span></td><td class="ct-form"><i class="ph ph-eye"></i>view</td><td><span class="cl-fieldname">region</span> is Flanders</td><td><a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a>, not saved yet <span class="chg">changed</span></td></tr>
+<tr><td><span class="cl-fieldname">customer_email</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every other row</td><td>no line gives it: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</td></tr>
+<tr data-pane-group="st" data-pane="all first menu"><td><span class="cl-fieldname">customer_phone</span> · <span class="cl-fieldname">customer_name</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every row</td><td>no line gives them: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</td></tr>
+<tr data-pane-group="st" data-pane="change" hidden><td><span class="cl-fieldname">customer_phone</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every other row</td><td>no line gives it: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</td></tr>
+<tr data-pane-group="st" data-pane="change" hidden><td><span class="cl-fieldname">customer_name</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every row</td><td>no line gives it: <a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a> grants only common</td></tr>
+<tr><td><span class="cl-fieldname">notes</span> · <span class="cl-fieldname">source_ref</span></td><td class="ct-form"><span class="ct-none">not offered</span></td><td></td><td>not labelled yet: only .owner and .datateam see them</td></tr>
+   </tbody></table>
+   <button class="text-link ct-zoom" type="button" data-go="from:resource"><span>Zoom in on the Resource</span><i class="ph ph-arrow-right"></i></button>
+  </div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Lead response time</b><span class="meta">customer_email in Flanders, as is; the other 4 fields, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Weekly lead volume</b><span class="meta">every field, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Lead sources</b><span class="meta">every field, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Lead quality per source</b><span class="meta">every field, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Credit simulations</b><span class="meta">every field, view</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-hourglass"></i><b>Rejected leads · KBC follow-up</b><span class="meta">not published yet: nothing</span></button></div>
+ <div class="ct-differ">
+  <p class="label" style="margin:0 0 6px">2 members get something else, through another Group</p>
+  <div class="ct-differ-row"><b>Kim Janssens</b><span>also in Externals: customer_email masked, not as is</span><button class="text-link ct-zoom" type="button" data-go="from:user"><span>Zoom in</span><i class="ph ph-arrow-right"></i></button></div>
+  <div class="ct-differ-row"><b>Lien Maes</b><span>also in Marketing: Credit lead funnel only in totals</span><button class="text-link ct-zoom" type="button"><span>Zoom in</span><i class="ph ph-arrow-right"></i></button></div>
+ </div>
+</div>
+
+<div data-pane-group="from" data-pane="app" hidden>
+ <div class="ct-who"><i class="ph-fill ph-plugs-connected"></i><div><b>crm-sync</b><span class="meta" style="display:block">An application. Holds here <a class="cl-ref" href="collection-clearance.html?cl=crm-sync">credit-leads.crm-sync</a>, and nothing else: an application is never part of All Users.</span></div></div>
+  <div class="ct-res open"><button class="ct-res-head" type="button" aria-expanded="true"><i class="ph ph-caret-down ct-caret"></i><i class="ph ph-table"></i><b>Credit lead funnel</b><span class="meta">12 fields</span></button>
+   <table class="ct-result"><thead><tr><th>Fields</th><th>Gets</th><th>Rows</th><th>Decided by</th></tr></thead><tbody>
+<tr><td><span class="cl-fieldname">lead_id</span> · <span class="cl-fieldname">created_at</span> · <span class="cl-fieldname">status</span></td><td class="ct-form"><i class="ph ph-eye"></i>view</td><td>every row</td><td><a class="cl-ref" href="collection-clearance.html?cl=crm-sync">credit-leads.crm-sync</a>, line 1</td></tr>
+<tr><td><span class="cl-fieldname">customer_email</span></td><td class="ct-form"><i class="ph ph-hash"></i>hashed</td><td>every row</td><td><a class="cl-ref" href="collection-clearance.html?cl=crm-sync">credit-leads.crm-sync</a>, line 2</td></tr>
+<tr><td><span class="cl-fieldname">region</span> · <span class="cl-fieldname">channel</span> · <span class="cl-fieldname">requested_amount</span> · <span class="cl-fieldname">opted_in</span> · <span class="cl-fieldname">customer_phone</span> · <span class="cl-fieldname">customer_name</span></td><td class="ct-form"><span class="ct-none">–</span></td><td>every row</td><td>no line gives them: an application gets only what a Clearance names</td></tr>
+<tr><td><span class="cl-fieldname">notes</span> · <span class="cl-fieldname">source_ref</span></td><td class="ct-form"><span class="ct-none">not offered</span></td><td></td><td>not labelled yet: only .owner and .datateam see them</td></tr>
+   </tbody></table>
+   <button class="text-link ct-zoom" type="button" data-go="from:resource"><span>Zoom in on the Resource</span><i class="ph ph-arrow-right"></i></button>
+  </div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Lead response time</b><span class="meta">customer_email, hashed; nothing else</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-table"></i><b>Weekly lead volume · Lead sources · Lead quality per source · Credit simulations</b><span class="meta">nothing: no line names them</span></button></div>
+  <div class="ct-res"><button class="ct-res-head" type="button" aria-expanded="false"><i class="ph ph-caret-right ct-caret"></i><i class="ph ph-hourglass"></i><b>Rejected leads · KBC follow-up</b><span class="meta">not published yet: nothing</span></button></div>
+</div>
+</div>
+<div data-pane-group="tabs" data-pane="movements" hidden>
+ <div class="mv-head"><p class="meta pane-intro" style="margin:0;flex:1">Who joined or left a Group that holds a Clearance of Credit leads, and what it changes here. Whoever manages the Group decides who is in it; you decide what it sees.</p>
+  <div class="seg-group" data-group="mv" role="tablist" aria-label="Which movements"><button class="seg on" data-target="all" role="tab" aria-selected="true">All</button><button class="seg" data-target="join" role="tab" aria-selected="false">Joined</button><button class="seg" data-target="leave" role="tab" aria-selected="false">Left</button></div></div>
+ <div class="cl-moves" data-pane-group="st" data-pane="all menu change">
+  <div class="cl-move" data-pane-group="mv" data-pane="all join">
+   <i class="ph ph-user-plus cl-move-icon" aria-hidden="true"></i>
+   <div><div><b>Tom Peeters</b> joined <b>Sales BE</b> <span class="wh-tag"><i class="ph ph-fingerprint-simple"></i>personal data</span></div>
+    <div class="meta" style="display:block">added by Sara Wouters, who manages Sales BE</div>
+    <div class="cl-move-what"><a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a>: now sees customer email of the leads in Flanders, as is</div></div>
+   <span class="meta cl-move-date">9 Dec 2026</span>
+  </div>
+  <div class="cl-move" data-pane-group="mv" data-pane="all join">
+   <i class="ph ph-user-plus cl-move-icon" aria-hidden="true"></i>
+   <div><div><b>Kim Janssens</b> joined <b>Externals</b> </div>
+    <div class="meta" style="display:block">added by Jef Mertens: Externals manages itself</div>
+    <div class="cl-move-what"><a class="cl-ref" href="collection-clearance.html?cl=externals">credit-leads.externals</a>: customer email of the leads in Flanders goes from as is to masked for her</div></div>
+   <span class="meta cl-move-date">8 Dec 2026</span>
+  </div>
+  <div class="cl-move" data-pane-group="mv" data-pane="all join">
+   <i class="ph ph-user-plus cl-move-icon" aria-hidden="true"></i>
+   <div><div><b>Lien Maes</b> joined <b>Marketing</b> </div>
+    <div class="meta" style="display:block">added by An Goossens, who manages Marketing</div>
+    <div class="cl-move-what"><a class="cl-ref" href="collection-clearance.html?cl=marketing">credit-leads.marketing</a>: now sees Credit lead funnel only in totals, the email hashed</div></div>
+   <span class="meta cl-move-date">3 Dec 2026</span>
+  </div>
+  <div class="cl-move" data-pane-group="mv" data-pane="all leave">
+   <i class="ph ph-user-minus cl-move-icon" aria-hidden="true"></i>
+   <div><div><b>Bram Claes</b> left <b>Sales BE</b> </div>
+    <div class="meta" style="display:block">taken off by Sara Wouters</div>
+    <div class="cl-move-what"><a class="cl-ref" href="collection-clearance.html?cl=sales-be">credit-leads.sales-be</a>: no longer sees customer email</div></div>
+   <span class="meta cl-move-date">28 Nov 2026</span>
+  </div>
+  <div class="cl-move" data-pane-group="mv" data-pane="all join">
+   <i class="ph ph-user-plus cl-move-icon" aria-hidden="true"></i>
+   <div><div><b>3 new Users</b> joined <b>All Users</b> </div>
+    <div class="meta" style="display:block">at their first sign-in</div>
+    <div class="cl-move-what"><a class="cl-ref" href="collection-clearance.html?cl=company">credit-leads.company</a>: see the common fields of Credit leads</div></div>
+   <span class="meta cl-move-date">25 Nov 2026</span>
+  </div>
+  <a class="text-link cl-moves-all" href="#"><span>Every movement, in the Log</span><i class="ph ph-arrow-right"></i></a>
+ </div>
+ <p class="meta" data-pane-group="st" data-pane="first" hidden>No Group holds a Clearance of Credit leads yet.</p>
+</div>
+</div>
+</div>
+</main>
+</div>
+<div class="proto-switch" data-group="st" role="tablist" aria-label="Prototype: which state"><span class="meta">Prototype</span><button class="seg on" data-target="all" role="tab" aria-selected="true">Credit leads</button><button class="seg" data-target="first" role="tab" aria-selected="false">No Clearances yet</button><button class="seg" data-target="menu" role="tab" aria-selected="false" data-go="tabs:classifications">Label menu open</button><button class="seg" data-target="change" role="tab" aria-selected="false" data-go="tabs:test">Test a change</button></div>
+<div hidden><span class="seg-set" data-group="bar" role="tablist" aria-label="Prototype: the title together with the content, or apart"><button class="seg on" data-target="apart" role="tab" aria-selected="true">Apart</button><button class="seg" data-target="together" role="tab" aria-selected="false">Together</button></span><span class="seg-set" data-group="frame" role="tablist" aria-label="Prototype: the colour"><button class="seg on" data-target="indigo" role="tab" aria-selected="true">Indigo</button><button class="seg" data-target="blue" role="tab" aria-selected="false">Blue</button><button class="seg" data-target="plum" role="tab" aria-selected="false">Plum</button><button class="seg" data-target="green" role="tab" aria-selected="false">Green</button><button class="seg" data-target="ink" role="tab" aria-selected="false">Ink</button><button class="seg" data-target="none" role="tab" aria-selected="false">None</button><button class="seg" data-target="red" role="tab" aria-selected="false">Red</button><button class="seg" data-target="orange" role="tab" aria-selected="false">Orange</button><button class="seg" data-target="navy" role="tab" aria-selected="false">Navy</button></span></div><div data-group="test" hidden><button class="seg on" data-target="none" role="tab" aria-selected="true">Rounded</button><button class="seg" data-target="square" role="tab" aria-selected="false">Square</button><button class="seg" data-target="contrast" role="tab" aria-selected="false">High contrast</button><button class="seg" data-target="both" role="tab" aria-selected="false">Square, high contrast</button></div><div data-group="look" hidden><button class="seg" data-target="plain">As now</button><button class="seg" data-target="shade">Darker</button><button class="seg" data-target="seal">Darker and seal</button><button class="seg" data-target="rule">Ink line and seal</button></div>
+<script>
+  window.QUICK = {
+    group: 'Who sees Credit leads',
+    where: 'Collection · Credit leads',
+    commands: [
+      { icon: 'ph ph-shield-check', title: 'Who sees Credit leads', meta: 'its Clearances', href: 'collection-clearances.html', words: 'clearance who sees access' },
+      { icon: 'ph ph-plus', title: 'New Clearance', meta: 'of Credit leads', href: 'collection-clearance.html?cl=new', words: 'clearance new' },
+      { icon: 'ph ph-flask', title: 'Test who sees what', meta: 'from a Resource, a User, a Group or an application', href: 'collection-clearances.html?tabs=test', words: 'test check simulate user group application' },
+      { icon: 'ph ph-tag', title: 'Classifications', meta: 'what each field is', href: 'collection-clearances.html?tabs=classifications', words: 'classification label personal data mask hash not offered' },
+      { icon: 'ph ph-user-switch', title: 'Movements in the Groups', meta: 'who joined or left', href: 'collection-clearances.html?tabs=movements', words: 'movements members joined left group' },
+    ],
+  };
+  document.querySelectorAll('[data-group="frame"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.frame = b.dataset.target; }));
+  document.querySelectorAll('[data-group="bar"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.bar = b.dataset.target; }));
+  document.querySelectorAll('[data-group="look"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.look = b.dataset.target; }));
+  document.querySelectorAll('[data-group="test"] [data-target]').forEach(b => b.addEventListener('click', () => { document.body.dataset.test = b.dataset.target === 'both' ? 'square contrast' : b.dataset.target; }));
+</script>
+<script src="app.js"></script>
+</body>
+</html>

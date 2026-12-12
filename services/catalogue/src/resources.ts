@@ -16,6 +16,8 @@ import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { Viewer } from './collections.js';
 import type { CatalogueDatabase, MappingKind, MappingOrigin, Origin, Origins, PartitionFilter, PartitionUnit, SchemaChange } from './database.js';
 import { type Column, CONFIRMED, EXPLORED, fingerprint, type LeftOut, levelAtRegistration, retyped, splitColumns, withEda } from './fields.js';
+import type { FieldGets } from './cleared.js';
+import { keepConfirmation } from './confirmations.js';
 import { logText, type ResourceLogId } from './log.js';
 import { closeCorrected, REPORT } from './messages.js';
 import { noteOf, removeOnGoneFields } from './notes.js';
@@ -189,6 +191,8 @@ export type CardChanges = Partial<Omit<Card, 'notes' | 'reliableSince'> & { reli
  */
 export interface Field extends Column, FieldVisibility {
   businessDescription: string;
+  /** For a colleague, once Clearance started for its Collection: the form they get it in (FR-PL-33). */
+  gets?: FieldGets;
 }
 
 /** A Resource with its fields, and the columns of its table left out of it (FR-SR-06, DEC-SR-33). */
@@ -224,6 +228,11 @@ export interface ResourceDetail extends Resource {
   reports: { id: string; field: string | null; state: 'waiting' | 'accepted'; at: Date }[];
   /** The Owner Journey: its steps, the next one, and whether it is ready to publish (DEC-MR-15, OP-CL-12). */
   journey: Journey;
+  /**
+   * For a colleague, once Clearance started for its Collection: its fields are only those their Clearances give them,
+   * each with the form they get it in (FR-PL-33, TR-PL-22). Left out for everyone else.
+   */
+  cleared?: boolean;
 }
 
 /** What publishing a Resource came to (FR-SR-49): not ready while a step required to publish is open (DEC-MR-15). */
@@ -370,7 +379,7 @@ export interface Resources {
    * them, or none when one cannot be added. One already in the Collection stays as it is.
    */
   add(items: readonly AddItem[], collection: { id: string; name: string }, viewer: Viewer): Promise<AddOutcome>;
-  /** Takes a Resource out of its Collection; false when it was in none. */
+  /** Takes a Resource out of its Collection, taking back its Publication (DEC-PL-44); false when it was in none. */
   remove(id: string, viewer: Viewer): Promise<boolean>;
   /**
    * Its Log, the newest first. Who does not see its Hidden Fields (`seesHidden` false) gets no Log Entry whose parameters
@@ -379,6 +388,8 @@ export interface Resources {
   log(id: string, limit: number, seesHidden?: boolean): Promise<LogEntry[]>;
   /** The names of its Hidden Fields (DEC-RC-46). */
   hiddenFields(id: string): Promise<Set<string>>;
+  /** The fields a Resource stands on, each with why (DEC-RC-47): never Hidden, never Not Offered. */
+  lockedFields(id: string): Promise<Map<string, LockReason[]>>;
   /**
    * Hides fields from every User outside its Owner Unit and the Data Team and shows others again, in one go, with
    * `RES-025` and `RES-026` in its Log (FR-RC-55): nothing when one cannot be hidden (DEC-RC-47). A Key Field is hidden
@@ -602,7 +613,15 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
 
     // Its Level follows dbt: Described with the table and a field described, Confirmed again once it was (DEC-MR-08),
     // and Explored again while its EDA-Setup is complete: a new Current Version lowers nothing else (DEC-MR-21, FR-MR-22).
-    const confirmation = await trx.selectFrom('resourceConfirmations').select('confirmedAt').where('resourceId', '=', row.id).orderBy('id', 'desc').limit(1).executeTakeFirst();
+    // A Confirmation lapses when the Resource leaves the Collection it was made in (DEC-PL-33).
+    const confirmation = await trx
+      .selectFrom('resourceConfirmations')
+      .select('confirmedAt')
+      .where('resourceId', '=', row.id)
+      .where('lapsedAt', 'is', null)
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
     const { level: described, reason } = levelAtRegistration(table.description, [...fields]);
     const level = withEda(described === 2 && confirmation ? CONFIRMED : described, row.explored);
 
@@ -1078,7 +1097,12 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
       if (!UUID.test(collectionId)) {
         return [];
       }
-      const rows = await db.selectFrom('resources').selectAll().where('collectionId', '=', collectionId).orderBy(sql`lower(display_name)`).execute();
+      const rows = await db
+        .selectFrom('resources')
+        .selectAll()
+        .where('collectionId', '=', collectionId)
+        .orderBy(sql`lower(display_name)`)
+        .execute();
       const latest =
         rows.length === 0
           ? []
@@ -1352,7 +1376,25 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
           return false;
         }
         const collection = await trx.selectFrom('collections').select('name').where('id', '=', row.collectionId).executeTakeFirstOrThrow();
-        await trx.updateTable('resources').set({ collectionId: null, updatedAt: new Date() }).where('id', '=', id).execute();
+        // It drops to 2 · Described first, its Owner alerted as at every drop, and its Confirmations there lapse: in a new
+        // Collection its new Owner confirms it (DEC-PL-33, FR-CO-07, FR-CO-08). Published, it loses its Publication with
+        // them, the one exception to a Publication that stays (DEC-PL-44, DEC-SR-08): in the Collection it goes to, it is
+        // not published yet, and colleagues get nothing of it until its new Owner publishes it there. Its earlier
+        // Publication stays in its Log.
+        const level = Math.min(row.level, DESCRIBED);
+        await trx.updateTable('resources').set({ collectionId: null, level, publishedAt: null, publishedBy: null, updatedAt: new Date() }).where('id', '=', id).execute();
+        await trx.updateTable('resourceConfirmations').set({ lapsedAt: new Date() }).where('resourceId', '=', id).where('lapsedAt', 'is', null).execute();
+        if (level < row.level) {
+          await write(trx, id, 'MAT-021', { level: String(level), reason: 'collection' });
+          // Told once it is out: no longer published, so the Message does not say that it stays published.
+          await tell(trx, id, 'MSG-RES-05', { from: String(row.level), to: String(level), cause: 'collection', collection: collection.name, published: 'no' });
+        }
+        if (row.publishedAt !== null) {
+          await write(trx, id, 'RES-030', { collection: collection.name, actor: viewer.name }, viewer.id);
+        }
+        // Its Classifications wait for a Confirmation again, in its new Collection; its labels stay, and one that names a
+        // Classification the new Collection does not have reads as Not Offered (DEC-PL-33, OP-PL-03).
+        await trx.deleteFrom('clearanceConfirmations').where('resourceId', '=', id).execute();
         // It leaves its folder with its Collection (FR-CO-38).
         await trx.deleteFrom('folderPlaces').where('kind', '=', 'resource').where('itemId', '=', id).execute();
         // Without a Collection, it waits for one again.
@@ -1372,6 +1414,10 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
 
     async hiddenFields(id) {
       return UUID.test(id) ? hiddenOf(id) : new Set();
+    },
+
+    async lockedFields(id) {
+      return UUID.test(id) ? (await locksNow(db, id)).locks : new Map();
     },
 
     async setHidden(id, change, viewer) {
@@ -1708,13 +1754,7 @@ export function createResources(db: Kysely<CatalogueDatabase>, options: Resource
         }
         // The first Publication is the first Confirmation, kept with the Fingerprint of this moment (FR-MR-08) and the
         // declaration the Owner ticked, which accepts every text on the card (DEC-MR-17).
-        const fields = await trx.selectFrom('resourceFields').select(['name', 'position', 'dataType', 'description']).where('resourceId', '=', id).orderBy(sql`position nulls last`).execute();
-        const code = (await trx.selectFrom('resourceFingerprints').select('code').where('resourceId', '=', id).orderBy('id', 'desc').limit(1).executeTakeFirst())?.code ?? null;
-        const print = fingerprint(row.description, fields, code);
-        await trx
-          .insertInto('resourceConfirmations')
-          .values({ resourceId: id, ownerId: viewer.id, ownerName: viewer.name, ...print, fields: JSON.stringify(fields.map(({ name, dataType }) => ({ name, dataType }))), declaration })
-          .execute();
+        const print = await keepConfirmation(trx, id, row.description, viewer, declaration);
         // Explored already, it is 4 · Explored at once; a Resource is explored from 3 · Confirmed on, so hardly ever (DEC-MR-21).
         const level = withEda(CONFIRMED, row.explored);
         await trx.updateTable('resources').set({ publishedAt: new Date(), publishedBy: viewer.name, level, updatedAt: new Date() }).where('id', '=', id).execute();

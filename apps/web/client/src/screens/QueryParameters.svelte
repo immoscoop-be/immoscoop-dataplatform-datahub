@@ -20,13 +20,15 @@
    * The Parameters of a query (Parameters, DEC-UX-71): a second box under the editor, which folds open and
    * shut. Folded, a chip per Parameter with its value; open, a tile per Parameter with its kind, its value,
    * what a function gives today and the line of the SQL it is on. A Parameter that is not in the SQL is
-   * grey: it is not sent. An @name in the SQL that is not a Parameter stands out; a click defines it.
+   * grey: it is not sent, unless the Filter of a Source CTE compares with it, which the tile then says (DEC-UX-445,
+   * DEC-SR-62). An @name in the SQL that is not a Parameter stands out; a click defines it.
    */
   let {
     parameters,
     sql,
     unused,
     missing,
+    filters = {},
     open = $bindable(true),
     readonly = false,
     onedit,
@@ -38,6 +40,8 @@
     /** The Parameters the Pre-flight found not in the SQL. */
     unused: readonly string[];
     missing: readonly Missing[];
+    /** Per Parameter, the Source CTE whose Filter compares with it, where its SQL does not name it (DEC-SR-62). */
+    filters?: Readonly<Record<string, string>>;
     open?: boolean;
     /** A query of someone else, or a run being previewed: its values are shown, not changed. */
     readonly?: boolean;
@@ -54,7 +58,8 @@
   const shown = $derived(
     parameters.map((parameter) => {
       const line = lineIn(parameter);
-      return { parameter, line, unused: unused.includes(parameter.name) || line === null, ...describe(parameter, language) };
+      const filter = line === null ? (filters[parameter.name] ?? null) : null;
+      return { parameter, line, filter, unused: filter === null && (unused.includes(parameter.name) || line === null), ...describe(parameter, language) };
     }),
   );
 </script>
@@ -70,7 +75,7 @@
             type="button"
             class="chip"
             class:unused={entry.unused}
-            title={entry.unused ? t('param.unused') : t('param.line', { line: entry.line ?? 0 })}
+            title={entry.filter ? t('param.inFilter', { name: entry.filter }) : entry.unused ? t('param.unused') : t('param.line', { line: entry.line ?? 0 })}
             onclick={() => onedit(entry.parameter.name)}
           >
             <span class="mono">@{entry.parameter.name}</span>
@@ -98,7 +103,7 @@
             <span class="tile-head"><span class="mono name">@{entry.parameter.name}</span><span class="kind" title={kind.type}><Icon name={kind.icon} />{t(kind.label)}</span></span>
             <span class="value" title={entry.value}>{entry.value}</span>
             {#if entry.gives}<span class="small"><Icon name="function" />{entry.gives}</span>{/if}
-            <span class="small state">{entry.unused ? t('param.unused') : t('param.line', { line: entry.line ?? 0 })}</span>
+            <span class="small state">{entry.filter ? t('param.inFilter', { name: entry.filter }) : entry.unused ? t('param.unused') : t('param.line', { line: entry.line ?? 0 })}</span>
           </button>
         {/each}
         {#each missing as entry (entry.name)}

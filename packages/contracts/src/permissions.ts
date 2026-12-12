@@ -32,6 +32,8 @@ export const PERMISSIONS = {
   'catalogue.see': { name: 'What they see', part: 'collections', always: true, values: { see: { kind: 'choice', options: ['theirs', 'public', 'all'] } } },
   'collections.make': { name: 'Make a Collection', part: 'collections', values: { ownerUnit: { kind: 'choice', options: ['theirs', 'any'] } } },
   'collections.manage': { name: 'Manage Collections', part: 'collections', values: { reach: REACH } },
+  // Who sees a Collection, its Clearances and Classifications (DEC-PL-27): it takes effect with Clearance (DEC-PL-25).
+  'clearances.manage': { name: 'Manage Clearances', part: 'collections', values: { reach: REACH } },
   'resources.assign': { name: 'Manage Resources', part: 'collections', values: {} },
   // Taking a Resource out of its Collection (DEC-PL-08): for their Owner Units only while it is not published.
   'resources.remove': { name: 'Remove Resources from a Collection', part: 'collections', values: { reach: REACH } },
@@ -123,6 +125,7 @@ const ADMIN: Permissions = {
   'catalogue.see': on({ see: 'all' }),
   'collections.make': on({ ownerUnit: 'any' }),
   'collections.manage': on({ reach: 'every' }),
+  'clearances.manage': on({ reach: 'every' }),
   'resources.assign': on(),
   'resources.remove': on({ reach: 'every' }),
   'resources.describe': on({ reach: 'every', attributes: ALL_ATTRIBUTES }),
@@ -156,6 +159,7 @@ const BUSINESS_ANALYST: Permissions = {
   'catalogue.see': on({ see: 'public' }),
   'collections.make': on({ ownerUnit: 'theirs' }),
   'collections.manage': on({ reach: 'theirs' }),
+  'clearances.manage': on({ reach: 'theirs' }),
   'resources.assign': off(),
   'resources.remove': on({ reach: 'theirs' }),
   'resources.describe': on({ reach: 'theirs', attributes: ALL_ATTRIBUTES.filter((attribute) => attribute !== 'entityMapping') }),
@@ -187,6 +191,7 @@ const LENS_USER: Permissions = {
   'catalogue.see': on({ see: 'public' }),
   'collections.make': off({ ownerUnit: 'theirs' }),
   'collections.manage': off({ reach: 'theirs' }),
+  'clearances.manage': off({ reach: 'theirs' }),
   'resources.assign': off(),
   'resources.remove': off({ reach: 'theirs' }),
   'resources.describe': off({ reach: 'theirs', attributes: [] }),
@@ -304,6 +309,33 @@ export function reach(permissions: Permissions, key: PermissionKey): 'theirs' | 
 export function canWith(permissions: Permissions, key: PermissionKey, name: string, option: string): boolean {
   const value = permissionValue(permissions, key, name);
   return can(permissions, key) && Array.isArray(value) && value.includes(option);
+}
+
+/** The Permission that makes a Data Admin, of the Data Team: who holds it holds `.datateam` too (DEC-PL-17). */
+export const DATA_TEAM_PERMISSION: PermissionKey = 'resources.assign';
+
+/** A User as their Access Token tells them: the Google IDs of their groups, and their Permissions. */
+export interface Member {
+  groups: readonly string[];
+  permissions: Permissions;
+}
+
+/**
+ * Whether a User is in the Owner Unit of a Collection, or in the Data Team: whom `.owner` and `.datateam` reach
+ * (DEC-PL-17). They see the Preview of its Resources on the whole table, every field as it is (DEC-SR-60). Without a
+ * Collection, only the Data Team.
+ */
+export function ownerUnitOrDataTeam(member: Member, ownerUnit: string | null | undefined): boolean {
+  return can(member.permissions, DATA_TEAM_PERMISSION) || (typeof ownerUnit === 'string' && ownerUnit.length > 0 && member.groups.includes(ownerUnit));
+}
+
+/**
+ * Whether a User explores a Resource of a Collection with this Owner Unit: runs its EDA-Probes, on the whole table as it
+ * is, and reads what they found (DEC-SR-60). It takes `eda.use`, the gate of the EDA while it is tried (DEC-PL-10,
+ * DEC-ED-25), and being in its Owner Unit or the Data Team.
+ */
+export function explores(member: Member, ownerUnit: string | null | undefined): boolean {
+  return can(member.permissions, 'eda.use') && ownerUnitOrDataTeam(member, ownerUnit);
 }
 
 /** What a User sees of the catalogue (DEC-PL-02). */

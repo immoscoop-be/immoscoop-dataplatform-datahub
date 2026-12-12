@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import RunButton from '@datahub/ui/components/RunButton.svelte';
   import SqlEditor from '@datahub/ui/components/SqlEditor.svelte';
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
@@ -18,6 +17,10 @@
   import ParameterWindow from './ParameterWindow.svelte';
   import QueryParameters from './QueryParameters.svelte';
   import ResourceSummaryWindow, { type SummaryData } from './ResourceSummaryWindow.svelte';
+  import SourceLine from './SourceLine.svelte';
+  import SourcePick from './SourcePick.svelte';
+  import type { At, Suggestion } from '@datahub/ui/components/SqlEditor.svelte';
+  import { fieldLines, filtersOf, formSaid, isPersonalField, loweringOf, personalSaid, seenNow, withRows } from '../lib/sources.js';
 
   /**
    * The query of the query and its result (DEC-UX-421), as the Query page and the query sheet both show it: on top of
@@ -35,7 +38,6 @@
     sets = false,
     summaryOf,
     finds = false,
-    end,
     hidden = false,
     onfold,
   }: {
@@ -51,8 +53,6 @@
     summaryOf?: (id: string) => Promise<SummaryData>;
     /** For a power user, with `queries.outside`: find a table Data Hub knows (FR-SR-58). */
     finds?: boolean;
-    /** What stands at the end of the line of its Resources, such as the Lenses on them. */
-    end?: Snippet;
     /** Folded away by the Query page, which shows a slim bar in its place; it stays, so that its SQL keeps its state (DEC-UX-430). */
     hidden?: boolean;
     /** On the Query page: the « at the end of the line of its Resources folds the whole query away (DEC-UX-429). */
@@ -68,10 +68,63 @@
   const collectionName = (collectionId: string | null) => collections?.find((collection) => collection.id === collectionId)?.name ?? '';
   /** What the editor suggests after `from`: other Resources only where they can start a new query. */
   const tables = $derived(sets ? part.tables : part.tables.filter((table) => !table.other));
+
+  /**
+   * Its Resources as special lines at the top of the SQL (DEC-UX-443), once it reads them through Source CTEs: "Reads
+   * only" goes, and Fold the query moves into the row of the title, which the Query page shows.
+   */
+  const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+  const lined = $derived(part.sources !== null && !part.preview);
+  const changeable = $derived(part.editable && !part.preview);
+  /** A power user, with `queries.outside`: Add a Resource opens a list with Find a table and the tables outside Data Hub (DEC-UX-454). */
+  const outsiders = $derived(finds && query?.kind === 'query');
+  /** Where Data Hub knows a table outside it from: its layer and dbt project, or not in dbt for one only BigQuery knows. */
+  function whereKnown(table: { layer: string | null; projectName?: string | null }): string {
+    if (table.layer && table.projectName) return t('query.add.outside.dbt', { layer: table.layer, project: table.projectName });
+    if (table.layer) return t('query.add.outside.layer', { layer: table.layer });
+    if (table.projectName) return t('query.add.outside.project', { project: table.projectName });
+    return t('query.known.notInDbt');
+  }
+
+  /** The details of a field on a hover in the lines, as Info shows them in the SQL (DEC-UX-450). */
+  function explainField(resourceId: string, field: string | null, at?: At): void {
+    if (field === null || !at) {
+      part.fieldExplained = null;
+      return;
+    }
+    const resource = query?.resources.find((one) => one.id === resourceId);
+    const name = resource?.displayName ?? '';
+    const known = part.suggestions.filter((one) => one.name === field && one.resource === name);
+    const type = part.sourceFacts[resourceId]?.fields.find((one) => one.name === field)?.type ?? null;
+    const fields: Suggestion[] = known.length > 0 ? known : [{ name: field, type, resource: name, role: null, description: '', businessDescription: '' }];
+    part.fieldExplained = { fields, at };
+  }
+
+  /** For a personal field, its Classification and the form the User gets, and through which Clearance (DEC-UX-450). */
+  const personalOf = (field: string) =>
+    (part.sources ?? []).flatMap((ask) => {
+      const facts = part.sourceFacts[ask.resource];
+      if (!facts || ask.totals || !isPersonalField(facts, field)) return [];
+      return fieldLines(seenNow(ask, facts, part.parameters).ask, facts).filter((one) => one.field === field);
+    });
 </script>
+
+{#snippet personal()}
+  {@const field = part.fieldExplained?.fields[0]?.name ?? ''}
+  {#each personalOf(field).slice(0, 1) as one (one.field)}
+    <span class="personal"
+      ><Icon name="fingerprint-simple" />{one.gets.by
+        ? t('query.source.field.personal.by', { what: capital(personalSaid(one.classification)), form: formSaid(one.gets.form), by: one.gets.by })
+        : t('query.source.field.personal', { what: capital(personalSaid(one.classification)), form: formSaid(one.gets.form) })}</span
+    >
+  {/each}
+{/snippet}
 
 {#if query}
   <section class="frame card" class:side={layout === 'sideBySide'} {hidden} aria-label={query.name}>
+    {#if !lined}
+    <!-- With the lines of its Resources, no row of its own stands above them: its Lenses are in the row of the title,
+         Find a table and the tables outside Data Hub under Add a Resource (DEC-UX-454). -->
     <div class="scope">
       <span class="label">{t('query.readsOnly')}</span>
       <span class="chips">
@@ -126,19 +179,107 @@
         <!-- A power user also finds tables Data Hub knows outside its Resources (DEC-UX-224). -->
         <button type="button" class="add" aria-label={t('find.button')} title={`${t('find.button')}\n${t('find.button.hint')}`} onclick={() => (part.finding = true)}><Icon name="magnifying-glass" /></button>
       {/if}
-      {#if end}<span class="end">{@render end()}</span>{/if}
       {#if onfold}
         <!-- At its top right, as the panel has its own: the query folds to a slim bar and the result takes the room (DEC-UX-430). -->
         <button type="button" class="fold" aria-label={t('query.pane.fold')} title={t('query.pane.fold.hint')} onclick={onfold}><Icon name={layout === 'sideBySide' ? 'caret-double-left' : 'caret-double-up'} /></button>
       {/if}
     </div>
+    {/if}
 
     <!-- The editor takes the height that is left; its Parameters stand to its right, or under it (DEC-UX-147). -->
     <div class="body">
       <!-- No head: the SQL is always open, and only gets smaller while the Parameters are open (DEC-UX-431). Fold all and
            Format the SQL are in the quick window (DEC-UX-248). -->
       <div class="box editor-box">
-        <div class="sql">
+        <div class="sql" class:lined>
+          {#if lined && part.sources}
+            <!-- The special lines of its Resources, part of the editor: they scroll away with the query (DEC-UX-443). -->
+            <div class="lines" role="group" aria-label={t('query.sources')}>
+              {#each part.sources as ask (ask.name)}
+                {@const resource = query.resources.find((one) => one.id === ask.resource)}
+                <SourceLine
+                  {ask}
+                  {resource}
+                  parameters={part.parameters}
+                  source={part.sourceFacts[ask.resource]}
+                  collection={collectionName(resource?.visible ? resource.collectionId : null)}
+                  open={part.unfolded[ask.name] ?? false}
+                  editable={changeable}
+                  removable={sets && changeable && query.resources.length > 1}
+                  lowered={(field) => part.lowered[`${ask.name}.${field}`]}
+                  failed={part.sourcesFailed}
+                  ontoggle={() => (part.unfolded = { ...part.unfolded, [ask.name]: !(part.unfolded[ask.name] ?? false) })}
+                  onremove={() => (part.newSet = { mode: 'remove', resource: ask.resource })}
+                  onform={(field, form) => void part.lower(ask.name, field, form)}
+                  onfields={(fields) => void part.chooseFields(ask.name, fields)}
+                  onrows={(rows) => void part.changeSources(withRows(part.sources ?? [], ask.name, rows))}
+                  onchange={(next) => void part.changeSources((part.sources ?? []).map((one) => (one.name === ask.name ? next : one)))}
+                  onexplain={(field, at) => explainField(ask.resource, field, at)}
+                />
+              {/each}
+              {#if sets && changeable && outsiders}
+                <!-- For a power user, Add a Resource opens a list: A Resource, Find a table, and the tables outside Data
+                     Hub the query reads, each a click from what dbt and BigQuery know of it (DEC-UX-454, OP-UX-182). -->
+                <div class="add-line">
+                  <span></span><span></span>
+                  <SourcePick kind="add" label={t('query.add.of')} width={380}>
+                    {#snippet trigger()}<Icon name="plus" />{t('query.source.add')}<span class="caret"><Icon name="caret-down" /></span>{/snippet}
+                    {#snippet children(close)}
+                      {@const full = query.resources.length >= 10}
+                      <p class="add-head">{t('query.add.head')}</p>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="add-item"
+                        class:off={full}
+                        tabindex="-1"
+                        aria-disabled={full}
+                        title={full ? t('query.add.full') : undefined}
+                        onclick={() => {
+                          if (full) return;
+                          close(false);
+                          part.newSet = { mode: 'add', resource: null };
+                        }}><Icon name="table" /><span>{t('query.add.resource')}</span><span class="add-hint">{full ? t('query.add.full') : t('query.add.resource.hint')}</span></button
+                      >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        class="add-item"
+                        tabindex="-1"
+                        onclick={() => {
+                          close(false);
+                          part.finding = true;
+                        }}><Icon name="magnifying-glass" /><span>{t('query.add.find')}</span><span class="add-hint">{t('query.add.find.hint')}</span></button
+                      >
+                      {#if part.known.length > 0}
+                        <p class="add-head sub">{t('query.add.outside')}</p>
+                        {#each part.known as table (table.key)}
+                          <button
+                            type="button"
+                            role="menuitem"
+                            class="add-item"
+                            tabindex="-1"
+                            title={t('query.add.outside.open', { name: table.name })}
+                            onclick={() => {
+                              close(false);
+                              part.openTable({ id: table.key, name: table.name, fullName: table.fullName, outside: true });
+                            }}><span class="known mono">{table.name}</span><span class="add-hint">{whereKnown(table)}</span></button
+                          >
+                        {/each}
+                      {/if}
+                      <p class="add-note">{t('query.add.note')}</p>
+                    {/snippet}
+                  </SourcePick>
+                </div>
+              {:else if sets && changeable && query.resources.length < 10}
+                <!-- Without queries.outside, A Resource is the only choice: the sheet opens at once (OP-UX-182). -->
+                <div class="add-line">
+                  <span></span><span></span>
+                  <button type="button" class="add-resource" onclick={() => (part.newSet = { mode: 'add', resource: null })}><Icon name="plus" />{t('query.source.add')}</button>
+                </div>
+              {/if}
+            </div>
+          {/if}
           {#if part.preview}
             {#key part.preview.run.number}
               <SqlEditor value={part.preview.run.sql} suggestions={part.suggestions} label={t('history.run', { number: part.preview.run.number })} readonly {nonce} />
@@ -175,6 +316,7 @@
           sql={part.shownSql}
           unused={part.preview ? [] : (part.current?.unused ?? [])}
           missing={part.preview ? [] : part.missing}
+          filters={part.preview ? {} : filtersOf(part.sources ?? [], part.shownParameters)}
           bind:open={parametersOpen}
           readonly={!part.editable || !!part.preview}
           onedit={(name) => part.openParameter(part.shownParameters.find((parameter) => parameter.name === name) ?? null)}
@@ -193,9 +335,24 @@
           {#if (note.kind === 'filterRequired' || note.kind === 'noPartitionFilter') && note.fix}
             {@const fix = note.fix}
             <button type="button" class="text-link" onclick={() => part.write(fix)}>{t('query.addFilter')}</button>
+          {:else if note.kind === 'clearance' && note.reason === 'field' && note.field}
+            {@const lowering = loweringOf(note, note.field)}
+            {#if lowering}
+              <button type="button" class="text-link" onclick={() => void part.lower(lowering.source, lowering.field, lowering.form)}>{t('query.lower', { form: formSaid(lowering.form) })}</button>
+            {/if}
           {:else if note.kind === 'undefinedParameter'}
             {@const entry = part.missing.find((candidate) => candidate.name === note.name)}
             {#if entry}<button type="button" class="text-link" onclick={() => part.openParameter(null, entry)}>{t('query.defineIt')}</button>{/if}
+          {:else if note.kind === 'outside' && sets && part.editable}
+            <!-- A table that is no Resource of this query, but one the User may see: a new query starts with it. -->
+            {@const add = part.outside.find((one) => one.name === note.name)?.resource}
+            {#if add}<button type="button" class="text-link" onclick={() => (part.newSet = { mode: 'add', resource: add })}>{t('query.startWith')}</button>{/if}
+          {:else if note.kind === 'notChosen'}
+            <!-- A field the SQL reads that the line of its Resource does not choose: in one click, then BigQuery's words (FR-SR-86, DEC-UX-447). -->
+            {#if part.addable(note.source, note.field)}
+              <button type="button" class="text-link" onclick={() => void part.addToLine(note.source, note.field)}>{t('query.addToLine')}</button>
+            {/if}
+            <span class="bq" title={note.line === null ? undefined : t('query.bigquerySays', { line: note.line })}>{note.message}</span>
           {/if}
         {/snippet}
         <!-- One line of a fixed height: the Pre-flight, or what stops the query; the one fades out a
@@ -315,7 +472,12 @@
     {/key}
   {/if}
   {#if part.fieldExplained}
-    <FieldExplain fields={part.fieldExplained.fields} at={part.fieldExplained.at} onclose={() => (part.fieldExplained = null)} />
+    <FieldExplain
+      fields={part.fieldExplained.fields}
+      at={part.fieldExplained.at}
+      onclose={() => (part.fieldExplained = null)}
+      more={personalOf(part.fieldExplained.fields[0]?.name ?? '').length > 0 ? personal : undefined}
+    />
   {/if}
 
   {#if part.parameterWindow}
@@ -346,6 +508,30 @@
   .sql { flex: 1 1 auto; min-height: 80px; display: flex; flex-direction: column; }
   .sql > :global(.editor) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .sql > :global(.editor .cm-editor) { flex: 1 1 auto; min-height: 0; }
+  /* With the lines of its Resources, the lines and the SQL scroll as one: the lines scroll away with the query (DEC-UX-443). */
+  .sql.lined { display: block; flex: 1 1 0; overflow: auto; }
+  .sql.lined > :global(.editor) { display: block; }
+  .sql.lined > :global(.editor .cm-editor) { min-height: 60px; }
+  .lines { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  .add-line { display: grid; grid-template-columns: 35px 22px minmax(0, 1fr); }
+  .add-resource { all: unset; justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin: 1px 0 1px 12px; padding: 2px 8px; border-radius: var(--radius-pill);
+    font-size: var(--text-meta); color: var(--text-muted); cursor: pointer; }
+  .add-resource:hover { color: var(--text-primary); background: var(--tint-hover); }
+  .add-resource:focus-visible { outline: 2px solid var(--text-secondary); }
+  /* The list under Add a Resource, for a power user (DEC-UX-454) */
+  .add-head { margin: 0; padding: 8px 8px 6px; font-size: var(--text-meta); color: var(--text-muted); }
+  .add-head.sub { padding-top: 10px; }
+  .add-item { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border-radius: var(--radius-sm); font-size: var(--text-small);
+    color: var(--text-primary); cursor: pointer; }
+  .add-item:hover:not(.off), .add-item:focus-visible { background: var(--tint-hover); }
+  .add-item:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: -2px; }
+  .add-item.off { color: var(--text-muted); cursor: not-allowed; }
+  .add-item > :global(.icon) { color: var(--text-secondary); font-size: 13px; }
+  .add-hint { margin-left: auto; padding-left: 14px; font-size: var(--text-meta); color: var(--text-muted); text-align: right; }
+  .known { display: inline-block; padding: 1px 9px; border-radius: var(--radius-pill); outline: 1.5px dashed var(--text-muted); outline-offset: -1.5px; font-size: var(--text-meta);
+    color: var(--text-secondary); }
+  .add-note { margin: 4px 0 0; padding: 8px 8px 4px; border-top: 1px solid var(--tint-hover); font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
+  .personal { display: flex; align-items: flex-start; gap: 6px; color: var(--text-secondary); }
   .params { min-height: 0; overflow: auto; }
   .side .params { flex: none; max-height: 40%; }
   .scope { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0; }
@@ -353,9 +539,7 @@
   /* One line: what does not fit scrolls sideways (DEC-UX-249). */
   .chips { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
   .chips > * { flex: none; }
-  .scope > .end { margin-left: auto; flex: none; }
   .scope > .fold { flex: none; margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; cursor: pointer; }
-  .scope > .end + .fold { margin-left: 2px; }
   .scope > .fold:hover { background: var(--tint-active); color: var(--text-primary); }
   .scope > .fold:focus-visible { outline: 2px solid var(--text-secondary); }
   .frame[hidden] { display: none; }
@@ -394,6 +578,7 @@
   .fault { flex-wrap: nowrap; gap: 6px; font-size: var(--text-small); color: var(--signal-warn); }
   .fault .said { min-width: 0; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .fault .more { flex: none; font-size: var(--text-meta); color: var(--text-muted); }
+  .fault .bq { min-width: 0; margin-left: 6px; font: 11.5px var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .text-link { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .text-link:focus-visible { outline: 2px solid var(--text-secondary); }
   .waiting { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-small); color: var(--text-secondary); }

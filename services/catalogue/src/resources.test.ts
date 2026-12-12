@@ -668,6 +668,55 @@ describe.skipIf(!url)('Resources in Postgres', () => {
     expect(await resources.explore('explored_leads', true)).toEqual({ outcome: 'not_found' });
   });
 
+  it('drops a Resource that leaves its Collection to 2 · Described, its Confirmations there lapsed and its Publication taken back, its labels kept (DEC-PL-33, DEC-PL-44, FR-CO-08)', async () => {
+    const run = (runId: string): ResourcesUpdate => ({ projectId: '7373', projectName: 'moving', runId, generatedAt: '2026-12-11T06:00:00Z', tables: [table('moving_leads'), table('draft_leads')] });
+    await resources.apply(run('1'));
+    const from = await collections.create({ name: 'Moving from', description: 'From.', icon: 'globe', ownerUnit: DIGIKOM, visibility: 'public' }, dirk);
+    const to = await collections.create({ name: 'Moving to', description: 'To.', icon: 'globe', ownerUnit: DIGIKOM, visibility: 'public' }, dirk);
+    const found = await resources.withoutCollection();
+    const moving = found.find((resource) => resource.name === 'moving_leads')!.id;
+    const draft = found.find((resource) => resource.name === 'draft_leads')!.id;
+    expect(await resources.add([{ id: moving }, { id: draft }], from, dirk)).toEqual({ outcome: 'added', added: 2 });
+    // Published and confirmed, explored even: 4 · Explored; its fields labelled and confirmed for Clearance.
+    await database.db
+      .insertInto('resourceConfirmations')
+      .values({ resourceId: moving, ownerId: 'u-an', ownerName: 'An', structure: 's', types: 't', descriptions: 'd', code: null, fields: '[]', declaration: null })
+      .execute();
+    await database.db.updateTable('resources').set({ level: 4, explored: true, publishedAt: new Date(), publishedBy: 'An' }).where('id', '=', moving).execute();
+    await database.db.insertInto('fieldClassifications').values({ resourceId: moving, field: 'moving_leads_id', classification: 'common', setBy: 'u-an', setByName: 'An' }).execute();
+    await database.db.insertInto('clearanceConfirmations').values({ resourceId: moving, confirmedBy: 'u-an', confirmedByName: 'An' }).execute();
+    const dropped = () => database.db.selectFrom('messages').select('params').where('subjectId', '=', moving).where('type', '=', 'MSG-RES-05').execute();
+
+    expect(await resources.remove(moving, dirk)).toBe(true);
+    expect(await resources.detail(moving)).toMatchObject({ level: 2, explored: true, published: false });
+    expect((await resources.log(moving, 4)).map((entry) => [entry.logId, entry.params])).toEqual([
+      ['COL-031', { collection: 'Moving from', actor: 'Dirk' }],
+      ['RES-030', { collection: 'Moving from', actor: 'Dirk' }],
+      ['MAT-021', { level: '2', reason: 'collection' }],
+      expect.anything(),
+    ]);
+    expect(await dropped()).toEqual([{ params: { from: '4', to: '2', cause: 'collection', collection: 'Moving from', published: 'no' } }]);
+    const confirmations = await database.db.selectFrom('resourceConfirmations').select('lapsedAt').where('resourceId', '=', moving).execute();
+    expect(confirmations.map((one) => one.lapsedAt)).toEqual([expect.any(Date)]);
+    expect(await database.db.selectFrom('clearanceConfirmations').select('resourceId').where('resourceId', '=', moving).execute()).toEqual([]);
+    expect(await database.db.selectFrom('fieldClassifications').select(['field', 'classification']).where('resourceId', '=', moving).execute()).toEqual([
+      { field: 'moving_leads_id', classification: 'common' },
+    ]);
+
+    // A new Current Version, without a Collection or in a new one, does not lift it again: its Confirmation lapsed.
+    await resources.apply(run('2'));
+    expect((await resources.detail(moving))?.level).toBe(2);
+    expect(await resources.add([{ id: moving }], to, dirk)).toEqual({ outcome: 'added', added: 1 });
+    await resources.apply(run('3'));
+    expect((await resources.detail(moving))?.level).toBe(2);
+
+    // At 2 · Described or below, leaving drops nothing and alerts nobody.
+    expect(await resources.remove(draft, dirk)).toBe(true);
+    expect((await resources.detail(draft))?.level).toBe(2);
+    expect((await resources.log(draft, 50)).filter((entry) => entry.logId === 'MAT-021')).toEqual([]);
+    expect(await database.db.selectFrom('messages').select('id').where('subjectId', '=', draft).where('type', '=', 'MSG-RES-05').execute()).toEqual([]);
+  });
+
   it('removes every Note in force whose condition names a field that left, as Data Hub, and tells its Owner Unit once (DEC-UX-425, FR-RC-54, NTE-009, MSG-RES-14)', async () => {
     const column = (name: string, position: number, dataType: string) => ({ name, position, dataType, description: '' });
     const all = [column('week_start', 1, 'DATE'), column('lead_source', 2, 'STRING'), column('lead_channel', 3, 'STRING'), column('lead_count', 4, 'INT64')];

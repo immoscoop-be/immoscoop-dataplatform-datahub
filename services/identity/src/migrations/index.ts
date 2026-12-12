@@ -15,6 +15,7 @@ import * as deactivateUsers from './0013-deactivate-users.js';
 import * as adminWithoutLimit from './0014-admin-without-limit.js';
 import * as adminFreeUpToAGigabyte from './0015-admin-free-up-to-a-gigabyte.js';
 import * as excelKeysPerLens from './0016-excel-keys-per-lens.js';
+import * as clearances from './0017-clearances.js';
 
 /** The migrations of identity, by name; they run in the order of their names (TR-PF-09). */
 export const migrations: Record<string, Migration> = {
@@ -34,4 +35,5 @@ export const migrations: Record<string, Migration> = {
   '0014-admin-without-limit': adminWithoutLimit,
   '0015-admin-free-up-to-a-gigabyte': adminFreeUpToAGigabyte,
   '0016-excel-keys-per-lens': excelKeysPerLens,
+  '0017-clearances': clearances,
 };

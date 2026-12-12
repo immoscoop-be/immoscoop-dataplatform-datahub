@@ -1,4 +1,6 @@
+import type { Form, GrantForm } from '@datahub/contracts/clearance';
 import type { EdaOrigin } from '@datahub/contracts/eda';
+import type { SourceAsk } from '@datahub/contracts/source-cte';
 import { createCall, Refused } from './api.js';
 import type { Config } from './config.js';
 import type { Session } from './session.js';
@@ -131,6 +133,11 @@ export interface Run {
   columns: ResultColumn[] | null;
   startedAt: string;
   finishedAt: string | null;
+  /**
+   * For a run of the User with a result, in the list of runs: what it asked more than they get now, so that its rows are
+   * not shown; null when they are (FR-SR-87, DEC-SR-54). Absent elsewhere.
+   */
+  notCleared?: Problem[] | null;
 }
 
 export interface Query {
@@ -169,6 +176,59 @@ export interface Query {
   editable?: boolean;
   /** Who changed its SQL last, and when (OP-UX-99). */
   sqlChanged?: { at: string; by: { id: string; name: string } } | null;
+  /**
+   * Its Source CTEs, by name: what its SQL reads of each of its Resources, which Data Hub writes before it for whoever
+   * runs it (FR-SR-79); null for a query of before them, until it is read again (DEC-SR-55).
+   */
+  sources?: SourceAsk[] | null;
+}
+
+/** Show SQL (FR-SR-85): what Data Hub sends to BigQuery for the User now, each line with BigQuery's number and theirs. */
+export interface ShownSql {
+  sql: string;
+  /** How many lines Data Hub writes before line 1 of the User. */
+  offset: number;
+  lines: { bigQuery: number; yours: number | null; text: string }[];
+  ctes: { name: string; from: number; to: number }[];
+}
+
+/**
+ * Why one member of a Group cannot run a query, per line of a Resource (FR-SR-84): they do not see the Resource, they get
+ * a field it asks in a more closed form (`none` when not at all), or no line in totals allows its totals. A member who
+ * sees the Resource only in totals, while its line asks rows, has one shortfall `totals` with `gets` `totals`, not one
+ * per field (OP-UX-195). Never the Clearance behind it (DEC-SR-53).
+ */
+export interface Shortfall {
+  source: string;
+  resource: { id: string; displayName: string };
+  reason: 'notVisible' | 'field' | 'totals';
+  field: string | null;
+  asked: Form | null;
+  gets: Form | null;
+}
+
+/** A field of a line asked in a more closed form, as the lowering that lets every member of a Group run it says it. */
+export interface Lowering {
+  source: string;
+  resource: { id: string; displayName: string };
+  field: string;
+  form: GrantForm;
+}
+
+/** Runnable by (FR-SR-84): who of a Group can run the query as it stands, who cannot and why, and the lowering for all. */
+export interface RunnableBy {
+  group: { id: string; name: string };
+  /** How many members it has now. */
+  members: number;
+  can: string[];
+  cannot: { name: string; shortfalls: Shortfall[] }[];
+  /** null when every member runs it already, or when no lowering of its fields alone lets every member run it. */
+  lowering: Lowering[] | null;
+}
+
+/** The rows of a run its User may not see now: what that run asked more than their Clearances give now (FR-SR-87). */
+export interface NotCleared {
+  notCleared: Problem[];
 }
 
 /** Who else is in a query of a Project now, and who changed its SQL last (OP-UX-99). */
@@ -191,7 +251,15 @@ export interface Missing {
   since: string;
   /** For a column that is a Hidden Field of a Resource it reads: who hid it, null for Data Hub, and when (TR-SR-54). */
   hidden?: { by: string | null; at: string };
+  /**
+   * For whoever runs it alone: a Source CTE asks a field in a form their Clearances do not give now, and the form they
+   * get, never which Clearance (FR-SR-83).
+   */
+  clearance?: { resource: { id: string; displayName: string }; source: string; asked: SourceForm | null; gets: SourceForm | 'totals' | 'none' | null };
 }
+
+/** How a Source CTE asks a field: as it is, masked or hashed (FR-SR-80). */
+export type SourceForm = 'view' | 'masked' | 'hashed';
 
 /** What reads fields of a Resource: its Lenses by name, and how many queries of colleagues (FR-RC-60). */
 export interface Readers {
@@ -345,7 +413,37 @@ export type Problem =
   | { kind: 'filterRequired'; resource: { id: string; displayName: string }; column: string; fix: string | null }
   | { kind: 'invalid'; message: string }
   /** It reads more than the Permission group of the User lets one run read, and theirs sends no Request (`runs.ranges`). */
-  | { kind: 'tooLarge'; bytes: number; limit: number };
+  | { kind: 'tooLarge'; bytes: number; limit: number }
+  /** It names the Key of one of its Resources, which it reads only through its Source CTE, with the SQL that does (FR-SR-79). */
+  | { kind: 'key'; name: string; source: string; start: number | null; end: number | null; fix: string }
+  /** A Source CTE asks more than whoever runs gets now: the field, what it asks and what they get (FR-SR-83). */
+  | {
+      kind: 'clearance';
+      resource: { id: string; displayName: string };
+      source: string;
+      reason: 'field' | 'unknownField' | 'totals' | 'name';
+      field: string | null;
+      asked: SourceForm | null;
+      gets: SourceForm | 'totals' | 'none' | null;
+      started: boolean;
+    }
+  /** A CTE of its SQL named as one of its Source CTEs. */
+  | { kind: 'sourceName'; name: string }
+  /**
+   * A condition of the Filter of a Source CTE with no value for this run (DEC-SR-62): a Parameter the query no longer
+   * has, one that holds a function or a value the field does not take, several values where one is compared, or a day
+   * counted from today on a field that holds no day.
+   */
+  | {
+      kind: 'filter';
+      resource: { id: string; displayName: string };
+      source: string;
+      field: string;
+      reason: 'parameterGone' | 'parameterFunction' | 'parameterValue' | 'parameterList' | 'notADay';
+      parameter: string | null;
+    }
+  /** A field its SQL reads that the line of its Resource does not choose: where it stands, and BigQuery's words (FR-SR-86, DEC-SR-57). */
+  | { kind: 'notChosen'; resource: { id: string; displayName: string }; source: string; field: string; line: number | null; start: number | null; end: number | null; message: string };
 
 export interface Warning {
   kind: 'noPartitionFilter';
@@ -391,6 +489,8 @@ export interface OutsideTable {
   name: string;
   /** Null for a table only BigQuery knows: dbt does not know it, or not yet. */
   layer: string | null;
+  /** The dbt project it comes from, as Add a Resource names it (DEC-UX-454); null or absent for a table only BigQuery knows. */
+  projectName?: string | null;
   /** Its columns from dbt, or from BigQuery for a table only BigQuery knows: Info on one explains it (FR-SR-62, DEC-UX-372); older answers may lack them. */
   columns?: { name: string; dataType: string | null; description: string }[];
   partition?: { field: string; unit: string | null } | null;
@@ -447,6 +547,12 @@ export type PreviewWindow = 1 | 4 | 12;
 export interface PreviewChoices {
   window: { field: string; unit: string | null; from: string | null; window: PreviewWindow } | null;
   choices: { field: string; dataType: string; role: 'cluster' | 'keyField'; kind: ParameterKind; values: string[] | null }[];
+  /** For a colleague (DEC-UX-466): the form of each column they get masked or hashed, which its head names. */
+  forms?: Record<string, Exclude<GrantForm, 'view'>>;
+  /** For a colleague who gets the partition column masked or hashed: why their Preview has no window (DEC-SR-64). */
+  noWindow?: { field: string; form: Exclude<GrantForm, 'view'> } | null;
+  /** For a colleague who gets no field of its rows: in totals only, with each line in totals, or no field at all. */
+  nothing?: { reason: 'totals'; totals: { k: number; by: string }[] } | { reason: 'none' } | null;
 }
 
 /** The values chosen in a Preview, by column; null for all. */
@@ -483,6 +589,8 @@ export interface NewQuery {
   forCollection?: string;
   /** Made in this Project, at the end of its row; then also without Resources (FR-SR-68). */
   project?: string;
+  /** What it asks of each of its Resources, as Source CTEs (FR-SR-79); without it, query starts them from its SQL. */
+  sources?: readonly SourceAsk[];
 }
 
 /** A run of a Lens that did not run because the Lens stopped or is Broken: its page reads it again. */
@@ -514,9 +622,14 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
   }
 
   /** The Pre-flight, and whether the query is Broken now: a change that runs makes it work again (FR-SR-53). */
-  async function check(id: string, sql: string, parameters: readonly Parameter[]): Promise<{ preflight: Preflight; broken: Missing | null }> {
-    const body = (await (await call(`${query(id)}/preflight`, { method: 'POST', body: { sql, parameters } })).json()) as { preflight: Preflight; broken?: Missing | null };
-    return { preflight: body.preflight, broken: body.broken ?? null };
+  async function check(id: string, sql: string, parameters: readonly Parameter[]): Promise<{ preflight: Preflight; broken: Missing | null; sources?: SourceAsk[] | null }> {
+    const body = (await (await call(`${query(id)}/preflight`, { method: 'POST', body: { sql, parameters } })).json()) as {
+      preflight: Preflight;
+      broken?: Missing | null;
+      sources?: SourceAsk[] | null;
+    };
+    // Its Source CTEs as they follow the SQL now (FR-SR-79); an older answer leaves them out.
+    return { preflight: body.preflight, broken: body.broken ?? null, ...(body.sources !== undefined ? { sources: body.sources } : {}) };
   }
 
   /** Whether a query is Broken now, when query said so with its answer (FR-SR-53). */
@@ -722,12 +835,45 @@ export function createQuery(config: Config, session: Pick<Session, 'accessToken'
     async lensRequest(id: string, text: string): Promise<QueryRequest> {
       return ((await (await call(`/lenses/${encodeURIComponent(id)}/requests`, { method: 'POST', body: { text } })).json()) as { request: QueryRequest }).request;
     },
-    /** A page of a run, from the same job; null once BigQuery no longer keeps it (DEC-UX-99). */
-    async rows(ref: string, page: number): Promise<Page | null> {
+    /**
+     * A page of a run, from the same job; null once BigQuery no longer keeps it (DEC-UX-99); what that run asked more than
+     * the User gets now, when their Clearances no longer give it, so that its rows are not shown (FR-SR-87).
+     */
+    async rows(ref: string, page: number): Promise<Page | null | NotCleared> {
       try {
         return ((await (await call(`/runs/${encodeURIComponent(ref)}/rows?page=${page}`)).json()) as { page: Page }).page;
       } catch (error) {
         if (error instanceof Refused && error.status === 410) return null;
+        if (error instanceof Refused && error.status === 403 && error.code === 'not_cleared') return { notCleared: (error.body?.problems as Problem[] | undefined) ?? [] };
+        throw error;
+      }
+    },
+    /** What its Source CTEs ask of each Resource, as the User chose it in their lines (FR-SR-80); answers them as kept. */
+    async changeSources(id: string, sources: readonly SourceAsk[]): Promise<SourceAsk[] | null> {
+      return (((await (await call(query(id), { method: 'PATCH', body: { sources } })).json()) as { query: { sources?: SourceAsk[] | null } | null }).query?.sources ?? null);
+    },
+    /**
+     * Show SQL (FR-SR-85): the SQL Data Hub sends to BigQuery for the User now; or, when a Source CTE asks more than they
+     * get, why it writes none.
+     */
+    /**
+     * Runnable by (FR-SR-84): who of a Group the User is in or manages, any Group for the Data Team (DEC-UX-462), can
+     * run the query as it stands; or, when they no longer see a Resource it reads, why it works out nothing. It runs
+     * nothing.
+     */
+    async runnable(id: string, group: string): Promise<{ kind: 'runnable'; runnable: RunnableBy } | { kind: 'refused'; problems: Problem[] }> {
+      try {
+        return { kind: 'runnable', runnable: (await (await call(`${query(id)}/runnable?${new URLSearchParams({ group })}`)).json()) as RunnableBy };
+      } catch (error) {
+        if (error instanceof Refused && error.status === 409) return { kind: 'refused', problems: (error.body?.problems as Problem[] | undefined) ?? [] };
+        throw error;
+      }
+    },
+    async shownSql(id: string): Promise<{ kind: 'sql'; sql: ShownSql } | { kind: 'refused'; problems: Problem[] }> {
+      try {
+        return { kind: 'sql', sql: (await (await call(`${query(id)}/sql`)).json()) as ShownSql };
+      } catch (error) {
+        if (error instanceof Refused && error.status === 409) return { kind: 'refused', problems: (error.body?.problems as Problem[] | undefined) ?? [] };
         throw error;
       }
     },

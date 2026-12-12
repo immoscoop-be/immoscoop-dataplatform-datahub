@@ -5,7 +5,7 @@ import { askedWords, HEADLINE, type Marked, marked, sharedCount, shares } from '
 import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { CatalogueDatabase } from './database.js';
 import type { Group } from './identity.js';
-import { type CollectionLogId, logText } from './log.js';
+import { type CollectionLogId, logText, shownInLog } from './log.js';
 import { reaches, seesAll, seesInside, seesPublic, theirs, type Viewer } from './viewer.js';
 
 export type { Viewer } from './viewer.js';
@@ -54,7 +54,10 @@ export interface Collection {
   /** Null only for an icon a later version of Phosphor no longer has. */
   icon: CollectionIcon | null;
   ownerUnit: Group;
+  /** Private or public; once Clearance started for it, its Clearances say which, never a choice of its own (DEC-PL-14). */
   visibility: CollectionVisibility;
+  /** When Clearance started for it; null while it works as before, until its first Resource is confirmed (DEC-PL-25, DEC-PL-35). */
+  clearanceStartedAt: Date | null;
   createdAt: Date;
   /** The name of whoever created it. */
   createdBy: string;
@@ -258,7 +261,7 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
         .orderBy('id', 'desc')
         .execute();
       for (const entry of latest) {
-        changes.set(entry.collectionId, { logId: entry.logId, text: logText(entry.logId, entry.params), params: entry.params, at: entry.at });
+        changes.set(entry.collectionId, { logId: entry.logId, text: logText(entry.logId, entry.params), params: shownInLog(entry.logId, entry.params), at: entry.at });
       }
     }
     return rows.map((row) => ({
@@ -270,6 +273,7 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
       icon: isCollectionIcon(row.icon) ? row.icon : null,
       ownerUnit: { id: row.ownerUnitId, email: row.ownerUnitEmail, name: row.ownerUnitName },
       visibility: row.visibility,
+      clearanceStartedAt: row.clearanceStartedAt,
       createdAt: row.createdAt,
       createdBy: row.createdByName,
       canManage: canManage(row, viewer),
@@ -676,7 +680,7 @@ export function createCollections(db: Kysely<CatalogueDatabase>): Collections {
         .orderBy('id', 'desc')
         .limit(limit)
         .execute();
-      return rows.map((row) => ({ logId: row.logId, text: logText(row.logId, row.params), params: row.params, at: row.at }));
+      return rows.map((row) => ({ logId: row.logId, text: logText(row.logId, row.params), params: shownInLog(row.logId, row.params), at: row.at }));
     },
   };
 }

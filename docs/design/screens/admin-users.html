@@ -14,8 +14,10 @@
   Signing in, Active or Inactive, on the sheet of a User (FR-PL-17, DEC-PL-11), was added on 2026-11-26 and built
   without being drawn here, as Max asked; its rule is under Admin in ../principles.md.
   Requirements: FR-PL-04, FR-PL-06, FR-PL-07, FR-PL-08, FR-PL-11, FR-PL-16, FR-PL-17
-  Decisions: DEC-UX-186, DEC-UX-187, DEC-UX-188, DEC-UX-189, DEC-UX-190, DEC-PL-01, DEC-PL-07, DEC-UX-130, DEC-DH-78, DEC-UM-04, DEC-PL-11.
+  Decisions: DEC-UX-186, DEC-UX-187, DEC-UX-188, DEC-UX-189, DEC-UX-190, DEC-PL-01, DEC-PL-07, DEC-UX-130, DEC-DH-78, DEC-UM-04, DEC-PL-11, DEC-UX-434, DEC-UX-435, DEC-UX-436.
   Related screens: admin-permission-groups.html, admin-keys.html, my-page.html.
+  A secondary page (DEC-UX-434): the title in a panel of its own, in indigo, with the big icon of the page, apart
+  from the content, which scrolls in its own panel under it.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -56,13 +58,17 @@
   <a class="mc-filter" href="admin-permission-groups.html"><i class="ph ph-shield-check"></i><span>Permission groups</span><span class="count" title="Permission groups">4</span></a>
  </div>
 </aside>
-<main class="main">
-<div class="breadcrumb">Admin</div>
-<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
- <div style="flex:1;min-width:280px"><h1 class="page-title">Users</h1>
- <p class="meta" style="display:block;margin-top:4px;line-height:1.5;max-width:720px">Everyone who signed in to Data Hub uat. Each User is in one Permission group, which says what they may do, here, in Claude and in Excel. A new User gets <a class="text-link" href="admin-permission-groups.html">Business</a>, the default, at their first sign-in.</p></div>
- <span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span>
+<main class="main secondary">
+<div class="secondary-head">
+ <i class="ph ph-users secondary-icon" aria-hidden="true"></i>
+ <div class="breadcrumb">Admin</div>
+ <div class="secondary-title">
+  <div><h1 class="page-title">Users</h1>
+  <p class="meta">Everyone who signed in to Data Hub uat. Each User is in one Permission group, which says what they may do, here, in Claude and in Excel. A new User gets <a class="text-link" href="admin-permission-groups.html">Business</a>, the default, at their first sign-in.</p></div>
+ </div>
+ <div class="status-row"><span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span></div>
 </div>
+<div class="secondary-body">
 <div style="display:flex;align-items:center;gap:10px;margin:18px 0 12px;flex-wrap:wrap">
  <label class="search card" style="flex:1;max-width:420px"><i class="ph-fill ph-magnifying-glass" style="font-size:15px"></i><input placeholder="Search a User by name or address"></label>
  <div data-group="usfilter" role="tablist" aria-label="Which Permission group" style="display:inline-flex;gap:2px;flex-wrap:wrap">
@@ -91,6 +97,7 @@
  <p class="meta" style="display:block;padding:8px 10px 2px;line-height:1.5">Groups are kept in Data Hub, on <a class="text-link" href="groups.html?gr=all">Groups</a>, and say which Collections a User owns; the Permission group says what they may do. A User who can no longer sign in with Google stays listed, greyed, with their Permission group.</p>
 </div>
 <div style="height:60px"></div>
+</div>
 </main>
 </div>
 

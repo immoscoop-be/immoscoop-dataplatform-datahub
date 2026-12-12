@@ -1,10 +1,12 @@
 import { createExcelKeyExchanger, createServiceCallerVerifier, verifierFromEnv } from '@datahub/auth';
 import { cloudSqlOptionsFromEnv, connectCloudSql } from '@datahub/db';
-import { metadataAccessToken, metadataIdToken } from '@datahub/google';
+import { metadataAccessToken, metadataIdToken, readSecret } from '@datahub/google';
 import { start } from '@datahub/server';
 import { buildApp } from './app.js';
 import { createBigQuery } from './bigquery.js';
 import { createCatalogue } from './catalogue.js';
+import { hashKeyFrom } from './hash-key.js';
+import { createGroupOf } from './identity.js';
 import type { QueryDatabase } from './database.js';
 import { createBeneath } from './preflight.js';
 import { createRegistry } from './registry.js';
@@ -18,6 +20,9 @@ const database = await connectCloudSql<QueryDatabase>(cloudSqlOptionsFromEnv('qu
 const project = required('DATAHUB_BIGQUERY_PROJECT');
 const bigquery = createBigQuery({ project, location: required('DATAHUB_BIGQUERY_LOCATION'), token: metadataAccessToken() });
 const beneath = createBeneath(bigquery);
+// The key of the hashes of Clearance, from Secret Manager, read only when a Source CTE hashes (DEC-PL-34, TR-SR-59).
+const hashKeySecret = required('DATAHUB_CLEARANCE_HASH_KEY');
+const accessToken = metadataAccessToken();
 
 const verifier = verifierFromEnv();
 const app = await buildApp({
@@ -52,6 +57,12 @@ const app = await buildApp({
       exchanger: createExcelKeyExchanger({ identityUrl: required('DATAHUB_TOKEN_ISSUER'), idToken: metadataIdToken() }),
       verifier,
     },
+    // How the User stands to a Group, for Runnable by on a Group they manage, asked with their own token (DEC-UX-462).
+    groupOf: createGroupOf(required('DATAHUB_TOKEN_ISSUER')),
+    hashKey: hashKeyFrom(
+      () => readSecret(hashKeySecret, accessToken),
+      (error) => app.log.warn({ err: error }, 'the key of the hashes of Clearance has no value yet: a Source CTE that hashes does not run'),
+    ),
   },
 });
 app.addHook('onClose', () => database.close());

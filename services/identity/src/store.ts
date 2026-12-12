@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { completePermissions, type Permissions } from '@datahub/contracts';
 import { type Kysely, sql, type SqlBool } from 'kysely';
 import type { IdentityDatabase } from './database.js';
 import { createGroups } from './groups.js';
@@ -43,6 +44,70 @@ export interface Person {
   groups: string[];
   permissions: string[];
 }
+
+/** One User as Test of Clearance runs as them (FR-PL-29, DEC-PL-35). */
+export interface TestUser {
+  id: string;
+  name: string;
+  /** False once the directory said the account is no longer active (DEC-UM-12): then no Group and no Permission. */
+  active: boolean;
+  /** The Groups of Data Hub they are in now, as their next Access Token carries them (TR-UM-03). */
+  groups: string[];
+  /** The Permissions their Permission group has on (TR-PL-05). */
+  permissions: string[];
+}
+
+/**
+ * One member of a Group as Runnable by works out what they get (FR-SR-84): as their next Access Token would carry them,
+ * their Groups now and the Permissions of their Permission group, complete; a member who has not signed in yet with the
+ * default Permission group, which they get at their first sign-in (FR-PL-04).
+ */
+export interface GroupRunner {
+  /** Their fixed Google ID; null for a member who has not signed in yet. */
+  id: string | null;
+  /** Their name once they signed in; their address until then. */
+  name: string;
+  groups: string[];
+  permissions: Permissions;
+}
+
+/**
+ * A colleague by their address, as the manager of a Group sees what it changes for them (FR-PL-34, TR-PL-25): as their
+ * next Access Token would carry them, their Groups now and the Permissions of their Permission group, complete.
+ */
+export interface PersonRunner {
+  /** Their address, in small letters, as it was asked. */
+  email: string;
+  /** Their fixed Google ID; null for a colleague who has not signed in yet. */
+  id: string | null;
+  /** Their name once they signed in; their address until then. */
+  name: string;
+  signedIn: boolean;
+  /** False once their account is no longer active, or they are switched off in Admin: then no Group and no Permission. */
+  active: boolean;
+  groups: string[];
+  permissions: Permissions;
+}
+
+/** Someone who joined or left a Group of Data Hub, from its log (FR-PL-30, DEC-PL-30). */
+export interface Movement {
+  group: string;
+  at: Date;
+  kind: 'joined' | 'left';
+  /** Who joined or left: their fixed Google ID and name once they signed in, else null and their address. */
+  person: { id: string | null; name: string };
+  /** Who added them or took them off; null for Data Hub itself. */
+  by: string | null;
+}
+
+/** How many Users came into Data Hub at their first sign-in on a day (UTC), and so into All Users. */
+export interface NewUsers {
+  day: string;
+  count: number;
+}
+
+/** The most movements told at once. */
+const MOVEMENTS_MAX = 500;
 
 /** Why a Refresh Token gives no new Access Token. */
 export type RefreshRefusal = 'unknown' | 'other-client' | 'ended' | 'expired' | 'used-just-now' | 'reused';
@@ -112,6 +177,149 @@ export function createStore(db: Kysely<IdentityDatabase>, now: () => Date = () =
     /** Keeps the Groups of a User as they went into their Access Token, at a sign-in or a renewal. */
     async saveGroups(googleId: string, list: string[]): Promise<void> {
       await db.updateTable('users').set({ groups: list }).where('googleId', '=', googleId).execute();
+    },
+
+    /**
+     * One User by their fixed Google ID, with the Groups and the Permissions their next Access Token would carry, for
+     * Test from one User (FR-PL-29, DEC-PL-35); undefined when Data Hub does not know them.
+     */
+    async testUser(googleId: string): Promise<TestUser | undefined> {
+      const row = await db
+        .selectFrom('users')
+        .innerJoin('permissionGroups', 'permissionGroups.id', 'users.permissionGroupId')
+        .select(['users.googleId', 'users.email', 'users.name', 'users.active', 'permissionGroups.permissions'])
+        .where('users.googleId', '=', googleId)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      if (!row.active) return { id: row.googleId, name: row.name, active: false, groups: [], permissions: [] };
+      const permissions = row.permissions as unknown as Record<string, { on?: unknown } | undefined>;
+      return {
+        id: row.googleId,
+        name: row.name,
+        active: true,
+        groups: await groups.groupsOf(row.email),
+        permissions: Object.keys(permissions)
+          .filter((key) => permissions[key]?.on === true)
+          .sort(),
+      };
+    },
+
+    /**
+     * The members of a Group as Runnable by works out what they get (FR-SR-84, TR-SR-64), by name; undefined for a Group
+     * that does not exist. A member whose account is no longer active, or who is switched off in Admin, runs nothing and
+     * is left out.
+     */
+    async groupRunners(groupId: string): Promise<{ id: string; name: string; members: GroupRunner[] } | undefined> {
+      const group = await db.selectFrom('groups').select(['id', 'name']).where('id', '=', groupId).where('deletedAt', 'is', null).executeTakeFirst();
+      if (!group) return undefined;
+      const rows = await db
+        .selectFrom('groupMembers as member')
+        .leftJoin('users', (join) => join.on(sql<SqlBool>`lower(users.email) = member.email`))
+        .leftJoin('permissionGroups', (join) =>
+          join.on(sql<SqlBool>`permission_groups.id = coalesce(users.permission_group_id, (select id from permission_groups where is_default limit 1))`),
+        )
+        .select([
+          'member.email',
+          'users.googleId',
+          'users.name',
+          'users.active',
+          'users.deactivatedAt',
+          'permissionGroups.permissions',
+          sql<string[]>`coalesce((select array_agg(other.group_id order by other.group_id) from group_members other
+            join groups on groups.id = other.group_id and groups.deleted_at is null where other.email = member.email), '{}')`.as('inGroups'),
+        ])
+        .where('member.groupId', '=', groupId)
+        .orderBy(sql`lower(coalesce(users.name, member.email))`)
+        .execute();
+      return {
+        id: group.id,
+        name: group.name,
+        members: rows
+          .filter((row) => row.active !== false && !row.deactivatedAt)
+          .map((row) => ({ id: row.googleId, name: row.name ?? row.email, groups: row.inGroups, permissions: completePermissions(row.permissions) })),
+      };
+    },
+
+    /**
+     * Colleagues by their address, for what a Group changes for them (FR-PL-34, TR-PL-25), in the order asked: one who
+     * has not signed in yet with the default Permission group, which they get at their first sign-in (FR-PL-04), and
+     * the Groups their address is in already; one whose account is no longer active, or who is switched off in Admin,
+     * with no Group and no Permission.
+     */
+    async peopleRunners(emails: readonly string[]): Promise<PersonRunner[]> {
+      const asked = [...new Set(emails.map((email) => email.trim().toLowerCase()).filter((email) => email.length > 0))];
+      if (asked.length === 0) return [];
+      const [users, memberships, fallback] = await Promise.all([
+        db
+          .selectFrom('users')
+          .leftJoin('permissionGroups', 'permissionGroups.id', 'users.permissionGroupId')
+          .select(['users.googleId', 'users.email', 'users.name', 'users.active', 'users.deactivatedAt', 'permissionGroups.permissions'])
+          .where(sql<string>`lower(users.email)`, 'in', asked)
+          .execute(),
+        db
+          .selectFrom('groupMembers')
+          .innerJoin('groups', 'groups.id', 'groupMembers.groupId')
+          .select(['groupMembers.email', 'groupMembers.groupId'])
+          .where('groupMembers.email', 'in', asked)
+          .where('groups.deletedAt', 'is', null)
+          .orderBy('groupMembers.groupId')
+          .execute(),
+        db.selectFrom('permissionGroups').select('permissions').where('isDefault', '=', true).executeTakeFirst(),
+      ]);
+      return asked.map((email) => {
+        const user = users.find((one) => one.email.toLowerCase() === email);
+        if (user && (!user.active || user.deactivatedAt)) {
+          return { email, id: user.googleId, name: user.name, signedIn: true, active: false, groups: [], permissions: completePermissions({}) };
+        }
+        return {
+          email,
+          id: user?.googleId ?? null,
+          name: user?.name ?? email,
+          signedIn: user !== undefined,
+          active: true,
+          groups: memberships.filter((one) => one.email === email).map((one) => one.groupId),
+          permissions: completePermissions(user ? user.permissions : fallback?.permissions),
+        };
+      });
+    },
+
+    /**
+     * Who joined or left the Groups asked since a moment, newest first, from the log of each Group (FR-PL-30); and, for
+     * All Users, how many Users came in per day at their first sign-in, counted and never named.
+     */
+    async movements(asked: { groups: string[]; since: Date; allUsers: boolean }): Promise<{ movements: Movement[]; newUsers: NewUsers[] }> {
+      const rows =
+        asked.groups.length === 0
+          ? []
+          : await db
+              .selectFrom('groupLog')
+              .leftJoin('users', (join) => join.on(sql<SqlBool>`lower(users.email) = group_log.detail ->> 'email'`))
+              .select(['groupLog.groupId', 'groupLog.at', 'groupLog.kind', 'groupLog.byName', sql<string>`group_log.detail ->> 'email'`.as('email'), 'users.googleId', 'users.name'])
+              .where('groupLog.groupId', 'in', asked.groups)
+              .where('groupLog.kind', 'in', ['added', 'removed'])
+              .where('groupLog.at', '>=', asked.since)
+              .orderBy('groupLog.at', 'desc')
+              .limit(MOVEMENTS_MAX)
+              .execute();
+      const newUsers = asked.allUsers
+        ? await db
+            .selectFrom('users')
+            .select([sql<string>`to_char(created_at at time zone 'UTC', 'YYYY-MM-DD')`.as('day'), sql<string>`count(*)`.as('count')])
+            .where('createdAt', '>=', asked.since)
+            .groupBy(sql`1`)
+            .orderBy(sql`1`, 'desc')
+            .execute()
+        : [];
+      return {
+        movements: rows.map((row) => ({
+          group: row.groupId,
+          at: row.at,
+          kind: row.kind === 'added' ? 'joined' : 'left',
+          person: row.googleId ? { id: row.googleId, name: row.name ?? row.email } : { id: null, name: row.email },
+          by: row.byName,
+        })),
+        newUsers: newUsers.map((row) => ({ day: row.day, count: Number(row.count) })),
+      };
     },
 
     /** The directory said the account is no longer active (DEC-UM-12): nobody reaches them through a Group any more. */

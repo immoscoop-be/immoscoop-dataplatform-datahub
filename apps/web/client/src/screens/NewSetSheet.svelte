@@ -77,11 +77,14 @@
     picks = on ? [...picks, id] : picks.filter((picked) => picked !== id);
   }
 
+  /** Whether the SQL names a table as a word of its own: a Source CTE by its name. */
+  const namesWord = (text: string, name: string) => text.split(/[^\w.]+/).includes(name);
   /** A Resource the SQL already names, such as one picked among the suggestions, needs no CTE of its own. */
   const inSql = (id: string) => {
     const key = choices.find((choice) => choice.id === id)?.key ?? '';
-    const text = sql.toLowerCase();
-    return key !== '' && (text.includes(key) || text.includes(key.split('.').slice(1).join('.')));
+    const text = sql.toLowerCase().replace(/`/g, '');
+    // By its Key, or by the name its Source CTE gets (FR-SR-79).
+    return key !== '' && (text.includes(key) || text.includes(key.split('.').slice(1).join('.')) || (!!query.sources && namesWord(text, key.split('.').at(-1) ?? key)));
   };
   // The CTEs that come at the start of the SQL, once the ticks pause (DEC-UX-225).
   let added = $state<{ sql: string; ctes: string[] } | null>(null);
@@ -104,8 +107,10 @@
   /** The table of the removed Resource, if the SQL still names it: in the new query, an error. */
   const stillRead = $derived.by(() => {
     if (!removed?.visible) return null;
-    // The Key is in lower case; the SQL names the table in its own case.
+    // The Key is in lower case; the SQL names the table in its own case, or reads its Source CTE by name (FR-SR-79).
     const text = sql.toLowerCase();
+    const source = query.sources?.find((one) => one.resource === removed.id)?.name;
+    if (source && namesWord(text.replace(/`/g, ''), source.toLowerCase())) return source;
     const short = removed.key.split('.').slice(1).join('.');
     return text.includes(removed.key) || text.includes(short) ? (removed.key.split('.').at(-1) ?? removed.key) : null;
   });

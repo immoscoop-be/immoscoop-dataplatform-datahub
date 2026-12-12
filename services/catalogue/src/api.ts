@@ -7,7 +7,13 @@ import { isJourneyStep, type JourneyStepId } from '@datahub/contracts/journey';
 import { MODEL_TYPES, type ModelType, TYPE_ROLES } from '@datahub/contracts/model-types';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { type Collection, type CollectionChanges, type Collections, type FolderOutcome, type Movable, NameTaken, NotEmpty, type Viewer } from './collections.js';
-import { type Group, type Identity, IdentityUnavailable } from './identity.js';
+import { type Group, type GroupOf, type GroupRunners, type Identity, IdentityUnavailable, type Movements, type PeopleRunners, type TestUsers } from './identity.js';
+import { clearanceRoutes } from './clearance-api.js';
+import { groupClearanceRoutes } from './group-clearance-api.js';
+import { sourceRoutes } from './source-api.js';
+import { type Clearances, runnerOf } from './clearances.js';
+import { forCleared } from './cleared.js';
+import type { Sources } from './sources.js';
 import { learningRoutes } from './learning-api.js';
 import type { Learning } from './learning.js';
 import { messageRoutes } from './message-api.js';
@@ -65,6 +71,20 @@ export interface ApiOptions {
   query?: QueryService;
   /** How long a read waits for the types its fields lack from BigQuery, in milliseconds; 12 seconds when not given. */
   typesWait?: number;
+  /** Clearance: who sees what of a Collection (FR-PL-18 to FR-PL-32, TR-PL-14); absent, its routes are not there. */
+  clearances?: Clearances;
+  /** Who a User of Test is, from identity (DEC-PL-35); absent, Test runs only from Groups and applications. */
+  testUsers?: TestUsers;
+  /** Who joined or left Groups, from identity (FR-PL-30); absent, Movements is not there. */
+  movements?: Movements;
+  /** The members of a Group with their Groups and Permissions, from identity (FR-SR-84); absent, Runnable by is not there. */
+  groupRunners?: GroupRunners;
+  /** How the User stands to a Group, from identity (FR-PL-34); absent, What members get is not there. */
+  groupOf?: GroupOf;
+  /** Colleagues by address with their Groups and Permissions, from identity (FR-PL-34); absent, what a Group changes for them is not there. */
+  peopleRunners?: PeopleRunners;
+  /** What query writes a Source CTE from, besides the Sight (TR-SR-56); absent, with clearances, its route is not there. */
+  sources?: Sources;
 }
 
 /** The fields a request may send for a Collection. */
@@ -296,6 +316,13 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
     if (!current.canManage) {
       return reply.code(403).send(forbidden('collections.manage', 'You may not change this Collection.'));
+    }
+    // Once Clearance started, its Clearances say whether it is public: a Clearance held by All Users (DEC-PL-14).
+    if (fields.visibility !== undefined && fields.visibility !== current.visibility && current.clearanceStartedAt !== null) {
+      return reply.code(409).send({
+        error: 'clearance_started',
+        message: 'Clearance started for this Collection: its Clearances say who sees it. It is public while a Clearance is held by All Users; change that on Who sees.',
+      });
     }
     const { ownerUnit, ...rest } = fields;
     const changes: CollectionChanges = { ...rest };
@@ -611,11 +638,15 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
    * withdrawn. Anyone else gets 404, as for one that does not exist.
    */
   async function seenResource(request: FastifyRequest, id: string): Promise<Seen | undefined> {
+    return seenBy(viewer(request), id);
+  }
+
+  /** seenResource for any Viewer, such as a member of a Group for Runnable by (FR-SR-84). */
+  async function seenBy(who: Viewer, id: string): Promise<Seen | undefined> {
     const resource = await resources.get(id);
     if (!resource) {
       return undefined;
     }
-    const who = viewer(request);
     const collection = resource.collectionId ? await collections.get(resource.collectionId, who) : undefined;
     const sees = seesAll(who) || (collection !== undefined && (collection.owned || (resource.published && !resource.withdrawn)));
     return sees ? { resource, collection } : undefined;
@@ -724,9 +755,21 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
     const who = viewer(request);
     const collection = detail.collectionId === found.resource.collectionId ? found.collection : detail.collectionId ? await collections.get(detail.collectionId, who) : undefined;
-    // Every other User reads it without its Hidden Fields (FR-RC-56).
-    const seen = seesHidden(who, collection) ? detail : forColleague(detail);
+    // Every other User reads it without its Hidden Fields (FR-RC-56), and once Clearance started for its Collection, with
+    // only the fields their Clearances give them, each in its form (FR-PL-33).
+    const seen = seesHidden(who, collection) ? detail : await clearedFor(who, forColleague(detail));
     return { resource: { ...seen, ...abilities(who, collection, detail.published) } };
+  }
+
+  /**
+   * A Resource as a colleague reads it once Clearance started for its Collection (FR-PL-33, TR-PL-22): its fields as the
+   * one function of Clearance gives them to that colleague (DEC-PL-24); before, as it is.
+   */
+  async function clearedFor(who: Viewer, detail: ResourceDetail): Promise<ResourceDetail> {
+    if (!options.clearances || !detail.collectionId) return detail;
+    const sight = await options.clearances.sight(detail.id, runnerOf(who));
+    if (!sight) return detail;
+    return forCleared(detail, sight, options.sources ? await options.sources.looks(detail.collectionId) : []);
   }
 
   app.get<{ Params: { id: string } }>('/resources/:id', async (request, reply) => {
@@ -817,6 +860,42 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const ownerUnit = found.collection.ownerUnit.id;
     return editOutcome(request, reply, found, await resources.edit(found.resource.id, changes, who, (key) => describes(who, ownerUnit, CARD_ATTRIBUTES[key])));
   });
+
+  // Who sees what of a Collection: its Clearances, Classifications and the labels of its fields (FR-PL-25 to FR-PL-32).
+  if (options.clearances) {
+    await clearanceRoutes(app, {
+      clearances: options.clearances,
+      collections,
+      viewer,
+      ...(options.testUsers ? { testUsers: options.testUsers } : {}),
+      ...(options.movements ? { movements: options.movements } : {}),
+    });
+    // What the members of a Group get through it, for whoever is in it or manages it (FR-PL-34, TR-PL-25).
+    if (options.groupOf) {
+      await groupClearanceRoutes(app, {
+        clearances: options.clearances,
+        collections,
+        viewer,
+        groupOf: options.groupOf,
+        ...(options.peopleRunners ? { peopleRunners: options.peopleRunners } : {}),
+      });
+    }
+    // What query writes the Source CTE of a Resource from, for the User who runs (FR-SR-79, DEC-SR-56).
+    if (options.sources) {
+      await sourceRoutes(app, {
+        clearances: options.clearances,
+        sources: options.sources,
+        viewer,
+        seenResource,
+        seesHidden,
+        detail: async (request, id) => typed(request, await resources.detail(id)),
+        seenBy,
+        fieldsOf: (id) => resources.detail(id),
+        queryCallers: lensCallers,
+        ...(options.groupRunners ? { groupRunners: options.groupRunners } : {}),
+      });
+    }
+  }
 
   // The Notes of a Resource, read by whoever sees it and written by its Owner Unit and the Data Team (DEC-RC-41).
   await noteRoutes(app, {

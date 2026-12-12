@@ -1,6 +1,5 @@
 <script lang="ts">
   import { NO_PASSWORD_MANAGER } from '@datahub/ui/foundations/fields.js';
-  import Breadcrumb from '@datahub/ui/components/Breadcrumb.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
@@ -13,6 +12,7 @@
   import { Refused } from '../lib/api.js';
   import type { DbtJob, DbtProject, Delivery, DeliveryReason, JobKind, NotChoosable, Registry, SetStatus, SourceJobTile } from '../lib/registry.js';
   import { command, useScreenCommands } from '../lib/commands.svelte.js';
+  import SecondaryPage from '../templates/SecondaryPage.svelte';
 
   /**
    * Webhooks, the first tool of Admin (FR-AR-18, FR-AR-19, DEC-UX-130): per dbt project Data Hub follows its
@@ -243,302 +243,295 @@
   useScreenCommands(() => (tiles !== null ? { group: 'Webhooks', rows: [command('webhooks:follow', 'plus', t('admin.webhooks.follow'), () => void startFollowing(), { words: t('quick.webhooks.follow.words') })] } : null));
 </script>
 
-<Breadcrumb steps={[{ label: 'Admin' }]} />
-<div class="head">
-  <div class="what">
-    <h1 class="page-title">Webhooks</h1>
-    <p class="meta lead">{t('admin.webhooks.lead')}</p>
-  </div>
-  <Chip><Icon name="cloud-fill" />Data Hub {environment}</Chip>
-</div>
+<SecondaryPage icon="webhooks-logo" steps={[{ label: 'Admin' }]} title="Webhooks">
+  {#snippet lead()}{t('admin.webhooks.lead')}{/snippet}
+  {#snippet chips()}<Chip><Icon name="cloud-fill" />Data Hub {environment}</Chip>{/snippet}
 
-<div class="section-head"><h2>Source Jobs</h2>{#if tiles !== null}<Button variant="outline" onclick={startFollowing}><Icon name="plus" />{t('admin.webhooks.follow')}</Button>{/if}</div>
-<p class="meta explain">{t('admin.webhooks.sourceJobs', { environment })}</p>
-{#if tiles === null}
-  <p class="meta">{t('admin.webhooks.unavailable')}</p>
-{:else if tiles && tiles.length === 0}
-  <p class="meta explain">{t('admin.webhooks.none', { environment })}</p>
-{:else if tiles}
-  <div class="jobs">
-    {#each tiles as tile (tile.projectId)}
-      {#if stopping === tile.projectId}
-        <section class="card job" aria-label={t('admin.webhooks.stop.title', { project: tile.projectName ?? tile.projectId })}>
+  <div class="section-head"><h2>Source Jobs</h2>{#if tiles !== null}<Button variant="outline" onclick={startFollowing}><Icon name="plus" />{t('admin.webhooks.follow')}</Button>{/if}</div>
+  <p class="meta explain">{t('admin.webhooks.sourceJobs', { environment })}</p>
+  {#if tiles === null}
+    <p class="meta">{t('admin.webhooks.unavailable')}</p>
+  {:else if tiles && tiles.length === 0}
+    <p class="meta explain">{t('admin.webhooks.none', { environment })}</p>
+  {:else if tiles}
+    <div class="jobs">
+      {#each tiles as tile (tile.projectId)}
+        {#if stopping === tile.projectId}
+          <section class="card job" aria-label={t('admin.webhooks.stop.title', { project: tile.projectName ?? tile.projectId })}>
+            <div class="label">{tile.projectName ?? 'dbt project'} <span class="mono">· {tile.projectId}</span></div>
+            <div class="stop-row">
+              <span class="sign"><Icon name="warning-fill" /></span>
+              <span><b>{t('admin.webhooks.stop.title', { project: tile.projectName ?? tile.projectId })}</b> {t('admin.webhooks.stop.text', { environment })}</span>
+            </div>
+            <div class="foot">
+              <span class="meta warn" role={stopProblem ? 'alert' : undefined}>{stopProblem}</span>
+              <span class="buttons">
+                <Button variant="outline" onclick={() => (stopping = undefined)}>{t('admin.cancel')}</Button>
+                <Button variant="danger" disabled={stopBusy} onclick={() => stop(tile)}>{t('admin.webhooks.stop')}</Button>
+              </span>
+            </div>
+          </section>
+        {:else}
+        <section class="card job" aria-label={tile.projectName ?? tile.projectId}>
           <div class="label">{tile.projectName ?? 'dbt project'} <span class="mono">· {tile.projectId}</span></div>
-          <div class="stop-row">
-            <span class="sign"><Icon name="warning-fill" /></span>
-            <span><b>{t('admin.webhooks.stop.title', { project: tile.projectName ?? tile.projectId })}</b> {t('admin.webhooks.stop.text', { environment })}</span>
+          <div class="name"><span class="title">{tile.job.name ?? t('admin.webhooks.job', { id: tile.job.id })}</span><span class="mono id">{tile.job.id}</span></div>
+          {#if tile.dbtCloud}
+            <div class="tags">
+              {#if tile.job.kind}<span class="tag">{t(JOB_KIND[tile.job.kind])}</span>{/if}
+              {#if tile.job.environmentName}<span class="tag">{tile.job.environmentName}</span>{/if}
+              {#if tile.job.generatesDocs !== null}<span class="tag" class:warn={!tile.job.generatesDocs}>{t(tile.job.generatesDocs ? 'admin.webhooks.docs' : 'admin.webhooks.noDocs')}</span>{/if}
+            </div>
+          {:else}
+            <p class="meta">{t('admin.webhooks.dbtCloudDown')}</p>
+          {/if}
+          <div class="last">
+            {#if tile.lastSet}
+              {t('admin.webhooks.lastSet', { run: tile.lastSet.runId, when: when(tile.lastSet.receivedAt), status: t(SET_TEXT[tile.lastSet.status]) })}
+            {:else}
+              {t('admin.webhooks.noSet')}
+            {/if}
           </div>
           <div class="foot">
-            <span class="meta warn" role={stopProblem ? 'alert' : undefined}>{stopProblem}</span>
+            <span class="meta">{tile.setBy && tile.setAt ? t('admin.webhooks.setBy', { name: tile.setBy, when: when(tile.setAt) }) : t('admin.webhooks.fromConfig', { environment })}</span>
             <span class="buttons">
-              <Button variant="outline" onclick={() => (stopping = undefined)}>{t('admin.cancel')}</Button>
-              <Button variant="danger" disabled={stopBusy} onclick={() => stop(tile)}>{t('admin.webhooks.stop')}</Button>
+              <Button variant="quiet" onclick={() => ([stopping, stopProblem] = [tile.projectId, ''])}>{t('admin.webhooks.stop')}</Button>
+              <Button variant="outline" onclick={() => pick(tile)}>{t('admin.webhooks.change')}</Button>
             </span>
           </div>
         </section>
-      {:else}
-      <section class="card job" aria-label={tile.projectName ?? tile.projectId}>
-        <div class="label">{tile.projectName ?? 'dbt project'} <span class="mono">· {tile.projectId}</span></div>
-        <div class="name"><span class="title">{tile.job.name ?? t('admin.webhooks.job', { id: tile.job.id })}</span><span class="mono id">{tile.job.id}</span></div>
-        {#if tile.dbtCloud}
-          <div class="tags">
-            {#if tile.job.kind}<span class="tag">{t(JOB_KIND[tile.job.kind])}</span>{/if}
-            {#if tile.job.environmentName}<span class="tag">{tile.job.environmentName}</span>{/if}
-            {#if tile.job.generatesDocs !== null}<span class="tag" class:warn={!tile.job.generatesDocs}>{t(tile.job.generatesDocs ? 'admin.webhooks.docs' : 'admin.webhooks.noDocs')}</span>{/if}
-          </div>
-        {:else}
-          <p class="meta">{t('admin.webhooks.dbtCloudDown')}</p>
         {/if}
-        <div class="last">
-          {#if tile.lastSet}
-            {t('admin.webhooks.lastSet', { run: tile.lastSet.runId, when: when(tile.lastSet.receivedAt), status: t(SET_TEXT[tile.lastSet.status]) })}
-          {:else}
-            {t('admin.webhooks.noSet')}
-          {/if}
-        </div>
-        <div class="foot">
-          <span class="meta">{tile.setBy && tile.setAt ? t('admin.webhooks.setBy', { name: tile.setBy, when: when(tile.setAt) }) : t('admin.webhooks.fromConfig', { environment })}</span>
-          <span class="buttons">
-            <Button variant="quiet" onclick={() => ([stopping, stopProblem] = [tile.projectId, ''])}>{t('admin.webhooks.stop')}</Button>
-            <Button variant="outline" onclick={() => pick(tile)}>{t('admin.webhooks.change')}</Button>
-          </span>
-        </div>
-      </section>
-      {/if}
-    {/each}
-  </div>
-  {#if webhookUrl}
-    <div class="card hook">
-      <Icon name="webhooks-logo" />
-      <span>{t('admin.webhooks.hook', { environment, count: tiles.length })}</span>
-      <span class="mono url">{webhookUrl}</span>
-      <CopyButton text={webhookUrl} label={t('admin.webhooks.copy')} />
-    </div>
-  {/if}
-{:else}
-  <Loading />
-{/if}
-
-<div class="section-head"><h2>{t('admin.deliveries')}</h2><span class="meta">{t('admin.deliveries.days')}</span></div>
-{#if deliveries === null}
-  <p class="meta">{t('admin.webhooks.unavailable')}</p>
-{:else if deliveries && deliveries.length === 0}
-  <section class="card empty">
-    <Icon name="webhooks-logo" />
-    <p class="none">{t('admin.deliveries.none')}</p>
-    <p class="meta">{t('admin.deliveries.noneHint', { environment })}</p>
-  </section>
-{:else if deliveries}
-  <div class="centre">
-    <section class="card list" aria-label={t('admin.deliveries')}>
-      <div class="chips">
-        <Segmented
-          options={[
-            { value: 'all', label: `${t('admin.deliveries.all')} ${deliveries.length}` },
-            { value: 'recorded', label: `${t('admin.deliveries.recorded')} ${count('recorded')}` },
-            { value: 'ignored', label: `${t('admin.deliveries.ignored')} ${count('ignored')}` },
-            { value: 'refused', label: `${t('admin.deliveries.refused')} ${count('refused')}` },
-            { value: 'failed', label: `${t('admin.deliveries.failedShort')} ${count('failed')}` },
-          ]}
-          bind:value={shown}
-          label={t('admin.deliveries.what')}
-          surface="sub"
-        />
-      </div>
-      {#each listed as delivery (delivery.id)}
-        {@const kind = kindOf(delivery)}
-        <button type="button" class="item" class:on={opened?.id === delivery.id} aria-pressed={opened?.id === delivery.id} onclick={() => (openedId = delivery.id)}>
-          <span class="row"><span class="kind" class:signal={kind === 'refused' || kind === 'failed'}>{t(KIND_TEXT[kind])}</span><span class="meta when">{when(delivery.receivedAt)}</span></span>
-          <span class="row who">
-            {#if delivery.outcome === 'refused'}
-              <b>{t('admin.deliveries.unknown')}</b>
-            {:else if delivery.reason === 'notARun'}
-              <b>{t('admin.deliveries.test')}</b>
-            {:else}
-              <b>{delivery.jobName ?? t('admin.webhooks.job', { id: delivery.jobId ?? '?' })}</b>{#if delivery.jobId}<span class="mono id">{delivery.jobId}</span>{/if}
-            {/if}
-          </span>
-          <span class="excerpt">{excerpt(delivery)}</span>
-        </button>
-      {:else}
-        <p class="meta empty-list">{t('admin.deliveries.noneShown')}</p>
       {/each}
-    </section>
-
-    {#if opened}
-      {@const kind = kindOf(opened)}
-      <section class="card detail" aria-label={t('admin.deliveries.opened')}>
-        <div class="detail-head">
-          <h2>{t(KIND_TEXT[kind])}</h2>
-          <div class="meta">{exactly(opened.receivedAt)}</div>
-        </div>
-        {#if opened.outcome === 'refused'}
-          <div class="why attention"><b>{t('admin.why.signature', { environment })}</b> {t('admin.why.signatureMore')}</div>
-          <div class="label">{t('admin.todo')}</div>
-          <p class="text">{t('admin.todo.signature')}</p>
-        {:else}
-          <dl class="facts">
-            {#if opened.reason !== 'notARun'}
-              <dt>{t('admin.fact.job')}</dt>
-              <dd>{opened.jobName ?? '—'} <span class="mono id">{opened.jobId ?? ''}</span>{opened.sourceJob ? `, ${t('admin.fact.isSourceJob')}` : ''}</dd>
-              <dt>{t('admin.fact.project')}</dt>
-              <dd>{projectOf(opened.projectId)} <span class="mono id">{opened.projectId ?? ''}</span></dd>
-              {#if opened.environmentName}<dt>{t('admin.fact.environment')}</dt><dd>{opened.environmentName}</dd>{/if}
-              <dt>{t('admin.fact.run')}</dt>
-              <dd><span class="mono">{opened.runId ?? '—'}</span>{opened.runStatus ? ` · ${opened.runStatus}` : ''}</dd>
-            {/if}
-            <dt>{t('admin.fact.event')}</dt>
-            <dd><span class="mono">{opened.eventType ?? '—'}</span>{#if opened.accountId}{` · ${t('admin.fact.account')} `}<span class="mono">{opened.accountId}</span>{/if}{` · ${t('admin.fact.signed')}`}</dd>
-          </dl>
-          {#if opened.outcome === 'recorded'}
-            <div class="label">{t('admin.did')}</div>
-            <ol class="steps">
-              <li><span>{t('admin.did.recorded')}</span><span class="meta">{when(opened.receivedAt)}</span></li>
-              {#if opened.set?.status === 'processed'}
-                <li><span>{t('admin.did.processed')}</span>{#if opened.set.processedAt}<span class="meta">{when(opened.set.processedAt)}</span>{/if}</li>
-                <li><span>{t(opened.set.current ? 'admin.did.current' : 'admin.did.notCurrent', { project: projectOf(opened.projectId) })}</span></li>
-              {:else if opened.set?.status === 'failed'}
-                <li class="fail"><span>{t('admin.did.failed', { error: opened.set.error ?? '' })}</span></li>
-                <li class="kept"><span>{t('admin.did.kept', { project: projectOf(opened.projectId) })}</span></li>
-              {:else}
-                <li><span>{t(opened.set?.status === 'processing' ? 'admin.did.processing' : 'admin.did.pending')}</span></li>
-              {/if}
-            </ol>
-            {#if (kind === 'failed' || (opened.set?.status === 'processed' && opened.set.current)) && opened.runId}
-              {@const runId = opened.runId}
-              <!-- A failed run, or the current one, to read it with what Data Hub does now (FR-AR-14, DEC-UX-277). -->
-              {#if kind === 'failed'}
-                <div class="why attention">{t('admin.todo.failed')}</div>
-              {:else}
-                <p class="text">{t('admin.todo.current', { project: projectOf(opened.projectId) })}</p>
-              {/if}
-              <div class="actions">
-                <Button variant="outline" disabled={again?.runId === runId && again.state === 'busy'} onclick={() => processAgain(runId)}><Icon name="arrows-clockwise" />{t('admin.again')}</Button>
-                {#if again?.runId === runId && again.state === 'queued'}<span class="meta">{t('admin.again.queued')}</span>{/if}
-                {#if again?.runId === runId && again.state === 'failed'}<span class="meta warn">{t('admin.again.failed')}</span>{/if}
-              </div>
-            {/if}
-          {:else if opened.reason}
-            <div class="why"><b>{t(WHY[opened.reason], { environment, status: opened.runStatus ?? '' })}</b></div>
-            <div class="label">{t('admin.todo')}</div>
-            <p class="text">{t(TODO[opened.reason], { environment })}</p>
-          {/if}
-        {/if}
-      </section>
+    </div>
+    {#if webhookUrl}
+      <div class="card hook">
+        <Icon name="webhooks-logo" />
+        <span>{t('admin.webhooks.hook', { environment, count: tiles.length })}</span>
+        <span class="mono url">{webhookUrl}</span>
+        <CopyButton text={webhookUrl} label={t('admin.webhooks.copy')} />
+      </div>
     {/if}
-  </div>
-{:else}
-  <Loading />
-{/if}
+  {:else}
+    <Loading />
+  {/if}
 
-{#if picking}
-  {@const tile = picking}
-  <Sheet title={t('admin.webhooks.pick.title', { project: tile.projectName ?? tile.projectId })} onclose={() => (picking = undefined)}>
-    {#snippet top()}<div class="meta">Webhooks · Data Hub {environment}</div>{/snippet}
-    <p class="meta sheet-lead">{t('admin.webhooks.pick.lead', { project: tile.projectName ?? tile.projectId, id: tile.projectId, environment })}</p>
-    {#if offered === undefined}
-      <p class="meta">{t('admin.webhooks.pick.reading')} <Loading inline /></p>
-    {:else if offered === null}
-      <p class="meta">{t('admin.webhooks.dbtCloudDown')}</p>
-    {:else}
-      <input {...NO_PASSWORD_MANAGER} class="search" type="search" bind:value={search} placeholder={t('admin.webhooks.pick.search')} aria-label={t('admin.webhooks.pick.search')} />
-      <div class="options" role="radiogroup" aria-label={t('admin.webhooks.pick.jobs')}>
-        {#each groups as group (group.name)}
-          <div class="group">{group.name}</div>
-          {#each group.jobs as job (job.id)}
-            <label class="option" class:off={job.notChoosable !== null}>
-              <input type="radio" name="job" value={job.id} bind:group={choice} disabled={job.notChoosable !== null} />
-              <span class="option-text">
-                <span class="name"><span class="title">{job.name}</span><span class="mono id">{job.id}</span></span>
-                <span class="tags">
-                  <span class="tag">{t(JOB_KIND[job.kind])}</span>
-                  {#if job.generatesDocs}<span class="tag">{t('admin.webhooks.docs')}</span>{/if}
-                  {#if job.notChoosable}
-                    <span class="meta">{t(NOT_CHOOSABLE[job.notChoosable])}</span>
-                  {:else if job.lastRun?.at}
-                    <span class="meta">{t('admin.webhooks.lastRun', { when: when(job.lastRun.at), status: job.lastRun.status ?? '' })}</span>
-                  {/if}
+  <div class="section-head"><h2>{t('admin.deliveries')}</h2><span class="meta">{t('admin.deliveries.days')}</span></div>
+  {#if deliveries === null}
+    <p class="meta">{t('admin.webhooks.unavailable')}</p>
+  {:else if deliveries && deliveries.length === 0}
+    <section class="card empty">
+      <Icon name="webhooks-logo" />
+      <p class="none">{t('admin.deliveries.none')}</p>
+      <p class="meta">{t('admin.deliveries.noneHint', { environment })}</p>
+    </section>
+  {:else if deliveries}
+    <div class="centre">
+      <section class="card list" aria-label={t('admin.deliveries')}>
+        <div class="chips">
+          <Segmented
+            options={[
+              { value: 'all', label: `${t('admin.deliveries.all')} ${deliveries.length}` },
+              { value: 'recorded', label: `${t('admin.deliveries.recorded')} ${count('recorded')}` },
+              { value: 'ignored', label: `${t('admin.deliveries.ignored')} ${count('ignored')}` },
+              { value: 'refused', label: `${t('admin.deliveries.refused')} ${count('refused')}` },
+              { value: 'failed', label: `${t('admin.deliveries.failedShort')} ${count('failed')}` },
+            ]}
+            bind:value={shown}
+            label={t('admin.deliveries.what')}
+            surface="sub"
+          />
+        </div>
+        {#each listed as delivery (delivery.id)}
+          {@const kind = kindOf(delivery)}
+          <button type="button" class="item" class:on={opened?.id === delivery.id} aria-pressed={opened?.id === delivery.id} onclick={() => (openedId = delivery.id)}>
+            <span class="row"><span class="kind" class:signal={kind === 'refused' || kind === 'failed'}>{t(KIND_TEXT[kind])}</span><span class="meta when">{when(delivery.receivedAt)}</span></span>
+            <span class="row who">
+              {#if delivery.outcome === 'refused'}
+                <b>{t('admin.deliveries.unknown')}</b>
+              {:else if delivery.reason === 'notARun'}
+                <b>{t('admin.deliveries.test')}</b>
+              {:else}
+                <b>{delivery.jobName ?? t('admin.webhooks.job', { id: delivery.jobId ?? '?' })}</b>{#if delivery.jobId}<span class="mono id">{delivery.jobId}</span>{/if}
+              {/if}
+            </span>
+            <span class="excerpt">{excerpt(delivery)}</span>
+          </button>
+        {:else}
+          <p class="meta empty-list">{t('admin.deliveries.noneShown')}</p>
+        {/each}
+      </section>
+
+      {#if opened}
+        {@const kind = kindOf(opened)}
+        <section class="card detail" aria-label={t('admin.deliveries.opened')}>
+          <div class="detail-head">
+            <h2>{t(KIND_TEXT[kind])}</h2>
+            <div class="meta">{exactly(opened.receivedAt)}</div>
+          </div>
+          {#if opened.outcome === 'refused'}
+            <div class="why attention"><b>{t('admin.why.signature', { environment })}</b> {t('admin.why.signatureMore')}</div>
+            <div class="label">{t('admin.todo')}</div>
+            <p class="text">{t('admin.todo.signature')}</p>
+          {:else}
+            <dl class="facts">
+              {#if opened.reason !== 'notARun'}
+                <dt>{t('admin.fact.job')}</dt>
+                <dd>{opened.jobName ?? '—'} <span class="mono id">{opened.jobId ?? ''}</span>{opened.sourceJob ? `, ${t('admin.fact.isSourceJob')}` : ''}</dd>
+                <dt>{t('admin.fact.project')}</dt>
+                <dd>{projectOf(opened.projectId)} <span class="mono id">{opened.projectId ?? ''}</span></dd>
+                {#if opened.environmentName}<dt>{t('admin.fact.environment')}</dt><dd>{opened.environmentName}</dd>{/if}
+                <dt>{t('admin.fact.run')}</dt>
+                <dd><span class="mono">{opened.runId ?? '—'}</span>{opened.runStatus ? ` · ${opened.runStatus}` : ''}</dd>
+              {/if}
+              <dt>{t('admin.fact.event')}</dt>
+              <dd><span class="mono">{opened.eventType ?? '—'}</span>{#if opened.accountId}{` · ${t('admin.fact.account')} `}<span class="mono">{opened.accountId}</span>{/if}{` · ${t('admin.fact.signed')}`}</dd>
+            </dl>
+            {#if opened.outcome === 'recorded'}
+              <div class="label">{t('admin.did')}</div>
+              <ol class="steps">
+                <li><span>{t('admin.did.recorded')}</span><span class="meta">{when(opened.receivedAt)}</span></li>
+                {#if opened.set?.status === 'processed'}
+                  <li><span>{t('admin.did.processed')}</span>{#if opened.set.processedAt}<span class="meta">{when(opened.set.processedAt)}</span>{/if}</li>
+                  <li><span>{t(opened.set.current ? 'admin.did.current' : 'admin.did.notCurrent', { project: projectOf(opened.projectId) })}</span></li>
+                {:else if opened.set?.status === 'failed'}
+                  <li class="fail"><span>{t('admin.did.failed', { error: opened.set.error ?? '' })}</span></li>
+                  <li class="kept"><span>{t('admin.did.kept', { project: projectOf(opened.projectId) })}</span></li>
+                {:else}
+                  <li><span>{t(opened.set?.status === 'processing' ? 'admin.did.processing' : 'admin.did.pending')}</span></li>
+                {/if}
+              </ol>
+              {#if (kind === 'failed' || (opened.set?.status === 'processed' && opened.set.current)) && opened.runId}
+                {@const runId = opened.runId}
+                <!-- A failed run, or the current one, to read it with what Data Hub does now (FR-AR-14, DEC-UX-277). -->
+                {#if kind === 'failed'}
+                  <div class="why attention">{t('admin.todo.failed')}</div>
+                {:else}
+                  <p class="text">{t('admin.todo.current', { project: projectOf(opened.projectId) })}</p>
+                {/if}
+                <div class="actions">
+                  <Button variant="outline" disabled={again?.runId === runId && again.state === 'busy'} onclick={() => processAgain(runId)}><Icon name="arrows-clockwise" />{t('admin.again')}</Button>
+                  {#if again?.runId === runId && again.state === 'queued'}<span class="meta">{t('admin.again.queued')}</span>{/if}
+                  {#if again?.runId === runId && again.state === 'failed'}<span class="meta warn">{t('admin.again.failed')}</span>{/if}
+                </div>
+              {/if}
+            {:else if opened.reason}
+              <div class="why"><b>{t(WHY[opened.reason], { environment, status: opened.runStatus ?? '' })}</b></div>
+              <div class="label">{t('admin.todo')}</div>
+              <p class="text">{t(TODO[opened.reason], { environment })}</p>
+            {/if}
+          {/if}
+        </section>
+      {/if}
+    </div>
+  {:else}
+    <Loading />
+  {/if}
+
+  {#if picking}
+    {@const tile = picking}
+    <Sheet title={t('admin.webhooks.pick.title', { project: tile.projectName ?? tile.projectId })} onclose={() => (picking = undefined)}>
+      {#snippet top()}<div class="meta">Webhooks · Data Hub {environment}</div>{/snippet}
+      <p class="meta sheet-lead">{t('admin.webhooks.pick.lead', { project: tile.projectName ?? tile.projectId, id: tile.projectId, environment })}</p>
+      {#if offered === undefined}
+        <p class="meta">{t('admin.webhooks.pick.reading')} <Loading inline /></p>
+      {:else if offered === null}
+        <p class="meta">{t('admin.webhooks.dbtCloudDown')}</p>
+      {:else}
+        <input {...NO_PASSWORD_MANAGER} class="search" type="search" bind:value={search} placeholder={t('admin.webhooks.pick.search')} aria-label={t('admin.webhooks.pick.search')} />
+        <div class="options" role="radiogroup" aria-label={t('admin.webhooks.pick.jobs')}>
+          {#each groups as group (group.name)}
+            <div class="group">{group.name}</div>
+            {#each group.jobs as job (job.id)}
+              <label class="option" class:off={job.notChoosable !== null}>
+                <input type="radio" name="job" value={job.id} bind:group={choice} disabled={job.notChoosable !== null} />
+                <span class="option-text">
+                  <span class="name"><span class="title">{job.name}</span><span class="mono id">{job.id}</span></span>
+                  <span class="tags">
+                    <span class="tag">{t(JOB_KIND[job.kind])}</span>
+                    {#if job.generatesDocs}<span class="tag">{t('admin.webhooks.docs')}</span>{/if}
+                    {#if job.notChoosable}
+                      <span class="meta">{t(NOT_CHOOSABLE[job.notChoosable])}</span>
+                    {:else if job.lastRun?.at}
+                      <span class="meta">{t('admin.webhooks.lastRun', { when: when(job.lastRun.at), status: job.lastRun.status ?? '' })}</span>
+                    {/if}
+                  </span>
+                  {#if job.current}<span class="meta">{t('admin.webhooks.pick.now')}</span>{/if}
                 </span>
-                {#if job.current}<span class="meta">{t('admin.webhooks.pick.now')}</span>{/if}
-              </span>
+              </label>
+            {/each}
+          {/each}
+        </div>
+      {/if}
+      {#snippet foot()}
+        <p class="meta note">{problem || t('admin.webhooks.pick.note', { environment })}</p>
+        <Button variant="quiet" onclick={() => (picking = undefined)}>{t('admin.cancel')}</Button>
+        <Button disabled={saving || !offered || choice === tile.job.id} onclick={save}>{t('admin.webhooks.pick.make')}</Button>
+      {/snippet}
+    </Sheet>
+  {/if}
+
+  {#if adding}
+    <Sheet title={t('admin.webhooks.follow')} onclose={() => (adding = false)}>
+      {#snippet top()}<div class="meta">Webhooks · Data Hub {environment}</div>{/snippet}
+      <p class="meta sheet-lead">{t('admin.webhooks.follow.lead', { environment })}</p>
+      {#if projects === undefined}
+        <p class="meta">{t('admin.webhooks.follow.reading')} <Loading inline /></p>
+      {:else if projects === null}
+        <p class="meta">{t('admin.webhooks.dbtCloudDown')}</p>
+      {:else if projects.length === 0}
+        <p class="meta">{t('admin.webhooks.follow.all', { environment })}</p>
+      {:else}
+        <div class="options" role="radiogroup" aria-label={t('admin.webhooks.follow.projects')}>
+          {#each projects as one (one.id)}
+            <label class="option">
+              <input type="radio" name="project" value={one.id} checked={project?.id === one.id} onchange={() => chooseProject(one)} />
+              <span class="name"><span class="title">{one.name}</span><span class="mono id">{one.id}</span></span>
             </label>
           {/each}
-        {/each}
-      </div>
-    {/if}
-    {#snippet foot()}
-      <p class="meta note">{problem || t('admin.webhooks.pick.note', { environment })}</p>
-      <Button variant="quiet" onclick={() => (picking = undefined)}>{t('admin.cancel')}</Button>
-      <Button disabled={saving || !offered || choice === tile.job.id} onclick={save}>{t('admin.webhooks.pick.make')}</Button>
-    {/snippet}
-  </Sheet>
-{/if}
-
-{#if adding}
-  <Sheet title={t('admin.webhooks.follow')} onclose={() => (adding = false)}>
-    {#snippet top()}<div class="meta">Webhooks · Data Hub {environment}</div>{/snippet}
-    <p class="meta sheet-lead">{t('admin.webhooks.follow.lead', { environment })}</p>
-    {#if projects === undefined}
-      <p class="meta">{t('admin.webhooks.follow.reading')} <Loading inline /></p>
-    {:else if projects === null}
-      <p class="meta">{t('admin.webhooks.dbtCloudDown')}</p>
-    {:else if projects.length === 0}
-      <p class="meta">{t('admin.webhooks.follow.all', { environment })}</p>
-    {:else}
-      <div class="options" role="radiogroup" aria-label={t('admin.webhooks.follow.projects')}>
-        {#each projects as one (one.id)}
-          <label class="option">
-            <input type="radio" name="project" value={one.id} checked={project?.id === one.id} onchange={() => chooseProject(one)} />
-            <span class="name"><span class="title">{one.name}</span><span class="mono id">{one.id}</span></span>
-          </label>
-        {/each}
-      </div>
-      {#if project}
-        <div class="group jobs-of">{t('admin.webhooks.follow.jobsOf', { project: project.name })}</div>
-        {#if projectJobs === undefined}
-          <p class="meta"><Loading inline /></p>
-        {:else if projectJobs === null}
-          <p class="meta">{t('admin.webhooks.dbtCloudDown')}</p>
-        {:else if projectJobs.length === 0}
-          <p class="meta">{t('admin.webhooks.follow.noJobs')}</p>
-        {:else}
-          <div class="options" role="radiogroup" aria-label={t('admin.webhooks.pick.jobs')}>
-            {#each projectGroups as group (group.name)}
-              <div class="group">{group.name}</div>
-              {#each group.jobs as job (job.id)}
-                <label class="option" class:off={job.notChoosable !== null}>
-                  <input type="radio" name="first-job" value={job.id} bind:group={firstJob} disabled={job.notChoosable !== null} />
-                  <span class="option-text">
-                    <span class="name"><span class="title">{job.name}</span><span class="mono id">{job.id}</span></span>
-                    <span class="tags">
-                      <span class="tag">{t(JOB_KIND[job.kind])}</span>
-                      {#if job.generatesDocs}<span class="tag">{t('admin.webhooks.docs')}</span>{/if}
-                      {#if job.notChoosable}
-                        <span class="meta">{t(NOT_CHOOSABLE[job.notChoosable])}</span>
-                      {:else if job.lastRun?.at}
-                        <span class="meta">{t('admin.webhooks.lastRun', { when: when(job.lastRun.at), status: job.lastRun.status ?? '' })}</span>
-                      {/if}
+        </div>
+        {#if project}
+          <div class="group jobs-of">{t('admin.webhooks.follow.jobsOf', { project: project.name })}</div>
+          {#if projectJobs === undefined}
+            <p class="meta"><Loading inline /></p>
+          {:else if projectJobs === null}
+            <p class="meta">{t('admin.webhooks.dbtCloudDown')}</p>
+          {:else if projectJobs.length === 0}
+            <p class="meta">{t('admin.webhooks.follow.noJobs')}</p>
+          {:else}
+            <div class="options" role="radiogroup" aria-label={t('admin.webhooks.pick.jobs')}>
+              {#each projectGroups as group (group.name)}
+                <div class="group">{group.name}</div>
+                {#each group.jobs as job (job.id)}
+                  <label class="option" class:off={job.notChoosable !== null}>
+                    <input type="radio" name="first-job" value={job.id} bind:group={firstJob} disabled={job.notChoosable !== null} />
+                    <span class="option-text">
+                      <span class="name"><span class="title">{job.name}</span><span class="mono id">{job.id}</span></span>
+                      <span class="tags">
+                        <span class="tag">{t(JOB_KIND[job.kind])}</span>
+                        {#if job.generatesDocs}<span class="tag">{t('admin.webhooks.docs')}</span>{/if}
+                        {#if job.notChoosable}
+                          <span class="meta">{t(NOT_CHOOSABLE[job.notChoosable])}</span>
+                        {:else if job.lastRun?.at}
+                          <span class="meta">{t('admin.webhooks.lastRun', { when: when(job.lastRun.at), status: job.lastRun.status ?? '' })}</span>
+                        {/if}
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
+                {/each}
               {/each}
-            {/each}
-          </div>
+            </div>
+          {/if}
         {/if}
       {/if}
-    {/if}
-    {#snippet foot()}
-      <p class="meta note">{followProblem || t('admin.webhooks.follow.note', { environment })}</p>
-      <Button variant="quiet" onclick={() => (adding = false)}>{t('admin.cancel')}</Button>
-      <Button disabled={following || !project || !firstJob} onclick={follow}>{t('admin.webhooks.follow.make')}</Button>
-    {/snippet}
-  </Sheet>
-{/if}
+      {#snippet foot()}
+        <p class="meta note">{followProblem || t('admin.webhooks.follow.note', { environment })}</p>
+        <Button variant="quiet" onclick={() => (adding = false)}>{t('admin.cancel')}</Button>
+        <Button disabled={following || !project || !firstJob} onclick={follow}>{t('admin.webhooks.follow.make')}</Button>
+      {/snippet}
+    </Sheet>
+  {/if}
+</SecondaryPage>
 
 <style>
-  .head { display: flex; align-items: flex-end; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
-  .what { flex: 1; min-width: 280px; }
-  .lead { display: block; margin-top: 4px; line-height: 1.5; }
   .section-head { display: flex; align-items: baseline; gap: 12px; margin: 26px 0 12px; }
   .section-head h2 { font-size: var(--text-section); font-weight: var(--weight-medium); margin: 0; flex: 1; }
   .explain { display: block; line-height: 1.5; max-width: 760px; margin: -4px 0 12px; }

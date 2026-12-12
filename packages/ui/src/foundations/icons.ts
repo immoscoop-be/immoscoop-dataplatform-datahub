@@ -107,6 +107,8 @@ import circle from '@phosphor-icons/core/assets/regular/circle.svg?raw';
 import code from '@phosphor-icons/core/assets/regular/code.svg?raw';
 import columns from '@phosphor-icons/core/assets/regular/columns.svg?raw';
 import rows from '@phosphor-icons/core/assets/regular/rows.svg?raw';
+import chartBar from '@phosphor-icons/core/assets/regular/chart-bar.svg?raw';
+import arrowUUpLeft from '@phosphor-icons/core/assets/regular/arrow-u-up-left.svg?raw';
 import cube from '@phosphor-icons/core/assets/regular/cube.svg?raw';
 import database from '@phosphor-icons/core/assets/regular/database.svg?raw';
 import dotsSixVertical from '@phosphor-icons/core/assets/regular/dots-six-vertical.svg?raw';
@@ -185,6 +187,8 @@ import pencilSimple from '@phosphor-icons/core/assets/regular/pencil-simple.svg?
 import plugsConnected from '@phosphor-icons/core/assets/regular/plugs-connected.svg?raw';
 import shieldCheck from '@phosphor-icons/core/assets/regular/shield-check.svg?raw';
 import userPlus from '@phosphor-icons/core/assets/regular/user-plus.svg?raw';
+// Who left a Group that holds a Clearance, in Movements (FR-PL-30).
+import userMinus from '@phosphor-icons/core/assets/regular/user-minus.svg?raw';
 import flagFill from '@phosphor-icons/core/assets/fill/flag-fill.svg?raw';
 // The marks of a Message, outlined while off and filled once set (DEC-UX-363).
 import star from '@phosphor-icons/core/assets/regular/star.svg?raw';
@@ -226,6 +230,16 @@ import squaresFour from '@phosphor-icons/core/assets/regular/squares-four.svg?ra
 import arrowClockwise from '@phosphor-icons/core/assets/regular/arrow-clockwise.svg?raw';
 // A Note written by Claude, where it came from (DEC-UX-423).
 import sparkle from '@phosphor-icons/core/assets/regular/sparkle.svg?raw';
+
+// Clearance (DEC-UX-437 to DEC-UX-442): a Classification, personal data, the holders of a Clearance and its forms.
+import fingerprintSimple from '@phosphor-icons/core/assets/regular/fingerprint-simple.svg?raw';
+import eyeClosed from '@phosphor-icons/core/assets/regular/eye-closed.svg?raw';
+import flask from '@phosphor-icons/core/assets/regular/flask.svg?raw';
+import buildingsFill from '@phosphor-icons/core/assets/fill/buildings-fill.svg?raw';
+import databaseFill from '@phosphor-icons/core/assets/fill/database-fill.svg?raw';
+import userFill from '@phosphor-icons/core/assets/fill/user-fill.svg?raw';
+// Runnable by on a query the User reads but does not write: no lowering (DEC-UX-462).
+import pencilSimpleSlash from '@phosphor-icons/core/assets/regular/pencil-simple-slash.svg?raw';
 
 export const ICONS = {
   'signpost-fill': signpostFill,
@@ -335,6 +349,8 @@ export const ICONS = {
   code,
   columns,
   rows,
+  'chart-bar': chartBar,
+  'arrow-u-up-left': arrowUUpLeft,
   cube,
   database,
   'dots-six-vertical': dotsSixVertical,
@@ -409,6 +425,7 @@ export const ICONS = {
   'plugs-connected': plugsConnected,
   'shield-check': shieldCheck,
   'user-plus': userPlus,
+  'user-minus': userMinus,
   // A description from dbt reported as wrong, while the Data Team decides (FR-CV-17).
   'flag-fill': flagFill,
   star,
@@ -444,6 +461,13 @@ export const ICONS = {
   'squares-four': squaresFour,
   'arrow-clockwise': arrowClockwise,
   sparkle,
+  'fingerprint-simple': fingerprintSimple,
+  'eye-closed': eyeClosed,
+  flask,
+  'buildings-fill': buildingsFill,
+  'database-fill': databaseFill,
+  'user-fill': userFill,
+  'pencil-simple-slash': pencilSimpleSlash,
 } as const;
 
 export type IconName = keyof typeof ICONS;

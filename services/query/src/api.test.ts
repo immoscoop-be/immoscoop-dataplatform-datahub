@@ -2,16 +2,18 @@ import { randomBytes } from 'node:crypto';
 import { TokenError } from '@datahub/auth';
 import { createTestIssuer, type TestIssuer } from '@datahub/auth/testing';
 import { type Permissions, type StartingGroup, startingPermissions } from '@datahub/contracts';
+import type { Sight } from '@datahub/contracts/clearance';
+import { pseudoColumnsOf } from '@datahub/contracts/source-cte';
 import { createDatabase, migrate, type Database } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { label, parseQuery, parseRun } from './api.js';
 import { lensFields, parseLens, valuesFor } from './lens-api.js';
 import { createLenses } from './lenses.js';
 import { buildApp } from './app.js';
 import { type BigQuery, BigQueryRefused, BigQueryUnavailable, type DryRun, type RunOptions, ResultExpired } from './bigquery.js';
-import { type BrokenMessage, type Catalogue, CatalogueUnavailable, type QueryRequest, type QueryResource, type SeenCollection, visibleColumns } from './catalogue.js';
+import { type BrokenMessage, type Catalogue, CatalogueUnavailable, type GroupRunnersOf, type QueryRequest, type QueryResource, type SeenCollection, visibleColumns } from './catalogue.js';
 import type { KnownTable } from './registry.js';
 import type { QueryDatabase } from './database.js';
 import { migrations } from './migrations/index.js';
@@ -54,11 +56,13 @@ const WEEKLY: QueryResource = {
   through: null,
 };
 const SOURCES: QueryResource = { ...WEEKLY, id: '7a2d3c5f-9b2e-4d4f-8a31-2c3d4e5f6a71', key: `${PROJECT}.dbt_prod_stacks.lead_sources`, fullName: `${PROJECT}.dbt_prod_stacks.lead_sources`, displayName: 'Lead sources', partition: null, clusterBy: [] };
-const SECRET: QueryResource = { ...SOURCES, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', key: `${PROJECT}.dbt_prod_stacks.salaries`, fullName: `${PROJECT}.dbt_prod_stacks.salaries`, displayName: 'Salaries' };
+const SECRET: QueryResource = { ...SOURCES, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', key: `${PROJECT}.dbt_prod_stacks.board_minutes`, fullName: `${PROJECT}.dbt_prod_stacks.board_minutes`, displayName: 'Board minutes' };
 /** A Resource of An's unit that is not published yet: a query may read it, but no Lens is made of it (DEC-LE-22). */
 const DRAFT: QueryResource = { ...SOURCES, id: '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', key: `${PROJECT}.dbt_prod_stacks.draft_leads`, fullName: `${PROJECT}.dbt_prod_stacks.draft_leads`, displayName: 'Draft leads', collectionId: AN_WORK, published: false };
 /** A Resource of Credit leads with a Hidden Field, as its Owner Unit sees it (DEC-RC-46); see hidingFor. */
 const HIDING: QueryResource = { ...WEEKLY, id: 'ad5e6f8c-2e5b-4a7c-9d64-5f6a7b8c9da4', key: `${PROJECT}.dbt_prod_stacks.leads_with_phone`, fullName: `${PROJECT}.dbt_prod_stacks.leads_with_phone`, displayName: 'Leads with phone', keyFields: [] };
+/** Lead events, of Credit leads, partitioned by the time its rows were loaded: it has `_PARTITIONTIME` (DEC-SR-59 (3)). */
+const EVENTS: QueryResource = { ...SOURCES, id: 'be6f7a9d-3f6c-4b8d-8e75-6a7b8c9daeb5', key: `${PROJECT}.dbt_prod_stacks.lead_events`, fullName: `${PROJECT}.dbt_prod_stacks.lead_events`, displayName: 'Lead events', partition: { field: '_PARTITIONTIME', unit: 'day' } };
 /** Tables Data Hub knows from its dbt projects, as registry answers a power user (FR-SR-56): a staging model, no Resource; and one an exposure makes a Resource. */
 const STG: KnownTable = { key: `${PROJECT}.dbt_prod_staging.stg_oltp__leads`, fullName: `${PROJECT}.dbt_prod_staging.STG_OLTP__Leads`, name: 'stg_oltp__leads', resourceType: 'model', layer: 'staging', projectId: '9367', projectName: 'dbt-prod', resource: false, partition: { field: 'created_date', unit: 'day' },
   columns: [{ name: 'lead_id', dataType: 'STRING', description: '' }, { name: 'created_date', dataType: 'DATE', description: '' }] };
@@ -366,7 +370,47 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       through: hasHiddenFields && !sees ? visibleColumns({ fields: shown, leftOut: [], partition: 'week_start' }) : null,
     };
   };
+  /**
+   * The Sight of a token on a Resource where Clearance started, by `resource token` (TR-SR-56); without one, what a
+   * colleague sees before Clearance: every field they see, as it is, on every row (DEC-SR-56).
+   */
+  const sights = new Map<string, Sight>();
+  /** The key of the hashes of this environment, from Secret Manager; null while it has none (DEC-PL-34). */
+  let hashKey: string | null = 'a-test-key-of-hashes';
+  /** Saturday 12 December 2026, half past ten in Brussels. */
+  let clock = new Date('2026-12-12T09:30:00Z');
+  /** What catalogue tells query of the members of a Group, for Runnable by (TR-SR-65); undefined for no such Group. */
+  let runnersOf: (group: string, resources: readonly string[]) => GroupRunnersOf | undefined = () => undefined;
+  /** Who manages a Group without being in it, by `group token`, as identity tells it (DEC-UX-462); other Groups do not exist. */
+  const managers = new Set<string>();
+  const knownGroups = new Set([AN_UNIT, CREDIT_UNIT]);
   const catalogue: Catalogue = {
+    async runners(group, resources) {
+      return runnersOf(group, resources);
+    },
+    async source(id, authorization) {
+      const resource = await catalogue.resource(id, authorization);
+      if (!resource) return null;
+      const cleared = sights.get(`${id} ${authorization}`);
+      const sight: Sight = cleared ?? {
+        resource: id,
+        fields: resource.fields.map((field) => ({ field: field.name, classification: 'common', rules: [{ kind: 'grant', rows: [], form: 'view', by: 'before-clearance' }] })),
+        totals: [],
+      };
+      const offered = sight.fields.filter((field) => field.rules.length > 0);
+      return {
+        resource: id,
+        key: resource.key,
+        fullName: resource.fullName,
+        collectionId: resource.collectionId,
+        started: cleared !== undefined,
+        fields: resource.fields.filter((field) => offered.some((one) => one.field === field.name)).map((field) => ({ name: field.name, type: field.dataType ?? '' })),
+        sight: { ...sight, fields: offered },
+        hidden: cleared ? [] : resource.fields.filter((field) => field.hidden && offered.some((one) => one.field === field.name)).map((field) => field.name),
+        pseudo: pseudoColumnsOf(resource.partition),
+        classifications: [{ name: 'personal-data', mask: 'firstLetterAndDomain', hash: 'own' }],
+      };
+    },
     async hiddenFields(id) {
       if (id !== HIDING.id) return null;
       return { key: HIDING.key, fullName: HIDING.fullName, partition: 'week_start', fields: HIDING_FIELDS, leftOut: [], hidden: hiding.hidden.map((field) => ({ field, by: hiding.by, at: hiding.at })) };
@@ -385,7 +429,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const ids = visible.get(authorization);
       if (ids === null) throw new CatalogueUnavailable('down');
       if (id === HIDING.id) return ids?.includes(id) ? hidingFor(authorization) : null;
-      return ids?.includes(id) ? ([WEEKLY, SOURCES, SECRET, DRAFT].find((resource) => resource.id === id) ?? null) : null;
+      return ids?.includes(id) ? ([WEEKLY, SOURCES, SECRET, DRAFT, EVENTS].find((resource) => resource.id === id) ?? null) : null;
     },
     async requests(queryId, authorization, subjectKind = 'query') {
       if (visible.get(authorization) === null) throw new CatalogueUnavailable('down');
@@ -499,6 +543,10 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
           },
         },
         thresholds: { approve: 100_000_000, request: 1_000_000_000 },
+        hashKey: async () => hashKey,
+        groupOf: async (group, authorization) => (knownGroups.has(group) ? { id: group, name: group, isMember: false, manages: managers.has(`${group} ${authorization}`) } : undefined),
+        // The clock of query: a day counted from today in a Filter counts from this day in Brussels (DEC-SR-62).
+        now: () => clock,
         storage: createStorage(fake.bigquery, createBeneath(fake.bigquery)),
         // The scheduler, by its Google ID token for query's own address (DEC-LE-20).
         checkers: {
@@ -535,7 +583,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
 
   let id: string;
 
-  it('makes a query on Resources the User sees, with SQL that filters on the partition column (FR-SR-45, FR-SR-46)', async () => {
+  it('makes a query on Resources the User sees, filtering on the partition column in the Filter of its line (FR-SR-45, FR-SR-46, DEC-SR-62)', async () => {
     const made = await call(an, 'POST', '/queries', { name: 'Leads per source name', question: 'Which sources bring our leads?', resources: [WEEKLY.id, SOURCES.id] });
     expect(made.statusCode).toBe(201);
     const { query } = made.json();
@@ -546,7 +594,9 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       ['Weekly lead volume', true],
       ['Lead sources', true],
     ]);
-    expect(query.sql).toContain('where week_start >= date_sub(current_date(), interval 28 day)');
+    // Its recent partitions in the Filter of the line of its first Resource, no longer in its SQL (DEC-SR-62).
+    expect(query.sql).toBe('select *\nfrom weekly_lead_volume\n');
+    expect(query.sources.map((source: { rows: unknown[] }) => source.rows)).toEqual([[{ field: 'week_start', operator: 'ge', values: [{ daysAgo: 90 }] }], []]);
 
     // A Resource the User does not see cannot be one of its Resources.
     expect((await call(karel, 'POST', '/queries', { name: 'Mine', resources: [WEEKLY.id, SOURCES.id] })).statusCode).toBe(400);
@@ -577,7 +627,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(renamed.json().query).toMatchObject({ name: 'Leads per source', question: 'Which sources, week by week?' });
   });
 
-  const weekly = `select week_start, count(*) as leads from \`${WEEKLY.key}\` where week_start >= '2026-09-01' group by week_start`;
+  const weekly = `select week_start, count(*) as leads from weekly_lead_volume where week_start >= '2026-09-01' group by week_start`;
 
   it('gives the Pre-flight of what is written, and keeps it (FR-SR-36)', async () => {
     const checked = await call(an, 'POST', `/queries/${id}/preflight`, { sql: weekly });
@@ -597,7 +647,12 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(run.ref).toMatch(/^q-\d{8}-[0-9a-f]{6}$/);
     expect(page).toEqual({ number: 1, size: 100, totalRows: 210, columns: [{ name: 'week_start', type: 'DATE' }, { name: 'leads', type: 'INT64' }], rows: [['2026-10-19', '413'], ['2026-10-19', null]] });
     expect(fake.runs.at(-1)?.options).toMatchObject({ maximumBytesBilled: 1_000_000_000, labels: { 'datahub-user': '101', 'datahub-query': run.ref }, pageSize: 100 });
-    expect(fake.runs.at(-1)?.sql).toBe(weekly);
+    // Its Source CTE first, as Data Hub writes it for who runs, then the SQL as it is written (FR-SR-79, DEC-SR-56).
+    expect(fake.runs.at(-1)?.sql).toBe(
+      `-- Written by Data Hub from the Source CTEs of the query, read only\nwith weekly_lead_volume as (\n  select\n    week_start\n  from \`${WEEKLY.fullName}\`\n  where week_start >= @_dh1_f1\n)\n-- Your SQL\n${weekly}`,
+    );
+    // 90 days before Saturday 12 December 2026, as a query parameter (DEC-SR-62).
+    expect(fake.runs.at(-1)?.options.parameters).toEqual([{ name: '_dh1_f1', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-09-13' } }]);
 
     const listed = (await call(an, 'GET', '/queries')).json().queries[0];
     expect(listed).toMatchObject({ runs: 1, lastRunAt: expect.any(String) });
@@ -653,7 +708,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
 
   const channel = { name: 'leadChannel', kind: 'choice', value: 'Form', list: ['Form', 'Phone'] };
   const dateFrom = { name: 'dateFrom', kind: 'date', value: 'DATE_TRUNC(CURRENT_DATE(), YEAR)' };
-  const withParameters = `select week_start, count(*) as leads from \`${WEEKLY.key}\` where week_start >= @dateFrom and lead_source = @leadChannel group by week_start`;
+  const withParameters = `select week_start, count(*) as leads from weekly_lead_volume where week_start >= @dateFrom and lead_source = @leadChannel group by week_start`;
 
   it('keeps the Parameters with the SQL, and names an @name that is not one (DEC-UX-71)', async () => {
     const missing = await call(an, 'POST', `/queries/${id}/preflight`, { sql: withParameters, parameters: [dateFrom] });
@@ -673,7 +728,10 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(ran.statusCode).toBe(201);
     expect(ran.json().run).toMatchObject({ number: 5, sql: withParameters, parameters: [dateFrom, channel] });
     expect(fake.runs.at(-1)?.sql).toContain('where week_start >= (DATE_TRUNC(CURRENT_DATE(), YEAR)) and lead_source = @leadChannel');
-    expect(fake.runs.at(-1)?.options.parameters).toEqual([{ name: 'leadChannel', parameterType: { type: 'STRING' }, parameterValue: { value: 'Form' } }]);
+    expect(fake.runs.at(-1)?.options.parameters).toEqual([
+      { name: 'leadChannel', parameterType: { type: 'STRING' }, parameterValue: { value: 'Form' } },
+      { name: '_dh1_f1', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-09-13' } },
+    ]);
   });
 
   it('gives its history, newest first, a page at a time, with the SQL and values of each run (DEC-UX-74)', async () => {
@@ -763,8 +821,20 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     const ran = await call(an, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1, values: { lead_source: 'app' } });
     expect(ran.statusCode).toBe(201);
     expect(ran.json().run).toMatchObject({ number: 1, parameters: [{ name: 'lead_source', kind: 'choice', value: 'app' }] });
+    // An is outside its Owner Unit and the Data Team: their Preview reads its Source CTE, written from their Sight, before
+    // Clearance every field they see as it is (DEC-SR-60).
     expect(fake.runs.at(-1)?.sql).toBe(
-      `select \`week_start\`, \`lead_source\`\nfrom \`${WEEKLY.key}\`\nwhere \`week_start\` >= DATE '2026-10-19'\n  and \`lead_source\` = @lead_source\norder by \`week_start\` desc\nlimit 1000`,
+      [
+        '-- Written by Data Hub from the Source CTEs of the query, read only',
+        'with weekly_lead_volume as (',
+        '  select',
+        '    week_start,',
+        '    lead_source',
+        `  from \`${WEEKLY.key}\``,
+        ')',
+        '-- Your SQL',
+        `select \`week_start\`, \`lead_source\`\nfrom weekly_lead_volume\nwhere \`week_start\` >= DATE '2026-10-19'\n  and \`lead_source\` = @lead_source\norder by \`week_start\` desc\nlimit 1000`,
+      ].join('\n'),
     );
     expect(fake.runs.at(-1)?.options.parameters).toEqual([{ name: 'lead_source', parameterType: { type: 'STRING' }, parameterValue: { value: 'app' } }]);
     expect((await call(an, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 4 })).json().run.number).toBe(2);
@@ -1165,7 +1235,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   });
 
   let brokenQuery: string;
-  const reading = `select week_start, lead_source from \`${WEEKLY.key}\` where week_start >= '2026-09-01'`;
+  const reading = `select week_start, lead_source from weekly_lead_volume where week_start >= '2026-09-01'`;
 
   it('calls a query Broken when what it ran before reads what no longer exists, and tells who made it once; a typo is not (FR-SR-53, FR-SR-52)', async () => {
     brokenQuery = (await call(an, 'POST', '/queries', { name: 'Sources by week', resources: [WEEKLY.id, SOURCES.id] })).json().query.id;
@@ -1202,7 +1272,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   it('works again by a change that runs, and by the return of what it reads (FR-SR-53)', async () => {
     worksTold.splice(0);
     // A change that no longer reads the column runs, and makes it work again.
-    const without = `select week_start from \`${WEEKLY.key}\` where week_start >= '2026-09-01'`;
+    const without = `select week_start from weekly_lead_volume where week_start >= '2026-09-01'`;
     expect((await call(an, 'POST', `/queries/${brokenQuery}/preflight`, { sql: without })).json()).toMatchObject({ preflight: { runnable: true }, broken: null });
     expect(worksTold).toEqual([{ kind: 'query', id: brokenQuery }]);
     expect((await database.db.selectFrom('queryLog').select('logId').where('queryId', '=', brokenQuery).orderBy('id').execute()).map((row) => row.logId)).toEqual(['BRK-001', 'BRK-002']);
@@ -1230,7 +1300,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect((await checks(undefined, [WEEKLY.id])).statusCode).toBe(401);
     expect((await checks(an, [WEEKLY.id])).statusCode).toBe(401);
     expect((await checks('Bearer catalogue-id-token', ['weekly'])).statusCode).toBe(400);
-    // Nothing reads Salaries.
+    // Nothing reads Board minutes.
     expect((await checks('Bearer catalogue-id-token', [SECRET.id])).json()).toEqual({ queries: { checked: 0, broken: 0, works: 0 }, lenses: { checked: 0, broken: 0, works: 0 } });
 
     fake.lose({ text: 'weekly_lead_volume', message: `Not found: Table ${PROJECT}:dbt_prod_stacks.weekly_lead_volume was not found in location europe-west1` });
@@ -1383,20 +1453,21 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     expect(kept && preview && lens).toBeTruthy();
   });
 
-  it('asks BigQuery for a Resource written in another case by its full name in its own case, and keeps a Lens so (DEC-SR-44)', async () => {
-    const shouted = weekly.replace(WEEKLY.key, WEEKLY.key.toUpperCase());
-    const own = weekly.replace(`\`${WEEKLY.key}\``, `\`${WEEKLY.fullName}\``);
-    const made = (await call(an, 'POST', '/queries', { name: 'Leads per week, shouted', resources: [WEEKLY.id], sql: shouted })).json().query.id as string;
-    const ran = await call(an, 'POST', `/queries/${made}/runs`, { sql: shouted });
+  it('asks BigQuery for a Resource by its full name in its own case, in its Source CTE, and turns its Key in the SQL, in any case, into it (DEC-SR-44, FR-SR-79)', async () => {
+    const shouted = `select week_start from \`${WEEKLY.key.toUpperCase()}\` where week_start >= '2026-09-01'`;
+    const made = (await call(an, 'POST', '/queries', { name: 'Leads per week, shouted', resources: [WEEKLY.id], sql: weekly })).json().query.id as string;
+    // A query reads its Resources through their Source CTEs only: its Key is refused, with the SQL that reads the Source CTE.
+    const refused = (await call(an, 'POST', `/queries/${made}/preflight`, { sql: shouted })).json().preflight;
+    expect(refused).toMatchObject({ runnable: false, problems: [{ kind: 'key', name: WEEKLY.key.toUpperCase(), source: 'weekly_lead_volume', fix: `select week_start from weekly_lead_volume where week_start >= '2026-09-01'` }] });
+    expect((await call(an, 'POST', `/queries/${made}/runs`, { sql: shouted })).statusCode).toBe(409);
+    const ran = await call(an, 'POST', `/queries/${made}/runs`, { sql: weekly });
     expect(ran.statusCode).toBe(201);
-    expect(fake.runs.at(-1)?.sql).toBe(own);
-    // The query keeps what its author wrote.
-    expect((await call(an, 'GET', `/queries/${made}`)).json().query.sql).toBe(shouted);
-    // A Lens keeps it as BigQuery knows it, for its daily check, which has no User to ask catalogue for.
+    expect(fake.runs.at(-1)?.sql).toContain(`  from \`${WEEKLY.fullName}\`\n)\n-- Your SQL\n${weekly}`);
+    // A Lens keeps the SQL of its author and its Source CTEs; its daily check asks catalogue for the full names.
     const lens = await call(an, 'POST', '/lenses', { queryId: made, collectionId: AN_WORK, name: 'Leads per week, shouted' });
     expect(lens.statusCode).toBe(201);
-    const kept = await database.db.selectFrom('lenses').select('sql').where('id', '=', lens.json().lens.id).executeTakeFirstOrThrow();
-    expect(kept.sql).toBe(own);
+    const kept = await database.db.selectFrom('lenses').select(['sql', 'sources']).where('id', '=', lens.json().lens.id).executeTakeFirstOrThrow();
+    expect(kept).toEqual({ sql: weekly, sources: [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }] }] });
   });
 
   it('marks a query made through Claude, which it keeps, and each run by how it ran (DEC-CL-11, FR-CL-22)', async () => {
@@ -1552,7 +1623,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     // Within its ranges it runs as for anyone, and the SQL that was too large is kept, as SQL that runs.
     expect((await call(jef, 'POST', `/queries/${made}/runs`, { sql: weekly })).statusCode).toBe(201);
     expect((await call(jef, 'POST', `/queries/${made}/preflight`, { sql: huge })).json().broken).toBeNull();
-    expect((await database.db.selectFrom('queries').select('checkSql').where('id', '=', made).executeTakeFirstOrThrow()).checkSql).toBe(huge);
+    expect((await database.db.selectFrom('queries').select('checkSql').where('id', '=', made).executeTakeFirstOrThrow()).checkSql).toMatch(new RegExp(`^-- Written by Data Hub[^]*\\n-- Your SQL\\n${huge.replace(/[()*]/g, '\\$&')}$`));
   });
 
   it('shows the queries of others by the reach of queries.seeOthers: on the Resources of their Owner Units, or every query', async () => {
@@ -1635,6 +1706,34 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         expect((await runs(els, WEEKLY.id, wrong)).statusCode).toBe(400);
       }
       expect(fake.runs.some((run) => run.options.labels['datahub-purpose'] === 'eda')).toBe(false);
+    });
+
+    it('are run and read only by its Owner Unit and the Data Team, of who holds eda.use (DEC-SR-60, DEC-PL-10)', async () => {
+      const exploring = (permissions: Permissions) => {
+        permissions['eda.use'].on = true;
+      };
+      // Sam, a Business analyst given eda.use, sees Weekly lead volume but is neither in Credit leads nor in the Data Team.
+      const sam = await userOf('120', 'Sam Peeters', 'businessAnalyst', exploring, [AN_UNIT], [WEEKLY.id, SOURCES.id]);
+      const before = fake.runs.length;
+      const refused = await runs(sam, WEEKLY.id, probe(`${grain} -- reads 5000000`));
+      expect(refused.statusCode).toBe(403);
+      // No Permission to renew the token for: no Permission makes them run it (EC-PL-01).
+      expect(refused.json()).toEqual({ error: 'forbidden', message: 'Only its Owner Unit and the Data Team run the EDA-Probes of a Resource, and read its lists in them.' });
+      const origin = { resource: WEEKLY.id, probe: 'grainHolds', field: null, finding: null, ranAt: '2026-12-02T09:30:00.000Z' };
+      const opened = await call(sam, 'POST', `/resources/${WEEKLY.id}/eda/query`, { origin, name: 'Grain holds', question: '', sql: grain });
+      expect(opened.statusCode).toBe(403);
+      expect(fake.runs).toHaveLength(before);
+
+      // In the Owner Unit, the same Sam runs it; out of it again, they no longer read its rows.
+      const inUnit = await userOf('120', 'Sam Peeters', 'businessAnalyst', exploring, [CREDIT_UNIT], [WEEKLY.id, SOURCES.id, DRAFT.id]);
+      const ran = await runs(inUnit, WEEKLY.id, probe(`${grain} -- reads 5000000`));
+      expect(ran.statusCode).toBe(201);
+      expect((await call(inUnit, 'GET', `/runs/${ran.json().runId}/rows`)).statusCode).toBe(200);
+      expect((await call(sam, 'GET', `/runs/${ran.json().runId}/rows`)).statusCode).toBe(403);
+      // A list of Relationships hold too: Lead sources, of Credit leads, they read; Draft leads, of another Owner Unit, not.
+      const matched = (list: QueryResource) => ({ probe: 'relationshipsHold', sql: `select count(*) as rows from \`${WEEKLY.key}\` full join \`${list.key}\` using (lead_source) -- reads 5000000`, resources: [list.id] });
+      expect((await runs(inUnit, WEEKLY.id, matched(SOURCES))).statusCode).toBe(201);
+      expect((await runs(inUnit, WEEKLY.id, matched(DRAFT))).statusCode).toBe(403);
     });
 
     it('read only the table of their Resource: another Resource or a table outside Data Hub is refused, also for a power user', async () => {
@@ -1872,8 +1971,10 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     it('adds a CTE for each Resource, after the with that is there, named after its table', async () => {
       const added = await call(an, 'POST', '/queries/ctes', { sql, resources: [SOURCES.id] });
       expect(added.statusCode).toBe(200);
-      expect(added.json().ctes).toEqual([`lead_sources as (\n    select\n        ${SOURCES.fields.map((field) => field.name).join(',\n        ')}\n    from\n        \`${SOURCES.fullName}\`\n)`]);
-      expect(added.json().sql).toBe(`-- leads\nwith\n\n${added.json().ctes[0]},\n\nweekly as (select * from \`${WEEKLY.key}\`)\nselect * from weekly`);
+      // A Resource comes in as a Source CTE, which the SQL reads by its name and Data Hub writes; its SQL stays as it is (FR-SR-79).
+      expect(added.json().ctes).toEqual([`lead_sources as (\n  select\n    ${SOURCES.fields.map((field) => field.name).join(',\n    ')}\n  from \`${SOURCES.fullName}\`\n)`]);
+      expect(added.json().sources).toEqual([{ resource: SOURCES.id, name: 'lead_sources' }]);
+      expect(added.json().sql).toBe(sql);
       // Only Resources the User sees, and at least one thing to add.
       expect((await call(an, 'POST', '/queries/ctes', { sql, resources: [SECRET.id] })).statusCode).toBe(400);
       expect((await call(an, 'POST', '/queries/ctes', { sql })).statusCode).toBe(400);
@@ -2084,6 +2185,8 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
     const open = (authorization: string, payload: unknown, id = WEEKLY.id) => call(authorization, 'POST', `/resources/${id}/eda/query`, payload);
     const origin = (field: string | null, finding: unknown = null, ranAt = '2026-12-02T09:30:00.000Z') => ({ resource: WEEKLY.id, probe: 'disguisedNulls', field, finding, ranAt });
     const sqlOf = (field: string, day = '2 Dec 2026') => `-- From the EDA: Disguised nulls · ${field}, as it ran on ${day}\nselect count(*) as row_count from \`${WEEKLY.key}\``;
+    /** The same SQL once read in Query: converted to read the Source CTE of its Resource (DEC-SR-55). */
+    const readOf = (field: string, day?: string) => sqlOf(field, day).replace(`\`${WEEKLY.key}\``, 'weekly_lead_volume');
     const asked = (field: string, extra: Record<string, unknown> = {}) => ({
       origin: origin(field),
       name: `Disguised nulls · ${field}`,
@@ -2120,7 +2223,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         ownerName: 'Sien Wouters',
         name: 'Disguised nulls · lead_source',
         question: 'How many rows of lead_source say nothing?',
-        sql: sqlOf('lead_source'),
+        sql: readOf('lead_source'),
         fromEda: origin('lead_source'),
         project: { id: first.projectId, name: 'EDA · Weekly lead volume' },
         resources: [{ id: WEEKLY.id, displayName: 'Weekly lead volume', visible: true }],
@@ -2141,7 +2244,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       expect(same.json()).toEqual({ ...first, created: false });
       // Without again, the query stays as it is.
       const query = (await call(jonas, 'GET', `/queries/${first.queryId}`)).json().query;
-      expect(query).toMatchObject({ mine: false, editable: true, name: 'Disguised nulls · lead_source', sql: sqlOf('lead_source'), sqlChanged: null });
+      expect(query).toMatchObject({ mine: false, editable: true, name: 'Disguised nulls · lead_source', sql: readOf('lead_source'), sqlChanged: null });
       const members = (await call(jonas, 'GET', `/projects/${first.projectId}`)).json().project.members;
       expect(members.map((one: { id: string; addedBy: string | null }) => [one.id, one.addedBy])).toEqual([
         ['111', null],
@@ -2178,7 +2281,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const query = (await call(jonas, 'GET', `/queries/${first.queryId}`)).json().query;
       expect(query).toMatchObject({
         ownerName: 'Sien Wouters',
-        sql: sqlOf('lead_source', '9 Dec 2026'),
+        sql: readOf('lead_source', '9 Dec 2026'),
         fromEda: { ranAt: '2026-12-09T08:00:00.000Z' },
         sqlChanged: { by: { id: '112', name: 'Jonas Peeters' } },
       });
@@ -2193,7 +2296,7 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const moved = await open(jonas, { ...asked('lead_source'), sql: 'select 3', again: true });
       expect(moved.json()).toEqual({ ...first, created: false });
       // Not his to write any more: again changes nothing there.
-      expect((await call(sien, 'GET', `/queries/${first.queryId}`)).json().query).toMatchObject({ sql: sqlOf('lead_source', '9 Dec 2026'), project: { id: own } });
+      expect((await call(sien, 'GET', `/queries/${first.queryId}`)).json().query).toMatchObject({ sql: readOf('lead_source', '9 Dec 2026'), project: { id: own } });
 
       // Out of any Project, it goes back to the end of the Project of the EDA.
       expect((await call(sien, 'DELETE', `/projects/${own}/queries/${first.queryId}`)).json()).toEqual({ removed: true });
@@ -2294,15 +2397,23 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
   });
 
   describe('Hidden Fields: query reads a Resource through its visible fields (TR-SR-53)', () => {
-    const subquery = (...columns: string[]) => `(select ${columns.join(', ')} from \`${HIDING.fullName}\`)`;
-    const sources = `select h.week_start, lead_source from \`${HIDING.key}\` h where week_start >= '2026-09-01'`;
+    const sources = `select h.week_start, lead_source from leads_with_phone h where week_start >= '2026-09-01'`;
+    /** The Source CTE of Leads with phone as Data Hub writes it with these fields (FR-SR-79). */
+    const sourceCte = (...fields: string[]) => `leads_with_phone as (\n  select\n    ${fields.join(',\n    ')}\n  from \`${HIDING.fullName}\`\n)`;
     let karelQuery: string;
     let hidingLens: string;
 
     beforeAll(() => {
       for (const who of [mia, karel, dataTeam]) visible.get(who)?.push(HIDING.id);
-      // BigQuery does not find a Hidden Field that SQL names through the subquery of the visible fields.
-      fake.hide((text) => (text.includes(`from \`${HIDING.fullName}\`)`) ? (hiding.hidden.find((field) => new RegExp(`\\b${field}\\b`).test(text)) ?? null) : null));
+      const named = (field: string, text: string) => new RegExp(`\\b${field}\\b`).test(text);
+      fake.hide((text) => {
+        // BigQuery does not find a Hidden Field that SQL names through the subquery of the visible fields.
+        if (text.includes(`from \`${HIDING.fullName}\`)`)) return hiding.hidden.find((field) => named(field, text)) ?? null;
+        // Nor a field its Source CTE does not select.
+        const [ctes = '', own] = text.split('-- Your SQL\n');
+        if (own === undefined || !ctes.includes(`from \`${HIDING.fullName}\``)) return null;
+        return HIDING_FIELDS.find((field) => named(field, own) && !named(field, ctes)) ?? null;
+      });
     });
 
     afterAll(() => {
@@ -2329,29 +2440,30 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       expect(theirs.sql).not.toMatch(/\bphone\b/);
       expect(theirs.resources[0].fields.map((field: { name: string }) => field.name)).toEqual(['week_start', 'lead_source']);
       // A CTE added in the SQL editor selects the visible fields too.
-      expect((await call(mia, 'POST', '/queries/ctes', { sql: '', resources: [HIDING.id] })).json().sql).not.toMatch(/\bphone\b/);
+      expect((await call(mia, 'POST', '/queries/ctes', { sql: '', resources: [HIDING.id] })).json().ctes[0]).toBe(sourceCte('week_start', 'lead_source'));
     });
 
     it('runs the query of a colleague through the visible fields, and keeps its SQL as they wrote it', async () => {
       const ran = await call(karel, 'POST', `/queries/${karelQuery}/runs`, { sql: sources });
       expect(ran.statusCode).toBe(201);
       expect(ran.json().run.sql).toBe(sources);
-      expect(fake.runs.at(-1)?.sql).toBe(`select h.week_start, lead_source from ${subquery('week_start', 'lead_source')} h where week_start >= '2026-09-01'`);
-      // A Hidden Field is not there for them: BigQuery does not find it, and a query that never ran with it is not Broken.
+      // Their query started with its recent partitions in its Filter (DEC-SR-62).
+      expect(fake.runs.at(-1)?.sql).toContain(`with ${sourceCte('week_start', 'lead_source').replace('\n)', '\n  where week_start >= @_dh1_f1\n)')}\n-- Your SQL\n${sources}`);
+      // A Hidden Field is not there for them: their Source CTE does not read it, and a query that never ran with it is not Broken.
       const refused = (await call(karel, 'POST', `/queries/${karelQuery}/preflight`, { sql: sources.replace('lead_source', 'phone') })).json();
       expect(refused).toMatchObject({ preflight: { runnable: false, lensable: true, problems: [{ kind: 'invalid', message: expect.stringContaining('phone') }] }, broken: null });
     });
 
     it('tells its Owner Unit which Hidden Fields keep a query from being a Lens, and makes none of it (DEC-RC-50)', async () => {
-      const phones = `select week_start, phone from \`${HIDING.key}\` where week_start >= '2026-09-01'`;
+      const phones = `select week_start, phone from leads_with_phone where week_start >= '2026-09-01'`;
       const query = (await call(mia, 'POST', '/queries', { name: 'Phones per week', resources: [HIDING.id], sql: phones })).json().query.id;
       expect((await call(mia, 'POST', `/queries/${query}/preflight`, { sql: phones })).json().preflight).toMatchObject({ runnable: true, lensable: false, hiddenFields: ['phone'] });
       const refused = await call(mia, 'POST', '/lenses', { queryId: query, collectionId: CREDIT, name: 'Phones per week' });
       expect(refused.statusCode).toBe(409);
       expect(refused.json()).toMatchObject({ error: 'hidden_fields', fields: ['phone'] });
-      // Its own run reads the table itself.
+      // Its own run reads the Hidden Field, which its Owner Unit sees.
       expect((await call(mia, 'POST', `/queries/${query}/runs`, { sql: phones })).statusCode).toBe(201);
-      expect(fake.runs.at(-1)?.sql).toBe(phones);
+      expect(fake.runs.at(-1)?.sql).toContain(`with ${sourceCte('week_start', 'phone')}\n-- Your SQL\n${phones}`);
     });
 
     it('makes a Lens of what reads the visible fields, and runs it through them whoever runs it', async () => {
@@ -2360,15 +2472,16 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
       const made = await call(mia, 'POST', '/lenses', { queryId: query, collectionId: CREDIT, name: 'Sources of leads with phone' });
       expect(made.statusCode).toBe(201);
       hidingLens = made.json().lens.id;
-      // Kept as its author wrote it, against the table.
+      // Kept as its author wrote it, reading its Source CTE.
       expect((await database.db.selectFrom('lenses').select('sql').where('id', '=', hidingLens).executeTakeFirstOrThrow()).sql).toBe(sources);
       expect((await call(mia, 'POST', `/lenses/${hidingLens}/runs`, {})).statusCode).toBe(201);
-      expect(fake.runs.at(-1)?.sql).toContain(`${subquery('week_start', 'lead_source')} h`);
+      expect(fake.runs.at(-1)?.sql).toContain(`with ${sourceCte('week_start', 'lead_source')}\n-- Your SQL\n${sources}`);
     });
 
     it('previews the visible fields for a colleague, and every field, each marked, for its Owner Unit', async () => {
+      // Before Clearance a colleague's Preview reads its Source CTE, without its Hidden Fields (DEC-SR-60).
       expect((await call(karel, 'POST', `/resources/${HIDING.id}/preview/runs`, { window: 4 })).statusCode).toBe(201);
-      expect(fake.runs.at(-1)?.sql).toContain(subquery('week_start', 'lead_source'));
+      expect(fake.runs.at(-1)?.sql).toContain(`with ${sourceCte('week_start', 'lead_source')}\n-- Your SQL\nselect \`week_start\`, \`lead_source\`\nfrom leads_with_phone\n`);
       expect(fake.runs.at(-1)?.sql).not.toMatch(/\bphone\b/);
       const mine = await call(mia, 'POST', `/resources/${HIDING.id}/preview/runs`, { window: 4 });
       expect(mine.statusCode).toBe(201);
@@ -2422,6 +2535,528 @@ describe.skipIf(!url)('the routes of query (TR-SR-15, TR-SR-16)', () => {
         await sql`drop schema if exists ${sql.id(other)} cascade`.execute(db.db);
         await db.close();
       }
+    });
+  });
+
+  describe('Source CTEs: what a query reads of its Resources, written for who runs it (FR-SR-79 to FR-SR-87)', () => {
+    const reading = `select week_start, lead_source from weekly_lead_volume where week_start >= '2026-09-01'`;
+    /** The Sight of An on Weekly lead volume once Clearance started: week_start as it is, lead_source as the line gives it. */
+    const cleared = (form: 'view' | 'masked' | 'hashed' | null): Sight => ({
+      resource: WEEKLY.id,
+      fields: [
+        { field: 'week_start', classification: 'common', rules: [{ kind: 'grant', rows: [], form: 'view', by: 'Everyone in Credit leads' }] },
+        { field: 'lead_source', classification: 'personal-data', rules: form ? [{ kind: 'grant', rows: [], form, by: 'Sources for the Owner Unit' }] : [] },
+      ],
+      totals: [],
+    });
+    const make = async (name: string, sql = reading) => (await call(an, 'POST', '/queries', { name, resources: [WEEKLY.id], sql })).json().query as { id: string; sql: string; sources: unknown[] };
+
+    afterEach(() => {
+      sights.clear();
+      hashKey = 'a-test-key-of-hashes';
+      runnersOf = () => undefined;
+    });
+
+    it('starts a query with a Source CTE for each Resource, which its SQL reads by name, each field as it is', async () => {
+      const started = (await call(an, 'POST', '/queries', { name: 'Started', resources: [WEEKLY.id, SOURCES.id] })).json().query;
+      expect(started.sources).toEqual([
+        // Its recent partitions in its Filter, 90 days back (DEC-SR-62); Lead sources has no partitions.
+        { name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [{ field: 'week_start', operator: 'ge', values: [{ daysAgo: 90 }] }], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] },
+        { name: 'lead_sources', resource: SOURCES.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] },
+      ]);
+      expect(started.sql).toContain('from weekly_lead_volume');
+      expect(started.sql).not.toContain(WEEKLY.key);
+    });
+
+    it('converts a query of before them as it is first read, its Keys turned into their names (DEC-SR-55)', async () => {
+      const query = await make('Of before');
+      const before = `select week_start from \`${WEEKLY.key}\` where week_start >= '2026-09-01'`;
+      await database.db.updateTable('queries').set({ sql: before, sources: null }).where('id', '=', query.id).execute();
+      const read = (await call(an, 'GET', `/queries/${query.id}`)).json().query;
+      expect(read).toMatchObject({ sql: `select week_start from weekly_lead_volume where week_start >= '2026-09-01'`, sqlChanged: null });
+      expect(read.sources).toEqual([{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }] }]);
+      // Not while a Resource of it is not seen by who reads it: no field it read is lost.
+      const draft = (await call(an, 'POST', '/queries', { name: 'Draft of before', resources: [DRAFT.id] })).json().query.id as string;
+      const old = `select * from \`${DRAFT.key}\``;
+      await database.db.updateTable('queries').set({ sql: old, sources: null }).where('id', '=', draft).execute();
+      expect((await call(dataTeam, 'GET', `/queries/${draft}`)).json().query).toMatchObject({ sql: old, sources: null });
+    });
+
+    it('checks each Source CTE for who runs before anything runs, and names the field and the form they get now, for them alone (FR-SR-83, DEC-SR-52)', async () => {
+      const query = await make('Sources, cleared');
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading })).statusCode).toBe(201);
+      sights.set(`${WEEKLY.id} ${an}`, cleared('masked'));
+      const told = brokenTold.length;
+      const ran = fake.runs.length;
+      const checked = (await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading })).json();
+      // With its Source CTEs as they follow the SQL now, for the lines of its Resources in the editor (FR-SR-79).
+      expect(checked.sources).toEqual([{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] }]);
+      expect(checked.preflight).toMatchObject({
+        runnable: false,
+        problems: [{ kind: 'clearance', resource: { id: WEEKLY.id, displayName: 'Weekly lead volume' }, source: 'weekly_lead_volume', reason: 'field', field: 'lead_source', asked: 'view', gets: 'masked', started: true }],
+      });
+      // Broken for them, with the field and the form they get; never which Clearance.
+      expect(checked.broken).toMatchObject({ kind: 'column', name: 'lead_source', clearance: { source: 'weekly_lead_volume', asked: 'view', gets: 'masked' } });
+      expect(JSON.stringify(checked)).not.toContain('Sources for the Owner Unit');
+      const refused = await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({ error: 'not_runnable', broken: { name: 'lead_source', clearance: { gets: 'masked' } } });
+      expect(fake.runs).toHaveLength(ran);
+      // It is theirs alone: nothing kept, no Message, and the query is not Broken for anyone else.
+      expect((await database.db.selectFrom('queries').select('broken').where('id', '=', query.id).executeTakeFirstOrThrow()).broken).toBeNull();
+      expect(brokenTold).toHaveLength(told);
+
+      // Asked masked, it runs, the field masked as its Classification looks.
+      const masked = await call(an, 'PATCH', `/queries/${query.id}`, { sources: [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'masked' }] }] });
+      expect(masked.statusCode).toBe(200);
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading })).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toMatch(/\n {4}.*lead_source.* as lead_source\n/);
+    });
+
+    it('hashes a field with the key of its environment, sent apart, and runs nothing without it (DEC-PL-34)', async () => {
+      const query = await make('Sources, hashed');
+      sights.set(`${WEEKLY.id} ${an}`, cleared('hashed'));
+      const hashed = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'hashed' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: hashed })).statusCode).toBe(200);
+      hashKey = null;
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading })).json().preflight).toMatchObject({ runnable: false, problems: [{ kind: 'invalid', message: expect.stringContaining('no key for its hashes') }] });
+      hashKey = 'a-test-key-of-hashes';
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading })).statusCode).toBe(201);
+      const sent = fake.runs.at(-1);
+      expect(sent?.sql).toContain('@clearance_hash_key');
+      expect(sent?.sql).not.toContain('a-test-key-of-hashes');
+      expect(sent?.options.parameters).toContainEqual({ name: 'clearance_hash_key', parameterType: { type: 'STRING' }, parameterValue: { value: 'a-test-key-of-hashes' } });
+      // The run keeps what it asked, never the key.
+      const run = await database.db.selectFrom('runs').select(['sources', 'parameters']).where('queryId', '=', query.id).executeTakeFirstOrThrow();
+      expect(run.sources).toEqual(hashed);
+      expect(JSON.stringify(run)).not.toContain('a-test-key-of-hashes');
+    });
+
+    it('reads the pseudo-columns of the partitioning of its table through its Source CTE, as they are, whatever the Clearance (DEC-SR-59 (3))', async () => {
+      const before = visible.get(an);
+      visible.set(an, [...(before ?? []), EVENTS.id]);
+      try {
+        const loaded = `select lead_source, _PARTITIONTIME as loaded_at\nfrom lead_events\nwhere _PARTITIONTIME >= timestamp('2026-09-01')`;
+        const query = (await call(an, 'POST', '/queries', { name: 'Loaded since September', resources: [EVENTS.id], sql: loaded })).json().query as { id: string };
+        sights.set(`${EVENTS.id} ${an}`, { ...cleared('masked'), resource: EVENTS.id });
+        const masked = [{ name: 'lead_events', resource: EVENTS.id, rows: [], fields: [{ field: 'lead_source', form: 'masked' }] }];
+        expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: masked })).statusCode).toBe(200);
+        expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: loaded })).json().preflight).toMatchObject({ runnable: true, problems: [] });
+        expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: loaded })).statusCode).toBe(201);
+        const sent = fake.runs.at(-1)?.sql ?? '';
+        expect(sent).toMatch(/\n {4}.*lead_source.* as lead_source,\n {4}_PARTITIONTIME\n {2}from `immoscoop-dataplatform\.dbt_prod_stacks\.lead_events`\n/);
+        // Show SQL writes it the same, and no field left out comes in with it.
+        const shown = (await call(an, 'GET', `/queries/${query.id}/sql`)).json();
+        expect(shown.sql).toBe(sent);
+        expect(shown.sql).not.toMatch(/\bweek_start\b/);
+      } finally {
+        visible.set(an, before ?? []);
+      }
+    });
+
+    it('refuses a Key in its SQL, and a CTE of its own named as a Source CTE (FR-SR-79)', async () => {
+      const query = await make('Named twice');
+      const keyed = `select week_start from \`${WEEKLY.key}\` w where week_start >= '2026-09-01'`;
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: keyed })).json().preflight.problems).toEqual([
+        { kind: 'key', name: WEEKLY.key, source: 'weekly_lead_volume', start: 23, end: 23 + WEEKLY.key.length + 2, fix: `select week_start from weekly_lead_volume w where week_start >= '2026-09-01'` },
+      ]);
+      const twice = `with weekly_lead_volume as (select 1 as one) select * from weekly_lead_volume`;
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: twice })).json().preflight.problems).toContainEqual({ kind: 'sourceName', name: 'weekly_lead_volume' });
+    });
+
+    it('puts its own with after the Source CTEs, and says where BigQuery refused it in the lines of its SQL (FR-SR-86)', async () => {
+      const own = `-- recent weeks\nwith recent as (\n  select week_start from weekly_lead_volume where week_start >= '2026-09-01'\n)\nselect * from recent`;
+      const query = await make('With its own', own);
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: own })).statusCode).toBe(201);
+      const sent = fake.runs.at(-1)?.sql ?? '';
+      expect(sent.match(/\bwith\b/gi)).toHaveLength(1);
+      expect(sent).toContain(`\n),\n-- Your SQL\n-- recent weeks\n     recent as (`);
+      // BigQuery counts the lines of what it got; the User reads those of their SQL.
+      const shown = (await call(an, 'GET', `/queries/${query.id}/sql`)).json();
+      expect(shown).toMatchObject({ sql: sent, ctes: [{ name: 'weekly_lead_volume' }] });
+      const line = shown.offset + 3;
+      fake.refuse(`Unrecognized name: week_end at [${line}:10]`);
+      const refused = (await call(an, 'POST', `/queries/${query.id}/runs`, { sql: own })).json();
+      expect(refused.run).toMatchObject({ state: 'failed', error: 'Unrecognized name: week_end at [3:10]' });
+    });
+
+    it('keeps the fields its User chose, and offers a field its SQL reads that its line does not choose (FR-SR-80, FR-SR-86, DEC-SR-57)', async () => {
+      const query = await make('Chosen fields');
+      // Its User ticks week_start alone: from then on the choice is theirs, kept as it is.
+      const chosen = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }], chosen: true }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: chosen })).json().query.sources).toEqual(chosen);
+      const more = `select week_start,\n       w.lead_source\nfrom weekly_lead_volume w\nwhere week_start >= '2026-09-01'`;
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: more })).json().sources).toEqual(chosen);
+      expect((await database.db.selectFrom('queries').select('sources').where('id', '=', query.id).executeTakeFirstOrThrow()).sources).toEqual(chosen);
+
+      // BigQuery does not find lead_source in the Source CTE: the Pre-flight names the line that would read it, on the line of the User.
+      const { offset } = (await call(an, 'GET', `/queries/${query.id}/sql`)).json();
+      fake.lose({ text: 'w.lead_source', message: `Name lead_source not found inside w at [${offset + 2}:10]` });
+      const checked = (await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: more })).json();
+      expect(checked.preflight).toMatchObject({ runnable: false, problems: [{ kind: 'notChosen', resource: { id: WEEKLY.id, displayName: 'Weekly lead volume' }, source: 'weekly_lead_volume', field: 'lead_source', line: 2, start: more.indexOf('lead_source'), end: more.indexOf('lead_source') + 11, message: 'Name lead_source not found inside w' }] });
+      // A field not chosen is no reason to call it Broken.
+      expect(checked.broken).toBeNull();
+      expect((await database.db.selectFrom('queries').select('broken').where('id', '=', query.id).executeTakeFirstOrThrow()).broken).toBeNull();
+      fake.lose(null);
+
+      // Add it to its line: the query runs with it, the choice still theirs.
+      const added = [{ ...chosen[0], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: added })).statusCode).toBe(200);
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: more })).json()).toMatchObject({ preflight: { runnable: true }, sources: added });
+    });
+
+    it('shows the SQL BigQuery gets for who asks, its Source CTEs read only, with both line numbers (FR-SR-85)', async () => {
+      const query = await make('Shown');
+      const shown = await call(an, 'GET', `/queries/${query.id}/sql`);
+      expect(shown.statusCode).toBe(200);
+      const answer = shown.json();
+      expect(answer.sql).toBe(
+        `-- Written by Data Hub from the Source CTEs of the query, read only\nwith weekly_lead_volume as (\n  select\n    week_start,\n    lead_source\n  from \`${WEEKLY.fullName}\`\n)\n-- Your SQL\n${reading}`,
+      );
+      expect(answer).toMatchObject({ offset: 8, ctes: [{ name: 'weekly_lead_volume', from: 2, to: 7 }], parameters: [] });
+      expect(answer.lines.at(-1)).toMatchObject({ bigQuery: 9, yours: 1 });
+      // For who does not get what it asks, nothing is written: what keeps it from running instead.
+      sights.set(`${WEEKLY.id} ${an}`, cleared(null));
+      expect((await call(an, 'GET', `/queries/${query.id}/sql`)).json()).toMatchObject({ error: 'not_runnable', problems: [{ kind: 'clearance', field: 'lead_source', gets: 'none' }] });
+      expect((await call(karel, 'GET', `/queries/${query.id}/sql`)).statusCode).toBe(404);
+    });
+
+    it('says who of a Group of theirs can run it, who cannot with the field and the form each gets, and the lowering that lets them all (FR-SR-84, TR-SR-66)', async () => {
+      const query = await make('Runnable by');
+      const weekly = { id: WEEKLY.id, displayName: 'Weekly lead volume' };
+      const asked: string[][] = [];
+      let sofie = false;
+      runnersOf = (group, resources) => {
+        asked.push([...resources]);
+        if (group !== AN_UNIT) return undefined;
+        return {
+          group: { id: AN_UNIT, name: 'Sales BE' },
+          members: [
+            { id: 'p-1', name: 'Piet', sources: [{ started: true, sight: cleared('view') }] },
+            { id: 'p-2', name: 'Kim', sources: [{ started: true, sight: cleared('masked') }] },
+            { id: null, name: 'person.one@example.com', sources: [{ started: true, sight: cleared('hashed') }] },
+            ...(sofie ? [{ id: 'p-3', name: 'Sofie', sources: [null] }] : []),
+          ],
+        };
+      };
+      const runnable = await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`);
+      expect(runnable.statusCode).toBe(200);
+      const short = (gets: string) => ({ source: 'weekly_lead_volume', resource: weekly, reason: 'field', field: 'lead_source', asked: 'view', gets });
+      expect(runnable.json()).toEqual({
+        group: { id: AN_UNIT, name: 'Sales BE' },
+        members: 3,
+        can: ['Piet'],
+        cannot: [
+          { name: 'Kim', shortfalls: [short('masked')] },
+          { name: 'person.one@example.com', shortfalls: [short('hashed')] },
+        ],
+        // The most closed form any of them gets, as that lets every one of them run it.
+        lowering: [{ source: 'weekly_lead_volume', resource: weekly, field: 'lead_source', form: 'hashed' }],
+      });
+      expect(asked).toEqual([[WEEKLY.id]]);
+      // Never the Clearance that holds them back, their Sight, or a row: it runs nothing.
+      expect(JSON.stringify(runnable.json())).not.toMatch(/Sources for the Owner Unit|Everyone in Credit leads|rules/);
+      const ran = fake.runs.length;
+
+      // Lowered as it offers, every member runs it.
+      const lowered = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'hashed' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: lowered })).statusCode).toBe(200);
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).json()).toMatchObject({ members: 3, can: ['Piet', 'Kim', 'person.one@example.com'], cannot: [], lowering: null });
+
+      // Who does not see the Resource cannot run it, whatever its fields: no lowering then.
+      sofie = true;
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).json()).toMatchObject({
+        members: 4,
+        cannot: [{ name: 'Sofie', shortfalls: [{ source: 'weekly_lead_volume', resource: weekly, reason: 'notVisible', field: null }] }],
+        lowering: null,
+      });
+      expect(fake.runs).toHaveLength(ran);
+
+      // Only a Group of one's own, a Group that exists, a query one sees, a Resource one still sees.
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable`)).statusCode).toBe(400);
+      const refused = await call(an, 'GET', `/queries/${query.id}/runnable?group=${CREDIT_UNIT}`);
+      expect(refused.statusCode).toBe(403);
+      // No Permission makes it theirs, so the web app does not renew their Access Token for it.
+      expect(refused.json()).toEqual({ error: 'forbidden', message: 'Runnable by works out a Group you are in or manage.' });
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=nowhere`)).statusCode).toBe(404);
+      expect((await call(karel, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).statusCode).toBe(404);
+      runnersOf = () => undefined;
+      expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).statusCode).toBe(404);
+    });
+
+    it('works out a Group its User manages without being in it, and every Group for the Data Team (DEC-UX-462)', async () => {
+      const query = await make('Runnable by a manager');
+      runnersOf = (group) => (group === CREDIT_UNIT ? { group: { id: CREDIT_UNIT, name: 'Credit leads team' }, members: [{ id: 'p-1', name: 'Piet', sources: [{ started: true, sight: cleared('view') }] }] } : undefined);
+      const of = (who: string) => call(who, 'GET', `/queries/${query.id}/runnable?group=${CREDIT_UNIT}`);
+      expect((await of(an)).statusCode).toBe(403);
+      // An is in the Group that manages it, as identity tells from their own Access Token.
+      managers.add(`${CREDIT_UNIT} ${an}`);
+      expect((await of(an)).json()).toMatchObject({ group: { id: CREDIT_UNIT }, members: 1, can: ['Piet'], cannot: [], lowering: null });
+      managers.delete(`${CREDIT_UNIT} ${an}`);
+      // The Data Team works out every Group, whether they are in it or not, as `.datateam` reaches.
+      expect((await of(dataTeam)).json()).toMatchObject({ group: { id: CREDIT_UNIT }, can: ['Piet'] });
+      runnersOf = () => undefined;
+    });
+
+    it('shows the rows of a run of before only to who gets now what it asked (FR-SR-87, DEC-SR-54)', async () => {
+      const query = await make('Rows of before');
+      const ran = (await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading })).json().run;
+      expect((await call(an, 'GET', `/runs/${ran.ref}/rows?page=1`)).statusCode).toBe(200);
+      sights.set(`${WEEKLY.id} ${an}`, cleared('hashed'));
+      const refused = await call(an, 'GET', `/runs/${ran.ref}/rows?page=1`);
+      expect(refused.statusCode).toBe(403);
+      expect(refused.json()).toMatchObject({ error: 'not_cleared', problems: [{ kind: 'clearance', field: 'lead_source', asked: 'view', gets: 'hashed' }] });
+      // The list of runs says it too, for every run of theirs, with the same why (FR-SR-87, TR-SR-67).
+      const masked = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'hashed' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: masked })).statusCode).toBe(200);
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading })).statusCode).toBe(201);
+      const listed = (await call(an, 'GET', `/queries/${query.id}/runs`)).json().runs as { number: number; notCleared: { field: string; asked: string; gets: string }[] | null }[];
+      expect(listed.map((run) => [run.number, run.notCleared && run.notCleared.map((one) => `${one.field} ${one.asked} ${one.gets}`)])).toEqual([
+        [2, null],
+        [1, ['lead_source view hashed']],
+      ]);
+      // Once their Clearances give it again, its rows show, and the list says nothing.
+      sights.delete(`${WEEKLY.id} ${an}`);
+      expect((await call(an, 'GET', `/queries/${query.id}/runs`)).json().runs.map((run: { notCleared: unknown }) => run.notCleared)).toEqual([null, null]);
+    });
+
+    it('reads a Parameter and a day counted from today in a Filter as their values of each run, for the check and the run alike (DEC-SR-62)', async () => {
+      const query = await make('Leads of one channel');
+      const channel = (value: string) => ({ name: 'channel', kind: 'choice', value, list: ['Form', 'Phone'] });
+      // lead_source is the Parameter @channel; week_start on or after 28 days ago.
+      const filtered = [
+        {
+          name: 'weekly_lead_volume',
+          resource: WEEKLY.id,
+          rows: [
+            { field: 'lead_source', operator: 'eq', values: [{ parameter: 'channel' }] },
+            { field: 'week_start', operator: 'ge', values: [{ daysAgo: 28 }] },
+          ],
+          fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }],
+        },
+      ];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: filtered })).json().query.sources).toEqual(filtered);
+      // An's Clearances give lead_source as it is on the leads of the channel Form only, masked on the others.
+      sights.set(`${WEEKLY.id} ${an}`, {
+        resource: WEEKLY.id,
+        fields: [
+          { field: 'week_start', classification: 'common', rules: [{ kind: 'grant', rows: [], form: 'view', by: 'Everyone in Credit leads' }] },
+          {
+            field: 'lead_source',
+            classification: 'personal-data',
+            rules: [
+              { kind: 'grant', rows: [{ field: 'lead_source', operator: 'eq', values: ['Form'] }], form: 'view', by: 'Forms for the Owner Unit' },
+              { kind: 'grant', rows: [], form: 'masked', by: 'Sources for the Owner Unit' },
+            ],
+          },
+        ],
+        totals: [],
+      });
+
+      // With Form the check reads lead_source = 'Form', which An sees as it is: it runs. Not in the SQL, @channel is used all the same.
+      const checked = (await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [channel('Form')] })).json();
+      expect(checked.preflight).toMatchObject({ runnable: true, problems: [], unused: [] });
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading, parameters: [channel('Form')] })).statusCode).toBe(201);
+      const sent = fake.runs.at(-1);
+      expect(sent?.sql).toContain('  where lead_source = @_dh1_f1\n  and week_start >= @_dh1_f2\n)');
+      // Every value a query parameter, the day 28 days before Saturday 12 December 2026 in Brussels.
+      expect(sent?.options.parameters).toEqual([
+        { name: '_dh1_f1', parameterType: { type: 'STRING' }, parameterValue: { value: 'Form' } },
+        { name: '_dh1_f2', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-11-14' } },
+      ]);
+      // The run keeps the plain values it ran with.
+      const kept = await database.db.selectFrom('runs').select(['sources']).where('queryId', '=', query.id).executeTakeFirstOrThrow();
+      expect(kept.sources).toEqual([{ ...filtered[0], rows: [{ field: 'lead_source', operator: 'eq', values: ['Form'] }, { field: 'week_start', operator: 'ge', values: ['2026-11-14'] }] }]);
+
+      // With Phone the same check reads lead_source = 'Phone', which An gets masked: it does not run.
+      const phone = (await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [channel('Phone')] })).json();
+      expect(phone.preflight).toMatchObject({ runnable: false, problems: [{ kind: 'clearance', field: 'lead_source', asked: 'view', gets: 'masked' }] });
+
+      // Show SQL and Runnable by use the values the query has now: Phone, and today a day later.
+      clock = new Date('2026-12-13T09:30:00Z');
+      try {
+        expect((await call(an, 'GET', `/queries/${query.id}/sql`)).json()).toMatchObject({ error: 'not_runnable', problems: [{ kind: 'clearance', field: 'lead_source', gets: 'masked' }] });
+        expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [channel('Form')] })).json().preflight.runnable).toBe(true);
+        expect((await call(an, 'GET', `/queries/${query.id}/sql`)).json().parameters).toEqual([
+          { name: '_dh1_f1', parameterType: { type: 'STRING' }, parameterValue: { value: 'Form' } },
+          { name: '_dh1_f2', parameterType: { type: 'DATE' }, parameterValue: { value: '2026-11-15' } },
+        ]);
+        const sight = sights.get(`${WEEKLY.id} ${an}`) as Sight;
+        runnersOf = (group) => (group === AN_UNIT ? { group: { id: AN_UNIT, name: 'Sales BE' }, members: [{ id: 'p-1', name: 'A colleague', sources: [{ started: true, sight }] }] } : undefined);
+        expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).json()).toMatchObject({ can: ['A colleague'], cannot: [] });
+        await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [channel('Phone')] });
+        expect((await call(an, 'GET', `/queries/${query.id}/runnable?group=${AN_UNIT}`)).json()).toMatchObject({ can: [], cannot: [{ name: 'A colleague', shortfalls: [{ field: 'lead_source', asked: 'view', gets: 'masked' }] }] });
+      } finally {
+        clock = new Date('2026-12-12T09:30:00Z');
+      }
+    });
+
+    it('does not run while a condition of a Filter names a Parameter the query no longer has, and says which (DEC-SR-62)', async () => {
+      const query = await make('Leads of a channel gone');
+      const filtered = [{ name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [{ field: 'lead_source', operator: 'eq', values: [{ parameter: 'channel' }] }], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'view' }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: filtered })).statusCode).toBe(200);
+      const gone = { kind: 'filter', resource: { id: WEEKLY.id, displayName: 'Weekly lead volume' }, source: 'weekly_lead_volume', field: 'lead_source', reason: 'parameterGone', parameter: 'channel' };
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [] })).json().preflight).toMatchObject({ runnable: false, problems: [gone] });
+      const ran = fake.runs.length;
+      expect((await call(an, 'POST', `/queries/${query.id}/runs`, { sql: reading, parameters: [] })).statusCode).toBe(409);
+      expect(fake.runs).toHaveLength(ran);
+      expect((await call(an, 'GET', `/queries/${query.id}/sql`)).json()).toMatchObject({ error: 'not_runnable', problems: [gone] });
+      // A Parameter that holds a function is no value for a Filter.
+      const fn = { name: 'channel', kind: 'text', value: "CONCAT('Fo', 'rm')" };
+      expect((await call(an, 'POST', `/queries/${query.id}/preflight`, { sql: reading, parameters: [fn] })).json().preflight.problems).toEqual([{ ...gone, reason: 'parameterFunction' }]);
+      // Nor is a condition the Filter cannot read: refused as it is sent.
+      const bad = [{ ...filtered[0], rows: [{ field: 'lead_source', operator: 'eq', values: [{ parameter: '@channel' }] }] }];
+      expect((await call(an, 'PATCH', `/queries/${query.id}`, { sources: bad })).statusCode).toBe(400);
+    });
+
+    it('runs a Lens through the Source CTEs it keeps, written for whoever runs it (FR-SR-79, DEC-SR-56)', async () => {
+      const query = await make('Weeks and sources');
+      const made = await call(an, 'POST', '/lenses', { queryId: query.id, collectionId: AN_WORK, name: 'Weeks and sources' });
+      expect(made.statusCode).toBe(201);
+      const lens = made.json().lens.id as string;
+      expect((await call(an, 'POST', `/lenses/${lens}/runs`, {})).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toContain(`with weekly_lead_volume as (\n  select\n    week_start,\n    lead_source\n  from \`${WEEKLY.fullName}\`\n)\n-- Your SQL\n${reading}`);
+      // Who gets less than it asks does not run it, and it is not Broken for anyone else.
+      sights.set(`${WEEKLY.id} ${an}`, cleared('masked'));
+      const refused = await call(an, 'POST', `/lenses/${lens}/runs`, {});
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({ preflight: { runnable: false, problems: [{ kind: 'clearance', field: 'lead_source', gets: 'masked' }] } });
+      expect((await database.db.selectFrom('lenses').select('broken').where('id', '=', lens).executeTakeFirstOrThrow()).broken).toBeNull();
+    });
+
+    it('migrates down and up again (0018-source-ctes)', async () => {
+      const migration = migrations['0018-source-ctes'];
+      const other = `query_sources_${randomBytes(4).toString('hex')}`;
+      const db = createDatabase<unknown>({ connectionString: url }, other);
+      try {
+        await migrate({ db: db.db, schema: other, migrations, serviceUser: 'postgres' });
+        const columns = async () =>
+          (await sql<{ tableName: string }>`select table_name from information_schema.columns where table_schema = ${other} and column_name = 'sources' order by table_name`.execute(db.db)).rows.map((row) => row.tableName);
+        expect(await columns()).toEqual(['lens_versions', 'lenses', 'queries', 'runs']);
+        await migration!.down!(db.db);
+        expect(await columns()).toEqual([]);
+        await migration!.up(db.db);
+        expect(await columns()).toEqual(['lens_versions', 'lenses', 'queries', 'runs']);
+      } finally {
+        await sql`drop schema if exists ${sql.id(other)} cascade`.execute(db.db);
+        await db.close();
+      }
+    });
+  });
+
+  describe('the Preview once Clearance started: the whole table for its Owner Unit and the Data Team, its Source CTE for a colleague (DEC-SR-60)', () => {
+    type Granted = 'view' | 'masked' | 'hashed';
+    const grant = (field: string, form: Granted) => ({ field, classification: form === 'view' ? 'common' : 'personal-data', rules: [{ kind: 'grant' as const, rows: [], form, by: 'Sources for sales' }] });
+    const sightOf = (week: Granted, source: Granted | null): Sight => ({
+      resource: WEEKLY.id,
+      fields: [grant('week_start', week), source ? grant('lead_source', source) : { field: 'lead_source', classification: 'personal-data', rules: [] }],
+      totals: [],
+    });
+    const wholeTable = `select \`week_start\`, \`lead_source\`\nfrom \`${WEEKLY.key}\`\nwhere \`week_start\` >= DATE '2026-10-19'\n  and \`lead_source\` = @lead_source\norder by \`week_start\` desc\nlimit 1000`;
+
+    afterEach(() => {
+      sights.clear();
+    });
+
+    it('shows a colleague a masked field masked, and its Owner Unit and the Data Team every field as it is', async () => {
+      sights.set(`${WEEKLY.id} ${karel}`, sightOf('view', 'masked'));
+      // Its window on week_start, which Karel gets as it is; no choice by lead_source, which they get masked.
+      // The head of lead_source names its form (DEC-UX-466).
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 1 })).json()).toEqual({
+        window: { field: 'week_start', unit: 'day', from: '2026-10-19', window: 1 },
+        choices: [],
+        forms: { lead_source: 'masked' },
+        noWindow: null,
+        nothing: null,
+      });
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1, values: { lead_source: 'app' } })).statusCode).toBe(400);
+      const ran = await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1 });
+      expect(ran.statusCode).toBe(201);
+      const sent = fake.runs.at(-1)?.sql ?? '';
+      expect(sent).toContain('with weekly_lead_volume as (\n  select\n    week_start,\n    if(lead_source is null, null, if(regexp_extract(cast(lead_source as string)');
+      expect(sent).toMatch(/ as lead_source\n {2}from `immoscoop-dataplatform\.dbt_prod_stacks\.weekly_lead_volume`\n\)\n-- Your SQL\nselect `week_start`, `lead_source`\nfrom weekly_lead_volume\nwhere `week_start` >= DATE '2026-10-19'\norder by `week_start` desc\nlimit 1000$/);
+      // Its run keeps what it asked, so that its rows show only while Karel gets that (FR-SR-87).
+      const ref = ran.json().run.ref as string;
+      expect((await database.db.selectFrom('runs').select('sources').where('queryRef', '=', ref).executeTakeFirstOrThrow()).sources).toEqual([
+        { name: 'weekly_lead_volume', resource: WEEKLY.id, rows: [], fields: [{ field: 'week_start', form: 'view' }, { field: 'lead_source', form: 'masked' }] },
+      ]);
+      expect((await call(karel, 'GET', `/runs/${ref}/rows?page=1`)).statusCode).toBe(200);
+      sights.set(`${WEEKLY.id} ${karel}`, sightOf('view', null));
+      expect((await call(karel, 'GET', `/runs/${ref}/rows?page=1`)).json()).toMatchObject({ error: 'not_cleared', problems: [{ kind: 'clearance', field: 'lead_source', asked: 'masked', gets: 'none' }] });
+
+      // Its Owner Unit, Mia, and the Data Team read the whole table, every field as it is, whatever their own Sight.
+      for (const who of [mia, dataTeam]) {
+        sights.set(`${WEEKLY.id} ${who}`, sightOf('view', 'masked'));
+        expect((await call(who, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 1, values: { lead_source: 'app' } })).statusCode).toBe(201);
+        expect(fake.runs.at(-1)?.sql).toBe(wholeTable);
+      }
+    });
+
+    it('reads without a window where a colleague does not get its partition column as it is, and lets them choose by a field they get so', async () => {
+      sights.set(`${WEEKLY.id} ${karel}`, sightOf('hashed', 'view'));
+      // One line says why it has no window: Karel gets week_start hashed (DEC-SR-64, DEC-UX-466).
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({
+        window: null,
+        choices: [{ field: 'lead_source', dataType: 'STRING', role: 'cluster', kind: 'choice', values: ['app', 'website'] }],
+        forms: { week_start: 'hashed' },
+        noWindow: { field: 'week_start', form: 'hashed' },
+        nothing: null,
+      });
+      // The values of the choice come from its Source CTE too: from the rows Karel sees.
+      expect(fake.runs.at(-1)?.sql).toMatch(/-- Your SQL\nselect array_agg\(distinct `lead_source`.*\nfrom weekly_lead_volume$/);
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 4, values: { lead_source: 'app' } })).statusCode).toBe(201);
+      expect(fake.runs.at(-1)?.sql).toMatch(/@clearance_hash_key/);
+      expect(fake.runs.at(-1)?.sql).toMatch(/-- Your SQL\nselect `week_start`, `lead_source`\nfrom weekly_lead_volume\nwhere `lead_source` = @lead_source\nlimit 1000$/);
+    });
+
+    it('filters a colleague\'s Preview on a pseudo-column of the partitioning, which comes as it is (DEC-SR-59 (3))', async () => {
+      const before = visible.get(karel);
+      visible.set(karel, [...(before ?? []), EVENTS.id]);
+      try {
+        // A TIMESTAMP, counted back from today where BigQuery does not tell its partitions.
+        sights.set(`${EVENTS.id} ${karel}`, { ...sightOf('view', 'masked'), resource: EVENTS.id });
+        expect((await call(karel, 'POST', `/resources/${EVENTS.id}/preview/runs`, { window: 1 })).statusCode).toBe(201);
+        expect(fake.runs.at(-1)?.sql).toMatch(
+          /\n {4}_PARTITIONTIME\n {2}from `immoscoop-dataplatform\.dbt_prod_stacks\.lead_events`\n\)\n-- Your SQL\nselect `week_start`, `lead_source`\nfrom lead_events\nwhere `_PARTITIONTIME` >= timestamp\(date_sub\(current_date\(\), interval 1 DAY\)\)\norder by `_PARTITIONTIME` desc\nlimit 1000$/,
+        );
+      } finally {
+        visible.set(karel, before ?? []);
+      }
+    });
+
+    it('has nothing to show a colleague who sees a Resource in totals only, and says so before anything runs', async () => {
+      const totals = (field: string) => ({ field, classification: 'common', rules: [{ kind: 'ceiling' as const, rows: [], form: 'totals' as const, by: 'Counts for marketing' }] });
+      sights.set(`${WEEKLY.id} ${karel}`, {
+        resource: WEEKLY.id,
+        fields: [totals('week_start'), totals('lead_source')],
+        totals: [{ rows: [], k: 5, groupBy: ['lead_source'], measures: [{ field: 'week_start', measure: 'count' }], filterOn: [], by: 'Counts for marketing' }],
+      });
+      const ran = fake.runs.length;
+      // It says so: in totals only, with the smallest group and the Clearance of each line (DEC-UX-466).
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({
+        window: null,
+        choices: [],
+        forms: {},
+        noWindow: null,
+        nothing: { reason: 'totals', totals: [{ k: 5, by: 'Counts for marketing' }] },
+      });
+      const checked = (await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/preflight`, { window: 4 })).json();
+      expect(checked.preflight).toMatchObject({
+        runnable: false,
+        bytes: null,
+        problems: [{ kind: 'clearance', resource: { id: WEEKLY.id, displayName: 'Weekly lead volume' }, source: 'weekly_lead_volume', reason: 'totals', field: null, asked: null, gets: 'totals', started: true }],
+      });
+      expect(JSON.stringify(checked.preflight)).not.toMatch(/lead_source|week_start/);
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/runs`, { window: 4 })).json()).toMatchObject({ error: 'not_runnable', preflight: { runnable: false } });
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/requests`, { window: 4, text: 'Please' })).statusCode).toBe(409);
+      expect(fake.runs).toHaveLength(ran);
+    });
+
+    it('says to a colleague who gets no field of a Resource that there is none, and nothing to its Owner Unit (OP-UX-196)', async () => {
+      sights.set(`${WEEKLY.id} ${karel}`, { resource: WEEKLY.id, fields: [{ field: 'week_start', classification: 'common', rules: [] }, { field: 'lead_source', classification: 'personal-data', rules: [] }], totals: [] });
+      expect((await call(karel, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toEqual({ window: null, choices: [], forms: {}, noWindow: null, nothing: { reason: 'none' } });
+      sights.set(`${WEEKLY.id} ${mia}`, sightOf('hashed', 'masked'));
+      expect((await call(mia, 'POST', `/resources/${WEEKLY.id}/preview/choices`, { window: 4 })).json()).toMatchObject({ window: { field: 'week_start' }, forms: {}, noWindow: null, nothing: null });
     });
   });
 });

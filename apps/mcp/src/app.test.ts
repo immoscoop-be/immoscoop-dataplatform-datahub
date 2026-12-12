@@ -863,6 +863,21 @@ describe('Resources through Claude', () => {
     }
   });
 
+  it("leaves out of a colleague's Resource a field they get per row or only in totals, as query does (TR-PL-27)", async () => {
+    const fields = [
+      { name: 'lead_id', dataType: 'STRING', description: 'Unique id of the lead', businessDescription: '', gets: { form: 'view', personal: false, mask: null } },
+      { name: 'customer_email', dataType: 'STRING', description: 'Email of the customer', businessDescription: '', gets: { form: 'masked', personal: true, mask: 'firstLetterAndDomain' } },
+      { name: 'customer_phone', dataType: 'STRING', description: 'Phone of the customer', businessDescription: '', gets: { form: 'rows', personal: true, mask: 'lastTwo', rows: [] } },
+      { name: 'created_at', dataType: 'TIMESTAMP', description: 'Creation timestamp of the lead', businessDescription: '', gets: { form: 'totals', personal: false, mask: null, rows: [] } },
+    ];
+    const details = { partition: null, clusterBy: [], grain: ['lead_id'], grainSentence: '', modelType: null, typeFields: [], mappings: [] };
+    answers[`GET ${CATALOGUE}/resources/${RESOURCE_ID}`] = () => [200, detail({ fields, details, visibleFields: 4, cleared: true, canHideFields: false })];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const colleague = await issuer.sign({ as: 'businessAnalyst' });
+    const lean = (await tool('get_resource', { id: RESOURCE_ID }, colleague)).structuredContent as { fields: { name: string }[] };
+    expect(lean.fields.map((field) => field.name)).toEqual(['lead_id', 'customer_email']);
+  });
+
   it('suggests which fields colleagues see with why, and saves only what the User ticks Visible for in the card (FR-RC-62, DEC-RC-47)', async () => {
     const owner = await issuer.sign();
     const at = '2026-12-01T09:00:00.000Z';
@@ -1136,8 +1151,9 @@ describe('queries through Claude', () => {
 
   it('makes and runs a query in one call, but only after the Lens check, which it never skips (FR-CL-41, DEC-CL-24)', async () => {
     const token = await issuer.sign();
-    const asks = { name: 'Partner share per week', question: 'What share came from partners?', resources: [RESOURCE_ID], sql: 'select 1' };
-    const made = { ...query, id: QUERY_ID };
+    const asks = { name: 'Partner share per week', question: 'What share came from partners?', resources: [RESOURCE_ID], sql: 'select share from `proj.marts.leads`' };
+    // The query keeps its SQL reading its Source CTE by name, its Key turned into it (DEC-SR-55).
+    const made = { ...query, id: QUERY_ID, sql: 'select share from leads' };
     let suggested: { exact: unknown[]; more: unknown[] } = { exact: [{ id: 'l-1', name: 'Partner share per week', shared: 3 }], more: [] };
     answers[`GET ${QUERY}/lenses/suggestions`] = () => [200, suggested];
     answers[`POST ${QUERY}/queries`] = () => [201, { query: made }];
@@ -1159,8 +1175,8 @@ describe('queries through Claude', () => {
     const own = await tool('create_and_run_query', { ...asks, ownQuery: true }, token);
     expect(own.structuredContent).toMatchObject({ view: 'query', outcome: 'ran', run: { ref: 'q-1' }, reads: '12 MB', resources: [{ levelName: '4 · Explored' }] });
     expect(asked.map((call) => `${call.method} ${new URL(call.url).pathname}`)).toEqual(['POST /queries', `GET /queries/${QUERY_ID}`, `POST /queries/${QUERY_ID}/runs`]);
-    expect(asked[0]?.body).toEqual({ name: asks.name, question: asks.question, resources: asks.resources, sql: 'select 1' });
-    expect(asked[2]?.body).toMatchObject({ sql: 'select 1', parameters: [], approve: false });
+    expect(asked[0]?.body).toEqual({ name: asks.name, question: asks.question, resources: asks.resources, sql: asks.sql });
+    expect(asked[2]?.body).toMatchObject({ sql: 'select share from leads', parameters: [], approve: false });
 
     // A Lens on these and more that shares no word with the question does not stop it; without Lenses it runs at once.
     asked = [];
@@ -1220,11 +1236,11 @@ describe('Projects through Claude (FR-SR-63 to FR-SR-68, DEC-SR-49)', () => {
   });
 
   it('reads a Project with its queries in their order, a locked one without its SQL, and says when it was deleted (OP-UX-97, OP-UX-100)', async () => {
-    const locked = { id: 'q-2', name: 'Salaries per team', owner: { id: '102', name: 'Karel Leys' }, lastRun: null, position: 1, locked: true, notSeen: ['Salaries'] };
+    const locked = { id: 'q-2', name: 'Board minutes per quarter', owner: { id: '102', name: 'Karel Leys' }, lastRun: null, position: 1, locked: true, notSeen: ['Board minutes'] };
     answers[`GET ${QUERY}/projects/${PROJECT_ID}`] = () => [200, { project: project([mine, locked]) }];
     const read = await tool('get_project', { id: PROJECT_ID }, await issuer.sign());
     expect(read.structuredContent).toMatchObject({ project: { page: PAGE, queries: [{ id: QUERY_ID, page: `${WEB}/query/${QUERY_ID}` }, { id: 'q-2', locked: true, page: `${WEB}/query/q-2` }] } });
-    expect(read.content[0]?.text).toContain('Salaries per team reads Salaries, which they may not see. Say so; never guess at their SQL.');
+    expect(read.content[0]?.text).toContain('Board minutes per quarter reads Board minutes, which they may not see. Say so; never guess at their SQL.');
 
     answers[`GET ${QUERY}/projects/${PROJECT_ID}`] = () => [200, { project: { id: PROJECT_ID, name: 'Credit leads Q4', deleted: { at: '2026-11-19T10:00:00Z', by: 'Karel Leys', reason: 'The quarter is closed.' } } }];
     const deleted = await tool('get_project', { id: PROJECT_ID }, await issuer.sign());
@@ -1833,7 +1849,7 @@ describe('the MCP App', () => {
 describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () => {
   const EDA_PATH = `${EDA}/resources/${RESOURCE_ID}/eda`;
   const AN = { id: 'u-an', name: 'An Claes' };
-  const resource: EdaResource = {
+  const WEEKLY_EDA: EdaResource = {
     id: RESOURCE_ID,
     displayName: 'Weekly lead volume',
     modelType: 'aggregate',
@@ -1861,7 +1877,7 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     ...(notes ? { notes } : {}),
   });
   /** The EDA as eda answers it, computed from the contracts as eda computes it (services/eda/src/view.ts). */
-  function edaView(runs: Ran[]): EdaView {
+  function edaView(runs: Ran[], resource: EdaResource = WEEKLY_EDA): EdaView {
     const covers: RunCover[] = runs.map((run) => ({ probe: run.probe, fields: run.fields }));
     return {
       resource: { ...resource, collection: { id: 'c-1', name: 'Credit leads' } },
@@ -2022,6 +2038,9 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     expect(described.params?.description).toContain('Impossible values: rules, per field the rules it may not break');
     expect(described.probe?.description).toContain('relationshipsHold (Relationships hold)');
     expect(described.params?.description).toContain('Relationships hold: lists, per field the ID of the Resource it is matched against');
+    // Only a Resource the User explores is a list for them (DEC-SR-65).
+    expect(described.params?.description).toContain('one of its lists in Data Hub, which offers only the Resources the User explores');
+    expect(described.params?.description).toContain('a field without a list the User sees and explores is left out');
     // Explore Resources brings them to any Permission group; without claude.use there is nothing of Data Hub in Claude.
     const exploring = names(await toolsOf(await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) })));
     expect(exploring).toEqual(expect.arrayContaining(EDA_TOOLS));
@@ -2033,6 +2052,21 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const howTo = (await tool('how_to_use', {}, await admin())).content[0]?.text ?? '';
     expect(howTo).toContain('Explore a Resource');
     expect(howTo).toContain('- Explore Resources: start the EDA of a Resource you see at 3 · Confirmed or above');
+    // Outside the Data Team, the Resources of their Owner Units only (DEC-SR-60).
+    const theirs = (await tool('how_to_use', {}, await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) }))).content[0]?.text ?? '';
+    expect(theirs).toContain('- Explore the Resources of your Owner Units: start the EDA of one at 3 · Confirmed or above');
+  });
+
+  it('passes on that only its Owner Unit and the Data Team explore a Resource, and reads nothing of its EDA (DEC-SR-60)', async () => {
+    answers[`GET ${EDA_PATH}`] = () => [403, { error: 'forbidden', message: 'Only its Owner Unit and the Data Team explore a Resource and read its EDA.' }];
+    answers[`GET ${CATALOGUE}/collections/c-1`] = () => [200, collection];
+    const token = await issuer.sign({ permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) });
+    for (const name of ['get_eda', 'show_eda']) {
+      const refused = await tool(name, { id: RESOURCE_ID }, token);
+      expect(refused.isError, name).toBe(true);
+      expect(refused.content[0]?.text).toBe('Data Hub refused (forbidden): Only its Owner Unit and the Data Team explore a Resource and read its EDA.');
+    }
+    expect(posted()).toHaveLength(0);
   });
 
   it('reads the EDA in words, what to look at first, and shows it as a card of its own (FR-ED-15)', async () => {
@@ -2132,6 +2166,29 @@ describe('the EDA through Claude (FR-ED-15, FR-ED-16, DEC-ED-29, TR-ED-10)', () 
     const hidden = await tool('get_eda', { id: RESOURCE_ID }, token);
     expect(hidden.isError).toBe(true);
     expect(hidden.content[0]?.text).toContain('Data Hub found nothing you may see there');
+  });
+
+  it('passes on that a list the User does not explore is no list for them, and reads a Hidden Field eda gives as any field (DEC-SR-65)', async () => {
+    // Who explores Lead sources but not Lead source names: eda leaves lead_source out against the second, and runs nothing.
+    stub(edaView([grain]));
+    answers[`POST ${EDA_PATH}/probes/relationshipsHold/runs`] = () => [
+      409,
+      { error: 'no_list', message: 'Relationships hold has no list of its Entity to match lead_source against: ask the Data Team for one (DEC-ED-60).', fields: ['lead_source'] },
+    ];
+    const token = await issuer.sign({ groups: ['03credit0000001'], permissions: permissionsOf('businessAnalyst', (permissions) => (permissions['eda.use'].on = true)) });
+    const theirs = await tool('run_eda_probe', { id: RESOURCE_ID, probe: 'relationshipsHold', params: { lists: { lead_source: 'e29cad20-6c9f-4eb0-9ba8-9daebfc0d1e8' } } }, token);
+    expect(theirs.isError).toBe(true);
+    expect(theirs.content[0]?.text).toBe('Data Hub refused (no_list): Relationships hold has no list of its Entity to match lead_source against: ask the Data Team for one (DEC-ED-60).');
+    expect(posted()).toEqual([{ params: { lists: { lead_source: 'e29cad20-6c9f-4eb0-9ba8-9daebfc0d1e8' } }, approve: false }]);
+
+    // Once Clearance started for its Collection, eda gives its Owner Unit a Hidden Field as any field: Claude reads it so.
+    const loadedAt = { name: 'loaded_at', dataType: 'TIMESTAMP', keyField: true, role: null, grain: false, mapped: false };
+    const every: EdaResource = { ...WEEKLY_EDA, fields: [...WEEKLY_EDA.fields, loadedAt] };
+    const empty: Ran = { probe: 'nullsPerKeyField', fields: ['loaded_at'], results: [result('loaded_at', { rows: 16224, empty: 312, role: null }, 'judge')] };
+    stub(edaView([grain, empty], every));
+    const read = await tool('get_eda', { id: RESOURCE_ID }, token);
+    expect(read.isError).toBeFalsy();
+    expect(read.content[0]?.text).toContain('loaded_at');
   });
 
   it('runs Impossible values on the rules the User gives, and passes on that a field waits for a rule (FR-ED-25, DEC-ED-30)', async () => {

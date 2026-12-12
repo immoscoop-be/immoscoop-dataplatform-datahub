@@ -16,7 +16,7 @@
   import Callout from '@datahub/ui/containers/Callout.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
   import MenuButton, { type MenuChoice } from '@datahub/ui/containers/MenuButton.svelte';
-  import { hiddenMissing, missingOfQuery } from '../lib/broken.js';
+  import { clearanceShort, hiddenMissing, missingOfQuery } from '../lib/broken.js';
   import { ROWS_COPIED } from '../lib/copyResult.js';
   import type { Collection } from '../lib/catalogue.js';
   import { PROBE_TEXTS } from '../lib/eda.js';
@@ -25,6 +25,9 @@
   import { formatted, fromEdaSaid as originSaid, QueryPart } from '../lib/queryPart.svelte.js';
   import { newLensPath, resourcePath } from '../lib/routes.js';
   import NewSetSheet from './NewSetSheet.svelte';
+  import RunnableBySheet, { type GroupToPick } from './RunnableBySheet.svelte';
+  import ShowSqlSheet from './ShowSqlSheet.svelte';
+  import { formSaid, loweringOf, type ResourceSource } from '../lib/sources.js';
   import NotFound from './NotFound.svelte';
   import FindTableSheet from './FindTableSheet.svelte';
   import type { KnownTable } from '../lib/registry.js';
@@ -61,6 +64,7 @@
     hiddenChange,
     onhidden,
     summaryOf,
+    sourceOf,
     findTables,
     layout = 'horizontal',
     onlayout,
@@ -74,6 +78,7 @@
     placeable = false,
     onproject,
     eda,
+    groupsToPick,
   }: {
     id: string;
     /** Its history opened from the panel, at one of its runs or at all of them. */
@@ -94,6 +99,8 @@
     onhidden?: (id: string, hidden: boolean) => void;
     /** The Summary of a Resource, for Info on its name in the SQL (DEC-UX-372). */
     summaryOf?: (id: string) => Promise<SummaryData>;
+    /** What the User gets of a Resource, for the line of its Source CTE at the top of the SQL (FR-SR-79). */
+    sourceOf?: (id: string) => Promise<ResourceSource | null>;
     /** For a power user, with `queries.outside`: the tables Data Hub knows, to find and add (FR-SR-58). */
     findTables?: (words: string, filter: { layer?: string; project?: string }) => Promise<KnownTable[]>;
     /** The query above the result, or next to it, as the User chose it (DEC-UX-143). */
@@ -122,6 +129,11 @@
      * and its SQL as it is now taken again into the query.
      */
     eda?: { ranAt: (origin: EdaOrigin) => Promise<string | null>; again: (origin: EdaOrigin) => Promise<void> };
+    /**
+     * The Groups to pick for Runnable by (FR-SR-84, DEC-UX-462): those the User is in or manages, and for the Data Team
+     * every Group; absent, Runnable by is not offered.
+     */
+    groupsToPick?: () => Promise<GroupToPick[]>;
   } = $props();
   /** Several queries stay open at once (OP-UX-85): what one names by an id is its own. */
   const uid = $props.id();
@@ -239,6 +251,7 @@
     collections: () => collections,
     onran: () => onran(),
     history: true,
+    source: (resource: string) => sourceOf?.(resource) ?? Promise.resolve(null),
     // A run, a preview or an apply shows the result in place of the History.
     reveal: (pane) => {
       if (pane === 'result') tab = 'result';
@@ -291,6 +304,10 @@
   /** The Lenses on its Resources, to reuse while writing (DEC-UX-73); not for a query used as a Lens (DEC-UX-77). */
   let lensesOn = $state<Found | undefined>();
   let lensesOpen = $state(false);
+  /** Show SQL, from the quick window only (DEC-UX-446). */
+  let sqlShown = $state(false);
+  /** Runnable by, from the quick window only (DEC-UX-446). */
+  let runnableShown = $state(false);
 
   // What belongs to the query as a thing starts again when another query opens in its place; the part reads it.
   let pageOf: string | undefined;
@@ -301,6 +318,8 @@
     updating = false;
     lensesOn = undefined;
     lensesOpen = false;
+    sqlShown = false;
+    runnableShown = false;
     tab = 'result';
   });
 
@@ -505,6 +524,9 @@
     }
     if ((found.editable ?? found.mine)) rows.push(command('rename', 'pencil-simple', t('quick.query.rename'), () => void startRename(), { meta: t('quick.query.rename.meta'), words: t('quick.query.rename.words') }));
     rows.push(command('fold', 'arrows-in-line-vertical', t('quick.query.fold'), () => part.editor?.foldAll(), { meta: t('quick.query.fold.meta'), words: t('quick.query.fold.words') }));
+    // Who of a Group can run it, and what Data Hub sends to BigQuery, once it reads through Source CTEs (DEC-UX-446).
+    if (part.sources && groupsToPick) rows.push(command('runnable', 'users-three', t('quick.query.runnable'), () => (runnableShown = true), { meta: t('quick.query.runnable.meta'), words: t('quick.query.runnable.words') }));
+    if (part.sources) rows.push(command('sql', 'code', t('quick.query.shownSql'), () => (sqlShown = true), { meta: t('quick.query.shownSql.meta'), words: t('quick.query.shownSql.words') }));
     if (own) rows.push(command('format', 'text-align-left', t('quick.query.format'), () => part.editor?.formatSql(), { meta: t('quick.query.format.meta'), keys: mac ? '⇧⌥F' : 'Shift+Alt+F', words: t('quick.query.format.words') }));
     if (writes) rows.push(command('parameter', 'function', t('quick.query.parameter'), () => part.openParameter(null), { meta: t('quick.query.parameter.meta'), words: t('quick.query.parameter.words') }));
     if (own && found.resources.length < 10) rows.push(command('resource', 'plus', t('quick.query.resource'), () => (part.newSet = { mode: 'add', resource: null }), { meta: t('quick.query.resource.meta'), words: t('quick.query.resource.words') }));
@@ -725,6 +747,12 @@
       {/if}
     </div>
     <div class="actions">
+      {#if part.sources && !part.preview && !folded}
+        <!-- With the lines of its Resources, Fold the query stands in the row of the title (DEC-UX-443, DEC-UX-429). -->
+        <button type="button" class="pane-fold" aria-label={t('query.pane.fold')} title={t('query.pane.fold.hint')} onclick={() => fold(true)}
+          ><Icon name={layout === 'sideBySide' ? 'caret-double-left' : 'caret-double-up'} /></button
+        >
+      {/if}
       <span class="layouts" role="group" aria-label={t('query.layout')}>
         {#each [['horizontal', 'rows', t('query.layout.horizontal')], ['sideBySide', 'columns', t('query.layout.sideBySide')]] as const as [option, icon, name] (option)}
           <button type="button" aria-pressed={layout === option} aria-label={name} title={name} onclick={() => onlayout?.(option)}><Icon name={icon} /></button>
@@ -733,6 +761,8 @@
       <!-- No New query here: the panel has it, and the quick window (DEC-UX-252). -->
       <!-- The Project button (DEC-UX-318): Add to project in none; Change project and Remove from project in one. -->
       {#if projectChoices.length > 0}<MenuButton icon="folders-fill" text="Project" variant="outline" label="Project" choices={projectChoices} />{/if}
+      <!-- The Lenses on its Resources stand next to Make it a Lens, not on a row of their own (DEC-UX-454). -->
+      {#if !query.lens && query.kind === 'query'}{@render lensesButton()}{/if}
       <!-- No Hide here: the eye in the panel and the quick window hide a query (DEC-UX-246). -->
       {#if query.mine && query.kind === 'query' && query.lens}
         <!-- A query used as a Lens overwrites it, after its size check (DEC-UX-77); greyed, it says why (DEC-UX-232). -->
@@ -798,10 +828,20 @@
 
   {#if part.broken}
     <!-- A Broken query: Run is off and this names what it misses, and since when (FR-SR-53, DEC-UX-160). -->
+    {@const lowering = part.broken.clearance && editable ? loweringOf(part.broken.clearance, part.broken.name) : null}
     <div class="broken">
       <Callout icon="link-break-fill" tone="urgent">
-        <b>{t('query.broken.title')}</b>
-        {#if hiddenMissing(part.broken)}
+        {#snippet action()}
+          {#if lowering}
+            <!-- The lowering that lets it run for its User again, in one click; it is never lowered for them (FR-SR-83, DEC-UX-447). -->
+            <Button variant="outline" onclick={() => void part.lower(lowering.source, lowering.field, lowering.form)}>{t('query.lower', { form: formSaid(lowering.form) })}</Button>
+          {/if}
+        {/snippet}
+        <b>{t(part.broken.clearance ? 'query.broken.title.clearance' : 'query.broken.title')}</b>
+        {#if clearanceShort(part.broken)}
+          <!-- For whoever runs it alone: a field in a form their Clearances do not give now (FR-SR-83). -->
+          {clearanceShort(part.broken)}
+        {:else if hiddenMissing(part.broken)}
           {@const hidden = hiddenMissing(part.broken)!}
           <!-- A Hidden Field: who hid it and when, rather than gone (TR-SR-54). -->
           {t('query.broken.hidden', { name: hidden.name, by: hidden.by, date: formatDay(hidden.at, currentLanguage()) })}
@@ -820,7 +860,7 @@
         <Icon name={layout === 'sideBySide' ? 'caret-double-right' : 'caret-double-down'} /><span>{t('query.pane.name')}</span>
       </button>
     {/if}
-    <QueryPartQuery {part} {nonce} {collections} {layout} sets {summaryOf} finds={!!findTables} end={!query.lens && query.kind === 'query' ? lensesButton : undefined} hidden={folded} onfold={() => fold(true)} />
+    <QueryPartQuery {part} {nonce} {collections} {layout} sets {summaryOf} finds={!!findTables} hidden={folded} onfold={() => fold(true)} />
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
@@ -877,6 +917,20 @@
     />
   {/if}
 
+  {#if runnableShown && groupsToPick}
+    <RunnableBySheet
+      groups={groupsToPick}
+      load={(group) => client.runnable(id, group)}
+      lower={editable ? (lowerings) => part.lowerAll(lowerings) : undefined}
+      said={(problem) => part.said(problem)}
+      form={(form) => formSaid(form)}
+      onclose={() => (runnableShown = false)}
+    />
+  {/if}
+  {#if sqlShown}
+    <ShowSqlSheet load={() => client.shownSql(id)} said={(problem) => part.said(problem)} onclose={() => (sqlShown = false)} />
+  {/if}
+
   {#if lensesOpen && lensesOn}
     <Sheet title={t('lenses.sheet.title')} onclose={() => (lensesOpen = false)}>
       {#snippet top()}<p class="meta sheet-over">{t('lenses.sheet.over')}</p>{/snippet}
@@ -904,10 +958,10 @@
   <Loading />
 {/if}
 
-<!-- The Lenses on its Resources, at the end of the line of its Resources; a query used as a Lens already is one (DEC-UX-77). -->
+<!-- The Lenses on its Resources, in the row of the title (DEC-UX-454); a query used as a Lens already is one (DEC-UX-77). -->
 {#snippet lensesButton()}
   <!-- Only how many, its full name on a hover; "Lenses" while they are looked up (DEC-UX-260). -->
-  <Button variant="quiet" disabled={!lensesOn} title={`${t('quick.query.lenses')}\n${t('lenses.sheet.hint')}`} onclick={() => (lensesOpen = true)}
+  <Button variant="outline" disabled={!lensesOn} title={`${t('quick.query.lenses')}\n${t('lenses.sheet.hint')}`} onclick={() => (lensesOpen = true)}
     ><Icon name="aperture" />{lensesOn ? t('query.lensesOn', { count: lensesOn.exact.length + lensesOn.more.length }) : t('query.lensesOn.looking')}</Button
   >
 {/snippet}
@@ -937,6 +991,7 @@
     onpreview={part.openPreview}
     onapply={part.apply}
     onmore={() => part.loadHistory(part.history?.at(-1)?.number)}
+    notCleared={(run) => part.notClearedOf(run) !== null}
   />
 {/snippet}
 
@@ -995,6 +1050,9 @@
   .side .divider::before { width: 4px; height: 44px; }
   .divider:hover::before, .divider:focus-visible::before, .dragging .divider::before { background: var(--text-muted); }
   .divider:focus-visible { outline: none; }
+  .pane-fold { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; }
+  .pane-fold:hover { background: var(--tint-active); color: var(--text-primary); }
+  .pane-fold:focus-visible { outline: 2px solid var(--text-secondary); }
   .layouts { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-pill); background: var(--surface-sub); }
   .layouts button { width: 30px; height: 30px; border: 0; border-radius: var(--radius-pill); background: none; color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; cursor: pointer; }
   .layouts button[aria-pressed='true'] { background: var(--card); color: var(--text-primary); }

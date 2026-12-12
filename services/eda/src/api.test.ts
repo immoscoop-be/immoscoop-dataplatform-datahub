@@ -16,6 +16,7 @@ import {
   type RunView,
   type VolumeResult,
 } from '@datahub/contracts/eda';
+import { startingPermissions } from '@datahub/contracts';
 import { createDatabase, type Database, migrate } from '@datahub/db';
 import type { FastifyInstance } from 'fastify';
 import { sql } from 'kysely';
@@ -103,6 +104,8 @@ describe('the requests of eda', () => {
 });
 
 /** A Resource at 2 · Described: no EDA yet (FR-ED-02). */
+/** The group of the Owner Unit of Credit leads, by its Google ID: who explores its Resources with the Data Team (DEC-SR-60). */
+const CREDIT_UNIT = '03credit0000001';
 const DRAFT: CatalogueResource = { ...WEEKLY_ANSWER, id: '8b3e4d6a-0c3f-4e5a-9b42-3d4e5f6a7b82', displayName: 'Draft leads', level: 2 };
 /** A Resource at 3 · Confirmed whose grain is not recorded. */
 const BARE: CatalogueResource = { ...WEEKLY_ANSWER, id: '9c4f5e7b-1d4a-4f6b-8c53-4e5f6a7b8c93', displayName: 'Lead sources', details: { ...WEEKLY_ANSWER.details, grain: [] } };
@@ -275,6 +278,10 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
   /** The Resources catalogue was told are Explored; while deaf, it does not take it (TR-ED-05). */
   const told: string[] = [];
   let catalogueDeaf = false;
+  /** The Collections catalogue keeps besides Credit leads, with the group of their Owner Units (DEC-SR-60). */
+  const collectionsKept = new Map<string, { name: string; ownerUnitId: string | null }>();
+  /** The Collections for which Clearance started (DEC-SR-65). */
+  const cleared = new Set<string>();
   const catalogue: Catalogue = {
     async resource(id, authorization) {
       if (catalogueDown) throw new CatalogueUnavailable('down');
@@ -287,8 +294,9 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       // The lists as far as this token sees them, as catalogue answers them (FR-RC-09).
       return (relatedOf.get(id) ?? []).map((mapping) => ({ ...mapping, resources: mapping.resources.filter((resource) => visible.get(authorization)?.includes(resource.id)) }));
     },
-    async collectionName(id) {
-      return id === CREDIT.id ? CREDIT.name : null;
+    async collection(id) {
+      const kept = id === CREDIT.id ? { name: CREDIT.name, ownerUnitId: CREDIT_UNIT } : collectionsKept.get(id);
+      return kept ? { ...kept, clearanceStarted: cleared.has(id) } : null;
     },
     async explored(resourceId) {
       if (catalogueDeaf) throw new CatalogueUnavailable('down');
@@ -387,6 +395,34 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
     // The list of the EDAs is gone with the first EDA (DEC-ED-121 (2)).
     expect((await call(dirk, 'GET', '/edas')).statusCode).toBe(404);
     expect(asked).toHaveLength(0);
+  });
+
+  it('refuses every route to who holds eda.use outside the Owner Unit and the Data Team, without a Permission to renew (DEC-SR-60)', async () => {
+    // Sam, a Business analyst given eda.use, sees Weekly lead volume and is not in Credit leads; Noor is.
+    const exploring = startingPermissions('businessAnalyst');
+    exploring['eda.use'].on = true;
+    const sam = `Bearer ${await issuer.sign({ sub: '120', name: 'Sam Peeters', groups: ['03anwork0000001'], permissions: exploring })}`;
+    const noor = `Bearer ${await issuer.sign({ sub: '121', name: 'Noor Janssens', groups: [CREDIT_UNIT], permissions: exploring })}`;
+    visible.set(sam, [WEEKLY_ANSWER.id]);
+    visible.set(noor, [WEEKLY_ANSWER.id]);
+    const before = asked.length;
+    for (const [method, path, payload] of [
+      ['POST', edaOf(WEEKLY_ANSWER.id)],
+      ['GET', edaOf(WEEKLY_ANSWER.id)],
+      ['POST', runOf(WEEKLY_ANSWER.id, 'grainHolds'), {}],
+      ['PUT', seenOf(WEEKLY_ANSWER.id, 'grainHolds'), { subject: '', seen: true }],
+      ['POST', digOf(WEEKLY_ANSWER.id), { selection: { where: [{ kind: 'empty', field: 'lead_channel' }] } }],
+      ['POST', openOf(WEEKLY_ANSWER.id, 'nullsPerKeyField'), { field: 'lead_source' }],
+      ['GET', `/resources/${WEEKLY_ANSWER.id}/eda/probes/relationshipsHold/lists`],
+      ['DELETE', fieldOf(WEEKLY_ANSWER.id, 'nullsPerKeyField', 'lead_source')],
+    ] as const) {
+      const answer = await call(sam, method, path, payload);
+      expect(answer.statusCode, `${method} ${path}`).toBe(403);
+      expect(answer.json()).toEqual({ error: 'forbidden', message: 'Only its Owner Unit and the Data Team explore a Resource and read its EDA.' });
+    }
+    expect(asked).toHaveLength(before);
+    // In its Owner Unit, they get as far as anyone who explores: no EDA started yet.
+    expect((await call(noor, 'GET', edaOf(WEEKLY_ANSWER.id))).json()).toEqual({ error: 'not_found', message: 'This Resource has no EDA yet.' });
   });
 
   it('starts an EDA from 3 · Confirmed, at most one per Resource, only on a Resource the User sees (FR-ED-02)', async () => {
@@ -1726,6 +1762,44 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       expect(asked).toHaveLength(before);
     });
 
+    it('offers only the lists the User explores, and matches against none they do not explore (DEC-SR-65)', async () => {
+      // Lead source names, of another Owner Unit and of a higher Level: a list Ilse sees but does not explore.
+      const NAMES: CatalogueResource = { ...SOURCES, id: 'e29cad20-6c9f-4eb0-9ba8-9daebfc0d1e8', key: 'immoscoop-dataplatform.dbt_prod_stacks.lead_source_names', displayName: 'Lead source names', collectionId: 'f3a0b1c2-7d0a-4fc1-8cb9-aebfc0d1e2f9', level: 4 };
+      const names: RelatedMapping['resources'][number] = { id: NAMES.id, displayName: 'Lead source names', level: 4, field: 'code', kind: 'is', modelType: 'dimension', grain: ['code'] };
+      collectionsKept.set(NAMES.collectionId!, { name: 'Lead source names', ownerUnitId: '03names0000001' });
+      answers.set(NAMES.id, NAMES);
+      relatedOf.set(MATCHED.id, [{ ...MAPPING, resources: [...MAPPING.resources, names] }]);
+      // Ilse, a Business analyst given eda.use, in the Owner Unit of Credit leads, which holds Matched leads and Lead sources.
+      const exploring = startingPermissions('businessAnalyst');
+      exploring['eda.use'].on = true;
+      const ilse = `Bearer ${await issuer.sign({ sub: '122', name: 'Ilse Maes', groups: [CREDIT_UNIT], permissions: exploring })}`;
+      visible.set(ilse, [MATCHED.id, SOURCES.id, NAMES.id]);
+      visible.get(dirk)?.push(NAMES.id);
+      try {
+        // The Data Team explores both: Lead source names first, by its Level; Lead sources stays chosen, as kept.
+        expect((await call(dirk, 'GET', listsOf(MATCHED.id))).json()).toMatchObject({ fields: [{ lists: [{ id: NAMES.id }, { id: SOURCES.id }], proposed: NAMES.id, chosen: SOURCES.id }] });
+        // Ilse is offered Lead sources alone, without a word of Lead source names.
+        const offered = await call(ilse, 'GET', listsOf(MATCHED.id));
+        expect(offered.statusCode).toBe(200);
+        expect(offered.json()).toMatchObject({ fields: [{ field: 'lead_source', lists: [{ id: SOURCES.id }], proposed: SOURCES.id, chosen: SOURCES.id }] });
+        expect(offered.json().fields[0].lists).toHaveLength(1);
+        expect(JSON.stringify(offered.json())).not.toContain(NAMES.id);
+        // Matched against Lead source names, as she asks, lead_source has no list for her: nothing runs.
+        const before = asked.length;
+        const theirs = await call(ilse, 'POST', runOf(MATCHED.id, 'relationshipsHold'), { params: { lists: { lead_source: NAMES.id } } });
+        expect(theirs.statusCode).toBe(409);
+        expect(theirs.json()).toMatchObject({ error: 'no_list', fields: ['lead_source'] });
+        expect(asked).toHaveLength(before);
+        // Without Lead sources kept, the one proposed to her is Lead sources, which she explores, and it runs.
+        const ran = await call(ilse, 'POST', runOf(MATCHED.id, 'relationshipsHold'), { params: { lists: { lead_source: null } } });
+        expect(ran.statusCode).toBe(200);
+        expect(asked.at(-1)).toMatchObject({ authorization: ilse, run: { probe: 'relationshipsHold', resources: [SOURCES.id] } });
+      } finally {
+        relatedOf.set(MATCHED.id, [MAPPING]);
+        visible.set(dirk, (visible.get(dirk) ?? []).filter((id) => id !== NAMES.id));
+      }
+    });
+
     it('opens a finding in Query with its list among the Resources of the query, and refuses a part of another kind (TR-ED-16)', async () => {
       const finding = { label: 'Without a lead source', relation: { kind: 'none' } };
       const answer = await call(dirk, 'POST', openOf(MATCHED.id, 'relationshipsHold'), { field: 'lead_source', finding });
@@ -1833,6 +1907,47 @@ describe.skipIf(!url)('the routes of eda (TR-ED-01)', () => {
       expect(categories?.fields).toEqual(['lead_channel', 'lead_origin']);
       const origin = categories?.lastRun?.results.find((result) => result.subject === 'lead_origin');
       expect(origin).toMatchObject({ reading: 'judge', seen: { by: { id: '103', name: 'Dirk Vos' } } });
+    });
+
+    it('reads every field for its Owner Unit and the Data Team once Clearance started for its Collection, Hidden Fields included (DEC-SR-65)', async () => {
+      // Ilse, a Business analyst given eda.use, in the Owner Unit of Credit leads, which holds Hiding leads.
+      const exploring = startingPermissions('businessAnalyst');
+      exploring['eda.use'].on = true;
+      const ilse = `Bearer ${await issuer.sign({ sub: '123', name: 'Ilse Maes', groups: [CREDIT_UNIT], permissions: exploring })}`;
+      visible.set(ilse, [HIDING.id]);
+      answers.set(HIDING.id, hidden);
+      try {
+        // Before Clearance started, as before: nothing of lead_origin.
+        const before = await call(ilse, 'GET', edaOf(HIDING.id));
+        expect(before.statusCode).toBe(200);
+        expect(JSON.stringify(before.json())).not.toContain('lead_origin');
+
+        cleared.add(CREDIT.id);
+        for (const who of [ilse, dirk]) {
+          const view = (await call(who, 'GET', edaOf(HIDING.id))).json<EdaView>();
+          expect(view.resource.fields.map((field) => field.name)).toContain('lead_origin');
+          expect(view.coverage.fields.map((field) => field.name)).toContain('lead_origin');
+          const categories = view.probes.find((one) => one.key === 'distributionOfCategories');
+          expect(categories?.fields).toEqual(['lead_channel', 'lead_origin']);
+          // Its result on lead_origin, Seen as it was.
+          expect(categories?.lastRun?.results.find((result) => result.subject === 'lead_origin')).toMatchObject({ seen: { by: { id: '103', name: 'Dirk Vos' } } });
+        }
+        // It runs on the Hidden Field as on any field, a selection on it and an EDA-Probe added to it included.
+        const again = await call(ilse, 'POST', runOf(HIDING.id, 'distributionOfCategories'));
+        expect(again.statusCode).toBe(200);
+        expect(asked.at(-1)).toMatchObject({ authorization: ilse, run: { probe: 'distributionOfCategories' } });
+        expect(asked.at(-1)?.run.sql).toContain('`lead_origin`');
+        const select = await call(ilse, 'POST', runOf(HIDING.id, 'distributionOfCategories'), { selection: { where: [{ kind: 'empty', field: 'lead_origin' }] } });
+        expect(select.statusCode).toBe(200);
+        const add = await call(ilse, 'POST', runOf(HIDING.id, 'disguisedNulls'), { fields: ['lead_origin'] });
+        expect(add.statusCode).toBe(200);
+        expect(asked.at(-1)?.run.sql).toContain('`lead_origin`');
+        expect((await call(ilse, 'POST', openOf(HIDING.id, 'distributionOfCategories'), { field: 'lead_origin' })).statusCode).toBeLessThan(300);
+        expect(opened.at(-1)?.open.sql).toContain('lead_origin');
+      } finally {
+        cleared.delete(CREDIT.id);
+        answers.set(HIDING.id, HIDING);
+      }
     });
   });
 });

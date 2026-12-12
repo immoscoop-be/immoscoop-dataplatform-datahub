@@ -6,9 +6,26 @@
   A result shows 100 rows a page; a page is read from the same run, never a new query (FR-SR-51, DEC-SR-30).
   The partition column offers its newest 1, 4 or 12 partitions that hold rows (DEC-SR-39). No export tile: a regular export
   is asked of the Data Team elsewhere (DEC-UX-120).
+  Its Owner Unit and the Data Team preview the whole table, every field as it is (?pv=owner, the default). A colleague's
+  Preview reads through their Clearances, as their queries do (DEC-SR-60, DEC-UX-466), drawn on Credit lead funnel with
+  the Clearances of collection-clearance.html. Kim, in Sales BE and Externals: a column they get masked or hashed names
+  its form in its head, under its name, next to its type, with the icon and the word of the tab Columns: customer_email
+  "masked" (?pv=kim). A field whose form differs per row, customer_phone, is not in their Preview, as built (TR-SR-72):
+  a Preview reads a field only in a form it has on every row they see. Sofie, in Marketing, sees Credit lead funnel in
+  totals only: no filter and no rows, but "You see Credit lead funnel in totals only", with the smallest group and the
+  Clearance in the words of Test, and Open in Query, which opens a new query on it, its line in totals (?pv=sofie).
+  Robin, in Partners, gets created_at, the partition column, masked: their Preview has no window (DEC-SR-64), so it
+  reads every partition, and one line under the filter says why: "No window: you get created_at masked, so the Preview
+  reads every partition." (?pv=robin). Jo, in Finance, sees the Resource but gets none of its fields. PROPOSAL
+  (OP-UX-196): the words of the tab Columns, "No field for you from your Clearances on Credit leads", without a button
+  (?pv=jo).
+  The switch pv: owner (the default), kim, sofie, robin, jo.
   Requirements: FR-SR-25, FR-SR-36, FR-SR-38, FR-SR-39, FR-SR-40, FR-SR-41, FR-SR-51, FR-LN-05, FR-LN-06
-  Decisions: DEC-UX-98, DEC-UX-120, DEC-SR-29, DEC-SR-30, DEC-SR-34, DEC-SR-37, DEC-SR-39.
-  Related screens: resource-detail.html (the other tabs), resource-history.html (the queries on it), query.html (Query).
+  Decisions: DEC-UX-98, DEC-UX-120, DEC-SR-29, DEC-SR-30, DEC-SR-34, DEC-SR-37, DEC-SR-39, DEC-SR-60, DEC-SR-64,
+  DEC-UX-465, DEC-UX-466.
+  The colleague's states drawn on 2026-12-12 for DEC-UX-466, which closes OP-UX-193.
+  Related screens: resource-detail.html (the other tabs), resource-history.html (the queries on it), query.html (Query),
+  resource-columns-colleague.html (the tab Columns of a colleague), query-sources.html (a line in totals).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -20,7 +37,22 @@
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
-<title>Data Hub — Weekly lead volume, preview</title>
+<title>Data Hub — Weekly lead volume, preview, and a colleague's Preview (DEC-UX-466)</title>
+<style>
+  /* A colleague's Preview under Clearance (DEC-UX-466) */
+  .rgrid .rh-form { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; font: var(--weight-medium) 10.5px var(--font-family); color: var(--text-primary); }
+  .rgrid .rh-form i { font-size: 11px; }
+  .pv-why { display: flex; align-items: center; gap: 6px; margin: 8px 2px 0; font-size: var(--text-small); color: var(--text-secondary); }
+  .pv-why i { font-size: 15px; color: var(--text-muted); }
+  .pv-why .mono { font-size: var(--text-meta); }
+  .pv-box { display: flex; gap: 14px; align-items: flex-start; padding: 22px 22px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+  .pv-box > i { font-size: 22px; color: var(--text-secondary); flex: none; }
+  .pv-box b { font-weight: var(--weight-medium); }
+  .pv-box p { margin: 2px 0 12px; color: var(--text-secondary); }
+  .pv-box .cl-ref { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .run-btn { display: inline-flex; align-items: center; gap: 6px; }
+  .pv-grid .rgrid td.masked { color: var(--text-secondary); }
+</style>
 </head>
 <body>
 <div class="app panel-open">
@@ -47,8 +79,10 @@
   <div class="tree-group card open">
    <div class="tree-head"><a class="tree-link" href="collection-overview.html"><span class="item-icon"><i class="ph ph-coins"></i></span><span class="tree-name"><span class="item-title">Credit leads</span><span class="meta"><span data-for="owner datateam">6</span><span data-for="colleague">4</span> Resources · <i class="ph-fill ph-globe-simple"></i>Public</span></span></a><button class="tree-toggle" aria-expanded="true" aria-label="Show what Credit leads holds"><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></div>
    <div class="tree-children">
-     <a class="tree-res current" aria-current="page" href="resource-detail.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Weekly lead volume">Weekly lead volume</span></span><span class="maturity" data-level="4"></span></a>
-     <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit lead funnel">Credit lead funnel</span></span><span class="maturity" data-level="4"></span></a>
+     <a data-pane-group="pv" data-pane="owner" class="tree-res current" aria-current="page" href="resource-detail.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Weekly lead volume">Weekly lead volume</span></span><span class="maturity" data-level="4"></span></a>
+     <a data-pane-group="pv" data-pane="kim sofie robin jo" hidden class="tree-res" href="resource-detail.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Weekly lead volume">Weekly lead volume</span></span><span class="maturity" data-level="4"></span></a>
+     <a data-pane-group="pv" data-pane="owner" class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit lead funnel">Credit lead funnel</span></span><span class="maturity" data-level="4"></span></a>
+     <a data-pane-group="pv" data-pane="kim sofie robin jo" hidden class="tree-res current" aria-current="page" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Credit lead funnel">Credit lead funnel</span></span><span class="maturity" data-level="4"></span></a>
      <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead sources">Lead sources</span></span><span class="maturity" data-level="4"></span></a>
      <a class="tree-res" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Lead response time">Lead response time</span></span><span class="maturity" data-level="3"></span></a>
      <a class="tree-res unpublished" data-for="owner datateam" href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span class="tree-res-name"><span class="clip" title="Rejected leads · not published">Rejected leads<span class="hidden-label">, not published</span></span></span><span class="maturity" data-level="2"></span></a>
@@ -107,7 +141,8 @@
 <main class="main">
  <div class="breadcrumb">Collections / Credit leads</div>
  <div style="display:flex;align-items:flex-start;gap:14px;margin-top:8px">
-  <div style="flex:1;min-width:0"><h1 class="page-title">Weekly lead volume</h1><div class="meta mono" style="margin-top:4px">immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume <button class="icon-btn" aria-label="Copy key" style="width:22px;height:22px;font-size:13px"><i class="ph-fill ph-copy"></i></button></div></div>
+  <div style="flex:1;min-width:0" data-pane-group="pv" data-pane="owner"><h1 class="page-title">Weekly lead volume</h1><div class="meta mono" style="margin-top:4px">immoscoop-dataplatform-398214.dbt_prod_stacks.weekly_lead_volume <button class="icon-btn" aria-label="Copy key" style="width:22px;height:22px;font-size:13px"><i class="ph-fill ph-copy"></i></button></div></div>
+  <div style="flex:1;min-width:0" data-pane-group="pv" data-pane="kim sofie robin jo" hidden><h1 class="page-title">Credit lead funnel</h1><div class="meta mono" style="margin-top:4px">immoscoop-dataplatform-398214.dbt_prod_credit.credit_lead_funnel <button class="icon-btn" aria-label="Copy key" style="width:22px;height:22px;font-size:13px"><i class="ph-fill ph-copy"></i></button></div></div>
   <a class="btn-quiet outline" href="query-new.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-terminal-window"></i>Query</a>
   <a class="btn-quiet outline" href="resource-messages.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px" title="Messages on this, and start one"><i class="ph-fill ph-chat-circle-text"></i>Messages<span class="count">3</span></a>
   <a class="btn-primary" href="resource-messages.html" style="text-decoration:none"><i class="ph-fill ph-chat-circle-dots" style="font-size:15px"></i>Ask a question</a>
@@ -122,11 +157,12 @@
   <a class="tab" href="resource-detail.html" role="tab" aria-selected="false" style="text-decoration:none">Overview</a>
   <a class="tab" href="resource-detail.html" role="tab" aria-selected="false" style="text-decoration:none">Columns</a>
   <a class="tab" href="resource-lineage.html" role="tab" aria-selected="false" style="text-decoration:none">Lineage</a>
-  <a class="tab" data-for="owner datateam" href="resource-history.html" role="tab" aria-selected="false" style="text-decoration:none">History <span class="count">12</span></a>
+  <a class="tab" data-for="owner datateam" data-pane-group="pv" data-pane="owner" href="resource-history.html" role="tab" aria-selected="false" style="text-decoration:none">History <span class="count">12</span></a>
   <button class="tab on" role="tab" aria-selected="true">Preview</button>
   <a class="tab" href="resource-monitor.html" role="tab" aria-selected="false" style="text-decoration:none">Monitor</a>
  </div>
  <div class="tab-content card">
+  <div data-pane-group="pv" data-pane="owner">
   <div class="param-bar">
    <span class="label" style="margin:0">Filter</span>
    <label class="param"><span>Weeks</span><span class="pill pill-strong" title="The partition column: choosing weeks reads only those partitions">Partition</span><select><option>Last 4 weeks</option><option>Last 8 weeks</option><option>This year</option></select></label>
@@ -152,7 +188,53 @@
     </span>
    </span>
   </div>
-  <div class="grid" style="grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px">
+  </div>
+  <div data-pane-group="pv" data-pane="kim" hidden>
+  <div class="param-bar">
+   <span class="label" style="margin:0">Filter</span>
+   <label class="param"><span class="mono">created_at</span><span class="pill pill-strong" title="The partition column: choosing a window reads only those partitions">Partition</span><select><option>The newest 4 partitions</option><option>The newest partition</option><option>The newest 12 partitions</option></select><span class="meta">since 9 Dec 2026</span></label>
+   <label class="param"><span class="mono">region</span><span class="pill pill-strong" title="The first cluster column: choosing a region reads less">Cluster</span><select><option>All</option><option>Brussels</option><option>Flanders</option><option>Wallonia</option></select></label>
+   <label class="param"><span class="mono">status</span><span class="pill" title="A Key Field of text: choosing a status shows only its rows">Key Field</span><select><option>All</option><option>lost</option><option>new</option><option>sent</option><option>won</option></select></label>
+   <span style="flex:1"></span>
+   <span class="preflight ok"><i class="ph-fill ph-gauge"></i>Scans about 6 MB · 4 of 1,460 partitions</span>
+  </div>
+  <div class="rgrid-scroll pv-grid" tabindex="0" aria-label="Rows of the preview" style="margin-top:12px">
+   <table class="rgrid"><colgroup><col style="width:48px"><col style="width:92px"><col style="width:196px"><col style="width:96px"><col style="width:84px"><col style="width:74px"><col style="width:150px"><col style="width:82px"><col style="width:170px"></colgroup><thead><tr><th class="rn" scope="col">Row</th><th scope="col"><span class="rh"><span class="rh-text"><span class="rh-name"><span>lead_id</span></span><span class="rh-type">STRING</span></span></span></th><th scope="col"><span class="rh"><span class="rh-text"><span class="rh-name"><span>created_at</span></span><span class="rh-type">TIMESTAMP</span></span></span></th><th scope="col"><span class="rh"><span class="rh-text"><span class="rh-name"><span>region</span></span><span class="rh-type">STRING</span></span></span></th><th scope="col"><span class="rh"><span class="rh-text"><span class="rh-name"><span>channel</span></span><span class="rh-type">STRING</span></span></span></th><th scope="col"><span class="rh"><span class="rh-text"><span class="rh-name"><span>status</span></span><span class="rh-type">STRING</span></span></span></th><th scope="col"><span class="rh"><span class="rh-text"><span class="rh-name"><span>requested_amount</span></span><span class="rh-type">NUMERIC</span></span></span></th><th scope="col"><span class="rh"><span class="rh-text"><span class="rh-name"><span>opted_in</span></span><span class="rh-type">BOOL</span></span></span></th><th scope="col"><span class="rh"><span class="rh-text"><span class="rh-name"><span>customer_email</span></span><span class="rh-type">STRING<span class="rh-form"><i class="ph ph-asterisk"></i>masked</span></span></span></span></th></tr></thead><tbody><tr><td class="rn">1</td><td>L-48213</td><td>2026-12-11 16:42:08 UTC</td><td>Flanders</td><td>web</td><td>new</td><td class="num">25000</td><td>true</td><td class="masked">a••@example.com</td></tr><tr><td class="rn">2</td><td>L-48212</td><td>2026-12-11 15:10:51 UTC</td><td>Wallonia</td><td>app</td><td>sent</td><td class="num">180000</td><td>false</td><td class="masked">m••@example.org</td></tr><tr><td class="rn">3</td><td>L-48211</td><td>2026-12-11 11:37:22 UTC</td><td>Flanders</td><td>partner</td><td>new</td><td class="num">12500</td><td>true</td><td class="masked">r••@example.net</td></tr><tr><td class="rn">4</td><td>L-48210</td><td>2026-12-10 18:05:46 UTC</td><td>Brussels</td><td>web</td><td>won</td><td class="num">240000</td><td>true</td><td class="masked">s••@example.com</td></tr><tr><td class="rn">5</td><td>L-48209</td><td>2026-12-10 09:58:13 UTC</td><td>Flanders</td><td>mail</td><td>lost</td><td class="num">30000</td><td>false</td><td class="masked">j••@example.org</td></tr><tr><td class="rn">6</td><td>L-48208</td><td>2026-12-09 20:21:40 UTC</td><td>Wallonia</td><td>web</td><td>sent</td><td class="num">95000</td><td>true</td><td class="masked">e••@example.com</td></tr><tr><td class="rn">7</td><td>L-48207</td><td>2026-12-09 14:16:02 UTC</td><td>Flanders</td><td>app</td><td>new</td><td class="num">160000</td><td>true</td><td class="masked">n••@example.net</td></tr><tr><td class="rn">8</td><td>L-48206</td><td>2026-12-09 08:44:27 UTC</td><td>Brussels</td><td>partner</td><td>sent</td><td class="num">45000</td><td>false</td><td class="masked">l••@example.com</td></tr></tbody></table>
+  </div>
+  <div class="result-foot">
+   <span>8 rows</span><span class="dot">·</span><span>the newest 4 partitions, newest first</span><span class="dot">·</span><span>read 6 MB</span><span class="dot">·</span>
+   <span class="query-id">Query ID <span class="mono">q-20261212-4c81e0</span><button class="icon-btn" aria-label="Copy the Query ID" title="Copy the Query ID"><i class="ph ph-copy"></i></button></span>
+  </div>
+  </div>
+  <div data-pane-group="pv" data-pane="sofie" hidden>
+   <div class="pv-box" role="status">
+    <i class="ph ph-chart-bar"></i>
+    <div><b>You see Credit lead funnel in totals only</b>
+     <p>Only in totals of at least 5 rows, through <a class="cl-ref" href="collection-clearance.html?cl=marketing">credit-leads.marketing</a>. A Preview shows rows; Query reads its totals for you.</p>
+     <a class="btn-primary" href="query-sources.html?q=sofie" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph-fill ph-terminal-window"></i>Open in Query</a>
+    </div>
+   </div>
+  </div>
+  <div data-pane-group="pv" data-pane="robin" hidden>
+  <div class="param-bar">
+   <span class="label" style="margin:0">Filter</span>
+   <label class="param"><span class="mono">region</span><span class="pill pill-strong" title="The first cluster column: choosing a region reads less">Cluster</span><select><option>All</option><option>Brussels</option><option>Flanders</option><option>Wallonia</option></select></label>
+   <label class="param"><span class="mono">status</span><span class="pill" title="A Key Field of text: choosing a status shows only its rows">Key Field</span><select><option>All</option><option>lost</option><option>new</option><option>sent</option><option>won</option></select></label>
+   <span style="flex:1"></span>
+   <span class="preflight"><i class="ph-fill ph-gauge"></i>Scans about 640 MB · 1,460 of 1,460 partitions</span>
+   <button class="btn-primary run-btn high" title="Above 100 MB you approve the run yourself"><i class="ph-fill ph-play" style="font-size:14px"></i>Approve and run<span class="run-gb">640 MB</span></button>
+  </div>
+  <p class="pv-why"><i class="ph ph-info"></i><span>No window: you get <span class="mono">created_at</span> masked, so the Preview reads every partition.</span></p>
+  </div>
+  <div data-pane-group="pv" data-pane="jo" hidden>
+   <div class="pv-box" role="status">
+    <i class="ph ph-eye-slash"></i>
+    <div><b>No field for you from your Clearances on Credit leads</b>
+     <p style="margin-bottom:0">A Preview shows the fields your Clearances give you, and they give you none of Credit lead funnel.</p>
+    </div>
+   </div>
+  </div>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr);gap:10px;margin-top:14px" data-pane-group="pv" data-pane="owner kim robin">
    <div class="sub-tile hint"><i class="ph-fill ph-terminal-window"></i><div><div style="font-weight:500">Your own question?</div><p>Write SQL in Query, on this Resource and any other you may see. Every answer carries its Query ID.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn-quiet outline" href="query-new.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px"><i class="ph ph-terminal-window"></i> Query this Resource</a></div></div></div>
   </div>
  </div>
@@ -165,6 +247,7 @@
  </div>
 </main>
 </div>
+<div class="proto-switch" data-group="pv" role="tablist" aria-label="Prototype: whose Preview"><span class="meta">Owner Unit</span><button class="seg on" data-target="owner" role="tab" aria-selected="true">Whole table</button><span class="meta" style="margin-left:6px">Colleagues</span><button class="seg" data-target="kim" role="tab" aria-selected="false">Kim, masked</button><button class="seg" data-target="sofie" role="tab" aria-selected="false">Sofie, in totals</button><button class="seg" data-target="robin" role="tab" aria-selected="false">Robin, no window</button><button class="seg" data-target="jo" role="tab" aria-selected="false">Jo, no field (proposal)</button></div>
 <script src="app.js"></script>
 </body>
 </html>

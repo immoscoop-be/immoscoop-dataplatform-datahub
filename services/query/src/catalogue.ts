@@ -72,7 +72,9 @@ export function visibleColumns(resource: { fields: readonly { name: string; hidd
 export const asLens = (resource: QueryResource): QueryResource =>
   resource.hasHiddenFields ? { ...resource, through: visibleColumns({ ...resource, partition: resource.partition?.field ?? null }) } : resource;
 
+import type { Sight } from '@datahub/contracts/clearance';
 import type { IdTokenSource } from '@datahub/google';
+import type { ResourceSource } from './sources.js';
 import type { Lens } from './lenses.js';
 
 /** A Request to the Data Team, on a query (MSG-QRY-01) or a Lens (MSG-LEN-01, MSG-LEN-03), as catalogue keeps it. */
@@ -104,6 +106,11 @@ export interface SeenCollection {
 export interface Catalogue {
   /** The Resource, if the User may see it; null when they may not, which catalogue answers as not found. */
   resource(id: string, authorization: string): Promise<QueryResource | null>;
+  /**
+   * What the Source CTE of a Resource is written from for the User who runs (TR-SR-56): their Sight, its fields with their
+   * types, its Key and the looks of its Classifications; null when they may not see it.
+   */
+  source(id: string, authorization: string): Promise<ResourceSource | null>;
   /** The Owner Unit of the Collection, by the fixed Google ID of the group; null when the User may not see it. */
   ownerUnit(collectionId: string, authorization: string): Promise<string | null>;
   /**
@@ -111,6 +118,12 @@ export interface Catalogue {
    * a field a query trips on. Optional: without it, a Lens checked without a User reads its tables as they are.
    */
   hiddenFields?(resourceId: string): Promise<HiddenFieldsOf | null>;
+  /**
+   * What each member of a Group gets of these Resources, as query itself (FR-SR-84, TR-SR-65): per member, in the order
+   * asked, their Sight of each Resource or null where they do not see it; undefined when there is no such Group.
+   * Optional: without it, Runnable by is not there. Only query reads these Sights; the web never gets them.
+   */
+  runners?(group: string, resources: readonly string[]): Promise<GroupRunnersOf | undefined>;
   /** The Requests of the User on queries or Lenses, newest first: on one, or on all; who decides on Requests sees everyone's on one. */
   requests(subjectId: string | null, authorization: string, subjectKind?: 'query' | 'lens'): Promise<QueryRequest[]>;
   /** Sends a Request for the User; one that still waits is given back instead. */
@@ -157,6 +170,12 @@ export interface BrokenMessage {
   missing: { kind: 'resource' | 'column'; resource: string; column?: string }[];
 }
 
+/** The members of a Group and what each gets of the Resources asked, as catalogue gives them to query itself (TR-SR-65). */
+export interface GroupRunnersOf {
+  group: { id: string; name: string };
+  members: { id: string | null; name: string; sources: ({ started: boolean; sight: Sight } | null)[] }[];
+}
+
 /** catalogue did not tell what the User may see; query answers 503 rather than guess. */
 export class CatalogueUnavailable extends Error {}
 
@@ -166,8 +185,11 @@ interface ResourceBody {
     fullName?: string;
     details?: { partition?: QueryResource['partition']; clusterBy?: string[]; partitionFilter?: QueryResource['partitionFilter'] };
     card?: { keyFields?: string[] };
-    /** Each with who hid it and when, for the Owner Unit and the Data Team; null when it is visible, and for anyone else. */
-    fields: (Omit<ResourceField, 'hidden'> & { hidden?: unknown })[];
+    /**
+     * Each with who hid it and when, for the Owner Unit and the Data Team; null when it is visible, and for anyone else.
+     * For a colleague once Clearance started, the form they get it in (FR-PL-33).
+     */
+    fields: (Omit<ResourceField, 'hidden'> & { hidden?: unknown; gets?: { form: string } })[];
     leftOut?: { name: string }[];
     hasHiddenFields?: boolean;
     canHideFields?: boolean;
@@ -185,7 +207,7 @@ interface RequestBody {
 export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, idToken?: IdTokenSource, now: () => number = Date.now): Catalogue {
   /** The Hidden Fields of each Resource as catalogue gave them to query itself, kept a minute (TR-SR-53). */
   const hiddenKept = new Map<string, { value: HiddenFieldsOf | null; until: number }>();
-  async function asQuery(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown): Promise<Response> {
+  async function asQuery(method: 'GET' | 'PUT' | 'POST', path: string, body?: unknown, notFound = method === 'GET'): Promise<Response> {
     if (!idToken) throw new CatalogueUnavailable('query has no identity of its own to call catalogue with');
     let response: Response;
     try {
@@ -198,7 +220,7 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
     } catch (error) {
       throw new CatalogueUnavailable('catalogue did not answer', { cause: error });
     }
-    if (!response.ok && !(method === 'GET' && response.status === 404)) throw new CatalogueUnavailable(`catalogue answered ${response.status} for ${path.split('/').slice(0, 3).join('/')}`);
+    if (!response.ok && !(notFound && response.status === 404)) throw new CatalogueUnavailable(`catalogue answered ${response.status} for ${path.split('/').slice(0, 3).join('/')}`);
     return response;
   }
 
@@ -275,6 +297,11 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
       return value;
     },
 
+    async runners(group, resources) {
+      const response = await asQuery('POST', '/internal/sources/runners', { group, resources }, true);
+      return response.status === 404 ? undefined : ((await response.json()) as GroupRunnersOf);
+    },
+
     async projectNotice(notice) {
       await asQuery('POST', '/internal/projects/notices', notice);
     },
@@ -308,6 +335,19 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
       }));
     },
 
+    async source(id, authorization) {
+      let response: Response;
+      try {
+        response = await request(new URL(`/resources/${encodeURIComponent(id)}/source`, baseUrl), { headers: { authorization }, signal: AbortSignal.timeout(10_000) });
+      } catch (error) {
+        throw new CatalogueUnavailable('catalogue did not answer', { cause: error });
+      }
+      if (response.status === 404 || response.status === 400) return null;
+      if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for the Source CTE of a Resource`);
+      const { source } = (await response.json()) as { source: ResourceSource };
+      return { ...source, key: source.key.toLowerCase(), hidden: source.hidden ?? [], pseudo: source.pseudo ?? [] };
+    },
+
     async resource(id, authorization) {
       let response: Response;
       try {
@@ -318,14 +358,21 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
       if (response.status === 404 || response.status === 400) return null;
       if (!response.ok) throw new CatalogueUnavailable(`catalogue answered ${response.status} for a Resource`);
       const { resource } = (await response.json()) as ResourceBody;
-      const fields = resource.fields.map(({ name, dataType, description, businessDescription, hidden }) => ({
-        name,
-        dataType,
-        description,
-        businessDescription,
-        hidden: hidden !== null && hidden !== undefined,
-      }));
-      const partition = resource.details?.partition ?? null;
+      // A field a colleague gets in a form that differs per row, or only in totals, is listed on their tab Columns
+      // (DEC-UX-465); a query reads it of no row as a field, so query leaves it out, and whatever names it, as before.
+      const rowWise = new Set(resource.fields.filter((field) => field.gets?.form === 'rows' || field.gets?.form === 'totals').map((field) => field.name));
+      const kept = (name: string) => !rowWise.has(name);
+      const fields = resource.fields
+        .filter((field) => kept(field.name))
+        .map(({ name, dataType, description, businessDescription, hidden }) => ({
+          name,
+          dataType,
+          description,
+          businessDescription,
+          hidden: hidden !== null && hidden !== undefined,
+        }));
+      const given = resource.details?.partition ?? null;
+      const partition = given && kept(given.field) ? given : null;
       const leftOut = (resource.leftOut ?? []).map((column) => column.name);
       const hasHiddenFields = resource.hasHiddenFields === true;
       // The Owner Unit and the Data Team get each Hidden Field, marked; anyone else gets none of them, so that a
@@ -341,10 +388,10 @@ export function createCatalogue(baseUrl: string, request: typeof fetch = fetch, 
         deprecated: resource.deprecated,
         published: resource.published === true,
         partition,
-        clusterBy: resource.details?.clusterBy ?? [],
-        partitionFilter: resource.details?.partition ? (resource.details.partitionFilter ?? 'none') : 'none',
+        clusterBy: (resource.details?.clusterBy ?? []).filter(kept),
+        partitionFilter: partition ? (resource.details?.partitionFilter ?? 'none') : 'none',
         fields,
-        keyFields: resource.card?.keyFields ?? [],
+        keyFields: (resource.card?.keyFields ?? []).filter(kept),
         leftOut,
         hasHiddenFields,
         canHideFields: resource.canHideFields === true,

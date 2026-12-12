@@ -23,7 +23,7 @@
   import { type Conversation, REPORT, type Reported, type Reporting, type WrittenKind } from '../lib/messages.js';
   import type { QueryClient, Storage } from '../lib/query.js';
   import type { Registry } from '../lib/registry.js';
-  import { collectionPath, contextPath, type DigAt, type EdaCell, type EdaSheetHow, edaTabPath, newQueryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
+  import { collectionPath, contextPath, type DigAt, type EdaCell, type EdaSheetHow, edaTabPath, newQueryPath, queryPath, type ResourceSpot, resourcePath } from '../lib/routes.js';
   import type { EdaClient } from '../lib/eda.js';
   import { countsOf, needsYou } from '../lib/edaV2.js';
   import { command, place, useScreenCommands, view } from '../lib/commands.svelte.js';
@@ -42,6 +42,8 @@
   import PublishSheet from './PublishSheet.svelte';
   import RelationsSheet, { type RelationsStart } from './RelationsSheet.svelte';
   import ResourceColumns from './ResourceColumns.svelte';
+  import FieldLabelling from './clearance/FieldLabelling.svelte';
+  import { mayManageClearances } from '../lib/clearance.js';
   import ResourceHistory from './ResourceHistory.svelte';
   import ResourceLineage from './ResourceLineage.svelte';
   import ResourceOverview, { type OverviewPart } from './ResourceOverview.svelte';
@@ -81,6 +83,7 @@
     dig,
     marked,
     onguide,
+    go,
     explore,
   }: {
     resource: ResourceDetail;
@@ -121,8 +124,11 @@
     marked?: string;
     /** Opens the Flow Box on it, which takes whoever may describe it through the steps required to publish (FR-MR-20). */
     onguide?: () => void;
+    /** Goes to another page of the app, such as a new Classification from the mode of its Owner on Columns. */
+    go?: (path: string) => void;
     /**
-     * Its EDA, for a User who may explore Resources (`eda.use`, FR-ED-01): read from eda whatever its Level, for its
+     * Its EDA, for a User who explores it (FR-ED-01): who may explore Resources (`eda.use`) and is in its Owner Unit or the
+     * Data Team (DEC-SR-60). Read from eda whatever its Level, for its
      * maturity ladder, where Start the EDA creates it from 3 · Confirmed and opens its tab EDA (FR-ED-02, DEC-ED-114),
      * and for that tab, which shows whenever it has an EDA (DEC-ED-121 (7)).
      */
@@ -180,7 +186,7 @@
     }
   }
   /**
-   * Its tab EDA (edaV2): for who may explore Resources, from 3 · Confirmed, where an EDA can start (FR-ED-01, FR-ED-02),
+   * Its tab EDA (edaV2): for who explores it (DEC-SR-60), from 3 · Confirmed, where an EDA can start (FR-ED-01, FR-ED-02),
    * and whenever it has an EDA, whatever its Level (DEC-ED-121 (7)).
    */
   const explores = $derived(explore !== undefined && (resource.level >= 3 || Boolean(edaView)));
@@ -226,12 +232,24 @@
    * Opens a spot: one of its tabs, or a part of its Overview; with none, the Overview on its Summary. The tab EDA opens
    * only for who may explore it, as it shows (FR-ED-01): a link to it opens the Overview for anyone else.
    */
+  /**
+   * The tab Columns in the mode of its Owner, labelling each field with a Classification (FR-PL-32, DEC-UX-442): opened
+   * with "Classifications" on the tab Columns or from the quick window, for whoever may manage the Clearances of its
+   * Collection (OP-UX-176); the tab Columns brings back the tab as it is.
+   */
+  let labelling = $state(false);
+  /** Whether the User may manage the Clearances of its Collection, and so give each field its Classification (DEC-PL-27). */
+  const labels = $derived(collection !== undefined && mayManageClearances(permissions, collection.ownerUnit.id, groups));
   function goTo(spot: ResourceSpot | undefined) {
+    labelling = spot === 'classifications';
     if (spot === 'eda' && !explores && !edaUnknown) {
       tab = 'overview';
       part = 'summary';
     } else if (spot === 'columns' || spot === 'eda' || spot === 'lineage' || spot === 'history' || spot === 'preview') {
       tab = spot;
+      part = 'summary';
+    } else if (spot === 'classifications') {
+      tab = 'columns';
       part = 'summary';
     } else {
       tab = 'overview';
@@ -587,6 +605,13 @@
     if (relates && goneText) rows.push(command('resource:gone', 'warning-circle-fill', t('resource.gone.choose'), () => (relating = 'fields'), { meta: goneText, words: t('quick.resource.relations.words') }));
     if (relates && missingText) rows.push(command('resource:complete', 'list-checks', t('resource.incomplete.complete'), () => (relating = 'type'), { meta: missingText, words: t('quick.resource.relations.words') }));
     if (tab === 'columns' && (assigns || describes('entityMapping')) && resource.collectionId !== null) rows.push(command('resource:relations', 'graph-fill', t('resource.editRelations'), () => (relating = assigns && resource.details.modelType ? 'grain' : 'type'), { meta: t('resource.editRelations.title'), words: t('quick.resource.relations.words') }));
+    if (labels && !(tab === 'columns' && labelling))
+      rows.push(
+        place('resource:classifications', 'shield-check', t('resource.classifications'), () => go(resourcePath(resource.id, 'classifications')), {
+          meta: t('quick.resource.classifications.meta'),
+          words: t('quick.resource.classifications.words'),
+        }),
+      );
     for (const one of tabs) if (one.id !== tab) rows.push(view(`resource:tab:${one.id}`, TAB_ICONS[one.id] ?? 'list-numbers', t(one.label), () => (tab = one.id), { words: t('quick.tab.words') }));
     if (collection) {
       const into = collection;
@@ -737,7 +762,10 @@
   label={resource.displayName}
   current={tab}
   tabs={tabs.map(({ id, label }) => ({ id, label: t(label), ...(id === 'eda' ? { href: edaTabPath(resource.id), count: edaCount, countNeeds: true, title: t('resource.tab.eda.title') } : {}) }))}
-  onselect={(id) => (tab = id)}
+  onselect={(id) => {
+    tab = id;
+    labelling = false;
+  }}
 >
   {#if tab === 'overview'}
     <ResourceOverview
@@ -767,6 +795,8 @@
       eda={ladder}
       bind:part
     />
+  {:else if tab === 'columns' && labelling && collection && go && labels}
+    <FieldLabelling {resource} {collection} {catalogue} {go} />
   {:else if tab === 'columns'}
     <ResourceColumns
       {resource}
@@ -776,6 +806,8 @@
       onsave={saveFields}
       onrelate={() => (relating = assigns && resource.details.modelType ? 'grain' : 'type')}
       {visibility}
+      labelling={labels ? resourcePath(resource.id, 'classifications') : undefined}
+      collectionName={collection?.name ?? ''}
     />
   {:else if tab === 'eda' && explore && explores}
     <EdaV2Tab
@@ -806,7 +838,19 @@
   {:else if tab === 'history' && seesQueries}
     <ResourceHistory {resource} client={queries} canQuery={can(permissions, 'queries.make')} />
   {:else if tab === 'preview' && can(permissions, 'resources.preview')}
-    <ResourcePreview {resource} client={queries} {storage} {onrun} canQuery={can(permissions, 'queries.make')} />
+    <ResourcePreview
+      {resource}
+      client={queries}
+      {storage}
+      {onrun}
+      canQuery={can(permissions, 'queries.make')}
+      collectionName={collection?.name ?? ''}
+      onquery={go &&
+        ((id) => {
+          onrun?.();
+          go?.(queryPath(id));
+        })}
+    />
   {/if}
 </Tabs>
 

@@ -1,4 +1,4 @@
-import { type AccessTokenClaims, can, type PermissionKey, permissionValue, type Permissions, rangesOf, reach, sees } from '@datahub/contracts';
+import { type AccessTokenClaims, can, DATA_TEAM_PERMISSION, type PermissionKey, permissionValue, type Permissions, rangesOf, reach, sees } from '@datahub/contracts';
 import { bytes } from './context.js';
 import type { Permits } from './permits.js';
 import { CARD_RULE, NONE_RULE } from './results.js';
@@ -28,7 +28,7 @@ Rules
 2. Not found means it does not exist or the User may not see it. Say so; never guess at what it might hold.
 3. Give the link to the page in Data Hub with what you answer.
 4. Before you write a query, call suggest_lenses with its Resources and the question. Offer a Lens that answers it, and run it with run_lens, its values chosen from the question after get_lens; write a query only when the User wants their own. Data Hub checks it too: a Lens that may answer comes back instead of a new query, until you pass ownQuery because the User wants their own.
-5. A query reads only its own Resources. Need another? Make a new query with startedFrom. Make and run a query in one call with create_and_run_query; when it cannot run, fix what the Pre-flight names with check_query and run it with run_query. Filter on the partition column, and follow the Resource Card, such as a week that is not complete yet.
+5. A query reads only its own Resources, each through its Source CTE, which Data Hub writes from what the User who runs it may see: its SQL names it by name, the last part of its Key, such as leads, never by the Key itself. Need another? Make a new query with startedFrom. Make and run a query in one call with create_and_run_query; when it cannot run, fix what the Pre-flight names with check_query and run it with run_query. Filter on the partition column, and follow the Resource Card, such as a week that is not complete yet.
 6. You never approve a run above 100 MB, never send a Request to the Data Team and never publish a Resource: the User does that in the window Data Hub shows, or in Data Hub itself.
 7. Before you change anything (a description, a Note, a deprecation, changes marked seen, a Message), show the User exactly what you will write, and write only once they agree. Pass what you showed as before, so that Data Hub can tell when a colleague changed it meanwhile. Read a Resource with get_resource and describe true before you change it. Texts about the data, the Business Description, intended use, pitfalls, Notes, descriptions of fields and the texts of a Lens, you write in English, whatever language the User speaks; Messages stay in the language of the User. Hiding a field from colleagues is such a change too: propose to hide one only with why, such as a field empty in every row or a technical one; what a Resource stands on stays visible.
 8. Adding Resources to a Collection, moving them and recording their grain and mappings is the work of the Data Admin, in the web app. Say so, and link to Data Hub.
@@ -45,7 +45,7 @@ Rules
  * rule, after the others (DEC-ED-29, TR-ED-10).
  */
 export const EDA_RULE =
-  '16. The EDA of a Resource explores its data, EDA-Step by EDA-Step, until every needed EDA-Probe is complete and it is 4 · Explored. Read it with get_eda, or show it with show_eda, and start from what Data Hub reads as look at this; run an EDA-Probe with run_eda_probe when the User asks. You never approve a run above 100 MB and never mark a result Seen: the User does both in the window Data Hub shows, or in Data Hub itself. What is known about a result is written as a Note, with add_note, once the User agrees. Starting an EDA stays in Data Hub.';
+  '16. The EDA of a Resource explores its data, EDA-Step by EDA-Step, until every needed EDA-Probe is complete and it is 4 · Explored. Only its Owner Unit and the Data Team explore a Resource, on its whole table: Data Hub refuses its EDA to anyone else, and then you say so and read nothing of it. Read it with get_eda, or show it with show_eda, and start from what Data Hub reads as look at this; run an EDA-Probe with run_eda_probe when the User asks. You never approve a run above 100 MB and never mark a result Seen: the User does both in the window Data Hub shows, or in Data Hub itself. What is known about a result is written as a Note, with add_note, once the User agrees. Starting an EDA stays in Data Hub.';
 
 /** The User as the guide reads them: their Permission group and its Permissions (FR-PL-04). */
 type Member = Pick<AccessTokenClaims, 'permissionGroup' | 'permissions'>;
@@ -136,7 +136,11 @@ export function mayDo(permissions: Permissions, permits: Permits): string[] {
     'Find and run the Lenses you see',
     can(permissions, 'lenses.make') && 'Make a query a Lens',
     can(permissions, 'lenses.manage') && where('lenses.manage', 'Change and delete the Lenses of your Owner Units', 'Change and delete every Lens'),
-    can(permissions, 'eda.use') && 'Explore Resources: start the EDA of a Resource you see at 3 · Confirmed or above, and run and read its EDA-Probes',
+    // Only its Owner Unit and the Data Team explore a Resource (DEC-SR-60).
+    can(permissions, 'eda.use') &&
+      (can(permissions, DATA_TEAM_PERMISSION)
+        ? 'Explore Resources: start the EDA of a Resource you see at 3 · Confirmed or above, and run and read its EDA-Probes'
+        : 'Explore the Resources of your Owner Units: start the EDA of one at 3 · Confirmed or above, and run and read its EDA-Probes'),
     can(permissions, 'messages.write') && `Write ${list(several(permissions, 'messages.write', 'kinds').map(KIND)) || 'no Messages'}`,
     can(permissions, 'messages.reply') && where('messages.reply', 'Reply to the Messages of others on what your Owner Units hold', 'Reply to every Message you see'),
     can(permissions, 'messages.close') &&

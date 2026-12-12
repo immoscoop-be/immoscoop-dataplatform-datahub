@@ -1,4 +1,6 @@
 import type { EdaOrigin } from '@datahub/contracts/eda';
+import type { Form, GrantForm } from '@datahub/contracts/clearance';
+import type { SourceAsk } from '@datahub/contracts/source-cte';
 import type { ColumnType, Generated } from 'kysely';
 import type { Parameter } from './parameters.js';
 
@@ -56,6 +58,11 @@ export interface Missing {
   since: string;
   /** For a column that is a Hidden Field of a Resource it reads: who hid it, and when (TR-SR-53). */
   hidden?: { by: string | null; at: string };
+  /**
+   * For a field a Source CTE asks in a form more open than the User who runs gets now (FR-SR-83): what it asks and what
+   * they get, never the Clearance. Per runner, so never kept: the query is Broken for them alone, and no Message goes.
+   */
+  clearance?: { resource: Pick<NamedResource, 'id' | 'displayName'>; source: string; asked: GrantForm | null; gets: Form | null };
 }
 
 /**
@@ -123,6 +130,8 @@ export interface QueryDatabase {
     fromEda: ColumnType<EdaOrigin | null, string | null | undefined, string | null>;
     /** Opened from the EDA: its Resource, EDA-Probe, field and finding, one query each (DEC-ED-43, TR-ED-13). */
     edaKey: ColumnType<string | null, string | null | undefined, string | null>;
+    /** What it asks of each of its Resources, as Source CTEs (FR-SR-79); null for what was kept before them (DEC-SR-55). */
+    sources: ColumnType<SourceAsk[] | null, string | null | undefined, string | null>;
   };
   /** One row per Lens: a query with its Parameters, in a Collection (DEC-LE-06, DEC-CO-20). */
   lenses: {
@@ -161,6 +170,8 @@ export interface QueryDatabase {
     deletedById: ColumnType<string | null, string | null | undefined, string | null>;
     deletedByName: ColumnType<string | null, string | null | undefined, string | null>;
     deletedReason: ColumnType<string | null, string | null | undefined, string | null>;
+    /** What it asks of each of its Resources, as Source CTEs (FR-SR-79); null for what was kept before them (DEC-SR-55). */
+    sources: ColumnType<SourceAsk[] | null, string | null | undefined, string | null>;
   };
   /** The Log of a Lens (FR-SR-52). */
   lensLog: {
@@ -191,6 +202,8 @@ export interface QueryDatabase {
     madeByName: string;
     fromQueryId: string;
     madeAt: Timestamp;
+    /** What it asks of each of its Resources, as Source CTEs (FR-SR-79); null for what was kept before them (DEC-SR-55). */
+    sources: ColumnType<SourceAsk[] | null, string | null | undefined, string | null>;
   };
   /** The Query Log: one row per run of a query (DEC-LN-01, FR-LN-05). */
   runs: {
@@ -223,6 +236,8 @@ export interface QueryDatabase {
     columns: ColumnType<ResultColumn[] | null, string | null, string | null>;
     startedAt: Timestamp;
     finishedAt: Date | null;
+    /** What the run asked of each Resource, so that its result shows only to whoever could run it now (FR-SR-87). */
+    sources: ColumnType<SourceAsk[] | null, string | null | undefined, string | null>;
   };
   /** A Project: a set of queries Users work on together (FR-SR-63); deleted, it keeps when, by whom and why (OP-UX-100). */
   projects: {

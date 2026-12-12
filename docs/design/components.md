@@ -189,7 +189,7 @@ Drawn in [notes-components](screens/notes-components.html), decided as drawn in 
 
 | Component | What it is | Behaviour | Built from | Used on | Rules |
 | --- | --- | --- | --- | --- | --- |
-| Scope of a query | "Reads only" and the Resources of a query; adding or removing one starts a new query | Opens the sheet for a new query | chip | Query | [DEC-UX-73](principles.md#dec-ux-73) |
+| Scope of a query | "Reads only" and the Resources of a query; adding or removing one starts a new query; once Source CTEs ship, the Source CTE lines take its place | Opens the sheet for a new query | chip | Query | [DEC-UX-73](principles.md#dec-ux-73) |
 | SQL editor | The SQL at full width, always open in a box without a head, folding its CTEs, with suggestions | **Fold** (each CTE), suggestions as a menu | menu | Query | [DEC-UX-70](principles.md#dec-ux-70), [DEC-UX-431](principles.md#dec-ux-431) |
 | Parameters | A Parameter per tile, folded to chips; made in a floating window | **Fold**, **Lay over** | fold box, floating window, chip | Query, Lens | [DEC-UX-71](principles.md#dec-ux-71) |
 | Pre-flight | What a run reads, partitions, and the range: up to 100 MB, warned, Data Team | – | gauge, callout | Query, Preview, Make it a lens | [DEC-SR-29](../requirements/functional/04-stacks-and-resources.md#dec-sr-29) |
@@ -198,6 +198,9 @@ Drawn in [notes-components](screens/notes-components.html), decided as drawn in 
 | Pager | Rows from to, previous and next | **Page through** | button | results | [FR-SR-51](../requirements/functional/04-stacks-and-resources.md#fr-sr-51) |
 | Query and its result | One part, shared by the Query page and the query sheet: the query, its Resources, the SQL editor, its Parameters, the Pre-flight and Run, and its result, a data grid with its pages and Copy, or why it did not run; on the Query page the two split its height, in the query sheet they are two tabs | **Page through**, **Copy** | scope of a query, SQL editor, parameters, pre-flight, run button, data grid, pager | Query, query sheet | [DEC-UX-421](principles.md#dec-ux-421), [DEC-UX-144](principles.md#dec-ux-144) |
 | Query sheet | A query opened from another page, without leaving it: a sheet over 70% of the window, the name of the query, Open in Query and Close in its head, and two tabs, Result, open, and Query | **Lay over**, switch a pane | sheet, tabs, query and its result | the EDA (edaV2) | [DEC-UX-421](principles.md#dec-ux-421), [DEC-ED-80](../requirements/functional/15-eda.md#dec-ed-80) |
+| Source CTE line | A Resource of a query as a special line at the top of the SQL editor: folded, one line with its name, the name the SQL reads it by and what it reads; unfolded, its Fields as words, each personal one with its form word, its Filter as the Row filter and its Aggregate, rows or totals | **Fold**; a form word opens a list; a field explains itself on a hover | SQL editor, Row filter, menu, pop-out | Query, once Source CTEs ship | [DEC-UX-443](principles.md#dec-ux-443), [DEC-UX-444](principles.md#dec-ux-444), [DEC-UX-448](principles.md#dec-ux-448) |
+| Runnable by | A slide-in from the quick window: a Group picked, how many of it can run the query, who cannot and what each of them gets, and the lowering that lets them all run | **Lay over** | sheet, picker, button | Query | [DEC-UX-446](principles.md#dec-ux-446) |
+| Show SQL | A slide-in from the quick window: the Source CTEs and the SQL that run, read only, with BigQuery's line numbers and the User's | **Lay over**, **Copy** | sheet | Query | [DEC-UX-446](principles.md#dec-ux-446) |
 | Size check | What one run of a new Lens reads, in three ranges, and the outcome | – | gauge, callout | Make it a lens | [FR-LE-08](../requirements/functional/09-lenses.md#fr-le-08) |
 | Lens tile | A Lens with its question, Level and how it ran | – | tile, maturity | start of Collections | [FR-CO-37](../requirements/functional/03-collections.md#fr-co-37) |
 | Lens card | A Lens offered to reuse: its name, question and what it shows with the words it shares with a question marked, its Resources, those beyond the query with "+", its tags, its Collection and maker, and "Use this Lens" | Opens the Lens | kind icon, maturity, chip, button | new query, Lenses on these Resources | [DEC-UX-22](principles.md#dec-ux-22), [DEC-UX-23](principles.md#dec-ux-23) |
@@ -229,6 +232,18 @@ Drawn in [notes-components](screens/notes-components.html), decided as drawn in 
 | Permission group item | A Permission group in the list: name, sentence, number of Users, "Default for new Users", changes not saved, a lock for the Data Team | Opens it | tag, chip | Permission groups | [Admin](principles.md#admin) |
 | Permission | One Permission of a group: name, what it allows, yes or no; while yes, its values under it, each with a field of its kind (whole number with unit, choice, several choices, yes or no, text); marked "changed" until saved; locked for the Data Team | **Switch a pane** (its values) | segmented control, field, radio, chip | Permission groups | [DEC-UX-71](principles.md#dec-ux-71), [OP-UX-57](principles.md#op-ux-57) |
 
+### Clearance
+
+| Component | What it is | Behaviour | Built from | Used on | Rules |
+| --- | --- | --- | --- | --- | --- |
+| Way to Who sees | A chip that is a link, in the place of private or public: the shield, "Who sees it", how many Clearances, and the warning dot while a field is not offered yet; before Clearance starts, private or public "as before". Only for whoever may change the Clearances | Opens Who sees a Collection | chip | the head of a Collection | [DEC-UX-437](principles.md#dec-ux-437), [OP-UX-175](principles.md#op-ux-175) |
+| Clearance row | A Clearance in the list: its name with automatic or fixed and its Owner's description, its holders, what it gives, its number of lines and when it last changed | Opens it inside the tab | tag, chip | Who sees a Collection | [FR-PL-25](../requirements/functional/12-permissions-and-library-cards.md#fr-pl-25) |
+| Line card | A line of a Clearance: its verb and form on top; Resource, Rows and Fields as labelled rows, each a choice; an aggregate line with its lists | Each choice opens a menu on a click | card, menu, Row filter, chip | one Clearance | [DEC-UX-441](principles.md#dec-ux-441) |
+| Holder chip | A holder of a Clearance, a User, a Group, All Users or an application, with ×; locked for the holder of `.owner` | – | chip | one Clearance | [FR-PL-26](../requirements/functional/12-permissions-and-library-cards.md#fr-pl-26) |
+| Classification menu | The Classification of a field: `common`, `personal-data`, the others of the Collection, New Classification…, or Not offered; suggested, with why; locked for a field the Resource stands on | Opens on a click | menu, tag | the tab Columns, the tab Classifications | [DEC-UX-442](principles.md#dec-ux-442) |
+| Test grid | The fields of a Resource against every holder, each cell the form it comes in; a cell says which line decided it, a column zooms in on its holder | Zooms | table, pop-out | Test | [FR-PL-29](../requirements/functional/12-permissions-and-library-cards.md#fr-pl-29) |
+| Governed edit bar | The edit bar of a governed page, in the secondary colour: the sentence of what saving changes, Test, and Save · in the Log with your name | – | edit bar, button | the Clearance pages | [DEC-UX-440](principles.md#dec-ux-440) |
+
 ### Learning
 
 | Component | What it is | Behaviour | Built from | Used on | Rules |
@@ -249,6 +264,7 @@ Drawn in [notes-components](screens/notes-components.html), decided as drawn in 
 | Sign-in | A background of the set, picked at random, and the glass card with the way in; no rail and no panel | background, glass card, button |
 | Start screen | Intro, a search, then sections of tiles | intro, search, tile, segmented |
 | Object page | Breadcrumb, object header, status row, a callout when needed, tabs and their content | object header, status row, callout, tabs |
+| Secondary page | The title in a panel of its own, in the secondary colour: the big outline icon of the page, with the breadcrumb, title, line and chips beside it and the actions on the right; under it the content in a panel of its own, which scrolls ([DEC-UX-434](principles.md#dec-ux-434)) | breadcrumb, status row, button, surfaces |
 | Message Centre | Filters, the list and the one opened | list, Message item, Message, composer |
 | Learning Card page | The way to the card, the steps and what follows | Learning steps |
 

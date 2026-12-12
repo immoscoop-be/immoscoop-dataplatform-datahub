@@ -1,4 +1,5 @@
 import { withEnglishTerms } from '@datahub/contracts/search-terms';
+import type { SourceAsk } from '@datahub/contracts/source-cte';
 import { askedWords, HEADLINE, type Marked, marked, sharedCount, shares } from '@datahub/db';
 import { type Kysely, type Selectable, sql } from 'kysely';
 import { hiddenParams, type LensField, type LensLogId, type LensParameterRow, type LensRange, type LensState, type Missing, type NamedResource, type QueryDatabase } from './database.js';
@@ -39,6 +40,11 @@ export interface Lens {
   broken: Missing | null;
   /** When, by whom and why it was deleted; null while it is not (FR-LE-18). */
   deleted: LensDeletion | null;
+  /**
+   * What it asks of each of its Resources, as Source CTEs (FR-SR-79), from the query it was made from: its SQL reads them
+   * by their names. Null for a Lens of before them, until it is first read again (DEC-SR-55).
+   */
+  sources: SourceAsk[] | null;
 }
 
 /** How a Lens was deleted: by its Owner Unit or the Data Team, with why when they said (DEC-LE-21). */
@@ -123,6 +129,8 @@ export interface Lenses {
   create(fields: NewLens): Promise<Lens>;
   /** The Lens, also once it is deleted: whoever asks says what a deleted one gets (FR-LE-18). */
   get(id: string): Promise<Lens | undefined>;
+  /** Turns a Lens of before into one that reads Source CTEs, its version now too, once: only while it has none (DEC-SR-55). */
+  convert(id: string, sql: string, sources: SourceAsk[]): Promise<Lens | undefined>;
   /** The Lens a query is used as, if it is and is not deleted (DEC-LE-03). */
   ofQuery(queryId: string): Promise<Lens | undefined>;
   /** Every Lens that is not deleted, by name; who sees which is for the caller to decide (DEC-LE-09, DEC-CO-16). */
@@ -188,6 +196,7 @@ export function createLenses(db: Kysely<QueryDatabase>): Lenses {
             parameters: JSON.stringify(parameters),
             resources: JSON.stringify(query.resources),
             fields: JSON.stringify(fields),
+            sources: query.sources ? JSON.stringify(query.sources) : null,
             state,
             range,
             reads,
@@ -203,6 +212,7 @@ export function createLenses(db: Kysely<QueryDatabase>): Lenses {
             sql: row.sql,
             parameters: JSON.stringify(parameters),
             resources: JSON.stringify(query.resources),
+            sources: query.sources ? JSON.stringify(query.sources) : null,
             range,
             reads,
             madeById: author.id,
@@ -277,6 +287,7 @@ export function createLenses(db: Kysely<QueryDatabase>): Lenses {
             parameters: JSON.stringify(parameters),
             resources: JSON.stringify(query.resources),
             fields: JSON.stringify(fields),
+            sources: query.sources ? JSON.stringify(query.sources) : null,
             version,
             state,
             range,
@@ -298,6 +309,7 @@ export function createLenses(db: Kysely<QueryDatabase>): Lenses {
             sql: query.sql,
             parameters: JSON.stringify(parameters),
             resources: JSON.stringify(query.resources),
+            sources: query.sources ? JSON.stringify(query.sources) : null,
             range,
             reads,
             madeById: by.id,
@@ -308,6 +320,16 @@ export function createLenses(db: Kysely<QueryDatabase>): Lenses {
         if (row.broken) await trx.insertInto('lensLog').values({ lensId: id, logId: 'BRK-002', params: JSON.stringify({ restored: row.broken.name, run: '' }) }).execute();
         return lensOf(updated);
       });
+    },
+
+    async convert(id, text, sources) {
+      await db.transaction().execute(async (trx) => {
+        const row = await trx.selectFrom('lenses').select(['version', 'sources']).where('id', '=', id).forUpdate().executeTakeFirst();
+        if (!row || row.sources !== null) return;
+        await trx.updateTable('lenses').set({ sql: text, sources: JSON.stringify(sources) }).where('id', '=', id).execute();
+        await trx.updateTable('lensVersions').set({ sql: text, sources: JSON.stringify(sources) }).where('lensId', '=', id).where('version', '=', row.version).execute();
+      });
+      return this.get(id);
     },
 
     async versions(id) {

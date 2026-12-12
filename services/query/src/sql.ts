@@ -4,6 +4,7 @@
  * BigQuery has no parser to ask, so this reads the SQL as words: comments and strings are skipped, so a
  * keyword in them counts for nothing. The dry run of BigQuery checks the same query again (TR-SR-15).
  */
+import { cteName } from '@datahub/contracts/source-cte';
 
 export interface Token {
   kind: 'word' | 'quoted' | 'string' | 'number' | 'param' | 'symbol';
@@ -137,6 +138,9 @@ function cteNames(tokens: Token[]): Set<string> {
   });
   return names;
 }
+
+/** The names of the CTEs the SQL defines itself, lowercase. */
+export const ctesIn = (sql: string): Set<string> => cteNames(tokenize(sql));
 
 /** Whether two tokens touch, as the parts of `my-project.dataset.table` do. */
 const touch = (a: Token | undefined, b: Token | undefined) => !!a && !!b && a.end === b.start;
@@ -276,11 +280,8 @@ export function recent(field: string, dataType: string | null, unit: string | nu
   return null;
 }
 
-/** A name for a table in the SQL: the last part of its Key, as a CTE is named after it. */
-const cteName = (key: string) => {
-  const name = (key.split('.').at(-1) ?? 'resource').replace(/[^A-Za-z0-9_]/g, '_');
-  return /^[A-Za-z_]/.test(name) ? name : `t_${name}`;
-};
+/** A name for a table in the SQL: the last part of its Key, as a CTE, and a Source CTE, is named after it. */
+export { cteName };
 
 /**
  * The SQL a new query starts with (FR-SR-46): its fields from each Resource, with a filter on the
@@ -420,6 +421,26 @@ export function namesIn(sql: string, fields: readonly string[]): string[] {
 
 /** Words that may follow a table where a `where` can still go in between. */
 const BEFORE_WHERE = new Set(['group', 'having', 'qualify', 'window', 'order', 'limit', 'union', 'intersect', 'except']);
+
+/** Whether a table named in the SQL, ending at `end`, has an alias after it. */
+export const aliased = (sql: string, end: number): boolean => aliasAfter(sql, end) !== null;
+
+/** The alias of a table named in the SQL, ending at `end`; null where it has none. */
+export function aliasAfter(sql: string, end: number): string | null {
+  const after = tokenize(sql).filter((token) => token.start >= end);
+  if (is(after[0], 'as') && isName(after[1])) return (after[1] as Token).text;
+  if (isName(after[0]) && !NOT_AN_ALIAS.has((after[0] as Token).text.toLowerCase())) return (after[0] as Token).text;
+  return null;
+}
+
+/**
+ * Whether the SQL selects every column of something: `select *`, `select distinct *`, `, *` or `alias.*`, never the `*`
+ * of `count(*)` nor a product.
+ */
+export function selectsAll(sql: string): boolean {
+  const tokens = tokenize(sql);
+  return tokens.some((token, i) => symbol(token, '*') && (is(tokens[i - 1], 'select', 'distinct', 'all') || symbol(tokens[i - 1], ',') || symbol(tokens[i - 1], '.')));
+}
 
 /**
  * The SQL with a filter added where it reads this table (DEC-SR-35, "Add the filter"): into the `where`

@@ -5,7 +5,7 @@ import { start } from '@datahub/server';
 import { buildApp } from './app.js';
 import { createCollections } from './collections.js';
 import type { CatalogueDatabase } from './database.js';
-import { createGroupMoves, createIdentity, createPeople } from './identity.js';
+import { createGroupMoves, createGroupOf, createGroupRunners, createIdentity, createMovements, createPeople, createPeopleRunners, createTestUsers } from './identity.js';
 import { createLearning } from './learning.js';
 import { createMail } from './mail.js';
 import { createMessages } from './messages.js';
@@ -13,6 +13,8 @@ import { createNotifications } from './notifications.js';
 import { createQueryService } from './query.js';
 import { createRegistry } from './registry.js';
 import { createRequests } from './requests.js';
+import { createClearances } from './clearances.js';
+import { createSources } from './sources.js';
 import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 import { createSlackAddresses } from './slack-addresses.js';
@@ -47,6 +49,8 @@ const notifications = createNotifications(database.db, {
 const collections = createCollections(database.db);
 // The lineage around a Resource and the relation types, asked as catalogue with a Google ID token for registry (DEC-AR-06).
 const registry = createRegistry(required('DATAHUB_REGISTRY_URL'), idToken);
+// The kind of a relationship of the EDA reads the cardinality of its relation type from registry (DEC-ED-62).
+const resources = createResources(database.db, { relationTypes: () => registry.relationTypes() });
 const app = await buildApp({
   verifier: verifierFromEnv(),
   // The address by which Data Hub finds a User in Slack, confirmed with a code sent there (FR-LN-07).
@@ -59,9 +63,21 @@ const app = await buildApp({
   api: {
     collections,
     identity: createIdentity(identityUrl),
-    // The kind of a relationship of the EDA reads the cardinality of its relation type from registry (DEC-ED-62).
-    resources: createResources(database.db, { relationTypes: () => registry.relationTypes() }),
+    resources,
     notes: createNotes(database.db),
+    // Clearance ships dark: it decides what someone sees of a Collection only once it started there (DEC-PL-25).
+    clearances: createClearances(database.db, (id) => resources.lockedFields(id)),
+    // Test from one User asks identity for their Groups, as catalogue with a Google ID token (DEC-PL-35).
+    testUsers: createTestUsers(identityUrl, idToken),
+    // Movements asks identity who joined or left the Groups that hold the Clearances of a Collection (FR-PL-30).
+    movements: createMovements(identityUrl, idToken),
+    // Runnable by asks identity for the members of a Group the same way, for query (FR-SR-84).
+    groupRunners: createGroupRunners(identityUrl, idToken),
+    // What members get through a Group: how the User stands to it, with their own Access Token, and what it changes
+    // for colleagues, from their Groups, as catalogue with a Google ID token (FR-PL-34).
+    groupOf: createGroupOf(identityUrl),
+    peopleRunners: createPeopleRunners(identityUrl, idToken),
+    sources: createSources(database.db),
     // registry tells the exposed tables with a Google ID token for catalogue's own address (TR-SR-01).
     serviceCallers: createServiceCallerVerifier({
       audience: catalogueUrl,

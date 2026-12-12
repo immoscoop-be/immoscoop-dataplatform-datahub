@@ -8,12 +8,14 @@
   import Button from '@datahub/ui/primitives/Button.svelte';
   import { Refused } from '../lib/api.js';
   import type { Collection, OwnedCollection } from '../lib/catalogue.js';
+  import { cardOf, deleteItems, deleteTakes, type GroupClearance, type PersonChanges } from '../lib/groupGets.js';
   import { historyOf, type HistoryLine, listOf, listParts, losesIt, managerChoices, type ManagerChoice, managesItself, whenOf } from '../lib/groups.js';
   import type { GroupActor, GroupDetail, GroupSummary, Identity } from '../lib/identity.js';
   import { PERMISSION_TEXTS } from '../lib/permissions.js';
   import { collectionPath, groupPath } from '../lib/routes.js';
   import { command, place, useScreenCommands } from '../lib/commands.svelte.js';
   import type { QuickRow } from '../lib/quick.js';
+  import GroupChanges from './GroupChanges.svelte';
   import GroupMembers from './GroupMembers.svelte';
 
   /**
@@ -21,6 +23,8 @@
    * place by whoever manages it; its facts; its members; the Group that manages it, as a choice; its history; and at
    * its foot what deleting it takes. A member who does not manage it sees it read-only, with the Group that manages
    * it and two of its members to ask. A User who changes it through Manage every group is told so (DEC-UX-201).
+   * Above its members, What members get: per Collection, what each Clearance it holds gives, and who decides it
+   * (FR-PL-34, DEC-UX-456); deleting a Group that gives something says first what its members lose.
    */
   let {
     group,
@@ -31,6 +35,8 @@
     owned,
     collections,
     askers,
+    gets,
+    explain,
     identity,
     onchanged,
     ondeleted,
@@ -49,6 +55,10 @@
     collections: readonly Collection[] | undefined;
     /** Two members of the Group that manages it, by name, for a User who does not manage it; undefined while they come. */
     askers: readonly string[] | undefined;
+    /** What its members get: undefined while it comes, null when catalogue did not say, false when it is not for the User. */
+    gets?: GroupClearance | null | false | undefined;
+    /** What being in it changes for colleagues, by their address. */
+    explain?: (emails: readonly string[]) => Promise<PersonChanges[]>;
     identity: Pick<Identity, 'changeGroup' | 'addMember' | 'removeMember' | 'deleteGroup' | 'people'>;
     /** The Group as identity has it after a change; `membership` when the User's own Groups changed, `listing` when where it lists did. */
     onchanged: (group: GroupDetail, how?: { membership?: boolean; listing?: boolean }) => void;
@@ -183,6 +193,11 @@
     deleteBusy = false;
   }
 
+  /** The Collections where it holds a Clearance, once catalogue said. */
+  const held = $derived(gets ? gets.collections : undefined);
+  /** What its members lose when it is deleted, unless another Group gives it. */
+  const loses = $derived(held && deleteTakes(held) ? deleteItems(held) : []);
+
   /** How many Resources a Collection holds, when the User sees it in the list of Collections. */
   const resourcesOf = (id: string) => collections?.find((collection) => collection.id === id)?.resources.length;
 
@@ -267,8 +282,39 @@
     </Callout>
   {/if}
 
+  {#if gets !== false && gets !== undefined}
+    <!-- What members get (FR-PL-34, DEC-UX-456): also for a member who does not manage it, read only. -->
+    <div class="label">{t('group.gets')}</div>
+    {#if gets === null}
+      <p class="meta text">{t('group.gets.failed')}</p>
+    {:else if gets.collections.length === 0}
+      <div class="none">
+        <span class="none-sign"><Icon name="circle-dashed" /></span>
+        <p>{group.manages.length > 0 ? t('group.gets.noneManages', { name: group.name, names: listOf(group.manages.map((one) => one.name), language) }) : t('group.gets.none', { name: group.name })}</p>
+      </div>
+    {:else}
+      <p class="meta text">{group.mayChange ? t('group.gets.intro', { group: group.name }) : t('group.gets.introMember', { group: group.name, manager: group.managedBy.name })}</p>
+      <div class="gets">
+        {#each gets.collections as one (one.id)}
+          {#each one.clearances as clearance (clearance.id)}
+            <div class="get">
+              <span class="get-sign"><Icon name="stack-fill" /></span>
+              <div>
+                {#if one.sees}<a class="coll" href={collectionPath(one.id)}>{one.name}</a>{:else}<b class="coll">{one.name}</b>{/if}
+                {#if clearance.personal}<span class="pd"><Icon name="fingerprint-simple" />{t('group.gets.personal')}</span>{/if}
+                <div>{cardOf(clearance, one)}</div>
+                <span class="meta">{t('group.gets.meta', { clearance: clearance.fullName, owner: one.ownerUnit.name })}{#if !one.sees}{t('group.gets.notSeen', { collection: one.name })}{/if}</span>
+              </div>
+            </div>
+          {/each}
+        {/each}
+      </div>
+      <p class="meta text">{t('group.gets.foot')}</p>
+    {/if}
+  {/if}
+
   <div class="label">{t('group.fact.members')}</div>
-  <GroupMembers {group} {me} {identity} {onchanged} />
+  <GroupMembers {group} {me} {identity} {held} {explain} {onchanged} />
 
   {#if group.mayChange}
     <div class="label">{t('group.fact.managedBy')}</div>
@@ -327,7 +373,14 @@
       <div class="delete">
         <div class="stop-row">
           <span class="sign"><Icon name="warning-fill" /></span>
-          <span><b>{t('group.delete.title', { name: group.name })}</b> {t('group.delete.text', { count: group.memberCount })}</span>
+          <div>
+            <b>{t('group.delete.title', { name: group.name })}</b> {t('group.delete.text', { count: group.memberCount })}
+            {#if loses.length > 0}
+              <!-- What its members lose through its Clearances (DEC-UX-456). -->
+              {t('group.gets.deleteLoses')}
+              <div class="loses"><GroupChanges items={loses} /></div>
+            {/if}
+          </div>
         </div>
         <div class="confirm-foot">
           <span class="warn" role={deleteProblem ? 'alert' : undefined}>{deleteProblem}</span>
@@ -337,7 +390,7 @@
       </div>
     {:else if owned !== undefined}
       <div class="foot">
-        <p class="meta">{blocked ? holdsText() : t('group.delete.about', { name: group.name, count: group.memberCount })}</p>
+        <p class="meta">{blocked ? holdsText() : loses.length > 0 ? t('group.gets.deleteAbout', { name: group.name }) : t('group.delete.about', { name: group.name, count: group.memberCount })}</p>
         <Button variant="quiet" disabled={blocked} onclick={() => ([deleting, deleteProblem] = [true, ''])}><span class="danger" class:off={blocked}><Icon name="trash-fill" />{t('group.delete', { name: group.name })}</span></Button>
       </div>
     {/if}
@@ -383,4 +436,16 @@
   .confirm .sign { color: var(--signal-warn); }
   .confirm-foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
   .confirm-foot .warn { flex: 1; }
+  .gets { display: grid; gap: 6px; margin: 8px 0 6px; }
+  .get { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.45; }
+  .get-sign { display: inline-flex; margin-top: 2px; font-size: 16px; color: var(--text-secondary); }
+  .get .meta { display: block; }
+  .coll { color: var(--text-primary); font-weight: var(--weight-medium); text-decoration: none; }
+  a.coll:hover { text-decoration: underline; text-underline-offset: 3px; }
+  a.coll:focus-visible { outline: 2px solid var(--text-secondary); }
+  .pd { display: inline-flex; align-items: center; gap: 3px; margin-left: 4px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--tint-hover); font-size: var(--text-meta); color: var(--text-secondary); white-space: nowrap; }
+  .none { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 6px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+  .none p { margin: 0; }
+  .none-sign { display: inline-flex; flex: none; margin-top: 1px; font-size: 18px; color: var(--text-secondary); }
+  .loses { margin-top: 6px; }
 </style>

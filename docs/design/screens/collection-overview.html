@@ -6,16 +6,28 @@
   and Lenses together, A to Z (DEC-UX-311). The rest sits in its folders (collection-folder.html, DEC-UX-156); the intro is
   Markdown its Owner Unit writes (DEC-UX-158). Its history is no part of the page: the quick window opens it (DEC-UX-312).
   The page of a folder is laid out the same way: the same head with New, the same table (DEC-UX-315).
-  Prototype: the switch at the bottom right shows the page as a Data Admin, the Owner or a colleague; ?loading shows the
-  page while it is read: three dots going back and forth where it will show (DEC-UX-165); Cmd+K opens the quick window.
-  Requirements: FR-CO-38, FR-CO-41, FR-CO-11, FR-CO-13, FR-CO-14, FR-CO-25, FR-CO-26, FR-CO-27, FR-CO-28, FR-CO-29, FR-CO-31, FR-SR-31, FR-MR-10, FR-LE-17, FR-CO-45
-  Decisions: DEC-UX-309, DEC-UX-310, DEC-UX-311, DEC-UX-312, DEC-UX-313, DEC-UX-314, DEC-UX-315, DEC-UX-212, DEC-UX-214, DEC-UX-265, DEC-UX-162, DEC-UX-165, DEC-UX-13, DEC-UX-14, DEC-UX-105, DEC-CO-15, DEC-CO-18, DEC-DH-10.
+  Who sees it: once Clearance started for the Collection, its Clearances decide who sees what of it, and private and
+  public are gone (DEC-PL-14, DEC-PL-32). In their place in the row of chips, the way to Who sees Credit leads
+  (collection-clearances.html, DEC-UX-437), with the shield (DEC-UX-440), for whoever may change its Clearances: its
+  Owners whose Permission group holds clearances.manage for it, and the Data Admins (DEC-PL-27). It says how many
+  Clearances it has, and carries the warning dot while a field is not offered yet (DEC-UX-439). A colleague who may not
+  change them sees the Owner Unit alone: what they see of it is theirs, not the Collection's (DEC-UX-452). A
+  Collection where Clearance has not started yet, as a new one before its first Resource is confirmed (OP-PL-04),
+  works as before: the way in says private or public, "as before" (DEC-PL-35), and a colleague sees nothing there
+  either (DEC-UX-452). The quick window opens Who sees and each of its tabs, and New Clearance (DEC-UX-437).
+  Prototype: the switch at the bottom right shows the page as a Data Admin, the Owner or a colleague; the one above it
+  whether Clearance started (?cs=started, the default, or ?cs=before); ?loading shows the page while it is read: three
+  dots going back and forth where it will show (DEC-UX-165); Cmd+K opens the quick window, ?quick=open too.
+  Requirements: FR-CO-38, FR-CO-41, FR-CO-11, FR-CO-13, FR-CO-14, FR-CO-25, FR-CO-26, FR-CO-27, FR-CO-28, FR-CO-29, FR-CO-31, FR-SR-31, FR-MR-10, FR-LE-17, FR-CO-45, FR-CO-47
+  Decisions: DEC-UX-309, DEC-UX-310, DEC-UX-311, DEC-UX-312, DEC-UX-313, DEC-UX-314, DEC-UX-315, DEC-UX-212, DEC-UX-214, DEC-UX-265, DEC-UX-162, DEC-UX-165, DEC-UX-13, DEC-UX-14, DEC-UX-105, DEC-UX-437, DEC-UX-439, DEC-UX-440, DEC-CO-15, DEC-CO-18, DEC-DH-10, DEC-PL-14, DEC-PL-27, DEC-PL-32, DEC-PL-35.
+  Decisions: DEC-UX-452, the redraw agreed by Max on 2026-12-12 (OP-UX-175).
+  Still drawn as before: the mark Private in the panel, on every screen.
   Not in v1: the checks and the EDA named in the column "Last change" (DEC-MR-13, OP-MR-01).
   Head: Messages, and one "New" with its menu: Folder and Lens for the Owner Unit and the Data Team, Resources for
   the Data Admins (DEC-UX-310); a Message is written under Messages (DEC-UX-313). For the Owner Unit and the Data
   Team a click on the name or the description opens both as fields, with "Edit more" for every field (DEC-UX-309);
   there is no Edit button.
-  Related screens: collection-edit.html (Edit more), collection-add-resources.html (New › Resources), collection-folder.html (a name and description in place, ?edit).
+  Related screens: collection-edit.html (Edit more), collection-add-resources.html (New › Resources), collection-folder.html (a name and description in place, ?edit), collection-clearances.html (Who sees it).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -28,6 +40,16 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
 <title>Data Hub — Credit leads</title>
+<style>
+  /* The way to Who sees it, a chip that is a link, as the Owner Unit is in the web app (DEC-UX-437, DEC-UX-440) */
+  .status.who-sees { color: var(--text-secondary); text-decoration: none; }
+  .status.who-sees:hover { color: var(--text-primary); }
+  .status.who-sees:focus-visible { outline: 2px solid var(--text-secondary); outline-offset: 1px; }
+  .status.who-sees .who-meta::before { content: '·'; margin-right: 5px; }
+  .status.who-sees .ov-dot { margin-left: 1px; }
+  /* Two switches of the prototype, one above the other */
+  .proto-switch { bottom: 72px; }
+</style>
 </head>
 <body>
 <div class="app panel-open">
@@ -197,9 +219,14 @@
   </span>
  </div>
 </div>
+<!-- The Owner Unit, and in the place of Private or Public the way to Who sees it, with the shield, for whoever may change
+     its Clearances (DEC-UX-145, DEC-UX-437, DEC-UX-440, DEC-PL-27): how many Clearances it has, and the warning dot while
+     a field is not offered yet (DEC-UX-439). Before Clearance starts for the Collection, it says private or public, as
+     before (DEC-PL-35, OP-PL-04). A colleague who may not change them sees the Owner Unit alone (DEC-UX-452). -->
 <div class="status-row">
  <span class="status"><i class="ph-fill ph-users-three"></i>Owner: Credit team</span>
- <span class="status"><i class="ph-fill ph-globe-simple"></i>Public</span>
+ <a class="status who-sees" href="collection-clearances.html" data-for="owner datateam" data-pane-group="cs" data-pane="started" title="Who sees Credit leads: its Clearances, its Classifications and Test"><i class="ph ph-shield-check"></i>Who sees it<span class="who-meta">8 Clearances</span><span class="ov-dot" role="img" aria-label="2 fields not offered yet" title="2 fields not offered yet"></span></a>
+ <a class="status who-sees" href="collection-clearances.html" data-for="owner datateam" data-pane-group="cs" data-pane="before" hidden title="Clearance has not started for Credit leads yet: it starts once its first Resource is confirmed"><i class="ph ph-shield-check"></i>Who sees it<span class="who-meta">Public, as before</span></a>
 </div>
 <!-- The intro its Owner Unit writes, in Markdown, under the head (DEC-UX-158); it is changed with Edit more, or from the
      quick window, not with a link of its own (OP-UX-116). -->
@@ -261,6 +288,10 @@
  <button class="seg" data-target="owner" role="tab" aria-selected="false">Owner</button>
  <button class="seg" data-target="colleague" role="tab" aria-selected="false">Colleague</button>
 </div>
+<div class="proto-switch" data-group="cs" role="tablist" aria-label="Prototype: whether Clearance started for Credit leads">Clearance
+ <button class="seg on" data-target="started" role="tab" aria-selected="true">Started</button>
+ <button class="seg" data-target="before" role="tab" aria-selected="false">Not started yet</button>
+</div>
 
 <script src="app.js"></script>
 <script>
@@ -286,14 +317,21 @@
   const newFolder = () => { openNew(false); const row = document.querySelector('[data-new-folder-row]'); row.hidden = false; row.querySelector('input').select(); };
   document.querySelectorAll('[data-new-folder]').forEach((button) => button.addEventListener('click', newFolder));
   const showHistory = () => { document.getElementById('history').hidden = false; };
-  // The commands of the page in the quick window, the history among them (DEC-UX-240, DEC-UX-312).
+  // The commands of the page in the quick window, the history among them (DEC-UX-240, DEC-UX-312); Who sees it and each
+  // of its tabs for whoever may change its Clearances, with the shield (DEC-UX-437, DEC-UX-440). Private and public are
+  // no longer fields of Edit more, so their words lead to Who sees it.
   window.QUICK = {
     group: 'This Collection',
     where: 'Collection · Credit leads',
     commands: [
       { icon: 'ph ph-pencil-simple', title: 'Change the name and description', meta: 'in place, with Edit more', run: () => editing(true), for: 'owner datateam', words: 'edit rename name description' },
-      { icon: 'ph-fill ph-pencil-simple', title: 'Edit more', meta: 'every field of Credit leads', href: 'collection-edit.html', for: 'owner datateam', words: 'edit all owner icon visibility private public intro dissolve' },
-      { icon: 'ph ph-text-align-left', title: 'Edit the intro', meta: 'About this Collection, in Markdown', href: 'collection-edit.html#intro', for: 'owner datateam', words: 'intro about markdown' },
+      { icon: 'ph-fill ph-pencil-simple', title: 'Edit more', meta: 'every field of Credit leads', href: 'collection-edit.html', for: 'owner datateam', words: 'edit all owner icon intro dissolve' },
+      { icon: 'ph ph-shield-check', title: 'Who sees Credit leads', meta: 'its 8 Clearances', href: 'collection-clearances.html', for: 'owner datateam', words: 'who sees clearance clearances access visibility private public share' },
+      { icon: 'ph ph-shield-check', title: 'New Clearance', meta: 'of Credit leads, in Who sees it', href: 'collection-clearance.html?cl=new', for: 'owner datateam', words: 'clearance new give access open share' },
+      { icon: 'ph ph-shield-check', title: 'Classifications', meta: 'what each field is · 2 fields not offered yet', href: 'collection-clearances.html?tabs=classifications', for: 'owner datateam', words: 'classification label personal data mask hash not offered who sees' },
+      { icon: 'ph ph-shield-check', title: 'Test who sees what', meta: 'from a Resource, a User, a Group or an application', href: 'collection-clearances.html?tabs=test', for: 'owner datateam', words: 'test check simulate user group application who sees' },
+      { icon: 'ph ph-shield-check', title: 'Movements in the Groups', meta: 'who joined or left, in Who sees it', href: 'collection-clearances.html?tabs=movements', for: 'owner datateam', words: 'movements members joined left group' },
+      { icon: 'ph ph-text-align-left', title: 'Edit the intro', meta: 'About this Collection, in Markdown', href: 'collection-edit.html#intro-field', for: 'owner datateam', words: 'intro about markdown' },
       { icon: 'ph ph-folder-simple-plus', title: 'New folder', meta: 'at the top of Credit leads', run: newFolder, for: 'owner datateam', words: 'folder map' },
       { icon: 'ph ph-table', title: 'Add Resources', meta: 'from Without a Collection', href: 'collection-add-resources.html', for: 'datateam', words: 'resource add assign' },
       { icon: 'ph ph-aperture', title: 'New Lens', meta: 'start with a query', href: 'query-new.html', for: 'owner datateam', words: 'lens' },

@@ -99,6 +99,8 @@ When every needed EDA-Probe of an EDA is complete, eda sets it to `explored` and
 
 `@datahub/contracts/permissions` gains `eda.use`, Explore Resources, in a part `eda` of its own after Lenses, without values: on in the starting group Admin, off in Business analyst and Lens user. identity's migration `0012-eda` sets it on in every Permission group that started as Admin and off in every other, as `0010-query-outside` did for `queries.outside` ([TR-SR-27](04-stacks-and-resources.md#tr-sr-27)). eda and query check it on every route; the web app shows the section EDA and Start the EDA only with it, and the Permission groups in Admin show it with its texts in English and Dutch.
 
+*Note of 2026-12-12: `eda.use` alone no longer reaches every Resource the User sees: eda and query also ask that they are in the Owner Unit of the Resource or the Data Team, and the web app shows the tab EDA only then ([TR-SR-73](04-stacks-and-resources.md#tr-sr-73)).*
+
 <a id="tr-ed-07"></a>
 ### TR-ED-07 · The web app has the section EDA
 
@@ -369,6 +371,23 @@ What stays: the results of the first EDA that a cell of edaV2 shows until its ED
 **Status:** Implemented · **Realises:** [FR-RC-61](../functional/05-resource-card.md#fr-rc-61), [DEC-RC-51](../functional/05-resource-card.md#dec-rc-51)
 
 eda takes the visible fields of a Resource from catalogue ([TR-SR-52](04-stacks-and-resources.md#tr-sr-52)). Add probe offers only those, an EDA-Setup counts its needed EDA-Probes on those, and an EDA-Probe set on a field hidden later does not run while it is hidden. What eda gives of an EDA leaves out, for everyone, the results on a Hidden Field; eda keeps them in its tables and gives them again once the field is shown.
+
+*Note of 2026-12-12: only the Owner Unit and the Data Team explore a Resource now ([TR-SR-73](04-stacks-and-resources.md#tr-sr-73)); that eda still leaves the Hidden Fields out for them, where [DEC-SR-60](../functional/04-stacks-and-resources.md#dec-sr-60) says the whole table, is [OP-SR-40](../functional/04-stacks-and-resources.md#op-sr-40).*
+
+*Note of 2026-12-12: this holds before Clearance started for the Collection of the Resource. Once it started, eda reads every field for who explores the Resource, Hidden Fields included ([DEC-SR-65](../functional/04-stacks-and-resources.md#dec-sr-65), [TR-ED-27](#tr-ed-27)).*
+
+<a id="tr-ed-27"></a>
+### TR-ED-27 · eda offers as lists only the Resources the User explores, and reads every field once Clearance started
+
+**Status:** Implemented · **Realises:** [DEC-SR-65](../functional/04-stacks-and-resources.md#dec-sr-65), [FR-ED-26](../functional/15-eda.md#fr-ed-26), [DEC-ED-50](../functional/15-eda.md#dec-ed-50), [DEC-ED-60](../functional/15-eda.md#dec-ed-60), [FR-RC-61](../functional/05-resource-card.md#fr-rc-61) · **Refs:** [DEC-SR-60](../functional/04-stacks-and-resources.md#dec-sr-60), [TR-SR-73](04-stacks-and-resources.md#tr-sr-73), [TR-ED-16](#tr-ed-16), [TR-ED-26](#tr-ed-26), [TR-SR-52](04-stacks-and-resources.md#tr-sr-52)
+
+[DEC-SR-65](../functional/04-stacks-and-resources.md#dec-sr-65) is built in eda; query, the web app and mcp show what eda gives.
+
+**The lists of Relationships hold.** A list is a Resource the User explores, not only one they see. eda reads the lists of each mapping from catalogue as before ([TR-ED-16](#tr-ed-16)) and keeps those the User explores: they hold `eda.use` and are in the Owner Unit of the Collection of the list, or in the Data Team (`exploresIn`, [TR-SR-73](04-stacks-and-resources.md#tr-sr-73)). eda asks catalogue for each Collection once per request. `GET /resources/{id}/eda/probes/relationshipsHold/lists` offers only those, proposes one of them, and gives back the list the EDA keeps only while the User explores it. When the User sees the lists of a field but explores none of them, the field answers none, as a field without a list does, and nothing says that others exist. A run matches a field only against a list the User explores: a list that is kept or asked for and that they do not explore is no list, so the field is left out of the run and stays not covered, and a run without any list answers 409 `no_list` ([DEC-ED-60](../functional/15-eda.md#dec-ed-60)). The aggregates grouped by the identity are still named, as nothing is matched against them. query checks each list again ([TR-SR-73](04-stacks-and-resources.md#tr-sr-73)). The description of `params` of `run_eda_probe` in mcp says that a list is one of the Resources the User explores.
+
+**The Hidden Fields once Clearance started.** catalogue gives the Owner Unit and the Data Team every field of a Resource, the Hidden Fields marked `hidden` ([TR-SR-52](04-stacks-and-resources.md#tr-sr-52)). eda reads whether Clearance started for the Collection from `clearanceStartedAt` of `GET /collections/{id}`; a catalogue that does not give it is read as before Clearance. Before Clearance started, eda leaves the Hidden Fields out as before ([TR-ED-26](#tr-ed-26)). Once it started, eda reads every field catalogue gives the User, in the order of the Resource Card, Hidden Fields included (`withHiddenFields` of `src/hidden.ts`). Add probe offers them. A run reads them, also on a field that was hidden after an EDA-Probe was set on it. The EDA gives their results with their Seen and the Notes in force written from them, and Investigate in Query, Dig into and the settings take them as any field. The EDA-Setup counts its needed EDA-Probes on every field too ([OP-ED-69](../functional/15-eda.md#op-ed-69)). Only who explores a Resource reads its EDA ([TR-SR-73](04-stacks-and-resources.md#tr-sr-73)), so no colleague reads a result on a Hidden Field. A User eda lets explore to whom catalogue does not give the Hidden Fields is [OP-ED-70](../functional/15-eda.md#op-ed-70).
+
+**What stays.** The Level 4 · Explored, which everyone sees, and a Note written from a result of an EDA-Probe, which shows as any Note and is kept from colleagues while it names a Hidden Field ([EC-RC-03](../functional/05-resource-card.md#ec-rc-03)). eda stores nothing new, so there is no migration. What the row of a field and Ask the Data Team say of a list the User sees but does not explore is [OP-ED-71](../functional/15-eda.md#op-ed-71).
 
 ## Open points
 

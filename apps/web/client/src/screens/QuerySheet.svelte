@@ -7,8 +7,9 @@
   import Callout from '@datahub/ui/containers/Callout.svelte';
   import Sheet from '@datahub/ui/containers/Sheet.svelte';
   import Tabs from '@datahub/ui/containers/Tabs.svelte';
-  import { missingOfQuery } from '../lib/broken.js';
+  import { clearanceShort, missingOfQuery } from '../lib/broken.js';
   import type { Collection } from '../lib/catalogue.js';
+  import type { ResourceSource } from '../lib/sources.js';
   import { formatDay } from '../lib/parameters.js';
   import type { QueryClient } from '../lib/query.js';
   import { fromEdaSaid, type Pane, QueryPart } from '../lib/queryPart.svelte.js';
@@ -34,6 +35,7 @@
     collections,
     nonce,
     summaryOf,
+    sourceOf,
     run = false,
     made = false,
     onrun,
@@ -48,6 +50,8 @@
     nonce: string | undefined;
     /** The Summary of a Resource, for Info on its name in the SQL (DEC-UX-372). */
     summaryOf?: (id: string) => Promise<SummaryData>;
+    /** What the User gets of a Resource, for the line of its Source CTE at the top of the SQL (FR-SR-79). */
+    sourceOf?: (id: string) => Promise<ResourceSource | null>;
     /** It opens from the click that asked for it, and runs as it opens (DEC-ED-80); read as it opens. */
     run?: boolean;
     /** Data Hub made the query just now, for that click; read as it opens. */
@@ -67,6 +71,7 @@
     collections: () => collections,
     onran: () => onran(),
     reveal: (pane) => (tab = pane),
+    source: (resource: string) => sourceOf?.(resource) ?? Promise.resolve(null),
   });
   const query = $derived(part.query);
   const madeNow = untrack(() => made);
@@ -112,7 +117,8 @@
       <div class="broken">
         <Callout icon="link-break-fill" tone="urgent">
           <b>{t('query.broken.title')}</b>
-          {t('query.broken.text', { missing: missingOfQuery(part.broken, query.resources) ?? '', date: formatDay(part.broken.since.slice(0, 10), currentLanguage()) })}
+          {clearanceShort(part.broken) ??
+            t('query.broken.text', { missing: missingOfQuery(part.broken, query.resources) ?? '', date: formatDay(part.broken.since.slice(0, 10), currentLanguage()) })}
         </Callout>
       </div>
     {/if}

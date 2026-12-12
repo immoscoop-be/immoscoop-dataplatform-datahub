@@ -14,7 +14,7 @@ export interface AppOptions {
   tokens: TokenIssuer;
   /** Signing in through Google, for the web app and MCP clients; needs the database. */
   signIn?: SignInOptions;
-  /** catalogue, which asks who to notify and moves its Owner Units, with its Google ID token (DEC-LN-07, TR-UM-04); needs the database. */
+  /** catalogue, which asks who to notify, who a User of Test is, and moves its Owner Units, with its Google ID token (DEC-LN-07, TR-UM-04, DEC-PL-35); needs the database. */
   peopleCallers?: ServiceCallerVerifier;
   /** catalogue, asked what a Group owns before it is deleted (TR-UM-05). */
   owners?: OwnerUnits;

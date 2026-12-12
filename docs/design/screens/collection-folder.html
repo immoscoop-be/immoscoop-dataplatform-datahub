@@ -14,12 +14,18 @@
   A Data Admin removes a Resource from the Collection with the button at the end of its row, as on the page of the
   Collection (DEC-UX-212); its Owner Unit too, while it is not published, with the Permission to remove Resources from
   their Collections (DEC-UX-214, FR-CO-43): as the Owner, the button shows on Rejected leads alone.
+  A published Resource asks first, above the table, as Delete does on a folder that is not empty: it loses its
+  Publication, and colleagues of the Collection it goes to see it once its Owner publishes it there, with Cancel and
+  Remove from Credit leads (DEC-PL-44, OP-UX-194). One not published goes at once, as before; the page of the Collection
+  does the same.
   Prototype switches: ?drag shows a row dragged onto a folder; ?moved the line said after a move; ?new a new folder
-  being named; ?delete the warning of Delete on a folder that is not empty; ?edit its name and description in place.
+  being named; ?delete the warning of Delete on a folder that is not empty; ?edit its name and description in place;
+  ?role=datateam&remove=published what the button at the end of the row of Weekly lead volume asks a Data Admin first.
   The switch at the bottom right shows the page as a Data Admin, the Owner or a colleague: only the Owner Unit and the
   Data Team make, name, move and delete folders and move what is in them.
   Requirements: FR-CO-38, FR-CO-39, FR-CO-40, FR-CO-42, FR-CO-43
-  Decisions: DEC-UX-315, DEC-UX-310, DEC-UX-311, DEC-UX-156, DEC-UX-157, DEC-UX-162, DEC-UX-212, DEC-UX-214, DEC-UX-10, DEC-UX-13, DEC-CO-15.
+  Decisions: DEC-UX-315, DEC-UX-310, DEC-UX-311, DEC-UX-156, DEC-UX-157, DEC-UX-162, DEC-UX-212, DEC-UX-214, DEC-UX-10, DEC-UX-13, DEC-CO-15, DEC-PL-44.
+  Open points: OP-UX-194 (a published Resource that leaves its Collection).
   Related screens: collection-overview.html (the top of a Collection, with the same head and the same table).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
@@ -139,6 +145,8 @@
 </div>
 <!-- Delete stays on; on a folder that holds something it says so, and deletes nothing (DEC-UX-156). -->
 <div class="notice folder-warn" id="delete-warn" role="alert" data-for="owner datateam" hidden><i class="ph-fill ph-warning"></i><p><b>Leads in is not empty.</b> It still holds 1 folder, 3 Resources and 2 Lenses: drag them out first, then delete it.</p><button class="text-link" type="button" data-close-warn><span>OK</span></button></div>
+<!-- A published Resource taken out of the Collection loses its Publication: its button asks first (DEC-PL-44, OP-UX-194). -->
+<div class="notice folder-warn" id="remove-warn" role="alert" data-for="datateam" hidden><i class="ph-fill ph-warning"></i><p><b>Weekly lead volume loses its Publication.</b> Colleagues of the Collection it goes to see it once its Owner publishes it there.</p><button class="text-link" type="button" data-close-remove><span>Cancel</span></button><button class="btn-primary" type="button" data-close-remove><i class="ph-fill ph-minus-circle"></i>Remove from Credit leads</button></div>
 <!-- The same table as on the page of its Collection: its folders first, then its Resources and Lenses together, A to Z,
      without a heading and without a line of explanation (DEC-UX-311, DEC-UX-315). -->
 <div class="table-card card files" style="margin-top:18px"><table aria-label="In Leads in">
@@ -149,7 +157,7 @@
   <tr class="row" draggable="true" tabindex="0" role="link"><td><span class="name-cell" data-href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Lead response time</span></span></td><td><span class="level-cell"><span class="maturity" data-level="3"></span>3 · Confirmed</span></td><td>Published</td><td class="muted">Confirmed by An Claes · 1 week ago</td><td data-for="owner datateam" style="width:1%"><span data-for="datateam"><button class="icon-btn" aria-label="Remove Lead response time from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></span></td></tr>
   <tr class="row" draggable="true" tabindex="0" role="link" id="row-lens"><td><span class="name-cell" data-href="lens.html"><i class="ph ph-aperture kind-icon" role="img" aria-label="Lens"></i><span>Leads per source, week by week</span></span></td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td class="muted">Lens on Weekly lead volume</td><td class="muted">Made by Sara Peeters · 2 weeks ago</td><td data-for="owner datateam"></td></tr>
   <tr class="row unpublished quiet" data-for="owner datateam" draggable="true" tabindex="0" role="link"><td><span class="name-cell" data-href="#"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Rejected leads</span></span></td><td><span class="level-cell"><span class="maturity" data-level="2"></span>2 · Described</span></td><td>Not published</td><td class="muted">Added by Dirk Vos · 5 days ago</td><td data-for="owner datateam" style="width:1%"><button class="icon-btn" aria-label="Remove Rejected leads from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></td></tr>
-  <tr class="row" draggable="true" tabindex="0" role="link" id="row-weekly"><td><span class="name-cell" data-href="resource-detail.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Weekly lead volume</span></span></td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td>Published</td><td class="muted">Field lead_channel added · 3 days ago</td><td data-for="owner datateam" style="width:1%"><span data-for="datateam"><button class="icon-btn" aria-label="Remove Weekly lead volume from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></span></td></tr>
+  <tr class="row" draggable="true" tabindex="0" role="link" id="row-weekly"><td><span class="name-cell" data-href="resource-detail.html"><i class="ph ph-table kind-icon" role="img" aria-label="Resource"></i><span>Weekly lead volume</span></span></td><td><span class="level-cell"><span class="maturity" data-level="4"></span>4 · Explored</span></td><td>Published</td><td class="muted">Field lead_channel added · 3 days ago</td><td data-for="owner datateam" style="width:1%"><span data-for="datateam"><button class="icon-btn" data-remove-published aria-label="Remove Weekly lead volume from the Collection" title="Remove from the Collection"><i class="ph ph-minus-circle"></i></button></span></td></tr>
  </tbody></table>
 </div>
 <div style="height:60px"></div>
@@ -194,6 +202,10 @@
   document.querySelectorAll('tr.row').forEach((row) => row.addEventListener('click', () => { const to = row.querySelector('[data-href]')?.dataset.href; if (to && to !== '#') location.href = to; }));
   $('[data-delete]').addEventListener('click', () => { $('#delete-warn').hidden = false; });
   $('[data-close-warn]').addEventListener('click', () => { $('#delete-warn').hidden = true; });
+  // The button at the end of the row of a published Resource asks first (DEC-PL-44); ?remove=published shows it.
+  if (ask.get('remove') === 'published') $('#remove-warn').hidden = false;
+  $('[data-remove-published]').addEventListener('click', (event) => { event.stopPropagation(); $('#remove-warn').hidden = false; });
+  document.querySelectorAll('[data-close-remove]').forEach((button) => button.addEventListener('click', () => { $('#remove-warn').hidden = true; }));
   // New, with its menu (DEC-UX-310): Escape or a click beside it closes it.
   const openNew = (on) => { $('#new-menu').hidden = !on; $('#new-btn').setAttribute('aria-expanded', String(on)); };
   $('#new-btn').addEventListener('click', (event) => { event.stopPropagation(); openNew($('#new-menu').hidden); });

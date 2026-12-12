@@ -15,8 +15,10 @@
   The switch at the bottom shows Business, Business with two changes, deleting Business, Admin, and a new group:
   ?pg=business, ?pg=changed, ?pg=delete, ?pg=datateam, ?pg=new. ?kinds=on shows the kind of each value.
   Requirements: FR-PL-05, FR-PL-08, FR-PL-09, FR-PL-10, FR-PL-11, FR-CO-43, FR-SR-55
-  Decisions: DEC-UX-186, DEC-UX-187, DEC-UX-188, DEC-UX-189, DEC-UX-190, DEC-PL-01, DEC-PL-07, DEC-UX-130, DEC-UX-71, DEC-DH-78.
+  Decisions: DEC-UX-186, DEC-UX-187, DEC-UX-188, DEC-UX-189, DEC-UX-190, DEC-PL-01, DEC-PL-07, DEC-UX-130, DEC-UX-71, DEC-DH-78, DEC-UX-434, DEC-UX-435, DEC-UX-436.
   Related screens: admin-users.html, admin-keys.html, query.html (the kinds of a Parameter).
+  A secondary page (DEC-UX-434): the title in a panel of its own, in indigo, with the big icon of the page, apart
+  from the content, which scrolls in its own panel under it.
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="datateam">
@@ -57,15 +59,20 @@
   <a class="mc-filter on" href="admin-permission-groups.html" aria-current="page"><i class="ph ph-shield-check"></i><span>Permission groups</span><span class="count" title="Permission groups">4</span></a>
  </div>
 </aside>
-<main class="main">
-<div class="breadcrumb">Admin</div>
-<div style="display:flex;align-items:flex-end;gap:12px;margin-top:8px;flex-wrap:wrap">
- <div style="flex:1;min-width:280px"><h1 class="page-title">Permission groups</h1>
- <p class="meta" style="display:block;margin-top:4px;line-height:1.5;max-width:720px">What a User may do, here, in Claude and in Excel. Each User is in one Permission group, and a new User gets the default at their first sign-in. A change takes effect within 15 minutes for every User in the group.</p></div>
- <div style="display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:var(--radius-pill);border:1px dashed var(--tint-active)" data-group="kinds" role="tablist" aria-label="Prototype: the kind of each value"><span class="meta">Prototype: kinds</span><button class="seg on" data-target="off" role="tab" aria-selected="true">Hide</button><button class="seg" data-target="on" role="tab" aria-selected="false">Show</button></div>
- <span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span>
+<main class="main secondary">
+<div class="secondary-head">
+ <i class="ph ph-shield-check secondary-icon" aria-hidden="true"></i>
+ <div class="breadcrumb">Admin</div>
+ <div class="secondary-title">
+  <div><h1 class="page-title">Permission groups</h1>
+  <p class="meta">What a User may do, here, in Claude and in Excel. Each User is in one Permission group, and a new User gets the default at their first sign-in. A change takes effect within 15 minutes for every User in the group.</p></div>
+ </div>
+ <div class="status-row"><span class="status"><i class="ph-fill ph-cloud"></i>Data Hub uat</span></div>
 </div>
-
+<div class="secondary-body">
+<div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+ <div style="display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 10px;border-radius:var(--radius-pill);border:1px dashed var(--tint-active)" data-group="kinds" role="tablist" aria-label="Prototype: the kind of each value"><span class="meta">Prototype: kinds</span><button class="seg on" data-target="off" role="tab" aria-selected="true">Hide</button><button class="seg" data-target="on" role="tab" aria-selected="false">Show</button></div>
+</div>
 <div class="mc pg-layout">
  <section class="card mc-list" aria-label="Permission groups">
   <div style="display:flex;justify-content:flex-end;padding:2px 4px 10px">
@@ -290,6 +297,7 @@
  </section>
 </div>
 <div style="height:60px"></div>
+</div>
 </main>
 </div>
 

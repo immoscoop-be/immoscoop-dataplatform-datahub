@@ -15,12 +15,13 @@
     type ValueKind,
     whyNotComparable,
   } from '@datahub/contracts/row-filter';
+  import { type FilterCondition, type FilterRef, type FilterValue, isRef, valueKey } from '@datahub/contracts/source-cte';
   import { tick } from 'svelte';
   import { NO_PASSWORD_MANAGER } from '../foundations/fields.js';
   import Icon from '../foundations/Icon.svelte';
   import { t } from '../foundations/texts.svelte.js';
   import DateField from '../primitives/DateField.svelte';
-  import { type DraftProblem, infoOf, joinWord, operatorHint, operatorPhrase, operatorWords, problemText, whyText } from './rowFilter.js';
+  import { type DraftProblem, infoOf, joinWord, operatorHint, operatorPhrase, operatorWords, problemText, refLabel, refText, whyText } from './rowFilter.js';
 
   /**
    * The Row filter (DEC-RC-44, built as drawn in row-filter.html: DEC-UX-422): which rows, as conditions joined by and,
@@ -36,6 +37,11 @@
    * Its value is the conditions as they are kept, incomplete ones too while they are filled in; `complete` says whether
    * every condition is complete, what is typed and not yet a value included, so that what holds them can wait for it.
    * It reads them back in RowFilterSentence, RowFilterChips and RowFilterQuery.
+   *
+   * The Filter of a Source CTE also holds values that are no value yet (DEC-UX-445, DEC-SR-62): a Parameter of the query,
+   * in the colour of Parameters, and a day counted from today with the sign of a function. They show as tokens without
+   * an arrow, and go with their condition; picking them, typing @ or "90 days ago" in the list of days, is DEC-UX-463
+   * and not built.
    */
   let {
     conditions = $bindable([]),
@@ -47,7 +53,7 @@
     today,
     onchange,
   }: {
-    conditions?: Condition[];
+    conditions?: FilterCondition[];
     /** Every field of the Resource, in its order. */
     fields: readonly FilterField[];
     complete?: boolean;
@@ -59,7 +65,7 @@
     empty?: string;
     /** Today, as YYYY-MM-DD, for the calendar. */
     today?: string;
-    onchange?: (conditions: Condition[]) => void;
+    onchange?: (conditions: FilterCondition[]) => void;
   } = $props();
 
   type Menu = 'field' | 'operator' | 'bool';
@@ -73,12 +79,14 @@
     raw: string[];
     /** Per side, whether what was typed as a day is no day. */
     badDay: boolean[];
-    list: ConditionValue[];
+    /** Per side, or for true or false, a Parameter or a day counted from today in place of a value (DEC-SR-62). */
+    refs: (FilterRef | null)[];
+    list: FilterValue[];
     /** What is typed in a list and not added yet. */
     pending: string;
     bool: boolean | null;
     /** The values as they came, kept for a condition this filter cannot read, such as on a field that is gone. */
-    kept: ConditionValue[];
+    kept: FilterValue[];
     /** Whether its value was left once: from then on what is missing or wrong shows. */
     touched: boolean;
   }
@@ -107,18 +115,20 @@
   };
   const arityAt = (draft: Draft) => (draft.operator ? OPERATOR[draft.operator].arity : null);
 
-  function draftOf(condition: Condition): Draft {
+  function draftOf(condition: FilterCondition): Draft {
     const kind = (() => {
       const field = fieldOf(fields, condition.field);
       return field ? kindOf(field.type) : null;
     })();
     const arity = condition.operator ? OPERATOR[condition.operator].arity : null;
+    const sides = arity === 1 || arity === 2 ? condition.values.slice(0, arity) : [];
     return {
       key: ++counter,
       field: condition.field,
       operator: condition.operator,
-      raw: arity === 1 || arity === 2 ? condition.values.slice(0, arity).map(String) : [],
+      raw: sides.map((value) => (isRef(value) ? '' : String(value))),
       badDay: [false, false],
+      refs: sides.map((value) => (isRef(value) ? value : null)),
       list: arity === 'list' ? [...condition.values] : [],
       pending: '',
       bool: kind === 'bool' && typeof condition.values[0] === 'boolean' ? condition.values[0] : null,
@@ -128,7 +138,9 @@
   }
 
   /** A side of a value: what it is kept as, '' when nothing is given, null when what was typed is no value of its type. */
-  function sideValue(draft: Draft, side: number): ConditionValue | '' | null {
+  function sideValue(draft: Draft, side: number): FilterValue | '' | null {
+    const ref = draft.refs[side];
+    if (ref) return ref;
     const kind = kindAt(draft);
     const raw = draft.raw[side] ?? '';
     if (!kind) return null;
@@ -138,7 +150,7 @@
     return raw;
   }
 
-  function conditionOf(draft: Draft): Condition {
+  function conditionOf(draft: Draft): FilterCondition {
     const base = { field: draft.field, operator: draft.operator };
     // A condition on a field that is no longer in the Resource keeps its values as they came, and says so; a Note in
     // force that holds it is removed by Data Hub at the next sync (DEC-UX-425).
@@ -146,9 +158,10 @@
     if (!fits(draft)) return { ...base, values: [] };
     const arity = OPERATOR[draft.operator as Operator].arity;
     if (arity === 0) return { ...base, values: [] };
-    if (kindAt(draft) === 'bool') return { ...base, values: draft.bool === null ? [] : [draft.bool] };
+    const ref = draft.refs[0];
+    if (kindAt(draft) === 'bool') return { ...base, values: ref ? [ref] : draft.bool === null ? [] : [draft.bool] };
     if (arity === 'list') return { ...base, values: [...draft.list] };
-    const values: ConditionValue[] = [];
+    const values: FilterValue[] = [];
     for (let side = 0; side < arity; side += 1) {
       const value = sideValue(draft, side);
       if (value === null || value === '') break;
@@ -173,7 +186,7 @@
     if (!fits(draft)) return 'chooseOperator';
     const arity = OPERATOR[draft.operator as Operator].arity;
     if (arity === 0) return null;
-    if (kind === 'bool') return draft.bool === null ? 'chooseBool' : null;
+    if (kind === 'bool') return draft.bool === null && !draft.refs[0] ? 'chooseBool' : null;
     if (arity === 'list') {
       const pending = draft.pending.split(',').map((token) => token.trim()).filter(Boolean);
       if (pending.length) return pending.some((token) => listValue(token, draft) === null) ? 'badValue' : 'pending';
@@ -182,7 +195,9 @@
     const values = Array.from({ length: arity }, (_, side) => sideValue(draft, side));
     if (values.some((value) => value === '')) return arity === 2 ? 'giveEnds' : 'giveValue';
     if (values.some((value) => value === null)) return 'badValue';
-    const [from, to] = values as [ConditionValue, ConditionValue];
+    const [from, to] = values as [FilterValue, FilterValue];
+    // A Parameter or a day counted from today has its value only at a run: query says then what does not fit (DEC-SR-62).
+    if (isRef(from) || isRef(to)) return null;
     return arity === 2 && compareValues(from, to) > 0 ? 'endsReversed' : null;
   }
 
@@ -198,6 +213,7 @@
     const json = JSON.stringify(current);
     if (json === synced) return;
     synced = json;
+    // Only a condition that came with a Parameter or a day counted from today holds one: what it held goes out as it came.
     const next = current.map((condition) => ({ ...condition, values: [...condition.values] }));
     conditions = next;
     onchange?.(next);
@@ -217,8 +233,12 @@
       const first = sideValue(draft, 0);
       draft.list = first === null || first === '' ? [] : [first];
       draft.pending = '';
+      draft.refs = [];
     } else if (now !== 'list' && was === 'list') {
-      draft.raw = draft.list.slice(0, 1).map(String);
+      // A Parameter or a day counted from today stays as the first value, as a plain one does.
+      const first = draft.list[0];
+      draft.raw = first === undefined || isRef(first) ? [] : [String(first)];
+      draft.refs = first !== undefined && isRef(first) ? [first] : [];
       draft.badDay = [false, false];
     }
     draft.operator = operator;
@@ -235,10 +255,11 @@
     const now = kindAt(draft) as ValueKind;
     const operator = draft.operator && ALLOWED[now].includes(draft.operator) ? draft.operator : FIRST_OPERATOR[now];
     if (!was || familyOf(was) !== familyOf(now) || now === 'bool') {
-      Object.assign(draft, { operator, raw: [], badDay: [false, false], list: [], pending: '', bool: null });
+      Object.assign(draft, { operator, raw: [], badDay: [false, false], refs: [], list: [], pending: '', bool: null });
     } else {
       setOperator(draft, operator);
-      draft.list = draft.list.flatMap((value) => {
+      draft.list = draft.list.flatMap((value): FilterValue[] => {
+        if (isRef(value)) return [value];
         const again = listValue(String(value), draft);
         return again === null ? [] : [again];
       });
@@ -393,7 +414,7 @@
   // ── Adding, removing and leaving a condition ──
 
   async function add(): Promise<void> {
-    drafts.push({ key: ++counter, field: '', operator: '', raw: [], badDay: [false, false], list: [], pending: '', bool: null, kept: [], touched: false });
+    drafts.push({ key: ++counter, field: '', operator: '', raw: [], badDay: [false, false], refs: [], list: [], pending: '', bool: null, kept: [], touched: false });
     const added = drafts.at(-1);
     if (added) await openMenu(added, 'field');
   }
@@ -455,6 +476,21 @@
 </script>
 
 <svelte:window onclick={onWindowClick} />
+
+{#snippet refToken(ref: FilterRef, side: number)}
+  <!-- A Parameter or a day counted from today: shown as drawn, not picked here (DEC-UX-445; picking is DEC-UX-463). -->
+  <span class="rf-slot"
+    ><span
+      class="rf-tok rf-tok-val rf-ref"
+      class:par={'parameter' in ref}
+      role="img"
+      data-value={side}
+      aria-label={refLabel(ref)}
+      title={'parameter' in ref ? t('rowFilter.parameter.hint', { name: ref.parameter }) : t('rowFilter.daysAgo.hint')}
+      >{#if !('parameter' in ref)}<Icon name="function" />{/if}<span class="rf-t">{refText(ref)}</span></span
+    ></span
+  >
+{/snippet}
 
 <div class="rf" role="group" aria-label={label ?? t('rowFilter.label')} bind:this={root} onfocusin={onFocusIn}>
   {#each drafts as draft, index (draft.key)}
@@ -581,7 +617,9 @@
         {/if}
 
         {#if operator && family && arity !== 0}
-          {#if kind === 'bool'}
+          {#if kind === 'bool' && draft.refs[0]}
+            {@render refToken(draft.refs[0], 0)}
+          {:else if kind === 'bool'}
             <span class="rf-slot" data-slot="{draft.key}-bool">
               <button
                 type="button"
@@ -614,12 +652,13 @@
             {@const typedWrong = draft.pending.split(',').some((token) => token.trim() !== '' && listValue(token.trim(), draft) === null)}
             <!-- The label points at its input, so that a click beside the chips types, and never presses the × of a chip. -->
             <label class="rf-chipsin" class:bad={shown && (draft.list.length === 0 || typedWrong)} for="{uid}-list-{draft.key}">
-              {#each draft.list as value (String(value))}
-                <span class="rf-tag"
-                  >{String(value)}<button
+              {#each draft.list as value (valueKey(value))}
+                {@const shownAs = isRef(value) ? refText(value) : String(value)}
+                <span class="rf-tag" class:rf-ref={isRef(value)} class:par={isRef(value) && 'parameter' in value} title={isRef(value) ? refLabel(value) : undefined}
+                  >{#if isRef(value) && !('parameter' in value)}<Icon name="function" />{/if}{shownAs}<button
                     type="button"
                     class="rf-x"
-                    aria-label={t('rowFilter.list.remove', { value: String(value) })}
+                    aria-label={t('rowFilter.list.remove', { value: shownAs })}
                     onclick={(event) => {
                       event.preventDefault();
                       draft.list = draft.list.filter((one) => one !== value);
@@ -655,8 +694,11 @@
             {#each values as value, side (side)}
               {@const wrong = value === null}
               {@const marked = shown && (wrong || value === '' || problem === 'endsReversed')}
+              {@const ref = draft.refs[side]}
               {#if side === 1}<span class="rf-word">{joinWord(family)}</span>{/if}
-              {#if family === 'day'}
+              {#if ref}
+                {@render refToken(ref, side)}
+              {:else if family === 'day'}
                 <span class="rf-day" data-value={side}>
                   <DateField
                     inline
@@ -749,6 +791,12 @@
     background: var(--tint-hover); font: 12px var(--font-mono); color: var(--text-primary); }
   .rf-word { flex: none; font-size: var(--text-small); color: var(--text-secondary); padding: 0 2px; }
   .rf-tok.bad, .rf-vin.bad, .rf-chipsin.bad { box-shadow: inset 0 0 0 1px var(--signal-warn); }
+  /* A Parameter in the colour of Parameters, a day counted from today with the sign of a function (DEC-UX-445) */
+  .rf-ref { cursor: default; padding-right: 8px; }
+  .rf-ref:hover { background: none; }
+  .rf-ref :global(.icon) { flex: none; font-size: 12px; color: var(--text-muted); }
+  .rf-ref.par .rf-t, .rf-tag.rf-ref.par { color: var(--code-param); }
+  .rf-tag.rf-ref { gap: 3px; }
 
   /* What to know, what is missing, remove and add */
   .rf-info { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; color: var(--text-muted); cursor: help; font-size: 14px; }

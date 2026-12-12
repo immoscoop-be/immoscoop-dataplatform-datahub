@@ -22,17 +22,17 @@ import {
   WHOLE_TABLE,
 } from '@datahub/contracts/eda';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { explores, forbidden, whoOf } from './access.js';
-import { type Catalogue, CatalogueUnavailable, type EdaSource } from './catalogue.js';
+import { explores, exploresIn, forbidden, NOT_EXPLORER, whoOf } from './access.js';
+import { type Catalogue, CatalogueUnavailable, type EdaCollection, type EdaSource, type RelatedMapping } from './catalogue.js';
 import { digResult, digSql } from './dig.js';
-import { paramsKept, paramsShown, runShown, selectionShown, shownOf, subjectShown } from './hidden.js';
+import { paramsKept, paramsShown, runShown, selectionShown, shownOf, subjectShown, withHiddenFields } from './hidden.js';
 import type { Eda, Edas } from './edas.js';
 import { openName, openQuestion, parseOpen, readableSql } from './open.js';
 import { AnswerMismatch, checkSelection, disguisedOf, isWholeTable, type ListSource, type Outcome, parseSelection, type RelationField, RUNNERS, settingOf } from './probes/index.js';
 import { segmentParamsOf } from './probes/distribution.js';
 import { groupsOf, type VolumePer } from './probes/volume.js';
 import { valuesResult, valuesSql } from './probes/impossible.js';
-import { entitiesOf, fieldLists, listFor, RelationUnfit, relationshipParamsOf } from './probes/relationships.js';
+import { entitiesOf, fieldLists, listFor, listsAmong, RelationUnfit, relationshipParamsOf } from './probes/relationships.js';
 import { ResultRefused, TIME_ZONE, UnsafeValue } from './probes/sql.js';
 import { type Query, QueryRefused, QueryUnavailable } from './query.js';
 import { coversOf, explorable, NEEDED, type NeededOf, runView, viewOf } from './view.js';
@@ -159,32 +159,78 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     throw error;
   }
 
-  /** The Resource as the User sees it now; null when they may not, or for an ID that is none. */
-  async function sourceOf(request: FastifyRequest<{ Params: { id: string } }>): Promise<EdaSource | null> {
-    return UUID.test(request.params.id) ? catalogue.resource(request.params.id, authorization(request)) : null;
+  /** The Collections asked of catalogue for a request, by their IDs: each asked once, as the User sees it. */
+  const collectionsAsked = new WeakMap<FastifyRequest, Map<string, Promise<EdaCollection | null>>>();
+
+  /** A Collection as the User sees it, asked of catalogue once per request; null without one, or one they do not see. */
+  function collectionFor(request: FastifyRequest, id: string | null): Promise<EdaCollection | null> {
+    if (!id) return Promise.resolve(null);
+    let asked = collectionsAsked.get(request);
+    if (!asked) collectionsAsked.set(request, (asked = new Map()));
+    if (!asked.has(id)) asked.set(id, catalogue.collection(id, authorization(request)));
+    return asked.get(id)!;
   }
 
   /** The Collection of a Resource, by its name as the User sees it. */
   async function collectionOf(request: FastifyRequest, source: EdaSource): Promise<{ id: string; name: string } | null> {
-    if (!source.collectionId) return null;
-    const name = await catalogue.collectionName(source.collectionId, authorization(request));
-    return name === null ? null : { id: source.collectionId, name };
+    const found = await collectionFor(request, source.collectionId);
+    return found === null || !source.collectionId ? null : { id: source.collectionId, name: found.name };
   }
 
-  /** The Resources the User sees, by their IDs, each asked once: lists of Relationships hold (TR-ED-16). */
+  /**
+   * The Resource as the User sees it now, if they explore it (DEC-SR-60); otherwise answered: not found for an ID that
+   * is none or a Resource they do not see, 403 for one they see outside its Owner Unit and the Data Team. Once Clearance
+   * started for its Collection, its EDA reads every field, Hidden Fields included (DEC-SR-65); before, the fields
+   * colleagues see (TR-ED-26).
+   */
+  async function sourceOf(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<EdaSource | null> {
+    const source = UUID.test(request.params.id) ? await catalogue.resource(request.params.id, authorization(request)) : null;
+    if (!source) {
+      void reply.code(404).send(NO_RESOURCE);
+      return null;
+    }
+    const collection = await collectionFor(request, source.collectionId);
+    // Whether the User explores this Resource: in the Owner Unit of its Collection or in the Data Team (DEC-SR-60).
+    if (!exploresIn(request, collection?.ownerUnitId ?? null)) {
+      void reply.code(403).send(NOT_EXPLORER);
+      return null;
+    }
+    return collection?.clearanceStarted ? withHiddenFields(source) : source;
+  }
+
+  /**
+   * The Resources the User sees and explores, by their IDs, each asked once: lists of Relationships hold (TR-ED-16),
+   * which it reads whole, as only its Owner Unit and the Data Team may (DEC-SR-60). Another is no list for them.
+   */
   function listSources(request: FastifyRequest) {
     const seen = new Map<string, Promise<EdaSource | null>>();
+    const read = async (id: string): Promise<EdaSource | null> => {
+      const source = await catalogue.resource(id, authorization(request));
+      if (!source) return null;
+      const collection = await collectionFor(request, source.collectionId);
+      return exploresIn(request, collection?.ownerUnitId ?? null) ? source : null;
+    };
     return (id: string): Promise<EdaSource | null> => {
-      if (!seen.has(id)) seen.set(id, catalogue.resource(id, authorization(request)));
+      if (!seen.has(id)) seen.set(id, read(id));
       return seen.get(id)!;
     };
   }
 
   /**
+   * The lists of a field the User explores (DEC-SR-65): of the Resources that could be one, those `listed` gives, each
+   * asked of catalogue once. The lists of Relationships hold offer only these; any other is no list for them.
+   */
+  async function exploredLists(listed: ReturnType<typeof listSources>, mapping: RelatedMapping): Promise<Set<string>> {
+    const ids = listsAmong(mapping);
+    const found = await Promise.all(ids.map(async (id) => ((await listed(id)) ? id : null)));
+    return new Set(found.filter((id): id is string => id !== null));
+  }
+
+  /**
    * What Relationships hold matches each field against in a run (DEC-ED-50, DEC-ED-60, TR-ED-16): the list the EDA keeps
-   * for it while the User sees it, else, when none is kept, the one Data Hub proposes; for a many to many whose Grain has
-   * one other field, also a list of that one. A field without a list is left out of the run, and the parameters keep
-   * the list each field ran against.
+   * for it while the User sees and explores it, else, when none is kept, the one Data Hub proposes among those they
+   * explore (DEC-SR-65); for a many to many whose Grain has one other field, also a list of that one. A field without a
+   * list is left out of the run, and the parameters keep the list each field ran against.
    */
   async function relationsForRun(request: FastifyRequest, source: EdaSource, fields: string[], params: Record<string, unknown>) {
     const related = (await catalogue.related(source.resource.id, authorization(request))) ?? [];
@@ -193,11 +239,11 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const lists = { ...kept.lists };
     const relations: Record<string, RelationField> = {};
     const missing: string[] = [];
-    /** The list of a field, as the User sees it; null without one. */
+    /** The list of a field, among those the User explores (DEC-SR-65); null without one. */
     const listOf = async (field: string) => {
       const mapping = related.find((one) => one.field === field);
       if (!mapping) return null;
-      const options = fieldLists(source, mapping, kept.lists[field] ?? null);
+      const options = fieldLists(source, mapping, kept.lists[field] ?? null, await exploredLists(listed, mapping));
       const list = listFor(options, kept.lists[field] ?? null);
       const listSource = list ? await listed(list.id) : null;
       return list && listSource ? { mapping, options, list: { source: listSource, field: list.field } satisfies ListSource } : null;
@@ -279,8 +325,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   // Starts the EDA of a Resource the User sees at 3 · Confirmed or above, In progress (FR-ED-02, DEC-ED-20).
   app.post<{ Params: { id: string } }>('/resources/:id/eda', async (request, reply) => {
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       if (source.resource.level < CONFIRMED) {
         return reply.code(422).send({ error: 'not_confirmed', message: 'An EDA starts once its Resource is 3 · Confirmed.' });
       }
@@ -295,8 +341,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   // The EDA with everything the tab Steps and the ladder show (FR-ED-04).
   app.get<{ Params: { id: string } }>('/resources/:id/eda', async (request, reply) => {
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       return await settle(request, source, eda);
@@ -316,8 +362,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const asked = parseRun(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       // Its conditions name fields of this Resource, with values of their kind (OP-ED-12).
@@ -455,8 +501,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const asked = parseDig(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       // Its conditions name fields of this Resource, with values of their kind (TR-ED-11).
@@ -508,8 +554,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const asked = parseValues(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       const field = source.resource.fields.find((candidate) => candidate.name === asked.field);
@@ -546,22 +592,26 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
   });
 
   // The lists of each mapped field, for the dropdown Matched against of Relationships hold (DEC-ED-50, TR-ED-16): those
-  // the User sees, in the order Data Hub proposes them, with the one the EDA keeps. A field without one has none, and
-  // nothing says whether another exists. It reads no data and changes nothing of the EDA.
+  // the User sees and explores (DEC-SR-65), in the order Data Hub proposes them, with the one the EDA keeps. A field
+  // without one has none, and nothing says whether another exists. It reads no data and changes nothing of the EDA.
   app.get<{ Params: { id: string } }>('/resources/:id/eda/probes/relationshipsHold/lists', async (request, reply) => {
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       const [related, state] = await Promise.all([catalogue.related(source.resource.id, authorization(request)), edas.state(eda.id)]);
       const kept = relationshipParamsOf(state.probes.find((one) => one.probe === 'relationshipsHold')?.params);
-      const fields = source.resource.fields
-        .filter((field) => field.mapped)
-        .flatMap((field) => {
-          const mapping = related?.find((one) => one.field === field.name);
-          return mapping ? [fieldLists(source, mapping, kept.lists[field.name] ?? null)] : [];
-        });
+      const listed = listSources(request);
+      const fields = await Promise.all(
+        source.resource.fields
+          .filter((field) => field.mapped)
+          .flatMap((field) => {
+            const mapping = related?.find((one) => one.field === field.name);
+            return mapping ? [mapping] : [];
+          })
+          .map(async (mapping) => fieldLists(source, mapping, kept.lists[mapping.field] ?? null, await exploredLists(listed, mapping))),
+      );
       return { fields } satisfies RelationshipListsAnswer;
     } catch (error) {
       return unavailable(error, reply, request);
@@ -579,8 +629,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     const name = PROBES[probe].name;
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       // A field of this Resource, or a segment of Distribution of numbers, by its subject (DEC-ED-73).
@@ -705,8 +755,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const asked = parseSeen(request.body);
     if (typeof asked === 'string') return reply.code(400).send({ error: 'invalid_request', message: asked });
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       const last = (await edas.state(eda.id)).lastRuns.find((run) => run.probe === probe);
@@ -732,8 +782,8 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     const field = request.params.field;
     const name = PROBES[probe].name;
     try {
-      const source = await sourceOf(request);
-      if (!source) return reply.code(404).send(NO_RESOURCE);
+      const source = await sourceOf(request, reply);
+      if (!source) return reply;
       const eda = await edas.ofResource(source.resource.id);
       if (!eda) return reply.code(404).send(NO_EDA);
       if (PROBES[probe].target === 'grain') {

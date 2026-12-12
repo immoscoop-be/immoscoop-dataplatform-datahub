@@ -31,7 +31,7 @@ A User also gets the column `active`, true from a sign-in and false once the dir
 identity serves the Groups behind the Access Token:
 
 - `GET /me/groups`: the Groups the User is in or manages, each with its name, its sentence, the Group that manages it, its number of members, and whether the User is in it and manages it.
-- `GET /groups`: every Group, for a User with `groups.all.manage`, or with `collections.make` for any Group ([FR-CO-35](../functional/03-collections.md#fr-co-35)); `?q=` narrows it by name.
+- `GET /groups`: every Group, for a User with `groups.all.manage`, with `collections.make` for any Group ([FR-CO-35](../functional/03-collections.md#fr-co-35)), or of the Data Team, with `resources.assign`, for Runnable by ([TR-SR-75](04-stacks-and-resources.md#tr-sr-75)); `?q=` narrows it by name.
 - `GET /groups/:id`: one Group for any signed-in User, with its members (address, name, whether they signed in and can still sign in, who added them and when), the Groups it manages, its history, and whether the User may change it.
 - `POST /groups`, with `groups.manage`: name, sentence and `managedBy`, a Group the User is in or `itself`; with `groups.all.manage`, any Group. The maker is its first member.
 - `PATCH /groups/:id`: name, sentence and `managedBy`. `PUT /groups/:id/members` adds an address of an own Workspace domain; `DELETE /groups/:id/members/:email` takes one out. `DELETE /groups/:id` deletes it.

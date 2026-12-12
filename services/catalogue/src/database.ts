@@ -3,6 +3,7 @@ import type { SubjectKind } from '@datahub/contracts/messages';
 import type { ProbeKey } from '@datahub/contracts/eda';
 import type { NoteOriginKind, NoteStatus, NoteType } from '@datahub/contracts/notes';
 import type { Condition } from '@datahub/contracts/row-filter';
+import type { HashKind, Holder, Line, MaskPattern } from '@datahub/contracts/clearance';
 import type { JourneyAnswer, JourneyStepId } from '@datahub/contracts/journey';
 import type { ModelType, TypeRole } from '@datahub/contracts/model-types';
 import type { ColumnType, Generated } from 'kysely';
@@ -57,6 +58,8 @@ export interface CatalogueDatabase {
     dissolvedAt: Date | null;
     /** What its Owner Unit tells about it, in Markdown (FR-CO-41). */
     intro: ColumnType<string, string | undefined, string>;
+    /** When Clearance started for it, once every field of its Resources was confirmed; null while it works as today (DEC-PL-25). */
+    clearanceStartedAt: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
   /** The folders of the Collections, at the top of one or in one of its folders (FR-CO-38). */
   folders: {
@@ -197,6 +200,8 @@ export interface CatalogueDatabase {
     confirmedAt: Timestamp;
     /** The declaration the Owner ticked, as it was shown; null for a Confirmation of before (DEC-MR-17). */
     declaration: string | null;
+    /** When its Resource left the Collection it was confirmed in; it no longer lifts the Level (DEC-PL-33). Null while it holds. */
+    lapsedAt: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
   /** What the Owner Unit said in a step of the Owner Journey, the newest of each answer (DEC-MR-16, OP-CL-12). */
   journeyRecords: {
@@ -275,6 +280,52 @@ export interface CatalogueDatabase {
    * The Hidden Fields of each Resource (DEC-RC-46, TR-SR-52): a field without a row is visible to colleagues. Who hid it,
    * by fixed Google ID and name, is null when Data Hub did, as for a field new to the Resource (DEC-RC-48).
    */
+  /** The Classifications of a Collection by their own name, the fixed pair among them (DEC-PL-19, TR-PL-14). */
+  classifications: {
+    collectionId: string;
+    name: string;
+    description: ColumnType<string, string | undefined, string>;
+    personal: boolean;
+    mask: ColumnType<MaskPattern, MaskPattern | undefined, MaskPattern>;
+    hash: ColumnType<HashKind, HashKind | undefined, HashKind>;
+    createdBy: string | null;
+    createdByName: string | null;
+    createdAt: Timestamp;
+  };
+  /** The Classification of each field of a Resource; null for Not Offered on purpose, no row for not labelled (DEC-PL-20). */
+  fieldClassifications: {
+    resourceId: string;
+    field: string;
+    classification: string | null;
+    setBy: string | null;
+    setByName: string | null;
+    setAt: Timestamp;
+  };
+  /** The Resources whose Classifications their Owner confirmed (FR-PL-32). */
+  clearanceConfirmations: {
+    resourceId: string;
+    /** The fixed Google ID of who confirmed; null when Data Hub did, as at the start of Clearance (DEC-PL-32). */
+    confirmedBy: string | null;
+    confirmedByName: string;
+    confirmedAt: Timestamp;
+  };
+  /** The Clearances of a Collection, `.owner` and `.datateam` among them; a deleted one stays, marked (TR-PL-14). */
+  clearances: {
+    id: Generated<string>;
+    collectionId: string;
+    name: string;
+    automatic: 'owner' | 'datateam' | null;
+    forApplications: ColumnType<boolean, boolean | undefined, boolean>;
+    description: ColumnType<string, string | undefined, string>;
+    holders: ColumnType<Holder[], string, string>;
+    lines: ColumnType<Line[], string, string>;
+    createdBy: string | null;
+    createdByName: string | null;
+    createdAt: Timestamp;
+    updatedByName: string | null;
+    updatedAt: Timestamp;
+    deletedAt: Date | null;
+  };
   hiddenFields: {
     resourceId: string;
     field: string;

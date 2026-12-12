@@ -523,6 +523,63 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
     },
     example: { subject: 'Agencies', group: 'agency-team', cause: 'dissolved' },
   },
+  {
+    id: 'MSG-COL-02',
+    title: 'Personal data opened through a Clearance',
+    kind: 'dataHub',
+    subjects: ['collection'],
+    from: 'dataHub',
+    to: ['dataTeam'],
+    when: 'Who may manage the Clearances of a Collection saves one, other than `.owner` and `.datateam`, whose grants now give a personal Classification they did not give before, a new Clearance included; or which All Users or an application now holds while its grants give personal data. The same save asks to confirm first when it reaches All Users or an application (FR-PL-27).',
+    per: 'One per save that opens personal data. Who saved it is not told.',
+    status: 'Implemented',
+    sources: ['DEC-PL-15', 'FR-PL-27', 'TR-PL-21'],
+    openPoints: ['OP-PL-11'],
+    parameters: [
+      { name: 'clearance', type: 'name', about: 'The Clearance, by its full name, such as `credit-leads.sales-be`' },
+      { name: 'classifications', type: 'name', about: 'The personal Classifications it opens, joined by a comma' },
+      {
+        name: 'reach',
+        type: 'choice',
+        about: 'Who it opens to: All Users, its applications, or its other holders, Users or Groups',
+        values: ['allUsers', 'applications', 'holders'],
+      },
+      { name: 'applications', type: 'name', about: 'The applications that hold it, joined by a comma, when it is for applications', optional: true },
+      { name: 'actor', type: 'person', about: 'Who saved it' },
+    ],
+    text: {
+      nl: {
+        plain:
+          'Persoonsgegevens van {subject} gingen open: de Clearance {clearance} geeft nu {classifications} aan {reach, select, allUsers {All Users} applications {de applicaties {applications}} other {haar houders}}.',
+        rich: lines(
+          '**Persoonsgegevens van {subject} gingen open**',
+          '',
+          '{actor} bewaarde de Clearance `{clearance}`: die geeft nu {classifications} aan {reach, select, allUsers {All Users} applications {de applicaties {applications}} other {haar houders}}, in de vorm die de lijnen geven. De wijziging staat in de log van de collection.',
+        ),
+      },
+      en: {
+        plain:
+          'Personal data of {subject} opened: the Clearance {clearance} now gives {classifications} to {reach, select, allUsers {All Users} applications {the applications {applications}} other {its holders}}.',
+        rich: lines(
+          '**Personal data of {subject} opened**',
+          '',
+          '{actor} saved the Clearance `{clearance}`: it now gives {classifications} to {reach, select, allUsers {All Users} applications {the applications {applications}} other {its holders}}, in the form its lines give. The change is in the log of the collection.',
+        ),
+      },
+    },
+    learningCard: {
+      fit: 'proposed',
+      card: { number: '4.4.2', title: 'Sensitivity and personal data' },
+      why: 'The Message is about personal data that a Clearance opens: what counts as personal data, and why the Data Team keeps an eye on who sees it.',
+    },
+    action: {
+      asks: 'nothing',
+      what: 'The Data Team reads who now sees the personal data, and asks the Owner about it where it does not fit; the Owner hands out the Clearances without anyone approving them (DEC-PL-15).',
+      buttons: [OPEN_IN_CONTEXT],
+      done: 'When it is read.',
+    },
+    example: { subject: 'Credit leads', clearance: 'credit-leads.sales-be', classifications: 'personal-data, contact', reach: 'holders', applications: '', actor: 'Sam Example' },
+  },
 
   // Resources
   {
@@ -816,38 +873,39 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
     subjects: ['resource'],
     from: 'dataHub',
     to: ['owner'],
-    when: 'The Level of a Resource drops: a description goes missing, its EDA goes, or its last active check is switched off.',
+    when: 'The Level of a Resource drops: a description goes missing, its EDA goes, its last active check is switched off, or it leaves its Collection above 2 · Described.',
     status: 'Implemented',
-    sources: ['FR-MR-09', 'DEC-SR-08', 'DEC-MR-08'],
+    sources: ['FR-MR-09', 'DEC-SR-08', 'DEC-MR-08', 'DEC-PL-33', 'DEC-PL-44'],
     openPoints: ['OP-MR-04'],
     parameters: [
       { name: 'from', type: 'level', about: 'The Level it had' },
       { name: 'to', type: 'level', about: 'The Level it has now' },
-      { name: 'cause', type: 'choice', about: 'Why it dropped', values: ['description', 'eda', 'check'] },
+      { name: 'cause', type: 'choice', about: 'Why it dropped', values: ['description', 'eda', 'check', 'collection'] },
       { name: 'field', type: 'name', about: 'The field without a description, when that is the cause', optional: true },
+      { name: 'collection', type: 'name', about: 'The Collection it left, when that is the cause', optional: true },
       { name: 'published', type: 'choice', about: 'Whether it is published', values: ['yes', 'no'] },
     ],
     text: {
       nl: {
-        plain: '{subject} is gezakt van {from} naar {to}: {cause, select, description {er ontbreekt een beschrijving} eda {haar EDA is weg} other {de laatste actieve check werd uitgeschakeld}}.',
+        plain: '{subject} is gezakt van {from} naar {to}: {cause, select, description {er ontbreekt een beschrijving} eda {haar EDA is weg} collection {hij verliet zijn Collection} other {de laatste actieve check werd uitgeschakeld}}.',
         rich: lines(
           '**{subject} is gezakt van {from} naar {to}**',
           '',
-          '{cause, select, description {Er ontbreekt een beschrijving in dbt, en geen businessbeschrijving vult dat aan.} eda {Haar EDA is weg.} other {De laatste actieve check werd uitgeschakeld.}}',
+          '{cause, select, description {Er ontbreekt een beschrijving in dbt, en geen businessbeschrijving vult dat aan.} eda {Haar EDA is weg.} collection {Hij werd uit de Collection {collection} gehaald, en zijn bekrachtiging daar geldt niet langer.} other {De laatste actieve check werd uitgeschakeld.}}',
           '- Veld zonder beschrijving: `{field}`',
           '',
-          '{published, select, yes {Hij blijft gepubliceerd, en iedereen die hem ziet, ziet het lagere level: op de resource en op elke lens en elk report die erop steunen. } other {}}Zodra de oorzaak weg is, stijgt hij opnieuw, en je bekrachtiging blijft gelden.',
+          '{published, select, yes {Hij blijft gepubliceerd, en iedereen die hem ziet, ziet het lagere level: op de resource en op elke lens en elk report die erop steunen. } other {}}{cause, select, collection {In een nieuwe Collection bevestigt zijn nieuwe Owner hem.} other {Zodra de oorzaak weg is, stijgt hij opnieuw, en je bekrachtiging blijft gelden.}}',
         ),
       },
       en: {
-        plain: '{subject} dropped from {from} to {to}: {cause, select, description {a description is missing} eda {its EDA is gone} other {its last active check was switched off}}.',
+        plain: '{subject} dropped from {from} to {to}: {cause, select, description {a description is missing} eda {its EDA is gone} collection {it left its Collection} other {its last active check was switched off}}.',
         rich: lines(
           '**{subject} dropped from {from} to {to}**',
           '',
-          '{cause, select, description {A description is missing in dbt, and no business description covers it.} eda {Its EDA is gone.} other {Its last active check was switched off.}}',
+          '{cause, select, description {A description is missing in dbt, and no business description covers it.} eda {Its EDA is gone.} collection {It was taken out of the Collection {collection}, and its confirmation there no longer holds.} other {Its last active check was switched off.}}',
           '- Field without a description: `{field}`',
           '',
-          '{published, select, yes {It stays published, and everyone who sees it sees the lower level, on the resource and on every lens and report built on it. } other {}}When the cause is gone, it rises again, and your confirmation still holds.',
+          '{published, select, yes {It stays published, and everyone who sees it sees the lower level, on the resource and on every lens and report built on it. } other {}}{cause, select, collection {In a new Collection, its new Owner confirms it.} other {When the cause is gone, it rises again, and your confirmation still holds.}}',
         ),
       },
     },
@@ -859,7 +917,7 @@ export const MESSAGE_CATALOGUE: readonly MessageType[] = [
     action: {
       asks: 'act',
       of: ['owner'],
-      what: 'The Owner takes the cause away: a description, the EDA or a check. The Publication stays (DEC-SR-08).',
+      what: 'The Owner takes the cause away: a description, the EDA or a check. The Publication stays (DEC-SR-08), but for a Resource that leaves its Collection, which loses it (DEC-PL-44).',
       buttons: [{ label: { nl: 'Naar de oorzaak', en: 'Go to the cause' }, opens: 'The page of the Resource at the cause: the Columns tab, the EDA tab or its checks' }],
       states: ['open', 'restored'],
       done: 'When the Level rises again, it shows that it is restored.',

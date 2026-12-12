@@ -83,6 +83,14 @@
     "./notes": {
       "types": "./dist/notes.d.ts",
       "default": "./dist/notes.js"
+    },
+    "./clearance": {
+      "types": "./dist/clearance.d.ts",
+      "default": "./dist/clearance.js"
+    },
+    "./source-cte": {
+      "types": "./dist/sourceCte.d.ts",
+      "default": "./dist/sourceCte.js"
     }
   },
   "files": [

@@ -9,12 +9,31 @@
   The list shows the groups the User is in or manages; with Manage every group, a filter shows all of them. One opened
   shows its members, who manages it, what it owns and manages, and its history. A group that is the Owner Unit of a
   Collection or manages another group cannot be deleted until those move (DEC-UX-202).
+  What members get (DEC-UX-456, the side of the manager of a Group in DEC-PL-30 and DEC-PL-42): a section above Members
+  lists, per Collection whose Clearance the group holds, the Clearance, what it gives in the words of Data Hub (DEC-PL-28),
+  counting only published Resources (DEC-PL-18), the mark of personal data, and who decides it: the Owner Unit of the
+  Collection. A Collection the User does not see is named without a link, "you do not see Invoices yourself". A member
+  who does not manage the group sees the same section, read only. Adding and taking out stay one click (DEC-UX-200):
+  each suggestion says in a few words what changes for that colleague, the cross says on a hover what they lose, and
+  after the click the row of the member says what changed, with Undo until the page is left. What changes is worked out
+  for that person now, from the groups they are in now, by the one function every query uses (DEC-PL-24): what they
+  get, what they lose, as through a ceiling of the group (DEC-PL-22), and what they already get "through another Group",
+  never named. The history keeps who was added or taken out, not what it changed for them. Deleting a group that holds
+  Clearances asks first, with what its members lose. A group that holds none says so.
   The switch at the bottom shows a group you manage (?gr=manager), adding a member (?gr=adding), a group you are only in
-  (?gr=member), a new group (?gr=new), and every group for a Data Admin, with Finance opened (?gr=all).
-  Requirements: FR-UM-12, FR-UM-13, FR-UM-14, FR-UM-15, FR-UM-16, FR-UM-17, FR-UM-18
-  Decisions: DEC-UX-200, DEC-UX-201, DEC-UX-202, DEC-UM-04, DEC-PL-01, DEC-UX-186.
-  Open points: OP-UX-69, OP-UX-70, OP-UX-71, OP-UX-72.
-  Related screens: my-page.html, admin-permission-groups.html, admin-users.html, collection-edit.html.
+  (?gr=member), a new group (?gr=new), every group for a Data Admin, with Finance opened (?gr=all), and What members get
+  of Sales BE, which holds a Clearance in Credit leads (personal data), Web visits (a ceiling that gives nothing) and
+  Invoices (a Collection the User does not see) (?gr=gets). With ?gr=gets, the second switch shows Sales BE at rest
+  (?st=open), the suggestions while typing "jo" (?st=add), Joke Vermeulen added, who has not signed in yet
+  (?st=added), Joris Lambrecht added, who already gets Credit leads through another Group and loses the visitor email of
+  Web visits as is to its ceiling (?st=other), the hover on the cross of Elif Yilmaz (?st=remove), Elif Yilmaz taken
+  out (?st=removed), deleting Sales BE (?st=delete), and Sales management, a group that holds no Clearance (?st=none).
+  Requirements: FR-UM-12, FR-UM-13, FR-UM-14, FR-UM-15, FR-UM-16, FR-UM-17, FR-UM-18, FR-PL-34
+  Decisions: DEC-UX-200, DEC-UX-201, DEC-UX-202, DEC-UM-04, DEC-PL-01, DEC-UX-186, DEC-UX-456, DEC-PL-30, DEC-PL-42,
+  DEC-PL-18, DEC-PL-22, DEC-PL-24, DEC-PL-28, DEC-UX-461.
+  Open points: OP-UX-69, OP-UX-70, OP-UX-71, OP-UX-72, OP-UX-188, OP-UX-192.
+  Related screens: my-page.html, admin-permission-groups.html, admin-users.html, collection-edit.html,
+  collection-clearances.html (Movements, the side of the Owner), collection-clearance.html (what a Clearance gives).
   Rules: ../principles.md  ·  Placeholder content only.
 -->
 <html lang="en" data-role="owner">
@@ -27,6 +46,59 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../base.css">
 <title>Data Hub — Groups</title>
+<style>
+  .me-list { max-height: none; }
+  /* What members get (DEC-UX-456): a card per Collection whose Clearance the group holds */
+  .gm-pd { margin-left: 2px; }
+  a.gm-coll { color: var(--text-primary); font-weight: var(--weight-medium); text-decoration: none; }
+  a.gm-coll:hover { text-decoration: underline; text-underline-offset: 3px; }
+  b.gm-coll { font-weight: var(--weight-medium); }
+  .gm-gets { display: grid; gap: 6px; margin: 8px 0 6px; }
+  .gm-get { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.45; }
+  .gm-get > i { font-size: 16px; color: var(--text-secondary); margin-top: 2px; }
+  .gm-get .meta { display: block; }
+  .gm-none { display: flex; gap: 10px; align-items: flex-start; margin: 8px 0 6px; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface-sub); font-size: var(--text-small); line-height: 1.5; }
+  .gm-none > i { font-size: 18px; color: var(--text-secondary); margin-top: 1px; }
+  .gm-none p { margin: 0; }
+  /* What changed for one member, under their name, with Undo until the page is left */
+  .gm-now { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; font-size: var(--text-meta); color: var(--text-secondary); line-height: 1.45; }
+  .gm-now li { display: flex; align-items: flex-start; gap: 6px; }
+  .gm-now li > i { flex: none; margin-top: 2px; font-size: 13px; }
+  .gm-now li.gain > i { color: var(--col-teal-ink); }
+  .gm-now li.loss > i { color: var(--signal-warn); }
+  .gm-now li.same > i { color: var(--text-muted); }
+  .gm-undo { border: 0; background: none; padding: 4px 6px; font-family: var(--font-family); white-space: nowrap; }
+  .me-row.gm-out { align-items: flex-start; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .me-row.gm-out > i { font-size: 18px; color: var(--text-muted); margin: 1px 8px 0 8px; }
+  .me-row.gm-out b { font-weight: var(--weight-medium); color: var(--text-primary); }
+  .me-row.gm-new, .me-row.gm-out { background: var(--surface-sub); }
+  .me-row.gm-new { align-items: flex-start; }
+  .me-row.gm-new .avatar { margin-top: 2px; }
+  /* What changes for each colleague, in the suggestions while typing */
+  .gm-sugg { position: absolute; left: 0; right: 0; top: 44px; z-index: 5; padding: 6px; box-shadow: var(--sheet-shadow); }
+  .gm-sugg .me-row { align-items: flex-start; }
+  .gm-sugg .avatar { margin-top: 2px; }
+  .gm-what { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-size: var(--text-meta); color: var(--text-secondary); }
+  .gm-what > span { display: inline-flex; align-items: center; gap: 4px; }
+  .gm-what i.gain { color: var(--col-teal-ink); }
+  .gm-what i.loss { color: var(--signal-warn); }
+  .gm-what i.same { color: var(--text-muted); }
+  /* The cross on a hover, with what they lose */
+  .gm-tip-wrap { position: relative; display: inline-flex; }
+  .gm-tip-wrap .icon-btn { background: var(--surface-float-hover); }
+  .gm-tip { position: absolute; right: 0; top: 38px; z-index: 5; width: 330px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-solid); box-shadow: var(--sheet-shadow); font-size: var(--text-meta); line-height: 1.5; color: var(--text-primary); }
+  .gm-tip b { font-weight: var(--weight-medium); }
+  .gm-tip .gm-now { color: var(--text-primary); }
+  /* Deleting a group that holds Clearances asks first, with what its members lose */
+  .gm-delete { display: grid; gap: 10px; margin-top: 20px; padding: 14px 16px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--signal-urgent) 8%, var(--surface-solid)); font-size: var(--text-small); line-height: 1.5; }
+  .gm-delete-row { display: flex; gap: 10px; }
+  .gm-delete-row > i { flex: none; color: var(--signal-urgent); font-size: 18px; }
+  .gm-delete b { font-weight: var(--weight-medium); }
+  .gm-delete .gm-now { font-size: var(--text-small); color: var(--text-primary); margin-top: 6px; }
+  .gm-delete-foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+  .proto-switch.gm-switch { bottom: 72px; }
+  .us-log li:not(:has(> span:not([hidden]))) { display: none; }
+</style>
 </head>
 <body>
 <div class="app">
@@ -74,9 +146,13 @@
    <i class="ph-fill ph-users-three wh-outcome" aria-hidden="true"></i>
    <span><b>Marketing</b><span class="meta" style="display:block">Owner Unit of Web visits · 9 members</span><span class="pg-item-sub"><span class="wh-tag"><i class="ph ph-user"></i>You are in it</span></span></span>
   </a>
-  <a class="wh-item" href="#" data-item="salesmgmt">
-   <i class="ph-fill ph-users-three wh-outcome" aria-hidden="true"></i>
-   <span><b>Sales management</b><span class="meta" style="display:block">Manages Broker team and Sales · 3 members</span><span class="pg-item-sub"><span class="wh-tag"><i class="ph ph-user"></i>You are in it</span></span></span>
+  <a class="wh-item" href="#" data-go="gr:gets st:open" data-item="salesbe">
+   <i class="ph-fill ph-users-three wh-outcome done" aria-hidden="true"></i>
+   <span><b>Sales BE</b><span class="meta" style="display:block">Holds Clearances in 3 Collections · 12 members</span><span class="pg-item-sub"><span class="wh-tag"><i class="ph ph-pencil-simple"></i>You manage it, through Sales management</span></span></span>
+  </a>
+  <a class="wh-item" href="#" data-go="gr:gets st:none" data-item="salesmgmt">
+   <i class="ph-fill ph-users-three wh-outcome done" aria-hidden="true"></i>
+   <span><b>Sales management</b><span class="meta" style="display:block">Manages Broker team and Sales BE · 3 members</span><span class="pg-item-sub"><span class="wh-tag"><i class="ph ph-user"></i>You are in it</span><span class="wh-tag"><i class="ph ph-pencil-simple"></i>It manages itself</span></span></span>
   </a>
   <!-- Every other group, with Manage every group only -->
   <div data-pane-group="gr" data-pane="all" hidden>
@@ -102,6 +178,14 @@
    <dt>Made</dt><dd>10 Nov 2026, by Maxime Passenier</dd>
   </dl>
 
+  <!-- What members get (DEC-UX-456): Broker team is the Owner Unit of Brokers, so it holds brokers.owner -->
+  <div class="label" style="margin-top:18px">What members get</div>
+  <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">Through the Clearances Broker team holds. The Owner of each Collection decides what they give; you decide who is in Broker team.</p>
+  <div class="gm-gets">
+   <div class="gm-get"><i class="ph-fill ph-stack" aria-hidden="true"></i><div><a class="gm-coll" href="collection-overview.html">Brokers</a> <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span><div>View on everything, in 11 Resources</div><span class="meta">brokers.owner · decided by Broker team</span></div></div>
+  </div>
+   <p class="meta" style="display:block;line-height:1.5">Every member gets this, unless another Group they are in caps it. The Owners see who joins or leaves in Movements.</p>
+
   <div class="label" style="margin-top:18px">Members</div>
   <div style="position:relative;margin:6px 0 4px">
    <label class="search card" style="max-width:none" data-pane-group="gr" data-pane="manager new"><i class="ph ph-user-plus" style="font-size:15px"></i><input placeholder="Add a colleague, by name or address"></label>
@@ -109,12 +193,14 @@
    <!-- Suggestions while typing -->
    <div class="card" data-pane-group="gr" data-pane="adding" hidden style="position:absolute;left:0;right:0;top:44px;z-index:5;padding:6px;box-shadow:var(--sheet-shadow)">
     <a class="me-row" href="#"><span class="avatar small" aria-hidden="true">JP</span><span style="flex:1;min-width:0"><span class="item-title">Jonas Peeters</span><span class="meta" style="display:block">jonas.peeters@immoscoop.be · in Marketing</span></span><span class="pill">added</span></a>
-    <a class="me-row" href="#"><span class="avatar small" aria-hidden="true">JV</span><span style="flex:1;min-width:0"><span class="item-title">Joke Vermeulen</span><span class="meta" style="display:block">joke.vermeulen@immoscoop.be · has not signed in yet</span></span><i class="ph ph-plus" style="color:var(--text-muted)"></i></a>
-    <p class="meta" style="display:block;padding:6px 6px 2px;line-height:1.5">Colleagues of the Immoscoop domains only. Someone who has not signed in yet can be added by their address, and is in the group from their first sign-in.</p>
+    <a class="me-row" href="#"><span class="avatar small" aria-hidden="true">JV</span><span style="flex:1;min-width:0"><span class="item-title">Joke Vermeulen</span><span class="meta" style="display:block">joke.vermeulen@immoscoop.be · has not signed in yet</span><span class="gm-what"><span><i class="ph-fill ph-plus-circle gain"></i>Brokers, view on everything <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span></span></span></span><i class="ph ph-plus" style="color:var(--text-muted)"></i></a>
+    <p class="meta" style="display:block;padding:6px 6px 2px;line-height:1.5">Under each colleague, what Broker team changes for them. Colleagues of the Immoscoop domains only; someone who has not signed in yet is in the group from their first sign-in.</p>
    </div>
   </div>
   <div class="me-list">
-   <div class="me-row" data-pane-group="gr" data-pane="adding" hidden><span class="avatar small" aria-hidden="true">JP</span><span style="flex:1;min-width:0"><span class="item-title">Jonas Peeters <span class="chg">added by you</span></span><span class="meta" style="display:block">jonas.peeters@immoscoop.be · just now</span></span><button class="icon-btn" aria-label="Take Jonas Peeters out of Broker team"><i class="ph ph-x"></i></button></div>
+   <div class="me-row gm-new" data-pane-group="gr" data-pane="adding" hidden><span class="avatar small" aria-hidden="true">JP</span><span style="flex:1;min-width:0"><span class="item-title">Jonas Peeters <span class="chg">added by you</span></span><span class="meta" style="display:block">jonas.peeters@immoscoop.be · just now</span>
+    <ul class="gm-now"><li class="gain"><i class="ph-fill ph-plus-circle"></i><span>Brokers: view on everything <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span></span></li></ul></span>
+    <button class="text-link gm-undo" type="button" data-go="gr:manager"><span>Undo</span></button><button class="icon-btn" aria-label="Take Jonas Peeters out of Broker team"><i class="ph ph-x"></i></button></div>
    <div class="me-row"><span class="avatar small" aria-hidden="true">EY</span><span style="flex:1;min-width:0"><span class="item-title">Elif Yilmaz</span><span class="meta" style="display:block">elif.yilmaz@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Elif Yilmaz out of Broker team"><i class="ph ph-x"></i></button></div>
    <div class="me-row"><span class="avatar small" aria-hidden="true">KL</span><span style="flex:1;min-width:0"><span class="item-title">Karel Leys</span><span class="meta" style="display:block">karel.leys@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Karel Leys out of Broker team"><i class="ph ph-x"></i></button></div>
    <div class="me-row"><span class="avatar small" aria-hidden="true">LD</span><span style="flex:1;min-width:0"><span class="item-title">Lotte Dewulf</span><span class="meta" style="display:block">lotte.dewulf@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Lotte Dewulf out of Broker team"><i class="ph ph-x"></i></button></div>
@@ -160,6 +246,12 @@
    <dt>Manages</dt><dd class="muted">no other group</dd>
    <dt>Made</dt><dd>10 Nov 2026, by Ruth Aerts</dd>
   </dl>
+  <div class="label" style="margin-top:18px">What members get</div>
+  <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">Through the Clearances Finance holds. The Owner of each Collection decides what they give; you decide who is in Finance.</p>
+  <div class="gm-gets">
+   <div class="gm-get"><i class="ph-fill ph-stack" aria-hidden="true"></i><div><a class="gm-coll" href="#">Invoices</a><div>View on everything, in 5 Resources</div><span class="meta">invoices.owner · decided by Finance</span></div></div>
+  </div>
+   <p class="meta" style="display:block;line-height:1.5">Every member gets this, unless another Group they are in caps it. The Owners see who joins or leaves in Movements.</p>
   <div class="label" style="margin-top:18px">Members</div>
   <label class="search card" style="max-width:none;margin:6px 0 4px"><i class="ph ph-user-plus" style="font-size:15px"></i><input placeholder="Add a colleague, by name or address"></label>
   <div class="me-list">
@@ -196,6 +288,13 @@
    <dt>Manages</dt><dd class="muted">no other group</dd>
   </dl>
   <div class="notice"><i class="ph-fill ph-info"></i><p>Marketing leads manages this group: ask one of its members, An Claes or Jonas Peeters, to add or take out a colleague.</p></div>
+  <!-- The same section, read only: a member who does not manage the group (DEC-UX-456) -->
+  <div class="label" style="margin-top:18px">What members get</div>
+  <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">Through the Clearances Marketing holds. The Owner of each Collection decides what they give; Marketing leads decides who is in Marketing.</p>
+  <div class="gm-gets">
+   <div class="gm-get"><i class="ph-fill ph-stack" aria-hidden="true"></i><div><a class="gm-coll" href="#">Web visits</a> <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span><div>View on everything, in 8 Resources</div><span class="meta">web-visits.owner · decided by Marketing</span></div></div>
+  </div>
+   <p class="meta" style="display:block;line-height:1.5">Every member gets this, unless another Group they are in caps it. The Owners see who joins or leaves in Movements.</p>
   <div class="label" style="margin-top:18px">Members</div>
   <div class="me-list">
    <div class="me-row"><span class="avatar small" aria-hidden="true">AC</span><span style="flex:1;min-width:0"><span class="item-title">An Claes</span><span class="meta" style="display:block">an.claes@immoscoop.be</span></span></div>
@@ -204,6 +303,139 @@
    <p class="meta" style="display:block;padding:4px 6px">and 6 more</p>
   </div>
  </section>
+ <!-- What members get of Sales BE (DEC-UX-456): Sales BE opened, by someone who manages it through Sales management -->
+ <div data-pane-group="gr" data-pane="gets" hidden style="display:contents">
+ <section class="card mc-detail pg-detail" data-pane-group="st" data-pane="open add added other remove removed delete" aria-label="The group opened">
+  <div class="mc-detail-head">
+   <i class="ph-fill ph-users-three wh-big" aria-hidden="true"></i>
+   <div style="flex:1;min-width:0"><h2 class="wh-h2" style="display:flex;align-items:center;gap:2px">Sales BE <button class="icon-btn" aria-label="Rename"><i class="ph ph-pencil-simple"></i></button></h2><div class="meta">The advisors who follow up the leads in Flanders</div></div>
+  </div>
+  <dl class="wh-facts">
+   <dt>Members</dt><dd><span data-pane-group="st" data-pane="open add remove delete">12</span><span data-pane-group="st" data-pane="added other" hidden>13</span><span data-pane-group="st" data-pane="removed" hidden>11</span></dd>
+   <dt>Managed by</dt><dd><a class="text-link" href="#" data-go="st:none">Sales management</a> · you are in it, so you manage Sales BE</dd>
+   <dt>Owner Unit of</dt><dd class="muted">no Collection</dd>
+   <dt>Manages</dt><dd class="muted">no other group</dd>
+   <dt>Made</dt><dd>10 Nov 2026, by you</dd>
+  </dl>
+
+  <div class="label" style="margin-top:18px">What members get</div>
+  <p class="meta" style="display:block;line-height:1.5;margin:4px 0 0">Through the Clearances Sales BE holds. The Owner of each Collection decides what they give; you decide who is in Sales BE.</p>
+  <div class="gm-gets">
+   <div class="gm-get"><i class="ph-fill ph-stack" aria-hidden="true"></i><div><a class="gm-coll" href="collection-overview.html">Credit leads</a> <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span><div>Customer email in Flanders, in 2 Resources</div><span class="meta">credit-leads.sales-be · decided by Credit team</span></div></div>
+   <div class="gm-get"><i class="ph-fill ph-stack" aria-hidden="true"></i><div><a class="gm-coll" href="#">Web visits</a><div>Visitor email at most hashed: a ceiling, which gives nothing and caps what other Groups give its members</div><span class="meta">web-visits.sales-be · decided by Marketing</span></div></div>
+   <div class="gm-get"><i class="ph-fill ph-stack" aria-hidden="true"></i><div><b class="gm-coll">Invoices</b><div>Invoice status, in 1 Resource</div><span class="meta">invoices.sales-be · decided by Finance · you do not see Invoices yourself</span></div></div>
+  </div>
+  <p class="meta" style="display:block;line-height:1.5">Every member gets this, unless another Group they are in caps it. The Owners see who joins or leaves in Movements.</p>
+
+  <div class="label" style="margin-top:18px">Members</div>
+  <div style="position:relative;margin:6px 0 4px">
+   <label class="search card" style="max-width:none" data-pane-group="st" data-pane="open added other remove removed delete"><i class="ph ph-user-plus" style="font-size:15px"></i><input placeholder="Add a colleague, by name or address"></label>
+   <!-- The suggestions while typing "jo", each with what changes for that colleague -->
+   <div data-pane-group="st" data-pane="add" hidden>
+    <label class="search card" style="max-width:none"><i class="ph ph-user-plus" style="font-size:15px"></i><input placeholder="Add a colleague, by name or address" value="jo"></label>
+    <div class="card gm-sugg">
+     <a class="me-row" href="#" data-go="st:added"><span class="avatar small" aria-hidden="true">JV</span><span style="flex:1;min-width:0"><span class="item-title">Joke Vermeulen</span><span class="meta" style="display:block">joke.vermeulen@immoscoop.be · has not signed in yet</span>
+      <span class="gm-what"><span><i class="ph-fill ph-plus-circle gain"></i>Credit leads, customer email in Flanders <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span></span><span><i class="ph-fill ph-plus-circle gain"></i>Invoices, invoice status</span></span></span><i class="ph ph-plus" style="color:var(--text-muted);margin-top:4px"></i></a>
+     <a class="me-row" href="#" data-go="st:other"><span class="avatar small" aria-hidden="true">JL</span><span style="flex:1;min-width:0"><span class="item-title">Joris Lambrecht</span><span class="meta" style="display:block">joris.lambrecht@immoscoop.be</span>
+      <span class="gm-what"><span><i class="ph-fill ph-minus-circle loss"></i>Web visits, visitor email hashed, not as is</span><span><i class="ph-fill ph-plus-circle gain"></i>Invoices, invoice status</span><span><i class="ph-fill ph-equals same"></i>Credit leads, nothing new</span></span></span><i class="ph ph-plus" style="color:var(--text-muted);margin-top:4px"></i></a>
+     <p class="meta" style="display:block;padding:6px 6px 2px;line-height:1.5">Under each colleague, what Sales BE changes for them. Colleagues of the Immoscoop domains only; someone who has not signed in yet is in the group from their first sign-in.</p>
+    </div>
+   </div>
+  </div>
+  <div class="me-list">
+   <!-- After adding Joke Vermeulen, who has not signed in yet -->
+   <div class="me-row gm-new" data-pane-group="st" data-pane="added" hidden><span class="avatar small" aria-hidden="true">JV</span><span style="flex:1;min-width:0"><span class="item-title">Joke Vermeulen <span class="chg">added by you</span></span><span class="meta" style="display:block">joke.vermeulen@immoscoop.be · has not signed in yet · just now</span>
+    <ul class="gm-now"><li><span>From their first sign-in:</span></li><li class="gain"><i class="ph-fill ph-plus-circle"></i><span>Credit leads: customer email in Flanders <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span></span></li><li class="gain"><i class="ph-fill ph-plus-circle"></i><span>Invoices: invoice status</span></li></ul></span>
+    <button class="text-link gm-undo" type="button" data-go="st:open"><span>Undo</span></button><button class="icon-btn" aria-label="Take Joke Vermeulen out of Sales BE"><i class="ph ph-x"></i></button></div>
+   <!-- After adding Joris Lambrecht, who already gets Credit leads through another Group -->
+   <div class="me-row gm-new" data-pane-group="st" data-pane="other" hidden><span class="avatar small" aria-hidden="true">JL</span><span style="flex:1;min-width:0"><span class="item-title">Joris Lambrecht <span class="chg">added by you</span></span><span class="meta" style="display:block">joris.lambrecht@immoscoop.be · just now</span>
+    <ul class="gm-now">
+     <li class="loss"><i class="ph-fill ph-minus-circle"></i><span>Web visits: visitor email hashed, not as is, as Sales BE caps it</span></li>
+     <li class="gain"><i class="ph-fill ph-plus-circle"></i><span>Invoices: invoice status</span></li>
+     <li class="same"><i class="ph-fill ph-equals"></i><span>Credit leads: nothing new, they already get it through another Group</span></li>
+    </ul></span>
+    <button class="text-link gm-undo" type="button" data-go="st:open"><span>Undo</span></button><button class="icon-btn" aria-label="Take Joris Lambrecht out of Sales BE"><i class="ph ph-x"></i></button></div>
+   <div class="me-row"><span class="avatar small" aria-hidden="true">TP</span><span style="flex:1;min-width:0"><span class="item-title">Tom Peeters</span><span class="meta" style="display:block">tom.peeters@immoscoop.be · since 9 Dec 2026</span></span><button class="icon-btn" aria-label="Take Tom Peeters out of Sales BE"><i class="ph ph-x"></i></button></div>
+   <div class="me-row"><span class="avatar small" aria-hidden="true">KJ</span><span style="flex:1;min-width:0"><span class="item-title">Kim Janssens</span><span class="meta" style="display:block">kim.janssens@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Kim Janssens out of Sales BE"><i class="ph ph-x"></i></button></div>
+   <!-- Elif Yilmaz: at rest; the hover on the cross, with what they lose; after: taken out, with Undo -->
+   <div class="me-row" data-pane-group="st" data-pane="open add added other delete"><span class="avatar small" aria-hidden="true">EY</span><span style="flex:1;min-width:0"><span class="item-title">Elif Yilmaz</span><span class="meta" style="display:block">elif.yilmaz@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Elif Yilmaz out of Sales BE" data-go="st:remove"><i class="ph ph-x"></i></button></div>
+   <div class="me-row" data-pane-group="st" data-pane="remove" hidden style="background:var(--tint-hover)"><span class="avatar small" aria-hidden="true">EY</span><span style="flex:1;min-width:0"><span class="item-title">Elif Yilmaz</span><span class="meta" style="display:block">elif.yilmaz@immoscoop.be · since 10 Nov 2026</span></span>
+    <span class="gm-tip-wrap"><button class="icon-btn" aria-label="Take Elif Yilmaz out of Sales BE" data-go="st:removed"><i class="ph ph-x"></i></button><span class="gm-tip" role="tooltip"><b>Take Elif Yilmaz out of Sales BE.</b> They lose:
+     <ul class="gm-now"><li class="loss"><i class="ph-fill ph-minus-circle"></i><span>Credit leads: customer email in Flanders <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span></span></li><li class="loss"><i class="ph-fill ph-minus-circle"></i><span>Invoices: invoice status</span></li></ul></span></span></div>
+   <div class="me-row gm-out" data-pane-group="st" data-pane="removed" hidden><i class="ph ph-user-minus" aria-hidden="true"></i><span style="flex:1;min-width:0"><b>Elif Yilmaz</b> taken out, by you:
+    <ul class="gm-now"><li class="loss"><i class="ph-fill ph-minus-circle"></i><span>Credit leads: customer email in Flanders <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span></span></li><li class="loss"><i class="ph-fill ph-minus-circle"></i><span>Invoices: invoice status</span></li></ul></span><button class="text-link gm-undo" type="button" data-go="st:open"><span>Undo</span></button></div>
+   <div class="me-row"><span class="avatar small" aria-hidden="true">LM</span><span style="flex:1;min-width:0"><span class="item-title">Lien Maes</span><span class="meta" style="display:block">lien.maes@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Lien Maes out of Sales BE"><i class="ph ph-x"></i></button></div>
+   <div class="me-row"><span class="avatar small" aria-hidden="true">KL</span><span style="flex:1;min-width:0"><span class="item-title">Karel Leys</span><span class="meta" style="display:block">karel.leys@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Karel Leys out of Sales BE"><i class="ph ph-x"></i></button></div>
+   <p class="meta" style="display:block;padding:4px 6px">and 7 more</p>
+  </div>
+  <p class="meta" style="display:block;margin-top:6px;line-height:1.5">A colleague who leaves Immoscoop stays listed, greyed, until someone takes them out; they can no longer sign in.</p>
+
+  <div class="label" style="margin-top:20px">Managed by</div>
+  <p class="meta" style="display:block;line-height:1.5;margin:4px 0 8px">The group whose members change Sales BE: add and remove its members, rename it, and choose who manages it.</p>
+  <div class="us-groups" role="radiogroup" aria-label="Managed by">
+   <label class="wh-opt"><input type="radio" name="gr-gets-by" checked><span><span class="item-title">Sales management <span class="pill now">now</span></span><span class="meta" style="display:block">3 members, you among them</span></span></label>
+   <label class="wh-opt"><input type="radio" name="gr-gets-by"><span><span class="item-title">Sales BE itself</span><span class="meta" style="display:block">Its own 12 members manage it</span></span></label>
+  </div>
+  <p class="meta" style="display:block;margin-top:6px;line-height:1.5">Only groups you are in, so that you never hand a group to people you cannot reach. Choose Sales BE itself and you no longer manage it, as you are not in it.</p>
+
+  <div class="label" style="margin-top:20px">History</div>
+  <ul class="us-log">
+   <li data-pane-group="st" data-pane="added" hidden><span>just now</span><span>Joke Vermeulen added, by you</span></li>
+   <li data-pane-group="st" data-pane="other" hidden><span>just now</span><span>Joris Lambrecht added, by you</span></li>
+   <li data-pane-group="st" data-pane="removed" hidden><span>just now</span><span>Elif Yilmaz taken out, by you</span></li>
+   <li><span>9 Dec 2026</span><span>Tom Peeters added, by you</span></li>
+   <li><span>28 Nov 2026</span><span>Bram Claes taken out, by you</span></li>
+   <li><span>10 Nov 2026</span><span>Made by you, managed by Sales management</span></li>
+  </ul>
+
+  <div class="pg-foot" data-pane-group="st" data-pane="open add added other remove removed">
+   <p class="meta">Deleting Sales BE asks first, in place, with what its members lose through its Clearances.</p>
+   <button class="btn-quiet" data-go="st:delete"><i class="ph-fill ph-trash"></i> Delete Sales BE…</button>
+  </div>
+  <!-- Deleting a group that holds Clearances asks first, with what its members lose -->
+  <div class="gm-delete" data-pane-group="st" data-pane="delete" hidden role="alertdialog" aria-label="Delete Sales BE?">
+   <div class="gm-delete-row"><i class="ph-fill ph-warning" aria-hidden="true"></i><div><b>Delete Sales BE?</b> Its 12 members are taken out, and it is gone from Groups. This cannot be undone. Through its Clearances, its members lose, unless another Group they are in gives it:
+    <ul class="gm-now"><li class="loss"><i class="ph-fill ph-minus-circle"></i><span>Credit leads: customer email in Flanders, in 2 Resources <span class="wh-tag gm-pd"><i class="ph ph-fingerprint-simple"></i>personal data</span></span></li><li class="loss"><i class="ph-fill ph-minus-circle"></i><span>Invoices: invoice status, in 1 Resource</span></li></ul></div></div>
+   <div class="gm-delete-foot"><button class="btn-quiet" data-go="st:open">Keep it</button><button class="btn-primary danger" data-go="st:open">Delete it</button></div>
+  </div>
+ </section>
+
+ <!-- Sales management opened: a group that holds no Clearance -->
+ <section class="card mc-detail pg-detail" data-pane-group="st" data-pane="none" hidden aria-label="The group opened">
+  <div class="mc-detail-head">
+   <i class="ph-fill ph-users-three wh-big" aria-hidden="true"></i>
+   <div style="flex:1;min-width:0"><h2 class="wh-h2" style="display:flex;align-items:center;gap:2px">Sales management <button class="icon-btn" aria-label="Rename"><i class="ph ph-pencil-simple"></i></button></h2><div class="meta">The heads of sales, who look after the sales groups</div></div>
+  </div>
+  <dl class="wh-facts">
+   <dt>Members</dt><dd>3, you among them</dd>
+   <dt>Managed by</dt><dd>Sales management itself · you are in it, so you manage it</dd>
+   <dt>Owner Unit of</dt><dd class="muted">no Collection</dd>
+   <dt>Manages</dt><dd><a class="text-link" href="#" data-go="gr:manager">Broker team</a> and <a class="text-link" href="#" data-go="st:open">Sales BE</a></dd>
+   <dt>Made</dt><dd>10 Nov 2026, by you</dd>
+  </dl>
+  <div class="label" style="margin-top:18px">What members get</div>
+  <div class="gm-none"><i class="ph ph-circle-dashed" aria-hidden="true"></i><p>Nothing: Sales management holds no Clearance. Being in it lets someone manage Broker team and Sales BE; what they see comes from All Users and their other Groups.</p></div>
+  <div class="label" style="margin-top:18px">Members</div>
+  <label class="search card" style="max-width:none;margin:6px 0 4px"><i class="ph ph-user-plus" style="font-size:15px"></i><input placeholder="Add a colleague, by name or address"></label>
+  <div class="me-list">
+   <div class="me-row"><span class="avatar small" aria-hidden="true">MP</span><span style="flex:1;min-width:0"><span class="item-title">Maxime Passenier <span class="pill">you</span></span><span class="meta" style="display:block">maxime.passenier@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Maxime Passenier out of Sales management"><i class="ph ph-x"></i></button></div>
+   <div class="me-row"><span class="avatar small" aria-hidden="true">WD</span><span style="flex:1;min-width:0"><span class="item-title">Wim De Clercq</span><span class="meta" style="display:block">wim.declercq@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Wim De Clercq out of Sales management"><i class="ph ph-x"></i></button></div>
+   <div class="me-row"><span class="avatar small" aria-hidden="true">NH</span><span style="flex:1;min-width:0"><span class="item-title">Nora Hermans</span><span class="meta" style="display:block">nora.hermans@immoscoop.be · since 10 Nov 2026</span></span><button class="icon-btn" aria-label="Take Nora Hermans out of Sales management"><i class="ph ph-x"></i></button></div>
+  </div>
+  <div class="label" style="margin-top:20px">Managed by</div>
+  <div class="us-groups" role="radiogroup" aria-label="Managed by">
+   <label class="wh-opt"><input type="radio" name="gr-mgmt-by" checked><span><span class="item-title">Sales management itself <span class="pill now">now</span></span><span class="meta" style="display:block">Its own 3 members manage it, you among them</span></span></label>
+  </div>
+  <div class="label" style="margin-top:20px">History</div>
+  <ul class="us-log">
+   <li><span>10 Nov 2026</span><span>Made by you, managing itself, with Wim De Clercq and Nora Hermans</span></li>
+  </ul>
+  <div class="pg-foot">
+   <p class="meta">Sales management manages Broker team and Sales BE. Choose another group to manage them first, then it can be deleted.</p>
+   <button class="btn-quiet" disabled style="opacity:.5;cursor:not-allowed"><i class="ph-fill ph-trash"></i> Delete Sales management…</button>
+  </div>
+ </section>
+ </div>
 </div>
 <div style="height:60px"></div>
 </main>
@@ -244,15 +476,32 @@
  <button class="seg" data-target="member" role="tab" aria-selected="false">You are only in it</button>
  <button class="seg" data-target="new" role="tab" aria-selected="false">New group</button>
  <button class="seg" data-target="all" role="tab" aria-selected="false">Every group (Data Admin)</button>
+ <button class="seg" data-target="gets" role="tab" aria-selected="false">What members get</button>
+</div>
+<div class="proto-switch gm-switch" data-group="st" data-pane-group="gr" data-pane="gets" hidden role="tablist" aria-label="Prototype: What members get">Sales BE
+ <button class="seg on" data-target="open" role="tab" aria-selected="true">Opened</button>
+ <button class="seg" data-target="add" role="tab" aria-selected="false">Adding</button>
+ <button class="seg" data-target="added" role="tab" aria-selected="false">Added</button>
+ <button class="seg" data-target="other" role="tab" aria-selected="false">Through another Group</button>
+ <button class="seg" data-target="remove" role="tab" aria-selected="false">Taking out</button>
+ <button class="seg" data-target="removed" role="tab" aria-selected="false">Taken out</button>
+ <button class="seg" data-target="delete" role="tab" aria-selected="false">Deleting</button>
+ <button class="seg" data-target="none" role="tab" aria-selected="false">No Clearance</button>
 </div>
 <script src="app.js"></script>
 <script>
 // Prototype only: the list marks the group opened
-const opened = { member: 'marketing', all: 'finance' };
-const markItem = target => document.querySelectorAll('[data-item]').forEach(i => i.classList.toggle('on', i.dataset.item === (opened[target] ?? 'broker')));
-document.querySelectorAll('[data-group="gr"] [data-target]').forEach(b => b.addEventListener('click', () => markItem(b.dataset.target)));
-document.querySelectorAll('[data-go^="gr:"]').forEach(a => a.addEventListener('click', () => markItem(a.dataset.go.slice(3))));
-markItem(new URLSearchParams(location.search).get('gr') ?? 'manager');
+const opened = { member: 'marketing', all: 'finance', gets: 'salesbe' };
+const asked = new URLSearchParams(location.search);
+let gr = asked.get('gr') ?? 'manager';
+let st = asked.get('st') ?? 'open';
+const markItem = () => {
+  const item = gr === 'gets' && st === 'none' ? 'salesmgmt' : (opened[gr] ?? 'broker');
+  document.querySelectorAll('[data-item]').forEach(i => i.classList.toggle('on', i.dataset.item === item));
+};
+document.querySelectorAll('[data-group="gr"] [data-target]').forEach(b => b.addEventListener('click', () => { gr = b.dataset.target; markItem(); }));
+document.querySelectorAll('[data-group="st"] [data-target]').forEach(b => b.addEventListener('click', () => { st = b.dataset.target; markItem(); }));
+markItem();
 </script>
 </body>
 </html>

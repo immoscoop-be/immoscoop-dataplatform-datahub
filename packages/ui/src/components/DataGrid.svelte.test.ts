@@ -24,6 +24,12 @@ describe('the data grid of a result (DEC-UX-72)', () => {
     expect(screen.getByText('null').classList.contains('null')).toBe(true);
   });
 
+  it('names the form of a column in its head, as a Preview under Clearance gives it (DEC-UX-466)', () => {
+    render(DataGrid, { columns: [columns[0]!, { ...columns[1]!, form: { icon: 'asterisk' as const, label: 'masked' } }], rows, label: 'Preview' });
+    expect(screen.getByRole('columnheader', { name: /leads\s*INT64\s*masked/ })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: /lead_source/ }).textContent).not.toContain('masked');
+  });
+
   it('sorts this page only from the menu of a column, numbers as numbers and null last', async () => {
     render(DataGrid, { columns, rows, label: 'Result' });
     await fireEvent.click(screen.getByRole('button', { name: 'Kolom leads' }));

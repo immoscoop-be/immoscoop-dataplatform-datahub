@@ -38,6 +38,15 @@ describe('the calls of the page to catalogue', () => {
     expect(asked).toEqual([{ url: 'https://catalogue.test/owner-units/g%201/collections', authorization: 'Bearer a-1' }]);
   });
 
+  it('reads what the members of a Group get, and what it changes for colleagues by their address (FR-PL-34)', async () => {
+    const { catalogue, asked } = answering((url) =>
+      url.endsWith('/changes') ? Response.json({ people: [{ email: 'person.one@example.com', name: 'Person One', signedIn: true, active: true, collections: [] }] }) : Response.json({ group: { id: 'g 1', name: 'Sales BE', mayChange: true }, collections: [] }),
+    );
+    expect((await catalogue.groupClearance('g 1')).group.name).toBe('Sales BE');
+    expect((await catalogue.groupChanges('g 1', ['person.one@example.com']))[0]?.name).toBe('Person One');
+    expect(asked.map((one) => one.url)).toEqual(['https://catalogue.test/groups/g%201/clearance', 'https://catalogue.test/groups/g%201/clearance/changes']);
+  });
+
   it('tells apart what does not exist, an ended session and a failure', async () => {
     await expect(answering(() => Response.json({}, { status: 404 })).catalogue.resource('gone')).rejects.toBeInstanceOf(NotFound);
     await expect(answering(() => Response.json({}, { status: 401 })).catalogue.waiting()).rejects.toBeInstanceOf(SignedOut);

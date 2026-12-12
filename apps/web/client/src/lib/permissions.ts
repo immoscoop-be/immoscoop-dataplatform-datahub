@@ -1,6 +1,7 @@
 import {
   can,
   canWith,
+  explores,
   NO_PERMISSIONS,
   PERMISSION_KEYS,
   PERMISSIONS,
@@ -25,7 +26,7 @@ import { currentLanguage, t } from '@datahub/ui/foundations/texts.svelte.js';
  * and what changes for a User between two Permission groups (FR-PL-07).
  */
 
-export { can, canWith, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSIONS, permissionValue, rangesOf, reach, sees };
+export { can, canWith, explores, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSIONS, permissionValue, rangesOf, reach, sees };
 export type { PermissionKey, PermissionPart, Permissions, PermissionSetting, PermissionValue, ValueSpec };
 
 /** The tools of Admin a User may open, by the option of `admin.open` that names them. */
@@ -94,6 +95,13 @@ export const PERMISSION_TEXTS: { readonly [K in PermissionKey]: { name: string; 
     about: 'permission.collections.manage.about',
     values: {
       reach: { label: 'permission.collections.manage.reach', options: { theirs: 'permission.collections.manage.reach.theirs', every: 'permission.collections.manage.reach.every' } },
+    },
+  },
+  'clearances.manage': {
+    name: 'permission.clearances.manage',
+    about: 'permission.clearances.manage.about',
+    values: {
+      reach: { label: 'permission.clearances.manage.reach', options: { theirs: 'permission.clearances.manage.reach.theirs', every: 'permission.clearances.manage.reach.every' } },
     },
   },
   'resources.assign': { name: 'permission.resources.assign', about: 'permission.resources.assign.about', values: {} },

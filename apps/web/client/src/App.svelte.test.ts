@@ -10,6 +10,9 @@ import { NO_PERMISSIONS, STARTING_GROUPS, type Permissions, type StartingGroup }
 import { flowBox } from './lib/flowBox.svelte.js';
 import App from './App.svelte';
 import type { Config } from './lib/config.js';
+import { ADMIN_TOOLS } from './lib/sections.js';
+import type { ClearanceState } from './lib/clearance.js';
+import { creditLeads } from './screens/clearance/clearance.testing.js';
 
 const CONFIG: Config = {
   identityUrl: 'https://identity.test',
@@ -688,6 +691,8 @@ function serve({
   edaService = undefined as ((method: string, path: string, body?: unknown) => Response | undefined) | undefined,
   /** Every Note of Weekly lead volume, in force or not; without it, those of its Resource Card. */
   notes = undefined as Note[] | undefined,
+  /** Who sees Credit leads, as catalogue answers whoever may manage its Clearances; without it, catalogue answers 404 (FR-PL-25). */
+  clearance = undefined as ClearanceState | undefined,
 } = {}): Saved[] {
   const calls: Saved[] = [];
   // The Users and Permission groups as identity keeps them, changed by what the page asks (TR-PL-07).
@@ -749,6 +754,7 @@ function serve({
       signedIn = false;
       return json({ error: 'unauthorized' }, 401);
     }
+    if (clearance && method === 'GET' && path === `/collections/${clearance.collection.id}/clearance`) return json(clearance);
     if (path === '/me') {
       return json({ ...ME, groups, permissionGroup: { id: `pg-${as}`, name: STARTING_GROUPS[as].name }, permissions: permissions ?? STARTING_GROUPS[as].permissions });
     }
@@ -2032,6 +2038,27 @@ const WITHDRAWN = [
 ];
 
 describe('Admin, for the Data Team', () => {
+  it('lays out every tool of Admin as a secondary page: the title in a panel of its own, with the icon of the tool (DEC-UX-434, DEC-UX-436)', async () => {
+    for (const tool of ADMIN_TOOLS) {
+      serve({ as: 'admin' });
+      open(tool.path);
+      const { unmount } = render(App, { config: { ...CONFIG, environment: 'uat' } });
+      const main = await screen.findByRole('main');
+      const head = (await within(main).findByRole('heading', { level: 1 })).closest('header') as HTMLElement;
+      const page = head.parentElement as HTMLElement;
+      // Two panels in the main area: the title, then the content, apart.
+      expect(page.parentElement).toBe(main);
+      expect([...page.children]).toEqual([head, expect.objectContaining({ className: expect.stringContaining('body') })]);
+      expect(within(head).getByRole('navigation').textContent).toBe('Admin');
+      expect(head.textContent).toContain('Data Hub uat');
+      // The big icon is the icon of the tool where it is chosen, in the panel of Admin.
+      const chosen = within(screen.getByRole('complementary', { name: 'Admin' })).getByRole('link', { name: new RegExp(tool.name) });
+      expect(head.querySelector('.mark svg')?.outerHTML).toBe(chosen.querySelector('svg')?.outerHTML);
+      unmount();
+      cleanup();
+    }
+  });
+
   it('lists every withdrawn Resource in Withdrawn, also without a Collection, filters them and opens one (FR-SR-55, DEC-UX-213)', async () => {
     serve({ as: 'admin' });
     open('/admin/withdrawn');
@@ -2445,6 +2472,30 @@ describe('the EDA of a Resource, on its tab EDA, the screens of the first EDA tu
     expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
     expect(main.queryByRole('table', { name: GRID })).toBeNull();
     expect(calls.some((call) => call.path.startsWith('eda '))).toBe(false);
+  });
+
+  it('shows the tab EDA to who may explore only in the Owner Unit of its Collection or the Data Team, and to anyone else as without eda.use (DEC-SR-60)', async () => {
+    const exploring = structuredClone(STARTING_GROUPS.businessAnalyst.permissions);
+    exploring['eda.use'] = { ...exploring['eda.use'], on: true };
+    // Outside Data, the Owner Unit of Credit leads: the address of the tab EDA opens the Overview, and eda is not asked.
+    const outside = serve({ permissions: exploring, weekly: CONFIRMED, edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
+    open('/resources/r2/eda');
+    const { unmount } = render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 1, name: 'Weekly lead volume' })).toBeTruthy();
+    expect(main.queryByRole('tab', { name: /EDA/ })).toBeNull();
+    expect(main.queryByRole('table', { name: GRID })).toBeNull();
+    expect(outside.some((call) => call.path.startsWith('eda '))).toBe(false);
+    unmount();
+    cleanup();
+
+    // In Data, the same Permissions explore it.
+    serve({ permissions: exploring, groups: ['g1'], weekly: CONFIRMED, edaService: (method, path) => (method === 'GET' && path === '/resources/r2/eda' ? answer(edaWith()) : undefined) });
+    open('/resources/r2/eda');
+    render(App, { config: CONFIG });
+    const inUnit = within(await screen.findByRole('main'));
+    expect(await inUnit.findByRole('table', { name: GRID })).toBeTruthy();
+    expect(inUnit.getByRole('tab', { name: /EDA/ })).toBeTruthy();
   });
 
   it('leads Dig into at its old address to Dig into on the tab EDA, without the tabs of the first EDA, its way back to the grid (FR-ED-20)', async () => {
@@ -3084,6 +3135,74 @@ describe('the web app, with Collections', () => {
     expect(main.getByRole('combobox', { name: /Owner Unit/ })).toBeTruthy();
     await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
     await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { name: 'Credit leads in' } }));
+  });
+
+  it('leads whoever may manage its Clearances from the head of a Collection to Who sees it, in the place of private or public (FR-CO-47, DEC-UX-437)', async () => {
+    serve({ groups: ['g1'], clearance: creditCleared() });
+    open('/collections/c1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const way = await main.findByRole('link', { name: /Wie ziet ze/ });
+    expect(way.getAttribute('href')).toBe('/collections/c1/clearance');
+    expect(way.textContent).toBe('Wie ziet ze·4 Clearances');
+    expect(way.getAttribute('title')).toBe('Wie ziet Credit leads: haar Clearances, haar Classifications en Test');
+    // The dot while a field is not offered yet (DEC-UX-439).
+    expect(within(way).getByRole('img', { name: '1 veld nog niet aangeboden' })).toBeTruthy();
+    expect(main.queryByText('Publiek')).toBeNull();
+    // The quick window opens Who sees it and each of its tabs, with the shield.
+    const row = await quickRow('Wie ziet Credit leads');
+    expect(row.textContent).toContain('haar 4 Clearances');
+    // Edit more no longer says who sees it (FR-CO-48).
+    const more = screen.getAllByRole('option').find((option) => option.querySelector('.title')?.textContent === 'Meer bewerken');
+    expect(more?.textContent).toContain('zijn naam, intro en Owner Unit');
+    await fireEvent.keyDown(screen.getByRole('combobox', { name: 'Snelvenster' }), { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Snelvenster' })).toBeNull());
+    await quickDo('test wie wat ziet');
+    expect(location.pathname).toBe('/collections/c1/clearance/test');
+  });
+
+  it('says private or public, as before, while Clearance has not started for the Collection (DEC-PL-35, OP-PL-04)', async () => {
+    serve({ groups: ['g1'], clearance: creditCleared(null) });
+    open('/collections/c1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const way = await main.findByRole('link', { name: /Wie ziet ze/ });
+    expect(way.textContent).toContain('Publiek, zoals voorheen');
+    expect(way.getAttribute('title')).toBe('Clearance is nog niet gestart voor Credit leads: ze start zodra haar eerste Resource bevestigd is.');
+    // Edit more keeps private and public until then, and says when they go.
+    await fireEvent.click(within(main.getByRole('heading', { level: 1, name: 'Credit leads' })).getByRole('button'));
+    await fireEvent.click(main.getByRole('button', { name: 'Meer bewerken' }));
+    expect(main.getByRole('radio', { name: 'Publiek' })).toBeTruthy();
+    expect(main.getByText('Zoals voorheen, tot Clearance start voor Credit leads, zodra haar eerste Resource bevestigd is. Vanaf dan beslissen haar Clearances, op Wie ziet ze.')).toBeTruthy();
+  });
+
+  it('makes a Collection no longer private or public in Edit more once Clearance started, and sends no visibility (FR-CO-48, DEC-PL-14)', async () => {
+    const calls = serve({ groups: ['g1'], clearance: creditCleared() });
+    open('/collections/c1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    await main.findByRole('link', { name: /Wie ziet ze/ });
+    await fireEvent.click(within(main.getByRole('heading', { level: 1, name: 'Credit leads' })).getByRole('button'));
+    await fireEvent.click(main.getByRole('button', { name: 'Meer bewerken' }));
+    expect(main.queryByRole('radio', { name: 'Publiek' })).toBeNull();
+    expect(main.queryByRole('radio', { name: 'Privé' })).toBeNull();
+    expect(main.getByText('Haar 4 Clearances beslissen wie Credit leads ziet, en wat ervan. Ze wijzigen op Wie ziet ze, niet hier, en elke wijziging staat in de Log.')).toBeTruthy();
+    expect(main.getByRole('link', { name: 'Wie ziet Credit leads' }).getAttribute('href')).toBe('/collections/c1/clearance');
+    await fireEvent.input(main.getByRole('textbox', { name: /Beschrijving/ }), { target: { value: 'Every credit lead.' } });
+    await fireEvent.click(main.getByRole('button', { name: 'Bewaren' }));
+    await vi.waitFor(() => expect(calls).toContainEqual({ method: 'PATCH', path: '/collections/c1', body: { description: 'Every credit lead.' } }));
+  });
+
+  it('shows whoever may not manage its Clearances the Owner Unit alone, without private or public and without asking catalogue who sees it (DEC-UX-452)', async () => {
+    const calls = serve({ as: 'lensUser', groups: ['g1'], clearance: creditCleared() });
+    open('/collections/c1');
+    render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    expect(await main.findByRole('heading', { level: 1, name: 'Credit leads' })).toBeTruthy();
+    expect(main.queryByText('Publiek')).toBeNull();
+    expect(main.queryByText('Privé')).toBeNull();
+    expect(main.queryByRole('link', { name: /Wie ziet ze/ })).toBeNull();
+    expect(calls.some((call) => call.path === '/collections/c1/clearance')).toBe(false);
   });
 
   it('changes the name or description of a Collection with a click on it, as a query does, and only for who may (DEC-UX-162)', async () => {
@@ -4310,6 +4429,11 @@ async function quickDo(words: string): Promise<void> {
   await fireEvent.keyDown(quick.getByRole('combobox'), { key: 'Enter' });
   await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: 'Snelvenster' })).toBeNull());
 }
+/** Who sees Credit leads, with Clearance started, or not yet with null (FR-PL-25, DEC-PL-35): 4 Clearances, 1 field not offered. */
+function creditCleared(startedAt: string | null = '2026-12-11T08:00:00Z'): ClearanceState {
+  const state = creditLeads();
+  return { ...state, collection: { ...state.collection, id: 'c1', ownerUnitId: 'g1', visibility: 'public', startedAt } };
+}
 /** The row of the quick window with this title, as it shows when nothing is typed. */
 async function quickRow(title: string): Promise<HTMLElement> {
   await fireEvent.keyDown(document.body, { key: 'k', code: 'KeyK', ctrlKey: true });
@@ -5167,6 +5291,43 @@ describe('Query', () => {
         { timeout: 3000 },
       ),
     ).toBeTruthy();
+  });
+
+  it('opens Add a Resource, the last of the lines, on A Resource, Find a table and the tables outside Data Hub it reads, for a power user (DEC-UX-454, OP-UX-182)', async () => {
+    const table = '`immoscoop-dataplatform-398214.colleciones_dbt.intm_touch__touchDate`';
+    const sources = [{ name: 'weekly_lead_volume', resource: 'r2', rows: [], fields: [{ field: 'week_start', form: 'view' }] }];
+    const lined = { ...QUERY, sources, sql: `select *\nfrom weekly_lead_volume\nleft join ${table} using (week_start)` };
+    serve({ as: 'admin', queries: [lined] });
+    open('/query/q1');
+    const { unmount } = render(App, { config: CONFIG });
+    const main = within(await screen.findByRole('main'));
+    const add = await main.findByRole('button', { name: 'Een Resource toevoegen, een tabel zoeken of er een lezen buiten Data Hub' }, { timeout: 3000 });
+    // No row of its own above the lines: no Reads only, and the tables outside Data Hub are under Add a Resource.
+    expect(main.queryByText('Leest enkel')).toBeNull();
+    await vi.waitFor(() => expect(main.queryByText(/nog niet nagekeken|bezig met nakijken/)).toBeNull(), { timeout: 4000 });
+    await fireEvent.click(add);
+    const list = within(await screen.findByRole('menu', { name: 'Een Resource toevoegen, een tabel zoeken of er een lezen buiten Data Hub' }));
+    expect(list.getByText('Toevoegen aan deze query')).toBeTruthy();
+    expect(list.getByRole('menuitem', { name: /Een Resource/ })).toBeTruthy();
+    expect(list.getByRole('menuitem', { name: /Zoek een tabel/ })).toBeTruthy();
+    expect(list.getByText('Gelezen buiten Data Hub')).toBeTruthy();
+    expect(list.getByText(/leest langs elke Clearance heen; een query die er een leest, kan geen Lens worden/)).toBeTruthy();
+    const outside = list.getByRole('menuitem', { name: /intm_touch__touchDate/ });
+    expect(outside.textContent).toContain('niet in dbt');
+    // A click opens what BigQuery knows of it, as its chip did.
+    await fireEvent.click(outside);
+    expect(await screen.findByRole('dialog', { name: 'intm_touch__touchDate' })).toBeTruthy();
+    unmount();
+    cleanup();
+
+    // Without queries.outside, A Resource is the only choice: Add a Resource opens the sheet at once.
+    serve({ queries: [{ ...lined, sql: 'select *\nfrom weekly_lead_volume' }] });
+    open('/query/q1');
+    render(App, { config: CONFIG });
+    const plain = within(await screen.findByRole('main'));
+    await fireEvent.click(await plain.findByRole('button', { name: 'Een Resource toevoegen' }, { timeout: 3000 }));
+    expect(screen.queryByRole('menu', { name: /een tabel zoeken/ })).toBeNull();
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('checks what is typed once it pauses two seconds, a query that opens at once (DEC-UX-154)', async () => {
@@ -6462,9 +6623,10 @@ describe('Lenses', () => {
     open('/query/q1');
     render(App, { config: CONFIG });
     const main = within(await screen.findByRole('main'));
-    // Only how many, its full name on a hover (DEC-UX-260).
+    // Only how many, its full name on a hover (DEC-UX-260), in the row of the title next to Make it a Lens (DEC-UX-454).
     const button = await main.findByRole('button', { name: '1 Lens' });
     expect(button.getAttribute('title')).toMatch(/^Lenses op deze Resources/);
+    expect(within(button.closest('header') as HTMLElement).getByRole('link', { name: 'Maak er een Lens van' })).toBeTruthy();
     await vi.waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     await fireEvent.click(button);
     const sheet = within(await screen.findByRole('dialog'));

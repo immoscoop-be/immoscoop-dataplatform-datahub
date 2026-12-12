@@ -34,6 +34,8 @@ This document defines the terms that have a specific meaning in Data Hub. As in 
 | <a id="catalogue"></a>**Catalogue** | Everything Data Hub offers to find and browse, layered from Resources through Lenses to Reports. Not to be confused with the catalogue service or with dbt's catalog. | [1. Catalogue management](overview/open-themes.md#1-catalogue-management) |
 | <a id="change"></a>**Change** | A difference for one Node between a new Artifact Set and the previous Current Version: a description, logic, type or structural change, or a Node added or removed. | [Artifact registry](requirements/functional/01-artifact-registry.md#kinds-of-change) |
 | <a id="chart-server"></a>**Chart Server** | The service semgraph of Data Hub, which draws charts by what they mean, following the chart language. Until its users have moved over, its former version on AWS keeps running too. | [DEC-DH-53](overview/data-hub.md#dec-dh-53), [DEC-DH-63](overview/data-hub.md#dec-dh-63) |
+| <a id="classification"></a>**Classification** | What a field of a Resource is, such as contact details or margins, and whether it is personal data, kept per Collection by its Owner with how its fields look masked and hashed. Every Collection has `common` and `personal-data`, fixed. A Clearance reaches fields through their Classification. | [FR-PL-20](requirements/functional/12-permissions-and-library-cards.md#fr-pl-20) |
+| <a id="clearance"></a>**Clearance** | What its holders, Users, Groups, All Users or applications, see of one Collection: which rows and fields of its Resources, and in which form, view, masked, hashed or only in totals. Its Owner hands it out; every Collection has two of its own, `.owner` and `.datateam`. A Permission group says what someone may do, a Clearance what they see. | [FR-PL-18](requirements/functional/12-permissions-and-library-cards.md#fr-pl-18) |
 | <a id="collection"></a>**Collection** | A functional domain of Immoscoop, such as web visits, leads or agencies, in which Resources sit together under one Owner Unit. Anyone can create one, and it is private or public. Not a dataset in BigQuery. | [Collections](requirements/functional/03-collections.md) |
 | <a id="compass"></a>**Compass** | The Learning Cards on how data works at Immoscoop: the landscape, the tooling, governance and processes. Orientation for everyone, not a step from easy to advanced. | [Learning](requirements/functional/16-learning.md#terms) |
 | <a id="confirmation"></a>**Confirmation** | The declaration by the Owner that a Resource is correct: what it is and what it stands for, as its descriptions say. It makes no claim about the data inside it, which the EDA explores. Stored with the Fingerprint of that moment. The first Publication is the first Confirmation. A Confirmation does not expire. | [DEC-DH-39](overview/data-hub.md#dec-dh-39), [DEC-MR-07](requirements/functional/06-maturity-and-release.md#dec-mr-07), [FR-MR-08](requirements/functional/06-maturity-and-release.md#fr-mr-08) |
@@ -87,6 +89,7 @@ This document defines the terms that have a specific meaning in Data Hub. As in 
 | <a id="monitor"></a>**Monitor** | What Data Hub watches on one Resource, set up by its Owner: its Breakdowns, with their Metrics, Rules and Actions. A Resource has one Monitor; a Lens has none. | [DEC-CM-02](requirements/functional/08-checks-and-monitoring.md#dec-cm-02), [DEC-CM-03](requirements/functional/08-checks-and-monitoring.md#dec-cm-03) |
 | <a id="naming-convention"></a>**Naming Convention** | The rule for the names of Role Groups: `datahub-<role>@<domain>`. An Owner Unit needs no convention. | [User management](requirements/functional/02-user-management.md#naming-convention) |
 | <a id="node"></a>**Node** | A model, seed, snapshot, source or exposure in the manifest of a dbt project, with its columns. | [Artifact registry](requirements/functional/01-artifact-registry.md#terms) |
+| <a id="not-offered"></a>**Not Offered** | A field without a Classification yet: only the Owner Unit and the Data Team see it, until its Owner labels it. It replaces the Hidden Field when Clearance ships. | [FR-PL-21](requirements/functional/12-permissions-and-library-cards.md#fr-pl-21) |
 | <a id="note"></a>**Note** | What the Owner Unit or the Data Team know about specific rows or fields of a Resource, written one at a time: its type, an [Observation](#observation), a [Gap](#gap) or an [Issue](#issue); its scope, which rows, as conditions on fields of the Resource that a query can use, and which fields it is about; a title and a body in Markdown; where it came from, the EDA, the web app or Claude; and its [Note Code](#note-code). Not a Message: a Message is a conversation, a Note documents the data. What holds for a Resource in general is its intended use or a [Pitfall](#pitfall). Part of the Known Behaviour. | [DEC-RC-37](requirements/functional/05-resource-card.md#dec-rc-37), [DEC-RC-38](requirements/functional/05-resource-card.md#dec-rc-38), [DEC-RC-42](requirements/functional/05-resource-card.md#dec-rc-42) |
 | <a id="note-code"></a>**Note Code** | The code of a Note: the prefix of its type, `OBS`, `GAP` or `ISS`, and a number counted across Data Hub, such as `GAP-142`. A Note keeps its type and so its code for good; a code is never reused. Not a Log ID or a Message ID. | [DEC-RC-39](requirements/functional/05-resource-card.md#dec-rc-39), [DEC-UX-423](design/principles.md#dec-ux-423) |
 | <a id="observation"></a>**Observation** | A [Note](#note) that says how the data is, without saying it is wrong. It has no status. | [DEC-RC-37](requirements/functional/05-resource-card.md#dec-rc-37), [DEC-RC-40](requirements/functional/05-resource-card.md#dec-rc-40) |
@@ -121,6 +124,7 @@ This document defines the terms that have a specific meaning in Data Hub. As in 
 | <a id="run-status"></a>**Run Status** | Whether the last run of a job that builds a Resource succeeded, failed or skipped it, as dbt Cloud reports it, with the model that broke. | [FR-CM-01](requirements/functional/08-checks-and-monitoring.md#fr-cm-01) |
 | <a id="segment"></a>**Segment** | A dimension a Breakdown cuts its Resource along, such as partner or region; every Metric and Rule of the Breakdown holds per value of it. | [FR-CM-07](requirements/functional/08-checks-and-monitoring.md#fr-cm-07) |
 | <a id="signal"></a>**Signal** | A Reaction reporting that something seems odd about the data of a Resource. It goes to the Owner and the Data Team, and can become an [Issue](#issue). | [Resources](requirements/functional/04-stacks-and-resources.md#terms) |
+| <a id="source-cte"></a>**Source CTE** | What a query reads of one of its Resources, as Data Hub writes it before the SQL of the query: the fields its User chose, each personal one in its form, its Filter, and rows or totals, from the Clearances of whoever runs it. The SQL of a query reads only Source CTEs, never the Key of a table. | [FR-SR-79](requirements/functional/04-stacks-and-resources.md#fr-sr-79) |
 | <a id="source-job"></a>**Source Job** | The one job in dbt Cloud, per dbt project and environment, whose Artifacts Data Hub uses: the merge build, which builds the project after a merge and also runs `dbt docs generate`. uat of Data Hub reads the merge builds of uat ([DEC-AR-09](requirements/functional/01-artifact-registry.md#dec-ar-09)). | [Artifact registry](requirements/functional/01-artifact-registry.md#terms) |
 | <a id="stability"></a>**Stability** | Whether the data of a Resource is still settling or can change by nature, and from when it is final, for example "stable = D-3". The final term is still open. | [FR-RC-06](requirements/functional/05-resource-card.md#fr-rc-06), [OP-RC-04](requirements/functional/05-resource-card.md#op-rc-04) |
 | <a id="stack"></a>**Stack**, **the Stacks** | No longer used ([DEC-DH-71](overview/data-hub.md#dec-dh-71)). It named a dataset in BigQuery with the mart views the Data Team released, `dbt_prod_stacks`; since a table becomes a Resource through an exposure on any model, there is no such dataset. Where older decisions say the Stacks, read: the tables that are Resources. | [DEC-DH-71](overview/data-hub.md#dec-dh-71) |
@@ -176,6 +180,7 @@ The Confluence pages are in Dutch, and so were the session in which the [design]
 | beslissing | decision |
 | betrouwbaar sinds | Reliable Since |
 | bibliothecaris | librarian |
+| bron-CTE | Source CTE |
 | bronjob | Source Job |
 | bucket, bucketgrootte | bucket, size of a bucket |
 | businessbeschrijving | Business Description |
@@ -184,6 +189,7 @@ The Confluence pages are in Dutch, and so were the session in which the [design]
 | defect, werkt niet meer | Broken |
 | Grain, grainveld, grainwaarde | Grain, Grain field, Grain value |
 | zegt niets (een waarde, Verkapte lege waarden) | says nothing |
+| classificatie | Classification |
 | collectie | Collection |
 | collectiebeheer en wieden | collection management and weeding |
 | confidentialiteitsniveau | level of confidentiality |
@@ -234,6 +240,7 @@ The Confluence pages are in Dutch, and so were the session in which the [design]
 | metriek | Metric |
 | monitor | Monitor |
 | naam (niet vertalen) | name (do not translate) |
+| niet aangeboden | Not Offered |
 | niveau (van het master-leerplan) | Learning Level |
 | nuttig, ruis | useful, noise |
 | onderwerp (van een bericht) | Subject |

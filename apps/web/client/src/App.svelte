@@ -10,7 +10,7 @@
   import IconButton from '@datahub/ui/primitives/IconButton.svelte';
   import { levelName } from '@datahub/ui/foundations/levels.js';
   import Loading from '@datahub/ui/primitives/Loading.svelte';
-  import { NotFound as Missing, onPermissionRefused, onSignedOut } from './lib/api.js';
+  import { NotFound as Missing, onPermissionRefused, onSignedOut, Refused } from './lib/api.js';
   import { markOf as noteMarkOf, provideNotes } from '@datahub/ui/components/notes.js';
   import { noteDesk } from './lib/notes.svelte.js';
   import NoteSheetHost from './screens/NoteSheetHost.svelte';
@@ -37,6 +37,7 @@
     type WrittenKind,
     type WrittenOn,
   } from './lib/messages.js';
+  import { isYours } from './lib/groups.js';
   import { initialsOf } from './lib/initials.js';
   import { type OpenedFrom, provideLearning } from './lib/learning-context.js';
   import { type Card, cardsIn, createLearning, drawExample, LEVELS, type LevelId, type Progress, type Step, suggestedLevels, topicOf, writtenCards } from './lib/learning.js';
@@ -49,7 +50,8 @@
   import { provideScreenCommands } from './lib/commands.svelte.js';
   import { collectionPath, edaCellPath, type EdaSheetHow, GROUPS, partTag, learningPath, lensPath, messagesOnPath, myPagePath, NEW_COLLECTION, NEW_QUERY, objectPath, queryPath, resourcePath, route } from './lib/routes.js';
   import { Router } from './lib/router.svelte.js';
-  import { can, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, permissionValue, rangesOf, reach, sees } from './lib/permissions.js';
+  import { can, explores, mayQuery, NO_PERMISSIONS, PERMISSION_KEYS, PERMISSION_TEXTS, permissionValue, rangesOf, reach, sees } from './lib/permissions.js';
+  import { mayManageClearances } from './lib/clearance.js';
   import { ADMIN_TOOLS, type AdminTool, SECTIONS, sectionFor, sectionLabel, toolsFor } from './lib/sections.js';
   import { createSession, SignInProblem } from './lib/session.js';
   import { Settings } from './lib/settings.svelte.js';
@@ -61,6 +63,7 @@
   import AdminUsers from './screens/AdminUsers.svelte';
   import AdminWebhooks from './screens/AdminWebhooks.svelte';
   import AdminWithdrawn from './screens/AdminWithdrawn.svelte';
+  import WhoSees from './screens/clearance/WhoSees.svelte';
   import ChartPage from './screens/ChartPage.svelte';
   import ChartsPanel from './screens/ChartsPanel.svelte';
   import CollectionPage from './screens/CollectionPage.svelte';
@@ -90,6 +93,7 @@
   import ProjectPage from './screens/ProjectPage.svelte';
   import QueryPanel from './screens/QueryPanel.svelte';
   import QuickWindow from './screens/QuickWindow.svelte';
+  import type { GroupToPick } from './screens/RunnableBySheet.svelte';
   import PublishFlow from './screens/PublishFlow.svelte';
   import { flowBox } from './lib/flowBox.svelte.js';
   import { FLOW_PLACES, type FlowStepId } from './lib/flowBox.js';
@@ -311,6 +315,17 @@
   /** The Groups the User is in, by name, to own a new Collection made with a Lens (DEC-CO-24, DEC-UX-200). */
   const groupsOfUser = async () => (await identity.groups()).filter((group) => group.isMember).map(({ id, name }) => ({ id, name }));
   /**
+   * The Groups to pick for Runnable by (FR-SR-84, DEC-UX-462), with how many members each has: those the User is in or
+   * manages, and for the Data Team every other Group after them. query refuses any other.
+   */
+  const groupsToPick = async (): Promise<GroupToPick[]> => {
+    const yours = (await identity.groups()).filter(isYours).map(({ id, name, memberCount, isMember }): GroupToPick => ({ id, name, memberCount, stands: isMember ? 'in' : 'manages' }));
+    if (!can(permissions, 'resources.assign')) return yours;
+    const taken = new Set(yours.map((group) => group.id));
+    const others = (await identity.allGroups()).filter((group) => !taken.has(group.id)).map(({ id, name, memberCount }): GroupToPick => ({ id, name, memberCount, stands: 'dataTeam' }));
+    return [...yours, ...others];
+  };
+  /**
    * The Groups the User is in changed, on Groups: the next Access Token carries them, at once (FR-UM-19), and what
    * the page shows from them is read again: who they are, My page and the Collections they own.
    */
@@ -328,10 +343,11 @@
   /** Who sees all of the catalogue sees the Resources without a Collection too (DEC-PL-02, FR-SR-35). */
   const seesAll = $derived(sees(permissions) === 'all');
   /**
-   * Who may explore Resources sees the tab EDA of a Resource and Start the EDA (`eda.use`, FR-ED-01); the section EDA is
-   * turned off (DEC-ED-114).
+   * Who explores a Resource sees its tab EDA and Start the EDA (FR-ED-01): who may explore Resources (`eda.use`) and is in
+   * the Owner Unit of its Collection or in the Data Team (DEC-SR-60); anyone else sees the tab EDA as a User without
+   * `eda.use` does. The section EDA is turned off (DEC-ED-114).
    */
-  const mayExplore = $derived(can(permissions, 'eda.use'));
+  const exploresIn = (collection: Collection | undefined): boolean => explores({ groups: status.kind === 'signedIn' ? status.me.groups : [], permissions }, collection?.ownerUnit.id);
 
   /** The Permission a service last refused for, by its name, for the line on screen (EC-PL-01); a new key shows it again. */
   let lost = $state({ key: 0, name: '' });
@@ -621,7 +637,12 @@
     can(permissions, 'eda.use')
       ? {
           ranAt: async (origin: EdaOrigin) => {
-            const last = (await edaClient.get(origin.resource))?.probes.find((one) => one.key === origin.probe)?.lastRun;
+            // Its EDA shows only to who explores its Resource now (DEC-SR-60): to anyone else it has nothing to say.
+            const eda = await edaClient.get(origin.resource).catch((error: unknown) => {
+              if (error instanceof Refused && error.status === 403) return null;
+              throw error;
+            });
+            const last = eda?.probes.find((one) => one.key === origin.probe)?.lastRun;
             if (!last) return null;
             const own = origin.field === null ? undefined : last.results.find((result) => result.subject === origin.field)?.ran;
             return own?.at ?? last.ranAt;
@@ -899,6 +920,8 @@
               ? collections?.find((collection) => collection.id === page.id)?.name
               : page.kind === 'folder'
                 ? collections?.find((collection) => collection.id === page.collection)?.folders.find((folder) => folder.id === page.id)?.name
+              : page.kind === 'whoSees'
+                ? t('clearance.title', { collection: collections?.find((collection) => collection.id === page.id)?.name ?? '' })
               : page.kind === 'newCollection'
                 ? t('collections.new')
                 : page.kind === 'newQuery'
@@ -943,6 +966,7 @@
       page.kind === 'resource' ||
       page.kind === 'collection' ||
       page.kind === 'folder' ||
+      page.kind === 'whoSees' ||
       page.kind === 'newCollection' ||
       page.kind === 'newQuery' ||
       page.kind === 'query' ||
@@ -1308,6 +1332,8 @@
       ? page.id
       : page.kind === 'folder'
         ? page.collection
+        : page.kind === 'whoSees'
+        ? page.id
         : page.kind === 'resource'
         ? (opened?.resource?.collectionId ?? undefined)
         : page.kind === 'lens' || page.kind === 'editLens'
@@ -1627,6 +1653,7 @@
         onmove={move}
         listed={page.kind === 'collection' ? collections?.find((collection) => collection.id === page.id) : undefined}
         messages={page.kind === 'collection' ? messagesButton : undefined}
+        managesClearances={(ownerUnitId) => mayManageClearances(permissions, ownerUnitId, signedIn.me.groups)}
       />
     {:else if page.kind === 'folder'}
       <FolderPage
@@ -1639,6 +1666,20 @@
         go={(path) => router.go(path)}
         onchanged={refresh}
         onmove={move}
+      />
+    {:else if page.kind === 'whoSees'}
+      <!-- Who sees a Collection (FR-PL-25): from the head of the Collection and the quick window (FR-CO-47, DEC-UX-437). -->
+      <WhoSees
+        id={page.id}
+        tab={page.tab}
+        open={page.open}
+        making={page.making ?? false}
+        resource={page.resource}
+        collection={collections?.find((collection) => collection.id === page.id)}
+        {catalogue}
+        {identity}
+        groups={(groups ?? []).filter((group) => group.isMember).map(({ id, name }) => ({ id, name }))}
+        go={(path) => router.go(path)}
       />
     {:else if page.kind === 'me'}
       <MyPage
@@ -1697,7 +1738,8 @@
           }}
           onrun={() => refreshQueries()}
           onguide={() => guide(resource.id)}
-          explore={mayExplore
+          go={(path) => router.go(path)}
+          explore={exploresIn(collections?.find((collection) => collection.id === resource.collectionId))
             ? {
                 client: edaClient,
                 go: (path) => router.go(path),
@@ -1718,6 +1760,7 @@
                 {collections}
                 nonce={config.styleNonce}
                 {summaryOf}
+                sourceOf={(resource) => catalogue.source(resource)}
                 run={sheetRun?.id === sheet}
                 made={sheetRun?.id === sheet && sheetRun.made}
                 onrun={() => (sheetRun = null)}
@@ -1779,6 +1822,7 @@
                   opened={shown && page.kind === 'query' ? page.run : null}
                   client={queries}
                   {summaryOf}
+                  sourceOf={(resource) => catalogue.source(resource)}
                   findTables={can(permissions, 'queries.outside') ? (words, filter) => registry.findTables(words, filter) : undefined}
                   {collections}
                   nonce={config.styleNonce}
@@ -1805,6 +1849,7 @@
                   oncommands={(of, rows) => (queryCommands = { ...queryCommands, [of]: rows })}
                   go={(path) => router.go(path)}
                   eda={edaOfQuery}
+                  groupsToPick={groupsToPick}
                   {mac}
                 />
               </div>

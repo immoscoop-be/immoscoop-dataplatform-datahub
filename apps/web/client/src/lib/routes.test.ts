@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chartPath, contextPath, digPath, edaCellPath, edaPlacePath, edaTabPath, editLensPath, GROUPS, groupPath, learningPath, messagePath, messagesOnPath, NEW_GROUP, newLensForPath, objectPath, queryRunsPath, resourcePath, route, seePath, usersPath } from './routes.js';
+import { chartPath, classificationPath, clearancePath, clearanceTestPath, whoSeesPath, contextPath, digPath, edaCellPath, edaPlacePath, edaTabPath, editLensPath, GROUPS, groupPath, learningPath, messagePath, messagesOnPath, NEW_GROUP, newLensForPath, objectPath, queryRunsPath, resourcePath, route, seePath, usersPath } from './routes.js';
 
 describe('the addresses of the web app', () => {
   it('opens on the start screen of Collections', () => {
@@ -130,6 +130,27 @@ describe('the addresses of the web app', () => {
     expect(route('/collections/c-1/log')).toEqual({ kind: 'notFound' });
     expect(route('/collections/c-1/folders/f-1')).toMatchObject({ kind: 'folder', collection: 'c-1', id: 'f-1', section: { id: 'collections' } });
     expect(route('/collections/c-1/folders')).toEqual({ kind: 'notFound' });
+  });
+
+  it('has Who sees a Collection, its tabs, and one Clearance or Classification inside its tab (FR-PL-25, DEC-UX-438)', () => {
+    const at = (address: string) => route(address);
+    expect(at(whoSeesPath('c-1'))).toMatchObject({ kind: 'whoSees', id: 'c-1', tab: 'clearances', section: { id: 'collections' } });
+    expect(at(whoSeesPath('c-1', 'classifications'))).toMatchObject({ kind: 'whoSees', id: 'c-1', tab: 'classifications' });
+    expect(at(whoSeesPath('c-1', 'test'))).toMatchObject({ kind: 'whoSees', id: 'c-1', tab: 'test' });
+    expect(at(whoSeesPath('c-1', 'movements'))).toMatchObject({ kind: 'whoSees', id: 'c-1', tab: 'movements' });
+    expect(at(clearanceTestPath('c-1', 'r-1'))).toMatchObject({ kind: 'whoSees', tab: 'test', resource: 'r-1' });
+    expect(at(clearancePath('c-1', 'cl-9'))).toMatchObject({ kind: 'whoSees', tab: 'clearances', open: 'cl-9' });
+    expect(at(clearancePath('c-1', 'new'))).toMatchObject({ kind: 'whoSees', tab: 'clearances', making: true });
+    expect(at(classificationPath('c-1', 'customer-email'))).toMatchObject({ kind: 'whoSees', tab: 'classifications', open: 'customer-email' });
+    // A Classification may be called new: a new one has an address of its own.
+    expect(at(classificationPath('c-1', 'new'))).toMatchObject({ kind: 'whoSees', tab: 'classifications', open: 'new' });
+    expect(at(classificationPath('c-1', null))).toMatchObject({ kind: 'whoSees', tab: 'classifications', making: true });
+    expect(at('/collections/c-1/clearance/everything')).toEqual({ kind: 'notFound' });
+    expect(at('/collections/c-1/clearance/clearances')).toEqual({ kind: 'notFound' });
+  });
+
+  it('opens the tab Columns of a Resource in the mode of its Owner at an address of its own (FR-PL-32)', () => {
+    expect(route(resourcePath('r-1', 'classifications'))).toMatchObject({ kind: 'resource', id: 'r-1', at: 'classifications' });
   });
 
   it('has a page per query, and a new query, also on a Resource, in the section Query (FR-SR-41, FR-SR-46)', () => {

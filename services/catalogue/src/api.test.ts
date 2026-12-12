@@ -18,6 +18,8 @@ import { RegistryUnavailable } from './registry.js';
 import { createLearning } from './learning.js';
 import { createMessages } from './messages.js';
 import { createRequests } from './requests.js';
+import { createClearances } from './clearances.js';
+import { createSources } from './sources.js';
 import { createNotes } from './notes.js';
 import { createResources } from './resources.js';
 
@@ -28,6 +30,7 @@ if (!url && process.env.CI) {
 
 const DIGIKOM: Group = { id: 'g-digikom', email: 'digikom@thenextimmoscoop.be', name: 'DigiKom' };
 const SALES: Group = { id: 'g-sales', email: 'sales@thenextimmoscoop.be', name: 'Sales' };
+const SALES_BE: Group = { id: 'g-sales-be', email: null, name: 'Sales BE' };
 
 describe('the fields of a Collection in a request', () => {
   const complete = { name: ' Leads ', description: 'Leads of the agencies.', icon: 'coins', ownerUnit: 'g-digikom' };
@@ -286,6 +289,62 @@ describe.skipIf(!url)('the routes of Collections', () => {
         },
         resources: createResources(database.db),
         notes: createNotes(database.db),
+        clearances: createClearances(database.db, async () => new Map()),
+        // identity, as it tells who a User of Test is: Bo is in Sales and one more Group, Dirk is a Data Admin (DEC-PL-35).
+        async testUsers(userId) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          if (userId === 'u-Bo') return { id: 'u-Bo', name: 'Bo', active: true, groups: ['g-elsewhere', SALES.id], permissions: ['collections.see'] };
+          if (userId === 'u-Dirk') return { id: 'u-Dirk', name: 'Dirk', active: true, groups: [], permissions: ['resources.assign'] };
+          return undefined;
+        },
+        // identity, as it tells who joined or left the Groups asked (FR-PL-30).
+        async movements(asked) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          return {
+            movements: asked.groups.includes(SALES.id)
+              ? [
+                  { group: SALES.id, at: '2026-12-09T10:00:00.000Z', kind: 'joined', person: { id: 'u-Bo', name: 'Bo' }, by: 'Sam Example' },
+                  { group: 'g-gone', at: '2026-12-08T10:00:00.000Z', kind: 'left', person: { id: null, name: 'kim@example.com' }, by: 'Sam Example' },
+                ]
+              : [],
+            newUsers: asked.allUsers ? [{ day: '2026-12-10', count: 3 }] : [],
+          };
+        },
+        // identity, as it tells the members of a Group for Runnable by (FR-SR-84): in Sales, Kim also in DigiKom, and
+        // someone who did not sign in yet, by their address.
+        async groupRunners(groupId) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          if (groupId !== SALES.id) return undefined;
+          return {
+            id: SALES.id,
+            name: SALES.name,
+            members: [
+              { id: 'u-Kim', name: 'Kim', groups: [DIGIKOM.id, SALES.id], permissions: startingPermissions('businessAnalyst') },
+              { id: null, name: 'person.one@example.com', groups: [SALES.id], permissions: startingPermissions('businessAnalyst') },
+            ],
+          };
+        },
+        // identity, as it tells how the User stands to a Group (FR-PL-34): Sales BE, managed by Sales; Bo is in it.
+        async groupOf(groupId, authorization) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          if (groupId !== SALES_BE.id) return undefined;
+          const groups = (groupsOf.get(authorization) ?? []).map((group) => group.id);
+          return { id: SALES_BE.id, name: SALES_BE.name, isMember: groups.includes(SALES_BE.id), mayChange: groups.includes(SALES.id), managedBy: { id: SALES.id, name: SALES.name }, manages: [] };
+        },
+        // identity, as it tells colleagues by their address: Kim, in DigiKom; Bo, in Sales BE; someone who has not signed
+        // in yet; someone who left; and Dee, a Data Admin.
+        async peopleRunners(emails) {
+          if (identityDown) throw new IdentityUnavailable('identity answered 503');
+          const permissions = startingPermissions('businessAnalyst');
+          return emails.map((email) => {
+            if (email === 'kim@example.com') return { email, id: 'u-Kim', name: 'Kim', signedIn: true, active: true, groups: [DIGIKOM.id], permissions };
+            if (email === 'bo@example.com') return { email, id: 'u-Bo', name: 'Bo', signedIn: true, active: true, groups: [SALES_BE.id], permissions };
+            if (email === 'gone@example.com') return { email, id: 'u-Gone', name: 'Gone', signedIn: true, active: false, groups: [], permissions };
+            if (email === 'dee@example.com') return { email, id: 'u-Dee', name: 'Dee', signedIn: true, active: true, groups: [], permissions: startingPermissions('admin') };
+            return { email, id: null, name: email, signedIn: false, active: true, groups: [], permissions };
+          });
+        },
+        sources: createSources(database.db),
         serviceCallers: {
           async verify(token) {
             if (token !== 'registry-id-token') {
@@ -1482,6 +1541,235 @@ describe.skipIf(!url)('the routes of Collections', () => {
         ['offers_id', 'An', 'string'],
         ['seller_phone', null, 'string'],
       ]);
+
+      // What query writes the Source CTE of the Resource from, for who runs (FR-SR-79, DEC-SR-56, TR-SR-56). Before
+      // Clearance, what a colleague sees today: the Owner Unit every field, a colleague none of its Hidden Fields.
+      const source = async (who: typeof an) => (await who('GET', `/resources/${offers}/source`)).json().source;
+      const ours = await source(an);
+      expect(ours).toMatchObject({ resource: offers, collectionId: collection.id, started: false, classifications: [], pseudo: [] });
+      expect(ours.fullName).toMatch(/offers$/);
+      expect(ours.fields).toEqual([
+        { name: 'offers_id', type: 'STRING' },
+        { name: 'price', type: 'NUMERIC' },
+        { name: 'seller_phone', type: 'STRING' },
+      ]);
+      const forms = (sight: { fields: { field: string; rules: { form: string; rows: unknown[] }[] }[] }) => sight.fields.map((field) => [field.field, field.rules.map((rule) => `${rule.form} ${rule.rows.length}`)]);
+      expect(forms(ours.sight)).toEqual([
+        ['offers_id', ['view 0']],
+        ['price', ['view 0']],
+        ['seller_phone', ['view 0']],
+      ]);
+      const colleagues = await source(bert);
+      expect(colleagues.fields).toEqual([{ name: 'price', type: 'NUMERIC' }]);
+      expect(JSON.stringify(colleagues)).not.toMatch(/offers_id|seller_phone/);
+      // Which of them are hidden, for who sees them: a Lens reads none of them, whoever runs it (DEC-RC-50).
+      expect(ours.hidden).toEqual(['offers_id', 'seller_phone']);
+      expect(colleagues.hidden).toEqual([]);
+      expect((await an('GET', '/resources/00000000-0000-4000-8000-000000000000/source')).statusCode).toBe(404);
+
+      // What each member of a Group gets, for Runnable by, asked only by query (FR-SR-84, TR-SR-65): Kim is in its
+      // Owner Unit and sees every field, who did not sign in yet sees it as a colleague; a Resource unknown to all, null.
+      const runners = (token: string, payload: object) =>
+        app.inject({ method: 'POST', url: '/internal/sources/runners', headers: { authorization: `Bearer ${token}` }, payload });
+      const nothing = '00000000-0000-4000-8000-000000000000';
+      expect((await runners('forged', { group: SALES.id, resources: [offers] })).statusCode).toBe(401);
+      expect((await runners('query-token', { group: SALES.id })).statusCode).toBe(400);
+      expect((await runners('query-token', { group: SALES.id, resources: [offers, offers, offers, offers, offers, offers, offers, offers, offers, offers, offers] })).statusCode).toBe(400);
+      expect((await runners('query-token', { group: SALES.id, resources: [] })).json().members.map((member: { name: string; sources: unknown[] }) => [member.name, member.sources])).toEqual([
+        ['Kim', []],
+        ['person.one@example.com', []],
+      ]);
+      expect((await runners('query-token', { group: 'g-none', resources: [offers] })).statusCode).toBe(404);
+      const before = (await runners('query-token', { group: SALES.id, resources: [offers, nothing] })).json();
+      expect(before.group).toEqual({ id: SALES.id, name: 'Sales' });
+      expect(before.members.map((member: { id: string | null; name: string; sources: ({ started: boolean; sight: { fields: { field: string }[] } } | null)[] }) => [
+        member.id,
+        member.name,
+        member.sources.map((one) => one && [one.started, one.sight.fields.map((field) => field.field)]),
+      ])).toEqual([
+        ['u-Kim', 'Kim', [[false, ['offers_id', 'price', 'seller_phone']], null]],
+        [null, 'person.one@example.com', [[false, ['price']], null]],
+      ]);
+
+      // Once Clearance started for its Collection, the Sight comes from its Clearances (TR-PL-11): the Owner Unit holds
+      // `.owner`, a colleague nothing yet, and the names of what they are not offered never leave catalogue.
+      expect((await an('GET', `/collections/${collection.id}/clearance`)).statusCode).toBe(200);
+      await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
+      const started = await source(an);
+      expect(started).toMatchObject({ started: true, hidden: [] });
+      expect(started.fields.map((field: { name: string }) => field.name)).toEqual(['offers_id', 'price', 'seller_phone']);
+      // Whether each Classification is personal data comes along, for the form word of its fields in a query (FR-SR-80).
+      expect(started.classifications.map((one: { name: string; mask: string; hash: string; personal: boolean }) => [one.name, one.mask, one.hash, one.personal])).toEqual([
+        ['common', 'everything', 'own', false],
+        ['personal-data', 'everything', 'own', true],
+      ]);
+      const none = await source(bert);
+      expect(none).toMatchObject({ started: true, fields: [], sight: { fields: [] } });
+      // Once started, from the Clearances of each member now: Kim holds `.owner`, the other nothing yet.
+      const after = (await runners('query-token', { group: SALES.id, resources: [offers] })).json();
+      expect(after.members.map((member: { sources: { started: boolean; sight: { fields: { field: string }[] } }[] }) => member.sources.map((one) => [one.started, one.sight.fields.length]))).toEqual([
+        [[true, 3]],
+        [[true, 0]],
+      ]);
+    });
+
+    it('gives a colleague, once Clearance started, only the fields their Clearances give them, each in its form (FR-PL-33, TR-PL-22)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const bert = await user('Bert', [SALES]);
+      const dirk = await user('Dirk', [], 'admin');
+      // A dbt project of its own, with placeholder fields only.
+      const payload = { ...update('1', ['funnel']), projectId: '8383', projectName: 'funnel' };
+      payload.tables[0]!.columns = [
+        { name: 'lead_id', position: 1, dataType: 'STRING', description: 'The ID.' },
+        { name: 'region', position: 2, dataType: 'STRING', description: 'The region.' },
+        { name: 'customer_email', position: 3, dataType: 'STRING', description: 'Email of the customer.' },
+        { name: 'customer_phone', position: 4, dataType: 'STRING', description: 'Phone of the customer.' },
+        { name: 'kbc_batch_id', position: 5, dataType: 'STRING', description: 'The export batch.' },
+      ];
+      expect((await fromRegistry(payload)).statusCode).toBe(200);
+      const funnel = ((await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[]).find((resource) => resource.name === 'funnel')!.id;
+      const collection = (await an('POST', '/collections', { name: 'Funnel leads', description: 'Leads.', icon: 'coins', ownerUnit: DIGIKOM.id, visibility: 'public' })).json();
+      expect((await dirk('PUT', `/resources/${funnel}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+      const all = ['lead_id', 'region', 'customer_email', 'customer_phone', 'kbc_batch_id'];
+      expect((await an('PUT', `/resources/${funnel}/hidden-fields`, { show: all })).statusCode).toBe(200);
+      expect((await an('PATCH', `/resources/${funnel}`, { keyFields: ['lead_id', 'customer_phone'] })).statusCode).toBe(200);
+      await database.db.updateTable('resources').set({ publishedAt: new Date(), publishedBy: 'u-An' }).where('id', '=', funnel).execute();
+      expect((await an('POST', `/resources/${funnel}/notes`, { type: 'gap', title: 'No phone before 2025.', about: ['customer_phone'] })).statusCode).toBe(201);
+      expect((await an('POST', `/resources/${funnel}/notes`, { type: 'gap', title: 'No region for partners.', about: ['region'] })).statusCode).toBe(201);
+      const read = async (who: typeof an) => (await who('GET', `/resources/${funnel}`)).json().resource;
+      const names = (resource: { fields: { name: string }[] }) => resource.fields.map((field) => field.name);
+
+      // Before Clearance started for its Collection, nothing changes for anyone.
+      const before = await read(bert);
+      expect(names(before)).toEqual(all);
+      expect(before.cleared).toBeUndefined();
+      expect(before.fields.some((field: { gets?: unknown }) => 'gets' in field)).toBe(false);
+
+      // Labelled and cleared: Sales gets what is common as is and the email masked; the phone is not for them, the
+      // batch Not Offered.
+      const labels = [
+        { field: 'lead_id', classification: 'common' },
+        { field: 'region', classification: 'common' },
+        { field: 'customer_email', classification: 'personal-data' },
+        { field: 'customer_phone', classification: 'personal-data' },
+        { field: 'kbc_batch_id', classification: null },
+      ];
+      expect((await an('PUT', `/resources/${funnel}/classifications`, { labels })).statusCode).toBe(200);
+      expect((await an('PATCH', `/collections/${collection.id}/classifications/personal-data`, { mask: 'firstLetterAndDomain' })).statusCode).toBe(200);
+      const lines = [
+        { kind: 'grant', resources: { every: true }, fields: { every: true, except: [{ personal: true }] }, form: 'view' },
+        { kind: 'grant', resources: { resource: funnel }, fields: { only: [{ field: 'customer_email' }] }, form: 'masked' },
+      ];
+      expect((await an('POST', `/collections/${collection.id}/clearances`, { name: 'sales', description: 'Sales.', holders: [{ group: SALES.id }], lines })).statusCode).toBe(201);
+      await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
+
+      const theirs = await read(bert);
+      expect(theirs.cleared).toBe(true);
+      expect(theirs.fields.map((field: { name: string; gets: unknown }) => [field.name, field.gets])).toEqual([
+        ['lead_id', { form: 'view', personal: false, mask: null }],
+        ['region', { form: 'view', personal: false, mask: null }],
+        ['customer_email', { form: 'masked', personal: true, mask: 'firstLetterAndDomain' }],
+      ]);
+      expect(theirs).toMatchObject({ visibleFields: 3, card: { keyFields: ['lead_id'] } });
+      expect(theirs.card.notes.map((one: { title: string }) => one.title)).toEqual(['No region for partners.']);
+      // The names of the fields they do not get, and of one Not Offered, never leave catalogue.
+      expect(JSON.stringify(theirs)).not.toMatch(/customer_phone|kbc_batch_id/);
+
+      // The Owner Unit and the Data Team keep what they get today.
+      for (const who of [an, dirk]) {
+        const ours = await read(who);
+        expect(names(ours)).toEqual(all);
+        expect(ours.cleared).toBeUndefined();
+        expect(ours.card.keyFields).toEqual(['lead_id', 'customer_phone']);
+      }
+
+      // Who holds no Clearance of it gets no field of it at all.
+      const lu = await user('Lu', [{ id: 'g-elsewhere', email: 'elsewhere@example.com', name: 'Elsewhere' }]);
+      const nothing = await read(lu);
+      expect(nothing).toMatchObject({ cleared: true, fields: [], visibleFields: 0 });
+      expect(JSON.stringify(nothing)).not.toMatch(/lead_id|customer_email|customer_phone|kbc_batch_id|"region"/);
+    });
+
+    it('takes back the Publication of a published Resource that moves, and its new Owner publishes it in its new Collection (DEC-PL-44, EC-PL-06)', async () => {
+      const desk = { id: 'g-desk', email: 'desk@example.com', name: 'Desk' };
+      const an = await user('An', [DIGIKOM]);
+      const kim = await user('Kim', [SALES]);
+      const lu = await user('Lu', [desk]);
+      const dirk = await user('Dirk', [], 'admin');
+      // A dbt project of its own, with placeholder fields only, described: 2 · Described.
+      const payload = { ...update('1', ['moved_leads']), projectId: '8484', projectName: 'moved' };
+      payload.tables[0]!.description = 'One lead, as it moves between Collections.';
+      payload.tables[0]!.columns = [
+        { name: 'lead_id', position: 1, dataType: 'STRING', description: 'The ID.' },
+        { name: 'region', position: 2, dataType: 'STRING', description: 'The region.' },
+      ];
+      expect((await fromRegistry(payload)).statusCode).toBe(200);
+      const moved = ((await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[]).find((resource) => resource.name === 'moved_leads')!.id;
+      // Two public Collections of two Owner Units where Clearance started, each with a Clearance for the Desk that grants everything.
+      const started = async (owner: typeof an, ownerUnit: string, name: string): Promise<string> => {
+        const collection = (await owner('POST', '/collections', { name, description: 'Leads.', icon: 'coins', ownerUnit, visibility: 'public' })).json();
+        const lines = [{ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view' }];
+        expect((await owner('POST', `/collections/${collection.id}/clearances`, { name: 'desk', description: 'The Desk.', holders: [{ group: desk.id }], lines })).statusCode).toBe(201);
+        await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
+        return collection.id;
+      };
+      const from = await started(an, DIGIKOM.id, 'Leads before the move');
+      const to = await started(kim, SALES.id, 'Leads after the move');
+      expect((await dirk('PUT', `/resources/${moved}/collection`, { collectionId: from })).statusCode).toBe(200);
+      expect((await an('PUT', `/resources/${moved}/hidden-fields`, { show: ['lead_id', 'region'] })).statusCode).toBe(200);
+      expect((await an('POST', `/resources/${moved}/classifications/confirm`)).statusCode).toBe(200);
+      await makeReady(an, moved, 'lead_id');
+      expect((await an('POST', `/resources/${moved}/publication`)).json().resource).toMatchObject({ published: true, level: 3, publication: { publishedBy: 'An' } });
+      const names = (resource: { fields: { name: string }[] }) => resource.fields.map((field) => field.name);
+      const listed = async (who: typeof an, collection: string) => ({
+        resources: ((await who('GET', `/collections/${collection}/resources`)).json().resources as { id: string }[]).map((one) => one.id),
+        page: ((await who('GET', `/collections/${collection}`)).json().resources as { id: string }[]).map((one) => one.id),
+      });
+      const found = async (who: typeof an) =>
+        ((await who('GET', `/search?question=${encodeURIComponent('moves between Collections')}`)).json().resources as { id: string }[]).map((one) => one.id);
+      expect(names((await lu('GET', `/resources/${moved}`)).json().resource)).toEqual(['lead_id', 'region']);
+
+      // The Data Team takes it out: its Publication goes with it, in its Log, and the Publication before stays there.
+      expect((await dirk('DELETE', `/resources/${moved}/collection`)).statusCode).toBe(204);
+      expect((await dirk('GET', `/resources/${moved}`)).json().resource).toMatchObject({ collectionId: null, published: false, level: 2 });
+      const texts = ((await dirk('GET', `/resources/${moved}/log`)).json().entries as { text: string }[]).map((entry) => entry.text);
+      expect(texts.slice(0, 3)).toEqual([
+        'Removed from the Collection Leads before the move by Dirk',
+        'Publication taken back: it left the Collection Leads before the move',
+        'Maturity dropped to Level 2; the Owner was alerted',
+      ]);
+      expect(texts).toContain('Published by An');
+
+      // Added to the other Collection, it is not published there: the Desk reaches nothing of it, nor does its former Owner Unit.
+      expect((await dirk('PUT', `/resources/${moved}/collection`, { collectionId: to })).statusCode).toBe(200);
+      for (const who of [lu, an]) {
+        expect((await who('GET', `/resources/${moved}`)).statusCode).toBe(404);
+        expect((await who('GET', `/resources/${moved}/source`)).statusCode).toBe(404);
+        expect(await listed(who, to)).toEqual({ resources: [], page: [] });
+        expect(await found(who)).toEqual([]);
+      }
+      // Its new Owner Unit and the Data Team see it, every field of it, at 2 · Described, not published yet.
+      for (const who of [kim, dirk]) {
+        const ours = (await who('GET', `/resources/${moved}`)).json().resource;
+        expect(ours).toMatchObject({ published: false, level: 2 });
+        expect(ours.awaitingConfirmation).toBeUndefined();
+        expect(names(ours)).toEqual(['lead_id', 'region']);
+        expect(await listed(who, to)).toEqual({ resources: [moved], page: [moved] });
+      }
+      // Only its new Owner publishes it: not its former Owner, not a Data Admin outside its Owner Unit (DEC-PL-06).
+      expect((await an('POST', `/resources/${moved}/publication`)).statusCode).toBe(404);
+      expect((await dirk('POST', `/resources/${moved}/publication`)).statusCode).toBe(403);
+      const published = await kim('POST', `/resources/${moved}/publication`, { declaration: 'For Sales, I have read this card and confirm it.' });
+      expect(published.statusCode).toBe(200);
+      expect(published.json().resource).toMatchObject({ published: true, level: 3, publication: { publishedBy: 'Kim', confirmedBy: 'Kim' } });
+
+      // From its Publication there, the Desk reaches it through its Clearance of the new Collection.
+      const theirs = (await lu('GET', `/resources/${moved}`)).json().resource;
+      expect(theirs).toMatchObject({ cleared: true, published: true, level: 3 });
+      expect(names(theirs)).toEqual(['lead_id', 'region']);
+      expect(((await lu('GET', `/resources/${moved}/source`)).json().source.fields as { name: string }[]).map((field) => field.name)).toEqual(['lead_id', 'region']);
+      expect(await listed(lu, to)).toEqual({ resources: [moved], page: [moved] });
+      expect(await found(lu)).toEqual([moved]);
     });
 
     it('checks what registry sends', () => {
@@ -2598,6 +2886,212 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(JSON.stringify(lost)).toContain('The quarter is closed.');
       expect(JSON.stringify(lost)).toContain('"mine":"2"');
     });
+  });
+
+  it('lets who may manage the Clearances of a Collection change who sees it, and nobody else (FR-PL-25, DEC-PL-27)', async () => {
+    const an = await user('An', [DIGIKOM]);
+    const lu = await user('Lu', [DIGIKOM], 'lensUser');
+    const bo = await user('Bo', [SALES]);
+    const created = await an('POST', '/collections', { name: 'Who sees', description: 'Clearance.', icon: 'coins', ownerUnit: DIGIKOM.id });
+    const id = created.json().id;
+
+    const refused = await lu('GET', `/collections/${id}/clearance`);
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json()).toMatchObject({ error: 'forbidden', permission: 'clearances.manage' });
+    expect((await bo('GET', `/collections/${id}/clearance`)).statusCode).toBe(404);
+
+    const state = await an('GET', `/collections/${id}/clearance`);
+    expect(state.statusCode).toBe(200);
+    expect(state.json().clearances.map((one: { name: string }) => one.name)).toEqual(['owner', 'datateam']);
+    expect(state.json().collection.startedAt).toBeNull();
+
+    const line = { kind: 'grant', resources: { every: true }, fields: { every: true, except: [{ personal: true }] }, form: 'view' };
+    expect((await an('POST', `/collections/${id}/clearances`, { name: 'sales', holders: [{ group: SALES.id }], lines: [line], extra: 1 })).json().error).toBe('invalid_request');
+    expect((await an('POST', `/collections/${id}/clearances`, { name: 'sales', holders: [{ group: SALES.id }], lines: [{ kind: 'allow' }] })).json().message).toBe('Line 1: A line is a grant, a block or totals.');
+    expect((await lu('POST', `/collections/${id}/clearances`, { name: 'sales', holders: [{ group: SALES.id }], lines: [line] })).statusCode).toBe(403);
+    const made = await an('POST', `/collections/${id}/clearances`, { name: 'sales', description: 'Sales sees the rest.', holders: [{ group: SALES.id }], lines: [line] });
+    expect(made.statusCode).toBe(201);
+    expect(made.json().clearance).toMatchObject({ name: 'sales', fullName: 'who-sees.sales', holders: [{ group: SALES.id }] });
+    expect((await an('POST', `/collections/${id}/clearances`, { name: 'sales', holders: [], lines: [] })).statusCode).toBe(409);
+    const clearanceId = made.json().clearance.id;
+    expect((await an('PATCH', `/collections/${id}/clearances/${clearanceId}`, { name: 'sales-be' })).json().clearance.fullName).toBe('who-sees.sales-be');
+    expect((await an('PATCH', `/collections/${id}/clearances/${clearanceId}`, {})).statusCode).toBe(400);
+
+    // Its History, from the Log, under every name it had (DEC-PL-35).
+    const history = await an('GET', `/collections/${id}/clearances/${clearanceId}/history`);
+    expect(history.statusCode).toBe(200);
+    expect(history.json().entries.map((entry: { logId: string; text: string }) => [entry.logId, entry.text])).toEqual([
+      ['COL-019', 'Clearance who-sees.sales renamed to who-sees.sales-be by An'],
+      ['COL-016', 'Clearance who-sees.sales made by An'],
+    ]);
+    expect((await lu('GET', `/collections/${id}/clearances/${clearanceId}/history`)).statusCode).toBe(403);
+    expect((await an('GET', `/collections/${id}/clearances/00000000-0000-4000-8000-000000000000/history`)).statusCode).toBe(404);
+    expect((await an('GET', `/collections/${id}/classifications/common/history`)).json()).toEqual({ entries: [] });
+    expect((await an('GET', `/collections/${id}/classifications/nothing/history`)).statusCode).toBe(404);
+
+    // Who joined or left the Groups that hold its Clearances (FR-PL-30); a Group that holds none is left out.
+    const moved = await an('GET', `/collections/${id}/clearance/movements`);
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json().movements).toEqual([
+      { group: SALES.id, at: '2026-12-09T10:00:00.000Z', kind: 'joined', person: { id: 'u-Bo', name: 'Bo' }, by: 'Sam Example', clearances: [{ id: clearanceId, fullName: 'who-sees.sales-be' }], personal: false },
+    ]);
+    expect(moved.json().newUsers).toEqual([]);
+    expect(Date.parse(moved.json().since)).toBeLessThan(Date.now() - 89 * 86_400_000);
+    expect((await lu('GET', `/collections/${id}/clearance/movements`)).statusCode).toBe(403);
+    identityDown = true;
+    try {
+      expect((await an('GET', `/collections/${id}/clearance/movements`)).statusCode).toBe(503);
+    } finally {
+      identityDown = false;
+    }
+
+    const tested = await an('POST', `/collections/${id}/clearance/test`, { runner: { groups: [SALES.id] } });
+    expect(tested.statusCode).toBe(200);
+    expect(tested.json()).toEqual({ resources: [], held: ['who-sees.sales-be'], through: [SALES.id] });
+    expect((await an('POST', `/collections/${id}/clearance/test`, { runner: 'Bo' })).statusCode).toBe(400);
+    // From one User, by their ID alone: catalogue asks identity for their Groups, and never shows them (DEC-PL-35).
+    const asBo = await an('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-Bo' } });
+    expect(asBo.json()).toEqual({ resources: [], held: ['who-sees.sales-be'], through: [SALES.id], user: { id: 'u-Bo', name: 'Bo', active: true } });
+    expect((await an('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-Dirk' } })).json()).toMatchObject({ held: ['who-sees.datateam'], through: ['.datateam'] });
+    expect((await an('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-nobody' } })).json()).toMatchObject({ error: 'unknown_user' });
+    expect((await lu('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-Bo' } })).statusCode).toBe(403);
+    identityDown = true;
+    try {
+      expect((await an('POST', `/collections/${id}/clearance/test`, { runner: { user: 'u-Bo' } })).statusCode).toBe(503);
+    } finally {
+      identityDown = false;
+    }
+
+    // Opening personal data to its holders tells the Data Team, never who opened it (DEC-PL-15, MSG-COL-02).
+    const dirk = await user('Dirk', [], 'admin');
+    const personal = { kind: 'grant', resources: { every: true }, fields: { only: [{ personal: true }] }, form: 'masked' };
+    expect((await an('PATCH', `/collections/${id}/clearances/${clearanceId}`, { lines: [line, personal] })).statusCode).toBe(200);
+    const opened = async (who: typeof an) =>
+      (await who('GET', '/messages?view=forYou')).json().messages.filter((message: { type: string; subject: { id: string } }) => message.type === 'MSG-COL-02' && message.subject.id === id);
+    expect(await opened(dirk)).toEqual([expect.objectContaining({ params: expect.objectContaining({ clearance: 'who-sees.sales-be', classifications: 'personal-data', reach: 'holders', actor: 'An' }) })]);
+    expect(await opened(an)).toEqual([]);
+    expect((await an('DELETE', `/collections/${id}/clearances/${clearanceId}`)).statusCode).toBe(200);
+
+    expect((await an('POST', `/collections/${id}/classifications`, { name: 'contact-details' })).json().message).toBe('Say whether a new Classification is personal data.');
+    expect((await an('POST', `/collections/${id}/classifications`, { name: 'contact-details', personal: true, mask: 'stars' })).json().message).toMatch(/^The mask is one of/);
+    const classification = await an('POST', `/collections/${id}/classifications`, { name: 'contact-details', personal: true, mask: 'lastTwo' });
+    expect(classification.statusCode).toBe(201);
+    expect(classification.json().classification).toMatchObject({ name: 'contact-details', fullName: 'who-sees.contact-details', personal: true, mask: 'lastTwo', hash: 'own' });
+    expect((await an('PATCH', `/collections/${id}/classifications/contact-details`, { hash: 'linkable' })).json().classification.hash).toBe('linkable');
+    expect((await an('DELETE', `/collections/${id}/classifications/common`)).statusCode).toBe(409);
+    expect((await an('DELETE', `/collections/${id}/classifications/contact-details`)).statusCode).toBe(200);
+
+    // Until Clearance starts, private and public are chosen as before; from then on, its Clearances say which (DEC-PL-14).
+    expect((await an('GET', `/collections/${id}`)).json().clearanceStartedAt).toBeNull();
+    expect((await an('PATCH', `/collections/${id}`, { visibility: 'public' })).json().visibility).toBe('public');
+    await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', id).execute();
+    const refusedVisibility = await an('PATCH', `/collections/${id}`, { visibility: 'private' });
+    expect(refusedVisibility.statusCode).toBe(409);
+    expect(refusedVisibility.json()).toMatchObject({ error: 'clearance_started', message: expect.stringContaining('All Users') });
+    // The same value, as a form that sends every field, changes nothing and passes.
+    expect((await an('PATCH', `/collections/${id}`, { visibility: 'public', description: 'Clearance, started.' })).json()).toMatchObject({ visibility: 'public', description: 'Clearance, started.' });
+
+    const nowhere = '00000000-0000-4000-8000-000000000000';
+    expect((await an('PUT', `/resources/${nowhere}/classifications`, { labels: [{ field: 'email', classification: null }] })).statusCode).toBe(404);
+    expect((await an('PUT', `/resources/${nowhere}/classifications`, { labels: [] })).statusCode).toBe(400);
+    expect((await an('POST', `/resources/${nowhere}/classifications/confirm`)).statusCode).toBe(404);
+  });
+
+  it('tells who is in a Group or manages it what its members get through it, and its manager what it changes for a colleague (FR-PL-34, TR-PL-25)', async () => {
+    const an = await user('An', [DIGIKOM]);
+    const sam = await user('Sam', [SALES]);
+    const bo = await user('Bo', [SALES_BE]);
+    const lu = await user('Lu', [DIGIKOM], 'lensUser');
+    const dirk = await user('Dirk', [], 'admin');
+    // One Resource of placeholder fields, published, in a private Collection of DigiKom.
+    const payload = {
+      projectId: '8484',
+      projectName: 'gets',
+      runId: '1',
+      generatedAt: '2026-12-12T06:00:00Z',
+      tables: [
+        {
+          key: 'immoscoop-dataplatform.dbt_marts.gets_leads',
+          nodeId: 'model.gets.gets_leads',
+          name: 'gets_leads',
+          resourceType: 'model',
+          description: '',
+          exposures: ['datahub_gets_leads'],
+          label: null,
+          checksum: 'sum-gets-leads',
+          columns: [
+            { name: 'lead_id', position: 1, dataType: 'STRING', description: '' },
+            { name: 'customer_email', position: 2, dataType: 'STRING', description: '' },
+          ],
+        },
+      ],
+    };
+    expect((await app.inject({ method: 'POST', url: '/internal/resources', headers: { authorization: 'Bearer registry-id-token' }, payload })).statusCode).toBe(200);
+    const leads = ((await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[]).find((resource) => resource.name === 'gets_leads')!.id;
+    const collection = (await an('POST', '/collections', { name: 'Gets leads', description: 'Leads.', icon: 'coins', ownerUnit: DIGIKOM.id })).json();
+    expect((await dirk('PUT', `/resources/${leads}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+    expect((await an('PUT', `/resources/${leads}/hidden-fields`, { show: ['lead_id', 'customer_email'] })).statusCode).toBe(200);
+    await database.db.updateTable('resources').set({ publishedAt: new Date(), publishedBy: 'u-An' }).where('id', '=', leads).execute();
+    const labels = [
+      { field: 'lead_id', classification: 'common' },
+      { field: 'customer_email', classification: 'personal-data' },
+    ];
+    expect((await an('PUT', `/resources/${leads}/classifications`, { labels })).statusCode).toBe(200);
+    const lines = [{ kind: 'grant', resources: { every: true }, fields: { every: true }, form: 'view' }];
+    const made = await an('POST', `/collections/${collection.id}/clearances`, { name: 'sales-be', description: 'Sales BE.', holders: [{ group: SALES_BE.id }], lines });
+    expect(made.statusCode).toBe(201);
+    const path = `/groups/${SALES_BE.id}/clearance`;
+
+    // Until Clearance starts for the Collection, the Group holds nothing that counts.
+    expect((await sam('GET', path)).json()).toEqual({ group: { id: SALES_BE.id, name: 'Sales BE', mayChange: true }, collections: [] });
+    await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
+
+    // Sam manages Sales BE through Sales, and does not see the private Collection of DigiKom: it is named, not linked.
+    const gets = await sam('GET', path);
+    expect(gets.statusCode).toBe(200);
+    expect(gets.json().collections).toEqual([
+      {
+        id: collection.id,
+        name: 'Gets leads',
+        ownerUnit: { id: DIGIKOM.id, name: 'DigiKom' },
+        sees: false,
+        clearances: [{ id: made.json().clearance.id, name: 'sales-be', fullName: 'gets-leads.sales-be', automatic: null, lines: [{ ...lines[0], rows: [] }], resources: 1, ceiling: false, personal: true }],
+        resourceNames: {},
+        rowFields: {},
+      },
+    ]);
+    // Bo is in it: the same, read only; Lu is neither in it nor manages it.
+    expect((await bo('GET', path)).json()).toMatchObject({ group: { mayChange: false }, collections: [{ id: collection.id }] });
+    expect((await lu('GET', path)).statusCode).toBe(403);
+    expect((await sam('GET', '/groups/g-nothing/clearance')).statusCode).toBe(404);
+
+    // What it changes for colleagues, for its manager only.
+    const changes = await sam('POST', `${path}/changes`, { emails: ['kim@example.com', 'new@example.com', 'bo@example.com', 'gone@example.com', 'dee@example.com'] });
+    expect(changes.statusCode).toBe(200);
+    const gained = { id: collection.id, seesWithout: false, seesWith: true, throughOther: false, dataTeam: false, changes: [
+      { field: 'lead_id', personal: false, without: 'none', with: 'view', someRows: false, where: [] },
+      { field: 'customer_email', personal: true, without: 'none', with: 'view', someRows: false, where: [] },
+    ] };
+    expect(changes.json().people).toEqual([
+      // Kim is in DigiKom, its Owner Unit, which already gives it all through `.owner`: never named.
+      { email: 'kim@example.com', name: 'Kim', signedIn: true, active: true, collections: [{ id: collection.id, seesWithout: true, seesWith: true, throughOther: true, dataTeam: false, changes: [] }] },
+      { email: 'new@example.com', name: 'new@example.com', signedIn: false, active: true, collections: [gained] },
+      // Bo is in it: taking them out takes the same away.
+      { email: 'bo@example.com', name: 'Bo', signedIn: true, active: true, collections: [gained] },
+      { email: 'gone@example.com', name: 'Gone', signedIn: true, active: false, collections: [] },
+      // Dee is a Data Admin, who gets everything through `.datateam`: said as Data Team (DEC-UX-461).
+      { email: 'dee@example.com', name: 'Dee', signedIn: true, active: true, collections: [{ id: collection.id, seesWithout: true, seesWith: true, throughOther: true, dataTeam: true, changes: [] }] },
+    ]);
+    expect((await bo('POST', `${path}/changes`, { emails: ['kim@example.com'] })).statusCode).toBe(403);
+    expect((await sam('POST', `${path}/changes`, { emails: [] })).statusCode).toBe(400);
+    expect((await sam('POST', `${path}/changes`, { emails: Array.from({ length: 21 }, (_, index) => `c${index}@example.com`) })).statusCode).toBe(400);
+    identityDown = true;
+    try {
+      expect((await sam('GET', path)).statusCode).toBe(503);
+      expect((await sam('POST', `${path}/changes`, { emails: ['kim@example.com'] })).statusCode).toBe(503);
+    } finally {
+      identityDown = false;
+    }
   });
 
   it('answers 503 rather than guess when identity cannot tell the groups', async () => {

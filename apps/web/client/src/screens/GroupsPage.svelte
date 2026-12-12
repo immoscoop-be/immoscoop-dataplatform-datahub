@@ -9,6 +9,7 @@
   import Segmented from '@datahub/ui/primitives/Segmented.svelte';
   import { NotFound as Missing, Refused } from '../lib/api.js';
   import type { Catalogue, Collection, OwnedCollection } from '../lib/catalogue.js';
+  import { type GroupClearance, type Holding, holdingOf } from '../lib/groupGets.js';
   import { isYours, listOf, managedBy, managesItself, matches, tagsOf, whomToAsk } from '../lib/groups.js';
   import type { GroupDetail, GroupFields, GroupSummary, Identity } from '../lib/identity.js';
   import { GROUPS, groupPath, myPagePath, NEW_GROUP } from '../lib/routes.js';
@@ -19,10 +20,11 @@
 
   /**
    * Groups, reached from My page, with no place in the rail (DEC-UX-200, DEC-UX-202, FR-UM-18): the Groups the User
-   * is in or manages on the left, each with what it owns or manages, its number of members and a tag for how the
-   * User stands to it; a search finds a Group, or a colleague in one. With Manage every group, Yours or All shows
-   * every Group, the others under "Other groups". One opened shows on the right, as a Permission group does on
-   * Admin; without one in the address, the first of the list. New group is a sheet, for whoever may make groups.
+   * is in or manages on the left, each with what it owns or manages, or else the Clearances it holds (DEC-UX-461), its
+   * number of members and a tag for how the User stands to it; a search finds a Group, or a colleague in one. With
+   * Manage every group, Yours or All shows every Group, the others under "Other groups". One opened shows on the
+   * right, as a Permission group does on Admin; without one in the address, the first of the list. New group is a
+   * sheet, for whoever may make groups.
    */
   let {
     identity,
@@ -38,7 +40,7 @@
     onmembership,
   }: {
     identity: Pick<Identity, 'groups' | 'allGroups' | 'group' | 'makeGroup' | 'changeGroup' | 'addMember' | 'removeMember' | 'deleteGroup' | 'people'>;
-    catalogue: Pick<Catalogue, 'ownerUnitCollections'>;
+    catalogue: Pick<Catalogue, 'ownerUnitCollections' | 'groupClearance' | 'groupChanges'>;
     /** The environment of Data Hub, such as uat. */
     environment: string;
     /** The User, by Google ID, address and name. */
@@ -70,8 +72,14 @@
   let opened: { id: string; group?: GroupDetail | null } | undefined = $state();
   /** The Collections the Group opened is the Owner Unit of, as far as the User sees them; null when catalogue did not say. */
   let owned: { id: string; collections?: OwnedCollection[] | null } | undefined = $state();
+  /** What the members of the Group opened get (FR-PL-34): null when catalogue did not say, false when it is not for the User. */
+  let gets: { id: string; clearance?: GroupClearance | null | false } | undefined = $state();
   /** For a Group the User does not manage: two members of the Group that manages it, to ask (FR-UM-18). */
   let askers: { id: string; names?: string[] } | undefined = $state();
+  /** In how many Collections a Group of the list holds Clearances, and how many, by id: null when catalogue did not say. */
+  let holds: Record<string, Holding | null> = $state({});
+  /** The Groups whose Clearances were asked for, once each. */
+  const heldAsked = new Set<string>();
 
   const language = $derived(currentLanguage());
 
@@ -156,6 +164,24 @@
         if (owned?.id === wanted) owned = { id: wanted, collections: null };
       },
     );
+    readGets(wanted);
+  }
+
+  /** What the members of a Group get, for who is in it or manages it; catalogue refuses everyone else. */
+  function readGets(wanted: string): void {
+    gets = { id: wanted };
+    heldAsked.add(wanted);
+    catalogue.groupClearance(wanted).then(
+      (found) => {
+        holds = { ...holds, [wanted]: holdingOf(found) };
+        if (gets?.id === wanted) gets = { id: wanted, clearance: found };
+      },
+      (error: unknown) => {
+        const refused = error instanceof Refused && error.status === 403;
+        if (!refused && !(error instanceof Missing)) console.error(`What the members of ${wanted} get could not be read`, error);
+        if (gets?.id === wanted) gets = { id: wanted, clearance: refused || error instanceof Missing ? false : null };
+      },
+    );
   }
 
   // Who to ask, for a Group the User does not manage: two members of its managing Group (FR-UM-18).
@@ -171,21 +197,54 @@
     );
   });
 
-  /** What a Group in the list owns or manages, and how many members it has. */
+  /** The Collections the User sees that a Group is the Owner Unit of, by name. */
+  const ownsOf = (group: GroupSummary): string[] => (collections ?? []).filter((collection) => collection.ownerUnit.id === group.id).map((collection) => collection.name);
+  /** The Groups a Group manages, by name. */
+  const managesOf = (group: GroupSummary): string[] => managedBy(group, known, details[group.id]).map((one) => one.name);
+
+  /** In how many Collections a Group holds Clearances, from what catalogue says its members get (FR-PL-34). */
+  function readHolds(wanted: string): void {
+    if (heldAsked.has(wanted)) return;
+    heldAsked.add(wanted);
+    catalogue.groupClearance(wanted).then(
+      (found) => (holds = { ...holds, [wanted]: holdingOf(found) }),
+      (error: unknown) => {
+        if (!(error instanceof Refused) && !(error instanceof Missing)) console.error(`What ${wanted} holds could not be read`, error);
+        holds = { ...holds, [wanted]: null };
+      },
+    );
+  }
+  // What a Group of the list holds, for one that is no Owner Unit and manages nothing, which would own nothing yet
+  // (DEC-UX-461); the Group opened reads it with what its members get.
+  $effect(() => {
+    if (collections === undefined) return;
+    for (const group of [...shownYours, ...shownOthers]) {
+      if (group.id !== openedId && ownsOf(group).length === 0 && managesOf(group).length === 0) readHolds(group.id);
+    }
+  });
+
+  /**
+   * What a Group in the list owns or manages, and how many members it has. One that does neither says what it holds,
+   * "Holds Clearances in 3 Collections", as groups draws it (DEC-UX-461), or else that it owns nothing yet.
+   */
   function metaOf(group: GroupSummary): string {
-    const owns = (collections ?? []).filter((collection) => collection.ownerUnit.id === group.id).map((collection) => collection.name);
-    const manages = managedBy(group, known, details[group.id]).map((one) => one.name);
+    const owns = ownsOf(group);
+    const manages = managesOf(group);
+    const held = holds[group.id];
     const parts = [
       ...(owns.length === 0 ? [] : [owns.length <= 2 ? t('group.owns', { names: listOf(owns, language) }) : t('group.ownsCount', { count: owns.length })]),
       ...(manages.length === 0 ? [] : [manages.length <= 2 ? t('group.manages', { names: listOf(manages, language) }) : t('group.managesCount', { count: manages.length })]),
     ];
-    return [...(parts.length ? parts : [t('group.ownsNothing')]), t('group.members', { count: group.memberCount })].join(' · ');
+    const otherwise = held && held.collections > 0 ? t('group.holds', { count: held.collections, clearances: held.clearances }) : t('group.ownsNothing');
+    return [...(parts.length ? parts : [otherwise]), t('group.members', { count: group.memberCount })].join(' · ');
   }
 
   /** A Group as identity has it after a change: in the list too, and the list read again when the User's place in it moved. */
   function changed(group: GroupDetail, how: { membership?: boolean; listing?: boolean } = {}): void {
     details = { ...details, [group.id]: group };
     if (opened?.id === group.id) opened = { id: group.id, group };
+    // Who may see What members get can change with who manages it, or the User's own place in it.
+    if (gets?.id === group.id && (how.membership || how.listing)) readGets(group.id);
     const summary: GroupSummary = { id: group.id, name: group.name, sentence: group.sentence, managedBy: group.managedBy, memberCount: group.memberCount, isMember: group.isMember, mayChange: group.mayChange };
     mine = mine?.map((one) => (one.id === group.id ? summary : one));
     all = all?.map((one) => (one.id === group.id ? summary : one));
@@ -290,6 +349,8 @@
             owned={owned?.id === group.id ? owned.collections : undefined}
             {collections}
             askers={askers?.id === group.id ? askers.names : undefined}
+            gets={gets?.id === group.id ? gets.clearance : undefined}
+            explain={(emails) => catalogue.groupChanges(group.id, emails)}
             {identity}
             onchanged={changed}
             ondeleted={deleted}
