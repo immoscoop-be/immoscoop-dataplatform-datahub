@@ -35,18 +35,37 @@
   which change of their Groups, which query does not know (DEC-UX-455). An error is caught before a run, said in the
   bar at the foot with your line number (DEC-UX-447). A result of before shows only to whoever could run that run now
   (DEC-SR-54, DEC-UX-449).
+  Runnable by beyond the lowering of one field (DEC-UX-462): where several fields must be lowered, one sentence names
+  each with its form, per line, "Lower customer_email to masked and customer_phone to hashed, in the line of Credit
+  lead funnel", the fields of another line after it in the same words, and one button, Lower them
+  (?q=runnable-several); where no lowering lets every member run, as one sees a Resource only in totals or not at all,
+  it says who cannot and why, and that no lowering of its fields lets them all, without a button (?q=runnable-none,
+  Marketing); on a query the User reads but does not write, as Lotte Dewulf, a Reader in the Project Flanders
+  follow-up, it says who can and who cannot, and that only who writes it changes its lines, without a button
+  (?q=runnable-project). The Group is picked from the Groups the User is in and those they manage, marked "you manage
+  it" (?q=runnable-groups: Piet is in Sales management, which manages Sales NL), and for the Data Team from every
+  Group, theirs first (?q=runnable-every).
+  PROPOSAL (OP-UX-195): (1) a Resource a member sees only in totals is said once, "Credit lead funnel only in totals",
+  not field by field; (2) where no lowering helps, "No lowering of its fields lets all 6 run it." stands where the
+  lowering would; (3) on a query the User does not write, "only who writes it changes its lines", as in a Project
+  everyone in it who may make queries writes it (DEC-SR-47); (4) the list of a manager has no headings, only the mark;
+  that of the Data Team has two, Your Groups and "Every Group, as Data Team"; (5) the first Group of the list is
+  picked when the sheet opens.
   The example: Piet, in Sales BE, sees customer_email as is on the leads in Flanders; Kim, in Sales BE and Externals,
   at most masked; Sofie, in Marketing, sees Credit lead funnel only in totals: the Clearances of
   collection-clearance.html. A Data Admin, with queries.outside, reads a table outside Data Hub besides its Resources.
-  The switch q: closed (the default), rows, info, form, totals, runnable, lowered, move, sql, error, row-error (Piet);
-  kim, kim-history (Kim); sofie, sofie-agg, sofie-field, sofie-measure (Sofie); add (a Data Admin).
+  The switch q: closed (the default), rows, info, form, totals, runnable, lowered, runnable-several, runnable-none,
+  runnable-groups, move, sql, error, row-error (Piet); kim, kim-history (Kim); sofie, sofie-agg, sofie-field,
+  sofie-measure (Sofie); add, runnable-every (a Data Admin); runnable-project (Lotte Dewulf).
   Requirements: FR-SR-79, FR-SR-80, FR-SR-81, FR-SR-82, FR-SR-83, FR-SR-84, FR-SR-85, FR-SR-86, FR-SR-87
-  Decisions: DEC-SR-51 to DEC-SR-54, DEC-SR-58, DEC-UX-224, DEC-UX-260, DEC-UX-443 to DEC-UX-450, DEC-UX-453 to
-  DEC-UX-455, DEC-UX-457, DEC-UX-459.
+  Decisions: DEC-SR-51 to DEC-SR-54, DEC-SR-58, DEC-SR-61, DEC-UX-224, DEC-UX-260, DEC-UX-443 to DEC-UX-450,
+  DEC-UX-453 to DEC-UX-455, DEC-UX-457, DEC-UX-459, DEC-UX-462.
   Open points: OP-SR-26 (existing queries), OP-SR-27 (which queries read through Source CTEs), OP-UX-181 (choices
-  drawn for changing the Aggregate), OP-UX-182 (choices drawn for Add a Resource).
+  drawn for changing the Aggregate), OP-UX-182 (choices drawn for Add a Resource), OP-UX-195 (choices drawn and built
+  for Runnable by).
   Related screens: query.html (the query page as it is, with "Reads only"), row-filter.html (the Filter),
-  collection-clearance.html (the Clearances of the example).
+  collection-clearance.html (the Clearances of the example), groups.html (who manages a Group), query-project.html
+  (Lotte Dewulf, who cannot run queries).
   Rules: ../principles.md#query  ·  Placeholder content only.
 -->
 <html lang="en" data-role="colleague">
@@ -278,14 +297,22 @@
   .rb-verdict .meta { display: block; margin-top: 2px; line-height: 1.5; }
   .rb-bar { height: 6px; margin: 10px 6px 0; border-radius: 3px; background: var(--tint-active); overflow: hidden; }
   .rb-bar span { display: block; height: 100%; background: var(--text-primary); border-radius: 3px; }
-  .rb-person { display: grid; grid-template-columns: 30px 70px minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--tint-hover); }
+  .rb-person { display: grid; grid-template-columns: 30px minmax(70px, 28%) minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--tint-hover); }
   .rb-av { width: 26px; height: 26px; font-size: 9px; display: inline-flex; align-items: center; justify-content: center; }
-  .rb-name { font-size: var(--text-small); }
+  .rb-name { font-size: var(--text-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rb-person .meta { line-height: 1.4; }
   .rb-fix { display: flex; align-items: center; gap: 10px; margin: 12px 6px 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-sub); }
   .rb-fix p { flex: 1; margin: 0; font-size: var(--text-small); line-height: 1.5; }
   .rb-fix > i { color: var(--text-secondary); }
   .rb-fix .btn-quiet { flex: none; }
+  .rb-note { display: flex; align-items: flex-start; gap: 10px; margin: 12px 6px 0; padding: 10px 12px; border-radius: var(--radius-md); outline: 1px dashed var(--tint-active); }
+  .rb-note p { flex: 1; margin: 0; font-size: var(--text-small); line-height: 1.5; color: var(--text-secondary); }
+  .rb-note > i { color: var(--text-muted); margin-top: 2px; }
+  .rb-pick .cl-pick-wrap { position: relative; }
+  .rb-menu { width: 300px; }
+  .rb-menu .menu-item { display: flex; align-items: center; gap: 8px; }
+  .rb-menu .menu-item .meta { margin-left: auto; }
+  .rb-of { margin: 2px 0 0; }
   .rb-fold { all: unset; display: flex; align-items: center; gap: 6px; margin: 14px 6px 0; font-size: var(--text-small); color: var(--text-secondary); cursor: pointer; }
   /* Show SQL (CL-D23, CL-D28): the line of BigQuery and the line of yours */
   .sql-sheet { width: min(860px, calc(100vw - 40px)); }
@@ -337,7 +364,7 @@
   <a class="nav-btn" href="learning-start.html" data-label="Learning Centre" aria-label="Learning Centre"><i class="ph-fill ph-graduation-cap"></i></a>
   <div class="spacer"></div>
   <button class="nav-btn" id="theme" data-label="Light or dark" aria-label="Switch light or dark"><i class="ph-fill ph-moon"></i></button>
-  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="closed rows info form totals runnable lowered move sql error row-error">PJ</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="kim kim-history" hidden>KV</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="sofie sofie-agg sofie-field sofie-measure" hidden>SW</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="add" hidden>DA</a>
+  <a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="closed rows info form totals runnable lowered runnable-several runnable-none runnable-groups move sql error row-error">PJ</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="runnable-project" hidden>LD</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="kim kim-history" hidden>KV</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="sofie sofie-agg sofie-field sofie-measure" hidden>SW</a><a class="avatar" href="my-page.html" aria-label="My page" data-label="My page" data-pane-group="q" data-pane="add runnable-every" hidden>DA</a>
 </nav>
 <aside class="panel" aria-label="Queries that ran">
  <div class="panel-inner">
@@ -818,6 +845,385 @@
     <div class="rb-bar"><span style="width:100%"></span></div>
     
     <button class="rb-fold" type="button" aria-expanded="false"><i class="ph ph-caret-right"></i>The 12 who can</button>
+ </div>
+ <div class="sheet-foot"><p class="meta">Also for a Lens made from it: whoever cannot run the query, cannot run the Lens.</p></div>
+</section>
+</div>
+</div>
+<div class="q-state" data-pane-group="q" data-pane="runnable-several" hidden>
+<div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+ <h1 class="page-title q-title-line" style="flex:1" title="Open leads waiting for an answer">Open leads waiting for an answer</h1>
+ <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
+ <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
+ <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
+</div>
+<p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
+
+<div class="q-work scte-work">
+<section class="query-card card" aria-label="The query">
+ <div class="q-body">
+ <div class="q-box sql-fold open">
+  <div class="sql-editor" aria-label="SQL">
+  <div class="scte-rows" aria-label="The Resources this query reads">
+    <div class="scte-ln open"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="true" aria-label="Fold the line of Credit lead funnel"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Credit lead funnel · Credit leads · Level 4">Credit lead funnel</span><span class="scte-cte mono" title="The name the SQL below reads it by">credit_lead_funnel</span><span class="scte-tags"><span class="scte-tag plain">rows · 8 of 8 fields · filtered on 3</span><span class="scte-tag pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i>customer_email, customer_phone as is</span></span><button class="icon-btn scte-remove" type="button" aria-label="Take Credit lead funnel out of this query" title="Take it out of this query"><i class="ph ph-x"></i></button></div><div class="scte-body"><span class="scte-l">Fields</span><div class="scte-flow"><span class="scte-w"><span class="scte-fw">lead_id</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">created_at</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">region</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">channel</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">status</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">requested_amount</span></span><span class="scte-sep">,</span><span class="scte-pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i><span class="scte-w"><span class="scte-fw">customer_email</span></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op scte-formtok " aria-haspopup="menu" aria-expanded="false" aria-label="The form of customer_email: as is"><i class="ph ph-eye"></i><span class="rf-t">as is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span></span><span class="scte-sep">,</span><span class="scte-pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i><span class="scte-w"><span class="scte-fw">customer_phone</span></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op scte-formtok " aria-haspopup="menu" aria-expanded="false" aria-label="The form of customer_phone: as is"><i class="ph ph-eye"></i><span class="rf-t">as is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span></span><span class="rf-slot"><button class="rf-tok rf-tok-op scte-more" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="The fields of this Resource: tick or untick"><i class="ph ph-plus"></i><span class="rf-t">field</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span></div><span class="scte-l">Filter</span><div class="scte-conds"><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">created_at</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is on or after</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-val scte-rel" aria-label="A day counted from today"><i class="ph ph-function"></i><span class="rf-t">90 days ago</span></button></span><span class="rf-info" tabindex="0" title="The recent partitions, as a new query reads them"><i class="ph ph-info"></i></span><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">region</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><input class="rf-vin" value="Flanders" aria-label="The value"><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">status</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-val scte-par " aria-label="The Parameter @status"><span class="rf-t">@status</span></button></span><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><button class="rf-add scte-addc" type="button"><i class="ph ph-plus"></i>condition</button></div><span class="scte-l">Aggregate</span><div class="scte-flow"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">rows</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="meta scte-say2">every row, each field in its form</span></div></div></div></div>
+    <div class="scte-ln"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="false" aria-label="Unfold the line of Lead response time"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Lead response time · Credit leads · Level 3">Lead response time</span><span class="scte-cte mono" title="The name the SQL below reads it by">lead_response_time</span><span class="scte-tags"><span class="scte-tag plain">rows · 3 of 5 fields · filtered on 1</span></span><button class="icon-btn scte-remove" type="button" aria-label="Take Lead response time out of this query" title="Take it out of this query"><i class="ph ph-x"></i></button></div></div></div>
+    <div class="scte-ln scte-addln"><span class="ln-no scte-gut"></span><span class="ln-fold"></span><button class="scte-addres" type="button"><i class="ph ph-plus"></i>Add a Resource</button></div>
+  </div>
+    <div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">select</span> f.lead_id, f.created_at, f.channel, f.customer_email, f.customer_phone,</span></div>
+    <div class="ln"><span class="ln-no">2</span><span class="ln-fold"></span><span class="ln-code">       r.hours_to_answer</span></div>
+    <div class="ln"><span class="ln-no">3</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">from</span> credit_lead_funnel f</span></div>
+    <div class="ln"><span class="ln-no">4</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">left</span> <span class="sql-kw">join</span> lead_response_time r <span class="sql-kw">using</span> (lead_id)</span></div>
+    <div class="ln"><span class="ln-no">5</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">where</span> r.hours_to_answer <span class="sql-kw">is</span> <span class="sql-kw">null</span> <span class="sql-kw">or</span> r.hours_to_answer &gt; <span class="sql-num">24</span></span></div>
+    <div class="ln"><span class="ln-no">6</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">order</span> <span class="sql-kw">by</span> f.created_at</span></div>
+  </div>
+ </div>
+ <div class="q-box param-box open">
+  <div class="pbox-head">
+   <button class="icon-btn pbox-toggle" type="button" aria-expanded="true" aria-label="Fold or unfold the Parameters"><i class="ph ph-caret-down"></i></button>
+   <span class="label" style="margin:0">Parameters</span>
+   <span style="flex:1"></span>
+   <button class="btn-quiet outline" type="button"><i class="ph ph-plus"></i>Add Parameter</button>
+  </div>
+  <div class="ptiles scte-ptiles"><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@status</span><span class="kind-chip"><i class="ph ph-list-bullets"></i>Choice</span></span><span class="ptile-value">open</span><span class="ptile-state">In the Filter of credit_lead_funnel</span></button><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@since</span><span class="kind-chip"><i class="ph ph-calendar-blank"></i>Date</span></span><span class="ptile-value">DATE_SUB(CURRENT_DATE(), INTERVAL 28 DAY)</span><span class="ptile-gives"><i class="ph ph-function" aria-label="Function"></i>13 Nov 2026 today</span><span class="ptile-state">In the Filter of lead_response_time</span></button></div>
+ </div>
+ </div>
+ <div class="run-bar">
+  <span class="run-status"><span class="run-pf shown"><span class="meta">Pre-flight</span><span class="meta"><b class="scte-mb">38 MB</b> · 90 of 1,460 partitions of Credit lead funnel, through <span class="mono">created_at</span>, and all of Lead response time</span></span></span>
+  <span class="run-anchor"><button class="btn-primary run-btn" type="button"><i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">38 MB</span></button></span>
+ </div>
+</section>
+<div class="q-divider" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag, or use the arrow keys, to give the query or the result more room"></div>
+<section class="result-card card" aria-label="Result">
+ <div class="result-head">
+  <div role="tablist" aria-label="Result or history" class="rtabs"><button class="seg on" role="tab" aria-selected="true">Result of run 3</button><button class="seg" role="tab" aria-selected="false">History · 3 runs</button></div>
+  <span class="meta">10 minutes ago, with <span class="mono">@status</span> open, <span class="mono">@since</span> 13 Nov 2026</span>
+ </div>
+ <div class="rgrid-scroll" tabindex="0" aria-label="Rows of the result"><table class="rgrid"><thead><tr><th class="rn">Row</th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>lead_id</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>created_at</span></span><span class="rh-type">TIMESTAMP</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>channel</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>customer_email</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>hours_to_answer</span></span><span class="rh-type">FLOAT64</span></span></div></th></tr></thead><tbody><tr><td class="rn">1</td><td class="">L-48211</td><td class="">2026-11-14 09:12</td><td class="">web</td><td class="">e.janssens@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">2</td><td class="">L-48236</td><td class="">2026-11-14 16:40</td><td class="">app</td><td class="">m.peeters@example.com</td><td class="num">31.5</td></tr><tr><td class="rn">3</td><td class="">L-48302</td><td class="">2026-11-16 11:05</td><td class="">partner</td><td class="">l.claes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">4</td><td class="">L-48377</td><td class="">2026-11-18 08:47</td><td class="">web</td><td class="">j.wouters@example.com</td><td class="num">26.0</td></tr><tr><td class="rn">5</td><td class="">L-48410</td><td class="">2026-11-19 14:22</td><td class="">web</td><td class="">s.maes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">6</td><td class="">L-48455</td><td class="">2026-11-21 10:03</td><td class="">phone</td><td class="">a.willems@example.com</td><td class="num">48.2</td></tr></tbody></table></div><div class="result-foot"><span>6 rows</span><span class="dot">·</span><span>scanned 38 MB</span><span class="dot">·</span><span class="query-id">Query ID <span class="mono">q-20261211-3a9f40</span></span></div>
+</section>
+</div>
+<div class="sheet-wrap">
+<div class="sheet-backdrop"></div>
+<section class="sheet rb-sheet" role="dialog" aria-modal="true" aria-labelledby="rb-title">
+ <div style="display:flex;align-items:flex-start;gap:10px">
+  <i class="ph ph-users-three" style="font-size:22px;color:var(--text-secondary);margin-top:2px" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta">This query, as it stands</div><h2 id="rb-title">Runnable by</h2></div>
+  <button class="icon-btn" type="button" aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">Pick a Group: Data Hub works out, from the Clearances of each member now, who can run this query and why not. It runs nothing.</p>
+ <div class="rb-pick"><span class="meta">Group</span><button class="cl-pick" type="button"><i class="ph ph-users-three"></i>Sales BE<span class="meta">12 members</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></div>
+ <div class="sheet-list">
+    <div class="rb-verdict"><i class="ph-fill ph-users-three"></i><div><b>9 of 12 members can run it.</b><span class="meta">3 cannot: their Clearances give less than its lines ask.</span></div></div>
+    <div class="rb-bar"><span style="width:75%"></span></div>
+    <div class="panel-label" style="margin:16px 0 6px">Cannot run it <span class="count">3</span></div><div class="rb-person"><span class="mini-avatar rb-av">KV</span><span class="rb-name">Kim</span><span class="meta"><span class="mono">customer_email</span> at most masked, <span class="mono">customer_phone</span> at most hashed</span></div><div class="rb-person"><span class="mini-avatar rb-av">JB</span><span class="rb-name">Jonas</span><span class="meta"><span class="mono">customer_email</span> at most masked</span></div><div class="rb-person"><span class="mini-avatar rb-av">NC</span><span class="rb-name">noor.claes@example.com</span><span class="meta"><span class="mono">customer_phone</span> at most hashed</span></div><div class="rb-fix"><i class="ph ph-arrow-down-right" aria-hidden="true"></i><p>Lower <span class="mono">customer_email</span> to masked and <span class="mono">customer_phone</span> to hashed, in the line of Credit lead funnel, and all 12 can. You too get them in those forms in this query.</p><button class="btn-quiet outline" type="button"><i class="ph ph-arrow-line-down"></i>Lower them</button></div>
+    <button class="rb-fold" type="button" aria-expanded="false"><i class="ph ph-caret-right"></i>The 9 who can</button>
+ </div>
+ <div class="sheet-foot"><p class="meta">Also for a Lens made from it: whoever cannot run the query, cannot run the Lens.</p></div>
+</section>
+</div>
+</div>
+<div class="q-state" data-pane-group="q" data-pane="runnable-none" hidden>
+<div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+ <h1 class="page-title q-title-line" style="flex:1" title="Open leads waiting for an answer">Open leads waiting for an answer</h1>
+ <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
+ <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
+ <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
+</div>
+<p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
+
+<div class="q-work scte-work">
+<section class="query-card card" aria-label="The query">
+ <div class="q-body">
+ <div class="q-box sql-fold open">
+  <div class="sql-editor" aria-label="SQL">
+  <div class="scte-rows" aria-label="The Resources this query reads">
+    <div class="scte-ln open"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="true" aria-label="Fold the line of Credit lead funnel"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Credit lead funnel · Credit leads · Level 4">Credit lead funnel</span><span class="scte-cte mono" title="The name the SQL below reads it by">credit_lead_funnel</span><span class="scte-tags"><span class="scte-tag plain">rows · 7 of 8 fields · filtered on 3</span><span class="scte-tag pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i>customer_email as is</span></span><button class="icon-btn scte-remove" type="button" aria-label="Take Credit lead funnel out of this query" title="Take it out of this query"><i class="ph ph-x"></i></button></div><div class="scte-body"><span class="scte-l">Fields</span><div class="scte-flow"><span class="scte-w"><span class="scte-fw">lead_id</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">created_at</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">region</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">channel</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">status</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">requested_amount</span></span><span class="scte-sep">,</span><span class="scte-pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i><span class="scte-w"><span class="scte-fw">customer_email</span></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op scte-formtok " aria-haspopup="menu" aria-expanded="false" aria-label="The form of customer_email: as is"><i class="ph ph-eye"></i><span class="rf-t">as is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span></span><span class="rf-slot"><button class="rf-tok rf-tok-op scte-more" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="The fields of this Resource: tick or untick"><i class="ph ph-plus"></i><span class="rf-t">field</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span></div><span class="scte-l">Filter</span><div class="scte-conds"><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">created_at</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is on or after</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-val scte-rel" aria-label="A day counted from today"><i class="ph ph-function"></i><span class="rf-t">90 days ago</span></button></span><span class="rf-info" tabindex="0" title="The recent partitions, as a new query reads them"><i class="ph ph-info"></i></span><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">region</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><input class="rf-vin" value="Flanders" aria-label="The value"><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">status</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-val scte-par " aria-label="The Parameter @status"><span class="rf-t">@status</span></button></span><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><button class="rf-add scte-addc" type="button"><i class="ph ph-plus"></i>condition</button></div><span class="scte-l">Aggregate</span><div class="scte-flow"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">rows</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="meta scte-say2">every row, each field in its form</span></div></div></div></div>
+    <div class="scte-ln"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="false" aria-label="Unfold the line of Lead response time"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Lead response time · Credit leads · Level 3">Lead response time</span><span class="scte-cte mono" title="The name the SQL below reads it by">lead_response_time</span><span class="scte-tags"><span class="scte-tag plain">rows · 3 of 5 fields · filtered on 1</span></span><button class="icon-btn scte-remove" type="button" aria-label="Take Lead response time out of this query" title="Take it out of this query"><i class="ph ph-x"></i></button></div></div></div>
+    <div class="scte-ln scte-addln"><span class="ln-no scte-gut"></span><span class="ln-fold"></span><button class="scte-addres" type="button"><i class="ph ph-plus"></i>Add a Resource</button></div>
+  </div>
+    <div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">select</span> f.lead_id, f.created_at, f.channel, f.customer_email,</span></div>
+    <div class="ln"><span class="ln-no">2</span><span class="ln-fold"></span><span class="ln-code">       r.hours_to_answer</span></div>
+    <div class="ln"><span class="ln-no">3</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">from</span> credit_lead_funnel f</span></div>
+    <div class="ln"><span class="ln-no">4</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">left</span> <span class="sql-kw">join</span> lead_response_time r <span class="sql-kw">using</span> (lead_id)</span></div>
+    <div class="ln"><span class="ln-no">5</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">where</span> r.hours_to_answer <span class="sql-kw">is</span> <span class="sql-kw">null</span> <span class="sql-kw">or</span> r.hours_to_answer &gt; <span class="sql-num">24</span></span></div>
+    <div class="ln"><span class="ln-no">6</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">order</span> <span class="sql-kw">by</span> f.created_at</span></div>
+  </div>
+ </div>
+ <div class="q-box param-box open">
+  <div class="pbox-head">
+   <button class="icon-btn pbox-toggle" type="button" aria-expanded="true" aria-label="Fold or unfold the Parameters"><i class="ph ph-caret-down"></i></button>
+   <span class="label" style="margin:0">Parameters</span>
+   <span style="flex:1"></span>
+   <button class="btn-quiet outline" type="button"><i class="ph ph-plus"></i>Add Parameter</button>
+  </div>
+  <div class="ptiles scte-ptiles"><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@status</span><span class="kind-chip"><i class="ph ph-list-bullets"></i>Choice</span></span><span class="ptile-value">open</span><span class="ptile-state">In the Filter of credit_lead_funnel</span></button><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@since</span><span class="kind-chip"><i class="ph ph-calendar-blank"></i>Date</span></span><span class="ptile-value">DATE_SUB(CURRENT_DATE(), INTERVAL 28 DAY)</span><span class="ptile-gives"><i class="ph ph-function" aria-label="Function"></i>13 Nov 2026 today</span><span class="ptile-state">In the Filter of lead_response_time</span></button></div>
+ </div>
+ </div>
+ <div class="run-bar">
+  <span class="run-status"><span class="run-pf shown"><span class="meta">Pre-flight</span><span class="meta"><b class="scte-mb">38 MB</b> · 90 of 1,460 partitions of Credit lead funnel, through <span class="mono">created_at</span>, and all of Lead response time</span></span></span>
+  <span class="run-anchor"><button class="btn-primary run-btn" type="button"><i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">38 MB</span></button></span>
+ </div>
+</section>
+<div class="q-divider" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag, or use the arrow keys, to give the query or the result more room"></div>
+<section class="result-card card" aria-label="Result">
+ <div class="result-head">
+  <div role="tablist" aria-label="Result or history" class="rtabs"><button class="seg on" role="tab" aria-selected="true">Result of run 3</button><button class="seg" role="tab" aria-selected="false">History · 3 runs</button></div>
+  <span class="meta">10 minutes ago, with <span class="mono">@status</span> open, <span class="mono">@since</span> 13 Nov 2026</span>
+ </div>
+ <div class="rgrid-scroll" tabindex="0" aria-label="Rows of the result"><table class="rgrid"><thead><tr><th class="rn">Row</th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>lead_id</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>created_at</span></span><span class="rh-type">TIMESTAMP</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>channel</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>customer_email</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>hours_to_answer</span></span><span class="rh-type">FLOAT64</span></span></div></th></tr></thead><tbody><tr><td class="rn">1</td><td class="">L-48211</td><td class="">2026-11-14 09:12</td><td class="">web</td><td class="">e.janssens@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">2</td><td class="">L-48236</td><td class="">2026-11-14 16:40</td><td class="">app</td><td class="">m.peeters@example.com</td><td class="num">31.5</td></tr><tr><td class="rn">3</td><td class="">L-48302</td><td class="">2026-11-16 11:05</td><td class="">partner</td><td class="">l.claes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">4</td><td class="">L-48377</td><td class="">2026-11-18 08:47</td><td class="">web</td><td class="">j.wouters@example.com</td><td class="num">26.0</td></tr><tr><td class="rn">5</td><td class="">L-48410</td><td class="">2026-11-19 14:22</td><td class="">web</td><td class="">s.maes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">6</td><td class="">L-48455</td><td class="">2026-11-21 10:03</td><td class="">phone</td><td class="">a.willems@example.com</td><td class="num">48.2</td></tr></tbody></table></div><div class="result-foot"><span>6 rows</span><span class="dot">·</span><span>scanned 38 MB</span><span class="dot">·</span><span class="query-id">Query ID <span class="mono">q-20261211-3a9f40</span></span></div>
+</section>
+</div>
+<div class="sheet-wrap">
+<div class="sheet-backdrop"></div>
+<section class="sheet rb-sheet" role="dialog" aria-modal="true" aria-labelledby="rb-title">
+ <div style="display:flex;align-items:flex-start;gap:10px">
+  <i class="ph ph-users-three" style="font-size:22px;color:var(--text-secondary);margin-top:2px" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta">This query, as it stands</div><h2 id="rb-title">Runnable by</h2></div>
+  <button class="icon-btn" type="button" aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">Pick a Group: Data Hub works out, from the Clearances of each member now, who can run this query and why not. It runs nothing.</p>
+ <div class="rb-pick"><span class="meta">Group</span><button class="cl-pick" type="button"><i class="ph ph-users-three"></i>Marketing<span class="meta">6 members</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></div>
+ <div class="sheet-list">
+    <div class="rb-verdict"><i class="ph-fill ph-users-three"></i><div><b>2 of 6 members can run it.</b><span class="meta">4 cannot: their Clearances give less than its lines ask.</span></div></div>
+    <div class="rb-bar"><span style="width:33%"></span></div>
+    <div class="panel-label" style="margin:16px 0 6px">Cannot run it <span class="count">4</span></div><div class="rb-person"><span class="mini-avatar rb-av">SW</span><span class="rb-name">Sofie</span><span class="meta">Credit lead funnel only in totals</span></div><div class="rb-person"><span class="mini-avatar rb-av">BD</span><span class="rb-name">Bram</span><span class="meta">Credit lead funnel only in totals</span></div><div class="rb-person"><span class="mini-avatar rb-av">HM</span><span class="rb-name">Hanne</span><span class="meta">Credit lead funnel only in totals</span></div><div class="rb-person"><span class="mini-avatar rb-av">IV</span><span class="rb-name">Ines</span><span class="meta">Credit lead funnel only in totals, does not see Lead response time</span></div><div class="rb-note"><i class="ph ph-info" aria-hidden="true"></i><p>No lowering of its fields lets all 6 run it.</p></div>
+    <button class="rb-fold" type="button" aria-expanded="false"><i class="ph ph-caret-right"></i>The 2 who can</button>
+ </div>
+ <div class="sheet-foot"><p class="meta">Also for a Lens made from it: whoever cannot run the query, cannot run the Lens.</p></div>
+</section>
+</div>
+</div>
+<div class="q-state" data-pane-group="q" data-pane="runnable-groups" hidden>
+<div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+ <h1 class="page-title q-title-line" style="flex:1" title="Open leads waiting for an answer">Open leads waiting for an answer</h1>
+ <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
+ <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
+ <button class="btn-primary" type="button"><i class="ph ph-aperture" style="font-size:15px"></i>Make it a Lens</button>
+</div>
+<p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
+
+<div class="q-work scte-work">
+<section class="query-card card" aria-label="The query">
+ <div class="q-body">
+ <div class="q-box sql-fold open">
+  <div class="sql-editor" aria-label="SQL">
+  <div class="scte-rows" aria-label="The Resources this query reads">
+    <div class="scte-ln open"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="true" aria-label="Fold the line of Credit lead funnel"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Credit lead funnel · Credit leads · Level 4">Credit lead funnel</span><span class="scte-cte mono" title="The name the SQL below reads it by">credit_lead_funnel</span><span class="scte-tags"><span class="scte-tag plain">rows · 7 of 8 fields · filtered on 3</span><span class="scte-tag pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i>customer_email as is</span></span><button class="icon-btn scte-remove" type="button" aria-label="Take Credit lead funnel out of this query" title="Take it out of this query"><i class="ph ph-x"></i></button></div><div class="scte-body"><span class="scte-l">Fields</span><div class="scte-flow"><span class="scte-w"><span class="scte-fw">lead_id</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">created_at</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">region</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">channel</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">status</span></span><span class="scte-sep">,</span><span class="scte-w"><span class="scte-fw">requested_amount</span></span><span class="scte-sep">,</span><span class="scte-pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i><span class="scte-w"><span class="scte-fw">customer_email</span></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op scte-formtok " aria-haspopup="menu" aria-expanded="false" aria-label="The form of customer_email: as is"><i class="ph ph-eye"></i><span class="rf-t">as is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span></span><span class="rf-slot"><button class="rf-tok rf-tok-op scte-more" type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="The fields of this Resource: tick or untick"><i class="ph ph-plus"></i><span class="rf-t">field</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span></div><span class="scte-l">Filter</span><div class="scte-conds"><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">created_at</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is on or after</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-val scte-rel" aria-label="A day counted from today"><i class="ph ph-function"></i><span class="rf-t">90 days ago</span></button></span><span class="rf-info" tabindex="0" title="The recent partitions, as a new query reads them"><i class="ph ph-info"></i></span><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">region</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><input class="rf-vin" value="Flanders" aria-label="The value"><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><div class="rf-cond"><div class="rf-row"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-field " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">status</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">is</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="rf-slot"><button type="button" class="rf-tok rf-tok-val scte-par " aria-label="The Parameter @status"><span class="rf-t">@status</span></button></span><button class="rf-x" type="button" aria-label="Remove this condition"><i class="ph ph-x"></i></button></div></div><button class="rf-add scte-addc" type="button"><i class="ph ph-plus"></i>condition</button></div><span class="scte-l">Aggregate</span><div class="scte-flow"><span class="rf-slot"><button type="button" class="rf-tok rf-tok-op " aria-haspopup="listbox" aria-expanded="false"><span class="rf-t">rows</span><i class="ph ph-caret-down caret" aria-hidden="true"></i></button></span><span class="meta scte-say2">every row, each field in its form</span></div></div></div></div>
+    <div class="scte-ln"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="false" aria-label="Unfold the line of Lead response time"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Lead response time · Credit leads · Level 3">Lead response time</span><span class="scte-cte mono" title="The name the SQL below reads it by">lead_response_time</span><span class="scte-tags"><span class="scte-tag plain">rows · 3 of 5 fields · filtered on 1</span></span><button class="icon-btn scte-remove" type="button" aria-label="Take Lead response time out of this query" title="Take it out of this query"><i class="ph ph-x"></i></button></div></div></div>
+    <div class="scte-ln scte-addln"><span class="ln-no scte-gut"></span><span class="ln-fold"></span><button class="scte-addres" type="button"><i class="ph ph-plus"></i>Add a Resource</button></div>
+  </div>
+    <div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">select</span> f.lead_id, f.created_at, f.channel, f.customer_email,</span></div>
+    <div class="ln"><span class="ln-no">2</span><span class="ln-fold"></span><span class="ln-code">       r.hours_to_answer</span></div>
+    <div class="ln"><span class="ln-no">3</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">from</span> credit_lead_funnel f</span></div>
+    <div class="ln"><span class="ln-no">4</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">left</span> <span class="sql-kw">join</span> lead_response_time r <span class="sql-kw">using</span> (lead_id)</span></div>
+    <div class="ln"><span class="ln-no">5</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">where</span> r.hours_to_answer <span class="sql-kw">is</span> <span class="sql-kw">null</span> <span class="sql-kw">or</span> r.hours_to_answer &gt; <span class="sql-num">24</span></span></div>
+    <div class="ln"><span class="ln-no">6</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">order</span> <span class="sql-kw">by</span> f.created_at</span></div>
+  </div>
+ </div>
+ <div class="q-box param-box open">
+  <div class="pbox-head">
+   <button class="icon-btn pbox-toggle" type="button" aria-expanded="true" aria-label="Fold or unfold the Parameters"><i class="ph ph-caret-down"></i></button>
+   <span class="label" style="margin:0">Parameters</span>
+   <span style="flex:1"></span>
+   <button class="btn-quiet outline" type="button"><i class="ph ph-plus"></i>Add Parameter</button>
+  </div>
+  <div class="ptiles scte-ptiles"><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@status</span><span class="kind-chip"><i class="ph ph-list-bullets"></i>Choice</span></span><span class="ptile-value">open</span><span class="ptile-state">In the Filter of credit_lead_funnel</span></button><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@since</span><span class="kind-chip"><i class="ph ph-calendar-blank"></i>Date</span></span><span class="ptile-value">DATE_SUB(CURRENT_DATE(), INTERVAL 28 DAY)</span><span class="ptile-gives"><i class="ph ph-function" aria-label="Function"></i>13 Nov 2026 today</span><span class="ptile-state">In the Filter of lead_response_time</span></button></div>
+ </div>
+ </div>
+ <div class="run-bar">
+  <span class="run-status"><span class="run-pf shown"><span class="meta">Pre-flight</span><span class="meta"><b class="scte-mb">38 MB</b> · 90 of 1,460 partitions of Credit lead funnel, through <span class="mono">created_at</span>, and all of Lead response time</span></span></span>
+  <span class="run-anchor"><button class="btn-primary run-btn" type="button"><i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">38 MB</span></button></span>
+ </div>
+</section>
+<div class="q-divider" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag, or use the arrow keys, to give the query or the result more room"></div>
+<section class="result-card card" aria-label="Result">
+ <div class="result-head">
+  <div role="tablist" aria-label="Result or history" class="rtabs"><button class="seg on" role="tab" aria-selected="true">Result of run 3</button><button class="seg" role="tab" aria-selected="false">History · 3 runs</button></div>
+  <span class="meta">10 minutes ago, with <span class="mono">@status</span> open, <span class="mono">@since</span> 13 Nov 2026</span>
+ </div>
+ <div class="rgrid-scroll" tabindex="0" aria-label="Rows of the result"><table class="rgrid"><thead><tr><th class="rn">Row</th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>lead_id</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>created_at</span></span><span class="rh-type">TIMESTAMP</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>channel</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>customer_email</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>hours_to_answer</span></span><span class="rh-type">FLOAT64</span></span></div></th></tr></thead><tbody><tr><td class="rn">1</td><td class="">L-48211</td><td class="">2026-11-14 09:12</td><td class="">web</td><td class="">e.janssens@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">2</td><td class="">L-48236</td><td class="">2026-11-14 16:40</td><td class="">app</td><td class="">m.peeters@example.com</td><td class="num">31.5</td></tr><tr><td class="rn">3</td><td class="">L-48302</td><td class="">2026-11-16 11:05</td><td class="">partner</td><td class="">l.claes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">4</td><td class="">L-48377</td><td class="">2026-11-18 08:47</td><td class="">web</td><td class="">j.wouters@example.com</td><td class="num">26.0</td></tr><tr><td class="rn">5</td><td class="">L-48410</td><td class="">2026-11-19 14:22</td><td class="">web</td><td class="">s.maes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">6</td><td class="">L-48455</td><td class="">2026-11-21 10:03</td><td class="">phone</td><td class="">a.willems@example.com</td><td class="num">48.2</td></tr></tbody></table></div><div class="result-foot"><span>6 rows</span><span class="dot">·</span><span>scanned 38 MB</span><span class="dot">·</span><span class="query-id">Query ID <span class="mono">q-20261211-3a9f40</span></span></div>
+</section>
+</div>
+<div class="sheet-wrap">
+<div class="sheet-backdrop"></div>
+<section class="sheet rb-sheet" role="dialog" aria-modal="true" aria-labelledby="rb-title">
+ <div style="display:flex;align-items:flex-start;gap:10px">
+  <i class="ph ph-users-three" style="font-size:22px;color:var(--text-secondary);margin-top:2px" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta">This query, as it stands</div><h2 id="rb-title">Runnable by</h2></div>
+  <button class="icon-btn" type="button" aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">Pick a Group: Data Hub works out, from the Clearances of each member now, who can run this query and why not. It runs nothing.</p>
+ <div class="rb-pick"><span class="meta">Group</span><span class="cl-pick-wrap"><button class="cl-pick open" type="button" aria-expanded="true"><i class="ph ph-users-three"></i>Sales BE<span class="meta">12 members</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><div class="rg-menu cl-menu rb-menu" role="menu" aria-label="Group">
+ <button class="menu-item on" role="menuitemradio" aria-checked="true" type="button"><i class="ph ph-users-three"></i><span>Sales BE</span><i class="ph ph-check"></i><span class="meta">12 members</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-users-three"></i><span>Sales management</span><span class="meta">3 members</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-users-three"></i><span>Sales NL</span><span class="meta">you manage it · 9 members</span></button>
+ <p class="rg-menu-note">The Groups you are in, and those you manage: you already see what their members get.</p>
+</div></span></div>
+ <div class="sheet-list">
+    <div class="rb-verdict"><i class="ph-fill ph-users-three"></i><div><b>10 of 12 members can run it.</b><span class="meta">2 cannot: their Clearances give less than its lines ask.</span></div></div>
+    <div class="rb-bar"><span style="width:83%"></span></div>
+    <div class="panel-label" style="margin:16px 0 6px">Cannot run it <span class="count">2</span></div><div class="rb-person"><span class="mini-avatar rb-av">KV</span><span class="rb-name">Kim</span><span class="meta"><span class="mono">customer_email</span> at most masked</span></div><div class="rb-person"><span class="mini-avatar rb-av">JB</span><span class="rb-name">Jonas</span><span class="meta"><span class="mono">customer_email</span> at most masked</span></div><div class="rb-fix"><i class="ph ph-arrow-down-right" aria-hidden="true"></i><p>Lower <span class="mono">customer_email</span> to masked, in the line of Credit lead funnel, and all 12 can. You too get it masked in this query.</p><button class="btn-quiet outline" type="button"><i class="ph ph-asterisk"></i>Lower it to masked</button></div>
+    <button class="rb-fold" type="button" aria-expanded="false"><i class="ph ph-caret-right"></i>The 10 who can</button>
+ </div>
+ <div class="sheet-foot"><p class="meta">Also for a Lens made from it: whoever cannot run the query, cannot run the Lens.</p></div>
+</section>
+</div>
+</div>
+<div class="q-state" data-pane-group="q" data-pane="runnable-project" hidden>
+<div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+ <h1 class="page-title q-title-line" style="flex:1" title="Open leads waiting for an answer">Open leads waiting for an answer</h1>
+ <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
+ <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Flanders follow-up<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
+ 
+</div>
+<p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
+<p class="meta rb-of">A query of Piet Janssens: you read it, only Piet Janssens writes and runs it.</p>
+
+<div class="q-work scte-work">
+<section class="query-card card" aria-label="The query">
+ <div class="q-body">
+ <div class="q-box sql-fold open">
+  <div class="sql-editor" aria-label="SQL">
+  <div class="scte-rows" aria-label="The Resources this query reads">
+    <div class="scte-ln"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="false" aria-label="Unfold the line of Credit lead funnel"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Credit lead funnel · Credit leads · Level 4">Credit lead funnel</span><span class="scte-cte mono" title="The name the SQL below reads it by">credit_lead_funnel</span><span class="scte-tags"><span class="scte-tag plain">rows · 7 of 8 fields · filtered on 3</span><span class="scte-tag pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i>customer_email as is</span></span></div></div></div>
+    <div class="scte-ln"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="false" aria-label="Unfold the line of Lead response time"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Lead response time · Credit leads · Level 3">Lead response time</span><span class="scte-cte mono" title="The name the SQL below reads it by">lead_response_time</span><span class="scte-tags"><span class="scte-tag plain">rows · 3 of 5 fields · filtered on 1</span></span></div></div></div>
+      </div>
+    <div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">select</span> f.lead_id, f.created_at, f.channel, f.customer_email,</span></div>
+    <div class="ln"><span class="ln-no">2</span><span class="ln-fold"></span><span class="ln-code">       r.hours_to_answer</span></div>
+    <div class="ln"><span class="ln-no">3</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">from</span> credit_lead_funnel f</span></div>
+    <div class="ln"><span class="ln-no">4</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">left</span> <span class="sql-kw">join</span> lead_response_time r <span class="sql-kw">using</span> (lead_id)</span></div>
+    <div class="ln"><span class="ln-no">5</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">where</span> r.hours_to_answer <span class="sql-kw">is</span> <span class="sql-kw">null</span> <span class="sql-kw">or</span> r.hours_to_answer &gt; <span class="sql-num">24</span></span></div>
+    <div class="ln"><span class="ln-no">6</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">order</span> <span class="sql-kw">by</span> f.created_at</span></div>
+  </div>
+ </div>
+ <div class="q-box param-box open">
+  <div class="pbox-head">
+   <button class="icon-btn pbox-toggle" type="button" aria-expanded="true" aria-label="Fold or unfold the Parameters"><i class="ph ph-caret-down"></i></button>
+   <span class="label" style="margin:0">Parameters</span>
+   <span style="flex:1"></span>
+   
+  </div>
+  <div class="ptiles scte-ptiles"><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@status</span><span class="kind-chip"><i class="ph ph-list-bullets"></i>Choice</span></span><span class="ptile-value">open</span><span class="ptile-state">In the Filter of credit_lead_funnel</span></button><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@since</span><span class="kind-chip"><i class="ph ph-calendar-blank"></i>Date</span></span><span class="ptile-value">DATE_SUB(CURRENT_DATE(), INTERVAL 28 DAY)</span><span class="ptile-gives"><i class="ph ph-function" aria-label="Function"></i>13 Nov 2026 today</span><span class="ptile-state">In the Filter of lead_response_time</span></button></div>
+ </div>
+ </div>
+ <div class="run-bar">
+  <span class="run-status"><span class="run-pf shown"><span class="meta">Pre-flight</span><span class="meta"><b class="scte-mb">38 MB</b> · 90 of 1,460 partitions of Credit lead funnel, through <span class="mono">created_at</span>, and all of Lead response time</span></span></span>
+  <span class="run-anchor"><button class="btn-primary run-btn" type="button" disabled title="Only who writes it runs it"><i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">38 MB</span></button></span>
+ </div>
+</section>
+<div class="q-divider" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag, or use the arrow keys, to give the query or the result more room"></div>
+<section class="result-card card" aria-label="Result">
+ <div class="result-head">
+  <div role="tablist" aria-label="Result or history" class="rtabs"><button class="seg on" role="tab" aria-selected="true">Result of run 3</button><button class="seg" role="tab" aria-selected="false">History · 3 runs</button></div>
+  <span class="meta">10 minutes ago, with <span class="mono">@status</span> open, <span class="mono">@since</span> 13 Nov 2026</span>
+ </div>
+ <div class="rgrid-scroll" tabindex="0" aria-label="Rows of the result"><table class="rgrid"><thead><tr><th class="rn">Row</th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>lead_id</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>created_at</span></span><span class="rh-type">TIMESTAMP</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>channel</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>customer_email</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>hours_to_answer</span></span><span class="rh-type">FLOAT64</span></span></div></th></tr></thead><tbody><tr><td class="rn">1</td><td class="">L-48211</td><td class="">2026-11-14 09:12</td><td class="">web</td><td class="">e.janssens@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">2</td><td class="">L-48236</td><td class="">2026-11-14 16:40</td><td class="">app</td><td class="">m.peeters@example.com</td><td class="num">31.5</td></tr><tr><td class="rn">3</td><td class="">L-48302</td><td class="">2026-11-16 11:05</td><td class="">partner</td><td class="">l.claes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">4</td><td class="">L-48377</td><td class="">2026-11-18 08:47</td><td class="">web</td><td class="">j.wouters@example.com</td><td class="num">26.0</td></tr><tr><td class="rn">5</td><td class="">L-48410</td><td class="">2026-11-19 14:22</td><td class="">web</td><td class="">s.maes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">6</td><td class="">L-48455</td><td class="">2026-11-21 10:03</td><td class="">phone</td><td class="">a.willems@example.com</td><td class="num">48.2</td></tr></tbody></table></div><div class="result-foot"><span>6 rows</span><span class="dot">·</span><span>scanned 38 MB</span><span class="dot">·</span><span class="query-id">Query ID <span class="mono">q-20261211-3a9f40</span></span></div>
+</section>
+</div>
+<div class="sheet-wrap">
+<div class="sheet-backdrop"></div>
+<section class="sheet rb-sheet" role="dialog" aria-modal="true" aria-labelledby="rb-title">
+ <div style="display:flex;align-items:flex-start;gap:10px">
+  <i class="ph ph-users-three" style="font-size:22px;color:var(--text-secondary);margin-top:2px" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta">This query, as it stands</div><h2 id="rb-title">Runnable by</h2></div>
+  <button class="icon-btn" type="button" aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">Pick a Group: Data Hub works out, from the Clearances of each member now, who can run this query and why not. It runs nothing.</p>
+ <div class="rb-pick"><span class="meta">Group</span><button class="cl-pick" type="button"><i class="ph ph-users-three"></i>Sales BE<span class="meta">12 members</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button></div>
+ <div class="sheet-list">
+    <div class="rb-verdict"><i class="ph-fill ph-users-three"></i><div><b>10 of 12 members can run it.</b><span class="meta">2 cannot: their Clearances give less than its lines ask.</span></div></div>
+    <div class="rb-bar"><span style="width:83%"></span></div>
+    <div class="panel-label" style="margin:16px 0 6px">Cannot run it <span class="count">2</span></div><div class="rb-person"><span class="mini-avatar rb-av">KV</span><span class="rb-name">Kim</span><span class="meta"><span class="mono">customer_email</span> at most masked</span></div><div class="rb-person"><span class="mini-avatar rb-av">JB</span><span class="rb-name">Jonas</span><span class="meta"><span class="mono">customer_email</span> at most masked</span></div><div class="rb-note"><i class="ph ph-pencil-simple-slash" aria-hidden="true"></i><p>You read this query: only who writes it changes its lines.</p></div>
+    <button class="rb-fold" type="button" aria-expanded="false"><i class="ph ph-caret-right"></i>The 10 who can</button>
+ </div>
+ <div class="sheet-foot"><p class="meta">Also for a Lens made from it: whoever cannot run the query, cannot run the Lens.</p></div>
+</section>
+</div>
+</div>
+<div class="q-state" data-pane-group="q" data-pane="runnable-every" hidden>
+<div style="display:flex;align-items:center;gap:12px;margin-top:8px">
+ <h1 class="page-title q-title-line" style="flex:1" title="Open leads waiting for an answer">Open leads waiting for an answer</h1>
+ <button class="icon-btn" type="button" aria-label="Fold the query" title="Fold the query: the result takes the room"><i class="ph ph-caret-double-up"></i></button>
+ <span class="q-layouts" role="group" aria-label="Layout"><button aria-pressed="true" aria-label="The query above the result"><i class="ph ph-rows"></i></button><button aria-pressed="false" aria-label="The query next to the result"><i class="ph ph-columns"></i></button></span>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px"><i class="ph ph-folders"></i>Project<i class="ph ph-caret-down" style="font-size:11px" aria-hidden="true"></i></button>
+ <button class="btn-quiet outline" type="button" style="display:inline-flex;align-items:center;gap:6px" title="Lenses on these Resources"><i class="ph ph-aperture"></i>2 Lenses</button>
+ 
+</div>
+<p class="q-question">Which open leads in Flanders have had no answer within a day?</p>
+<p class="meta rb-of">A query of Piet Janssens: you read it, only Piet Janssens writes and runs it.</p>
+
+<div class="q-work scte-work">
+<section class="query-card card" aria-label="The query">
+ <div class="q-body">
+ <div class="q-box sql-fold open">
+  <div class="sql-editor" aria-label="SQL">
+  <div class="scte-rows" aria-label="The Resources this query reads">
+    <div class="scte-ln"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="false" aria-label="Unfold the line of Credit lead funnel"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Credit lead funnel · Credit leads · Level 4">Credit lead funnel</span><span class="scte-cte mono" title="The name the SQL below reads it by">credit_lead_funnel</span><span class="scte-tags"><span class="scte-tag plain">rows · 7 of 8 fields · filtered on 3</span><span class="scte-tag pd"><i class="ph ph-fingerprint-simple" aria-label="personal data"></i>customer_email as is</span></span></div></div></div>
+    <div class="scte-ln"><span class="ln-no scte-gut"><i class="ph ph-table" role="img" aria-label="Resource"></i></span><button class="ln-fold scte-fold" type="button" aria-expanded="false" aria-label="Unfold the line of Lead response time"><i class="ph ph-caret-down"></i></button><div class="scte-main"><div class="scte-top"><span class="scte-name" title="Lead response time · Credit leads · Level 3">Lead response time</span><span class="scte-cte mono" title="The name the SQL below reads it by">lead_response_time</span><span class="scte-tags"><span class="scte-tag plain">rows · 3 of 5 fields · filtered on 1</span></span></div></div></div>
+      </div>
+    <div class="ln"><span class="ln-no">1</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">select</span> f.lead_id, f.created_at, f.channel, f.customer_email,</span></div>
+    <div class="ln"><span class="ln-no">2</span><span class="ln-fold"></span><span class="ln-code">       r.hours_to_answer</span></div>
+    <div class="ln"><span class="ln-no">3</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">from</span> credit_lead_funnel f</span></div>
+    <div class="ln"><span class="ln-no">4</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">left</span> <span class="sql-kw">join</span> lead_response_time r <span class="sql-kw">using</span> (lead_id)</span></div>
+    <div class="ln"><span class="ln-no">5</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">where</span> r.hours_to_answer <span class="sql-kw">is</span> <span class="sql-kw">null</span> <span class="sql-kw">or</span> r.hours_to_answer &gt; <span class="sql-num">24</span></span></div>
+    <div class="ln"><span class="ln-no">6</span><span class="ln-fold"></span><span class="ln-code"><span class="sql-kw">order</span> <span class="sql-kw">by</span> f.created_at</span></div>
+  </div>
+ </div>
+ <div class="q-box param-box open">
+  <div class="pbox-head">
+   <button class="icon-btn pbox-toggle" type="button" aria-expanded="true" aria-label="Fold or unfold the Parameters"><i class="ph ph-caret-down"></i></button>
+   <span class="label" style="margin:0">Parameters</span>
+   <span style="flex:1"></span>
+   
+  </div>
+  <div class="ptiles scte-ptiles"><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@status</span><span class="kind-chip"><i class="ph ph-list-bullets"></i>Choice</span></span><span class="ptile-value">open</span><span class="ptile-state">In the Filter of credit_lead_funnel</span></button><button class="ptile" type="button"><span class="ptile-head"><span class="mono">@since</span><span class="kind-chip"><i class="ph ph-calendar-blank"></i>Date</span></span><span class="ptile-value">DATE_SUB(CURRENT_DATE(), INTERVAL 28 DAY)</span><span class="ptile-gives"><i class="ph ph-function" aria-label="Function"></i>13 Nov 2026 today</span><span class="ptile-state">In the Filter of lead_response_time</span></button></div>
+ </div>
+ </div>
+ <div class="run-bar">
+  <span class="run-status"><span class="run-pf shown"><span class="meta">Pre-flight</span><span class="meta"><b class="scte-mb">38 MB</b> · 90 of 1,460 partitions of Credit lead funnel, through <span class="mono">created_at</span>, and all of Lead response time</span></span></span>
+  <span class="run-anchor"><button class="btn-primary run-btn" type="button" disabled title="Only who writes it runs it"><i class="ph-fill ph-play" style="font-size:14px"></i>Run<span class="run-gb">38 MB</span></button></span>
+ </div>
+</section>
+<div class="q-divider" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag, or use the arrow keys, to give the query or the result more room"></div>
+<section class="result-card card" aria-label="Result">
+ <div class="result-head">
+  <div role="tablist" aria-label="Result or history" class="rtabs"><button class="seg on" role="tab" aria-selected="true">Result of run 3</button><button class="seg" role="tab" aria-selected="false">History · 3 runs</button></div>
+  <span class="meta">10 minutes ago, with <span class="mono">@status</span> open, <span class="mono">@since</span> 13 Nov 2026</span>
+ </div>
+ <div class="rgrid-scroll" tabindex="0" aria-label="Rows of the result"><table class="rgrid"><thead><tr><th class="rn">Row</th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>lead_id</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>created_at</span></span><span class="rh-type">TIMESTAMP</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>channel</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>customer_email</span></span><span class="rh-type">STRING</span></span></div></th><th><div class="rh"><span class="rh-text"><span class="rh-name"><span>hours_to_answer</span></span><span class="rh-type">FLOAT64</span></span></div></th></tr></thead><tbody><tr><td class="rn">1</td><td class="">L-48211</td><td class="">2026-11-14 09:12</td><td class="">web</td><td class="">e.janssens@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">2</td><td class="">L-48236</td><td class="">2026-11-14 16:40</td><td class="">app</td><td class="">m.peeters@example.com</td><td class="num">31.5</td></tr><tr><td class="rn">3</td><td class="">L-48302</td><td class="">2026-11-16 11:05</td><td class="">partner</td><td class="">l.claes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">4</td><td class="">L-48377</td><td class="">2026-11-18 08:47</td><td class="">web</td><td class="">j.wouters@example.com</td><td class="num">26.0</td></tr><tr><td class="rn">5</td><td class="">L-48410</td><td class="">2026-11-19 14:22</td><td class="">web</td><td class="">s.maes@example.com</td><td class="num"><span class='muted'>null</span></td></tr><tr><td class="rn">6</td><td class="">L-48455</td><td class="">2026-11-21 10:03</td><td class="">phone</td><td class="">a.willems@example.com</td><td class="num">48.2</td></tr></tbody></table></div><div class="result-foot"><span>6 rows</span><span class="dot">·</span><span>scanned 38 MB</span><span class="dot">·</span><span class="query-id">Query ID <span class="mono">q-20261211-3a9f40</span></span></div>
+</section>
+</div>
+<div class="sheet-wrap">
+<div class="sheet-backdrop"></div>
+<section class="sheet rb-sheet" role="dialog" aria-modal="true" aria-labelledby="rb-title">
+ <div style="display:flex;align-items:flex-start;gap:10px">
+  <i class="ph ph-users-three" style="font-size:22px;color:var(--text-secondary);margin-top:2px" aria-hidden="true"></i>
+  <div style="flex:1;min-width:0"><div class="meta">This query, as it stands</div><h2 id="rb-title">Runnable by</h2></div>
+  <button class="icon-btn" type="button" aria-label="Close"><i class="ph ph-x"></i></button>
+ </div>
+ <p class="meta" style="display:block;line-height:1.5;margin:8px 0 0">Pick a Group: Data Hub works out, from the Clearances of each member now, who can run this query and why not. It runs nothing.</p>
+ <div class="rb-pick"><span class="meta">Group</span><span class="cl-pick-wrap"><button class="cl-pick open" type="button" aria-expanded="true"><i class="ph ph-users-three"></i>Sales BE<span class="meta">12 members</span><i class="ph ph-caret-down cl-caret" aria-hidden="true"></i></button><div class="rg-menu cl-menu rb-menu" role="menu" aria-label="Group">
+ <p class="menu-label meta">Your Groups</p>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-users-three"></i><span>Data Team</span><span class="meta">4 members</span></button>
+ <p class="menu-label meta cl-menu-sub">Every Group, as Data Team</p>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-users-three"></i><span>Externals</span><span class="meta">3 members</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-users-three"></i><span>Marketing</span><span class="meta">6 members</span></button>
+ <button class="menu-item on" role="menuitemradio" aria-checked="true" type="button"><i class="ph ph-users-three"></i><span>Sales BE</span><i class="ph ph-check"></i><span class="meta">12 members</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-users-three"></i><span>Sales management</span><span class="meta">3 members</span></button>
+ <button class="menu-item" role="menuitemradio" aria-checked="false" type="button"><i class="ph ph-users-three"></i><span>Sales NL</span><span class="meta">9 members</span></button>
+</div></span></div>
+ <div class="sheet-list">
+    <div class="rb-verdict"><i class="ph-fill ph-users-three"></i><div><b>10 of 12 members can run it.</b><span class="meta">2 cannot: their Clearances give less than its lines ask.</span></div></div>
+    <div class="rb-bar"><span style="width:83%"></span></div>
+    <div class="panel-label" style="margin:16px 0 6px">Cannot run it <span class="count">2</span></div><div class="rb-person"><span class="mini-avatar rb-av">KV</span><span class="rb-name">Kim</span><span class="meta"><span class="mono">customer_email</span> at most masked</span></div><div class="rb-person"><span class="mini-avatar rb-av">JB</span><span class="rb-name">Jonas</span><span class="meta"><span class="mono">customer_email</span> at most masked</span></div><div class="rb-note"><i class="ph ph-pencil-simple-slash" aria-hidden="true"></i><p>You read this query: only who writes it changes its lines.</p></div>
+    <button class="rb-fold" type="button" aria-expanded="false"><i class="ph ph-caret-right"></i>The 10 who can</button>
  </div>
  <div class="sheet-foot"><p class="meta">Also for a Lens made from it: whoever cannot run the query, cannot run the Lens.</p></div>
 </section>
@@ -1463,7 +1869,7 @@
 </div>
 </main>
 </div>
-<div class="proto-switch" data-group="q" role="tablist" aria-label="Prototype: which state"><span class="meta">Piet</span><button class="seg on" data-target="closed" role="tab" aria-selected="true">Folded</button><button class="seg" data-target="rows" role="tab" aria-selected="false">Unfolded</button><button class="seg" data-target="info" role="tab" aria-selected="false">Field info</button><button class="seg" data-target="form" role="tab" aria-selected="false">Form</button><button class="seg" data-target="totals" role="tab" aria-selected="false">To totals</button><button class="seg" data-target="runnable" role="tab" aria-selected="false">Runnable by</button><button class="seg" data-target="lowered" role="tab" aria-selected="false">Lowered</button><button class="seg" data-target="move" role="tab" aria-selected="false">A condition in the SQL</button><button class="seg" data-target="sql" role="tab" aria-selected="false">Show SQL</button><button class="seg" data-target="error" role="tab" aria-selected="false">Error</button><button class="seg" data-target="row-error" role="tab" aria-selected="false">Error in a row</button><span class="proto-break" aria-hidden="true"></span><span class="meta">Kim</span><button class="seg" data-target="kim" role="tab" aria-selected="false">Does not run</button><button class="seg" data-target="kim-history" role="tab" aria-selected="false">Her History</button><span class="meta" style="margin-left:6px">Sofie</span><button class="seg" data-target="sofie" role="tab" aria-selected="false">Totals</button><button class="seg" data-target="sofie-agg" role="tab" aria-selected="false">Its list</button><button class="seg" data-target="sofie-field" role="tab" aria-selected="false">Group by</button><button class="seg" data-target="sofie-measure" role="tab" aria-selected="false">Measure</button><span class="meta" style="margin-left:6px">A Data Admin</span><button class="seg" data-target="add" role="tab" aria-selected="false">Add a Resource</button></div>
+<div class="proto-switch" data-group="q" role="tablist" aria-label="Prototype: which state"><span class="meta">Piet</span><button class="seg on" data-target="closed" role="tab" aria-selected="true">Folded</button><button class="seg" data-target="rows" role="tab" aria-selected="false">Unfolded</button><button class="seg" data-target="info" role="tab" aria-selected="false">Field info</button><button class="seg" data-target="form" role="tab" aria-selected="false">Form</button><button class="seg" data-target="totals" role="tab" aria-selected="false">To totals</button><button class="seg" data-target="runnable" role="tab" aria-selected="false">Runnable by</button><button class="seg" data-target="lowered" role="tab" aria-selected="false">Lowered</button><button class="seg" data-target="runnable-several" role="tab" aria-selected="false">Several fields</button><button class="seg" data-target="runnable-none" role="tab" aria-selected="false">No lowering helps</button><button class="seg" data-target="runnable-groups" role="tab" aria-selected="false">His Groups</button><button class="seg" data-target="move" role="tab" aria-selected="false">A condition in the SQL</button><button class="seg" data-target="sql" role="tab" aria-selected="false">Show SQL</button><button class="seg" data-target="error" role="tab" aria-selected="false">Error</button><button class="seg" data-target="row-error" role="tab" aria-selected="false">Error in a row</button><span class="proto-break" aria-hidden="true"></span><span class="meta">Kim</span><button class="seg" data-target="kim" role="tab" aria-selected="false">Does not run</button><button class="seg" data-target="kim-history" role="tab" aria-selected="false">Her History</button><span class="meta" style="margin-left:6px">Sofie</span><button class="seg" data-target="sofie" role="tab" aria-selected="false">Totals</button><button class="seg" data-target="sofie-agg" role="tab" aria-selected="false">Its list</button><button class="seg" data-target="sofie-field" role="tab" aria-selected="false">Group by</button><button class="seg" data-target="sofie-measure" role="tab" aria-selected="false">Measure</button><span class="meta" style="margin-left:6px">A Data Admin</span><button class="seg" data-target="add" role="tab" aria-selected="false">Add a Resource</button><button class="seg" data-target="runnable-every" role="tab" aria-selected="false">Every Group</button><span class="meta" style="margin-left:6px">Lotte</span><button class="seg" data-target="runnable-project" role="tab" aria-selected="false">Not hers to write</button></div>
 <script>
   window.QUICK = {
     group: 'This query',
