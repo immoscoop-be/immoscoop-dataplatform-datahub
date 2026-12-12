@@ -10,7 +10,8 @@ import { type Collection, type CollectionChanges, type Collections, type FolderO
 import { type Group, type Identity, IdentityUnavailable, type Movements, type TestUsers } from './identity.js';
 import { clearanceRoutes } from './clearance-api.js';
 import { sourceRoutes } from './source-api.js';
-import type { Clearances } from './clearances.js';
+import { type Clearances, runnerOf } from './clearances.js';
+import { forCleared } from './cleared.js';
 import type { Sources } from './sources.js';
 import { learningRoutes } from './learning-api.js';
 import type { Learning } from './learning.js';
@@ -743,9 +744,21 @@ export async function apiRoutes(app: FastifyInstance, options: ApiOptions): Prom
     }
     const who = viewer(request);
     const collection = detail.collectionId === found.resource.collectionId ? found.collection : detail.collectionId ? await collections.get(detail.collectionId, who) : undefined;
-    // Every other User reads it without its Hidden Fields (FR-RC-56).
-    const seen = seesHidden(who, collection) ? detail : forColleague(detail);
+    // Every other User reads it without its Hidden Fields (FR-RC-56), and once Clearance started for its Collection, with
+    // only the fields their Clearances give them, each in its form (FR-PL-33).
+    const seen = seesHidden(who, collection) ? detail : await clearedFor(who, forColleague(detail));
     return { resource: { ...seen, ...abilities(who, collection, detail.published) } };
+  }
+
+  /**
+   * A Resource as a colleague reads it once Clearance started for its Collection (FR-PL-33, TR-PL-22): its fields as the
+   * one function of Clearance gives them to that colleague (DEC-PL-24); before, as it is.
+   */
+  async function clearedFor(who: Viewer, detail: ResourceDetail): Promise<ResourceDetail> {
+    if (!options.clearances || !detail.collectionId) return detail;
+    const sight = await options.clearances.sight(detail.id, runnerOf(who));
+    if (!sight) return detail;
+    return forCleared(detail, sight, options.sources ? await options.sources.looks(detail.collectionId) : []);
   }
 
   app.get<{ Params: { id: string } }>('/resources/:id', async (request, reply) => {

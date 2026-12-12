@@ -16,6 +16,7 @@ import { type Kysely, type Selectable, sql, type Transaction } from 'kysely';
 import type { Viewer } from './collections.js';
 import type { CatalogueDatabase, MappingKind, MappingOrigin, Origin, Origins, PartitionFilter, PartitionUnit, SchemaChange } from './database.js';
 import { type Column, CONFIRMED, EXPLORED, fingerprint, type LeftOut, levelAtRegistration, retyped, splitColumns, withEda } from './fields.js';
+import type { FieldGets } from './cleared.js';
 import { logText, type ResourceLogId } from './log.js';
 import { closeCorrected, REPORT } from './messages.js';
 import { noteOf, removeOnGoneFields } from './notes.js';
@@ -189,6 +190,8 @@ export type CardChanges = Partial<Omit<Card, 'notes' | 'reliableSince'> & { reli
  */
 export interface Field extends Column, FieldVisibility {
   businessDescription: string;
+  /** For a colleague, once Clearance started for its Collection: the form they get it in (FR-PL-33). */
+  gets?: FieldGets;
 }
 
 /** A Resource with its fields, and the columns of its table left out of it (FR-SR-06, DEC-SR-33). */
@@ -224,6 +227,11 @@ export interface ResourceDetail extends Resource {
   reports: { id: string; field: string | null; state: 'waiting' | 'accepted'; at: Date }[];
   /** The Owner Journey: its steps, the next one, and whether it is ready to publish (DEC-MR-15, OP-CL-12). */
   journey: Journey;
+  /**
+   * For a colleague, once Clearance started for its Collection: its fields are only those their Clearances give them,
+   * each with the form they get it in (FR-PL-33, TR-PL-22). Left out for everyone else.
+   */
+  cleared?: boolean;
 }
 
 /** What publishing a Resource came to (FR-SR-49): not ready while a step required to publish is open (DEC-MR-15). */

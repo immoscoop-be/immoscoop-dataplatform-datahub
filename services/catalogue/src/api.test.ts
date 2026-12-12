@@ -1548,6 +1548,83 @@ describe.skipIf(!url)('the routes of Collections', () => {
       expect(none).toMatchObject({ started: true, fields: [], sight: { fields: [] } });
     });
 
+    it('gives a colleague, once Clearance started, only the fields their Clearances give them, each in its form (FR-PL-33, TR-PL-22)', async () => {
+      const an = await user('An', [DIGIKOM]);
+      const bert = await user('Bert', [SALES]);
+      const dirk = await user('Dirk', [], 'admin');
+      // A dbt project of its own, with placeholder fields only.
+      const payload = { ...update('1', ['funnel']), projectId: '8383', projectName: 'funnel' };
+      payload.tables[0]!.columns = [
+        { name: 'lead_id', position: 1, dataType: 'STRING', description: 'The ID.' },
+        { name: 'region', position: 2, dataType: 'STRING', description: 'The region.' },
+        { name: 'customer_email', position: 3, dataType: 'STRING', description: 'Email of the customer.' },
+        { name: 'customer_phone', position: 4, dataType: 'STRING', description: 'Phone of the customer.' },
+        { name: 'kbc_batch_id', position: 5, dataType: 'STRING', description: 'The export batch.' },
+      ];
+      expect((await fromRegistry(payload)).statusCode).toBe(200);
+      const funnel = ((await dirk('GET', '/resources?collection=none')).json().resources as { id: string; name: string }[]).find((resource) => resource.name === 'funnel')!.id;
+      const collection = (await an('POST', '/collections', { name: 'Funnel leads', description: 'Leads.', icon: 'coins', ownerUnit: DIGIKOM.id, visibility: 'public' })).json();
+      expect((await dirk('PUT', `/resources/${funnel}/collection`, { collectionId: collection.id })).statusCode).toBe(200);
+      const all = ['lead_id', 'region', 'customer_email', 'customer_phone', 'kbc_batch_id'];
+      expect((await an('PUT', `/resources/${funnel}/hidden-fields`, { show: all })).statusCode).toBe(200);
+      expect((await an('PATCH', `/resources/${funnel}`, { keyFields: ['lead_id', 'customer_phone'] })).statusCode).toBe(200);
+      await database.db.updateTable('resources').set({ publishedAt: new Date(), publishedBy: 'u-An' }).where('id', '=', funnel).execute();
+      expect((await an('POST', `/resources/${funnel}/notes`, { type: 'gap', title: 'No phone before 2025.', about: ['customer_phone'] })).statusCode).toBe(201);
+      expect((await an('POST', `/resources/${funnel}/notes`, { type: 'gap', title: 'No region for partners.', about: ['region'] })).statusCode).toBe(201);
+      const read = async (who: typeof an) => (await who('GET', `/resources/${funnel}`)).json().resource;
+      const names = (resource: { fields: { name: string }[] }) => resource.fields.map((field) => field.name);
+
+      // Before Clearance started for its Collection, nothing changes for anyone.
+      const before = await read(bert);
+      expect(names(before)).toEqual(all);
+      expect(before.cleared).toBeUndefined();
+      expect(before.fields.some((field: { gets?: unknown }) => 'gets' in field)).toBe(false);
+
+      // Labelled and cleared: Sales gets what is common as is and the email masked; the phone is not for them, the
+      // batch Not Offered.
+      const labels = [
+        { field: 'lead_id', classification: 'common' },
+        { field: 'region', classification: 'common' },
+        { field: 'customer_email', classification: 'personal-data' },
+        { field: 'customer_phone', classification: 'personal-data' },
+        { field: 'kbc_batch_id', classification: null },
+      ];
+      expect((await an('PUT', `/resources/${funnel}/classifications`, { labels })).statusCode).toBe(200);
+      expect((await an('PATCH', `/collections/${collection.id}/classifications/personal-data`, { mask: 'firstLetterAndDomain' })).statusCode).toBe(200);
+      const lines = [
+        { kind: 'grant', resources: { every: true }, fields: { every: true, except: [{ personal: true }] }, form: 'view' },
+        { kind: 'grant', resources: { resource: funnel }, fields: { only: [{ field: 'customer_email' }] }, form: 'masked' },
+      ];
+      expect((await an('POST', `/collections/${collection.id}/clearances`, { name: 'sales', description: 'Sales.', holders: [{ group: SALES.id }], lines })).statusCode).toBe(201);
+      await database.db.updateTable('collections').set({ clearanceStartedAt: new Date() }).where('id', '=', collection.id).execute();
+
+      const theirs = await read(bert);
+      expect(theirs.cleared).toBe(true);
+      expect(theirs.fields.map((field: { name: string; gets: unknown }) => [field.name, field.gets])).toEqual([
+        ['lead_id', { form: 'view', personal: false, mask: null }],
+        ['region', { form: 'view', personal: false, mask: null }],
+        ['customer_email', { form: 'masked', personal: true, mask: 'firstLetterAndDomain' }],
+      ]);
+      expect(theirs).toMatchObject({ visibleFields: 3, card: { keyFields: ['lead_id'] } });
+      expect(theirs.card.notes.map((one: { title: string }) => one.title)).toEqual(['No region for partners.']);
+      // The names of the fields they do not get, and of one Not Offered, never leave catalogue.
+      expect(JSON.stringify(theirs)).not.toMatch(/customer_phone|kbc_batch_id/);
+
+      // The Owner Unit and the Data Team keep what they get today.
+      for (const who of [an, dirk]) {
+        const ours = await read(who);
+        expect(names(ours)).toEqual(all);
+        expect(ours.cleared).toBeUndefined();
+        expect(ours.card.keyFields).toEqual(['lead_id', 'customer_phone']);
+      }
+
+      // Who holds no Clearance of it gets no field of it at all.
+      const lu = await user('Lu', [{ id: 'g-elsewhere', email: 'elsewhere@example.com', name: 'Elsewhere' }]);
+      const nothing = await read(lu);
+      expect(nothing).toMatchObject({ cleared: true, fields: [], visibleFields: 0 });
+      expect(JSON.stringify(nothing)).not.toMatch(/lead_id|customer_email|customer_phone|kbc_batch_id|"region"/);
+    });
+
     it('checks what registry sends', () => {
       expect(parseUpdate(update('3', ['visits']))).toMatchObject({ projectId: '9367', runId: '3' });
       expect(parseUpdate({ ...update('3', []), tables: 'all' })).toBe('The exposed tables come as a list.');
