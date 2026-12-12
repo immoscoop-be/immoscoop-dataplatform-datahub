@@ -160,6 +160,9 @@ export interface AskCheck {
 const rank = (form: Form): number => FORMS.indexOf(form);
 const PLAIN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+/** Whether a name is an SQL name, as a Source CTE, a group and a measure are named: a letter or _, then letters, digits or _. */
+export const isSqlName = (name: string): boolean => PLAIN.test(name);
+
 // ----------------------------------------------------------------------------------------------------------------
 // Reading conditions: whether rows that meet some conditions surely, never or maybe meet others
 

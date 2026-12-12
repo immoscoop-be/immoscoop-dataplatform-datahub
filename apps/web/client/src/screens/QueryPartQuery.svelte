@@ -205,6 +205,7 @@
                   onform={(field, form) => void part.lower(ask.name, field, form)}
                   onfields={(fields) => void part.chooseFields(ask.name, fields)}
                   onrows={(rows) => void part.changeSources(withRows(part.sources ?? [], ask.name, rows))}
+                  onchange={(next) => void part.changeSources((part.sources ?? []).map((one) => (one.name === ask.name ? next : one)))}
                   onexplain={(field, at) => explainField(ask.resource, field, at)}
                 />
               {/each}

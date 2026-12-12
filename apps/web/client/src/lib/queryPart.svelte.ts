@@ -1,6 +1,6 @@
 import type { EdaOrigin } from '@datahub/contracts/eda';
 import type { GrantForm } from '@datahub/contracts/clearance';
-import type { SourceAsk } from '@datahub/contracts/source-cte';
+import { askedForm, type SourceAsk } from '@datahub/contracts/source-cte';
 import type SqlEditor from '@datahub/ui/components/SqlEditor.svelte';
 import type { At, AtCursor, ErrorMark, Explained, ParameterSuggestion, Suggestion, TableSuggestion } from '@datahub/ui/components/SqlEditor.svelte';
 import { formatBigQuery } from '@datahub/ui/components/sqlFormat.js';
@@ -565,7 +565,8 @@ export class QueryPart {
 
   /** Lowers a field of a Source CTE to a form the User gets, as the Broken callout and the bar offer (FR-SR-83, DEC-SR-53). */
   lower = async (source: string, field: string, form: GrantForm): Promise<boolean> => {
-    const was = this.sources?.find((ask) => ask.name === source)?.fields.find((one) => one.field === field)?.form;
+    const asked = this.sources?.find((ask) => ask.name === source);
+    const was = asked ? askedForm(asked, field) : null;
     const kept = await this.changeSources(withForm(this.sources ?? [], source, field, form));
     const key = `${source}.${field}`;
     if (kept && was && was !== form) this.lowered = { ...this.lowered, [key]: this.lowered[key] ?? was };

@@ -60,14 +60,15 @@ const ASK: SourceAsk = {
 };
 const RESOURCE = { visible: true, id: 'r1', displayName: 'Credit lead funnel', collectionId: 'c1', level: 4 } as QueryResource;
 
-function show(props: { capped?: boolean; open?: boolean; editable?: boolean; ask?: SourceAsk; uncleared?: string }) {
+function show(props: { capped?: boolean; open?: boolean; editable?: boolean; ask?: SourceAsk; uncleared?: string; source?: ResourceSource }) {
   const onform = vi.fn();
   const onrows = vi.fn();
   const onfields = vi.fn();
+  const onchange = vi.fn();
   render(SourceLine, {
     ask: props.ask ?? ASK,
     resource: RESOURCE,
-    source: sourceOf(props.capped ?? false, props.uncleared ?? null),
+    source: props.source ?? sourceOf(props.capped ?? false, props.uncleared ?? null),
     collection: 'Credit leads',
     open: props.open ?? false,
     editable: props.editable ?? true,
@@ -78,9 +79,10 @@ function show(props: { capped?: boolean; open?: boolean; editable?: boolean; ask
     onform,
     onfields,
     onrows,
+    onchange,
     onexplain: vi.fn(),
   });
-  return { onform, onrows, onfields };
+  return { onform, onrows, onfields, onchange };
 }
 
 describe('the line of a Resource at the top of the SQL (DEC-UX-443)', () => {
@@ -175,5 +177,130 @@ describe('the line of a Resource at the top of the SQL (DEC-UX-443)', () => {
   it('offers no ticking to who may not change the query', () => {
     show({ open: true, editable: false });
     expect(screen.queryByRole('button', { name: 'The fields of Credit lead funnel: tick or untick' })).toBeNull();
+  });
+});
+
+describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-58)', () => {
+  it('turns the fields into its Group by from the word rows, with a note that the SQL reads them as before', async () => {
+    const { onchange } = show({ open: true });
+    await fireEvent.click(screen.getByRole('button', { name: 'The Aggregate of Credit lead funnel: rows' }));
+    await fireEvent.click(screen.getByRole('menuitemradio', { name: /^totals/ }));
+    expect(onchange).toHaveBeenCalledWith({ ...ASK, totals: { groupBy: [{ field: 'lead_id' }, { field: 'region' }, { field: 'customer_email' }], measures: [] } });
+  });
+
+  it('shows totals of rows the User reads: every group, Measures none yet, and the way back to rows', async () => {
+    const ask = { ...ASK, totals: { groupBy: [{ field: 'lead_id' }, { field: 'region' }, { field: 'customer_email' }], measures: [] } };
+    const { onchange } = show({ open: true, ask });
+    expect(screen.getByText('grouped by 3 · filtered on 1')).toBeTruthy();
+    expect(screen.getByText('every group, whatever its size, as you read its rows')).toBeTruthy();
+    expect(screen.getByText('none yet')).toBeTruthy();
+    expect(document.body.textContent).toContain('Your 3 fields became its Group by, so the SQL below reads them as before; back to rows, they are its fields again.');
+    // A personal field it groups by keeps its form.
+    expect(screen.getByRole('button', { name: 'The form of customer_email: as is' })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Group by another field' }));
+    await fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /opted_in/ }));
+    expect(onchange).toHaveBeenLastCalledWith({ ...ask, totals: { ...ask.totals, groupBy: [...ask.totals.groupBy, { field: 'opted_in' }] } });
+    await fireEvent.click(screen.getByRole('button', { name: 'The Aggregate of Credit lead funnel: totals' }));
+    await fireEvent.click(screen.getByRole('menuitemradio', { name: /^rows/ }));
+    expect(onchange).toHaveBeenLastCalledWith(ASK);
+  });
+
+  // Sofie sees Credit lead funnel only in totals, through the line of Marketing: created_at per week or coarser.
+  const SOFIE_FIELDS = ['lead_id', 'region', 'channel', 'created_at', 'customer_email', 'requested_amount'];
+  const TYPES: Record<string, string> = { created_at: 'TIMESTAMP', requested_amount: 'NUMERIC' };
+  const sofie: ResourceSource = {
+    ...sourceOf(false),
+    fields: SOFIE_FIELDS.map((name) => ({ name, type: TYPES[name] ?? 'STRING' })),
+    sight: {
+      resource: 'r1',
+      fields: SOFIE_FIELDS.map((field) => ({
+        field,
+        classification: field === 'customer_email' ? 'personal-data' : 'common',
+        rules: [{ kind: 'ceiling' as const, rows: [], form: 'totals' as const, by: 'credit-leads.marketing' }],
+      })),
+      totals: [
+        {
+          rows: [],
+          k: 5,
+          groupBy: ['region', 'channel', 'created_at'],
+          periods: [{ field: 'created_at', per: 'week' }],
+          measures: [
+            { field: 'customer_email', measure: 'countDistinct' },
+            { field: 'requested_amount', measure: 'sum' },
+            { field: 'requested_amount', measure: 'average' },
+          ],
+          filterOn: ['region', 'channel', 'created_at'],
+          by: 'credit-leads.marketing',
+        },
+      ],
+    },
+  };
+  const SOFIE_ASK: SourceAsk = {
+    name: 'credit_lead_funnel',
+    resource: 'r1',
+    rows: [],
+    fields: [{ field: 'region', form: 'view' }],
+    totals: {
+      groupBy: [{ field: 'region' }, { field: 'created_at', per: 'week', as: 'week' }],
+      measures: [
+        { measure: 'countRows', as: 'leads' },
+        { field: 'customer_email', measure: 'countDistinct', as: 'people' },
+      ],
+    },
+  };
+
+  it('greys rows for a User who sees it only in totals, and says the smallest group', async () => {
+    show({ open: true, ask: SOFIE_ASK, source: sofie });
+    expect(screen.getByText('Totals · smallest group 5')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'The Aggregate of Credit lead funnel: totals' }));
+    const rows = screen.getByRole('menuitemradio', { name: /^rows/ });
+    expect(rows.getAttribute('aria-disabled')).toBe('true');
+    expect(rows.textContent).toContain('only totals for you, through credit-leads.marketing');
+  });
+
+  it('offers the fields her line lets her group by, a date per week or coarser', async () => {
+    const { onchange } = show({ open: true, ask: SOFIE_ASK, source: sofie });
+    expect(screen.getByRole('button', { name: 'The period of created_at: per week' })).toBeTruthy();
+    expect(screen.getByText('as week')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Group by: the fields your line in totals lets you group by' }));
+    expect(screen.getAllByRole('menuitemcheckbox').map((item) => item.textContent?.trim().split(/\s+/)[0])).toEqual(['region', 'channel', 'created_at']);
+    const day = screen.getByRole('radio', { name: 'per day' });
+    expect((day as HTMLButtonElement).disabled).toBe(true);
+    expect(document.body.textContent).toContain('per day is finer than your line');
+    expect(document.body.textContent).toContain('its line lets you group by these three, created_at per week or coarser. Anything else is not possible.');
+    await fireEvent.click(screen.getByRole('radio', { name: 'per month' }));
+    expect(onchange).toHaveBeenLastCalledWith({ ...SOFIE_ASK, totals: { ...SOFIE_ASK.totals, groupBy: [{ field: 'region' }, { field: 'created_at', per: 'month', as: 'month' }] } });
+  });
+
+  it('picks a measure her line allows, named after the measure and its field', async () => {
+    const { onchange } = show({ open: true, ask: SOFIE_ASK, source: sofie });
+    await fireEvent.click(screen.getByRole('button', { name: 'Measures: pick a field and how to count it, or count rows' }));
+    expect(screen.getByRole('menuitem', { name: /count rows/ }).textContent).toContain('in use, as leads');
+    expect(screen.getByRole('menuitem', { name: /customer_email/ }).textContent).toContain('count distinct · in use, as people');
+    await fireEvent.click(screen.getByRole('menuitem', { name: /requested_amount/ }));
+    const name = screen.getByRole('textbox', { name: 'Its name in the SQL' }) as HTMLInputElement;
+    expect(name.value).toBe('sum_requested_amount');
+    expect((screen.getByRole('radio', { name: 'count' }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.click(screen.getByRole('radio', { name: 'average' }));
+    expect(name.value).toBe('average_requested_amount');
+    await fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onchange).toHaveBeenLastCalledWith({
+      ...SOFIE_ASK,
+      totals: { ...SOFIE_ASK.totals, measures: [...(SOFIE_ASK.totals?.measures ?? []), { field: 'requested_amount', measure: 'average', as: 'average_requested_amount' }] },
+    });
+  });
+
+  it('takes a measure out', async () => {
+    const { onchange } = show({ open: true, ask: SOFIE_ASK, source: sofie });
+    await fireEvent.click(screen.getByRole('button', { name: 'Take people out of Measures' }));
+    expect(onchange).toHaveBeenLastCalledWith({ ...SOFIE_ASK, totals: { ...SOFIE_ASK.totals, measures: [{ measure: 'countRows', as: 'leads' }] } });
+  });
+
+  it('changes nothing for who may not change the query', () => {
+    show({ open: true, ask: SOFIE_ASK, source: sofie, editable: false });
+    expect(screen.queryByRole('button', { name: /The Aggregate of/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Measures: pick/ })).toBeNull();
+    expect(document.body.textContent).toContain('count distinct');
+    expect(document.body.textContent).toContain('per week');
   });
 });

@@ -1,7 +1,34 @@
 import type { Condition } from '@datahub/contracts/row-filter';
 import type { SourceAsk } from '@datahub/contracts/source-cte';
 import { describe, expect, it } from 'vitest';
-import { fieldChoices, fieldLines, formChoices, isPersonalField, loweringOf, onlyTotals, type ResourceSource, summaryOf, withFields, withForm, withRows, withTicked } from './sources.js';
+import {
+  fieldChoices,
+  fieldLines,
+  formChoices,
+  freeName,
+  groupChoices,
+  groupsAreFields,
+  isPersonalField,
+  listLine,
+  loweringOf,
+  measureChoices,
+  measureName,
+  nameProblem,
+  onlyTotals,
+  type ResourceSource,
+  summaryOf,
+  toRows,
+  toTotals,
+  totalsLine,
+  withFields,
+  withForm,
+  withGroup,
+  withMeasure,
+  withoutMeasure,
+  withPeriod,
+  withRows,
+  withTicked,
+} from './sources.js';
 
 // Credit lead funnel, as a seller in Flanders sees it. Placeholder names only.
 const FLANDERS: Condition = { field: 'region', operator: 'eq', values: ['Flanders'] };
@@ -148,5 +175,124 @@ describe('the fields of a line, as its User chooses them (FR-SR-80, DEC-SR-57)',
       { ...ask('masked'), fields: [{ field: 'lead_id', form: 'view' }], chosen: true },
       other,
     ]);
+  });
+});
+
+describe('the Aggregate of a line, changed where it stands (DEC-UX-453, DEC-SR-58)', () => {
+  // Credit lead funnel with a date and an amount: Piet reads its rows, Sofie sees it only in totals through Marketing.
+  const fields = [...funnel.fields, { name: 'channel', type: 'STRING' }, { name: 'created_at', type: 'TIMESTAMP' }, { name: 'requested_amount', type: 'NUMERIC' }];
+  const asIs = (field: string) => ({ field, classification: 'common', rules: [{ kind: 'grant' as const, rows: [], form: 'view' as const, by: 'credit-leads.sales-be' }] });
+  const piet: ResourceSource = {
+    ...funnel,
+    fields,
+    sight: { ...funnel.sight, fields: [...funnel.sight.fields, asIs('channel'), asIs('created_at'), asIs('requested_amount')] },
+  };
+  const marketing = {
+    rows: [],
+    k: 5,
+    groupBy: ['region', 'channel', 'created_at'],
+    periods: [{ field: 'created_at', per: 'week' as const }],
+    measures: [
+      { field: 'customer_email', measure: 'countDistinct' as const },
+      { field: 'requested_amount', measure: 'sum' as const },
+      { field: 'requested_amount', measure: 'average' as const },
+    ],
+    filterOn: ['region', 'channel', 'created_at'],
+    by: 'credit-leads.marketing',
+  };
+  const ceiling = (field: string) => ({ field, classification: field === 'customer_email' ? 'customer-email' : 'common', rules: [{ kind: 'ceiling' as const, rows: [], form: 'totals' as const, by: 'credit-leads.marketing' }] });
+  const sofie: ResourceSource = { ...funnel, fields, sight: { resource: 'r-funnel', fields: fields.map((field) => ceiling(field.name)), totals: [marketing] } };
+  const rows: SourceAsk = { name: 'credit_lead_funnel', resource: 'r-funnel', rows: [], fields: [{ field: 'lead_id', form: 'view' }, { field: 'customer_email', form: 'masked' }] };
+
+  it('turns the fields into its Group by and back, the SQL reading them as before', () => {
+    const totals = toTotals(rows);
+    expect(totals.totals).toEqual({ groupBy: [{ field: 'lead_id' }, { field: 'customer_email', form: 'masked' }], measures: [] });
+    expect(groupsAreFields(totals)).toBe(true);
+    expect(toRows(totals)).toEqual(rows);
+    // It runs for Piet as the rows he reads: no smallest group.
+    expect(summaryOf(totals, piet)).toMatchObject({ kind: 'totals', groups: 2, measures: 0, k: null, runs: true, personal: [{ field: 'customer_email', asked: 'masked' }] });
+    const changed = withGroup(totals, groupChoices(totals, piet).find((choice) => choice.field === 'region')!, true)!;
+    expect(groupsAreFields(changed)).toBe(false);
+  });
+
+  it('offers Sofie only what her line in totals allows, a date per week or coarser', () => {
+    const start: SourceAsk = { ...rows, fields: [{ field: 'region', form: 'view' }], totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'leads' }] } };
+    expect(listLine(start, sofie)).toBe(marketing);
+    expect(listLine(start, piet)).toBeUndefined();
+    const choices = groupChoices(start, sofie);
+    expect(choices.map((choice) => choice.field)).toEqual(['region', 'channel', 'created_at']);
+    expect(choices[2]).toMatchObject({ field: 'created_at', finest: 'week', periods: [{ per: 'day', allowed: false }, { per: 'week', allowed: true }, { per: 'month', allowed: true }] });
+    // Ticked, a date goes in per the period its line names, named after it.
+    const weekly = withGroup(start, choices[2]!, true)!;
+    expect(weekly.totals?.groupBy).toEqual([{ field: 'region' }, { field: 'created_at', per: 'week', as: 'week' }]);
+    expect(totalsLine(weekly, sofie.sight)).toBe(marketing);
+    expect(summaryOf(weekly, sofie)).toMatchObject({ k: 5, runs: true, personal: [] });
+    // Per month is coarser and allowed, per day finer and not, nor as it is.
+    const created = groupChoices(weekly, sofie)[2]!;
+    expect(withPeriod(weekly, created, 'month')?.totals?.groupBy[1]).toEqual({ field: 'created_at', per: 'month', as: 'month' });
+    expect(withPeriod(weekly, created, 'day')).toBeNull();
+    expect(withPeriod(weekly, created, null)).toBeNull();
+    // A field her line does not list is not there to tick; one in use anyway is, to untick.
+    expect(withGroup(start, { ...choices[0]!, field: 'lead_id', group: null, off: { why: 'notInLine' } }, true)).toBeNull();
+    const stray: SourceAsk = { ...start, totals: { groupBy: [{ field: 'lead_id' }, { field: 'region' }], measures: [] } };
+    expect(groupChoices(stray, sofie).at(-1)).toMatchObject({ field: 'lead_id', off: { why: 'notInLine' }, group: { field: 'lead_id' } });
+  });
+
+  it('lets a reader of rows group a date as it is or per any period, and keeps a name of their own', () => {
+    const totals = toTotals({ ...rows, fields: [{ field: 'created_at', form: 'view' }] });
+    const created = groupChoices(totals, piet).find((choice) => choice.field === 'created_at')!;
+    expect(created).toMatchObject({ finest: null, periods: [{ per: 'day', allowed: true }, { per: 'week', allowed: true }, { per: 'month', allowed: true }] });
+    const daily = withPeriod(totals, created, 'day')!;
+    expect(daily.totals?.groupBy).toEqual([{ field: 'created_at', per: 'day', as: 'day' }]);
+    const back = withPeriod(daily, groupChoices(daily, piet).find((choice) => choice.field === 'created_at')!, null)!;
+    expect(back.totals?.groupBy).toEqual([{ field: 'created_at' }]);
+    const own: SourceAsk = { ...totals, totals: { groupBy: [{ field: 'created_at', per: 'day', as: 'signed_on' }], measures: [] } };
+    expect(withPeriod(own, groupChoices(own, piet).find((choice) => choice.field === 'created_at')!, 'week')?.totals?.groupBy).toEqual([{ field: 'created_at', per: 'week', as: 'signed_on' }]);
+    // The last group of totals without a measure stays.
+    expect(withGroup(totals, created, false)).toBeNull();
+  });
+
+  it('offers count rows always, and the measures of a field as far as the line allows', () => {
+    const start: SourceAsk = { ...rows, totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'leads' }, { field: 'customer_email', measure: 'countDistinct', as: 'people' }] } };
+    const choices = measureChoices(start, sofie);
+    expect(choices.map((choice) => choice.field)).toEqual([null, 'customer_email', 'requested_amount']);
+    expect(choices[0]?.kinds).toEqual([{ measure: 'countRows', off: null, as: 'leads' }]);
+    expect(choices[1]?.kinds.map((kind) => [kind.measure, kind.off, kind.as])).toEqual([
+      ['count', 'notInLine', null],
+      ['countDistinct', null, 'people'],
+      ['sum', 'notNumber', null],
+      ['average', 'notNumber', null],
+    ]);
+    expect(choices[2]?.kinds.filter((kind) => kind.off === null).map((kind) => kind.measure)).toEqual(['sum', 'average']);
+    // For a reader of rows, a field they do not get as is on every row is greyed with why.
+    const pietChoices = measureChoices(start, piet);
+    expect(pietChoices.find((choice) => choice.field === 'customer_email')?.off).toEqual({ why: 'notAsIs', form: 'masked' });
+    expect(pietChoices.find((choice) => choice.field === 'requested_amount')?.off).toBeNull();
+  });
+
+  it('names a new measure after the measure and its field, free in its totals, and adds or takes it off', () => {
+    const start: SourceAsk = { ...rows, totals: { groupBy: [{ field: 'region' }], measures: [{ measure: 'countRows', as: 'count_rows' }] } };
+    expect(measureName(start, 'average', 'requested_amount')).toBe('average_requested_amount');
+    expect(measureName(start, 'countRows', null)).toBe('count_rows_2');
+    expect(freeName(start, 'REGION')).toBe('REGION_2');
+    expect(nameProblem(start, '1x')).toBe('sql');
+    expect(nameProblem(start, 'Count_Rows')).toBe('taken');
+    expect(nameProblem(start, 'amount')).toBeNull();
+    const added = withMeasure(start, { field: 'requested_amount', measure: 'average', as: 'average_requested_amount' })!;
+    expect(added.totals?.measures).toHaveLength(2);
+    expect(summaryOf(added, sofie)).toMatchObject({ groups: 1, measures: 2, k: 5, runs: true });
+    expect(withMeasure(added, { field: 'requested_amount', measure: 'average', as: 'again' })).toBeNull();
+    expect(withMeasure(added, { measure: 'countRows', as: 'leads' })).toBeNull();
+    expect(withoutMeasure(added, 'count_rows')?.totals?.measures).toEqual([{ field: 'requested_amount', measure: 'average', as: 'average_requested_amount' }]);
+    const alone: SourceAsk = { ...rows, totals: { groupBy: [], measures: [{ measure: 'countRows', as: 'leads' }] } };
+    expect(withoutMeasure(alone, 'leads')).toBeNull();
+  });
+
+  it('lowers a personal field it groups by, as a field of rows', () => {
+    const totals = toTotals({ ...rows, fields: [{ field: 'customer_email', form: 'view' }] });
+    expect(summaryOf(totals, piet)).toMatchObject({ runs: false, personal: [{ field: 'customer_email', asked: 'view', short: true }] });
+    const lowered = withForm([totals], totals.name, 'customer_email', 'masked')[0]!;
+    expect(lowered.totals?.groupBy).toEqual([{ field: 'customer_email', form: 'masked' }]);
+    expect(summaryOf(lowered, piet).runs).toBe(true);
   });
 });

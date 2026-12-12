@@ -7,19 +7,23 @@
   import type { At } from '@datahub/ui/components/SqlEditor.svelte';
   import Icon from '@datahub/ui/foundations/Icon.svelte';
   import { levelName } from '@datahub/ui/foundations/levels.js';
-  import { t } from '@datahub/ui/foundations/texts.svelte.js';
+  import { t, tParts } from '@datahub/ui/foundations/texts.svelte.js';
   import type { QueryResource } from '../lib/query.js';
-  import { fieldChoices, fieldLines, formChoices, formSaid, onlyTotals, type ResourceSource, summaryOf, totalsLine, withTicked } from '../lib/sources.js';
+  import { fieldChoices, fieldLines, formChoices, formSaid, groupsAreFields, type ResourceSource, summaryOf, withTicked } from '../lib/sources.js';
+  import SourceAggregate from './SourceAggregate.svelte';
   import SourceFields from './SourceFields.svelte';
   import SourceForm from './SourceForm.svelte';
+  import SourceGroups from './SourceGroups.svelte';
+  import SourceMeasures from './SourceMeasures.svelte';
 
   /**
    * The line of one Resource at the top of the SQL (DEC-UX-443): the table in the gutter where a line number stands,
    * the fold arrow as a CTE has it, then its name, the name the SQL reads it by and in quiet words what it reads, with a
    * tag only for what decides who can run it. Unfolded, a slim list: its Fields as words, a personal one with its form
    * (DEC-UX-444) and the word field to tick or untick every field, its Filter as the Row filter (DEC-UX-445), and its
-   * Aggregate (DEC-UX-448). An error in it unfolds it and is said in one sentence (DEC-UX-447). What the User gets of it
-   * is worked out here from their own Sight.
+   * Aggregate (DEC-UX-448), rows or totals, changed where it stands: in totals its Group by and Measures, each with a
+   * word at its end that opens what the User may add (DEC-UX-453). An error in it unfolds it and is said in one sentence
+   * (DEC-UX-447). What the User gets of it is worked out here from their own Sight.
    */
   let {
     ask,
@@ -36,6 +40,7 @@
     onform,
     onfields,
     onrows,
+    onchange,
     onexplain,
   }: {
     ask: SourceAsk;
@@ -55,6 +60,8 @@
     /** Its fields as the User ticks them, or leaves one out: from then on their choice (FR-SR-80, DEC-SR-57). */
     onfields: (fields: FieldAsk[]) => void;
     onrows: (rows: Condition[]) => void;
+    /** Its Aggregate changed: rows or totals, its Group by or its Measures (DEC-UX-453). */
+    onchange: (next: SourceAsk) => void;
     /** Shows the details of a field on a hover (DEC-UX-450); null hides them. */
     onexplain: (field: string | null, at?: At) => void;
   } = $props();
@@ -64,13 +71,17 @@
   const lines = $derived(source && !ask.totals ? fieldLines(ask, source) : []);
   /** An error in the line unfolds it (DEC-UX-447). */
   const shown = $derived(open || (summary?.errors.length ?? 0) > 0);
-  const totals = $derived(source && ask.totals ? totalsLine(ask, source.sight) : undefined);
-  /** For a holder of a line in totals only: rows is greyed in its list, with why (DEC-UX-448). */
-  const totalsOnly = $derived(source ? onlyTotals(source.sight) : false);
+  /** After the switch to totals, while its Group by is still its fields: the SQL reads them as before (DEC-UX-453). */
+  const switched = $derived(editable && groupsAreFields(ask) ? tParts('query.source.switched', { count: ask.fields.length }, { rows: t('query.source.word.rows') }) : null);
 
   const quiet = $derived.by(() => {
     if (!summary) return '';
-    const what = summary.kind === 'totals' ? t('query.source.totals', { groups: summary.groups, measures: summary.measures }) : t('query.source.rows', { fields: summary.fields, of: summary.of });
+    const what =
+      summary.kind === 'totals'
+        ? summary.measures === 0
+          ? t('query.source.totals.grouped', { groups: summary.groups })
+          : t('query.source.totals', { groups: summary.groups, measures: summary.measures })
+        : t('query.source.rows', { fields: summary.fields, of: summary.of });
     return summary.filtered > 0 ? `${what} · ${t('query.source.filtered', { count: summary.filtered })}` : what;
   });
   const title = $derived(resource?.visible ? [name, collection, levelName(resource.level)].filter(Boolean).join(' · ') : name);
@@ -113,7 +124,6 @@
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
     onexplain(field, { left: box.left, right: box.right, top: box.top, bottom: box.bottom });
   }
-  const MEASURE = { count: 'query.source.measure.count', countDistinct: 'query.source.measure.countDistinct', sum: 'query.source.measure.sum', average: 'query.source.measure.average' } as const;
 </script>
 
 {#snippet word(field: string)}
@@ -137,7 +147,7 @@
       <span class="tags">
         {#if summary}
           <span class="tag plain">{quiet}</span>
-          {#if summary.kind === 'totals' && summary.k !== null}<span class="tag">{t('query.source.totalsTag', { k: summary.k })}</span>{/if}
+          {#if summary.kind === 'totals' && summary.k !== null}<span class="tag"><Icon name="chart-bar" />{t('query.source.totalsTag', { k: summary.k })}</span>{/if}
           {#each summary.personal as one (one.field)}
             {#if one.short}
               <span class="tag warn"><Icon name="warning-fill" />{t('query.source.short', { field: one.field, form: formSaid(one.gets.form) })}</span>
@@ -162,23 +172,14 @@
         {/each}
         {#if ask.totals}
           <span class="l">{t('query.source.aggregate')}</span>
-          <div class="flow">
-            <span class="agg">{t('query.source.word.totals')}</span>
-            {#if summary?.k !== null && summary?.k !== undefined}<span class="say">{t('query.source.say.totals', { k: summary.k })}</span>{/if}
-            {#if totalsOnly && (totals?.by ?? source.sight.totals[0]?.by)}
-              <span class="say off" title={t('query.source.word.rows')}>· {t('query.source.word.rows')}: {t('query.source.onlyTotals', { by: totals?.by ?? source.sight.totals[0]?.by ?? '' })}</span>
-            {/if}
-          </div>
+          <SourceAggregate {ask} {source} {name} k={summary?.k ?? null} runs={summary?.runs ?? false} {editable} {onchange} />
           <span class="l">{t('query.source.groupBy')}</span>
           <div class="flow mono">
-            {#each ask.totals.groupBy as field, index (field)}{#if index > 0}<span class="sep">,</span>{/if}{@render word(field)}{/each}
+            <SourceGroups {ask} {source} {name} {editable} {lowered} {onchange} {onform} {word} />
           </div>
           <span class="l">{t('query.source.measures')}</span>
           <div class="flow mono">
-            {#each ask.totals.measures as measure, index (measure.as)}
-              {#if index > 0}<span class="sep">,</span>{/if}
-              <span class="m"><span class="as">{t(MEASURE[measure.measure])}</span>{@render word(measure.field)}<span class="as">{t('query.source.as', { name: measure.as })}</span></span>
-            {/each}
+            <SourceMeasures {ask} {source} {editable} {onchange} {word} />
           </div>
         {:else}
           <span class="l">{t('query.source.fields')}</span>
@@ -218,7 +219,12 @@
         </div>
         {#if !ask.totals}
           <span class="l">{t('query.source.aggregate')}</span>
-          <div class="flow"><span class="agg">{t('query.source.word.rows')}</span><span class="say">{t('query.source.say.rows')}</span></div>
+          <SourceAggregate {ask} {source} {name} k={null} runs={summary?.runs ?? false} {editable} {onchange} />
+        {/if}
+        {#if switched}
+          <p class="note">
+            <Icon name="arrow-u-up-left" /><span>{#each switched as part, index (index)}{#if 'name' in part}<b>{part.name}</b>{:else}{part.text}{/if}{/each}</span>
+          </p>
         {/if}
       </div>
     {/if}
@@ -263,12 +269,11 @@
   .pd { display: inline-flex; align-items: center; gap: 4px; }
   .pd > :global(.icon) { color: var(--text-secondary); font-size: 13px; }
   .lowered { font: var(--text-meta) var(--font-family); color: var(--text-muted); margin-left: 4px; }
-  .m { display: inline-flex; align-items: center; white-space: nowrap; }
-  .as { font: var(--text-meta) var(--font-family); color: var(--text-secondary); margin: 0 6px; }
-  .m > .as:first-child { margin-left: 0; }
-  .agg { font-size: var(--text-small); font-weight: var(--weight-medium); }
   .say { margin-left: 10px; font-size: var(--text-meta); color: var(--text-muted); }
-  .say.off { margin-left: 6px; }
+  .note { grid-column: 1 / -1; display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 2px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--surface-sub);
+    font-size: var(--text-meta); line-height: 1.5; color: var(--text-secondary); }
+  .note > :global(.icon) { margin-top: 2px; color: var(--text-muted); }
+  .note b { font-weight: var(--weight-medium); color: var(--text-primary); }
   .conds { min-width: 0; padding: 2px 0; font-size: var(--text-small); }
   .conds .say { margin-left: 0; line-height: 28px; }
   .sentence { display: block; line-height: 28px; color: var(--text-secondary); }

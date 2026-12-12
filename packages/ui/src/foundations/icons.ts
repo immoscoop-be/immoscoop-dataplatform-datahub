@@ -107,6 +107,8 @@ import circle from '@phosphor-icons/core/assets/regular/circle.svg?raw';
 import code from '@phosphor-icons/core/assets/regular/code.svg?raw';
 import columns from '@phosphor-icons/core/assets/regular/columns.svg?raw';
 import rows from '@phosphor-icons/core/assets/regular/rows.svg?raw';
+import chartBar from '@phosphor-icons/core/assets/regular/chart-bar.svg?raw';
+import arrowUUpLeft from '@phosphor-icons/core/assets/regular/arrow-u-up-left.svg?raw';
 import cube from '@phosphor-icons/core/assets/regular/cube.svg?raw';
 import database from '@phosphor-icons/core/assets/regular/database.svg?raw';
 import dotsSixVertical from '@phosphor-icons/core/assets/regular/dots-six-vertical.svg?raw';
@@ -345,6 +347,8 @@ export const ICONS = {
   code,
   columns,
   rows,
+  'chart-bar': chartBar,
+  'arrow-u-up-left': arrowUUpLeft,
   cube,
   database,
   'dots-six-vertical': dotsSixVertical,
